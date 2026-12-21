@@ -8,6 +8,31 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: OHL-Structure says when not everything was checked)
+
+After the colours of the results (below), the rest of what a result says:
+a load left out for want of a value, the plates' check that did not run and
+a pole that buckles still read as a pass somewhere. Built, in active
+development (not approved yet); no usage changes.
+
+- **Loads left out** (rows without a value, an extension's members without
+  an area or an outline, a wind whose pressure the line does not give, a
+  load at a point the pole does not have) and a **plates' check that did not
+  run** are notes `NOT ALL CHECKED: …`: the case and the run are not all
+  checked. Not NOT ON THE SAFE SIDE: nothing computed is wrong, something
+  the file does not give is missing.
+- **A result older than the file** or the load table is at best not all
+  checked, in the results, in Joint details (also of a joint that lost its
+  details by an undo) and in the view.
+- **The report, the reply and the command line** give the state of the run
+  and of each case and check, from the same function
+  (`ohl_structure_link::state`). `ohl structure analyse` and `report` end
+  with 0 only for a pass, 2 for a run that is none (a change for a script
+  that read 0 as "it ran"), 1 for one that did not go through.
+- **A usage without limit** (a pole that buckles) reads `no limit (over)`,
+  in the reply `no_limit`; before, none, and the command ended with 0.
+- **A modelling member** (`check = false`) is no part of the count.
+
 ## 2026-12-21 (built: OHL-Design's structure check never passes what it left out)
 
 A structure within its capacity read as a pass, in green, although a load

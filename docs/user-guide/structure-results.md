@@ -77,8 +77,11 @@ in the view and Joint details:
 |---|---|---|
 | red | fails | a part over 100 %, a case that did not solve, a joint that does not fit |
 | violet | NOT ON THE SAFE SIDE | nothing over, but a member, a plate or the pole is marked so (part of its check is not done), or a note of the case is (a load left out, …): the usage can be too low |
-| grey | not all checked | nothing over or marked, but a part has no usage: no capacity known, its check switched off |
+| grey | not all checked | nothing over or marked, but a part has no usage (no capacity known), a load has no value or reaches nothing (a note *NOT ALL CHECKED*: a row without a value, a wind whose pressure the line does not give, a load at a point the pole does not have), the plates' check did not run, or the result is **older than the file or the load table** |
 | orange, green | passes | every part checked, none over 100 % (orange from 90 %) |
+
+A member the file says is there for the model only (`check = false`) is no
+part of the count.
 
 Under a check that is not green, a line says how many parts are marked and
 the most frequent reason with the first parts named — equal reasons are
@@ -242,7 +245,8 @@ page holds the structure's id, name, kind, file, level, the extension
 solved on and the cross-section library; the cross-sections and materials used
 (area, E, f<sub>y</sub>, weight, members, length) and the pole; the load
 cases (description, strength and self-weight factors, rows and rows
-without a value, Σ loads, status); the usage per check with its
+without a value, Σ loads, status, and what each comes to); what the
+structure comes to over them; the usage per check with its
 governing case; every member's largest usage with the case governing it
 and its axial force there; the reactions per case; the pole check per
 case; the notes and flags (incomplete line values, what was left out,
@@ -289,9 +293,19 @@ what was assumed (`ohl structure` is the same command):
 
 ```text
 type-02 — as written (by ohl-structure-report 0.0.4)
-members: 42.2 % in case model (member m177 (compression 9.9 kN of 23.5 kN (KL/r 297) [assumed: …]))
-  wind: members 5.1 % — member m2 (compression 9.4 kN of 183.1 kN (KL/r 130) [assumed: …])
+members: 43.0 % in case model (member m177 (compression 9.9 kN of 23.5 kN (KL/r 297) [assumed: …]))
+  wind: NOT ON THE SAFE SIDE
+  wind: members 6.2 % — member m2 (compression 9.4 kN of 183.1 kN (KL/r 130) [assumed: …])
+The run: NOT ON THE SAFE SIDE
+  NOT ON THE SAFE SIDE: 12 parts: … (member m1, member m2, member m3 and 9 more)
 ```
+
+Its **end code** (2026-12-21) is 0 only when the run **passes** — every
+part checked, none over 100 %, none marked; 2 when it went through but a
+part fails, is not on the safe side or is not checked; 1 when it did not
+go through. A pole that buckles reads `no limit (over)` and fails; before,
+it read `—` and the command ended with 0. `--json` gives the same state
+with its reasons.
 
 The report writes `type-02-report.html` and `type-02-report.members.csv`.
 

@@ -4132,8 +4132,9 @@ answered by `ohl-structure-report --request FILE|-`,
 `ohl_structure_export::request`). The tool is found as OHL-Design finds
 OHL-Structure: the program `OHL_STRUCTURE_REPORT` names, else
 `ohl-structure-report` next to `ohl` (or in the folder above), else on
-the `PATH`. Request on the tool's input, reply on its output; exit status
-0 when `ok`. Each side has its own types; the JSON is the contract
+the `PATH`. Request on the tool's input, reply on its output; the tool's
+exit status 0 when `ok`; `ohl`'s is 0 for `passes`, 2 for a run that is no
+pass, 1 for one that did not go through (2026-12-21). Each side has its own types; the JSON is the contract
 (`apps/structure/ohl-structure-tests/tests/ohl_structure_cli.rs`).
 
 | Request (`ohl-structure-request`, version 1) | |
@@ -4155,8 +4156,9 @@ the `PATH`. Request on the tool's input, reply on its output; exit status
 | `software` | `ohl-structure-report <version>` |
 | `structure`, `extension`, `dz` | the structure's id, the extension stood on (null: as written), its `dz` (m) |
 | `notes` | what applies to every case (`StructureRun::notes`, sections given twice) |
-| `checks` | per check (`members`, `pole`): `check`, `usage` (share, null: none), `case`, `governs`, `failed` ([case, why]) |
-| `cases` | per case: `name`, `usage` (largest over its checks; null when not finite), `members` and `pole` (null: no such check): `usage`, `governs`, `error` (null: it ran), `notes` |
+| `checks` | per check (`members`, `plates`, `pole`): `check`, `usage` (share, null: none or without limit), `case`, `governs`, `failed` ([case, why]), `state` |
+| `cases` | per case: `name`, `usage` (largest over its checks; null when not finite), `members` and `pole` (null: no such check): `usage`, `no_limit` (true: it buckles, `usage` then null), `governs`, `error` (null: it ran), `notes`; `state` |
+| `state` | of the run (and of each check and case, 2026-12-21; same version, a reader of before does not see it): `state` — `passes`, `not all checked`, `NOT ON THE SAFE SIDE` or `fails`, the worst of its parts (`ohl_structure_link::state`) —, `no_limit` (a usage without limit), `why` (a line for each reason, empty for a pass) |
 | `files` | `report`: `report`, `members_csv` (paths); else null |
 
 ### Safety volumes (`ohl_clearance::safety_volume`, `ohl_io::safety_volume`)

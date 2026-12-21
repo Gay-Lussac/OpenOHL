@@ -79,12 +79,18 @@ fn ohl_asks_the_structure_side_for_a_structures_results() {
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
-    assert!(
-        out.status.success(),
+    // It ran, but no pass: the example's members are not all on the safe
+    // side (no bolts given, …), end code 2 (2026-12-21; before, 0).
+    assert_eq!(
+        out.status.code(),
+        Some(2),
         "{text}\n{}",
         String::from_utf8_lossy(&out.stderr)
     );
     let reply: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(reply["state"]["state"], "NOT ON THE SAFE SIDE");
+    assert_eq!(reply["checks"][0]["state"], reply["state"]);
+    assert!(!reply["state"]["why"].as_array().unwrap().is_empty());
     assert_eq!(reply["format"], "ohl-structure-reply");
     assert_eq!(reply["version"], 1);
     assert_eq!(reply["ok"], true);
@@ -125,7 +131,8 @@ fn ohl_asks_the_structure_side_for_a_structures_results() {
         .output()
         .unwrap();
     let words = String::from_utf8_lossy(&out.stdout);
-    assert!(out.status.success(), "{words}");
+    assert_eq!(out.status.code(), Some(2), "{words}");
+    assert!(words.contains("The run: NOT ON THE SAFE SIDE"), "{words}");
     assert!(words.starts_with("type-02 — as written"), "{words}");
     assert!(words.contains("members: "), "{words}");
 
@@ -140,11 +147,15 @@ fn ohl_asks_the_structure_side_for_a_structures_results() {
         .output()
         .unwrap();
     let words = String::from_utf8_lossy(&out.stdout);
-    assert!(out.status.success(), "{words}");
+    assert_eq!(out.status.code(), Some(2), "{words}");
     let csv = dir.join("type-02-report.members.csv");
     assert!(words.contains(&format!("→ {}, {}", html.display(), csv.display())));
     let page = std::fs::read_to_string(&html).unwrap();
     assert!(page.contains("type-02"), "{page}");
+    assert!(
+        page.contains("in these cases: <span class=\"notsafe\">NOT ON THE SAFE SIDE"),
+        "{page}"
+    );
     assert!(
         std::fs::read_to_string(&csv)
             .unwrap()
@@ -197,4 +208,46 @@ fn ohl_asks_the_structure_side_for_a_structures_results() {
     );
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(alone.parent().unwrap());
+}
+
+/// A pole that buckles has a usage without limit (2026-12-21; before, the
+/// reply said none, `ohl` printed "—" and ended with 0, as for a pole
+/// without a check): it fails in words, in the reply and in the end code.
+#[test]
+fn a_pole_that_buckles_fails() {
+    let (ohl, _) = programs();
+    let dir = scratch("buckled");
+    let file = dir.join("p.ohls");
+    std::fs::write(
+        &file,
+        "format = \"ohl-structure\"\nversion = 3\nid = \"p\"\nname = \"p\"\n\
+         kind = \"other\"\n[[point]]\nlabel = \"A1\"\npoint = [\"0 m\", \"0 m\", \"24 m\"]\n\
+         [pole]\nmaterial = \"steel\"\nwall = \"8 mm\"\nshape = \"polygon\"\nsides = 12\nyield = \"355 MPa\"\n\
+         bend_radius = \"30 mm\"\nelasticity = \"210 GPa\"\ndensity = \"7850 kg/m3\"\n\
+         [[pole.outline]]\nz = \"0 m\"\ndiameter = \"600 mm\"\n\
+         [[pole.outline]]\nz = \"24 m\"\ndiameter = \"300 mm\"\n\
+         [[load_case]]\nname = \"heavy\"\n[[load_case.load]]\nvalue = \"10000 kN\"\n\
+         direction = \"down\"\npoints = [\"A1\"]\n\
+         [[load_case.load]]\nvalue = \"1 kN\"\ndirection = \"x\"\npoints = [\"A1\"]\n",
+    )
+    .unwrap();
+    let run = |json: bool| {
+        let mut c = Command::new(&ohl);
+        c.args(["structure", "analyse"]).arg(&file);
+        if json {
+            c.arg("--json");
+        }
+        let out = c.env_remove("OHL_STRUCTURE_REPORT").output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert_eq!(out.status.code(), Some(2), "{text}");
+        text
+    };
+    let reply: serde_json::Value = serde_json::from_str(&run(true)).unwrap();
+    assert_eq!(reply["state"]["state"], "fails", "{reply}");
+    assert_eq!(reply["checks"][0]["state"]["no_limit"], true, "{reply}");
+    assert_eq!(reply["cases"][0]["pole"]["no_limit"], true, "{reply}");
+    let words = run(false);
+    assert!(words.contains("no limit (over)"), "{words}");
+    assert!(words.contains("The run: fails"), "{words}");
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -91,6 +91,9 @@ pub struct CheckReply {
     /// Share of the capacity used (1 = 100 %; none: no member has a
     /// capacity, or the check did not run).
     pub usage: Option<f64>,
+    /// The usage has no limit (the pole buckles): `usage` is then none.
+    #[serde(default)]
+    pub no_limit: bool,
     /// What governs, in words.
     pub governs: String,
     /// Why it did not run (none: it ran).
@@ -114,6 +117,33 @@ pub struct SummaryReply {
     /// Cases where it did not run: (case, why).
     #[serde(default)]
     pub failed: Vec<(String, String)>,
+    /// What it comes to over all its parts ([`ohl_structure_link::state`]).
+    #[serde(default)]
+    pub state: StateReply,
+}
+
+/// What a result comes to (2026-12-21; before, only a usage was given, and
+/// a usage without limit — a pole that buckles — read as none).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct StateReply {
+    /// `passes`, `not all checked`, `NOT ON THE SAFE SIDE` or `fails`: the
+    /// worst of its parts. Only the first is a pass.
+    pub state: String,
+    /// The usage has no limit (it buckles, a case did not solve): the
+    /// `usage` beside it is then none, JSON having no infinity.
+    pub no_limit: bool,
+    /// Why it does not pass, a line for each reason with its parts.
+    pub why: Vec<String>,
+}
+
+impl StateReply {
+    fn of(s: &ohl_structure_link::State) -> Self {
+        Self {
+            state: s.standing().as_str().into(),
+            no_limit: s.usage.is_some_and(|u| !u.is_finite()),
+            why: s.lines(),
+        }
+    }
 }
 
 /// One case of the run.
@@ -127,6 +157,9 @@ pub struct CaseReply {
     pub members: Option<CheckReply>,
     /// The pole check (none: no pole).
     pub pole: Option<CheckReply>,
+    /// What it comes to over all its parts.
+    #[serde(default)]
+    pub state: StateReply,
 }
 
 /// The files a report wrote.
@@ -166,6 +199,9 @@ pub struct Reply {
     /// Per case.
     #[serde(default)]
     pub cases: Vec<CaseReply>,
+    /// What the whole run comes to.
+    #[serde(default)]
+    pub state: StateReply,
     /// The files written (`report`).
     pub files: Option<FilesReply>,
 }
@@ -185,6 +221,7 @@ impl Reply {
             notes: Vec::new(),
             checks: Vec::new(),
             cases: Vec::new(),
+            state: StateReply::default(),
             files: None,
         }
     }
@@ -203,13 +240,15 @@ impl Reply {
                 .into_iter()
                 .map(|s| SummaryReply {
                     check: s.check.into(),
-                    usage: s.usage,
+                    usage: s.usage.filter(|u| u.is_finite()),
+                    state: StateReply::of(&s.state),
                     case: s.case,
                     governs: s.governs,
                     failed: s.failed,
                 })
                 .collect(),
             cases: run.cases.iter().map(case_reply).collect(),
+            state: StateReply::of(&ohl_structure_link::run_state(run)),
             ..Self::failed(software, String::new())
         }
     }
@@ -224,9 +263,17 @@ fn case_reply(c: &StructureCase) -> CaseReply {
     CaseReply {
         name: c.name.clone(),
         usage: c.usage().filter(|u| u.is_finite()),
+        state: StateReply::of(&ohl_structure_link::case_state(c)),
         members: c.fe.as_ref().map(|r| match r {
             Ok(r) => CheckReply {
-                usage: r.governing().and_then(|g| g.usage),
+                usage: r
+                    .governing()
+                    .and_then(|g| g.usage)
+                    .filter(|u| u.is_finite()),
+                no_limit: r
+                    .governing()
+                    .and_then(|g| g.usage)
+                    .is_some_and(|u| !u.is_finite()),
                 governs: r.governing().map_or(String::new(), |g| {
                     format!("member {} ({})", g.id, g.governs)
                 }),
@@ -235,6 +282,7 @@ fn case_reply(c: &StructureCase) -> CaseReply {
             },
             Err(e) => CheckReply {
                 usage: None,
+                no_limit: false,
                 governs: String::new(),
                 error: Some(e.clone()),
                 notes: Vec::new(),
@@ -243,12 +291,14 @@ fn case_reply(c: &StructureCase) -> CaseReply {
         pole: c.pole.as_ref().map(|r| match r {
             Ok(p) => CheckReply {
                 usage: Some(p.usage).filter(|u| u.is_finite()),
+                no_limit: !p.usage.is_finite(),
                 governs: p.governs.clone(),
                 error: None,
                 notes: p.notes.clone(),
             },
             Err(e) => CheckReply {
                 usage: None,
+                no_limit: false,
                 governs: String::new(),
                 error: Some(e.clone()),
                 notes: Vec::new(),

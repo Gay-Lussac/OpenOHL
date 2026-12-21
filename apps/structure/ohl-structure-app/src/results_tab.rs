@@ -300,6 +300,12 @@ impl ResultsTab {
             .ok()
     }
 
+    /// The result shown is older than the file or the load table (`key`:
+    /// the table's as it is now).
+    pub(crate) fn outdated(&self, key: u64) -> bool {
+        self.results.is_some() && self.ran_on != key
+    }
+
     /// The deformed shape coloured by usage, and the reactions, of the
     /// case shown. Its key changes with what it shows.
     pub fn overlay(&self, drawn: Option<u64>) -> Option<(u64, Option<Scene>)> {
@@ -860,6 +866,14 @@ impl StructureApp {
             self.report_dialog();
         }
         let stale = self.results.results.is_some() && self.results.ran_on != key;
+        // A result older than the file is never green (2026-12-21).
+        let now = |s: &ohl_structure_link::State| {
+            if stale {
+                s.clone().outdated()
+            } else {
+                s.clone()
+            }
+        };
         if stale {
             ui.colored_label(
                 ui.visuals().warn_fg_color,
@@ -903,22 +917,23 @@ impl StructureApp {
                 }
                 ui.end_row();
                 for s in &self.results.checks {
+                    let state = now(&s.state);
                     ui.label(match s.check {
                         "members" => "members (FE)",
                         "plates" => "joints (plates, bolts)",
                         _ => "pole",
                     });
-                    ui.colored_label(rgb(state_colour(&s.state)), pct(s.usage))
-                        .on_hover_text(state_hover(&s.state));
+                    ui.colored_label(rgb(state_colour(&state)), pct(s.usage))
+                        .on_hover_text(state_hover(&state));
                     ui.label(&s.case);
                     ui.label(&s.governs);
                     ui.end_row();
                     // Why it is not green: what its parts are marked with,
                     // equal ones once with their count (2026-12-21).
-                    if !s.state.passes() {
+                    if !state.passes() {
                         ui.label("");
-                        ui.colored_label(rgb(state_colour(&s.state)), s.state.words())
-                            .on_hover_text(state_hover(&s.state));
+                        ui.colored_label(rgb(state_colour(&state)), state.words())
+                            .on_hover_text(state_hover(&state));
                         ui.label("");
                         ui.label(
                             egui::RichText::new(
@@ -1022,7 +1037,7 @@ impl StructureApp {
                         if incomplete.is_some() {
                             ui.weak(format!("({text} of the loads there are)"));
                         } else {
-                            let Some(state) = self.results.case_states.get(k) else {
+                            let Some(state) = self.results.case_states.get(k).map(&now) else {
                                 return;
                             };
                             let text = if state.passes() {
@@ -1030,8 +1045,8 @@ impl StructureApp {
                             } else {
                                 format!("{text} — {}", state.words())
                             };
-                            ui.colored_label(rgb(state_colour(state)), text)
-                                .on_hover_text(state_hover(state));
+                            ui.colored_label(rgb(state_colour(&state)), text)
+                                .on_hover_text(state_hover(&state));
                         }
                     });
                 }

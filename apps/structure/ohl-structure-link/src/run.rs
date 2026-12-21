@@ -668,7 +668,10 @@ fn piece_loads(
              {:.2} kN{}",
             size / 1000.0,
             if no_area > 0 {
-                format!(" ({no_area} without an area: not in the cross-section library, left out)")
+                format!(
+                    "; NOT ALL CHECKED: {no_area} of its members without an area (not in the \
+                     cross-section library) left out, the load too low by them"
+                )
             } else {
                 String::new()
             }
@@ -716,8 +719,8 @@ fn piece_part_loads(
         for (k, w) in own.wind.iter().enumerate() {
             let Some(p) = w.pressure else {
                 notes.push(format!(
-                    "extension {extension}: wind {} takes the pressure of {} — the line gives \
-                     none: not on its members",
+                    "NOT ALL CHECKED: extension {extension}: wind {} takes the pressure of {} — \
+                     the line gives none: not on its members, the load too low by it",
                     k + 1,
                     w.pressure_of.as_deref().unwrap_or("—")
                 ));
@@ -799,7 +802,10 @@ fn piece_part_loads(
                 ohl_structure_loads::ice_text(ice),
                 total / 1000.0,
                 if without > 0 {
-                    format!(" ({without} without an outline: not in the cross-section library, left out)")
+                    format!(
+                        "; NOT ALL CHECKED: {without} of its members without an outline (not in \
+                         the cross-section library) left out, the load too low by them"
+                    )
                 } else {
                     String::new()
                 }
@@ -886,7 +892,8 @@ fn pole_case(
                     moment: r.moment,
                 }),
                 None => notes.push(format!(
-                    "point {}: not a point of the structure (its load left out)",
+                    "NOT ALL CHECKED: point {}: not a point of the structure: its load is left \
+                     out, so the pole can carry more than computed",
                     r.label
                 )),
             },
@@ -897,12 +904,28 @@ fn pole_case(
     }
     if elsewhere > 0 {
         notes.push(format!(
-            "{elsewhere} row(s) on joints or members: not on the pole{}",
+            "{}{elsewhere} row(s) on joints or members: not on the pole{}",
+            if has_model(t) {
+                ""
+            } else {
+                "NOT ALL CHECKED: "
+            },
             if has_model(t) {
                 " (in the finite-element model)"
             } else {
-                ", left out"
+                ", left out: it can carry more than computed; put them at points"
             }
+        ));
+    }
+    let missing = input
+        .table
+        .case(&case.name)
+        .filter(|r| r.at == At::Point && r.missing.is_some())
+        .count();
+    if missing > 0 {
+        notes.push(format!(
+            "NOT ALL CHECKED: {missing} row(s) at points without a value left out: the pole can \
+             carry more than computed; give them (the load table says what each lacks)"
         ));
     }
     let mut wind = [0.0; 2];
@@ -939,7 +962,8 @@ fn pole_case(
                     ));
                 }
                 None => notes.push(format!(
-                    "wind {}: the pressure of {} — the line gives none: not on the pole",
+                    "NOT ALL CHECKED: wind {}: the pressure of {} — the line gives none: not on \
+                     the pole, so it can carry more than computed",
                     k + 1,
                     w.pressure_of.as_deref().unwrap_or("—")
                 )),
@@ -1230,7 +1254,9 @@ pub fn analyse_structure_with(
                     Some(p)
                 }
                 Err(e) => {
-                    run.notes.push(format!("plates: not checked ({e})"));
+                    run.notes.push(format!(
+                        "NOT ALL CHECKED: the joints' plates, welds and bolts: {e}"
+                    ));
                     None
                 }
             }

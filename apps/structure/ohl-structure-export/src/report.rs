@@ -230,7 +230,7 @@ pub fn report_html(input: &ReportInput) -> String {
     h.push_str(
         "<h2>Load cases</h2>\n<table><tr><th>Case</th><th>Description</th><th>Strength</th>\
          <th>Self-weight</th><th>Rows</th><th>Without a value</th><th>Σ loads x; y; z kN</th>\
-         <th>Status</th></tr>\n",
+         <th>Status</th><th>Comes to</th></tr>\n",
     );
     for c in &run.cases {
         let recipe = input.recipes.iter().find(|r| r.name == c.name);
@@ -249,6 +249,9 @@ pub fn report_html(input: &ReportInput) -> String {
             ),
             _ => "—".into(),
         };
+        // What the case comes to over all its parts (2026-12-21: before, a
+        // case with loads left out read "solved" alone).
+        let state = ohl_structure_link::case_state(c);
         let mut status = Vec::new();
         if let Some((_, why)) = input.incomplete.iter().find(|(n, _)| *n == c.name) {
             status.push(format!("not checked — {why}"));
@@ -265,7 +268,7 @@ pub fn report_html(input: &ReportInput) -> String {
             h,
             "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td>\
              <td class=\"n\">{rows}</td><td class=\"n\">{missing}</td><td class=\"n\">{sum}</td>\
-             <td>{}</td></tr>",
+             <td>{}</td><td class=\"{}\">{}</td></tr>",
             esc(&c.name),
             esc(recipe.map_or("", |r| r.description.as_str())),
             recipe.map_or(1.0, |r| r.strength),
@@ -274,12 +277,21 @@ pub fn report_html(input: &ReportInput) -> String {
                 "solved".to_owned()
             } else {
                 status.join("; ")
-            })
+            }),
+            state_class(&state),
+            state.words()
         );
     }
     h.push_str("</table>\n");
 
-    // Governing per check.
+    // Governing per check, after what the whole run comes to.
+    let whole = ohl_structure_link::run_state(run);
+    let _ = writeln!(
+        h,
+        "<p>The structure in these cases: <span class=\"{}\">{}</span></p>",
+        state_class(&whole),
+        whole.words()
+    );
     h.push_str(
         "<h2>Usage per check</h2>\n<table><tr><th>Check</th><th>Largest usage</th>\
          <th>Governing case</th><th>What governs</th></tr>\n",
@@ -620,6 +632,17 @@ fn joints_table(h: &mut String, solved: &[(&str, &CaseResult)]) {
          <th>Usage</th><th>Governing case</th><th>Part</th><th>What governs</th>\
          <th>Parts not checked</th></tr>\n",
     );
+    // Each joint's colour counts all its parts over the cases (2026-12-21).
+    let mut states: std::collections::BTreeMap<String, ohl_structure_link::State> =
+        Default::default();
+    for (_, r) in solved {
+        for (j, s) in ohl_structure_link::joint_states(&r.plates) {
+            let worst = states.entry(j).or_default();
+            if s.standing() > worst.standing() {
+                *worst = s;
+            }
+        }
+    }
     let mut joints: Vec<&str> = best
         .keys()
         .chain(bare.keys())
@@ -658,7 +681,10 @@ fn joints_table(h: &mut String, solved: &[(&str, &CaseResult)]) {
             "<tr><td>{}</td><td class=\"n {}\">{}</td><td>{}</td><td>{}</td><td>{}</td>\
              <td class=\"n\">{}</td></tr>",
             esc(j),
-            class(u, governs),
+            match states.get(j) {
+                Some(s) if !s.passes() => state_class(s),
+                _ => class(u, governs),
+            },
             pct(u),
             esc(case),
             esc(&part),

@@ -305,7 +305,12 @@ fn results_of_a_typed_case() {
     assert!(r.imbalance() < 1e-6 * r.load_sum[2].abs(), "{r:?}");
     let g = r.governing().unwrap();
     assert!(g.usage.unwrap() > 0.0);
-    h.get_by_label_contains(&format!("member {} — ", g.id));
+    // In the list of cases and beside "governing".
+    assert!(
+        h.query_all_by_label_contains(&format!("member {} — ", g.id))
+            .count()
+            > 0
+    );
     h.get_by_label("equilibrium");
     // Drawn: the deformed shape over the structure.
     assert!(h.state().results.overlay(None).is_some());

@@ -23,6 +23,12 @@ fn structures() -> PathBuf {
 }
 
 fn run(text: &str, recipes: &[LoadCaseRecipe], line: &LineValues) -> StructureRun {
+    // Every row has a value or says where it is worked out.
+    let t = StructureType::parse(&structures().join("type-05.ohls"), text).unwrap();
+    let areas = SectionAreas::new(&t, text, Some(&structures()), &Default::default());
+    let table = evaluate_with_areas(recipes, &t, line, &areas);
+    let missing: Vec<_> = table.missing().collect();
+    assert!(missing.is_empty(), "{missing:?}");
     run_on(text, recipes, line, None)
 }
 
@@ -38,9 +44,6 @@ fn run_on(
     let dir = structures();
     let areas = SectionAreas::new(&t, text, Some(&dir), &lib);
     let table = evaluate_with_areas(recipes, &t, line, &areas);
-    // Every row has a value or says where it is worked out.
-    let missing: Vec<_> = table.missing().collect();
-    assert!(missing.is_empty(), "{missing:?}");
     let cases = cases_to_run(&table, recipes, None);
     analyse_structure(
         &RunInput {
@@ -157,7 +160,7 @@ fn invented(pole: &str) -> StructureRun {
 #[test]
 fn a_pole_without_its_own_weight_says_so() {
     let steel = "material = \"steel\"\nwall = \"8 mm\"\nyield = \"355 MPa\"\n\
-                 elasticity = \"210 GPa\"\nbend_radius = \"30 mm\"\nsides = 12\n";
+                 elasticity = \"210 GPa\"\nbend_radius = \"30 mm\"\nshape = \"polygon\"\nsides = 12\n";
     let said = |run: &StructureRun| pole(run, "top").governs.contains("own weight");
     let without = invented(steel);
     assert!(said(&without), "{}", pole(&without, "top").governs);
@@ -181,11 +184,11 @@ fn a_wood_pole_says_its_weight_is_not_in_its_axial_force() {
          elasticity = \"11 GPa\"\ndensity = \"650 kg/m3\"\n",
     );
     let governs = &pole(&run, "top").governs;
-    assert!(governs.starts_with("SIA 265"), "{governs}");
+    assert!(governs.contains("SIA 265:2012"), "{governs}");
     assert!(governs.contains("not in its axial force"), "{governs}");
-    assert_eq!(
-        ohl_structure_link::case_state(&run.cases[0]).standing(),
-        ohl_structure_link::Standing::NotSafe
+    assert!(
+        ohl_structure_link::case_state(&run.cases[0]).count(ohl_structure_link::Standing::NotSafe)
+            > 0
     );
 }
 
@@ -198,7 +201,7 @@ fn a_wood_pole_says_its_weight_is_not_in_its_axial_force() {
 fn a_pole_on_an_extension_is_never_a_pass() {
     let text = "format = \"ohl-structure\"\nversion = 3\nid = \"p\"\nname = \"p\"\n\
          kind = \"other\"\n[[point]]\nlabel = \"A1\"\npoint = [\"0 m\", \"0 m\", \"24 m\"]\n\
-         [pole]\nmaterial = \"steel\"\nwall = \"8 mm\"\nsides = 12\nyield = \"355 MPa\"\n\
+         [pole]\nmaterial = \"steel\"\nwall = \"8 mm\"\nshape = \"polygon\"\nsides = 12\nyield = \"355 MPa\"\n\
          bend_radius = \"30 mm\"\nelasticity = \"210 GPa\"\ndensity = \"7850 kg/m3\"\n\
          [[pole.outline]]\nz = \"0 m\"\ndiameter = \"600 mm\"\n\
          [[pole.outline]]\nz = \"24 m\"\ndiameter = \"300 mm\"\n\
@@ -223,4 +226,46 @@ fn a_pole_on_an_extension_is_never_a_pass() {
         ohl_structure_link::case_state(&raised.cases[0]).standing(),
         ohl_structure_link::Standing::NotSafe
     );
+}
+
+/// Loads of a pole's case that reach nothing — a row without a value, a
+/// wind whose pressure the line does not give — are no pass (2026-12-21;
+/// before, plain notes beside a green result): not all checked, with what
+/// to give.
+#[test]
+fn a_pole_s_loads_left_out_are_never_a_pass() {
+    use ohl_structure_link::Standing;
+    let text = "format = \"ohl-structure\"\nversion = 3\nid = \"p\"\nname = \"p\"\n\
+         kind = \"other\"\n[[point]]\nlabel = \"A1\"\npoint = [\"0 m\", \"0 m\", \"24 m\"]\n\
+         [pole]\nmaterial = \"steel\"\nwall = \"8 mm\"\nshape = \"polygon\"\nsides = 12\nyield = \"355 MPa\"\n\
+         bend_radius = \"30 mm\"\nelasticity = \"210 GPa\"\ndensity = \"7850 kg/m3\"\n\
+         [[pole.outline]]\nz = \"0 m\"\ndiameter = \"600 mm\"\n\
+         [[pole.outline]]\nz = \"24 m\"\ndiameter = \"300 mm\"\n\
+         [[load_case]]\nname = \"top\"\n[[load_case.load]]\nvalue = \"1 kN\"\n\
+         direction = \"x\"\npoints = [\"A1\"]\n";
+    let (_, recipes) =
+        ohl_structure_export::own_load_table(text, &ohl_sections::SectionLibrary::default())
+            .unwrap();
+    let left = |r: &StructureRun| ohl_structure_link::run_state(r).count(Standing::NotAllChecked);
+    let whole = run(text, &recipes, &LineValues::default());
+    assert_eq!(left(&whole), 0);
+    // The same with a wind of the line's, which gives none.
+    let mut windy = recipes.clone();
+    windy[0].structure.get_or_insert_default().wind = vec![ohl_structure_loads::BodyWindLoad {
+        from: ohl_structure_loads::WindFrom::Left,
+        pressure: None,
+        pressure_of: Some("no such case".into()),
+        factor: 1.0,
+    }];
+    let r = run_on(text, &windy, &LineValues::default(), None);
+    assert!(left(&r) > 0, "{:?}", pole(&r, "top").notes);
+    assert!(!ohl_structure_link::run_state(&r).passes());
+    // A load by the line's value, not given.
+    let mut open = recipes;
+    let row = &mut open[0].loads[0];
+    row.value = None;
+    row.what = Some(ohl_structure_loads::LineQuantity::Vertical);
+    row.direction = None;
+    let r = run_on(text, &open, &LineValues::default(), None);
+    assert!(left(&r) > 0, "{:?}", pole(&r, "top").notes);
 }

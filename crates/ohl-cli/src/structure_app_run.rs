@@ -101,6 +101,8 @@ struct Request<'a> {
 struct CheckReply {
     usage: Option<f64>,
     governs: String,
+    #[serde(default)]
+    no_limit: bool,
     error: Option<String>,
     #[serde(default)]
     notes: Vec<String>,
@@ -115,6 +117,47 @@ struct SummaryReply {
     governs: String,
     #[serde(default)]
     failed: Vec<(String, String)>,
+    #[serde(default)]
+    state: StateReply,
+}
+
+/// What a result comes to over all its parts (empty: a tool of before
+/// 2026-12-21, which does not say).
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct StateReply {
+    state: String,
+    no_limit: bool,
+    why: Vec<String>,
+}
+
+/// The end code of a run that went through but does not pass: a part fails,
+/// is not on the safe side or is not checked.
+const NOT_PASSING: u8 = 2;
+
+impl StateReply {
+    /// Every part checked, none over, none marked.
+    fn passes(&self) -> bool {
+        self.state == "passes"
+    }
+
+    /// The end code: 0 only for a pass.
+    fn code(&self) -> ExitCode {
+        if self.passes() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::from(NOT_PASSING)
+        }
+    }
+
+    /// A usage in words: without limit, never as none.
+    fn usage(&self, u: Option<f64>) -> String {
+        if self.no_limit {
+            "no limit (over)".into()
+        } else {
+            pct(u)
+        }
+    }
 }
 
 /// One case.
@@ -123,6 +166,8 @@ struct CaseReply {
     name: String,
     members: Option<CheckReply>,
     pole: Option<CheckReply>,
+    #[serde(default)]
+    state: StateReply,
 }
 
 /// The files of a report.
@@ -151,6 +196,8 @@ struct Reply {
     #[serde(default)]
     cases: Vec<CaseReply>,
     files: Option<FilesReply>,
+    #[serde(default)]
+    state: StateReply,
 }
 
 /// The folders the tool is looked for in: next to `exe_dir` (the running
@@ -313,10 +360,9 @@ fn run(args: &StructureRunArgs, action: &str, report: Option<(&Path, bool)>) -> 
     };
     if args.json {
         print!("{out}");
-        return if success {
-            ExitCode::SUCCESS
-        } else {
-            ExitCode::FAILURE
+        return match serde_json::from_str::<Reply>(&out) {
+            Ok(r) if success && r.ok => r.state.code(),
+            _ => ExitCode::FAILURE,
         };
     }
     let reply: Reply = match serde_json::from_str(&out) {
@@ -348,7 +394,7 @@ fn run(args: &StructureRunArgs, action: &str, report: Option<(&Path, bool)>) -> 
         return ExitCode::FAILURE;
     }
     print_reply(&reply);
-    ExitCode::SUCCESS
+    reply.state.code()
 }
 
 fn print_reply(r: &Reply) {
@@ -368,7 +414,7 @@ fn print_reply(r: &Reply) {
         println!(
             "{}: {} in case {}{}{}",
             s.check,
-            pct(s.usage),
+            s.state.usage(s.usage),
             if s.case.is_empty() { "—" } else { &s.case },
             if s.governs.is_empty() {
                 String::new()
@@ -383,6 +429,9 @@ fn print_reply(r: &Reply) {
         );
     }
     for c in &r.cases {
+        if !c.state.state.is_empty() {
+            println!("  {}: {}", c.name, c.state.state);
+        }
         for (what, check) in [("members", &c.members), ("pole", &c.pole)] {
             let Some(k) = check else {
                 continue;
@@ -392,7 +441,11 @@ fn print_reply(r: &Reply) {
                 None => println!(
                     "  {}: {what} {}{}",
                     c.name,
-                    pct(k.usage),
+                    if k.no_limit {
+                        "no limit (over)".into()
+                    } else {
+                        pct(k.usage)
+                    },
                     if k.governs.is_empty() {
                         String::new()
                     } else {
@@ -403,6 +456,13 @@ fn print_reply(r: &Reply) {
             for n in &k.notes {
                 println!("      {n}");
             }
+        }
+    }
+    // What the whole run comes to, with why it is no pass.
+    if !r.state.state.is_empty() {
+        println!("The run: {}", r.state.state);
+        for w in &r.state.why {
+            println!("  {w}");
         }
     }
     if let Some(f) = &r.files {

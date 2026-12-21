@@ -21,12 +21,17 @@
 //!    note of the case or the run is (`NOT ON THE SAFE SIDE`: a load left
 //!    out, …) — the usage shown can be too low;
 //! 3. **not all checked**: nothing over and nothing marked, but a part has
-//!    no usage (no capacity known, its check switched off or not run);
+//!    no usage (no capacity known, its check switched off or not run), a
+//!    load has no value or reaches nothing (a note `NOT ALL CHECKED: …`,
+//!    [`NOT_ALL_CHECKED_NOTE`]), or the result is older than the file
+//!    ([`State::outdated`]);
 //! 4. **passes**: every part checked, none over, none marked.
 //!
 //! Only the last is ever green. Equal findings are one line with their
 //! count and the first few parts named ([`Finding`]), so a mark on every
-//! member of a tower reads as one line.
+//! member of a tower reads as one line. A **modelling member** (`check =
+//! false` in the file: no steel of its own, only there for the model) is no
+//! part of the count.
 
 use std::collections::BTreeMap;
 
@@ -39,6 +44,13 @@ use crate::{CaseResult, UsageClass, classify};
 /// What a note of a case or a run says when what it left out can make a
 /// usage too low.
 pub const NOT_SAFE_NOTE: &str = "NOT ON THE SAFE SIDE";
+
+/// What a note says first when a load or a check was left out for want of
+/// something the file does not give.
+pub const NOT_ALL_CHECKED_NOTE: &str = "NOT ALL CHECKED";
+
+/// Why a result older than the file is never a pass ([`State::outdated`]).
+pub const OUTDATED: &str = "the file or the load table changed since this run: run again";
 
 /// How many parts of a [`Finding`] are named (the others counted).
 pub const NAMED: usize = 3;
@@ -160,6 +172,19 @@ impl State {
         self.findings.iter().filter(move |f| f.standing == s)
     }
 
+    /// The same state of a result older than the file it is shown with: at
+    /// best not all checked, whatever it was.
+    #[must_use]
+    pub fn outdated(mut self) -> Self {
+        self.findings.push(Finding {
+            standing: Standing::NotAllChecked,
+            why: OUTDATED.to_owned(),
+            count: 1,
+            parts: vec!["the whole result".to_owned()],
+        });
+        self
+    }
+
     /// In a few words, without the usage: "passes"; "NOT ON THE SAFE SIDE
     /// (12), not all checked (3)".
     pub fn words(&self) -> String {
@@ -265,6 +290,7 @@ impl Gather {
             }
             // A plugin that did not run marks it itself (below).
             None if governs.contains(NOT_SAFE_NOTE) => {}
+            None if governs == ohl_structures_fe::check::NOT_CHECKED => {}
             None => self.add(
                 Standing::NotAllChecked,
                 name(),
@@ -306,6 +332,8 @@ impl Gather {
             // are counted themselves.)
             if n.contains(NOT_SAFE_NOTE) && !n.starts_with("member capacities:") {
                 self.add(Standing::NotSafe, of.to_owned(), n);
+            } else if n.contains(NOT_ALL_CHECKED_NOTE) {
+                self.add(Standing::NotAllChecked, of.to_owned(), n);
             }
         }
     }
@@ -476,6 +504,34 @@ mod tests {
             part_state(None, "not checked", "member a").standing(),
             Standing::NotAllChecked
         );
+    }
+
+    #[test]
+    fn notes_and_an_old_result_are_never_a_pass() {
+        let state = |note: &str| {
+            let mut g = Gather::default();
+            g.part(Some(0.5), "compression", || "member a".into());
+            g.notes(&[note.to_owned()], "case x");
+            g.done()
+        };
+        assert!(state("2 members in the check").passes());
+        assert_eq!(
+            state("NOT ALL CHECKED: 3 row(s) without a value left out").standing(),
+            Standing::NotAllChecked
+        );
+        assert_eq!(
+            state("NOT ON THE SAFE SIDE: the line's foot movements not taken").standing(),
+            Standing::NotSafe
+        );
+        // Older than the file: at best not all checked.
+        let old = part_state(Some(0.5), "compression", "member a").outdated();
+        assert_eq!(old.standing(), Standing::NotAllChecked);
+        assert_eq!(old.usage, Some(0.5));
+        let old = part_state(Some(1.5), "compression", "member a").outdated();
+        assert_eq!(old.standing(), Standing::Fails);
+        // A modelling member is no part to check.
+        let m = part_state(None, ohl_structures_fe::check::NOT_CHECKED, "member m");
+        assert!(m.passes());
     }
 
     #[test]

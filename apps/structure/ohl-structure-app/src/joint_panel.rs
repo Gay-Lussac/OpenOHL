@@ -532,9 +532,14 @@ impl StructureApp {
             .iter()
             .flat_map(|(_, r)| here.iter().filter_map(|&k| r.plates.get(k).cloned()))
             .collect();
-        let state = ohl_structure_link::joint_states(&all)
+        let mut state = ohl_structure_link::joint_states(&all)
             .remove(joint)
             .unwrap_or_default();
+        // Older than the file (its joint may have no connection any more):
+        // never green (2026-12-21).
+        if self.results.outdated(self.loads.key()) {
+            state = state.outdated();
+        }
         // The joint's usage (2026-11-19, stage 4.5): the largest of its
         // plates', welds', bolt groups' and bearing checks over the cases.
         let mut joint_best: Option<(f64, &str, String)> = None;
