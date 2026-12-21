@@ -190,7 +190,7 @@ pub struct PoleCase {
     /// an extension its height `dz` (0: none). The shaft below the
     /// structure's feet is not in the file (a pole's outline starts at
     /// them), so it is not checked: said, not on the safe side
-    /// ([`PoleCase::raised_mark`]).
+    /// (`PoleCase::raised_mark`).
     pub raised: f64,
 }
 
@@ -263,7 +263,7 @@ impl PoleCase {
     }
 
     /// Puts `ice` on the shaft of `pole`: its weight times `factor` on the
-    /// axis ([`pole_ice`]) and the shaft wider for the wind. Gives its
+    /// axis (`pole_ice`) and the shaft wider for the wind. Gives its
     /// weight, unfactored, N.
     pub fn put_ice(&mut self, pole: &Pole, ice: ShaftIce, factor: f64) -> f64 {
         let (loads, weight) = pole_ice(pole, ice);
@@ -276,7 +276,7 @@ impl PoleCase {
     }
 
     /// What the wind on `pole` is times for the ice on it
-    /// ([`iced_wind`]; 1 without).
+    /// (`iced_wind`; 1 without).
     pub fn iced(&self, pole: &Pole) -> f64 {
         iced_wind(pole, self.widening)
     }
