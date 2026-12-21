@@ -319,8 +319,20 @@ fn an_arm_is_stretched_at_its_root() {
         .expect("nothing copied");
     h.input_mut().events.push(egui::Event::Paste(clip));
     h.run_steps(3);
-    h.state_mut().selected = vec![Handle::Joint("body-L4-1".into())];
+    // On the other side: turned by 180° to start with, the tip there.
+    h.state_mut().selected = vec![Handle::Joint("body-L4-2".into())];
+    h.run_steps(2);
     wait(&mut h);
+    assert_eq!(h.state().paste_window.as_ref().unwrap().turn, 2);
+    h.state_mut().selected = vec![Handle::Joint("body-L4-1".into())];
+    h.run_steps(2);
+    wait(&mut h);
+    assert_eq!(h.state().paste_window.as_ref().unwrap().turn, 0);
+    // The arm's point stays at the old tip, and is said.
+    assert!(
+        h.query_by_label_contains("is at the copied arm's tip and does not come along")
+            .is_some()
+    );
     h.get_by_label("from the body's axis: 5.00 m (4.17 m from its face here)");
     let face = "from its face: 3.71 m (4.54 m from the axis here)";
     h.get_by_label(face);

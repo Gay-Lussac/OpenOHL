@@ -41,6 +41,36 @@ pub struct Reaches {
     pub face: [f64; 2],
 }
 
+/// A point of the structure this near a tip is said, m.
+const NEAR_TIP: f64 = 1.5;
+
+/// The axis (0: x, 1: y) and the side (±1) of the face the copied arm `part`,
+/// turned by `map`, points out of. None: it is no arm.
+pub fn points_out(part: &StructureType, open: &[String], map: &Map) -> Option<(usize, f64)> {
+    let turned: Vec<[f64; 3]> = part
+        .nodes
+        .iter()
+        .map(|n| map.apply(n.point.map(|v| v.si())))
+        .collect();
+    let root: Vec<[f64; 3]> = part
+        .nodes
+        .iter()
+        .zip(&turned)
+        .filter(|(n, _)| open.contains(&n.id))
+        .map(|x| *x.1)
+        .collect();
+    if !matches!(root.len(), 2 | 4) || turned.len() <= root.len() {
+        return None;
+    }
+    let n = root.len() as f64;
+    let middle = [0, 1].map(|k| root.iter().map(|p| p[k]).sum::<f64>() / n);
+    let flat = |p: &[f64; 3]| (p[0] - middle[0]).hypot(p[1] - middle[1]);
+    let tip = turned.iter().max_by(|a, b| flat(a).total_cmp(&flat(b)))?;
+    let d = [tip[0] - middle[0], tip[1] - middle[1]];
+    let k = usize::from(d[1].abs() > d[0].abs());
+    Some((k, d[k].signum()))
+}
+
 /// Two joints of a root at one height, along the face.
 type Pair = [[f64; 3]; 2];
 
@@ -108,6 +138,11 @@ pub fn fitted_arm(
     // Shares: along the face, up the root, out to the tip.
     let of = Shares::new(&own, tip)?;
     let shares: Vec<[f64; 3]> = turned.iter().map(|x| of.of(x.1)).collect();
+    let copied_tip = part
+        .nodes
+        .iter()
+        .find(|n| map.apply(n.point.map(|v| v.si())) == tip)
+        .map(|n| n.point.map(|v| v.si()));
     // All of it stands out of the face, the copied tip the farthest.
     if shares.iter().any(|s| !(-0.02..=1.02).contains(&s[2])) {
         return None;
@@ -178,6 +213,24 @@ pub fn fitted_arm(
     new_tip[1 - k] = tip[1 - k] + mean(&b)[1 - k] - mean(&a)[1 - k];
     new_tip[2] = tip[2] + b[0][2] - a[0][2];
     let put = Put::new(&own, &to, new_tip, &of);
+    // The points do not come along: one near either tip is said.
+    let mut notes = Vec::new();
+    for p in &t.points {
+        let at = p.position().map(|v| v.si());
+        let d = ohl_core::geometry::vec3::dist(at, new_tip);
+        if d <= NEAR_TIP {
+            notes.push(format!(
+                "point {} is {d:.2} m from the new tip; move it with the arm?",
+                p.label
+            ));
+        } else if copied_tip.is_some_and(|c| ohl_core::geometry::vec3::dist(at, c) <= NEAR_TIP) {
+            notes.push(format!(
+                "point {} is at the copied arm's tip and does not come along: the new tip has \
+                 none",
+                p.label
+            ));
+        }
+    }
     let at = turned
         .iter()
         .zip(&shares)
@@ -202,6 +255,7 @@ pub fn fitted_arm(
         there: Vec::new(),
         made_by: Vec::new(),
         reaches: Some(reaches),
+        notes,
     }))
 }
 

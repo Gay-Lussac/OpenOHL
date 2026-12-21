@@ -317,6 +317,11 @@ putting it down again: higher up, at the other side, or in another structure.
 
 ![An arm copied from the level at 8 m pasted at 12 m, where the body is narrower: drawn in green before anything is written, with its root on the two legs there; the window says the width at the root and both distances of the tip for each choice](../images/structure-tools/paste-arm.png)
 
+Clicked on a leg on the other side of the body, the arm is turned by 180° to
+start with (the turn is shown chosen). Its attachment points do not come along:
+a point of the structure within 1.5 m of the new tip, or left at the copied tip,
+is named under **To look at**, so that no wire is left hanging without a word.
+
 An arm that cannot be stretched says why: at the top of the body there is no
 level for its upper chords (click the joint one level down); a tip that would
 lie within the body; an arm whose tip is both wide and high, whose chords would
