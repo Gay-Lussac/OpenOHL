@@ -59,7 +59,7 @@ fn icon_item(
 }
 
 /// A menu entry with its icon and its shortcut (none: none).
-fn entry(
+pub(crate) fn entry(
     ui: &mut egui::Ui,
     icon: Option<Icon>,
     label: &str,
@@ -435,6 +435,8 @@ impl StructureApp {
         ) {
             self.redo();
         }
+        ui.separator();
+        self.clip_menu(ui);
         ui.separator();
         if entry(
             ui,

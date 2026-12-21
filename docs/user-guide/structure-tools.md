@@ -54,8 +54,8 @@ selected.
 
 **The default hotbar**, slots 1 to 9: Select, Edit, Move, Add a point,
 One string below the point, Link, Add a joint, Add a member, Delete.
-Two strings to one wire point, Insert a joint and Symmetry wait in the
-inventory.
+Two strings to one wire point, Insert a joint, Symmetry and Paint a member
+wait in the inventory.
 
 | Tool | Group | What a click does |
 |---|---|---|
@@ -63,6 +63,7 @@ inventory.
 | [Edit](#edit) | Select and edit | opens where the object is edited (the Inspector; a tower's joint or member: the Detail view) |
 | [Move](#move) | Select and edit | a drag moves a joint or point |
 | [Delete](#delete) | Select and edit | deletes it with what goes with it, asked first |
+| [Paint a member](#paint-a-member) | Select and edit | gives the first member's section and data to the members clicked after it |
 | [Add a point](#add-a-point) | Geometry | an attachment point on the joint clicked, or at the top |
 | [One string below the point](#one-string-below-the-point) | Geometry | a string below the point clicked |
 | [Two strings to one wire point](#two-strings-to-one-wire-point) | Geometry | two strings from two points to one wire point |
@@ -158,6 +159,70 @@ cannot stay without it.
   asked first; **Delete…** in an object's right-click menu too.
 - With a symmetry set, the mirror images go along.
 - **Undo**: one step.
+
+## Paint a member
+
+**What it is for.** Giving several members what one of them has: its
+cross-section, class, buckling lengths, bolt grade and kind.
+
+**How to use it**
+
+1. Hold **Paint a member** (from the inventory or Edit › Tools).
+2. Click the member to paint from. The strip names it.
+3. Click the members that should be like it, one after another.
+4. **Escape** stops.
+
+**Good to know**
+
+- Where a member lies, how it is turned about its axis and its group stay
+  as they are.
+- One use is **one undo step**, however many members were clicked.
+- Nothing is calculated by it: run **Results** after.
+- For many members at once, select them and use [Copy and
+  paste](#copy-cut-and-paste).
+
+## Copy, cut and paste
+
+**What it is for.** Making something once and using it again, here or in
+another structure: a joint's detail, a member end, a member's section and
+data, a plate's thickness.
+
+**How to use it**
+
+1. Select what to copy (table below).
+2. **⌘C** (Ctrl+C on Windows and Linux), or **Edit › Copy …**, or the
+   right-click menu. The entry says what it takes: *Copy joint J10's
+   detail*.
+3. Select where it goes, in this structure or in another window's.
+4. **⌘V** (Ctrl+V), or **Edit › Paste**.
+
+![The Edit menu with joint J10 selected: Copy joint J10's detail, Cut joint J10's detail and Paste, each with its shortcut](../images/structure-tools/edit-copy.png)
+
+| Selected when you copy | What is copied | Where you paste it |
+|---|---|---|
+| a joint | its detail: the connection of every member end there, its plates, the bolts where two members cross | opens the list of the joints it fits ([Use this detail at other joints](joint-layout.md#use-this-detail-at-other-joints)); with joints selected, only those are ticked |
+| a member and its joint, or a bolt picked in the Detail view | that end: how it is held, the leg bolted, its bolts, gauges and distances | the ends of the members selected at the joint selected; what each bolts onto stays |
+| a member | its cross-section, kind, class, buckling lengths and bolt grade | the members selected; their place, turn and group stay |
+| a plate picked in the Detail view | its thickness and steel | the plate picked; its outline stays |
+
+**Cut** (⌘X; Ctrl+X) is for a joint's detail and a member end: copied, and
+taken out as one undo step. The members and the joint stay, and a splice
+stays too, as a copy does not carry it.
+
+**Good to know**
+
+- Nothing is written before **Use at n joints** when you paste a joint's
+  detail; the other pastes are one undo step each.
+- **A paste is not a check.** Bolts that hold at one joint may be too few at
+  another: run **Results** after. Ends and members are given what was
+  copied without looking whether it fits; [Clashes](structure-joints.md#clashes)
+  and the joint checks say it.
+- A cross-section that is in none of the other structure's libraries is
+  refused by its name: add it there first.
+- The copy is a text; it can be sent or kept. A program older than the one
+  that made it says so and pastes nothing.
+- While you type in a field, or with text selected on the screen, ⌘C and ⌘V
+  are the text's own.
 
 ## Add a point
 

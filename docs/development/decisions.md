@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: copy, cut and paste in OHL-Structure)
+
+Built, in active development (not approved yet).
+
+- **The copy is a text on the system clipboard**, so it goes to another
+  window and another structure, and can be kept. Its tables are those of the
+  structure file and are read by that file's reader.
+- **A joint's detail is always pasted through the list** that says where it
+  fits; ends, member data and plates go straight onto what is selected, as
+  the commands *to all members of the group* do.
+- **Cut takes a detail out, never a member**: members go with *Delete
+  selected…*, which asks.
+- **Paint a member**: one use is one undo step.
+
 ## 2026-12-21 (built: the joints to detail, by kind)
 
 Built, in active development (not approved yet). The Joints panel opens

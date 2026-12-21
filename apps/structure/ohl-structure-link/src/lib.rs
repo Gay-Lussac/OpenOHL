@@ -61,6 +61,9 @@ mod built_up_seat_tests;
 mod clash;
 #[cfg(test)]
 mod clash_tests;
+pub mod clip_joint;
+#[cfg(test)]
+mod clip_joint_tests;
 pub mod crossing_bolt;
 #[cfg(test)]
 mod crossing_bolt_tests;

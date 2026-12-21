@@ -84,6 +84,10 @@ impl StructureApp {
                 self.open_in_detail(h.clone());
             }
         }
+        if matches!(h, Handle::Joint(_) | Handle::Member(_)) {
+            self.selected = vec![h.clone()];
+            self.clip_menu(ui);
+        }
         match h {
             // Selected with the right-click: the point goes on it.
             Handle::Joint(_) => {

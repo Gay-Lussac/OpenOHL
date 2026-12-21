@@ -113,7 +113,7 @@ pub(crate) fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::Pat
 }
 
 /// Runs frames until the window's preview is there (at most ~30 s).
-fn wait_preview(h: &mut Harness<'static, StructureApp>) {
+pub(crate) fn wait_preview(h: &mut Harness<'static, StructureApp>) {
     for _ in 0..600 {
         h.step();
         if h.state()

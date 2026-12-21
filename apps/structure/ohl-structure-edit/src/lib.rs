@@ -15,12 +15,14 @@
 //! and design ([`mod@pole`]) and the extensions' bodies and legs
 //! ([`extension_edits`]); the sections of the section library typed in
 //! the application ([`section_library`]); every field that names a joint, a
-//! member or a plate, for whatever copies them ([`mod@refs`]).
+//! member or a plate, for whatever copies them ([`mod@refs`]); a copy as text, for the
+//! clipboard ([`mod@clip`]).
 //!
 //! Axes are the structure's own: x right of the line, y ahead, z up,
 //! 0;0 at the centre.
 
 pub mod body;
+pub mod clip;
 pub mod connection_edits;
 pub mod edits;
 pub mod extension_edits;

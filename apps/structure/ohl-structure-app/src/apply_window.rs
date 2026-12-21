@@ -19,6 +19,7 @@ use std::sync::mpsc::{Receiver, channel};
 
 use eframe::egui;
 use ohl_structure_edit::Handle;
+use ohl_structure_edit::clip::Clip;
 use ohl_structure_link::joint_kinds_near::{NEAR_CHOICES, NEAR_DEG};
 use ohl_structure_link::use_detail::{Use, UseAsk, UsePlan, use_detail, use_detail_plan};
 
@@ -45,6 +46,11 @@ type Job = Option<(u64, Receiver<Result<ApplyPreview, String>>)>;
 pub struct ApplyWindow {
     /// The joint whose detail is used.
     pub joint: String,
+    /// The copy its detail comes from (none: the joint of this structure),
+    /// with the text it reads as.
+    from: Option<(Clip, std::sync::Arc<str>)>,
+    /// The joints it was pasted onto: only these ticked (none: all it fits).
+    only: Vec<String>,
     /// The joints ticked.
     pub ticked: BTreeSet<String>,
     /// How far directions may differ within the kind, degrees.
@@ -67,6 +73,8 @@ impl ApplyWindow {
     pub fn new(joint: &str) -> Self {
         Self {
             joint: joint.to_owned(),
+            from: None,
+            only: Vec::new(),
             ticked: BTreeSet::new(),
             limit_deg: NEAR_DEG,
             sizes: true,
@@ -76,6 +84,17 @@ impl ApplyWindow {
             job: None,
             error: None,
         }
+    }
+
+    /// For the joint detail copy `clip` holds, the joints `only` ticked where
+    /// it fits (none: every joint it fits).
+    pub fn pasting(clip: Clip, only: Vec<String>) -> Result<Self, String> {
+        let (text, _) = clip.structure()?;
+        let mut w = Self::new(&clip.of);
+        w.each = !only.is_empty();
+        w.only = only;
+        w.from = Some((clip, text.into()));
+        Ok(w)
     }
 
     fn key(&self, revision: u64, libs: u64) -> u64 {
@@ -88,7 +107,10 @@ impl ApplyWindow {
 
     /// The window's title.
     pub fn title(&self) -> String {
-        format!("Use joint {}'s detail at other joints", self.joint)
+        match &self.from {
+            None => format!("Use joint {}'s detail at other joints", self.joint),
+            Some((c, _)) => format!("Paste joint {}'s detail from {}", self.joint, c.source),
+        }
     }
 }
 
@@ -222,7 +244,10 @@ impl StructureApp {
                                     .plan
                                     .uses
                                     .iter()
-                                    .filter(|u| u.taken())
+                                    .filter(|u| {
+                                        u.taken()
+                                            && (w.only.is_empty() || w.only.contains(&u.joint))
+                                    })
                                     .map(|u| u.joint.clone())
                                     .collect();
                                 w.preview = Some(p);
@@ -245,6 +270,7 @@ impl StructureApp {
             let joint = w.joint.clone();
             let (limit_deg, sizes) = (w.limit_deg, w.sizes);
             let (text, dir, bolts) = (text.clone(), dir.clone(), bolts.clone());
+            let from = w.from.as_ref().map(|f| f.1.clone());
             let (tx, rx) = channel();
             std::thread::spawn(move || {
                 let ask = UseAsk {
@@ -255,11 +281,12 @@ impl StructureApp {
                     sizes,
                     only: None,
                 };
-                let r = use_detail_plan(&text, (&text, &joint), &ask).map(|plan| ApplyPreview {
-                    key,
-                    revision,
-                    plan,
-                });
+                let r = use_detail_plan(&text, (from.as_deref().unwrap_or(&text), &joint), &ask)
+                    .map(|plan| ApplyPreview {
+                        key,
+                        revision,
+                        plan,
+                    });
                 let _ = tx.send(r);
             });
             w.job = Some((key, rx));
@@ -337,6 +364,7 @@ impl StructureApp {
                     ticked,
                     each,
                     shown,
+                    only,
                     ..
                 } = &mut w;
                 match preview.as_ref().filter(|p| p.key == key) {
@@ -347,7 +375,10 @@ impl StructureApp {
                             ui.label("Trying it at every joint of this kind, on a copy…");
                         });
                     }
-                    Some(p) => show = list(ui, &p.plan, ticked, each, shown),
+                    Some(p) => {
+                        not_of_the_kind(ui, &p.plan, only);
+                        show = list(ui, &p.plan, ticked, each, shown);
+                    }
                 }
                 let ready = w
                     .preview
@@ -393,7 +424,13 @@ impl StructureApp {
                 sizes: w.sizes,
                 only: None,
             };
-            match use_detail(&text, (&text, &w.joint), &ask, &p.plan, &w.ticked) {
+            match use_detail(
+                &text,
+                (w.from.as_ref().map_or(text.as_str(), |f| &f.1), &w.joint),
+                &ask,
+                &p.plan,
+                &w.ticked,
+            ) {
                 Ok(after) => {
                     let n = w.ticked.len();
                     if let Some(f) = self.file.as_mut() {
@@ -435,6 +472,27 @@ impl StructureApp {
         if open && !cancel {
             self.apply_window = Some(w);
         }
+    }
+}
+
+/// The joints pasted onto that are not of the copy's kind, said.
+fn not_of_the_kind(ui: &mut egui::Ui, plan: &UsePlan, only: &[String]) {
+    let there =
+        |j: &String| plan.uses.iter().any(|u| u.joint == *j) || plan.left.iter().any(|l| l.0 == *j);
+    let not: Vec<&str> = only
+        .iter()
+        .filter(|j| !there(j))
+        .map(String::as_str)
+        .collect();
+    if !not.is_empty() {
+        ui.colored_label(
+            ui.visuals().warn_fg_color,
+            format!(
+                "Not at {}: other members arrive there, or in other directions. Below: the \
+                 joints of this structure it can go to.",
+                not.join(", ")
+            ),
+        );
     }
 }
 

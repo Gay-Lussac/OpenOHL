@@ -36,6 +36,7 @@ mod apply_window;
 mod body_tab;
 mod bolt_grade_window;
 mod case_editor;
+mod clip_ui;
 mod close_up;
 mod context_menu;
 #[cfg(test)]
@@ -114,6 +115,8 @@ mod bolt_grade_ui_tests;
 mod built_up_holds_ui_tests;
 #[cfg(test)]
 mod case_editor_tests;
+#[cfg(test)]
+mod clip_ui_tests;
 #[cfg(test)]
 mod glyph_tests;
 #[cfg(test)]

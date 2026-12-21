@@ -52,6 +52,8 @@ pub enum Icon {
     InsertJoint,
     /// The Edit tool.
     Edit,
+    /// The Paint a member tool.
+    PaintMember,
     /// The Detail view's Add bolt tool.
     AddBolt,
     /// The Detail view's Move bolt tool.
@@ -67,7 +69,7 @@ pub enum Icon {
 impl Icon {
     /// Every icon (the tests check each file).
     #[cfg(test)]
-    pub const ALL: [Icon; 21] = [
+    pub const ALL: [Icon; 22] = [
         Icon::AddJoint,
         Icon::AddMember,
         Icon::PointOnJoint,
@@ -84,6 +86,7 @@ impl Icon {
         Icon::TwoStrings,
         Icon::InsertJoint,
         Icon::Edit,
+        Icon::PaintMember,
         Icon::AddBolt,
         Icon::MoveBolt,
         Icon::RemoveBolt,
@@ -110,6 +113,7 @@ impl Icon {
             Icon::TwoStrings => "two-strings",
             Icon::InsertJoint => "insert-joint",
             Icon::Edit => "edit",
+            Icon::PaintMember => "paint-member",
             Icon::AddBolt => "add-bolt",
             Icon::MoveBolt => "move-bolt",
             Icon::RemoveBolt => "remove-bolt",
@@ -142,6 +146,7 @@ impl Icon {
             Icon::TwoStrings => icon!("two-strings"),
             Icon::InsertJoint => icon!("insert-joint"),
             Icon::Edit => icon!("edit"),
+            Icon::PaintMember => icon!("paint-member"),
             Icon::AddBolt => icon!("add-bolt"),
             Icon::MoveBolt => icon!("move-bolt"),
             Icon::RemoveBolt => icon!("remove-bolt"),
