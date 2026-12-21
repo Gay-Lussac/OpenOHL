@@ -264,12 +264,17 @@ impl PointOctree {
         mut make: impl FnMut(&Scene, NodePoints) -> V,
     ) -> Vec<usize> {
         cache.tick();
+        let choosing = crate::perf::span("points: nodes chosen");
         let selection = self.hierarchy.select(view, limits);
+        drop(choosing);
         let (lock, cv) = &*self.queue;
         let pending = {
+            let waiting = crate::perf::span("points: readers waited for");
             let Ok(mut q) = lock.lock() else {
                 return Vec::new();
             };
+            drop(waiting);
+            let _s = crate::perf::span("points: those read taken");
             // Under the lock: a node is either back here or still busy.
             while let Ok(d) = self.rx.try_recv() {
                 if d.generation == self.generation {
@@ -314,6 +319,7 @@ impl PointOctree {
         if pending > 0 {
             cv.notify_all();
         }
+        let _s = crate::perf::span("points: drawn and evicted");
         let draw = self.drawn(cache, &selection);
         let mut keep: HashSet<usize> = selection.nodes.iter().copied().collect();
         keep.extend(draw.iter().copied());

@@ -876,6 +876,7 @@ impl View3d {
             colors: std::sync::Arc::new(colors),
         });
         if changed {
+            let _s = crate::perf::span("points: other settings");
             p.cache.clear();
         }
         let bounds = |b: &ohl_pointcloud::octree::Box3| ohl_render::Bounds {

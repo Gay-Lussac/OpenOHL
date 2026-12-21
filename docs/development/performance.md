@@ -5599,7 +5599,9 @@ What changed:
   switch are over 100 ms and the longest a thread took to be made.
 
 Not reached: no frame over 100 ms. The 9 left: the LiDAR points streamed
-(81–168 ms in 4), the profile's structures or corridor painted (101–121
+(81–168 ms in 4; their own work there is choosing the nodes for the view,
+23–63 ms in the frames of 8 switches measured after, reading, taking and
+dropping them a few ms), the profile's structures or corridor painted (101–121
 ms in 3), the chunks' solids reset (33 ms of a 104 ms frame), one with
 the 3D view's tab and no part under it (136 ms). None of these does more
 work in those frames than in others (the same parts take 10–50 ms in
@@ -5673,9 +5675,14 @@ with `OHL_BENCH_ONLY=electric`, the builds one after the other, load 5–6):
 Test: on a generated country the counts are those of the part worked on,
 only their bodies made; with every route, every structure's.
 
-What the field itself needs (the steel is off by default; ticked, Run
-gives the engine every structure's steel, which makes every body, as the
-count did): only the steel standing on a tiled floor it solves (a piece
+With the steel ticked (off by default), Run gives the engine every
+structure's steel, which makes every body, as the count did: it is made by
+the run, from a copy of the model, off the window's thread (1.9 s on it on
+the country before), the window showing the run's progress meanwhile.
+Test: the same field to the bit as with the steel made on the window's
+thread, the steel said in its notes.
+
+What the field itself needs: only the steel standing on a tiled floor it solves (a piece
 whose middle is within the floor's box in plan). Its floors are around the
 stations, the given points, the cuts and the volumes computed, so only the
 structures near them; but a floor's box is the box of its tiles along the
@@ -5685,8 +5692,9 @@ engine during the run. Asking only those would need the floors' boxes
 before the run: either worked out in OHL-Design as the engine places them
 (a copy of the engine's placing, which would have to follow it to stay
 the same to the bit), or the engine asking for the steel of each box it
-solves (a change of the field's settings, which saved reports hold). Not
-built; asked.
+solves (a change of the field's settings, which saved reports hold). The
+first is not built (it would drift from the engine's placing without
+saying so). Open: the second, a proposal.
 
 ## Turning a country's 3D view (2026-12-18)
 
