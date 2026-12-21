@@ -65,6 +65,7 @@ mod menus;
 mod misfits;
 mod notices;
 mod orient_window;
+mod paste_window;
 mod plate_outline_ui;
 mod plugins_ui;
 mod pole_panel;
@@ -147,6 +148,8 @@ mod move_point_tests;
 mod navigation_tests;
 #[cfg(test)]
 mod orient_ui_tests;
+#[cfg(test)]
+mod paste_ui_tests;
 #[cfg(test)]
 mod placed_tests;
 #[cfg(test)]

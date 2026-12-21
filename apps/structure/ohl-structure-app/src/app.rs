@@ -244,6 +244,8 @@ pub struct StructureApp {
     /// The Use this detail at other joints window
     /// ([`crate::apply_window`]).
     pub apply_window: Option<crate::apply_window::ApplyWindow>,
+    /// The Paste members window ([`crate::paste_window`]).
+    pub(crate) paste_window: Option<crate::paste_window::PasteWindow>,
     /// The Bolt grade window ([`crate::bolt_grade_window`]).
     pub bolt_grade_window: Option<crate::bolt_grade_window::BoltGradeWindow>,
     /// The Detailing practice window ([`crate::practice_window`], O44 L29).
@@ -344,6 +346,7 @@ impl StructureApp {
             painter: None,
             misfits: None,
             apply_window: None,
+            paste_window: None,
             bolt_grade_window: None,
             practice_window: None,
             follow_stamp: None,
@@ -639,6 +642,7 @@ impl StructureApp {
             || self.sizing_window.is_some()
             || self.create_window.is_some()
             || self.apply_window.is_some()
+            || self.paste_window.is_some()
             || self.bolt_grade_window.is_some()
             || self.practice_window.is_some()
             || self.inventory;
@@ -653,6 +657,7 @@ impl StructureApp {
             w.cancel();
         }
         self.apply_window = None;
+        self.paste_window = None;
         self.bolt_grade_window = None;
         self.practice_window = None;
         self.joints.ask_open = None;
@@ -1264,6 +1269,7 @@ impl eframe::App for StructureApp {
         self.sizing_window(&ctx);
         self.create_window(&ctx);
         self.apply_window(&ctx);
+        self.paste_window(&ctx);
         self.bolt_grade_window(&ctx);
         self.practice_window(&ctx);
         self.status_bar(ui);
@@ -1453,6 +1459,9 @@ impl StructureApp {
             self.profiles.hash(&mut h);
             h.finish()
         };
+        // What is not there yet: a generator's members, a part to be pasted.
+        let mut preview = self.body.preview.clone();
+        preview.extend(self.paste_ghost());
         let Some(f) = &mut self.file else {
             return;
         };
@@ -1467,7 +1476,7 @@ impl StructureApp {
                 ^ (u64::from(self.joint_colors) << 2)
                 ^ (u64::from(self.clash_colors) << 63)
                 ^ (self.libs_stamp << 3),
-            self.body.preview_stamp()
+            crate::body_tab::stamp_of(&preview)
                 ^ shown.as_ref().map_or(0, |n| n.len() + 1)
                 ^ (legs_stamp as usize),
             usage_key,
@@ -1558,7 +1567,7 @@ impl StructureApp {
                 ahead: self.ahead,
                 message: &mut self.message,
                 overlay,
-                preview: &self.body.preview,
+                preview: &preview,
                 link: self.link.as_mut(),
                 linkable: &linkable,
                 moments: &moments,

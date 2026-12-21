@@ -138,6 +138,9 @@ mod memo;
 #[cfg(test)]
 mod memo_tests;
 pub mod mirror_roll;
+pub mod paste_part;
+#[cfg(test)]
+mod paste_part_tests;
 #[cfg(test)]
 mod pull_flat_tests;
 pub use memo::set_threads as set_layout_threads;

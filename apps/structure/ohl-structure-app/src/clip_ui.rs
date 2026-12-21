@@ -32,6 +32,8 @@ pub(crate) enum Taken {
     End(String, String),
     Member(String),
     Plate(String),
+    /// Members, and joints beside theirs.
+    Part(Vec<String>, Vec<String>),
 }
 
 impl Taken {
@@ -42,11 +44,12 @@ impl Taken {
             Taken::End(m, j) => format!("{m}'s end at {j}"),
             Taken::Member(m) => format!("member {m}'s section and data"),
             Taken::Plate(p) => format!("plate {p}'s thickness and steel"),
+            Taken::Part(m, _) => format!("{} members with their joints", m.len()),
         }
     }
 
     fn can_be_cut(&self) -> bool {
-        matches!(self, Taken::Joint(_) | Taken::End(..))
+        matches!(self, Taken::Joint(_) | Taken::End(..) | Taken::Part(..))
     }
 }
 
@@ -96,11 +99,25 @@ impl StructureApp {
                 }
             }
             [] => Err("Nothing is selected".to_owned()),
-            _ => Err(
-                "Select one joint (its detail), one member (its section and data), or a member \
-                 and its joint (that end)"
-                    .to_owned(),
-            ),
+            more => {
+                let mut m = Vec::new();
+                let mut j = Vec::new();
+                for h in more {
+                    match h {
+                        Handle::Member(x) => m.push(x.clone()),
+                        Handle::Joint(x) => j.push(x.clone()),
+                        _ => {}
+                    }
+                }
+                if m.is_empty() {
+                    return Err(
+                        "Select one joint (its detail), one member (its section and data), a \
+                         member and its joint (that end), or several members (a part)"
+                            .to_owned(),
+                    );
+                }
+                Ok(Taken::Part(m, j))
+            }
         }
     }
 
@@ -151,6 +168,12 @@ impl StructureApp {
             }
             Taken::Member(m) => clip::copy_member(doc, t, m).ok_or(format!("no member {m}")),
             Taken::Plate(p) => clip::copy_plate(doc, t, p).ok_or(format!("no plate {p}")),
+            Taken::Part(m, j) => ohl_structure_link::paste_part::copy_part(
+                doc,
+                t,
+                &m.iter().cloned().collect(),
+                &j.iter().cloned().collect(),
+            ),
         }
     }
 
@@ -177,6 +200,12 @@ impl StructureApp {
         if !cut {
             return self.say(format!("copied: {}", what.words()), false);
         }
+        // Members are deleted as Delete selected does, asked first.
+        if let Taken::Part(m, _) = &what {
+            self.selected = m.iter().cloned().map(Handle::Member).collect();
+            self.ask_delete();
+            return self.say(format!("copied: {}", what.words()), false);
+        }
         if let Some(f) = self.file.as_mut() {
             // (Alone: the layout would lay out again what is cut.)
             f.edit_alone(&format!("Cut {}", what.words()), |doc, t| match &what {
@@ -186,7 +215,7 @@ impl StructureApp {
                 Taken::End(m, j) => {
                     ohl_structure_edit::connection_edits::clear_connection(doc, m, j);
                 }
-                Taken::Member(_) | Taken::Plate(_) => {}
+                Taken::Member(_) | Taken::Plate(_) | Taken::Part(..) => {}
             });
         }
         self.joints.picked = None;
@@ -217,6 +246,13 @@ impl StructureApp {
                 let onto: Vec<String> = self.picked_joints();
                 match ApplyWindow::pasting(c, onto) {
                     Ok(w) => self.apply_window = Some(w),
+                    Err(e) => self.say(e, true),
+                }
+            }
+            What::Part => {
+                let onto = self.picked_joints().into_iter().next();
+                match crate::paste_window::PasteWindow::new(c, onto) {
+                    Ok(w) => self.paste_window = Some(w),
                     Err(e) => self.say(e, true),
                 }
             }
@@ -391,7 +427,8 @@ impl StructureApp {
             cut,
             "Copies it, and takes it out of this structure (one undo step); the members stay",
             if what.is_ok() {
-                "Only a joint's detail or a member end can be cut: copy it, or delete it"
+                "Only a joint's detail, a member end or several members can be cut: copy it, or \
+                 delete it"
             } else {
                 &why
             },

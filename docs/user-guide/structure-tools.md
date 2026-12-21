@@ -227,9 +227,11 @@ data, a plate's thickness.
 | a member and its joint, or a bolt picked in the Detail view | that end: how it is held, the leg bolted, its bolts, gauges and distances | the ends of the members selected at the joint selected; what each bolts onto stays |
 | a member | its cross-section, kind, class, buckling lengths and bolt grade | the members selected; their place, turn and group stay |
 | a plate picked in the Detail view | its thickness and steel | the plate picked; its outline stays |
+| several members | a part of the structure: the members, their joints, and the details of the joints all of whose members were taken | a click on a joint says where it goes: [Paste members](#paste-members) |
 
-**Cut** (⌘X; Ctrl+X) is for a joint's detail and a member end: copied, and
-taken out as one undo step. The members and the joint stay, and a splice
+**Cut** (⌘X; Ctrl+X) is for a joint's detail, a member end and several
+members: copied, and taken out as one undo step (members: asked first, as
+**Delete selected**). The members and the joint stay, and a splice
 stays too, as a copy does not carry it.
 
 **Good to know**
@@ -254,6 +256,60 @@ stays too, as a copy does not carry it.
   that made it says so and pastes nothing.
 - While you type in a field, or with text selected on the screen, ⌘C and ⌘V
   are the text's own.
+
+## Paste members
+
+**What it is for.** Building a panel, an arm or a bracing pattern once and
+putting it down again: higher up, at the other side, or in another structure.
+
+**How to use it**
+
+1. Select the members: click them with Shift held, drag a box with Shift
+   held, or **Edit › Select › This panel** (or face, arm, group).
+2. **⌘C** (Ctrl+C), then **⌘V** (Ctrl+V), here or in another window.
+3. Click the joint in the 3D view where the part goes. It is drawn there
+   already; nothing is written yet.
+4. Read what it makes and the lines under **To look at**.
+5. **Paste n members**: one undo step. The new members are selected.
+
+![The Paste members window over the 3D view: a copied panel drawn in green on joint J30, before anything is written; under To look at, that its three other feet land on no joint](../images/structure-tools/tool-paste-members.png)
+
+| In the window | What it does |
+|---|---|
+| **Put its joint … on joint …** | which joint of the copy lands on the joint you click. To start with, the copy's lowest joint |
+| **Turned by** 0°, 90°, 180°, 270° | the part turned about the vertical |
+| **mirrored** | left and right swapped, before it is turned |
+| **also at its mirrored places** | shown when the structure has a mirror symmetry: the part is put down at the other side too |
+| **with the joints' details** | the plates, bolts and connections of the joints that were copied whole. Each is looked at in its new place, as [Use this detail at other joints](joint-layout.md#use-this-detail-at-other-joints) does; one that does not fit is left out and said |
+| **keep the copy's sections** | shown when a group of the copy has another cross-section here. On: the pasted members keep theirs, in a new group. Off: they take the section that group has here |
+| **To look at** | what was left out, and what you should look at |
+| **Paste n members** | writes it, one undo step. **Enter** does the same |
+| **Cancel**, Escape | nothing changes |
+
+**What it does by itself**
+
+- A joint that lands within 1 mm of one here **is** that joint. One that lands
+  within 50 mm, but not on it, is said: it is not joined. So are the joints
+  beside it that were joined to the rest where you copied them and land on
+  nothing here.
+- A member between two joints that have a member already is **not pasted
+  again**, so nothing is doubled. One that would lie along another member is
+  left out and said.
+- Each cross-section is turned about its axis so that its legs lie where
+  the turn or mirror puts them.
+- The new joints and members get names of their own.
+- A bolt grade (`[[bolt_grade]]`) that a pasted member names comes along when
+  this structure has none of that name; one that is here stays as it is, and it
+  is said when its strengths differ.
+- **Not copied**: supports, points, strings, loads and splices.
+
+**Good to know**
+
+- **Nothing pasted counts as passing.** Run **Results** after.
+- The pasted members count as made by hand: a generator that made the copied
+  ones does not change them any more.
+- A cross-section that is in none of the structure's libraries stops the
+  paste and is named.
 
 ## Add a point
 

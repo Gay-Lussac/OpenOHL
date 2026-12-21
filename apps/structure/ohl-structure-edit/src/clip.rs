@@ -33,11 +33,19 @@ pub enum What {
     Member,
     /// One plate's thickness and steel.
     Plate,
+    /// Members with their joints, and the details of the joints whole in it.
+    Part,
 }
 
 impl What {
     /// Every one.
-    pub const ALL: [What; 4] = [What::Joint, What::End, What::Member, What::Plate];
+    pub const ALL: [What; 5] = [
+        What::Joint,
+        What::End,
+        What::Member,
+        What::Plate,
+        What::Part,
+    ];
 
     /// As the text says it.
     pub fn as_str(self) -> &'static str {
@@ -46,12 +54,13 @@ impl What {
             What::End => "end",
             What::Member => "member",
             What::Plate => "plate",
+            What::Part => "part",
         }
     }
 }
 
 /// The header's own keys: the rest is the structure's.
-const HEADER: [&str; 7] = [
+const HEADER: [&str; 8] = [
     "format",
     "version",
     "what",
@@ -59,6 +68,7 @@ const HEADER: [&str; 7] = [
     "source",
     "of",
     "at",
+    "open",
 ];
 
 /// A copy.
@@ -73,11 +83,21 @@ pub struct Clip {
     pub of: String,
     /// An end's joint.
     pub at: Option<String>,
+    /// A part's joints that had members which were not copied: where it was
+    /// joined to the rest.
+    pub open: Vec<String>,
     /// The structure file version its tables are written in.
     pub structure_version: u32,
     /// The tables.
     pub tables: DocumentMut,
+    /// What the tables name of the libraries where it was copied, for a
+    /// structure whose libraries lack it: `used_section`, `used_material`
+    /// (as a section library writes them) and `used_bolt`.
+    pub used: DocumentMut,
 }
+
+/// The tables of [`Clip::used`].
+pub const USED: [&str; 3] = ["used_section", "used_material", "used_bolt"];
 
 impl Clip {
     /// Its text, for the clipboard.
@@ -95,6 +115,10 @@ impl Clip {
         if let Some(at) = &self.at {
             doc.insert("at", toml_edit::value(at.as_str()));
         }
+        if !self.open.is_empty() {
+            let open: toml_edit::Array = self.open.iter().map(String::as_str).collect();
+            doc.insert("open", toml_edit::value(open));
+        }
         // (Values before tables, as a TOML text must have them.)
         for tables in [false, true] {
             for (k, v) in self.tables.iter() {
@@ -102,6 +126,9 @@ impl Clip {
                     doc.insert(k, v.clone());
                 }
             }
+        }
+        for (k, v) in self.used.iter() {
+            doc.insert(k, v.clone());
         }
         placed(&mut doc);
         doc.to_string()
@@ -152,16 +179,30 @@ impl Clip {
             word("of").ok_or("The copy on the clipboard does not say what it is of")?,
             word("at"),
         );
+        let open = doc.get("open").and_then(Item::as_array);
+        let open = open
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_str().map(str::to_owned))
+            .collect();
         for k in HEADER {
             doc.remove(k);
+        }
+        let mut used = DocumentMut::new();
+        for k in USED {
+            if let Some(v) = doc.remove(k) {
+                used.insert(k, v);
+            }
         }
         let clip = Self {
             what,
             source,
             of,
             at,
+            open,
             structure_version: u32::try_from(structure_version).unwrap_or(1),
             tables: doc,
+            used,
         };
         // Read as a structure once: what is wrong in it is said now.
         clip.structure()?;
@@ -214,6 +255,7 @@ impl Clip {
             What::End => format!("{}'s end at {}", self.of, self.at.as_deref().unwrap_or("?")),
             What::Member => format!("member {}'s section and data", self.of),
             What::Plate => format!("plate {}'s thickness and steel", self.of),
+            What::Part => self.of.clone(),
         };
         format!("{what}, from {}", self.source)
     }
@@ -269,8 +311,10 @@ fn clip(t: &StructureType, what: What, of: &str, at: Option<&str>) -> Clip {
         source: t.id.clone(),
         of: of.to_owned(),
         at: at.map(str::to_owned),
+        open: Vec::new(),
         structure_version: t.version.unwrap_or(1),
         tables: DocumentMut::new(),
+        used: DocumentMut::new(),
     }
 }
 
@@ -296,6 +340,16 @@ pub fn copy_member(doc: &DocumentMut, t: &StructureType, m: &str) -> Option<Clip
         }
     }
     let mut c = clip(t, What::Member, m, None);
+    // The bolt grade it names, for a structure that has none of that name.
+    if let Some(g) = x.get("bolt_grade").and_then(Item::as_str)
+        && let Some(a) = doc.get("bolt_grade").and_then(Item::as_array_of_tables)
+    {
+        let mut rows = toml_edit::ArrayOfTables::new();
+        for r in a.iter().filter(|r| grade_of(r) == Some(g)) {
+            rows.push(r.clone());
+        }
+        c.tables.insert("bolt_grade", Item::ArrayOfTables(rows));
+    }
     c.tables.insert("fields", Item::Table(x));
     Some(c)
 }
@@ -359,7 +413,58 @@ fn put(doc: &mut DocumentMut, c: &Clip, key: &str, ids: &[String], fields: &[&st
 /// their place, turn and group kept.
 pub fn paste_member(doc: &mut DocumentMut, c: &Clip, ids: &[String]) -> usize {
     crate::raise_version(doc, i64::from(c.structure_version));
+    bring_grades(doc, c);
     put(doc, c, "member", ids, &MEMBER_FIELDS)
+}
+
+fn grade_of(x: &Table) -> Option<&str> {
+    x.get("grade").and_then(Item::as_str)
+}
+
+/// The bolt grades of copy `c` that `doc` does not have, written there. One
+/// of the same name stays as it is there: said by those of `c` returned, when
+/// a strength differs.
+pub fn bring_grades(doc: &mut DocumentMut, c: &Clip) -> Vec<String> {
+    let mut other = Vec::new();
+    let Some(from) = c
+        .tables
+        .get("bolt_grade")
+        .and_then(Item::as_array_of_tables)
+    else {
+        return other;
+    };
+    for x in from.iter() {
+        let Some(g) = grade_of(x) else { continue };
+        let there = doc
+            .get("bolt_grade")
+            .and_then(Item::as_array_of_tables)
+            .and_then(|a| a.iter().find(|r| grade_of(r) == Some(g)));
+        match there {
+            Some(r) => {
+                let word = |t: &Table, k: &str| t.get(k).and_then(Item::as_str).map(str::to_owned);
+                if ["ultimate", "yield"]
+                    .iter()
+                    .any(|k| word(r, k) != word(x, k))
+                {
+                    other.push(g.to_owned());
+                }
+            }
+            None => {
+                let mut x = x.clone();
+                x.set_position(None);
+                if doc.get("bolt_grade").is_none() {
+                    doc.insert("bolt_grade", Item::ArrayOfTables(Default::default()));
+                }
+                if let Some(a) = doc
+                    .get_mut("bolt_grade")
+                    .and_then(Item::as_array_of_tables_mut)
+                {
+                    a.push(x);
+                }
+            }
+        }
+    }
+    other
 }
 
 /// Plate copy `c` onto plates `ids`: their thickness and steel.

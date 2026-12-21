@@ -3110,12 +3110,13 @@ a newer `structure_version` by name.
 | Key | Type | Meaning |
 |---|---|---|
 | `format`, `version` | `"ohl-structure-clip"`, 1 | what it is |
-| `what` | `"joint"`, `"end"`, `"member"`, `"plate"` | what was copied |
+| `what` | `"joint"`, `"end"`, `"member"`, `"plate"`, `"part"` | what was copied |
 | `structure_version` | integer | the `.ohls` version its tables are written in |
 | `source` | string | the id of the structure it comes from (never a path) |
-| `of`, `at` | string, string? | the joint; the member (and its joint, an end); the plate |
+| `of`, `at` | string, string? | the joint; the member (and its joint, an end); the plate; a part: how many members and joints |
+| `open` | [string]? | a part: its joints that had members which were not copied, so that a paste can say which of them hang free |
 | `[fields]` | table | an end's, a member's or a plate's fields, as in the `.ohls` |
-| `[[node]]`, `[[member]]`, `[[connection]]`, `[[plate]]`, `[[crossing]]`, `[[section]]`, `[[generator]]`… | as in the `.ohls` | a joint: what its detail reads of the structure around it (`ohl_structure_link::clip_joint`), read by the structure file's own reader |
+| `[[node]]`, `[[member]]`, `[[connection]]`, `[[plate]]`, `[[crossing]]`, `[[section]]`, `[[generator]]`… | as in the `.ohls` | a joint: what its detail reads of the structure around it (`ohl_structure_link::clip_joint`); a part: its members, their joints and the details of the joints whole in it (`ohl_structure_link::paste_part`); read by the structure file's own reader |
 
 ### Cross-section library (`.ohlsec`)
 

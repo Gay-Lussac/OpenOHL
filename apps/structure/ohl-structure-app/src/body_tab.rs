@@ -39,17 +39,18 @@ pub struct BodyState {
 impl BodyState {
     /// Changes when the preview does (the view is drawn again).
     pub fn preview_stamp(&self) -> usize {
-        use std::hash::{Hash, Hasher};
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        for l in &self.preview {
-            for p in l {
-                for v in p {
-                    v.to_bits().hash(&mut h);
-                }
-            }
-        }
-        h.finish() as usize
+        stamp_of(&self.preview)
     }
+}
+
+/// Changes when the lines do.
+pub(crate) fn stamp_of(lines: &[[[f64; 3]; 2]]) -> usize {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for v in lines.iter().flatten().flatten() {
+        v.to_bits().hash(&mut h);
+    }
+    h.finish() as usize
 }
 
 /// The members picked.

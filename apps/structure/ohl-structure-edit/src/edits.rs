@@ -42,7 +42,8 @@ pub(crate) fn fresh<'a>(taken: impl Iterator<Item = &'a str> + Clone, like: &str
 }
 
 /// A position as written in files: `["1.250 m", …]`.
-pub(crate) fn point_value(p: [f64; 3]) -> Item {
+/// A point as the file writes it: three lengths, to the millimetre.
+pub fn point_value(p: [f64; 3]) -> Item {
     let mut a = Array::new();
     for v in p {
         let v = if v.abs() < 5e-4 { 0.0 } else { v };
@@ -73,7 +74,7 @@ pub(crate) fn array<'a>(doc: &'a mut DocumentMut, key: &str) -> &'a mut ArrayOfT
 }
 
 /// The table of `key` whose `field` is `value`.
-pub(crate) fn entry<'a>(
+pub fn entry<'a>(
     doc: &'a mut DocumentMut,
     key: &str,
     field: &str,

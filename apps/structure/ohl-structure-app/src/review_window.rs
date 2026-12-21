@@ -217,6 +217,7 @@ impl StructureApp {
             || self.sizing_window.is_some()
             || self.create_window.is_some()
             || self.apply_window.is_some()
+            || self.paste_window.is_some()
             || self.bolt_grade_window.is_some()
             || self.inventory
     }

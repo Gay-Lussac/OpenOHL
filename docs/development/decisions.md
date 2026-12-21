@@ -16,6 +16,26 @@ Select** takes the whole panel, face, arm or group of what is selected, or
 everything above it. The parts are told from the geometry, not from names, so
 they are there for any lattice body with three legs or more.
 
+## 2026-12-21 (built: a part of a structure copied and pasted)
+
+Built, in active development (not approved yet). Several members selected are
+copied as a part; the paste is drawn in the 3D view at the joint clicked
+before anything is written.
+
+- **A joint within 1 mm is the same joint** (as for the symmetry and the
+  generators); one within 50 mm that is not joined is said.
+- **Nothing is doubled**: a member between two joints that have one is not
+  pasted again; one that would lie along another is left out and said.
+- **The cross-sections are turned by their outlines**, as *Make symmetric*
+  turns them (`ohl_structure_link::mirror_roll`).
+- **A joint's detail comes along only when every member of the joint was
+  copied**, and is looked at in its new place; one that does not fit is left
+  out, never written and marked as good.
+- **Supports, points, strings, loads and splices do not come along**, and the
+  tick *reviewed* is taken off a joint that gets members.
+- **A given buckling length** of a member that gets longer is made longer in
+  the same proportion and never shorter: on the safe side.
+
 ## 2026-12-21 (built: copy, cut and paste in OHL-Structure)
 
 Built, in active development (not approved yet).
