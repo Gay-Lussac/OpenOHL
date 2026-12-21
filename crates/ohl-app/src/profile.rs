@@ -39,6 +39,8 @@ pub struct ProfileView {
     /// The alignments drawn, one after the other: what the ground along
     /// them is made of.
     parts: Vec<Part>,
+    /// What they were drawn for.
+    parts_for: Option<Show>,
     /// The ground along each alignment as last made ([`Along`]), by
     /// alignment id: kept while its centreline, the line width and the
     /// surface are the same (an edit leaves it).
@@ -348,14 +350,43 @@ pub(crate) fn default_show(model: &Model, routes: &[ohl_line::route::AlignmentVi
 }
 
 impl ProfileView {
+    /// The alignments drawn, and those the corridors, the ground along
+    /// them and the points read by place are kept for (tests).
+    #[cfg(test)]
+    pub(crate) fn kept_for(&self) -> [Vec<String>; 4] {
+        let mut ids = [
+            self.parts.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+            self.corridors.iter().map(|c| c.0.clone()).collect(),
+            self.grounds.iter().map(|g| g.0.clone()).collect(),
+            self.placed.iter().map(|p| p.0.clone()).collect(),
+        ];
+        ids.iter_mut().for_each(|v| v.sort());
+        ids
+    }
+
+    /// What the profile is to show when it is not what it drew (other
+    /// routes applied, their drawing to come).
+    fn to_show_other(&self) -> Option<&Show> {
+        match (&self.show, &self.parts_for) {
+            (Some(show), Some(drawn)) if show != drawn => Some(show),
+            _ => None,
+        }
+    }
+
     /// Where the profile asks the ground along the alignments it draws:
     /// the box of each piece of their centrelines, the line width (at
     /// least a metre) on either side; with a key, the same while they are
     /// (decided 2026-12-20: the pieces of the ground there are kept, as
-    /// those near the routes worked on, when the others are let go).
+    /// those near the routes worked on, when the others are let go). None
+    /// while the profile is to show something else than it drew (other
+    /// routes applied: what it drew is no longer shown, 2026-12-21).
     pub(crate) fn ground_boxes(&self) -> (u64, Vec<crate::lidar_edit::Box2>) {
         use std::hash::{Hash, Hasher};
         let mut key = std::collections::hash_map::DefaultHasher::new();
+        if let Some(show) = self.to_show_other() {
+            show.hash(&mut key);
+            return (key.finish(), Vec::new());
+        }
         let reach = self.ground_depth.max(1.0);
         reach.to_bits().hash(&mut key);
         let mut boxes = Vec::new();
@@ -623,6 +654,23 @@ type PlacedKey = (Vec<u64>, u64, String, u64);
 /// The points read by place of each route: its id, what they were read
 /// for, the points.
 type PlacedRead = Vec<(String, PlacedKey, std::sync::Arc<Placed>)>;
+
+/// Keeps of `list` those of the alignments `shown` (by `id`), the others
+/// freed off the window's thread ([`crate::off_thread::dropped`]).
+fn only_shown<T: Send + 'static>(
+    list: &mut Vec<T>,
+    id: impl Fn(&T) -> &String,
+    shown: &std::collections::HashSet<&str>,
+) {
+    if list.iter().all(|t| shown.contains(id(t).as_str())) {
+        return;
+    }
+    let (kept, gone): (Vec<T>, Vec<T>) = std::mem::take(list)
+        .into_iter()
+        .partition(|t| shown.contains(id(t).as_str()));
+    *list = kept;
+    crate::off_thread::dropped(gone);
+}
 
 /// Reads the points of the corridor `depth` m beside `centre` of the cloud
 /// `spec`, in mm from `origin`.
@@ -1704,6 +1752,16 @@ impl ProfileView {
         };
         crate::off_thread::dropped(self.made.replace((key.clone(), lines)));
         crate::off_thread::dropped(std::mem::replace(&mut self.parts, made.parts));
+        self.parts_for = Some(key.0.clone());
+        // What was kept for the alignments no longer drawn let go
+        // (2026-12-21: on a country, a far route's corridors, ground and
+        // points read held with the first one's, 460 MB instead of 301 MB);
+        // made again the same if they are drawn again.
+        let shown: std::collections::HashSet<&str> =
+            self.parts.iter().map(|p| p.id.as_str()).collect();
+        only_shown(&mut self.corridors, |c| &c.0, &shown);
+        only_shown(&mut self.grounds, |g| &g.0, &shown);
+        only_shown(&mut self.placed, |p| &p.0, &shown);
         self.points_note = made.points_note;
         let missing = made.missing;
         if !missing.is_empty() && self.placed_job.is_none() {
@@ -1772,6 +1830,14 @@ impl ProfileView {
             && *serial == self.drawing_serial
             && std::sync::Weak::ptr_eq(done, &of)
         {
+            return;
+        }
+        // Not made again on another ground for alignments no longer to be
+        // shown (2026-12-21: after a far route applied, the pieces of the
+        // ground let go along the route of before made again for them,
+        // 107 on a country): the ground drawn kept until the drawing of
+        // what is to be shown comes.
+        if self.to_show_other().is_some() && self.ground_in.is_some() {
             return;
         }
         self.ground_waits = false;

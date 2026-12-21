@@ -1186,6 +1186,34 @@ fn the_profile_of_a_large_ground_does_not_wait_for_it() {
     assert_eq!(settle(&mut harness), 2);
     let narrow = drawn(&mut harness);
     assert!(narrow.0 == got.0 && narrow.1[0].0 == -20.0 && narrow.2.len() < got.2.len());
+    // Another route shown: what was kept for the first one's alignments
+    // let go (2026-12-21); shown again, made again the same to the bit.
+    let other = routes
+        .iter()
+        .find(|r| r.route != route)
+        .unwrap()
+        .route
+        .clone();
+    let show = |h: &mut Harness<'_, App>, route: &str| {
+        let r = h.state_mut().ready().unwrap();
+        r.profile.show = Some(crate::profile::Show::Route(route.into()));
+    };
+    let kept = |h: &mut Harness<'_, App>| h.state_mut().ready().unwrap().profile.kept_for();
+    show(&mut harness, &other);
+    assert_eq!(settle(&mut harness), 3);
+    let [drawn_ids, corridors, grounds, _] = kept(&mut harness);
+    assert!(!drawn_ids.is_empty());
+    assert_eq!(corridors, drawn_ids);
+    assert_eq!(grounds, drawn_ids);
+    assert!(
+        of.iter().all(|a| !drawn_ids.contains(&a.id)),
+        "{drawn_ids:?}"
+    );
+    show(&mut harness, &route);
+    assert_eq!(settle(&mut harness), 4, "made again");
+    assert_eq!(drawn(&mut harness), narrow);
+    let [drawn_ids, corridors, grounds, _] = kept(&mut harness);
+    assert_eq!((&corridors, &grounds), (&drawn_ids, &drawn_ids));
     harness.state_mut().ready().unwrap().model.ground = None;
     harness.step();
     assert!(drawn(&mut harness).0.is_empty(), "no ground, none drawn");

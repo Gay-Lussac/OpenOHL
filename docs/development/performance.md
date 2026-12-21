@@ -5611,6 +5611,49 @@ switch of 12 over 100 ms (171 ms, the points streamed) instead of 6 of 12
 on every core (125–242 ms), the ground there after 3.01–3.32 s instead of
 2.84–3.30 s; not kept: a change in the core, asked.
 
+### The ground after a far route, let go first, on a country (2026-12-21)
+
+When other routes are worked on and the ground's pieces near them are to
+be made beyond the budget of those kept, the pieces far from them and
+from what the profile shows are let go first: the ground without them is
+handed over (and drawn) before those near the new routes are made, instead
+of after; those let go are read again the same to the last bit when they
+are asked for (test). While the profile is to show other routes than it
+drew (Apply shows the first of them), what it drew is not taken as shown,
+and the ground along the alignments it drew is not made again on the new
+ground (it made 107 of the pieces let go again on a country). The profile
+keeps its corridors, the ground along its alignments and the points read
+by place only for the alignments it draws (test: another route shown,
+those of the first let go; shown again, the same drawing to the bit).
+
+The same country, one route worked on, then one far away, then the first
+again (`country_memory_benchmark` with `OHL_BENCH_THEN=far` and
+`OHL_BENCH_BACK=1`; the builds taken in turns, 4 and 3 runs, load 1.5–8):
+
+| | Before | After |
+|---|---|---|
+| The ground's pieces at most, the far route | 249 | 137 |
+| Its ground there after | 4.0–10.9 s | 3.6–10.1 s |
+| At rest after it, resident | 4 801–4 987 MB | 4 688–4 812 MB |
+| The allocator then | 3 626–3 960 MB | 3 492–3 754 MB |
+| Back to the first route: its ground there after | 3.21–3.27 s | 2.71–2.79 s |
+| The ground's pieces at most then | 249 | 137 |
+| At rest after it, resident | 4 738–4 795 MB | 4 566–4 626 MB |
+| The allocator then | 3 517–3 551 MB | 3 294–3 341 MB |
+| The profile then | 487–498 MB | 312–321 MB |
+
+(The ground after the far route takes 4 s or 10 s in both builds, the
+same in turn: the slower ones are those whose opening held some 250 MB
+more in the allocator.)
+
+Not reached: at rest after the far route under 4.5 GB resident (some 0.2
+to 0.3 GB above; the allocator holds 3.5–3.75 GB of it). What is held then:
+the ground's 137 pieces near the far route (about 1.45 GB), the libraries
+(447 MB), the session's objects and line (some 450 MB), the profile (about
+300 MB). Fewer pieces would need the routes' pieces made smaller or a
+narrower band along them, which changes what is drawn of the ground, not
+what is computed on it: not built.
+
 ## Turning a country's 3D view (2026-12-18)
 
 The country network above (154 routes, 12 321 structures, 31 029 sections),

@@ -1033,6 +1033,9 @@ pub struct GroundFor {
     /// What the profile drew the ground along then
     /// ([`crate::profile::ProfileView::ground_boxes`]).
     shown: u64,
+    /// The ground with the pieces far from the routes now worked on let
+    /// go, sent before those near them are made ([`ground_there`]).
+    first: Option<std::sync::mpsc::Receiver<GroundMade>>,
 }
 
 /// How far from a span the ground is made before what needs it may run, m:
@@ -1131,20 +1134,45 @@ fn far_pieces(
 
 /// The pieces of `ground` near the spans `boxes` made and what is to be
 /// drawn of them; refused where they would take more than half of this
-/// computer's memory. Then those far from them and from where the profile
-/// shows the ground (`shown`) let go beyond the budget
-/// ([`far_pieces_let_go`]).
+/// computer's memory. Those far from them and from where the profile shows
+/// the ground (`shown`) let go beyond `budget` ([`far_pieces_let_go`],
+/// [`PIECES_KEPT_BYTES`]): first, the ground without them sent to `first`
+/// (with what is to be drawn of it) before the others are made
+/// (2026-12-21: on a country both routes' pieces were held at once, 249
+/// of them, some 2 GB); again once they are made (those asked for
+/// meanwhile).
 ///
 /// Cost: about 0.4 s a piece on one core, 0.05 s taken from the folder.
 /// Exit clause: 10 minutes.
-fn ground_there(
+pub(crate) fn ground_there(
     ground: std::sync::Arc<Terrain>,
     boxes: &[Box2],
     shown: &[Box2],
     routes: BTreeSet<String>,
+    budget: u64,
+    first: Option<&dyn Fn(GroundMade)>,
 ) -> Result<GroundMade, String> {
     let t = std::time::Instant::now();
     let keys = ground.keys_near(boxes);
+    let shown = ground.keys_near(shown);
+    let ground = match first {
+        Some(send) if !ground.missing(&keys).is_empty() => {
+            let kept = far_pieces_let_go(ground.clone(), &keys, &shown, budget);
+            if !std::sync::Arc::ptr_eq(&kept, &ground) {
+                drop(ground);
+                send(GroundMade {
+                    tiles: Some(std::sync::Arc::new(crate::chunks::GroundTiles::of(
+                        kept.clone(),
+                    ))),
+                    refused: None,
+                    routes: routes.clone(),
+                    pieces: (kept.pieces().len(), kept.num_parts()),
+                });
+            }
+            kept
+        }
+        _ => ground,
+    };
     let missing = ground.missing(&keys).len();
     let there = ground.pieces().len();
     let need = (there + missing) as u64 * PIECE_BYTES;
@@ -1166,8 +1194,7 @@ fn ground_there(
     }
     // Those far let go once those near are made: made on the ground there
     // (what asks for them meanwhile makes each once).
-    let shown = ground.keys_near(shown);
-    let ground = far_pieces_let_go(ground, &keys, &shown, PIECES_KEPT_BYTES);
+    let ground = far_pieces_let_go(ground, &keys, &shown, budget);
     let pieces = (ground.pieces().len(), ground.num_parts());
     Ok(GroundMade {
         tiles: Some(std::sync::Arc::new(crate::chunks::GroundTiles::of(ground))),
@@ -1208,7 +1235,14 @@ fn ground_asked(
         let Some(ground) = m.asked() else {
             return Ok(none(routes));
         };
-        let made = ground_there(std::sync::Arc::new(ground), boxes, &[], routes)?;
+        let made = ground_there(
+            std::sync::Arc::new(ground),
+            boxes,
+            &[],
+            routes,
+            PIECES_KEPT_BYTES,
+            None,
+        )?;
         // (All of it there, and no triangle: no ground.)
         let empty = made
             .tiles
@@ -1460,6 +1494,28 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
     {
         crate::off_thread::dropped(r.model.ground_tiles.take());
     }
+    // The ground with the pieces far from the routes now worked on let go,
+    // before those near them are made: taken at once (what was drawn of
+    // those let go goes with them), what needs the ground still waiting.
+    if let Some(first) = &r.lidar_ground_for.first {
+        match first.try_recv() {
+            Ok(GroundMade {
+                tiles: Some(tiles), ..
+            }) if r.model.ground_source.is_empty() => {
+                let whole = tiles.whole.clone();
+                crate::off_thread::dropped((
+                    r.model.ground.replace(whole),
+                    r.model.ground_tiles.replace(tiles),
+                ));
+                r.view3d
+                    .dirty
+                    .extend([Layer::Ground, Layer::GroundLines, Layer::Alignment]);
+                r.xsections.invalidate();
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            _ => r.lidar_ground_for.first = None,
+        }
+    }
     let running = r.lidar_ground.running();
     r.lidar_ground.poll();
     if running && !r.lidar_ground.running() {
@@ -1578,6 +1634,21 @@ fn pieces_for_the_routes(ctx: &egui::Context, r: &mut crate::app::Ready) {
         return;
     }
     r.model.ground_wait = Some(crate::model::GroundWait::Making);
-    r.lidar_ground
-        .start(ctx, move || ground_there(ground, &boxes, &shown, routes));
+    let (tx, rx) = std::sync::mpsc::channel();
+    r.lidar_ground_for.first = Some(rx);
+    let ctx2 = ctx.clone();
+    r.lidar_ground.start(ctx, move || {
+        let send = |made| {
+            let _ = tx.send(made);
+            ctx2.request_repaint();
+        };
+        ground_there(
+            ground,
+            &boxes,
+            &shown,
+            routes,
+            PIECES_KEPT_BYTES,
+            Some(&send),
+        )
+    });
 }

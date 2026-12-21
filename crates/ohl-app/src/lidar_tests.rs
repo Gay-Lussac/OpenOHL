@@ -543,6 +543,113 @@ fn pieces_let_go_are_read_again_to_the_last_bit() {
     assert_eq!(check(let_go), check(std::sync::Arc::new(plain)));
 }
 
+/// Other routes worked on beyond the budget (2026-12-21): the pieces far
+/// from them let go first, the ground without them handed over before
+/// those near them are made; then those made, the same to the last bit
+/// as the whole ground. Within the budget, nothing handed over first.
+#[test]
+fn far_pieces_are_let_go_before_those_near_are_made() {
+    let (file, _) = project_with_cloud("lidar-let-go-first", 30);
+    let spec = file.display().to_string();
+    let line = load(&file).line.clone();
+    let folder = file.parent().unwrap().join("grounds");
+    let corridor = ohl_lidar::Corridor::along_spans(&line, 60.0);
+    let maker = || {
+        let source = ohl_pointcloud::open_source(&spec).unwrap();
+        ohl_io::ground_pieces::Maker::new(
+            source.as_ref(),
+            &corridor,
+            &[2],
+            (1.0, 50.0),
+            Some(&folder),
+        )
+        .unwrap()
+        .unwrap()
+    };
+    let plain = maker().ground(&|| true).unwrap().unwrap();
+    let keys: Vec<_> = plain.pieces().iter().map(|p| p.key).collect();
+    assert!(keys.len() > 3, "{keys:?}");
+    let asked = |there: &[ohl_terrain::pieces::Key]| {
+        let make = std::sync::Arc::new(maker());
+        let g = std::sync::Arc::new(ohl_terrain::Terrain::asked(
+            make.pieces(),
+            50.0,
+            make,
+            Vec::new(),
+        ));
+        g.prepare(there, &|| true).unwrap();
+        g
+    };
+    // The routes now worked on: near the last piece; the first two there.
+    let side = ohl_terrain::pieces::SIDE;
+    let last = keys[keys.len() - 1];
+    let middle = [0, 1].map(|k| (if k == 0 { last.0 } else { last.1 } as f64 + 0.5) * side);
+    let boxes = vec![(middle, middle)];
+    let ground = asked(&keys[..2]);
+    let near = ground.keys_near(&boxes);
+    assert!(!near.contains(&keys[0]), "{near:?}");
+    // (What is there when it is handed over: the same ground is made on
+    // after it.)
+    let firsts = std::cell::RefCell::new(Vec::new());
+    let send = |m: crate::lidar_edit::GroundMade| {
+        let w = m.tiles.as_ref().unwrap().whole.clone();
+        let there: Vec<_> = w.pieces().iter().map(|p| p.key).collect();
+        firsts.borrow_mut().push((w, there));
+    };
+    let made = crate::lidar_edit::ground_there(
+        ground.clone(),
+        &boxes,
+        &[],
+        Default::default(),
+        0,
+        Some(&send),
+    )
+    .unwrap();
+    let firsts = firsts.into_inner();
+    assert_eq!(firsts.len(), 1);
+    let (first, there_first) = firsts[0].clone();
+    // Only what was there and is near kept, nothing made yet.
+    let kept: Vec<_> = keys[..2]
+        .iter()
+        .filter(|k| near.contains(k))
+        .copied()
+        .collect();
+    assert_eq!(there_first, kept);
+    assert!(first.same_ground(&ground));
+    // Then those near made: the same as on the whole ground, to the bit.
+    let whole = made.tiles.unwrap().whole.clone();
+    assert!(std::sync::Arc::ptr_eq(&whole, &first) || whole.same_ground(&first));
+    let there: Vec<_> = whole.pieces().iter().map(|p| p.key).collect();
+    assert_eq!(there, near);
+    for p in whole.pieces() {
+        let q = plain.pieces().into_iter().find(|q| q.key == p.key).unwrap();
+        assert!(*p == *q, "{:?}", p.key);
+    }
+    // Within the budget: none handed over first, every piece kept.
+    let ground = asked(&keys[..2]);
+    let firsts = std::cell::RefCell::new(0);
+    let send = |_| *firsts.borrow_mut() += 1;
+    let made = crate::lidar_edit::ground_there(
+        ground,
+        &boxes,
+        &[],
+        Default::default(),
+        u64::MAX,
+        Some(&send),
+    )
+    .unwrap();
+    assert_eq!(firsts.into_inner(), 0);
+    let there = made.tiles.unwrap().whole.pieces().len();
+    assert_eq!(
+        there,
+        keys[..2]
+            .iter()
+            .chain(&near)
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+    );
+}
+
 /// The ground of a cloud's points taken from the folder of pieces made
 /// before: the same points and triangles to the last bit, and those of the
 /// ground made at once; a damaged piece made again; a point raised: the

@@ -1751,7 +1751,10 @@ fn then_routes(m: &crate::model::Model, then: &str) -> BTreeSet<String> {
 
 /// Memory at rest after a country is opened as the opening benchmark opens
 /// it (`OHL_BENCH_FILE`, `OHL_BENCH_ROUTE`, the ground kept where
-/// `OHL_GROUND_FOLDER` names a folder): its regions, the allocator's
+/// `OHL_GROUND_FOLDER` names a folder), then with other routes worked on
+/// (`OHL_BENCH_THEN`: `far`, the routes far away) and back to the first
+/// ones (`OHL_BENCH_BACK`, the time until their ground is there again):
+/// its regions, the allocator's
 /// bytes, then what each part of the program holds, let go one after
 /// another (the allocator's bytes and the resident memory before and
 /// after).
@@ -1830,46 +1833,74 @@ fn country_memory_benchmark() {
                 .map(|g| (g.pieces().len(), g.num_parts()))
         };
         println!("  pieces of the ground there: {:?}", pieces(&mut h));
+        let first: BTreeSet<String> = h
+            .state_mut()
+            .ready()
+            .unwrap()
+            .model
+            .working_on()
+            .cloned()
+            .unwrap_or_default();
         let routes = then_routes(&h.state_mut().ready().unwrap().model, &then);
-        // (The profile shows the first of them, as Apply in Versions ›
-        // Working on… does.)
-        let r = h.state_mut().ready().unwrap();
-        r.profile.show = routes
-            .first()
-            .map(|id| crate::profile::Show::Route(id.clone()));
-        r.model.set_work_routes(routes);
-        let waited = Instant::now();
-        let mut seen = pieces(&mut h);
-        loop {
-            h.step();
-            // (Each change of the pieces there said: made for the routes,
-            // let go, asked about.)
-            let now = pieces(&mut h);
-            if now != seen {
-                println!(
-                    "  {:.2} s: pieces there {:?}",
-                    waited.elapsed().as_secs_f64(),
-                    now
-                );
-                seen = now;
-            }
+        // The routes worked on switched, until their ground is there and
+        // the view at rest.
+        let switch = |h: &mut Harness<'static, App>, routes: BTreeSet<String>, what: &str| {
+            // (The profile shows the first of them, as Apply in Versions ›
+            // Working on… does.)
             let r = h.state_mut().ready().unwrap();
-            let settled = r.view3d.pending() + r.model.solving.len() == 0 && !r.profile.pending();
-            if (r.model.ground_waits().is_none() && settled) || waited.elapsed().as_secs() > 600 {
-                break;
+            r.profile.show = routes
+                .first()
+                .map(|id| crate::profile::Show::Route(id.clone()));
+            r.model.set_work_routes(routes);
+            let waited = Instant::now();
+            let mut seen = pieces(h);
+            let mut most = seen.map_or(0, |p| p.0);
+            let mut ground_at = None;
+            loop {
+                h.step();
+                // (Each change of the pieces there said: made for the
+                // routes, let go, asked about.)
+                let now = pieces(h);
+                if now != seen {
+                    println!(
+                        "  {:.2} s: pieces there {:?}",
+                        waited.elapsed().as_secs_f64(),
+                        now
+                    );
+                    seen = now;
+                    most = most.max(now.map_or(0, |p| p.0));
+                }
+                let r = h.state_mut().ready().unwrap();
+                if ground_at.is_none() && r.model.ground_waits().is_none() {
+                    ground_at = Some(waited.elapsed().as_secs_f64());
+                }
+                let settled =
+                    r.view3d.pending() + r.model.solving.len() == 0 && !r.profile.pending();
+                if (ground_at.is_some() && settled) || waited.elapsed().as_secs() > 600 {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
             }
-            std::thread::sleep(std::time::Duration::from_millis(5));
+            settle(h, 120.0);
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            println!(
+                "routes {what} worked on: their ground there after {:.2} s, at rest after {:.1} \
+                 s: resident {:.0} MB; pieces of the ground there: {:?}, at most {most}; load {}",
+                ground_at.unwrap_or(f64::NAN),
+                waited.elapsed().as_secs_f64(),
+                memory(),
+                pieces(h),
+                load()
+            );
+            if let Some((held, _)) = malloc_held() {
+                println!("  the allocator holds {held:.0} MB");
+            }
+        };
+        switch(&mut h, routes, &then);
+        // And back (OHL_BENCH_BACK): the ground near the first ones again.
+        if var("OHL_BENCH_BACK").is_some() && !first.is_empty() {
+            switch(&mut h, first, "of the opening");
         }
-        settle(&mut h, 120.0);
-        std::thread::sleep(std::time::Duration::from_secs(5));
-        println!(
-            "routes {then} worked on after {:.1} s, at rest: resident {:.0} MB; pieces of the \
-             ground there: {:?}; load {}",
-            waited.elapsed().as_secs_f64(),
-            memory(),
-            pieces(&mut h),
-            load()
-        );
     }
     println!("{}", regions());
     let Some((mut held, sizes)) = malloc_held() else {
