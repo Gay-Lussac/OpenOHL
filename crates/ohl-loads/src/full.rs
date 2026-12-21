@@ -34,7 +34,7 @@ use ohl_core::budget::Budget;
 use ohl_line::solve::flexible::{
     Answer, FullAnswer, FullProvider, LinearStructure, LoopProgress, StructureResponse,
 };
-use ohl_structures_fe::condense::{Attachment, PoleBody};
+use ohl_structures_fe::condense::Attachment;
 use ohl_structures_fe::model::NodalLoad;
 use ohl_structures_fe::tangent::FullModel;
 use ohl_weather::WeatherCase;
@@ -410,35 +410,10 @@ impl FullShared {
                 .nodal;
         }
         if let Some(Ok(pole)) = self.analyses.pole_of(&s.t.id) {
-            return model.pole_body(pole, &pole_body(pole, &s.t, &s.placed, c, w));
+            return model.pole_body(pole, &crate::pole::pole_body(pole, Some(&s.placed), c, w));
         }
         Vec::new()
     }
-}
-
-/// A pole's own wind and ice of a case, unfactored, as the pole check
-/// takes them (and the level-3 condensation).
-fn pole_body(
-    pole: &ohl_structures_fe::Pole,
-    t: &ohl_structures::StructureType,
-    placed: &ohl_line::Structure,
-    case: &LoadCase,
-    w: &WeatherCase,
-) -> PoleBody {
-    let foot = t.foot.map_or(0.0, |f| f.si());
-    let mut b = PoleBody::default();
-    let mut iced = 1.0;
-    if let Ok(Some(ice)) = case.structure_ice_at(w, Some(placed)) {
-        b.loads = crate::analysis::pole_ice(pole, ice, foot).0;
-        let top = pole.diameter_at(pole.height());
-        if top > 0.0 {
-            iced = (top + 2.0 * ice.thickness) / top;
-        }
-    }
-    let wind = case.structure_wind_at(w, Some(placed));
-    let [tx, ty] = wind.towards_xy();
-    b.wind = [tx * wind.pressure * iced, ty * wind.pressure * iced];
-    b
 }
 
 /// Level 4's structures of a run on `line` (the line its stringing state
@@ -584,11 +559,8 @@ fn full_model(
             })
             .collect::<Result<_, _>>()?;
         // The heights its ice goes on (the pole check's pieces).
-        let foot = t.foot.map_or(0.0, |f| f.si());
-        let h = pole.height();
-        let pieces = crate::analysis::POLE_ICE_PIECES;
-        let heights = (0..pieces).map(|k| foot + (k as f64 + 0.5) * h / pieces as f64);
-        let m = FullModel::of_pole(pole, &points, heights).map_err(|e| e.to_string())?;
+        let m = FullModel::of_pole(pole, &points, crate::pole::ice_heights(pole))
+            .map_err(|e| e.to_string())?;
         let base = crate::feet::on_pole(Some(placed))
             .map_err(|e| format!("foot movements: {e}"))?
             .unwrap_or([0.0; 6]);

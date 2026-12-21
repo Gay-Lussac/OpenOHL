@@ -25,6 +25,7 @@ use ohl_structures_fe::{Loads, Model, Pole, PoleLoad};
 use ohl_weather::WeatherCase;
 
 use crate::capacity::{Check, Method};
+use crate::pole::{ShaftIce, iced_wind, pole_ice};
 use crate::{IceOn, LoadCase};
 
 /// The weight of ice and snow on a model's members (version 4,
@@ -119,34 +120,6 @@ pub(crate) fn body_weights(model: &Model, ice: Option<IceOn>, snow: Option<f64>)
     }
     out
 }
-
-/// The ice on a pole's shaft above the ground (version 4): ρ·g·(P·t +
-/// π·t²) per metre, P its perimeter at that height (a polygon's own,
-/// corners included, 2026-11-08: before π·D, not on the safe side), as
-/// vertical loads on its axis at the middle of
-/// [`POLE_ICE_PIECES`] pieces of equal height; with the total weight, N.
-/// `foot`: the height of the ground in the type's axes, m.
-pub(crate) fn pole_ice(pole: &Pole, ice: IceOn, foot: f64) -> (Vec<PoleLoad>, f64) {
-    let h = pole.height();
-    let piece = h / POLE_ICE_PIECES as f64;
-    let mut total = 0.0;
-    let loads = (0..POLE_ICE_PIECES)
-        .map(|k| {
-            let z = (k as f64 + 0.5) * piece;
-            let w = ice.weight_per_metre(pole.perimeter_at(z)) * piece;
-            total += w;
-            PoleLoad {
-                point: [0.0, 0.0, foot + z],
-                force: [0.0, 0.0, -w],
-                moment: [0.0; 3],
-            }
-        })
-        .collect();
-    (loads, total)
-}
-
-/// The pieces a pole's ice is put on.
-pub(crate) const POLE_ICE_PIECES: usize = 8;
 
 /// Factored loads at one point of the structure: its label, (transverse,
 /// longitudinal, vertical down), N.
@@ -1165,16 +1138,13 @@ impl Analyses {
         if let Some(w) = weather {
             match case.structure_ice_at(w, placed) {
                 Ok(Some(ice)) => {
-                    let foot = t.foot.map_or(0.0, |f| f.si());
-                    let (ice_loads, total) = pole_ice(pole, ice, foot);
+                    let on_shaft = ShaftIce::Layer(ice);
+                    let (ice_loads, total) = pole_ice(pole, on_shaft);
                     on_pole.extend(ice_loads.into_iter().map(|mut l| {
                         l.force[2] *= case.vertical;
                         l
                     }));
-                    let top = pole.diameter_at(pole.height());
-                    if top > 0.0 {
-                        iced = (top + 2.0 * ice.thickness) / top;
-                    }
+                    iced = iced_wind(pole, on_shaft.widening());
                     notes.push(format!(
                         "pole: {}ice {:.0} mm of {:.0} kg/m³ on the shaft, {:.2} kN; its wind \
                          times {iced:.3} ((D + 2t)/D at the top, conservative)",

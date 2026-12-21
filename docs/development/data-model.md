@@ -3727,7 +3727,7 @@ list). `add_structure_loads(results, line, types, sections, weather)`
 × local `wind_static` with `use_local`, only for structures taking the
 case) and the ice and snow per structure as loads without a point ("ice
 on the structure", "snow on the structure"; `analysis::body_weights` on
-the model's members with a profile, `analysis::pole_ice` on a pole's
+the model's members with a profile, `pole::pole_ice` on a pole's
 shaft). `AttachmentLoad::lever` (`[f64; 3]`, structure axes right,
 ahead, up, m; 2026-11-14): from the point to where the load acts — a
 **post insulator**'s top (the wire's load) or middle (its own weight and

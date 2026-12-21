@@ -10,7 +10,8 @@
 use ohl_line::Line;
 use ohl_weather::WeatherCase;
 
-use crate::analysis::{Analyses, body_weights, pole_ice};
+use crate::analysis::{Analyses, body_weights};
+use crate::pole::{ShaftIce, pole_ice};
 use crate::{AttachmentLoad, CaseLoads};
 
 /// [`crate::add_structure_wind`], and the ice and snow of each case on
@@ -112,7 +113,7 @@ pub fn add_structure_loads(
                 }
             } else if let Some(Ok(pole)) = analyses.pole_of(&t.id) {
                 if let Some(i) = ice {
-                    let (_, total) = pole_ice(pole, i, 0.0);
+                    let (_, total) = pole_ice(pole, ShaftIce::Layer(i));
                     rows.push((total, "ice on the structure", pole.height() / 2.0 + dz));
                 }
             } else {

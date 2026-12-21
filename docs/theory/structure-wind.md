@@ -434,8 +434,10 @@ force, the far ones none.
 
 Implemented in `crates/ohl-loads/src/options.rs` (`WindDirection`,
 `StructureOptions`, `IceOn`, `SnowOn`, `snow_load`),
-`crates/ohl-loads/src/analysis.rs` (`body_weights`, `pole_ice`, the
-**fe** and **pole** checks) and `crates/ohl-loads/src/body.rs`
+`crates/ohl-loads/src/analysis.rs` (`body_weights`, the
+**fe** and **pole** checks), `crates/ohl-loads/src/pole.rs` (`pole_ice`,
+`iced_wind`: a pole's ice, for both applications and the line's coupled
+solves) and `crates/ohl-loads/src/body.rs`
 (`add_structure_loads`), from a load case's `[case.structure]` table
 (file version 4, [Load cases](../user-guide/loads.md#version-4-removed-conductors-several-broken-wires-the-winds-direction-ice-and-snow-on-the-structures)).
 Built, in active development (not approved yet).
@@ -524,7 +526,13 @@ thickness is derived from a wire's diameter).
   each \\( \rho\, g\, (P t + \pi t^2) \\) per metre with \\( P \\) its
   perimeter at the piece's middle (\\( \pi D \\) round; a regular polygon
   of \\( n \\) sides, \\( D \\) across flats: \\( n D \tan(\pi/n) \\), its corners
-  counted — 2026-11-08, before \\( \pi D \\), not on the safe side), as vertical loads on the axis; the wind
+  counted — 2026-11-08, before \\( \pi D \\), not on the safe side), as vertical loads on the axis,
+  each at its height above the pole's **feet** — where the check, the
+  wires' points and the pole's own model count every height from — also
+  where the type's \\( z = 0 \\) is not at its feet (`foot`; before
+  2026-12-21 the ice was put that much lower or higher: with the feet
+  below \\( z = 0 \\) part of it hung below the ground line and was
+  missing, not on the safe side); the wind
   on the iced pole is the pressure times \\( (D_{top} + 2t)/D_{top} \\).
   **Conservative:** that factor, the largest ratio along the pole (at the
   top, the smallest diameter), for the whole shaft.

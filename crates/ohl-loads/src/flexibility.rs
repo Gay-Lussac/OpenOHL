@@ -305,22 +305,10 @@ impl Analyses {
                 });
                 // The wind on its shaft and its ice, unfactored, as the pole
                 // check takes them.
-                let foot = t.foot.map_or(0.0, |f| f.si());
-                let (extra, of_case) = distinct(body.iter().map(|(case, w)| {
-                    let mut b = PoleBody::default();
-                    let mut iced = 1.0;
-                    if let Ok(Some(ice)) = case.structure_ice_at(w, placed) {
-                        b.loads = crate::analysis::pole_ice(pole, ice, foot).0;
-                        let top = pole.diameter_at(pole.height());
-                        if top > 0.0 {
-                            iced = (top + 2.0 * ice.thickness) / top;
-                        }
-                    }
-                    let wind = case.structure_wind_at(w, placed);
-                    let [tx, ty] = wind.towards_xy();
-                    b.wind = [tx * wind.pressure * iced, ty * wind.pressure * iced];
-                    b
-                }));
+                let (extra, of_case) = distinct(
+                    body.iter()
+                        .map(|(case, w)| crate::pole::pole_body(pole, placed, case, w)),
+                );
                 let base = crate::feet::on_pole(placed)
                     .map_err(|e| Rigid::Reference(format!("foot movements: {e}")))?
                     .unwrap_or([0.0; 6]);
@@ -476,21 +464,9 @@ impl Analyses {
                     })
                     .collect()
             };
-            let mut own = PoleBody::default();
-            if let Some((case, w)) = body {
-                let foot = t.foot.map_or(0.0, |f| f.si());
-                let mut iced = 1.0;
-                if let Ok(Some(ice)) = case.structure_ice_at(w, placed) {
-                    own.loads = crate::analysis::pole_ice(pole, ice, foot).0;
-                    let top = pole.diameter_at(pole.height());
-                    if top > 0.0 {
-                        iced = (top + 2.0 * ice.thickness) / top;
-                    }
-                }
-                let wind = case.structure_wind_at(w, placed);
-                let [tx, ty] = wind.towards_xy();
-                own.wind = [tx * wind.pressure * iced, ty * wind.pressure * iced];
-            }
+            let own = body.map_or_else(PoleBody::default, |(case, w)| {
+                crate::pole::pole_body(pole, placed, case, w)
+            });
             let base = crate::feet::on_pole(placed)
                 .map_err(|e| Rigid::Reference(format!("foot movements: {e}")))?
                 .unwrap_or([0.0; 6]);

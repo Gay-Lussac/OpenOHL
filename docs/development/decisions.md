@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: a pole's ice counted from its feet)
+
+Found by reading the code, confirmed by a test that failed: the ice on a
+pole's shaft was put at the type's own heights, while the pole check, the
+wires' points and the pole's model count every height above its feet. For a
+pole whose z = 0 is not at its feet (`foot`) the ice hung too low or too
+high; with the feet below z = 0 part of it lay below the ground line and
+was not counted (not on the safe side). Built, in active development (not
+approved yet).
+
+- **One place for a pole's ice and wind** (`crates/ohl-loads/src/pole.rs`):
+  the line's pole check, the coupled solves at calculation levels 3 and 4
+  and the deflected pole drawn take the same; all took the wrong heights
+  (level 4's model its nodes too).
+- **Who is touched**: only a structure type with a pole, a `foot` other
+  than 0, and a case with ice on the structures. No shipped example has
+  one: their usages are the same. The invented pole of the test (the
+  example line's, its z = 0 put 10 m above its feet) used 0.0572 % under
+  50 mm of ice, now 0.0578 % as with its z = 0 at its feet.
+
 ## 2026-12-21 (built: a country's structure types let go once the project is open)
 
 OHL-Design held every structure type of the project as read (1 556

@@ -665,6 +665,74 @@ fn ice_on_the_structures_in_the_checks() {
     }
 }
 
+/// The ice on a pole's shaft counted from its feet, where the pole check
+/// counts every height from (2026-12-21; before, from the type's z = 0):
+/// the example's pole T6 (type-05, its point A1 26 m above its feet) with
+/// its z = 0 at its feet, 10 m above them (`foot = "-10 m"`) and 100 m
+/// below them (`foot = "100 m"`) is the same pole on the same line, so an
+/// iced case uses the same share of it, at every calculation level that
+/// takes its body (its deflected axis too).
+#[test]
+fn the_ice_on_a_pole_counts_from_its_feet() {
+    let dir = ex().join("Structures");
+    let path = dir.join("type-05.ohls");
+    let base = std::fs::read_to_string(&path).unwrap();
+    let all = ohl_structures::StructureLibrary::load_dir(&dir).unwrap();
+    let mut line = Line::load(&ex().join("synthetic-line-typed.ohl.json"))
+        .unwrap()
+        .resolve(&all, &ohl_structures::InsulatorLibrary::default())
+        .unwrap();
+    line.creep_stretch.creep_case = Some("everyday".into());
+    let (_, weather) = example();
+    let library = library();
+    let mut iced = LoadCase {
+        name: "iced".into(),
+        vertical: 1.3,
+        ..LoadCase::from_weather("everyday")
+    };
+    iced.on_structure.ice = Some(StructureIce::Thickness(0.05));
+    iced.on_structure.ice_density = Some(900.0);
+    let loads = structure_loads(&line, &library, &weather, &[iced], &default_budget()).unwrap();
+    let mut usages = Vec::new();
+    for (foot, point) in [
+        ("0 m", "26.000 m"),
+        ("-10 m", "16.000 m"),
+        ("100 m", "126.000 m"),
+    ] {
+        let text = base
+            .replace(
+                "kind = \"other\"",
+                &format!("kind = \"other\"\nfoot = \"{foot}\""),
+            )
+            .replace("\"26.000 m\"", &format!("\"{point}\""));
+        let mut types = ohl_structures::StructureLibrary::default();
+        types
+            .insert(
+                &path,
+                <ohl_structures::StructureType as ohl_structures::LibraryItem>::parse(&path, &text)
+                    .unwrap(),
+            )
+            .unwrap();
+        let usage = capacity::usage(&line, &types, &library, &weather, &loads);
+        let t6 = usage[0]
+            .structures
+            .iter()
+            .find(|s| s.structure == "T6")
+            .unwrap();
+        let pole = t6.pole.clone().unwrap();
+        assert!(pole.usage > 0.0 && pole.usage.is_finite(), "{pole:?}");
+        usages.push((foot, pole.usage, pole.governs));
+    }
+    for (foot, u, governs) in &usages[1..] {
+        assert!(
+            (u - usages[0].1).abs() < 1e-9,
+            "foot {foot}: {u} ({governs}), at its feet {} ({})",
+            usages[0].1,
+            usages[0].2
+        );
+    }
+}
+
 /// `use_local`: the wires and the body wind take the structures'
 /// wind_static (one structure × 1.5): its load across the line larger
 /// than the same case without.

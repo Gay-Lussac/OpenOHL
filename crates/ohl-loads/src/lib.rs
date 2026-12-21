@@ -130,6 +130,7 @@ mod flexibility;
 // (plan of 2026-11-15, phase 6).
 pub mod full;
 mod options;
+pub mod pole;
 // The reference state of the structures (plan of 2026-11-15, phase 5b).
 pub mod reference;
 pub mod spans;
