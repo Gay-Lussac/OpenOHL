@@ -41,7 +41,8 @@ changes, but what a person is led to give does.
 - **Level 2 to 4 writes the round it showed**: Apply let the joint layout
   follow the change, which laid the joints out again one by one, and fewer
   were whole in the file than in the table (24 shown, 6 in the file on the
-  walk's pylon).
+  walk's pylon). The window scrolls between its first lines and its buttons:
+  on a screen 800 points high Apply stood below the lower edge.
 
 ## 2026-12-21 (built: a country's structure types let go once the project is open)
 

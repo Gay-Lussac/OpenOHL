@@ -148,6 +148,10 @@ const MORE: &str = "An outline (level 2) has its joints and members, but not eve
      structure stays level 2 there. Apply writes, for the ticked groups, each member's section, \
      its proposed group and its class where it had none — one undo step.";
 
+/// The height kept for the window's title, its first lines and its
+/// buttons, always in sight.
+const BUTTONS_ROOM: f32 = 230.0;
+
 impl StructureApp {
     /// Opens the Create the members from the outline window.
     pub(crate) fn open_create_window(&mut self) {
@@ -417,75 +421,83 @@ impl StructureApp {
                 ohl_ui::tool_window::intro(ui, INTRO, MORE, CREATE_ANCHOR, || {
                     crate::help::open_section(CREATE_PAGE.0, CREATE_PAGE.1)
                 });
-                let last = w.result.as_ref().map(|r| &r.creation);
-                setup(
-                    ui,
-                    &mut w.settings,
-                    &given,
-                    &families,
-                    default.as_ref(),
-                    last,
-                );
-                level4_setup(
-                    ui,
-                    &mut w.to_level_4,
-                    &mut w.rounds,
-                    &mut w.limit_min,
-                    (&mut w.orient, &mut w.floors_where_helps),
-                    estimate,
-                    w.level4.as_ref().map(|r| &r.run),
-                );
-                ui.separator();
-                if let Some(b) = &blocked {
-                    crate::app::error_label(ui, b.as_str());
-                }
-                if let Some(e) = &w.error {
-                    egui::ScrollArea::vertical()
-                        .id_salt("create-error")
-                        .max_height(90.0)
-                        .show(ui, |ui| crate::app::error_label(ui, e.as_str()));
-                }
-                if let Some(job) = &w.job4 {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(format!(
-                            "Level 2 to 4… {}",
-                            job.step.lock().map(|s| s.clone()).unwrap_or_default()
-                        ));
-                    });
-                } else if w.to_level_4 {
-                    if let Some(r) = &w.level4 {
-                        if !fresh4 {
-                            ui.label(
+                // Everything but the buttons scrolls on a small screen: with a
+                // result, Apply stood below its lower edge, out of reach.
+                egui::ScrollArea::vertical()
+                    .id_salt("create-all")
+                    .auto_shrink([false, true])
+                    .max_height((ctx.content_rect().height() - BUTTONS_ROOM).max(200.0))
+                    .show(ui, |ui| {
+                        let last = w.result.as_ref().map(|r| &r.creation);
+                        setup(
+                            ui,
+                            &mut w.settings,
+                            &given,
+                            &families,
+                            default.as_ref(),
+                            last,
+                        );
+                        level4_setup(
+                            ui,
+                            &mut w.to_level_4,
+                            &mut w.rounds,
+                            &mut w.limit_min,
+                            (&mut w.orient, &mut w.floors_where_helps),
+                            estimate,
+                            w.level4.as_ref().map(|r| &r.run),
+                        );
+                        ui.separator();
+                        if let Some(b) = &blocked {
+                            crate::app::error_label(ui, b.as_str());
+                        }
+                        if let Some(e) = &w.error {
+                            egui::ScrollArea::vertical()
+                                .id_salt("create-error")
+                                .max_height(90.0)
+                                .show(ui, |ui| crate::app::error_label(ui, e.as_str()));
+                        }
+                        if let Some(job) = &w.job4 {
+                            ui.horizontal(|ui| {
+                                ui.spinner();
+                                ui.label(format!(
+                                    "Level 2 to 4… {}",
+                                    job.step.lock().map(|s| s.clone()).unwrap_or_default()
+                                ));
+                            });
+                        } else if w.to_level_4 {
+                            if let Some(r) = &w.level4 {
+                                if !fresh4 {
+                                    ui.label(
                                 egui::RichText::new(
                                     "The structure or the settings changed since: run again \
                                      before applying.",
                                 )
                                 .color(ui.visuals().warn_fg_color),
                             );
-                        }
-                        level4_report(ui, &r.run);
-                    }
-                } else if let Some(job) = &w.job {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(format!(
-                            "Creating… {}",
-                            job.step.lock().map(|s| s.clone()).unwrap_or_default()
-                        ));
-                    });
-                } else if let Some(r) = &w.result {
-                    if !fresh {
-                        ui.label(
-                            egui::RichText::new(
-                                "The structure or the settings changed since: create again \
+                                }
+                                level4_report(ui, &r.run);
+                            }
+                        } else if let Some(job) = &w.job {
+                            ui.horizontal(|ui| {
+                                ui.spinner();
+                                ui.label(format!(
+                                    "Creating… {}",
+                                    job.step.lock().map(|s| s.clone()).unwrap_or_default()
+                                ));
+                            });
+                        } else if let Some(r) = &w.result {
+                            if !fresh {
+                                ui.label(
+                                    egui::RichText::new(
+                                        "The structure or the settings changed since: create again \
                                  before applying.",
-                            )
-                            .color(ui.visuals().warn_fg_color),
-                        );
-                    }
-                    proposal(ui, &r.creation, &mut w.accepted);
-                }
+                                    )
+                                    .color(ui.visuals().warn_fg_color),
+                                );
+                            }
+                            proposal(ui, &r.creation, &mut w.accepted);
+                        }
+                    });
                 use ohl_ui::tool_window::{Keys, Pressed, buttons};
                 let n = w.result.as_ref().map_or(0, |r| {
                     r.creation
