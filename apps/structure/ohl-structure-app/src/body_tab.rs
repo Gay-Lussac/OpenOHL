@@ -10,7 +10,7 @@
 use eframe::egui;
 use ohl_structure_edit::body::{set_symmetry, symmetry_option};
 use ohl_structure_edit::{
-    self as edit, Geometry, Handle, Mirror, groups, set_group, set_group_field, set_group_kind,
+    Geometry, Handle, Mirror, groups, set_group, set_group_field, set_group_kind,
     set_group_section,
 };
 use ohl_structures::StructureType;
@@ -77,16 +77,41 @@ fn set_symmetry_of(
     ));
 }
 
-/// Every joint and member given the mirror images it lacks (one edit).
+/// Every joint and member given the mirror images it lacks, each member's
+/// cross-section turned as the mirror puts it (one edit).
 fn make_symmetric_of(
     f: &mut ohl_structure_edit::StructureFile,
+    sections: &ohl_structure_link::SectionLibrary,
     message: &mut Option<(String, bool)>,
 ) {
-    let (j, m) = f.edit("make symmetric", edit::symmetry::make_symmetric);
-    *message = Some((
-        format!("made symmetric: {j} joint(s) and {m} member(s) added"),
-        false,
-    ));
+    let made = f.edit("make symmetric", |doc, t| {
+        ohl_structure_link::make_symmetric(doc, t, sections)
+    });
+    let mut said = format!(
+        "made symmetric: {} joint(s) and {} member(s) added",
+        made.joints.len(),
+        made.members.len()
+    );
+    let turned = made.members.len() - made.untold.len() - made.unknown.len();
+    if turned > 0 {
+        said.push_str(&format!(
+            ", {turned} turned so that their cross-section is the mirror image too"
+        ));
+    }
+    if !made.untold.is_empty() {
+        said.push_str(&format!(
+            "; {} have no turn given, as on the other side (Design › Orient angles turns both)",
+            made.untold.len()
+        ));
+    }
+    let unsure = !made.unknown.is_empty();
+    if unsure {
+        said.push_str(&format!(
+            "; look at the turn of {}: copied as it is, their cross-section is in no library",
+            made.unknown.join(", ")
+        ));
+    }
+    *message = Some((said, unsure));
 }
 
 impl StructureApp {
@@ -100,7 +125,7 @@ impl StructureApp {
     /// Body › Make symmetric.
     pub fn make_symmetric(&mut self) {
         if let Some(f) = &mut self.file {
-            make_symmetric_of(f, &mut self.message);
+            make_symmetric_of(f, &self.loads.sections, &mut self.message);
         }
     }
 

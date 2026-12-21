@@ -188,6 +188,27 @@ back) or both: \\( (x, y, z) \to (-x, y, z) \\), \\( (x, -y, z) \\),
 \\( (-x, -y, z) \\). A joint within 1 mm of a mirror plane stays on it.
 **Make symmetric** adds every image missing.
 
+**The cross-section of an image.** A roll is an angle about the member's own
+axes, and those are not the mirror image of the source's: with the mirror
+\\( \mathbf M \\), the source's section axes \\( \mathbf y, \mathbf z \\) and
+its outline's corners \\( (y_i, z_i) \\) from the centroid, the image has to
+have a corner at every
+
+\\[ \mathbf p_i = \mathbf M\,(y_i\,\mathbf y + z_i\,\mathbf z). \\]
+
+The roll that does it is found from the outline itself: each roll that turns
+one corner of the image's outline onto a \\( \mathbf p_i \\) as far from the
+centroid is tried, and the one with every corner within 2 mm of its place is
+taken. For a section with a plane of symmetry (an equal angle, a channel, a
+tube) there always is one. An angle with **unequal** legs is not its own
+mirror image: no roll does it. Its image runs the other way round (its two
+joints swapped), which is its mirror image again; the end each value belongs
+to is said by the joint, so nothing else changes. A member with neither
+reference, orientation nor roll has no turn anybody gave: its image gets none
+either, and **Orient angles** turns both. A section in no library cannot be
+compared: its member is copied as it is and named (its turn is **not checked
+there**).
+
 ## Extensions
 
 An extension of height \\( \Delta z \\) lengthens the structure below its

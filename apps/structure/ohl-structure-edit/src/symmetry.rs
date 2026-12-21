@@ -13,6 +13,7 @@
 //! mirror plane stays on it when moved.
 
 use ohl_structures::StructureType;
+use ohl_structures::structures::TypeMember;
 use toml_edit::{Array, DocumentMut, Item, Table, Value};
 
 use crate::body::{Symmetry, ensure_version, symmetries};
@@ -81,14 +82,19 @@ impl Work {
     }
 
     /// A new member `a`–`b` with the fields of `like` (but its id, joints
-    /// and `made_by`); its id.
+    /// and `made_by`), turned as `image` says; its id.
     fn add_member(
         &mut self,
         doc: &mut DocumentMut,
         a: &str,
         b: &str,
         like: Option<&Table>,
+        image: &Image,
     ) -> String {
+        let (a, b) = match image {
+            Image::Turned { reversed: true, .. } => (b, a),
+            _ => (a, b),
+        };
         let last = self
             .members
             .last()
@@ -108,7 +114,22 @@ impl Work {
                 }
             }
         }
+        if let Image::Turned { orientation, .. } = image {
+            table.remove("reference");
+            table.remove("roll");
+            match orientation {
+                Some(o) => {
+                    table.insert("orientation", toml_edit::value(o.as_str()));
+                }
+                None => {
+                    table.remove("orientation");
+                }
+            }
+        }
         array(doc, "member").push(table);
+        if let Image::Turned { roll, .. } = image {
+            edits::set_member_roll(doc, &id, *roll);
+        }
         self.members
             .push((id.clone(), [a.to_owned(), b.to_owned()]));
         id
@@ -217,7 +238,8 @@ pub fn add_member(
         let ja = w.joint_at(doc, image(pa, s));
         let jb = w.joint_at(doc, image(pb, s));
         if ja != jb && !w.joined(&ja, &jb) {
-            out.push(w.add_member(doc, &ja, &jb, like.as_ref()));
+            // (A new member has no turn of its own yet, nor its images.)
+            out.push(w.add_member(doc, &ja, &jb, like.as_ref(), &Image::Untold));
         }
     }
     Ok(out)
@@ -352,23 +374,64 @@ pub fn removal(t: &StructureType, h: &Handle) -> Removal {
     r
 }
 
+/// How a member's image is turned about its axis, so that its
+/// cross-section is the source's mirror image too (worked out where the
+/// sections are known: the caller's, as the file alone has their names
+/// only).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Image {
+    /// The source's file gives no turn: the image gets none either.
+    Untold,
+    /// The source is turned, but how the image has to be is not known (its
+    /// section is not in the library): its fields copied as they are, to
+    /// be looked at.
+    Unknown,
+    /// Turned: these fields instead of the source's `reference`,
+    /// `orientation` and `roll`.
+    Turned {
+        /// Its `orientation` (none: not given).
+        orientation: Option<String>,
+        /// Its roll, radians.
+        roll: f64,
+        /// Its two joints the other way round (an angle with unequal legs
+        /// is its own mirror image only so).
+        reversed: bool,
+    },
+}
+
+/// What [`make_symmetric`] added.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Made {
+    /// The joints.
+    pub joints: Vec<String>,
+    /// The members: the source and its image.
+    pub members: Vec<(String, String)>,
+    /// The images whose source has no turn given ([`Image::Untold`]).
+    pub untold: Vec<String>,
+    /// The images whose turn is not known ([`Image::Unknown`]).
+    pub unknown: Vec<String>,
+}
+
 /// Make symmetric: every joint and member gets the mirror images it
 /// lacks (made by hand; a member's copy takes its fields: section, kind,
-/// group…). The joints and members added.
-pub fn make_symmetric(doc: &mut DocumentMut, t: &StructureType) -> (usize, usize) {
+/// group…, and the turn `turn` gives for the source, the signs of the
+/// mirror along x, y, z and where the image runs from and to).
+pub fn make_symmetric(
+    doc: &mut DocumentMut,
+    t: &StructureType,
+    turn: &dyn Fn(&TypeMember, [f64; 3], [[f64; 3]; 2]) -> Image,
+) -> Made {
     let syms = syms(t);
     let mut w = Work::new(t);
-    let mut joints = 0;
+    let mut made = Made::default();
     for n in &t.nodes {
         let p = n.point.map(|v| v.si());
         for s in joint_signs(t, &syms, &n.id) {
             if w.find(image(p, s)).is_none() {
-                w.add_joint(doc, image(p, s));
-                joints += 1;
+                made.joints.push(w.add_joint(doc, image(p, s)));
             }
         }
     }
-    let mut members = 0;
     for m in &t.members {
         let (Some(pa), Some(pb)) = (w.at(&m.nodes[0]), w.at(&m.nodes[1])) else {
             continue;
@@ -382,16 +445,23 @@ pub fn make_symmetric(doc: &mut DocumentMut, t: &StructureType) -> (usize, usize
             })
             .cloned();
         for s in member_signs(&syms, m.group.as_deref()) {
-            let ja = w.joint_at(doc, image(pa, s));
-            let jb = w.joint_at(doc, image(pb, s));
+            let (qa, qb) = (image(pa, s), image(pb, s));
+            let ja = w.joint_at(doc, qa);
+            let jb = w.joint_at(doc, qb);
             if ja != jb && !w.joined(&ja, &jb) {
-                w.add_member(doc, &ja, &jb, like.as_ref());
-                members += 1;
+                let how = turn(m, s, [qa, qb]);
+                let id = w.add_member(doc, &ja, &jb, like.as_ref(), &how);
+                match how {
+                    Image::Untold => made.untold.push(id.clone()),
+                    Image::Unknown => made.unknown.push(id.clone()),
+                    Image::Turned { .. } => {}
+                }
+                made.members.push((m.id.clone(), id));
             }
         }
     }
-    if joints + members > 0 {
+    if !made.joints.is_empty() || !made.members.is_empty() {
         ensure_version(doc);
     }
-    (joints, members)
+    made
 }

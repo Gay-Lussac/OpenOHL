@@ -200,7 +200,8 @@ With it on, a joint or member added, moved (dragged in the view or typed
 in the Joints table) or deleted takes its mirror images along — about
 x = 0 (left and right of the line), y = 0 (ahead and back) or both. A
 joint on a mirror plane stays on it. **Make symmetric** adds the mirror
-images every joint and member lacks
+images every joint and member lacks, each member's cross-section turned as
+the mirror puts it
 ([theory](../theory/structure-geometry.md#symmetry)).
 
 ## Pole

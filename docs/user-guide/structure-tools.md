@@ -398,10 +398,17 @@ take their mirror images along when added, moved or deleted.
    x = 0, left and right of the line), **y (ahead ↔ back)** (about
    y = 0) or **both**.
 3. **Make symmetric** gives every joint and member the mirror images it
-   lacks (greyed until a symmetry is chosen).
+   lacks (greyed until a symmetry is chosen). The message says how many
+   were added and how many of them were turned.
 
 **Good to know.** A click in the view selects while Symmetry is held. A
-joint on a mirror plane stays on it. Each change is one undo step. See
+joint on a mirror plane stays on it. Each new member's cross-section is
+the mirror image too (since 2026-12-21; before, its roll was copied, and an
+angle pointed its legs to the wrong side): its roll is worked out again; an
+angle with unequal legs runs the other way round, as only that mirrors it.
+A member with no turn given gets none, as on the other side: **Orient
+angles** turns both. A member whose cross-section is in no library keeps
+the turn as it is and is named: look at it. Each change is one undo step. See
 [Body](structure-body.md) and the theory's
 [Symmetry](../theory/structure-geometry.md#symmetry).
 

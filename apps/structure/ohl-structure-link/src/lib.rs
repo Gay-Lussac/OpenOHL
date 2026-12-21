@@ -134,9 +134,11 @@ mod level_weighed;
 mod memo;
 #[cfg(test)]
 mod memo_tests;
+pub mod mirror_roll;
 #[cfg(test)]
 mod pull_flat_tests;
 pub use memo::set_threads as set_layout_threads;
+pub use mirror_roll::make_symmetric;
 
 /// The density a new ice load starts with in the structure application's
 /// load case editor, kg/m³: the weather cases' glaze ice when none is

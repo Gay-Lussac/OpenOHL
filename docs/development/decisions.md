@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: Make symmetric mirrors the cross-section too)
+
+Built, in active development (not approved yet); no calculation changes, but
+a structure completed with *Make symmetric* now has its angles turned the
+right way, which its joints, drawings and joint checks read.
+
+- **What was wrong**: the roll, the reference and the orientation of a member
+  were copied to its mirror image as they were. They say an angle about the
+  member's own axes, or directions of the structure, so the legs of an angle
+  pointed on the image where the source's pointed, not where the mirror puts
+  them.
+- **The turn is worked out from the outline** of the cross-section
+  (`ohl_structure_link::mirror_roll`), the same for every shape; whatever
+  places a member turned or mirrored takes it from here.
+- **An angle with unequal legs is not its own mirror image**: its member runs
+  the other way round there, the one way to say it in the file.
+- **A member nobody turned stays so**, on both sides alike; a cross-section
+  in no library is said, never guessed.
+
 ## 2026-12-21 (built: a copied joint detail names its own joint's members)
 
 The first part of making a joint once and using it again in OHL-Structure.
