@@ -28,8 +28,8 @@
 //! What uses it: the layout run plans one joint of each kind and applies
 //! that plan, mapped, to the others (`layout_run`; each copy then
 //! checked for clashes in its own place, a copy that fails planned on its
-//! own); **Apply this joint's detail to similar joints**
-//! ([`crate::apply_detail()`]) copies a joint's connections and plates, mapped, to
+//! own); **Use this detail at other joints**
+//! ([`crate::use_detail::use_detail()`]) copies a joint's connections and plates, mapped, to
 //! the joints of its kind — a hand detail too.
 
 use std::collections::{BTreeMap, BTreeSet};

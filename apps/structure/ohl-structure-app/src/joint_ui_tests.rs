@@ -2330,7 +2330,7 @@ fn a_joint_is_detailed_step_by_step() {
     h.run();
     h.run();
     let t5 = text(&h);
-    let button = "Apply this joint's detail to similar joints…";
+    let button = "Use this detail at other joints…";
     h.get_by_label(button).scroll_to_me();
     h.run();
     shot(&mut h, "walk-7-before-copy.png");
@@ -2345,7 +2345,7 @@ fn a_joint_is_detailed_step_by_step() {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     h.run_steps(2);
-    h.get_by_label_contains("Apply (").click();
+    h.get_by_label_contains("Use at ").click();
     h.run();
     let n = h
         .state()

@@ -1,5 +1,4 @@
 // This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
-pub mod apply_detail;
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
@@ -225,7 +224,6 @@ pub mod whole_roll;
 #[cfg(test)]
 mod whole_roll_tests;
 
-pub use apply_detail::{Applied, ApplyRun, apply_detail};
 pub use clash::{BoltPiece, CLASH_TOLERANCE, Clash, ClashPart, clashes};
 pub use export::{
     ExportBolt, ExportKind, ExportLoad, ExportLoadCase, ExportMaterial, ExportMember, ExportNode,

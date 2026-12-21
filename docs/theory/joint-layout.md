@@ -1016,7 +1016,7 @@ them; [J2](#members-left-for-a-hand-detail-keep-their-place-j2)).
 
 (**Decision (2026-11-19):** "lay out once, apply to the joints like it"; built the
 same day, in active development, not approved yet. The code:
-`ohl_structure_link::joint_kinds`, `apply_detail`.) A lattice tower
+`ohl_structure_link::joint_kinds`, `use_detail`.) A lattice tower
 repeats its joints: its symmetry (mirror planes, quarter turns about its
 axis) and its repeated panels.
 
@@ -1050,19 +1050,16 @@ axis) and its repeated panels.
   edge distances are taken alike for ends of one section, class and bolts
   (they are worked out per member from its code rules; the same rules
   give the same distances).
-- **The command** *Apply this joint's detail to similar joints*
-  ([user guide](../user-guide/joint-layout.md#apply-this-joints-detail-to-similar-joints))
+- **The command** *Use this detail at other joints*
+  ([user guide](../user-guide/joint-layout.md#use-this-detail-at-other-joints);
+  until 2026-12-21 *Apply this joint's detail to similar joints*)
   copies a joint's detail as it is in the file — laid out or detailed by
-  hand — onto the joints of its kind (matched by their members only): its
-  connections and plates replace theirs, mapped as above. A copy counts as
-  given by hand (since 2026-12-21: before, an automatic value stayed
-  automatic, and the edit that wrote the copies had their joints laid out
-  once more, so the file was not what the preview had shown);
-  of the layout's marks only those that say how an end or a plate lies go
-  with it, and a provisional bolt stays provisional. Each copy
-  is checked for clashes in its own place: a joint where the copy runs
-  into more than the source does is left as it was, said; a splice is not
-  copied (by hand). One undo step.
+  hand — onto these joints, matched by their members only: its connections,
+  plates and crossing bolts replace theirs, mapped as above; and onto the
+  joints of the same kind at other widths ([below](#one-kind-of-joint-across-widths)).
+  A copy counts as given by hand; of the layout's marks only those that say
+  how an end or a plate lies go with it, and a provisional bolt stays
+  provisional. A splice is not copied (by hand). One undo step.
 
 ## One kind of joint across widths
 

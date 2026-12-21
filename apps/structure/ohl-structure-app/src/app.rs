@@ -237,7 +237,7 @@ pub struct StructureApp {
     /// The Create the members from the outline window
     /// ([`crate::create_window`]).
     pub create_window: Option<crate::create_window::CreateWindow>,
-    /// The Apply this joint's detail to similar joints window
+    /// The Use this detail at other joints window
     /// ([`crate::apply_window`]).
     pub apply_window: Option<crate::apply_window::ApplyWindow>,
     /// The Bolt grade window ([`crate::bolt_grade_window`]).

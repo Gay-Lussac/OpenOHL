@@ -568,8 +568,8 @@ section:
   grade](bolt-grade.md), [Lay out joints](joint-layout.md), [Detailing
   practice](detailing-practice.md), [Review the joints
   left](joint-review.md), [Solve the
-  clashes](joint-layout.md#solve-the-clashes), [Apply this joint's detail
-  to similar joints](joint-layout.md#apply-this-joints-detail-to-similar-joints).
+  clashes](joint-layout.md#solve-the-clashes), [Use this detail at
+  other joints](joint-layout.md#use-this-detail-at-other-joints).
 - [Loads](structure-loads.md): the [Load case
   editor](structure-loads.md#load-case-editor), the [Load
   table](structure-loads.md#load-table), [Line

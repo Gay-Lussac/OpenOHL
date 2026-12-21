@@ -80,6 +80,7 @@ mod solve_window;
 mod start;
 mod style;
 mod tables;
+mod tick_rows;
 mod tools;
 mod view;
 

@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: the window Use this detail at other joints)
+
+Built, in active development (not approved yet), in the place of *Apply this
+joint's detail to similar joints*.
+
+- **One window for all the joints of a kind**, at any width: the joints
+  where the detail fits are ticked, so the usual case is one click.
+- **Joints that differ the same way share a row**: a level's four corners
+  are one line, not four. One row per joint is a tick.
+- **What would replace or turn something given by hand is never ticked by
+  itself**, and a detail that does not fit neither; each row says why.
+- **The message after says that nothing is calculated yet.** A copy never
+  counts as passing.
+
 ## 2026-12-21 (built: one kind of joint across the widths of a body)
 
 Built, in active development (not approved yet); the ground of the window

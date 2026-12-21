@@ -2,18 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Apply this joint's detail to similar joints (J4): a laid-out joint and
+//! Use this detail at other joints, at those that are the joint moved,
+//! mirrored or turned: a laid-out joint and
 //! a hand detail copied, turned, onto the joints of its kind.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_structures::{LibraryItem, StructureType};
 
-use crate::apply_detail::apply_detail;
 use crate::joint_layout::{BoltArea, LayoutSettings};
 use crate::joints::joint_details;
 use crate::joints_tests::library;
 use crate::layout_run::{LayoutRecord, RunAsk, lay_out};
+use crate::use_detail::{UseAsk, use_detail, use_detail_plan};
 
 /// The invented body of the J4 tests, oriented.
 fn body() -> String {
@@ -29,6 +30,57 @@ fn body() -> String {
     )
     .unwrap()
     .text
+}
+
+/// What copying a joint's detail gave.
+struct Copied {
+    text: String,
+    applied: Vec<Applied>,
+    left: Vec<(String, String)>,
+}
+
+struct Applied {
+    joint: String,
+    how: String,
+}
+
+/// Joint `joint`'s detail used at the joints that are its images (only those
+/// of `only` when given) and take it as it is, also over a detail by hand.
+fn apply_detail(
+    text: &str,
+    library: &ohl_sections::SectionLibrary,
+    bolts: &ohl_structures::bolts::BoltLibrary,
+    joint: &str,
+    only: Option<&BTreeSet<String>>,
+) -> Result<Copied, String> {
+    let ask = UseAsk {
+        sections: library,
+        bolts,
+        dir: None,
+        limit_deg: 0.5,
+        sizes: false,
+        only: None,
+    };
+    let plan = use_detail_plan(text, (text, joint), &ask)?;
+    let asked = |j: &str| only.is_none_or(|o| o.contains(j));
+    let (mut at, mut left, mut applied) = (BTreeSet::new(), plan.left.clone(), Vec::new());
+    for u in plan.uses.iter().filter(|u| u.near.exact && asked(&u.joint)) {
+        if let Some(why) = &u.why_not {
+            left.push((u.joint.clone(), why.clone()));
+            continue;
+        }
+        assert!(u.changes.is_empty(), "{:?}", u.changes);
+        at.insert(u.joint.clone());
+        applied.push(Applied {
+            joint: u.joint.clone(),
+            how: u.near.like.map.name.to_owned(),
+        });
+    }
+    Ok(Copied {
+        text: use_detail(text, (text, joint), &ask, &plan, &at)?,
+        applied,
+        left,
+    })
 }
 
 fn parse(text: &str) -> StructureType {

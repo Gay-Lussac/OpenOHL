@@ -63,7 +63,7 @@ pub enum Act {
     /// A member end's details to both ends of the members of its group
     /// (`true`) or class.
     ToMembers(String, String, bool),
-    /// The Apply this joint's detail to similar joints window opened (J4).
+    /// The Use this detail at other joints window opened.
     OpenApply(String),
     /// The save-as-preset form opened for a member end.
     OpenPreset(String, String),
@@ -2029,12 +2029,11 @@ pub fn joint_bar(
     let mut acts = Vec::new();
     ui.horizontal_wrapped(|ui| {
         if ui
-            .button("Apply this joint's detail to similar joints…")
+            .button("Use this detail at other joints…")
             .on_hover_text(
-                "Its connections and plates, mirrored or turned, onto the joints like it by the \
-                 tower's symmetry and repeated panels (members, sections, rolls and classes \
-                 alike): a preview of which joints it changes first, then one undo step; a hand \
-                 detail too",
+                "Its connections, plates and bolts, onto its mirror images and onto the same joint \
+                 at other widths of the body: first a list that says at each whether it fits and \
+                 what changes there, then one undo step",
             )
             .clicked()
         {
