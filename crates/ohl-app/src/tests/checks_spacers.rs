@@ -2462,6 +2462,54 @@ fn the_electric_field_window_runs_and_goes_out_of_date() {
     assert!(r.electric_field.out_of_date(&r.model).is_some());
 }
 
+/// The structures' steel earthed is made by the run, off the window's
+/// thread (2026-12-21: every structure's body made on it, 1.9 s on a
+/// country): the same field to the bit as with the steel made on the
+/// window's thread, the steel said in the notes.
+#[test]
+fn the_steel_made_by_the_run_gives_the_same_field() {
+    let model = || {
+        let mut m = synthetic();
+        // (A stick drawing for the structures without a body.)
+        for st in &mut m.line.structures {
+            if st.members.is_empty() {
+                let p = st.position;
+                st.members = vec![vec![p, [p[0], p[1], p[2] + 30.0]]].into();
+            }
+        }
+        m
+    };
+    let run = |model: model::Model, here: bool| {
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(|_| App::with_model(model, None));
+        h.run();
+        let ctx = h.ctx.clone();
+        {
+            let r = h.state_mut().ready().unwrap();
+            r.electric_field.tick_only(&r.model, 0);
+            r.electric_field.set_steel(true);
+            r.electric_field.steel_made_here = here;
+            r.electric_field.show(r.case);
+            r.electric_field.start(&r.model, &ctx);
+        }
+        let started = std::time::Instant::now();
+        loop {
+            h.step();
+            let r = h.state_mut().ready().unwrap();
+            if let Some(res) = &r.electric_field.job.result {
+                let a = res.as_ref().expect("a field");
+                return format!("{:?}", a.field);
+            }
+            assert!(started.elapsed().as_secs() < 300, "no field in 300 s");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    };
+    let there = run(model(), false);
+    assert!(there.contains("the structures' steel earthed"), "{there}");
+    assert_eq!(there, run(model(), true));
+}
+
 /// The electric field's views: a volume's surfaces drawn on the Electric
 /// field layer once a run ends, a cross-section panel's cut computed from
 /// the run's charges (the kept charges give the profiles' values again),

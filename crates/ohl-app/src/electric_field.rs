@@ -170,6 +170,10 @@ pub struct ElectricFieldWindow {
     /// The steel counted, by line version and routes worked on: structures
     /// with members, their members, pieces of steel, structures left out.
     steel_seen: Option<(SteelKey, [usize; 4])>,
+    /// The steel made on the window's thread as before 2026-12-21 (tests:
+    /// the same run either way).
+    #[cfg(test)]
+    pub(crate) steel_made_here: bool,
     /// The floor's fine tiles, m.
     tile: f64,
     /// The tiles under the cuts across the line, m (coarser by default;
@@ -226,6 +230,8 @@ impl Default for ElectricFieldWindow {
             tiled: true,
             steel: false,
             steel_seen: None,
+            #[cfg(test)]
+            steel_made_here: false,
             tile: 2.0,
             cut_tile: 8.0,
             volume_tile: 8.0,
@@ -407,6 +413,12 @@ impl ElectricFieldWindow {
     #[cfg(test)]
     pub fn set_tiled(&mut self, on: bool) {
         self.tiled = on;
+    }
+
+    /// The structures' steel earthed or not (tests).
+    #[cfg(test)]
+    pub fn set_steel(&mut self, on: bool) {
+        self.steel = on;
     }
 
     /// Gives a circuit's voltage between phases, kV (tests).
@@ -833,14 +845,10 @@ impl ElectricFieldWindow {
         ))
     }
 
-    /// The settings as the engine takes them.
+    /// The settings as the engine takes them, without the structures'
+    /// steel ([`steel_of`]: made by the run, off the window's thread).
     fn settings(&mut self, model: &Model) -> Settings {
         let spans = self.common.spans(model);
-        let steel = if self.steel {
-            steel_of(model)
-        } else {
-            (Vec::new(), Vec::new())
-        };
         let stations = match &self.common.stations {
             Stations::EverySpan => match self.common.span_pick.chosen(model, &spans) {
                 (_, true) => Vec::new(),
@@ -970,8 +978,8 @@ impl ElectricFieldWindow {
                     .as_ref()
                     .map(|b| b.levels_kv_m.as_slice()),
             ),
-            steel: steel.0,
-            steel_left_out: steel.1,
+            steel: Vec::new(),
+            steel_left_out: Vec::new(),
         }
     }
 
@@ -1018,8 +1026,23 @@ impl ElectricFieldWindow {
         let settings = self.settings(model);
         // Each kind of output its own step, one after another (decided
         // 2026-11-01: "not all at once and clearly separated").
-        let steps = steps_of(&settings);
+        let mut steps = steps_of(&settings);
         let with_jumpers = settings.jumpers;
+        // The structures' steel, when earthed: made by the run from a copy
+        // of the model (2026-12-21: every structure's body made on the
+        // window's thread, 1.9 s on a country), the same steel.
+        #[cfg(not(test))]
+        let here = false;
+        #[cfg(test)]
+        let here = self.steel_made_here;
+        if self.steel && here {
+            let (steel, left_out) = steel_of(model);
+            for (_, s) in &mut steps {
+                s.steel = steel.clone();
+                s.steel_left_out = left_out.clone();
+            }
+        }
+        let steel_from = (self.steel && !here).then(|| model.shared_copy());
         // The surface gradients of the 2D cross-sections (2026-11-04):
         // the profiles' spans, their lowest points and both ends.
         let gradient_settings =
@@ -1067,6 +1090,15 @@ impl ElectricFieldWindow {
                 unsolved,
                 usize::from(gradient_settings.is_some()),
             ));
+            if let Some(m) = steel_from {
+                progress.set_stage("the structures' steel");
+                let (steel, left_out) = steel_of(&m);
+                crate::off_thread::dropped(m);
+                for (_, s) in &mut steps {
+                    s.steel = steel.clone();
+                    s.steel_left_out = left_out.clone();
+                }
+            }
             if unsolved {
                 progress.next_step(format!("solving the weather case {}", case.name));
                 let s = crate::model::Solved::as_shown(&line, &library, case.clone());
