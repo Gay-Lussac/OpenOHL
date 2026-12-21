@@ -296,6 +296,8 @@ height and lines along the pole.
 | **🗑** | — | deletes the height |
 | **+ Height** | — | a height half-way up the top step (the first time, the feet and the top) |
 | **Remove the pole** | — | removes its outline and design (Undo brings them back) |
+| **Copy the pole** | — | its outline and design, with its cross-section and material, to the clipboard |
+| **Paste a pole**, **Paste a pole in its place** (or ⌘V) | — | the pole copied here or in another structure, one undo step; a cross-section or material that is missing here [comes along](structure-tools.md#into-another-structure). Points, strings and load cases do not |
 
 Diameters at two heights at least make level 2. Its design (material,
 wall, strength): [Pole design](structure-design.md#pole-design).

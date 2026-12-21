@@ -54,6 +54,9 @@ pub mod bolt_sizes;
 mod both_faces;
 #[cfg(test)]
 mod both_faces_tests;
+pub mod bring_along;
+#[cfg(test)]
+mod bring_along_tests;
 #[cfg(test)]
 mod built_up_holds_tests;
 #[cfg(test)]
@@ -134,11 +137,19 @@ mod level_near_tests;
 #[cfg(test)]
 mod level_plate_tests;
 mod level_weighed;
+pub mod make_room;
 mod memo;
 #[cfg(test)]
 mod memo_tests;
 pub mod not_covered;
 pub mod mirror_roll;
+pub mod paste_arm;
+pub mod paste_fit;
+#[cfg(test)]
+mod paste_fit_tests;
+pub mod paste_part;
+#[cfg(test)]
+mod paste_part_tests;
 #[cfg(test)]
 mod pull_flat_tests;
 pub use memo::set_threads as set_layout_threads;

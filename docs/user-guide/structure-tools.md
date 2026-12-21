@@ -228,9 +228,11 @@ data, a plate's thickness.
 | a member and its joint, or a bolt picked in the Detail view | that end: how it is held, the leg bolted, its bolts, gauges and distances | the ends of the members selected at the joint selected; what each bolts onto stays |
 | a member | its cross-section, kind, class, buckling lengths and bolt grade | the members selected; their place, turn and group stay |
 | a plate picked in the Detail view | its thickness and steel | the plate picked; its outline stays |
+| several members | a part of the structure: the members, their joints, and the details of the joints all of whose members were taken | a click on a joint says where it goes: [Paste members](#paste-members) |
 
-**Cut** (⌘X; Ctrl+X) is for a joint's detail and a member end: copied, and
-taken out as one undo step. The members and the joint stay, and a splice
+**Cut** (⌘X; Ctrl+X) is for a joint's detail, a member end and several
+members: copied, and taken out as one undo step (members: asked first, as
+**Delete selected**). The members and the joint stay, and a splice
 stays too, as a copy does not carry it.
 
 **Good to know**
@@ -249,12 +251,139 @@ stays too, as a copy does not carry it.
 
 ![The bottom of the window after a paste: 1 joint no longer fits: J10, Close, and below it the message with The results are out of date: run Results](../images/structure-tools/no-longer-fits.png)
 
-- A cross-section that is in none of the other structure's libraries is
-  refused by its name: add it there first.
 - The copy is a text; it can be sent or kept. A program older than the one
   that made it says so and pastes nothing.
 - While you type in a field, or with text selected on the screen, ⌘C and ⌘V
   are the text's own.
+
+## Paste members
+
+**What it is for.** Building a panel, an arm or a bracing pattern once and
+putting it down again: higher up, at the other side, or in another structure.
+
+**How to use it**
+
+1. Select the members: click them with Shift held, drag a box with Shift
+   held, or **Edit › Select › This panel** (or face, arm, group).
+2. **⌘C** (Ctrl+C), then **⌘V** (Ctrl+V), here or in another window.
+3. Click the joint in the 3D view where the part goes. It is drawn there
+   already; nothing is written yet.
+4. Read what it makes and the lines under **To look at**.
+5. **Paste n members**: one undo step. The new members are selected.
+
+![The Paste members window over the 3D view: a copied panel drawn in green on top of the body at joint J30 before anything is written, stretched to the legs there, its four feet on the four joints](../images/structure-tools/tool-paste-members.png)
+
+| In the window | What it does |
+|---|---|
+| **Put its joint … on joint …** | which joint of the copy lands on the joint you click. To start with, the copy's lowest joint. (Stretched: **Put it at the height of joint …**, as all its corners land) |
+| **Turned by** 0°, 90°, 180°, 270° | the part turned about the vertical |
+| **mirrored** | left and right swapped, before it is turned |
+| **stretched to the legs here** / **as it is** | shown when the copy is a whole panel, or an arm, and the joint you click is on a leg of a four-legged body. An arm: see *The tip stays as far* below. A panel: Stretched: its four bottom corners go onto the legs at that height, its four top corners onto the legs at their next level, and everything between keeps its share of the way. The line below says the width and height before and after. At the top of a body the legs run on straight: this is how you build a tower upwards panel by panel |
+| **The tip stays as far** from the body's axis / from its face | shown when the copy is an arm stretched to the legs here. Its root (the joints where it was joined to more than was copied: two side by side, or two over two) goes onto the two legs of the face it points out of, at the height you clicked and at the legs' next level. *From the body's axis* (to start with): the wire hangs as far from the middle of the line as where it was copied, and the arm becomes longer or shorter. *From its face*: the arm stands as far out of the body as before, and the wire hangs nearer or farther: look at the clearances. Each choice says both distances here. Every chord that ran straight to the tip runs straight to it again |
+| **Make these panels ordinary members** | shown when a [generator](structure-body.md) made the bracing there: it would build it again across the pasted one, so nothing is pasted before this is ticked. See [below](#onto-a-generators-panel) |
+| **In place of the n bracing members there** | shown when the panel there has bracing. On (to start with): those members go, with their connections, and the pasted ones take their place. They are **drawn red** in the 3D view until you press Paste, and those that have a joint detail or values set by hand are named with their number, as that work goes with them; the legs, the horizontals and arms stay. Off: they stay, and the pasted ones lie across them; one that is the same is not pasted again, so the details you gave it stay |
+| **also at its mirrored places** | shown when the structure has a mirror symmetry: the part is put down at the other side too |
+| **with the joints' details** | the plates, bolts and connections of the joints that were copied whole. Each is looked at in its new place, as [Use this detail at other joints](joint-layout.md#use-this-detail-at-other-joints) does; one that does not fit is left out and said |
+| **keep the copy's sections** | shown when a group of the copy has another cross-section here. On: the pasted members keep theirs, in a new group. Off: they take the section that group has here |
+| **To look at** | what was left out, and what you should look at |
+| **Paste n members** | writes it, one undo step. **Enter** does the same |
+| **Cancel**, Escape | nothing changes |
+
+**What it does by itself**
+
+- A joint that lands within 1 mm of one here **is** that joint. One that lands
+  within 50 mm, but not on it, is said: it is not joined. So are the joints
+  beside it that were joined to the rest where you copied them and land on
+  nothing here.
+- A member between two joints that have a member already is **not pasted
+  again**, so nothing is doubled. One that would lie along another member is
+  left out and said.
+- Each cross-section is turned about its axis so that its legs lie where
+  the turn or mirror puts them.
+- The new joints and members get names of their own.
+- A bolt grade (`[[bolt_grade]]`) that a pasted member names comes along when
+  this structure has none of that name; one that is here stays as it is, and it
+  is said when its strengths differ.
+- **Not copied**: supports, points, strings, loads and splices.
+
+**Good to know**
+
+- **Nothing pasted counts as passing.** Run **Results** after.
+- The pasted members count as made by hand: a generator that made the copied
+  ones does not change them any more.
+- A stretched panel has steeper or flatter braces, so its members and joints
+  carry other forces than the copied ones.
+- Pasted into another structure, the cross-sections and steels it lacks
+  [come along](#into-another-structure).
+
+![An arm copied from the level at 8 m pasted at 12 m, where the body is narrower: drawn in green before anything is written, with its root on the two legs there; the window says the width at the root and both distances of the tip for each choice](../images/structure-tools/paste-arm.png)
+
+An arm that cannot be stretched says why: at the top of the body there is no
+level for its upper chords (click the joint one level down); a tip that would
+lie within the body; an arm whose tip is both wide and high, whose chords would
+not stay straight (paste it **as it is**).
+
+### Onto a generator's panel
+
+A generator (**Body › Generators**) writes its panels again each time you change
+its form, so a member pasted among them would lie across what it builds. With
+**Make these panels ordinary members** it gives up the panels from the height
+you clicked up to its top:
+
+- Their members and joints **stay as they are**, with their names,
+  cross-sections, groups and joint details.
+- They **no longer follow the generator's form**: a new height, width or bracing
+  there does not reach them. You change them one by one, or paste.
+- The generator's panels **below stay its own**. Its panels stand on each other
+  from the feet and are numbered in that order, so one in the middle cannot be
+  given up alone without renaming those above.
+- An arm or a peak generator goes on working: it looks for the joints of the
+  body, whoever made them. One that would build something else after this is
+  given up too, and named.
+- The generator **takes no new panel on top** afterwards, as the names are
+  taken: go on by pasting or drawing. The window says so beside the tick.
+
+The window says how many panels, members and joints it is before you press
+**Paste**. It is part of the same one undo step.
+
+![The Paste members window over a generator's body: Make these panels ordinary members is ticked, the panels from 6 m up, 2 of 4, become ordinary; in the 3D view the pasted panel is drawn in green and the 8 bracing members that go in red](../images/structure-tools/paste-ordinary.png)
+
+If a joint of the bracing taken out was in the middle of a leg, that leg stays
+in two pieces; where nothing pasted holds the joint, it is named under **To look
+at**.
+
+### Into another structure
+
+A structure names its cross-sections, steels and bolts; what they are is in the
+libraries beside it. A copy takes them with it, and a paste compares each with
+the libraries there. What happens is said before you press the button:
+
+| In the other structure | What happens |
+|---|---|
+| the same name with the same values | used as it is |
+| the same name with **other values** | the one there stays; the copy's comes along under a name of its own (`…-copy`), and the pasted members take it |
+| no such name | it comes along |
+| a bolt of the bolt library that is missing or not the same | written at the connection by its diameter, hole and grade; its strengths and head sizes do not come along, which is said |
+| a bolt grade of the same name with other strengths | the one there counts, said |
+
+What comes along is written into one file, `Sections/copied-sections.ohlsec`
+beside the structure, with a note of the structure it was copied from: only on
+the paste, only what the pasted parts use, never into a library you made. Every
+structure in that folder can use it from then on. **Undo** takes back the paste
+first; the next undo takes the file's change back. A paste made again finds the
+section there and does not write it twice.
+
+- A structure not saved yet has no folder: save it first.
+- A structure whose cross-sections are read from another place (started with
+  `--sections`) gets nothing written: add them there first. The window says so.
+- A cross-section given only by its values in the structure file itself
+  (`[[section]]`) does not come along; it is named.
+
+![The Paste members window in another structure: cross-section EA-61x7 has other values here, which stay, the copy's comes along as EA-61x7-copy, written into Sections/copied-sections.ohlsec](../images/structure-tools/paste-along.png)
+
+**Load cases** are copied in the load case editor
+([the case buttons](structure-loads.md#load-case-editor)), a **pole** in its
+panel ([Pole](structure-body.md#pole)); both are pasted there, or with ⌘V.
 
 ## Add a point
 

@@ -19,7 +19,7 @@ use crate::layout_run::RECORD_KIND;
 
 /// The structure file's own tables and values a joint's detail reads, beside
 /// the members and what is at their joints.
-const KEPT: [&str; 15] = [
+pub(crate) const KEPT: [&str; 15] = [
     "material",
     "kind",
     "node",
@@ -110,8 +110,10 @@ pub fn copy_joint(doc: &DocumentMut, t: &StructureType, joint: &str) -> Result<C
         source: t.id.clone(),
         of: joint.to_owned(),
         at: None,
+        open: Vec::new(),
         structure_version: t.version.unwrap_or(1),
         tables: cut,
+        used: DocumentMut::new(),
     })
 }
 

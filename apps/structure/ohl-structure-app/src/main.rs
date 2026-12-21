@@ -31,6 +31,7 @@
 //! 1a2b3c4d5e6f)`: the line application checks it before it starts this
 //! program.
 
+mod along_ui;
 mod app;
 mod apply_window;
 mod body_tab;
@@ -74,6 +75,7 @@ mod misfits;
 mod new_structure;
 mod notices;
 mod orient_window;
+mod paste_window;
 mod plate_outline_ui;
 mod plugins_ui;
 mod pole_panel;
@@ -160,6 +162,8 @@ mod move_point_tests;
 mod navigation_tests;
 #[cfg(test)]
 mod orient_ui_tests;
+#[cfg(test)]
+mod paste_ui_tests;
 #[cfg(test)]
 mod placed_tests;
 #[cfg(test)]

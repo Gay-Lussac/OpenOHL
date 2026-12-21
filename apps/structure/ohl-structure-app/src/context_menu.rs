@@ -176,6 +176,7 @@ impl StructureApp {
         ) {
             self.focus(Panel::Inspector);
         }
+        self.clip_menu(ui);
         ui.menu_button("Select", |ui| self.select_more_menu(ui));
         if entry(
             ui,

@@ -144,6 +144,7 @@ impl StructureApp {
                         self.message = Some((e, true));
                     }
                 }
+                paste_a_pole(ui, "Paste a pole");
                 return;
             }
             Some(PoleRef::Inline(_)) => {}
@@ -257,7 +258,8 @@ impl StructureApp {
                 pole_edit::remove_outline_row(doc, k)
             });
         }
-        ui.horizontal(|ui| {
+        let mut copy = false;
+        ui.horizontal_wrapped(|ui| {
             if ui
                 .button("+ Height")
                 .on_hover_text("A height half-way up the top step (or the top, with one height)")
@@ -275,9 +277,20 @@ impl StructureApp {
             {
                 f.edit("remove the pole", |doc, _| pole_edit::remove_pole(doc));
             }
+            copy = ui
+                .button("Copy the pole")
+                .on_hover_text(
+                    "Its outline and design, with its cross-section and material, to the \
+                     clipboard: for another structure",
+                )
+                .clicked();
+            paste_a_pole(ui, "Paste a pole in its place");
         });
         if !p.is_3d() {
             ui.label(egui::RichText::new("Diameters at two heights at least make level 2.").weak());
+        }
+        if copy {
+            self.copy_pole(ui.ctx());
         }
     }
 
@@ -522,6 +535,21 @@ pub(crate) const NO_DENSITY: &str = "No density: NOT ON THE SAFE SIDE. The pole'
      its density above.";
 
 /// A width in millimetres, as shown.
+/// The button that pastes a pole copied in this or another structure.
+fn paste_a_pole(ui: &mut egui::Ui, words: &str) {
+    if ui
+        .button(words)
+        .on_hover_text(
+            "The pole copied with Copy the pole, here or in another window (one undo step). Its \
+             points, strings and load cases do not come along",
+        )
+        .clicked()
+    {
+        ui.ctx()
+            .send_viewport_cmd(egui::ViewportCommand::RequestPaste);
+    }
+}
+
 fn mm(v: f64) -> String {
     format!("{:.0}", v * 1000.0)
 }

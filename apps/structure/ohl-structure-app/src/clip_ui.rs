@@ -17,6 +17,7 @@
 use eframe::egui;
 use ohl_structure_edit::Handle;
 use ohl_structure_edit::clip::{self, Clip, What};
+use ohl_structure_link::bring_along::Brought;
 
 use crate::app::StructureApp;
 use crate::apply_window::ApplyWindow;
@@ -32,6 +33,8 @@ pub(crate) enum Taken {
     End(String, String),
     Member(String),
     Plate(String),
+    /// Members, and joints beside theirs.
+    Part(Vec<String>, Vec<String>),
 }
 
 impl Taken {
@@ -42,11 +45,12 @@ impl Taken {
             Taken::End(m, j) => format!("{m}'s end at {j}"),
             Taken::Member(m) => format!("member {m}'s section and data"),
             Taken::Plate(p) => format!("plate {p}'s thickness and steel"),
+            Taken::Part(m, _) => format!("{} members with their joints", m.len()),
         }
     }
 
     fn can_be_cut(&self) -> bool {
-        matches!(self, Taken::Joint(_) | Taken::End(..))
+        matches!(self, Taken::Joint(_) | Taken::End(..) | Taken::Part(..))
     }
 }
 
@@ -96,11 +100,25 @@ impl StructureApp {
                 }
             }
             [] => Err("Nothing is selected".to_owned()),
-            _ => Err(
-                "Select one joint (its detail), one member (its section and data), or a member \
-                 and its joint (that end)"
-                    .to_owned(),
-            ),
+            more => {
+                let mut m = Vec::new();
+                let mut j = Vec::new();
+                for h in more {
+                    match h {
+                        Handle::Member(x) => m.push(x.clone()),
+                        Handle::Joint(x) => j.push(x.clone()),
+                        _ => {}
+                    }
+                }
+                if m.is_empty() {
+                    return Err(
+                        "Select one joint (its detail), one member (its section and data), a \
+                         member and its joint (that end), or several members (a part)"
+                            .to_owned(),
+                    );
+                }
+                Ok(Taken::Part(m, j))
+            }
         }
     }
 
@@ -151,6 +169,12 @@ impl StructureApp {
             }
             Taken::Member(m) => clip::copy_member(doc, t, m).ok_or(format!("no member {m}")),
             Taken::Plate(p) => clip::copy_plate(doc, t, p).ok_or(format!("no plate {p}")),
+            Taken::Part(m, j) => ohl_structure_link::paste_part::copy_part(
+                doc,
+                t,
+                &m.iter().cloned().collect(),
+                &j.iter().cloned().collect(),
+            ),
         }
     }
 
@@ -169,12 +193,19 @@ impl StructureApp {
                 true,
             );
         }
-        let clip = match self.clip_of(&what) {
+        let mut clip = match self.clip_of(&what) {
             Ok(c) => c,
             Err(e) => return self.say(e, true),
         };
+        self.give_used(&mut clip);
         ctx.copy_text(clip.text());
         if !cut {
+            return self.say(format!("copied: {}", what.words()), false);
+        }
+        // Members are deleted as Delete selected does, asked first.
+        if let Taken::Part(m, _) = &what {
+            self.selected = m.iter().cloned().map(Handle::Member).collect();
+            self.ask_delete();
             return self.say(format!("copied: {}", what.words()), false);
         }
         if let Some(f) = self.file.as_mut() {
@@ -186,7 +217,7 @@ impl StructureApp {
                 Taken::End(m, j) => {
                     ohl_structure_edit::connection_edits::clear_connection(doc, m, j);
                 }
-                Taken::Member(_) | Taken::Plate(_) => {}
+                Taken::Member(_) | Taken::Plate(_) | Taken::Part(..) => {}
             });
         }
         self.joints.picked = None;
@@ -194,6 +225,25 @@ impl StructureApp {
             format!("cut: {} (one undo step). {NOT_CALCULATED}", what.words()),
             false,
         );
+    }
+
+    /// Load cases `which` (their places in the list) copied.
+    pub(crate) fn copy_cases(&mut self, ctx: &egui::Context, which: &[usize]) {
+        let Some(f) = &self.file else { return };
+        if let Some(c) = clip::copy_cases(f.doc(), f.structure(), which) {
+            ctx.copy_text(c.text());
+            self.say(format!("copied: {}", c.of), false);
+        }
+    }
+
+    /// The pole copied, with its section and material.
+    pub(crate) fn copy_pole(&mut self, ctx: &egui::Context) {
+        let Some(f) = &self.file else { return };
+        if let Some(mut c) = clip::copy_pole(f.doc(), f.structure()) {
+            self.give_used(&mut c);
+            ctx.copy_text(c.text());
+            self.say(format!("copied: {}", c.of), false);
+        }
     }
 
     fn say(&mut self, words: String, wrong: bool) {
@@ -220,6 +270,43 @@ impl StructureApp {
                     Err(e) => self.say(e, true),
                 }
             }
+            What::LoadCases => {
+                let Some(f) = self.file.as_mut() else { return };
+                match f.edit(&format!("Paste {}", c.words()), |doc, _| {
+                    clip::paste_cases(doc, &c)
+                }) {
+                    Ok(p) => self.say(cases_words(&p), false),
+                    Err(e) => self.say(e, true),
+                }
+            }
+            What::Pole => {
+                let was = self
+                    .file
+                    .as_ref()
+                    .is_some_and(|f| f.structure().pole.is_some());
+                match self.paste_rows(&c, &|doc, c| clip::paste_pole(doc, c)) {
+                    Ok(more) => self.say(
+                        format!(
+                            "{}{} (one undo step). {NOT_CALCULATED}.{more}",
+                            c.words(),
+                            if was {
+                                ", in the place of the one here"
+                            } else {
+                                ""
+                            }
+                        ),
+                        false,
+                    ),
+                    Err(e) => self.say(e, true),
+                }
+            }
+            What::Part => {
+                let onto = self.picked_joints().into_iter().next();
+                match crate::paste_window::PasteWindow::new(c, onto) {
+                    Ok(w) => self.paste_window = Some(w),
+                    Err(e) => self.say(e, true),
+                }
+            }
             What::End => {
                 let ends = self.selected_ends();
                 if ends.is_empty() {
@@ -233,17 +320,22 @@ impl StructureApp {
                     );
                 }
                 let before = self.file.as_ref().map_or(String::new(), |f| f.text());
+                let brought = match self.brought(&c) {
+                    Ok(b) => b,
+                    Err(e) => return self.say(e, true),
+                };
                 if let Some(f) = self.file.as_mut() {
                     f.edit(&format!("Paste {}", c.words()), |doc, _| {
-                        clip::paste_end(doc, &c, &ends)
+                        clip::paste_end(doc, &brought.clip, &ends)
                     });
                 }
+                let more = notes_of(&brought);
                 let at = ends.iter().map(|(_, j)| j.clone()).collect();
                 self.look_for_misfits(before, at);
                 self.say(
                     format!(
                         "{}: on {} member end(s) (what each bolts onto kept; one undo step). \
-                         {NOT_CALCULATED}",
+                         {NOT_CALCULATED}.{more}",
                         c.words(),
                         ends.len()
                     ),
@@ -261,20 +353,19 @@ impl StructureApp {
                         true,
                     );
                 }
-                if let Err(e) = self.section_there(&c) {
-                    return self.say(e, true);
-                }
                 let before = self.file.as_ref().map_or(String::new(), |f| f.text());
-                if let Some(f) = self.file.as_mut() {
-                    f.edit(&format!("Paste {}", c.words()), |doc, _| {
-                        clip::paste_member(doc, &c, &ids)
-                    });
-                }
+                let pasted = self.paste_rows(&c, &|doc, c| {
+                    clip::paste_member(doc, c, &ids);
+                });
+                let more = match pasted {
+                    Ok(m) => m,
+                    Err(e) => return self.say(e, true),
+                };
                 let at = self.joints_of(&ids);
                 self.look_for_misfits(before, at);
                 self.say(
                     format!(
-                        "{}: on {} member(s) (one undo step). {NOT_CALCULATED}",
+                        "{}: on {} member(s) (one undo step). {NOT_CALCULATED}.{more}",
                         c.words(),
                         ids.len()
                     ),
@@ -293,16 +384,18 @@ impl StructureApp {
                     );
                 };
                 let before = self.file.as_ref().map_or(String::new(), |f| f.text());
-                if let Some(f) = self.file.as_mut() {
-                    f.edit(&format!("Paste {}", c.words()), |doc, _| {
-                        clip::paste_plate(doc, &c, std::slice::from_ref(&id))
-                    });
-                }
+                let pasted = self.paste_rows(&c, &|doc, c| {
+                    clip::paste_plate(doc, c, std::slice::from_ref(&id));
+                });
+                let more = match pasted {
+                    Ok(m) => m,
+                    Err(e) => return self.say(e, true),
+                };
                 let at = self.joint_of_plate(&id);
                 self.look_for_misfits(before, at);
                 self.say(
                     format!(
-                        "{}: on plate {id} (one undo step). {NOT_CALCULATED}",
+                        "{}: on plate {id} (one undo step). {NOT_CALCULATED}.{more}",
                         c.words()
                     ),
                     false,
@@ -311,16 +404,39 @@ impl StructureApp {
         }
     }
 
-    /// The section a member copy names is one of this structure's libraries.
-    fn section_there(&self, c: &Clip) -> Result<(), String> {
-        let id = c
+    /// A member's or a plate's copy `c` written by `put`, with what it names
+    /// of the libraries where it is missing. What more to say.
+    fn paste_rows(
+        &mut self,
+        c: &Clip,
+        put: &dyn Fn(&mut toml_edit::DocumentMut, &Clip),
+    ) -> Result<String, String> {
+        let brought = self.brought(c)?;
+        self.section_there(&brought)?;
+        let f = self.file.as_ref().ok_or("No structure open")?;
+        let mut doc = f.doc().clone();
+        put(&mut doc, &brought.clip);
+        let along = self.write_along(&brought, &doc.to_string())?;
+        if let Some(f) = self.file.as_mut() {
+            f.edit(&format!("Paste {}", c.words()), |doc, _| {
+                put(doc, &brought.clip);
+            });
+        }
+        Ok(format!("{along}{}", notes_of(&brought)))
+    }
+
+    /// The section a member copy names is one of this structure's libraries,
+    /// or comes along.
+    fn section_there(&self, b: &Brought) -> Result<(), String> {
+        let id = b
+            .clip
             .table("fields")
             .and_then(|t| t.get("section"))
             .and_then(|v| v.as_str());
         match id {
-            Some(id) if self.loads.sections.section(id).is_none() => Err(format!(
-                "The copy's section {id} is in none of this structure's section libraries: add \
-                 it there first (Libraries)"
+            Some(id) if b.sections.section(id).is_none() => Err(format!(
+                "The copy's section {id} is in none of this structure's section libraries, nor \
+                 in one where it was copied: add it here first (Libraries)"
             )),
             _ => Ok(()),
         }
@@ -391,7 +507,8 @@ impl StructureApp {
             cut,
             "Copies it, and takes it out of this structure (one undo step); the members stay",
             if what.is_ok() {
-                "Only a joint's detail or a member end can be cut: copy it, or delete it"
+                "Only a joint's detail, a member end or several members can be cut: copy it, or \
+                 delete it"
             } else {
                 &why
             },
@@ -468,6 +585,32 @@ impl StructureApp {
             false,
         );
     }
+}
+
+/// What became of the load cases pasted.
+fn cases_words(p: &clip::CasesPasted) -> String {
+    let mut s = format!(
+        "{} load case(s) pasted (one undo step)",
+        p.added.len() + p.renamed.len()
+    );
+    for (a, b) in &p.renamed {
+        s.push_str(&format!(
+            "; another \"{a}\" is here and stays, the pasted one is \"{b}\""
+        ));
+    }
+    if !p.there.is_empty() {
+        s.push_str(&format!("; the same here already: {}", p.there.join(", ")));
+    }
+    s.push_str(
+        ". A point or line result a case names that is not here is marked missing in the load \
+         table",
+    );
+    s
+}
+
+/// What a copy made ready for this structure has to say, after a message.
+fn notes_of(b: &Brought) -> String {
+    b.notes.iter().map(|n| format!(" {n}.")).collect()
 }
 
 impl Painter {

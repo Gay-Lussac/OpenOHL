@@ -266,6 +266,87 @@ Select** takes the whole panel, face, arm or group of what is selected, or
 everything above it. The parts are told from the geometry, not from names, so
 they are there for any lattice body with three legs or more.
 
+## 2026-12-21 (built: an arm pasted onto legs of another width)
+
+Built, in active development (not approved yet).
+
+- **The root goes onto the legs, the tip where it was**: as far from the body's
+  axis (to start with: the wire stays where it is across the line) or from its
+  face, the person's choice, both distances said.
+- **Every chord to the tip stays straight**: what lies beside the line from the
+  root to the tip shrinks as the root's stretch does towards the tip, so the
+  map is exact on every line to the tip. An arm whose tip is both wide and high
+  would not stay straight: refused, said.
+
+## 2026-12-21 (built: a generator's panels made ordinary members)
+
+Built, in active development (not approved yet).
+
+- **Pasting onto a generator's bracing does not end in a refusal**: the same
+  window offers to make the panels ordinary members, part of the same undo step,
+  what is lost said before.
+- **From a height to the generator's top, not one panel in the middle.** Its
+  names count the panels from the feet; the ones above would be renamed, and
+  with them every section and joint detail. What it keeps is compared with what
+  is there; where it would differ, one panel more is given up, in the end all.
+  No file format changes.
+- **The pasted bracing goes in the place of the one there** to start with, on
+  any body; a tick keeps the old one. What goes is drawn red before the paste,
+  and members whose joint detail or typed values go with them are named.
+
+## 2026-12-21 (built: a copy pasted into another structure)
+
+Built, in active development (not approved yet).
+
+- **Nothing in the other structure's libraries is changed.** A name that is
+  there with the same values is used; with other values the copy's comes along
+  under a name of its own; a missing one comes along.
+- **Written into one file of the structure's own**,
+  `Sections/copied-sections.ohlsec`, not as `[[section]]` of the structure
+  file: that form holds values only, and the joints, the drawing and a
+  member's turn need the shape. No file format changes.
+- **Only on the paste, only what is used, each with where it was copied
+  from.** Undo of the paste, then of the file.
+- **Bolts are written out** at the connection (diameter, hole, grade) where the
+  library there has not the same one.
+- **Load cases and a pole** are copied and pasted too; of cases none there is
+  replaced (an import replaces by name, a paste does not).
+- **Not yet**: attachment points with their strings.
+
+## 2026-12-21 (built: a copied panel stretched to the body)
+
+Built, in active development (not approved yet). A copied panel (four corners
+at its lowest and four at its highest joints, nothing outside them) is
+stretched onto the four legs where it is pasted: every joint keeps its share
+of the way between the corners.
+
+- **Where the body ends**, the legs run on straight and the copy keeps its
+  height, so that a body can be built upwards.
+- **Not onto a generator's own bracing**: building the generator again would
+  leave both. The window says which generator.
+- **An arm is not stretched yet**: it is pasted as it is, onto a body of the
+  same width.
+
+## 2026-12-21 (built: a part of a structure copied and pasted)
+
+Built, in active development (not approved yet). Several members selected are
+copied as a part; the paste is drawn in the 3D view at the joint clicked
+before anything is written.
+
+- **A joint within 1 mm is the same joint** (as for the symmetry and the
+  generators); one within 50 mm that is not joined is said.
+- **Nothing is doubled**: a member between two joints that have one is not
+  pasted again; one that would lie along another is left out and said.
+- **The cross-sections are turned by their outlines**, as *Make symmetric*
+  turns them (`ohl_structure_link::mirror_roll`).
+- **A joint's detail comes along only when every member of the joint was
+  copied**, and is looked at in its new place; one that does not fit is left
+  out, never written and marked as good.
+- **Supports, points, strings, loads and splices do not come along**, and the
+  tick *reviewed* is taken off a joint that gets members.
+- **A given buckling length** of a member that gets longer is made longer in
+  the same proportion and never shorter: on the safe side.
+
 ## 2026-12-21 (built: copy, cut and paste in OHL-Structure)
 
 Built, in active development (not approved yet).
