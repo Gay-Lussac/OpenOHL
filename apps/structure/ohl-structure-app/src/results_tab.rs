@@ -1058,7 +1058,7 @@ impl StructureApp {
                         if incomplete.is_some() {
                             ui.weak(format!("({text} of the loads there are)"));
                         } else {
-                            let Some(state) = self.results.case_states.get(k).map(&now) else {
+                            let Some(state) = self.results.case_states.get(k).map(now) else {
                                 return;
                             };
                             let text = if state.passes() {
