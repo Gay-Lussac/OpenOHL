@@ -10,7 +10,7 @@ of Parts A, B and C).
 
 ## 2026-12-21 (built: going up over a country stays fluid)
 
-**Decision (2026-12-21):** "The most important is that the view when
+**Decision (2026-12-17):** "The most important is that the view when
 moving around stays fluid" — a country opened with its LiDAR and ground,
 one route worked on and four more, the camera going up; display and
 clicks only, no result changes.
