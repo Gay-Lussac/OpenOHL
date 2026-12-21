@@ -82,6 +82,56 @@ fn section_labels_and_sags_per_view() {
     assert!(back.section_display.sag[View::ThreeD as usize]);
 }
 
+/// The plan's labels are placed anew only when what they say, the
+/// selection or the view changed (2026-12-21: in every frame before), and
+/// are then those placed from nothing.
+#[test]
+fn the_plans_labels_stay_while_nothing_of_them_changes() {
+    use crate::annotations::View;
+    let mut m = synthetic();
+    m.section_display.structure_label[View::Plan as usize] = true;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .build_eframe(|_| App::with_model(m, None));
+    h.run();
+    h.state_mut().show_tab(crate::app::Tab::Plan);
+    h.run();
+    let steps = |h: &mut Harness<'_, App>| (0..3).for_each(|_| h.step());
+    let made = |h: &mut Harness<'_, App>| h.state_mut().ready().unwrap().plan.labels_made;
+    let mut before = made(&mut h);
+    assert!(before > 0);
+    steps(&mut h);
+    assert_eq!(made(&mut h), before, "placed again, nothing changed");
+    type Change = fn(&mut crate::app::Ready);
+    let changes: [(&str, Change); 5] = [
+        ("the view zoomed", |r| r.plan.scale *= 1.2),
+        ("sags written", |r| {
+            r.model.section_display.sag[View::Plan as usize] = true;
+        }),
+        ("a structure selected", |r| {
+            let id = r.model.line.structures[1].id.clone();
+            r.selection = Selection::Structure(id);
+        }),
+        ("the line another", |r| {
+            r.model.line.structures[1].id.push_str("-new");
+            r.model.line_version += 1;
+        }),
+        ("another case", |r| r.case = 1),
+    ];
+    for (what, change) in changes {
+        change(h.state_mut().ready().unwrap());
+        steps(&mut h);
+        assert_eq!(made(&mut h), before + 1, "{what}");
+        let kept = h.state_mut().ready().unwrap().plan.labels_taken();
+        assert!(!kept.is_empty(), "{what}");
+        steps(&mut h);
+        let anew = h.state_mut().ready().unwrap().plan.labels_taken();
+        assert_eq!(kept, anew, "{what}");
+        steps(&mut h);
+        before = made(&mut h);
+    }
+}
+
 /// Menus of display options stay open while boxes are ticked: several are
 /// ticked in a row.
 #[test]

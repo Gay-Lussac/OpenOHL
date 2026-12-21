@@ -258,4 +258,17 @@ fn the_snap_marker_waits_while_the_3d_view_turns() {
     assert!(m.distance(screen(&mut h)) < 0.5, "{m:?}");
     click_at(&mut h, near, egui::PointerButton::Primary);
     assert_eq!(h.state_mut().ready().unwrap().selection, target);
+    // From where a span is shorter than a pixel, nothing is looked for
+    // under the pointer; a click picks there too.
+    let r = h.state_mut().ready().unwrap();
+    r.selection = Selection::None;
+    r.view3d.camera.as_mut().unwrap().distance = 600_000.0;
+    r.model.line_version += 1;
+    let before = made();
+    h.run();
+    assert_eq!(marker(&mut h), None);
+    assert_eq!(made(), before, "looked for from 600 km");
+    let there = screen(&mut h);
+    click_at(&mut h, there, egui::PointerButton::Primary);
+    assert_ne!(h.state_mut().ready().unwrap().selection, Selection::None);
 }

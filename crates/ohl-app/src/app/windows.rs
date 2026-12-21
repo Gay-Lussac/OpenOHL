@@ -158,9 +158,10 @@ pub(super) fn escape_frees_mouse(ctx: &egui::Context, r: &mut Ready) {
 /// the mouse is held: the hotbar, the panel of Follow and snap (shown
 /// while the tool is held: scrolling the hotbar past it in first person
 /// keeps the mouse).
-pub(super) fn passive_layers() -> [egui::Id; 3] {
+pub(super) fn passive_layers() -> [egui::Id; 4] {
     [
         egui::Id::new(crate::tools::HOTBAR),
+        super::click_ground::said_id(),
         crate::follow::window_id(),
         crate::dockable::docked_id(crate::dockable::Panel::Follow),
     ]
@@ -979,6 +980,7 @@ pub(super) fn tool_windows(
     }
     drop(part);
     let part = crate::perf::span("tool windows: stations, measures, settings");
+    super::click_ground::waiting_frame(ctx, r);
     super::station::station_frame(ctx, r);
     measuring_frame(ctx, r);
     if let Some((path, text)) = r.case_groups.ui(ctx, &r.model)

@@ -5744,6 +5744,114 @@ model's tab (125 ms), one with no part named (112 ms); each the window's
 own work, which before took up to twice as long (the profile built 272
 ms).
 
+## Going up over a country (2026-12-21)
+
+The country network with its LiDAR and its ground made in pieces (154
+routes, 12 321 structures; the LiDAR read by place): one route worked on,
+four more added (Versions › Working on…, Apply), and the camera from 300 m
+over the first one up to the whole country, by the wheel (about the point
+under the pointer) and by the keys in first person ([decision
+log](decisions.md#2026-12-21-built-going-up-over-a-country-stays-fluid)).
+Measured with the ignored test `country_sky_benchmark` (OHL-Design's
+window, `bench-fast`; its file says how), other work beside in most runs
+(the load average beside each). Three builds: the first reported laggy
+(2026-12-20), the one before these changes (2026-12-21) and after them. The
+time of a frame is the window's own work, its shapes cut into triangles and
+the wait for the graphics card, in a window drawn off the screen: what
+macOS adds to show it is not in it.
+
+**What did not follow the camera, before.**
+
+| What | When | What it took |
+|---|---|---|
+| What can be clicked made anew on the window's thread, for the snap marker | At each solve that comes in and each change of the routes worked on: so just after Apply, on the way up | 150–540 ms in one frame, one to three times a way up |
+| A measuring tool held, the pointer over the view | Every move above some 10 km: the ground's pieces under 20 km of the pointer's ray made for the point under it | 0.4–3.9 s a frame (load 18–24) |
+| A click of a tool on ground not made yet | From 10 km | 1.8 s in one frame |
+| The snap marker looked for | Where the view rests above some 1 000 km, a whole country within the marker's circle | 100–360 ms a search |
+| The alignments | At every height: pieces of 5 m, also where no ground is there to follow | 851 000 of the segments drawn, 0–3 ms of the graphics card a frame |
+| The plan's labels | In every frame with the plan in view, the plan at rest | 4 ms |
+
+The LiDAR's points, the ground, the structures and the wires did follow it:
+from 30 km up no point, no piece of the ground and only the coarsest level
+of the others are drawn, and the memory does not grow with the height.
+
+**Now.** What can be clicked is made on a thread of its own from a copy of
+the model (one at a time), the marker back when it comes; a click does not
+wait for it. The pointer's point is found on the ground there; no move of
+the pointer makes any. A click whose ground is not there waits for it, made
+on a thread of its own, the window free; Escape gives it up, a newer click
+replaces it; the same point to the bit. No marker is looked for from more
+than 500 km, where a span is shorter than a pixel. The alignments are drawn
+in pieces of 250 m where there is no ground (straight there: the same
+drawing), as before on the ground. The plan's labels are placed anew when
+what they say, the selection or the view changed.
+
+**With everything there**, the pictures of 45 s up; ms a frame, the median
+and the 90th percentile (every frame of the way in the span of heights),
+the load beside:
+
+| | The wheel, before | after | The keys, before | after |
+|---|---|---|---|---|
+| Select, the 3D view and the profile (1 512 × 945 points at 2×) | load 7.5 | load 6.9 | load 9.6 | load 4.5 |
+| to 1 km | 6.1 / 10.8 | 3.4 / 9.0 | 12.3 / 19.3 | 8.2 / 15.4 |
+| 1 to 3 km | 8.1 / 10.0 | 6.8 / 9.4 | 9.4 / 13.3 | 5.6 / 7.0 |
+| 3 to 10 km | 8.8 / 10.9 | 7.2 / 9.6 | 11.1 / 16.0 | 6.6 / 8.5 |
+| 10 to 30 km | 8.5 / 12.0 | 6.9 / 10.1 | 13.1 / 17.5 | 6.9 / 9.7 |
+| 30 to 100 km | 6.4 / 9.4 | 5.0 / 7.4 | 8.3 / 10.2 | 2.8 / 3.5 |
+| over 100 km | 3.9 / 7.5 | 2.3 / 4.0 | | |
+| Edit, the plan beside too (2 560 × 1 378 points at 1×) | load 11.5 | load 8.1 | load 10.6 | load 7.1 |
+| to 1 km | 8.3 / 10.7 | 4.6 / 8.5 | 10.5 / 16.2 | 8.0 / 13.2 |
+| 1 to 3 km | 9.7 / 11.6 | 7.2 / 9.0 | 9.3 / 10.4 | 6.5 / 7.5 |
+| 3 to 10 km | 10.1 / 12.6 | 7.6 / 11.0 | 9.6 / 11.9 | 7.4 / 10.4 |
+| 10 to 30 km | 9.8 / 12.4 | 7.5 / 10.2 | 10.3 / 13.1 | 8.3 / 11.4 |
+| 30 to 100 km | 8.8 / 10.1 | 5.8 / 8.5 | 8.6 / 9.0 | 5.1 / 5.6 |
+| over 100 km | 8.1 / 8.7 | 4.5 / 5.4 | | |
+
+The aim (a median under 17 ms and a 90th percentile under 33 ms at every
+height) was met before too at these loads; the machine busy (load 14–45)
+the build before had 90th percentiles up to 34 ms and medians up to 17 ms,
+after up to 30 and 10 ms. What was felt is the single frames:
+
+**The slowest frames** (over 100 ms; both ways up, with everything there
+and at once after Apply, while the ground, the solves and the drawings of
+the new routes come in):
+
+| | First reported | Before | After |
+|---|---|---|---|
+| Select, at once after Apply | 5 (110–260 ms, load 22–27) | 4 (143–163 ms, load 12–16) | 0 (the longest 79 ms, load 11–15) |
+| Select, everything there | 0 (56 ms, load 14–24) | 0 (64 ms, load 7–10) | 0 (43 ms, load 5–7) |
+| Edit and the plan, at once after Apply | 3 (190–284 ms, load 8–10) | 4 (108–205 ms, load 7–14) | 3 (107–121 ms, load 10–11) |
+| Edit and the plan, everything there | 1 (162 ms, load 4–5) | 1 (160 ms, load 11) | 0 (18 ms, load 7–8) |
+
+At loads of 30–75 (eight threads of another calculation beside) every build
+has frames over 100 ms: the window's thread waits for a core.
+
+**A click** of a measuring tool in first person (the same point to the bit
+in both builds; load 14–17):
+
+| From | Before: the point after, the slowest frame | After |
+|---|---|---|
+| 10 km | 1.79 s, 1 785 ms | 1.53 s, 15 ms |
+| 30 km | 0.02 s, 17 ms | 0.01 s, 13 ms |
+| 100 km | 0.02 s, 15 ms | 0.01 s, 13 ms |
+
+(From above some 20 km the ground is farther than the 20 km a ray is
+followed: the point is on the level of what the view looks at, as before.)
+
+**The alignments**: 851 000 segments drawn before, 146 000 after (all the
+layers together); the drawing hidden altogether is not faster any more
+(100 km, turning: 7.1 ms shown, 6.6 ms hidden; panning at 3 km 5.2 and 6.8
+ms; load 12), so their detail does not follow the distance further.
+
+**The pictures near the ground**, 300 m over the route, at the start and
+back from above: the same in every pixel.
+
+Not reached: with the plan beside, up at once after Apply, no frame over
+100 ms (three of 106–121 ms, one part of the plan's painting that takes 1–2
+ms otherwise: the thread waiting for a core while the new routes' ground is
+made). A click just after Apply, before what can be clicked is there, makes
+its own in its frame (0.15–0.2 s).
+
 ## Turning a country's 3D view (2026-12-18)
 
 The country network above (154 routes, 12 321 structures, 31 029 sections),

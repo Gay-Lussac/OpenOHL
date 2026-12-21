@@ -720,11 +720,30 @@ impl Model {
         self.editing.as_ref().ok().map(|e| e.session.line())
     }
 
-    /// Where the ray from `a` along unit direction `d` first meets the
-    /// ground (within 20 km), else the horizontal plane through
-    /// `fallback_z` (when the ray goes down to it).
-    pub fn ground_hit(&self, a: [f64; 3], d: [f64; 3], fallback_z: f64) -> Option<[f64; 3]> {
-        ground_hit_on(self.ground.as_deref(), a, d, fallback_z)
+    /// Where `ray` meets the ground there, no piece of it made on the way,
+    /// and whether that is certain: where [`GroundRay::meets`] says, to the
+    /// bit (2026-12-21: every move of the crosshair high over a country
+    /// made the pieces under 20 km of the ray, up to 3.9 s in one frame).
+    /// Not certain where it crossed pieces not made yet: the point is then
+    /// on the ground there behind them, or none where it meets none (never
+    /// the plane instead of ground not known).
+    pub fn ground_hit_there(&self, ray: &GroundRay) -> (Option<[f64; 3]>, bool) {
+        let g = self.ground.as_deref();
+        let certain = std::cell::Cell::new(true);
+        let unknown = std::cell::Cell::new(false);
+        let on = |x: f64, y: f64| {
+            let (z, sure) = g.map_or((None, true), |g| g.height_there(x, y));
+            certain.set(certain.get() && sure);
+            unknown.set(unknown.get() || (z.is_none() && !sure));
+            z
+        };
+        let met = g.and_then(|_| ray_meets(&on, ray.from, ray.along));
+        let at = met.or_else(|| {
+            (!unknown.get())
+                .then(|| plane_hit(ray.from, ray.along, ray.fallback_z))
+                .flatten()
+        });
+        (at.filter(|p| ray.shows(*p)), certain.get())
     }
 
     /// The ground under (x, y), if there is ground there.
@@ -733,45 +752,101 @@ impl Model {
     }
 }
 
-/// [`Model::ground_hit`] on the ground `g`: for the view's own use (turning
-/// about the cursor) the ground drawn ([`Model::ground_drawn`]), so that no
-/// piece of a ground made in pieces is made on the way (before: every one
-/// the ray crossed, at a move of the mouse, 2026-12-18).
+/// Where the ray from `a` along unit direction `d` first meets the ground
+/// `g` (within 20 km), else the horizontal plane through `fallback_z` (when
+/// the ray goes down to it). For the view's own use (turning about the
+/// cursor) on the ground drawn ([`Model::ground_drawn`]), so that no piece
+/// of a ground made in pieces is made on the way (before: every one the ray
+/// crossed, at a move of the mouse, 2026-12-18).
 pub fn ground_hit_on(
     g: Option<&ohl_terrain::Terrain>,
     a: [f64; 3],
     d: [f64; 3],
     fallback_z: f64,
 ) -> Option<[f64; 3]> {
-    let ground_at = |x: f64, y: f64| g.and_then(|g| g.height(x, y));
+    g.and_then(|g| ray_meets(&|x, y| g.height(x, y), a, d))
+        .or_else(|| plane_hit(a, d, fallback_z))
+}
+
+/// The ray of a click in a 3D view, for the ground under it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GroundRay {
+    /// The eye.
+    pub from: [f64; 3],
+    /// Its direction (unit).
+    pub along: [f64; 3],
+    /// The height of the horizontal plane taken where it meets no ground.
+    pub fallback_z: f64,
+    /// A cut's panel: only ground within its slab.
+    pub clip: Option<ohl_render::Clip>,
+}
+
+impl GroundRay {
+    fn shows(&self, p: [f64; 3]) -> bool {
+        self.clip.is_none_or(|c| c.contains(p))
+    }
+
+    /// Where it meets the ground `g` ([`ground_hit_on`]), its pieces made
+    /// on the way; none once `given_up` says so.
+    pub fn meets(
+        &self,
+        g: Option<&ohl_terrain::Terrain>,
+        given_up: &dyn Fn() -> bool,
+    ) -> Option<[f64; 3]> {
+        let on = |x: f64, y: f64| g.filter(|_| !given_up()).and_then(|g| g.height(x, y));
+        g.and_then(|_| ray_meets(&on, self.from, self.along))
+            .or_else(|| plane_hit(self.from, self.along, self.fallback_z))
+            .filter(|p| self.shows(*p))
+    }
+}
+
+/// No ground lies higher, m: a ray above it is not asked about (from high
+/// over a country no piece of the ground is made for it).
+const HIGHEST_GROUND: f64 = 9_000.0;
+
+/// Where the ray from `a` along unit direction `d` meets the horizontal
+/// plane through `z` (when it goes down to it).
+fn plane_hit(a: [f64; 3], d: [f64; 3], z: f64) -> Option<[f64; 3]> {
+    let t = (z - a[2]) / d[2];
+    (d[2] < -1e-9).then(|| [a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2]])
+}
+
+/// Where the ray from `a` along unit direction `d` first meets the ground
+/// of height `ground_at`, within 20 km.
+fn ray_meets(
+    ground_at: &dyn Fn(f64, f64) -> Option<f64>,
+    a: [f64; 3],
+    d: [f64; 3],
+) -> Option<[f64; 3]> {
     let at = |t: f64| [a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2]];
     let below = |t: f64| {
         let p = at(t);
+        if p[2] > HIGHEST_GROUND {
+            return None;
+        }
         ground_at(p[0], p[1]).map(|z| p[2] <= z)
     };
-    if g.is_some() {
-        // Steps growing with the distance (1 % of it, at least 0.5 m),
-        // then halving to 1 cm.
-        let (mut t0, mut t) = (0.0, 0.5);
-        while t < 20_000.0 {
-            if below(t) == Some(true) {
-                let mut t1 = t;
-                while t1 - t0 > 0.01 {
-                    let m = 0.5 * (t0 + t1);
-                    if below(m) == Some(true) {
-                        t1 = m;
-                    } else {
-                        t0 = m;
-                    }
+    // Steps growing with the distance (1 % of it, at least 0.5 m), then
+    // halving to 1 cm.
+    let (mut t0, mut t) = (0.0, 0.5);
+    while t < 20_000.0 {
+        if below(t) == Some(true) {
+            let mut t1 = t;
+            while t1 - t0 > 0.01 {
+                let m = 0.5 * (t0 + t1);
+                if below(m) == Some(true) {
+                    t1 = m;
+                } else {
+                    t0 = m;
                 }
-                let p = at(t1);
-                return Some([p[0], p[1], ground_at(p[0], p[1]).unwrap_or(p[2])]);
             }
-            t0 = t;
-            t += (0.01 * t).max(0.5);
+            let p = at(t1);
+            return Some([p[0], p[1], ground_at(p[0], p[1]).unwrap_or(p[2])]);
         }
+        t0 = t;
+        t += (0.01 * t).max(0.5);
     }
-    (d[2] < -1e-9).then(|| at((fallback_z - a[2]) / d[2]))
+    None
 }
 
 /// An edit asked for by a view or panel; the application performs it.

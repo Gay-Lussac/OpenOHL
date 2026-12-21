@@ -1962,16 +1962,15 @@ pub struct PickKey {
     worked: BTreeSet<String>,
 }
 
-/// What can be clicked in `case` with `snaps`, made again only when
-/// what it is made from changed ([`PickKey`]).
-pub fn pick_set(model: &Model, case: usize, snaps: &Snaps) -> std::sync::Arc<PickSet> {
+/// What [`pick_set`] of `case` with `snaps` is made from now.
+pub fn pick_key(model: &Model, case: usize, snaps: &Snaps) -> PickKey {
     // (The sections' cases kept: asked at every move of the pointer or
     // the camera, 2026-12-17.)
     let sections = model.sections_drawn(case);
     let mut drawn: BTreeSet<usize> = model.shown(case).into_iter().collect();
     drawn.extend(&sections.cases);
     drawn.retain(|k| *k < model.cases.len());
-    let key = PickKey {
+    PickKey {
         line: model.line_version,
         case,
         snaps: snaps.0.clone(),
@@ -1988,44 +1987,54 @@ pub fn pick_set(model: &Model, case: usize, snaps: &Snaps) -> std::sync::Arc<Pic
             .then(|| model.work_routes.clone())
             .filter(|w| !w.is_empty()),
         worked: model.work_routes.clone(),
-    };
-    model.kept.pick_set.get(key, || {
-        let _made = crate::perf::span("pick set made");
-        #[cfg(test)]
-        PICK_SETS_MADE.with(|n| n.set(n.get() + 1));
-        let mut set = PickSet {
-            faded: model.not_calculated_shown(case),
-            ..PickSet::default()
-        };
-        // The other routes hidden: not clicked either.
-        let scope = model.hide_other_routes.then(|| model.scope()).flatten();
-        let holds = |sel: &Selection| scope.as_ref().is_none_or(|s| s.holds(&model.line, sel));
-        let shown = |c: &Candidate| holds(&c.0);
-        let t = crate::perf::span("pick set: candidates");
-        let here = pieces(model, case, snaps);
-        drop(t);
-        let t = crate::perf::span("pick set: runs");
-        set.here = set.runs_of(
-            model,
-            here,
-            case,
-            &shown,
-            scope
-                .is_some()
-                .then_some(&holds as &dyn Fn(&Selection) -> bool),
-        );
-        drop(t);
-        let t = crate::perf::span("pick set: other cases");
-        let others = other_case_candidates(model, case, snaps);
-        drop(t);
-        set.others = set.runs(others.into_iter().filter(|(c, _)| shown(c)));
-        let t = crate::perf::span("pick set: places, poles");
-        set.places = [places(&set.here), places(&set.others)];
-        set.poles = poles(model);
-        drop(t);
+    }
+}
 
-        std::sync::Arc::new(set)
+/// What can be clicked in `case` with `snaps`, made again only when
+/// what it is made from changed ([`PickKey`]).
+pub fn pick_set(model: &Model, case: usize, snaps: &Snaps) -> std::sync::Arc<PickSet> {
+    model.kept.pick_set.get(pick_key(model, case, snaps), || {
+        pick_set_made(model, case, snaps)
     })
+}
+
+/// [`pick_set`] made.
+pub(crate) fn pick_set_made(model: &Model, case: usize, snaps: &Snaps) -> std::sync::Arc<PickSet> {
+    let _made = crate::perf::span("pick set made");
+    #[cfg(test)]
+    PICK_SETS_MADE.with(|n| n.set(n.get() + 1));
+    let mut set = PickSet {
+        faded: model.not_calculated_shown(case),
+        ..PickSet::default()
+    };
+    // The other routes hidden: not clicked either.
+    let scope = model.hide_other_routes.then(|| model.scope()).flatten();
+    let holds = |sel: &Selection| scope.as_ref().is_none_or(|s| s.holds(&model.line, sel));
+    let shown = |c: &Candidate| holds(&c.0);
+    let t = crate::perf::span("pick set: candidates");
+    let here = pieces(model, case, snaps);
+    drop(t);
+    let t = crate::perf::span("pick set: runs");
+    set.here = set.runs_of(
+        model,
+        here,
+        case,
+        &shown,
+        scope
+            .is_some()
+            .then_some(&holds as &dyn Fn(&Selection) -> bool),
+    );
+    drop(t);
+    let t = crate::perf::span("pick set: other cases");
+    let others = other_case_candidates(model, case, snaps);
+    drop(t);
+    set.others = set.runs(others.into_iter().filter(|(c, _)| shown(c)));
+    let t = crate::perf::span("pick set: places, poles");
+    set.places = [places(&set.here), places(&set.others)];
+    set.poles = poles(model);
+    drop(t);
+
+    std::sync::Arc::new(set)
 }
 
 #[cfg(test)]

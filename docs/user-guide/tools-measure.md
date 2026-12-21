@@ -42,6 +42,15 @@ on the measuring tools: [Measuring](desktop-app.md#measuring).
 **Keys.** **Escape** gives up the points clicked so far and starts
 again.
 
+**Far from the ground made.** On a large line the ground is made where it
+is asked for. While you move the pointer none is made: the point under it
+is found on the ground there, and a height or clearance that would need
+more follows the cursor only where the ground is. A click makes the
+ground it needs beside the window, which stays free: "Making the ground
+under the click…" is written at the pointer, and the point is placed when
+it is there, the same as if it had been there before. **Escape** gives the
+click up, a newer click replaces it, another tool drops it.
+
 Values are shown to 0.01 (m or °) and copied in full. Every tool that
 measures between two points (Distance, Stations, Wire to wire, Wire to
 object) also gives the direction from the first point to the second:

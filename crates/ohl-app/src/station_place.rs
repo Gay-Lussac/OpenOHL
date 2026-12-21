@@ -255,6 +255,19 @@ pub fn place_at(
     turn: Turn,
     angle: f64,
 ) -> Place {
+    let ground = |x: f64, y: f64| model.ground_at(x, y);
+    place_on(&ground, view, station, offset, turn, angle)
+}
+
+/// [`place_at`] on the ground of height `ground_at`.
+fn place_on(
+    ground_at: &dyn Fn(f64, f64) -> Option<f64>,
+    view: &AlignmentView,
+    station: f64,
+    offset: f64,
+    turn: Turn,
+    angle: f64,
+) -> Place {
     let centre = route::positions(&view.alignment);
     let length = route::plan_length(&centre);
     let mut station = station.clamp(0.0, length.max(0.0));
@@ -280,7 +293,7 @@ pub fn place_at(
         }
         None => (route::point_at(&centre, station, offset), None),
     };
-    let ground = model.ground_at(xy[0], xy[1]);
+    let ground = ground_at(xy[0], xy[1]);
     let z = ground.unwrap_or_else(|| alignment_z(view, station));
     let (along_deg, angle_point) = along(view, station).unwrap_or((0.0, false));
     Place {
@@ -302,6 +315,22 @@ pub fn place_at(
 /// [`CURSOR_TO_POINT`]); within [`NEAR_ALIGNMENT`] of the alignment onto
 /// it, farther the offset to every `step` m too.
 pub fn snap(model: &Model, view: &AlignmentView, at: [f64; 3], step: f64) -> Hover {
+    snap_on(&|x, y| model.ground_at(x, y), view, at, step)
+}
+
+/// [`snap`] for what follows the pointer: on the ground there, no piece of
+/// it made (not there: at the alignment's height, for drawing only).
+pub fn snap_there(model: &Model, view: &AlignmentView, at: [f64; 3], step: f64) -> Hover {
+    let ground = |x: f64, y: f64| model.ground.as_ref().and_then(|g| g.height_there(x, y).0);
+    snap_on(&ground, view, at, step)
+}
+
+fn snap_on(
+    ground_at: &dyn Fn(f64, f64) -> Option<f64>,
+    view: &AlignmentView,
+    at: [f64; 3],
+    step: f64,
+) -> Hover {
     let centre = route::positions(&view.alignment);
     let length = route::plan_length(&centre);
     let st = &view.stationing;
@@ -321,7 +350,7 @@ pub fn snap(model: &Model, view: &AlignmentView, at: [f64; 3], step: f64) -> Hov
     {
         station = p;
     }
-    let place = place_at(model, view, station, offset, Turn::Along, 0.0);
+    let place = place_on(ground_at, view, station, offset, Turn::Along, 0.0);
     let mut text = format!(
         "{} st. {} · {}",
         view.id,

@@ -223,6 +223,8 @@ mod country_bench;
 #[cfg(test)]
 mod country_checks_bench;
 #[cfg(test)]
+mod country_sky_bench;
+#[cfg(test)]
 mod glyph_tests;
 #[cfg(test)]
 mod ground_lines_tests;

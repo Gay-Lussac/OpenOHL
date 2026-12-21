@@ -501,10 +501,23 @@ impl TabViewer for Viewer<'_> {
                 .and_then(|v| v.view.annotation_hit.take()),
             _ => None,
         };
-        if used.is_some() {
+        // The ground under a click in a 3D view: found now where it is
+        // there, else the click waits for it ([`super::click_ground`]).
+        let ray = match tab {
+            Tab::View3d => r.view3d.click_ray.take(),
+            Tab::CrossSection(id) => r
+                .xsections
+                .views
+                .get_mut(id)
+                .and_then(|v| v.view.click_ray.take()),
+            _ => None,
+        };
+        let used = match (used, ray) {
+            (Some(u), Some(ray)) => r.click_on_ground(ui.ctx(), u, hit, ray),
+            (u, _) => u.map(|u| (u, hit)),
+        };
+        if let Some((target, hit)) = used {
             r.clicked_annotation = hit;
-        }
-        if let Some(target) = used {
             if tools_here {
                 r.use_tool(target);
             } else {

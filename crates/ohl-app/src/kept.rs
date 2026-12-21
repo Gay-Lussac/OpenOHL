@@ -93,6 +93,11 @@ impl<K: PartialEq, V: Clone> Kept<K, V> {
         v
     }
 
+    /// Whether the value kept is the one for `key`.
+    pub fn holds(&self, key: &K) -> bool {
+        self.lock().as_ref().is_some_and(|(k, _)| k == key)
+    }
+
     /// `value`, made elsewhere for `key` (by the same code as
     /// [`Kept::get`] would), kept for it from now on.
     pub fn put(&self, key: K, value: V) {

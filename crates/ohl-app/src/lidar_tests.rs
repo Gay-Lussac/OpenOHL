@@ -1655,10 +1655,313 @@ fn drawing_on_the_ground_makes_no_piece_of_it() {
     let eye = [p[0], p[1], p[2] + 500.0];
     let drawn = m.ground_drawn();
     let _ = crate::edit::ground_hit_on(drawn.as_deref(), eye, [0.0, 0.6, -0.8], p[2]);
+    // What follows the pointer (a measuring tool's hover, in first person
+    // every frame): no piece either; the ground not known there, no point
+    // on it, rather than one at another height.
+    let ray = |from: [f64; 3]| crate::edit::GroundRay {
+        from,
+        along: [0.0, 0.6, -0.8],
+        fallback_z: p[2],
+        clip: None,
+    };
+    assert_eq!(m.ground_hit_there(&ray(eye)), (None, false));
+    // Past every piece: the plane, as a click finds it.
+    let far = [p[0] + 1e6, p[1], p[2] + 500.0];
+    let (there, certain) = m.ground_hit_there(&ray(far));
+    assert!(certain && there.is_some());
+    assert_eq!(there, ray(far).meets(m.ground.as_deref(), &|| false));
     assert_eq!(made.0.load(Ordering::SeqCst), 0, "pieces made for drawing");
     // A calculation's height makes its piece (here: an empty one).
     assert!(m.ground_at(p[0], p[1]).is_none());
     assert!(made.0.load(Ordering::SeqCst) > 0);
+}
+
+/// On a ground that is there, what follows the pointer finds the point a
+/// click finds, to the bit; so where some pieces are there, on those.
+#[test]
+fn the_pointer_meets_the_ground_where_a_click_does() {
+    let mut m = load(&project_with_cloud_along("lidar-pointer-ground"));
+    let p = m.line.structures[0].position;
+    let points: Vec<[f64; 3]> = (0..120 * 120)
+        .map(|k| {
+            let (x, y) = (f64::from(k % 120) * 40.0, f64::from(k / 120) * 40.0);
+            [
+                p[0] - 2400.0 + x,
+                p[1] - 2400.0 + y,
+                p[2] + 20.0 * (x / 150.0).sin() * (y / 190.0).cos(),
+            ]
+        })
+        .collect();
+    let pieces = ohl_terrain::pieces::of_points(&points, 100.0).unwrap();
+    m.ground = Some(std::sync::Arc::new(
+        ohl_terrain::Terrain::of_pieces(pieces).unwrap(),
+    ));
+    m.ground_tiles = None;
+    let mut met = 0;
+    for k in 0..60 {
+        let (yaw, pitch) = (f64::from(k) * 0.7, 0.05 + 0.02 * f64::from(k));
+        let d = [
+            pitch.cos() * yaw.cos(),
+            pitch.cos() * yaw.sin(),
+            -pitch.sin(),
+        ];
+        let eye = [p[0], p[1], p[2] + 300.0];
+        let ray = crate::edit::GroundRay {
+            from: eye,
+            along: d,
+            fallback_z: p[2],
+            clip: None,
+        };
+        let click = ray.meets(m.ground.as_deref(), &|| false);
+        assert_eq!(
+            click,
+            crate::edit::ground_hit_on(m.ground.as_deref(), eye, d, p[2])
+        );
+        assert_eq!(m.ground_hit_there(&ray), (click, true));
+        met += usize::from(click.is_some());
+    }
+    assert!(met > 50, "{met}");
+}
+
+/// Flying high over a country with a measuring tool held makes no piece of
+/// the ground under the crosshair (2026-12-21: up to 3.9 s in a frame above
+/// 10 km), nor does a click with the Select tool; a click of the measuring
+/// tool makes those its ray crosses.
+#[test]
+fn flying_with_a_measuring_tool_makes_no_ground() {
+    use ohl_terrain::pieces::{Make, Piece};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    if ohl_render::headless_device().is_err() {
+        assert!(
+            ohl_core::env::var_os("OHL_REQUIRE_GPU_TESTS").is_none(),
+            "no GPU"
+        );
+        return;
+    }
+    struct Counting(AtomicUsize);
+    impl Make for Counting {
+        fn make(&self, key: ohl_terrain::pieces::Key) -> Result<std::sync::Arc<Piece>, String> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(std::sync::Arc::new(
+                Piece::kept(key, Vec::new(), 0, Vec::new(), Vec::new()).unwrap(),
+            ))
+        }
+    }
+    let mut m = load(&project_with_cloud_along("lidar-fly-measuring"));
+    let made = std::sync::Arc::new(Counting(AtomicUsize::new(0)));
+    let p = m.line.structures[0].position;
+    let (x, y) = ohl_terrain::pieces::key_of(p[0], p[1]);
+    let keys = (x - 14..=x + 14)
+        .flat_map(|x| (y - 14..=y + 14).map(move |y| (x, y)))
+        .collect();
+    m.ground = Some(std::sync::Arc::new(ohl_terrain::Terrain::asked(
+        keys,
+        60.0,
+        made.clone(),
+        Vec::new(),
+    )));
+    m.ground_tiles = None;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .wgpu()
+        .build_eframe(|cc| App::with_model(m, cc.wgpu_render_state.clone()));
+    let steps = |h: &mut Harness<'static, App>, n: usize| (0..n).for_each(|_| h.step());
+    steps(&mut h, 4);
+    h.state_mut().show_tab(crate::app::Tab::View3d);
+    let look = |h: &mut Harness<'static, App>, yaw: f64| {
+        let r = h.state_mut().ready().unwrap();
+        r.view3d.controls = crate::controls::Controls::by_name("minecraft").unwrap();
+        r.view3d.captured = true;
+        // (Beside the line: nothing of it under the crosshair.)
+        let mut c = above([p[0] + 2_500.0, p[1] + 2_500.0, p[2]], 9_000.0);
+        c.pitch = 50f64.to_radians();
+        c.yaw = yaw;
+        r.view3d.camera = Some(c);
+    };
+    look(&mut h, 0.0);
+    steps(&mut h, 10);
+    let count = || made.0.load(Ordering::SeqCst);
+    let hold = |h: &mut Harness<'static, App>, tool| {
+        h.state_mut().ready().unwrap().hotbar.hold(tool);
+    };
+    hold(&mut h, crate::tools::Tool::MeasureDistance);
+    let before = count();
+    for k in 0..12 {
+        look(&mut h, f64::from(k) * 0.5);
+        steps(&mut h, 1);
+    }
+    assert!(h.state_mut().ready().unwrap().view3d.measuring);
+    assert_eq!(count(), before, "pieces made under the crosshair");
+    let click = |h: &mut Harness<'static, App>, button, yaw| {
+        look(h, yaw);
+        for pressed in [true, false] {
+            let pos = h.state_mut().ready().unwrap().view3d.rect.unwrap().center();
+            h.input_mut().events.push(egui::Event::PointerButton {
+                pos,
+                button,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            });
+            h.step();
+        }
+    };
+    // (Its thread makes them; the click waits, the window goes on.)
+    let waits = |h: &mut Harness<'static, App>| h.state_mut().ready().unwrap().click_waits();
+    let used = |h: &mut Harness<'static, App>| {
+        let r = h.state_mut().ready().unwrap();
+        r.measuring.picks.iter().map(|p| p.at).collect::<Vec<_>>()
+    };
+    let there = |h: &mut Harness<'static, App>| {
+        let t = Instant::now();
+        while waits(h) {
+            assert!(t.elapsed() < Duration::from_secs(60), "the ground not made");
+            std::thread::sleep(Duration::from_millis(2));
+            h.step();
+        }
+    };
+    click(&mut h, egui::PointerButton::Primary, 0.0);
+    there(&mut h);
+    assert!(count() > before, "the click's own ground");
+    // The point a click found at once before.
+    let ray = {
+        let r = h.state_mut().ready().unwrap();
+        let c = r.view3d.camera.unwrap();
+        let s = r.view3d.rect.unwrap().size();
+        let size = [f64::from(s.x), f64::from(s.y)];
+        let (a, d) = c.ray([0.5 * size[0], 0.5 * size[1]], size).unwrap();
+        crate::edit::ground_hit_on(r.model.ground.as_deref(), a, d, c.target[2])
+    };
+    assert_eq!(used(&mut h), Vec::from_iter(ray));
+    // The Select tool's click wants the object there, no ground.
+    let before = count();
+    hold(&mut h, crate::tools::Tool::Select);
+    click(&mut h, egui::PointerButton::Secondary, 3.0);
+    assert_eq!(count(), before, "pieces made for a click that selects");
+}
+
+/// A click that waits for its ground: Escape gives it up, the mouse still
+/// held; a newer click replaces it; another tool drops it; a line changed
+/// meanwhile, not used and said; a ground that cannot be made refuses it.
+#[test]
+fn a_click_waiting_for_its_ground_is_given_up_or_replaced() {
+    use ohl_terrain::pieces::{Make, Piece};
+    use std::sync::{Arc, Mutex};
+    /// Makes a piece only while the test does not hold it.
+    struct Held(Mutex<()>, std::sync::atomic::AtomicBool);
+    impl Make for Held {
+        fn make(&self, key: ohl_terrain::pieces::Key) -> Result<Arc<Piece>, String> {
+            let _held = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            if self.1.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err("the project's file could not be read (a test)".into());
+            }
+            Ok(Arc::new(
+                Piece::kept(key, Vec::new(), 0, Vec::new(), Vec::new()).unwrap(),
+            ))
+        }
+    }
+    let mut m = load(&project_with_cloud_along("lidar-click-waits"));
+    let make = Arc::new(Held(Mutex::new(()), false.into()));
+    let ground = |m: &Model| Some(Arc::new(asked_over(m, make.clone())));
+    m.ground = ground(&m);
+    m.ground_tiles = None;
+    let p = m.line.structures[0].position;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .build_eframe(|_| App::with_model(m, None));
+    (0..4).for_each(|_| h.step());
+    let click = |h: &mut Harness<'static, App>, x: f64| {
+        let ctx = h.ctx.clone();
+        let r = h.state_mut().ready().unwrap();
+        // (A ground of which no piece is there.)
+        r.model.ground = ground(&r.model);
+        r.hotbar.hold(crate::tools::Tool::MeasureDistance);
+        let used = crate::selection::Use {
+            target: Selection::None,
+            at: None,
+            on: None,
+        };
+        let ray = crate::edit::GroundRay {
+            from: [p[0] + x, p[1], p[2] + 500.0],
+            along: [0.0, 0.6, -0.8],
+            fallback_z: p[2],
+            clip: None,
+        };
+        assert!(r.click_on_ground(&ctx, used, None, ray).is_none(), "used");
+        assert!(r.click_waits());
+    };
+    let there = |h: &mut Harness<'static, App>| {
+        let t = Instant::now();
+        while h.state_mut().ready().unwrap().click_waits() {
+            assert!(t.elapsed() < Duration::from_secs(60), "the ground not made");
+            std::thread::sleep(Duration::from_millis(2));
+            h.step();
+        }
+    };
+    let picks = |h: &mut Harness<'static, App>| {
+        let r = h.state_mut().ready().unwrap();
+        r.measuring
+            .picks
+            .iter()
+            .map(|p| p.at[0])
+            .collect::<Vec<_>>()
+    };
+    let said = |h: &mut Harness<'static, App>| {
+        let r = h.state_mut().ready().unwrap();
+        r.status.clone().map_or(String::new(), |s| s.0)
+    };
+    // Escape.
+    let held = make.0.lock().unwrap();
+    click(&mut h, 0.0);
+    h.state_mut().ready().unwrap().view3d.captured = true;
+    std::thread::sleep(Duration::from_millis(200));
+    h.step();
+    h.get_by_label_contains("Making the ground under the click");
+    h.input_mut().events.push(egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.step();
+    {
+        let r = h.state_mut().ready().unwrap();
+        assert!(!r.click_waits() && r.view3d.captured);
+        r.view3d.captured = false;
+    }
+    drop(held);
+    (0..5).for_each(|_| h.step());
+    assert!(picks(&mut h).is_empty(), "used after Escape");
+    // A newer click.
+    let held = make.0.lock().unwrap();
+    click(&mut h, 0.0);
+    click(&mut h, 40.0);
+    drop(held);
+    there(&mut h);
+    assert_eq!(picks(&mut h), [p[0] + 40.0]);
+    // Another tool.
+    let held = make.0.lock().unwrap();
+    click(&mut h, 0.0);
+    let r = h.state_mut().ready().unwrap();
+    r.hotbar.hold(crate::tools::Tool::Select);
+    h.step();
+    assert!(!h.state_mut().ready().unwrap().click_waits());
+    // The line changed.
+    click(&mut h, 0.0);
+    h.state_mut().ready().unwrap().model.line_version += 1;
+    h.step();
+    assert!(said(&mut h).contains("line changed"), "{}", said(&mut h));
+    // A ground that cannot be made.
+    make.1.store(true, std::sync::atomic::Ordering::SeqCst);
+    click(&mut h, 0.0);
+    drop(held);
+    there(&mut h);
+    assert!(
+        said(&mut h).contains("could not be made"),
+        "{}",
+        said(&mut h)
+    );
+    assert!(picks(&mut h).is_empty());
 }
 
 /// A ground in pieces over the line of `m`, none of them there, made by

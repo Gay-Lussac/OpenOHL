@@ -453,6 +453,99 @@ fn the_alignments_draped_kept_are_those_draped_anew() {
     );
 }
 
+/// Where there is no ground an alignment is drawn in long straight pieces
+/// (2026-12-21: 850 000 pieces of 5 m for a country's routes, at every
+/// height of the camera); on the ground every sample as before, and what
+/// is kept of the others where it was.
+#[test]
+fn alignments_are_drawn_in_long_pieces_where_there_is_no_ground() {
+    // Ground from x = 1 000 to 2 000 m only.
+    let n = 21;
+    let ground: Vec<[f64; 3]> = (0..n * n)
+        .map(|k| {
+            let (x, y) = (
+                1000.0 + 50.0 * f64::from(k % n),
+                -500.0 + 50.0 * f64::from(k / n),
+            );
+            [x, y, 400.0 + 10.0 * (x / 70.0).sin()]
+        })
+        .collect();
+    let ground = ohl_terrain::Terrain::from_xyz(&ground, None).unwrap();
+    let line = [
+        [0.0, 0.0, 500.0],
+        [5000.0, 0.0, 450.0],
+        [5000.0, 3.0, 450.0],
+    ];
+    let drawn = crate::scene::drape_alignment(&line, Some(&ground));
+    // Every sample of 5 m, as drawn before.
+    let mut every = Vec::new();
+    for w in line.windows(2) {
+        let n = (((w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]) / 5.0).ceil() as usize).max(1);
+        for i in 0..=n {
+            let t = i as f64 / n as f64;
+            let at = |k: usize| w[0][k] + (w[1][k] - w[0][k]) * t;
+            let z = ground.height(at(0), at(1)).unwrap_or(at(2));
+            every.push([at(0), at(1), z + 0.3]);
+        }
+    }
+    // What is kept is some of them, in their order; those on the ground
+    // all, and the last before and the first after it.
+    let mut left = every.iter();
+    assert!(drawn.iter().all(|p| left.any(|q| q == p)));
+    let near = |p: &&[f64; 3]| (994.0..=2006.0).contains(&p[0]);
+    let on: Vec<_> = every.iter().filter(near).collect();
+    assert_eq!(on.len(), 203);
+    assert_eq!(drawn.iter().filter(near).collect::<Vec<_>>(), on);
+    assert_eq!(drawn.first(), every.first());
+    assert_eq!(drawn.last(), every.last());
+    // Elsewhere long pieces, none longer than 250 m.
+    assert!(drawn.len() < on.len() + 24, "{}", drawn.len());
+    for w in drawn.windows(2) {
+        assert!((w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]) < 250.1);
+    }
+}
+
+/// What can be clicked made off the window's thread for the snap marker
+/// (a large line, 2026-12-21) is what is made here; the snaps changed
+/// meanwhile, that of before is not taken; a click makes its own without
+/// waiting; a small line's is not waited for.
+#[test]
+fn what_can_be_clicked_off_the_windows_thread_is_what_is_made_here() {
+    let mut m = country("country-pick-off", 120);
+    m.ensure_solved(0);
+    let ctx = egui::Context::default();
+    let mut piece = None;
+    let mut snaps = Snaps::default();
+    let mut ready =
+        |m: &model::Model, snaps: &Snaps| crate::view3d::pick_ready(&mut piece, &ctx, m, 0, snaps);
+    let made = || selection::PICK_SETS_MADE.with(std::cell::Cell::get);
+    crate::off_thread::set_always(true);
+    let before = made();
+    assert!(!ready(&m, &snaps), "made at once");
+    snaps.0.remove(&Snap::Span);
+    assert!(!ready(&m, &snaps), "taken for other snaps");
+    let t = std::time::Instant::now();
+    while !ready(&m, &snaps) {
+        assert!(t.elapsed().as_secs() < 60, "not made");
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    let off = selection::pick_set(&m, 0, &snaps);
+    assert_eq!(made(), before, "made on the window's thread");
+    m.kept.pick_set.forget();
+    assert_eq!(
+        format!("{off:?}"),
+        format!("{:?}", selection::pick_set(&m, 0, &snaps))
+    );
+    // A click while it is made.
+    m.line_version += 1;
+    assert!(!ready(&m, &snaps));
+    let _ = selection::pick_set(&m, 0, &snaps);
+    assert!(ready(&m, &snaps));
+    crate::off_thread::set_always(false);
+    m.line_version += 1;
+    assert!(ready(&m, &snaps));
+}
+
 /// What can be clicked made with the bodies' boxes kept is what is made
 /// with them worked out anew, and other bodies drawn have theirs made
 /// again (2026-12-19).

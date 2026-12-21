@@ -12,8 +12,9 @@ use crate::tools::Tool;
 
 impl Ready {
     /// Where plan point `at` snaps on the window's alignment (no window:
-    /// the nearest alignment).
-    fn station_snap(&self, at: [f64; 3]) -> Option<Hover> {
+    /// the nearest alignment); `hovers`: for the pointer only, no piece of
+    /// the ground made for it.
+    fn station_snap(&self, at: [f64; 3], hovers: bool) -> Option<Hover> {
         let views = self.model.alignment_views();
         let own = self.station.as_ref().and_then(|w| {
             views
@@ -25,7 +26,12 @@ impl Ready {
             .station
             .as_ref()
             .map_or(station_place::DEFAULT_STEP, |w| w.step);
-        Some(station_place::snap(&self.model, view, at, step))
+        let snap = if hovers {
+            station_place::snap_there
+        } else {
+            station_place::snap
+        };
+        Some(snap(&self.model, view, at, step))
     }
 
     /// Place by station used on `target` at ground point `at`: the window
@@ -65,7 +71,7 @@ impl Ready {
             }
             return;
         }
-        let hover = at.and_then(|a| self.station_snap(a));
+        let hover = at.and_then(|a| self.station_snap(a, false));
         if let Some(w) = self.station.as_mut() {
             if let Some(h) = &hover {
                 w.take(h);
@@ -148,7 +154,7 @@ pub(super) fn station_frame(ctx: &egui::Context, r: &mut Ready) {
         .measure_hover
         .as_ref()
         .and_then(|u| u.at)
-        .and_then(|at| r.station_snap(at));
+        .and_then(|at| r.station_snap(at, true));
     r.view3d.station_hover = hover.map(|h| (h.at, h.text));
     let Some(mut w) = r.station.take() else {
         return;

@@ -1074,6 +1074,47 @@ impl Terrain {
         }
     }
 
+    /// The height at (x, y) on the pieces there, none made for it, and
+    /// whether it is certain: what [`Terrain::height`] says, to the bit.
+    /// Not certain where a piece it would look at first is not made yet
+    /// (then, where none of those there has ground, none).
+    pub fn height_there(&self, x: f64, y: f64) -> (Option<f64>, bool) {
+        let crate::Parts::Pieces(s) = &self.parts else {
+            return (self.height(x, y), true);
+        };
+        let mut certain = true;
+        for i in s.near([x, y], [x, y]) {
+            match s.slots[i].get() {
+                Some((_, p)) => {
+                    if p.part.meets([x, y], [x, y])
+                        && let Some(z) = p.part.height(x, y)
+                    {
+                        return (Some(z), certain);
+                    }
+                }
+                None => certain &= s.make.is_none(),
+            }
+        }
+        (None, certain)
+    }
+
+    /// Whether every piece with ground in the box from `lo` to `hi` (in
+    /// plan) is there: nothing asked within it makes one.
+    pub fn there_within(&self, lo: [f64; 2], hi: [f64; 2]) -> bool {
+        match &self.parts {
+            crate::Parts::One(_) => true,
+            crate::Parts::Pieces(s) => {
+                s.make.is_none() || s.near(lo, hi).iter().all(|&i| s.slots[i].get().is_some())
+            }
+        }
+    }
+
+    /// The pieces with ground in the box from `lo` to `hi` (in plan) made
+    /// where they are not there.
+    pub fn make_within(&self, lo: [f64; 2], hi: [f64; 2]) {
+        self.parts_near(lo, hi);
+    }
+
     /// What of the ground is there now, for drawing: it makes no piece, and
     /// where one is missing it has no ground. Never for a result.
     pub fn there(&self) -> Self {

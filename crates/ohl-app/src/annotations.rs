@@ -660,10 +660,45 @@ pub struct Placer {
 /// The side of the squares of the screen of a [`Placer`], px.
 const SQUARE_PX: f32 = 64.0;
 
+/// A text and its place on the screen ([`Placer::place`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Written {
+    /// Its corner, left above.
+    pub at: egui::Pos2,
+    /// What it says.
+    pub text: String,
+    /// Its font.
+    pub font: egui::FontId,
+    /// Its colour.
+    pub color: egui::Color32,
+}
+
+impl Written {
+    /// Writes it. (Laid out by the window, which keeps the layouts of its
+    /// last frame: never kept here, its glyphs may move.)
+    pub fn paint(&self, painter: &egui::Painter) {
+        let galley = painter.layout_no_wrap(self.text.clone(), self.font.clone(), self.color);
+        painter.galley(self.at, galley, self.color);
+    }
+}
+
 impl Placer {
     /// Writes a note at screen point `p` (on the wire), in the section's
     /// colour: labels above the wire, sags below it.
     pub fn paint(&mut self, painter: &egui::Painter, p: egui::Pos2, note: &Note) {
+        if let Some(w) = self.place(painter, p, note) {
+            w.paint(painter);
+        }
+    }
+
+    /// [`Placer::paint`], given back instead of written (none: no place
+    /// free for it).
+    pub fn place(
+        &mut self,
+        painter: &egui::Painter,
+        p: egui::Pos2,
+        note: &Note,
+    ) -> Option<Written> {
         let color = egui::Color32::from_rgb(note.color[0], note.color[1], note.color[2]);
         let (offset, align, font) = match note.kind {
             Kind::Label => (
@@ -682,11 +717,14 @@ impl Placer {
                 egui::FontId::proportional(11.0),
             ),
         };
-        let galley = painter.layout_no_wrap(note.text.clone(), font, color);
+        let galley = painter.layout_no_wrap(note.text.clone(), font.clone(), color);
         let rect = align.anchor_size(p + offset, galley.size());
-        if self.reserve(rect) {
-            painter.galley(rect.min, galley, color);
-        }
+        self.reserve(rect).then(|| Written {
+            at: rect.min,
+            text: note.text.clone(),
+            font,
+            color,
+        })
     }
 
     /// Takes the place `rect` when nothing written overlaps it; whether

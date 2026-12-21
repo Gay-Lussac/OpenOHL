@@ -8,6 +8,33 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: going up over a country stays fluid)
+
+**Decision (2026-12-21):** "The most important is that the view when
+moving around stays fluid" — a country opened with its LiDAR and ground,
+one route worked on and four more, the camera going up; display and
+clicks only, no result changes.
+[Measured](performance.md#going-up-over-a-country-2026-12-21).
+
+- **What can be clicked** (`selection::pick_set`) is made off the window's
+  thread on a large line for the snap marker and the measuring hover, one
+  at a time; a click makes its own at once if it is not there.
+- **The pointer makes no ground**: what follows it (a measuring tool's
+  point and value, Place by station) is found on the ground's pieces there
+  (`Terrain::height_there`, `ohl-terrain`); where the ground is not made
+  no value follows it.
+- **A click that needs ground not made** waits for it, made on a thread of
+  its own (`app/click_ground.rs`): the point it would have found at once,
+  to the bit. Escape gives it up, a newer click replaces it, another tool
+  drops it; a change of the line meanwhile is said and the click asked
+  again.
+- **The snap marker** is not looked for from more than 500 km.
+- **The alignments** are drawn in pieces of 250 m where there is no
+  ground, every 5 m on it as before. Their detail does not follow the
+  distance further: hidden altogether, nothing more is gained.
+- **The plan's labels** are placed anew only when they, the selection or
+  the view changed.
+
 ## 2026-12-21 (built: OHL-Design leaves two cores free for its window, a change in the core)
 
 **Decision (2026-12-21):** "Okay for your proposal on 1 2 and 3" — the

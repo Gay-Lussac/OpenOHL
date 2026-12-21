@@ -39,7 +39,7 @@ pub struct PlanView {
     /// Project coordinates at the centre of the view.
     centre: Option<[f64; 2]>,
     /// Pixels per metre.
-    scale: f64,
+    pub(crate) scale: f64,
     /// Clearance violations to mark (points on the wires).
     pub marks: Vec<[f64; 3]>,
     /// What the On span window would add, where (display only).
@@ -78,6 +78,11 @@ pub struct PlanView {
     styles: crate::wire_style::StyleCache,
     /// The wires and structures by where they are.
     pub net: crate::plan_net::PlanNet,
+    /// The labels, placed for what is drawn and where.
+    labels: Option<(LabelsKey, Labels)>,
+    /// How often they were placed (tests).
+    #[cfg(test)]
+    pub labels_made: usize,
     /// The sheet preview's sheets drawn in the last frame.
     pub sheets_drawn: usize,
     /// A measuring tool is held: what is under the cursor is found every
@@ -563,13 +568,13 @@ impl PlanView {
         self.paint_wires(&painter, &fr, selection, &response);
         paint_other_lines(&painter, &fr);
         drop(wires);
-        let name_color = egui::Color32::from_gray(200);
-        let (chosen, names) = paint_labels(&painter, &fr, selection, name_color);
+        let chosen = self.place_labels(&painter, &fr, selection);
+        let labels = self.labels.as_ref().map_or(&[][..], |(_, l)| &l.notes);
+        labels.iter().for_each(|w| w.paint(&painter));
         let _structures = crate::perf::span("plan structures and rest");
         paint_structures(&painter, &fr, &chosen, &self.net.off);
-        for (at, galley) in names {
-            painter.galley(at, galley, name_color);
-        }
+        let names = self.labels.as_ref().map_or(&[][..], |(_, l)| &l.names);
+        names.iter().for_each(|w| w.paint(&painter));
         self.paint_overlays(&painter, &fr, sheets);
         paint_scale_bar(&painter, &fr, &response);
         if let Some(d) = &self.area {
@@ -696,6 +701,58 @@ impl PlanView {
             }
         }
         used
+    }
+
+    /// The labels placed anew when what they say, the selection or the
+    /// view changed ([`labels_placed`]): while only the 3D view beside
+    /// moves they are written as they are (2026-12-21: 4 ms of each frame
+    /// on a country). The structures selected.
+    fn place_labels(
+        &mut self,
+        painter: &egui::Painter,
+        fr: &Frame<'_>,
+        selection: &Selection,
+    ) -> Vec<String> {
+        let _s = crate::perf::span("plan labels");
+        let chosen: Vec<String> = selection::all_selected(selection, fr.model)
+            .filter_map(|x| match x {
+                Selection::Structure(id) => Some(id.clone()),
+                _ => None,
+            })
+            .collect();
+        let place = (
+            self.net.made,
+            fr.c,
+            fr.scale,
+            fr.rect,
+            painter.pixels_per_point(),
+        );
+        let display = &fr.model.section_display;
+        if self
+            .labels
+            .as_ref()
+            .is_none_or(|(k, _)| k.place != place || k.chosen != chosen || k.display != *display)
+        {
+            let key = LabelsKey {
+                place,
+                chosen: chosen.clone(),
+                display: display.clone(),
+            };
+            self.labels = Some((key, labels_placed(painter, fr, &chosen)));
+            #[cfg(test)]
+            {
+                self.labels_made += 1;
+            }
+        }
+        chosen
+    }
+
+    /// The labels kept, let go (tests): what they say and where.
+    #[cfg(test)]
+    pub fn labels_taken(&mut self) -> Vec<(egui::Pos2, String)> {
+        let l = self.labels.take().map(|(_, l)| l).unwrap_or_default();
+        let all = l.notes.into_iter().chain(l.names);
+        all.map(|w| (w.at, w.text)).collect()
     }
 
     /// The background, the orthophotos and drawings, the lines on the
@@ -983,9 +1040,6 @@ impl Frame<'_> {
     }
 }
 
-/// The structures' names as laid out: where, the text.
-type Names = Vec<(egui::Pos2, std::sync::Arc<egui::Galley>)>;
-
 /// What a click at `pos` picks, the case of the copy picked, the point it
 /// snapped to (screen): the one search of the clicks and the snap marker.
 /// The plan view draws no LiDAR points: none can be clicked.
@@ -1253,15 +1307,28 @@ fn paint_other_lines(painter: &egui::Painter, fr: &Frame<'_>) {
     }
 }
 
-/// The labels: the structures' names laid out (written later, over the
-/// structures), the section labels and sags, the objects' labels. The
-/// structures selected and the names.
-fn paint_labels(
-    painter: &egui::Painter,
-    fr: &Frame<'_>,
-    selection: &Selection,
-    name_color: egui::Color32,
-) -> (Vec<String>, Names) {
+/// What the labels were placed for ([`PlanView::place_labels`]).
+#[derive(Debug, Clone, PartialEq)]
+struct LabelsKey {
+    /// What the plan draws of the line ([`crate::plan_net::PlanNet::made`]),
+    /// its middle, scale and place on the screen, the pixels of a point.
+    place: (u64, [f64; 2], f64, egui::Rect, f32),
+    chosen: Vec<String>,
+    display: crate::annotations::SectionDisplay,
+}
+
+/// The labels placed: the sections' and the objects', and the structures'
+/// names (written over the structures).
+#[derive(Debug, Default)]
+struct Labels {
+    notes: Vec<crate::annotations::Written>,
+    names: Vec<crate::annotations::Written>,
+}
+
+/// The labels: the structures' names, the section labels and sags, the
+/// objects' labels, where they are written; `chosen`: the structures
+/// selected.
+fn labels_placed(painter: &egui::Painter, fr: &Frame<'_>, chosen: &[String]) -> Labels {
     let Frame {
         model,
         case,
@@ -1272,7 +1339,8 @@ fn paint_labels(
     } = *fr;
     let to_screen = fr.to_screen();
     let line = &model.line;
-    let notes = crate::perf::span("plan labels");
+    let _s = crate::perf::span("plan labels placed");
+    let name_color = egui::Color32::from_gray(200);
     let mut placer = crate::annotations::Placer::default();
     // The structures' names first, at every zoom: they take their
     // place before any other label; where they would overlap, the
@@ -1280,13 +1348,7 @@ fn paint_labels(
     let plan = crate::annotations::View::Plan as usize;
     let with_description =
         model.section_display.structure_label[plan] && model.section_display.descriptions[plan];
-    let mut names: Vec<(egui::Pos2, std::sync::Arc<egui::Galley>)> = Vec::new();
-    let chosen: Vec<String> = selection::all_selected(selection, model)
-        .filter_map(|x| match x {
-            Selection::Structure(id) => Some(id.clone()),
-            _ => None,
-        })
-        .collect();
+    let mut out = Labels::default();
     let is_selected = |s: &ohl_line::Structure| chosen.contains(&s.id);
     // The other routes hidden (Versions › Working on…): their names too.
     let hidden = model
@@ -1314,14 +1376,20 @@ fn paint_labels(
         } else {
             s.id.clone()
         };
-        let galley = painter.layout_no_wrap(text, egui::FontId::proportional(11.0), name_color);
+        let font = egui::FontId::proportional(11.0);
+        let galley = painter.layout_no_wrap(text.clone(), font.clone(), name_color);
         let at = egui::Align2::LEFT_BOTTOM.anchor_size(p + egui::vec2(6.0, -6.0), galley.size());
         if is_selected(s) {
             placer.force(at);
         } else if !placer.reserve(at) {
             continue;
         }
-        names.push((at.min, galley));
+        out.names.push(crate::annotations::Written {
+            at: at.min,
+            text,
+            font,
+            color: name_color,
+        });
     }
     // Section labels and sags: of the spans in view, long enough on
     // the screen (the others are not made).
@@ -1334,7 +1402,8 @@ fn paint_labels(
             && to_screen(*a).distance(to_screen(*b)) >= crate::annotations::MIN_SPAN_PX
     };
     for note in crate::annotations::notes_where(model, case, crate::annotations::View::Plan, keep) {
-        placer.paint(painter, to_screen(note.at), &note);
+        out.notes
+            .extend(placer.place(painter, to_screen(note.at), &note));
     }
     // Labels of the structures' points, strings, wire points (their
     // names are written above).
@@ -1343,11 +1412,10 @@ fn paint_labels(
     {
         let p = to_screen(note.at);
         if rect.contains(p) {
-            placer.paint(painter, p, &note);
+            out.notes.extend(placer.place(painter, p, &note));
         }
     }
-    drop(notes);
-    (chosen, names)
+    out
 }
 
 /// Dots that would lie on one drawn already: of those of one colour with

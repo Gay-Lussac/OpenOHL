@@ -21,6 +21,7 @@ use crate::selection::Selection;
 use crate::view3d::View3d;
 
 pub(crate) mod clearance_panel;
+mod click_ground;
 mod drafting;
 mod edits;
 mod link_windows;
@@ -410,6 +411,8 @@ pub struct Ready {
     /// What a view found under the cursor while a measuring tool is held
     /// (the last frame's), taken each frame.
     pub measure_hover: Option<crate::selection::Use>,
+    /// A tool's click waiting for its ground to be made.
+    click_waits: Option<click_ground::Waiting>,
     /// Checks › Distance between conductors (LeV).
     pub phase_distance: crate::phase_distance::PhaseDistanceWindow,
     /// The distance between conductors under unequal wind (the same
@@ -667,6 +670,7 @@ impl Ready {
             measuring: Default::default(),
             case_groups: Default::default(),
             measure_hover: None,
+            click_waits: None,
             clicked_annotation: None,
             phase_distance: Default::default(),
             unequal_wind: crate::phase_distance::PhaseDistanceWindow::new(
@@ -1495,6 +1499,16 @@ impl App {
     pub fn show_tab(&mut self, tab: Tab) {
         if let Some(path) = self.dock.find_tab(&tab) {
             let _ = self.dock.set_active_tab(path);
+        }
+    }
+
+    /// The plan in a page of its own right of the 3D view (benchmarks).
+    #[cfg(test)]
+    pub fn plan_beside(&mut self) {
+        self.close_tab(Tab::Plan);
+        if let Some(at) = self.dock.find_tab(&Tab::View3d) {
+            let tree = self.dock.main_surface_mut();
+            tree.split_right(at.node, 0.55, vec![Tab::Plan]);
         }
     }
 
@@ -2572,6 +2586,7 @@ impl eframe::App for App {
         // Escape while a 3D view holds the mouse: only freed, before
         // anything else sees the key.
         if let State::Ready(r) = &mut self.state {
+            click_ground::escape_gives_up(&ctx, r);
             escape_frees_mouse(&ctx, r);
         }
         self.close_requested(&ctx);

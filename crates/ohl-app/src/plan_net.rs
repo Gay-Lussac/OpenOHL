@@ -105,6 +105,9 @@ struct Key {
 #[derive(Debug, Default)]
 pub struct PlanNet {
     key: Option<Key>,
+    /// How often the lists were made: another number, something the plan
+    /// draws of the line may be another.
+    pub made: u64,
     items: Vec<Item>,
     looks: Vec<Look>,
     squares: Vec<Square>,
@@ -175,6 +178,7 @@ impl PlanNet {
         }
         let _t = crate::perf::span("plan wires listed");
         self.make(model, case, styles, arrows);
+        self.made += 1;
         self.key = Some(key);
         self.selected = Default::default();
     }

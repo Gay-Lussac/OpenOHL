@@ -425,8 +425,15 @@ pub(crate) fn draped_by_parts(
     ohl_core::parallel::map_by_parts(centrelines, per, |c| drape_alignment(c, ground))
 }
 
+/// The longest piece of an alignment drawn where there is no ground, in
+/// samples of 5 m (250 m).
+const UNDRAPED: usize = 50;
+
 /// Centreline `c` draped on `ground` (none: as it is), 0.3 m above it,
-/// sampled every 5 m ([`alignments_draped_made`]).
+/// sampled every 5 m; where there is no ground it is straight, and only
+/// every [`UNDRAPED`]th sample kept (2026-12-21: 850 000 pieces for a
+/// country's routes, drawn at every height of the camera, the ground there
+/// near the routes worked on only) ([`alignments_draped_made`]).
 pub(crate) fn drape_alignment(
     c: &[[f64; 3]],
     ground: Option<&ohl_terrain::Terrain>,
@@ -441,17 +448,34 @@ pub(crate) fn drape_alignment(
     for w in c.windows(2) {
         let len = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
         let n = ((len / 5.0).ceil() as usize).max(1);
+        // The last sample without ground passed over, and how many since
+        // the last kept.
+        let mut passed: Option<[f64; 3]> = None;
+        let mut since = 0;
+        // (The one kept last had none either.)
+        let mut bare = false;
         for i in 0..=n {
             let t = i as f64 / n as f64;
             let (x, y) = (
                 w[0][0] + (w[1][0] - w[0][0]) * t,
                 w[0][1] + (w[1][1] - w[0][1]) * t,
             );
-            let z = ground
-                .as_ref()
-                .and_then(|g| g.height(x, y))
-                .unwrap_or(w[0][2] + (w[1][2] - w[0][2]) * t);
-            pts.push([x, y, z + 0.3]);
+            let on = ground.as_ref().and_then(|g| g.height(x, y));
+            let z = on.unwrap_or(w[0][2] + (w[1][2] - w[0][2]) * t);
+            let p = [x, y, z + 0.3];
+            since += 1;
+            if on.is_none() && bare && i < n && since < UNDRAPED {
+                passed = Some(p);
+                continue;
+            }
+            // (The straight piece up to where the ground begins.)
+            if on.is_some() {
+                pts.extend(passed);
+            }
+            pts.push(p);
+            passed = None;
+            since = 0;
+            bare = on.is_none();
         }
     }
     pts

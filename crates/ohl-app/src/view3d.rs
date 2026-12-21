@@ -20,6 +20,7 @@ use ohl_render::pyramid::Pyramid;
 use ohl_render::{Camera, Clip, GpuScene, Renderer};
 
 use crate::controls::{Controls, Drag};
+use crate::edit::GroundRay;
 use crate::model::Model;
 use crate::scene::{self, Layer};
 use crate::selection::{self, Selection};
@@ -28,6 +29,9 @@ use crate::selection::{self, Selection};
 /// for the line's version and the ground drawn ([`View3d::draped_ready`]).
 type DrapedPiece =
     crate::off_thread::Piece<(u64, usize), (Arc<crate::scene::Draped>, ohl_render::Scene)>;
+
+/// What can be clicked made off the window's thread ([`pick_ready`]).
+pub(crate) type PickPiece = crate::off_thread::Piece<selection::PickKey, Arc<selection::PickSet>>;
 
 /// State of the 3D view.
 #[derive(Default)]
@@ -121,6 +125,9 @@ pub struct View3d {
     /// The kept measurement or note under the last tool click (its
     /// annotation's id); taken by the app.
     pub annotation_hit: Option<String>,
+    /// The ray to the ground of the last tool click, taken by the app,
+    /// which finds the ground under it ([`selection::Use::at`]).
+    pub click_ray: Option<GroundRay>,
     /// A measured line to draw on top, with its label (the distance
     /// between conductors' worst station: d and z).
     pub measure: Option<crate::phase_distance::Measure>,
@@ -188,6 +195,9 @@ pub struct View3d {
     /// 128–162 ms on a country when the ground's pieces near the route
     /// come), for the line's version and the ground drawn.
     draped_piece: Option<DrapedPiece>,
+    /// What can be clicked, being made off the window's thread for the
+    /// snap marker and the measuring hover (a large line).
+    pick_piece: Option<PickPiece>,
     /// The alignments' layer made with them there, for the line's version
     /// and the ground drawn it was made for (taken by the next rebuild).
     draped_scene: Option<((u64, usize), ohl_render::Scene)>,
@@ -300,6 +310,13 @@ thread_local! {
 /// when nothing else draws a frame (2026-12-18: not looked for while the
 /// view turns, pans or zooms).
 pub const MARKER_AFTER: std::time::Duration = std::time::Duration::from_millis(50);
+
+/// The farthest the camera is from what it looks at, or above it, with the
+/// snap marker and the measuring hover, m: from there a span is shorter
+/// than a pixel and a whole country lies within the marker's circle
+/// (2026-12-21: 99-150 ms a search from 2 000 km and farther). Clicks as
+/// before.
+const MARKER_WITHIN: f64 = 500_000.0;
 
 /// How often `layer` was marked for rebuilding.
 fn changes(layer: Layer) -> u64 {
@@ -1957,26 +1974,25 @@ impl View3d {
         // What is wholly behind the camera is not looked at by a pick.
         let eye = *camera;
         let sees = move |lo: [f64; 3], hi: [f64; 3]| eye.sees_of(size, lo, hi);
-        // What a click of the tool button at `at` (view pixels) finds, and
-        // the point it snapped to (view pixels).
+        // The ray of `at` (view pixels) to the ground. (In a cut's panel:
+        // only ground within its slab.)
+        let ray_at = |at: [f64; 2]| {
+            camera.ray(at, size).map(|(from, along)| GroundRay {
+                from,
+                along,
+                fallback_z: camera.target[2],
+                clip,
+            })
+        };
+        // What the tool button at `at` (view pixels) finds, and the point
+        // it snapped to (view pixels); the ground under it is asked apart.
         let use_point = |at: [f64; 2]| {
             let project = clipped_projector(camera, size, clip);
             let (target, _, snapped) =
                 selection::pick_seen_at(model, case, snaps, at, radius, &project, &sees, &lidar);
-            // In a cut's panel: only ground within its slab.
-            let ground = camera
-                .ray(at, size)
-                .and_then(|(a, d)| model.ground_hit(a, d, camera.target[2]))
-                .filter(|p| clip.is_none_or(|c| c.contains(*p)));
             let on = selection::on_span(model, case, &target, at, |p| project(p).map(|(q, _)| q));
-            (
-                selection::Use {
-                    target,
-                    at: ground,
-                    on,
-                },
-                snapped,
-            )
+            let at = None;
+            (selection::Use { target, at, on }, snapped)
         };
         if let Some(at) = use_at {
             let project = clipped_projector(camera, size, clip);
@@ -1986,6 +2002,7 @@ impl View3d {
                 Some((camera.eye(), model.section_display.label_range())),
             );
         }
+        self.click_ray = use_at.and_then(ray_at);
         let used = use_at.map(|at| {
             let u = use_point(at).0;
             log::info!(
@@ -2001,7 +2018,8 @@ impl View3d {
             Some(centre)
         } else {
             response.hover_pos().map(local)
-        };
+        }
+        .filter(|_| camera.distance.max(camera.eye()[2]) < MARKER_WITHIN);
         let moved = ui.input(|i| i.pointer.is_moving()) || self.captured;
         // The snap marker: found again only when the pointer moved or the
         // view, the model or the settings changed (the image's key holds
@@ -2041,11 +2059,20 @@ impl View3d {
         }
         let marker_stale =
             marker.show && !view_moving && hover_pos.is_some_and(|p| self.snap_hover.stale(p, key));
+        // (What can be clicked still being made: neither until it is.)
+        let measures = self.measuring && (moved || self.hover_use.is_none() || marker_stale);
+        let waits = hover_at.is_some()
+            && (marker_stale || measures)
+            && !pick_ready(&mut self.pick_piece, ui.ctx(), model, case, snaps);
         let mut hover_found = None;
         self.hover_use = match hover_at {
-            Some(at) if self.measuring && (moved || self.hover_use.is_none() || marker_stale) => {
+            Some(_) if waits => None,
+            Some(at) if measures => {
                 let started = std::time::Instant::now();
-                let (u, snapped) = use_point(at);
+                let (mut u, snapped) = use_point(at);
+                // (On the ground there: no piece of it made for a move of
+                // the pointer.)
+                u.at = ray_at(at).and_then(|ray| model.ground_hit_there(&ray).0);
                 log::trace!("3D view: measuring hover in {:.1?}", started.elapsed());
                 hover_found = Some(snapped);
                 Some(u)
@@ -2054,7 +2081,9 @@ impl View3d {
             _ => None,
         };
         match (hover_at, hover_pos) {
-            (Some(_), Some(_)) if marker.show && view_moving => self.snap_hover.clear(),
+            (Some(_), Some(_)) if marker.show && (view_moving || waits) => {
+                self.snap_hover.clear();
+            }
             (Some(at), Some(p)) if marker.show => {
                 if marker_stale {
                     // One search for the marker and the measuring hover.
@@ -3047,6 +3076,64 @@ impl View3d {
                 );
                 painter.galley(at, galley, colour);
             }
+        }
+    }
+}
+
+/// Whether what can be clicked is kept for the model as it is
+/// ([`selection::pick_set`]), so that the snap marker and the measuring
+/// hover search it at once: always on the window's thread for a small
+/// line; else made on a thread of its own from a copy of the model (the
+/// same code on the same model), the marker back when it comes. A click
+/// does not wait for it: it makes its own (2026-12-21: 150–600 ms in a
+/// frame flying over a country, at each solve and each change of the
+/// routes worked on).
+pub(crate) fn pick_ready(
+    piece: &mut Option<PickPiece>,
+    ctx: &egui::Context,
+    model: &Model,
+    case: usize,
+    snaps: &selection::Snaps,
+) -> bool {
+    if !crate::off_thread::wanted_for(model) {
+        crate::off_thread::dropped(piece.take());
+        return true;
+    }
+    let key = selection::pick_key(model, case, snaps);
+    if model.kept.pick_set.holds(&key) {
+        crate::off_thread::dropped(piece.take());
+        return true;
+    }
+    let polled = piece
+        .as_ref()
+        .filter(|p| p.key == key)
+        .map(crate::off_thread::Piece::poll);
+    match polled {
+        // Under way.
+        Some(None) => false,
+        Some(Some(Some(set))) => {
+            *piece = None;
+            model.kept.pick_set.put(key, set);
+            true
+        }
+        // Its thread ended without it (never seen): made here.
+        Some(Some(None)) => {
+            *piece = None;
+            true
+        }
+        // One under way for what the model no longer is: ended first (one
+        // at a time, while the solves of the routes just chosen come in).
+        None if piece.as_ref().is_some_and(|p| p.poll().is_none()) => false,
+        None => {
+            crate::off_thread::dropped(piece.take());
+            let copy = model.shared_copy();
+            let snaps = snaps.clone();
+            *piece = Some(crate::off_thread::Piece::start(ctx, key, move |_| {
+                let set = selection::pick_set_made(&copy, case, &snaps);
+                crate::off_thread::dropped(copy);
+                Some(set)
+            }));
+            false
         }
     }
 }

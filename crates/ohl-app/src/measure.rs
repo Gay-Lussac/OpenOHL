@@ -206,6 +206,95 @@ fn ground_radius(model: &Model, p: P3) -> f64 {
     ground_here(model, p[0], p[1]).map_or(100.0, |g| (p[2] - g).abs() + 1.0)
 }
 
+/// What of the ground a click of a measuring tool measures to: under a
+/// point (its height), or around a wire and along its span (its
+/// clearance).
+pub struct GroundAsked {
+    ground: Arc<ohl_terrain::Terrain>,
+    /// The points it is asked about, m; how much farther than their
+    /// heights above the ground.
+    points: Vec<P3>,
+    round: bool,
+    beyond: f64,
+}
+
+impl GroundAsked {
+    /// Of `tool` clicked on `used` in weather case `case`: none where it
+    /// asks for no ground.
+    pub fn of(model: &Model, case: usize, tool: crate::tools::Tool, used: &Use) -> Option<Self> {
+        let kind = tool.measure()?;
+        if !matches!(kind, Kind::Height | Kind::Clearance) {
+            return None;
+        }
+        let pick = resolve(model, case, used)?;
+        Self::of_pick(model, case, kind, &pick, true)
+    }
+
+    /// Of `pick` measured by `kind`, along the `whole` span or here only.
+    fn of_pick(model: &Model, case: usize, kind: Kind, pick: &Pick, whole: bool) -> Option<Self> {
+        if !matches!(kind, Kind::Height | Kind::Clearance) {
+            return None;
+        }
+        let mut points = vec![pick.at];
+        points.extend(pick.wire.iter().flat_map(|w| w.axes.iter().copied()));
+        let mut beyond = 1.0;
+        if kind == Kind::Clearance
+            && whole
+            && let Some(w) = span_wire(model, case, &pick.anchor)
+        {
+            beyond += w.outer_radius();
+            points.extend(w.points);
+        }
+        Some(Self {
+            ground: model.ground_for_checks()?,
+            points,
+            round: kind == Kind::Clearance,
+            beyond,
+        })
+    }
+
+    /// Whether all of it is there: measured without a piece made.
+    fn there(&self) -> bool {
+        self.points.iter().all(|p| {
+            let (z, certain) = self.ground.height_there(p[0], p[1]);
+            let (lo, hi) = self.around(p, z);
+            certain && (!self.round || self.ground.there_within(lo, hi))
+        })
+    }
+
+    /// The pieces it asks for made.
+    pub fn make(&self) {
+        for p in &self.points {
+            let z = self.ground.height(p[0], p[1]);
+            if self.round {
+                let (lo, hi) = self.around(p, z);
+                self.ground.make_within(lo, hi);
+            }
+        }
+    }
+
+    /// The box about `p`, the ground under it at `z`, as far as its
+    /// closest point is looked for ([`ground_radius`]).
+    fn around(&self, p: &P3, z: Option<f64>) -> ([f64; 2], [f64; 2]) {
+        let r = z.map_or(100.0, |z| (p[2] - z).abs()) + self.beyond;
+        ([p[0] - r, p[1] - r], [p[0] + r, p[1] + r])
+    }
+}
+
+/// The ground shown, where a click of `tool` on `used` measures to ground
+/// not made yet ([`GroundAsked`]).
+pub fn ground_missing(
+    model: &Model,
+    case: usize,
+    tool: crate::tools::Tool,
+    used: &Use,
+) -> Option<Arc<ohl_terrain::Terrain>> {
+    let asked = GroundAsked::of(model, case, tool, used)?;
+    (!asked.there())
+        .then(|| model.ground.clone().or(Some(asked.ground)))
+        .flatten()
+}
+
 /// The note where no ground is found: that it is still being made, or
 /// could not be ([`Model::ground_waits`]), else `none`.
 fn no_ground(model: &Model, none: &str) -> String {
@@ -1367,10 +1456,21 @@ impl Measuring {
                 && (!kind.wants_wire(self.picks.len())
                     || matches!(p.anchor, Anchor::Wire { .. } | Anchor::Jumper { .. })))
             .then(|| {
+                // (Not where it measures to ground not made yet: none is
+                // made for a move of the pointer; a click makes it.)
+                let case = model
+                    .cases
+                    .iter()
+                    .position(|c| c.case.name == case_name)
+                    .unwrap_or(0);
+                if GroundAsked::of_pick(model, case, kind, p, false).is_some_and(|g| !g.there()) {
+                    return None;
+                }
                 let mut all = self.picks.clone();
                 all.push(p.clone());
-                measure_with(model, lines, kind, &all, case_name, false)
+                Some(measure_with(model, lines, kind, &all, case_name, false))
             })
+            .flatten()
         });
         self.hover = pick;
     }
