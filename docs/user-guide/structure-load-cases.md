@@ -304,8 +304,28 @@ library](structure-loads.md#the-lines-load-cases-the-library)).
 - **Mirror wind** copies a case with the wind from the other side:
   "left" and "right" swapped in its name, description, line cases and
   wind on the body (`ahead_left` ↔ `ahead_right`, …; ahead and back
-  stay); the points turned off and any loads in the older form stay as
-  they are. A case of the mirrored name there already is not replaced.
+  stay); the points turned off stay as they are. A case of the mirrored
+  name there already is not replaced.
+
+  A **load across the line** (a point load to the right or left, or a
+  load of the older form with such a direction) can be the wind on the
+  wires, which turns with the wind, or the wires' pull at a line angle,
+  which always acts to the inside of the angle. The program cannot tell
+  them apart, so a window lists them: **ticked, the load turns with the
+  wind** (every one is, at first); untick the wires' pull. What was done
+  with each is written in the new case's description. Before 2026-12-22
+  such loads stayed as they were, without a word, against the turned wind
+  on the body: check the mirrored cases made before then.
+
+  A **line case without its other side** — the line sends no case of the
+  swapped name, or its name says no left or right — is said **NOT ON THE
+  SAFE SIDE** in the window and in the description: its forces are left
+  out or act against the wind on the body. To make it safe, make the line
+  case with the wind from the other side in OHL-Design (Project ›
+  Structures › Load cases…: duplicate it and turn its wind) and pick it
+  in 1. Line forces.
+
+  ![The Mirror wind window: the case from the left and the name of its copy from the right, two loads across the line with their ticks, and the note on a line case without its other side](../images/structure-app/structure-mirror-wind.png)
 
 ## The load table
 

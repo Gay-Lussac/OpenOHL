@@ -23,11 +23,24 @@ use ohl_core::units::{Density, Force, ForcePerLength, Length, Quantity, Stress};
 use ohl_structure_edit::{self as edit, CaseText};
 use ohl_structure_loads::{
     BodyWindLoad, Direction, IceLoad, LineForces, LoadCaseRecipe, OwnLoads, Pick, PointLoad,
-    StructureLoadCases, Target, WindFrom, convert_older, describe, mirror_wind,
+    StructureLoadCases, Target, WindFrom, across_loads, convert_older, describe, mirror_wind,
 };
 
 use crate::app::{StructureApp, error_label};
 use crate::load_cases_tab::{cell, readable};
+
+/// The manual's page of the Mirror wind window (page, anchor).
+pub const MIRROR_PAGE: (&str, &str) = ("user-guide/structure-load-cases", MIRROR_ANCHOR);
+const MIRROR_ANCHOR: &str = "convert-and-mirror-wind";
+
+/// The Mirror wind window: a case whose loads across the line the program
+/// cannot tell apart (the wind on the wires, or their pull at an angle).
+pub struct MirrorWindow {
+    /// The case mirrored.
+    pub case: LoadCaseRecipe,
+    /// Per load across the line ([`across_loads`]): it turns with the wind.
+    pub turns: Vec<bool>,
+}
 
 /// The result a new line forces row takes when the line sent none (to
 /// be typed over).
@@ -302,8 +315,11 @@ impl StructureApp {
         self.loads.recipe = k;
         let current = parsed.get(k).cloned();
         let mirrorable = current.as_ref().is_some_and(|c| {
-            let m = mirror_wind(c);
-            m.line != c.line || m.structure != c.structure
+            let m = mirror_wind(c, &[], &[]).case;
+            m.line != c.line
+                || m.structure != c.structure
+                || m.loads != c.loads
+                || m.line_case != c.line_case
         });
         let (mut add, mut duplicate, mut delete, mut mirror, mut import, mut export) =
             (false, false, false, false, false, false);
@@ -326,10 +342,12 @@ impl StructureApp {
                 .on_hover_text(
                     "A copy of this case with the wind from the other side: left and right \
                      swapped in its name, its line results and its wind on the body (ahead and \
-                     back stay)",
+                     back stay). With loads across the line, or a line result without its other \
+                     side, a window asks first which loads turn with the wind",
                 )
                 .on_disabled_hover_text(
-                    "The case takes no line result or body wind with a side (or does not read)",
+                    "The case takes no line result, body wind or load with a side (or does not \
+                     read)",
                 )
                 .clicked();
             import = ui
@@ -378,7 +396,7 @@ impl StructureApp {
             return;
         }
         if let (true, Some(c)) = (mirror, &current) {
-            self.mirror_case(c, &parsed);
+            self.mirror_case(c);
             return;
         }
         if let Some(e) = &read_error {
@@ -536,31 +554,130 @@ impl StructureApp {
         }
     }
 
-    /// Mirror wind: case `case` copied with the wind from the other side
-    /// (a case of that name there already is not replaced: said).
-    pub fn mirror_case(&mut self, case: &LoadCaseRecipe, all: &[LoadCaseRecipe]) {
-        let m = mirror_wind(case);
-        if all.iter().any(|c| c.name == m.name) {
+    /// The line results known (empty: the structure stands in no line).
+    fn known_line_results(&self) -> Vec<String> {
+        self.loads
+            .info
+            .as_ref()
+            .filter(|i| !i.values.values.is_empty())
+            .map(|i| i.cases.clone())
+            .unwrap_or_default()
+    }
+
+    /// Mirror wind: case `case` copied with the wind from the other side.
+    /// Where it has loads across the line, or a line result without its
+    /// other side, the Mirror wind window asks first; else at once. (A
+    /// case of that name there already is not replaced: said.)
+    pub fn mirror_case(&mut self, case: &LoadCaseRecipe) {
+        let across = across_loads(case);
+        let m = mirror_wind(case, &[], &self.known_line_results());
+        if across.is_empty() && m.warnings.is_empty() {
+            self.add_mirrored(case, &[]);
+        } else {
+            self.mirror_window = Some(MirrorWindow {
+                case: case.clone(),
+                turns: vec![true; across.len()],
+            });
+        }
+    }
+
+    /// Adds the mirrored case (`turns`: per load across the line, whether
+    /// it turns with the wind).
+    fn add_mirrored(&mut self, case: &LoadCaseRecipe, turns: &[bool]) {
+        let m = mirror_wind(case, turns, &self.known_line_results());
+        let name = m.case.name.clone();
+        let there = self
+            .loads
+            .recipes()
+            .is_ok_and(|all| all.iter().any(|c| c.name == name));
+        if there {
             self.message = Some((
-                format!(
-                    "a load case \"{}\" is there already: rename or delete it first",
-                    m.name
-                ),
+                format!("a load case \"{name}\" is there already: rename or delete it first"),
                 true,
             ));
             return;
         }
-        let older = if case.loads.is_empty() {
-            ""
-        } else {
-            " (its loads in the older form copied as they are)"
-        };
-        self.add_whole_case(m.clone(), &format!("mirror wind of {}", case.name));
+        self.add_whole_case(m.case, &format!("mirror wind of {}", case.name));
         if self.message.as_ref().is_some_and(|m| !m.1) {
+            let stay = turns.iter().filter(|t| !**t).count();
             self.message = Some((
-                format!("\"{}\": the wind from the other side{older}", m.name),
-                false,
+                format!(
+                    "\"{name}\": the wind from the other side{}{}",
+                    if stay > 0 {
+                        format!("; {stay} load(s) across kept as they were")
+                    } else {
+                        String::new()
+                    },
+                    if m.warnings.is_empty() {
+                        ""
+                    } else {
+                        "; NOT ON THE SAFE SIDE: a line case without its other side (the case's \
+                         description says which)"
+                    }
+                ),
+                !m.warnings.is_empty(),
             ));
+        }
+    }
+
+    /// The Mirror wind window ([`Self::mirror_case`]).
+    pub(crate) fn mirror_window(&mut self, ctx: &egui::Context) {
+        use ohl_ui::tool_window::{Keys, Pressed, buttons, heading, intro};
+        let Some(mut w) = self.mirror_window.take() else {
+            return;
+        };
+        let across = across_loads(&w.case);
+        let m = mirror_wind(&w.case, &w.turns, &self.known_line_results());
+        let (mut open, mut pressed) = (true, None);
+        egui::Window::new("Mirror wind")
+            .open(&mut open)
+            .collapsible(false)
+            .default_width(520.0)
+            .show(ctx, |ui| {
+                intro(
+                    ui,
+                    &format!(
+                        "A copy of the case \"{}\" with the wind from the other side: \"{}\".",
+                        w.case.name, m.case.name
+                    ),
+                    "Left and right are swapped in the case's name, its line results and its \
+                     wind on the body; ahead and back stay. What was done with each load below is \
+                     written in the new case's description. One undo step.",
+                    MIRROR_ANCHOR,
+                    || crate::help::open_section(MIRROR_PAGE.0, MIRROR_PAGE.1),
+                );
+                if !across.is_empty() {
+                    heading(
+                        ui,
+                        "Loads across the line: tick what turns with the wind",
+                        "The wind on the wires acts across the line and turns with the wind: \
+                         ticked. The wires' own pull at a line angle acts across too, but always \
+                         to the inside of the angle: untick it. The program cannot tell one from \
+                         the other. A load left ticked by mistake, or the reverse, works against \
+                         the wind on the body: the usage is then too low. No solve time.",
+                    );
+                    egui::ScrollArea::vertical()
+                        .id_salt("mirror-across")
+                        .max_height(220.0)
+                        .show(ui, |ui| {
+                            for (a, t) in across.iter().zip(w.turns.iter_mut()) {
+                                ui.checkbox(t, &a.words);
+                            }
+                        });
+                }
+                for t in &m.warnings {
+                    ui.add(
+                        egui::Label::new(egui::RichText::new(t).color(ui.visuals().warn_fg_color))
+                            .wrap(),
+                    );
+                }
+                pressed = buttons(ui, "Add the mirrored case", true, None, Keys::Escape);
+            });
+        match pressed {
+            Some(Pressed::Action) => self.add_mirrored(&w.case, &w.turns),
+            Some(Pressed::Cancel) => {}
+            None if open => self.mirror_window = Some(w),
+            None => {}
         }
     }
 

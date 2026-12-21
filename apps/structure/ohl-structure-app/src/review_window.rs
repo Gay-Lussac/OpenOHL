@@ -213,6 +213,7 @@ impl StructureApp {
             || self.joint_tools.continuous.is_some()
             || self.layout_window.is_some()
             || self.solve_window.is_some()
+            || self.mirror_window.is_some()
             || self.orient_window.is_some()
             || self.sizing_window.is_some()
             || self.create_window.is_some()

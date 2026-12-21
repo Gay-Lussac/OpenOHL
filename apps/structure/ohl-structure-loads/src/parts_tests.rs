@@ -529,7 +529,7 @@ fn mirror_wind_swaps_left_and_right() {
         pressure_of: None,
         factor: 1.0,
     });
-    let m = mirror_wind(&c);
+    let m = mirror_wind(&c, &[], &[]).case;
     assert_eq!(m.name, "ULS wind right");
     assert!(
         m.description
@@ -544,12 +544,111 @@ fn mirror_wind_swaps_left_and_right() {
         (WindFrom::BackRight, Some(RIGHT))
     );
     assert_eq!(w[2].from, WindFrom::Ahead);
-    assert_eq!(mirror_wind(&m).line, c.line);
+    assert_eq!(mirror_wind(&m, &[], &[]).case.line, c.line);
     // A name without a side.
     assert_eq!(
-        mirror_wind(&LoadCaseRecipe::new("ULS")).name,
+        mirror_wind(&LoadCaseRecipe::new("ULS"), &[], &[]).case.name,
         "ULS (mirrored)"
     );
+}
+
+/// Mirror wind and the loads across the line: the wind on the wires turns
+/// with the wind, the wires' pull at a line angle stays (as ticked); the
+/// older form's loads and line cases too; what was done is in the
+/// description. Before 2026-12-22 every load across stayed, against the
+/// turned wind on the body, without a word.
+#[test]
+fn mirror_wind_turns_the_loads_of_the_wind_across() {
+    let point = |value: f64, direction: Direction, set: u32| PointLoad {
+        value,
+        direction,
+        points: None,
+        sets: vec![set],
+        phases: Vec::new(),
+        note: String::new(),
+    };
+    let mut c = LoadCaseRecipe::new("wind from the left");
+    c.description = "The wind on the wires typed.".into();
+    c.structure = Some(OwnLoads {
+        wind: vec![BodyWindLoad {
+            from: WindFrom::Left,
+            pressure: Some(950.0),
+            pressure_of: None,
+            factor: 1.0,
+        }],
+        point: vec![
+            point(12_000.0, Direction::Down, 1),
+            point(9_000.0, Direction::Right, 1),
+            point(4_000.0, Direction::Right, 2),
+            point(16_000.0, Direction::Ahead, 1),
+        ],
+        ..OwnLoads::default()
+    });
+    c.loads.push(LoadRecipe {
+        value: Some(500.0),
+        direction: Some(Direction::Left),
+        points: Some(Pick::All),
+        ..LoadRecipe::default()
+    });
+    let across = across_loads(&c);
+    let words: Vec<&str> = across.iter().map(|a| a.words.as_str()).collect();
+    assert_eq!(
+        words,
+        [
+            "9 kN to the right at the points of set 1",
+            "4 kN to the right at the points of set 2",
+            "500 N to the left at every point (load 1 in the older form)",
+        ]
+    );
+    // Set 2's is the wires' pull at a line angle: it stays.
+    let m = mirror_wind(&c, &[true, false], &[]);
+    assert!(m.warnings.is_empty());
+    let s = m.case.structure.as_ref().unwrap();
+    assert_eq!(s.wind[0].from, WindFrom::Right);
+    let d: Vec<Direction> = s.point.iter().map(|p| p.direction).collect();
+    assert_eq!(
+        d,
+        [
+            Direction::Down,
+            Direction::Left,
+            Direction::Right,
+            Direction::Ahead
+        ]
+    );
+    assert_eq!(m.case.loads[0].direction, Some(Direction::Right));
+    assert_eq!(
+        m.case.description,
+        "The wind on the wires typed.\nMirrored from \"wind from the left\" — turned to the other \
+         side with the wind: 9 kN to the right at the points of set 1; 500 N to the left at every \
+         point (load 1 in the older form) — kept as it was, not of the wind: 4 kN to the right at \
+         the points of set 2"
+    );
+    // Back again: the loads as they were, one line on where it is from.
+    let back = mirror_wind(&m.case, &[true, false], &[]).case;
+    assert_eq!((&back.structure, &back.loads), (&c.structure, &c.loads));
+    assert_eq!(back.description.matches("Mirrored from").count(), 1);
+}
+
+/// A line case without a partner on the other side is said, with the mark
+/// and what makes it safe.
+#[test]
+fn mirror_wind_says_a_line_case_without_its_other_side() {
+    let mut c = StructureLoadCases::parse(CASES).unwrap().cases.remove(0);
+    assert_eq!(c.line[0].result, LEFT);
+    let known = [LEFT.to_owned(), RIGHT.to_owned()];
+    assert!(mirror_wind(&c, &[], &known).warnings.is_empty());
+    let m = mirror_wind(&c, &[], &known[..1]);
+    assert_eq!(m.warnings.len(), 1, "{:?}", m.warnings);
+    assert!(m.warnings[0].starts_with(&format!(
+        "NOT ON THE SAFE SIDE: the line sends no case \"{RIGHT}\""
+    )));
+    assert!(m.warnings[0].contains("to make it safe: "));
+    assert!(m.case.description.contains("NOT ON THE SAFE SIDE"));
+    // A name without a side: it may hold a wind.
+    c.line[0].result = "high wind".into();
+    let m = mirror_wind(&c, &[], &known);
+    assert!(m.warnings[0].contains("its name says no left or right"));
+    assert_eq!(m.case.line[0].result, "high wind");
 }
 
 /// Convert: the line's unfactored values of one line case at the same

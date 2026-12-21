@@ -1150,29 +1150,190 @@ fn swap_sides(text: &str) -> String {
         .replace(MARK, "right")
 }
 
+/// A load of a case acting across the line (left or right) in its own
+/// words: a point load, or a load in the older form with a direction.
+/// The program cannot tell which kind it is — the wind on the wires,
+/// which turns with the wind, or the wires' pull at a line angle, which
+/// does not — so [`mirror_wind`] is told.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AcrossLoad {
+    /// In the older form (`[[load_case.load]]`), else a point load of the
+    /// structure's part.
+    pub older: bool,
+    /// Its place among them (from 0).
+    pub index: usize,
+    /// What it is, in words: "9 kN to the right at the points of set 1".
+    pub words: String,
+}
+
+/// The other side of a direction across the line (the others stay).
+fn other_side(d: Direction) -> Direction {
+    match d {
+        Direction::Right => Direction::Left,
+        Direction::Left => Direction::Right,
+        d => d,
+    }
+}
+
+/// The loads of `case` acting across the line that [`mirror_wind`] must
+/// be told about ([`AcrossLoad`]), in the case's order.
+pub fn across_loads(case: &LoadCaseRecipe) -> Vec<AcrossLoad> {
+    let across = |d: Direction| other_side(d) != d;
+    let points = case.structure.iter().flat_map(|s| s.point.iter());
+    let mut out: Vec<AcrossLoad> = points
+        .enumerate()
+        .filter(|(_, p)| across(p.direction))
+        .map(|(index, p)| AcrossLoad {
+            older: false,
+            index,
+            words: point_text(p),
+        })
+        .collect();
+    for (index, l) in case.loads.iter().enumerate() {
+        let Some(d) = l.direction.filter(|d| across(*d)) else {
+            continue;
+        };
+        let what = match (l.value, l.pressure, l.what) {
+            (Some(v), ..) => force_text(v * l.factor),
+            (None, Some(p), _) => format!("{} Pa on the members", p * l.factor),
+            (None, None, Some(q)) => format!("{} × {}", q.as_str(), l.factor),
+            _ => "a load".to_owned(),
+        };
+        let side = if d == Direction::Right {
+            "right"
+        } else {
+            "left"
+        };
+        out.push(AcrossLoad {
+            older: true,
+            index,
+            words: format!(
+                "{what} to the {side} {} (load {} in the older form)",
+                where_text(&l.points, &l.sets, &l.phases),
+                index + 1
+            ),
+        });
+    }
+    out
+}
+
+/// What [`mirror_wind`] made of a case.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Mirrored {
+    /// The case with the wind from the other side.
+    pub case: LoadCaseRecipe,
+    /// Where its line forces may not have turned, each with the NOT ON THE
+    /// SAFE SIDE mark, why and what makes it safe (none: nothing to say).
+    pub warnings: Vec<String>,
+}
+
+/// The line [`mirror_wind`] writes into the description starts so.
+const MIRRORED_FROM: &str = "Mirrored from \"";
+
 /// A copy of case `case` with the wind from the other side: every
 /// "left" turned "right" and back in its name, its line results and the
-/// line results its body wind takes the pressure of, and its body wind
-/// directions mirrored (ahead and back stay). A name that does not change
-/// gets " (mirrored)". The older loads and the points turned off stay as
-/// they are.
-pub fn mirror_wind(case: &LoadCaseRecipe) -> LoadCaseRecipe {
+/// line results its body wind takes the pressure of (the older form's
+/// line cases too), its body wind directions mirrored (ahead and back
+/// stay), and each load across the line ([`across_loads`], the same
+/// order) that turns with the wind — `turns`: a tick each, one not given
+/// turns. What was done with each is written in the copy's description.
+/// A name that does not change gets " (mirrored)". The points turned off
+/// stay as they are. `line_results`: the line results known (empty: the
+/// structure stands in no line) — one whose other side is not among them,
+/// or whose name has no side, is said ([`Mirrored::warnings`]).
+pub fn mirror_wind(case: &LoadCaseRecipe, turns: &[bool], line_results: &[String]) -> Mirrored {
     let mut out = case.clone();
     out.name = swap_sides(&case.name);
     if out.name == case.name {
         out.name = format!("{} (mirrored)", case.name);
     }
-    out.description = swap_sides(&case.description);
+    let kept: Vec<&str> = case
+        .description
+        .lines()
+        .filter(|l| !l.starts_with(MIRRORED_FROM))
+        .collect();
+    out.description = swap_sides(&kept.join("\n"));
+    let mut results: Vec<String> = Vec::new();
+    let mut swap = |r: &mut String| {
+        if !r.is_empty() && !results.contains(r) {
+            results.push(r.clone());
+        }
+        *r = swap_sides(r);
+    };
     for l in &mut out.line {
-        l.result = swap_sides(&l.result);
+        swap(&mut l.result);
+    }
+    if let Some(r) = &mut out.line_case {
+        swap(r);
+    }
+    for r in out.loads.iter_mut().filter_map(|l| l.line_case.as_mut()) {
+        swap(r);
     }
     if let Some(s) = &mut out.structure {
         for w in &mut s.wind {
             w.from = w.from.mirrored();
-            if let Some(r) = &mut w.pressure_of {
-                *r = swap_sides(r);
+            // (A pressure of a line case without a side is the same from
+            // either side: nothing to say.)
+            if let Some(r) = w.pressure_of.as_mut().filter(|r| swap_sides(r) != **r) {
+                swap(r);
             }
         }
     }
-    out
+    let (mut turned, mut stayed) = (Vec::new(), Vec::new());
+    for (k, a) in across_loads(case).into_iter().enumerate() {
+        if !turns.get(k).copied().unwrap_or(true) {
+            stayed.push(a.words);
+            continue;
+        }
+        if a.older {
+            let d = &mut out.loads[a.index].direction;
+            *d = d.map(other_side);
+        } else if let Some(s) = &mut out.structure {
+            let p = &mut s.point[a.index];
+            p.direction = other_side(p.direction);
+        }
+        turned.push(a.words);
+    }
+    let mut said = vec![format!("{MIRRORED_FROM}{}\"", case.name)];
+    if !turned.is_empty() {
+        said.push(format!(
+            "turned to the other side with the wind: {}",
+            turned.join("; ")
+        ));
+    }
+    if !stayed.is_empty() {
+        said.push(format!(
+            "kept as it was, not of the wind: {}",
+            stayed.join("; ")
+        ));
+    }
+    let mut warnings = Vec::new();
+    for r in &results {
+        let other = swap_sides(r);
+        const MAKE: &str = "make the line case with the wind from the other side in OHL-Design \
+                            (Project › Structures › Load cases…: duplicate it and turn its wind), \
+                            give it to this structure, and pick it in 1. Line forces";
+        if other == *r {
+            warnings.push(format!(
+                "NOT ON THE SAFE SIDE where the line case \"{r}\" holds a wind from one side: \
+                 its name says no left or right, so its forces are taken as they are and can act \
+                 against the wind on the body; to make it safe: {MAKE}"
+            ));
+        } else if !line_results.is_empty() && !line_results.contains(&other) {
+            warnings.push(format!(
+                "NOT ON THE SAFE SIDE: the line sends no case \"{other}\", the other side of \
+                 \"{r}\": its forces have no value and are left out of the run, so the usage is \
+                 too low; to make it safe: {MAKE}"
+            ));
+        }
+    }
+    said.extend(warnings.iter().cloned());
+    if !out.description.is_empty() {
+        out.description.push('\n');
+    }
+    out.description.push_str(&said.join(" — "));
+    Mirrored {
+        case: out,
+        warnings,
+    }
 }
