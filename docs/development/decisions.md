@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: what a run does not cover, and a report that can be followed)
+
+- **Not covered by this run**: one list (`ohl_structure_link::not_covered`)
+  at the top of Results, folded, and of the report: foundation, arms of a
+  pole and their fixing, joints without details, deflection, extensions not
+  solved, kinds of load case the run has none of, … — only what applies to
+  the structure. Named, never invented; no mark and no colour: what makes a
+  usage too low stays marked on the result.
+- **The report** says the design basis, the forces per point and case, each
+  member's section, length and extreme forces, the reactions by axis with
+  their extremes and the joints' coordinates, so that a member and a base
+  force can be followed from the load to the result. The sentence that a
+  plate in compression is not checked for buckling was wrong since
+  2026-11-18 (both bundled codes check it as a strut) and is corrected. A
+  usage that is not a number is the largest in its tables, as elsewhere.
+- Not yet: a drawing, the plugins' parameters, check sums, page numbers.
+- Built, in active development (not approved yet).
+
 ## 2026-12-21 (built: members without a density and one capacity for a tapered pole are said)
 
 - **A material without a density** gave its members no weight, and only a

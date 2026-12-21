@@ -14,7 +14,7 @@ options: [Structure analysis](structure-analysis.md).
 
 ## FE results
 
-![FE results of the example tower started for a placed structure: the case and extension chosen, Run, Report, the calculation options, the usage per check with its governing case, and the case shown with its summary, reactions and members](../images/structure-app/structure-fe-results.png)
+![FE results of the example tower started for a placed structure: the case and extension chosen, Run, Report, the calculation options, what the run does not cover folded to one line, the usage per check with its state and governing case, and the case shown with its summary, reactions and members](../images/structure-app/structure-fe-results.png)
 
 At level 3 (every member with a cross-section and a joint with a `support`,
 or a `model = "….ohlfe"`, or a pole the pole check can read) **▶ Run**
@@ -50,6 +50,25 @@ level 3 the panel says what is missing.
 | **Make it a frame joint** | (beside a moment left out) | the members meeting that joint made frames (one undo step; [below](#offset-moments)) |
 
 ### What it shows
+
+**Not covered by this run (n)** (2026-12-21), under *Solved …*: folded to
+one line, a click opens it. What a full design needs and these results do
+not say, whatever their colour — only what applies to the structure:
+
+- the foundation, base plate, anchor bolts and embedment; for a pole its
+  arms (sticks, neither designed nor checked) and their fixing, a steel
+  tube's slip and flange joints, holes and door openings, its vibration, a
+  wood pole's notches and decay, a concrete pole's cracking;
+- the joints' bolts, plates and welds where no joint has details; a guy's
+  anchors; a person climbing where no climbing load is given; crooked
+  members; the deflection, of which no limit is checked;
+- the extensions not solved, by name;
+- the usual kinds of load case the run has none of (a broken conductor or
+  a one-sided pull, erection, maintenance) — found by the case's name, its
+  description or a one-sided load, **named as missing, never added**.
+
+It is the same list at the top of the report (`ohl_structure_link::not_covered`).
+What makes a usage too low is not here but marked on the result itself.
 
 **The run's notes**, under *Solved …* in the warning colour: what holds
 for every case (the form the member ends were taken in, the bolt grades,
@@ -242,13 +261,19 @@ as a printable HTML page — one file, no external resources, it prints
 from any browser — and the members' results beside it as
 `<name>.members.csv` (`case,member,axial_n,usage,governs,slack`). The
 page holds the structure's id, name, kind, file, level, the extension
-solved on and the cross-section library; the cross-sections and materials used
+solved on and the cross-section library; **what the run does not cover**
+(the list above, before any result) and the **design basis** (how the
+capacities were worked out, the analysis, the supports); the cross-sections and materials used
 (area, E, f<sub>y</sub>, weight, members, length) and the pole; the load
 cases (description, strength and self-weight factors, rows and rows
 without a value, Σ loads, status, and what each comes to); what the
-structure comes to over them; the usage per check with its
-governing case; every member's largest usage with the case governing it
-and its axial force there; the reactions per case; the pole check per
+structure comes to over them; the forces of each case at each point and
+joint; the usage per check with its
+governing case; every member's section, length, largest compression and
+tension over the cases and its largest usage with the case governing it
+and its axial force there (its slenderness is in what governs); the
+reactions per case by axis, forces and moments, with their least and
+largest; the joints' coordinates and supports; the pole check per
 case; the notes and flags (incomplete line values, what was left out,
 out of balance); the software and its version, the date, and the
 warning *Pre-alpha software: results must be verified by a qualified

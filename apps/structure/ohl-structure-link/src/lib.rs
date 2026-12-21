@@ -134,6 +134,7 @@ mod level_weighed;
 mod memo;
 #[cfg(test)]
 mod memo_tests;
+pub mod not_covered;
 #[cfg(test)]
 mod pull_flat_tests;
 pub use memo::set_threads as set_layout_threads;

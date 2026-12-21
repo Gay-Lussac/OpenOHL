@@ -905,6 +905,27 @@ impl StructureApp {
                 String::new()
             }
         ));
+        // What a green result does not say (2026-12-21): folded to one
+        // line, the list the report has.
+        let gaps = ohl_structure_link::not_covered::not_covered(&t, &run, &self.results.ran_with.1);
+        if !gaps.is_empty() {
+            egui::CollapsingHeader::new(format!("Not covered by this run ({})", gaps.len()))
+                .id_salt("results-not-covered")
+                .show(ui, |ui| {
+                    for g in &gaps {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.strong(format!("{}:", g.what));
+                            ui.label(&g.words);
+                        });
+                    }
+                })
+                .header_response
+                .on_hover_text(
+                    "What a full design needs beyond these results: parts the program does not \
+                     check for this structure, extensions not solved, kinds of load case the \
+                     table has none of. Click to open.",
+                );
+        }
         for n in &run.notes {
             ui.colored_label(ui.visuals().warn_fg_color, n);
         }

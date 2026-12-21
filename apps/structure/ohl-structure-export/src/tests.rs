@@ -930,8 +930,17 @@ fn the_structure_report_of_a_lattice_structure() {
         "2026-10-19",
         "Level</th><td>3 — full design",
         "none — as written",
+        "<h2>Not covered by this run</h2>",
+        "Foundation, stubs, base plates, anchor bolts",
+        "<h2>Design basis</h2>",
+        "member capacities: ",
         "<h2>Sections and materials</h2>",
         "<h2>Load cases</h2>",
+        "<h2>Loads per point</h2>",
+        "<td>point A1</td><td class=\"n\">0.00</td><td class=\"n\">2.00</td>",
+        "M<sub>z</sub> kN·m",
+        "The largest of each over the supports and cases",
+        "<h2>Joints of the model</h2>",
         "ice, unbalanced",
         "<h2>Usage per check</h2>",
         "members (finite elements)",
@@ -944,6 +953,28 @@ fn the_structure_report_of_a_lattice_structure() {
     }
     // The warning at the top and at the end.
     assert_eq!(h.matches(report::WARNING).count(), 2);
+    // What is not covered comes before any result.
+    let at = |s: &str| h.find(s).unwrap();
+    assert!(at("Not covered by this run") < at("<h2>Usage per check</h2>"));
+    // One member followed: its section and length beside its usage.
+    use ohl_structures::LibraryItem as _;
+    let t = ohl_structures::StructureType::parse(Path::new("t.ohls"), &text).unwrap();
+    let m = &t.members[0];
+    let p = |id: &str| {
+        let n = t.nodes.iter().find(|n| n.id == *id).unwrap();
+        n.point.map(|x| x.si())
+    };
+    let (a, b) = (p(&m.nodes[0]), p(&m.nodes[1]));
+    let l = (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f64>().sqrt();
+    assert!(
+        h.contains(&format!(
+            "<tr><td>{}</td><td>{}</td><td class=\"n\">{l:.3}</td>",
+            m.id,
+            m.section.as_deref().unwrap()
+        )),
+        "{} {l:.3}",
+        m.id
+    );
     // Quotes are escaped.
     assert!(h.contains("the line&#39;s wind case"));
     assert!(!h.contains("Pole check"));

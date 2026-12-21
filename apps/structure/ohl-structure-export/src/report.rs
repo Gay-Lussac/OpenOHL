@@ -166,6 +166,22 @@ pub fn report_html(input: &ReportInput) -> String {
     }
     h.push_str("</table>\n");
 
+    // What the run does not cover, before any result (2026-12-21).
+    let gaps = ohl_structure_link::not_covered::not_covered(t, run, input.recipes);
+    if !gaps.is_empty() {
+        h.push_str("<h2>Not covered by this run</h2>\n<table>\n");
+        for g in &gaps {
+            let _ = writeln!(
+                h,
+                "<tr><th>{}</th><td>{}</td></tr>",
+                esc(&g.what),
+                esc(&g.words)
+            );
+        }
+        h.push_str("</table>\n");
+    }
+    design_basis(&mut h, input);
+
     // Sections and materials.
     if !run.sections.is_empty() {
         h.push_str(
@@ -284,6 +300,8 @@ pub fn report_html(input: &ReportInput) -> String {
     }
     h.push_str("</table>\n");
 
+    loads_table(&mut h, input);
+
     // Governing per check, after what the whole run comes to.
     let whole = ohl_structure_link::run_state(run);
     let _ = writeln!(
@@ -375,8 +393,9 @@ pub fn report_html(input: &ReportInput) -> String {
     if let Some((_, first)) = solved.first() {
         h.push_str(
             "<h2>Members — largest usage over the cases</h2>\n<table><tr><th>Member</th>\
-             <th>Usage</th><th>Governing case</th><th>Axial kN (+ tension)</th>\
-             <th>What governs</th></tr>\n",
+             <th>Section</th><th>Length m</th><th>Largest compression kN</th>\
+             <th>Largest tension kN</th><th>Usage</th><th>Governing case</th>\
+             <th>Axial kN there (+ tension)</th><th>What governs</th></tr>\n",
         );
         let mut rows: Vec<(String, Option<f64>, &str, f64, String)> = first
             .members
@@ -386,7 +405,9 @@ pub fn report_html(input: &ReportInput) -> String {
                 for (case, r) in &solved {
                     if let Some(x) = r.members.iter().find(|x| x.id == m.id)
                         && let Some(u) = x.usage
-                        && best.as_ref().is_none_or(|b| u > b.0)
+                        && best
+                            .as_ref()
+                            .is_none_or(|b| ohl_structure_link::usage_order(u, b.0).is_gt())
                     {
                         best = Some((u, case, x.axial, x.governs.clone()));
                     }
@@ -399,13 +420,23 @@ pub fn report_html(input: &ReportInput) -> String {
                 }
             })
             .collect();
-        rows.sort_by(|a, b| b.1.unwrap_or(-1.0).total_cmp(&a.1.unwrap_or(-1.0)));
+        // What each is made of and carries over the cases (2026-12-21).
+        let data = member_data(t, &solved);
+        rows.sort_by(|a, b| {
+            ohl_structure_link::usage_order(b.1.unwrap_or(-1.0), a.1.unwrap_or(-1.0))
+        });
         for (id, u, case, axial, governs) in rows {
+            let d = data.get(id.as_str()).copied().unwrap_or_default();
             let _ = writeln!(
                 h,
-                "<tr><td>{}</td><td class=\"n {}\">{}</td><td>{}</td><td class=\"n\">{}</td>\
+                "<tr><td>{}</td><td>{}</td><td class=\"n\">{:.3}</td><td class=\"n\">{}</td>\
+                 <td class=\"n\">{}</td><td class=\"n {}\">{}</td><td>{}</td><td class=\"n\">{}</td>\
                  <td>{}</td></tr>",
                 esc(&id),
+                esc(d.section),
+                d.length,
+                kn(d.compression),
+                kn(d.tension),
                 class(u, &governs),
                 pct(u),
                 esc(case),
@@ -429,7 +460,7 @@ pub fn report_html(input: &ReportInput) -> String {
                 for (case, r) in &solved {
                     if let Some(x) = r.plates.get(k)
                         && let Some(u) = x.usage
-                        && best.is_none_or(|b| u > b.0)
+                        && best.is_none_or(|b| ohl_structure_link::usage_order(u, b.0).is_gt())
                     {
                         best = Some((u, case, x.force, x.governs.as_str()));
                     }
@@ -456,8 +487,9 @@ pub fn report_html(input: &ReportInput) -> String {
                 "</table>\n<p class=\"note\">Per member bolting onto a plate: bearing, block \
                  shear, the plate's sections and its end and edge distances; per weld: the \
                  resultant of the member forces on the plates it holds (on the safe side) \
-                 against the weld's resistance. A plate in compression: plate buckling not \
-                 checked. Since 2026-11-19 also a plate's bolts onto the leg holding it and the \
+                 against the weld's resistance. A plate in compression: as a strut over its free \
+                 length to the member, where the design code's check has it (ASCE 10-97 and SIA \
+                 263 as bundled); what governs says so. Since 2026-11-19 also a plate's bolts onto the leg holding it and the \
                  bolts onto a member at a joint (its bearing) under the members' forces \
                  together. The theory pages on joint plates and joint bolt groups say every \
                  assumption.</p>\n",
@@ -465,31 +497,55 @@ pub fn report_html(input: &ReportInput) -> String {
             joints_table(&mut h, &solved);
         }
 
-        // Reactions.
+        // Reactions: every support's, and the least and the largest of each
+        // over the supports and cases (2026-12-21: the moments by axis;
+        // before, their size alone).
+        let mut extremes = [[f64::INFINITY, f64::NEG_INFINITY]; 6];
         h.push_str(
             "<h2>Reactions</h2>\n<table><tr><th>Case</th><th>Joint</th><th>F<sub>x</sub> kN</th>\
-             <th>F<sub>y</sub> kN</th><th>F<sub>z</sub> kN</th><th>|M| kN·m</th></tr>\n",
+             <th>F<sub>y</sub> kN</th><th>F<sub>z</sub> kN</th><th>M<sub>x</sub> kN·m</th>\
+             <th>M<sub>y</sub> kN·m</th><th>M<sub>z</sub> kN·m</th></tr>\n",
         );
         for (case, r) in &solved {
             for x in &r.reactions {
-                let m = x.moment.iter().map(|v| v * v).sum::<f64>().sqrt();
+                for (k, v) in x.force.iter().chain(&x.moment).enumerate() {
+                    extremes[k] = [extremes[k][0].min(*v), extremes[k][1].max(*v)];
+                }
                 let _ = writeln!(
                     h,
                     "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td>\
-                     <td class=\"n\">{}</td><td class=\"n\">{}</td></tr>",
+                     <td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td>\
+                     <td class=\"n\">{}</td></tr>",
                     esc(case),
                     esc(&x.joint),
                     kn(x.force[0]),
                     kn(x.force[1]),
                     kn(x.force[2]),
-                    kn(m)
+                    kn(x.moment[0]),
+                    kn(x.moment[1]),
+                    kn(x.moment[2])
                 );
             }
         }
         h.push_str(
             "</table>\n<p class=\"note\">Structure axes: x right of the line, y ahead, z up; \
-             the force of the support on the structure.</p>\n",
+             the force and the moment of the support on the structure (the foundation takes the \
+             opposite), under the loads of the case with their factors; a moment turns by the \
+             right-hand rule about its axis.</p>\n",
         );
+        for (k, words) in ["least", "largest"].iter().enumerate() {
+            if extremes.iter().all(|e| e[k].is_finite()) {
+                let e: Vec<String> = extremes.iter().map(|e| kn(e[k])).collect();
+                let _ = writeln!(
+                    h,
+                    "<p>The {words} of each over the supports and cases (not at one support or \
+                     in one case): F<sub>x</sub> {}, F<sub>y</sub> {}, F<sub>z</sub> {} kN; \
+                     M<sub>x</sub> {}, M<sub>y</sub> {}, M<sub>z</sub> {} kN·m.</p>",
+                    e[0], e[1], e[2], e[3], e[4], e[5]
+                );
+            }
+        }
+        joints_annex(&mut h, first);
     }
 
     // Pole check.
@@ -571,6 +627,174 @@ pub fn report_html(input: &ReportInput) -> String {
         esc(input.software)
     );
     h
+}
+
+/// How the results were worked out: the capacity method, the analysis and
+/// the pole's check, from the run (2026-12-21).
+fn design_basis(h: &mut String, input: &ReportInput) {
+    let run = input.run;
+    let mut rows: Vec<(&str, String)> = Vec::new();
+    let solved = |c: &ohl_structure_link::StructureCase| match &c.fe {
+        Some(Ok(r)) => Some(r.clone()),
+        _ => None,
+    };
+    if let Some(r) = run.cases.iter().find_map(solved) {
+        if let Some(n) = r.notes.iter().find(|n| n.contains("member capacities")) {
+            rows.push(("Members' capacities", n.clone()));
+        }
+        rows.push((
+            "Analysis",
+            if r.nonlinear {
+                "finite elements, second order (the forces on the moved structure, P-Delta)".into()
+            } else {
+                "finite elements, first order".to_owned()
+            },
+        ));
+        rows.push((
+            "Supports",
+            "the joints marked in the table of joints below, as the file gives them".into(),
+        ));
+    }
+    if let Some(Ok(p)) = run.cases.iter().find_map(|c| c.pole.as_ref()) {
+        // The code or the generic check, as what governs begins.
+        let by = p
+            .governs
+            .split([':', '['])
+            .next()
+            .unwrap_or_default()
+            .trim();
+        rows.push((
+            "Pole",
+            format!("a cantilever from its ground line, checked at every height — {by}"),
+        ));
+    }
+    rows.push((
+        "Loads",
+        "each case's forces at the points, members and joints below, its strength factor on \
+         the capacities and its factor on the self-weight in the table of load cases"
+            .into(),
+    ));
+    h.push_str("<h2>Design basis</h2>\n<table>\n");
+    for (k, v) in rows {
+        let _ = writeln!(h, "<tr><th>{k}</th><td>{}</td></tr>", esc(&v));
+    }
+    h.push_str("</table>\n");
+}
+
+/// The forces of each case at each point and joint (the sum of the table's
+/// rows there), the members' surface loads as one row a case (2026-12-21).
+fn loads_table(h: &mut String, input: &ReportInput) {
+    use ohl_structure_loads::At;
+    h.push_str(
+        "<h2>Loads per point</h2>\n<table><tr><th>Case</th><th>At</th><th>Right kN</th>\
+         <th>Ahead kN</th><th>Down kN</th><th>M<sub>x</sub>; M<sub>y</sub>; M<sub>z</sub> kN·m</th>\
+         <th>Rows</th><th>Without a value</th></tr>\n",
+    );
+    for c in &input.run.cases {
+        let mut at: std::collections::BTreeMap<(u8, &str), ([f64; 3], [f64; 3], usize, usize)> =
+            Default::default();
+        for r in input.table.case(&c.name) {
+            let key = match r.at {
+                At::Point => (0, r.label.as_str()),
+                At::Joint => (1, r.label.as_str()),
+                At::Member => (2, ""),
+            };
+            let e = at.entry(key).or_default();
+            for k in 0..3 {
+                e.0[k] += r.force[k];
+                e.1[k] += r.moment[k];
+            }
+            e.2 += 1;
+            e.3 += usize::from(r.missing.is_some());
+        }
+        for ((kind, label), (f, m, rows, missing)) in at {
+            let what = match kind {
+                0 => format!("point {label}"),
+                1 => format!("joint {label}"),
+                _ => "members (surface loads, together)".to_owned(),
+            };
+            let _ = writeln!(
+                h,
+                "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td>\
+                 <td class=\"n\">{}</td><td class=\"n\">{}</td><td class=\"n\">{rows}</td>\
+                 <td class=\"n\">{missing}</td></tr>",
+                esc(&c.name),
+                esc(&what),
+                kn(f[0]),
+                kn(f[1]),
+                kn(f[2]),
+                if m == [0.0; 3] {
+                    "—".to_owned()
+                } else {
+                    format!("{}; {}; {}", kn(m[0]), kn(m[1]), kn(m[2]))
+                }
+            );
+        }
+    }
+    h.push_str(
+        "</table>\n<p class=\"note\">With their factors; the members' self-weight, the wind on \
+         a pole's shaft and the ice on it are beside these (the sum of a case's loads is in the \
+         table above).</p>\n",
+    );
+}
+
+/// A member's section, length and extreme axial forces over the cases.
+#[derive(Clone, Copy, Default)]
+struct MemberData<'a> {
+    section: &'a str,
+    length: f64,
+    compression: f64,
+    tension: f64,
+}
+
+/// [`MemberData`] by member id (an extension's own members, and those of a
+/// model file: without a section here).
+fn member_data<'a>(
+    t: &'a StructureType,
+    solved: &[(&str, &'a CaseResult)],
+) -> std::collections::HashMap<&'a str, MemberData<'a>> {
+    let mut out: std::collections::HashMap<&str, MemberData> = Default::default();
+    for (_, r) in solved {
+        for m in &r.members {
+            let d = out.entry(m.id.as_str()).or_insert_with(|| {
+                let [a, b] = m.ends.map(|e| r.joints[e].point);
+                MemberData {
+                    section: "—",
+                    length: (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f64>().sqrt(),
+                    ..Default::default()
+                }
+            });
+            d.compression = d.compression.min(m.axial);
+            d.tension = d.tension.max(m.axial);
+        }
+    }
+    for m in &t.members {
+        if let (Some(d), Some(s)) = (out.get_mut(m.id.as_str()), m.section.as_deref()) {
+            d.section = s;
+        }
+    }
+    out
+}
+
+/// The joints with where they are and which are supported (2026-12-21).
+fn joints_annex(h: &mut String, r: &CaseResult) {
+    h.push_str(
+        "<h2>Joints of the model</h2>\n<table><tr><th>Joint</th><th>x m</th><th>y m</th>\
+         <th>z m</th><th>Support</th></tr>\n",
+    );
+    for j in &r.joints {
+        let _ = writeln!(
+            h,
+            "<tr><td>{}</td><td class=\"n\">{:.3}</td><td class=\"n\">{:.3}</td>\
+             <td class=\"n\">{:.3}</td><td>{}</td></tr>",
+            esc(&j.id),
+            j.point[0],
+            j.point[1],
+            j.point[2],
+            if j.support { "yes" } else { "" }
+        );
+    }
+    h.push_str("</table>\n");
 }
 
 /// The usage per joint (2026-11-19, stage 4.5 of the joint details): the
