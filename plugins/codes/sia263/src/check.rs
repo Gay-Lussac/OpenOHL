@@ -27,8 +27,9 @@ use crate::model::{Analysis, Member, MemberForces, MemberKind, Supported};
 use crate::sia263;
 use ohl_lattice_common::check::unchecked_note;
 pub use ohl_lattice_common::check::{
-    ANGLE_MOMENTS_SAID, ASSUMED, BOWED, JOINTS, MemberUsage, NO_YIELD, NOT_SAFE, REDUNDANT_FORCE,
-    SLACK_NO_COMPRESSION, is_single_angle, moments_along, usage_order,
+    ANGLE_MOMENTS_SAID, ASSUMED, BOWED, JOINTS, LIMIT_EXCEEDED, MemberUsage, NO_YIELD,
+    NO_YIELD_COMPRESSION, NOT_SAFE, REDUNDANT_FORCE, SLACK_NO_COMPRESSION, is_single_angle,
+    limit_mark, moments_along, usage_order,
 };
 
 /// Euler buckling load of a member, N (none without a second moment).
@@ -252,6 +253,17 @@ fn usage_of(
             (None, Some((cap, what))) if m.kind != MemberKind::Cable => {
                 assumed = asce.as_ref().map_or(&[][..], |c| &c.tension_assumed[..]);
                 joints = asce.as_ref().map_or(&[][..], |c| &c.joints[..]);
+                // The bolts' distances below the least of Table 16 are a
+                // limit in tension too (2026-12-21).
+                let at_ends: Vec<&str> = asce
+                    .iter()
+                    .filter_map(|c| c.limit.as_deref())
+                    .flat_map(|l| l.split("; "))
+                    .filter(|l| l.contains("Table 16"))
+                    .collect();
+                if !at_ends.is_empty() {
+                    extra = limit_mark(&at_ends.join("; "));
+                }
                 Some((
                     n / (strength * cap),
                     format!("tension {:.1} kN of {:.1} kN ({what})", kn(n), kn(*cap)),
@@ -300,13 +312,24 @@ fn usage_of(
             -n / (strength * cap),
             format!("compression {:.1} kN of {:.1} kN (given)", kn(-n), kn(cap)),
         ))
+    } else if let Some(why) = asce.as_ref().and_then(|c| c.refused.as_ref()) {
+        // No resistance by the code: refused, never another rule's
+        // (2026-12-21; before, elastic buckling without a word).
+        Some((
+            f64::INFINITY,
+            format!(
+                "compression {:.1} kN: refused — {why}, no resistance to compare with; give a \
+                 thicker wall, or the member's allowable compression",
+                kn(-n)
+            ),
+        ))
     } else if let Some(c) = &asce
         && let Some((cap, what)) = &c.compression
     {
         assumed = &c.compression_assumed;
         joints = &c.joints;
         if let Some(l) = &c.limit {
-            extra = format!("; {l}");
+            extra = limit_mark(l);
         }
         Some((
             -n / (strength * cap),
@@ -376,6 +399,24 @@ fn usage_of(
                 kn(mz)
             ));
         }
+    }
+    // Compression without a yield strength: elastic buckling alone, no
+    // column curve (2026-12-21: marked; before, said in words only).
+    if n < 0.0
+        && s.yield_strength.is_none()
+        && m.capacity_compression.is_none()
+        && !matches!(m.kind, MemberKind::Cable | MemberKind::Tension)
+    {
+        not_safe_notes.push(NO_YIELD_COMPRESSION.to_owned());
+    }
+    // A cable against A·f_y: no rule of the code for it (2026-12-21).
+    if m.kind == MemberKind::Cable && n > 0.0 && m.capacity_tension.is_none() && s.tension.is_none()
+    {
+        not_safe_notes.push(
+            "a cable against its area times its yield strength, its breaking strength not checked \
+             (no rule for cables here): give its allowable tension"
+                .to_owned(),
+        );
     }
     not_safe_notes.extend(uncovered_clauses(analysis, m, f, strength));
     if !not_safe_notes.is_empty() {

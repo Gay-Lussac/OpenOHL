@@ -45,6 +45,24 @@ pub const JOINTS: &str = "[joints:";
 /// because its section has no yield strength.
 pub const NO_YIELD: &str = "no yield strength: simple check";
 
+/// The mark before a limit of the code a member breaks, in what governs:
+/// `[limit exceeded: KL/r 210 above 200 (bracing, ASCE 10-97 3.4) …]`
+/// (2026-12-21; before, only words after its usage, so it was shown as
+/// passing). OpenOHL counts such a member as it counts one marked not on
+/// the safe side: never as passing (`ohl_member_check::LIMIT_EXCEEDED`,
+/// whose `LIMIT_FAILS` makes it a failure).
+pub const LIMIT_EXCEEDED: &str = "[limit exceeded:";
+
+/// [`LIMIT_EXCEEDED`] of the limits `l` in words (a space before it).
+pub fn limit_mark(l: &str) -> String {
+    format!(" {LIMIT_EXCEEDED} {l} — not allowed by the code, whatever its usage]")
+}
+
+/// What a member of a section without a yield strength is not checked for
+/// in compression (the simple check).
+pub const NO_YIELD_COMPRESSION: &str = "the code's column curve not checked (no yield strength \
+     given: elastic buckling alone)";
+
 /// The mark on what governs a bowed tension-only member, followed by its
 /// buckling load: `bowed: carries its buckling load 0.83 kN`.
 pub const BOWED: &str = "bowed: carries its buckling load";

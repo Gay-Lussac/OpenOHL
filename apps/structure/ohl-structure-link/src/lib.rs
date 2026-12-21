@@ -320,9 +320,7 @@ use ohl_structures::StructureType;
 /// The one usage classification (over / near / pass, a usage that is not
 /// a number over) of the line's checks, for the structure application's
 /// colours and reports.
-pub use ohl_structures_fe::check::{
-    NEAR_FULL, NOT_SAFE, UsageClass, classify, classify_usage, not_safe, usage_order,
-};
+pub use ohl_structures_fe::check::{NEAR_FULL, NOT_SAFE, UsageClass, classify_usage, usage_order};
 use ohl_structures_fe::{Loads, Model, NodalLoad};
 #[cfg(test)]
 #[path = "../../../../tools/test_temp_dirs.rs"]
@@ -1398,6 +1396,24 @@ impl MemberAreas for SectionAreas {
     }
 }
 
+/// Whether what `governs` a part says its usage is not all there is: a
+/// check not on the safe side, or a limit of the code exceeded
+/// ([`ohl_member_check::marked`]).
+pub fn not_safe(governs: &str) -> bool {
+    ohl_member_check::marked(governs)
+}
+
+/// The class of usage `u` of what `governs` says: the core's
+/// ([`ohl_structures_fe::check::classify`]), a limit of the code exceeded
+/// never a pass either.
+pub fn classify(u: f64, governs: &str) -> UsageClass {
+    match classify_usage(u) {
+        UsageClass::Over => UsageClass::Over,
+        _ if not_safe(governs) => UsageClass::NotSafe,
+        c => c,
+    }
+}
+
 /// Case `case` of `table` as the loads of `model` (structure axes, z up):
 /// a point's load at the joint carrying it (or shared to the ends of the
 /// member it sits on), a joint's at that joint, a
@@ -2054,6 +2070,8 @@ fn analyse_one(
     let climbing_check = ohl_structures_fe::check::climbing_check(model);
     if let Some(note) = ohl_structures_fe::check::climbing_note(model, &climbing_check) {
         notes.push(note);
+    } else if model.analysis.climbing_load.is_none() {
+        notes.push(ohl_member_check::NO_CLIMBING_LOAD.to_owned());
     }
     let climbing = climbing_check
         .into_iter()
@@ -2070,7 +2088,15 @@ fn analyse_one(
     }
     // With a plugin's member check the note is the plugin's, put in its
     // place once every case is solved ([`plugin_checked`]).
-    notes.push(ohl_structures_fe::check::capacity_note(model, &usage));
+    let method = ohl_structures_fe::check::capacity_note(model, &usage);
+    notes.push(
+        if model.analysis.capacity == ohl_structures_fe::CapacityMethod::Simple {
+            // No design code: never a pass (2026-12-21).
+            format!("{}: {method}", crate::state::NOT_SAFE_NOTE)
+        } else {
+            method
+        },
+    );
     let joints = model
         .nodes
         .iter()

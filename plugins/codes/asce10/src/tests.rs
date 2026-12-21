@@ -403,7 +403,7 @@ fn connection_rules_by_hand() {
         capacity(&b, None)
             .limit
             .unwrap()
-            .contains("w/t 31.0 above 25 (3.7.1)")
+            .contains("w/t 31.0 above 25 (ASCE 10-97 3.7.1)")
     );
 }
 
@@ -933,4 +933,127 @@ fn member_limits_by_hand() {
     let l = member_limits(&m, &capacity(&m, None));
     assert_eq!(l.len(), 1);
     assert_eq!(l[0].minimum, Some(MEMBER_THICKNESS));
+}
+
+/// The forces of a member carrying `axial` alone, N, `length` m long.
+fn axial(axial: f64, length: f64) -> crate::model::MemberForces {
+    crate::model::MemberForces {
+        axial,
+        end_forces: [0.0; 12],
+        slack: false,
+        bowed: false,
+        length,
+        span_load: [0.0; 3],
+        lumped_load: [0.0; 3],
+    }
+}
+
+/// The usage of `m` carrying `n`, N.
+fn used(m: &Member, n: f64) -> crate::check::MemberUsage {
+    let a = crate::model::Analysis {
+        single_angle_moments: false,
+        no_compression: false,
+        redundant_force: None,
+    };
+    crate::check::member_usage(&a, m, &axial(n, m.length), None, false, 1.0, None, None)
+}
+
+/// A slenderness above the limit of 3.4 is marked (2026-12-21; before,
+/// words after the usage alone): r = √(40 cm⁴ / 10 cm²) = 20 mm, 4.2 m
+/// concentric at both ends, L/r = KL/r = 210 — above 200 for bracing and
+/// a member without a class, above 150 for a leg, within 250 for a
+/// redundant; in tension nothing is said.
+#[test]
+fn a_slenderness_above_the_limit_is_marked() {
+    use crate::check::LIMIT_EXCEEDED;
+    let mut s = elastic(10e-4, 40e-8);
+    s.yield_strength = Some(355e6);
+    let of = |class: Option<MemberClass>| {
+        let d = MemberDesign {
+            class,
+            ..MemberDesign::default()
+        };
+        member("D", s.clone(), 4.2, d, Some(Ends::None))
+    };
+    for (class, words) in [
+        (
+            Some(MemberClass::Bracing),
+            Some("KL/r 210 above 200 (bracing, ASCE 10-97 3.4)"),
+        ),
+        (
+            None,
+            Some("KL/r 210 above 200 (no class given: other members, ASCE 10-97 3.4)"),
+        ),
+        (
+            Some(MemberClass::Leg),
+            Some("L/r 210 above 150 (leg, ASCE 10-97 3.4)"),
+        ),
+        (Some(MemberClass::Redundant), None),
+    ] {
+        let u = used(&of(class), -5e3);
+        assert!(u.usage.unwrap() < 1.0, "{u:?}");
+        match words {
+            Some(w) => assert!(
+                u.governs.contains(&format!("{LIMIT_EXCEEDED} {w}")),
+                "{}",
+                u.governs
+            ),
+            None => assert!(!u.governs.contains(LIMIT_EXCEEDED), "{}", u.governs),
+        }
+        let pulled = used(&of(class), 5e3);
+        assert!(!pulled.governs.contains(LIMIT_EXCEEDED), "{pulled:?}");
+    }
+}
+
+/// A guy's design tension is at most 0.65 of its breaking strength (3.10.5,
+/// 2026-12-21; before, A·f_y or the value given alone): 100 mm² of 1570
+/// MPa break at 157 kN, 102.05 kN allowed; 51.025 kN use half of it. A
+/// smaller value given on the member governs; without the ultimate
+/// strength the limit is said not checked.
+#[test]
+fn a_guy_by_its_breaking_strength() {
+    let mut s = elastic(100e-6, 1e-12);
+    s.yield_strength = Some(1200e6);
+    s.ultimate = Some(1570e6);
+    let mut g = member("G", s, 20.0, MemberDesign::default(), None);
+    g.kind = MemberKind::Cable;
+    let u = used(&g, 51.025e3);
+    assert!((u.usage.unwrap() - 0.5).abs() < 1e-12, "{u:?}");
+    assert!(u.governs.contains("3.10.5"), "{}", u.governs);
+    assert!(!u.governs.contains(crate::check::NOT_SAFE), "{}", u.governs);
+    g.capacity_tension = Some(80e3);
+    let u = used(&g, 40e3);
+    assert!((u.usage.unwrap() - 0.5).abs() < 1e-12, "{u:?}");
+    // The breaking strength given as the allowable: 0.65 of it governs.
+    g.capacity_tension = Some(157e3);
+    let u = used(&g, 51.025e3);
+    assert!((u.usage.unwrap() - 0.5).abs() < 1e-12, "{u:?}");
+    g.section.ultimate = None;
+    let u = used(&g, 51.025e3);
+    assert!((u.usage.unwrap() - 51.025 / 157.0).abs() < 1e-12, "{u:?}");
+    assert!(
+        u.governs.contains(crate::check::NOT_SAFE) && u.governs.contains("3.10.5"),
+        "{}",
+        u.governs
+    );
+}
+
+/// Without a yield strength compression is checked by elastic buckling
+/// alone: marked (2026-12-21; before, "simple check" in words).
+#[test]
+fn compression_without_a_yield_strength_is_marked() {
+    let m = member(
+        "D",
+        elastic(10e-4, 40e-8),
+        2.0,
+        MemberDesign::default(),
+        None,
+    );
+    let u = used(&m, -5e3);
+    assert!(u.usage.unwrap() < 1.0);
+    assert!(
+        u.governs.contains(crate::check::NOT_SAFE) && u.governs.contains("column curve"),
+        "{}",
+        u.governs
+    );
 }

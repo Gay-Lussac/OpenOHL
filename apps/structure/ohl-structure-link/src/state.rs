@@ -17,7 +17,8 @@
 //! 1. **fails**: a part over its capacity (or its usage not a number), a
 //!    check that did not solve, a joint that does not fit;
 //! 2. **not on the safe side**: every part within its capacity, but one is
-//!    marked so (part of its check not done, [`crate::not_safe`]), or a
+//!    marked so (part of its check not done, a limit of the design code
+//!    exceeded: [`crate::not_safe`]), or a
 //!    note of the case or the run is (`NOT ON THE SAFE SIDE`: a load left
 //!    out, …) — the usage shown can be too low;
 //! 3. **not all checked**: nothing over and nothing marked, but a part has
@@ -237,14 +238,22 @@ fn without_numbers(words: &str) -> String {
     out
 }
 
-/// What the marks in what governs a part say: the words after each
-/// `[not on the safe side:` up to its bracket.
+/// What the marks in what governs a part say: the words after each `[not
+/// on the safe side:` up to its bracket, and each `[limit exceeded: …]`
+/// (of the design code, with those words).
 fn marks(governs: &str) -> Vec<String> {
     let mark = ohl_structures_fe::check::NOT_SAFE;
+    let limit = ohl_member_check::LIMIT_EXCEEDED;
     let mut out = Vec::new();
     let mut rest = governs;
-    while let Some(k) = rest.find(mark) {
-        rest = &rest[k + mark.len()..];
+    loop {
+        let (k, len, is_limit) = match (rest.find(mark), rest.find(limit)) {
+            (Some(a), Some(b)) if b < a => (b, limit.len(), true),
+            (Some(a), _) => (a, mark.len(), false),
+            (None, Some(b)) => (b, limit.len(), true),
+            (None, None) => return out,
+        };
+        rest = &rest[k + len..];
         // To its own closing bracket (one in the words belongs to them).
         let mut depth = 1;
         let end = rest
@@ -258,10 +267,14 @@ fn marks(governs: &str) -> Vec<String> {
                 depth == 0
             })
             .map_or(rest.len(), |(k, _)| k);
-        out.push(rest[..end].trim().to_owned());
+        let words = rest[..end].trim();
+        out.push(if is_limit {
+            format!("limit exceeded: {words}")
+        } else {
+            words.to_owned()
+        });
         rest = &rest[end..];
     }
-    out
 }
 
 impl Gather {
@@ -539,6 +552,10 @@ mod tests {
         assert_eq!(
             marks("M 3 of 4 [not on the safe side: A [1] b] c [not on the safe side: d]"),
             ["A [1] b", "d"]
+        );
+        assert_eq!(
+            marks("C [limit exceeded: KL/r 210 above 200 (3.4)] [not on the safe side: d]"),
+            ["limit exceeded: KL/r 210 above 200 (3.4)", "d"]
         );
     }
 }

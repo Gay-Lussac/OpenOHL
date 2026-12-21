@@ -102,6 +102,38 @@ pub fn host() -> Result<&'static ohl_plugins::WasmHost, String> {
 /// Said for a member the plugin gave nothing for.
 pub const NOT_CHECKED: &str = "NOT CHECKED, NOT ON THE SAFE SIDE";
 
+/// The mark a design code's plugin puts before a limit of the code a
+/// member breaks, in what governs it (`[limit exceeded: KL/r 210 above 200
+/// (bracing, ASCE 10-97 3.4) …]`; 2026-12-21). Such a member's usage says
+/// nothing of the limit: it is never shown as passing, counted with those
+/// not on the safe side ([`marked`]).
+pub const LIMIT_EXCEEDED: &str = "[limit exceeded:";
+
+/// Whether a member breaking a limit of its code fails (its usage without
+/// limit). `false`: a slenderness limit exceeded is said, not refused
+/// (Decision, 2026-10-27); `true` here makes it a failure in every
+/// application.
+pub const LIMIT_FAILS: bool = false;
+
+/// Whether what `governs` a part says that its usage is not all there is:
+/// a check not on the safe side, or a limit of the code exceeded. Never a
+/// pass.
+pub fn marked(governs: &str) -> bool {
+    ohl_structures_fe::check::not_safe(governs) || governs.contains(LIMIT_EXCEEDED)
+}
+
+/// Said of a redundant member whose nominal force is not checked
+/// (`[analysis] redundant_force` not given).
+pub const NO_REDUNDANT_FORCE: &str = "the nominal force of a redundant member from what it braces \
+     not checked ([analysis] redundant_force not given), so its usage can be higher than shown; \
+     give the percentage (Member cross-sections, analysis settings)";
+
+/// Said where the climbing load is not checked (`[analysis]
+/// climbing_load` not given): no part of a load case's usage, so no mark.
+pub const NO_CLIMBING_LOAD: &str = "climbing load not checked ([analysis] climbing_load not \
+     given): a member too weak for a person on it would not be found here (ASCE 10-97 \
+     commentary C2.2)";
+
 /// The folder beside a structure file where its plugins are looked for.
 pub const BESIDE: &str = "Plugins";
 
@@ -695,6 +727,32 @@ pub fn input(model: &Model, cases: &[Solved]) -> wit::CheckInput {
     }
 }
 
+/// What OpenOHL adds to a member a plugin checked, whichever of its exports
+/// did: the mark of a redundant member without its nominal force
+/// ([`NO_REDUNDANT_FORCE`]: it is there for what it braces, not for the
+/// force the solve gives it, nearly none) in `governs`; its usage, without
+/// limit where [`LIMIT_FAILS`] and a limit of the code is exceeded.
+fn as_shown(
+    model: &Model,
+    m: &ohl_structures_fe::model::Member,
+    governs: &mut String,
+    usage: Option<f64>,
+) -> Option<f64> {
+    if m.design.class == Some(ohl_structures_fe::design::MemberClass::Redundant)
+        && model.analysis.redundant_force.is_none()
+    {
+        governs.push_str(&format!(
+            " {} {NO_REDUNDANT_FORCE}]",
+            ohl_structures_fe::check::NOT_SAFE
+        ));
+    }
+    if LIMIT_FAILS && governs.contains(LIMIT_EXCEEDED) {
+        Some(f64::INFINITY)
+    } else {
+        usage
+    }
+}
+
 /// The members' usage in each of `cases` cases from what the plugin gave
 /// (`results`), one list per case in the model's member order: a checked
 /// member without a result, or without a usage for the case, is
@@ -752,13 +810,14 @@ pub fn usages(
                         // members not on the safe side are.
                         governs.push_str(&format!(" {} {w}]", ohl_structures_fe::check::NOT_SAFE));
                     }
+                    let usage = as_shown(model, m, &mut governs, Some(u.usage));
                     ohl_structures_fe::check::with_remarks(
                         model,
                         case.solution,
                         &crossings,
                         MemberUsage {
                             member: k,
-                            usage: Some(u.usage),
+                            usage,
                             governs,
                         },
                     )

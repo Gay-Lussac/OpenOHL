@@ -8,6 +8,34 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: members beyond a limit or a rule of the code are never a pass)
+
+The bundled ASCE 10-97 and SIA 263 checks said some things only in words
+beside a green usage, or not at all. Built, in active development (not
+approved yet).
+
+- **Limits exceeded** — KL/r, L/r of a leg (ASCE 10-97 3.4), λ_K (SIA 263
+  4.5.1.7), w/t above 25 (3.7.1), e_2 below the hole (SIA 263 Table 16) —
+  are a mark of their own, `[limit exceeded: …]`, counted like NOT ON THE
+  SAFE SIDE in both applications. The decision of 2026-10-27 ("said, not
+  refused") stands: no failure; `ohl_member_check::LIMIT_FAILS` is the one
+  switch that would make it one. A leg is now held to its L/r as the
+  standard says, a member without a class to 200 (before: no word).
+- **SIA 263, a round tube of class 4 in compression** is refused (usage
+  without limit). Before: elastic buckling without the column curve and
+  without γ_M1, silently.
+- **Guys, ASCE 10-97 3.10.5**: 0.65 of the breaking strength (the
+  material's ultimate strength on the area); without it, marked. SIA 263 has
+  no rule for cables here: marked without an allowable tension.
+- **No yield strength** in compression: marked (elastic buckling alone).
+- **Redundant members** without `redundant_force`: marked; without a
+  climbing load: a note.
+- **The core's simple check**: a note NOT ON THE SAFE SIDE of the run.
+- **Changed usages**: only tubes of class 4 under SIA 263 and guys under
+  ASCE 10-97. Of the shipped examples one member: the guy m-RB of
+  `every-profile.ohls`, 126.9 kN instead of 137.1 kN (0.9 % of it used).
+  All the others of 2 × 2 256 recorded results the same to the bit.
+
 ## 2026-12-21 (built: OHL-Structure says when not everything was checked)
 
 After the colours of the results (below), the rest of what a result says:

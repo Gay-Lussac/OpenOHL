@@ -264,6 +264,8 @@ impl<'a> Lengths<'a> {
             let w = out.worked(m, None, 1.0);
             let (c, _) = crate::sia263::capacity_worked(m, None, w.as_ref());
             let r = match (&c.compression, &c.tension) {
+                // No resistance by the code: braces nothing.
+                _ if c.refused.is_some() => None,
                 (Some(a), Some(b)) => Some(a.0.min(b.0)),
                 (Some(a), None) => Some(a.0),
                 (None, Some(b)) => Some(b.0),

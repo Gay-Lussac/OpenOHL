@@ -675,6 +675,37 @@ pub fn fe(args: &FeArgs) -> Result<(), String> {
                 if unchecked.len() > 10 { ", …" } else { "" }
             );
         }
+        // Members with part of their check not done or a limit of the code
+        // exceeded, and members without a known capacity (2026-12-21:
+        // before, only in the lines of the most used).
+        let of = |pick: &dyn Fn(&ohl_structures_fe::MemberUsage) -> bool| {
+            let ids: Vec<&str> = usage
+                .iter()
+                .filter(|u| pick(u))
+                .map(|u| model.members[u.member].id.as_str())
+                .collect();
+            (!ids.is_empty()).then(|| {
+                format!(
+                    "{} member(s): {}{}",
+                    ids.len(),
+                    ids[..ids.len().min(10)].join(", "),
+                    if ids.len() > 10 { ", …" } else { "" }
+                )
+            })
+        };
+        if let Some(w) = of(&|u| ohl_member_check::marked(&u.governs)) {
+            println!(
+                "  NOT ON THE SAFE SIDE: part of their check not done or a limit of the code \
+                 exceeded (what governs each says which): {w}"
+            );
+        }
+        if let Some(w) = of(&|u| {
+            u.usage.is_none()
+                && u.governs != ohl_structures_fe::check::NOT_CHECKED
+                && !u.governs.starts_with(ohl_member_check::NOT_CHECKED)
+        }) {
+            println!("  NOT ON THE SAFE SIDE: no capacity known, not checked: {w}");
+        }
         for u in sorted.iter().take(args.top) {
             let m = &model.members[u.member];
             println!(

@@ -297,6 +297,8 @@ A structure's FE usage is its worst member.
 
 Both are **off by default** and set per model (decided 2026-11-15: "go ahead with your recommendations"); neither changes a solve.
 
+**Off, it is said** (2026-12-21; before, a redundant showed about 0 % in green): a redundant member checked by a design code without `redundant_force` is marked NOT ON THE SAFE SIDE (its own force in the solve is nearly none, what it must hold is not checked), and a run without `climbing_load` has a note that no person's weight was checked — a note, not a mark: it is no load case's usage.
+
 **Redundant members' nominal force** (`[analysis] redundant_force`, a percentage \\( \rho \\); model file version 7, structure file version 16; `ohl structures fe --redundant-force`). ASCE 10-97 defines redundant members as "members that reduce the unbraced length of primary members by providing intermediate support" (section 1.0) and limits their \\( KL/r \\) to 250 (3.4) — a first-order truss analysis gives them no force (commentary C2.4). Its commentary C3.7.4 (*Effective Lengths*, PDF page 45, printed page 32) adds: "Common design practice is to design redundant members for 1 to 2.5% of the load in the supported member" — practice, **not a requirement** of the standard, which is why the check is optional and the percentage the user's. With it set, each redundant member (design class `redundant`, design-checked) is also checked for
 
 \\[ N_r = \rho\\,N_s \\]

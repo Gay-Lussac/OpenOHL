@@ -76,7 +76,7 @@ in the view and Joint details:
 | Colour | State | Why |
 |---|---|---|
 | red | fails | a part over 100 %, a case that did not solve, a joint that does not fit |
-| violet | NOT ON THE SAFE SIDE | nothing over, but a member, a plate or the pole is marked so (part of its check is not done), or a note of the case is (a load left out, …): the usage can be too low |
+| violet | NOT ON THE SAFE SIDE | nothing over, but a member, a plate or the pole is marked so (part of its check is not done) or breaks a **limit of the code** whatever its usage (*limit exceeded: KL/r 210 above 200 (bracing, ASCE 10-97 3.4)*: a shorter buckling length or a bigger section), or a note of the case is (a load left out, …): the usage can be too low |
 | grey | not all checked | nothing over or marked, but a part has no usage (no capacity known), a load has no value or reaches nothing (a note *NOT ALL CHECKED*: a row without a value, a wind whose pressure the line does not give, a load at a point the pole does not have), the plates' check did not run, or the result is **older than the file or the load table** |
 | orange, green | passes | every part checked, none over 100 % (orange from 90 %) |
 

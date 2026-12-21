@@ -433,13 +433,14 @@ pub(crate) fn usages(
                     {
                         governs.push_str(&format!(" {} {w}]", ohl_structures_fe::check::NOT_SAFE));
                     }
+                    let usage = crate::as_shown(model, m, &mut governs, u.usage);
                     ohl_structures_fe::check::with_remarks(
                         model,
                         case.solution,
                         &crossings,
                         MemberUsage {
                             member: k,
-                            usage: u.usage,
+                            usage,
                             governs,
                         },
                     )

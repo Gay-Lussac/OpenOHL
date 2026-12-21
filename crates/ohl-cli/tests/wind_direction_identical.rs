@@ -197,10 +197,15 @@ fn the_example_line_gives_the_same_results_as_before() {
 /// 2026-12-07: the typed example names its creep case too: the ice case's
 /// 13 load rows added and its 7 usage rows computed (before: not solved),
 /// every other row the same: a new digest (before: 0x63eb_65a4_b38f_afc8).
+/// 2026-12-21: what the structure check left out is said in the usage
+/// CSV's columns `notes` and `incomplete` (T2, T4 and T6 in every case:
+/// members beyond KL/r 200, no wind on a body without library profiles,
+/// the generic pole check); compared field by field, every number of the
+/// four files the same: a new digest (before: 0xd013_aa4b_406e_1d0c).
 #[test]
 fn the_typed_example_line_gives_the_same_results_as_before() {
     assert_eq!(
         digest("synthetic-line-typed.ohl.json", "typed"),
-        0xd013_aa4b_406e_1d0c
+        0x5766_1652_86a2_f19a
     );
 }

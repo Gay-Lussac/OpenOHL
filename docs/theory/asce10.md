@@ -298,10 +298,17 @@ profile, as the standard's Example 16 does for a 60° angle. How each end
 is decided: [End conditions](#end-conditions).
 
 **Slenderness limits** (3.4; `class_limit`): leg 150, other members 200,
-redundant 250, compared with \\( KL/r \\) and said, not refused (`KL/r 210
-above 200 (bracing)`). **Conservative:** the standard limits a leg's
-\\( L/r \\), not its \\( KL/r \\); comparing \\( KL/r \\) (never below
-\\( L/r \\)) may flag a leg the standard accepts. The limits of
+redundant 250; the standard limits a leg's \\( L/r \\), the others'
+\\( KL/r \\). A member without a class counts as the standard's *other
+members*. Above its limit a member is not allowed whatever its usage: it is
+not refused (Decision, 2026-10-27) but marked **limit exceeded**
+(`[limit exceeded: KL/r 210 above 200 (bracing, ASCE 10-97 3.4) …]`) and
+counted with the members not on the safe side in both applications, so
+neither it nor its structure ever reads as a pass (2026-12-21; before,
+words beside a green usage, a leg by its \\( KL/r \\), a member without a
+class not at all). `ohl_member_check::LIMIT_FAILS` is the one switch that
+would make it a failure. What makes it right: a shorter buckling length or
+a bigger section. The limits of
 tension-only members (3.4: \\( L/r \\) from 300 to 500) are not checked.
 
 ### Bolts beyond the leg's centre line
@@ -372,8 +379,9 @@ cross-section's allowable compression, when given, is taken as
 `width_thickness` is given (then the angle's formulas above).
 
 **Maximum \\( w/t \\)** (3.7.1): an angle's leg may not exceed
-\\( w/t = 25 \\). A leg above it gets the elastic \\( F_{cr} \\) and is said
-beside the slenderness limits (`w/t 31.0 above 25 (3.7.1)`), not refused.
+\\( w/t = 25 \\). A leg above it gets the elastic \\( F_{cr} \\) and is
+marked *limit exceeded* as a slenderness is (`w/t 31.0 above 25 (ASCE 10-97
+3.7.1)`), never a pass, not refused.
 A root radius missing from the profile makes \\( w \\) larger (said: "w/t
 without a root radius"), on the safe side.
 
@@ -831,7 +839,7 @@ by hand]` with the clause, and never shown as passing:
 A compression resistance given on the member (`capacity_compression`)
 covers the compression clauses; capacities from a design-code plugin are
 the plugin's. The others below (staggered bracing, \\( K' \\), lipped
-angles, rods and guys, bolts in tension, \\( f_y \\) by thickness) cannot
+angles, rods, bolts in tension, \\( f_y \\) by thickness) cannot
 be told from the model's data and stay said here only.
 
 - 3.7.4.1 Figure 3.2: legs with staggered bracing — taken where the
@@ -840,7 +848,15 @@ be told from the model's data and stay said here only.
   along the member (not taken: longer lengths).
 - 3.8: lipped angles (no lipped profile in the library).
 - 3.9.2, 3.9.3: effective widths of other profiles' elements.
-- 3.10.4, 3.10.5: threaded rods, anchor bolts, guys.
+- 3.10.4: threaded rods, anchor bolts.
+- 3.10.5, guys (2026-12-21): the design tension at most 0.65 of the
+  specified minimum breaking strength, here the material's `ultimate` on
+  the cable's area, the smaller of it and an allowable tension given. The
+  safety is in the load factors (commentary C3.10.5). Without the ultimate
+  strength the limit is said **not checked, NOT ON THE SAFE SIDE** — a
+  breaking strength given as the allowable tension would be used to 100 %.
+  The area of a rope is its metallic area; its end fittings are not
+  checked.
 - 3.11: stitch bolts of built-up members (each angle buckling between
   them).
 - 3.12, 3.13: axial force and bending. The program checks frames that are

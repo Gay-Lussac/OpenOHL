@@ -860,3 +860,101 @@ fn member_limits_by_hand() {
     let (c, _) = sia263::capacity(&m, None);
     assert!(member_limits(&m, &c).is_empty());
 }
+
+/// The forces of a member carrying `axial` alone, N, `length` m long.
+fn axial(axial: f64, length: f64) -> crate::model::MemberForces {
+    crate::model::MemberForces {
+        axial,
+        end_forces: [0.0; 12],
+        slack: false,
+        bowed: false,
+        length,
+        span_load: [0.0; 3],
+        lumped_load: [0.0; 3],
+    }
+}
+
+/// The usage of `m` carrying `n`, N.
+fn used(m: &Member, n: f64) -> crate::check::MemberUsage {
+    let a = crate::model::Analysis {
+        single_angle_moments: false,
+        no_compression: false,
+        redundant_force: None,
+    };
+    crate::check::member_usage(&a, m, &axial(n, m.length), None, false, 1.0, None, None)
+}
+
+/// A round tube of class 4 in compression has no resistance by SIA 263:
+/// refused (2026-12-21; before, elastic buckling without the column curve
+/// or γ_M1, without a word). Ø 500 × 3 mm, S 355: D/t = 167 above 90 ε² =
+/// 59.6. In tension it is checked as any other, (38).
+#[test]
+fn a_class_4_tube_in_compression_is_refused() {
+    crate::params::set(crate::params::Params::default());
+    let (mut m, _) = angle(0.060, 0.006, 355e6, 6.0);
+    let p = ohl_sections::Section {
+        id: "T".into(),
+        name: String::new(),
+        description: String::new(),
+        shape: ohl_sections::Shape::CircularHollow { d: 0.5, t: 0.003 },
+        material: None,
+        given: ohl_sections::Given::default(),
+    };
+    let q = p.properties();
+    m.design = MemberDesign::default();
+    m.conditions = both_eccentric(false);
+    m.section.area = q.area;
+    m.section.iy = q.iy;
+    m.section.iz = q.iz;
+    m.section.i_min = q.iv;
+    m.section.properties = Some(q.clone());
+    m.section.profile = Some(p);
+    let u = used(&m, -100e3);
+    assert_eq!(u.usage, Some(f64::INFINITY), "{u:?}");
+    assert!(
+        u.governs.contains("refused") && u.governs.contains("outside SIA 263"),
+        "{}",
+        u.governs
+    );
+    let u = used(&m, 100e3);
+    let n = q.area * 355e6 / GAMMA_M1;
+    assert!(u.usage.unwrap() >= 100e3 / n - 1e-12, "{u:?}");
+    assert!(u.usage.unwrap().is_finite());
+    // The thicker tube has a resistance.
+    let t = ohl_sections::Shape::CircularHollow { d: 0.5, t: 0.012 };
+    let mut thick = m.section.profile.clone().unwrap();
+    thick.shape = t;
+    m.section.properties = Some(thick.properties());
+    m.section.area = thick.properties().area;
+    m.section.profile = Some(thick);
+    assert!(used(&m, -100e3).usage.unwrap() < 1.0);
+}
+
+/// λ_K above the limit of 4.5.1.7 and an edge distance below the hole
+/// (Table 16) are marked (2026-12-21; before, words after the usage in
+/// compression, nothing in tension).
+#[test]
+fn limits_exceeded_are_marked() {
+    use crate::check::LIMIT_EXCEEDED;
+    crate::params::set(crate::params::Params::default());
+    let (m, _) = angle(0.060, 0.006, 355e6, 6.0);
+    let u = used(&m, -1e3);
+    assert!(
+        u.governs.contains(&format!("{LIMIT_EXCEEDED} λ_K ")) && u.governs.contains("4.5.1.7"),
+        "{}",
+        u.governs
+    );
+    let (mut m, _) = angle(0.060, 0.006, 355e6, 2.0);
+    assert!(!used(&m, 1e3).governs.contains(LIMIT_EXCEEDED));
+    m.design.edge_distance = Some(0.015);
+    for n in [-1e3, 1e3] {
+        let u = used(&m, n);
+        assert!(
+            u.governs.contains(&format!(
+                "{LIMIT_EXCEEDED} e_2 15 mm below d_0 18 mm (SIA 263 Table 16)"
+            )),
+            "{}",
+            u.governs
+        );
+    }
+}

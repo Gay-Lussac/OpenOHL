@@ -27,6 +27,9 @@ pub struct Capacity {
     pub tension_assumed: Vec<String>,
     /// Slenderness above the class's limit, in words.
     pub limit: Option<String>,
+    /// Why the code gives no compression resistance (the check refuses
+    /// the member then; none: it gives one).
+    pub refused: Option<String>,
     /// For a member with connections: per end, its conditions and where
     /// each comes from, in words; empty without.
     pub joints: Vec<String>,

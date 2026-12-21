@@ -83,8 +83,11 @@ design = { class = "redundant" }
 "#;
 
 fn run(analysis: &str) -> ohl_structure_link::CaseResult {
-    let text = TYPE.replace("ANALYSIS", analysis);
-    let structure = StructureType::parse(Path::new("c.ohls"), &text).unwrap();
+    run_text(&TYPE.replace("ANALYSIS", analysis))
+}
+
+fn run_text(text: &str) -> ohl_structure_link::CaseResult {
+    let structure = StructureType::parse(Path::new("c.ohls"), text).unwrap();
     let table = LoadTable {
         rows: vec![LoadRow {
             case: "down".into(),
@@ -107,7 +110,7 @@ fn run(analysis: &str) -> ohl_structure_link::CaseResult {
     }];
     let results = analyse_cases(
         &structure,
-        &text,
+        text,
         None,
         &Default::default(),
         &table,
@@ -126,10 +129,23 @@ fn run(analysis: &str) -> ohl_structure_link::CaseResult {
 fn the_optional_checks_through_the_link() {
     let off = run("");
     assert!(off.climbing.is_empty());
-    assert!(!off.notes.iter().any(|n| n.contains("climbing")));
+    // Not checked, said (2026-12-21; before, no word); the core's simple
+    // check is no design code: never a pass.
+    let climbing = |r: &ohl_structure_link::CaseResult| {
+        r.notes
+            .iter()
+            .any(|n| n == ohl_structure_link::plugin_check::NO_CLIMBING_LOAD)
+    };
+    assert!(climbing(&off));
+    assert!(
+        off.notes
+            .iter()
+            .any(|n| n.starts_with("NOT ON THE SAFE SIDE: member capacities: simple check"))
+    );
     let r1 = off.members.iter().find(|m| m.id == "R1").unwrap();
     assert!(!r1.governs.contains("[redundant force:"), "{}", r1.governs);
     let on = run("redundant_force = 2.5\nclimbing_load = \"1100 N\"");
+    assert!(!climbing(&on));
     let r1 = on.members.iter().find(|m| m.id == "R1").unwrap();
     let euler = std::f64::consts::PI.powi(2) * 210e9 * 1e-8 / 4.0;
     assert!(
@@ -164,4 +180,35 @@ fn the_optional_checks_through_the_link() {
     let leg =
         |r: &ohl_structure_link::CaseResult| r.members.iter().find(|m| m.id == "AM").unwrap().usage;
     assert_eq!(leg(&off), leg(&on));
+}
+
+/// A redundant member whose nominal force is not checked says so, by a
+/// design code (2026-12-21; before, about 0 % and green): no pass; with the
+/// percentage given it is not said. The legs never.
+#[test]
+fn a_redundant_member_without_its_nominal_force_is_marked() {
+    let of = |analysis: &str| {
+        let r = run_text(
+            &TYPE
+                .replace("capacity = \"simple\"", "capacity = \"asce10-97\"")
+                .replace("ANALYSIS", analysis),
+        );
+        let words = |id: &str| {
+            let m = r.members.iter().find(|m| m.id == id).unwrap();
+            m.governs.clone()
+        };
+        (words("R1"), words("AM"))
+    };
+    let (redundant, leg) = of("");
+    assert!(
+        redundant.contains(ohl_structure_link::plugin_check::NO_REDUNDANT_FORCE),
+        "{redundant}"
+    );
+    assert!(ohl_structure_link::not_safe(&redundant));
+    assert!(!leg.contains(ohl_structure_link::plugin_check::NO_REDUNDANT_FORCE));
+    let (redundant, _) = of("redundant_force = 2.5");
+    assert!(
+        !redundant.contains(ohl_structure_link::plugin_check::NO_REDUNDANT_FORCE),
+        "{redundant}"
+    );
 }

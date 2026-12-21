@@ -960,7 +960,7 @@ fn end_check(
                     && e2 < hole
                 {
                     limits.push(format!(
-                        "e_2 {:.0} mm below d_0 {:.0} mm (Table 16)",
+                        "e_2 {:.0} mm below d_0 {:.0} mm (SIA 263 Table 16)",
                         e2 * 1e3,
                         hole * 1e3
                     ));
@@ -1143,16 +1143,20 @@ fn capacity_of(
         assumed.push("connected eccentrically".into());
     }
     // Class and effective area.
+    // A round tube of class 4 has no resistance in compression or bending
+    // by the code: refused (2026-12-21; before, its tension's net section
+    // was left out too).
+    let outside = s.profile.is_some()
+        && matches!(shape, Some(ohl_sections::Shape::CircularHollow { .. }))
+        && classify(s, fy).is_none();
     let classed = match classify(s, fy) {
         Some(c) => c,
+        None if outside => Classed {
+            class: 4,
+            a_eff: a,
+            rho_min: 1.0,
+        },
         None => {
-            if s.profile.is_some()
-                && matches!(shape, Some(ohl_sections::Shape::CircularHollow { .. }))
-            {
-                limits.push("tube of class 4 (D/t above 90 ε²): outside SIA 263".into());
-                out.limit = Some(limits.join("; "));
-                return (out, None);
-            }
             assumed.push("section class 3 (no library profile)".into());
             Classed {
                 class: 3,
@@ -1278,7 +1282,7 @@ fn capacity_of(
     let (limit, kind) = class_limit(d.class);
     if lambda_max > limit {
         limits.push(format!(
-            "λ_K {lambda_max:.0} above {limit:.0} ({kind}, 4.5.1.7)"
+            "λ_K {lambda_max:.0} above {limit:.0} ({kind}, SIA 263 4.5.1.7)"
         ));
     }
     out.kl_r = Some(lambda_max);
@@ -1498,7 +1502,11 @@ fn capacity_of(
             eccentric: ecc_used,
         }
     });
-    out.compression = Some(comp);
+    if outside {
+        out.refused = Some("a round tube of class 4 (D/t above 90 ε²) is outside SIA 263".into());
+    } else {
+        out.compression = Some(comp);
+    }
     out.tension = Some(tension);
     out.compression_assumed = assumed;
     out.compression_assumed.extend(notes.iter().cloned());
@@ -1520,7 +1528,7 @@ fn capacity_of(
             });
         }
     }
-    (out, stability)
+    (out, stability.filter(|_| !outside))
 }
 
 /// The offset (Δy, Δz) of the bolts' force on an angle bolted by one leg

@@ -34,6 +34,8 @@ fn other_notes(notes: &[String]) -> Vec<&String> {
         // The design code's note (2026-11-18: ASCE 10-97, the default, is
         // the bundled plugin asce10's; its run says so).
         .filter(|n| !n.starts_with("model: member capacities:"))
+        // Said wherever it is off (2026-12-21).
+        .filter(|n| !n.starts_with("model: climbing load not checked"))
         .collect()
 }
 

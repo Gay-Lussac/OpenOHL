@@ -833,6 +833,8 @@ impl Analyses {
                     if !notes.contains(&n) {
                         notes.push(n);
                     }
+                } else if model.analysis.climbing_load.is_none() {
+                    notes.push(format!("model: {}", ohl_member_check::NO_CLIMBING_LOAD));
                 }
                 // Eccentric member ends (connection shifts): those whose
                 // moment was left out at a joint only bars meet.
@@ -843,7 +845,7 @@ impl Analyses {
                 // default, says its assumptions in what governs.
                 if model.analysis.capacity == ohl_structures_fe::CapacityMethod::Simple {
                     notes.push(format!(
-                        "model: {}",
+                        "model: NOT ON THE SAFE SIDE: {}",
                         ohl_structures_fe::check::capacity_note(model, &usage)
                     ));
                 }
@@ -851,15 +853,15 @@ impl Analyses {
                 // which (decided 2026-11-08).
                 let unsafe_members: Vec<String> = usage
                     .iter()
-                    .filter(|u| ohl_structures_fe::check::not_safe(&u.governs))
+                    .filter(|u| ohl_member_check::marked(&u.governs))
                     .map(|u| model.members[u.member].id.clone())
                     .collect();
                 if !unsafe_members.is_empty() {
                     const NAMED: usize = 10;
                     notes.push(format!(
                         "model: NOT ON THE SAFE SIDE: {} member(s) with part of their check not \
-                         done (their usage may be too low; what governs each says which part \
-                         and what to give for it): {}{}",
+                         done or a limit of the code exceeded (their usage may be too low; what \
+                         governs each says which and what to give for it): {}{}",
                         unsafe_members.len(),
                         unsafe_members[..unsafe_members.len().min(NAMED)].join(", "),
                         if unsafe_members.len() > NAMED {
@@ -934,7 +936,7 @@ impl Analyses {
                         approximate: !solution.kept_active.is_empty(),
                         not_safe: usage
                             .iter()
-                            .filter(|u| ohl_structures_fe::check::not_safe(&u.governs))
+                            .filter(|u| ohl_member_check::marked(&u.governs))
                             .count()
                             + unchecked.len()
                             + bare.len(),

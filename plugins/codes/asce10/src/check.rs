@@ -28,9 +28,14 @@ use crate::lengths::Worked;
 use crate::model::{Analysis, Member, MemberForces, MemberKind, Supported};
 use ohl_lattice_common::check::unchecked_note;
 pub use ohl_lattice_common::check::{
-    ANGLE_MOMENTS_SAID, ASSUMED, BOWED, JOINTS, MemberUsage, NO_YIELD, NOT_SAFE, REDUNDANT_FORCE,
-    SLACK_NO_COMPRESSION, is_single_angle, moments_along, usage_order,
+    ANGLE_MOMENTS_SAID, ASSUMED, BOWED, JOINTS, LIMIT_EXCEEDED, MemberUsage, NO_YIELD,
+    NO_YIELD_COMPRESSION, NOT_SAFE, REDUNDANT_FORCE, SLACK_NO_COMPRESSION, is_single_angle,
+    limit_mark, moments_along, usage_order,
 };
+
+/// The share of a guy's breaking strength its design tension may reach
+/// (ASCE 10-97 3.10.5).
+pub const GUY_SHARE: f64 = 0.65;
 
 /// Euler buckling load of a member, N (none without a second moment).
 pub fn euler_load(m: &Member) -> Option<f64> {
@@ -248,8 +253,35 @@ fn usage_of(
     if s.yield_strength.is_none() {
         extra = format!(" ({NO_YIELD})");
     }
+    // A guy (3.10.5, 2026-12-21): at most 0.65 of its breaking strength,
+    // the material's ultimate strength on its area; not given, said.
+    let mut guy_note: Option<String> = None;
+    if m.kind == MemberKind::Cable && n > 0.0 && s.ultimate.is_none() {
+        guy_note = Some(
+            "a guy's limit of 0.65 of its breaking strength (ASCE 10-97 3.10.5) not checked: \
+             give its material's ultimate strength"
+                .to_owned(),
+        );
+    }
     // Axial: (ratio, words).
-    let axial: Option<(f64, String)> = if n >= 0.0 {
+    let axial: Option<(f64, String)> = if m.kind == MemberKind::Cable
+        && n >= 0.0
+        && let Some(fu) = s.ultimate
+        && let limit = GUY_SHARE * fu * s.area
+        && m.capacity_tension
+            .or(s.tension)
+            .or(s.yield_strength.map(|y| y * s.area))
+            .is_none_or(|cap| limit < cap)
+    {
+        Some((
+            n / (strength * limit),
+            format!(
+                "tension {:.1} kN of {:.1} kN (0.65 of its breaking strength, ASCE 10-97 3.10.5)",
+                kn(n),
+                kn(limit)
+            ),
+        ))
+    } else if n >= 0.0 {
         match (
             m.capacity_tension,
             asce.as_ref().and_then(|c| c.tension.as_ref()),
@@ -315,7 +347,7 @@ fn usage_of(
         assumed = &c.compression_assumed;
         joints = &c.joints;
         if let Some(l) = &c.limit {
-            extra = format!("; {l}");
+            extra = limit_mark(l);
         }
         let axial = -n / (strength * cap);
         // The bolts' centroid beyond the connected leg's centre line
@@ -417,6 +449,16 @@ fn usage_of(
             ));
         }
     }
+    // Compression without a yield strength: elastic buckling alone, no
+    // column curve (2026-12-21: marked; before, said in words only).
+    if n < 0.0
+        && s.yield_strength.is_none()
+        && m.capacity_compression.is_none()
+        && !matches!(m.kind, MemberKind::Cable | MemberKind::Tension)
+    {
+        not_safe_notes.push(NO_YIELD_COMPRESSION.to_owned());
+    }
+    not_safe_notes.extend(guy_note);
     not_safe_notes.extend(uncovered_clauses(analysis, m, f, strength));
     not_safe_notes.extend(beyond_said);
     if !not_safe_notes.is_empty() {

@@ -307,13 +307,15 @@ pub fn column_stress(fcr: f64, e: f64, kl_r: f64) -> f64 {
 }
 
 /// The slenderness limit of a member class (compression): leg 150,
-/// bracing 200, redundant 250; none for a crossing diagonal without
-/// another class (bracing: 200).
-fn class_limit(class: Option<MemberClass>) -> Option<(f64, &'static str)> {
-    match class? {
-        MemberClass::Leg => Some((150.0, "leg")),
-        MemberClass::Bracing | MemberClass::Crossing => Some((200.0, "bracing")),
-        MemberClass::Redundant => Some((250.0, "redundant")),
+/// bracing and crossing diagonals 200, redundant 250; a member without a
+/// class as the standard's other members, 200 (2026-12-21; before, without
+/// a word).
+fn class_limit(class: Option<MemberClass>) -> (f64, &'static str) {
+    match class {
+        Some(MemberClass::Leg) => (150.0, "leg"),
+        Some(MemberClass::Bracing | MemberClass::Crossing) => (200.0, "bracing"),
+        Some(MemberClass::Redundant) => (250.0, "redundant"),
+        None => (200.0, "no class given: other members"),
     }
 }
 
@@ -515,10 +517,17 @@ fn capacity_of(m: &Member, partner_in_tension: Option<bool>, worked: Option<&Wor
     out.kl_r = Some(kl_r);
     out.l_r = Some(l_r);
     out.beyond_centre = beyond_centre(m, kl_r, fy);
-    if let Some((limit, class)) = class_limit(d.class)
-        && kl_r > limit
-    {
-        out.limit = Some(format!("KL/r {kl_r:.0} above {limit:.0} ({class})"));
+    // The standard limits a leg's L/r, the others' KL/r (3.4; 2026-12-21:
+    // a leg's KL/r before, which could flag one it accepts).
+    let (limit, class) = class_limit(d.class);
+    let (name, value) = match d.class {
+        Some(MemberClass::Leg) => ("L/r", l_r),
+        _ => ("KL/r", kl_r),
+    };
+    if value > limit {
+        out.limit = Some(format!(
+            "{name} {value:.0} above {limit:.0} ({class}, ASCE 10-97 3.4)"
+        ));
     }
     // Local buckling.
     let legs = angle_legs(s);
@@ -538,7 +547,7 @@ fn capacity_of(m: &Member, partner_in_tension: Option<bool>, worked: Option<&Wor
     if let (Some(w), Some(_)) = (w_t, legs)
         && w > MAX_W_T
     {
-        let over = format!("w/t {w:.1} above {MAX_W_T:.0} (3.7.1)");
+        let over = format!("w/t {w:.1} above {MAX_W_T:.0} (ASCE 10-97 3.7.1)");
         out.limit = Some(match out.limit.take() {
             Some(l) => format!("{l}; {over}"),
             None => over,
