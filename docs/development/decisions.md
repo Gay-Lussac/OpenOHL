@@ -8,6 +8,41 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: Lay out joints says why nothing would be laid out, and its one next step)
+
+**Decision (2026-12-11):** "the joint layout menu is still very
+complicated"; "assume that the interface is hard to comprehend on what's
+was supposed to be done next"; "strong default settings that could solve
+most issues". Built, in active development (not approved yet); the
+layout's own rules are unchanged.
+
+- **Why a run laid out no joint whole**, traced on two invented towers: the
+  legs' turn. A tower from the generators has none, an import has turns that
+  count as given by hand; either way the legs stand about 45° off the
+  tower's faces and nothing lies flat on them: 0 of 44 joints whole in
+  three forms (no turn, one turn for all, any turn). Orient angles alone
+  does not help the import: it keeps turns given by hand. With the angles
+  oriented (the given turns replaced): 5 of 44; on a tower with arms 24 of
+  63 instead of 0, on a plain braced body 20 of 20 instead of 0.
+- **Seen before Run and solved with it**: the window counts the legs and
+  chords standing more than 10° off (Orient angles' look from the outline;
+  10° is a limit of this look, not a standard's) and starts the run with
+  Orient angles. Ticked by itself only where no turn is given in the file:
+  a turn given is never replaced unasked. Not offered where joints laid out
+  already would be left behind.
+- **One entry**, Design › Lay out joints…; the buttons in Joint details and
+  Review the joints left are gone (the joint picked there is ticked).
+- **One count everywhere**: whole, in part, left as they are; Apply (n) is
+  whole and in part together. The most frequent reasons stand below, each
+  with what to look at.
+- **What is not decided by the layout** (turns offered, pieces in line, leg
+  splices) waits in one closed section with its number, instead of
+  buttons of its own beside Apply.
+- First sight: the joints, the detailing practice, the ticks that change
+  the time, how long, Run. Everything else starts with values that suit
+  most towers, under *More settings*. Taking an earlier layout out is
+  asked where it is listed, in the result.
+
 ## 2026-12-21 (built: Lay out joints ticks its joints in a list)
 
 **Decision (2026-12-11):** "a list of joints i can pick from (select all,

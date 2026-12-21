@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Lay out joints (2026-11-18): Joint details › Lay out joint… opens the
-//! window, its preview is worked out on a copy, Apply is one undo step,
+//! Lay out joints (2026-11-18): Design › Lay out joints… opens the
+//! window with the joint picked ticked, its run is made on a copy, Apply is one undo step,
 //! the joint shows what is automatic, and a later edit near it is
 //! followed in the same undo step.
 
@@ -52,6 +52,24 @@ pub(crate) fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::Pat
     h.state_mut().selected = vec![Handle::Joint("N2".into())];
     h.run_steps(3);
     (h, dir)
+}
+
+/// Design › Lay out joints… with the joint picked: that joint ticked.
+pub(crate) fn open_for_picked(h: &mut Harness<'static, StructureApp>) {
+    h.get_by_label("Design").click();
+    h.run_steps(2);
+    crate::tests::menu_entry(h, "Lay out joints…").click();
+    // (Steps, not a run until nothing moves: the window looks at how the
+    // legs stand beside its frames.)
+    h.run_steps(3);
+}
+
+/// Opens the closed section whose title starts with `title`.
+pub(crate) fn unfold(h: &mut Harness<'static, StructureApp>, title: &str) {
+    h.get_by_label_contains(title).scroll_to_me();
+    h.run_steps(8);
+    h.get_by_label_contains(title).click();
+    h.run_steps(8);
 }
 
 /// Presses *Run* (or *Run again*) of the window.
@@ -143,7 +161,7 @@ fn a_joint_is_laid_out_from_its_details_in_one_undo_step() {
         .clashes
         .len();
     assert!(clashes > 0);
-    h.get_by_label("Lay out joint…").click();
+    crate::layout_ui_tests::open_for_picked(&mut h);
     h.step();
     assert!(h.state().layout_window.is_some());
     wait_preview(&mut h);
@@ -155,7 +173,6 @@ fn a_joint_is_laid_out_from_its_details_in_one_undo_step() {
         assert!(p.run.clashes.1 < p.run.clashes.0, "{:?}", p.run.clashes);
     }
     // The window's picture for the user guide (OHL_RENDER_PNG).
-    crate::tool_window_tests::window_shot(&mut h, "Lay out joints", "lay-out-joints");
     if ohl_core::env::var_os("OHL_RENDER_PNG").is_some() {
         // The joint before and after, scrolled into view.
         h.get_by_label("Before and after:").scroll_to_me();
@@ -283,7 +300,7 @@ fn the_hand_list_names_the_members_left_and_the_place_kept() {
     o.written = false;
     assert_eq!(
         crate::layout_window::hand_words(&o),
-        "N2: left whole — R1: too short; R2: no room"
+        "N2: left as it is — R1: too short; R2: no room"
     );
 }
 
@@ -376,7 +393,7 @@ fn an_end_over_the_heel_is_laid_out_on_a_bent_plate_in_the_window() {
     menu(&mut h, "Design", "Joint details");
     h.state_mut().selected = vec![Handle::Joint("N2".into())];
     h.run_steps(3);
-    h.get_by_label("Lay out joint…").click();
+    crate::layout_ui_tests::open_for_picked(&mut h);
     h.step();
     wait_preview(&mut h);
     {
@@ -519,7 +536,7 @@ fn an_end_a_few_degrees_off_is_laid_out_on_a_small_bend_in_the_window() {
     menu(&mut h, "Design", "Joint details");
     h.state_mut().selected = vec![Handle::Joint("N2".into())];
     h.run_steps(3);
-    h.get_by_label("Lay out joint…").click();
+    crate::layout_ui_tests::open_for_picked(&mut h);
     h.step();
     wait_preview(&mut h);
     {
@@ -608,6 +625,7 @@ fn pieces_in_line_are_proposed_and_confirmed_in_one_undo_step() {
         assert_eq!(p.run.in_line.len(), 1, "{:?}", p.run.in_line);
         assert!(p.run.in_line[0].proposed());
     }
+    unfold(&mut h, "Proposals waiting for you (");
     if ohl_core::env::var_os("OHL_RENDER_PNG").is_some() {
         // The proposal per joint opened and scrolled into view.
         h.get_by_label_contains("Each joint (").click();
@@ -728,6 +746,7 @@ fn leg_splices_are_proposed_and_confirmed_in_one_undo_step() {
         assert_eq!(p.run.splices.len(), 1, "{:?}", p.run.splices);
         assert!(p.run.splices[0].proposed());
     }
+    unfold(&mut h, "Proposals waiting for you (");
     if ohl_core::env::var_os("OHL_RENDER_PNG").is_some() {
         // The proposal per joint opened and scrolled into view.
         h.get_by_label_contains("Each leg joint (").click();
@@ -1011,8 +1030,7 @@ fn members_on_either_side_of_a_flange_in_the_window() {
     menu(&mut h, "Design", "Joint details");
     h.state_mut().selected = vec![Handle::Joint("N2".into())];
     h.run_steps(3);
-    // (The window opened as Joint details' Lay out joint… opens it; that
-    // button is clicked in the tests above.)
+    // (The window opened as the menu opens it, as in the tests above.)
     h.state_mut()
         .open_layout_window(Some(["N2".to_owned()].into()));
     h.step();
@@ -1100,7 +1118,7 @@ fn a_plate_on_a_built_up_leg_in_the_window() {
     menu(&mut h, "Design", "Joint details");
     h.state_mut().selected = vec![Handle::Joint("N2".into())];
     h.run_steps(3);
-    h.get_by_label("Lay out joint…").click();
+    crate::layout_ui_tests::open_for_picked(&mut h);
     h.step();
     wait_preview(&mut h);
     {
@@ -1203,7 +1221,7 @@ fn a_plate_between_a_built_up_members_angles_in_the_window() {
     menu(&mut h, "Design", "Joint details");
     h.state_mut().selected = vec![Handle::Joint("N".into())];
     h.run_steps(3);
-    h.get_by_label("Lay out joint…").click();
+    crate::layout_ui_tests::open_for_picked(&mut h);
     h.step();
     wait_preview(&mut h);
     {
@@ -1271,7 +1289,7 @@ fn ends_moved_to_bolt_directly_in_the_window() {
     menu(&mut h, "Design", "Joint details");
     h.state_mut().selected = vec![Handle::Joint("N2".into())];
     h.run_steps(3);
-    h.get_by_label("Lay out joint…").click();
+    crate::layout_ui_tests::open_for_picked(&mut h);
     h.step();
     wait_preview(&mut h);
     {
@@ -1461,6 +1479,7 @@ fn a_chord_turn_is_offered_with_a_tick_and_applied_with_the_run() {
             p.effects
         );
     }
+    unfold(&mut h, "Proposals waiting for you (");
     // (Below the window's fold since the window grew: scrolled into view, the
     // scroll's animation given its frames.)
     h.get_by_label_contains("Chord (from the ends at its joints): turn")
@@ -1671,7 +1690,7 @@ fn a_level_plate_across_two_horizontals_in_the_window() {
     menu(&mut h, "Design", "Joint details");
     h.state_mut().selected = vec![Handle::Joint("P".into())];
     h.run_steps(3);
-    h.get_by_label("Lay out joint…").click();
+    crate::layout_ui_tests::open_for_picked(&mut h);
     h.step();
     wait_preview(&mut h);
     {

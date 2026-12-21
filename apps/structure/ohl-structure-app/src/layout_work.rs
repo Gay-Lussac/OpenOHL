@@ -127,7 +127,10 @@ pub fn show_running(ui: &mut egui::Ui, r: &Running) {
     ui.strong(if now.cancelled {
         "Stopping the run…".to_owned()
     } else {
-        format!("Laying out {} joint(s) on a copy…", r.joints)
+        format!(
+            "Laying out {} on a copy…",
+            crate::layout_window::joints_words(r.joints)
+        )
     });
     match r.estimate {
         Some(e) => ui.add(egui::ProgressBar::new(fraction(now.seconds, e))),
@@ -169,6 +172,8 @@ pub(crate) struct RunInputs {
     pub fields: BTreeMap<String, toml_edit::Table>,
     pub joints: BTreeSet<String>,
     pub replace: bool,
+    /// Orient angles first (its turns given by hand replaced: true).
+    pub orient: Option<bool>,
     pub ticked: BTreeSet<String>,
     pub plane_ticks: BTreeMap<String, bool>,
     pub flange_ticks: BTreeSet<String>,
@@ -189,6 +194,7 @@ pub(crate) fn work_out(inp: RunInputs) -> Result<Preview, String> {
         fields,
         joints,
         replace,
+        orient,
         ticked,
         plane_ticks,
         flange_ticks,
@@ -196,6 +202,25 @@ pub(crate) fn work_out(inp: RunInputs) -> Result<Preview, String> {
         revision,
     } = inp;
     let step = ohl_structure_link::progress::step;
+    let mut oriented = None;
+    let text = match orient {
+        Some(replace_hand) => {
+            step("the angles oriented");
+            let ask = ohl_structure_link::OrientAsk {
+                replace_hand,
+                ..Default::default()
+            };
+            let r = ohl_structure_link::orient_angles(&text, &lib, &ask)?;
+            let legs = r
+                .turned
+                .iter()
+                .filter(|o| o.kind == ohl_structure_link::OrientKind::Chord)
+                .count();
+            oriented = Some((legs, r.turned.len() - legs));
+            r.text
+        }
+        None => text,
+    };
     let ask = RunAsk {
         library: &lib,
         bolts: &bolts2.0,
@@ -422,5 +447,6 @@ pub(crate) fn work_out(inp: RunInputs) -> Result<Preview, String> {
         flange_offered,
         seconds: 0.0,
         steps: Vec::new(),
+        oriented,
     })
 }

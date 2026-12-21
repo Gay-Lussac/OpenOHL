@@ -31,14 +31,14 @@ sessions.
    views right).
 5. Look at it: the reasons under the list, the clashes and problems Joint
    details finds there now. Then, from the window:
-   - **Lay out this joint…** — [Lay out joints](joint-layout.md#lay-out-joints)
-     for this joint (with its similar and symmetric joints), a preview
-     first;
    - **Solve the clashes…** — [the joint's best whole
      solution](joint-layout.md#solve-the-clashes), before and after, Apply
      in one undo step (enabled where Joint details finds a clash or a
      problem);
-   - or detail it by hand in the Detail view.
+   - or detail it by hand in the Detail view;
+   - or run [Design › Lay out joints…](joint-layout.md#lay-out-joints)
+     again with other values: the joint shown is picked, so it opens with
+     that one ticked.
 6. Tick **Reviewed** once the joint is as you want it, and go on:
    **Reviewed, next ›** (Enter) ticks it and shows the next; **Next ›** (N)
    and **‹ Previous** (P) step without ticking.
@@ -56,13 +56,12 @@ sessions.
 | (the list) | one line per joint: its tick, its name, its first reason (the others on hover; "+n" more), a joint whose tick was cleared in the warning colour; a fixed-height box that scrolls |
 | Joint … — k of n | the joint shown: its group, laid out in part or not laid out, its reasons (a box that scrolls), the clashes and problems Joint details finds there now |
 | ‹ Previous, Next › | the joint before or after in the list's order (keys P and N) |
-| Lay out this joint… | opens Lay out joints for this joint |
 | Solve the clashes… | opens Solve the clashes for this joint (where Joint details finds a clash or a problem) |
 | Reviewed | the tick of the joint shown (as the list's) |
 | **Reviewed, next ›** | ticks the joint shown, then shows the next (Enter) |
 | Close, Escape | closes the window; the ticks made stay (each was one undo step) |
 
-![The same window after two joints ticked reviewed, the reviewed ones hidden: the counts say 2 reviewed; joint J20 shown (1 of 5) with its reason, the problem Joint details finds, Previous, Next, Lay out this joint, Solve the clashes and the Reviewed tick](../images/structure-tools/tool-review-the-joints-left-after.png)
+![The same window after two joints ticked reviewed, the reviewed ones hidden: the counts say 2 reviewed; joint J20 shown (1 of 5) with its reason, the problem Joint details finds, Previous, Next, Solve the clashes and the Reviewed tick](../images/structure-tools/tool-review-the-joints-left-after.png)
 
 **Which joints are counted, and which are left.** The joints where two or
 more members meet, and any other joint the layout's record names. A joint

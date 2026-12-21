@@ -6,8 +6,8 @@
 //! opens the window on an invented body laid out by the automatic layout;
 //! a click on a joint selects it and its members and opens it in the
 //! Detail view; N and P step through the list; Reviewed, next ticks the
-//! joint (stored with it, one undo step) and goes on; Lay out this joint… opens
-//! its window; Escape closes that first, then this one, nothing changed.
+//! joint (stored with it, one undo step) and goes on; Lay out joints
+//! opens over it with the joint ticked; Escape closes that first, then this one, nothing changed.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -280,7 +280,7 @@ fn lay_out_joint_opens_from_the_list_and_escape_closes_that_first() {
     h.key_press(eframe::egui::Key::N);
     h.run_steps(2);
     let j = current(&h).expect("a joint shown");
-    h.get_by_label("Lay out this joint…").click();
+    crate::layout_ui_tests::open_for_picked(&mut h);
     h.run_steps(2);
     let ticked = h.state().layout_window.as_ref().map(|w| w.ticked.clone());
     assert_eq!(ticked, Some([j].into()));

@@ -168,7 +168,7 @@ fn a_plates_holding_bolts_are_placed_past_a_legs_nested_piece() {
     menu(&mut h, "Design", "Joint details");
     h.state_mut().selected = vec![Handle::Joint("N2".into())];
     h.run_steps(3);
-    h.get_by_label("Lay out joint…").click();
+    crate::layout_ui_tests::open_for_picked(&mut h);
     h.step();
     crate::layout_ui_tests::wait_preview(&mut h);
     {

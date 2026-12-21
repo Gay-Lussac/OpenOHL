@@ -1,6 +1,6 @@
 # Lay out joints
 
-![The Lay out joints window: the joints, the settings, the preview with what changes, the joints left for a hand detail and a joint's close-up before and after](../images/structure-tools/tool-lay-out-joints.png)
+![The Lay out joints window as it opens: the list of joints, the legs said to stand turned off the faces with Orient the whole tower's angles first ticked, how the ends are joined, how long it takes, Run](../images/structure-tools/tool-lay-out-joints.png)
 
 > **Status (2026-11-30): the automatic layout does not lay out every
 > joint yet.** On the eight private towers it is measured on, it lays out
@@ -18,94 +18,107 @@ steel through steel — once the members are chosen: each end pulled back
 and bolted onto the leg directly or onto a gusset plate. The bolts
 themselves are not chosen here (that comes with the design codes).
 
-**Setting it up**, in order:
+**In short**: choose the members' cross-sections first, open **Design ›
+Lay out joints…**, press **Run**, read the result, press **Apply**. The
+window opens with values that suit most towers.
 
-1. Choose the members' cross-sections, rolls and classes (`bracing`,
-   `redundant`…) first: the layout works from them. A tower without
-   orientation data (an import, a tower drawn by hand): **Orient angles**
-   first ([below](#orient-angles)), so that its legs stand heel out with
-   their flanges in the tower's faces.
-2. Open **Design › Lay out joints…** (the joints picked, else the whole
-   tower), or **Lay out joint…** in Joint details (that joint).
-3. Tick **which joints** in [the list](#the-list-of-joints): the joints
-   picked are ticked, or all of them when none is (a run plans one joint of
-   each kind and applies that plan to the joints like it, checked in each
-   one's own place — [J4](#apply-this-joints-detail-to-similar-joints)).
-4. Check the **settings** (they take effect with the next run): the gap
-   between steel, the longest pull-back, the shift limit, the bolt for ends without bolts (and a connection preset per
-   member class), the plates of a corner bolted to their flanges or welded
-   together, and whether values given by hand are replaced.
-   Below the preview, **Detailing practice** (2026-11-25, L24) says which
-   shop practice the layout follows and where it comes from — this
-   structure file's own `[layout_practice]` over the code plugin of its
-   member check, value by value, over the program's default — and, under
-   *Its values*, each preference with where it comes from (this file, the
-   code plugin, the default) and its effect: the fabrication order (the
-   forms bolted directly, one flat plate, a plate with one bend, several
-   bends, a plate welded in the member's own plane, each allowed or not;
-   the order decides only ties), the faces tried first, the flatness, the
-   bend, the plates' shapes, the picked bolt's pattern (per member class
-   too). A practice given with a value out of range is not used (red,
-   with why; the default is used, and the run's notes say so). *Take its
-   gap, pull-back and shift* puts the practice's starting values into the
-   settings above; the settings stay your choice for the run, and where
-   they go beyond the practice given (a smaller gap, a longer pull-back,
-   a larger shift) a line under them says so, in the warning colour, and
-   so do the run's notes (2026-11-26, L29). **Edit…** opens
-   [Detailing practice](detailing-practice.md), the editor of this
-   structure file's own practice — the plate thicknesses among its values
-   (L29). A structure's own practice is written in its file as
-   `[layout_practice]`
-   ([theory](../theory/joint-layout.md#the-detailing-practice-l24),
-   [the table](../development/plugins.md#detailing-practice)).
-
-5. Press **Run**. Nothing is worked out before: opening the window or
-   changing a setting starts nothing. The line above the button says how
-   many joints and [how long it will take](#the-run-its-time-and-cancel).
-6. Read the **preview**: how many joints are laid out, how many plates,
-   how many member ends of how many are laid out,
-   the joints that need a hand detail — which members, the rest laid out,
-   those whose place is kept free — and why, the clashes at these joints
-   before and after, the time it took; **What changes** per
-   joint; a joint's close-up **before** and **after** (drag to turn both);
-   **Usage before and after** (the members' largest usage over the last
-   run's cases, as the file is and as laid out — the analysis runs twice).
+1. **Before**: the layout works from the members' cross-sections and classes
+   (`leg`, `bracing`, `redundant`…). Choose them first.
+2. Open **Design › Lay out joints…**, its one entry. Nothing is worked out
+   yet.
+3. **1 Joints**: [the list](#the-list-of-joints) has every joint ticked, or
+   the ones picked in the 3D view. A run plans one joint of each kind and
+   takes that plan to the joints like it, checked in each one's own place.
+4. **The legs stand turned off the faces?** Then the window says so here,
+   and offers to [orient the angles first](#the-angles-oriented-first).
+5. **2 How the ends are joined**: the detailing practice, two ticks that
+   make a run longer, and *More settings* ([the window](#the-window)).
+6. **Run**. The line above it says [how long it
+   takes](#the-run-its-time-and-cancel).
+7. **3 Result**: how many joints are whole, in part and left as they are,
+   and the most frequent reasons why. A joint **in part** has the ends that
+   fit placed, the others left for a person. Below: a joint's close-up
+   **before and after** (drag to turn both), *What changes* and *Needs a hand
+   detail* joint by joint, the run's notes, and **Usage before and after**
+   (the members' largest usage over the last run's cases; the analysis runs
+   twice).
 
    ![A joint before (D1 and H1 running into each other, red) and after (pulled back onto plate G1, no clash)](../images/structure-tools/tool-lay-out-joints-before-after.png)
-7. **Pieces in line** (2026-11-19, J9): two pieces of one section in
-   line through a joint with nothing given there of how they are joined
-   (a horizontal in two members at a mid-panel joint) are **proposed one
-   part** — *Confirm* per joint (under *Each joint*) or **Confirm all**,
-   one undo step each; then **Run again** to lay the joints out with it.
-   Until you confirm, each piece **ends at the joint** in the joint checks and in
-   the layout (on the safe side): what bolts onto it keeps its bolts on
-   that piece's steel. Pieces of a leg with bolts are leg splice places
-   (next point); a splice, a kind, what it bolts onto or bolts given at
-   the joint: not proposed, said why.
+8. **Apply**: one undo step. Escape or Cancel: nothing changes. The members'
+   results are then out of date: run them again.
+9. **The joints left**: [Design › Review the joints
+   left…](joint-review.md) goes through them.
 
-   ![Lay out joints on an invented tower: a horizontal in two pieces H1 and H2 through joint M with a redundant on it, proposed one part (Confirm, Confirm all)](../images/structure-tools/tool-lay-out-joints-in-line.png)
-   **Leg splices** (2026-11-19, J7): where a leg's pieces meet in line,
-   the preview proposes the splice places by the decided rule — **a
-   change of section is a splice** (covers outer and inner on each leg
-   bolted, as thick as the thicker piece's leg, the bolts the import
-   gives, else provisional ones: *Assumed: …* under each joint says what);
-   **the same section is one part** unless you mark a splice there (give
-   it in Joint details › + Splice: it is then not proposed one part).
-   *Confirm* per joint (under *Each leg joint*) or **Confirm all**, one
-   undo step each; never written silently — until you confirm, each piece
-   ends at the joint (on the safe side). Once a splice is confirmed, the
-   bracing at that joint bolting on a leg's outer face is laid out
-   **through the splice's outer cover** (seated on it, its bolts through
-   the cover, the leg and the inner cover; the cover checked for the
-   bracing's whole force) where its bolts land on the leg's flange clear
-   of the splice's own bolts; else it needs a hand detail (a plate over the
-   cover is not laid out). A piece of one section confirmed one part has
-   its bolts **not checked there — NOT ON THE SAFE SIDE where a splice of
-   one section is really there** (a failure of those bolts would not be
-   found): mark such splices first.
+![The result of a run on an invented body, the longest pull-back set short so that some joints are left: the counts, why the others are not whole, the numbers and a joint before and after](../images/structure-tools/tool-lay-out-joints-result.png)
 
-   ![Lay out joints on an invented tower: a leg in two pieces of other sections C1 and C2 through joint J with a brace D, the splice proposed (Confirm, Confirm all) with what is assumed](../images/structure-tools/tool-lay-out-joints-leg-splices.png)
-8. **Apply**: one undo step. Escape or Cancel: nothing changes.
+### The angles oriented first
+
+(2026-12-21; built, in active development.) A tower from the generators,
+drawn by hand or imported has no turns of its angles, or wrong ones. Its
+legs then stand about 45° off the tower's faces: nothing lies flat on them,
+and a run lays out **no joint whole**. The window looks at this when it
+opens (from the tower's outline, as [Orient angles](#orient-angles) does)
+and says how many legs and chords stand more than 10° off.
+
+- **Orient the whole tower's angles first**: the run starts with
+  [Orient angles](#orient-angles) on the whole tower. Apply writes both in
+  one undo step. Ticked by itself where no turn is given in the file.
+- **Turns given in the file**, by hand or by an import, are kept until you
+  tick it; it then replaces every one of them. (Orient angles by itself
+  keeps them too, unless told to replace them.)
+- **Other joints laid out already** that this run does not lay out again:
+  the tick is not offered, but Orient angles, which has them follow.
+- How an angle stands changes its results as well (which way it bends):
+  run them again.
+
+Measured on invented towers: 0 of 20 joints whole without it and all 20 with
+it on a plain braced body; 0 of 63 and 24 of 63 on a tower with arms and
+plan bracing; 0 of 44 and 5 of 44 on one whose given turns were replaced.
+The rest is for a person, or for [Solve the clashes](#solve-the-clashes). A
+run is shorter with it, too (44 s against 113 s on the tower of 63 joints):
+fewer turns are left to weigh.
+
+### Proposals waiting for you
+
+What the layout does not decide by itself stands in a closed section of the
+result, with how many there are. You can apply without them: each is then
+left as it is in the file. They are the
+[legs and chords turned against their joints](#leg-or-chord-turned-against-its-joints)
+and these:
+
+- **Pieces in line** (2026-11-19, J9): two pieces of one section in
+  line through a joint with nothing given there of how they are joined
+  (a horizontal in two members at a mid-panel joint) are **proposed one
+  part** — *Confirm* per joint (under *Each joint*) or **Confirm all**,
+  one undo step each; then **Run again** to lay the joints out with it.
+  Until you confirm, each piece **ends at the joint** in the joint checks and in
+  the layout (on the safe side): what bolts onto it keeps its bolts on
+  that piece's steel. Pieces of a leg with bolts are leg splice places
+  (next point); a splice, a kind, what it bolts onto or bolts given at
+  the joint: not proposed, said why.
+
+  ![Lay out joints on an invented tower: a horizontal in two pieces H1 and H2 through joint M with a redundant on it, proposed one part (Confirm, Confirm all)](../images/structure-tools/tool-lay-out-joints-in-line.png)
+- **Leg splices** (2026-11-19, J7): where a leg's pieces meet in line,
+  the preview proposes the splice places by the decided rule — **a
+  change of section is a splice** (covers outer and inner on each leg
+  bolted, as thick as the thicker piece's leg, the bolts the import
+  gives, else provisional ones: *Assumed: …* under each joint says what);
+  **the same section is one part** unless you mark a splice there (give
+  it in Joint details › + Splice: it is then not proposed one part).
+  *Confirm* per joint (under *Each leg joint*) or **Confirm all**, one
+  undo step each; never written silently — until you confirm, each piece
+  ends at the joint (on the safe side). Once a splice is confirmed, the
+  bracing at that joint bolting on a leg's outer face is laid out
+  **through the splice's outer cover** (seated on it, its bolts through
+  the cover, the leg and the inner cover; the cover checked for the
+  bracing's whole force) where its bolts land on the leg's flange clear
+  of the splice's own bolts; else it needs a hand detail (a plate over the
+  cover is not laid out). A piece of one section confirmed one part has
+  its bolts **not checked there — NOT ON THE SAFE SIDE where a splice of
+  one section is really there** (a failure of those bolts would not be
+  found): mark such splices first.
+
+  ![Lay out joints on an invented tower: a leg in two pieces of other sections C1 and C2 through joint J with a brace D, the splice proposed (Confirm, Confirm all) with what is assumed](../images/structure-tools/tool-lay-out-joints-leg-splices.png)
 
 ### The list of joints
 
@@ -179,11 +192,16 @@ date and the button is **Run again**.
 | Off the flange | a member that no roll lays flat at both its ends (2026-11-19): up to 20° off (its ends needing rolls a few degrees apart; since 2026-11-20, L3) first onto a **plate bent by as much** from the flat plate of its face on the flange — one plate, no weld, its bend clear of the member's bolts by their edge distance, turned away from the flange or (past the flange's toe) towards it, whichever moves the member less; the end that lies flat is the one flat now, else the one first bottom up, then out (so an arm's or the top's end takes the bend). Else, or more than 20° off, onto a **plate in its own plane**, welded along the line where it meets the **flat plate** of its face on the flange (the other ends of that face bolted onto the flat plate) — both plates as thick as the thickest leg on them, the weld from both sides (each side a throat of 0.4 × that thickness in whole millimetres, at least 3 mm: the layout's choice, written so the weld is checked), the member's bolts past the flange's toe. On the flange's outer face, or its inner face for a member coming from inside the leg's corner. Only where the member then lies at most one plate thickness farther out of the flange than on a flat plate (its line of action off the work point is not in the analysis); else, and where the flat plate would not reach the flange or would pass too near another end's bolts, a hand detail, said |
 | No fit | the member is left exactly as it is and listed with why ("R1 and D1 within 3°: no room on one plate …"); the rest of the joint is laid out. A member left for its own sake (no roll lays it flat, too short, built up…) **keeps its place**: the ends laid out keep clear of it as it is, so the joint needs only that member by hand. Laid out, a member whose steel, bolts or plate would run into anything is first pulled back past it (up to three times), then left as it was with the clash; an end laid directly onto a member whose bolts would not fit that member as written (its flange, its steel where it ends at the joint — the joint checks' rule; e.g. that member left as it was) is left as it was too, said ("laid out, … would run 6 mm into each other"); likewise (2026-11-20) an end whose holes in the member it bolts onto would overlap another end's (one on the flange's outer face, one on its inner face), and the members on a plate whose own bolts onto the member it lies on would lie outside its outline or beyond that member's steel — and the rest of the joint laid out again without it (up to six rounds; then the joint is left whole, as it was). Never forced |
 
-**The window**:
+### The window
 
 | Field | What it does |
 |---|---|
 | Joints | [the list](#the-list-of-joints) of the joints to lay out, each with where it stands |
+| Orient the whole tower's angles first | there where the legs or chords stand turned off the faces: [above](#the-angles-oriented-first) |
+| Detailing practice, **Edit…** | whose shop practice the layout follows: this file's own `[layout_practice]` over the code plugin's of its member check, value by value, over the program's default. It says which kinds of parts the layout may make (bolted directly, a flat plate, a bent one, a welded one), the faces tried first, the plates' thicknesses and shapes. [Its editor](detailing-practice.md); its values, each with where it comes from and its effect, are under *More settings*. A practice with a value out of range is not used (red, with why) |
+| Choose the plates' thickness by the checks | on; greyed without load cases. [Plate thickness by the checks](#plate-thickness-by-the-checks). About 1.4 times as long |
+| Then solve the clashes at the joints left | off: after the run, [Solve the clashes](#solve-the-clashes-at-the-joints-left-after-the-run) at every joint it leaves not whole, kept only where better; every turn and move said (marked). Slow: about 20 s per joint left, hours on a large tower |
+| **More settings** | the rest of this table down to *Replace values given by hand*, closed at first. Where they go beyond the practice, the window says so and the run's notes do |
 | Gap between steel (mm) | between the steel of members that do not bolt to each other, and from their bolts' nuts. **Not from a standard** (none was given): 10 mm to start with |
 | Longest pull-back (mm) | how far a member's steel may stop from the work point before a shift is tried. Not from a standard: 300 mm to start with (measured on the 78 tower files of a real line: 95 % of the ends laid out need at most 136 mm on every tower, the largest 344 mm) |
 | Shift limit (mm) | the largest sideways move of a gauge line off the work point (0: never moved). Not from a standard: 30 mm to start with (measured on the same towers: 37 of 18 289 ends needed a move, the largest 20 mm) |
@@ -191,8 +209,7 @@ date and the button is **Run again**.
 | Preset for bracing, redundant, crossing, leg | a connection preset's bolts for an end of that class without bolts (before the bolt picked); provisional too |
 | Plates at a corner | each bolted to its flange (usual lattice practice) · welded together |
 | Replace values given by hand | off: a cut, shift, roll or what a member bolts onto given by hand is kept (the layout works round it); on: replaced |
-| Solve the clashes at the joints left after the run | off by default: after the run, [Solve the clashes](#solve-the-clashes-at-the-joints-left-after-the-run) at every joint it leaves not whole, kept only where better; every turn and move said (marked). Slow: about 20 s per joint left, more on a busy machine — hours on a large tower (measured) |
-| Take the earlier layout out at the joints this run leaves | off by default (since 2026-11-29, O44 L34): a joint this run does not lay out keeps what an earlier run made there, listed as left with why. On: with Apply the plates that earlier run made there and the values it set at the member ends are taken out (values given by hand stay), in the same undo step. The preview lists what would go, either way: [the earlier layout at the joints a run leaves](#the-earlier-layout-at-the-joints-a-run-leaves) |
+| Take the earlier layout out at the joints this run leaves | in the result, where there is such a layout; off: a joint this run does not lay out keeps what an earlier run made there, listed as left with why. On: with Apply the plates that earlier run made there and the values it set at the member ends are taken out (values given by hand stay), in the same undo step. The preview lists what would go, either way: [the earlier layout at the joints a run leaves](#the-earlier-layout-at-the-joints-a-run-leaves) |
 | Pieces in line: **Confirm all (n)**, *Each joint* › **Confirm** | writes the pieces proposed one part (`kind = "continuous"` at both ends; a little apart in roll: one roll half-way, the pieces already one part with them included), one undo step; run again then. Those not proposed are listed with why |
 | **Run**, **Run again** | works the layout out on a copy: nothing is written. While it works: **Cancel the run** ([the run](#the-run-its-time-and-cancel)) |
 | **Apply (n joints)** | writes the preview, one undo step; there only when the result is of what the window asks now |
@@ -200,7 +217,7 @@ date and the button is **Run again**.
 
 **Good to know:**
 
-- **Laid out once per kind** (2026-11-19, J4): joints alike by the tower's symmetry or a repeated panel (members, sections, rolls, classes and what the layout reads of them alike) are planned once; the others take that plan, mirrored or turned, and are checked for clashes in their own place — where it does not fit there, the joint is planned on its own. The preview's line of numbers says on hover how many joints took the plan of a joint like them.
+- **Laid out once per kind** (2026-11-19, J4): joints alike by the tower's symmetry or a repeated panel (members, sections, rolls, classes and what the layout reads of them alike) are planned once; the others take that plan, mirrored or turned, and are checked for clashes in their own place — where it does not fit there, the joint is planned on its own. The result's line of numbers says on hover how many joints took the plan of a joint like them.
 - What the layout set is **automatic** (the file's [record](structure-library.md#the-joint-layouts-record)): Joint details says *laid out automatically* (on hover: which values), *provisional bolts* and *Needs a hand detail: …*. A value you change becomes yours and is kept.
 - **It follows later changes** (in about a tenth of a second on a tower of 3 000 members: only the joints touched, worked out from what they read): an edit near a laid-out joint — a plate made thicker, a member's section, roll or bolts, a value at an end, a joint moved, a setting — lays that joint out again in the same undo step, your values kept, the bolts' grips following the plates. If it no longer fits, the edit is kept, the joint's layout stays as it was and the edit's message says *no longer fits, its layout kept, needs a hand detail* with why.
 - **Provisional bolts keep the tower at level 3** for the joint details — everywhere: OHL-Structure, OHL-Design (the structure picker and the structure's properties say why), `ohl structures fe` and the line's calculation level 4. With `joint_details = true` the calculation says so and checks the members in the simple form until no bolt is provisional.

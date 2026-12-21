@@ -3,17 +3,16 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **Lay out joints** (2026-11-18, stage 4 of the automatic joint layout):
-//! Design › Lay out joints… and Joint details › Lay out joint open one
-//! tool window (the tool-window pattern): which joints (the joint shown,
-//! the joints picked, a member group's, the whole tower; with their
-//! similar and symmetric joints), the settings (the gap between steel,
-//! the longest pull-back, the shift limit, the bolt where an end has none,
-//! a connection preset per member class, the plates of a corner bolted or
-//! welded, values given by hand replaced or kept), then a preview worked
-//! out on a copy (on a thread of its own): what changes per joint, the
-//! joints left for a hand detail with why, the clashes before and after,
-//! the time it took, each joint's close-up before and after, and on
-//! request the members' usage before and after for the last run's cases.
+//! Design › Lay out joints… opens one tool window (the tool-window
+//! pattern), its one entry: **1** the joints in a list to tick
+//! ([`crate::layout_joints`]), **2** how the ends are joined (the detailing
+//! practice, the ticks that change the time; the rest under *More
+//! settings*), *Run* ([`crate::layout_work`]: on a copy, its time estimated
+//! before, its progress shown, cancelled at any time), **3** the result: how
+//! many joints whole, in part and left, why, each joint's close-up before
+//! and after, the proposals waiting for the user. Legs standing turned off
+//! the tower's faces are said before the run and oriented with it
+//! ([`crate::layout_ready`]).
 //! **Apply** writes the preview as one undo step; nothing is written
 //! before. The layout follows later edits ([`StructureApp::follow_setup`]).
 
@@ -84,6 +83,9 @@ pub struct Preview {
     pub seconds: f64,
     /// Its steps and how long each took, s.
     pub steps: Vec<(String, f64)>,
+    /// The members Orient angles turned before the run (asked with it):
+    /// legs and chords, the others.
+    pub oriented: Option<(usize, usize)>,
 }
 
 /// Joints laid out whole, member ends laid out, plates.
@@ -272,6 +274,13 @@ pub struct LayoutWindow {
     /// listed in the preview either way). Not an input of the preview:
     /// the take-out is made on the preview's result when applying.
     pub take_out: bool,
+    /// The angles oriented first ([`crate::layout_ready`]): as ticked or
+    /// not by the user; none: as the window starts it.
+    pub orient: Option<bool>,
+    /// The look at how the legs and chords stand, of the file's version.
+    pub look: Option<crate::layout_ready::Look>,
+    /// The result scrolled into view in the next frame (a run ended).
+    show_result: bool,
     /// The preview: the last run's result (kept, and said out of date, when
     /// the settings, the joints or the file change after it).
     pub preview: Option<Preview>,
@@ -462,12 +471,13 @@ impl LayoutWindow {
         }
     }
 
-    fn key(&self, revision: u64, libs: u64) -> u64 {
+    fn key(&self, revision: u64, libs: u64, orient: Option<bool>) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         revision.hash(&mut h);
         libs.hash(&mut h);
         self.ticked.hash(&mut h);
+        orient.hash(&mut h);
         for v in [self.gap_mm, self.pull_mm, self.shift_mm, self.diameter_mm] {
             v.to_bits().hash(&mut h);
         }
@@ -548,6 +558,9 @@ impl StructureApp {
             solve_left: false,
             by_checks: true,
             take_out: false,
+            orient: None,
+            look: None,
+            show_result: false,
             preview: None,
             running: None,
             ask_run: false,
@@ -649,7 +662,34 @@ impl StructureApp {
             w.ticked.retain(|j| there.contains(j));
             w.rows = (revision, std::sync::Arc::new(rows));
         }
-        let key = w.key(revision, self.libs_stamp);
+        // How the legs and chords stand (looked at beside the window, once per
+        // version of the file), and whether the run orients them first.
+        let version = (revision, self.libs_stamp);
+        if w.look.as_ref().is_none_or(|l| !l.is_of(version))
+            && let Some(f) = self.file.as_ref()
+        {
+            let lib = self.loads.sections.clone();
+            w.look = Some(crate::layout_ready::Look::start(version, f.text(), lib));
+        }
+        let (off, looking) = w.look.as_mut().map_or((None, false), |l| {
+            let (found, looking) = l.found();
+            (found.cloned(), looking)
+        });
+        if looking {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
+        // (With joints laid out that this run does not lay out again, turning
+        // the legs would spoil them: Orient angles itself has them follow.)
+        let elsewhere = w.rows.1.iter().any(|r| {
+            (r.kind == crate::layout_joints::Stands::Whole as usize
+                || r.kind == crate::layout_joints::Stands::ByHand as usize)
+                && !w.ticked.contains(&r.key)
+        });
+        let orient: Option<bool> = off
+            .as_ref()
+            .filter(|o| !elsewhere && w.orient.unwrap_or(o.given == 0))
+            .map(|o| o.given > 0);
+        let key = w.key(revision, self.libs_stamp, orient);
         // (Decided 2026-12-11) The run: only when Run is pressed; nothing is
         // worked out when the window opens or a setting changes.
         if let Some(ended) = w.running.as_ref().and_then(Running::ended)
@@ -666,6 +706,7 @@ impl StructureApp {
                         seconds: p.seconds,
                     });
                     w.preview = Some(p);
+                    w.show_result = true;
                     w.error = None;
                 }
                 Ok(_) | Err(None) => {
@@ -682,7 +723,8 @@ impl StructureApp {
         let estimate = self
             .layout_times
             .estimate(w.ticked.len(), nodes, w.solve_left, by_checks);
-        if std::mem::take(&mut w.ask_run)
+        if !looking
+            && std::mem::take(&mut w.ask_run)
             && w.running.is_none()
             && !w.ticked.is_empty()
             && let Some(f) = self.file.as_ref()
@@ -699,6 +741,7 @@ impl StructureApp {
                 fields,
                 joints: w.ticked.clone(),
                 replace: w.replace,
+                orient,
                 ticked: w.turns.clone(),
                 plane_ticks: w.plane_ticks.clone(),
                 flange_ticks: w.flange_ticks.clone(),
@@ -723,6 +766,7 @@ impl StructureApp {
         let mut cancel = false;
         let mut usage_asked = false;
         let mut practice_asked = false;
+        let mut orient_asked = false;
         let mut in_line: Option<Vec<ohl_structure_link::InLine>> = None;
         let mut leg_places: Option<LegPlaces> = None;
         let picked: BTreeSet<String> = self.picked_joints().into_iter().collect();
@@ -763,13 +807,84 @@ impl StructureApp {
                     ui.disable();
                 }
                 like_asked = joints_ui(ui, &mut w, &picked);
+                orient_asked = orient_ui(ui, &mut w, off.as_ref(), elsewhere, orient);
                 ohl_ui::tool_window::heading(
                     ui,
-                    "Settings",
-                    "Not from a standard: no values given (2026-11-18). The gap's \
-                     starting value is invented (10 mm); the pull-back's and the shift limit's \
-                     were measured on real towers (see the theory page). A change takes effect \
-                     with the next run.",
+                    "2  How the ends are joined",
+                    "The detailing practice says which kinds of parts the layout may make and in \
+                     which order; the ticks below change how long a run takes. The rest starts \
+                     with values that suit most towers, under More settings. A change takes \
+                     effect with the next run.",
+                );
+                practice_asked = practice_line(ui, &w);
+                // (L29, L24's decision 4) The settings stay the
+                // user's choice for the run; where they go beyond the
+                // practice given, said (always visible).
+                if let Some(p) = &w.practice {
+                    let beyond = p.practice.beyond(
+                        w.gap_mm / 1000.0,
+                        w.pull_mm / 1000.0,
+                        w.shift_mm / 1000.0,
+                    );
+                    if !beyond.is_empty() {
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "Beyond the detailing practice ({}): {}. Your choice for this \
+                                 run — kept in the layout record and said in the run's notes; \
+                                 the practice is unchanged.",
+                                p.source.label(),
+                                beyond.join("; ")
+                            ))
+                            .color(ui.visuals().warn_fg_color),
+                        );
+                    }
+                }
+                ui.add_enabled(
+                    has_cases,
+                    egui::Checkbox::new(
+                        &mut w.by_checks,
+                        "Choose the plates' thickness by the checks (about 1.4 times as long)",
+                    ),
+                )
+                .on_disabled_hover_text(
+                    "The structure has no load case: the plates take the least thickness of the \
+                     detailing practice. Add load cases to have the checks choose it.",
+                )
+                .on_hover_text(
+                    "On (the default): where the structure has load cases, the written joints \
+                     are checked with their forces after the run; a plate whose plate buckling \
+                     or bend row fails takes the thinnest thickness of the practice's list \
+                     whose rows pass (a bend preferably below yield), and its joint is laid out \
+                     again; a bent plate no listed thickness makes pass is not planned — its \
+                     end is left for a hand detail with the reason. Without load cases the \
+                     checks do not choose: the least thickness and the bound of the plate's \
+                     free length do, said in the notes. Off: as without load cases. Time: each \
+                     round solves the load cases and lays the joints concerned out again — \
+                     about 36 s a tower on eight large private towers with one load case, the run's CPU 44 % more (measured; see the user guide).",
+                );
+                ui.checkbox(
+                    &mut w.solve_left,
+                    "Then solve the clashes at the joints left (slow: about 20 s per joint left)",
+                )
+                .on_hover_text(
+                    "After the run, Solve the clashes at every joint it leaves not whole, each \
+                     solution kept only where the joint gets better on every count and every \
+                     joint around is no worse. Every turn and move it makes is said (marked) in \
+                     the notes; it never confirms a proposal or turns a leg. Slow: about 20 s per \
+                     joint left, more on a busy machine — hours on a large tower (measured; see \
+                     the user guide).",
+                );
+                egui::CollapsingHeader::new("More settings")
+                    .id_salt("layout-more")
+                    .show(ui, |ui| {
+                ui.label(
+                    egui::RichText::new(
+                        "None of these values is from a standard: the gap is an assumption \
+                         (10 mm), the pull-back and the shift limit were measured on real towers \
+                         (the user guide says how).",
+                    )
+                    .small()
+                    .weak(),
                 );
                 egui::Grid::new("layout-settings")
                     .num_columns(2)
@@ -882,91 +997,47 @@ impl StructureApp {
                         });
                         ui.end_row();
                     });
-                // (L29, L24's decision 4) The settings stay the
-                // user's choice for the run; where they go beyond the
-                // practice given, said (always visible).
-                if let Some(p) = &w.practice {
-                    let beyond = p.practice.beyond(
-                        w.gap_mm / 1000.0,
-                        w.pull_mm / 1000.0,
-                        w.shift_mm / 1000.0,
-                    );
-                    if !beyond.is_empty() {
-                        ui.label(
-                            egui::RichText::new(format!(
-                                "Beyond the detailing practice ({}): {}. Your choice for this \
-                                 run — kept in the layout record and said in the run's notes; \
-                                 the practice is unchanged.",
-                                p.source.label(),
-                                beyond.join("; ")
-                            ))
-                            .color(ui.visuals().warn_fg_color),
-                        );
-                    }
-                }
                 ui.checkbox(&mut w.replace, "Replace values given by hand")
                     .on_hover_text(
                         "Off: a cut, shift, roll or what a member bolts onto given by hand is \
                          kept (the layout works round it). On: replaced by the layout's.",
                     );
-                ui.checkbox(
-                    &mut w.solve_left,
-                    "Solve the clashes at the joints left after the run",
-                )
-                .on_hover_text(
-                    "After the run, Solve the clashes at every joint it leaves not whole, each \
-                     solution kept only where the joint gets better on every count and every \
-                     joint around is no worse. Every turn and move it makes is said (marked) in \
-                     the notes; it never confirms a proposal or turns a leg. Slow: about 20 s per \
-                     joint left, more on a busy machine — hours on a large tower (measured; see \
-                     the user guide).",
-                );
-                ui.checkbox(
-                    &mut w.by_checks,
-                    "Plate thickness by the checks (with load cases)",
-                )
-                .on_hover_text(
-                    "On (the default): where the structure has load cases, the written joints \
-                     are checked with their forces after the run; a plate whose plate buckling \
-                     or bend row fails takes the thinnest thickness of the practice's list \
-                     whose rows pass (a bend preferably below yield), and its joint is laid out \
-                     again; a bent plate no listed thickness makes pass is not planned — its \
-                     end is left for a hand detail with the reason. Without load cases the \
-                     checks do not choose: the least thickness and the bound of the plate's \
-                     free length do, said in the notes. Off: as without load cases. Time: each \
-                     round solves the load cases and lays the joints concerned out again — \
-                     about 36 s a tower on eight large private towers with one load case, the run's CPU 44 % more (measured; see the user guide).",
-                );
-                ui.checkbox(
-                    &mut w.take_out,
-                    "Take the earlier layout out at the joints this run leaves",
-                )
-                .on_hover_text(
-                    "Off (the default): a joint this run does not lay out keeps what an earlier \
-                     run made there — its plates and the values it set at the member ends —, \
-                     listed as left with why. On: with Apply those plates and values are taken \
-                     out (values given by hand stay), in the same undo step; the joint is then \
-                     as never laid out and stays listed for a hand detail. What would go is \
-                     listed below before you apply.",
-                );
+                practice_values(ui, &mut w);
+                });
                 // The last run's result: kept when something changed since (its
                 // proposals can still be confirmed), but not to apply.
                 if let Some(p) = &w.preview {
                     ui.separator();
-                    layout_summary(ui, p);
-                    layout_earlier(ui, p, w.take_out);
-                    layout_turns(ui, p, &mut w.turns, &mut w.plane_ticks);
-                    layout_flange_turns(ui, p, &mut w.flange_ticks);
-                    in_line = layout_in_line(ui, p);
-                    leg_places = layout_leg_splices(ui, p);
-                    layout_changes(ui, p);
+                    let title = ui.strong("3  Result");
+                    if std::mem::take(&mut w.show_result) {
+                        title.scroll_to_me(Some(egui::Align::TOP));
+                    }
+                    layout_result(ui, p);
+                    layout_earlier(ui, p, &mut w.take_out);
+                    let n = proposals(p);
+                    if n > 0 {
+                        egui::CollapsingHeader::new(format!("Proposals waiting for you ({n})"))
+                            .id_salt("layout-proposals")
+                            .show(ui, |ui| {
+                                ui.label(
+                                    egui::RichText::new(
+                                        "What the layout does not decide by itself. You can apply without them: each \
+                                         is then left as it is in the file.",
+                                    )
+                                    .small()
+                                    .weak(),
+                                );
+                                layout_turns(ui, p, &mut w.turns, &mut w.plane_ticks);
+                                layout_flange_turns(ui, p, &mut w.flange_ticks);
+                                in_line = layout_in_line(ui, p);
+                                leg_places = layout_leg_splices(ui, p);
+                            });
+                    }
                     layout_close_ups(ui, &mut w.shown, &mut w.views, p, dark);
+                    layout_changes(ui, p);
+                    layout_notes(ui, p);
                     usage_asked = layout_usage(ui, w.usage.as_ref(), p.key, w.usage_job.is_some());
                 }
-                // (L24) The detailing practice in force, below the preview (its
-                // settings above stay where they were).
-                ui.separator();
-                practice_asked = layout_practice_ui(ui, &mut w);
                 });
                 if let Some(running) = &w.running {
                     ui.separator();
@@ -1011,9 +1082,9 @@ impl StructureApp {
                         && w.preview.as_ref().is_some_and(|p| !p.run.earlier.is_empty());
                     buttons(
                         ui,
-                        &format!("Apply ({n} joints)"),
+                        &format!("Apply ({})", joints_words(n)),
                         n > 0 || out,
-                        Some("Nothing to write: the run laid out no joint"),
+                        Some("Nothing to write: the run laid out no joint (its result says why)"),
                         Keys::Escape,
                     )
                 } else {
@@ -1021,8 +1092,12 @@ impl StructureApp {
                     buttons(
                         ui,
                         if stale { "Run again" } else { "Run" },
-                        !w.ticked.is_empty(),
-                        Some("No joint is ticked: tick the joints to lay out above"),
+                        !w.ticked.is_empty() && !looking,
+                        Some(if looking {
+                            "Looking at how the legs stand (a moment)"
+                        } else {
+                            "No joint is ticked: tick the joints to lay out above"
+                        }),
                         Keys::Escape,
                     )
                 };
@@ -1047,7 +1122,10 @@ impl StructureApp {
                     .extend(more.into_iter().filter(|j| there.contains(j)));
             }
         }
-        // (L29) The practice's editor, from its section below the preview.
+        if orient_asked {
+            self.open_orient_window();
+        }
+        // (L29) The practice's editor, from its line.
         if practice_asked {
             self.open_practice_window();
         }
@@ -1162,7 +1240,6 @@ impl StructureApp {
                 }
             }
             let laid = p.run.laid_out().count();
-            let hand = p.run.for_hand().count();
             let plates: usize = p.run.laid_out().map(|o| o.plates.len()).sum();
             let text = p.run.text.clone();
             if let Some(f) = self.file.as_mut() {
@@ -1172,14 +1249,21 @@ impl StructureApp {
                     }
                 });
             }
+            let (whole, part, left, _) = joint_counts(&p.run);
+            let oriented = p.oriented.map_or(String::new(), |(a, b)| {
+                format!("{} members oriented first; ", a + b)
+            });
             self.message = Some((
                 format!(
-                    "{laid} joint(s) laid out ({plates} plate(s), one undo step){}{taken}; clashes \
-                     at them {} to {}",
-                    if hand > 0 {
+                    "{oriented}{} laid out, {whole} whole and {part} in part ({plates} plate(s), \
+                     one undo step){}{taken}; clashes at them {} to {}. The members' results \
+                     change with it: run them after",
+                    joints_words(laid),
+                    if part + left > 0 {
                         format!(
-                            ", {hand} need a hand detail (Design › Review the joints left… lists \
-                             them with why)"
+                            ", {} need a hand detail (Design › Review the joints left… lists them \
+                             with why)",
+                            part + left
                         )
                     } else {
                         String::new()
@@ -1345,43 +1429,39 @@ impl StructureApp {
     }
 }
 
-/// O44 L24: the detailing practice the run takes — where it comes from,
-/// why one given is not used, what is said with it, and its values
-/// (read-only, each with its effect on the results and its time); the
-/// practice's gap, pull-back and shift taken into the settings above on
-/// request. True: its editor asked for (O44 L29, *Edit…*).
-fn layout_practice_ui(ui: &mut egui::Ui, w: &mut LayoutWindow) -> bool {
-    let source = w
-        .practice
-        .as_ref()
-        .map_or_else(|| "the program's default".to_owned(), |p| p.source.label());
-    let practice = w
-        .practice
-        .as_ref()
-        .map(|p| p.practice.clone())
-        .unwrap_or_default();
-    ohl_ui::tool_window::heading(
-        ui,
-        "Detailing practice",
-        "The shop's preferences the layout follows (O44 L24): which kinds of parts it may make \
-         and in which order, the faces tried first, the limits, the flatness, the plates' shapes \
-         and bend, the picked bolt's pattern (per member class too). This structure file's own \
-         [layout_practice] over the code plugin of its member check, value by value, over the \
-         program's default (the layout as before L24); each value says where it comes from. \
-         OpenOHL checks every value and refuses a practice out of range (said here and in the \
-         run's notes); the clash checks, joint checks and the guard that no \
-         joint ends worse stay in force whatever it says.",
-    );
+/// The practice a run takes (O44 L24) and where it comes from, in words.
+fn practice_of(w: &LayoutWindow) -> (ohl_structure_link::practice::DetailingPractice, String) {
+    w.practice.as_ref().map_or_else(
+        || (Default::default(), "the program's default".to_owned()),
+        |p| (p.practice.clone(), p.source.label()),
+    )
+}
+
+/// The detailing practice the run takes: where it comes from, why one given
+/// is not used, what is said with it. True: its editor asked for (*Edit…*).
+fn practice_line(ui: &mut egui::Ui, w: &LayoutWindow) -> bool {
+    let (practice, source) = practice_of(w);
     let name = if practice.name.is_empty() {
         String::new()
     } else {
-        format!(" — \"{}\"", practice.name)
+        format!(" \"{}\"", practice.name)
     };
     let mut asked = false;
-    ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(format!("From {source}{name}")).small());
+    ui.horizontal_wrapped(|ui| {
+        ohl_ui::tool_window::label(
+            ui,
+            &format!("Detailing practice: {source}{name}"),
+            "The shop's preferences the layout follows (O44 L24): which kinds of parts it may \
+             make and in which order, the faces tried first, the limits, the flatness, the \
+             plates' shapes and bend, the picked bolt's pattern (per member class too). This \
+             structure file's own [layout_practice] over the code plugin of its member check, \
+             value by value, over the program's default (the layout as before L24). OpenOHL \
+             checks every value and refuses a practice out of range (said here and in the run's \
+             notes); the clash checks, joint checks and the guard that no joint ends worse stay \
+             in force whatever it says. Its values: under More settings.",
+        );
         asked = ui
-            .small_button("Edit…")
+            .button("Edit…")
             .on_hover_text(
                 "Opens Detailing practice: this structure file's own practice, edited over the \
                  code plugin's or the default (Design › Detailing practice…)",
@@ -1392,9 +1472,34 @@ fn layout_practice_ui(ui: &mut egui::Ui, w: &mut LayoutWindow) -> bool {
         crate::app::error_label(ui, egui::RichText::new(n.as_str()).small());
     }
     for n in practice.notes() {
-        ui.label(egui::RichText::new(n).small().weak());
+        // (What is not on the safe side: said here in a line, in full beside
+        // it and with each result it applies to.)
+        match n.split_once(": left out") {
+            Some((head, _)) if head.contains("NOT ON THE SAFE SIDE") => {
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    ui.label(
+                        egui::RichText::new(head)
+                            .small()
+                            .color(ui.visuals().warn_fg_color),
+                    );
+                    ohl_ui::tool_window::question(ui, &n);
+                });
+            }
+            _ => {
+                ui.label(egui::RichText::new(&n).small().weak());
+            }
+        }
     }
-    egui::CollapsingHeader::new("Its values")
+    asked
+}
+
+/// The practice's values (read-only, each with its effect on the results and
+/// its time); its gap, pull-back and shift taken into the settings on
+/// request.
+fn practice_values(ui: &mut egui::Ui, w: &mut LayoutWindow) {
+    let (practice, _) = practice_of(w);
+    egui::CollapsingHeader::new("The detailing practice's values")
         .id_salt("layout-practice")
         .default_open(false)
         .show(ui, |ui| {
@@ -1436,6 +1541,57 @@ fn layout_practice_ui(ui: &mut egui::Ui, w: &mut LayoutWindow) -> bool {
                 (w.gap_mm, w.pull_mm, w.shift_mm) = start;
             }
         });
+}
+
+/// The legs and chords standing turned off the tower's faces, said before a
+/// run, with the way out: oriented with the run, or (joints laid out that it
+/// does not lay out again) Orient angles. True: that window asked for.
+fn orient_ui(
+    ui: &mut egui::Ui,
+    w: &mut LayoutWindow,
+    off: Option<&crate::layout_ready::TurnedOff>,
+    elsewhere: bool,
+    orient: Option<bool>,
+) -> bool {
+    let Some(off) = off else { return false };
+    let mut asked = false;
+    ui.group(|ui| {
+        ui.set_min_width(ui.available_width());
+        ui.label(egui::RichText::new(off.words()).color(ui.visuals().warn_fg_color));
+        if elsewhere {
+            ui.label(
+                "Other joints are laid out already: turn the legs with Orient angles, which has \
+                 those joints follow, then run.",
+            );
+            asked = ui.button("Orient angles…").clicked();
+            return;
+        }
+        let mut on = orient.is_some();
+        if ui
+            .checkbox(
+                &mut on,
+                "Orient the whole tower's angles first (recommended)",
+            )
+            .on_hover_text(
+                "The run starts with Orient angles on the whole tower: legs and chords heel out \
+                 with their flanges in the tower's faces, the bracing lying in the faces, plan \
+                 members flat. Apply writes both in one undo step. How an angle stands also \
+                 changes the members' results: run them again after.",
+            )
+            .changed()
+        {
+            w.orient = Some(on);
+        }
+        if off.given > 0 {
+            ui.label(if on {
+                "The turns given in the file, by hand or by an import, are replaced on the \
+                 whole tower."
+            } else {
+                "Their turns are given in the file, by hand or by an import: ticking replaces \
+                 every turn given there."
+            });
+        }
+    });
     asked
 }
 
@@ -1444,7 +1600,7 @@ fn layout_practice_ui(ui: &mut egui::Ui, w: &mut LayoutWindow) -> bool {
 fn joints_ui(ui: &mut egui::Ui, w: &mut LayoutWindow, picked: &BTreeSet<String>) -> bool {
     ohl_ui::tool_window::heading(
         ui,
-        "Joints",
+        "1  Joints",
         "Those ticked are laid out. Opened with joints picked in the 3D view, those are ticked, \
          else every one. The list has the joints where two members or more meet. Joints alike are \
          planned once and the plan taken to the others, checked in each one's own place.",
@@ -1491,6 +1647,15 @@ fn joints_ui(ui: &mut egui::Ui, w: &mut LayoutWindow, picked: &BTreeSet<String>)
     like
 }
 
+/// "1 joint", "12 joints".
+pub(crate) fn joints_words(n: usize) -> String {
+    if n == 1 {
+        "1 joint".into()
+    } else {
+        format!("{n} joints")
+    }
+}
+
 /// The line above *Run*: how many joints, and how long it will take on this
 /// computer (from its own runs; none yet: said).
 fn run_line(ui: &mut egui::Ui, joints: usize, estimate: Option<crate::layout_estimate::Estimate>) {
@@ -1502,13 +1667,17 @@ fn run_line(ui: &mut egui::Ui, joints: usize, estimate: Option<crate::layout_est
         match estimate {
             Some(e) => {
                 let words = crate::layout_estimate::about(e.seconds);
-                ui.label(format!("{joints} joint(s): {words} on this computer."));
+                ui.label(format!(
+                    "{}: {words} on this computer.",
+                    joints_words(joints)
+                ));
                 ohl_ui::tool_window::question(ui, &e.words_of_source());
             }
             None => {
                 ui.label(format!(
-                    "{joints} joint(s). How long it takes is not known yet on this computer: the \
-                     first run measures it."
+                    "{}. How long it takes is not known yet on this computer: the first run \
+                     measures it.",
+                    joints_words(joints)
                 ));
                 ohl_ui::tool_window::question(
                     ui,
@@ -1520,59 +1689,108 @@ fn run_line(ui: &mut egui::Ui, joints: usize, estimate: Option<crate::layout_est
     });
 }
 
-/// The numbers of a preview.
-fn layout_summary(ui: &mut egui::Ui, p: &Preview) {
-    let laid = p.run.laid_out().count();
-    let hand = p.run.for_hand().count();
-    let plates: usize = p.run.laid_out().map(|o| o.plates.len()).sum();
-    let provisional: usize = p
-        .run
-        .laid_out()
-        .flat_map(|o| &o.plan.ends)
-        .filter(|e| e.bolts.is_some())
-        .count();
-    // Member ends laid out of those the layout places (J2: the ends that
-    // fit are kept in a joint that is not whole).
-    let ends: usize = p.run.laid_out().map(|o| o.plan.ends.len()).sum();
-    let all: usize = p
-        .run
-        .joints
-        .iter()
-        .map(|o| o.plan.ends.len() + o.plan.hand_members.len())
-        .sum();
-    // J4: the joints laid out as a joint like them (their plan mapped).
-    let like = p.run.laid_out().filter(|o| o.plan.like.is_some()).count();
-    ui.label(format!(
-        "{laid} joint(s) laid out, {plates} plate(s); {hand} need a hand detail; {ends} of {all} \
-         member end(s) laid out; clashes at these joints {} to {}; {provisional} end(s) with \
-         provisional bolts.",
-        p.run.clashes.0, p.run.clashes.1,
-    ))
-    .on_hover_text(format!(
-        "{like} of the joints laid out took the plan of a joint like them (the tower's symmetry, \
-         a repeated panel: planned once per kind, checked for clashes in their own place)"
-    ));
-    let mut parts = String::from("The whole run, from Run to its result:");
-    for (words, seconds) in &p.steps {
-        parts.push_str(&format!(
-            "\n{}: {words}",
-            crate::layout_estimate::clock(*seconds)
+/// The counts of a run's joints as the window says them everywhere: whole,
+/// in part, left as they are, with nothing to lay out.
+pub(crate) fn joint_counts(r: &LayoutRun) -> (usize, usize, usize, usize) {
+    let share = ohl_structure_link::left_reasons::WholeShare::of_run(r);
+    let part = r.laid_out().filter(|o| !o.whole()).count();
+    (
+        share.whole,
+        part,
+        share.left.saturating_sub(part),
+        share.nothing,
+    )
+}
+
+/// What a run found, first in one line, then why the joints not whole are
+/// not, then the numbers.
+fn layout_result(ui: &mut egui::Ui, p: &Preview) {
+    let (whole, part, left, nothing) = joint_counts(&p.run);
+    let all = whole + part + left;
+    let mut head = match all {
+        0 => "No joint here for the layout.".to_owned(),
+        1 if whole == 1 => "The joint is laid out whole.".to_owned(),
+        1 if part == 1 => "The joint is laid out in part.".to_owned(),
+        1 => "The joint is left as it is.".to_owned(),
+        _ if whole == all => format!("All {all} joints laid out whole."),
+        _ => format!(
+            "{whole} of {all} joints laid out whole, {part} in part, {left} left as they are."
+        ),
+    };
+    if nothing > 0 {
+        head.push_str(&format!(" {nothing} more have nothing to lay out."));
+    }
+    let share = ohl_structure_link::left_reasons::WholeShare::of_run(&p.run);
+    ui.label(egui::RichText::new(head).strong())
+        .on_hover_text(format!(
+            "Whole: every member end placed, every plate held by bolts, no clash. In part: the \
+             ends that fit are placed, the others are left for a person. Nothing to lay out: \
+             every member runs on, or none bolts there. In full: {}.",
+            share.words()
+        ));
+    if let Some((legs, others)) = p.oriented {
+        ui.label(format!(
+            "The angles were oriented first: {legs} legs and chords and {others} other members \
+             turned."
         ));
     }
-    ui.label(format!(
-        "The run took {}.",
-        crate::layout_estimate::clock(p.seconds)
-    ))
-    .on_hover_text(parts);
-    // (L34, decision 28) The share of the joints the layout can lay out;
-    // those with nothing to lay out counted apart.
-    let share = ohl_structure_link::left_reasons::WholeShare::of_run(&p.run);
-    ui.label(format!("{}.", share.words())).on_hover_text(
-        "Whole: written with no member end left for a hand detail, no plate that nothing holds \
-         and no clash left. The share is of the joints the layout can lay out; a joint with \
-         nothing to lay out (every member runs on, none bolts there, or only members the layout \
-         does not lay out) is counted apart, neither whole nor left.",
-    );
+    if whole + part > 0 {
+        ui.label(format!(
+            "Nothing is written yet: Apply writes {}{}.",
+            joints_words(whole + part),
+            if part > 0 { ", whole or in part" } else { "" }
+        ));
+    }
+    left_why(ui, p, all, whole + part > 0);
+    shifted_note(ui, p);
+    result_numbers(ui, p);
+}
+
+/// Why the joints not whole are not: the reasons most joints have, each with
+/// what a person looks at.
+fn left_why(ui: &mut egui::Ui, p: &Preview, all: usize, written: bool) {
+    use ohl_structure_link::left_reasons::{LeftReason, joints_left_of_run};
+    let mut joints: BTreeMap<LeftReason, usize> = BTreeMap::new();
+    for j in joints_left_of_run(&p.run) {
+        let here: BTreeSet<LeftReason> = j.ends.iter().map(|e| e.reason).collect();
+        for x in here {
+            *joints.entry(x).or_default() += 1;
+        }
+    }
+    let mut list: Vec<(LeftReason, usize)> = joints.into_iter().collect();
+    list.sort_by_key(|x| std::cmp::Reverse(x.1));
+    if list.is_empty() {
+        return;
+    }
+    ui.label(if all == 1 {
+        "Why it is not whole:"
+    } else {
+        "Why the others are not whole, the most frequent first:"
+    });
+    for (why, n) in list.iter().take(3) {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            ui.label(if all == 1 {
+                format!("   {}", why.as_str())
+            } else {
+                format!("   {}: {}", joints_words(*n), why.as_str())
+            });
+            ohl_ui::tool_window::question(ui, &format!("What to look at: {}", why.check()));
+        });
+    }
+    if written {
+        ui.label(
+            egui::RichText::new(
+                "After Apply, Design › Review the joints left… goes through them one by one.",
+            )
+            .small()
+            .weak(),
+        );
+    }
+}
+
+/// The ends moved sideways: what the analysis leaves out.
+fn shifted_note(ui: &mut egui::Ui, p: &Preview) {
     let shifted = p
         .run
         .laid_out()
@@ -1591,31 +1809,103 @@ fn layout_summary(ui: &mut egui::Ui, p: &Preview) {
             .color(ui.visuals().warn_fg_color),
         );
     }
-    // (The note of an earlier layout kept is the line below this, which
-    // also says when the tick takes it out.)
-    let notes: Vec<&String> = p
+}
+
+/// A run's other numbers: member ends, plates, clashes, bolts, its time.
+fn result_numbers(ui: &mut egui::Ui, p: &Preview) {
+    let plates: usize = p.run.laid_out().map(|o| o.plates.len()).sum();
+    let provisional: usize = p
+        .run
+        .laid_out()
+        .flat_map(|o| &o.plan.ends)
+        .filter(|e| e.bolts.is_some())
+        .count();
+    let ends: usize = p.run.laid_out().map(|o| o.plan.ends.len()).sum();
+    let all: usize = p
+        .run
+        .joints
+        .iter()
+        .map(|o| o.plan.ends.len() + o.plan.hand_members.len())
+        .sum();
+    // J4: the joints laid out as a joint like them (their plan mapped).
+    let like = p.run.laid_out().filter(|o| o.plan.like.is_some()).count();
+    let mut parts = format!(
+        "{like} of the joints took the plan of a joint like them (planned once per kind, checked \
+         for clashes in their own place).\n\nThe whole run, from Run to its result:"
+    );
+    for (words, seconds) in &p.steps {
+        parts.push_str(&format!(
+            "\n{}: {words}",
+            crate::layout_estimate::clock(*seconds)
+        ));
+    }
+    let bolts = if provisional > 0 {
+        format!(" Provisional bolts at {provisional} of the ends, to be chosen.")
+    } else {
+        String::new()
+    };
+    ui.label(
+        egui::RichText::new(format!(
+            "{ends} of {all} member ends placed, {plates} plate(s); clashes at these joints {} to \
+             {}.{bolts} The run took {}.",
+            p.run.clashes.0,
+            p.run.clashes.1,
+            crate::layout_estimate::clock(p.seconds)
+        ))
+        .weak(),
+    )
+    .on_hover_text(parts);
+}
+
+/// The run's notes: what is not on the safe side always visible, the others
+/// in a closed list. (The note of an earlier layout kept is
+/// [`layout_earlier`]'s.)
+fn layout_notes(ui: &mut egui::Ui, p: &Preview) {
+    let (unsafe_side, rest): (Vec<&String>, Vec<&String>) = p
         .run
         .notes
         .iter()
         .filter(|n| !n.starts_with(ohl_structure_link::earlier_layout::KEPT_NOTE))
-        .collect();
-    for n in notes.iter().take(3) {
-        ui.label(egui::RichText::new(n.as_str()).small().weak());
-    }
-    if notes.len() > 3 {
+        .partition(|n| n.contains("NOT ON THE SAFE SIDE"));
+    for n in unsafe_side {
         ui.label(
-            egui::RichText::new(format!("… {} more notes", notes.len() - 3))
+            egui::RichText::new(n.as_str())
                 .small()
-                .weak(),
+                .color(ui.visuals().warn_fg_color),
         );
     }
+    if rest.is_empty() {
+        return;
+    }
+    egui::CollapsingHeader::new(format!("Notes of the run ({})", rest.len()))
+        .id_salt("layout-notes")
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("layout-notes-list")
+                .max_height(160.0)
+                .show(ui, |ui| {
+                    for n in rest {
+                        ui.label(egui::RichText::new(n.as_str()).small());
+                    }
+                });
+        });
+}
+
+/// How many proposals of a run wait for the user: turns, pieces in line,
+/// leg splices.
+fn proposals(p: &Preview) -> usize {
+    p.turns.len()
+        + p.plane_turns.len()
+        + p.flange_offered.len()
+        + p.run.in_line.iter().filter(|x| x.proposed()).count()
+        + p.run.splices.iter().filter(|x| x.proposed()).count()
 }
 
 /// O44 L34 (decision 16): what an earlier layout left at the joints this
 /// run leaves — how many plates and member ends, and where (a list of a
 /// fixed height) —, kept or, with the tick, taken out with Apply. Always
 /// visible where there is any: what a deletion takes with it.
-fn layout_earlier(ui: &mut egui::Ui, p: &Preview, take_out: bool) {
+fn layout_earlier(ui: &mut egui::Ui, p: &Preview, take_out: &mut bool) {
     let list = &p.run.earlier;
     if list.is_empty() {
         return;
@@ -1625,18 +1915,29 @@ fn layout_earlier(ui: &mut egui::Ui, p: &Preview, take_out: bool) {
         "{} joint(s) this run leaves were laid out by an earlier run: {plates} plate(s) it made \
          and its values at {ends} member end(s) — {}",
         list.len(),
-        if take_out {
+        if *take_out {
             "taken out when you apply (values given by hand stay; the same undo step)."
         } else {
-            "kept (tick \"Take the earlier layout out…\" above to take them out with Apply)."
+            "kept (tick below to take them out with Apply)."
         }
     );
     let text = egui::RichText::new(head);
-    ui.label(if take_out {
+    ui.label(if *take_out {
         text.color(ui.visuals().warn_fg_color)
     } else {
         text
     });
+    ui.checkbox(
+        take_out,
+        "Take the earlier layout out at the joints this run leaves",
+    )
+    .on_hover_text(
+        "Off (the default): a joint this run does not lay out keeps what an earlier run made \
+         there — its plates and the values it set at the member ends —, listed as left with why. \
+         On: with Apply those plates and values are taken out (values given by hand stay), in \
+         the same undo step; the joint is then as never laid out and stays listed for a hand \
+         detail.",
+    );
     egui::ScrollArea::vertical()
         .id_salt("layout-earlier-list")
         .max_height(96.0)
@@ -2074,9 +2375,11 @@ fn layout_leg_splices(ui: &mut egui::Ui, p: &Preview) -> Option<LegPlaces> {
 /// What changes per joint, and the joints left for a hand detail.
 fn layout_changes(ui: &mut egui::Ui, p: &Preview) {
     let laid: Vec<&ohl_structure_link::JointOutcome> = p.run.laid_out().collect();
-    egui::CollapsingHeader::new(format!("What changes ({} joints)", laid.len()))
-        .id_salt("layout-changes")
-        .show(ui, |ui| {
+    let changes =
+        egui::CollapsingHeader::new(format!("What changes ({})", joints_words(laid.len())))
+            .id_salt("layout-changes");
+    if !laid.is_empty() {
+        changes.show(ui, |ui| {
             egui::ScrollArea::vertical()
                 .id_salt("layout-changes-list")
                 .max_height(160.0)
@@ -2086,33 +2389,38 @@ fn layout_changes(ui: &mut egui::Ui, p: &Preview) {
                     }
                 });
         });
+    }
     let hand: Vec<&ohl_structure_link::JointOutcome> = p.run.for_hand().collect();
-    egui::CollapsingHeader::new(format!("Needs a hand detail ({} joints)", hand.len()))
-        .id_salt("layout-hand")
-        .default_open(!hand.is_empty() && hand.len() <= 5)
-        .show(ui, |ui| {
-            egui::ScrollArea::vertical()
-                .id_salt("layout-hand-list")
-                .max_height(160.0)
-                .show(ui, |ui| {
-                    for o in &hand {
-                        ui.label(
-                            egui::RichText::new(hand_words(o)).color(ui.visuals().warn_fg_color),
-                        );
-                    }
-                });
-        });
+    if hand.is_empty() {
+        return;
+    }
+    egui::CollapsingHeader::new(format!(
+        "Needs a hand detail ({})",
+        joints_words(hand.len())
+    ))
+    .id_salt("layout-hand")
+    .default_open(hand.len() <= 5)
+    .show(ui, |ui| {
+        egui::ScrollArea::vertical()
+            .id_salt("layout-hand-list")
+            .max_height(160.0)
+            .show(ui, |ui| {
+                for o in &hand {
+                    ui.label(egui::RichText::new(hand_words(o)).color(ui.visuals().warn_fg_color));
+                }
+            });
+    });
 }
 
 /// A joint left for a hand detail in words (J2, 2026-11-19): which members
 /// are left — the rest of the joint laid out — and whose place is kept free
 /// (every end laid out keeps clear of it), then why: "N2: by hand R1 (its
 /// place kept free), the rest laid out — R1: too short …"; a joint left
-/// whole: "N3: left whole — …".
+/// as it is: "N3: left as it is — …".
 pub fn hand_words(o: &ohl_structure_link::JointOutcome) -> String {
     let why = o.hand.join("; ");
     if !o.written {
-        return format!("{}: left whole — {why}", o.joint);
+        return format!("{}: left as it is — {why}", o.joint);
     }
     let members: Vec<String> = o
         .plan
@@ -2361,26 +2669,15 @@ pub(crate) fn layout_usage(
 }
 
 impl StructureApp {
-    /// Joint details' layout box: **Lay out joint**, and what the
-    /// automatic layout set at joint `joint` (the values *automatic*, a run
-    /// again or a later edit may replace them), the bolts provisional, a
-    /// hand detail needed with why.
+    /// Joint details' line of the layout: what the automatic layout set at
+    /// joint `joint` (the values *automatic*, a run again or a later edit may
+    /// replace them), the bolts provisional, a hand detail needed with why.
+    /// (The layout itself has one entry: Design › Lay out joints…, decided
+    /// 2026-12-11.)
     pub(crate) fn layout_box(&mut self, ui: &mut egui::Ui, joint: &str) {
         let Some(f) = self.file.as_ref() else { return };
         let rec = LayoutRecord::of(f.structure());
-        let mut open = false;
         ui.horizontal_wrapped(|ui| {
-            if ui
-                .button("Lay out joint…")
-                .on_hover_text(
-                    "Places this joint's member ends so that they fit (pulled back, moved \
-                     sideways only where needed, onto the leg or onto plates), with its similar \
-                     and symmetric joints: a preview first, Apply one undo step",
-                )
-                .clicked()
-            {
-                open = true;
-            }
             if rec.joints.contains(joint) {
                 let auto: Vec<String> = rec
                     .ends
@@ -2436,9 +2733,6 @@ impl StructureApp {
                     .small()
                     .color(ui.visuals().warn_fg_color),
             );
-        }
-        if open {
-            self.open_layout_window(Some(BTreeSet::from([joint.to_owned()])));
         }
     }
 }

@@ -433,7 +433,7 @@ hand. **Not kept free** — said with what it runs into, as before:
 
 **An assumption of the tool**: the place kept is the member as it is in
 the file, not where its hand detail will put it; a hand detail that moves
-it elsewhere may need the ends round it laid out again (Lay out joint…
+it elsewhere may need the ends round it laid out again (Lay out joints
 after the hand detail). Measured on two private real towers, keeping the
 place free costs 0.2 and 1.7 % of the ends laid out (against the members
 left kept clear of in the plan only); keeping the place of every member

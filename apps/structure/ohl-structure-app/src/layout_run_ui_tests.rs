@@ -188,16 +188,16 @@ fn a_run_at_work_rendered_for_review() {
     if ohl_core::env::var_os("OHL_RENDER_PNG").is_none() {
         return;
     }
-    let (mut h, dir) = open_body("layout-running", 6, None);
+    let (mut h, dir) = open_body("layout-running", 12, None);
     // (As if a run of it had been made before: an estimate is there.)
     h.state_mut()
         .layout_times
         .add(crate::layout_estimate::TimedRun {
-            joints: 28,
-            nodes: 28,
+            joints: 52,
+            nodes: 52,
             solve_left: false,
             by_checks: false,
-            seconds: 25.0,
+            seconds: 9.0,
         });
     h.state_mut().open_layout_window(None);
     h.run_steps(3);
@@ -205,10 +205,15 @@ fn a_run_at_work_rendered_for_review() {
     for _ in 0..2000 {
         h.step();
         let w = h.state().layout_window.as_ref().unwrap();
-        let Some(r) = &w.running else { break };
-        let now = r.progress.now();
-        if now.seconds > 6.0 && now.planned > 0 {
+        if w.preview.is_some() {
             break;
+        }
+        // (None yet while the window looks at how the legs stand.)
+        if let Some(r) = &w.running {
+            let now = r.progress.now();
+            if now.seconds > 2.5 && now.planned > 0 {
+                break;
+            }
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
@@ -264,7 +269,7 @@ fn the_joints_are_ticked_in_a_list() {
         ohl_structure_edit::Handle::Joint("L2-4".into()),
     ];
     h.run_steps(1);
-    crate::tests::menu(&mut h, "Design", "Lay out joints…");
+    crate::layout_ui_tests::open_for_picked(&mut h);
     h.run_steps(2);
     assert_eq!(ticked(&h), ["L2-3", "L2-4"]);
     h.get_by_label("Only the 2 picked");
@@ -333,6 +338,157 @@ fn the_list_of_joints_rendered_for_review() {
     h.state_mut().open_layout_window(None);
     h.run_steps(4);
     crate::tool_window_tests::window_shot(&mut h, "Lay out joints", "lay-out-joints-list");
+    h.state_mut().layout_window = None;
+    std::fs::remove_dir_all(dir).ok();
+}
+
+/// 2026-12-21, "0 joints laid out": legs without a turn, or with turns an
+/// import gave, stand turned off the tower's faces. Seen before a run; gone
+/// once the angles are oriented.
+#[test]
+fn legs_turned_off_the_faces_are_seen_before_a_run() {
+    use crate::layout_ready::turned_off;
+    let (h, dir) = open_body("layout-ready", 2, None);
+    let lib = h.state().loads.sections.clone();
+    drop(h);
+    let off = turned_off(&body(2, None), &lib).unwrap();
+    assert_eq!((off.of, off.free, off.given), (8, 8, 0), "{off:?}");
+    // The same given by hand: counted as given.
+    let hand = body(2, Some("0 deg"));
+    let off = turned_off(&hand, &lib).unwrap();
+    assert_eq!((off.free, off.given), (0, 8), "{off:?}");
+    // Oriented (the given ones replaced): nothing to say.
+    let ask = ohl_structure_link::OrientAsk {
+        replace_hand: true,
+        ..Default::default()
+    };
+    let turned = ohl_structure_link::orient_angles(&hand, &lib, &ask).unwrap();
+    assert_eq!(turned_off(&turned.text, &lib), None);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+/// The way out in the same window: Orient the whole tower's angles first is ticked where
+/// no turn is given, and the run then lays out joints it left without it;
+/// Apply writes both in one undo step. Turns given in the file are kept
+/// until it is ticked.
+#[test]
+fn the_angles_are_oriented_with_the_run() {
+    const TICK: &str = "Orient the whole tower's angles first (recommended)";
+    let (mut h, dir) = open_body("layout-orient", 2, None);
+    let before = h.state().file.as_ref().unwrap().text();
+    h.state_mut().open_layout_window(None);
+    let seen = |h: &mut Harness<'static, StructureApp>| {
+        for _ in 0..400 {
+            h.step();
+            if h.query_all_by_label_contains("stand turned off the tower's faces")
+                .next()
+                .is_some()
+            {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        panic!("nothing said of the legs");
+    };
+    seen(&mut h);
+    // Without it: as the file is.
+    h.get_by_label(TICK).click();
+    h.run_steps(2);
+    assert_eq!(
+        h.state().layout_window.as_ref().unwrap().orient,
+        Some(false)
+    );
+    crate::layout_ui_tests::wait_preview(&mut h);
+    let counts = |h: &Harness<'static, StructureApp>| {
+        let w = h.state().layout_window.as_ref().unwrap();
+        let p = w.preview.as_ref().unwrap();
+        (
+            crate::layout_window::joint_counts(&p.run),
+            p.oriented.is_some(),
+        )
+    };
+    let ((plain, ..), oriented) = counts(&h);
+    assert!(!oriented);
+    // With it: more joints whole, said in the result.
+    h.get_by_label(TICK).scroll_to_me();
+    h.run_steps(8);
+    h.get_by_label(TICK).click();
+    h.run_steps(2);
+    h.get_by_label("Run again");
+    crate::layout_ui_tests::press_run(&mut h);
+    crate::layout_ui_tests::wait_run(&mut h);
+    let ((whole, ..), oriented) = counts(&h);
+    assert!(oriented);
+    println!("whole without {plain}, with {whole}");
+    assert!(whole > plain, "{whole} against {plain}");
+    assert_eq!(h.state().file.as_ref().unwrap().text(), before);
+    wait_apply(&mut h);
+    h.get_all_by_label_contains("Apply (")
+        .next()
+        .unwrap()
+        .click();
+    h.run_steps(2);
+    let f = h.state_mut().file.as_mut().unwrap();
+    assert!(f.text().contains("roll ="), "the turns are written");
+    f.undo();
+    assert_eq!(f.text(), before, "one undo step");
+    std::fs::remove_dir_all(dir).ok();
+
+    let (mut h, dir) = open_body("layout-orient-hand", 2, Some("0 deg"));
+    h.state_mut().open_layout_window(None);
+    seen(&mut h);
+    h.get_by_label_contains("by hand or by an import");
+    h.run_steps(1);
+    {
+        let w = h.state().layout_window.as_ref().unwrap();
+        assert_eq!(w.orient, None);
+    }
+    h.get_by_label(TICK).click();
+    h.run_steps(2);
+    assert_eq!(h.state().layout_window.as_ref().unwrap().orient, Some(true));
+    h.get_by_label_contains("are replaced on the whole tower");
+    h.state_mut().layout_window = None;
+    std::fs::remove_dir_all(dir).ok();
+}
+
+/// The window as it opens and after a run, for the user guide
+/// (`OHL_RENDER_PNG`).
+#[test]
+fn the_window_and_its_result_rendered_for_review() {
+    if ohl_core::env::var_os("OHL_RENDER_PNG").is_none() {
+        return;
+    }
+    let (mut h, dir) = open_body("layout-first", 4, None);
+    h.state_mut()
+        .layout_times
+        .add(crate::layout_estimate::TimedRun {
+            joints: 20,
+            nodes: 20,
+            solve_left: false,
+            by_checks: false,
+            seconds: 18.0,
+        });
+    h.state_mut().open_layout_window(None);
+    for _ in 0..50 {
+        h.step();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    crate::tool_window_tests::window_shot(&mut h, "Lay out joints", "lay-out-joints");
+    // (A short longest pull-back, so that some joints are left and why.)
+    for pull in (6..=14).rev() {
+        h.state_mut().layout_window.as_mut().unwrap().pull_mm = 20.0 * f64::from(pull);
+        crate::layout_ui_tests::press_run(&mut h);
+        crate::layout_ui_tests::wait_run(&mut h);
+        let w = h.state().layout_window.as_ref().unwrap();
+        let (whole, part, left, _) =
+            crate::layout_window::joint_counts(&w.preview.as_ref().unwrap().run);
+        println!("longest pull-back {} mm: {whole} {part} {left}", 20 * pull);
+        if part + left > 0 {
+            break;
+        }
+    }
+    h.run_steps(12);
+    crate::tool_window_tests::window_shot(&mut h, "Lay out joints", "lay-out-joints-result");
     h.state_mut().layout_window = None;
     std::fs::remove_dir_all(dir).ok();
 }

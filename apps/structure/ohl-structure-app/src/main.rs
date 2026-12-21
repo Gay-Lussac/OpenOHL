@@ -56,6 +56,7 @@ mod joint_tools;
 mod layout;
 mod layout_estimate;
 mod layout_joints;
+mod layout_ready;
 mod layout_window;
 mod layout_work;
 mod libraries;
