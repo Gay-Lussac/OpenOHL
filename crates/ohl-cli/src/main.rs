@@ -3635,9 +3635,29 @@ fn structure_usage_report(
             .iter()
             .filter(|(_, s)| s.governing().is_some_and(|g| g.usage > 1.0))
             .count();
+        // Within their capacity, but with something not checked in a case
+        // (2026-12-21: before, not said here).
+        let overall = ohl_loads::capacity::over_the_cases(&usage);
+        let not_safe = |id: &str| {
+            overall
+                .get(id)
+                .is_some_and(|o| o.status == ohl_loads::capacity::UsageStatus::NotSafe)
+        };
+        let marked = governing
+            .iter()
+            .filter(|(_, s)| not_safe(&s.structure))
+            .count();
         println!(
-            "structure usage: {} structures checked, {over} over 100 %",
-            governing.len()
+            "structure usage: {} structures checked, {over} over 100 %{}",
+            governing.len(),
+            if marked > 0 {
+                format!(
+                    ", {marked} not all checked (NOT ON THE SAFE SIDE: the usage table's last \
+                     column says why)"
+                )
+            } else {
+                String::new()
+            }
         );
         for (case, s) in governing.iter().take(10) {
             let g = s.governing().expect("checked");
@@ -3655,6 +3675,8 @@ fn structure_usage_report(
                     "  (incomplete)"
                 } else if s.is_approximate() {
                     "  (approximate)"
+                } else if not_safe(&s.structure) {
+                    "  (not all checked)"
                 } else {
                     ""
                 }

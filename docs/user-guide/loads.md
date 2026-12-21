@@ -441,15 +441,30 @@ A structure's usage is the largest of its checks. A structure without a type, or
 
 **Incomplete structures.** A structure whose loads in a load case lack a section or jumper that did not solve there is **incomplete** in that case: each of its checks (spans, loads, fe, pole) is computed from the loads there are and marked incomplete — the usage may be too low, so it is never shown as a pass, whatever its number. A structure every wire of which failed has no load at all and is listed all the same.
 
-**In the application:** on the Structure loads page, **Usage** shows every structure worst first — for the governing load case of each (or one load case): usage (red over 100 %, orange from 90 %), each method's usage (spans, loads, fe, pole), what governs (e.g. "weight span 640 m of 600 m", "1:2 transverse 31.2 kN of 30.0 kN × 0.9"), the load case, line angle, wind and weight spans — and **Export CSV…**. An incomplete structure's row is grey and italic: its usage reads **not checked** (the usage of the loads there are on hover) and "governs" names what is missing, e.g. "not checked: S12 not solved in ice". In the governing view a structure incomplete in any load case is shown so, with those cases. The summary counts the structures not checked because of a wire not solved.
+**Not all checked.** Within its capacity as far as it was checked, but with something left out that can make the usage too low — **NOT ON THE SAFE SIDE**, never shown as a pass (violet; a member's own mark since 2026-11-08, the rest since 2026-12-21). What it can be, each said in the notes with what makes it checked:
 
-**Colour structures by usage** (a tick on the Usage view) colours the structures in the plan and 3D views by their usage in the load case chosen there (the governing one: their worst; incomplete in any case is incomplete): green below 90 %, orange from 90 % to 100 %, red over 100 %, a neutral grey-blue for **not checked: a wire not solved**, dark grey for **not checked (no capacity, a case)** — no capacity to check, or (2026-11-14) a load case of its groups not in the library. A legend sits at the bottom right of both views.
+| what was left out | what makes it checked |
+|---|---|
+| a part of a member's own check (bolts, bending, a clause not covered; a limit of the code exceeded) | what governs the member says which |
+| members no capacity is known for | their material's yield strength, or their allowable forces |
+| the model or the pole's file does not read | mending it, as the message says |
+| a load at a point with no node in the model, or not in the pole's type | linking the point to a joint; giving the type the point |
+| allowable loads: a direction without a value, or a point not in the load tree, with a load there (its largest is named) | the type's allowable value |
+| no wind or ice on members without a profile of the cross-section library | their sections from the library |
+| a pole on a height extension | a type with the pole's whole height |
+| the notes of the check itself: the feet's movements, the legs, the snow, no dead-load factor | see [Structure analysis](structure-analysis.md) |
 
-**From the command line:** the loads run prints the ten structures using most of their capacity (an incomplete one marked "(incomplete)") and lists the incomplete structures per case; `--usage-csv usage.csv` writes every load case and structure:
+The usage shown stays the most used part's; whether it is a pass counts every part, and in the governing view every load case: a structure at 80 % in the wind case, whole, and at 60 % in the ice case with a member not all checked is violet, not green.
+
+**In the application:** on the Structure loads page, **Usage** shows every structure worst first — for the governing load case of each (or one load case): usage (red over 100 %, orange from 90 %), each method's usage (spans, loads, fe, pole), what governs (e.g. "weight span 640 m of 600 m", "1:2 transverse 31.2 kN of 30.0 kN × 0.9"), the load case, line angle, wind and weight spans — and **Export CSV…**. An incomplete structure's row is grey and italic: its usage reads **not checked** (the usage of the loads there are on hover) and "governs" names what is missing, e.g. "not checked: S12 not solved in ice". In the governing view a structure incomplete in any load case is shown so, with those cases. The summary counts the structures over, those **not all checked** (their usage in violet; hover: in which cases and why, one line each) and those not checked because of a wire not solved.
+
+**Colour structures by usage** (a tick on the Usage view) colours the structures in the plan and 3D views by their usage in the load case chosen there (the governing one: their worst; incomplete in any case is incomplete): green below 90 %, orange from 90 % to 100 %, red over 100 %, violet for **not all checked** (in any case, 2026-12-21), a neutral grey-blue for **not checked: a wire not solved**, dark grey for **not checked (no capacity, a case)** — no capacity to check, or (2026-11-14) a load case of its groups not in the library. A legend sits at the bottom right of both views.
+
+**From the command line:** the loads run prints the ten structures using most of their capacity (an incomplete one marked "(incomplete)", one with something not checked "(not all checked)", 2026-12-21, and how many there are) and lists the incomplete structures per case; `--usage-csv usage.csv` writes every load case and structure:
 
 ```bash
 ohl line line.ohl.json --weather cases.ohlwc --load-cases loads.ohllc --usage-csv usage.csv
 ```
 
-The CSV columns: `case,structure,type,line_angle_deg,wind_span,weight_span_min,weight_span_max,spans_usage,loads_usage,fe_usage,pole_usage,usage,governs,notes,incomplete` (usages in %). `incomplete` is empty when the structure's loads in that case are complete, else it names what is missing: `incomplete: section S12 not solved (why); jumper J3 not solved (why)` — the usages of that row are then those of the loads there are.
+The CSV columns: `case,structure,type,line_angle_deg,wind_span,weight_span_min,weight_span_max,spans_usage,loads_usage,fe_usage,pole_usage,usage,governs,notes,incomplete` (usages in %). `incomplete` is empty when the structure's loads in that case are complete, else it names what is missing: `incomplete: section S12 not solved (why); jumper J3 not solved (why)` — the usages of that row are then those of the loads there are. A row within its capacity with something not checked says `not all checked: …` there, with why (2026-12-21).
 

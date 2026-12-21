@@ -1192,7 +1192,19 @@ fn a_section_not_solved_makes_its_structures_incomplete() {
                 assert!(g.incomplete && g.usage.is_finite());
                 assert!(s.not_checked_text().contains("S3 not solved"));
             } else {
-                assert_eq!(s.status(), capacity::UsageStatus::Pass, "{s:?}");
+                // A type whose model is not read (these types are given at
+                // no folder) is no pass by its spans alone (2026-12-21).
+                let read = s.left_out().next().is_none();
+                assert_eq!(read, !["T2", "T4"].contains(&s.structure.as_str()), "{s:?}");
+                assert_eq!(
+                    s.status(),
+                    if read {
+                        capacity::UsageStatus::Pass
+                    } else {
+                        capacity::UsageStatus::NotSafe
+                    },
+                    "{s:?}"
+                );
                 assert!(!s.spans.as_ref().unwrap().incomplete);
             }
         }
@@ -1255,6 +1267,7 @@ fn an_approximate_fe_check_is_never_a_plain_pass() {
         fe: Some(check(capacity::Method::Fe, false)),
         pole: None,
         notes: Vec::new(),
+        noted: 0,
         unknown_cases: Vec::new(),
         missing: Vec::new(),
     };

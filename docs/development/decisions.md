@@ -8,6 +8,33 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: OHL-Design's structure check never passes what it left out)
+
+A structure within its capacity read as a pass, in green, although a load
+of it had reached nothing, its model had not been read, a direction had no
+allowable value or no wind blew on its body: only a mark on a member kept
+it from passing, the rest stood in a note. And the governing view took the
+state of the most used case, so a mark in a case using less was lost.
+Built, in active development (not approved yet); no usage changes.
+
+- **One rule**: a note NOT ON THE SAFE SIDE (or NOT CHECKED, of a design
+  code's plugin without a result) counts as a mark on a member does
+  (`StructureUsage::noted`); the state over the cases is the worst case's
+  (`capacity::over_the_cases`). The usage stays the most used part's.
+- **Newly marked**: the model or the pole's file not read; a load at a
+  point the model or the pole's type does not have; no ice, no wind on
+  members without a profile; members without a known capacity; allowable
+  loads without a value for a direction or a point with a load there of 1 N
+  or more (the largest named).
+- **Shown** where the usage is: the count and the violet usage of the Usage
+  table with why on hover, the colours in the plan and in 3D, the CSV's last
+  column, the server's report, the command line's list.
+- **Said, not marked**: with joint details in the type, that the bolts,
+  plates and welds are checked in OHL-Structure.
+- Of the example line, T2 and T4 (invented tower, sections without a
+  profile, no bolts given) and T6 read as before; the types with a model or
+  a pole and allowable values can no longer pass by those alone.
+
 ## 2026-12-21 (built: a pole on an extension is never a pass)
 
 A pole on a height extension was checked at its own ground line as if it

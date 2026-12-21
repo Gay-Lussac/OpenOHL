@@ -473,10 +473,7 @@ fn usage_finding(
             )),
             UsageStatus::Incomplete => Some(s.incomplete_text()),
             UsageStatus::Approximate => Some(s.approximate_text()),
-            UsageStatus::NotSafe => Some(format!(
-                "{} member check(s) not on the safe side (part of them not done)",
-                s.not_safe()
-            )),
+            UsageStatus::NotSafe => Some(s.not_safe_text()),
             UsageStatus::Pass | UsageStatus::Over => None,
         };
         if let Some(why) = why {

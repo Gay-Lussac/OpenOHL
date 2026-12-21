@@ -121,7 +121,9 @@ pub enum UsageStatus {
     /// pass (whatever its usage).
     Approximate,
     /// Within its capacity, but part of a member's check not done
-    /// ([`Check::not_safe`]): not a pass (2026-11-08).
+    /// ([`Check::not_safe`]) or something left out, as a note says
+    /// ([`StructureUsage::noted`]): not a pass (2026-11-08, notes since
+    /// 2026-12-21).
     NotSafe,
     /// Every check within its capacity (100 % or less).
     Pass,
@@ -130,6 +132,18 @@ pub enum UsageStatus {
 }
 
 impl UsageStatus {
+    /// How bad it is, for the worst of several cases: a pass 0, over 5.
+    fn rank(self) -> u8 {
+        match self {
+            Self::Pass => 0,
+            Self::NotChecked => 1,
+            Self::Approximate => 2,
+            Self::NotSafe => 3,
+            Self::Incomplete => 4,
+            Self::Over => 5,
+        }
+    }
+
     /// In words.
     pub fn as_str(self) -> &'static str {
         match self {
@@ -167,6 +181,11 @@ pub struct StructureUsage {
     pub pole: Option<Check>,
     /// Why something is not checked.
     pub notes: Vec<String>,
+    /// How many of the notes say something was left out that can make a
+    /// usage too low ([`marks`]: NOT ON THE SAFE SIDE, NOT CHECKED): with
+    /// any, the structure never passes plainly (2026-12-21; before, only a
+    /// mark on a member did).
+    pub noted: usize,
     /// The sections and jumpers at the structure that did not solve in
     /// this case: their forces are missing from its loads, and its checks
     /// are incomplete.
@@ -235,10 +254,32 @@ impl StructureUsage {
             // A usage that is not a number never passes.
             Some(g) => match ohl_structures_fe::check::classify_usage(g.usage) {
                 ohl_structures_fe::check::UsageClass::Over => UsageStatus::Over,
-                _ if self.not_safe() > 0 => UsageStatus::NotSafe,
+                _ if self.not_safe() > 0 || self.noted > 0 => UsageStatus::NotSafe,
                 _ => UsageStatus::Pass,
             },
         }
+    }
+
+    /// The notes saying what was left out ([`marks`]).
+    pub fn left_out(&self) -> impl Iterator<Item = &str> {
+        self.notes.iter().map(String::as_str).filter(|n| marks(n))
+    }
+
+    /// Why it is no plain pass though within its capacity
+    /// ([`UsageStatus::NotSafe`]), in words (empty when nothing is marked).
+    pub fn not_safe_text(&self) -> String {
+        let mut why = Vec::new();
+        if self.not_safe() > 0 {
+            why.push(format!(
+                "{} check(s) not on the safe side (part of them not done)",
+                self.not_safe()
+            ));
+        }
+        why.extend(self.left_out().map(str::to_owned));
+        if why.is_empty() {
+            return String::new();
+        }
+        format!("not all checked: {}", why.join("; "))
     }
 
     /// The missing wires in words: `incomplete: section S12 not solved
@@ -290,6 +331,55 @@ impl StructureUsage {
 /// check.
 pub const APPROXIMATE_FE: &str =
     "approximate: fe (tension-only members kept active, set did not settle)";
+
+/// Whether a note says something was left out that can make a usage too
+/// low: `NOT ON THE SAFE SIDE`, or `NOT CHECKED` (a plugin without a
+/// result).
+pub fn marks(note: &str) -> bool {
+    note.contains("NOT ON THE SAFE SIDE") || note.contains(ohl_member_check::NOT_CHECKED)
+}
+
+/// What a structure comes to over every load case: the governing case
+/// alone (the most used) hides what another case marks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Overall<'a> {
+    /// The worst status of its cases.
+    pub status: UsageStatus,
+    /// The cases having it.
+    pub cases: Vec<&'a str>,
+}
+
+/// Every structure's [`Overall`] over `cases` (2026-12-21: before, the
+/// governing view took the governing case's own status, so a mark in a
+/// case using less was lost).
+pub fn over_the_cases(cases: &[CaseUsage]) -> BTreeMap<&str, Overall<'_>> {
+    let mut out: BTreeMap<&str, Overall> = BTreeMap::new();
+    for c in cases {
+        for s in &c.structures {
+            let status = s.status();
+            match out.entry(s.structure.as_str()) {
+                std::collections::btree_map::Entry::Vacant(e) => {
+                    e.insert(Overall {
+                        status,
+                        cases: vec![c.case.as_str()],
+                    });
+                }
+                std::collections::btree_map::Entry::Occupied(mut e) => {
+                    let e = e.get_mut();
+                    match status.rank().cmp(&e.status.rank()) {
+                        std::cmp::Ordering::Greater => {
+                            e.status = status;
+                            e.cases = vec![c.case.as_str()];
+                        }
+                        std::cmp::Ordering::Equal => e.cases.push(c.case.as_str()),
+                        std::cmp::Ordering::Less => {}
+                    }
+                }
+            }
+        }
+    }
+    out
+}
 
 /// The structures in one load case.
 #[derive(Debug, Clone, PartialEq)]
@@ -818,9 +908,25 @@ fn usage_pass(
         let loads_check = capacity.filter(|c| !c.attachments.is_empty()).map(|_| {
             let phi = r.case.strength;
             let mut worst = (0.0, String::new());
+            // Loads the type gives no allowable value for (2026-12-21:
+            // before, passed over): per direction the points and the
+            // largest load.
+            let mut open: BTreeMap<&str, (Vec<String>, f64)> = BTreeMap::new();
+            let mut left = |what: &'static str, label: &String, f: f64| {
+                if f.abs() >= 1.0 {
+                    let e = open.entry(what).or_default();
+                    e.0.push(String::clone(label));
+                    e.1 = e.1.max(f.abs());
+                }
+            };
             for (label, p) in points {
                 let Some(cap) = type_def.and_then(|t| t.capacity_at(label)) else {
-                    notes.push(format!("point {label} not in the type's load tree"));
+                    let [t, l, v] = p.factored;
+                    left(
+                        "any direction (not in its load tree)",
+                        label,
+                        t.hypot(l).hypot(v),
+                    );
                     continue;
                 };
                 let [t, l, v] = p.factored;
@@ -828,18 +934,26 @@ fn usage_pass(
                 let mut ratios: Vec<(f64, &str, f64, f64)> = Vec::new();
                 if let Some(ct) = cap.transverse {
                     ratios.push((t.abs() / (phi * ct.si()), "transverse", t, ct.si()));
+                } else {
+                    left("transverse", label, t);
                 }
                 if let Some(cl) = cap.longitudinal {
                     ratios.push((l.abs() / (phi * cl.si()), "longitudinal", l, cl.si()));
+                } else {
+                    left("longitudinal", label, l);
                 }
                 if v >= 0.0 {
                     if let Some(cv) = cap.vertical {
                         ratios.push((v / (phi * cv.si()), "vertical", v, cv.si()));
+                    } else {
+                        left("vertical", label, v);
                     }
                 } else if let Some(cu) = cap.uplift {
                     ratios.push((-v / (phi * cu.si()), "uplift", v, cu.si()));
                 } else if cap.vertical.is_some() {
                     ratios.push((f64::INFINITY, "uplift (none allowed)", v, 0.0));
+                } else {
+                    left("uplift", label, v);
                 }
                 let (usage, why) = match cap.interaction {
                     Interaction::Linear => (
@@ -885,13 +999,22 @@ fn usage_pass(
                     ohl_structures_fe::check::NOT_SAFE
                 ));
             }
+            for (what, (at, most)) in &open {
+                notes.push(format!(
+                    "NOT ON THE SAFE SIDE: allowable loads: no value for {what} at {}: a load of \
+                     up to {:.1} kN there is not checked and could be too much; give the \
+                     structure type its allowable value",
+                    at.join(", "),
+                    most / 1000.0
+                ));
+            }
             Check {
                 method: Method::Loads,
                 usage: worst.0,
                 governs,
                 incomplete: false,
                 approximate: false,
-                not_safe: usize::from(own),
+                not_safe: usize::from(own) + open.len(),
             }
         });
         let factored: Vec<crate::analysis::Factored> = points
@@ -988,6 +1111,10 @@ fn usage_pass(
         };
         let (spans_check, loads_check, fe, pole) =
             (mark(spans_check), mark(loads_check), mark(fe), mark(pole));
+        let notes: Vec<String> = notes
+            .into_iter()
+            .chain(unknown.map(crate::UnknownCases::describe))
+            .collect();
         StructureUsage {
             structure: id.to_owned(),
             structure_type: type_id,
@@ -998,10 +1125,8 @@ fn usage_pass(
             loads: loads_check,
             fe,
             pole,
-            notes: notes
-                .into_iter()
-                .chain(unknown.map(crate::UnknownCases::describe))
-                .collect(),
+            noted: notes.iter().filter(|n| marks(n)).count(),
+            notes,
             missing,
             unknown_cases: unknown.map_or_else(Vec::new, |u| u.names.clone()),
         }
@@ -1097,6 +1222,7 @@ fn without_load_case(id: &str, structure_type: Option<String>, angle: f64) -> St
             "{}: not checked (no loads computed for it)",
             crate::TAKES_NO_LOAD_CASE
         )],
+        noted: 0,
         missing: Vec::new(),
         unknown_cases: Vec::new(),
     }
@@ -1126,7 +1252,7 @@ pub fn governing(cases: &[CaseUsage]) -> Vec<(&str, &StructureUsage)> {
             let e = best
                 .entry(s.structure.as_str())
                 .or_insert((c.case.as_str(), s, g.usage));
-            if g.usage > e.2 {
+            if ohl_structures_fe::check::usage_order(g.usage, e.2).is_gt() {
                 *e = (c.case.as_str(), s, g.usage);
             }
         }
@@ -1161,7 +1287,8 @@ pub fn incomplete_cases<'a>(
 /// from the structure's loads in that case, `incomplete: section S12 not
 /// solved (reason); …`, empty when its loads are complete — the usages
 /// are then those of the loads there are; an approximate check adds
-/// [`APPROXIMATE_FE`]).
+/// [`APPROXIMATE_FE`], a structure within its capacity with something not
+/// checked its [`StructureUsage::not_safe_text`]).
 pub fn usage_csv(cases: &[CaseUsage]) -> String {
     use ohl_core::text::csv_field;
     let mut out = String::from(
@@ -1196,11 +1323,16 @@ pub fn usage_csv(cases: &[CaseUsage]) -> String {
                 csv_field(g.map_or("", |g| g.governs.as_str())),
                 csv_field(&s.notes.join("; ")),
                 csv_field(
-                    &[s.incomplete_text(), s.approximate_text(), unknown_text(s)]
-                        .into_iter()
-                        .filter(|t| !t.is_empty())
-                        .collect::<Vec<_>>()
-                        .join("; ")
+                    &[
+                        s.incomplete_text(),
+                        s.approximate_text(),
+                        unknown_text(s),
+                        s.not_safe_text(),
+                    ]
+                    .into_iter()
+                    .filter(|t| !t.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("; ")
                 ),
             );
         }

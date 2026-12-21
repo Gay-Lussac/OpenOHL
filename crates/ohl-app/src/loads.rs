@@ -702,6 +702,21 @@ impl UsageMark {
         }
     }
 
+    /// The mark of a structure over every case (2026-12-21): the worst
+    /// status of its cases, its usage that of its governing case `s`
+    /// (before, that case's own status: a mark in a case using less was
+    /// lost).
+    pub fn overall(s: &StructureUsage, over: Option<&ohl_loads::capacity::Overall>) -> Self {
+        let own = Self::of(s);
+        match over.map(|o| o.status) {
+            None | Some(UsageStatus::Pass | UsageStatus::Over) => own,
+            Some(UsageStatus::Incomplete) => Self::Incomplete,
+            Some(UsageStatus::NotSafe) => Self::NotSafe,
+            Some(UsageStatus::Approximate) => Self::Approximate,
+            Some(UsageStatus::NotChecked) => Self::Unchecked,
+        }
+    }
+
     /// Its colour.
     pub fn color(self) -> [u8; 3] {
         match self {
@@ -1191,8 +1206,12 @@ impl LoadsPage {
                             .or_insert(UsageMark::Unchecked);
                     }
                 }
+                let overall = ohl_loads::capacity::over_the_cases(&self.usage);
                 for (_, s) in ohl_loads::capacity::governing(&self.usage) {
-                    out.insert(s.structure.clone(), UsageMark::of(s));
+                    out.insert(
+                        s.structure.clone(),
+                        UsageMark::overall(s, overall.get(s.structure.as_str())),
+                    );
                 }
                 for f in &self.failed {
                     for s in &f.structures {
@@ -2653,6 +2672,20 @@ impl LoadsPage {
             .iter()
             .filter(|r| r.1.governing().is_some() && not_checked(r.1).is_none())
             .count();
+        // What each comes to over every case (the governing view), and how
+        // many are no plain pass for something not checked (2026-12-21).
+        let overall = match self.usage_case {
+            0 => ohl_loads::capacity::over_the_cases(&self.usage),
+            _ => Default::default(),
+        };
+        let mark_of = |s: &StructureUsage| match self.usage_case {
+            0 => UsageMark::overall(s, overall.get(s.structure.as_str())),
+            _ => UsageMark::of(s),
+        };
+        let not_safe = rows
+            .iter()
+            .filter(|r| mark_of(r.1) == UsageMark::NotSafe)
+            .count();
         let over = rows
             .iter()
             .filter(|r| {
@@ -2675,8 +2708,13 @@ impl LoadsPage {
         };
         ui.label(
             egui::RichText::new(format!(
-                "{checked} structures checked, {over} over 100 %, {} not checked (a wire not \
+                "{checked} structures checked, {over} over 100 %, {}{} not checked (a wire not \
                  solved){}{}",
+                if not_safe > 0 {
+                    format!("{not_safe} not all checked (NOT ON THE SAFE SIDE: hover why), ")
+                } else {
+                    String::new()
+                },
                 incomplete.len(),
                 {
                     // A case of its set not in the library (2026-11-14).
@@ -2837,7 +2875,28 @@ impl LoadsPage {
                                     );
                                 }
                             } else {
-                                ui.label(pct(g));
+                                // Violet with anything not checked in any
+                                // of the cases shown, with why.
+                                let r = ui.label(match (g, mark_of(s)) {
+                                    (Some(g), UsageMark::NotSafe) => {
+                                        let [r, gr, b] = UsageMark::NotSafe.color();
+                                        egui::RichText::new(format!("{:.0} %", g.usage * 100.0))
+                                            .monospace()
+                                            .color(egui::Color32::from_rgb(r, gr, b))
+                                    }
+                                    _ => pct(g),
+                                });
+                                if mark_of(s) == UsageMark::NotSafe {
+                                    r.on_hover_ui(|ui| {
+                                        for line in not_safe_lines(
+                                            s,
+                                            overall.get(s.structure.as_str()),
+                                            &self.usage,
+                                        ) {
+                                            ui.label(line);
+                                        }
+                                    });
+                                }
                                 ui.label(pct(s.spans.as_ref()));
                                 ui.label(pct(s.loads.as_ref()));
                                 ui.label(pct(s.fe.as_ref()));
@@ -2866,6 +2925,34 @@ impl LoadsPage {
             });
         go
     }
+}
+
+/// Why structure `s` is no plain pass, one line a reason (hover text): of
+/// the case shown, or over every case the first of those marked.
+fn not_safe_lines(
+    s: &StructureUsage,
+    over: Option<&ohl_loads::capacity::Overall>,
+    usage: &[ohl_loads::capacity::CaseUsage],
+) -> Vec<String> {
+    let mut lines = vec![
+        "Not all checked, NOT ON THE SAFE SIDE: its usage can be higher than shown.".to_owned(),
+    ];
+    let marked = over.and_then(|o| {
+        let case = o.cases.first()?;
+        let u = usage.iter().find(|c| c.case == *case)?;
+        let u = u.structures.iter().find(|x| x.structure == s.structure)?;
+        lines.push(format!("In {}:", o.cases.join(", ")));
+        Some(u)
+    });
+    let u = marked.unwrap_or(s);
+    if u.not_safe() > 0 {
+        lines.push(format!(
+            "{} check(s) with a part not done (what governs says which)",
+            u.not_safe()
+        ));
+    }
+    lines.extend(u.left_out().map(str::to_owned));
+    lines
 }
 
 /// The structures of a tick list and its rows.

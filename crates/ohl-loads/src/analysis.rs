@@ -540,7 +540,10 @@ impl Analyses {
         let model = match self.models.get(&key)? {
             Ok(m) => m,
             Err(e) => {
-                notes.push(format!("model not read: {e}"));
+                notes.push(format!(
+                    "model: NOT ON THE SAFE SIDE: not read, so its members are not checked and an \
+                     overload there would not be found; mend it: {e}"
+                ));
                 return None;
             }
         };
@@ -643,7 +646,8 @@ impl Analyses {
                     ));
                 }
                 None => notes.push(format!(
-                    "model: no node for point {label} (its load left out)"
+                    "model: NOT ON THE SAFE SIDE: no node for point {label}: its load is left \
+                     out, so the members can carry more than computed; link the point to a joint"
                 )),
             }
         }
@@ -865,6 +869,38 @@ impl Analyses {
                         }
                     ));
                 }
+                // The joints are OHL-Structure's to check (2026-12-21: said;
+                // before, no word that a usage here is the members' alone).
+                if !t.plates.is_empty() || !t.connections.is_empty() {
+                    notes.push(
+                        "model: the members alone: the bolts, plates and welds of its joints are \
+                         checked in OHL-Structure (Results), not here"
+                            .to_owned(),
+                    );
+                }
+                // Members without any usage: no capacity known (2026-12-21:
+                // before, passed over). Not the modelling members, which the
+                // file says are not to be checked.
+                let bare: Vec<String> = usage
+                    .iter()
+                    .filter(|u| {
+                        u.usage.is_none()
+                            && u.governs != ohl_structures_fe::check::NOT_CHECKED
+                            && !u.governs.starts_with(ohl_member_check::NOT_CHECKED)
+                    })
+                    .map(|u| model.members[u.member].id.clone())
+                    .collect();
+                if !bare.is_empty() {
+                    const NAMED: usize = 10;
+                    notes.push(format!(
+                        "model: NOT ON THE SAFE SIDE: {} member(s) not checked, no capacity known \
+                         for them, so an overload there would not be found; give their material's \
+                         yield strength or their allowable forces: {}{}",
+                        bare.len(),
+                        bare[..bare.len().min(NAMED)].join(", "),
+                        if bare.len() > NAMED { ", …" } else { "" }
+                    ));
+                }
                 // Members a plugin was to check and gave no result for
                 // (or no plugin ran): never passing, said with which.
                 let unchecked: Vec<String> = usage
@@ -900,7 +936,8 @@ impl Analyses {
                             .iter()
                             .filter(|u| ohl_structures_fe::check::not_safe(&u.governs))
                             .count()
-                            + unchecked.len(),
+                            + unchecked.len()
+                            + bare.len(),
                     }),
                     // No member checked at all: not a pass.
                     None if !unchecked.is_empty() => Some(Check {
@@ -964,7 +1001,10 @@ impl Analyses {
             let ice = match case.structure_ice_at(w, placed) {
                 Ok(i) => i,
                 Err(e) => {
-                    notes.push(format!("model: {e}: no ice"));
+                    notes.push(format!(
+                        "model: NOT ON THE SAFE SIDE: no ice on its members, so they can carry \
+                         more than computed: {e}"
+                    ));
                     None
                 }
             };
@@ -991,7 +1031,7 @@ impl Analyses {
                     weights.ice / 1000.0,
                     if weights.bare > 0 {
                         format!(
-                            " ({} member(s) without a profile from the cross-section library: no ice on them, not on the safe side — the ice load is too low there; give them a profile)",
+                            " ({} member(s) without a profile from the cross-section library: no ice on them, NOT ON THE SAFE SIDE — the ice load is too low there; give them a profile)",
                             weights.bare
                         )
                     } else {
@@ -1026,6 +1066,35 @@ impl Analyses {
             );
             if ice.is_some() {
                 widening = weights.widening;
+            }
+        }
+        // Members without a profile take no wind (2026-12-21: before, not
+        // said, and nothing at all where none has one).
+        if let Some(w) = weather
+            && case.structure_wind_at(w, placed).factored() > 0.0
+        {
+            let bare = model
+                .members
+                .iter()
+                .filter(|m| model.sections[m.section].profile.is_none())
+                .count();
+            if bare > 0 {
+                notes.push(format!(
+                    "model: NOT ON THE SAFE SIDE: no wind on {} without a profile of the \
+                     cross-section library: the wind load on the body is too low, so the \
+                     members can carry more than computed{}; give their sections from the \
+                     library",
+                    if bare == model.members.len() {
+                        "its body, every member being".to_owned()
+                    } else {
+                        format!("{bare} member(s)")
+                    },
+                    if t.wind.is_some() {
+                        " (the type's wind bands are not in the model)"
+                    } else {
+                        ""
+                    }
+                ));
             }
         }
         if let Some(w) = weather
@@ -1103,7 +1172,10 @@ impl Analyses {
         let pole = match self.poles.get(&t.id)? {
             Ok(p) => p,
             Err(e) => {
-                notes.push(e.clone());
+                notes.push(format!(
+                    "pole: NOT ON THE SAFE SIDE: not read, so it is not checked and an overload \
+                     would not be found; mend it: {e}"
+                ));
                 return None;
             }
         };
@@ -1134,7 +1206,8 @@ impl Analyses {
                     moment: *extra,
                 }),
                 None => notes.push(format!(
-                    "pole: point {label} not in the type (its load left out)"
+                    "pole: NOT ON THE SAFE SIDE: point {label} is not in the type: its load is \
+                     left out, so the pole can carry more than computed; give the type the point"
                 )),
             }
         }
@@ -1160,7 +1233,10 @@ impl Analyses {
                     ));
                 }
                 Ok(None) => {}
-                Err(e) => notes.push(format!("pole: {e}: no ice")),
+                Err(e) => notes.push(format!(
+                    "pole: NOT ON THE SAFE SIDE: no ice on the shaft, so the pole can carry more \
+                     than computed: {e}"
+                )),
             }
             if case.on_structure.snow {
                 notes.push("pole: no snow on a pole (no horizontal surface)".into());
