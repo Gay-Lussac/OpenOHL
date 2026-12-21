@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: the joints to detail, by kind)
+
+Built, in active development (not approved yet). The Joints panel opens
+with a fold **Joints to detail**: one line per kind of joint, how many of its
+joints are detailed, and one button for its next step, detail one or use it at
+the others. *Detailed* counts the ends that have a joint detail; it never says
+that a joint holds. Not called *Kinds of joints*: the panel's column **kind**
+is what hangs or stands at a joint.
+
 ## 2026-12-21 (built: the window Use this detail at other joints)
 
 Built, in active development (not approved yet), in the place of *Apply this

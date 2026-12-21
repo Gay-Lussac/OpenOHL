@@ -50,6 +50,7 @@ mod help;
 mod icons;
 mod in_line_tab;
 mod inspector;
+mod joint_kinds_panel;
 mod joint_panel;
 mod joint_sketch;
 mod joint_tools;
@@ -117,6 +118,8 @@ mod case_editor_tests;
 mod glyph_tests;
 #[cfg(test)]
 mod help_ui_tests;
+#[cfg(test)]
+mod joint_kinds_ui_tests;
 #[cfg(test)]
 mod joint_lap_ui_tests;
 #[cfg(test)]

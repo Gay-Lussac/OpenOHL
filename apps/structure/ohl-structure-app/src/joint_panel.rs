@@ -52,6 +52,8 @@ pub enum Drawn {
 pub struct JointPanel {
     /// The details, for (file revision, libraries stamp).
     details: Option<((u64, u64), Details)>,
+    /// The kinds of joints of the Joints panel.
+    pub kinds: crate::joint_kinds_panel::KindsCache,
     /// The joint shown (follows the selection).
     pub joint: Option<String>,
     /// The face of the face view (none: the joint's first).

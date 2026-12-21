@@ -1733,6 +1733,7 @@ impl StructureApp {
     }
 
     fn joints_sheet(&mut self, ui: &mut egui::Ui, t: &StructureType) {
+        self.joint_kinds_fold(ui);
         let Some(f) = &mut self.file else {
             return;
         };

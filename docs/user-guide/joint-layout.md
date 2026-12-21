@@ -1121,7 +1121,10 @@ them, by hand or with **Lay out joints**, and use that detail at the others.
 **How to use it:**
 
 1. In **Joint details**, show the joint whose detail you want to use.
-2. Click **Use this detail at other joints…** in the joint's bar. 3. Read the list. The joints where the detail fits are ticked already.
+2. Click **Use this detail at other joints…** in the joint's bar. (Or, in
+   the Joints panel under
+   [**Joints to detail**](structure-body.md#joints-to-detail), **Use …'s at the others…**.)
+3. Read the list. The joints where the detail fits are ticked already.
 4. Click **Use at n joints**: one undo step. Then run **Results**: the
    joints are not calculated by this.
 
