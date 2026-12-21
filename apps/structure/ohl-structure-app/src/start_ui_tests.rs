@@ -152,7 +152,8 @@ fn a_pylon_is_sized_with_what_is_shipped() {
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
-    h.run_steps(2);
+    // The window takes a few frames to its height with the proposal.
+    h.run_steps(6);
     {
         let w = h.state().create_window.as_ref().unwrap();
         let c = &w.result.as_ref().expect("no proposal").creation;
