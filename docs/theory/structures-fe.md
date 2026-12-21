@@ -247,7 +247,13 @@ low. Such a member is **never shown as passing**: OHL-Structure
 colours it violet ("not all checked") unless it is over 100 %, its
 report class is "notsafe", and in OHL-Design a structure with any such
 member is "not all checked (not safe side)", not a pass. The notes count
-the members and name the first of them.
+the members and name the first of them. **A result of many parts counts
+them all** (2026-12-21, `ohl_structure_link::state`): OHL-Structure's
+cases, checks and joints show the most used part's usage in the colour of
+the worst state among all their parts — fails, not on the safe side (a
+marked part, or a case's note saying so), not all checked (a part without
+a usage), passes; before, in the colour of the most used part, so a mark on
+a less used one was not seen.
 
 Against the member's capacity times the load case's strength factor \\( \phi \\). The capacities \\( N_t \\), \\( N_c \\) of trusses and frames come from the model's **capacity method** (`[analysis] capacity`, [below](#member-capacity-methods)): **ASCE 10-97** by default, or the **simple check**. Either way a member's own `capacity_tension` and `capacity_compression` replace the computed ones (the compression one buckling included).
 

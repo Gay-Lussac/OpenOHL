@@ -207,6 +207,7 @@ mod solve_pass_tests;
 mod solve_tests;
 #[cfg(test)]
 mod stack_tests;
+pub mod state;
 #[cfg(test)]
 mod tilted_built_up_tests;
 pub mod two_plates;
@@ -276,9 +277,9 @@ pub use orient::{
     PARALLEL_DEG, orient_angles,
 };
 pub use plate_checks::{
-    EndForces, NotFitting, PlateCase, PlatePart, PlatePlans, PlateUsage, joint_plate_usage,
-    joints_not_fitting, joints_not_fitting_with, plate_plans, plate_plans_in, plate_usage,
-    plate_usage_cases, plate_usage_cases_with,
+    EndForces, NotFitting, PlateCase, PlatePart, PlatePlans, PlateUsage, joints_not_fitting,
+    joints_not_fitting_with, plate_plans, plate_plans_in, plate_usage, plate_usage_cases,
+    plate_usage_cases_with,
 };
 pub use plate_frame::{PlateFrame, insert_corner, offset_outline, plane_normal};
 pub use practice::{
@@ -298,6 +299,7 @@ pub use solve::{
     Candidate, Counts, Effect, EffectKind, LegTurn, Solution, SolveAsk, SolveOptions, TurnReach,
     TurnSource, solve_joint, solve_joint_with,
 };
+pub use state::{Finding, Standing, State, case_state, joint_states, part_state, run_state};
 pub use volumes::{VolumeMesh, string_volumes};
 pub use welds::{Flat, PlannedPlate, Weld, check_legs, flat_roll, joint_legs, seam, welded_plan};
 

@@ -2186,23 +2186,6 @@ pub fn joints_not_fitting_with(plates: &[PlateUsage]) -> BTreeMap<String, NotFit
     out
 }
 
-/// The worst usage per joint of a case's joint checks: its plates', welds',
-/// bolt groups' and bearing (2026-11-19) — the joint's usage. A joint that
-/// does not fit is in [`joints_not_fitting`] (its parts that fit keep
-/// their usage here).
-pub fn joint_plate_usage(plates: &[PlateUsage]) -> BTreeMap<String, f64> {
-    let mut out: BTreeMap<String, f64> = BTreeMap::new();
-    for p in plates {
-        if let Some(u) = p.usage {
-            let e = out.entry(p.joint.clone()).or_insert(u);
-            if ohl_structures_fe::check::usage_order(u, *e).is_gt() {
-                *e = u;
-            }
-        }
-    }
-    out
-}
-
 /// A plate's outline in its own plane: the corners (2D) and what lays a
 /// point and a direction of space into it.
 type Flat2 = (Vec<[f64; 2]>, [f64; 3], [f64; 3], [f64; 3]);

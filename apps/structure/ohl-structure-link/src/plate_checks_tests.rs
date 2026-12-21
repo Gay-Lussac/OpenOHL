@@ -272,8 +272,8 @@ fn plates_and_welds_are_checked_by_sia263() {
         .unwrap();
     assert!((w2.usage.unwrap() - 2.0 * weld.usage.unwrap()).abs() < 1e-12);
     // The worst per joint.
-    let j = crate::joint_plate_usage(u);
-    assert!(j["N2"] >= weld.usage.unwrap());
+    let j = crate::joint_states(u);
+    assert!(j["N2"].usage.unwrap() >= weld.usage.unwrap());
 }
 
 /// A weld's sides (2026-11-25, roadmap O44 J7b) through the bundled

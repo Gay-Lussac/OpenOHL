@@ -50,6 +50,9 @@
 use std::path::Path;
 
 use ohl_core::budget::Budget;
+use ohl_structures_fe::check::usage_order;
+
+use crate::state::{Check, State, check_state};
 use ohl_loads::IceOn;
 use ohl_loads::pole::{PoleCase, ShaftIce};
 use ohl_sections::SectionLibrary;
@@ -238,6 +241,9 @@ pub struct CheckSummary {
     /// `plates`: the rows at ends left for a hand detail, counted apart
     /// (O44 L34, question 72; [`crate::hand_rows`]); empty otherwise.
     pub hand: crate::hand_rows::HandCount,
+    /// What the check comes to over every part of it in every case
+    /// ([`crate::state`]): the usage above is the most used part's alone.
+    pub state: State,
 }
 
 /// A run's answer.
@@ -284,13 +290,14 @@ impl StructureRun {
                 governs: String::new(),
                 failed: Vec::new(),
                 hand: Default::default(),
+                state: check_state(&self.cases, Check::Members),
             };
             for c in &self.cases {
                 match &c.fe {
                     Some(Ok(r)) => {
                         if let Some(g) = r.governing()
                             && let Some(u) = g.usage
-                            && s.usage.is_none_or(|w| u > w)
+                            && s.usage.is_none_or(|w| usage_order(u, w).is_gt())
                         {
                             s.usage = Some(u);
                             s.case = c.name.clone();
@@ -317,6 +324,7 @@ impl StructureRun {
                 governs: String::new(),
                 failed: Vec::new(),
                 hand: Default::default(),
+                state: check_state(&self.cases, Check::Plates),
             };
             for c in &self.cases {
                 // Parts a plugin did not check: the check did not run
@@ -337,7 +345,7 @@ impl StructureRun {
                 if let Some(Ok(r)) = &c.fe
                     && let Some(g) = r.governing_plate()
                     && let Some(u) = g.usage
-                    && s.usage.is_none_or(|w| u > w)
+                    && s.usage.is_none_or(|w| usage_order(u, w).is_gt())
                 {
                     s.usage = Some(u);
                     s.case = c.name.clone();
@@ -367,10 +375,11 @@ impl StructureRun {
                 governs: String::new(),
                 failed: Vec::new(),
                 hand: Default::default(),
+                state: check_state(&self.cases, Check::Pole),
             };
             for c in &self.cases {
                 match &c.pole {
-                    Some(Ok(p)) if s.usage.is_none_or(|w| p.usage > w) => {
+                    Some(Ok(p)) if s.usage.is_none_or(|w| usage_order(p.usage, w).is_gt()) => {
                         s.usage = Some(p.usage);
                         s.case = c.name.clone();
                         s.governs = p.governs.clone();

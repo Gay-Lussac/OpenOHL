@@ -51,6 +51,10 @@ pub struct ResultsTab {
     pub case: String,
     /// The last answer.
     pub results: Option<Run>,
+    /// Its checks over the cases and the state of each case
+    /// (`ohl_structure_link::state`), worked out once when it came.
+    checks: Vec<ohl_structure_link::CheckSummary>,
+    pub(crate) case_states: Vec<ohl_structure_link::State>,
     /// The load table's key it was computed from.
     pub ran_on: u64,
     /// The extension of the last run started (none: as written).
@@ -82,6 +86,8 @@ impl Default for ResultsTab {
         Self {
             case: String::new(),
             results: None,
+            checks: Vec::new(),
+            case_states: Vec::new(),
             ran_on: 0,
             ran_ext: None,
             ran_with: Default::default(),
@@ -111,6 +117,45 @@ pub fn usage_colour(usage: Option<f64>, governs: &str) -> [u8; 4] {
         None => [150, 150, 160, 255],
     }
 }
+
+/// The colour of what a whole result comes to — a case, a check, a joint
+/// (`ohl_structure_link::state`; 2026-12-21): red where a part fails,
+/// violet where one is marked not on the safe side, grey where a part has
+/// no usage, and only else orange from 90 % or green.
+pub fn state_colour(s: &ohl_structure_link::State) -> [u8; 4] {
+    use ohl_structure_link::Standing;
+    match s.standing() {
+        Standing::Fails => usage_colour(Some(f64::INFINITY), ""),
+        Standing::NotSafe => NOT_SAFE_COLOUR,
+        Standing::NotAllChecked => usage_colour(None, ""),
+        Standing::Passes => usage_colour(s.usage, ""),
+    }
+}
+
+/// What each colour of a result says, for its hover text.
+pub const STATE_HELP: &str = "The usage is the most used part's; the colour counts every part.\n\n\
+     Green: every part is checked and within its capacity (orange from 90 %).\n\
+     Violet: NOT ON THE SAFE SIDE \u{2014} part of a check is not done or a load is left out, \
+     so the usage can be too low.\n\
+     Grey: not all checked \u{2014} a part has no usage (no capacity known, its check off).\n\
+     Red: a part is over 100 %, a case did not solve or a joint does not fit.";
+
+/// The hover text of a result's state: its findings, then the colours.
+fn state_hover(s: &ohl_structure_link::State) -> String {
+    let mut lines = s.lines();
+    if lines.len() > STATE_LINES {
+        let more = lines.len() - STATE_LINES;
+        lines.truncate(STATE_LINES);
+        lines.push(format!("and {more} more reason(s)"));
+    }
+    if lines.is_empty() {
+        lines.push("Every part checked, none over its capacity.".into());
+    }
+    format!("{}\n\n{STATE_HELP}", lines.join("\n"))
+}
+
+/// Most reasons in one hover text.
+const STATE_LINES: usize = 12;
 
 /// The colour of a usage whose check is not on the safe side.
 pub const NOT_SAFE_COLOUR: [u8; 4] = [200, 120, 230, 255];
@@ -222,6 +267,16 @@ impl ResultsTab {
             let p = 10f64.powf(s.log10().floor());
             self.scale = (s / p).floor().max(1.0) * p;
         }
+        (self.checks, self.case_states) = match &r {
+            Ok(run) => (
+                run.checks(),
+                run.cases
+                    .iter()
+                    .map(ohl_structure_link::case_state)
+                    .collect(),
+            ),
+            Err(_) => Default::default(),
+        };
         self.results = Some(r);
         // A count no other run has had (the tab is made anew when a file
         // is opened).
@@ -279,10 +334,12 @@ impl ResultsTab {
         }
         // The joints: coloured by their joint checks' worst usage — plates
         // and welds (2026-11-04), bolt groups and bearing (2026-11-19) —
-        // as the members.
-        for (j, u) in ohl_structure_link::joint_plate_usage(&r.plates) {
+        // as the members, all its parts counted: a joint with a part
+        // marked not on the safe side is violet, with one not checked grey
+        // (2026-12-21; before, green by its most used part alone).
+        for (j, state) in ohl_structure_link::joint_states(&r.plates) {
             if let Some(k) = r.joints.iter().position(|x| x.id == j) {
-                s.point(at(k), usage_colour(Some(u), ""), 9.0);
+                s.point(at(k), state_colour(&state), 9.0);
             }
         }
         // A joint that does not fit (2026-11-19): failing, whatever its
@@ -845,16 +902,35 @@ impl StructureApp {
                     crate::style::header(ui, h, "");
                 }
                 ui.end_row();
-                for s in run.checks() {
+                for s in &self.results.checks {
                     ui.label(match s.check {
                         "members" => "members (FE)",
                         "plates" => "joints (plates, bolts)",
                         _ => "pole",
                     });
-                    ui.colored_label(rgb(usage_colour(s.usage, &s.governs)), pct(s.usage));
+                    ui.colored_label(rgb(state_colour(&s.state)), pct(s.usage))
+                        .on_hover_text(state_hover(&s.state));
                     ui.label(&s.case);
                     ui.label(&s.governs);
                     ui.end_row();
+                    // Why it is not green: what its parts are marked with,
+                    // equal ones once with their count (2026-12-21).
+                    if !s.state.passes() {
+                        ui.label("");
+                        ui.colored_label(rgb(state_colour(&s.state)), s.state.words())
+                            .on_hover_text(state_hover(&s.state));
+                        ui.label("");
+                        ui.label(
+                            egui::RichText::new(
+                                s.state
+                                    .findings
+                                    .first()
+                                    .map_or(String::new(), |f| f.words()),
+                            )
+                            .small(),
+                        );
+                        ui.end_row();
+                    }
                     if !s.failed.is_empty() {
                         ui.label("");
                         ui.colored_label(ui.visuals().error_fg_color, "not solved");
@@ -946,7 +1022,16 @@ impl StructureApp {
                         if incomplete.is_some() {
                             ui.weak(format!("({text} of the loads there are)"));
                         } else {
-                            ui.colored_label(rgb(usage_colour(c.usage(), "")), text);
+                            let Some(state) = self.results.case_states.get(k) else {
+                                return;
+                            };
+                            let text = if state.passes() {
+                                text
+                            } else {
+                                format!("{text} — {}", state.words())
+                            };
+                            ui.colored_label(rgb(state_colour(state)), text)
+                                .on_hover_text(state_hover(state));
                         }
                     });
                 }
@@ -1313,7 +1398,7 @@ fn case_ui(ui: &mut egui::Ui, r: &CaseResult, shown: (u64, usize)) {
                 c.cell(|ui| {
                     crate::style::num(ui, |ui| {
                         ui.colored_label(
-                            rgb(usage_colour(m.usage, "")),
+                            rgb(usage_colour(m.usage, &m.words)),
                             m.usage.map_or("—".into(), |u| format!("{:.0}", u * 100.0)),
                         )
                     })

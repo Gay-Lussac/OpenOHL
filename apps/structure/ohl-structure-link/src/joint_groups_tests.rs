@@ -107,8 +107,8 @@ fn a_diagonal_lapped_onto_the_leg_gives_the_legs_bearing() {
         "{ratio}"
     );
     // The joint's usage: the largest of its checks.
-    let j = crate::joint_plate_usage(&r);
-    assert_eq!(j.get("N2").copied(), Some(u));
+    let j = crate::joint_states(&r);
+    assert_eq!(j["N2"].usage, Some(u));
 }
 
 /// The same by SIA 263 (the bundled `sia263`): bearing (76) with e_1
@@ -364,7 +364,12 @@ fn overlapping_holes_do_not_fit() {
     );
     let n = crate::joints_not_fitting(&r);
     assert!(n.get("N2").is_some_and(|w| w.contains("overlap")), "{n:?}");
-    assert!(crate::joint_plate_usage(&r).values().all(|u| u.is_finite()));
+    assert!(
+        crate::joint_states(&r)
+            .values()
+            .filter_map(|s| s.usage)
+            .all(f64::is_finite)
+    );
 }
 
 /// D1 pulled out of the plate's plane (its end force square to the plies,

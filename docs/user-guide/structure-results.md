@@ -68,6 +68,24 @@ rows and joints, those failing; question 72, 2026-12-09); their results
 stay in the joints' usage above it. Each case's line shows its usage over
 its checks.
 
+**Green only where every part passes** (2026-12-21). The usage of a check,
+a case or a joint is its most used part's; its **colour counts every
+part** of it, in the list of cases, the table of checks, the joints' marks
+in the view and Joint details:
+
+| Colour | State | Why |
+|---|---|---|
+| red | fails | a part over 100 %, a case that did not solve, a joint that does not fit |
+| violet | NOT ON THE SAFE SIDE | nothing over, but a member, a plate or the pole is marked so (part of its check is not done), or a note of the case is (a load left out, …): the usage can be too low |
+| grey | not all checked | nothing over or marked, but a part has no usage: no capacity known, its check switched off |
+| orange, green | passes | every part checked, none over 100 % (orange from 90 %) |
+
+Under a check that is not green, a line says how many parts are marked and
+the most frequent reason with the first parts named — equal reasons are
+one line with their count; the hover text lists them all. Before, the
+colour was the most used part's alone: a case with a pole or hundreds of
+members marked *not on the safe side* could be green.
+
 For the case shown:
 
 | Row or column | Unit | What it is |
@@ -92,8 +110,9 @@ For the case shown:
 In the 3D view the members are coloured by usage — red above 100 %,
 orange from 90 %, green below, grey without a capacity —, the deformed
 shape drawn **Deformed ×** larger and the reactions as the loads on the
-foundations; each joint with plates is marked by its worst usage, a
-joint that does not fit red. Results of an earlier file or table are
+foundations; each joint with plates is marked by the state of all its
+checks (its worst usage; violet where one is not on the safe side, grey
+where one has no usage), a joint that does not fit red. Results of an earlier file or table are
 marked; run again.
 
 ### Offset moments

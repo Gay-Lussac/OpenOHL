@@ -522,11 +522,19 @@ impl StructureApp {
             .map_or("", |c| c.name.as_str());
         ui.add_space(6.0);
         ui.strong("Joint checks (the last run)");
-        let colour = |u: Option<f64>| {
-            let [r, g, b, _] = crate::results_tab::usage_colour(u, "");
-            egui::Color32::from_rgb(r, g, b)
-        };
+        let rgb = |[r, g, b, _]: [u8; 4]| egui::Color32::from_rgb(r, g, b);
+        let colour =
+            |u: Option<f64>, governs: &str| rgb(crate::results_tab::usage_colour(u, governs));
         let pct = |u: Option<f64>| u.map_or("—".to_owned(), |u| format!("{:.0} %", u * 100.0));
+        // What the joint comes to over all its parts in every case: its
+        // colour (2026-12-21: before, its most used part's alone).
+        let all: Vec<ohl_structure_link::PlateUsage> = solved
+            .iter()
+            .flat_map(|(_, r)| here.iter().filter_map(|&k| r.plates.get(k).cloned()))
+            .collect();
+        let state = ohl_structure_link::joint_states(&all)
+            .remove(joint)
+            .unwrap_or_default();
         // The joint's usage (2026-11-19, stage 4.5): the largest of its
         // plates', welds', bolt groups' and bearing checks over the cases.
         let mut joint_best: Option<(f64, &str, String)> = None;
@@ -619,9 +627,20 @@ impl StructureApp {
                 } else {
                     "Usage of the joint:"
                 });
-                ui.colored_label(colour(Some(*u)), pct(Some(*u)));
+                ui.colored_label(rgb(crate::results_tab::state_colour(&state)), pct(Some(*u)));
                 ui.label(format!("in case {case}, {what}"));
             });
+        }
+        // Why it is not green: equal marks once, with their parts.
+        for f in &state.findings {
+            if f.standing != ohl_structure_link::Standing::Fails {
+                let mut one = ohl_structure_link::State::default();
+                one.findings.push(f.clone());
+                ui.colored_label(
+                    rgb(crate::results_tab::state_colour(&one)),
+                    format!("{}: {}", f.standing.as_str(), f.words()),
+                );
+            }
         }
         egui::Grid::new("joint-plate-checks")
             .striped(true)
@@ -681,9 +700,9 @@ impl StructureApp {
                         continue;
                     }
                     let u = now.and_then(|x| x.usage);
-                    ui.colored_label(colour(u), pct(u));
+                    ui.colored_label(colour(u, now.map_or("", |x| &x.governs)), pct(u));
                     let b = best.map(|b| b.0);
-                    ui.colored_label(colour(b), pct(b));
+                    ui.colored_label(colour(b, best.map_or("", |b| b.2)), pct(b));
                     ui.label(best.map_or("", |b| b.1));
                     ui.label(
                         egui::RichText::new(best.map_or(
@@ -718,7 +737,7 @@ impl StructureApp {
                                 );
                                 for (what, u) in &p.checks {
                                     ui.colored_label(
-                                        colour(Some(*u)),
+                                        colour(Some(*u), what),
                                         format!("{} {what}", pct(Some(*u))),
                                     );
                                 }

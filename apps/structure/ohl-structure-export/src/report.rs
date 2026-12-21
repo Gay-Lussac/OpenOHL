@@ -85,6 +85,18 @@ fn class(u: Option<f64>, governs: &str) -> &'static str {
     }
 }
 
+/// The class of a whole result (`ohl_structure_link::state`, 2026-12-21):
+/// "ok" (or near) only where every part of it passes.
+fn state_class(s: &ohl_structure_link::State) -> &'static str {
+    use ohl_structure_link::Standing;
+    match s.standing() {
+        Standing::Fails => "over",
+        Standing::NotSafe => "notsafe",
+        Standing::NotAllChecked => "",
+        Standing::Passes => class(s.usage, ""),
+    }
+}
+
 fn kn(v: f64) -> String {
     format!("{:.2}", v / 1000.0)
 }
@@ -281,11 +293,26 @@ pub fn report_html(input: &ReportInput) -> String {
                 "plates" => "joints: plates and welds, bolt groups",
                 _ => "pole",
             },
-            class(s.usage, &s.governs),
+            state_class(&s.state),
             pct(s.usage),
             esc(&s.case),
             esc(&s.governs)
         );
+        // Why it does not pass, equal reasons once (2026-12-21).
+        for f in &s.state.findings {
+            let _ = writeln!(
+                h,
+                "<tr><td></td><td class=\"{}\">{}</td><td class=\"n\">{}</td><td>{}</td></tr>",
+                match f.standing {
+                    ohl_structure_link::Standing::Fails => "over",
+                    ohl_structure_link::Standing::NotSafe => "notsafe",
+                    _ => "",
+                },
+                f.standing.as_str(),
+                f.count,
+                esc(&f.words())
+            );
+        }
         for (case, e) in &s.failed {
             let _ = writeln!(
                 h,
@@ -312,6 +339,11 @@ pub fn report_html(input: &ReportInput) -> String {
         }
     }
     h.push_str("</table>\n");
+    h.push_str(
+        "<p class=\"note\">The usage is the most used part's; its colour counts every part: \
+         green only where every part is checked and within its capacity. A part marked NOT ON \
+         THE SAFE SIDE can use more than its number says.</p>\n",
+    );
     if !input.incomplete.is_empty() {
         h.push_str(
             "<p class=\"note\">Cases marked <em>not checked</em> lack line values: their usage \

@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: a result is green only where every part passes)
+
+In OHL-Structure the list of cases took the colour of a usage alone: a
+case governed by a pole marked not on the safe side (every pole of the
+generic check) was green, and so were the joints' marks in the view, the
+joint's usage in Joint details and the climbing list. Built, in active
+development (not approved yet).
+
+- **One rule** (`ohl_structure_link::state`): a case, a check, a joint or a
+  run shows its most used part's usage; its state counts every part —
+  fails; NOT ON THE SAFE SIDE (a marked part, or a note of the case saying
+  so); not all checked (a part without a usage); passes. Green (orange from
+  90 %) is for the last only.
+- **Equal marks are one line** with their count and the first parts named,
+  so a mark on every member of a tower reads as one line.
+- **Shipped examples whose colour changes** (no usage changes): the example
+  line's steel pole (`type-05`, the generic check: shear and torsion not
+  checked) from green to violet in every case; `every-profile` from green
+  to violet (members without bolts, no dead-load factor).
+
 ## 2026-12-21 (built: the ice on a pole in OHL-Structure)
 
 OHL-Structure's pole check left the case's ice off the shaft (its weight

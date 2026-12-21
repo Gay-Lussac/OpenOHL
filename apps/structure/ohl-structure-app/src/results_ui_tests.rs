@@ -202,6 +202,22 @@ fn the_pole_check_and_the_report() {
     assert!((p.ground_moment - 26.0 * 5000f64.hypot(1000.0)).abs() < 1e-6);
     h.get_by_label("pole");
     h.get_by_label_contains("Pole check — ");
+    // A pole whose shear and torsion are not checked is never green
+    // (2026-12-21): the case and the check say so, in violet.
+    let state = h.state().results.case_states[0].clone();
+    assert_eq!(state.usage, Some(p.usage));
+    assert!(p.usage < 1.0);
+    assert_eq!(state.standing(), ohl_structure_link::Standing::NotSafe);
+    assert_eq!(
+        crate::results_tab::state_colour(&state),
+        crate::results_tab::NOT_SAFE_COLOUR
+    );
+    assert!(
+        h.query_all_by_label_contains("NOT ON THE SAFE SIDE (1)")
+            .count()
+            >= 2,
+        "in the list of cases and under the check"
+    );
     assert!(h.state().can_write_report());
     let out = dir.join("type-05-report.html");
     let said = h.state_mut().write_report(&out).unwrap();
