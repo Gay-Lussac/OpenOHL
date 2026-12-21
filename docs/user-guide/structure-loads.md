@@ -84,7 +84,7 @@ format](structure-load-cases.md#1-line-forces-load_caseline)):
 | **Vertical** | factor; default 1 | × the vertical forces (down): the rows *line* of the load table, and every member's force from them, scale with it |
 | **Transverse** | factor; default 1 | × the transverse forces (to the right of the line) |
 | **Longitudinal** | factor; default 1 | × the longitudinal forces (ahead) |
-| **At** | empty (every point), or set numbers separated by `;` | the points of these sets only; with Back % / Ahead %, at a point holding several sets, only these sets' pulls are scaled ([Some sets of a shared point](structure-load-cases.md#some-sets-of-a-shared-point)) |
+| **At** | empty (every point), or set numbers separated by `;`, ranges too (`1-6`) | the points of these sets only; with Back % / Ahead %, at a point holding several sets, only these sets' pulls are scaled ([Some sets of a shared point](structure-load-cases.md#some-sets-of-a-shared-point)) |
 | **Back %** | % of the back spans' solved horizontal pull; empty: 100; 0 or more | 100: as solved; 0: none; 5: 5 % of it. The vertical load and the wind across the spans stay; the factors apply after. A load assumption, not an equilibrium state: the rows and the results say *NOT ON THE SAFE SIDE* (the real one-sided pull can be larger; the exact way is a line case solved with the one-sided condition). No extra solve time ([theory](../theory/structures-fe.md#a-share-of-the-spans-pull-a-load-assumption)) |
 | **Ahead %** | % of the ahead spans' pull; empty: 100 | the same for the span after the point |
 | **Points (n off)** | a tick per attachment point (its label, sets, phases); all ticked by default | a point unticked takes no line forces in this case (its rows go); the menu stays open on a tick |
@@ -116,7 +116,7 @@ lands in the load table:
 | **Add ice** | — | ice of 10 mm of glaze ice (913 kg/m³) on every member, factor 1: type your thickness and density |
 | **Point loads** › *value* | kN | a force of the case |
 | **Point loads** › *direction* **▾** | x (right), y (ahead), z (up) and their opposites | its direction |
-| **Point loads** › **at**, **sets** | `all`, point labels, or set numbers | the points it acts at: rows *point* (point 1, …), one per point |
+| **Point loads** › **at**, **sets** | `all`, point labels, or set numbers (ranges too: `1-6`) | the points it acts at: rows *point* (point 1, …), one per point |
 | **Add point load** | — | a point load more |
 | **🗑** | — | removes the row |
 
@@ -145,6 +145,59 @@ density**), in each of the case's ice rows of the load table, and in the
 notes of the FE results naming the case (*case "…", ice 1: NOT ON THE
 SAFE SIDE: ice density 1 kg/m³, below 100 kg/m³ — …*). Type the ice's
 density if that is not meant ([Ice on the structure](../theory/structure-wind.md#ice-on-the-structure)).
+
+## Loads without a line
+
+**Loads › Loads without a line…**, the button of the same name in the
+[Design steps](structure-app.md#design-steps) and in an empty Load case
+editor (since 2026-12-21; built, in active development, not approved yet):
+the load cases of a structure that stands in no line yet, from the numbers
+of the line to come or from forces you know. One table, a row per kind of
+wire; the forces at each point are shown in the row as you type. **Add the
+case** writes an ordinary load case, to be changed in the Load case editor,
+and leaves the window open for the next one.
+
+![Loads without a line for an invented structure with two circuits at a line angle of 4°: the case's name, wind and factors, a row for the six phases and one for the earth wire with weight, width, spans, tension and string, the forces at each point on the right, and the two cases it adds with their sums](../images/structure-app/structure-hand-loads.png)
+
+**The program adds no wind, no ice and no factor of its own**: they are
+those of the rules you design to. The results and the report say *Loads
+typed by hand, not from a line* and name the cases. When the structure
+stands in a line, open it from there: the line's own load cases take their
+place.
+
+**The case**, in the window's order:
+
+| Control | Default | What it does |
+|---|---|---|
+| **Load case** | *Wind* | its name; a case of that name there is replaced, said |
+| **Line angle** | 0° | the line's change of direction at the structure, positive to the right: the wires then pull to the right |
+| **Wind on the wires** | 0 Pa | the pressure across the line on wires and strings, with the drag coefficient in it. 0: a case without wind |
+| **Wind on the structure**: **as on the wires** | ticked | the pressure on the structure itself; unticked: its own. The shape's drag is worked out by the program ([theory](../theory/structure-wind.md)) |
+| **Factor on the loads** | 1 | multiplies every force of the wires and the wind on the structure; 1 for loads that have their factors in them |
+| **Factor on its own weight** | 1 | multiplies the structure's own weight |
+| **Another case with the wind from the other side** | ticked | two cases, *…, from the left* and *…, from the right*: at an angle the wind adds to the wires' pull on one side and works against it on the other. Unticked with a wind: said **NOT ON THE SAFE SIDE** |
+
+**A row per kind of wire** (at first one per kind of string the structure
+has, with its weight and wind area):
+
+| Column | What it is |
+|---|---|
+| **at** | the attachment points: set numbers (`1, 2`), a range (`1-6`) or the points' labels; every point named gets the row's forces. A point with a wire that no row names is listed in orange |
+| **weight N/m** | weight per metre of the whole bundle, with its ice |
+| **width mm** | what the wind blows on: the diameter with its ice, times the wires of the bundle |
+| **wind span m** | half the span back and half the span ahead |
+| **weight span m** | from the wire's lowest point back to its lowest point ahead; negative: it pulls up |
+| **tension kN** | the horizontal tension of the whole bundle in this case |
+| **pulls** | *both sides* (alike back and ahead: only the angle is left), *ahead only*, *back only* (a dead end, or a broken wire) |
+| **string kN; m²** | the insulator string's weight, and its area in the wind |
+| **each point: right; ahead; down kN** | what is written at each point, with the factor ([how it is worked out](../theory/structure-loads.md#loads-without-a-line)). The tick lets you type the forces themselves |
+| **×**, **+ Wire** | removes the row; another one. A point named in two rows gets both |
+
+A **broken wire** is a case of its own: the wire's point in a row alone,
+pulling on one side only, the other points in the other rows.
+
+Not in it: loads that turn a point (a fixed post insulator's moment), wind
+along the line on the wires, and erection loads, unless typed as forces.
 
 ## Load table
 

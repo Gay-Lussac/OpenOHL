@@ -842,6 +842,24 @@ impl StructureApp {
         for n in &run.notes {
             ui.colored_label(ui.visuals().warn_fg_color, field_named(n));
         }
+        // Not a line's loads: said, wherever they are used (2026-12-21).
+        let by_hand =
+            ohl_structure_loads::typed_by_hand(self.loads.table(), self.loads.run_recipes());
+        if !by_hand.is_empty() {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                format!(
+                    "Loads {}: {}",
+                    ohl_structure_loads::TYPED_BY_HAND,
+                    by_hand.join("; ")
+                ),
+            )
+            .on_hover_text(
+                "The forces at the points of these cases were typed (Loads without a line, the \
+                 Load case editor or the load table). In a line, open the structure from there: \
+                 the line's own load cases take their place",
+            );
+        }
         // Per check: the largest usage and its case.
         egui::Grid::new("results-checks")
             .striped(true)

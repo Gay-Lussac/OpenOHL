@@ -476,7 +476,7 @@ fn is_zero3(m: &[f64; 3]) -> bool {
 }
 
 impl LoadRow {
-    fn new(case: &str, load: Option<usize>, at: At, label: &str) -> Self {
+    pub(crate) fn new(case: &str, load: Option<usize>, at: At, label: &str) -> Self {
         Self {
             case: case.to_owned(),
             load,

@@ -54,7 +54,7 @@ fn the_start_page_opens_and_creates_a_structure() {
     h.get_by_label("New structure…").click();
     h.run();
     h.get_by_label("New structure");
-    h.get_by_label("Empty: one point (level 1), to build from");
+    h.get_by_label("nothing: one attachment point 10 m up");
     // Created where chosen (the dialog's answer given here).
     let new = dir.join("tower-a.ohls");
     {

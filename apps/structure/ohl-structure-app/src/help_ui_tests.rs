@@ -254,9 +254,13 @@ fn the_panels_open_their_sections_and_are_rendered() {
             Some(Sheet::Library),
             "cross-section-library",
         ),
-        (Panel::Level, None, "design-steps"),
+        // Its picture: the steps after a run over 100 % (proposal_ui_tests).
+        (Panel::Level, None, ""),
     ] {
         open_and_click(&mut h, panel, sheet);
+        if name.is_empty() {
+            continue;
+        }
         let rect = used(&h);
         shot(&mut h, name, Some(rect));
     }
@@ -329,6 +333,9 @@ fn the_new_structure_window_opens_its_section() {
         crate::help::guide_outcome(&h.ctx, "New structure"),
         Some(Ok(format!("{page}#{anchor}")))
     );
+    h.get_by_label("Barrel, two circuits, one earth wire")
+        .click();
+    h.run();
     let window = h
         .query_all_by_label_contains("New structure")
         .filter(|n| n.accesskit_node().bounding_box().is_some())

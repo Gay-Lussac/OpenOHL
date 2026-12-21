@@ -1055,6 +1055,16 @@ impl StructureApp {
     fn load_actions(&mut self, ui: &mut egui::Ui) {
         if item(
             ui,
+            "Loads without a line…",
+            true,
+            "Load cases from wind span, weight span, tension and line angle, or from forces \
+             typed: one table, for a structure that stands in no line yet",
+            "",
+        ) {
+            self.open_hand_loads();
+        }
+        if item(
+            ui,
             "Add a load case",
             true,
             "A new load case without loads",

@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: OHL-Structure, new structures with dimensions, loads without a line)
+
+Built, in active development (not approved yet); the calculation itself does
+not change.
+
+- **New structure has a picture and dimensions**: the shape's heights and
+  widths are changed in the window, drawn with its dimensions; a structure
+  there is can be copied under a new id, with the libraries beside it.
+- **Loads without a line**: one table from wind span, weight span, tension
+  and line angle, or forces typed; ordinary load cases, wind from both sides
+  by default. The program proposes no wind, ice or factor.
+- **Said wherever they are used**: a case with forces at the points and none
+  from a line is *typed by hand, not from a line* in the Design steps, the
+  results and the report. Worked out from the load table, not stored: a case
+  stored from a line earlier is not named so.
+- **Set numbers take ranges** (`1-6`) wherever they are typed in the load
+  cases.
+
 ## 2026-12-21 (built: OHL-Structure, the body from the attachment points)
 
 Built, in active development (not approved yet).

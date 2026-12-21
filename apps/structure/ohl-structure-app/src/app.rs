@@ -236,6 +236,8 @@ pub struct StructureApp {
     pub review_cache: crate::review_window::ReviewCache,
     /// The Orient angles window ([`crate::orient_window`]).
     pub orient_window: Option<crate::orient_window::OrientWindow>,
+    /// The Loads without a line window ([`crate::hand_loads`]).
+    pub hand_loads: Option<crate::hand_loads::HandLoads>,
     /// The Body from the attachment points window ([`crate::body_window`]).
     pub body_window: Option<crate::body_window::BodyWindow>,
     /// The Choose the members window ([`crate::sizing_window`]).
@@ -343,6 +345,7 @@ impl StructureApp {
             review_window: None,
             review_cache: None,
             orient_window: None,
+            hand_loads: None,
             body_window: None,
             sizing_window: None,
             create_window: None,
@@ -640,6 +643,7 @@ impl StructureApp {
             || self.solve_window.is_some()
             || self.orient_window.is_some()
             || self.body_window.is_some()
+            || self.hand_loads.is_some()
             || self.sizing_window.is_some()
             || self.create_window.is_some()
             || self.apply_window.is_some()
@@ -650,6 +654,7 @@ impl StructureApp {
         self.layout_window = None;
         self.solve_window = None;
         self.orient_window = None;
+        self.hand_loads = None;
         if self.body_window.take().is_some() {
             self.body.preview.clear();
         }
@@ -1194,6 +1199,7 @@ impl eframe::App for StructureApp {
         self.review_window(&ctx);
         self.orient_window(&ctx);
         self.body_window(&ctx);
+        self.hand_loads_window(&ctx);
         self.sizing_window(&ctx);
         self.create_window(&ctx);
         self.apply_window(&ctx);

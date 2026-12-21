@@ -93,6 +93,8 @@ pub enum Go {
     Panel(Panel),
     /// The window that proposes the whole body.
     Body,
+    /// The window for loads without a line.
+    HandLoads,
     /// Every joint at the lowest level pinned.
     SupportFeet,
     /// The window that creates the members from the outline.
@@ -358,6 +360,15 @@ impl Facts<'_> {
                     format!("{}, {from}", many(n, "case", "cases")),
                 )
             }
+        };
+        let step = match self.line_cases {
+            0 => step.button(
+                "Loads without a line…",
+                "From wind span, weight span, tension and line angle, or forces typed. When it \
+                 stands in a line, open it from there: its loads come with it",
+                Go::HandLoads,
+            ),
+            _ => step,
         };
         step.button(
             "Load case editor",
@@ -1033,6 +1044,7 @@ impl StructureApp {
         match go {
             Go::Panel(p) => self.focus_request = Some(*p),
             Go::Body => self.open_body_window(),
+            Go::HandLoads => self.open_hand_loads(),
             Go::SupportFeet => {
                 self.support_feet();
             }

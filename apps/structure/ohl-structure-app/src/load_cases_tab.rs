@@ -1111,8 +1111,7 @@ pub fn export_recipes(f: &StructureFile, path: &Path) -> Result<(), String> {
     std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// How the description of a case stored from the line starts.
-pub const STORED_FROM_LINE: &str = "Stored from the line";
+pub use ohl_structure_loads::STORED_FROM_LINE;
 
 /// The line's forces as rows of the load table: per line case (in the
 /// line's order, then any other) and attachment point, the transverse,

@@ -16,6 +16,7 @@ use ohl_structures::LibraryItem;
 use ohl_structures::templates::{PylonTemplate, Role};
 
 use crate::app::{StructureApp, error_label};
+use crate::new_structure::{Copied, Sizes};
 
 /// Key of the recent files in the window's storage: the name from before
 /// OpenOHL, kept so that the list is not lost.
@@ -78,6 +79,8 @@ pub enum Source {
     /// A pylon template (its file), built for a role with its default
     /// dimensions.
     Template(PathBuf, Role),
+    /// A structure file there is, copied under a new id and name.
+    Copy(PathBuf),
 }
 
 /// The manual's section the New structure window's **user guide ↗**
@@ -107,6 +110,69 @@ pub struct NewStructure {
     /// beside it (into `Sections/`, `Bolts/` and `Insulators/`; a file there
     /// kept), to start from.
     pub examples: bool,
+    /// The template chosen, its dimensions as changed.
+    pub sizes: Option<Sizes>,
+    /// The structure to copy.
+    pub copied: Option<Copied>,
+}
+
+impl NewStructure {
+    /// The role a template is built for.
+    pub fn role(&self) -> Role {
+        match &self.source {
+            Source::Template(_, r) => *r,
+            _ => Role::Suspension,
+        }
+    }
+
+    /// Starts from `source`: its file read (one that does not read is said,
+    /// what was chosen before stays).
+    pub fn choose(&mut self, source: Source) {
+        let read = match &source {
+            Source::Empty => Ok(()),
+            Source::Template(p, r) => Sizes::read(p, *r).map(|s| self.sizes = Some(s)),
+            Source::Copy(p) => match &self.copied {
+                Some(c) if c.path == *p => Ok(()),
+                _ => Copied::read(p).map(|c| self.copied = Some(c)),
+            },
+        };
+        self.error = read.err();
+        if self.error.is_none() {
+            self.source = source;
+            self.name_from_source();
+        }
+    }
+
+    /// The template built for `role`, its dimensions kept.
+    pub fn set_role(&mut self, role: Role) {
+        if let Source::Template(_, r) = &mut self.source {
+            *r = role;
+            if let Some(s) = &mut self.sizes {
+                s.turn_to(role);
+            }
+        }
+    }
+
+    /// The id and name from what it starts from, unless typed over:
+    /// `delta-1c-suspension` and the template's name; a copy's own with
+    /// `-copy`.
+    pub fn name_from_source(&mut self) {
+        if (self.id.trim(), self.name.trim()) != (self.auto.0.as_str(), self.auto.1.as_str()) {
+            return;
+        }
+        self.auto = match (&self.source, &self.sizes, &self.copied) {
+            (Source::Template(_, role), Some(s), _) => (
+                format!("{}-{}", s.template.id, role.as_str()),
+                format!("{} ({})", s.template.name, role.as_str()),
+            ),
+            (Source::Copy(_), _, Some(c)) => (
+                format!("{}-copy", c.structure.id),
+                format!("{} (copy)", c.structure.name),
+            ),
+            _ => ("new-structure".into(), "New structure".into()),
+        };
+        (self.id, self.name) = self.auto.clone();
+    }
 }
 
 impl Default for NewStructure {
@@ -132,6 +198,8 @@ impl Default for NewStructure {
             kind: "lattice".into(),
             auto: ("new-structure".into(), "New structure".into()),
             examples: true,
+            sizes: None,
+            copied: None,
         }
     }
 }
@@ -148,7 +216,7 @@ pub fn minimal(id: &str, name: &str, kind: &str) -> String {
 }
 
 /// The kinds of an empty structure offered: file word and words shown.
-const KINDS: [(&str, &str); 4] = [
+pub(crate) const KINDS: [(&str, &str); 4] = [
     ("lattice", "lattice tower"),
     ("pole", "pole"),
     ("portal", "portal"),
@@ -178,9 +246,18 @@ pub fn text_of(n: &NewStructure) -> Result<String, String> {
             let text =
                 std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
             let t = PylonTemplate::parse(path, &text).map_err(|e| e.to_string())?;
-            t.build(&t.defaults(*role), *role, id, name)
+            // The dimensions of the window, when they are this template's.
+            let values = match &n.sizes {
+                Some(s) if s.of == (path.clone(), *role) => s.values.clone(),
+                _ => t.defaults(*role),
+            };
+            t.build(&values, *role, id, name)
                 .map_err(|e| format!("template {}: {e}", t.id))
         }
+        Source::Copy(path) => match &n.copied {
+            Some(c) if c.path == *path => c.text_as(id, name),
+            _ => Copied::read(path)?.text_as(id, name),
+        },
     }
 }
 
@@ -232,6 +309,35 @@ pub fn copy_examples(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The libraries of the structure copied from (`Sections/`, `Bolts/` and
+/// `Insulators/` beside its file or beside its folder), copied beside the
+/// new one in `dir`; a file of the same name there is kept.
+pub fn copy_libraries_of(from: &Path, dir: &Path) -> Result<(), String> {
+    let Some(near) = from.parent() else {
+        return Ok(());
+    };
+    for home in [Some(near), near.parent()].into_iter().flatten() {
+        for (into, ext) in [
+            ("Sections", "ohlsec"),
+            ("Insulators", "ohli"),
+            ("Bolts", "ohlb"),
+        ] {
+            for p in ohl_core::files::files_with_extension(&home.join(into), ext) {
+                let to = dir.join(into);
+                let Some(target) = p.file_name().map(|n| to.join(n)) else {
+                    continue;
+                };
+                if target.exists() {
+                    continue;
+                }
+                std::fs::create_dir_all(&to).map_err(|e| format!("{}: {e}", to.display()))?;
+                std::fs::copy(&p, &target).map_err(|e| format!("{}: {e}", target.display()))?;
+            }
+        }
+    }
+    Ok(())
+}
+
 impl StructureApp {
     /// The start page: open, new, the example, plugins; the files opened
     /// recently (the last first; one not there any more marked, and
@@ -262,8 +368,8 @@ impl StructureApp {
                 if ui
                     .add(egui::Button::new("New structure…").min_size(big))
                     .on_hover_text(
-                        "An empty level 1 structure, or one built from a structure template, \
-                         written where you choose",
+                        "From a shape with your dimensions, from a structure you have, or empty; \
+                         with a picture of it. Written where you choose",
                     )
                     .clicked()
                 {
@@ -403,158 +509,15 @@ impl StructureApp {
         }
     }
 
-    /// The New structure window: id, name, from (empty or a template),
-    /// Create… (asks where).
-    pub(crate) fn new_structure_window(&mut self, ctx: &egui::Context) {
-        let Some(mut n) = self.new_structure.take() else {
-            return;
-        };
-        let mut open = true;
-        let mut create_at: Option<PathBuf> = None;
-        egui::Window::new("New structure")
-            .collapsible(false)
-            .open(&mut open)
-            .default_width(460.0)
-            .show(ctx, |ui| {
-                crate::help::guide_button(ui, "New structure", NEW_STRUCTURE_PAGE);
-                egui::Grid::new("new-structure")
-                    .num_columns(2)
-                    .show(ui, |ui| {
-                        ui.label("id");
-                        ui.text_edit_singleline(&mut n.id);
-                        ui.end_row();
-                        ui.label("name");
-                        ui.text_edit_singleline(&mut n.name);
-                        ui.end_row();
-                    });
-                ui.separator();
-                let empty = matches!(n.source, Source::Empty);
-                if ui
-                    .radio(empty, "Empty: one point (level 1), to build from")
-                    .clicked()
-                {
-                    n.source = Source::Empty;
-                }
-                if matches!(n.source, Source::Empty) {
-                    ui.horizontal(|ui| {
-                        ui.label("kind");
-                        for (k, words) in KINDS {
-                            ui.radio_value(&mut n.kind, k.to_owned(), words);
-                        }
-                    });
-                }
-                let mut chosen: Option<Source> = None;
-                for (p, id, name) in &n.templates {
-                    let on = matches!(&n.source, Source::Template(q, _) if q == p);
-                    if ui
-                        .radio(on, format!("Template {id}: {name}"))
-                        .on_hover_text(p.display().to_string())
-                        .clicked()
-                    {
-                        chosen = Some(Source::Template(p.clone(), Role::Suspension));
-                    }
-                }
-                if ui.button("Another template file (.ohlpt)…").clicked()
-                    && let Some(p) = rfd::FileDialog::new()
-                        .add_filter("Structure template", &["ohlpt"])
-                        .pick_file()
-                {
-                    chosen = Some(Source::Template(p, Role::Suspension));
-                }
-                if let Some(s) = chosen {
-                    n.source = s;
-                }
-                // The id and name from the template and the role (unless
-                // typed over): `delta-1c-suspension`, the template's name.
-                if let Source::Template(p, role) = &n.source
-                    && (n.id.trim(), n.name.trim()) == (n.auto.0.as_str(), n.auto.1.as_str())
-                {
-                    let (tid, tname) = n
-                        .templates
-                        .iter()
-                        .find(|(q, ..)| q == p)
-                        .map(|(_, i, m)| (i.clone(), m.clone()))
-                        .unwrap_or_else(|| {
-                            let stem = p
-                                .file_stem()
-                                .map_or(String::new(), |s| s.to_string_lossy().into_owned());
-                            (stem.clone(), stem)
-                        });
-                    let role = match role {
-                        Role::Suspension => "suspension",
-                        Role::Strain => "strain",
-                    };
-                    n.auto = (format!("{tid}-{role}"), format!("{tname} ({role})"));
-                    (n.id, n.name) = n.auto.clone();
-                }
-                if let Source::Template(p, role) = &mut n.source {
-                    ui.label(
-                        egui::RichText::new(format!("template file {}", p.display()))
-                            .small()
-                            .weak(),
-                    );
-                    ui.horizontal(|ui| {
-                        ui.label("built for");
-                        ui.radio_value(role, Role::Suspension, "suspension");
-                        ui.radio_value(role, Role::Strain, "strain");
-                    });
-                    ui.label(
-                        egui::RichText::new(
-                            "Built with the template's default dimensions (the line \
-                             application's structure builder sets others).",
-                        )
-                        .small()
-                        .weak(),
-                    );
-                }
-                ui.separator();
-                ui.checkbox(
-                    &mut n.examples,
-                    "Copy the example cross-sections, bolts and insulators beside it (to start from)",
-                )
-                .on_hover_text(
-                    "The ones shipped with OpenOHL, into Sections/, Bolts/ and Insulators/ beside \
-                     the new file (a file there is kept). Their values are invented: to try with, \
-                     not to build with. Change or replace them later (File › Import, File › \
-                     Export)",
-                );
-                if let Some(e) = &n.error {
-                    error_label(ui, e.as_str());
-                }
-                if ui
-                    .button("Create…")
-                    .on_hover_text("Choose where to write it")
-                    .clicked()
-                {
-                    match text_of(&n) {
-                        Err(e) => n.error = Some(e),
-                        Ok(_) => {
-                            create_at = rfd::FileDialog::new()
-                                .add_filter("Structure", &["ohls"])
-                                .set_file_name(format!("{}.ohls", n.id.trim()))
-                                .save_file()
-                                .map(|p| p.with_extension("ohls"));
-                        }
-                    }
-                }
-            });
-        if let Some(p) = create_at {
-            match self.create_structure(&p, &n) {
-                Ok(()) => return,
-                Err(e) => n.error = Some(e),
-            }
-        }
-        if open {
-            self.new_structure = Some(n);
-        }
-    }
-
     /// Writes the new structure `n` to `path` and opens it.
     pub fn create_structure(&mut self, path: &Path, n: &NewStructure) -> Result<(), String> {
         if self.dirty() {
             return Err("save or undo the changes of the structure open first".into());
         }
         create(path, n)?;
+        if let (Source::Copy(from), Some(dir)) = (&n.source, path.parent()) {
+            copy_libraries_of(from, dir)?;
+        }
         if n.examples
             && let Some(dir) = path.parent()
         {

@@ -67,6 +67,32 @@ the solve ([Structure flexibility](structure-flexibility.md#structure-loads-at-l
 **Exact** within the wire model: no ruling span, each span its own
 tension, the strings swung.
 
+## Loads without a line
+
+For a structure that stands in no line yet the forces at an attachment
+point are worked out from the numbers a line would give
+([Loads without a line](../user-guide/structure-loads.md#loads-without-a-line)),
+by equilibrium of the wire at the point:
+
+- **down**: w · L_g + G — the weight per metre w times the weight span L_g,
+  and the string's weight G;
+- **across**: p · (d · L_w + A) + n · H · sin(θ/2) — the pressure p on the
+  wire's width d over the wind span L_w and on the string's area A; H the
+  horizontal tension, θ the line's angle, n the sides that pull (2, or 1
+  for a dead end or a broken wire);
+- **along**: ± H · cos(θ/2) with one side pulling; 0 with both sides alike.
+
+Every force is multiplied by the factor typed and rounded up to the next
+newton. On the safe side: the wind blows square on both spans whatever the
+angle, and the wind span is not made smaller when one side is gone.
+Points that hold one wire together (a V string) each get the whole force
+when both are named.
+**What the numbers do not know**: the tension is the one you type, for the
+temperature, wind and ice of the case; nothing is solved. Different
+tensions back and ahead are two rows at one point, *back only* and *ahead
+only*; the string's swing does not change the force at its top. With the
+structure in a line these values come solved, wire by wire.
+
 ## Weather and the wires' condition
 
 The case names a **weather case** (temperature, wind, ice on the wires)

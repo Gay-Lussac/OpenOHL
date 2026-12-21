@@ -78,21 +78,29 @@ the application wrote to its error output. The line application's log
 ### New structure
 
 **File › New structure…** (⌘N, or **New structure…** on the start page)
-makes a new structure file: an empty stick figure to build from, or a
-structure built from a template.
+makes a new structure file: from a shape with your dimensions, from a
+structure you have, or from nothing. On the left what it starts from and
+its dimensions, on the right its front view, which follows as you change
+them (dimensions and picture since 2026-12-21; built, in active
+development, not approved yet).
 
-![The New structure window: its user guide button, the id and name, Empty with its kind, the shipped templates, Another template file, the copy of the example cross-sections, bolts and insulators, and Create](../images/structure-app/structure-new-structure.png)
+![The New structure window with the barrel shape chosen: on the left the shapes, a structure you have and nothing, the dimensions with what each means, the id and name and Create; on the right the front view with the height of each arm, the distances between them and each point's distance from the axis](../images/structure-app/structure-new-structure.png)
 
 | Control | Default | What it does |
 |---|---|---|
 | **New structure: user guide ↗** | — | this section |
-| **id** | `new-structure` | the structure's id: the file is written as `<id>.ohls`; the line refers to it |
-| **name** | *New structure* | its name in the lists |
-| **Empty: one point (level 1), to build from** | chosen | a level 1 stick figure with one attachment point `A1` 10 m up, to add points and strings to ([Geometry](structure-geometry.md)), then its body ([Body](structure-body.md)) |
-| **kind** | lattice tower | of an empty structure: **lattice tower**, **pole**, **portal** or **other** (Geometry › Structure kind changes it later) |
-| **Template *id*: *name*** | — | a structure template shipped with OpenOHL (`.ohlpt`, its path on hover); its id and name become `<template>-<role>` and *name (role)* unless typed |
+| **a shape**: the shapes shipped, by name | — | a structure template shipped with OpenOHL (`.ohlpt`, its path on hover) |
+| **a structure you have…**, **Another…** | — | a copy of a structure file (`.ohls`) under a new id: its points, body, cross-sections, joints and load cases as they are; the cross-section, bolt and insulator libraries beside it are copied beside the new file (a file there is kept). No result is copied: it is calculated anew |
+| **nothing: one attachment point 10 m up** | chosen | a level 1 stick figure with one attachment point `A1`, to add points and strings to ([Geometry](structure-geometry.md)), then its body ([Body](structure-body.md)) |
+| **kind** | lattice tower | with *nothing*: **lattice tower**, **pole**, **portal** or **other** (Geometry › Structure kind changes it later) |
 | **Another template file (.ohlpt)…** | — | a template file of your own, chosen on disk |
-| **built for** | suspension | a template's role: **suspension** or **strain**, built with the template's default dimensions (the line application's structure builder sets others: [New structure from a template](new-structure-from-a-template.md)) |
+| **built for** | suspension | a shape's strings: **suspension** (hanging down, the wires going through) or **strain** (pulled along the line, the wires ending on both sides); the dimensions stay when it is changed |
+| the dimensions, by what each means | the template's, m | the heights and distances of the shape; the name each has in the template file is beside it. One that makes no structure is said in red, and Create waits |
+| **insulator string: length, weight** | the template's, m and kN | each insulator string's length and weight |
+| **earth wire's clamp: length, weight** | the template's, m and kN | the length and weight of the earth wire's short string |
+| the front view | — | looking ahead along the line: the height of each arm above the ground, the distance between one and the next, each point's distance from the axis; the wire below its string. A copy is drawn with its members |
+| **id** | from what it starts from (`barrel-2c-suspension`, *id*`-copy`), else `new-structure` | the structure's id: the file is written as `<id>.ohls`; the line refers to it. Follows the choice above until typed over |
+| **name** | likewise | its name in the lists |
 | **Copy the example cross-sections, bolts and insulators beside it (to start from)** | ticked | the ones shipped with OpenOHL copied into `Sections/`, `Bolts/` and `Insulators/` beside the new file (a file there is kept): among them a [series of fifteen equal angles](section-library.md#the-shipped-examples) to size a pylon with. **All values are invented**: to try with, not to build with; change or replace them later (File › Import, File › Export) |
 | **Create…** | — | asks where to write the file (`<id>.ohls`; an existing file is not replaced) and opens it: a lattice tower on **Generators**, a pole on **Pole** — the next step. Refused while the structure open has unsaved changes (save or undo them first) |
 
@@ -550,7 +558,7 @@ A lattice (or portal) structure:
 | **Attachment points** | how many points and strings; a point on no joint of the members (tick it in the peak or crossarm generator, or link it); ⚠ a point whose strings' loads do not reach the members | Attachment points |
 | **Body** | joints and members; none yet | Propose the body… ([the whole of it in one window](structure-body.md#body-from-the-attachment-points)), Generators |
 | **Feet** | how many joints are supported; none: the structure stands on nothing. A joint on a `spring` alone does not count | Support the feet (done at once, pinned), Supports |
-| **Load cases** | how many, and whether from the line or *typed by hand, not from a line* | Load case editor |
+| **Load cases** | how many, and whether from the line or *typed by hand, not from a line* | Loads without a line… ([one table](structure-loads.md#loads-without-a-line)), Load case editor |
 | **Cross-sections** | members without one | Create the members…, then Choose the members… |
 | **Angles turned** | how many angles [Orient angles](joint-layout.md#orient-angles) would turn into the faces: with them turned anyhow most joints cannot be laid out | Orient angles… |
 | **Check** | not calculated, out of date, what fails (one line per cause, with the worst of it and how many more there are; a click selects that member and shows its result; far beyond the limit it reads *over 1000 %*), or the largest usage. ✔ only when every case ran and everything checked passes | Calculate (every case), Choose the members… when members fail, Results |
