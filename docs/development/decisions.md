@@ -16,6 +16,25 @@ Select** takes the whole panel, face, arm or group of what is selected, or
 everything above it. The parts are told from the geometry, not from names, so
 they are there for any lattice body with three legs or more.
 
+## 2026-12-21 (built: a copy pasted into another structure)
+
+Built, in active development (not approved yet).
+
+- **Nothing in the other structure's libraries is changed.** A name that is
+  there with the same values is used; with other values the copy's comes along
+  under a name of its own; a missing one comes along.
+- **Written into one file of the structure's own**,
+  `Sections/copied-sections.ohlsec`, not as `[[section]]` of the structure
+  file: that form holds values only, and the joints, the drawing and a
+  member's turn need the shape. No file format changes.
+- **Only on the paste, only what is used, each with where it was copied
+  from.** Undo of the paste, then of the file.
+- **Bolts are written out** at the connection (diameter, hole, grade) where the
+  library there has not the same one.
+- **Load cases and a pole** are copied and pasted too; of cases none there is
+  replaced (an import replaces by name, a paste does not).
+- **Not yet**: attachment points with their strings.
+
 ## 2026-12-21 (built: a copied panel stretched to the body)
 
 Built, in active development (not approved yet). A copied panel (four corners

@@ -394,7 +394,7 @@ pub fn section_choices(library: &SectionLibrary, doc: &DocumentMut) -> Vec<Strin
 }
 
 /// Writes `text` to `path` (its folder made).
-fn write(path: &Path, text: &str) -> Result<(), String> {
+pub(crate) fn write(path: &Path, text: &str) -> Result<(), String> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
@@ -433,7 +433,13 @@ impl StructureApp {
     }
 
     /// A library edit made: `path`'s text was `before`, is `after`.
-    fn library_edited(&mut self, what: &str, path: &Path, before: Option<String>, after: String) {
+    pub(crate) fn library_edited(
+        &mut self,
+        what: &str,
+        path: &Path,
+        before: Option<String>,
+        after: String,
+    ) {
         let at = self.file.as_ref().map_or(0, |f| f.undo_steps());
         let e = &mut self.section_editor;
         e.undo.push(LibraryEdit {

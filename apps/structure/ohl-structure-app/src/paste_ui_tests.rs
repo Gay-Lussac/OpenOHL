@@ -25,6 +25,15 @@ fn wait(h: &mut Harness<'static, StructureApp>) {
     panic!("no try after 600 frames");
 }
 
+/// The window's User guide button leads to its section.
+#[test]
+fn the_guide_button_leads_to_the_section() {
+    let (page, anchor) = crate::paste_window::PASTE_PAGE;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs");
+    let text = std::fs::read_to_string(root.join(format!("{page}.md"))).unwrap();
+    assert!(ohl_ui::tool_window::has_heading(&text, anchor));
+}
+
 #[test]
 fn members_copied_go_on_the_joint_clicked() {
     let (mut h, dir) = crate::apply_ui_tests::open("paste-members");
@@ -70,4 +79,83 @@ fn members_copied_go_on_the_joint_clicked() {
     h.state_mut().file.as_mut().unwrap().undo();
     assert_eq!(h.state().file.as_ref().unwrap().text(), before);
     std::fs::remove_dir_all(dir).ok();
+}
+
+/// Members pasted into another structure whose libraries lack their section:
+/// said before, written into its own library file on the paste; one paste
+/// undone and made again brings one section, not two.
+#[test]
+fn a_section_comes_along_into_another_structure() {
+    let (mut h, dir) = crate::apply_ui_tests::open("paste-from");
+    let copy = |h: &mut Harness<'static, StructureApp>| {
+        h.state_mut().selected = (0..4)
+            .flat_map(|c| [format!("L1{c}"), format!("D1{c}"), format!("H2{c}")])
+            .map(Handle::Member)
+            .collect();
+        h.step();
+        h.input_mut().events.push(egui::Event::Copy);
+        h.step();
+        h.output()
+            .platform_output
+            .commands
+            .iter()
+            .find_map(|c| match c {
+                egui::OutputCommand::CopyText(s) => Some(s.clone()),
+                _ => None,
+            })
+            .expect("nothing copied")
+    };
+    let clip = copy(&mut h);
+    assert!(clip.contains("[[used_section]]") && clip.contains("[[used_material]]"));
+    let (mut h, there) = crate::apply_ui_tests::open("paste-into");
+    let lib = there.join("Sections/example-sections.ohlsec");
+    let text = std::fs::read_to_string(&lib).unwrap();
+    let mut doc: toml_edit::DocumentMut = text.parse().unwrap();
+    for s in doc["section"].as_array_of_tables_mut().unwrap().iter_mut() {
+        if s["id"].as_str() == Some("EA-61x7") {
+            s["t"] = toml_edit::value("5 mm");
+        }
+    }
+    std::fs::write(&lib, doc.to_string()).unwrap();
+    h.state_mut().reload_libraries();
+    let copied = there.join("Sections/copied-sections.ohlsec");
+    let paste = |h: &mut Harness<'static, StructureApp>| {
+        h.input_mut().events.push(egui::Event::Paste(clip.clone()));
+        h.run_steps(3);
+        h.state_mut().selected = vec![Handle::Joint("J30".into())];
+        wait(h);
+    };
+    paste(&mut h);
+    assert!(!copied.exists());
+    assert!(
+        h.query_by_label_contains("the copy's comes along as EA-61x7-copy")
+            .is_some()
+    );
+    crate::tool_window_tests::window_shot(&mut h, "Paste members from", "paste-along");
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Paste 12 member(s)")
+        .click();
+    h.run_steps(3);
+    let once = std::fs::read_to_string(&copied).unwrap();
+    assert_eq!(once.matches("[[section]]").count(), 1);
+    assert!(once.contains("Copied from structure B"), "{once}");
+    let t = h.state().file.as_ref().unwrap().structure();
+    let n = |id: &str| {
+        t.members
+            .iter()
+            .filter(|m| m.section.as_deref() == Some(id))
+            .count()
+    };
+    assert_eq!((n("EA-61x7"), n("EA-61x7-copy")), (36, 12));
+    assert_eq!(std::fs::read_to_string(&lib).unwrap(), doc.to_string());
+    // Undone, the section stays; pasted again it is found, not doubled.
+    h.state_mut().undo();
+    h.run_steps(2);
+    paste(&mut h);
+    assert!(h.query_by_label_contains("comes along").is_none());
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Paste 12 member(s)")
+        .click();
+    h.run_steps(3);
+    assert_eq!(std::fs::read_to_string(&copied).unwrap(), once);
+    std::fs::remove_dir_all(dir).ok();
+    std::fs::remove_dir_all(there).ok();
 }

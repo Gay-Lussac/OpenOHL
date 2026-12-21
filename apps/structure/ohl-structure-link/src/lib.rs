@@ -54,6 +54,9 @@ pub mod bolt_sizes;
 mod both_faces;
 #[cfg(test)]
 mod both_faces_tests;
+pub mod bring_along;
+#[cfg(test)]
+mod bring_along_tests;
 #[cfg(test)]
 mod built_up_holds_tests;
 #[cfg(test)]

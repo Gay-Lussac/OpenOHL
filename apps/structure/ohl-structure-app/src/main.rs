@@ -31,6 +31,7 @@
 //! 1a2b3c4d5e6f)`: the line application checks it before it starts this
 //! program.
 
+mod along_ui;
 mod app;
 mod apply_window;
 mod body_tab;

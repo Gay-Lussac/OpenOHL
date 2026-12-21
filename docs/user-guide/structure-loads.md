@@ -62,6 +62,7 @@ the parts. When the cases do not read, the reason is shown in red.
 | **Duplicate** | a copy of the case chosen, to change (greyed: no case, or the cases do not read) |
 | **🗑 Case** | deletes the case chosen (Undo takes it back) |
 | **Mirror wind** | a copy with the wind from the other side: *left* and *right* swapped in its name, its line cases and its wind on the body (ahead and back stay); greyed when the case takes no line case or body wind with a side ([Convert and Mirror wind](structure-load-cases.md#convert-and-mirror-wind)) |
+| **Copy, paste** | **Copy this case**, **Copy all cases**: to the clipboard, for another structure. **Paste cases** (or ⌘V): added to these, one undo step. None here is changed: the same case is not doubled, another of the same name stays and the pasted one is named *… (copy)*. A point or a line result a case names that is not here is marked missing in the load table |
 | **Import recipes…** | takes the cases of a `.ohlslc` or CSV file: a case with the name of one in the structure replaces it, the others are added (one undo step) |
 | **Export recipes…** | writes the cases as `.ohlslc`, or CSV (cases in the older form only; a case with the parts is refused there, said) |
 | **Take the line's load cases as they are** | (while the structure has no case and the line sends older cases) [below](#take-the-lines-load-cases) |

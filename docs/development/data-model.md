@@ -3110,11 +3110,13 @@ a newer `structure_version` by name.
 | Key | Type | Meaning |
 |---|---|---|
 | `format`, `version` | `"ohl-structure-clip"`, 1 | what it is |
-| `what` | `"joint"`, `"end"`, `"member"`, `"plate"`, `"part"` | what was copied |
+| `what` | `"joint"`, `"end"`, `"member"`, `"plate"`, `"part"`, `"load_cases"`, `"pole"` | what was copied |
 | `structure_version` | integer | the `.ohls` version its tables are written in |
 | `source` | string | the id of the structure it comes from (never a path) |
 | `of`, `at` | string, string? | the joint; the member (and its joint, an end); the plate; a part: how many members and joints |
 | `open` | [string]? | a part: its joints that had members which were not copied, so that a paste can say which of them hang free |
+| `[[used_section]]`, `[[used_material]]` | as in the `.ohlsec` | what the tables name of the section library where it was copied (`ohl_structure_link::bring_along`): written into the other structure's `Sections/copied-sections.ohlsec` where missing or not the same |
+| `[[used_bolt]]` | `id`, `diameter`, `hole`?, `grade`?, `values` | the bolts it names of the bolt library; `values`: a number made of all its values, to tell two of one name apart |
 | `[fields]` | table | an end's, a member's or a plate's fields, as in the `.ohls` |
 | `[[node]]`, `[[member]]`, `[[connection]]`, `[[plate]]`, `[[crossing]]`, `[[section]]`, `[[generator]]`… | as in the `.ohls` | a joint: what its detail reads of the structure around it (`ohl_structure_link::clip_joint`); a part: its members, their joints and the details of the joints whole in it (`ohl_structure_link::paste_part`); read by the structure file's own reader |
 

@@ -16,16 +16,17 @@ use std::sync::mpsc::{Receiver, channel};
 use eframe::egui;
 use ohl_structure_edit::Handle;
 use ohl_structure_edit::clip::Clip;
+use ohl_structure_link::bring_along::Brought;
 use ohl_structure_link::joint_kinds::{Map, maps};
 use ohl_structure_link::paste_fit::{Fitted, fitted};
 use ohl_structure_link::paste_part::{PartAsk, Pasted, Placed, images, paste_part};
-use ohl_structures::StructureType;
+use ohl_structures::{LibraryItem, StructureType};
 
 use crate::app::StructureApp;
 
 /// Its page and section of the manual.
-pub(crate) const PASTE_PAGE: (&str, &str) = ("structure-tools", "Paste members");
-const PASTE_ANCHOR: &str = "structure-tools#paste-members";
+pub(crate) const PASTE_PAGE: (&str, &str) = ("user-guide/structure-tools", PASTE_ANCHOR);
+const PASTE_ANCHOR: &str = "paste-members";
 
 /// The window.
 pub(crate) struct PasteWindow {
@@ -43,8 +44,17 @@ pub(crate) struct PasteWindow {
     pub details: bool,
     pub new_groups: bool,
     /// What it makes: worked out beside the window.
-    pub tried: Option<(u64, Result<Pasted, String>)>,
-    job: Option<(u64, Receiver<Result<Pasted, String>>)>,
+    pub tried: Option<(u64, Result<Tried, String>)>,
+    job: Option<(u64, Receiver<Result<Tried, String>>)>,
+}
+
+/// The copy pasted on a copy of the file.
+pub(crate) struct Tried {
+    pub made: Pasted,
+    /// The copy made ready for this structure's libraries, and what of it
+    /// the paste writes there, in words.
+    brought: Brought,
+    along: Vec<String>,
 }
 
 /// The map of `turn` quarter turns, mirrored across x before.
@@ -172,15 +182,20 @@ impl StructureApp {
             return;
         };
         let bolts = self.bolt_library();
-        let Some(f) = self.file.as_ref() else {
-            return;
-        };
         // The joint clicked in the 3D view (or in the lists): where it goes.
         if let [Handle::Joint(j)] = self.selected.as_slice() {
             w.onto = Some(j.clone());
         }
+        let Some(revision) = self.file.as_ref().map(|f| f.revision()) else {
+            return;
+        };
+        let key = w.key(revision, self.libs_stamp);
+        let stale = w.tried.as_ref().is_none_or(|x| x.0 != key);
+        let brought = (stale && w.job.is_none() && w.onto.is_some()).then(|| self.brought(&w.clip));
+        let Some(f) = self.file.as_ref() else {
+            return;
+        };
         let t = f.structure();
-        let key = w.key(f.revision(), self.libs_stamp);
         let fit = w.fit(t);
         let places = w.places(t, fit.as_ref());
         let has_images = !images(t).is_empty();
@@ -198,24 +213,42 @@ impl StructureApp {
             }
         }
         let fresh = w.tried.as_ref().is_some_and(|x| x.0 == key);
-        if !fresh && !places.is_empty() && w.job.is_none() {
+        if !fresh
+            && !places.is_empty()
+            && w.job.is_none()
+            && let Some(brought) = brought
+        {
             let text: Arc<str> = f.text().into();
             let dir = f
                 .path()
                 .and_then(|p| p.parent())
                 .map(std::path::Path::to_owned);
-            let (lib, clip) = (self.loads.sections.clone(), w.clip.clone());
             let (details, new_groups) = (w.details, w.new_groups);
             let (tx, rx) = channel();
             std::thread::spawn(move || {
+                let brought = match brought {
+                    Ok(b) => b,
+                    Err(e) => return drop(tx.send(Err(e))),
+                };
                 let ask = PartAsk {
-                    sections: &lib,
+                    sections: &brought.sections,
                     bolts: &bolts.0,
                     dir: dir.as_deref(),
                     details,
                     new_groups,
                 };
-                let _ = tx.send(paste_part(&text, &clip, &places, &ask));
+                let r = paste_part(&text, &brought.clip, &places, &ask).and_then(|mut made| {
+                    let t = StructureType::parse(std::path::Path::new("s.ohls"), &made.text)
+                        .map_err(|e| e.to_string())?;
+                    made.notes.extend(brought.notes.iter().cloned());
+                    let along = brought.words(&t, false);
+                    Ok(Tried {
+                        made,
+                        brought,
+                        along,
+                    })
+                });
+                let _ = tx.send(r);
             });
             w.job = Some((key, rx));
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
@@ -328,8 +361,12 @@ impl StructureApp {
                         None
                     }
                 };
+                let mut writable = true;
                 match ready {
-                    Some(Ok(p)) => summary(ui, p),
+                    Some(Ok(p)) => {
+                        summary(ui, &p.made);
+                        writable = self.along_words(ui, &p.along);
+                    }
                     Some(Err(e)) => {
                         ui.colored_label(ui.visuals().error_fg_color, e);
                     }
@@ -337,7 +374,7 @@ impl StructureApp {
                 }
                 let made = ready
                     .and_then(|r| r.as_ref().ok())
-                    .map_or(0, |p| p.members.len());
+                    .map_or(0, |p| p.made.members.len());
                 ui.label(egui::RichText::new("Not calculated by this: run Results after.").weak());
                 use ohl_ui::tool_window::{Keys, Pressed, buttons};
                 match buttons(
@@ -346,10 +383,13 @@ impl StructureApp {
                         0 => "Paste".to_owned(),
                         n => format!("Paste {n} member(s)"),
                     },
-                    made > 0,
+                    made > 0 && writable,
                     Some(match (&w.onto, ready) {
                         (None, _) => "Click the joint where it goes first",
                         _ if refused => "It cannot go there: see above",
+                        (_, Some(Ok(_))) if !writable => {
+                            "What it brings along cannot be written: see above"
+                        }
                         (_, Some(Ok(_))) => "Every one of its members is there already",
                         (_, Some(Err(_))) => "It cannot be pasted: see above",
                         _ => "It is being tried",
@@ -362,10 +402,19 @@ impl StructureApp {
                 }
             });
         if apply
-            && let Some((k, Ok(p))) = &w.tried
+            && let Some((k, Ok(x))) = &w.tried
             && *k == key
         {
+            let p = &x.made;
             let after = p.text.clone();
+            let along = match self.write_along(&x.brought, &after) {
+                Ok(s) => s,
+                Err(e) => {
+                    self.message = Some((e, true));
+                    self.paste_window = Some(w);
+                    return;
+                }
+            };
             if let Some(f) = self.file.as_mut() {
                 f.edit_alone(&format!("Paste {} member(s)", p.members.len()), |doc, _| {
                     if let Ok(d) = after.parse::<toml_edit::DocumentMut>() {
@@ -377,7 +426,7 @@ impl StructureApp {
             self.message = Some((
                 format!(
                     "pasted: {} member(s), {} joint(s), {} detail(s) (one undo step). Not \
-                     calculated yet: run Results",
+                     calculated yet: run Results.{along}",
                     p.members.len(),
                     p.joints.len(),
                     p.detailed.len()

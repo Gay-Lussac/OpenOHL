@@ -307,6 +307,7 @@ impl StructureApp {
         });
         let (mut add, mut duplicate, mut delete, mut mirror, mut import, mut export) =
             (false, false, false, false, false, false);
+        let mut copy: Option<Vec<usize>> = None;
         ui.horizontal_wrapped(|ui| {
             add = ui
                 .button("+ Case")
@@ -332,6 +333,39 @@ impl StructureApp {
                     "The case takes no line result or body wind with a side (or does not read)",
                 )
                 .clicked();
+            ui.menu_button("Copy, paste", |ui| {
+                let n = cases.len();
+                if ui
+                    .add_enabled(n > 0, egui::Button::new("Copy this case"))
+                    .on_hover_text("To the clipboard, for another structure")
+                    .on_disabled_hover_text("No case")
+                    .clicked()
+                {
+                    copy = Some(vec![k]);
+                    ui.close();
+                }
+                if ui
+                    .add_enabled(n > 1, egui::Button::new(format!("Copy all {n} cases")))
+                    .on_disabled_hover_text("Fewer than two cases")
+                    .clicked()
+                {
+                    copy = Some((0..n).collect());
+                    ui.close();
+                }
+                if ui
+                    .button("Paste cases")
+                    .on_hover_text(
+                        "The cases copied in this or another structure, added to these. None \
+                         here is changed: another case of the same name stays, the pasted one \
+                         gets a name of its own",
+                    )
+                    .clicked()
+                {
+                    ui.ctx()
+                        .send_viewport_cmd(egui::ViewportCommand::RequestPaste);
+                    ui.close();
+                }
+            });
             import = ui
                 .button("Import recipes…")
                 .on_hover_text(
@@ -349,6 +383,10 @@ impl StructureApp {
         });
         if add {
             self.add_case();
+            return;
+        }
+        if let Some(which) = copy {
+            self.copy_cases(ui.ctx(), &which);
             return;
         }
         if import {

@@ -250,8 +250,6 @@ stays too, as a copy does not carry it.
 
 ![The bottom of the window after a paste: 1 joint no longer fits: J10, Close, and below it the message with The results are out of date: run Results](../images/structure-tools/no-longer-fits.png)
 
-- A cross-section that is in none of the other structure's libraries is
-  refused by its name: add it there first.
 - The copy is a text; it can be sent or kept. A program older than the one
   that made it says so and pastes nothing.
 - While you type in a field, or with text selected on the screen, ⌘C and ⌘V
@@ -313,8 +311,41 @@ putting it down again: higher up, at the other side, or in another structure.
   that panel's bracing in **Body › Generators**, or delete it first.
 - A stretched panel has steeper or flatter braces, so its members and joints
   carry other forces than the copied ones.
-- A cross-section that is in none of the structure's libraries stops the
-  paste and is named.
+- Pasted into another structure, the cross-sections and steels it lacks
+  [come along](#into-another-structure).
+
+### Into another structure
+
+A structure names its cross-sections, steels and bolts; what they are is in the
+libraries beside it. A copy takes them with it, and a paste compares each with
+the libraries there. What happens is said before you press the button:
+
+| In the other structure | What happens |
+|---|---|
+| the same name with the same values | used as it is |
+| the same name with **other values** | the one there stays; the copy's comes along under a name of its own (`…-copy`), and the pasted members take it |
+| no such name | it comes along |
+| a bolt of the bolt library that is missing or not the same | written at the connection by its diameter, hole and grade; its strengths and head sizes do not come along, which is said |
+| a bolt grade of the same name with other strengths | the one there counts, said |
+
+What comes along is written into one file, `Sections/copied-sections.ohlsec`
+beside the structure, with a note of the structure it was copied from: only on
+the paste, only what the pasted parts use, never into a library you made. Every
+structure in that folder can use it from then on. **Undo** takes back the paste
+first; the next undo takes the file's change back. A paste made again finds the
+section there and does not write it twice.
+
+- A structure not saved yet has no folder: save it first.
+- A structure whose cross-sections are read from another place (started with
+  `--sections`) gets nothing written: add them there first. The window says so.
+- A cross-section given only by its values in the structure file itself
+  (`[[section]]`) does not come along; it is named.
+
+![The Paste members window in another structure: cross-section EA-61x7 has other values here, which stay, the copy's comes along as EA-61x7-copy, written into Sections/copied-sections.ohlsec](../images/structure-tools/paste-along.png)
+
+**Load cases** are copied in the load case editor
+([the case buttons](structure-loads.md#load-case-editor)), a **pole** in its
+panel ([Pole](structure-body.md#pole)); both are pasted there, or with ⌘V.
 
 ## Add a point
 
