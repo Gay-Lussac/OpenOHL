@@ -7,7 +7,7 @@
 This book contains, in this order:
 
 - **Getting started** — installing, the applications, their start pages and menus, and help in every window;
-- the **tutorial** — a first line from the starter template, step by step, then jumpers, results, checks, loads for the structures and versions;
+- the **tutorial** — a first line from the starter template, step by step, then jumpers, results, checks, loads for the structures and versions; then a lattice pylon and a pole from nothing;
 - the **workflows** — a line from survey to plan submission, a structure from geometry to joints, working on a network: each step names its window and links its section;
 - the **reference** of each application — OHL-Design, OHL-Structure and OHL-Server, window by window, grouped as their menus are; every window's **user guide ↗** button opens its section here;
 - the **theory manual** — the engineering behind every calculation, with references;

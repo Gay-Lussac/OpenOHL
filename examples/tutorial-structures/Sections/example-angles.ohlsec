@@ -1,0 +1,143 @@
+# Example series of equal angles. Every size and the material below are
+# INVENTED (odd dimensions on purpose; no maker rolls them): a range wide
+# enough to try a lattice pylon from its thinnest braces to its legs. It is
+# not a supplier's table and no standard's. For a real design put your
+# supplier's angles in a .ohlsec file of your project instead.
+#
+# A material of its own (not the one of example-sections.ohlsec), so that
+# this file can be brought into a folder by itself.
+format = "ohl-sections"
+version = 1
+name = "Example series of equal angles (invented)"
+description = "Fifteen invented equal angles from 43 to 253 mm, to try sizing with"
+default_material = "steel-series-example"
+
+[[material]]
+id = "steel-series-example"
+name = "Example steel of the series (invented)"
+elasticity = "205 GPa"
+shear_modulus = "79 GPa"
+density = "7850 kg/m3"
+yield = "330 MPa"
+ultimate = "470 MPa"
+partial_factors = { gamma_m0 = 1.05, gamma_m1 = 1.1 }
+
+[[section]]
+id = "EA-43x4"
+name = "Equal angle 43 × 4 (invented)"
+shape = "equal_angle"
+h = "43 mm"
+t = "4 mm"
+r = "5 mm"
+
+[[section]]
+id = "EA-52x5"
+name = "Equal angle 52 × 5 (invented)"
+shape = "equal_angle"
+h = "52 mm"
+t = "5 mm"
+r = "6 mm"
+
+[[section]]
+id = "EA-62x6"
+name = "Equal angle 62 × 6 (invented)"
+shape = "equal_angle"
+h = "62 mm"
+t = "6 mm"
+r = "7 mm"
+
+[[section]]
+id = "EA-72x7"
+name = "Equal angle 72 × 7 (invented)"
+shape = "equal_angle"
+h = "72 mm"
+t = "7 mm"
+r = "8 mm"
+
+[[section]]
+id = "EA-83x7"
+name = "Equal angle 83 × 7 (invented)"
+shape = "equal_angle"
+h = "83 mm"
+t = "7 mm"
+r = "9 mm"
+
+[[section]]
+id = "EA-93x8"
+name = "Equal angle 93 × 8 (invented)"
+shape = "equal_angle"
+h = "93 mm"
+t = "8 mm"
+r = "10 mm"
+
+[[section]]
+id = "EA-104x9"
+name = "Equal angle 104 × 9 (invented)"
+shape = "equal_angle"
+h = "104 mm"
+t = "9 mm"
+r = "11 mm"
+
+[[section]]
+id = "EA-117x11"
+name = "Equal angle 117 × 11 (invented)"
+shape = "equal_angle"
+h = "117 mm"
+t = "11 mm"
+r = "12 mm"
+
+[[section]]
+id = "EA-131x12"
+name = "Equal angle 131 × 12 (invented)"
+shape = "equal_angle"
+h = "131 mm"
+t = "12 mm"
+r = "13 mm"
+
+[[section]]
+id = "EA-147x14"
+name = "Equal angle 147 × 14 (invented)"
+shape = "equal_angle"
+h = "147 mm"
+t = "14 mm"
+r = "15 mm"
+
+[[section]]
+id = "EA-163x15"
+name = "Equal angle 163 × 15 (invented)"
+shape = "equal_angle"
+h = "163 mm"
+t = "15 mm"
+r = "16 mm"
+
+[[section]]
+id = "EA-183x17"
+name = "Equal angle 183 × 17 (invented)"
+shape = "equal_angle"
+h = "183 mm"
+t = "17 mm"
+r = "18 mm"
+
+[[section]]
+id = "EA-204x19"
+name = "Equal angle 204 × 19 (invented)"
+shape = "equal_angle"
+h = "204 mm"
+t = "19 mm"
+r = "19 mm"
+
+[[section]]
+id = "EA-227x22"
+name = "Equal angle 227 × 22 (invented)"
+shape = "equal_angle"
+h = "227 mm"
+t = "22 mm"
+r = "21 mm"
+
+[[section]]
+id = "EA-253x25"
+name = "Equal angle 253 × 25 (invented)"
+shape = "equal_angle"
+h = "253 mm"
+t = "25 mm"
+r = "23 mm"

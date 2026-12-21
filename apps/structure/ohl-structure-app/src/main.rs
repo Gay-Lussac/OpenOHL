@@ -178,6 +178,8 @@ mod tests;
 #[cfg(test)]
 mod tool_window_tests;
 #[cfg(test)]
+mod tutorial_tests;
+#[cfg(test)]
 mod two_plates_ui_tests;
 #[cfg(test)]
 mod ui_review_tests;
