@@ -74,6 +74,7 @@ mod review_window;
 mod roll_ui;
 mod rows;
 mod section_editor;
+mod select_more;
 #[cfg(test)]
 mod sizing_ui_tests;
 mod sizing_window;
@@ -163,6 +164,8 @@ mod results_ui_tests;
 mod review_ui_tests;
 #[cfg(test)]
 mod section_editor_tests;
+#[cfg(test)]
+mod select_ui_tests;
 #[cfg(test)]
 mod self_sufficient_tests;
 #[cfg(test)]

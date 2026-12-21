@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: selecting a whole panel, face or arm)
+
+Built, in active development (not approved yet). **Shift + drag** draws a box in
+the 3D view (it turned the view as without Shift before), and **Edit ›
+Select** takes the whole panel, face, arm or group of what is selected, or
+everything above it. The parts are told from the geometry, not from names, so
+they are there for any lattice body with three legs or more.
+
 ## 2026-12-21 (built: copy, cut and paste in OHL-Structure)
 
 Built, in active development (not approved yet).

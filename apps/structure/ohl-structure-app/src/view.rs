@@ -134,6 +134,7 @@ pub fn controls(mouse: ohl_ui::navigation::Mouse) -> String {
 /// The part of [`controls`] every scheme shares.
 const CONTROLS_REST: &str = "Click: select (Shift + click: select another, or drop it); with a \
      tool of the hotbar held, a click uses it.\n\
+     Shift + drag: a box, what is whole inside it is selected too.\n\
      Move tool: drag a joint or point to move it (snapped to the grid, or onto a joint; one \
      undo step).\n\
      Hotbar: keys 1-9 hold a tool, E: the inventory, Escape: let go of the tool.\n\
@@ -174,6 +175,8 @@ pub struct View {
     /// The scene needs building.
     dirty: bool,
     drag: Option<Move>,
+    /// The corner a selection box was started at (a drag with Shift held).
+    boxed: Option<egui::Pos2>,
     /// A panel's drawing over the structure (loads, results), by its key.
     overlay: Option<(u64, GpuScene)>,
     /// What the right-click menu is of (the last right-click).
@@ -503,10 +506,46 @@ impl View {
             }
             self.dirty = true;
         }
+        // A drag with Shift held draws a box: what is whole inside it is
+        // selected too, on release.
+        if linking.is_none()
+            && self.drag.is_none()
+            && response.drag_started_by(egui::PointerButton::Primary)
+            && ui.input(|i| i.modifiers.shift)
+        {
+            self.boxed = ui
+                .input(|i| i.pointer.press_origin())
+                .or(response.interact_pointer_pos());
+        }
+        let mut box_now = None;
+        if let Some(from) = self.boxed {
+            let to = ui.input(|i| i.pointer.latest_pos()).unwrap_or(from);
+            let b = egui::Rect::from_two_pos(from, to);
+            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                self.boxed = None;
+            } else if response.dragged_by(egui::PointerButton::Primary) {
+                box_now = Some(b);
+            } else {
+                self.boxed = None;
+                let held = crate::select_more::in_box(g, &project, local(b.min), local(b.max));
+                *v.message = Some((
+                    if held.is_empty() {
+                        "nothing whole in the box".to_owned()
+                    } else {
+                        format!("in the box: {}", crate::select_more::count(&held))
+                    },
+                    false,
+                ));
+                crate::select_more::add(v.selected, held);
+                self.dirty = true;
+            }
+        }
+        let boxing = box_now.is_some();
         // With the Move tool, a drag from a joint or point moves it;
         // elsewhere (and with any other tool) it turns the view.
         if linking.is_none()
             && v.tool == Tool::Move
+            && !boxing
             && response.drag_started_by(egui::PointerButton::Primary)
             && let Some(pos) = response.interact_pointer_pos()
             && let Some((h, _)) = click_pick(local(pos))
@@ -572,7 +611,7 @@ impl View {
                 self.drag = None;
                 file.end();
             }
-        } else if response.dragged() {
+        } else if response.dragged() && !boxing {
             // The navigation scheme (View › Navigation): what this drag does.
             use ohl_ui::navigation::Drag;
             let d = response.drag_delta();
@@ -797,6 +836,11 @@ impl View {
             usage_legend(&painter, rect);
         }
         self.snap_hover.paint(&painter);
+        if let Some(b) = box_now {
+            let c = ui.visuals().selection.stroke.color;
+            painter.rect_filled(b, 0.0, c.gamma_multiply(0.12));
+            painter.rect_stroke(b, 0.0, egui::Stroke::new(1.0, c), egui::StrokeKind::Inside);
+        }
         self.buttons(ui, rect);
         // A member under the pointer: how it is drawn.
         let words = response

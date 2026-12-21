@@ -30,6 +30,7 @@ pub mod file;
 pub mod generators;
 pub mod geometry;
 pub mod groups;
+pub mod legs;
 pub mod links;
 pub mod load_cases;
 pub mod missing;

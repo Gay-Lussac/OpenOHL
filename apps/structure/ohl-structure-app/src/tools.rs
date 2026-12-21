@@ -149,7 +149,9 @@ impl Tool {
     /// What a click (or a drag) in the view does with it.
     pub fn help(self) -> &'static str {
         match self {
-            Tool::Select => "Click: select (Shift + click: another); drag: turn the view",
+            Tool::Select => {
+                "Click: select (Shift: another; Shift + drag: a box); drag: turn the view"
+            }
             Tool::Move => "Drag a joint or point: move it (snapped; one undo step); click: select",
             Tool::AddJoint => {
                 "Click a joint: a joint above it; click elsewhere: a joint there (in the plane \

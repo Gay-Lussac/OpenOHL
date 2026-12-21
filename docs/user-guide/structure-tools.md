@@ -59,7 +59,7 @@ wait in the inventory.
 
 | Tool | Group | What a click does |
 |---|---|---|
-| [Select](#select) | Select and edit | selects (Shift + click: another) |
+| [Select](#select) | Select and edit | selects (Shift + click: another; Shift + drag: a box) |
 | [Edit](#edit) | Select and edit | opens where the object is edited (the Inspector; a tower's joint or member: the Detail view) |
 | [Move](#move) | Select and edit | a drag moves a joint or point |
 | [Delete](#delete) | Select and edit | deletes it with what goes with it, asked first |
@@ -84,7 +84,28 @@ wire points, to see and edit them in the Inspector and the tables.
 2. Click an object in the 3D view: it is selected (and its row in its
    table). **Shift + click** adds another, or takes it out again. A
    click on nothing clears the selection.
-3. Drag to turn the view.
+3. **Shift + drag** draws a box: every joint in it, and every member with
+   both ends in it, is selected too. Escape while drawing gives it up.
+4. Drag to turn the view.
+
+**The whole of something.** With a member or a joint selected, **Edit ›
+Select** (or a right-click, **Select**) selects at once:
+
+| Choice | What it selects |
+|---|---|
+| **This panel** | the members between the two levels of the legs it is in, all round the body, with the horizontals of both levels; not an arm |
+| **This face** | the members in the same face of the body, from the feet to the top. A leg lies in two faces: select a brace or a horizontal |
+| **This arm** | what stands out beyond the legs and hangs together with it |
+| **This group** | every member of the same group |
+| **Everything above here** | every member at its height and above: the head |
+
+![The 3D view after Edit › Select › This panel: the panel's legs, braces and horizontals and their eight joints in yellow, the rest of the body as before](../images/structure-tools/select-panel.png)
+
+The joints at their ends are selected too. A choice that does not fit what is
+selected is greyed out; point at it to read why. The legs are found by
+following the steepest members up from the supports, so this works for
+members drawn by hand as well as for generated ones, whatever they are
+called; a structure with fewer than three legs has no faces and arms.
 
 **Good to know.** Nothing moves with Select: joints and points move
 only with the Move tool held.

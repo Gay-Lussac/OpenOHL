@@ -242,7 +242,7 @@ in active development):
 | Menu | Entries |
 |---|---|
 | **File** | **New structure…** (⌘N), **Open…** (⌘O), **Open recent ›** (a file no longer there greyed out) · **Save** (⌘S), **Save as…** (Shift+⌘S) · **Import ›** (per library kind — *Cross-section libraries*, *Bolt libraries*, *Insulator assemblies*, *Poles*, *Structure models*, *Load-case recipes*, *Structure templates* — each *A file…* or *The files of a folder…*; **Load recipes…**, **Load table…**; [Libraries](#libraries)) · **Export ›** (the file formats…, [below](#export); **Libraries it uses…**, **Every library…**; **Load recipes…**, **Load table…**, **Structure report…**; **Export options…**: the cross-section library, bolt library and load table the formats take) · **Plugins ›** (**Plugin manager…**, [below](#plugins)) · **Close** (the structure: the start page again; greyed out with unsaved changes), **Quit** (⌘Q; asks first with unsaved changes) |
-| **Edit** | **Undo** (⌘Z), **Redo** (Shift+⌘Z), each naming what it undoes · **Copy …** (⌘C), **Cut …** (⌘X), **Paste** (⌘V): a joint's detail, a member end, a member's data, a plate ([Copy, cut and paste](structure-tools.md#copy-cut-and-paste)) · **Delete selected…** (Delete or Backspace: everything selected, with what goes with each, asked first; one undo step), **Clear selection** · **Tools ›** (**Tool inventory** (E), then every tool of the 3D view by its group — *Select and edit*, *Geometry*, *Body* —, its hotbar key 1–9 shown, the one held marked; the menu stays open until a tool is chosen) |
+| **Edit** | **Undo** (⌘Z), **Redo** (Shift+⌘Z), each naming what it undoes · **Copy …** (⌘C), **Cut …** (⌘X), **Paste** (⌘V): a joint's detail, a member end, a member's data, a plate ([Copy, cut and paste](structure-tools.md#copy-cut-and-paste)) · **Delete selected…** (Delete or Backspace: everything selected, with what goes with each, asked first; one undo step), **Clear selection**, **Select ›** (this panel, face, arm, group, everything above: [Select](structure-tools.md#select)) · **Tools ›** (**Tool inventory** (E), then every tool of the 3D view by its group — *Select and edit*, *Geometry*, *Body* —, its hotbar key 1–9 shown, the one held marked; the menu stays open until a tool is chosen) |
 | **View** | **Fit the view** · the main panels ticked (**3D view**, **Detail view**, **Inspector**, **To do**, **Libraries**) · **Tables ›** (every other panel, ticked, under a grey heading per menu; one of another structure kind greyed out, why on hover) · **Display options ›** (**Rigid links**, **Profiles as placed**, **Joints by their details**, **Joints with clashes**, **Volumes on the strings**, **Load arrows**, **Deformed**, **Reactions**, **Usage legend**) · **UI scale ›**, **Reset layout** |
 | **Geometry** | **Structure kind ›** · its panels · **Add a point**, **One string below the point**, **Two strings to one wire point** |
 | **Body** | its panels (Pole not for a tower without a pole) · **Add a joint**, **Add a member**, **Point on the joint** · **Symmetry ›** (none, or a mirror; **Make symmetric**) |
@@ -372,7 +372,8 @@ their menu or from View.
   options › Rigid links). A click **selects** a joint,
   point, wire point, rigid link (it selects its attachment point, and the
   view writes its joint, offset and length in magenta — and, after a run, its
-  moment in the case shown) or member, Shift + click selects another; a
+  moment in the case shown) or member, Shift + click selects another,
+  Shift + drag draws a box around several; a
   right-click opens the menu of what is under the pointer, or of the
   selection ([above](#the-window)). A **double-click on a row's name** in
   the tables on the left (joints, members, points, wire points) also
@@ -388,6 +389,7 @@ their menu or from View.
 
   | Mouse or key | Orbit (default) | CAD |
   |---|---|---|
+  | Shift + left drag | a box that selects what is in it | the same |
   | left drag | turn the view | nothing (the Move tool: drag a joint or point) |
   | right drag | pan | nothing (right-click: the menu) |
   | middle drag | pan | pan |

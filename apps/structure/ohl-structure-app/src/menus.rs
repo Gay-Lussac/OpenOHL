@@ -39,7 +39,7 @@ pub(crate) fn shortcut(keys: &str) -> String {
 pub const ABOUT_GUIDE: (&str, &str) = ("user-guide/structure-app", "about-ohl-structure");
 
 /// Why a menu of the work is greyed out.
-const NO_FILE: &str = "Open a structure first (File › Open…, or New structure…)";
+pub(crate) const NO_FILE: &str = "Open a structure first (File › Open…, or New structure…)";
 
 /// A menu entry: true when clicked (the menu closes).
 fn item(ui: &mut egui::Ui, label: &str, enabled: bool, tip: &str, why_not: &str) -> bool {
@@ -458,6 +458,12 @@ impl StructureApp {
         ) {
             self.selected.clear();
         }
+        ui.menu_button("Select", |ui| self.select_more_menu(ui))
+            .response
+            .on_hover_text(
+                "The whole panel, face, arm or group of what is selected, or everything above it. \
+                 In the 3D view, a box drawn with Shift held selects what is in it",
+            );
         ui.separator();
         let has = self.file.is_some();
         ui.add_enabled_ui(has, |ui| {

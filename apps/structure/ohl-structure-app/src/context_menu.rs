@@ -87,6 +87,7 @@ impl StructureApp {
         if matches!(h, Handle::Joint(_) | Handle::Member(_)) {
             self.selected = vec![h.clone()];
             self.clip_menu(ui);
+            ui.menu_button("Select", |ui| self.select_more_menu(ui));
         }
         match h {
             // Selected with the right-click: the point goes on it.
@@ -161,7 +162,7 @@ impl StructureApp {
         let n = self.selected.len();
         let what = match self.selected.as_slice() {
             [one] => one.describe(),
-            _ => format!("{n} selected"),
+            many => crate::select_more::count(many),
         };
         ui.label(egui::RichText::new(what).strong());
         ui.separator();
@@ -175,6 +176,7 @@ impl StructureApp {
         ) {
             self.focus(Panel::Inspector);
         }
+        ui.menu_button("Select", |ui| self.select_more_menu(ui));
         if entry(
             ui,
             Some(Icon::Delete),
