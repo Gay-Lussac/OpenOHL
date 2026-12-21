@@ -362,6 +362,50 @@ Built, in active development (not approved yet); no calculation changes.
   detail, and it checked nothing. The window that shows, ticks and checks the
   joints does the same with one more click.
 
+## 2026-12-21 (built: Lay out joints ticks its joints in a list)
+
+**Decision (2026-12-11):** "a list of joints i can pick from (select all,
+none, reverse, drag through to mass select or unselect) as in sections".
+Built, in active development (not approved yet).
+
+- The list takes the place of the four choices (the joint shown, the joints
+  picked, a group's, the whole tower) and of the tick *With their similar
+  and symmetric joints*: a group is found by the search, the similar ones
+  are added by a button and are then seen ticked. What is ticked is what
+  is laid out, and the number the window says.
+- **Each row says where the joint stands**, read from the file's layout
+  record; nothing is worked out for it. A joint with one member only is not
+  listed: nothing joins there.
+- **OHL-Design's list copied, not shared** (decided then): the shared crate
+  is unchanged; `tick_rows.rs` takes any rows, for other windows of
+  OHL-Structure.
+
+## 2026-12-21 (built: Lay out joints runs only when asked, says how long, and can be cancelled)
+
+The window started laying out the whole tower the moment it opened, and
+again at every setting changed, with a spinner and no way to stop it.
+**Decision (2026-12-11):** "it starts computing as soon as i open the
+window", "give estimates of time … without a loading bar", "after 5
+minutes it layed out 0 joints". Built, in active development (not approved
+yet); the layout itself is unchanged (the same files).
+
+- **Nothing is worked out before Run**; a change after a run keeps its
+  result, says it is out of date and asks to run again before Apply.
+- **The estimate is this computer's own**: the median time per joint of the
+  last 24 runs with the same ticks. Before the first run the window says
+  that no time is known, instead of a figure from another computer.
+- **Cancel keeps nothing** (decided then): the joints are planned again
+  pass after pass, none is final before the last one; the guide says why.
+  The run stops at the next joint planned, on every thread
+  (`ohl_structure_link::progress`; without a watch nothing is counted, the
+  command line as before).
+- **The time said is the whole run's**: before, the last layout alone, some
+  5 of 113 s on an invented tower of 63 joints (a busy computer). More than
+  half of a run weighs the turns of legs and chords (69 s there); then come
+  up to five layouts (6 to 13 s each), for the turns proposed and the
+  comparisons shown. The time's hover lists each step with its seconds.
+- The run's thread has a main thread's stack, as the layout's other threads.
+
 ## 2026-12-21 (built: a country's structure types let go once the project is open)
 
 OHL-Design held every structure type of the project as read (1 556

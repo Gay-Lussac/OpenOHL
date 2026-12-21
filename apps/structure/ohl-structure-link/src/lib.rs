@@ -183,6 +183,7 @@ mod plate_frame;
 pub mod practice;
 #[cfg(test)]
 mod practice_tests;
+pub mod progress;
 mod reduce;
 /// The member check by a plugin: the core crate `ohl-member-check`
 /// (shared with `ohl structures fe` and the line's structure check).

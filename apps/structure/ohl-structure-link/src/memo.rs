@@ -285,6 +285,8 @@ pub(crate) fn plan(
     ctx: &PlanCtx,
     work: impl FnOnce(EdgeRule<'_>) -> JointPlan,
 ) -> JointPlan {
+    // (2026-12-11) A Cancel stops the run here ([`crate::progress`]).
+    crate::progress::stop_if_asked();
     if KEPT.with(|k| k.borrow().is_none()) {
         return work(edge);
     }
@@ -345,6 +347,14 @@ pub(crate) fn warm(
     }) else {
         return Vec::new();
     };
+    // (2026-12-11) Each joint planned counted, and a Cancel stops it
+    // ([`crate::progress`]).
+    let progress = crate::progress::current();
+    let planned = || {
+        if let Some(p) = &progress {
+            p.planned_one();
+        }
+    };
     let none = BTreeMap::new();
     let no_floors = BTreeMap::new();
     type Made = (Vec<Key>, Vec<(usize, JointPlan, Vec<Asked>)>);
@@ -380,6 +390,7 @@ pub(crate) fn warm(
     if n == 1 {
         for (k, item) in items.iter().enumerate() {
             out[k] = Some(one(item));
+            planned();
         }
     } else {
         let next = AtomicUsize::new(0);
@@ -391,6 +402,7 @@ pub(crate) fn warm(
                     break;
                 }
                 mine.push((k, one(&items[k])));
+                planned();
             }
             mine
         };
@@ -473,7 +485,13 @@ pub(crate) fn warm_each(
     }) else {
         return;
     };
+    // (2026-12-11) Each joint planned counted, and a Cancel stops it
+    // ([`crate::progress`]).
+    let progress = crate::progress::current();
     let made = side_by_side(items, 2, |(j, except, floors, ctx)| {
+        if let Some(p) = &progress {
+            p.planned_one();
+        }
         let key = plan_key(joint_key(j), s, except, floors, limit, ctx);
         if kept_plan(
             &plans,
@@ -611,11 +629,14 @@ pub(crate) fn beside<A: Send, B>(
         return (other(), b);
     }
     let kept_here = KEPT.with(|k| k.borrow().is_some());
+    // (2026-12-11) The other thread counted into the same progress.
+    let progress = crate::progress::current();
     std::thread::scope(|sc| {
         // (A layout's whole run on that thread: the main thread's stack.)
         let h = std::thread::Builder::new()
             .stack_size(STACK)
             .spawn_scoped(sc, move || {
+                let _watched = progress.as_ref().map(crate::progress::watch);
                 if kept_here {
                     KEPT.with(|k| *k.borrow_mut() = Some(Kept::default()));
                 }

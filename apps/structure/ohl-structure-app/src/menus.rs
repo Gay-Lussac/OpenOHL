@@ -775,15 +775,10 @@ impl StructureApp {
                      and the joints left for a hand detail; Apply is one undo step",
                     "A tower with members first",
                 ) {
-                    let picked = self
-                        .selected
-                        .iter()
-                        .any(|h| matches!(h, ohl_structure_edit::Handle::Joint(_)));
-                    self.open_layout_window(if picked {
-                        crate::layout_window::Scope::Picked
-                    } else {
-                        crate::layout_window::Scope::Tower
-                    });
+                    let picked = self.picked_joints();
+                    self.open_layout_window(
+                        (!picked.is_empty()).then(|| picked.into_iter().collect()),
+                    );
                 }
                 if entry(
                     ui,

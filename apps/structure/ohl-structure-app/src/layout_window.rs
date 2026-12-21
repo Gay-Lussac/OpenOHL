@@ -21,10 +21,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{Receiver, channel};
 
 use eframe::egui;
-use ohl_structure_edit::Handle;
-use ohl_structure_link::{BoltArea, JointDetails, LayoutRecord, LayoutRun, LayoutSettings, RunAsk};
+use ohl_structure_link::{BoltArea, JointDetails, LayoutRecord, LayoutRun, LayoutSettings};
 
 use crate::app::StructureApp;
+use crate::layout_work::{RunInputs, Running};
 
 /// The manual's section of the window (page, anchor).
 pub const LAYOUT_PAGE: (&str, &str) = ("user-guide/joint-layout", LAYOUT_ANCHOR);
@@ -36,19 +36,6 @@ pub const CLASSES: [&str; 4] = ["bracing", "redundant", "crossing", "leg"];
 /// The diameter of the bolt picked when the libraries have none, mm (the
 /// drawing's usual bolt; an assumption, changed in the window).
 const BOLT_START_MM: f64 = 16.0;
-
-/// Which joints.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Scope {
-    /// The joint shown in Joint details.
-    Joint(String),
-    /// The joints picked.
-    Picked,
-    /// The joints of a member group.
-    Group(String),
-    /// Every joint.
-    Tower,
-}
 
 /// The preview: a run on a copy, and the joints in detail before and
 /// after.
@@ -92,6 +79,11 @@ pub struct Preview {
         ohl_structure_link::flange_turns::FlangeTurnRow,
         bool,
     )>,
+    /// How long the whole run took, s: every pass of it (the last pass
+    /// alone: [`LayoutRun::seconds`]).
+    pub seconds: f64,
+    /// Its steps and how long each took, s.
+    pub steps: Vec<(String, f64)>,
 }
 
 /// Joints laid out whole, member ends laid out, plates.
@@ -99,14 +91,14 @@ pub type RunCounts = (usize, usize, usize);
 
 /// A turn proposal's key: `j:` and the leg-rotation check's piece (L11),
 /// `p:` and the run's first piece (the joints' planes, L18).
-fn turn_key(planes: bool, member: &str) -> String {
+pub(crate) fn turn_key(planes: bool, member: &str) -> String {
     format!("{}{member}", if planes { "p:" } else { "j:" })
 }
 
 /// Whether run `after` lays the joints `at` out better than `before` (the
 /// run's guard, joint by joint: at none fewer ends, nor as many on more
 /// plates; in all more ends, or as many on fewer plates).
-fn helps_at(before: &LayoutRun, after: &LayoutRun, at: &BTreeSet<String>) -> bool {
+pub(crate) fn helps_at(before: &LayoutRun, after: &LayoutRun, at: &BTreeSet<String>) -> bool {
     let of = |r: &LayoutRun, j: &str| {
         r.joints
             .iter()
@@ -129,7 +121,7 @@ fn helps_at(before: &LayoutRun, after: &LayoutRun, at: &BTreeSet<String>) -> boo
 
 /// A run's joints laid out whole, member ends laid out and plates at the
 /// joints `at`.
-fn counts_at(r: &LayoutRun, at: &BTreeSet<String>) -> (usize, usize, usize) {
+pub(crate) fn counts_at(r: &LayoutRun, at: &BTreeSet<String>) -> (usize, usize, usize) {
     let mut c = (0, 0, 0);
     for o in r.laid_out().filter(|o| at.contains(&o.joint)) {
         c.0 += usize::from(o.hand.is_empty());
@@ -140,7 +132,7 @@ fn counts_at(r: &LayoutRun, at: &BTreeSet<String>) -> (usize, usize, usize) {
 }
 
 /// The joints the members `members` reach in `t` (both ends of each).
-fn reach_of<'a>(
+pub(crate) fn reach_of<'a>(
     t: &ohl_structures::StructureType,
     members: impl IntoIterator<Item = &'a String>,
 ) -> BTreeSet<String> {
@@ -153,7 +145,7 @@ fn reach_of<'a>(
 }
 
 /// `text` with the runs of `rolls` turned (each piece by its run's turn).
-fn with_plane_turns<'a>(
+pub(crate) fn with_plane_turns<'a>(
     text: &str,
     rolls: impl Iterator<Item = &'a ohl_structure_link::plane_rolls::PlaneRoll>,
 ) -> Result<String, String> {
@@ -161,7 +153,7 @@ fn with_plane_turns<'a>(
 }
 
 /// A run's joints laid out whole, member ends laid out and plates.
-fn run_counts(r: &LayoutRun) -> (usize, usize, usize) {
+pub(crate) fn run_counts(r: &LayoutRun) -> (usize, usize, usize) {
     (
         r.laid_out().filter(|o| o.hand.is_empty()).count(),
         r.laid_out().map(|o| o.plan.ends.len()).sum(),
@@ -171,7 +163,7 @@ fn run_counts(r: &LayoutRun) -> (usize, usize, usize) {
 
 /// The leg and chord pieces of `d` (the joints asked in detail) whose
 /// joints say they are turned, flagged, each with whether it is a chord.
-fn proposed_turns(d: &JointDetails) -> Vec<(ohl_structure_link::LegRoll, bool)> {
+pub(crate) fn proposed_turns(d: &JointDetails) -> Vec<(ohl_structure_link::LegRoll, bool)> {
     let legs = ohl_structure_link::leg_rolls(d);
     let chords = ohl_structure_link::leg_roll::piece_rolls(
         d,
@@ -198,7 +190,7 @@ fn proposed_turns(d: &JointDetails) -> Vec<(ohl_structure_link::LegRoll, bool)> 
 /// `text` with the turns `ticked` (by the proposal's piece) of `turns`
 /// applied: each piece and the pieces in line with it turned alike, its
 /// roll to a hundredth of a degree.
-fn with_turns(
+pub(crate) fn with_turns(
     text: &str,
     turns: &[(ohl_structure_link::LegRoll, bool)],
     ticked: &BTreeSet<String>,
@@ -246,10 +238,12 @@ pub(crate) type Job<T> = Option<(u64, Receiver<Result<T, String>>)>;
 
 /// The Lay out joints window.
 pub struct LayoutWindow {
-    /// Which joints.
-    pub scope: Scope,
-    /// With their similar and symmetric joints.
-    pub similar: bool,
+    /// The joints ticked: those a run lays out.
+    pub ticked: BTreeSet<String>,
+    /// The search and the kind the list shows.
+    pub shown_rows: crate::tick_rows::Shown,
+    /// The list's rows, of the file's revision.
+    rows: (u64, std::sync::Arc<Vec<crate::tick_rows::TickRow>>),
     /// The gap between steel, mm.
     pub gap_mm: f64,
     /// The longest pull-back, mm.
@@ -278,11 +272,17 @@ pub struct LayoutWindow {
     /// listed in the preview either way). Not an input of the preview:
     /// the take-out is made on the preview's result when applying.
     pub take_out: bool,
-    /// The preview.
+    /// The preview: the last run's result (kept, and said out of date, when
+    /// the settings, the joints or the file change after it).
     pub preview: Option<Preview>,
-    job: Job<Preview>,
+    /// The run being worked out ([`crate::layout_work`]).
+    pub running: Option<Running>,
+    /// *Run* was pressed: the run starts in the next frame.
+    pub ask_run: bool,
     /// Why there is no preview.
     pub error: Option<String>,
+    /// What is said of the last run besides (it was cancelled).
+    pub note: Option<String>,
     /// The joint whose close-ups are shown.
     pub shown: Option<String>,
     /// The two close-ups' views (before, after; turned together).
@@ -462,12 +462,12 @@ impl LayoutWindow {
         }
     }
 
-    fn key(&self, revision: u64, libs: u64, targets: &BTreeSet<String>) -> u64 {
+    fn key(&self, revision: u64, libs: u64) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         revision.hash(&mut h);
         libs.hash(&mut h);
-        targets.hash(&mut h);
+        self.ticked.hash(&mut h);
         for v in [self.gap_mm, self.pull_mm, self.shift_mm, self.diameter_mm] {
             v.to_bits().hash(&mut h);
         }
@@ -492,17 +492,28 @@ impl LayoutWindow {
 }
 
 impl StructureApp {
-    /// Opens the Lay out joints window for `scope`, its settings those of
-    /// the last run (the file's record), else the starting values.
-    pub(crate) fn open_layout_window(&mut self, scope: Scope) {
-        self.layout_window = self.new_layout_window(scope);
+    /// Opens the Lay out joints window with `joints` ticked (none: all), its
+    /// settings those of the last run (the file's record), else the
+    /// starting values. Nothing is worked out.
+    pub(crate) fn open_layout_window(&mut self, joints: Option<BTreeSet<String>>) {
+        self.layout_window = self.new_layout_window(joints);
     }
 
-    /// The Lay out joints window for `scope` as it opens (the settings of
-    /// the last run, else the starting values); also the settings Solve
+    /// The Lay out joints window with `joints` ticked as it opens (the
+    /// settings of the last run, else the starting values); also the settings Solve
     /// the clashes runs the layout with.
-    pub(crate) fn new_layout_window(&mut self, scope: Scope) -> Option<LayoutWindow> {
+    pub(crate) fn new_layout_window(
+        &mut self,
+        joints: Option<BTreeSet<String>>,
+    ) -> Option<LayoutWindow> {
         let f = self.file.as_ref()?;
+        let rows = crate::layout_joints::rows(f.structure());
+        let ticked = rows
+            .iter()
+            .map(|r| r.key.clone())
+            .filter(|k| joints.as_ref().is_none_or(|j| j.contains(k)))
+            .collect();
+        let rows = (f.revision(), std::sync::Arc::new(rows));
         let record = LayoutRecord::of(f.structure());
         let rec = record.settings.clone();
         let (practice, practice_note) = self.layout_practice(&record);
@@ -523,8 +534,9 @@ impl StructureApp {
             None => (first, BOLT_START_MM),
         };
         Some(LayoutWindow {
-            scope,
-            similar: true,
+            ticked,
+            shown_rows: Default::default(),
+            rows,
             gap_mm: rec.as_ref().map_or(start.gap, |r| r.gap) * 1000.0,
             pull_mm: rec.as_ref().map_or(start.pull_back, |r| r.pull_back) * 1000.0,
             shift_mm: rec.as_ref().map_or(start.shift, |r| r.shift_limit) * 1000.0,
@@ -537,8 +549,10 @@ impl StructureApp {
             by_checks: true,
             take_out: false,
             preview: None,
-            job: None,
+            running: None,
+            ask_run: false,
             error: None,
+            note: None,
             shown: None,
             views: {
                 // A little further out than Joint details: the two views are small.
@@ -592,7 +606,7 @@ impl StructureApp {
         BTreeMap<String, toml_edit::Table>,
         Option<BoltArea>,
     )> {
-        let w = self.new_layout_window(Scope::Tower)?;
+        let w = self.new_layout_window(None)?;
         let bolts = self.bolt_library();
         let presets = self.preset_list();
         let mut s = w.settings(&bolts.0);
@@ -600,47 +614,6 @@ impl StructureApp {
         let leg = areas.get("leg").cloned().or_else(|| s.bolt.clone());
         s.presets = areas;
         Some((s, fields, leg))
-    }
-
-    /// The joints the window's scope names (with the similar and
-    /// symmetric ones when ticked).
-    fn layout_targets(&mut self, w: &LayoutWindow) -> Option<BTreeSet<String>> {
-        let f = self.file.as_ref()?;
-        let t = f.structure_arc();
-        let mut out: BTreeSet<String> = match &w.scope {
-            Scope::Joint(j) => BTreeSet::from([j.clone()]),
-            Scope::Picked => self
-                .selected
-                .iter()
-                .filter_map(|h| match h {
-                    Handle::Joint(j) => Some(j.clone()),
-                    _ => None,
-                })
-                .collect(),
-            Scope::Group(g) => t
-                .members
-                .iter()
-                .filter(|m| m.group.as_deref() == Some(g.as_str()))
-                .flat_map(|m| m.nodes.iter().cloned())
-                .collect(),
-            Scope::Tower => t.nodes.iter().map(|n| n.id.clone()).collect(),
-        };
-        if w.similar && w.scope != Scope::Tower {
-            let details = self.joint_details();
-            let mut more = BTreeSet::new();
-            for j in &out {
-                more.extend(ohl_structure_edit::symmetry::partners(&t, j));
-                if let Some(Ok(d)) = details.as_deref() {
-                    more.extend(
-                        ohl_structure_link::similar_joints(d, j)
-                            .into_iter()
-                            .map(|s| s.joint),
-                    );
-                }
-            }
-            out.extend(more);
-        }
-        Some(out)
     }
 
     /// The presets as (name, fields).
@@ -657,297 +630,93 @@ impl StructureApp {
         let Some(mut w) = self.layout_window.take() else {
             return;
         };
-        let Some(targets) = self.layout_targets(&w) else {
-            return;
-        };
         let bolts = self.bolt_library();
         let presets = self.preset_list();
-        let (revision, text) = match self.file.as_ref() {
-            Some(f) => (f.revision(), f.text()),
+        let (revision, nodes, has_cases) = match self.file.as_ref() {
+            Some(f) => (
+                f.revision(),
+                f.structure().nodes.len(),
+                !f.structure().load_cases.is_empty(),
+            ),
             None => return,
         };
-        let key = w.key(revision, self.libs_stamp, &targets);
-        // The preview: worked out again on its own thread when what it is
-        // of changes.
-        if let Some((k, rx)) = &w.job {
-            match rx.try_recv() {
-                Ok(r) => {
-                    if *k == key {
-                        match r {
-                            Ok(p) => {
-                                w.preview = Some(p);
-                                w.error = None;
-                            }
-                            Err(e) => w.error = Some(e),
-                        }
-                    }
-                    w.job = None;
+        if w.rows.0 != revision
+            && let Some(f) = self.file.as_ref()
+        {
+            let rows = crate::layout_joints::rows(f.structure());
+            // (A joint gone is not asked for.)
+            let there: BTreeSet<&String> = rows.iter().map(|r| &r.key).collect();
+            w.ticked.retain(|j| there.contains(j));
+            w.rows = (revision, std::sync::Arc::new(rows));
+        }
+        let key = w.key(revision, self.libs_stamp);
+        // (Decided 2026-12-11) The run: only when Run is pressed; nothing is
+        // worked out when the window opens or a setting changes.
+        if let Some(ended) = w.running.as_ref().and_then(Running::ended)
+            && let Some(r) = w.running.take()
+        {
+            match ended {
+                // (Ended in the moment Cancel was pressed: cancelled.)
+                Ok(p) if !r.progress.cancelled() => {
+                    self.layout_times.add(crate::layout_estimate::TimedRun {
+                        joints: r.joints,
+                        nodes,
+                        solve_left: r.solve_left,
+                        by_checks: r.by_checks,
+                        seconds: p.seconds,
+                    });
+                    w.preview = Some(p);
+                    w.error = None;
                 }
-                Err(std::sync::mpsc::TryRecvError::Empty) => {
-                    ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                Ok(_) | Err(None) => {
+                    w.note = Some(format!(
+                        "The run was cancelled after {}: nothing was kept and the structure is \
+                         unchanged.",
+                        crate::layout_estimate::clock(r.progress.now().seconds)
+                    ));
                 }
-                Err(_) => w.job = None,
+                Err(Some(e)) => w.error = Some(e),
             }
         }
-        let fresh = w.preview.as_ref().is_some_and(|p| p.key == key);
-        if !fresh && w.job.as_ref().is_none_or(|(k, _)| *k != key) && !targets.is_empty() {
+        let by_checks = w.by_checks && has_cases;
+        let estimate = self
+            .layout_times
+            .estimate(w.ticked.len(), nodes, w.solve_left, by_checks);
+        if std::mem::take(&mut w.ask_run)
+            && w.running.is_none()
+            && !w.ticked.is_empty()
+            && let Some(f) = self.file.as_ref()
+        {
             let mut s = w.settings(&bolts.0);
             let (areas, fields) =
                 ohl_structure_link::presets_by_class(&w.presets, &presets, &bolts.0);
             s.presets = areas;
-            let lib = self.loads.sections.clone();
-            let bolts2 = bolts.clone();
-            let replace = w.replace;
-            let joints = targets.clone();
-            let ticked = w.turns.clone();
-            let plane_ticks = w.plane_ticks.clone();
-            let flange_ticks = w.flange_ticks.clone();
-            let (tx, rx) = channel();
-            std::thread::spawn(move || {
-                let ask = RunAsk {
-                    library: &lib,
-                    bolts: &bolts2.0,
-                    settings: &s,
-                    preset_fields: fields,
-                    joints: Some(joints.clone()),
-                    replace_hand: replace,
-                };
-                let r = (|| {
-                    // (O44 L19) The turns Orient angles set from the joints'
-                    // planes weighed once, on the whole tower (each kept only
-                    // where every joint it reaches is laid out better); the
-                    // rest laid out from the file so settled.
-                    let settled = ohl_structure_link::weighed_turns::settle_turns(&text, &ask)?;
-                    let weighed = settled.as_ref().map(|(_, r)| r.weighed.clone());
-                    let text = settled.map_or(text, |(s, _)| s);
-                    // (O44 L25) The turns offered for an outstanding leg
-                    // pointing into the flange (the roll the designer's):
-                    // those ticked applied, every joint they reach laid
-                    // out with them.
-                    let flange_offered: Vec<(
-                        String,
-                        ohl_structure_link::flange_turns::FlangeTurnRow,
-                        bool,
-                    )> = {
-                        let t =
-                            <ohl_structures::StructureType as ohl_structures::LibraryItem>::parse(
-                                std::path::Path::new("s.ohls"),
-                                &text,
-                            )
-                            .map_err(|e| e.message)?;
-                        ohl_structure_link::flange_turns::offered(&t)
-                            .into_iter()
-                            .map(|(m, r)| {
-                                let on = flange_ticks.contains(&m);
-                                (m, r, on)
-                            })
-                            .collect()
-                    };
-                    let mut joints = joints.clone();
-                    let text = if flange_offered.iter().any(|(_, _, on)| *on) {
-                        let t =
-                            <ohl_structures::StructureType as ohl_structures::LibraryItem>::parse(
-                                std::path::Path::new("s.ohls"),
-                                &text,
-                            )
-                            .map_err(|e| e.message)?;
-                        let on: BTreeSet<String> = flange_offered
-                            .iter()
-                            .filter(|(_, _, on)| *on)
-                            .map(|(m, _, _)| m.clone())
-                            .collect();
-                        joints.extend(reach_of(&t, on.iter()));
-                        ohl_structure_link::flange_turns::apply_offered(&text, &on)?
-                    } else {
-                        text
-                    };
-                    // Every joint a turn kept reaches laid out with it.
-                    let mut joints = joints.clone();
-                    for w in weighed.iter().flatten().filter(|w| w.kept) {
-                        joints.extend(w.joints.iter().cloned());
-                    }
-                    let ask = RunAsk {
-                        joints: Some(joints.clone()),
-                        ..ask.clone()
-                    };
-                    let before = ohl_structure_link::joint_details_at(
-                        &text,
-                        &lib,
-                        &bolts2.0,
-                        Some(&joints),
-                    )?;
-                    let t = <ohl_structures::StructureType as ohl_structures::LibraryItem>::parse(
-                        std::path::Path::new("s.ohls"),
-                        &text,
-                    )
-                    .map_err(|e| e.message)?;
-                    // (O44 L13) The turns proposed, from the file as it is;
-                    // (L18) beside them the leg's and chord's runs as their
-                    // joints' planes turn them (on the whole tower: a run
-                    // reaches past the joints asked), ticked by default where
-                    // the roll is the program's and the joints it reaches are
-                    // laid out better with it.
-                    let turns = proposed_turns(&before);
-                    let record = ohl_structure_link::LayoutRecord::of(&t);
-                    let whole = ohl_structure_link::joint_details(&text, &lib, &bolts2.0)?;
-                    let offered: Vec<(ohl_structure_link::plane_rolls::PlaneRoll, bool)> =
-                        ohl_structure_link::plane_rolls::proposed_runs(&whole, Some(&joints))
-                            .into_iter()
-                            .map(|r| {
-                                let auto = r.members.iter().all(|m| {
-                                    record.oriented.contains_key(m)
-                                        || record.rolled.contains_key(m)
-                                        || t.members.iter().any(|x| {
-                                            &x.id == m
-                                                && x.roll.is_none()
-                                                && x.reference.is_none()
-                                                && x.orientation.is_none()
-                                        })
-                                });
-                                (r, auto)
-                            })
-                            .collect();
-                    // The joints every proposal reaches (its members' both
-                    // ends): a turn is never judged on one joint.
-                    let reach_l11 = |r: &ohl_structure_link::LegRoll| {
-                        reach_of(&t, std::iter::once(&r.member).chain(r.partners.iter()))
-                    };
-                    let mut effects = BTreeMap::new();
-                    let mut plane_turns: Vec<(
-                        ohl_structure_link::plane_rolls::PlaneRoll,
-                        bool,
-                        bool,
-                    )> = Vec::new();
-                    if !turns.is_empty() || !offered.is_empty() {
-                        let mut all: BTreeSet<String> = joints.clone();
-                        for (r, _) in &turns {
-                            all.extend(reach_l11(r));
-                        }
-                        for (r, _) in &offered {
-                            all.extend(reach_of(&t, r.members.iter()));
-                        }
-                        let wide = RunAsk {
-                            joints: Some(all.clone()),
-                            ..ask.clone()
-                        };
-                        let plain = ohl_structure_link::lay_out(&text, &wide)?;
-                        // Each kind's proposals applied together, each
-                        // counted over the joints it reaches.
-                        if !turns.is_empty() {
-                            let every: BTreeSet<String> =
-                                turns.iter().map(|(r, _)| r.member.clone()).collect();
-                            let r1 = ohl_structure_link::lay_out(
-                                &with_turns(&text, &turns, &every)?,
-                                &wide,
-                            )?;
-                            for (r, _) in &turns {
-                                let at = reach_l11(r);
-                                effects.insert(
-                                    turn_key(false, &r.member),
-                                    (counts_at(&plain, &at), counts_at(&r1, &at)),
-                                );
-                            }
-                        }
-                        if !offered.is_empty() {
-                            let r2 = ohl_structure_link::lay_out(
-                                &with_plane_turns(&text, offered.iter().map(|(r, _)| r))?,
-                                &wide,
-                            )?;
-                            for (r, auto) in offered {
-                                let at = reach_of(&t, r.members.iter());
-                                effects.insert(
-                                    turn_key(true, &r.members[0]),
-                                    (counts_at(&plain, &at), counts_at(&r2, &at)),
-                                );
-                                let helps = helps_at(&plain, &r2, &at);
-                                plane_turns.push((r, auto, helps));
-                            }
-                        }
-                    }
-                    let planes_on: Vec<&ohl_structure_link::plane_rolls::PlaneRoll> = plane_turns
-                        .iter()
-                        .filter(|(r, auto, helps)| {
-                            plane_ticks
-                                .get(&r.members[0])
-                                .copied()
-                                .unwrap_or(*auto && *helps)
-                        })
-                        .map(|(r, _, _)| r)
-                        .collect();
-                    // One turn per member: a piece a plane turn ticked covers
-                    // is not turned by the leg-rotation check's too.
-                    let covered: BTreeSet<&String> =
-                        planes_on.iter().flat_map(|r| r.members.iter()).collect();
-                    let ticked: BTreeSet<String> = ticked
-                        .into_iter()
-                        .filter(|m| {
-                            turns.iter().any(|(r, _)| {
-                                &r.member == m
-                                    && !std::iter::once(&r.member)
-                                        .chain(r.partners.iter())
-                                        .any(|x| covered.contains(x))
-                            })
-                        })
-                        .collect();
-                    let (run, without) = {
-                        if ticked.is_empty() && planes_on.is_empty() {
-                            (ohl_structure_link::lay_out(&text, &ask)?, None)
-                        } else {
-                            // What Apply writes: the turns ticked, every joint
-                            // they reach laid out with them.
-                            let mut at: BTreeSet<String> = joints.clone();
-                            for (r, _) in turns.iter().filter(|(r, _)| ticked.contains(&r.member)) {
-                                at.extend(reach_l11(r));
-                            }
-                            for r in &planes_on {
-                                at.extend(reach_of(&t, r.members.iter()));
-                            }
-                            let turned = with_plane_turns(
-                                &with_turns(&text, &turns, &ticked)?,
-                                planes_on.iter().copied(),
-                            )?;
-                            let asked = RunAsk {
-                                joints: Some(at.clone()),
-                                ..ask.clone()
-                            };
-                            let plain_at = ohl_structure_link::lay_out(&text, &asked)?;
-                            (
-                                ohl_structure_link::lay_out(&turned, &asked)?,
-                                Some(run_counts(&plain_at)),
-                            )
-                        }
-                    };
-                    let mut run = run;
-                    if let Some(w) = weighed {
-                        let mut notes = ohl_structure_link::weighed_turns::notes_of(&w);
-                        notes.append(&mut run.notes);
-                        run.notes = notes;
-                        run.weighed = w;
-                    }
-                    let after = ohl_structure_link::joint_details_at(
-                        &run.text,
-                        &lib,
-                        &bolts2.0,
-                        Some(&joints),
-                    )?;
-                    Ok(Preview {
-                        key,
-                        revision,
-                        run,
-                        before,
-                        after,
-                        turns,
-                        without,
-                        plane_turns,
-                        effects,
-                        flange_offered,
-                    })
-                })();
-                let _ = tx.send(r);
-            });
-            w.job = Some((key, rx));
-            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            let inputs = RunInputs {
+                text: f.text(),
+                lib: self.loads.sections.clone(),
+                bolts: bolts.clone(),
+                settings: s,
+                fields,
+                joints: w.ticked.clone(),
+                replace: w.replace,
+                ticked: w.turns.clone(),
+                plane_ticks: w.plane_ticks.clone(),
+                flange_ticks: w.flange_ticks.clone(),
+                key,
+                revision,
+            };
+            w.error = None;
+            w.note = None;
+            match Running::start(inputs, estimate, w.solve_left, by_checks) {
+                Ok(r) => w.running = Some(r),
+                Err(e) => w.error = Some(e),
+            }
         }
+        // Whether the preview is of what is asked now.
+        let fresh = w
+            .preview
+            .as_ref()
+            .is_some_and(|p| p.key == key && p.revision == revision);
         self.poll_usage(&mut w, ctx);
         let mut open = true;
         let mut apply = false;
@@ -956,22 +725,8 @@ impl StructureApp {
         let mut practice_asked = false;
         let mut in_line: Option<Vec<ohl_structure_link::InLine>> = None;
         let mut leg_places: Option<LegPlaces> = None;
-        let groups: Vec<String> = self
-            .file
-            .as_ref()
-            .map(|f| {
-                ohl_structure_edit::groups(f.structure())
-                    .into_iter()
-                    .map(|g| g.name)
-                    .collect()
-            })
-            .unwrap_or_default();
-        let picked = self
-            .selected
-            .iter()
-            .filter(|h| matches!(h, Handle::Joint(_)))
-            .count();
-        let all = self.file.as_ref().map_or(0, |f| f.structure().nodes.len());
+        let picked: BTreeSet<String> = self.picked_joints().into_iter().collect();
+        let mut like_asked = false;
         egui::Window::new("Lay out joints")
             .open(&mut open)
             .collapsible(false)
@@ -1001,62 +756,20 @@ impl StructureApp {
                 );
                 egui::ScrollArea::vertical()
                     .id_salt("layout-window-body")
-                    .max_height(560.0)
+                    .max_height(520.0)
                     .show(ui, |ui| {
-                ohl_ui::tool_window::heading(
-                    ui,
-                    "Joints",
-                    "Which joints are laid out. Similar joints have the same member sections, \
-                     classes and angles (within 1°); symmetric ones mirror them ([[symmetry]]).",
-                );
-                if let Scope::Joint(j) = &w.scope {
-                    let j = j.clone();
-                    ui.radio_value(&mut w.scope, Scope::Joint(j.clone()), format!("Joint {j}"));
+                // (While a run works, what it was asked stays as it is.)
+                if w.running.is_some() {
+                    ui.disable();
                 }
-                ui.radio_value(
-                    &mut w.scope,
-                    Scope::Picked,
-                    format!("The joints picked ({picked})"),
-                );
-                ui.horizontal(|ui| {
-                    let in_group = matches!(w.scope, Scope::Group(_));
-                    if ui.radio(in_group, "A member group's joints").clicked()
-                        && !in_group
-                        && let Some(g) = groups.first()
-                    {
-                        w.scope = Scope::Group(g.clone());
-                    }
-                    if let Scope::Group(g) = &mut w.scope {
-                        egui::ComboBox::from_id_salt("layout-group")
-                            .selected_text(g.clone())
-                            .show_ui(ui, |ui| {
-                                for x in &groups {
-                                    ui.selectable_value(g, x.clone(), x);
-                                }
-                            });
-                    }
-                });
-                ui.radio_value(
-                    &mut w.scope,
-                    Scope::Tower,
-                    format!("The whole tower ({all} joints)"),
-                );
-                ui.add_enabled(
-                    w.scope != Scope::Tower,
-                    egui::Checkbox::new(&mut w.similar, "With their similar and symmetric joints"),
-                );
-                ui.label(
-                    egui::RichText::new(format!("{} joint(s) laid out", targets.len()))
-                        .small()
-                        .weak(),
-                );
+                like_asked = joints_ui(ui, &mut w, &picked);
                 ohl_ui::tool_window::heading(
                     ui,
                     "Settings",
                     "Not from a standard: no values given (2026-11-18). The gap's \
                      starting value is invented (10 mm); the pull-back's and the shift limit's \
-                     were measured on real towers (see the theory page). Each changes the \
-                     layout below at once.",
+                     were measured on real towers (see the theory page). A change takes effect \
+                     with the next run.",
                 );
                 egui::Grid::new("layout-settings")
                     .num_columns(2)
@@ -1105,8 +818,8 @@ impl StructureApp {
                              step chooses the bolts; a tower with provisional bolts stays at \
                              level 3. Their pitch and end distance, and the edge distance a \
                              bolt keeps in the flange where the design code gives none, are \
-                             the structure's default minimums (Design › Analysis; default \
-                             minimum, assumed, not a code's).",
+                             the structure's default minimums (Design › Member \
+                             cross-sections, first row; default minimum, assumed, not a code's).",
                         );
                         ui.horizontal(|ui| {
                             let text = w.bolt.clone().unwrap_or_else(|| "typed".into());
@@ -1236,63 +949,86 @@ impl StructureApp {
                      as never laid out and stays listed for a hand detail. What would go is \
                      listed below before you apply.",
                 );
-                ui.separator();
-                // The preview.
-                let busy = w.job.is_some();
-                if let Some(e) = &w.error {
-                    crate::app::error_label(ui, e.clone());
-                }
-                match w.preview.as_ref().filter(|p| p.key == key) {
-                    None => {
-                        ui.horizontal(|ui| {
-                            ui.spinner();
-                            ui.label(if busy {
-                                "Working out the layout on a copy…"
-                            } else {
-                                "No joint to lay out."
-                            });
-                        });
-                    }
-                    Some(p) => {
-                        layout_summary(ui, p);
-                        layout_earlier(ui, p, w.take_out);
-                        layout_turns(ui, p, &mut w.turns, &mut w.plane_ticks);
-                        layout_flange_turns(ui, p, &mut w.flange_ticks);
-                        in_line = layout_in_line(ui, p);
-                        leg_places = layout_leg_splices(ui, p);
-                        layout_changes(ui, p);
-                        layout_close_ups(ui, &mut w.shown, &mut w.views, p, dark);
-                        usage_asked =
-                            layout_usage(ui, w.usage.as_ref(), p.key, w.usage_job.is_some());
-                    }
+                // The last run's result: kept when something changed since (its
+                // proposals can still be confirmed), but not to apply.
+                if let Some(p) = &w.preview {
+                    ui.separator();
+                    layout_summary(ui, p);
+                    layout_earlier(ui, p, w.take_out);
+                    layout_turns(ui, p, &mut w.turns, &mut w.plane_ticks);
+                    layout_flange_turns(ui, p, &mut w.flange_ticks);
+                    in_line = layout_in_line(ui, p);
+                    leg_places = layout_leg_splices(ui, p);
+                    layout_changes(ui, p);
+                    layout_close_ups(ui, &mut w.shown, &mut w.views, p, dark);
+                    usage_asked = layout_usage(ui, w.usage.as_ref(), p.key, w.usage_job.is_some());
                 }
                 // (L24) The detailing practice in force, below the preview (its
                 // settings above stay where they were).
                 ui.separator();
                 practice_asked = layout_practice_ui(ui, &mut w);
                 });
-                let ready = w
-                    .preview
-                    .as_ref()
-                    .is_some_and(|p| p.key == key && p.revision == revision);
-                let n = w.preview.as_ref().map_or(0, |p| p.run.laid_out().count());
-                // (L34, decision 16) With the tick, a run that lays out
-                // nothing still has the earlier layout to take out.
-                let out = w.take_out
-                    && w.preview.as_ref().is_some_and(|p| !p.run.earlier.is_empty());
+                if let Some(running) = &w.running {
+                    ui.separator();
+                    crate::layout_work::show_running(ui, running);
+                    if ui
+                        .add_enabled(
+                            !running.progress.cancelled(),
+                            egui::Button::new(egui::RichText::new("Cancel the run").strong()),
+                        )
+                        .on_hover_text(
+                            "Escape: the run stops at the next joint it plans; nothing is kept, \
+                             the structure is unchanged",
+                        )
+                        .clicked()
+                    {
+                        running.progress.cancel();
+                    }
+                    return;
+                }
+                if let Some(e) = &w.error {
+                    crate::app::error_label(ui, e.clone());
+                }
+                if let Some(n) = &w.note {
+                    ui.label(n);
+                }
+                let stale = w.preview.is_some() && !fresh;
+                if stale {
+                    ui.label(
+                        egui::RichText::new(
+                            "The joints, a setting or the structure changed after this run: run \
+                             again before applying.",
+                        )
+                        .color(ui.visuals().warn_fg_color),
+                    );
+                }
                 use ohl_ui::tool_window::{Keys, Pressed, buttons};
-                match buttons(
-                    ui,
-                    &format!("Apply ({n} joints)"),
-                    ready && (n > 0 || out),
-                    Some(if ready {
-                        "Nothing to lay out"
-                    } else {
-                        "The preview is being worked out"
-                    }),
-                    Keys::Escape,
-                ) {
-                    Some(Pressed::Action) => apply = true,
+                let pressed = if fresh {
+                    let n = w.preview.as_ref().map_or(0, |p| p.run.laid_out().count());
+                    // (L34, decision 16) With the tick, a run that lays out
+                    // nothing still has the earlier layout to take out.
+                    let out = w.take_out
+                        && w.preview.as_ref().is_some_and(|p| !p.run.earlier.is_empty());
+                    buttons(
+                        ui,
+                        &format!("Apply ({n} joints)"),
+                        n > 0 || out,
+                        Some("Nothing to write: the run laid out no joint"),
+                        Keys::Escape,
+                    )
+                } else {
+                    run_line(ui, w.ticked.len(), estimate);
+                    buttons(
+                        ui,
+                        if stale { "Run again" } else { "Run" },
+                        !w.ticked.is_empty(),
+                        Some("No joint is ticked: tick the joints to lay out above"),
+                        Keys::Escape,
+                    )
+                };
+                match pressed {
+                    Some(Pressed::Action) if fresh => apply = true,
+                    Some(Pressed::Action) => w.ask_run = true,
                     Some(Pressed::Cancel) => cancel = true,
                     None => {}
                 }
@@ -1300,15 +1036,32 @@ impl StructureApp {
         if usage_asked {
             self.start_usage(&mut w, ctx);
         }
+        // (The joints in detail are worked out for it: on a press only.)
+        if like_asked {
+            let details = self.joint_details();
+            if let Some(f) = self.file.as_ref() {
+                let d = details.as_deref().and_then(|d| d.as_ref().ok());
+                let more = crate::layout_joints::like_them(f.structure(), d, &w.ticked);
+                let there: BTreeSet<&String> = w.rows.1.iter().map(|r| &r.key).collect();
+                w.ticked
+                    .extend(more.into_iter().filter(|j| there.contains(j)));
+            }
+        }
         // (L29) The practice's editor, from its section below the preview.
         if practice_asked {
             self.open_practice_window();
         }
+        if w.ask_run {
+            ctx.request_repaint();
+        }
         // J9 (D15): pieces in line confirmed one part, one undo step; the
-        // preview is worked out again on the file as edited.
+        // preview then is of the file before (said: run again).
         if let Some(list) = in_line
             && let Some(f) = self.file.as_mut()
         {
+            if let Some(p) = w.preview.as_mut() {
+                p.run.in_line.retain(|x| !list.contains(x));
+            }
             let asked = list.len();
             let r = f.edit(&format!("Pieces in line one part ({asked})"), |doc, t| {
                 ohl_structure_link::in_line::confirm(doc, t, &list)
@@ -1330,8 +1083,12 @@ impl StructureApp {
         }
         // J7 (the decisions of 2026-11-19): the leg splice places
         // confirmed — the same section one part, a change of section
-        // spliced — one undo step; the preview worked out again.
+        // spliced — one undo step; the preview then to run again.
         if let Some((one, splices)) = leg_places {
+            if let Some(p) = w.preview.as_mut() {
+                p.run.in_line.retain(|x| !one.contains(x));
+                p.run.splices.retain(|x| !splices.contains(x));
+            }
             // (Provisional bolts where a piece has none: the preset for the
             // class `leg`, else the bolt picked.)
             let bolts = self.bolt_library();
@@ -1691,6 +1448,87 @@ fn layout_practice_ui(ui: &mut egui::Ui, w: &mut LayoutWindow) -> bool {
     asked
 }
 
+/// The joints to lay out: the list to tick them in. True: *Tick those like
+/// them* was pressed.
+fn joints_ui(ui: &mut egui::Ui, w: &mut LayoutWindow, picked: &BTreeSet<String>) -> bool {
+    ohl_ui::tool_window::heading(
+        ui,
+        "Joints",
+        "Those ticked are laid out. Opened with joints picked in the 3D view, those are ticked, \
+         else every one. The list has the joints where two members or more meet. Joints alike are \
+         planned once and the plan taken to the others, checked in each one's own place.",
+    );
+    let rows = std::sync::Arc::clone(&w.rows.1);
+    let mut like = false;
+    crate::tick_rows::tick_rows(
+        ui,
+        egui::Id::new("layout-joints"),
+        &crate::layout_joints::kinds(),
+        &rows,
+        &mut w.shown_rows,
+        &mut w.ticked,
+        168.0,
+        "joint, member or group",
+        |ui, ticked| {
+            if !picked.is_empty()
+                && ui
+                    .button(format!("Only the {} picked", picked.len()))
+                    .on_hover_text("Tick the joints picked in the 3D view, untick all others")
+                    .clicked()
+            {
+                *ticked = rows
+                    .iter()
+                    .map(|r| r.key.clone())
+                    .filter(|k| picked.contains(k))
+                    .collect();
+            }
+            like = ui
+                .add_enabled(
+                    !ticked.is_empty() && ticked.len() < rows.len(),
+                    egui::Button::new("+ those like them"),
+                )
+                .on_hover_text(
+                    "Ticks also the joints like those ticked: mirroring them, or with the same \
+                     member sections, classes and angles (within 1°)",
+                )
+                .on_disabled_hover_text(
+                    "Tick some of the joints first: this adds the ones like them",
+                )
+                .clicked();
+        },
+    );
+    like
+}
+
+/// The line above *Run*: how many joints, and how long it will take on this
+/// computer (from its own runs; none yet: said).
+fn run_line(ui: &mut egui::Ui, joints: usize, estimate: Option<crate::layout_estimate::Estimate>) {
+    if joints == 0 {
+        return;
+    }
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        match estimate {
+            Some(e) => {
+                let words = crate::layout_estimate::about(e.seconds);
+                ui.label(format!("{joints} joint(s): {words} on this computer."));
+                ohl_ui::tool_window::question(ui, &e.words_of_source());
+            }
+            None => {
+                ui.label(format!(
+                    "{joints} joint(s). How long it takes is not known yet on this computer: the \
+                     first run measures it."
+                ));
+                ohl_ui::tool_window::question(
+                    ui,
+                    "A few joints take seconds, a large lattice tower minutes. The run shows how \
+                     far it is and can be cancelled at any time; nothing is written before Apply.",
+                );
+            }
+        }
+    });
+}
+
 /// The numbers of a preview.
 fn layout_summary(ui: &mut egui::Ui, p: &Preview) {
     let laid = p.run.laid_out().count();
@@ -1716,13 +1554,25 @@ fn layout_summary(ui: &mut egui::Ui, p: &Preview) {
     ui.label(format!(
         "{laid} joint(s) laid out, {plates} plate(s); {hand} need a hand detail; {ends} of {all} \
          member end(s) laid out; clashes at these joints {} to {}; {provisional} end(s) with \
-         provisional bolts. Worked out in {:.2} s (measured).",
-        p.run.clashes.0, p.run.clashes.1, p.run.seconds
+         provisional bolts.",
+        p.run.clashes.0, p.run.clashes.1,
     ))
     .on_hover_text(format!(
         "{like} of the joints laid out took the plan of a joint like them (the tower's symmetry, \
          a repeated panel: planned once per kind, checked for clashes in their own place)"
     ));
+    let mut parts = String::from("The whole run, from Run to its result:");
+    for (words, seconds) in &p.steps {
+        parts.push_str(&format!(
+            "\n{}: {words}",
+            crate::layout_estimate::clock(*seconds)
+        ));
+    }
+    ui.label(format!(
+        "The run took {}.",
+        crate::layout_estimate::clock(p.seconds)
+    ))
+    .on_hover_text(parts);
     // (L34, decision 28) The share of the joints the layout can lay out;
     // those with nothing to lay out counted apart.
     let share = ohl_structure_link::left_reasons::WholeShare::of_run(&p.run);
@@ -2006,7 +1856,7 @@ pub const IN_LINE_HELP: &str = "Two pieces of one section in line through a join
      them one part (continuous) for you to confirm. Until confirmed each piece ends at the joint \
      in the joint checks and in the layout, its steel from its cut (on the safe side) — never a \
      silent default. Confirming writes both ends one part in one undo step (rolls a little \
-     apart: both the roll half-way between); the preview is then worked out again. Pieces of a \
+     apart: both the roll half-way between); then run again to lay the joints out with it. Pieces of a \
      leg with bolts are a leg splice (a command of its own, to come) and are not proposed.";
 
 /// The pieces in line of a preview (O44 J9, D15): those proposed one part,
@@ -2111,7 +1961,7 @@ pub const LEG_SPLICES_HELP: &str = "Where a leg's pieces meet in line (the rule 
      if a splice of one section is really there; mark it by giving the splice by hand). Never \
      written silently: until confirmed each piece ends at the joint in the joint checks and in \
      the layout (on the safe side). Confirmed, bracing at the joint may bolt through the \
-     splice's outer cover. One undo step; the preview is then worked out again.";
+     splice's outer cover. One undo step; then run again.";
 
 /// The leg splice places of a preview (O44 J7): the splices and the pieces
 /// of one section proposed, each joint's with a button, and *Confirm all*;
@@ -2597,7 +2447,7 @@ impl StructureApp {
             );
         }
         if open {
-            self.open_layout_window(Scope::Joint(joint.to_owned()));
+            self.open_layout_window(Some(BTreeSet::from([joint.to_owned()])));
         }
     }
 }
