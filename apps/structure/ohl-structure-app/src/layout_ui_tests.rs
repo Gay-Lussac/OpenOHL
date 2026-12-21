@@ -17,7 +17,7 @@ use crate::tests::{copy_of, harness, menu};
 
 /// The angles fixture (D1 and H1 running into each other at N2) open,
 /// Joint details at N2.
-fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::PathBuf) {
+pub(crate) fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::PathBuf) {
     let path = copy_of("type-02.ohls", tag);
     let dir = path.parent().unwrap().to_path_buf();
     std::fs::create_dir_all(dir.join("Sections")).unwrap();
@@ -54,8 +54,21 @@ fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::PathBuf) {
     (h, dir)
 }
 
-/// Runs frames until the window's preview is there (at most ~30 s).
+/// Presses *Run* (or *Run again*) of the window.
+pub(crate) fn press_run(h: &mut Harness<'static, StructureApp>) {
+    h.step();
+    h.state_mut().layout_window.as_mut().unwrap().ask_run = true;
+    h.step();
+}
+
+/// Runs frames until the window's preview is there (at most ~30 s): its
+/// run is pressed where there is none yet (nothing is worked out by
+/// itself).
 pub(crate) fn wait_preview(h: &mut Harness<'static, StructureApp>) {
+    let w = h.state().layout_window.as_ref().unwrap();
+    if w.preview.is_none() && w.running.is_none() {
+        press_run(h);
+    }
     for _ in 0..600 {
         h.step();
         let ready = h
@@ -78,14 +91,29 @@ pub(crate) fn wait_preview(h: &mut Harness<'static, StructureApp>) {
     );
 }
 
-/// Runs frames until Apply is enabled: the preview is the window's — its
-/// joints (with their similar ones once the joint details are worked out
-/// on their own thread: the preview is worked out again then) and the
-/// file's revision; at most ~30 s.
+/// Runs frames until the run pressed has ended (at most ~30 s).
+pub(crate) fn wait_run(h: &mut Harness<'static, StructureApp>) {
+    for _ in 0..600 {
+        h.step();
+        let w = h.state().layout_window.as_ref().unwrap();
+        if w.running.is_none() && !w.ask_run {
+            h.run_steps(2);
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    panic!("the run did not end");
+}
+
+/// Runs frames until Apply is enabled: the preview is of what the window
+/// asks now (run again where something changed since); at most ~30 s.
 pub(crate) fn wait_apply(h: &mut Harness<'static, StructureApp>) {
     use egui_kittest::kittest::NodeT;
     for _ in 0..600 {
         h.step();
+        if h.query_by_label("Run").is_some() || h.query_by_label("Run again").is_some() {
+            press_run(h);
+        }
         let ready = h
             .query_all_by_label_contains("Apply (")
             .next()
@@ -604,23 +632,11 @@ fn pieces_in_line_are_proposed_and_confirmed_in_one_undo_step() {
             .unwrap()
             .starts_with("Pieces in line one part")
     );
-    // The preview again: nothing left to propose.
-    let mut fresh = false;
-    for _ in 0..600 {
-        h.step();
-        let revision = h.state().file.as_ref().unwrap().revision();
-        fresh = h
-            .state()
-            .layout_window
-            .as_ref()
-            .and_then(|w| w.preview.as_ref())
-            .is_some_and(|p| p.revision == revision);
-        if fresh {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-    assert!(fresh, "no preview after confirming");
+    // (The result is of the file before: said, not to apply; run again.)
+    h.get_by_label("Run again");
+    // Run again: nothing left to propose.
+    press_run(&mut h);
+    wait_run(&mut h);
     let w = h.state().layout_window.as_ref().unwrap();
     let p = w.preview.as_ref().unwrap();
     assert!(p.run.in_line.is_empty(), "{:?}", p.run.in_line);
@@ -746,22 +762,9 @@ fn leg_splices_are_proposed_and_confirmed_in_one_undo_step() {
     assert_eq!(f.structure().splices.len(), 1, "{}", f.text());
     assert!(f.undo_name().unwrap().starts_with("Leg splice places"));
     // The preview again: nothing left to propose; D through the cover.
-    let mut fresh = false;
-    for _ in 0..600 {
-        h.step();
-        let revision = h.state().file.as_ref().unwrap().revision();
-        fresh = h
-            .state()
-            .layout_window
-            .as_ref()
-            .and_then(|w| w.preview.as_ref())
-            .is_some_and(|p| p.revision == revision);
-        if fresh {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-    assert!(fresh, "no preview after confirming");
+    // (Of the file before: said, not to apply; run again.)
+    h.get_by_label("Run again");
+    wait_apply(&mut h);
     let w = h.state().layout_window.as_ref().unwrap();
     let p = w.preview.as_ref().unwrap();
     assert!(p.run.splices.is_empty(), "{:?}", p.run.splices);
@@ -1432,8 +1435,6 @@ fn a_chord_turn_is_offered_with_a_tick_and_applied_with_the_run() {
     let before = h.state().file.as_ref().unwrap().text();
     h.state_mut()
         .open_layout_window(crate::layout_window::Scope::Tower);
-    // (The final preview: the first is worked out again once the joints'
-    // similar ones are known — a click before that is lost.)
     wait_apply(&mut h);
     {
         let w = h.state().layout_window.as_ref().unwrap();
@@ -1470,6 +1471,10 @@ fn a_chord_turn_is_offered_with_a_tick_and_applied_with_the_run() {
     h.run_steps(10);
     h.get_by_label_contains("Chord (from the ends at its joints): turn")
         .click();
+    // (A tick changes the next run: nothing is worked out by itself.)
+    h.run_steps(2);
+    h.get_by_label("Run again");
+    press_run(&mut h);
     let mut done = false;
     for _ in 0..600 {
         h.step();

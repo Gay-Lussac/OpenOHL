@@ -54,7 +54,9 @@ mod joint_panel;
 mod joint_sketch;
 mod joint_tools;
 mod layout;
+mod layout_estimate;
 mod layout_window;
+mod layout_work;
 mod libraries;
 mod link_tool;
 mod load_cases_tab;
@@ -122,6 +124,8 @@ mod joint_lap_ui_tests;
 mod joint_ui_tests;
 #[cfg(test)]
 mod lap_ui_tests;
+#[cfg(test)]
+mod layout_run_ui_tests;
 #[cfg(test)]
 mod layout_tests;
 #[cfg(test)]

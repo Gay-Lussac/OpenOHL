@@ -223,6 +223,8 @@ pub struct StructureApp {
     pub quantities: crate::quantities_panel::QuantitiesTab,
     /// The Lay out joints window ([`crate::layout_window`]).
     pub layout_window: Option<crate::layout_window::LayoutWindow>,
+    /// How long its runs took on this computer: the estimate beside Run.
+    pub layout_times: crate::layout_estimate::LayoutTimes,
     /// Joint details' Solve the clashes window ([`crate::solve_window`]).
     pub solve_window: Option<crate::solve_window::SolveWindow>,
     /// Review the joints left ([`crate::review_window`], O44 L31).
@@ -331,6 +333,7 @@ impl StructureApp {
             joint_tools: Default::default(),
             quantities: Default::default(),
             layout_window: None,
+            layout_times: Default::default(),
             solve_window: None,
             review_window: None,
             review_cache: None,
@@ -621,6 +624,14 @@ impl StructureApp {
         // first, the tool still held.
         if self.link_ask.is_some() || self.link.as_ref().is_some_and(|l| l.choose.is_some()) {
             self.cancel_link();
+            return true;
+        }
+        // A layout being worked out: the first Escape stops the run, the
+        // window stays (as its Cancel the run).
+        if let Some(r) = self.layout_window.as_ref().and_then(|w| w.running.as_ref())
+            && !r.progress.cancelled()
+        {
+            r.progress.cancel();
             return true;
         }
         let open = self.confirm.is_some()
@@ -1116,6 +1127,7 @@ impl StructureApp {
         self.navigation = ohl_ui::navigation::Scheme::load(storage, crate::style::NAVIGATION_KEY);
         self.hotbar = crate::tools::Hotbar::load(storage);
         self.joints.steps = crate::detail_tools::ToolSteps::load(storage);
+        self.layout_times = crate::layout_estimate::LayoutTimes::load(storage);
         self.held = self.hotbar.tool();
         if self.held == crate::tools::Tool::Link {
             // The Link tool is not taken up at the start.
@@ -1206,6 +1218,7 @@ impl eframe::App for StructureApp {
         self.navigation.save(storage, crate::style::NAVIGATION_KEY);
         self.hotbar.save(storage);
         self.joints.steps.save(storage);
+        self.layout_times.save(storage);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
