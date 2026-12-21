@@ -835,3 +835,42 @@ fn alignments_draped_off_the_windows_thread_are_those_draped_here() {
     m.line_version += 1;
     assert!(view.draped_ready(&ctx, &m));
 }
+
+/// The electric field window counts the steel of the structures of the
+/// part worked on when it opens (2026-12-21: every structure's body was
+/// made for it): only their bodies made, the counts those of their steel;
+/// without routes worked on, every structure's.
+#[test]
+fn the_electric_field_window_counts_the_steel_worked_on() {
+    let mut m = country("country-steel", 300);
+    // (A stick drawing for each structure: the generated ones have none.)
+    for st in &mut m.line.structures {
+        let p = st.position;
+        st.members = vec![vec![p, [p[0], p[1], p[2] + 30.0]]].into();
+    }
+    let route = m.line.routes[0].id.clone();
+    m.set_work_routes([route].into());
+    let part = m.worked_part().unwrap();
+    let ids: BTreeSet<String> = part.line.structures.iter().map(|s| s.id.clone()).collect();
+    assert!(ids.len() < m.line.structures.len());
+    let count = |(steel, left_out): (Vec<ohl_electrical::electric::SteelMember>, Vec<String>)| {
+        let with: BTreeSet<String> = steel.iter().map(|s| s.structure.clone()).collect();
+        (with.len(), steel.len(), left_out.len())
+    };
+    let mut w = crate::electric_field::ElectricFieldWindow::default();
+    let made = m.bodies.made_count().0;
+    let c = w.steel_counts(&m);
+    let made_now = m.bodies.made_count().0;
+    assert!(made_now - made <= ids.len(), "{made} → {made_now}");
+    let these = crate::electric_field::steel_of_these(&m, &|st| ids.contains(&st.id));
+    assert!(c[0] > 0);
+    assert_eq!((c[0], c[1], c[3]), count(these));
+    // Every route: every structure's.
+    m.set_work_routes(BTreeSet::new());
+    let all = w.steel_counts(&m);
+    assert_eq!(
+        (all[0], all[1], all[3]),
+        count(crate::electric_field::steel_of(&m))
+    );
+    assert!(all[0] > c[0], "{all:?} {c:?}");
+}

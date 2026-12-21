@@ -415,6 +415,21 @@ fn country_checks_window_benchmark() {
         crate::country_bench::memory(),
         crate::country_bench::load()
     );
+    // The electric field window's steel counted as its opening counts it.
+    if only.as_deref() == Some("electric") {
+        let r = h.state_mut().ready().unwrap();
+        let before = crate::country_bench::memory();
+        let t = Instant::now();
+        let c = r.electric_field.steel_counts(&r.model);
+        println!(
+            "  the electric field window's steel counted in {:.2} s: {c:?} (structures, \
+             members, pieces, left out); memory {before:.0} MB before, {:.0} MB after; load {}",
+            t.elapsed().as_secs_f64(),
+            crate::country_bench::memory(),
+            crate::country_bench::load()
+        );
+        return;
+    }
     crate::perf::enable(true);
     let pieces = |h: &mut egui_kittest::Harness<'_, crate::app::App>| {
         h.state_mut()

@@ -5654,6 +5654,40 @@ the ground's 137 pieces near the far route (about 1.45 GB), the libraries
 narrower band along them, which changes what is drawn of the ground, not
 what is computed on it: not built.
 
+### The electric field window's steel, on a country (2026-12-21)
+
+Opening the electric field window counted the structures' steel it shows
+(structures with members, members, pieces of steel, the time a floor
+takes with them) for every structure of the line, which made every
+structure's body. With routes worked on it counts those of the part worked
+on, where the field is computed; without, every structure's as before.
+The same country, one route worked on (`country_checks_window_benchmark`
+with `OHL_BENCH_ONLY=electric`, the builds one after the other, load 5–6):
+
+| | Before | After |
+|---|---|---|
+| The count, on the window's thread | 1.88 s | 0.01 s |
+| Memory taken by it (the bodies made) | 1 032–1 782 MB | none |
+| Structures counted | 12 321 | 299 |
+
+Test: on a generated country the counts are those of the part worked on,
+only their bodies made; with every route, every structure's.
+
+What the field itself needs (the steel is off by default; ticked, Run
+gives the engine every structure's steel, which makes every body, as the
+count did): only the steel standing on a tiled floor it solves (a piece
+whose middle is within the floor's box in plan). Its floors are around the
+stations, the given points, the cuts and the volumes computed, so only the
+structures near them; but a floor's box is the box of its tiles along the
+plan's axes, so a volume along a long run of spans at an angle holds
+structures far from the run, and the floors' places are worked out by the
+engine during the run. Asking only those would need the floors' boxes
+before the run: either worked out in OHL-Design as the engine places them
+(a copy of the engine's placing, which would have to follow it to stay
+the same to the bit), or the engine asking for the steel of each box it
+solves (a change of the field's settings, which saved reports hold). Not
+built; asked.
+
 ## Turning a country's 3D view (2026-12-18)
 
 The country network above (154 routes, 12 321 structures, 31 029 sections),

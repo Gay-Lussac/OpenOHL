@@ -155,8 +155,13 @@ impl ElectricFieldWindow {
                         .to_owned()
                 } else {
                     format!(
-                        "{with} with members, {left_out} left out; a profile's floor beside two \
-                         structures {} instead of {}",
+                        "{with} with members{}, {left_out} left out; a profile's floor beside \
+                         two structures {} instead of {}",
+                        if model.working_on().is_some() {
+                            " (of the routes worked on)"
+                        } else {
+                            ""
+                        },
                         duration(self.floor_seconds(tiles + 2 * per)),
                         duration(self.floor_seconds(tiles))
                     )

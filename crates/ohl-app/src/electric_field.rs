@@ -94,10 +94,18 @@ fn magnetic_duration(s: f64) -> String {
 /// structure's own stick drawing (5 cm); the structures with neither
 /// (level 1) left out, by id.
 pub(crate) fn steel_of(model: &Model) -> (Vec<electric::SteelMember>, Vec<String>) {
+    steel_of_these(model, &|_| true)
+}
+
+/// [`steel_of`] for the structures `these` says, in the line's order.
+pub(crate) fn steel_of_these(
+    model: &Model,
+    these: &dyn Fn(&ohl_line::Structure) -> bool,
+) -> (Vec<electric::SteelMember>, Vec<String>) {
     const DEFAULT_RADIUS: f64 = 0.05;
     let mut steel = Vec::new();
     let mut left_out = Vec::new();
-    for st in &model.line.structures {
+    for st in model.line.structures.iter().filter(|st| these(st)) {
         let member = |points: Vec<[f64; 3]>, radius: f64| electric::SteelMember {
             structure: st.id.clone(),
             points,
@@ -118,6 +126,10 @@ pub(crate) fn steel_of(model: &Model) -> (Vec<electric::SteelMember>, Vec<String
     }
     (steel, left_out)
 }
+
+/// What the steel was counted for: the line's version, the routes worked
+/// on.
+type SteelKey = (u64, std::collections::BTreeSet<String>);
 
 /// The default levels, kV/m: display only (no limit).
 pub fn default_levels() -> Vec<Level> {
@@ -155,9 +167,9 @@ pub struct ElectricFieldWindow {
     tiled: bool,
     /// The structures' steel earthed (decided 2026-10-31: off by default).
     steel: bool,
-    /// The steel counted, by line version: structures with members, their
-    /// members, pieces of steel, structures left out.
-    steel_seen: Option<(u64, [usize; 4])>,
+    /// The steel counted, by line version and routes worked on: structures
+    /// with members, their members, pieces of steel, structures left out.
+    steel_seen: Option<(SteelKey, [usize; 4])>,
     /// The floor's fine tiles, m.
     tile: f64,
     /// The tiles under the cuts across the line, m (coarser by default;
@@ -347,14 +359,26 @@ impl ElectricFieldWindow {
     }
 
     /// The steel counted ([`steel_of`]): structures with members, members,
-    /// pieces of steel, structures left out — once per version of the line.
+    /// pieces of steel, structures left out — once per version of the line
+    /// and routes worked on. Of the structures of the part worked on
+    /// (2026-12-21: on a country every structure's body was made for it
+    /// when the window opened, 1.9 s and 1 GB): a count shown, the field
+    /// computed at their spans.
     pub(super) fn steel_counts(&mut self, model: &Model) -> [usize; 4] {
-        if let Some((v, c)) = self.steel_seen
-            && v == model.line_version
+        let key = (model.line_version, model.work_routes.clone());
+        if let Some((k, c)) = &self.steel_seen
+            && *k == key
         {
-            return c;
+            return *c;
         }
-        let (steel, left_out) = steel_of(model);
+        let (steel, left_out) = match model.worked_part() {
+            Some(part) => {
+                let ids: std::collections::HashSet<&str> =
+                    part.line.structures.iter().map(|s| s.id.as_str()).collect();
+                steel_of_these(model, &|st| ids.contains(st.id.as_str()))
+            }
+            None => steel_of(model),
+        };
         let structures: std::collections::BTreeSet<&str> =
             steel.iter().map(|m| m.structure.as_str()).collect();
         let pieces: usize = steel
@@ -369,7 +393,7 @@ impl ElectricFieldWindow {
             })
             .sum();
         let c = [structures.len(), steel.len(), pieces, left_out.len()];
-        self.steel_seen = Some((model.line_version, c));
+        self.steel_seen = Some((key, c));
         c
     }
 
