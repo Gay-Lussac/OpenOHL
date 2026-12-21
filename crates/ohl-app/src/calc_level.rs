@@ -108,26 +108,22 @@ pub fn line_size(line: &ohl_line::Line) -> String {
 /// said in its results.
 pub fn rigid_from_files(
     line: &ohl_line::Line,
-    types: Option<&ohl_structures::StructureLibrary>,
+    types: &crate::type_index::TypeIndex,
 ) -> Vec<String> {
     let mut out = Vec::new();
-    let mut seen: Vec<&str> = Vec::new();
+    let mut seen: std::collections::HashSet<&str> = Default::default();
     for s in &line.structures {
-        if seen.contains(&s.id.as_str()) {
+        if !seen.insert(&s.id) {
             continue;
         }
-        seen.push(&s.id);
-        let why = match (&s.structure_type, types) {
-            (None, _) => Some("no structure type".to_owned()),
-            (Some(t), None) => Some(format!("its type {t} is not in a structure library")),
-            (Some(t), Some(lib)) => match lib.get(t) {
+        let why = match &s.structure_type {
+            None => Some("no structure type".to_owned()),
+            Some(t) => match types.get(t) {
                 None => Some(format!("its type {t} is not in the structure library")),
-                Some(t) if t.model.is_none() && !t.members_designed() && t.pole.is_none() => {
-                    Some(format!(
-                        "type {} has no structure model (detail level 1 or 2) and no pole",
-                        t.id
-                    ))
-                }
+                Some(t) if t.rigid => Some(format!(
+                    "type {} has no structure model (detail level 1 or 2) and no pole",
+                    t.id
+                )),
                 Some(_) => None,
             },
         };
@@ -244,7 +240,7 @@ pub fn beside(choice: ohl_line::StructuresInSolve) -> String {
 
 /// The (?) help of the choice: what each level does, the structures that
 /// stay rigid and why, what the checks take.
-pub fn help(line: &ohl_line::Line, types: Option<&ohl_structures::StructureLibrary>) -> String {
+pub fn help(line: &ohl_line::Line, types: &crate::type_index::TypeIndex) -> String {
     let rigid = rigid_from_files(line, types);
     let mut t = String::from(
         "Rigid (level 2): every structure point holds its wires where it is drawn. Linear \
@@ -291,7 +287,7 @@ pub fn ui(
     ui: &mut egui::Ui,
     choice: &mut ohl_line::StructuresInSolve,
     line: &ohl_line::Line,
-    types: Option<&ohl_structures::StructureLibrary>,
+    types: &crate::type_index::TypeIndex,
 ) {
     use ohl_line::StructuresInSolve as S;
     ui.horizontal(|ui| {

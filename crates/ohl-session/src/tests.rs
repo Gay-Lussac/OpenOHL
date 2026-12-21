@@ -998,6 +998,44 @@ fn settings_are_kept_with_the_project() {
     assert_eq!(again.export(), example(), "not part of the line");
 }
 
+/// The library files' texts shared are the files' (short ones, kept as
+/// text, and long ones, kept as trees: these not copied), and stay what
+/// they were when a file is changed or deleted.
+#[test]
+fn library_texts_are_the_files_shared() {
+    let (_, mut s) = project("library-texts");
+    let long = format!("x = \"{}\"\n", "a \\\"quoted\\\" ".repeat(400));
+    for (kind, name, text) in [
+        ("structures", "a.ohls", "id = \"a\"\n"),
+        ("structures", "b.ohls", &*long),
+        ("cables", "c.ohlw", "z = 1"),
+    ] {
+        s.put_library_file("ben", kind, name, text).unwrap();
+    }
+    let texts = s.library_texts("structures");
+    let read = |t: &std::collections::BTreeMap<String, LibraryText>| -> Vec<(String, String)> {
+        t.iter()
+            .map(|(n, t)| (n.clone(), t.text().into_owned()))
+            .collect()
+    };
+    let files = s.library_files("structures").unwrap();
+    assert_eq!(read(&texts), files);
+    assert!(matches!(
+        texts["b.ohls"].text(),
+        std::borrow::Cow::Borrowed(_)
+    ));
+    s.put_library_file("ben", "structures", "b.ohls", "y = 2")
+        .unwrap();
+    s.delete_library_file("ben", "structures", "a.ohls")
+        .unwrap();
+    assert_eq!(read(&texts), files, "those taken before stay");
+    assert_eq!(
+        read(&s.library_texts("structures")),
+        vec![("b.ohls".to_owned(), "y = 2".to_owned())]
+    );
+    assert!(s.library_texts("weather").is_empty());
+}
+
 #[test]
 fn library_files_are_kept_in_the_project() {
     let (path, mut s) = project("libraries");

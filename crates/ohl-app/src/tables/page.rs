@@ -45,7 +45,7 @@ fn word_choices(
                 model
                     .types
                     .as_ref()
-                    .map(|(s, _)| s.iter().map(|t| t.id.clone()).collect())
+                    .map(|(s, _)| s.ids().map(str::to_owned).collect())
                     .unwrap_or_default(),
             ),
             false,

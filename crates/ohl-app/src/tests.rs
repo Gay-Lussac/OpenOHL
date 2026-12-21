@@ -81,6 +81,7 @@ mod thermal_pages;
 mod tool_shots;
 mod tutorial;
 mod types_drawings;
+mod types_light;
 mod ui_review;
 mod versions_menu;
 mod window;

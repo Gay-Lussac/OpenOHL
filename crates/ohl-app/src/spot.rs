@@ -1094,7 +1094,7 @@ impl SpotWindow {
         let types: Vec<String> = model
             .types
             .as_ref()
-            .map(|(t, _)| t.iter().map(|x| x.id.clone()).collect())
+            .map(|(t, _)| t.ids().map(str::to_owned).collect())
             .unwrap_or_default();
         ui.vertical(|ui| {
             let mut remove = None;

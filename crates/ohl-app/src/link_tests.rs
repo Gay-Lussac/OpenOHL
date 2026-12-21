@@ -354,6 +354,13 @@ fn the_rigid_link_is_drawn_and_picked() {
         ));
         assert_eq!(&links[..], &crate::link_tool::links_made(&r.model)[..]);
         assert_eq!((links[0].0.as_str(), links[0].1.as_str()), ("T2", "A1"));
+        // The line's rule's own link (made here without reading the type).
+        let t2 = r.model.line.structure("T2").unwrap();
+        let types = &r.model.types.as_ref().unwrap().0;
+        let t = types.get(t2.structure_type.as_deref().unwrap()).unwrap();
+        let rule = ohl_line::links::rigid_links(t, t2);
+        assert_eq!((rule.len(), rule[0].to), (1, links[0].3));
+        assert!((0..3).all(|k| (rule[0].from[k] - links[0].2[k]).abs() < 1e-6));
         let s = crate::scene::layer(&r.model, Layer::RigidLinks, 0, &Selection::None);
         assert!(s.counts().0 > 0, "drawn");
         (links[0].2, links[0].3)

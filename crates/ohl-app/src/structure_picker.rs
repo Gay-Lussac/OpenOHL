@@ -26,6 +26,7 @@ use ohl_structures::StructureType;
 use ohl_structures::structures::StructureKind;
 
 use crate::model::Model;
+use crate::type_index::TypeIndex;
 
 /// The page and section its **Structure picker: user guide ↗** opens.
 pub const HELP: (&str, &str) = ("user-guide/structure-picker", "structure-picker");
@@ -130,6 +131,7 @@ impl Column {
 }
 
 /// A row of the table: what is shown of a type.
+#[derive(Debug, Clone)]
 pub struct TypeRow {
     /// Its id.
     pub id: String,
@@ -157,8 +159,34 @@ pub struct TypeRow {
     pub description: String,
     /// Where it comes from.
     pub source: String,
-    /// Its drawing, feet at 0.
-    geometry: crate::type_workspace::Geometry,
+    /// Built from a pylon template (it can be built again).
+    pub from_template: bool,
+    /// Rigid in the wire solve whatever its level: neither a structure
+    /// model nor a pole ([`crate::calc_level::rigid_from_files`]).
+    pub rigid: bool,
+}
+
+/// Type `t` drawn, feet at 0.
+fn drawing(
+    t: &StructureType,
+    insulators: &ohl_structures::InsulatorLibrary,
+) -> crate::type_workspace::Geometry {
+    let mut g = crate::type_workspace::geometry(t, insulators);
+    let foot = t.foot_level();
+    let down = |p: &mut [f64; 3]| p[2] -= foot;
+    g.joints.iter_mut().for_each(|j| down(&mut j.1));
+    g.members.iter_mut().for_each(|m| {
+        down(&mut m.1);
+        down(&mut m.2)
+    });
+    g.points.iter_mut().for_each(|p| down(&mut p.1));
+    g.wires.iter_mut().for_each(|w| down(&mut w.1));
+    g.strings.iter_mut().for_each(|s| {
+        down(&mut s.1);
+        down(&mut s.2)
+    });
+    g.sticks.iter_mut().flatten().for_each(down);
+    g
 }
 
 impl TypeRow {
@@ -168,21 +196,7 @@ impl TypeRow {
         insulators: &ohl_structures::InsulatorLibrary,
         path: Option<&std::path::Path>,
     ) -> Self {
-        let mut g = crate::type_workspace::geometry(t, insulators);
-        let foot = t.foot_level();
-        let down = |p: &mut [f64; 3]| p[2] -= foot;
-        g.joints.iter_mut().for_each(|j| down(&mut j.1));
-        g.members.iter_mut().for_each(|m| {
-            down(&mut m.1);
-            down(&mut m.2)
-        });
-        g.points.iter_mut().for_each(|p| down(&mut p.1));
-        g.wires.iter_mut().for_each(|w| down(&mut w.1));
-        g.strings.iter_mut().for_each(|s| {
-            down(&mut s.1);
-            down(&mut s.2)
-        });
-        g.sticks.iter_mut().flatten().for_each(down);
+        let g = drawing(t, insulators);
         let height = all_points(&g).map(|p| p[2]).fold(0.0, f64::max);
         let detail = t.detail();
         let lacks = match detail {
@@ -201,7 +215,9 @@ impl TypeRow {
             }
         };
         let source = t.source.clone().unwrap_or_default();
+        // (Read only for a type without a description.)
         let notes = path
+            .filter(|_| t.description.trim().is_empty())
             .and_then(|p| std::fs::read_to_string(p).ok())
             .map(|text| file_notes(&text))
             .unwrap_or_default();
@@ -228,7 +244,8 @@ impl TypeRow {
                 notes
             },
             source,
-            geometry: g,
+            from_template: t.template.is_some(),
+            rigid: t.model.is_none() && !t.members_designed() && t.pole.is_none(),
         }
     }
 
@@ -316,9 +333,10 @@ pub struct Picker {
     pub sort: (Column, bool),
     /// How the selection is drawn.
     pub view: View,
-    /// The rows (built when the library's types change).
-    rows: Vec<TypeRow>,
-    rows_of: Vec<String>,
+    /// The library's types ([`Model::type_index`]).
+    rows: std::sync::Arc<TypeIndex>,
+    /// The type shown drawn (its id, of these rows).
+    drawn: Option<(String, crate::type_workspace::Geometry)>,
     /// Bring the selected row into view (on opening).
     scroll_to: bool,
     /// A row was double-clicked.
@@ -353,8 +371,8 @@ impl Picker {
             allow_none,
             sort: (Column::Id, true),
             view: View::default(),
-            rows: Vec::new(),
-            rows_of: Vec::new(),
+            rows: Default::default(),
+            drawn: None,
             scroll_to: true,
             choose: false,
         }
@@ -370,25 +388,12 @@ impl Picker {
         ctx.data_mut(|d| d.insert_temp(filter_id(), text.to_owned()));
     }
 
-    /// The rows of the library's types (built again when they change).
+    /// The rows of the library's types as they are now.
     fn refresh(&mut self, model: &Model) {
-        let Some((types, insulators)) = &model.types else {
-            self.rows.clear();
-            self.rows_of.clear();
-            return;
-        };
-        let ids: Vec<String> = types
-            .iter()
-            .map(|t| format!("{}\t{}\t{:?}", t.id, t.name, t.detail()))
-            .collect();
-        if ids == self.rows_of && self.rows.len() == ids.len() {
-            return;
+        if !std::sync::Arc::ptr_eq(&self.rows, &model.type_index) {
+            self.rows = model.type_index.clone();
+            self.drawn = None;
         }
-        self.rows = types
-            .iter()
-            .map(|t| TypeRow::of(t, insulators, types.path(&t.id)))
-            .collect();
-        self.rows_of = ids;
     }
 
     /// The rows shown: filtered by `filter`, sorted.
@@ -428,7 +433,7 @@ impl Picker {
     /// What Choose gives now (none: nothing selected).
     pub fn outcome(&self) -> Option<Outcome> {
         let id = self.selected.clone()?;
-        let row = self.rows.iter().find(|r| r.id == id);
+        let row = self.rows.get(&id);
         Some(Outcome::Choose {
             extension: if self.with_extension {
                 self.extension
@@ -542,7 +547,7 @@ impl Picker {
                 egui::ScrollArea::vertical()
                     .id_salt("structure-picker-details")
                     .max_height(BODY_HEIGHT)
-                    .show(ui, |ui| self.details(ui, rs, preview, &used));
+                    .show(ui, |ui| self.details(ui, model, rs, preview, &used));
             });
         });
         ui.separator();
@@ -650,7 +655,7 @@ impl Picker {
                 if let Some((id, double)) = clicked {
                     if self.selected.as_deref() != Some(id.as_str()) {
                         // An extension the new type does not have: the base.
-                        let has = self.rows.iter().find(|r| r.id == id).is_some_and(|r| {
+                        let has = self.rows.get(&id).is_some_and(|r| {
                             self.extension
                                 .as_ref()
                                 .is_none_or(|e| r.extensions.iter().any(|x| &x.0 == e))
@@ -669,15 +674,13 @@ impl Picker {
     fn details(
         &mut self,
         ui: &mut egui::Ui,
+        model: &Model,
         rs: Option<&egui_wgpu::RenderState>,
         preview: &mut crate::preview3d::Preview,
         used: &BTreeMap<&str, usize>,
     ) {
-        let Some(row) = self
-            .selected
-            .as_deref()
-            .and_then(|id| self.rows.iter().find(|r| r.id == id))
-        else {
+        let rows = self.rows.clone();
+        let Some(row) = self.selected.as_deref().and_then(|id| rows.get(id)) else {
             ui.label(
                 egui::RichText::new(match self.selected.as_deref() {
                     Some("") => {
@@ -699,23 +702,24 @@ impl Picker {
             });
         }
         let size = egui::vec2(380.0, 300.0);
-        match (self.view, rs) {
-            (View::ThreeD, Some(rs)) => {
+        // (The type itself read for its drawing, the one shown alone.)
+        if self.drawn.as_ref().is_none_or(|(id, _)| *id != row.id)
+            && let Some((types, insulators)) = &model.types
+            && let Some(t) = types.get(&row.id)
+        {
+            self.drawn = Some((row.id.clone(), drawing(t, insulators)));
+        }
+        match (self.view, rs, &self.drawn) {
+            (View::ThreeD, Some(rs), Some((_, geometry))) => {
                 use std::hash::{Hash, Hasher};
                 let mut h = std::collections::hash_map::DefaultHasher::new();
                 ("structure-picker", &row.id).hash(&mut h);
                 preview.shows(&format!("structure-picker {}", row.id));
                 let labels: Vec<crate::preview3d::Label> = Vec::new();
-                preview.ui(
-                    ui,
-                    Some(rs),
-                    size,
-                    h.finish(),
-                    || scene(&row.geometry),
-                    &labels,
-                );
+                preview.ui(ui, Some(rs), size, h.finish(), || scene(geometry), &labels);
             }
-            _ => sides(ui, size, &row.geometry),
+            (_, _, Some((_, geometry))) => sides(ui, size, geometry),
+            _ => {}
         }
         ui.add_space(4.0);
         ui.heading(&row.name);
@@ -1045,10 +1049,7 @@ pub fn button(
     none: &str,
     width: f32,
 ) -> egui::Response {
-    let name = structure_type.and_then(|id| {
-        let (types, _) = model.types.as_ref()?;
-        Some(types.get(id)?.name.clone())
-    });
+    let name = structure_type.and_then(|id| Some(model.type_index.get(id)?.name.clone()));
     let text = match (structure_type, &name) {
         (None, _) => none.to_owned(),
         (Some(id), Some(n)) if n != id => format!("{id} — {n}"),

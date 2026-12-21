@@ -21,7 +21,7 @@ impl StructureForm {
         let id = next_id(line.structures.iter().map(|s| s.id.as_str()), like);
         let structure_type = nearest
             .and_then(|s| s.structure_type.clone())
-            .or_else(|| model.types.as_ref()?.0.iter().next().map(|t| t.id.clone()));
+            .or_else(|| model.types.as_ref()?.0.ids().next().map(str::to_owned));
         // On an alignment point near where it was asked for (5 m), not
         // taken yet: there, tied to it.
         let on_alignment = alignment_points(line)
@@ -394,11 +394,7 @@ pub(super) fn structure_ui(
     model: &Model,
     extra: &mut FormExtra<'_>,
 ) -> bool {
-    let types: Vec<&ohl_structures::StructureType> = model
-        .types
-        .as_ref()
-        .map(|(s, _)| s.iter().collect())
-        .unwrap_or_default();
+    let types = model.type_index.clone();
     let mut new_pylon = false;
     // The structure picker (opened from the type's button): its choice
     // goes in the form.
@@ -465,8 +461,8 @@ pub(super) fn structure_ui(
                 let extensions: Vec<String> = f
                     .structure_type
                     .as_deref()
-                    .and_then(|id| types.iter().find(|t| t.id == id))
-                    .map(|t| t.extensions.iter().map(|e| e.name.clone()).collect())
+                    .and_then(|id| types.get(id))
+                    .map(|t| t.extensions.iter().map(|e| e.0.clone()).collect())
                     .unwrap_or_default();
                 if !extensions.is_empty() {
                     ui.label("extension");

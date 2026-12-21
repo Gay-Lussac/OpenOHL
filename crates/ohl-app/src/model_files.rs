@@ -52,6 +52,16 @@ impl Stamps {
         )
     }
 
+    /// The same files with the times they have now.
+    pub fn now(&self) -> Self {
+        Self(
+            self.0
+                .iter()
+                .map(|(f, _)| (f.clone(), written(f)))
+                .collect(),
+        )
+    }
+
     /// Whether one of the files was written, made or removed since.
     pub fn changed(&self) -> bool {
         self.0.iter().any(|(f, at)| written(f) != *at)

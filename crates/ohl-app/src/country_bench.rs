@@ -1926,7 +1926,13 @@ fn country_memory_benchmark() {
         );
         let (mut bodies, mut members, mut triangles) = (0, 0, 0);
         if let Some((types, _)) = &m.types {
-            for t in types.iter() {
+            let (there, light) = types.there();
+            println!(
+                "the structure types there: {there} of {} ({light} can be let go)",
+                types.len()
+            );
+            // (Read apart: those of the model stay as they are.)
+            for t in types.light().iter() {
                 let exts =
                     std::iter::once(None).chain(t.extensions.iter().map(|e| Some(e.name.as_str())));
                 for e in exts {

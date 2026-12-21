@@ -338,12 +338,7 @@ impl PylonBuilder {
             Role::Strain => "strain",
         };
         let base = format!("{}-{suffix}", t.id);
-        let taken = |id: &str| {
-            model
-                .types
-                .as_ref()
-                .is_some_and(|(l, _)| l.get(id).is_some())
-        };
+        let taken = |id: &str| model.types.as_ref().is_some_and(|(l, _)| l.contains(id));
         let id = (1..)
             .map(|n| {
                 if n == 1 {
@@ -439,15 +434,11 @@ impl PylonBuilder {
         }
         // Types built before, to build again.
         let built: Vec<(String, String)> = model
-            .types
-            .as_ref()
-            .map(|(l, _)| {
-                l.iter()
-                    .filter(|t| t.template.is_some())
-                    .map(|t| (t.id.clone(), t.name.clone()))
-                    .collect()
-            })
-            .unwrap_or_default();
+            .type_index
+            .iter()
+            .filter(|t| t.from_template)
+            .map(|t| (t.id.clone(), t.name.clone()))
+            .collect();
         ui.horizontal(|ui| {
             ui.label("Template");
             let mut chosen = None;
@@ -621,7 +612,7 @@ impl PylonBuilder {
                     && model
                         .types
                         .as_ref()
-                        .is_some_and(|(l, _)| l.get(self.id.trim()).is_some());
+                        .is_some_and(|(l, _)| l.contains(self.id.trim()));
                 if taken {
                     crate::menu::error_label(
                         ui,

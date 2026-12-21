@@ -183,6 +183,7 @@ mod thermal;
 mod tick_list;
 mod tool_ui;
 mod tools;
+mod type_index;
 mod type_workspace;
 mod vegetation;
 mod versions;

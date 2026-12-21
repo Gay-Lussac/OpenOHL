@@ -1800,11 +1800,7 @@ pub fn where_text(p: &Place) -> String {
 
 /// The type and extension of a new structure.
 fn type_choice(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) {
-    let types: Vec<&ohl_structures::StructureType> = model
-        .types
-        .as_ref()
-        .map(|(s, _)| s.iter().collect())
-        .unwrap_or_default();
+    let types = &model.type_index;
     ui.horizontal(|ui| {
         let before = w.structure_type.clone();
         egui::ComboBox::from_id_salt("station-place-type")
@@ -1812,7 +1808,7 @@ fn type_choice(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) {
             .height(300.0)
             .show_ui(ui, |ui| {
                 ui.selectable_value(&mut w.structure_type, None, "(none)");
-                for t in &types {
+                for t in types.iter() {
                     ui.selectable_value(&mut w.structure_type, Some(t.id.clone()), &t.id);
                 }
             });
@@ -1822,8 +1818,8 @@ fn type_choice(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) {
         let extensions: Vec<String> = w
             .structure_type
             .as_deref()
-            .and_then(|id| types.iter().find(|t| t.id == id))
-            .map(|t| t.extensions.iter().map(|e| e.name.clone()).collect())
+            .and_then(|id| types.get(id))
+            .map(|t| t.extensions.iter().map(|e| e.0.clone()).collect())
             .unwrap_or_default();
         if !extensions.is_empty() {
             egui::ComboBox::from_id_salt("station-place-extension")

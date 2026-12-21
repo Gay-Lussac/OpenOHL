@@ -554,6 +554,9 @@ pub struct Ready {
     /// The types' files the drawn bodies were made from, looked at
     /// ([`crate::model_files`]).
     pub model_files: crate::model_files::Watch,
+    /// When the structure types there were last looked at, to let them go
+    /// when they are many ([`crate::model::Model::let_types_go`]).
+    pub types_looked: Option<std::time::Instant>,
     /// A menu was open last frame.
     pub menu_open: bool,
     /// Table pages opened.
@@ -745,6 +748,7 @@ impl Ready {
             string_library: None,
             structure_apps: Default::default(),
             model_files: Default::default(),
+            types_looked: None,
             ground_lines: Default::default(),
             coord_dialog: None,
             route_choice: None,
@@ -1701,13 +1705,13 @@ impl Ready {
                 .model
                 .types
                 .as_ref()
-                .and_then(|(t, _)| t.iter().find(|s| t.path(&s.id) == Some(p.as_path())))
+                .and_then(|(t, _)| t.ids().find(|id| t.path(id) == Some(p.as_path())))
                 .map_or_else(
                     || {
                         p.file_stem()
                             .map_or(String::new(), |s| s.to_string_lossy().into_owned())
                     },
-                    |s| s.id.clone(),
+                    str::to_owned,
                 );
             // Opened from a structure of the line (the Edit tool) and that
             // asked: the structure with the line's loads.
@@ -2760,6 +2764,13 @@ impl App {
             ready.solving_frame(ui.ctx());
         }
         ready.structure_apps_frame(ui.ctx());
+        if ready
+            .types_looked
+            .is_none_or(|t| t.elapsed() > std::time::Duration::from_secs(30))
+        {
+            ready.types_looked = Some(std::time::Instant::now());
+            ready.model.let_types_go();
+        }
         if ready.model_files.frame(&ready.model.model_files, ui.ctx()) {
             ready.model.model_files_changed();
             ready.clearances.stale = true;

@@ -351,7 +351,7 @@ impl Mapping {
 /// Where the replacement of a structure is.
 pub enum Stage {
     /// Choosing the new type.
-    Pick(Picker),
+    Pick(Box<Picker>),
     /// Saying which old wire point goes where.
     Map(Box<Mapping>),
 }
@@ -385,11 +385,7 @@ impl Replace {
             .stored_line()
             .and_then(|l| l.structure(id))
             .ok_or_else(|| format!("no structure {id}"))?;
-        if model
-            .types
-            .as_ref()
-            .is_none_or(|(t, _)| t.iter().next().is_none())
-        {
+        if model.types.as_ref().is_none_or(|(t, _)| t.is_empty()) {
             return Err(
                 "Replace structure: no structure type in the library (make a structure type first)"
                     .into(),
@@ -397,13 +393,13 @@ impl Replace {
         }
         Ok(Replace {
             id: id.to_owned(),
-            stage: Stage::Pick(Picker::new(
+            stage: Stage::Pick(Box::new(Picker::new(
                 format!("Replace structure {id} — the new structure type"),
                 s.structure_type.as_deref(),
                 s.extension.as_deref(),
                 true,
                 false,
-            )),
+            ))),
         })
     }
 

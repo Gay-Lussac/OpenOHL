@@ -600,7 +600,7 @@ pub(super) fn solver_window(ctx: &egui::Context, r: &mut Ready) {
                 ui,
                 &mut draft.structures,
                 &r.model.line,
-                r.model.types.as_ref().map(|(t, _)| t),
+                &r.model.type_index,
             );
             ui.separator();
             // The reference state of the structures (plan of 2026-11-15,

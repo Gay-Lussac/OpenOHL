@@ -367,7 +367,7 @@ fn with_legs_and_guys(model: &mut crate::model::Model) {
     let path = ex.join("guyed-pole.ohls");
     let t = ohl_structures::StructureType::parse(&path, guyed).unwrap();
     lib.insert(&path, t).unwrap();
-    model.types = Some((lib, insulators));
+    model.set_types(Some((lib, insulators)));
     for s in &mut model.line.structures {
         if s.structure_type.as_deref() == Some("type-02") {
             s.height_adjust = 0.3;

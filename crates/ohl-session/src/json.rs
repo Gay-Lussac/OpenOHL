@@ -160,6 +160,15 @@ impl Json {
         }
     }
 
+    /// Field `key` of the value when it is a string, not copied where the
+    /// value is kept as its tree (a library file's text is).
+    pub fn str_in(&self, key: &str) -> Option<Cow<'_, str>> {
+        match &self.0 {
+            Held::Tree(v) => v.get(key)?.as_str().map(Cow::Borrowed),
+            Held::Text(_) => self.get_str(key).map(Cow::Owned),
+        }
+    }
+
     /// Whether both are one kept value (one shared copy).
     pub fn ptr_eq(a: &Self, b: &Self) -> bool {
         match (&a.0, &b.0) {

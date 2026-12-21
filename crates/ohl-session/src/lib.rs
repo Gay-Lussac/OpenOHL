@@ -156,6 +156,24 @@ pub(crate) fn library_entry_of(v: &Json) -> Option<(String, String, String)> {
     safe_library_name(&e.kind, &e.name).then_some((e.kind, e.name, e.text))
 }
 
+/// The text of a library file as the session holds it, shared
+/// ([`Session::library_texts`]).
+#[derive(Clone)]
+pub struct LibraryText(Json);
+
+impl LibraryText {
+    /// The text.
+    pub fn text(&self) -> std::borrow::Cow<'_, str> {
+        self.0.str_in("text").expect("a library file's value")
+    }
+}
+
+impl ohl_structures::ItemText for LibraryText {
+    fn text(&self) -> std::borrow::Cow<'_, str> {
+        LibraryText::text(self)
+    }
+}
+
 /// The kind of a library file kept (none: not one), read alone.
 pub(crate) fn library_kind_of(v: &Json) -> Option<String> {
     #[derive(serde::Deserialize)]
@@ -2585,6 +2603,24 @@ impl Session {
             .collect();
         out.sort();
         Ok(out)
+    }
+
+    /// The texts of the library files of `kind` kept with the current
+    /// project line ([`Session::library_files`]), by name, each shared
+    /// with the session, not copied: what a library's items let go are read
+    /// again from ([`ohl_structures::Library::light`]). Each stays the text
+    /// it is when the file is changed or removed later.
+    pub fn library_texts(&self, kind: &str) -> BTreeMap<String, LibraryText> {
+        self.objects
+            .range((Kind::Library, String::new())..)
+            .take_while(|((k, _), _)| *k == Kind::Library)
+            .filter(|(_, o)| library_kind_of(&o.value).as_deref() == Some(kind))
+            .filter_map(|(_, o)| {
+                let name = o.value.str_in("name")?.into_owned();
+                o.value.str_in("text")?;
+                safe_library_name(kind, &name).then(|| (name, LibraryText(o.value.clone())))
+            })
+            .collect()
     }
 
     /// Keeps library file `name` of `kind` with the current project line

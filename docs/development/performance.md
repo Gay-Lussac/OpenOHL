@@ -5744,6 +5744,55 @@ model's tab (125 ms), one with no part named (112 ms); each the window's
 own work, which before took up to twice as long (the profile built 272
 ms).
 
+### The structure types let go, on a country (2026-12-21)
+
+OHL-Design held every structure type of the project as read: 1 556 types
+of a country (166 MB of text, which the project's session holds anyway),
+557 MB in the allocator with the insulators, the second largest part at
+rest after the ground near the route. Now each type is let go once the
+project is open and read again, whole, from the session's text when it is
+asked for ([decision
+log](decisions.md#2026-12-21-built-a-countrys-structure-types-let-go-once-the-project-is-open));
+the lists (the structure window and its picker, Place by station, the
+tables' cells, the calculation options) are filled from an index of what
+they show, made at the opening. At rest none of the 1 556 types is held
+by the model; a route worked on, solved and drawn near reads none either
+(its structures are merged with their types already).
+
+**Not less memory yet**: the bodies as drawn (`ohl-structures-fe`, a
+crate of the core) keep the library they are made again from, and with it
+every type: what the library holds less, they hold (allocator, one route
+worked on, everything drawn, five seconds without frames,
+`country_memory_benchmark`; the resident memory beside it falls late):
+
+| | Before (3 runs) | The types let go (2 runs) |
+|---|---|---|
+| Load | 2.8–11.1 | 6.7–8.3 |
+| The structure and insulator libraries | 557 MB | 2 MB |
+| The structures' drawn bodies | 50 MB | 606 MB |
+| The allocator in all | 3 401–3 442 MB | 3 327–3 413 MB |
+| Resident at rest | 4 532–4 548 MB | 4 501–4 551 MB |
+
+The opening and a switch to a far route, in turns with the build before
+(`country_opening_benchmark`, three runs each, the first and the opening
+again; load 9.0–12.8):
+
+| | Before | The types let go |
+|---|---|---|
+| The first picture, first opening | 8.87–9.02 s | 8.68–10.62 s (8.92 s) |
+| Opened again | 5.81–5.97 s | 5.56–5.73 s |
+| Everything drawn, opened again | 8.51–8.54 s | 8.57–8.72 s |
+| The ground of the far route there after, opened again | 2.21–2.29 s | 2.21–2.27 s |
+| Memory with the ground near the route, opened again | 4 341–4 408 MB | 4 414–4 474 MB |
+| Frames over 100 ms after a switch (6 switches) | 1 (151 ms) | 0 |
+
+(In brackets the median. A ground piece kept in the ground folder is
+taken only by the program that made it: the first run of each build makes
+them anew; its times of the ground are left out.)
+
+The 15 °C state of every section by the command line on the same file
+(31 029 sections) is the same to the byte, spans and points.
+
 ## Going up over a country (2026-12-21)
 
 The country network with its LiDAR and its ground made in pieces (154

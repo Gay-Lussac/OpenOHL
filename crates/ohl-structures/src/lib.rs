@@ -45,6 +45,8 @@ mod connection_tests;
 #[cfg(test)]
 mod joint_tests;
 #[cfg(test)]
+mod light_tests;
+#[cfg(test)]
 mod pole_extension_tests;
 
 use std::collections::BTreeMap;
@@ -128,14 +130,58 @@ pub trait LibraryItem: Sized + for<'de> serde::Deserialize<'de> {
     }
 }
 
+/// The text of a library item as something else holds it in memory (a
+/// project's session its library files): what an item let go is read from
+/// again ([`Library::light`]). The text never changes while it is held.
+pub trait ItemText: Send + Sync {
+    /// The text.
+    fn text(&self) -> std::borrow::Cow<'_, str>;
+}
+
+/// An item: read, or let go and read again when first asked for.
+struct Held<T> {
+    item: std::sync::OnceLock<T>,
+    /// The text `item` was read from, held elsewhere (none: the item is
+    /// kept, it cannot be read again).
+    text: Option<std::sync::Arc<dyn ItemText>>,
+}
+
 /// Items loaded from a library directory, by id. Each item is held once,
 /// shared by the library's copies (2026-12-20: a copy costs its ids and
 /// paths only).
-#[derive(Debug, Clone)]
+///
+/// A **light** library ([`Library::light`], 2026-12-21: the 1 556 types
+/// of a country network took 0.4 GB as read) holds an item only from when
+/// it is first asked for: [`Library::get`] and [`Library::iter`] read it
+/// again from the very text it was read from before, held in memory by the
+/// session, and always give the whole item. What asks for an item never
+/// sees whether it was let go.
 pub struct Library<T> {
-    items: BTreeMap<String, std::sync::Arc<T>>,
+    items: BTreeMap<String, std::sync::Arc<Held<T>>>,
     /// The file each item was read from.
     paths: BTreeMap<String, PathBuf>,
+}
+
+impl<T> Clone for Library<T> {
+    fn clone(&self) -> Self {
+        Self {
+            items: self.items.clone(),
+            paths: self.paths.clone(),
+        }
+    }
+}
+
+/// Its ids and files, and how many of its items are there (the items
+/// themselves not written: a light library would read them all).
+impl<T> fmt::Debug for Library<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let there = self.items.values().filter(|h| h.item.get().is_some());
+        f.debug_struct("Library")
+            .field("paths", &self.paths)
+            .field("items", &self.items.len())
+            .field("there", &there.count())
+            .finish()
+    }
 }
 
 impl<T> Default for Library<T> {
@@ -157,6 +203,20 @@ impl<T: LibraryItem> Library<T> {
     where
         T: Send,
     {
+        Self::load_dir_held(dir, &|_| None)
+    }
+
+    /// [`Library::load_dir`], the texts of the files held elsewhere given
+    /// by `held` (by file): an item whose file holds that very text can be
+    /// let go and read again from it ([`Library::light`]); the others are
+    /// kept whole.
+    pub fn load_dir_held(
+        dir: &Path,
+        held: &(dyn Fn(&Path) -> Option<std::sync::Arc<dyn ItemText>> + Sync),
+    ) -> Result<Self, LibraryError>
+    where
+        T: Send,
+    {
         /// Fewer files than this: read on one core.
         const FEW: usize = 16;
         let mut library = Self::default();
@@ -169,24 +229,36 @@ impl<T: LibraryItem> Library<T> {
         };
         std::fs::read_dir(dir).map_err(|e| io(dir, e))?;
         let paths = ohl_core::files::files_with_extension(dir, T::EXTENSION);
-        let read = |path: &PathBuf| -> Result<T, LibraryError> {
+        type Read<T> = (T, Option<std::sync::Arc<dyn ItemText>>);
+        let read = |path: &PathBuf| -> Result<Read<T>, LibraryError> {
             let text = std::fs::read_to_string(path).map_err(|e| io(path, e))?;
-            T::parse(path, &text)
+            let held = held(path).filter(|h| h.text() == text);
+            Ok((T::parse(path, &text)?, held))
         };
         let threads = ohl_core::parallel::count();
-        let items: Vec<Result<T, LibraryError>> = if paths.len() < FEW || threads < 2 {
+        let items: Vec<Result<Read<T>, LibraryError>> = if paths.len() < FEW || threads < 2 {
             paths.iter().map(read).collect()
         } else {
             ohl_core::parallel::map_by_parts(&paths, paths.len().div_ceil(threads), read)
         };
         for (path, item) in paths.iter().zip(items) {
-            library.insert(path, item?)?;
+            let (item, text) = item?;
+            library.insert_held(path, item, text)?;
         }
         Ok(library)
     }
 
     /// Adds an item; duplicate ids are rejected.
     pub fn insert(&mut self, path: &Path, item: T) -> Result<(), LibraryError> {
+        self.insert_held(path, item, None)
+    }
+
+    fn insert_held(
+        &mut self,
+        path: &Path,
+        item: T,
+        text: Option<std::sync::Arc<dyn ItemText>>,
+    ) -> Result<(), LibraryError> {
         let id = item.id().to_owned();
         if self.items.contains_key(&id) {
             return Err(LibraryError {
@@ -195,8 +267,85 @@ impl<T: LibraryItem> Library<T> {
             });
         }
         self.paths.insert(id.clone(), path.to_owned());
-        self.items.insert(id, std::sync::Arc::new(item));
+        let held = Held {
+            item: item.into(),
+            text,
+        };
+        self.items.insert(id, std::sync::Arc::new(held));
         Ok(())
+    }
+
+    /// This library with its items let go, each read again when first
+    /// asked for from the text it was read from (those whose text nothing
+    /// else holds are shared with this one, as in a copy). The same items
+    /// whoever asks, to the last bit; this library and its copies keep
+    /// theirs.
+    pub fn light(&self) -> Self {
+        let light = |h: &std::sync::Arc<Held<T>>| match &h.text {
+            Some(text) => std::sync::Arc::new(Held {
+                item: std::sync::OnceLock::new(),
+                text: Some(text.clone()),
+            }),
+            None => h.clone(),
+        };
+        Self {
+            items: self
+                .items
+                .iter()
+                .map(|(id, h)| (id.clone(), light(h)))
+                .collect(),
+            paths: self.paths.clone(),
+        }
+    }
+
+    /// Of the items that can be let go, how many are there (read), and how
+    /// many there are.
+    pub fn there(&self) -> (usize, usize) {
+        let light = self.items.values().filter(|h| h.text.is_some());
+        light.fold((0, 0), |(there, all), h| {
+            (there + usize::from(h.item.get().is_some()), all + 1)
+        })
+    }
+
+    /// Item `held` (id `id`): the one there, or read again from its text.
+    /// Several threads asking at once: one reads it, the others wait for
+    /// that item alone.
+    ///
+    /// Expected cost: nothing when there, else reading one item (about a
+    /// millisecond for a lattice tower of some hundred members).
+    fn item<'a>(&'a self, id: &str, held: &'a Held<T>) -> &'a T {
+        held.item.get_or_init(|| {
+            let text = held.text.as_ref().expect("an item let go has its text");
+            let path = self.paths.get(id).map_or(Path::new(""), PathBuf::as_path);
+            // (It was read from this very text before: it reads again.)
+            T::parse(path, &text.text())
+                .unwrap_or_else(|e| panic!("{} {id} read again: {e}", T::KIND))
+        })
+    }
+
+    /// Reads every item let go, on every core (what goes through all of
+    /// them next finds them there).
+    pub fn read_every(&self)
+    where
+        T: Send + Sync,
+    {
+        let away: Vec<&String> = self
+            .items
+            .iter()
+            .filter(|(_, h)| h.item.get().is_none())
+            .map(|(id, _)| id)
+            .collect();
+        ohl_core::parallel::map_by_parts(&away, 8, |id| self.get(id).is_some());
+    }
+
+    /// The ids of its items, in their order (none read for it).
+    pub fn ids(&self) -> impl Iterator<Item = &str> {
+        self.items.keys().map(String::as_str)
+    }
+
+    /// Whether it has an item `id` (not read for it).
+    pub fn contains(&self, id: &str) -> bool {
+        self.items.contains_key(id)
     }
 
     /// The file an item was read from (files it names are relative to
@@ -205,14 +354,15 @@ impl<T: LibraryItem> Library<T> {
         self.paths.get(id).map(PathBuf::as_path)
     }
 
-    /// Item by id.
+    /// Item by id, always whole (one let go is read again: [`Self::light`]).
     pub fn get(&self, id: &str) -> Option<&T> {
-        self.items.get(id).map(|t| &**t)
+        self.items.get(id).map(|h| self.item(id, h))
     }
 
-    /// All items, sorted by id.
+    /// All items, sorted by id, always whole (each one let go is read again
+    /// when the iteration comes to it; [`Self::ids`] reads none).
     pub fn iter(&self) -> impl Iterator<Item = &T> {
-        self.items.values().map(|t| &**t)
+        self.items.iter().map(|(id, h)| self.item(id, h))
     }
 
     /// Number of items.

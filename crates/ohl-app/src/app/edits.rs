@@ -140,7 +140,10 @@ impl Ready {
             .types
             .as_ref()
             .map_or((&empty_s, &empty_i), |(s, i)| (s, i));
-        let Ok(resolved) = line.resolve(structures, library) else {
+        // (The structures as they are taken as merged with their types
+        // before.)
+        let cache = Some(&self.model.resolve_cache);
+        let Ok(resolved) = line.resolve_with(structures, library, cache) else {
             return;
         };
         let mut c = line.catalogue_strings(&resolved, library);

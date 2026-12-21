@@ -8,6 +8,37 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: a country's structure types let go once the project is open)
+
+OHL-Design held every structure type of the project as read (1 556
+types of a country, 0.56 GB with the insulators); now each is let go once
+the project is open and read again when it is asked for. Built, in active
+development (not approved yet); no result changes.
+[Measured](performance.md#the-structure-types-let-go-on-a-country-2026-12-21).
+
+- **Every type is still read when the project opens** (every structure is
+  placed, every body and every row of the lists made from the whole types):
+  a type that cannot be read stops the opening with its file and the
+  reason, as before; none is left out.
+- **Read again whole, from the text the project's session holds**
+  (`ohl_structures::Library::light`): the very text it was read from, so
+  the same type to the last bit; a file changed on the disk by another
+  program does not come in until the project takes it, as before. A type
+  whose file's text the session does not hold (a line file, a route set's
+  own types) is not let go.
+- **A computation cannot meet an incomplete type**: the library gives whole
+  types only; what the lists show is another type of value
+  (`type_index::TypeIndex`), which no computation takes.
+- **Several threads asking for a type at once**: one reads it, the others
+  wait for that type alone (a millisecond or so); no other type, and
+  nothing else of the window, is held meanwhile.
+- **Let go again**: when more than 200 are there (a check of the whole line
+  read them), looked at every 30 s.
+- **Open: the drawn bodies still hold every type** (`ohl-structures-fe`,
+  core): they keep the library they are made again from, so the memory at
+  rest is not less until they keep a light copy of it. Asked before it is
+  changed.
+
 ## 2026-12-21 (built: members created on a type with extensions where a group gets no section)
 
 Create the members from the outline stopped with "missing field

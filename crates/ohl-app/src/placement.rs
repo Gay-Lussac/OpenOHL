@@ -155,7 +155,7 @@ impl MorePoints {
         let types: Vec<String> = model
             .types
             .as_ref()
-            .map(|(l, _)| l.iter().map(|t| t.id.clone()).collect())
+            .map(|(l, _)| l.ids().map(str::to_owned).collect())
             .unwrap_or_default();
         // One short line; the explanation behind its (?) (decision:
         // OHL-Design UI review, 2026-10-26).

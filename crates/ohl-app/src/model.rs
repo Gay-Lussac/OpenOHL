@@ -925,11 +925,16 @@ pub struct Model {
     pub log: Vec<String>,
     /// Wire library (for re-solving after edits).
     pub library: ohl_cables::Library,
-    /// Structure and insulator libraries, when the line uses types.
+    /// Structure and insulator libraries, when the line uses types. The
+    /// types light (2026-12-21): each read when first asked for, from the
+    /// text the session holds, always whole.
     pub types: Option<(
         ohl_structures::StructureLibrary,
         ohl_structures::InsulatorLibrary,
     )>,
+    /// What the lists show of the types (their id, name, kind, level…),
+    /// without reading them: made with `types` ([`Model::set_types`]).
+    pub type_index: std::sync::Arc<crate::type_index::TypeIndex>,
     /// The types' bodies as drawn (levels 2 and 3), shared by their
     /// structures ([`drawn_bodies`]); made again with the libraries. The
     /// structures of a reference state in use drawn deflected, each with
@@ -1211,11 +1216,14 @@ pub fn model_dir(sources: &Sources) -> PathBuf {
 }
 
 /// Structure and insulator libraries: when the line has typed structures,
-/// or there are types to add.
+/// or there are types to add. The types as read, whole; those whose file
+/// holds the text `session` holds of it can be let go and read again from
+/// that text ([`Model::set_types`]; a file read otherwise is kept).
 #[allow(clippy::type_complexity)]
 fn load_types(
     sources: &Sources,
     line: &Line,
+    session: Option<&ohl_session::Session>,
 ) -> Result<
     Option<(
         ohl_structures::StructureLibrary,
@@ -1227,7 +1235,13 @@ fn load_types(
     if !(line.structures.iter().any(|s| s.structure_type.is_some()) || dir.is_dir()) {
         return Ok(None);
     }
-    let structures = ohl_structures::StructureLibrary::load_dir(&dir).map_err(|e| e.to_string())?;
+    let texts = session.map(|s| s.library_texts("structures"));
+    let held = |path: &Path| -> Option<std::sync::Arc<dyn ohl_structures::ItemText>> {
+        let text = texts.as_ref()?.get(path.file_name()?.to_str()?)?;
+        Some(std::sync::Arc::new(text.clone()))
+    };
+    let structures =
+        ohl_structures::StructureLibrary::load_dir_held(&dir, &held).map_err(|e| e.to_string())?;
     let insulators = ohl_structures::InsulatorLibrary::load_dir(&insulators_dir(sources))
         .map_err(|e| e.to_string())?;
     Ok(Some((structures, insulators)))
@@ -1263,7 +1277,8 @@ pub fn drawn_bodies(
 /// section library in `sections`), with those of the structures choosing
 /// their legs one by one (`wanted`, [`leg_keys`]) as
 /// [`Model::bodies_with_legs`] makes them; with the types' files as they
-/// were made from them ([`crate::model_files`]).
+/// were made from them ([`crate::model_files`]) and what the lists show of
+/// the types ([`crate::type_index`]).
 fn bodies_made(
     types: &(
         ohl_structures::StructureLibrary,
@@ -1274,11 +1289,13 @@ fn bodies_made(
 ) -> (
     crate::model_files::Stamps,
     std::sync::Arc<ohl_structures_fe::drawn::Bodies>,
+    std::sync::Arc<crate::type_index::TypeIndex>,
 ) {
     let stamps = crate::model_files::Stamps::of(&types.0);
     let bodies = drawn_bodies(Some(types), sections);
+    let index = std::sync::Arc::new(crate::type_index::TypeIndex::of(&types.0, &types.1));
     if bodies.has_legs_of(wanted) {
-        return (stamps, bodies);
+        return (stamps, bodies, index);
     }
     let library = ohl_sections::SectionLibrary::load(sections).unwrap_or_else(|e| {
         log::warn!("cross-section library not read for the drawn members: {e}");
@@ -1287,7 +1304,40 @@ fn bodies_made(
     (
         stamps,
         std::sync::Arc::new(bodies.with_legs(&types.0, &library, wanted)),
+        index,
     )
+}
+
+/// More structure types there than this (read for a check of the whole
+/// line, a list of every branch…) are let go again
+/// ([`Model::let_types_go`]): some 60 MB of a country's; the types of the
+/// routes worked on are far fewer.
+const TYPES_THERE: usize = 200;
+
+/// Libraries as read (whole) with their structure types let go
+/// ([`ohl_structures::Library::light`]).
+fn light_types(
+    (types, insulators): (
+        ohl_structures::StructureLibrary,
+        ohl_structures::InsulatorLibrary,
+    ),
+) -> (
+    ohl_structures::StructureLibrary,
+    ohl_structures::InsulatorLibrary,
+) {
+    let light = types.light();
+    drop_beside(types);
+    (light, insulators)
+}
+
+/// `types` dropped on a thread of its own when many of its types are there
+/// (freeing a country's takes some tenths of a second).
+fn drop_beside(types: ohl_structures::StructureLibrary) {
+    if types.there().0 > TYPES_THERE {
+        let _ = std::thread::Builder::new()
+            .name("structure types let go".into())
+            .spawn(move || drop(types));
+    }
 }
 
 /// What the structures of `line` choosing their legs one by one are drawn
@@ -1309,6 +1359,36 @@ pub(crate) fn leg_keys(
 }
 
 impl Model {
+    /// Its structure and insulator libraries as read (whole): what the
+    /// lists show of the types made of them ([`crate::type_index`]), then
+    /// the types let go, each read again when first asked for
+    /// ([`ohl_structures::Library::light`]).
+    pub(crate) fn set_types(
+        &mut self,
+        types: Option<(
+            ohl_structures::StructureLibrary,
+            ohl_structures::InsulatorLibrary,
+        )>,
+    ) {
+        self.type_index = types
+            .as_ref()
+            .map(|(t, i)| std::sync::Arc::new(crate::type_index::TypeIndex::of(t, i)))
+            .unwrap_or_default();
+        self.types = types.map(light_types);
+    }
+
+    /// The types read since the last time let go when they are many
+    /// ([`TYPES_THERE`]; what still uses them keeps its own). Asked while
+    /// the window draws, every few seconds.
+    pub(crate) fn let_types_go(&mut self) {
+        if let Some((types, _)) = &mut self.types
+            && types.there().0 > TYPES_THERE
+        {
+            let light = types.light();
+            drop_beside(std::mem::replace(types, light));
+        }
+    }
+
     /// The drawn bodies kept in step with the legs the line's structures
     /// choose one by one: made for those newly chosen, nothing done when
     /// they are the same (a line without legs chosen: one look at each
@@ -1335,12 +1415,14 @@ impl Model {
     /// worked out from them (their reach, the checks) taken as after a
     /// library change.
     pub fn model_files_changed(&mut self) {
-        self.model_files = self
-            .types
-            .as_ref()
-            .map(|(t, _)| crate::model_files::Stamps::of(t))
-            .unwrap_or_default();
-        self.bodies = drawn_bodies(self.types.as_ref(), &self.sections_folder());
+        self.model_files = self.model_files.now();
+        // (Every type read for them, on every core, and let go with them.)
+        let types = self.types.as_ref().map(|(t, i)| {
+            let t = t.light();
+            t.read_every();
+            (t, i.clone())
+        });
+        self.bodies = drawn_bodies(types.as_ref(), &self.sections_folder());
         self.bodies_with_legs();
         self.line_version += 1;
         self.revisions.libraries += 1;
@@ -2758,6 +2840,7 @@ impl Model {
             } else {
                 None
             },
+            type_index: self.type_index.clone(),
             bodies: self.bodies.clone(),
             model_files: self.model_files.clone(),
             reference_drawn: self.reference_drawn.clone(),
@@ -4085,9 +4168,14 @@ impl Model {
         // Its own libraries where its library files differ (tracked with
         // it like its objects).
         let own = self.line_libraries(name)?;
-        let mut line = match own.types.as_ref().or(self.types.as_ref()) {
-            Some((s, i)) => stored.resolve(s, i).map_err(|e| e.to_string())?,
-            None => stored,
+        // (The structures that are those of the line worked on taken as
+        // merged with their types before.)
+        let mut line = match (&own.types, &self.types) {
+            (Some((s, i)), _) => stored.resolve(s, i).map_err(|e| e.to_string())?,
+            (None, Some((s, i))) => stored
+                .resolve_with(s, i, Some(&self.resolve_cache))
+                .map_err(|e| e.to_string())?,
+            (None, None) => stored,
         };
         let weather: Vec<WeatherCase> = self.cases.iter().map(|c| c.case.clone()).collect();
         line.set_weather_cases(&weather);
@@ -4177,9 +4265,14 @@ impl Model {
             Some(s) => s.export(),
             None => load_line(&self.sources.file, None)?.0,
         };
-        let types = load_types(&self.sources, &stored)?;
+        let types = load_types(&self.sources, &stored, self.session())?;
+        // (The structures merged with their types kept for the next edits,
+        // as when the project opens.)
+        let resolve_cache = ohl_line::library::ResolveCache::default();
         let mut line = match &types {
-            Some((s, i)) => stored.resolve(s, i).map_err(|e| e.to_string())?,
+            Some((s, i)) => stored
+                .resolve_with(s, i, Some(&resolve_cache))
+                .map_err(|e| e.to_string())?,
             None => stored,
         };
         let library =
@@ -4254,9 +4347,9 @@ impl Model {
             .map(|(t, _)| crate::model_files::Stamps::of(t))
             .unwrap_or_default();
         self.bodies = drawn_bodies(types.as_ref(), &self.sections_folder());
-        self.types = types;
+        self.set_types(types);
         self.bodies_with_legs();
-        self.resolve_cache = Default::default();
+        self.resolve_cache = resolve_cache;
         self.reference_part().1.forget();
         self.now_in_step(false);
         let failed: usize = self.cases.iter().map(|c| c.failed.len()).sum();
@@ -4675,7 +4768,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         })?),
         None => None,
     };
-    let types = load_types(&sources, &line)?.map(std::sync::Arc::new);
+    let types = load_types(&sources, &line, session.as_ref())?.map(std::sync::Arc::new);
     // The types' bodies as drawn, their profiles from the section library
     // the structure models read ([`Model::sections_folder`]), made on a
     // thread meanwhile (2026-12-19: 3.9 s after the rest on a country
@@ -5083,11 +5176,15 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         .map(|v| v.shown_lines.clone())
         .unwrap_or_default();
     // The types' bodies as drawn (made on their thread).
-    let (model_files, bodies) = match bodies_job {
+    let (model_files, bodies, type_index) = match bodies_job {
         Some(job) => job.join().unwrap_or_else(|e| std::panic::resume_unwind(e)),
         None => Default::default(),
     };
-    let types = types.map(|t| std::sync::Arc::try_unwrap(t).unwrap_or_else(|t| (*t).clone()));
+    // (Every structure is placed, every body and every row of the lists
+    // made: the types let go, each read again when asked for.)
+    let types = types
+        .map(|t| std::sync::Arc::try_unwrap(t).unwrap_or_else(|t| (*t).clone()))
+        .map(light_types);
     let mut model = Model {
         plugin_columns: Vec::new(),
         check_plugins: Vec::new(),
@@ -5126,6 +5223,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         bodies,
         model_files,
         types,
+        type_index,
         resolve_cache,
         routes_cache: Default::default(),
         kept: Default::default(),

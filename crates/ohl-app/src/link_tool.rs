@@ -42,7 +42,7 @@
 //!   not on the safe side; decided 2026-11-15) until they are
 //!   linked again.
 
-use ohl_line::links::{PlacedJoint, linked, placed_joints, rigid_links, unlinked};
+use ohl_line::links::{PlacedJoint, linked, placed_joints, unlinked};
 use ohl_line::{Structure, StructurePoint};
 use ohl_session::Command;
 use ohl_structures::JointKind;
@@ -566,7 +566,7 @@ pub fn placed_links(
         return out;
     };
     let stored = model.stored_line().unwrap_or(&model.line);
-    for s in &stored.structures {
+    for s in stored.structures.iter().filter(|s| !s.points.is_empty()) {
         let Some(t) = s.structure_type.as_deref().and_then(|t| types.get(t)) else {
             continue;
         };
@@ -643,18 +643,28 @@ pub fn drawn_links(model: &Model) -> std::sync::Arc<[DrawnLink]> {
         })
 }
 
-/// [`drawn_links`] made.
+/// [`drawn_links`] made: those of [`ohl_line::links::rigid_links`], for
+/// the drawing alone, without reading a type (2026-12-21; every type of a
+/// country with its masts' outlines has points off their joints): a
+/// resolved point is its joint as placed plus its offset, so its joint is
+/// the point less its offset (to the rounding, some 1e-9 m).
 pub(crate) fn links_made(model: &Model) -> Vec<DrawnLink> {
     let Some((types, _)) = &model.types else {
         return Vec::new();
     };
+    let typed = |s: &&Structure| {
+        s.structure_type
+            .as_deref()
+            .is_some_and(|t| types.contains(t))
+    };
     let mut out = Vec::new();
-    for s in &model.line.structures {
-        let Some(t) = s.structure_type.as_deref().and_then(|t| types.get(t)) else {
-            continue;
-        };
-        for l in rigid_links(t, s) {
-            out.push((s.id.clone(), l.label, l.from, l.to));
+    for s in model.line.structures.iter().filter(typed) {
+        for p in &s.points {
+            if p.is_linked() && p.offset != [0.0; 3] {
+                let o = ohl_line::links::from_structure_axes(s.orientation_deg, p.offset);
+                let from = [0, 1, 2].map(|k| p.position[k] - o[k]);
+                out.push((s.id.clone(), p.label.clone(), from, p.position));
+            }
         }
     }
     out
