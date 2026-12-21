@@ -1160,12 +1160,15 @@ that order; "plan ideas to get the automatic layout working"):
   plates }>, left, seconds }`: the command *Apply this joint's detail to
   similar joints* (OHL-Structure, the joint's bar in Joint details,
   `apply_window`): the source's connections and plates copied onto the
-  joints of its kind (loose match: members only) — `onto`, `other_onto`,
-  plates' `outline`, `[plate.bend]` `to`/`line`, `welded_to`, welds' `to`,
-  `[plate.leg_bolts]` `member` mapped —, the target's own plates and
+  joints of its kind (loose match: members only) — every field that names
+  something mapped (`ohl_structure_edit::refs`, 2026-12-21), the plates'
+  `outline` and `[plate.bend]` `line` placed there, the crossing bolts too
+  —, the target's own plates and
   connections there replaced (their plate ids reused: applied again, the
-  same file), the record's `ends`, `made`, `provisional`, `joints` and
-  `hand` following; a copy running into more than the source in its own
+  same file), the target given by hand from then on (not in `joints`; in
+  `ends` and `made` only the marks that say how an end or a plate lies,
+  `layout_run::drawn_only`), the record's `provisional` and `hand`
+  following; a copy running into more than the source in its own
   place left (said), a joint with a splice left. No format change. Tests:
   `joint_kinds_tests` (a body's corners of one kind, another section not
   alike, a mapped plan as the joint's own, a run once per kind as every

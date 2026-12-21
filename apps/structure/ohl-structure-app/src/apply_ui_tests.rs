@@ -163,10 +163,24 @@ fn a_joints_detail_goes_to_the_joints_like_it_in_one_undo_step() {
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
+    let shown = {
+        let w = h.state().apply_window.as_ref().unwrap();
+        w.preview.as_ref().unwrap().run.text.clone()
+    };
     h.get_by_label_contains("Apply (2 joints)").click();
-    h.run_steps(2);
+    // (Time for a layout following the edit, did one follow it.)
+    for _ in 0..20 {
+        h.step();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
     assert!(h.state().apply_window.is_none());
     let f = h.state().file.as_ref().unwrap();
+    // The file is exactly the preview, nothing laid out after it; the
+    // copies count as given by hand.
+    assert_eq!(f.text(), shown);
+    let rec = ohl_structure_link::LayoutRecord::of(f.structure());
+    assert!(rec.joints.contains("J10"));
+    assert!(!rec.joints.contains("J12"), "{:?}", rec.joints);
     assert!(f.undo_name().unwrap().starts_with("Joint J10's detail"));
     let t = f.structure();
     assert!(t.connection("D12", "J12").is_some_and(|c| c.cut.is_some()));

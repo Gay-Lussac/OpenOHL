@@ -8,6 +8,39 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: a copied joint detail names its own joint's members)
+
+The first part of making a joint once and using it again in OHL-Structure.
+Built, in active development (not approved yet); no calculation changes.
+
+- **What was wrong**: *Apply this joint's detail to similar joints* rewrote
+  the names of some fields only. A bolt shared with another end
+  (`shares_bolt`), an end stacked on another (`stacked_on`), a plate's `on`,
+  `held_by` and `paired` went on naming the source joint's members and plates;
+  the reader dropped them there with a note, so the copy was another detail
+  than the one shown. The bolts where two members cross were left out without
+  a word. At a joint that is a mirror of the source, the leg of an **equal**
+  angle named `long` or `short` was copied as it was, though the mirror
+  carries it onto the other leg: a plate's own bolts were put on the wrong
+  leg.
+- **One list of every field that names something**
+  (`ohl_structure_edit::refs`), used by whatever copies: a test takes the
+  types of the file apart field by field and does not compile when the format
+  gets a field nobody has looked at. A name with nothing at the new place to
+  answer to it is taken out, never left to name another member by chance.
+- **What the preview shows is what the file holds.** The copies were written
+  as an ordinary edit, which the automatic layout follows: it laid the
+  copied joints out once more, and the file was not the preview any more.
+  They are written alone now, and **a copy counts as given by hand**, also
+  of a joint the program laid out: no later edit or run changes it by
+  itself. Bolts nobody has chosen yet stay marked as provisional there — a
+  plate's own bolts too, which lost the mark before —, so the structure
+  still says level 3, not 4, until they are changed or chosen.
+- **The button *Copy to the joints like it* is gone**: it matched joints by
+  the angle of each end only, so two equal diagonals could get each other's
+  detail, and it checked nothing. The window that shows, ticks and checks the
+  joints does the same with one more click.
+
 ## 2026-12-21 (built: a country's structure types let go once the project is open)
 
 OHL-Design held every structure type of the project as read (1 556

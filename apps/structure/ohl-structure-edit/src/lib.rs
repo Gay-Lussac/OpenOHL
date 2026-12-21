@@ -14,7 +14,8 @@
 //! ([`symmetry`]) and member groups ([`mod@groups`]); the pole's outline
 //! and design ([`mod@pole`]) and the extensions' bodies and legs
 //! ([`extension_edits`]); the sections of the section library typed in
-//! the application ([`section_library`]).
+//! the application ([`section_library`]); every field that names a joint, a
+//! member or a plate, for whatever copies them ([`mod@refs`]).
 //!
 //! Axes are the structure's own: x right of the line, y ahead, z up,
 //! 0;0 at the centre.
@@ -32,6 +33,7 @@ pub mod load_cases;
 pub mod missing;
 pub mod pole;
 pub mod rebuild;
+pub mod refs;
 pub mod section_library;
 pub mod symmetry;
 

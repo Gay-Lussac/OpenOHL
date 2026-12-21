@@ -1054,9 +1054,12 @@ axis) and its repeated panels.
   ([user guide](../user-guide/joint-layout.md#apply-this-joints-detail-to-similar-joints))
   copies a joint's detail as it is in the file — laid out or detailed by
   hand — onto the joints of its kind (matched by their members only): its
-  connections and plates replace theirs, mapped as above, the layout's
-  record following (automatic stays automatic, given by hand stays the
-  user's, a hand detail's words said with that joint's members). Each copy
+  connections and plates replace theirs, mapped as above. A copy counts as
+  given by hand (since 2026-12-21: before, an automatic value stayed
+  automatic, and the edit that wrote the copies had their joints laid out
+  once more, so the file was not what the preview had shown);
+  of the layout's marks only those that say how an end or a plate lies go
+  with it, and a provisional bolt stays provisional. Each copy
   is checked for clashes in its own place: a joint where the copy runs
   into more than the source does is left as it was, said; a splice is not
   copied (by hand). One undo step.

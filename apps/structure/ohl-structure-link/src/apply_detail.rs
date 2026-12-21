@@ -10,13 +10,21 @@
 //! repeated panel). Laid out by the layout or detailed by hand alike.
 //!
 //! Per joint like it: its own connections at the joint and its plates are
-//! replaced by the copy — what an end bolts onto said with its own members
-//! and the copied plates, the plates' outlines, bend lines mapped there,
+//! replaced by the copy — every name in it (what an end bolts onto, the end
+//! whose bolt it shares, what a plate lies on…) said with its own members
+//! and the copied plates (the one list of such fields,
+//! [`ohl_structure_edit::refs`]), an equal angle's leg the one the mirror
+//! carries it onto, the bolts where two runs cross, the plates' outlines,
+//! bend lines mapped there,
 //! the lengths as they are (a cut, a shift towards what the end bolts
 //! onto, the bolts along and across a leg: the same on a mirrored or turned
-//! joint) — and the layout's record follows (an automatic value copied
-//! stays automatic, one given by hand stays the user's; the joint laid
-//! out, or left for a hand detail with the same words, as the source).
+//! joint). **A copy counts as given by hand** (2026-12-21): the layout's
+//! record no longer lists the joint as laid out, so neither an edit nor a
+//! run changes it, whatever the source was (before, the marks were copied,
+//! and the edit that wrote the copy had it laid out once more); only how an
+//! end or a plate lies is kept there, which the drawing reads. Bolts that
+//! were provisional stay so (a plate's own too), and a source left for a hand detail leaves its
+//! words.
 //! Each copy is checked for clashes in its own place: a joint where the
 //! copy runs into more than the source does is left as it was, said. A
 //! joint with a splice (at the source or there) is left: its covers are
@@ -25,12 +33,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_sections::SectionLibrary;
+use ohl_structure_edit::refs::{Names, rename};
 use ohl_structures::bolts::BoltLibrary;
 use ohl_structures::{LibraryItem, StructureType};
-use toml_edit::{Array, DocumentMut, Item, Table, Value};
+use toml_edit::{Array, DocumentMut, Item, Table, TableLike, Value};
 
 use crate::joint_kinds::{Like, like_joint};
-use crate::layout_run::LayoutRecord;
+use crate::joints::{Arrival, JointDetails};
+use crate::layout_run::{LayoutRecord, drawn_only};
 
 /// One joint the detail is applied to (or would be).
 #[derive(Debug, Clone, PartialEq)]
@@ -101,7 +111,7 @@ pub fn apply_detail(
         |d: &crate::joints::JointDetails, j: &str| d.joint(j).map_or(0, |x| x.clashes.len());
     let own = clashes_at(&d, joint);
     // Written to all, checked, then written again to those that fit.
-    let mut doc = write(text, &t, joint, &likes)?;
+    let mut doc = write(text, &t, &d, joint, &likes)?;
     let after = crate::joints::joint_details_at(
         &doc.to_string(),
         library,
@@ -128,7 +138,7 @@ pub fn apply_detail(
         .cloned()
         .collect();
     if fits.len() != likes.len() {
-        doc = write(text, &t, joint, &fits)?;
+        doc = write(text, &t, &d, joint, &fits)?;
     }
     let applied = fits
         .iter()
@@ -170,6 +180,7 @@ pub fn apply_detail(
 fn write(
     text: &str,
     t: &StructureType,
+    d: &JointDetails,
     joint: &str,
     likes: &[Like],
 ) -> Result<DocumentMut, String> {
@@ -191,12 +202,22 @@ fn write(
         for p in t.plates.iter().filter(|p| p.joint == l.joint) {
             ohl_structure_edit::connection_edits::remove_plate(&mut doc, &p.id);
             rec.made.remove(&p.id);
+            rec.provisional.remove(&(p.id.clone(), l.joint.clone()));
             taken.remove(&p.id);
         }
         for m in &here {
             ohl_structure_edit::connection_edits::clear_connection(&mut doc, m, &l.joint);
             rec.ends.remove(&((*m).to_owned(), l.joint.clone()));
             rec.provisional.remove(&((*m).to_owned(), l.joint.clone()));
+        }
+        if let Some(a) = doc
+            .get_mut("crossing")
+            .and_then(Item::as_array_of_tables_mut)
+        {
+            a.retain(|x| x.get("joint").and_then(Item::as_str) != Some(l.joint.as_str()));
+            if a.is_empty() {
+                doc.remove("crossing");
+            }
         }
         rec.joints.remove(&l.joint);
         rec.hand.remove(&l.joint);
@@ -207,10 +228,43 @@ fn write(
             taken.insert(id.clone());
             plate_of.insert(p.id.clone(), id);
         }
-        let onto_here = |o: &str| -> Option<String> {
-            l.member(o)
-                .map(str::to_owned)
-                .or_else(|| plate_of.get(o).cloned())
+        // Every name of the source's tables said with what is here: its own
+        // members and the copied plates (the one list of the fields that
+        // name something, `ohl_structure_edit::refs`). A name with nothing
+        // here for it — the source names a member that does not meet there
+        // — is not copied: here it could be another member's.
+        let mut name_here = |names: Names, o: &str| -> Option<String> {
+            match names {
+                Names::Joint => (o == joint).then(|| l.joint.clone()),
+                Names::Member => l.member(o).map(str::to_owned),
+                Names::Plate => plate_of.get(o).cloned(),
+                Names::Onto => l
+                    .member(o)
+                    .map(str::to_owned)
+                    .or_else(|| plate_of.get(o).cloned()),
+                Names::Splice => None,
+            }
+        };
+        // The leg of an equal angle its bolts name, under a mirror the
+        // other one here ([`crate::joint_kinds::leg_here`]).
+        let leg_at = |x: &mut dyn TableLike, member: &str, angle: Option<u32>| {
+            let (Some(of), Some(here)) = (arrival(d, joint, member), l.member(member)) else {
+                return;
+            };
+            let Some(here) = arrival(d, &l.joint, here) else {
+                return;
+            };
+            let part = angle.and_then(|k| crate::joint_kinds::part_here(of, here, l, k));
+            if let (Some(was), Some(now)) = (angle, part)
+                && was != now
+            {
+                x.insert("angle", toml_edit::value(i64::from(now)));
+            }
+            if let Some(leg) = x.get("leg").and_then(Item::as_str)
+                && let Some(leg) = crate::joint_kinds::leg_here(of, here, l, leg, angle.zip(part))
+            {
+                x.insert("leg", toml_edit::value(leg));
+            }
         };
         for p in &source_plates {
             let Some(mut x) = table_of(&doc, "plate", |x| {
@@ -218,41 +272,23 @@ fn write(
             }) else {
                 continue;
             };
-            x.insert("id", toml_edit::value(plate_of[&p.id].as_str()));
-            x.insert("joint", toml_edit::value(l.joint.as_str()));
-            if let Some(a) = x.get_mut("welded_to").and_then(Item::as_array_mut) {
-                let ids: Vec<String> = a
-                    .iter()
-                    .filter_map(|v| v.as_str().and_then(onto_here))
-                    .collect();
-                *a = ids.iter().map(String::as_str).collect();
-            }
-            if let Some(ws) = x.get_mut("weld").and_then(Item::as_array_of_tables_mut) {
-                for w in ws.iter_mut() {
-                    if let Some(to) = w.get("to").and_then(Item::as_str).and_then(onto_here) {
-                        w.insert("to", toml_edit::value(to));
-                    }
-                }
-            }
-            if let Some(b) = x.get_mut("bend").and_then(Item::as_table_mut) {
-                if let Some(to) = b.get("to").and_then(Item::as_str).and_then(onto_here) {
-                    b.insert("to", toml_edit::value(to));
-                }
-                if let Some(bend) = p.bend.as_ref().filter(|b| !b.line.is_empty()) {
-                    let line: Vec<[f64; 3]> = bend
-                        .line
-                        .iter()
-                        .map(|q| l.point(q.map(|v| v.si())))
-                        .collect();
-                    b.insert("line", points(&line));
-                }
-            }
-            for key in ["leg_bolts", "also_bolts"] {
-                if let Some(h) = x.get_mut(key).and_then(Item::as_table_like_mut)
-                    && let Some(m) = h.get("member").and_then(Item::as_str).and_then(onto_here)
+            for (key, given) in [("leg_bolts", &p.leg_bolts), ("also_bolts", &p.also_bolts)] {
+                if let Some(b) = given
+                    && let Some(h) = x.get_mut(key).and_then(Item::as_table_like_mut)
                 {
-                    h.insert("member", toml_edit::value(m));
+                    leg_at(h, &b.member, b.angle);
                 }
+            }
+            rename(&mut x, "plate", &mut name_here);
+            if let Some(b) = x.get_mut("bend").and_then(Item::as_table_like_mut)
+                && let Some(bend) = p.bend.as_ref().filter(|b| !b.line.is_empty())
+            {
+                let line: Vec<[f64; 3]> = bend
+                    .line
+                    .iter()
+                    .map(|q| l.point(q.map(|v| v.si())))
+                    .collect();
+                b.insert("line", points(&line));
             }
             if !p.outline.is_empty() {
                 let o: Vec<[f64; 3]> = p
@@ -263,9 +299,16 @@ fn write(
                 x.insert("outline", points(&o));
             }
             push(&mut doc, "plate", x);
-            if let Some((_, fields)) = rec.made.get(&p.id).cloned() {
+            // How it lies (the drawing reads it there) goes with it, its own
+            // provisional bolts too.
+            let lies = rec.made.get(&p.id).map(|(_, f)| drawn_marks(f));
+            if let Some(f) = lies.filter(|f| !f.is_empty()) {
                 rec.made
-                    .insert(plate_of[&p.id].clone(), (l.joint.clone(), fields));
+                    .insert(plate_of[&p.id].clone(), (l.joint.clone(), f));
+            }
+            if rec.provisional.contains(&(p.id.clone(), joint.to_owned())) {
+                rec.provisional
+                    .insert((plate_of[&p.id].clone(), l.joint.clone()));
             }
         }
         // The source's connections at the joint, onto its members and plates
@@ -277,24 +320,29 @@ fn write(
             }) else {
                 continue;
             };
-            x.insert("member", toml_edit::value(b.as_str()));
-            x.insert("joint", toml_edit::value(l.joint.as_str()));
-            for key in ["onto", "other_onto"] {
-                if let Some(o) = x.get(key).and_then(Item::as_str).and_then(onto_here) {
-                    x.insert(key, toml_edit::value(o));
-                }
-            }
+            leg_at(&mut x, a, None);
+            rename(&mut x, "connection", &mut name_here);
             push(&mut doc, "connection", x);
-            if let Some(f) = rec.ends.get(&(a.clone(), joint.to_owned())).cloned() {
+            let lies = rec
+                .ends
+                .get(&(a.clone(), joint.to_owned()))
+                .map(drawn_marks);
+            if let Some(f) = lies.filter(|f| !f.is_empty()) {
                 rec.ends.insert((b.clone(), l.joint.clone()), f);
             }
             if rec.provisional.contains(&(a.clone(), joint.to_owned())) {
                 rec.provisional.insert((b.clone(), l.joint.clone()));
             }
         }
-        if rec.joints.contains(joint) {
-            rec.joints.insert(l.joint.clone());
+        // The bolts where two runs cross.
+        for mut x in crossings_at(&doc, joint) {
+            // (Both members or none: a crossing bolt is through two.)
+            if rename(&mut x, "crossing", &mut name_here).is_empty() {
+                push(&mut doc, "crossing", x);
+            }
         }
+        // (Given by hand from here on: no value of it is marked as the
+        // layout's own, so that no later run or edit lays it out anew.)
         if let Some(why) = rec.hand.get(joint).cloned() {
             rec.hand.insert(l.joint.clone(), l.words(&why));
         }
@@ -303,6 +351,29 @@ fn write(
         rec.write(&mut doc);
     }
     Ok(doc)
+}
+
+/// Those of the layout's marks `f` that say how an end or a plate lies.
+fn drawn_marks(f: &BTreeSet<String>) -> BTreeSet<String> {
+    f.iter().filter(|x| drawn_only(x)).cloned().collect()
+}
+
+/// Member `member`'s end at joint `joint`.
+fn arrival<'a>(d: &'a JointDetails, joint: &str, member: &str) -> Option<&'a Arrival> {
+    d.joint(joint)?.arrivals.iter().find(|a| a.member == member)
+}
+
+/// Copies of the crossing bolts at `joint`.
+fn crossings_at(doc: &DocumentMut, joint: &str) -> Vec<Table> {
+    doc.get("crossing")
+        .and_then(Item::as_array_of_tables)
+        .map(|a| {
+            a.iter()
+                .filter(|x| x.get("joint").and_then(Item::as_str) == Some(joint))
+                .cloned()
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// A copy of the first table of array `key` that `pick` takes.

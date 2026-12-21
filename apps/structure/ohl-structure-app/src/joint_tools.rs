@@ -29,7 +29,7 @@ use std::path::PathBuf;
 
 use eframe::egui;
 use ohl_structure_edit::connection_edits::{
-    self, BoltLayout, CopyEnd, FieldValue, PRESETS_EXTENSION, Preset,
+    self, BoltLayout, FieldValue, PRESETS_EXTENSION, Preset,
 };
 use ohl_structure_link::{
     Arrival, BoltRules, BoltedLeg, ConnectionKind, JointDetail, JointDetails, Source, Valued,
@@ -63,8 +63,6 @@ pub enum Act {
     /// A member end's details to both ends of the members of its group
     /// (`true`) or class.
     ToMembers(String, String, bool),
-    /// The joint's details to the joints like it.
-    ToSimilar(String),
     /// The Apply this joint's detail to similar joints window opened (J4).
     OpenApply(String),
     /// The save-as-preset form opened for a member end.
@@ -653,42 +651,6 @@ impl StructureApp {
                     format!(
                         "{member} at {joint}: its details on {n} member end(s) of its {what} (what \
                          they bolt onto kept)"
-                    ),
-                    false,
-                ))
-            }
-            Act::ToSimilar(joint) => {
-                let similar = ohl_structure_link::similar_joints(details, &joint);
-                let t = f.structure_arc();
-                let mut ends = Vec::new();
-                for s in &similar {
-                    for (from, to) in &s.pairs {
-                        let onto = t
-                            .connection(from, &joint)
-                            .and_then(|c| c.onto.as_ref())
-                            .and_then(|o| s.pairs.iter().find(|p| &p.0 == o))
-                            .map(|p| p.1.clone());
-                        ends.push(CopyEnd {
-                            from_member: from.clone(),
-                            from_joint: joint.clone(),
-                            to_member: to.clone(),
-                            to_joint: s.joint.clone(),
-                            onto,
-                        });
-                    }
-                }
-                f.edit(&format!("Joint {joint} to the joints like it"), |doc, _| {
-                    connection_edits::copy_ends(doc, &t, &ends);
-                });
-                Some((
-                    format!(
-                        "joint {joint}: its details on {} joint(s) like it ({})",
-                        similar.len(),
-                        similar
-                            .iter()
-                            .map(|s| s.joint.as_str())
-                            .collect::<Vec<_>>()
-                            .join(", ")
                     ),
                     false,
                 ))
@@ -2057,36 +2019,15 @@ fn row(
     });
 }
 
-/// The joint's own tools: the joints like it, its plates and their welds.
+/// The joint's own tools: its detail to the joints like it, its plates and their welds.
 pub fn joint_bar(
     ui: &mut egui::Ui,
     t: &ohl_structures::StructureType,
-    details: &JointDetails,
     j: &JointDetail,
     buffers: &mut std::collections::HashMap<String, String>,
 ) -> Vec<Act> {
     let mut acts = Vec::new();
-    let similar = ohl_structure_link::similar_joints(details, &j.id);
     ui.horizontal_wrapped(|ui| {
-        let r = ui
-            .add_enabled(
-                !similar.is_empty(),
-                egui::Button::new(format!("Copy to the {} joint(s) like it", similar.len())),
-            )
-            .on_hover_text(format!(
-                "Every member end's connection of this joint on the joints with the same members \
-                 (cross-section, class, angle within 1°; mirrors included), their connections \
-                 replaced, plates copied: {}",
-                similar
-                    .iter()
-                    .map(|s| s.joint.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ))
-            .on_disabled_hover_text("No joint with the same members");
-        if r.clicked() {
-            acts.push(Act::ToSimilar(j.id.clone()));
-        }
         if ui
             .button("Apply this joint's detail to similar joints…")
             .on_hover_text(

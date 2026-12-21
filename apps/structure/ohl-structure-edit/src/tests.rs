@@ -1194,11 +1194,11 @@ fn the_kind_is_toggled_and_the_rest_kept() {
 }
 
 /// Stage 3: a field given makes the connection, cleared drops it; a
-/// layout in one go; carried fields copied; a copy onto a plate copies the
-/// plate; plates added, changed, removed.
+/// layout in one go; carried fields copied; plates added, changed,
+/// removed.
 #[test]
 fn connections_are_defined_field_by_field() {
-    use crate::connection_edits::{self as ce, BoltLayout, CopyEnd, FieldValue};
+    use crate::connection_edits::{self as ce, BoltLayout, FieldValue};
     let mut doc: DocumentMut = PYLON.parse().unwrap();
     ce::set_connection_field(
         &mut doc,
@@ -1263,7 +1263,7 @@ fn connections_are_defined_field_by_field() {
     let c = t.connection("M2", "N2").unwrap();
     assert_eq!(c.bolts.as_ref().unwrap().count, 3);
     assert_eq!(c.gauge_lines, Some(1));
-    // On a plate; copied to the other end (N3) with the plate.
+    // On a plate.
     let t = read(&doc);
     let g = ce::add_plate(&mut doc, &t, "N2", 0.01);
     ce::set_connection_field(
@@ -1274,51 +1274,6 @@ fn connections_are_defined_field_by_field() {
         Some(&FieldValue::Word(g.clone())),
     )
     .unwrap();
-    // Its end's own fit (2026-11-04): copied with it.
-    ce::set_connection_field(&mut doc, "M2", "N2", "cut", Some(&FieldValue::Length(0.04))).unwrap();
-    ce::set_connection_field(
-        &mut doc,
-        "M2",
-        "N2",
-        "shift",
-        Some(&FieldValue::SignedLength(-0.015)),
-    )
-    .unwrap();
-    let t = read(&doc);
-    let n = ce::copy_ends(
-        &mut doc,
-        &t,
-        &[CopyEnd {
-            from_member: "M2".into(),
-            from_joint: "N2".into(),
-            to_member: "M2".into(),
-            to_joint: "N3".into(),
-            onto: None,
-        }],
-    );
-    assert_eq!(n, 1);
-    let t = read(&doc);
-    assert_eq!(t.plates.len(), 2);
-    let far = t.connection("M2", "N3").unwrap();
-    assert_eq!(far.bolts.as_ref().unwrap().count, 3);
-    assert!(
-        (far.cut.unwrap().si() - 0.04).abs() < 1e-9,
-        "the steel stops as at N2"
-    );
-    assert!(
-        (far.shift.unwrap().si() + 0.015).abs() < 1e-9,
-        "shifted as at N2"
-    );
-    let copy = far.onto.clone().unwrap();
-    assert_ne!(copy, g);
-    let copied = t.plates.iter().find(|p| p.id == copy).unwrap();
-    assert_eq!(copied.joint, "N3");
-    assert!(copied.welded_to.is_empty());
-    assert!(
-        t.connection_notes().is_empty(),
-        "{:?}",
-        t.connection_notes()
-    );
     // The carried fields onto another member (onto kept out).
     let fields = ce::carried(&doc, "M2", "N2");
     assert!(fields.contains_key("bolts") && !fields.contains_key("onto"));

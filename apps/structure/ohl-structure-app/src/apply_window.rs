@@ -165,8 +165,8 @@ impl StructureApp {
                      degree and 2 mm), the same cross-section turned alike, the same class. Its \
                      own connections and plates are replaced by the copy: what an end bolts onto \
                      said with its own members, the plates placed there, the cuts, shifts and \
-                     bolts as here. A laid-out detail stays automatic, one given by hand stays \
-                     yours; a hand detail is copied too. Each copy is checked for clashes in its \
+                     bolts as here. The copy counts as given by hand: no later edit or run lays \
+                     that joint out again. Each copy is checked for clashes in its \
                      own place: a joint where it would run into more than here is left as it \
                      was. A joint with a splice is left (its covers by hand). Nothing is written \
                      before Apply (one undo step).",
@@ -216,7 +216,9 @@ impl StructureApp {
             let text = p.run.text.clone();
             let joints: Vec<String> = p.run.applied.iter().map(|a| a.joint.clone()).collect();
             if let Some(f) = self.file.as_mut() {
-                f.edit(
+                // (Alone: the layout does not follow it, the file is what
+                // the preview showed.)
+                f.edit_alone(
                     &format!("Joint {}'s detail to {n} similar joint(s)", w.joint),
                     |doc, _| {
                         if let Ok(d) = text.parse::<toml_edit::DocumentMut>() {

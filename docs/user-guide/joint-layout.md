@@ -1123,7 +1123,7 @@ are made alike.
 
 1. In **Joint details**, show the joint whose detail you want to copy.
 2. Click **Apply this joint's detail to similar joints…** in the joint's
-   bar (beside *Copy to the joints like it*).
+   bar.
 3. Read the **preview**, worked out on a copy: each joint like it, how
    (mirrored across x or y or a diagonal, turned a quarter, a half or
    three quarters, or the same moved: a repeated panel), how many member
@@ -1144,14 +1144,20 @@ are made alike.
 **Good to know:**
 
 - At each joint changed, its own connections and plates are **replaced**
-  by this joint's: what an end bolts onto said with that joint's members
-  and its new plates, the plates' outlines and bend lines placed there,
+  by this joint's: every name in it — what an end bolts onto, the end it
+  shares a bolt with or is stacked on, the member a plate lies on or is
+  held by, a second plate's first — said with that joint's members and its
+  new plates; the bolts where two members cross; the plates' outlines and
+  bend lines placed there; on an equal angle the leg the mirror carries the
+  named one onto;
   the cuts, shifts and bolts as here (a shift is measured towards what the
   end bolts onto, the bolts along and across a leg: the same on a mirrored
   joint).
-- A **laid-out** detail stays *automatic* there (a later run or edit may
-  lay it out again); one **given by hand** stays yours; a joint left for a
-  hand detail is copied with the same words, said with its own members.
+- **A copy counts as given by hand** (since 2026-12-21), also of a joint
+  the program laid out: what you see in the preview is what the file holds
+  after **Apply**, and no later edit or run lays that joint out again. A
+  joint left for a hand detail is copied with the same words, said with its
+  own members.
 - **Lay out joints** does this by itself: it plans one joint of each kind
   and applies that plan to the joints like it — checked for clashes in
   each one's own place, a joint where it does not fit planned on its own

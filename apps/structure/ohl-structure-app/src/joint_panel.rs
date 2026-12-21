@@ -396,13 +396,7 @@ impl StructureApp {
         };
         member_notes(ui, j);
         let mut acts = Vec::new();
-        acts.extend(crate::joint_tools::joint_bar(
-            ui,
-            &t,
-            details,
-            j,
-            &mut self.buffers,
-        ));
+        acts.extend(crate::joint_tools::joint_bar(ui, &t, j, &mut self.buffers));
         let presets = self.presets();
         // What the table's values mean, drawn (decided 2026-11-04); with
         // the values of the member end whose bolt is picked.

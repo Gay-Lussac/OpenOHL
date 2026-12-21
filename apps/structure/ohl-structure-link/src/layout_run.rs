@@ -124,6 +124,20 @@ pub const FIRST_END_NOTE: &str = "turned from the end it lay flat at to lie flat
 /// ([`crate::joints`]). A mark only: no field of the file.
 pub const PULLED: &str = "pulled_flat=";
 
+/// `f` is a mark the drawing alone reads — how an end or a plate lies —, no
+/// value the layout gave. An end or a plate with no other mark is **given by
+/// hand** (2026-12-21: a joint's detail copied onto another, which lies as
+/// the one it was copied from): a run or an edit leaves it, marks and all,
+/// unless values given by hand are replaced.
+pub(crate) fn drawn_only(f: &str) -> bool {
+    f == "gauge"
+        || f == LAP
+        || f == OWN_PLANE
+        || f == SHORT
+        || f.starts_with(PULLED)
+        || f.starts_with(OWN_OUT)
+}
+
 /// The `onto` given by hand at member `m`'s end at joint `j` before a run
 /// (the file `t`, its record `record`): the record's [`ONTO_HAND`] mark,
 /// else the file's value where the record does not take it as the
@@ -8188,7 +8202,7 @@ fn old_plates(
     record
         .made
         .iter()
-        .filter(|(_, (j, _))| targets.contains(j))
+        .filter(|(_, (j, f))| targets.contains(j) && !given_by_hand(f))
         .filter_map(|(id, (j, auto))| {
             let p = t.plates.iter().find(|p| &p.id == id)?;
             let onto = |id: &str| -> Vec<String> {
@@ -8235,6 +8249,12 @@ fn old_plates(
         .collect()
 }
 
+/// The marks `f` of an end or a plate say only how it lies ([`drawn_only`]):
+/// its values are given by hand.
+fn given_by_hand(f: &BTreeSet<String>) -> bool {
+    !f.is_empty() && f.iter().all(|x| drawn_only(x))
+}
+
 /// The automatic values of joint `j` taken out of `doc` and `rec` (and the
 /// layout's own fields given by hand too when `replace_hand`).
 fn strip_joint(
@@ -8249,7 +8269,7 @@ fn strip_joint(
     let made: Vec<String> = rec
         .made
         .iter()
-        .filter(|(_, (pj, _))| pj == j)
+        .filter(|(_, (pj, f))| pj == j && (replace_hand || !given_by_hand(f)))
         .map(|(id, _)| id.clone())
         .collect();
     for id in &made {
@@ -8260,6 +8280,11 @@ fn strip_joint(
     take_out_all(doc, rec, &made, w);
     for c in t.connections.iter().filter(|c| c.joint == j) {
         let key = (c.member.clone(), c.joint.clone());
+        // (Copied onto this joint: given by hand, its provisional bolts
+        // still provisional.)
+        if !replace_hand && rec.ends.get(&key).is_some_and(given_by_hand) {
+            continue;
+        }
         let auto = rec.ends.remove(&key).unwrap_or_default();
         let mut go: BTreeSet<&str> = auto.iter().map(String::as_str).collect();
         // Onto a splice not the layout's (given by hand, or a leg splice the
@@ -8305,8 +8330,10 @@ fn strip_joint(
         }
         // (The provisional bolts of an end onto a splice the user confirmed,
         // O44 J7: written with it, not the layout's values — kept, and
-        // still provisional.)
-        if !(confirmed && !auto.contains("bolts")) {
+        // still provisional; an end with nothing of the layout's, copied
+        // onto this joint, the same.)
+        let kept = confirmed || (auto.is_empty() && !replace_hand);
+        if !(kept && !auto.contains("bolts")) {
             rec.provisional.remove(&key);
         }
     }
@@ -8970,12 +8997,28 @@ fn follow_parsed(
     }
     let t1 = StructureType::parse(std::path::Path::new("structure.ohls"), after).ok()?;
     let mut record = LayoutRecord::of(&t1);
-    if record.joints.is_empty() {
+    if record.joints.is_empty() && record.provisional.is_empty() {
         return None;
     }
-    let settings = record.settings.clone()?;
-    // An automatic value the edit changed is the user's now.
     let mut changed_record = false;
+    // Provisional bolts the edit changed at an end given by hand (a joint's
+    // detail copied there, 2026-12-21): chosen now. (At a joint laid out:
+    // by its run below.)
+    let before_provisional = record.provisional.len();
+    let laid = record.joints.clone();
+    record.provisional.retain(|(m, j)| {
+        let plate = |t: &StructureType| {
+            t.plates
+                .iter()
+                .find(|p| &p.id == m)
+                .map(|p| (p.leg_bolts.clone(), p.also_bolts.clone()))
+        };
+        laid.contains(j)
+            || (t0.connection(m, j).map(|c| &c.bolts) == t1.connection(m, j).map(|c| &c.bolts)
+                && plate(t0) == plate(&t1))
+    });
+    changed_record |= record.provisional.len() != before_provisional;
+    // An automatic value the edit changed is the user's now.
     for ((m, j), fields) in record.ends.iter_mut() {
         let (a, b) = (t0.connection(m, j), t1.connection(m, j));
         fields.retain(|f| {
@@ -9064,6 +9107,7 @@ fn follow_parsed(
     if changed_record {
         record.write(&mut doc);
     }
+    let settings = record.settings.clone()?;
     let (areas, preset_fields) = presets_by_class(&settings.presets, presets, bolts);
     let s = record.with_practice(&t1, settings.layout(areas));
     let ask = RunAsk {

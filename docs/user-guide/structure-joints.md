@@ -65,7 +65,6 @@ The panel's controls, top to bottom as the panel draws them (12, then
 | **Solve the clashes…** | — | opens [Solve the clashes](joint-layout.md#solve-the-clashes) for this joint; beside it the clashes by kind (*2 steel, 2 bolt*) |
 | **▸ Problems (n)** | closed | the joint's problems by kind, each once ([below](#problems)) |
 | **Lay out joint…** | — | [Lay out joints](joint-layout.md#lay-out-joints) on this joint |
-| **Copy to the N joint(s) like it** | greyed with none | every member end's detail onto the joints with the same members ([Defining the joints](#defining-the-joints)) |
 | **Apply this joint's detail to similar joints…** | — | the window [Apply this joint's detail to similar joints](joint-layout.md#apply-this-joints-detail-to-similar-joints) (mirrored and turned joints too) |
 | **+ Plate** | — | a gusset plate at the joint, the members bolting onto it chosen ([Defining the joints](#defining-the-joints)) |
 | **Make a welded plate for every member** | — | one welded plate made of a plate per member ([Each leg onto its own plate](#each-leg-onto-its-own-plate)) |
@@ -201,19 +200,14 @@ out. Each change is one undo step.
   …** / **of class …** (what is given here on both ends of every member
   of the same group or class, what they bolt onto kept); **Save as a
   preset…** and **Apply a preset**.
-- **Copy to the N joint(s) like it**: every member end of this joint on
-  the joints with the same members — cross-section, class and angle to
-  what they bolt onto within 1°, so the mirror joints too — their
-  connections replaced, what they bolt onto matched, a plate copied to
-  each. Each end's own fit goes with it (2026-11-04): where its steel
-  **stops**, its **shift** (+ towards what it bolts onto, so the same on
-  a mirror joint) and its rolled edge — before, those fell back to
-  worked out on the copies.
 - **Apply this joint's detail to similar joints…** (2026-11-19): the
   joints like it by the tower's symmetry and repeated panels (matched by
   where their members are, turned alike), its connections **and plates**
   — outlines and bend lines placed there — copied mirrored or turned, a
-  preview of which joints it changes first, one undo step
+  preview of which joints it changes first, one undo step. (The button
+  *Copy to the joints like it*, which matched joints by their angles only
+  and checked nothing, is gone since 2026-12-21: it could give one of two
+  equal diagonals the other's detail.)
   ([Apply this joint's detail to similar joints](joint-layout.md#apply-this-joints-detail-to-similar-joints)).
 - **+ Plate** (2026-11-03): a gusset plate at the joint, on the joint's
   leg (10 mm to start: type its thickness); a joint may have several.
