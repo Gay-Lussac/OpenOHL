@@ -134,6 +134,10 @@ members on the result.
 
 ## What is and is not on the safe side
 
+- The wind on the body, the ice and the snow are those of the sections
+  created (before 2026-12-21 the outline's, which has none: run Results
+  again on a structure created before, and Choose the members where it is
+  above the target).
 - The proposal's usage is a full run of the structure with the chosen
   sections, by the structure's design code: on the safe side as
   OHL-Structure's run is.

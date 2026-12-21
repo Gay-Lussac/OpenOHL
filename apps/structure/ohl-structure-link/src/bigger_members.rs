@@ -240,8 +240,13 @@ pub fn after_run(
     }
     // The forces: the table given, else the file's own load cases.
     let own;
+    let given;
     let (table, recipes) = match loads {
-        Some(l) => (l.table, l.recipes),
+        // (With the wind on the members and plates as they are now.)
+        Some(l) => {
+            given = crate::loads_on::table_on(l.table, l.recipes, &t, &run.text, None, ask.library);
+            (&*given, l.recipes)
+        }
         None => {
             let recipes = ohl_structure_loads::StructureLoadCases::from_structure(&t)?;
             let areas = crate::SectionAreas::new(&t, &run.text, None, ask.library);

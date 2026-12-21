@@ -8,6 +8,30 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: members chosen with the wind on their own sections)
+
+Choose the members kept the wind on the body, the ice and the snow of the
+sections the structure had, Create the members from the outline those of
+the sticks — none at all —, and both said a usage Results did not give for
+the same sections: 85 % against 94 % on an invented tower of 224 members,
+82 % against 152 % on one created from its outline in a strong wind. Not on
+the safe side. Built, in active development (not approved yet).
+
+- **The load table's rows on the members are worked out again for the
+  sections of every solve** (`ohl_structure_link::loads_on`): in the
+  sizing's rounds and its full runs, the creation's first choice, each of
+  its forms and the check of every form, level 2 to 4 through both, the
+  layout's own checks (two plates, bigger members, plates by the checks)
+  and its usage before and after. The usage said is Results', tested to the
+  last digit: on the two towers now 94 % (16 250 kg) and 89 % (17 728 kg
+  instead of 17 579 kg), in Results too.
+- **A value typed by hand stays as typed**; on the command line
+  (`ohl-structure-size --loads`) every value that is not the one the
+  file's load cases give is taken as typed. Said with their number.
+- **To do again**: a structure sized or created before with a wind, ice or
+  snow on its body: run Results, and size again where it is above the
+  target.
+
 ## 2026-12-21 (built: a pole without its own weight says so)
 
 A pole without a density was checked without any weight of its own, and

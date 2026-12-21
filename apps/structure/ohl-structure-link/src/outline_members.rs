@@ -1723,6 +1723,9 @@ fn merged(
         let text_v = apply(input.text, &c, &c.takeable())?;
         let t_v =
             StructureType::parse(Path::new("structure.ohls"), &text_v).map_err(|x| x.message)?;
+        // The wind, ice and snow on the members of these sections.
+        let table_v =
+            crate::loads_on::table_on(input.table, input.recipes, &t_v, &text_v, input.dir, lib);
         // Per entry its largest usage, the case and what governs; the
         // members above the target.
         let mut per_entry: Vec<Option<(f64, String, String)>> = vec![None; entries.len()];
@@ -1738,7 +1741,7 @@ fn merged(
                     text: &text_v,
                     dir: input.dir,
                     sections: lib,
-                    table: input.table,
+                    table: &table_v,
                     recipes: input.recipes,
                     cases: input.cases,
                     extension: *form,

@@ -90,8 +90,11 @@ fn passes(text: &str, lib: &SectionLibrary) -> Result<bool, String> {
 /// A folder as [`dir`] with the repository's example bolts (invented)
 /// beside the structure: the bolts a member without bolts is checked with.
 fn dir_with_bolts() -> PathBuf {
+    // One of its own each time: the tests run side by side.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let d = crate::temp_dirs::removed_at_end(
-        std::env::temp_dir().join(format!("ohl-outline-members-{}", std::process::id())),
+        std::env::temp_dir().join(format!("ohl-outline-members-{}-{n}", std::process::id())),
     );
     std::fs::create_dir_all(d.join("Bolts")).unwrap();
     std::fs::write(
@@ -422,4 +425,197 @@ fn the_bundled_code_sizes_the_truss() {
     // The CLI's lines.
     let lines = sizing::summary(&s);
     assert!(lines[0].contains("group(s) changed"), "{lines:?}");
+}
+
+/// The outline frame of `structsize-006` with light loads of its own and a
+/// storm: a wind of `kpa` kPa from the left on its members (far beyond any
+/// real one, the frame being 1.2 m high), which governs it.
+fn windy_frame(kpa: f64) -> (String, SectionLibrary) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("benchmarks/outline-members.toml");
+    let cases =
+        ohl_validation::parse_cases(&root, &std::fs::read_to_string(&root).unwrap()).unwrap();
+    let (text, lib) = inputs(&cases[0].case.inputs).unwrap();
+    let text = text
+        .replace(
+            "\"20 kN\", \"0 kN\", \"-160 kN\"",
+            "\"1 kN\", \"0 kN\", \"-5 kN\"",
+        )
+        .replace(
+            "\"0 kN\", \"0 kN\", \"-160 kN\"",
+            "\"0 kN\", \"0 kN\", \"-5 kN\"",
+        );
+    assert_eq!(text.matches("-5 kN").count(), 2);
+    (
+        format!(
+            "{text}\n[[load_case]]\nname = \"storm\"\n[[load_case.structure.wind]]\n\
+             from = \"left\"\npressure = \"{kpa} kPa\"\n"
+        ),
+        lib,
+    )
+}
+
+/// Per member of `text` its largest usage in Results' run of the file: its
+/// load table worked out for the sections it has.
+fn results(text: &str, lib: &SectionLibrary, d: &Path) -> BTreeMap<String, f64> {
+    let (table, recipes) = own_table(text, lib);
+    results_with(text, lib, d, &table, &recipes)
+}
+
+fn results_with(
+    text: &str,
+    lib: &SectionLibrary,
+    d: &Path,
+    table: &LoadTable,
+    recipes: &[LoadCaseRecipe],
+) -> BTreeMap<String, f64> {
+    let t = StructureType::parse(Path::new("t.ohls"), text).unwrap();
+    let cases = ohl_structure_link::cases_to_run(table, recipes, None);
+    let run = ohl_structure_link::analyse_structure(
+        &ohl_structure_link::RunInput {
+            structure: &t,
+            text,
+            dir: Some(d),
+            sections: lib,
+            table,
+            recipes,
+            cases: &cases,
+            extension: None,
+            bolts: None,
+            feet: None,
+            legs: None,
+        },
+        &ohl_structures_fe::default_budget(),
+    )
+    .unwrap();
+    let mut out: BTreeMap<String, f64> = BTreeMap::new();
+    for c in &run.cases {
+        for m in &c.fe.as_ref().unwrap().as_ref().unwrap().members {
+            let u = out.entry(m.id.clone()).or_default();
+            *u = u.max(m.usage.unwrap());
+        }
+    }
+    out
+}
+
+/// The usage each group of `s` is proposed with is the one Results gives
+/// for the same sections, to the digit.
+fn same_as_results(s: &sizing::Sizing, results: &BTreeMap<String, f64>) {
+    for g in &s.groups {
+        let u = g
+            .group
+            .members
+            .iter()
+            .map(|m| results[m])
+            .fold(0.0, f64::max);
+        assert_eq!(
+            g.usage[1],
+            Some(u),
+            "{}: {} proposed, Results on the same sections beside it",
+            g.group.name,
+            g.to
+        );
+    }
+}
+
+/// Create the members from the outline and Choose the members take the
+/// wind on the body of the sections they choose (2026-12-21): the usage
+/// they say is the one Results gives for the file they make. Before, the
+/// load table's of the outline (no section: no wind at all) and of the old
+/// sections: too low.
+#[test]
+fn the_usage_said_is_the_results_one_with_the_wind_on_the_chosen_sections() {
+    let d = dir_with_bolts();
+    let mut masses = Vec::new();
+    for kpa in [100.0, 600.0] {
+        let (text, lib) = windy_frame(kpa);
+        let c = created(&text, &lib).unwrap();
+        assert_eq!(c.left_bare(), 0);
+        let made = outline::apply(&text, &c, &c.takeable()).unwrap();
+        let of = results(&made, &lib, &d);
+        same_as_results(&c.sizing, &of);
+        assert!(of.values().all(|u| *u <= 1.0), "{of:?}");
+        masses.push(c.sizing.mass[1]);
+        // Sized again from its smallest section everywhere (little wind)
+        // and from its largest (much): the same usage as Results' both
+        // times.
+        for all in ["L40x4", "L80x8"] {
+            let mut doc: toml_edit::DocumentMut = made.parse().unwrap();
+            for m in doc["member"].as_array_of_tables_mut().unwrap().iter_mut() {
+                m["section"] = toml_edit::value(all);
+            }
+            let start = doc.to_string();
+            let t = StructureType::parse(Path::new("t.ohls"), &start).unwrap();
+            let (table, recipes) = own_table(&start, &lib);
+            let cases = ohl_structure_link::cases_to_run(&table, &recipes, None);
+            let s = sizing::size(
+                &SizingInput {
+                    structure: &t,
+                    text: &start,
+                    dir: Some(&d),
+                    bolts: None,
+                    sections: &lib,
+                    table: &table,
+                    recipes: &recipes,
+                    cases: &cases,
+                    extension: None,
+                    settings: &Settings::default(),
+                },
+                &ohl_core::budget::Budget::new(),
+            )
+            .unwrap();
+            assert!(
+                s.groups.iter().any(|g| g.changed()),
+                "from {all}: {:?}",
+                s.groups
+            );
+            same_as_results(&s, &results(&s.text, &lib, &d));
+        }
+    }
+    assert!(masses[1] > masses[0], "more wind, more steel: {masses:?}");
+}
+
+/// A wind typed by hand on a member stays as typed whatever section is
+/// chosen; the others are worked out again.
+#[test]
+fn a_load_typed_on_a_member_stays_as_typed() {
+    let d = dir_with_bolts();
+    let (text, lib) = windy_frame(20.0);
+    let made = {
+        let c = created(&text, &lib).unwrap();
+        outline::apply(&text, &c, &c.takeable()).unwrap()
+    };
+    let mut doc: toml_edit::DocumentMut = made.parse().unwrap();
+    for m in doc["member"].as_array_of_tables_mut().unwrap().iter_mut() {
+        m["section"] = toml_edit::value("L80x8");
+    }
+    let start = doc.to_string();
+    let (mut table, recipes) = own_table(&start, &lib);
+    let row = table
+        .rows
+        .iter()
+        .find(|r| r.case == "storm" && r.label == "CD")
+        .unwrap();
+    let mut typed = ohl_structure_loads::Override::of(row);
+    typed.force = [1234.0, 0.0, 0.0];
+    table.apply(&[typed.clone()]);
+    let t = StructureType::parse(Path::new("t.ohls"), &made).unwrap();
+    let now = ohl_structure_link::loads_on::table_on(&table, &recipes, &t, &made, Some(&d), &lib);
+    let (mut fresh, _) = own_table(&made, &lib);
+    fresh.apply(&[typed]);
+    assert_eq!(now.rows.len(), fresh.rows.len());
+    let force = |t: &LoadTable, m: &str| {
+        t.rows
+            .iter()
+            .find(|r| r.case == "storm" && r.label == m)
+            .unwrap()
+            .force
+    };
+    for (a, b) in now.rows.iter().zip(&fresh.rows) {
+        assert_eq!((&a.case, &a.label, a.force), (&b.case, &b.label, b.force));
+    }
+    assert_eq!(force(&now, "CD"), [1234.0, 0.0, 0.0]);
+    assert!(
+        force(&now, "BD")[0] < force(&table, "BD")[0],
+        "narrower: less wind"
+    );
 }

@@ -272,9 +272,19 @@ fn run(args: &Args) -> Result<bool, String> {
     let (own, recipes) = ohl_structure_export::own_load_table(&text, &library)
         .map_err(|e| format!("{}: {e}", file.display()))?;
     let table = match &args.loads {
-        Some(p) => std::fs::read_to_string(p)
-            .map_err(|e| format!("{}: {e}", p.display()))
-            .and_then(|t| LoadTable::from_csv(&t).map_err(|e| format!("{}: {e}", p.display())))?,
+        Some(p) => {
+            let mut table = std::fs::read_to_string(p)
+                .map_err(|e| format!("{}: {e}", p.display()))
+                .and_then(|t| {
+                    LoadTable::from_csv(&t).map_err(|e| format!("{}: {e}", p.display()))
+                })?;
+            // A value of the table that is not the one the file's load cases
+            // give was typed by hand: kept whatever sections are chosen (the
+            // others on the members worked out again for them).
+            let typed = table.overrides_over(&own);
+            table.apply(&typed);
+            table
+        }
         None => own,
     };
     let cases = ohl_structure_link::cases_to_run(&table, &recipes, args.case.as_deref());

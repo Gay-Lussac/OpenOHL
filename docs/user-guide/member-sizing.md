@@ -136,6 +136,11 @@ it.
 
 ## What is and is not on the safe side
 
+- The wind on the body, the ice and the snow are those of the sections
+  chosen, worked out again each round: the usage said is the one Results
+  gives after Apply (before 2026-12-21, those of the old sections: size
+  again a tower sized before). A value typed on a member in the load table
+  stays as typed.
 - The proposal's usage is a full run of the structure with the chosen
   sections: on the safe side as OHL-Structure's run is.
 - **NOT ON THE SAFE SIDE**, said in the window when it applies, each with

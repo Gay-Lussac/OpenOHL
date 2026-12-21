@@ -217,6 +217,16 @@ round's forces come from it. In a statically determinate structure the
 final choice does not depend on it at all (the validation case shows
 it). The window shows both choices side by side.
 
+**The wind, ice and snow** on the members are those of the first choice
+in its solves, then of the sizer's sections
+([there](member-sizing.md#the-wind-ice-and-snow-of-the-chosen-sections)).
+An outline's sticks have no width: until 2026-12-21 the creation took the
+loads of the outline, so no wind, ice or snow on the body at all (not on
+the safe side: an invented tower created for 950 Pa and for 2 500 Pa came
+out the same, 82 % said, 152 % in Results at 2 500 Pa). A structure
+created before with such loads is to be run again in Results and sized
+again.
+
 ## 4. The member sizer
 
 Stage 1 from the first choice: per group the lightest section of its

@@ -32,7 +32,9 @@
 //! **The loop**: the forces of the structure as it is; per group the
 //! lightest passing section with those forces (each trial one model and
 //! one call of the plugin for every group at once); the forces again with
-//! the new sections (forces change with stiffness and weight); until the
+//! the new sections (forces change with stiffness, weight and the loads on
+//! the members: the wind on the body, the ice and the snow worked out again
+//! for the sections of each round, [`crate::loads_on`]); until the
 //! choice stops changing. A choice that comes back (a cycle): per group
 //! the heavier of the cycle's, said; not settled within the rounds: the
 //! heavier of the last two, said.
@@ -1140,6 +1142,16 @@ pub(crate) fn forces(
     } else {
         input.cases.to_vec()
     };
+    // The wind, ice and snow on the members of these sections (2026-12-21;
+    // before, of those the table was made with).
+    let table = crate::loads_on::table_on(
+        input.table,
+        input.recipes,
+        &t,
+        text,
+        input.dir,
+        input.sections,
+    );
     let solved = crate::in_case_order(cases.len(), crate::threads(cases.len()), |k| {
         let c = &cases[k];
         let self_weight = if model.analysis.self_weight {
@@ -1148,7 +1160,7 @@ pub(crate) fn forces(
             0.0
         };
         let mut loads =
-            crate::fe_loads(&model, input.table, &c.name, self_weight).map_err(NotSolved::from)?;
+            crate::fe_loads(&model, &table, &c.name, self_weight).map_err(NotSolved::from)?;
         if let Some(e) = input.extension {
             let extra = crate::run::piece_extra(
                 &model,
@@ -1769,13 +1781,22 @@ fn full_run(
 ) -> Result<(crate::StructureRun, StructureType), String> {
     use ohl_structures::LibraryItem as _;
     let t = StructureType::parse(Path::new("structure.ohls"), text).map_err(|e| e.message)?;
+    // The loads of these sections, as Results works them out for the file.
+    let table = crate::loads_on::table_on(
+        input.table,
+        input.recipes,
+        &t,
+        text,
+        input.dir,
+        input.sections,
+    );
     let run = crate::analyse_structure(
         &crate::RunInput {
             structure: &t,
             text,
             dir: input.dir,
             sections: input.sections,
-            table: input.table,
+            table: &table,
             recipes: input.recipes,
             cases: input.cases,
             extension: input.extension,
@@ -2978,6 +2999,18 @@ pub(crate) fn size_from(
              OHL-Structure's full run on extension {e} with the chosen sections (the file's own \
              options in it)"
         )),
+    }
+    if crate::loads_on::has_loads_on_members(input.recipes) {
+        let typed = crate::loads_on::typed_on_members(input.table);
+        notes.push(format!(
+            "the wind, ice and snow on the members worked out again with the sections of each \
+             round, so the usage said is the one Results gives for the same sections{}",
+            if typed > 0 {
+                format!("; {typed} value(s) typed by hand on members taken as typed")
+            } else {
+                String::new()
+            }
+        ));
     }
     let others = input
         .structure

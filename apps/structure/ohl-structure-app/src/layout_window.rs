@@ -1493,6 +1493,15 @@ impl StructureApp {
                     text,
                 )
                 .map_err(|e| e.message)?;
+                // The wind on the members and plates of this text.
+                let table = ohl_structure_link::loads_on::table_on(
+                    &table,
+                    &recipes,
+                    &t,
+                    text,
+                    dir.as_deref(),
+                    &sections,
+                );
                 let run = ohl_structure_link::analyse_structure(
                     &ohl_structure_link::RunInput {
                         structure: &t,

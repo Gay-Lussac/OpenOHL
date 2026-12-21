@@ -83,7 +83,11 @@ and its joint-fit problems are said (a joint to detail by hand).
    on until every group is resolved or its family is exhausted: as many as
    the longest family tried.
 3. **Forces again** with the new sections — forces change with the
-   sections' stiffness and the members' weight — and the choice again.
+   sections' stiffness, the members' weight and **the loads on the members
+   themselves**: the wind on the body, the ice and the snow are worked out
+   again for the sections of each round
+   ([below](#the-wind-ice-and-snow-of-the-chosen-sections)) — and the
+   choice again.
    **A choice the structure does not solve with** (a buckling mode the
    lighter members let happen, a near-mechanism): groups made lighter are
    taken back, said on each — first those of the members the solver names
@@ -139,6 +143,29 @@ and its joint-fit problems are said (a joint to detail by hand).
    usage among those meeting the code's limits (said; the full run lists
    its members above the target);
 4. none meets the code's limits with a usage: left as it is (said).
+
+### The wind, ice and snow of the chosen sections
+
+A wider section takes more wind and more ice, so the choice changes its
+own loads. Every solve of the loop and the proposal's full run take the
+load table's rows on the members — the wind on the body with its faces,
+solidity and shielding, the ice, the snow — worked out for the sections
+solved with (`crate::loads_on`, the evaluation Results makes of the
+file), so **the usage the proposal says is the one Results gives for the
+same sections**, tested to the last digit on an invented frame the wind
+governs. Values typed by hand on members stay as typed, whatever the
+section (said, with their number); the other rows of the table do not
+depend on the sections.
+
+**Before 2026-12-21** the loop kept the rows of the sections the table was
+made with: on an invented tower of 224 members sized from narrower first
+sections the proposal said 85 % and Results 94 % for the same sections.
+Not on the safe side: a tower sized before with a wind on its body is to
+be run again in Results, and sized again where it is above the target.
+
+The loop settles as before: choices that go round (a heavier section takes
+the wind that asks for it) end in the heavier ones, said, and the full run
+gives their usage — over the target, listed.
 
 ## The take-back (O49 question 9)
 
