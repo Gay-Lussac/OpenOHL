@@ -142,6 +142,7 @@ mod memo;
 #[cfg(test)]
 mod memo_tests;
 pub mod mirror_roll;
+pub mod paste_arm;
 pub mod paste_fit;
 #[cfg(test)]
 mod paste_fit_tests;

@@ -277,7 +277,8 @@ putting it down again: higher up, at the other side, or in another structure.
 | **Put its joint … on joint …** | which joint of the copy lands on the joint you click. To start with, the copy's lowest joint. (Stretched: **Put it at the height of joint …**, as all its corners land) |
 | **Turned by** 0°, 90°, 180°, 270° | the part turned about the vertical |
 | **mirrored** | left and right swapped, before it is turned |
-| **stretched to the legs here** / **as it is** | shown when the copy is a whole panel and the joint you click is on a leg of a four-legged body. Stretched: its four bottom corners go onto the legs at that height, its four top corners onto the legs at their next level, and everything between keeps its share of the way. The line below says the width and height before and after. At the top of a body the legs run on straight: this is how you build a tower upwards panel by panel |
+| **stretched to the legs here** / **as it is** | shown when the copy is a whole panel, or an arm, and the joint you click is on a leg of a four-legged body. An arm: see *The tip stays as far* below. A panel: Stretched: its four bottom corners go onto the legs at that height, its four top corners onto the legs at their next level, and everything between keeps its share of the way. The line below says the width and height before and after. At the top of a body the legs run on straight: this is how you build a tower upwards panel by panel |
+| **The tip stays as far** from the body's axis / from its face | shown when the copy is an arm stretched to the legs here. Its root (the joints where it was joined to more than was copied: two side by side, or two over two) goes onto the two legs of the face it points out of, at the height you clicked and at the legs' next level. *From the body's axis* (to start with): the wire hangs as far from the middle of the line as where it was copied, and the arm becomes longer or shorter. *From its face*: the arm stands as far out of the body as before, and the wire hangs nearer or farther: look at the clearances. Each choice says both distances here. Every chord that ran straight to the tip runs straight to it again |
 | **Make these panels ordinary members** | shown when a [generator](structure-body.md) made the bracing there: it would build it again across the pasted one, so nothing is pasted before this is ticked. See [below](#onto-a-generators-panel) |
 | **In place of the n bracing members there** | shown when the panel there has bracing. On (to start with): those members go, with their connections, and the pasted ones take their place. They are **drawn red** in the 3D view until you press Paste, and those that have a joint detail or values set by hand are named with their number, as that work goes with them; the legs, the horizontals and arms stay. Off: they stay, and the pasted ones lie across them; one that is the same is not pasted again, so the details you gave it stay |
 | **also at its mirrored places** | shown when the structure has a mirror symmetry: the part is put down at the other side too |
@@ -313,6 +314,13 @@ putting it down again: higher up, at the other side, or in another structure.
   carry other forces than the copied ones.
 - Pasted into another structure, the cross-sections and steels it lacks
   [come along](#into-another-structure).
+
+![An arm copied from the level at 8 m pasted at 12 m, where the body is narrower: drawn in green before anything is written, with its root on the two legs there; the window says the width at the root and both distances of the tip for each choice](../images/structure-tools/paste-arm.png)
+
+An arm that cannot be stretched says why: at the top of the body there is no
+level for its upper chords (click the joint one level down); a tip that would
+lie within the body; an arm whose tip is both wide and high, whose chords would
+not stay straight (paste it **as it is**).
 
 ### Onto a generator's panel
 

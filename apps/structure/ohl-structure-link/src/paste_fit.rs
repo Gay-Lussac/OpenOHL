@@ -41,6 +41,8 @@ pub struct Fitted {
     /// The generators that made some of it: their next build would put it
     /// back ([`crate::make_room`]).
     pub made_by: Vec<String>,
+    /// An arm ([`crate::paste_arm`]): how far its tip is out.
+    pub reaches: Option<crate::paste_arm::Reaches>,
 }
 
 /// The four corners of `points`: the farthest in each quadrant about their
@@ -234,6 +236,7 @@ pub fn fitted(part: &StructureType, map: &Map, t: &StructureType, onto: &str) ->
         z,
         there: there.iter().map(|m| m.id.clone()).collect(),
         made_by: made_by.into_iter().collect(),
+        reaches: None,
     })
 }
 

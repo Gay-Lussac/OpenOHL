@@ -4,7 +4,8 @@
 
 //! A copied panel stretched: onto a narrower panel all eight corners land;
 //! above the last one its legs run on straight; the bracing there makes room
-//! for it.
+//! for it; an arm
+//! goes onto legs of another width with its tip where it was.
 
 use std::collections::BTreeSet;
 
@@ -14,6 +15,7 @@ use crate::apply_detail_tests::mirror_body;
 use crate::joint_kinds::maps;
 use crate::joints_tests::library;
 use crate::make_room::make_room;
+use crate::paste_arm::{Reach, fitted_arm};
 use crate::paste_fit::fitted;
 use crate::paste_part::{PartAsk, Pasted, Placed, copy_part, paste_part};
 
@@ -183,4 +185,95 @@ fn what_goes_with_the_bracing_is_named() {
         &format!("D11 (design, connection at {at})")
     ));
     assert!(!words.iter().any(|w| w.contains("L10")), "{words:?}");
+}
+
+/// An arm of four chords, a joint half-way on each, on the panel from 3 to 6 m
+/// out to 6 m: onto the panel above, narrower. All four roots land, the tip is
+/// as far from the axis or from the face, the chords stay straight.
+#[test]
+fn an_arm_goes_onto_legs_of_another_width() {
+    use ohl_core::geometry::vec3::{cross, dist, norm, sub};
+    let mut text = mirror_body(&LEVELS);
+    let at = |t: &StructureType, j: &str| {
+        let n = t.nodes.iter().find(|n| n.id == j).unwrap();
+        n.point.map(|v| v.si())
+    };
+    let t = parse(&text);
+    // The joints of the legs right of the line, at 3 and at 6 m.
+    let mut roots: Vec<String> = Vec::new();
+    for z in [3.0, 6.0] {
+        for y in [-1.0, 1.0] {
+            let n = t.nodes.iter().find(|n| {
+                let p = n.point.map(|v| v.si());
+                p[0] > 0.0 && p[1] * y > 0.0 && (p[2] - z).abs() < 1e-6
+            });
+            roots.push(n.unwrap().id.clone());
+        }
+    }
+    let tip = [6.0, 0.0, 3.2];
+    let mut ids = BTreeSet::new();
+    let mut rows = String::new();
+    let node = |id: &str, p: [f64; 3]| {
+        format!(
+            "[[node]]\nid = \"{id}\"\npoint = [\"{} m\", \"{} m\", \"{} m\"]\n",
+            p[0], p[1], p[2]
+        )
+    };
+    rows.push_str(&node("TIP", tip));
+    for (k, r) in roots.iter().enumerate() {
+        let p = at(&t, r);
+        rows.push_str(&node(
+            &format!("HALF{k}"),
+            [0, 1, 2].map(|i| (p[i] + tip[i]) / 2.0),
+        ));
+        for (n, a, b) in [
+            (format!("A{k}"), r.clone(), format!("HALF{k}")),
+            (format!("B{k}"), format!("HALF{k}"), "TIP".to_owned()),
+        ] {
+            rows.push_str(&format!(
+                "[[member]]\nid = \"{n}\"\nnodes = [\"{a}\", \"{b}\"]\nsection = \"EA-61x7\"\n"
+            ));
+            ids.insert(n);
+        }
+    }
+    text.push_str(&rows);
+    let t = parse(&text);
+    let clip = copy_part(&text.parse().unwrap(), &t, &ids, &BTreeSet::new()).unwrap();
+    let (_, part) = clip.structure().unwrap();
+    assert_eq!(clip.open.len(), 4);
+    assert!(fitted(&part, &maps()[0], &t, "J20").is_none());
+    let fit = |map: usize, onto: &str, reach| {
+        fitted_arm(&part, &clip.open, &maps()[map], &t, onto, reach).unwrap()
+    };
+    // Back onto its own place: nothing moves.
+    let f = fit(0, "J10", Reach::Axis).unwrap();
+    for n in &part.nodes {
+        assert!(dist(f.at.at[&n.id], at(&part, &n.id)) < 1e-9, "{}", n.id);
+    }
+    for (reach, x) in [(Reach::Axis, 6.0), (Reach::Face, 6.0 - 0.3)] {
+        let f = fit(0, "J20", reach).unwrap();
+        assert!(dist(f.at.at["TIP"], [x, 0.0, 6.2]) < 1e-9, "{:?}", f.at.at);
+        let r = f.reaches.unwrap();
+        assert!((r.axis[1] - 4.4).abs() < 1e-9 && (r.face[1] - 4.1).abs() < 1e-9);
+        let p = paste(&text, &clip, f.at);
+        assert_eq!((p.on.len(), p.joints.len()), (4, 5), "{:?}", p.notes);
+        let after = parse(&p.text);
+        for m in after.members.iter().filter(|m| p.members.contains(&m.id)) {
+            let [a, b] = [0, 1].map(|k| at(&after, &m.nodes[k]));
+            let u = sub([x, 0.0, 6.2], a);
+            assert!(norm(cross(u, sub(b, a))) < 2e-3 * norm(u), "{}", m.id);
+        }
+    }
+    // Turned, it goes onto the face it points out of.
+    let half = maps()
+        .iter()
+        .position(|m| m.apply([1.0, 2.0, 3.0]) == [-1.0, -2.0, 3.0]);
+    let f = fit(half.unwrap(), "J20", Reach::Axis).unwrap();
+    assert!(dist(f.at.at["TIP"], [-6.0, 0.0, 6.2]) < 1e-9);
+    // At the top there is no level for its upper chords.
+    assert!(
+        fit(0, "J30", Reach::Axis)
+            .unwrap_err()
+            .contains("one level down")
+    );
 }

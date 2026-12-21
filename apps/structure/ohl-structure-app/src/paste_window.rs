@@ -19,6 +19,7 @@ use ohl_structure_edit::clip::Clip;
 use ohl_structure_link::bring_along::Brought;
 use ohl_structure_link::joint_kinds::{Map, maps};
 use ohl_structure_link::make_room::{Room, make_room};
+use ohl_structure_link::paste_arm::{Reach, fitted_arm};
 use ohl_structure_link::paste_fit::{Fitted, fitted};
 use ohl_structure_link::paste_part::{PartAsk, Pasted, Placed, images, paste_part};
 use ohl_structures::{LibraryItem, StructureType};
@@ -42,8 +43,10 @@ pub(crate) struct PasteWindow {
     /// Quarter turns, and mirrored before.
     pub turn: usize,
     pub mirrored: bool,
-    /// A panel: stretched between the legs there.
+    /// A panel or an arm: stretched to the legs there.
     pub stretch: bool,
+    /// An arm: from where its tip is as far as it was.
+    pub reach: Reach,
     /// The panels a generator made there made ordinary members.
     pub ordinary: bool,
     /// In place of the bracing there.
@@ -99,6 +102,7 @@ impl PasteWindow {
             turn: 0,
             mirrored: false,
             stretch: true,
+            reach: Reach::Axis,
             ordinary: false,
             in_place: true,
             images: true,
@@ -109,24 +113,27 @@ impl PasteWindow {
         })
     }
 
-    /// The copy stretched to the panel at the joint picked, where both are
-    /// panels.
-    fn fit(&self, t: &StructureType) -> Option<Fitted> {
-        fitted(
-            &self.part,
-            &map(self.turn, self.mirrored),
-            t,
-            self.onto.as_deref()?,
-        )
+    /// The copy stretched to the legs at the joint picked, where it is a panel
+    /// or an arm; or why not there.
+    fn fit(&self, t: &StructureType) -> Option<Result<Fitted, String>> {
+        let onto = self.onto.as_deref()?;
+        let map = map(self.turn, self.mirrored);
+        fitted(&self.part, &map, t, onto)
+            .map(Ok)
+            .or_else(|| fitted_arm(&self.part, &self.clip.open, &map, t, onto, self.reach))
     }
 
     /// Where it goes: each place (its mirrored ones too).
-    fn places(&self, t: &StructureType, fit: Option<&Fitted>) -> Vec<Placed> {
-        // (Stretched, it is the whole width of the body: no image of it.)
+    fn places(&self, t: &StructureType, fit: Option<&Result<Fitted, String>>) -> Vec<Placed> {
         if self.stretch
             && let Some(f) = fit
         {
-            return vec![f.at.clone()];
+            return match f {
+                // (A panel is the whole width of the body: no image of it.)
+                Ok(f) if f.reaches.is_none() => vec![f.at.clone()],
+                Ok(f) => self.with_images(t, f.at.clone()),
+                Err(_) => Vec::new(),
+            };
         }
         let Some(to) = self
             .onto
@@ -140,6 +147,10 @@ impl PasteWindow {
         else {
             return Vec::new();
         };
+        self.with_images(t, p)
+    }
+
+    fn with_images(&self, t: &StructureType, p: Placed) -> Vec<Placed> {
         let mut out = vec![p];
         if self.images {
             for s in images(t) {
@@ -169,7 +180,7 @@ impl PasteWindow {
         (revision, libs, &self.held, &self.onto, self.turn).hash(&mut h);
         (
             self.mirrored,
-            (self.stretch, self.ordinary, self.in_place),
+            (self.stretch, self.ordinary, self.in_place, self.reach),
             self.images,
             self.details,
             self.new_groups,
@@ -191,9 +202,10 @@ impl StructureApp {
     /// The members the paste would take out, drawn in [`GOES`].
     pub(crate) fn paste_removes(&self) -> Vec<String> {
         match (&self.paste_window, &self.file) {
-            (Some(w), Some(f)) if w.stretch && w.in_place => {
-                w.fit(f.structure()).map(|f| f.there).unwrap_or_default()
-            }
+            (Some(w), Some(f)) if w.stretch && w.in_place => match w.fit(f.structure()) {
+                Some(Ok(f)) => f.there,
+                _ => Vec::new(),
+            },
             _ => Vec::new(),
         }
     }
@@ -221,8 +233,13 @@ impl StructureApp {
         let fit = w.fit(t);
         let places = w.places(t, fit.as_ref());
         // A generator would build its own bracing again across the pasted one.
-        let refused =
-            w.stretch && !w.ordinary && fit.as_ref().is_some_and(|f| !f.made_by.is_empty());
+        let refused = w.stretch
+            && fit.as_ref().is_some_and(|f| match f {
+                Ok(f) => !w.ordinary && !f.made_by.is_empty(),
+                Err(_) => true,
+            });
+        // A panel, and no arm: the whole width of the body.
+        let whole = w.stretch && matches!(&fit, Some(Ok(f)) if f.reaches.is_none());
         let has_images = !images(t).is_empty();
         let groups = other_sections(&w.part, t);
         if let Some((k, rx)) = &w.job {
@@ -250,7 +267,7 @@ impl StructureApp {
                 .and_then(|p| p.parent())
                 .map(std::path::Path::to_owned);
             let (details, new_groups) = (w.details, w.new_groups);
-            let room = fit.clone().filter(|_| w.stretch);
+            let room = fit.clone().and_then(Result::ok).filter(|_| w.stretch);
             let (ordinary, in_place) = (w.ordinary, w.in_place);
             let (tx, rx) = channel();
             std::thread::spawn(move || {
@@ -353,20 +370,28 @@ impl StructureApp {
                     ui.horizontal_wrapped(|ui| {
                         ui.radio_value(&mut w.stretch, true, "stretched to the legs here")
                             .on_hover_text(
-                                "The copy is a panel: its four corners at the bottom go onto the \
-                                 legs at this height, its four at the top onto their next level, \
-                                 what is between in proportion. Where the body ends here, the legs \
-                                 run on straight",
+                                "A panel: its four corners at the bottom go onto the legs at this \
+                                 height, its four at the top onto their next level, what is \
+                                 between in proportion; where the body ends here, the legs run on \
+                                 straight. An arm: its root goes onto the two legs of the face it \
+                                 points out of, its chords stay straight",
                             );
                         ui.radio_value(&mut w.stretch, false, "as it is");
                     });
                     if w.stretch {
-                        ui.label(egui::RichText::new(&f.words).weak());
-                        room_choices(ui, f, &mut w.ordinary, &mut w.in_place);
+                        match f {
+                            Ok(f) => {
+                                ui.label(egui::RichText::new(&f.words).weak());
+                                reach_choice(ui, f, &mut w.reach);
+                                room_choices(ui, f, &mut w.ordinary, &mut w.in_place);
+                            }
+                            Err(e) => {
+                                ui.colored_label(ui.visuals().warn_fg_color, e);
+                            }
+                        }
                     }
                 }
-                let stretched = w.stretch && fit.is_some();
-                if has_images && !stretched {
+                if has_images && !whole {
                     ui.checkbox(&mut w.images, "also at its mirrored places")
                         .on_hover_text(
                             "The structure has a mirror symmetry: the part is put down at the \
@@ -427,7 +452,10 @@ impl StructureApp {
                     made > 0 && writable,
                     Some(match (&w.onto, ready) {
                         (None, _) => "Click the joint where it goes first",
-                        _ if refused => "Tick \"Make these panels ordinary members\" first",
+                        _ if refused => match &fit {
+                            Some(Ok(_)) => "Tick \"Make these panels ordinary members\" first",
+                            _ => "It cannot go there: see above",
+                        },
                         (_, Some(Ok(_))) if !writable => {
                             "What it brings along cannot be written: see above"
                         }
@@ -479,6 +507,34 @@ impl StructureApp {
         if open && !cancel {
             self.paste_window = Some(w);
         }
+    }
+}
+
+/// An arm: from where its tip is as far as the copy's, both distances said.
+fn reach_choice(ui: &mut egui::Ui, f: &Fitted, reach: &mut Reach) {
+    let Some(r) = &f.reaches else { return };
+    ui.label("The tip stays as far");
+    for (v, words, hover) in [
+        (
+            Reach::Axis,
+            format!(
+                "from the body's axis: {:.2} m ({:.2} m from its face here)",
+                r.axis[0], r.axis[1]
+            ),
+            "The wire hangs as far from the middle of the line as where it was copied; the arm \
+             becomes longer or shorter",
+        ),
+        (
+            Reach::Face,
+            format!(
+                "from its face: {:.2} m ({:.2} m from the axis here)",
+                r.face[1], r.face[0]
+            ),
+            "The arm stands as far out of the body as where it was copied; the wire hangs nearer \
+             to the middle of the line or farther from it: look at the clearances",
+        ),
+    ] {
+        ui.radio_value(reach, v, words).on_hover_text(hover);
     }
 }
 

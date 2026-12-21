@@ -249,3 +249,100 @@ fn a_generators_panels_are_made_ordinary_on_the_way() {
     assert_eq!(h.state().file.as_ref().unwrap().text(), before);
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// An arm goes onto the narrower legs above, its tip as far from the axis or
+/// from the face, both said.
+#[test]
+fn an_arm_is_stretched_at_its_root() {
+    use ohl_structure_edit::{ArmShape, Bracing, Crossarm, Generator, Kind, Panel, Panels};
+    let (mut h, dir) = crate::apply_ui_tests::open("paste-arm");
+    let body = Generator {
+        id: "body".into(),
+        kind: Kind::Panels(Panels {
+            bottom: Some(0.0),
+            feet: [4.4, 4.4],
+            waist: [1.2, 1.2],
+            panels: [4.0, 8.0, 10.0, 12.0, 14.0]
+                .map(|top| Panel {
+                    top,
+                    bracing: Bracing::X,
+                    horizontal: true,
+                    ..Default::default()
+                })
+                .to_vec(),
+            ..Default::default()
+        }),
+    };
+    let f = h.state_mut().file.as_mut().unwrap();
+    f.edit_alone("empty", |doc, _| {
+        for k in ["member", "node", "point", "connection", "plate"] {
+            doc.remove(k);
+        }
+    });
+    f.edit_alone("body", |doc, t| ohl_structure_edit::apply(doc, t, &body))
+        .unwrap();
+    let label = f.edit_alone("point", |doc, t| {
+        ohl_structure_edit::add_point(doc, t, [5.0, 0.0, 8.0])
+    });
+    let arm = Generator {
+        id: "arm".into(),
+        kind: Kind::Crossarm(Crossarm {
+            points: vec![label],
+            shape: ArmShape::Triangular,
+            one_arm: false,
+        }),
+    };
+    f.edit_alone("arm", |doc, t| ohl_structure_edit::apply(doc, t, &arm))
+        .unwrap();
+    let before = f.text();
+    let ids: Vec<Handle> = f
+        .structure()
+        .members
+        .iter()
+        .filter(|m| m.made_by.as_deref() == Some("arm"))
+        .map(|m| Handle::Member(m.id.clone()))
+        .collect();
+    assert_eq!(ids.len(), 4);
+    h.state_mut().selected = ids;
+    h.step();
+    h.input_mut().events.push(egui::Event::Copy);
+    h.step();
+    let clip = h
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .find_map(|c| match c {
+            egui::OutputCommand::CopyText(s) => Some(s.clone()),
+            _ => None,
+        })
+        .expect("nothing copied");
+    h.input_mut().events.push(egui::Event::Paste(clip));
+    h.run_steps(3);
+    h.state_mut().selected = vec![Handle::Joint("body-L4-1".into())];
+    wait(&mut h);
+    h.get_by_label("from the body's axis: 5.00 m (4.17 m from its face here)");
+    let face = "from its face: 3.71 m (4.54 m from the axis here)";
+    h.get_by_label(face);
+    h.state_mut().selected.clear();
+    h.state_mut().view_fit = true;
+    crate::tool_window_tests::screen_shot(&mut h, "paste-arm");
+    h.get_by_label(face).click();
+    h.run_steps(2);
+    wait(&mut h);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Paste 4 member(s)")
+        .click();
+    h.run_steps(3);
+    let t = h.state().file.as_ref().unwrap().structure();
+    let far = t
+        .nodes
+        .iter()
+        .map(|n| n.point.map(|v| v.si()))
+        .filter(|p| (p[2] - 12.0).abs() < 1e-6)
+        .map(|p| p[0])
+        .fold(0.0, f64::max);
+    assert!((far - 4.543).abs() < 2e-3, "{far}");
+    h.state_mut().undo();
+    assert_eq!(h.state().file.as_ref().unwrap().text(), before);
+    std::fs::remove_dir_all(dir).ok();
+}

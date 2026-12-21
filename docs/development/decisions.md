@@ -16,6 +16,18 @@ Select** takes the whole panel, face, arm or group of what is selected, or
 everything above it. The parts are told from the geometry, not from names, so
 they are there for any lattice body with three legs or more.
 
+## 2026-12-21 (built: an arm pasted onto legs of another width)
+
+Built, in active development (not approved yet).
+
+- **The root goes onto the legs, the tip where it was**: as far from the body's
+  axis (to start with: the wire stays where it is across the line) or from its
+  face, the person's choice, both distances said.
+- **Every chord to the tip stays straight**: what lies beside the line from the
+  root to the tip shrinks as the root's stretch does towards the tip, so the
+  map is exact on every line to the tip. An arm whose tip is both wide and high
+  would not stay straight: refused, said.
+
 ## 2026-12-21 (built: a generator's panels made ordinary members)
 
 Built, in active development (not approved yet).
