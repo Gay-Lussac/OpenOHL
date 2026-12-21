@@ -855,9 +855,9 @@ fn usage_legend(painter: &egui::Painter, rect: egui::Rect) {
     let rows = [
         (Some(1.5), "", "over 100 %".to_owned()),
         (Some(0.95), "", format!("{near:.0} to 100 %")),
-        (Some(0.5), unsafe_mark, "not all checked".to_owned()),
+        (Some(0.5), unsafe_mark, "not on the safe side".to_owned()),
         (Some(0.5), "", format!("under {near:.0} %")),
-        (None, "", "no capacity".to_owned()),
+        (None, "", "not all checked".to_owned()),
     ];
     let font = egui::FontId::proportional(12.0);
     let line = 16.0;
