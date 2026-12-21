@@ -34,10 +34,9 @@ development (not approved yet); no result changes.
   nothing else of the window, is held meanwhile.
 - **Let go again**: when more than 200 are there (a check of the whole line
   read them), looked at every 30 s.
-- **Open: the drawn bodies still hold every type** (`ohl-structures-fe`,
-  core): they keep the library they are made again from, so the memory at
-  rest is not less until they keep a light copy of it. Asked before it is
-  changed.
+- **The drawn bodies hold none either** (`ohl-structures-fe`, a change in
+  the core): the library they are made again from is a light copy of it.
+  The same bodies to the bit (test, with many threads asking at once).
 
 ## 2026-12-21 (built: a click of a tool goes down to the ground from any height)
 

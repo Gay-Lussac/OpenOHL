@@ -5759,32 +5759,33 @@ they show, made at the opening. At rest none of the 1 556 types is held
 by the model; a route worked on, solved and drawn near reads none either
 (its structures are merged with their types already).
 
-**Not less memory yet**: the bodies as drawn (`ohl-structures-fe`, a
-crate of the core) keep the library they are made again from, and with it
-every type: what the library holds less, they hold (allocator, one route
-worked on, everything drawn, five seconds without frames,
-`country_memory_benchmark`; the resident memory beside it falls late):
+The bodies as drawn (`ohl-structures-fe`, a crate of the core) kept the
+library they are made again from, and with it every type: they keep a light
+copy of it now. Without that change the memory was the same, only held by
+them (allocator, one route worked on, everything drawn, five seconds
+without frames, `country_memory_benchmark`; the resident memory falls
+late):
 
-| | Before (3 runs) | The types let go (2 runs) |
-|---|---|---|
-| Load | 2.8–11.1 | 6.7–8.3 |
-| The structure and insulator libraries | 557 MB | 2 MB |
-| The structures' drawn bodies | 50 MB | 606 MB |
-| The allocator in all | 3 401–3 442 MB | 3 327–3 413 MB |
-| Resident at rest | 4 532–4 548 MB | 4 501–4 551 MB |
+| | Before (3 runs) | Let go by the model alone (2 runs) | By the drawn bodies too (3 runs) |
+|---|---|---|---|
+| Load | 2.8–11.1 | 6.7–8.3 | 3.3–13.4 |
+| The structure and insulator libraries | 557 MB | 2 MB | 2 MB |
+| The structures' drawn bodies | 50 MB | 606 MB | 69 MB |
+| The allocator in all | 3 401–3 442 MB | 3 327–3 413 MB | 2 834, 2 881 MB; 3 166 MB with 300 MB more of the ground there |
+| Resident at rest | 4 532–4 548 MB | 4 501–4 551 MB | 4 333–4 521 MB |
 
 The opening and a switch to a far route, in turns with the build before
-(`country_opening_benchmark`, three runs each, the first and the opening
-again; load 9.0–12.8):
+(`country_opening_benchmark`, the first opening and the opening again;
+load 8.9–12.8):
 
-| | Before | The types let go |
-|---|---|---|
-| The first picture, first opening | 8.87–9.02 s | 8.68–10.62 s (8.92 s) |
-| Opened again | 5.81–5.97 s | 5.56–5.73 s |
-| Everything drawn, opened again | 8.51–8.54 s | 8.57–8.72 s |
-| The ground of the far route there after, opened again | 2.21–2.29 s | 2.21–2.27 s |
-| Memory with the ground near the route, opened again | 4 341–4 408 MB | 4 414–4 474 MB |
-| Frames over 100 ms after a switch (6 switches) | 1 (151 ms) | 0 |
+| | Before (3 runs) | By the model alone (3 runs) | By the drawn bodies too (2 runs) |
+|---|---|---|---|
+| The first picture, first opening | 8.87–9.02 s | 8.68–10.62 s (8.92 s) | 8.66, 8.79 s |
+| Opened again | 5.81–5.97 s | 5.56–5.73 s | 5.59, 5.62 s |
+| Everything drawn, opened again | 8.51–8.54 s | 8.57–8.72 s | 8.47, 8.57 s |
+| The ground of the far route there after, opened again | 2.21–2.29 s | 2.21–2.27 s | 2.22, 2.27 s |
+| Memory with the ground near the route, opened again | 4 341–4 408 MB | 4 414–4 474 MB | 4 247, 4 314 MB |
+| Frames over 100 ms after a switch | 1 (151 ms) of 6 switches | 0 of 6 | 0 of 4 |
 
 (In brackets the median. A ground piece kept in the ground folder is
 taken only by the program that made it: the first run of each build makes

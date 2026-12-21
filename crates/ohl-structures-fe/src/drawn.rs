@@ -1212,16 +1212,18 @@ impl Bodies {
 
     /// [`Bodies::load`] kept lean: each body made as there, what is known
     /// of it kept ([`BodyRef`]), then let go, and made again from `types`
-    /// and `sections` (held: a copy of the library shares its types) when
-    /// first asked for ([`Bodies::get`], [`BodyRef::made`]; a type's model
-    /// file changed on the disk meanwhile is read as it is then). The
+    /// and `sections` (held: a light copy of the library,
+    /// [`ohl_structures::Library::light`], which keeps none of its types in
+    /// memory and reads each again, whole, from the text it was read from)
+    /// when first asked for ([`Bodies::get`], [`BodyRef::made`]; a type's
+    /// model file changed on the disk meanwhile is read as it is then). The
     /// bodies with legs chosen one by one ([`Bodies::with_legs`]) are kept
     /// lean too.
     ///
     /// Expected cost: as [`Bodies::load`]; the memory of what is known.
     pub fn lean(types: &StructureLibrary, sections: &SectionLibrary) -> Self {
         let source = Arc::new(Source {
-            types: types.clone(),
+            types: types.light(),
             sections: sections.clone(),
         });
         Self::load_kept(types, sections, Some(source))
@@ -1333,7 +1335,7 @@ impl Bodies {
         }
         let source = (self.lean.is_some() && !new.is_empty()).then(|| {
             Arc::new(Source {
-                types: types.clone(),
+                types: types.light(),
                 sections: sections.clone(),
             })
         });
@@ -1623,11 +1625,63 @@ mod tests {
     #[test]
     fn a_body_made_late_is_the_one_made_at_once() {
         let (types, _, dir) = example_with_a_set();
+        made_late_as_at_once(&types);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The texts of the type files held in memory, as a project's session
+    /// holds them.
+    struct Held(String);
+
+    impl ohl_structures::ItemText for Held {
+        fn text(&self) -> std::borrow::Cow<'_, str> {
+            (&self.0).into()
+        }
+    }
+
+    /// The same with the types let go (2026-12-21): the bodies keep none of
+    /// them, each made from its type read again, the same to the last bit;
+    /// so when many threads ask for the bodies at once.
+    #[test]
+    fn a_body_is_the_same_from_a_type_let_go() {
+        let (_, _, dir) = example_with_a_set();
+        let held = |p: &Path| -> Option<Arc<dyn ohl_structures::ItemText>> {
+            Some(Arc::new(Held(std::fs::read_to_string(p).unwrap())))
+        };
+        let types = StructureLibrary::load_dir_held(&dir, &held).unwrap();
+        let n = types.len();
+        assert_eq!(types.there(), (n, n));
+        let lean = made_late_as_at_once(&types);
+        let source = lean.lean.as_ref().unwrap();
+        assert!(source.types.there().0 > 0, "those of the bodies asked for");
+        // Every type of the library let go too: nothing but the texts.
+        let light = types.light();
+        let sections = angles();
+        let lean = Bodies::lean(&light, &sections);
+        let source = lean.lean.as_ref().unwrap();
+        assert_eq!(source.types.there(), (0, n), "none kept by the bodies");
+        let whole = Bodies::load(&types, &sections);
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| {
+                    for t in types.ids() {
+                        assert_eq!(lean.get(t, None), whole.get(t, None));
+                    }
+                });
+            }
+        });
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The bodies of `types` lean and made at once compared, with solids
+    /// and without; the last lean ones.
+    fn made_late_as_at_once(types: &StructureLibrary) -> Bodies {
+        let mut last = None;
         let legs: LegChoice = [("A".to_owned(), "+1.0".to_owned())].into();
         let key: LegKey = ("type-02".into(), None, legs.clone());
         for sections in [angles(), SectionLibrary::default()] {
-            let whole = Bodies::load(&types, &sections).with_legs(&types, &sections, [&key]);
-            let lean = Bodies::lean(&types, &sections).with_legs(&types, &sections, [&key]);
+            let whole = Bodies::load(types, &sections).with_legs(types, &sections, [&key]);
+            let lean = Bodies::lean(types, &sections).with_legs(types, &sections, [&key]);
             assert!(lean.is_lean() && !whole.is_lean());
             let (made, of) = lean.made_count();
             assert_eq!(made, 0);
@@ -1680,8 +1734,9 @@ mod tests {
                 copy.get_placed("type-02", None, &legs).unwrap(),
                 b
             ));
+            last = Some(lean);
         }
-        std::fs::remove_dir_all(&dir).ok();
+        last.unwrap()
     }
 
     #[test]
