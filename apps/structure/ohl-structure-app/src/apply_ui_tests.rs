@@ -22,6 +22,11 @@ use crate::tests::harness;
 /// its angles oriented from its shape and joint J10 laid out, the example
 /// sections beside it.
 pub(crate) fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::PathBuf) {
+    open_laid(tag, &["J10"])
+}
+
+/// As [`open`], the joints `laid` laid out.
+fn open_laid(tag: &str, laid: &[&str]) -> (Harness<'static, StructureApp>, std::path::PathBuf) {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-structure-{tag}-{}", std::process::id())),
@@ -101,7 +106,7 @@ pub(crate) fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::Pat
             bolts: &bolts,
             settings: &settings,
             preset_fields: BTreeMap::new(),
-            joints: Some(["J10".to_owned()].into()),
+            joints: Some(laid.iter().map(|j| (*j).to_owned()).collect()),
             replace_hand: false,
         },
     )
@@ -263,5 +268,61 @@ fn a_joint_detailed_by_hand_is_not_ticked_and_a_row_is_shown_when_clicked() {
         h.state().selected,
         [ohl_structure_edit::Handle::Joint("J11".into())]
     );
+    std::fs::remove_dir_all(dir).ok();
+}
+
+/// On a tower laid out: the joints of the kind with a detail of their own
+/// (the layout's or a person's) are listed but never ticked by themselves;
+/// All ticks the laid-out ones, not the one detailed by hand, which only its
+/// own tick takes; the count line says how many are replaced.
+#[test]
+fn joints_with_their_own_detail_are_not_ticked_and_all_leaves_a_hand_detail() {
+    let (mut h, dir) = open_laid("apply-own", &["J10", "J11", "J12"]);
+    h.state_mut()
+        .file
+        .as_mut()
+        .unwrap()
+        .edit_alone("an end by hand", |doc, _| {
+            let text = format!(
+                "{doc}\n[[connection]]\nmember = \"D13\"\njoint = \"J13\"\ncut = \"150 mm\"\n"
+            );
+            *doc = text.parse().unwrap();
+        });
+    h.state_mut().apply_window = Some(crate::apply_window::ApplyWindow::new("J10"));
+    h.step();
+    wait_preview(&mut h);
+    let ticked = |h: &Harness<'static, StructureApp>| {
+        h.state().apply_window.as_ref().unwrap().ticked.clone()
+    };
+    {
+        let w = h.state().apply_window.as_ref().unwrap();
+        let p = &w.preview.as_ref().unwrap().plan;
+        let u = |j: &str| p.uses.iter().find(|u| u.joint == j).expect(j);
+        for j in ["J11", "J12"] {
+            assert!(u(j).laid_out && !u(j).by_hand, "{j}: {:?}", u(j));
+        }
+        assert!(u("J13").by_hand && u("J13").own_tick());
+        // Opened: none with a detail of its own ticked.
+        for u in &p.uses {
+            assert_eq!(w.ticked.contains(&u.joint), u.taken(), "{}", u.joint);
+            if u.replaces() {
+                assert!(!w.ticked.contains(&u.joint), "{}", u.joint);
+            }
+        }
+    }
+    h.state_mut().apply_window.as_mut().unwrap().each = true;
+    h.run_steps(2);
+    h.get_by_label("All").click();
+    h.run_steps(2);
+    let all = ticked(&h);
+    assert!(all.contains("J11") && all.contains("J12"), "{all:?}");
+    assert!(!all.contains("J13"), "{all:?}");
+    h.get_by_label_contains("of them with their own detail (laid out) replaced");
+    // Its own tick takes it.
+    h.get_by_role_and_label(eframe::egui::accesskit::Role::CheckBox, "J13")
+        .click();
+    h.run_steps(2);
+    assert!(ticked(&h).contains("J13"));
+    h.get_by_label_contains("(2 laid out, 1 by hand)");
     std::fs::remove_dir_all(dir).ok();
 }
