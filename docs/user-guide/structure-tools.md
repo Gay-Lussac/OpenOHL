@@ -389,6 +389,70 @@ section there and does not write it twice.
 ([the case buttons](structure-loads.md#load-case-editor)), a **pole** in its
 panel ([Pole](structure-body.md#pole)); both are pasted there, or with ⌘V.
 
+## Kept details
+
+Built, in active development (not approved yet).
+
+A joint's detail or a part you have made well once, kept as a file with a name,
+to be used again in this structure or another: a panel with its joints, an arm,
+the tip of an arm, a peak.
+
+**How to use it**
+
+1. Select one joint (its detail) or several members (a part).
+2. **Edit › Keep as a detail…** (also in the right-click menu). Give it a name,
+   a few words of description and tags; **Keep it**.
+3. Later, here or in another structure: **Edit › Use a kept detail…**, pick it
+   in the list, **Use it** (or double-click it). It is put down as a paste of it
+   would be: a joint's detail opens the list of the joints it fits
+   ([Use this detail at other joints](joint-layout.md#use-this-detail-at-other-joints)),
+   a part opens [Paste members](#paste-members), where you click the joint it
+   goes on.
+
+![Keep as a detail: the twelve members selected kept as Second panel, with a description and the tags panel and body; the file it is written to is shown under the fields](../images/structure-tools/keep-detail.png)
+
+| In **Keep as a detail** | What it does |
+|---|---|
+| **Name** | its name in the list, and the file's: `Details/<name>.ohlkd` beside the structure. **Keep it** is greyed while it is empty, or when a kept detail of that name is there |
+| **Description** | a few words, shown under its name in the list |
+| **Tags** | words to find it by, with commas between |
+| **Keep it** | writes the file (nothing changes in the structure). Greyed for a structure not saved yet: details are kept beside it |
+| **Cancel**, Escape | nothing is written |
+
+![Use a kept detail: Second panel kept beside the structure first, then the three invented examples shipped — Arm level of the body, Leg joint, Peak — each with its kind and description](../images/structure-tools/use-kept.png)
+
+| In **Use a kept detail** | What it does |
+|---|---|
+| **Search** | shows those with all its words in their name, description, tags or kind |
+| the list | the details kept beside this structure, then the examples shipped with the program. Each: its name, what it holds (*a joint's detail*, *a part: 12 members…*) and its description. A file that does not read is shown in red with why |
+| **Use it** | puts the one picked down as a paste of it would; greyed until one is picked |
+| **Cancel**, Escape | nothing changes |
+
+**Good to know**
+
+- **Nothing kept counts as passing** where it is used: its joints are looked at
+  in their new place, and the structure is calculated after (**Results**).
+- A kept detail takes its cross-sections and steels with it; in another
+  structure what is missing comes along as in
+  [Into another structure](#into-another-structure).
+- **The examples are invented**, to show what this is for, and follow no
+  standard: an arm level of a square body with its two arms (a part), a leg
+  joint at a panel level (a joint's detail), a peak (a part). They were made by
+  the program on an invented body: Orient angles, then
+  [Lay out joints](joint-layout.md). Only what it laid out without a clash is
+  kept: the leg joint's detail, every brace bolted (it reads *partly assumed*
+  until the leg's two pieces are confirmed as one, as after any layout). The
+  joints of the arm level and the peak are not detailed (the program does not
+  lay them out whole on that body); their descriptions say so: detail them
+  where you use them. An arm tip with the string's hole is not among them: the
+  layout leaves that joint to be done by hand, and the structure file has no
+  field for the hole.
+- The **Libraries** panel lists the kept details beside the structure (**Kept
+  details**), with **Use it** on each; **File › Import** and **Export** take
+  them like the other libraries.
+- The connection presets (`.ohlcp`, *Save as a preset*) stay as they are: they
+  keep one member end; a kept detail keeps whole joints and parts.
+
 ## Add a point
 
 **What it is for.** Adding an **attachment point**, where strings hang.

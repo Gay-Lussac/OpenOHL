@@ -52,11 +52,13 @@ pub enum LibKind {
     Templates,
     /// Bolt libraries: the bolts the connections name (2026-11-02).
     Bolts,
+    /// Kept details: copies kept to be used again (2026-12-21).
+    Details,
 }
 
 impl LibKind {
     /// Every kind, in the order of the menus.
-    pub const ALL: [LibKind; 7] = [
+    pub const ALL: [LibKind; 8] = [
         LibKind::Sections,
         LibKind::Bolts,
         LibKind::Insulators,
@@ -64,6 +66,7 @@ impl LibKind {
         LibKind::Models,
         LibKind::Recipes,
         LibKind::Templates,
+        LibKind::Details,
     ];
 
     /// Its name in the menus and the panel.
@@ -76,6 +79,7 @@ impl LibKind {
             LibKind::Recipes => "Load-case recipes",
             LibKind::Templates => "Structure templates",
             LibKind::Bolts => "Bolt libraries",
+            LibKind::Details => "Kept details",
         }
     }
 
@@ -89,6 +93,7 @@ impl LibKind {
             LibKind::Recipes => STRUCTURE_LOAD_CASE_FILE_EXTENSION,
             LibKind::Templates => TEMPLATE_FILE_EXTENSION,
             LibKind::Bolts => ohl_structures::bolts::BOLT_FILE_EXTENSION,
+            LibKind::Details => ohl_structure_edit::kept::KEPT_EXTENSION,
         }
     }
 
@@ -101,6 +106,7 @@ impl LibKind {
             LibKind::Poles | LibKind::Models | LibKind::Recipes => "structures",
             LibKind::Templates => ohl_structures::templates::SHIPPED_FOLDERS[0],
             LibKind::Bolts => "bolts",
+            LibKind::Details => "details",
         }
     }
 }
@@ -145,6 +151,7 @@ impl Folders {
             LibKind::Insulators => self.insulators.clone(),
             LibKind::Poles | LibKind::Models | LibKind::Recipes => vec![self.structure.clone()],
             LibKind::Bolts => vec![self.structure.join("Bolts")],
+            LibKind::Details => vec![self.structure.join(ohl_structure_edit::kept::KEPT_FOLDER)],
             LibKind::Templates => ohl_structures::templates::BESIDE_FOLDERS
                 .iter()
                 .map(|f| self.structure.join(f))
@@ -297,6 +304,9 @@ pub fn check_file(
         LibKind::Templates => PylonTemplate::parse(path, text)
             .map(|t| vec![t.id])
             .map_err(|e| e.to_string()),
+        LibKind::Details => ohl_structure_edit::kept::Kept::read(text)
+            .map(|k| vec![k.name])
+            .map_err(|e| format!("{}: {e}", path.display())),
     }
 }
 
@@ -627,6 +637,8 @@ pub fn export(
                 .transpose()?,
             // The structure's recipes are in its file.
             (Which::Used, LibKind::Recipes) => None,
+            // (Nothing names a kept detail: used where it was pasted.)
+            (Which::Used, LibKind::Details) => None,
             (Which::Used, LibKind::Bolts) => e
                 .ids
                 .iter()
@@ -865,6 +877,7 @@ impl StructureApp {
             error_label(ui, listing.missing.join("\n"));
         }
         let mut take: Option<PathBuf> = None;
+        let mut use_kept: Option<PathBuf> = None;
         for kind in LibKind::ALL {
             let entries: Vec<&Entry> = listing.of(kind).collect();
             let into = folders
@@ -917,6 +930,18 @@ impl StructureApp {
                                 {
                                     take = Some(e.path.clone());
                                 }
+                                if kind == LibKind::Details
+                                    && e.error.is_none()
+                                    && ui
+                                        .small_button("Use it")
+                                        .on_hover_text(
+                                            "As if pasted: a joint's detail opens the list of the \
+                                             joints it fits, a part the Paste members window",
+                                        )
+                                        .clicked()
+                                {
+                                    use_kept = Some(e.path.clone());
+                                }
                             }
                         });
                         if let Some(err) = &e.error {
@@ -924,6 +949,9 @@ impl StructureApp {
                         }
                     }
                 });
+        }
+        if let Some(p) = use_kept {
+            self.use_kept_file(&p);
         }
         if let Some(p) = take
             && let Some(f) = &mut self.file

@@ -3120,6 +3120,24 @@ a newer `structure_version` by name.
 | `[fields]` | table | an end's, a member's or a plate's fields, as in the `.ohls` |
 | `[[node]]`, `[[member]]`, `[[connection]]`, `[[plate]]`, `[[crossing]]`, `[[section]]`, `[[generator]]`… | as in the `.ohls` | a joint: what its detail reads of the structure around it (`ohl_structure_link::clip_joint`); a part: its members, their joints and the details of the joints whole in it (`ohl_structure_link::paste_part`); read by the structure file's own reader |
 
+### A kept detail (`.ohlkd`)
+
+A copy kept as a file (`ohl_structure_edit::kept::Kept`, 2026-12-21): one file
+per detail, `Details/<name>.ohlkd` beside the structures; the invented examples
+shipped in `libraries/details` (made by the ignored test
+`kept_examples_tests::write_the_examples` in `ohl-structure-link`, checked by
+the test beside it). The text is the [structure copy](#a-structure-copy-clipboard-text)'s,
+with four keys of its own after the copy's header, which `Kept::read` takes
+off before the copy is read as any copy is (a key it does not know is refused
+by name):
+
+| Key | Type | Meaning |
+|---|---|---|
+| `name` | string | its name in the lists; the file's name too |
+| `description` | string? | what it is, a few words |
+| `tags` | [string]? | words to find it by |
+| `kept` | string? | when it was kept (YYYY-MM-DD) |
+
 ### Cross-section library (`.ohlsec`)
 
 Source: `crates/ohl-sections` (a core crate: the level 3 checks inside

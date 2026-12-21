@@ -1,0 +1,264 @@
+format = "ohl-structure-clip"
+version = 1
+what = "part"
+structure_version = 40
+source = "invented example"
+of = "28 member(s), 10 joint(s)"
+open = ["body-L3-1", "body-L3-2", "body-L3-3", "body-L3-4", "body-L4-1", "body-L4-2", "body-L4-3", "body-L4-4"]
+kind = "lattice"
+
+
+name = "Arm level of the body (invented example)"
+description = "A panel of a square body with a triangular arm on each side, in angles. Its joints are not detailed: the program does not lay them out whole on this body, so detail them by hand where it is used. Invented, follows no standard"
+tags = ["example", "arm", "level", "panel"]
+kept = "2026-12-21"
+[[node]]
+id = "body-L3-1"
+point = ["1.120 m", "1.120 m", "11.000 m"]
+
+[[node]]
+id = "body-L3-2"
+point = ["-1.120 m", "1.120 m", "11.000 m"]
+
+[[node]]
+id = "body-L3-3"
+point = ["-1.120 m", "-1.120 m", "11.000 m"]
+
+[[node]]
+id = "body-L3-4"
+point = ["1.120 m", "-1.120 m", "11.000 m"]
+
+[[node]]
+id = "body-L4-1"
+point = ["0.960 m", "0.960 m", "13.000 m"]
+
+[[node]]
+id = "body-L4-2"
+point = ["-0.960 m", "0.960 m", "13.000 m"]
+
+[[node]]
+id = "body-L4-3"
+point = ["-0.960 m", "-0.960 m", "13.000 m"]
+
+[[node]]
+id = "body-L4-4"
+point = ["0.960 m", "-0.960 m", "13.000 m"]
+
+[[node]]
+id = "arm-A1"
+point = ["4.500 m", "0.000 m", "11.000 m"]
+
+[[node]]
+id = "arm-A2"
+point = ["-4.500 m", "0.000 m", "11.000 m"]
+
+[[member]]
+id = "body-M45"
+nodes = ["body-L3-4", "body-L3-1"]
+group = "body-horizontal-3"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "body-M46"
+nodes = ["body-L3-1", "body-L3-2"]
+group = "body-horizontal-3"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "body-M47"
+nodes = ["body-L3-2", "body-L3-3"]
+group = "body-horizontal-3"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "body-M48"
+nodes = ["body-L3-3", "body-L3-4"]
+group = "body-horizontal-3"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "body-M49"
+nodes = ["body-L3-1", "body-L4-1"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[member]]
+id = "body-M50"
+nodes = ["body-L3-2", "body-L4-2"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[member]]
+id = "body-M51"
+nodes = ["body-L3-3", "body-L4-3"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[member]]
+id = "body-M52"
+nodes = ["body-L3-4", "body-L4-4"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[member]]
+id = "body-M53"
+nodes = ["body-L3-4", "body-L4-1"]
+group = "body-bracing-4"
+section = "EA-61x7"
+roll = "83.66 deg"
+
+[[member]]
+id = "body-M54"
+nodes = ["body-L3-1", "body-L4-4"]
+group = "body-bracing-4"
+section = "EA-61x7"
+roll = "-173.66 deg"
+
+[[member]]
+id = "body-M55"
+nodes = ["body-L3-1", "body-L4-2"]
+group = "body-bracing-4"
+section = "EA-61x7"
+roll = "83.66 deg"
+
+[[member]]
+id = "body-M56"
+nodes = ["body-L3-2", "body-L4-1"]
+group = "body-bracing-4"
+section = "EA-61x7"
+roll = "-173.66 deg"
+
+[[member]]
+id = "body-M57"
+nodes = ["body-L3-2", "body-L4-3"]
+group = "body-bracing-4"
+section = "EA-61x7"
+roll = "83.66 deg"
+
+[[member]]
+id = "body-M58"
+nodes = ["body-L3-3", "body-L4-2"]
+group = "body-bracing-4"
+section = "EA-61x7"
+roll = "-173.66 deg"
+
+[[member]]
+id = "body-M59"
+nodes = ["body-L3-3", "body-L4-4"]
+group = "body-bracing-4"
+section = "EA-61x7"
+roll = "83.66 deg"
+
+[[member]]
+id = "body-M60"
+nodes = ["body-L3-4", "body-L4-3"]
+group = "body-bracing-4"
+section = "EA-61x7"
+roll = "-173.66 deg"
+
+[[member]]
+id = "body-M61"
+nodes = ["body-L4-4", "body-L4-1"]
+group = "body-horizontal-4"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "body-M62"
+nodes = ["body-L4-1", "body-L4-2"]
+group = "body-horizontal-4"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "body-M63"
+nodes = ["body-L4-2", "body-L4-3"]
+group = "body-horizontal-4"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "body-M64"
+nodes = ["body-L4-3", "body-L4-4"]
+group = "body-horizontal-4"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "arm-M1"
+nodes = ["body-L3-4", "arm-A1"]
+group = "arm-bottom"
+section = "EA-61x7"
+roll = "180 deg"
+
+[[member]]
+id = "arm-M2"
+nodes = ["body-L3-1", "arm-A1"]
+group = "arm-bottom"
+section = "EA-61x7"
+roll = "90 deg"
+
+[[member]]
+id = "arm-M3"
+nodes = ["body-L4-4", "arm-A1"]
+group = "arm-top"
+section = "EA-61x7"
+
+[[member]]
+id = "arm-M4"
+nodes = ["body-L4-1", "arm-A1"]
+group = "arm-top"
+section = "EA-61x7"
+
+[[member]]
+id = "arm-M5"
+nodes = ["body-L3-3", "arm-A2"]
+group = "arm-bottom"
+section = "EA-61x7"
+roll = "90 deg"
+
+[[member]]
+id = "arm-M6"
+nodes = ["body-L3-2", "arm-A2"]
+group = "arm-bottom"
+section = "EA-61x7"
+roll = "180 deg"
+
+[[member]]
+id = "arm-M7"
+nodes = ["body-L4-3", "arm-A2"]
+group = "arm-top"
+section = "EA-61x7"
+
+[[member]]
+id = "arm-M8"
+nodes = ["body-L4-2", "arm-A2"]
+group = "arm-top"
+section = "EA-61x7"
+
+[[used_section]]
+id = "EA-61x7"
+name = "Equal angle 61 × 7 (invented)"
+shape = "equal_angle"
+h = "61 mm"
+t = "7 mm"
+r = "8 mm"
+material = "steel-example"
+
+[[used_material]]
+id = "steel-example"
+name = "Example steel (invented)"
+elasticity = "205 GPa"
+shear_modulus = "79 GPa"
+density = "7850 kg/m3"
+yield = "330 MPa"
+ultimate = "470 MPa"
+partial_factors = { gamma_m0 = 1.05, gamma_m1 = 1.1 }

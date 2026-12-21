@@ -1,0 +1,1636 @@
+format = "ohl-structure-clip"
+version = 1
+what = "joint"
+structure_version = 40
+source = "invented example"
+of = "body-L1-1"
+kind = "lattice"
+
+
+name = "Leg joint (invented example)"
+description = "A leg joint of a square body at a panel level: two diagonals and two horizontals bolted onto the leg, laid out by the program after Orient angles. The leg's two pieces end at the joint until you confirm them as one, as after any layout, so the joint reads partly assumed. Invented, follows no standard"
+tags = ["example", "leg", "joint", "panel", "level"]
+kept = "2026-12-21"
+[[node]]
+id = "body-L0-1"
+point = ["2.000 m", "2.000 m", "0.000 m"]
+support = "fixed"
+
+[[node]]
+id = "body-L0-2"
+point = ["-2.000 m", "2.000 m", "0.000 m"]
+support = "fixed"
+
+[[node]]
+id = "body-L0-3"
+point = ["-2.000 m", "-2.000 m", "0.000 m"]
+support = "fixed"
+
+[[node]]
+id = "body-L0-4"
+point = ["2.000 m", "-2.000 m", "0.000 m"]
+support = "fixed"
+
+[[node]]
+id = "body-L1-1"
+point = ["1.680 m", "1.680 m", "4.000 m"]
+
+[[node]]
+id = "body-L1-2"
+point = ["-1.680 m", "1.680 m", "4.000 m"]
+
+[[node]]
+id = "body-L1-3"
+point = ["-1.680 m", "-1.680 m", "4.000 m"]
+
+[[node]]
+id = "body-L1-4"
+point = ["1.680 m", "-1.680 m", "4.000 m"]
+
+[[node]]
+id = "body-L2-1"
+point = ["1.360 m", "1.360 m", "8.000 m"]
+
+[[node]]
+id = "body-L2-2"
+point = ["-1.360 m", "1.360 m", "8.000 m"]
+
+[[node]]
+id = "body-L2-3"
+point = ["-1.360 m", "-1.360 m", "8.000 m"]
+
+[[node]]
+id = "body-L2-4"
+point = ["1.360 m", "-1.360 m", "8.000 m"]
+
+[[node]]
+id = "body-L3-1"
+point = ["1.120 m", "1.120 m", "11.000 m"]
+
+[[node]]
+id = "body-L3-2"
+point = ["-1.120 m", "1.120 m", "11.000 m"]
+
+[[node]]
+id = "body-L3-3"
+point = ["-1.120 m", "-1.120 m", "11.000 m"]
+
+[[node]]
+id = "body-L3-4"
+point = ["1.120 m", "-1.120 m", "11.000 m"]
+
+[[node]]
+id = "body-L4-1"
+point = ["0.960 m", "0.960 m", "13.000 m"]
+
+[[node]]
+id = "body-L4-2"
+point = ["-0.960 m", "0.960 m", "13.000 m"]
+
+[[node]]
+id = "body-L4-4"
+point = ["0.960 m", "-0.960 m", "13.000 m"]
+
+[[member]]
+id = "body-M1"
+nodes = ["body-L0-1", "body-L1-1"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[member]]
+id = "body-M2"
+nodes = ["body-L0-2", "body-L1-2"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[member]]
+id = "body-M4"
+nodes = ["body-L0-4", "body-L1-4"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[member]]
+id = "body-M5"
+nodes = ["body-L0-4", "body-L1-1"]
+group = "body-bracing-1"
+section = "EA-61x7"
+roll = "83.25 deg"
+
+[[member]]
+id = "body-M6"
+nodes = ["body-L0-1", "body-L1-4"]
+group = "body-bracing-1"
+section = "EA-61x7"
+roll = "-173.25 deg"
+
+[[member]]
+id = "body-M7"
+nodes = ["body-L0-1", "body-L1-2"]
+group = "body-bracing-1"
+section = "EA-61x7"
+roll = "83.25 deg"
+
+[[member]]
+id = "body-M8"
+nodes = ["body-L0-2", "body-L1-1"]
+group = "body-bracing-1"
+section = "EA-61x7"
+roll = "-173.25 deg"
+
+[[member]]
+id = "body-M9"
+nodes = ["body-L0-2", "body-L1-3"]
+group = "body-bracing-1"
+section = "EA-61x7"
+roll = "83.25 deg"
+
+[[member]]
+id = "body-M10"
+nodes = ["body-L0-3", "body-L1-2"]
+group = "body-bracing-1"
+section = "EA-61x7"
+roll = "-173.25 deg"
+
+[[member]]
+id = "body-M11"
+nodes = ["body-L0-3", "body-L1-4"]
+group = "body-bracing-1"
+section = "EA-61x7"
+roll = "83.25 deg"
+
+[[member]]
+id = "body-M12"
+nodes = ["body-L0-4", "body-L1-3"]
+group = "body-bracing-1"
+section = "EA-61x7"
+roll = "-173.25 deg"
+
+[[member]]
+id = "body-M13"
+nodes = ["body-L1-4", "body-L1-1"]
+group = "body-horizontal-1"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "body-M14"
+nodes = ["body-L1-1", "body-L1-2"]
+group = "body-horizontal-1"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "body-M15"
+nodes = ["body-L1-2", "body-L1-3"]
+group = "body-horizontal-1"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "body-M16"
+nodes = ["body-L1-3", "body-L1-4"]
+group = "body-horizontal-1"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "body-M17"
+nodes = ["body-L1-1", "body-L2-1"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[member]]
+id = "body-M18"
+nodes = ["body-L1-2", "body-L2-2"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[member]]
+id = "body-M20"
+nodes = ["body-L1-4", "body-L2-4"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[member]]
+id = "body-M21"
+nodes = ["body-L1-4", "body-L2-1"]
+group = "body-bracing-2"
+section = "EA-61x7"
+roll = "82.45 deg"
+
+[[member]]
+id = "body-M22"
+nodes = ["body-L1-1", "body-L2-4"]
+group = "body-bracing-2"
+section = "EA-61x7"
+roll = "-172.45 deg"
+
+[[member]]
+id = "body-M23"
+nodes = ["body-L1-1", "body-L2-2"]
+group = "body-bracing-2"
+section = "EA-61x7"
+roll = "82.45 deg"
+
+[[member]]
+id = "body-M24"
+nodes = ["body-L1-2", "body-L2-1"]
+group = "body-bracing-2"
+section = "EA-61x7"
+roll = "-172.45 deg"
+
+[[member]]
+id = "body-M25"
+nodes = ["body-L1-2", "body-L2-3"]
+group = "body-bracing-2"
+section = "EA-61x7"
+roll = "82.45 deg"
+
+[[member]]
+id = "body-M26"
+nodes = ["body-L1-3", "body-L2-2"]
+group = "body-bracing-2"
+section = "EA-61x7"
+roll = "-172.45 deg"
+
+[[member]]
+id = "body-M27"
+nodes = ["body-L1-3", "body-L2-4"]
+group = "body-bracing-2"
+section = "EA-61x7"
+roll = "82.45 deg"
+
+[[member]]
+id = "body-M28"
+nodes = ["body-L1-4", "body-L2-3"]
+group = "body-bracing-2"
+section = "EA-61x7"
+roll = "-172.45 deg"
+
+[[member]]
+id = "body-M29"
+nodes = ["body-L2-4", "body-L2-1"]
+group = "body-horizontal-2"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "body-M30"
+nodes = ["body-L2-1", "body-L2-2"]
+group = "body-horizontal-2"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "body-M31"
+nodes = ["body-L2-2", "body-L2-3"]
+group = "body-horizontal-2"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "body-M32"
+nodes = ["body-L2-3", "body-L2-4"]
+group = "body-horizontal-2"
+section = "EA-61x7"
+roll = "85.43 deg"
+
+[[member]]
+id = "body-M33"
+nodes = ["body-L2-1", "body-L3-1"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[member]]
+id = "body-M34"
+nodes = ["body-L2-2", "body-L3-2"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[member]]
+id = "body-M36"
+nodes = ["body-L2-4", "body-L3-4"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[member]]
+id = "body-M37"
+nodes = ["body-L2-4", "body-L3-1"]
+group = "body-bracing-3"
+section = "EA-61x7"
+roll = "82.83 deg"
+
+[[member]]
+id = "body-M38"
+nodes = ["body-L2-1", "body-L3-4"]
+group = "body-bracing-3"
+section = "EA-61x7"
+roll = "-172.83 deg"
+
+[[member]]
+id = "body-M39"
+nodes = ["body-L2-1", "body-L3-2"]
+group = "body-bracing-3"
+section = "EA-61x7"
+roll = "82.83 deg"
+
+[[member]]
+id = "body-M40"
+nodes = ["body-L2-2", "body-L3-1"]
+group = "body-bracing-3"
+section = "EA-61x7"
+roll = "-172.83 deg"
+
+[[member]]
+id = "body-M41"
+nodes = ["body-L2-2", "body-L3-3"]
+group = "body-bracing-3"
+section = "EA-61x7"
+roll = "82.83 deg"
+
+[[member]]
+id = "body-M44"
+nodes = ["body-L2-4", "body-L3-3"]
+group = "body-bracing-3"
+section = "EA-61x7"
+roll = "-172.83 deg"
+
+[[member]]
+id = "body-M49"
+nodes = ["body-L3-1", "body-L4-1"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[member]]
+id = "body-M50"
+nodes = ["body-L3-2", "body-L4-2"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[member]]
+id = "body-M52"
+nodes = ["body-L3-4", "body-L4-4"]
+group = "body-leg"
+section = "EA-61x7"
+roll = "135 deg"
+
+[[plate]]
+id = "G1"
+joint = "body-L0-1"
+thickness = "7 mm"
+on = "body-M1"
+outline = [["2.0246 m", "2.0126 m", "0.0025 m"], ["2.0247 m", "1.9848 m", "0.0003 m"], ["2.0248 m", "1.9568 m", "-0.0020 m"], ["2.0151 m", "1.8545 m", "0.1151 m"], ["2.0132 m", "1.8734 m", "0.1396 m"], ["2.0120 m", "1.8995 m", "0.1562 m"], ["2.0118 m", "1.9438 m", "0.1597 m"], ["2.0117 m", "1.9997 m", "0.1642 m"]]
+
+[plate.leg_bolts]
+member = "body-M1"
+leg = "short"
+bolts = { count = 2, diameter = "16 mm" }
+bolt_points = [["24 mm", "32.9 mm"], ["72 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G2"
+joint = "body-L0-1"
+thickness = "7 mm"
+on = "body-M1"
+outline = [["1.9997 m", "2.0117 m", "0.1642 m"], ["1.9438 m", "2.0118 m", "0.1597 m"], ["1.8995 m", "2.0120 m", "0.1562 m"], ["1.8734 m", "2.0132 m", "0.1396 m"], ["1.8545 m", "2.0151 m", "0.1151 m"], ["1.9568 m", "2.0248 m", "-0.0020 m"], ["1.9848 m", "2.0247 m", "0.0003 m"], ["2.0126 m", "2.0246 m", "0.0025 m"]]
+
+[plate.leg_bolts]
+member = "body-M1"
+leg = "long"
+bolts = { count = 2, diameter = "16 mm" }
+bolt_points = [["24 mm", "32.9 mm"], ["72 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G3"
+joint = "body-L0-2"
+thickness = "7 mm"
+on = "body-M2"
+outline = [["-2.0117 m", "1.9997 m", "0.1642 m"], ["-2.0118 m", "1.9438 m", "0.1597 m"], ["-2.0120 m", "1.8995 m", "0.1562 m"], ["-2.0132 m", "1.8734 m", "0.1396 m"], ["-2.0151 m", "1.8545 m", "0.1151 m"], ["-2.0248 m", "1.9568 m", "-0.0020 m"], ["-2.0247 m", "1.9848 m", "0.0003 m"], ["-2.0246 m", "2.0126 m", "0.0025 m"]]
+
+[plate.leg_bolts]
+member = "body-M2"
+leg = "long"
+bolts = { count = 2, diameter = "16 mm" }
+bolt_points = [["24 mm", "32.9 mm"], ["72 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G4"
+joint = "body-L0-2"
+thickness = "7 mm"
+on = "body-M2"
+outline = [["-2.0126 m", "2.0246 m", "0.0025 m"], ["-1.9848 m", "2.0247 m", "0.0003 m"], ["-1.9568 m", "2.0248 m", "-0.0020 m"], ["-1.8545 m", "2.0151 m", "0.1151 m"], ["-1.8734 m", "2.0132 m", "0.1396 m"], ["-1.8995 m", "2.0120 m", "0.1562 m"], ["-1.9438 m", "2.0118 m", "0.1597 m"], ["-1.9997 m", "2.0117 m", "0.1642 m"]]
+
+[plate.leg_bolts]
+member = "body-M2"
+leg = "short"
+bolts = { count = 2, diameter = "16 mm" }
+bolt_points = [["24 mm", "32.9 mm"], ["72 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G5"
+joint = "body-L0-3"
+thickness = "7 mm"
+on = "body-M3"
+outline = [["-2.0246 m", "-2.0126 m", "0.0025 m"], ["-2.0247 m", "-1.9848 m", "0.0003 m"], ["-2.0248 m", "-1.9568 m", "-0.0020 m"], ["-2.0151 m", "-1.8545 m", "0.1151 m"], ["-2.0132 m", "-1.8734 m", "0.1396 m"], ["-2.0120 m", "-1.8995 m", "0.1562 m"], ["-2.0118 m", "-1.9438 m", "0.1597 m"], ["-2.0117 m", "-1.9997 m", "0.1642 m"]]
+
+[plate.leg_bolts]
+member = "body-M3"
+leg = "short"
+bolts = { count = 2, diameter = "16 mm" }
+bolt_points = [["24 mm", "32.9 mm"], ["72 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G6"
+joint = "body-L0-3"
+thickness = "7 mm"
+on = "body-M3"
+outline = [["-1.9997 m", "-2.0117 m", "0.1642 m"], ["-1.9438 m", "-2.0118 m", "0.1597 m"], ["-1.8995 m", "-2.0120 m", "0.1562 m"], ["-1.8734 m", "-2.0132 m", "0.1396 m"], ["-1.8545 m", "-2.0151 m", "0.1151 m"], ["-1.9568 m", "-2.0248 m", "-0.0020 m"], ["-1.9848 m", "-2.0247 m", "0.0003 m"], ["-2.0126 m", "-2.0246 m", "0.0025 m"]]
+
+[plate.leg_bolts]
+member = "body-M3"
+leg = "long"
+bolts = { count = 2, diameter = "16 mm" }
+bolt_points = [["24 mm", "32.9 mm"], ["72 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G7"
+joint = "body-L0-4"
+thickness = "7 mm"
+on = "body-M4"
+outline = [["2.0117 m", "-1.9997 m", "0.1642 m"], ["2.0118 m", "-1.9438 m", "0.1597 m"], ["2.0120 m", "-1.8995 m", "0.1562 m"], ["2.0132 m", "-1.8734 m", "0.1396 m"], ["2.0151 m", "-1.8545 m", "0.1151 m"], ["2.0248 m", "-1.9568 m", "-0.0020 m"], ["2.0247 m", "-1.9848 m", "0.0003 m"], ["2.0246 m", "-2.0126 m", "0.0025 m"]]
+
+[plate.leg_bolts]
+member = "body-M4"
+leg = "long"
+bolts = { count = 2, diameter = "16 mm" }
+bolt_points = [["24 mm", "32.9 mm"], ["72 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G8"
+joint = "body-L0-4"
+thickness = "7 mm"
+on = "body-M4"
+outline = [["2.0126 m", "-2.0246 m", "0.0025 m"], ["1.9848 m", "-2.0247 m", "0.0003 m"], ["1.9568 m", "-2.0248 m", "-0.0020 m"], ["1.8545 m", "-2.0151 m", "0.1151 m"], ["1.8734 m", "-2.0132 m", "0.1396 m"], ["1.8995 m", "-2.0120 m", "0.1562 m"], ["1.9438 m", "-2.0118 m", "0.1597 m"], ["1.9997 m", "-2.0117 m", "0.1642 m"]]
+
+[plate.leg_bolts]
+member = "body-M4"
+leg = "short"
+bolts = { count = 2, diameter = "16 mm" }
+bolt_points = [["24 mm", "32.9 mm"], ["72 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G9"
+joint = "body-L1-1"
+thickness = "7 mm"
+on = "body-M17"
+outline = [["1.6781 m", "1.6901 m", "4.1842 m"], ["1.6222 m", "1.6902 m", "4.1798 m"], ["1.5854 m", "1.6903 m", "4.1768 m"], ["1.5578 m", "1.6914 m", "4.1627 m"], ["1.5367 m", "1.6931 m", "4.1401 m"], ["1.5346 m", "1.7041 m", "4.0019 m"], ["1.5345 m", "1.7132 m", "3.8888 m"], ["1.5534 m", "1.7152 m", "3.8643 m"], ["1.5795 m", "1.7166 m", "3.8477 m"], ["1.6484 m", "1.7164 m", "3.8532 m"], ["1.7042 m", "1.7162 m", "3.8576 m"]]
+
+[plate.leg_bolts]
+member = "body-M17"
+leg = "long"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["120 mm", "32.9 mm"], ["72 mm", "32.9 mm"], ["24 mm", "32.9 mm"], ["-24 mm", "32.9 mm"], ["-72 mm", "32.9 mm"], ["-120 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G10"
+joint = "body-L1-1"
+thickness = "7 mm"
+on = "body-M17"
+outline = [["1.7162 m", "1.7042 m", "3.8576 m"], ["1.7164 m", "1.6484 m", "3.8532 m"], ["1.7166 m", "1.5795 m", "3.8477 m"], ["1.7152 m", "1.5534 m", "3.8643 m"], ["1.7132 m", "1.5345 m", "3.8888 m"], ["1.7041 m", "1.5346 m", "4.0019 m"], ["1.6931 m", "1.5367 m", "4.1401 m"], ["1.6914 m", "1.5578 m", "4.1627 m"], ["1.6903 m", "1.5854 m", "4.1768 m"], ["1.6902 m", "1.6222 m", "4.1798 m"], ["1.6901 m", "1.6781 m", "4.1842 m"]]
+
+[plate.leg_bolts]
+member = "body-M17"
+leg = "short"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["120 mm", "32.9 mm"], ["72 mm", "32.9 mm"], ["24 mm", "32.9 mm"], ["-24 mm", "32.9 mm"], ["-72 mm", "32.9 mm"], ["-120 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G11"
+joint = "body-L1-2"
+thickness = "7 mm"
+on = "body-M18"
+outline = [["-1.6901 m", "1.6781 m", "4.1842 m"], ["-1.6902 m", "1.6222 m", "4.1798 m"], ["-1.6903 m", "1.5854 m", "4.1768 m"], ["-1.6914 m", "1.5578 m", "4.1627 m"], ["-1.6931 m", "1.5367 m", "4.1401 m"], ["-1.7041 m", "1.5346 m", "4.0019 m"], ["-1.7132 m", "1.5345 m", "3.8888 m"], ["-1.7152 m", "1.5534 m", "3.8643 m"], ["-1.7166 m", "1.5795 m", "3.8477 m"], ["-1.7164 m", "1.6484 m", "3.8532 m"], ["-1.7162 m", "1.7042 m", "3.8576 m"]]
+
+[plate.leg_bolts]
+member = "body-M18"
+leg = "long"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-120 mm", "32.9 mm"], ["-72 mm", "32.9 mm"], ["-24 mm", "32.9 mm"], ["24 mm", "32.9 mm"], ["72 mm", "32.9 mm"], ["120 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G12"
+joint = "body-L1-2"
+thickness = "7 mm"
+on = "body-M18"
+outline = [["-1.7042 m", "1.7162 m", "3.8576 m"], ["-1.6484 m", "1.7164 m", "3.8532 m"], ["-1.5795 m", "1.7166 m", "3.8477 m"], ["-1.5534 m", "1.7152 m", "3.8643 m"], ["-1.5345 m", "1.7132 m", "3.8888 m"], ["-1.5346 m", "1.7041 m", "4.0019 m"], ["-1.5367 m", "1.6931 m", "4.1401 m"], ["-1.5578 m", "1.6914 m", "4.1627 m"], ["-1.5854 m", "1.6903 m", "4.1768 m"], ["-1.6222 m", "1.6902 m", "4.1798 m"], ["-1.6781 m", "1.6901 m", "4.1842 m"]]
+
+[plate.leg_bolts]
+member = "body-M18"
+leg = "short"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-120 mm", "32.9 mm"], ["-72 mm", "32.9 mm"], ["-24 mm", "32.9 mm"], ["24 mm", "32.9 mm"], ["72 mm", "32.9 mm"], ["120 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G13"
+joint = "body-L1-3"
+thickness = "7 mm"
+on = "body-M19"
+outline = [["-1.7162 m", "-1.7042 m", "3.8576 m"], ["-1.7164 m", "-1.6484 m", "3.8532 m"], ["-1.7166 m", "-1.5795 m", "3.8477 m"], ["-1.7152 m", "-1.5534 m", "3.8643 m"], ["-1.7132 m", "-1.5345 m", "3.8888 m"], ["-1.7041 m", "-1.5346 m", "4.0019 m"], ["-1.6931 m", "-1.5367 m", "4.1401 m"], ["-1.6914 m", "-1.5578 m", "4.1627 m"], ["-1.6903 m", "-1.5854 m", "4.1768 m"], ["-1.6902 m", "-1.6222 m", "4.1798 m"], ["-1.6901 m", "-1.6781 m", "4.1842 m"]]
+
+[plate.leg_bolts]
+member = "body-M19"
+leg = "short"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-120 mm", "32.9 mm"], ["-72 mm", "32.9 mm"], ["-24 mm", "32.9 mm"], ["24 mm", "32.9 mm"], ["72 mm", "32.9 mm"], ["120 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G14"
+joint = "body-L1-3"
+thickness = "7 mm"
+on = "body-M19"
+outline = [["-1.6781 m", "-1.6901 m", "4.1842 m"], ["-1.6222 m", "-1.6902 m", "4.1798 m"], ["-1.5854 m", "-1.6903 m", "4.1768 m"], ["-1.5578 m", "-1.6914 m", "4.1627 m"], ["-1.5367 m", "-1.6931 m", "4.1401 m"], ["-1.5346 m", "-1.7041 m", "4.0019 m"], ["-1.5345 m", "-1.7132 m", "3.8888 m"], ["-1.5534 m", "-1.7152 m", "3.8643 m"], ["-1.5795 m", "-1.7166 m", "3.8477 m"], ["-1.6484 m", "-1.7164 m", "3.8532 m"], ["-1.7042 m", "-1.7162 m", "3.8576 m"]]
+
+[plate.leg_bolts]
+member = "body-M19"
+leg = "long"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-120 mm", "32.9 mm"], ["-72 mm", "32.9 mm"], ["-24 mm", "32.9 mm"], ["24 mm", "32.9 mm"], ["72 mm", "32.9 mm"], ["120 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G15"
+joint = "body-L1-4"
+thickness = "7 mm"
+on = "body-M20"
+outline = [["1.6901 m", "-1.6781 m", "4.1842 m"], ["1.6902 m", "-1.6222 m", "4.1798 m"], ["1.6903 m", "-1.5854 m", "4.1768 m"], ["1.6914 m", "-1.5578 m", "4.1627 m"], ["1.6931 m", "-1.5367 m", "4.1401 m"], ["1.7041 m", "-1.5346 m", "4.0019 m"], ["1.7132 m", "-1.5345 m", "3.8888 m"], ["1.7152 m", "-1.5534 m", "3.8643 m"], ["1.7166 m", "-1.5795 m", "3.8477 m"], ["1.7164 m", "-1.6484 m", "3.8532 m"], ["1.7162 m", "-1.7042 m", "3.8576 m"]]
+
+[plate.leg_bolts]
+member = "body-M20"
+leg = "long"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-120 mm", "32.9 mm"], ["-72 mm", "32.9 mm"], ["-24 mm", "32.9 mm"], ["24 mm", "32.9 mm"], ["72 mm", "32.9 mm"], ["120 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G16"
+joint = "body-L1-4"
+thickness = "7 mm"
+on = "body-M20"
+outline = [["1.7042 m", "-1.7162 m", "3.8576 m"], ["1.6484 m", "-1.7164 m", "3.8532 m"], ["1.5795 m", "-1.7166 m", "3.8477 m"], ["1.5534 m", "-1.7152 m", "3.8643 m"], ["1.5345 m", "-1.7132 m", "3.8888 m"], ["1.5346 m", "-1.7041 m", "4.0019 m"], ["1.5367 m", "-1.6931 m", "4.1401 m"], ["1.5578 m", "-1.6914 m", "4.1627 m"], ["1.5854 m", "-1.6903 m", "4.1768 m"], ["1.6222 m", "-1.6902 m", "4.1798 m"], ["1.6781 m", "-1.6901 m", "4.1842 m"]]
+
+[plate.leg_bolts]
+member = "body-M20"
+leg = "short"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-120 mm", "32.9 mm"], ["-72 mm", "32.9 mm"], ["-24 mm", "32.9 mm"], ["24 mm", "32.9 mm"], ["72 mm", "32.9 mm"], ["120 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G17"
+joint = "body-L2-1"
+thickness = "7 mm"
+on = "body-M33"
+outline = [["1.3964 m", "1.3844 m", "7.8545 m"], ["1.3968 m", "1.2798 m", "7.8461 m"], ["1.3956 m", "1.2523 m", "7.8602 m"], ["1.3937 m", "1.2312 m", "7.8828 m"], ["1.3841 m", "1.2146 m", "8.0019 m"], ["1.3740 m", "1.2156 m", "8.1288 m"], ["1.3722 m", "1.2358 m", "8.1522 m"], ["1.3711 m", "1.2627 m", "8.1674 m"], ["1.3708 m", "1.3588 m", "8.1751 m"]]
+
+[plate.leg_bolts]
+member = "body-M33"
+leg = "short"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-112 mm", "32.9 mm"], ["-64 mm", "32.9 mm"], ["-16 mm", "32.9 mm"], ["32 mm", "32.9 mm"], ["80 mm", "32.9 mm"], ["128 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G18"
+joint = "body-L2-1"
+thickness = "7 mm"
+on = "body-M33"
+outline = [["1.3588 m", "1.3708 m", "8.1751 m"], ["1.2627 m", "1.3711 m", "8.1674 m"], ["1.2358 m", "1.3722 m", "8.1522 m"], ["1.2156 m", "1.3740 m", "8.1288 m"], ["1.2146 m", "1.3841 m", "8.0019 m"], ["1.2312 m", "1.3937 m", "7.8828 m"], ["1.2523 m", "1.3956 m", "7.8602 m"], ["1.2798 m", "1.3968 m", "7.8461 m"], ["1.3844 m", "1.3964 m", "7.8545 m"]]
+
+[plate.leg_bolts]
+member = "body-M33"
+leg = "long"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-112 mm", "32.9 mm"], ["-64 mm", "32.9 mm"], ["-16 mm", "32.9 mm"], ["32 mm", "32.9 mm"], ["80 mm", "32.9 mm"], ["128 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G19"
+joint = "body-L2-2"
+thickness = "7 mm"
+on = "body-M34"
+outline = [["-1.3708 m", "1.3588 m", "8.1751 m"], ["-1.3711 m", "1.2627 m", "8.1674 m"], ["-1.3722 m", "1.2358 m", "8.1522 m"], ["-1.3740 m", "1.2156 m", "8.1288 m"], ["-1.3841 m", "1.2146 m", "8.0019 m"], ["-1.3937 m", "1.2312 m", "7.8828 m"], ["-1.3956 m", "1.2523 m", "7.8602 m"], ["-1.3968 m", "1.2798 m", "7.8461 m"], ["-1.3964 m", "1.3844 m", "7.8545 m"]]
+
+[plate.leg_bolts]
+member = "body-M34"
+leg = "long"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-112 mm", "32.9 mm"], ["-64 mm", "32.9 mm"], ["-16 mm", "32.9 mm"], ["32 mm", "32.9 mm"], ["80 mm", "32.9 mm"], ["128 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G20"
+joint = "body-L2-2"
+thickness = "7 mm"
+on = "body-M34"
+outline = [["-1.3844 m", "1.3964 m", "7.8545 m"], ["-1.2798 m", "1.3968 m", "7.8461 m"], ["-1.2523 m", "1.3956 m", "7.8602 m"], ["-1.2312 m", "1.3937 m", "7.8828 m"], ["-1.2146 m", "1.3841 m", "8.0019 m"], ["-1.2156 m", "1.3740 m", "8.1288 m"], ["-1.2358 m", "1.3722 m", "8.1522 m"], ["-1.2627 m", "1.3711 m", "8.1674 m"], ["-1.3588 m", "1.3708 m", "8.1751 m"]]
+
+[plate.leg_bolts]
+member = "body-M34"
+leg = "short"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-112 mm", "32.9 mm"], ["-64 mm", "32.9 mm"], ["-16 mm", "32.9 mm"], ["32 mm", "32.9 mm"], ["80 mm", "32.9 mm"], ["128 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G21"
+joint = "body-L2-3"
+thickness = "7 mm"
+on = "body-M35"
+outline = [["-1.3964 m", "-1.3844 m", "7.8545 m"], ["-1.3968 m", "-1.2798 m", "7.8461 m"], ["-1.3956 m", "-1.2523 m", "7.8602 m"], ["-1.3937 m", "-1.2312 m", "7.8828 m"], ["-1.3841 m", "-1.2146 m", "8.0019 m"], ["-1.3740 m", "-1.2156 m", "8.1288 m"], ["-1.3722 m", "-1.2358 m", "8.1522 m"], ["-1.3711 m", "-1.2627 m", "8.1674 m"], ["-1.3708 m", "-1.3588 m", "8.1751 m"]]
+
+[plate.leg_bolts]
+member = "body-M35"
+leg = "short"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-112 mm", "32.9 mm"], ["-64 mm", "32.9 mm"], ["-16 mm", "32.9 mm"], ["32 mm", "32.9 mm"], ["80 mm", "32.9 mm"], ["128 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G22"
+joint = "body-L2-3"
+thickness = "7 mm"
+on = "body-M35"
+outline = [["-1.3588 m", "-1.3708 m", "8.1751 m"], ["-1.2627 m", "-1.3711 m", "8.1674 m"], ["-1.2358 m", "-1.3722 m", "8.1522 m"], ["-1.2156 m", "-1.3740 m", "8.1288 m"], ["-1.2146 m", "-1.3841 m", "8.0019 m"], ["-1.2312 m", "-1.3937 m", "7.8828 m"], ["-1.2523 m", "-1.3956 m", "7.8602 m"], ["-1.2798 m", "-1.3968 m", "7.8461 m"], ["-1.3844 m", "-1.3964 m", "7.8545 m"]]
+
+[plate.leg_bolts]
+member = "body-M35"
+leg = "long"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-112 mm", "32.9 mm"], ["-64 mm", "32.9 mm"], ["-16 mm", "32.9 mm"], ["32 mm", "32.9 mm"], ["80 mm", "32.9 mm"], ["128 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G23"
+joint = "body-L2-4"
+thickness = "7 mm"
+on = "body-M36"
+outline = [["1.3708 m", "-1.3588 m", "8.1751 m"], ["1.3711 m", "-1.2627 m", "8.1674 m"], ["1.3722 m", "-1.2358 m", "8.1522 m"], ["1.3740 m", "-1.2156 m", "8.1288 m"], ["1.3841 m", "-1.2146 m", "8.0019 m"], ["1.3937 m", "-1.2312 m", "7.8828 m"], ["1.3956 m", "-1.2523 m", "7.8602 m"], ["1.3968 m", "-1.2798 m", "7.8461 m"], ["1.3964 m", "-1.3844 m", "7.8545 m"]]
+
+[plate.leg_bolts]
+member = "body-M36"
+leg = "long"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-112 mm", "32.9 mm"], ["-64 mm", "32.9 mm"], ["-16 mm", "32.9 mm"], ["32 mm", "32.9 mm"], ["80 mm", "32.9 mm"], ["128 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G24"
+joint = "body-L2-4"
+thickness = "7 mm"
+on = "body-M36"
+outline = [["1.3844 m", "-1.3964 m", "7.8545 m"], ["1.2798 m", "-1.3968 m", "7.8461 m"], ["1.2523 m", "-1.3956 m", "7.8602 m"], ["1.2312 m", "-1.3937 m", "7.8828 m"], ["1.2146 m", "-1.3841 m", "8.0019 m"], ["1.2156 m", "-1.3740 m", "8.1288 m"], ["1.2358 m", "-1.3722 m", "8.1522 m"], ["1.2627 m", "-1.3711 m", "8.1674 m"], ["1.3588 m", "-1.3708 m", "8.1751 m"]]
+
+[plate.leg_bolts]
+member = "body-M36"
+leg = "short"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-112 mm", "32.9 mm"], ["-64 mm", "32.9 mm"], ["-16 mm", "32.9 mm"], ["32 mm", "32.9 mm"], ["80 mm", "32.9 mm"], ["128 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G25"
+joint = "body-L3-1"
+thickness = "7 mm"
+on = "body-M49"
+outline = [["1.1564 m", "1.1444 m", "10.8555 m"], ["1.1565 m", "1.0885 m", "10.8510 m"], ["1.1567 m", "1.0310 m", "10.8464 m"], ["1.1554 m", "1.0040 m", "10.8616 m"], ["1.1535 m", "0.9839 m", "10.8851 m"], ["1.1465 m", "0.9490 m", "10.9715 m"], ["1.1440 m", "0.9436 m", "11.0019 m"], ["1.1354 m", "0.9628 m", "11.1108 m"], ["1.1202 m", "1.0522 m", "11.3050 m"], ["1.1200 m", "1.1080 m", "11.3095 m"]]
+
+[plate.leg_bolts]
+member = "body-M49"
+leg = "short"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["44 mm", "32.9 mm"], ["92 mm", "32.9 mm"], ["140 mm", "32.9 mm"], ["188 mm", "32.9 mm"], ["236 mm", "32.9 mm"], ["284 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G26"
+joint = "body-L3-1"
+thickness = "7 mm"
+on = "body-M49"
+outline = [["1.1080 m", "1.1200 m", "11.3095 m"], ["1.0522 m", "1.1202 m", "11.3050 m"], ["0.9628 m", "1.1354 m", "11.1108 m"], ["0.9839 m", "1.1535 m", "10.8851 m"], ["1.0040 m", "1.1554 m", "10.8616 m"], ["1.0310 m", "1.1567 m", "10.8464 m"], ["1.0885 m", "1.1565 m", "10.8510 m"], ["1.1444 m", "1.1564 m", "10.8555 m"]]
+
+[plate.leg_bolts]
+member = "body-M49"
+leg = "long"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["44 mm", "32.9 mm"], ["92 mm", "32.9 mm"], ["140 mm", "32.9 mm"], ["188 mm", "32.9 mm"], ["236 mm", "32.9 mm"], ["284 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G27"
+joint = "body-L3-2"
+thickness = "7 mm"
+on = "body-M50"
+outline = [["-1.1200 m", "1.1080 m", "11.3095 m"], ["-1.1202 m", "1.0522 m", "11.3050 m"], ["-1.1354 m", "0.9628 m", "11.1108 m"], ["-1.1440 m", "0.9436 m", "11.0019 m"], ["-1.1465 m", "0.9490 m", "10.9715 m"], ["-1.1535 m", "0.9839 m", "10.8851 m"], ["-1.1554 m", "1.0040 m", "10.8616 m"], ["-1.1567 m", "1.0310 m", "10.8464 m"], ["-1.1565 m", "1.0885 m", "10.8510 m"], ["-1.1564 m", "1.1444 m", "10.8555 m"]]
+
+[plate.leg_bolts]
+member = "body-M50"
+leg = "long"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["44 mm", "32.9 mm"], ["92 mm", "32.9 mm"], ["140 mm", "32.9 mm"], ["188 mm", "32.9 mm"], ["236 mm", "32.9 mm"], ["284 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G28"
+joint = "body-L3-2"
+thickness = "7 mm"
+on = "body-M50"
+outline = [["-1.1444 m", "1.1564 m", "10.8555 m"], ["-1.0885 m", "1.1565 m", "10.8510 m"], ["-1.0310 m", "1.1567 m", "10.8464 m"], ["-1.0040 m", "1.1554 m", "10.8616 m"], ["-0.9839 m", "1.1535 m", "10.8851 m"], ["-0.9628 m", "1.1354 m", "11.1108 m"], ["-1.0522 m", "1.1202 m", "11.3050 m"], ["-1.1080 m", "1.1200 m", "11.3095 m"]]
+
+[plate.leg_bolts]
+member = "body-M50"
+leg = "short"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["44 mm", "32.9 mm"], ["92 mm", "32.9 mm"], ["140 mm", "32.9 mm"], ["188 mm", "32.9 mm"], ["236 mm", "32.9 mm"], ["284 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G29"
+joint = "body-L3-3"
+thickness = "7 mm"
+on = "body-M51"
+outline = [["-1.1564 m", "-1.1444 m", "10.8555 m"], ["-1.1565 m", "-1.0885 m", "10.8510 m"], ["-1.1567 m", "-1.0310 m", "10.8464 m"], ["-1.1554 m", "-1.0040 m", "10.8616 m"], ["-1.1535 m", "-0.9839 m", "10.8851 m"], ["-1.1465 m", "-0.9490 m", "10.9715 m"], ["-1.1440 m", "-0.9436 m", "11.0019 m"], ["-1.1354 m", "-0.9628 m", "11.1108 m"], ["-1.1202 m", "-1.0522 m", "11.3050 m"], ["-1.1200 m", "-1.1080 m", "11.3095 m"]]
+
+[plate.leg_bolts]
+member = "body-M51"
+leg = "short"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["44 mm", "32.9 mm"], ["92 mm", "32.9 mm"], ["140 mm", "32.9 mm"], ["188 mm", "32.9 mm"], ["236 mm", "32.9 mm"], ["284 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G30"
+joint = "body-L3-3"
+thickness = "7 mm"
+on = "body-M51"
+outline = [["-1.1080 m", "-1.1200 m", "11.3095 m"], ["-1.0522 m", "-1.1202 m", "11.3050 m"], ["-0.9628 m", "-1.1354 m", "11.1108 m"], ["-0.9839 m", "-1.1535 m", "10.8851 m"], ["-1.0040 m", "-1.1554 m", "10.8616 m"], ["-1.0310 m", "-1.1567 m", "10.8464 m"], ["-1.0885 m", "-1.1565 m", "10.8510 m"], ["-1.1444 m", "-1.1564 m", "10.8555 m"]]
+
+[plate.leg_bolts]
+member = "body-M51"
+leg = "long"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["44 mm", "32.9 mm"], ["92 mm", "32.9 mm"], ["140 mm", "32.9 mm"], ["188 mm", "32.9 mm"], ["236 mm", "32.9 mm"], ["284 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G31"
+joint = "body-L3-4"
+thickness = "7 mm"
+on = "body-M52"
+outline = [["1.1200 m", "-1.1080 m", "11.3095 m"], ["1.1202 m", "-1.0522 m", "11.3050 m"], ["1.1354 m", "-0.9628 m", "11.1108 m"], ["1.1440 m", "-0.9436 m", "11.0019 m"], ["1.1465 m", "-0.9490 m", "10.9715 m"], ["1.1535 m", "-0.9839 m", "10.8851 m"], ["1.1554 m", "-1.0040 m", "10.8616 m"], ["1.1567 m", "-1.0310 m", "10.8464 m"], ["1.1565 m", "-1.0885 m", "10.8510 m"], ["1.1564 m", "-1.1444 m", "10.8555 m"]]
+
+[plate.leg_bolts]
+member = "body-M52"
+leg = "long"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["44 mm", "32.9 mm"], ["92 mm", "32.9 mm"], ["140 mm", "32.9 mm"], ["188 mm", "32.9 mm"], ["236 mm", "32.9 mm"], ["284 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G32"
+joint = "body-L3-4"
+thickness = "7 mm"
+on = "body-M52"
+outline = [["1.1444 m", "-1.1564 m", "10.8555 m"], ["1.0885 m", "-1.1565 m", "10.8510 m"], ["1.0310 m", "-1.1567 m", "10.8464 m"], ["1.0040 m", "-1.1554 m", "10.8616 m"], ["0.9839 m", "-1.1535 m", "10.8851 m"], ["0.9628 m", "-1.1354 m", "11.1108 m"], ["1.0522 m", "-1.1202 m", "11.3050 m"], ["1.1080 m", "-1.1200 m", "11.3095 m"]]
+
+[plate.leg_bolts]
+member = "body-M52"
+leg = "short"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["44 mm", "32.9 mm"], ["92 mm", "32.9 mm"], ["140 mm", "32.9 mm"], ["188 mm", "32.9 mm"], ["236 mm", "32.9 mm"], ["284 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G33"
+joint = "body-L4-1"
+thickness = "7 mm"
+on = "body-M65"
+outline = [["0.9960 m", "0.9840 m", "12.8597 m"], ["0.9962 m", "0.9282 m", "12.8552 m"], ["0.9965 m", "0.8444 m", "12.8486 m"], ["0.9949 m", "0.8194 m", "12.8667 m"], ["0.9928 m", "0.8021 m", "12.8923 m"], ["0.9841 m", "0.7916 m", "13.0019 m"], ["0.9817 m", "0.7970 m", "13.0323 m"], ["0.9747 m", "0.8151 m", "13.1205 m"], ["0.9593 m", "0.8913 m", "13.3170 m"], ["0.9591 m", "0.9471 m", "13.3214 m"]]
+
+[plate.leg_bolts]
+member = "body-M65"
+leg = "short"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["56 mm", "32.9 mm"], ["104 mm", "32.9 mm"], ["152 mm", "32.9 mm"], ["200 mm", "32.9 mm"], ["248 mm", "32.9 mm"], ["296 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G34"
+joint = "body-L4-1"
+thickness = "7 mm"
+on = "body-M65"
+outline = [["0.9498 m", "0.9618 m", "13.2876 m"], ["0.8940 m", "0.9620 m", "13.2832 m"], ["0.8151 m", "0.9747 m", "13.1205 m"], ["0.8028 m", "0.9928 m", "12.8930 m"], ["0.8201 m", "0.9949 m", "12.8674 m"], ["0.8451 m", "0.9964 m", "12.8493 m"], ["0.9281 m", "0.9961 m", "12.8559 m"], ["0.9840 m", "0.9960 m", "12.8603 m"]]
+
+[plate.leg_bolts]
+member = "body-M65"
+leg = "long"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["22 mm", "32.9 mm"], ["70 mm", "32.9 mm"], ["118 mm", "32.9 mm"], ["166 mm", "32.9 mm"], ["214 mm", "32.9 mm"], ["262 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G35"
+joint = "body-L4-2"
+thickness = "7 mm"
+on = "body-M66"
+outline = [["-0.9713 m", "0.9593 m", "13.1685 m"], ["-0.9716 m", "0.8609 m", "13.1606 m"], ["-0.9728 m", "0.8345 m", "13.1446 m"], ["-0.9747 m", "0.8151 m", "13.1205 m"], ["-0.9928 m", "0.8028 m", "12.8930 m"], ["-0.9949 m", "0.8201 m", "12.8674 m"], ["-0.9964 m", "0.8451 m", "12.8493 m"], ["-0.9961 m", "0.9281 m", "12.8559 m"], ["-0.9960 m", "0.9840 m", "12.8603 m"]]
+
+[plate.leg_bolts]
+member = "body-M66"
+leg = "long"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-118 mm", "32.9 mm"], ["-70 mm", "32.9 mm"], ["-22 mm", "32.9 mm"], ["26 mm", "32.9 mm"], ["74 mm", "32.9 mm"], ["122 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G36"
+joint = "body-L4-2"
+thickness = "7 mm"
+on = "body-M66"
+outline = [["-0.9840 m", "0.9960 m", "12.8603 m"], ["-0.9281 m", "0.9961 m", "12.8559 m"], ["-0.8451 m", "0.9964 m", "12.8493 m"], ["-0.8201 m", "0.9949 m", "12.8674 m"], ["-0.8028 m", "0.9928 m", "12.8930 m"], ["-0.8151 m", "0.9747 m", "13.1205 m"], ["-0.8946 m", "0.9626 m", "13.2752 m"], ["-0.9504 m", "0.9624 m", "13.2797 m"]]
+
+[plate.leg_bolts]
+member = "body-M66"
+leg = "short"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["14 mm", "32.9 mm"], ["62 mm", "32.9 mm"], ["110 mm", "32.9 mm"], ["158 mm", "32.9 mm"], ["206 mm", "32.9 mm"], ["254 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G39"
+joint = "body-L4-4"
+thickness = "7 mm"
+on = "body-M68"
+outline = [["0.9713 m", "-0.9593 m", "13.1685 m"], ["0.9716 m", "-0.8609 m", "13.1606 m"], ["0.9728 m", "-0.8345 m", "13.1446 m"], ["0.9747 m", "-0.8151 m", "13.1205 m"], ["0.9928 m", "-0.8028 m", "12.8930 m"], ["0.9949 m", "-0.8201 m", "12.8674 m"], ["0.9964 m", "-0.8451 m", "12.8493 m"], ["0.9961 m", "-0.9281 m", "12.8559 m"], ["0.9960 m", "-0.9840 m", "12.8603 m"]]
+
+[plate.leg_bolts]
+member = "body-M68"
+leg = "long"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["-118 mm", "32.9 mm"], ["-70 mm", "32.9 mm"], ["-22 mm", "32.9 mm"], ["26 mm", "32.9 mm"], ["74 mm", "32.9 mm"], ["122 mm", "32.9 mm"]]
+
+[[plate]]
+id = "G40"
+joint = "body-L4-4"
+thickness = "7 mm"
+on = "body-M68"
+outline = [["0.9840 m", "-0.9960 m", "12.8603 m"], ["0.9281 m", "-0.9961 m", "12.8559 m"], ["0.8451 m", "-0.9964 m", "12.8493 m"], ["0.8201 m", "-0.9949 m", "12.8674 m"], ["0.8028 m", "-0.9928 m", "12.8930 m"], ["0.8151 m", "-0.9747 m", "13.1205 m"], ["0.8946 m", "-0.9626 m", "13.2752 m"], ["0.9504 m", "-0.9624 m", "13.2797 m"]]
+
+[plate.leg_bolts]
+member = "body-M68"
+leg = "short"
+bolts = { count = 6, diameter = "16 mm" }
+bolt_points = [["14 mm", "32.9 mm"], ["62 mm", "32.9 mm"], ["110 mm", "32.9 mm"], ["158 mm", "32.9 mm"], ["206 mm", "32.9 mm"], ["254 mm", "32.9 mm"]]
+
+[[connection]]
+member = "body-M6"
+joint = "body-L0-1"
+onto = "G1"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M7"
+joint = "body-L0-1"
+onto = "G2"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M9"
+joint = "body-L0-2"
+onto = "G3"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M8"
+joint = "body-L0-2"
+onto = "G4"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M10"
+joint = "body-L0-3"
+onto = "G5"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M11"
+joint = "body-L0-3"
+onto = "G6"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M5"
+joint = "body-L0-4"
+onto = "G7"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M12"
+joint = "body-L0-4"
+onto = "G8"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M1"
+joint = "body-L1-1"
+kind = "continuous"
+onto = "body-M17"
+
+[[connection]]
+member = "body-M5"
+joint = "body-L1-1"
+onto = "G10"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M8"
+joint = "body-L1-1"
+onto = "G9"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M13"
+joint = "body-L1-1"
+onto = "G10"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M14"
+joint = "body-L1-1"
+onto = "G9"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M22"
+joint = "body-L1-1"
+onto = "G10"
+cut = "101 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M23"
+joint = "body-L1-1"
+onto = "G9"
+cut = "101 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M18"
+joint = "body-L1-2"
+kind = "continuous"
+onto = "body-M2"
+
+[[connection]]
+member = "body-M10"
+joint = "body-L1-2"
+onto = "G11"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M7"
+joint = "body-L1-2"
+onto = "G12"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M15"
+joint = "body-L1-2"
+onto = "G11"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M14"
+joint = "body-L1-2"
+onto = "G12"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M25"
+joint = "body-L1-2"
+onto = "G11"
+cut = "101 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M24"
+joint = "body-L1-2"
+onto = "G12"
+cut = "101 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M9"
+joint = "body-L1-3"
+onto = "G13"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M12"
+joint = "body-L1-3"
+onto = "G14"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M15"
+joint = "body-L1-3"
+onto = "G13"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M16"
+joint = "body-L1-3"
+onto = "G14"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M26"
+joint = "body-L1-3"
+onto = "G13"
+cut = "101 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M27"
+joint = "body-L1-3"
+onto = "G14"
+cut = "101 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M20"
+joint = "body-L1-4"
+kind = "continuous"
+onto = "body-M4"
+
+[[connection]]
+member = "body-M6"
+joint = "body-L1-4"
+onto = "G15"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M11"
+joint = "body-L1-4"
+onto = "G16"
+cut = "86 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M13"
+joint = "body-L1-4"
+onto = "G15"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M16"
+joint = "body-L1-4"
+onto = "G16"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M21"
+joint = "body-L1-4"
+onto = "G15"
+cut = "101 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M28"
+joint = "body-L1-4"
+onto = "G16"
+cut = "101 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M17"
+joint = "body-L2-1"
+kind = "continuous"
+onto = "body-M33"
+
+[[connection]]
+member = "body-M21"
+joint = "body-L2-1"
+onto = "G17"
+cut = "77 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M24"
+joint = "body-L2-1"
+onto = "G18"
+cut = "77 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M29"
+joint = "body-L2-1"
+onto = "G17"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M30"
+joint = "body-L2-1"
+onto = "G18"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M38"
+joint = "body-L2-1"
+onto = "G17"
+cut = "94 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M39"
+joint = "body-L2-1"
+onto = "G18"
+cut = "94 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M18"
+joint = "body-L2-2"
+kind = "continuous"
+onto = "body-M34"
+
+[[connection]]
+member = "body-M26"
+joint = "body-L2-2"
+onto = "G19"
+cut = "77 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M23"
+joint = "body-L2-2"
+onto = "G20"
+cut = "77 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M31"
+joint = "body-L2-2"
+onto = "G19"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M30"
+joint = "body-L2-2"
+onto = "G20"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M41"
+joint = "body-L2-2"
+onto = "G19"
+cut = "94 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M40"
+joint = "body-L2-2"
+onto = "G20"
+cut = "94 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M25"
+joint = "body-L2-3"
+onto = "G21"
+cut = "77 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M28"
+joint = "body-L2-3"
+onto = "G22"
+cut = "77 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M31"
+joint = "body-L2-3"
+onto = "G21"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M32"
+joint = "body-L2-3"
+onto = "G22"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M20"
+joint = "body-L2-4"
+kind = "continuous"
+onto = "body-M36"
+
+[[connection]]
+member = "body-M22"
+joint = "body-L2-4"
+onto = "G23"
+cut = "77 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M27"
+joint = "body-L2-4"
+onto = "G24"
+cut = "77 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M29"
+joint = "body-L2-4"
+onto = "G23"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M32"
+joint = "body-L2-4"
+onto = "G24"
+cut = "44 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M37"
+joint = "body-L2-4"
+onto = "G23"
+cut = "94 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M44"
+joint = "body-L2-4"
+onto = "G24"
+cut = "94 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M33"
+joint = "body-L3-1"
+kind = "continuous"
+onto = "body-M49"
+
+[[connection]]
+member = "body-M37"
+joint = "body-L3-1"
+onto = "G25"
+cut = "81 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M40"
+joint = "body-L3-1"
+onto = "G26"
+cut = "81 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M34"
+joint = "body-L3-2"
+kind = "continuous"
+onto = "body-M50"
+
+[[connection]]
+member = "body-M39"
+joint = "body-L3-2"
+onto = "G28"
+cut = "81 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M41"
+joint = "body-L3-3"
+onto = "G29"
+cut = "81 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M44"
+joint = "body-L3-3"
+onto = "G30"
+cut = "81 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M36"
+joint = "body-L3-4"
+kind = "continuous"
+onto = "body-M52"
+
+[[connection]]
+member = "body-M38"
+joint = "body-L3-4"
+onto = "G31"
+cut = "81 mm"
+bolts = { count = 2, diameter = "16 mm" }
+gauge_lines = 1
+
+[[connection]]
+member = "body-M49"
+joint = "body-L4-1"
+kind = "continuous"
+onto = "body-M65"
+
+[[connection]]
+member = "body-M50"
+joint = "body-L4-2"
+kind = "continuous"
+onto = "body-M66"
+
+[[connection]]
+member = "body-M52"
+joint = "body-L4-4"
+kind = "continuous"
+onto = "body-M68"
+
+[[generator]]
+id = "joint-layout"
+kind = "joint_layout"
+gap = "10 mm"
+pull_back = "300 mm"
+shift_limit = "30 mm"
+plates = "bolted"
+bolt_diameter = "16 mm"
+ends = [
+  ["body-M1", "body-L1-1", "kind", "onto"],
+  ["body-M10", "body-L0-3", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M10", "body-L1-2", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M11", "body-L0-3", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M11", "body-L1-4", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M12", "body-L0-4", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M12", "body-L1-3", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M13", "body-L1-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M13", "body-L1-4", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M14", "body-L1-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M14", "body-L1-2", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M15", "body-L1-2", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M15", "body-L1-3", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M16", "body-L1-3", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M16", "body-L1-4", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M17", "body-L2-1", "kind", "onto"],
+  ["body-M18", "body-L1-2", "kind", "onto"],
+  ["body-M18", "body-L2-2", "kind", "onto"],
+  ["body-M20", "body-L1-4", "kind", "onto"],
+  ["body-M20", "body-L2-4", "kind", "onto"],
+  ["body-M21", "body-L1-4", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M21", "body-L2-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M22", "body-L1-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M22", "body-L2-4", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M23", "body-L1-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M23", "body-L2-2", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M24", "body-L1-2", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M24", "body-L2-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M25", "body-L1-2", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M25", "body-L2-3", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M26", "body-L1-3", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M26", "body-L2-2", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M27", "body-L1-3", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M27", "body-L2-4", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M28", "body-L1-4", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M28", "body-L2-3", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M29", "body-L2-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M29", "body-L2-4", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M30", "body-L2-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M30", "body-L2-2", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M31", "body-L2-2", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M31", "body-L2-3", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M32", "body-L2-3", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M32", "body-L2-4", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M33", "body-L3-1", "kind", "onto"],
+  ["body-M34", "body-L3-2", "kind", "onto"],
+  ["body-M36", "body-L3-4", "kind", "onto"],
+  ["body-M37", "body-L2-4", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M37", "body-L3-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M38", "body-L2-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M38", "body-L3-4", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M39", "body-L2-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M39", "body-L3-2", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M40", "body-L2-2", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M40", "body-L3-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M41", "body-L2-2", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M41", "body-L3-3", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M44", "body-L2-4", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M44", "body-L3-3", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M49", "body-L4-1", "kind", "onto"],
+  ["body-M5", "body-L0-4", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M5", "body-L1-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M50", "body-L4-2", "kind", "onto"],
+  ["body-M52", "body-L4-4", "kind", "onto"],
+  ["body-M6", "body-L0-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M6", "body-L1-4", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M7", "body-L0-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M7", "body-L1-2", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M8", "body-L0-2", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M8", "body-L1-1", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M9", "body-L0-2", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+  ["body-M9", "body-L1-3", "bolts", "cut", "gauge", "gauge_lines", "onto"],
+]
+made = [
+  ["G1", "body-L0-1", "leg_bolts", "on", "outline", "thickness"],
+  ["G10", "body-L1-1", "leg_bolts", "on", "outline", "thickness"],
+  ["G11", "body-L1-2", "leg_bolts", "on", "outline", "thickness"],
+  ["G12", "body-L1-2", "leg_bolts", "on", "outline", "thickness"],
+  ["G13", "body-L1-3", "leg_bolts", "on", "outline", "thickness"],
+  ["G14", "body-L1-3", "leg_bolts", "on", "outline", "thickness"],
+  ["G15", "body-L1-4", "leg_bolts", "on", "outline", "thickness"],
+  ["G16", "body-L1-4", "leg_bolts", "on", "outline", "thickness"],
+  ["G17", "body-L2-1", "leg_bolts", "on", "outline", "thickness"],
+  ["G18", "body-L2-1", "leg_bolts", "on", "outline", "thickness"],
+  ["G19", "body-L2-2", "leg_bolts", "on", "outline", "thickness"],
+  ["G2", "body-L0-1", "leg_bolts", "on", "outline", "thickness"],
+  ["G20", "body-L2-2", "leg_bolts", "on", "outline", "thickness"],
+  ["G21", "body-L2-3", "leg_bolts", "on", "outline", "thickness"],
+  ["G22", "body-L2-3", "leg_bolts", "on", "outline", "thickness"],
+  ["G23", "body-L2-4", "leg_bolts", "on", "outline", "thickness"],
+  ["G24", "body-L2-4", "leg_bolts", "on", "outline", "thickness"],
+  ["G25", "body-L3-1", "leg_bolts", "on", "outline", "thickness"],
+  ["G26", "body-L3-1", "leg_bolts", "on", "outline", "thickness"],
+  ["G27", "body-L3-2", "leg_bolts", "on", "outline", "thickness"],
+  ["G28", "body-L3-2", "leg_bolts", "on", "outline", "thickness"],
+  ["G29", "body-L3-3", "leg_bolts", "on", "outline", "thickness"],
+  ["G3", "body-L0-2", "leg_bolts", "on", "outline", "thickness"],
+  ["G30", "body-L3-3", "leg_bolts", "on", "outline", "thickness"],
+  ["G31", "body-L3-4", "leg_bolts", "on", "outline", "thickness"],
+  ["G32", "body-L3-4", "leg_bolts", "on", "outline", "thickness"],
+  ["G33", "body-L4-1", "leg_bolts", "on", "outline", "thickness"],
+  ["G34", "body-L4-1", "leg_bolts", "on", "outline", "thickness"],
+  ["G35", "body-L4-2", "leg_bolts", "on", "outline", "thickness"],
+  ["G36", "body-L4-2", "leg_bolts", "on", "outline", "thickness"],
+  ["G39", "body-L4-4", "leg_bolts", "on", "outline", "thickness"],
+  ["G4", "body-L0-2", "leg_bolts", "on", "outline", "thickness"],
+  ["G40", "body-L4-4", "leg_bolts", "on", "outline", "thickness"],
+  ["G5", "body-L0-3", "leg_bolts", "on", "outline", "thickness"],
+  ["G6", "body-L0-3", "leg_bolts", "on", "outline", "thickness"],
+  ["G7", "body-L0-4", "leg_bolts", "on", "outline", "thickness"],
+  ["G8", "body-L0-4", "leg_bolts", "on", "outline", "thickness"],
+  ["G9", "body-L1-1", "leg_bolts", "on", "outline", "thickness"],
+]
+provisional = [
+  ["body-M10", "body-L0-3"],
+  ["body-M10", "body-L1-2"],
+  ["body-M11", "body-L0-3"],
+  ["body-M11", "body-L1-4"],
+  ["body-M12", "body-L0-4"],
+  ["body-M12", "body-L1-3"],
+  ["body-M13", "body-L1-1"],
+  ["body-M13", "body-L1-4"],
+  ["body-M14", "body-L1-1"],
+  ["body-M14", "body-L1-2"],
+  ["body-M15", "body-L1-2"],
+  ["body-M15", "body-L1-3"],
+  ["body-M16", "body-L1-3"],
+  ["body-M16", "body-L1-4"],
+  ["body-M21", "body-L1-4"],
+  ["body-M21", "body-L2-1"],
+  ["body-M22", "body-L1-1"],
+  ["body-M22", "body-L2-4"],
+  ["body-M23", "body-L1-1"],
+  ["body-M23", "body-L2-2"],
+  ["body-M24", "body-L1-2"],
+  ["body-M24", "body-L2-1"],
+  ["body-M25", "body-L1-2"],
+  ["body-M25", "body-L2-3"],
+  ["body-M26", "body-L1-3"],
+  ["body-M26", "body-L2-2"],
+  ["body-M27", "body-L1-3"],
+  ["body-M27", "body-L2-4"],
+  ["body-M28", "body-L1-4"],
+  ["body-M28", "body-L2-3"],
+  ["body-M29", "body-L2-1"],
+  ["body-M29", "body-L2-4"],
+  ["body-M30", "body-L2-1"],
+  ["body-M30", "body-L2-2"],
+  ["body-M31", "body-L2-2"],
+  ["body-M31", "body-L2-3"],
+  ["body-M32", "body-L2-3"],
+  ["body-M32", "body-L2-4"],
+  ["body-M37", "body-L2-4"],
+  ["body-M37", "body-L3-1"],
+  ["body-M38", "body-L2-1"],
+  ["body-M38", "body-L3-4"],
+  ["body-M39", "body-L2-1"],
+  ["body-M39", "body-L3-2"],
+  ["body-M40", "body-L2-2"],
+  ["body-M40", "body-L3-1"],
+  ["body-M41", "body-L2-2"],
+  ["body-M41", "body-L3-3"],
+  ["body-M44", "body-L2-4"],
+  ["body-M44", "body-L3-3"],
+  ["body-M5", "body-L0-4"],
+  ["body-M5", "body-L1-1"],
+  ["body-M6", "body-L0-1"],
+  ["body-M6", "body-L1-4"],
+  ["body-M7", "body-L0-1"],
+  ["body-M7", "body-L1-2"],
+  ["body-M8", "body-L0-2"],
+  ["body-M8", "body-L1-1"],
+  ["body-M9", "body-L0-2"],
+  ["body-M9", "body-L1-3"],
+]
+
+[[used_section]]
+id = "EA-61x7"
+name = "Equal angle 61 × 7 (invented)"
+shape = "equal_angle"
+h = "61 mm"
+t = "7 mm"
+r = "8 mm"
+material = "steel-example"
+
+[[used_material]]
+id = "steel-example"
+name = "Example steel (invented)"
+elasticity = "205 GPa"
+shear_modulus = "79 GPa"
+density = "7850 kg/m3"
+yield = "330 MPa"
+ultimate = "470 MPa"
+partial_factors = { gamma_m0 = 1.05, gamma_m1 = 1.1 }
