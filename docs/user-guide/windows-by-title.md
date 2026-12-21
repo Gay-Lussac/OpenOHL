@@ -14,7 +14,6 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Alignment points table | OHL-Design | Tables menu / quick bar | [tables#the-alignment-points-table](tables.md#the-alignment-points-table) |
 | Alignments table | OHL-Design | Tables menu / quick bar | [tables#the-alignments-table](tables.md#the-alignments-table) |
 | Angles around structures | OHL-Design | Project › Structures › Angles around structures… | [angles-around-structures](angles-around-structures.md#angles-around-structures) |
-| Use joint …'s detail at other joints | OHL-Structure | Joint details › Use this detail at other joints… | [joint-layout#use-this-detail-at-other-joints](joint-layout.md#use-this-detail-at-other-joints) |
 | As-built wires | OHL-Design | Checks › As-built wires… | [as-built-wires](as-built-wires.md) |
 | Bill of materials: wires | OHL-Design | Plans & sheets › Bill of materials › Wires… | [bom-and-cost#in-the-application](bom-and-cost.md#in-the-application) |
 | Bimetallic conductor model | OHL-Design | Project › Criteria › Bimetallic conductor model… | [creep-and-bimetallic#bimetallic-conductor-model](creep-and-bimetallic.md#bimetallic-conductor-model) |
@@ -43,6 +42,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Default values | OHL-Design | Project › Criteria › Default values… | [default-values](default-values.md) |
 | Delete … ? (confirmations) | OHL-Design | tool Delete, Delete key | [tools-general#delete](tools-general.md#delete) |
 | Design code | OHL-Design | Project › Criteria › Design code… | [design-codes#the-design-code-window](design-codes.md#the-design-code-window) |
+| Design steps (until 2026-12-21: To do) | OHL-Structure | View › Design steps | [structure-app#design-steps](structure-app.md#design-steps) |
 | Detail view (close-up, face, member flat) | OHL-Structure | Joint details › Detail view | [structure-joints#the-detail-view](structure-joints.md#the-detail-view) |
 | Detail view tools (gauge line, edit…) | OHL-Structure | Detail view hotbar | [structure-tools#the-detail-views-tools](structure-tools.md#the-detail-views-tools) |
 | Detailing practice | OHL-Structure | Design › Detailing practice… | [detailing-practice#detailing-practice](detailing-practice.md#detailing-practice) |
@@ -179,8 +179,8 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Survey points | OHL-Design | Project › Terrain › Survey points…; Alt + drag in the plan | [terrain-surfaces#survey-points](terrain-surfaces.md#survey-points) |
 | Terrain surfaces (TIN) | OHL-Design | Project › Terrain › Terrain surfaces (TIN)…; File › Import | [terrain-surfaces#terrain-surfaces-tin](terrain-surfaces.md#terrain-surfaces-tin) |
 | Thermal rating | OHL-Design | Checks › Thermal rating… | [thermal-rating](thermal-rating.md) |
-| Design steps | OHL-Structure | View › Design steps | [structure-app#design-steps](structure-app.md#design-steps) |
 | Under unequal wind | OHL-Design | Checks › (check plugin) › …under unequal wind… | [distance-between-conductors](distance-between-conductors.md) |
+| Use joint …'s detail at other joints (until 2026-12-21: Apply this joint's detail to similar joints) | OHL-Structure | Joint details › Use this detail at other joints… | [joint-layout#use-this-detail-at-other-joints](joint-layout.md#use-this-detail-at-other-joints) |
 | Vegetation and danger trees | OHL-Design | Checks › Vegetation… | [vegetation](vegetation.md) |
 | Vertical clearances | OHL-Design | Checks › Ground clearances › Vertical clearances… | [vertical-clearances](vertical-clearances.md) |
 | Weather case groups | OHL-Design | Project › Criteria › Weather case groups… | [weather-case-groups#weather-case-groups](weather-case-groups.md#weather-case-groups) |
