@@ -81,7 +81,9 @@ and its joint-fit problems are said (a joint to detail by hand).
    and the joint-fit limits. A group whose every member passes all three
    is resolved at that section; the others move one section up. Trials go
    on until every group is resolved or its family is exhausted: as many as
-   the longest family tried.
+   the longest family tried. **A group whose family is exhausted is not
+   given up yet**: what a section passes with depends on the other groups'
+   ([below](#a-leg-and-its-bracing)).
 3. **Forces again** with the new sections — forces change with the
    sections' stiffness, the members' weight and **the loads on the members
    themselves**: the wind on the body, the ice and the snow are worked out
@@ -142,7 +144,39 @@ and its joint-fit problems are said (a joint to detail by hand).
 3. none passes the check at the target: the section with the lowest
    usage among those meeting the code's limits (said; the full run lists
    its members above the target);
-4. none meets the code's limits with a usage: left as it is (said).
+4. none meets the code's limits with a usage: left as it is, said with
+   the section nearest to them: the member, the limit, its value, and the
+   members holding it at its two joints.
+
+### A leg and its bracing
+
+The groups go up their families together, each from its lightest section,
+and a leg's slenderness hangs on its bracing: a code counts a member as
+holding a leg only while that member keeps its own slenderness limit
+(ASCE 10-97 C3.7.4 in the bundled plugin). In the first trials the bracing
+is still too slender, the leg's length runs on past its joints and every
+leg section is above its limit; a leg started high in its family by its
+force could then come to the end of it before the bracing had its section.
+
+So a group nothing passed for is tried again, from its lightest section,
+with the other groups **as chosen by then** — whenever a section of its
+own had been refused beside another group's section that was not kept —,
+at most three times a round, and given up only when nothing passes with
+them. The limits and the check are the same as before; only sections that
+pass both are taken. Cost: the trials of the exhausted groups' families
+again (an invented tower of 224 members created from its outline in 4.1 s
+instead of 3.6 s).
+
+**Before 2026-12-21** such a leg was left as it was. In *Create the
+members* it stayed without a section although one passed; the wind on the
+sections of each round, taken into account since the same day, brought it
+out in more cases (the bracing needs one section more), but it did not
+cause it.
+
+**Conservative:** a leg that did find a section while its bracing was
+still too slender keeps it, though a lighter one may pass with the bracing
+as chosen in the end. Another run of the sizer does not find it either:
+every round starts from the lightest sections.
 
 ### The wind, ice and snow of the chosen sections
 

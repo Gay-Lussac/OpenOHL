@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: a leg is not given up before its bracing has its section)
+
+- **Fault**: Choose the members and Create the members try all groups
+  together from their lightest sections. Bracing over its own slenderness
+  limit does not hold a leg, so a leg started high in its family by its
+  force could be above L/r 150 with every section and be left without one,
+  before the bracing had its section. Older than the wind on the chosen
+  sections (same day), which made it show in more cases.
+- **Now** a group nothing passed for is tried again with the others as
+  chosen by then, at most three times a round, and given up only when
+  nothing passes with them. No limit is loosened; the wind on the sections
+  stays in.
+- **The reason** names the nearest section, the member, the limit and its
+  value, and what holds the member at its two joints, with the holding
+  members that are over a limit themselves.
+- Left, on the safe side: a leg that found a heavier section while its
+  bracing was still too slender keeps it.
+- Built, in active development (not approved yet).
+
 ## 2026-12-21 (built: what a run does not cover, and a report that can be followed)
 
 - **Not covered by this run**: one list (`ohl_structure_link::not_covered`)
