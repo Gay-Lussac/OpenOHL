@@ -434,7 +434,9 @@ pub(crate) fn work_out(inp: RunInputs) -> Result<Preview, String> {
     }
     step("the joints as laid out");
     let after = ohl_structure_link::joint_details_at(&run.text, &lib, &bolts2.0, Some(&joints))?;
+    let counts = ohl_structure_link::joint_state::RunJoints::of_run(&run);
     Ok(Preview {
+        counts,
         key,
         revision,
         run,

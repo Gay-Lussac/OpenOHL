@@ -547,33 +547,47 @@ pub struct KindRow {
     pub what: String,
     /// Its joints, in the file's order.
     pub joints: Vec<String>,
-    /// Those of them with a detail at every end and none asked for by hand.
+    /// Those of them whole ([`crate::joint_state::JointState::Whole`]): a
+    /// detail at every end and none asked for by hand.
     pub detailed: Vec<String>,
+    /// Those of them feet ([`crate::joint_state::JointState::Foot`]):
+    /// whole but for their base, given by hand. Counted apart, never
+    /// detailed.
+    pub feet: Vec<String>,
 }
 
 impl KindRow {
-    /// The joints still without a whole detail.
+    /// The joints still without a whole detail, the feet apart.
     pub fn to_do(&self) -> Vec<&str> {
         self.joints
             .iter()
-            .filter(|j| !self.detailed.contains(j))
+            .filter(|j| !self.detailed.contains(j) && !self.feet.contains(j))
             .map(String::as_str)
             .collect()
+    }
+
+    /// Every joint of it whole (no foot, none to do).
+    pub fn finished(&self) -> bool {
+        self.detailed.len() == self.joints.len()
     }
 }
 
 /// The joints of structure `t` (its details `d`) where two or more members
-/// meet, by kind ([`kinds_near`]), each with those detailed: every end has
-/// its joint detail ([`StructureType::ends_without_joint_details`]) and the
+/// meet, by kind ([`kinds_near`]), each with those detailed and the feet,
+/// by the one rule of [`crate::joint_state`]: detailed, every end has its
+/// joint detail ([`StructureType::ends_without_joint_details`]) and the
 /// layout's record asks for no hand detail there. **Nothing is said of
 /// whether a joint holds.**
 pub fn kind_rows(t: &StructureType, d: &JointDetails, limit_deg: f64, sizes: bool) -> Vec<KindRow> {
-    let rec = crate::layout_run::LayoutRecord::of(t);
-    let bare: std::collections::BTreeSet<&str> = t
-        .ends_without_joint_details()
-        .into_iter()
-        .map(|(_, j)| j)
-        .collect();
+    use crate::joint_state::JointState;
+    let states: BTreeMap<String, JointState> =
+        crate::joint_state::joint_states(t).into_iter().collect();
+    let of = |k: &[String], s: JointState| -> Vec<String> {
+        k.iter()
+            .filter(|j| states.get(*j) == Some(&s))
+            .cloned()
+            .collect()
+    };
     let member: BTreeMap<&str, &ohl_structures::structures::TypeMember> =
         t.members.iter().map(|m| (m.id.as_str(), m)).collect();
     kinds_near(d, limit_deg, sizes)
@@ -603,12 +617,8 @@ pub fn kind_rows(t: &StructureType, d: &JointDetails, limit_deg: f64, sizes: boo
                     .map(|(n, k)| format!("{k} {n}"))
                     .collect::<Vec<_>>()
                     .join(", "),
-                detailed: k
-                    .joints
-                    .iter()
-                    .filter(|j| !bare.contains(j.as_str()) && !rec.hand.contains_key(*j))
-                    .cloned()
-                    .collect(),
+                detailed: of(&k.joints, JointState::Whole),
+                feet: of(&k.joints, JointState::Foot),
                 joints: k.joints,
             }
         })

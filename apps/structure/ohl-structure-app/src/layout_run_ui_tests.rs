@@ -134,6 +134,16 @@ fn nothing_runs_before_run_is_pressed_and_a_change_asks_to_run_again() {
     looked(&mut h);
     h.get_by_label("Run").click();
     h.run_steps(2);
+    // (The run waits while the look at the legs works beside the window: a
+    // busy machine may take some frames.)
+    for _ in 0..400 {
+        let w = h.state().layout_window.as_ref().unwrap();
+        if w.running.is_some() || w.preview.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        h.step();
+    }
     let w = h.state().layout_window.as_ref().unwrap();
     assert!(w.running.is_some() || w.preview.is_some());
     wait_apply(&mut h);
@@ -172,6 +182,15 @@ fn a_run_is_cancelled_and_keeps_nothing() {
     // the keys.
     h.state_mut().layout_window.as_mut().unwrap().ask_run = true;
     h.step();
+    // (The run waits while the look at the legs works beside the window: a
+    // busy machine may take some frames.)
+    for _ in 0..400 {
+        if h.state().layout_window.as_ref().unwrap().running.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        h.step();
+    }
     assert!(h.state().layout_window.as_ref().unwrap().running.is_some());
     h.key_press(eframe::egui::Key::Escape);
     let mut n = 0;
@@ -317,11 +336,19 @@ fn a_row_says_where_its_joint_stands() {
     rec.hand.insert("L1-3".into(), "M5: a clash".into());
     let all = rows_of(t, &rec);
     let of = |j: &str| all.iter().find(|r| r.key == j).unwrap();
-    assert_eq!(of("L1-1").kind, Stands::Whole as usize);
+    // (2026-12-21, one rule) Laid out by the record's word but without a
+    // detail at its ends in the file: not whole, said why.
+    assert_eq!(of("L1-1").kind, Stands::ByHand as usize);
+    assert!(
+        of("L1-1")
+            .why
+            .starts_with(ohl_structure_link::joint_state::ENDS_BARE_WORDS)
+    );
     assert_eq!(of("L1-2").kind, Stands::ByHand as usize);
     assert_eq!(of("L1-2").why, "M4: too short");
     assert_eq!(of("L1-3").kind, Stands::ByHand as usize);
-    assert_eq!(of("L2-1").kind, Stands::NotYet as usize);
+    // A run recorded that laid nothing out there.
+    assert_eq!(of("L2-1").kind, Stands::Nothing as usize);
     // Found by its group too.
     assert!(of("L1-1").search.contains("bracing"));
     std::fs::remove_dir_all(dir).ok();
@@ -426,12 +453,9 @@ fn the_angles_are_oriented_with_the_run() {
     let counts = |h: &Harness<'static, StructureApp>| {
         let w = h.state().layout_window.as_ref().unwrap();
         let p = w.preview.as_ref().unwrap();
-        (
-            crate::layout_window::joint_counts(&p.run),
-            p.oriented.is_some(),
-        )
+        (p.counts.whole, p.oriented.is_some())
     };
-    let ((plain, ..), oriented) = counts(&h);
+    let (plain, oriented) = counts(&h);
     assert!(!oriented);
     // With it: more joints whole, said in the result.
     h.get_by_label(TICK).scroll_to_me();
@@ -441,7 +465,7 @@ fn the_angles_are_oriented_with_the_run() {
     h.get_by_label("Run again");
     crate::layout_ui_tests::press_run(&mut h);
     crate::layout_ui_tests::wait_run(&mut h);
-    let ((whole, ..), oriented) = counts(&h);
+    let (whole, oriented) = counts(&h);
     assert!(oriented);
     println!("whole without {plain}, with {whole}");
     assert!(whole > plain, "{whole} against {plain}");
@@ -504,8 +528,9 @@ fn the_window_and_its_result_rendered_for_review() {
         crate::layout_ui_tests::press_run(&mut h);
         crate::layout_ui_tests::wait_run(&mut h);
         let w = h.state().layout_window.as_ref().unwrap();
-        let (whole, part, left, _) =
-            crate::layout_window::joint_counts(&w.preview.as_ref().unwrap().run);
+        let ohl_structure_link::joint_state::RunJoints {
+            whole, part, left, ..
+        } = w.preview.as_ref().unwrap().counts;
         println!("longest pull-back {} mm: {whole} {part} {left}", 20 * pull);
         if part + left > 0 {
             break;
@@ -513,6 +538,82 @@ fn the_window_and_its_result_rendered_for_review() {
     }
     h.run_steps(12);
     crate::tool_window_tests::window_shot(&mut h, "Lay out joints", "lay-out-joints-result");
+    h.state_mut().layout_window = None;
+    std::fs::remove_dir_all(dir).ok();
+}
+
+/// 2026-12-21 (hand details as patterns): a joint detailed by hand is
+/// offered first for the joints of its kind not whole yet; *Use …'s at
+/// them…* opens Use this detail at other joints, *Leave them out of the
+/// run* unticks them; nothing is used, nor the file changed, by itself.
+#[test]
+fn a_joint_detailed_by_hand_is_offered_first_for_its_kind() {
+    let (h, dir) = open_body("layout-patterns", 2, None);
+    let text = h.state().file.as_ref().unwrap().text();
+    let lib = h.state().loads.sections.clone();
+    drop(h);
+    let ask = ohl_structure_link::OrientAsk {
+        replace_hand: true,
+        ..Default::default()
+    };
+    let turned = ohl_structure_link::orient_angles(&text, &lib, &ask).unwrap();
+    let laid = ohl_structure_link::lay_out(
+        &turned.text,
+        &ohl_structure_link::RunAsk {
+            library: &lib,
+            bolts: &Default::default(),
+            settings: &Default::default(),
+            preset_fields: Default::default(),
+            joints: Some(["L1-1".to_owned()].into_iter().collect()),
+            replace_hand: false,
+        },
+    )
+    .unwrap();
+    // Its legs' pieces in line confirmed one part, then the layout's record
+    // taken out: L1-1's detail as one given by hand.
+    let one = ohl_structure_link::in_line::confirm_text(&laid.text, &laid.in_line).unwrap();
+    let mut doc: toml_edit::DocumentMut = one.parse().unwrap();
+    if let Some(g) = doc
+        .get_mut("generator")
+        .and_then(|g| g.as_array_of_tables_mut())
+    {
+        g.retain(|t| t.get("kind").and_then(|k| k.as_str()) != Some("joint_layout"));
+    }
+    let hand = doc.to_string();
+    use ohl_structures::LibraryItem as _;
+    let t = ohl_structures::StructureType::parse(std::path::Path::new("b.ohls"), &hand).unwrap();
+    let states = ohl_structure_link::joint_state::joint_states(&t);
+    assert!(
+        states
+            .iter()
+            .any(|(j, s)| j == "L1-1" && *s == ohl_structure_link::joint_state::JointState::Whole),
+        "{states:?}"
+    );
+    std::fs::write(dir.join("body.ohls"), &hand).unwrap();
+    let mut h = harness(&dir.join("body.ohls"));
+    h.run_steps(3);
+    h.state_mut().open_layout_window(None);
+    h.run_steps(4);
+    let w = h.state().layout_window.as_ref().unwrap();
+    let p = w.patterns.1.clone();
+    assert_eq!(p.len(), 1, "{p:?}");
+    assert_eq!(p[0].from, "L1-1");
+    assert!(p[0].joints.len() >= 3, "{p:?}");
+    assert!(!p[0].joints.contains(&"L1-1".to_owned()));
+    // Nothing used by itself: the file as it was, those joints ticked.
+    assert_eq!(h.state().file.as_ref().unwrap().text(), hand);
+    assert!(p[0].joints.iter().all(|j| w.ticked.contains(j)));
+    h.get_by_label("Detailed by hand: use these first");
+    crate::tool_window_tests::window_shot(&mut h, "Lay out joints", "lay-out-joints-patterns");
+    h.get_by_label("Leave them out of the run").click();
+    h.run_steps(2);
+    let w = h.state().layout_window.as_ref().unwrap();
+    assert!(p[0].joints.iter().all(|j| !w.ticked.contains(j)));
+    h.get_by_label("Use L1-1's at them…").click();
+    h.run_steps(2);
+    assert_eq!(h.state().apply_window.as_ref().unwrap().joint, "L1-1");
+    assert_eq!(h.state().file.as_ref().unwrap().text(), hand);
+    h.state_mut().apply_window = None;
     h.state_mut().layout_window = None;
     std::fs::remove_dir_all(dir).ok();
 }

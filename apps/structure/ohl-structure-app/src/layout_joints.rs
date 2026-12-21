@@ -13,16 +13,22 @@ use ohl_structures::StructureType;
 
 use crate::tick_rows::{Kind, TickRow};
 
-/// Where a joint stands, as the list's kinds in their order.
+/// Where a joint stands, as the list's kinds in their order — the one rule
+/// of [`ohl_structure_link::joint_state`], with the joints given in part by
+/// hand told apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stands {
-    /// Nothing laid out there.
+    /// Nothing laid out or given there.
     NotYet,
     /// Laid out in part or left: a person details it.
     ByHand,
-    /// Its connections or plates given by hand, no layout.
+    /// A foot: whole but for its base, given by hand.
+    Foot,
+    /// Connections or plates given by hand at some ends, no layout.
     Given,
-    /// Laid out whole.
+    /// A run is recorded and had nothing to lay out there.
+    Nothing,
+    /// Whole: every member end detailed, none asked for by hand.
     Whole,
 }
 
@@ -46,14 +52,28 @@ pub fn kinds() -> Vec<Kind> {
             true,
         ),
         kind(
-            "given by hand",
-            "connections or plates given there by hand, no layout: a run keeps them and works \
-             round them, unless Replace values given by hand is ticked",
+            "foot: base detail by hand",
+            "every member end detailed but the leg's on the foundation: its base (a stub or a \
+             base plate) is given by hand, the layout does not make it. Not whole until a \
+             connection is given for that end",
+            true,
+        ),
+        kind(
+            "given by hand in part",
+            "connections or plates given there by hand at some ends, no layout: a run keeps them \
+             and works round them, unless Replace values given by hand is ticked",
             false,
         ),
         kind(
-            "laid out whole",
-            "every member end of it placed by a run; a run lays it out again",
+            "nothing to lay out",
+            "a run was applied and found nothing to lay out there (every member runs on, or none \
+             bolts there), or no run was asked for it; counted apart",
+            false,
+        ),
+        kind(
+            "whole",
+            "every member end has its joint detail and none is asked for by hand (it says nothing \
+             of whether the joint holds: the calculation does); a run lays it out again",
             false,
         ),
     ]
@@ -67,6 +87,7 @@ pub fn rows(t: &StructureType) -> Vec<TickRow> {
 
 /// [`rows`] with the layout record `rec`.
 pub fn rows_of(t: &StructureType, rec: &LayoutRecord) -> Vec<TickRow> {
+    use ohl_structure_link::joint_state::{JointState, joint_states_with};
     // (Each joint's members: id and group.)
     let mut members: BTreeMap<&str, Vec<(&str, Option<&str>)>> = BTreeMap::new();
     for m in &t.members {
@@ -84,24 +105,17 @@ pub fn rows_of(t: &StructureType, rec: &LayoutRecord) -> Vec<TickRow> {
         .chain(t.plates.iter().map(|p| p.joint.as_str()))
         .collect();
     let none = Vec::new();
-    t.nodes
-        .iter()
-        .filter_map(|n| {
-            let id = n.id.as_str();
-            let here = members.get(id).unwrap_or(&none);
-            let hand = rec.hand.get(id);
-            let laid = rec.joints.contains(id);
-            if here.len() < 2 && hand.is_none() && !laid {
-                return None;
-            }
-            let stands = if hand.is_some() {
-                Stands::ByHand
-            } else if laid {
-                Stands::Whole
-            } else if given.contains(id) {
-                Stands::Given
-            } else {
-                Stands::NotYet
+    joint_states_with(t, rec)
+        .into_iter()
+        .map(|(id, state)| {
+            let here = members.get(id.as_str()).unwrap_or(&none);
+            let (stands, why) = match state {
+                JointState::Whole => (Stands::Whole, String::new()),
+                JointState::Foot => (Stands::Foot, String::new()),
+                JointState::Left(w) => (Stands::ByHand, w),
+                _ if given.contains(id.as_str()) => (Stands::Given, String::new()),
+                JointState::Nothing => (Stands::Nothing, String::new()),
+                JointState::NotYet => (Stands::NotYet, String::new()),
             };
             let groups: BTreeSet<&str> = here.iter().filter_map(|m| m.1).collect();
             let mut search = groups.into_iter().collect::<Vec<_>>().join(" ");
@@ -109,14 +123,14 @@ pub fn rows_of(t: &StructureType, rec: &LayoutRecord) -> Vec<TickRow> {
                 search.push(' ');
                 search.push_str(m.0);
             }
-            Some(TickRow {
-                key: n.id.clone(),
+            TickRow {
+                key: id,
                 note: format!("{} members", here.len()),
                 kind: stands as usize,
-                why: hand.cloned().unwrap_or_default(),
+                why,
                 search: search.to_lowercase(),
                 own: false,
-            })
+            }
         })
         .collect()
 }
@@ -140,4 +154,50 @@ pub fn like_them(
         }
     }
     out
+}
+
+/// **A joint detailed by hand as the pattern** for the joints of its kind
+/// not whole yet (2026-12-21: offered first, never used by itself; the
+/// layout is then asked only for the rest).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pattern {
+    /// The joint detailed by hand (whole, not by a run).
+    pub from: String,
+    /// The members arriving there by class ("2 leg, 4 bracing").
+    pub what: String,
+    /// The joints of its kind not whole yet, the feet apart.
+    pub joints: Vec<String>,
+}
+
+/// Whether a joint of `t` is whole and detailed by hand, not by a run
+/// (the kinds are worked out only then).
+pub fn any_by_hand(t: &StructureType) -> bool {
+    use ohl_structure_link::joint_state::{JointState, joint_states_with};
+    let rec = LayoutRecord::of(t);
+    joint_states_with(t, &rec)
+        .iter()
+        .any(|(j, s)| *s == JointState::Whole && !rec.joints.contains(j))
+}
+
+/// The patterns of `t` from its kinds `kinds` ([`crate::joint_kinds_panel`]'s,
+/// [`ohl_structure_link::joint_kinds_near::kind_rows`]): per kind with a
+/// joint whole by hand and joints not whole, that joint (the first in the
+/// file's order) and those joints.
+pub fn patterns(
+    t: &StructureType,
+    kinds: &[ohl_structure_link::joint_kinds_near::KindRow],
+) -> Vec<Pattern> {
+    let rec = LayoutRecord::of(t);
+    kinds
+        .iter()
+        .filter_map(|k| {
+            let from = k.detailed.iter().find(|j| !rec.joints.contains(*j))?;
+            let joints: Vec<String> = k.to_do().into_iter().map(str::to_owned).collect();
+            (!joints.is_empty()).then(|| Pattern {
+                from: from.clone(),
+                what: k.what.clone(),
+                joints,
+            })
+        })
+        .collect()
 }

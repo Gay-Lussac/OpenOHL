@@ -31,13 +31,18 @@ enum Ask {
     Show(Vec<String>),
 }
 
-/// The fold's first line: how far the joints are.
+/// The fold's first line: how far the joints are (the one rule of
+/// [`ohl_structure_link::joint_state`]: a foot is never detailed, counted
+/// apart).
 pub(crate) fn summary(rows: &[KindRow]) -> String {
     let joints: usize = rows.iter().map(|r| r.joints.len()).sum();
-    let done = rows.iter().filter(|r| r.to_do().is_empty()).count();
+    let done = rows.iter().filter(|r| r.finished()).count();
     let at: usize = rows.iter().map(|r| r.detailed.len()).sum();
+    let feet: usize = rows.iter().map(|r| r.feet.len()).sum();
+    let feet = ohl_structure_link::joint_state::feet_words(feet)
+        .map_or(String::new(), |w| format!(", {w}"));
     format!(
-        "{} kinds, {joints} joints: {at} detailed, {} of {} kinds finished",
+        "{} kinds, {joints} joints: {at} detailed{feet}, {} of {} kinds finished",
         rows.len(),
         done,
         rows.len(),
@@ -47,7 +52,7 @@ pub(crate) fn summary(rows: &[KindRow]) -> String {
 impl StructureApp {
     /// The kinds of the file as it is; none: no file, or its joints do not
     /// read.
-    fn joint_kind_rows(&mut self) -> Option<Arc<Vec<KindRow>>> {
+    pub(crate) fn joint_kind_rows(&mut self) -> Option<Arc<Vec<KindRow>>> {
         let key = (self.file.as_ref()?.revision(), self.libs_stamp);
         if let Some((k, r)) = &self.joints.kinds.0
             && *k == key
@@ -80,8 +85,9 @@ impl StructureApp {
                     "Joints whose members arrive in the same classes and directions (within 10°, \
                      mirrored or turned, at any width of the body) are one kind: detail one of \
                      them, then use it at the others. Detailed: every member end there has its \
-                     connection and no hand detail is asked for. It does not say that the joint \
-                     holds: the calculation does.",
+                     connection and no hand detail is asked for. A foot waits for its base (a \
+                     stub or a base plate, given by hand): never detailed, counted apart. It does \
+                     not say that the joint holds: the calculation does.",
                 );
                 egui::ScrollArea::vertical()
                     .id_salt("joint-kinds-rows")
@@ -133,9 +139,10 @@ fn kind_row(ui: &mut egui::Ui, r: &KindRow) -> Option<Ask> {
         }
         ui.label(egui::RichText::new(&r.what).weak());
         match (r.detailed.first(), to_do.first()) {
-            (Some(_), None) => {
+            (Some(_), None) if r.feet.is_empty() => {
                 ui.label("detailed");
             }
+            (_, None) => {}
             (Some(from), Some(_)) => {
                 ui.label(
                     egui::RichText::new(format!(
@@ -170,7 +177,25 @@ fn kind_row(ui: &mut egui::Ui, r: &KindRow) -> Option<Ask> {
                     ask = Some(Ask::Open((*j).to_owned()));
                 }
             }
-            (None, None) => {}
+        }
+        if !r.feet.is_empty() {
+            ui.label(
+                egui::RichText::new(if r.feet.len() == 1 {
+                    ohl_structure_link::joint_state::FOOT_WORDS.to_owned()
+                } else {
+                    format!(
+                        "{} feet: base detail by hand (stub or base plate)",
+                        r.feet.len()
+                    )
+                })
+                .color(ui.visuals().warn_fg_color),
+            )
+            .on_hover_text(format!(
+                "Every end detailed but the leg's on the foundation: its base is given by hand, \
+                 the layout does not make it. A connection given for that end makes the joint \
+                 whole. {}",
+                r.feet.join(", ")
+            ));
         }
     });
     ask
