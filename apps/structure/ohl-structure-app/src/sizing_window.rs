@@ -117,7 +117,10 @@ impl StructureApp {
         }
         self.loads.refresh(f);
         if self.loads.table().cases().is_empty() {
-            return Some("No load case yet: Loads › Load case editor (from the line, or typed by hand)".into());
+            return Some(
+                "No load case yet: Loads › Load case editor (from the line, or typed by hand)"
+                    .into(),
+            );
         }
         None
     }

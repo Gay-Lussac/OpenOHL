@@ -4,7 +4,7 @@
 
 //! The panels' and the New structure window's **user guide ↗** (help
 //! review 2026-12-06, batch S1: the Geometry, Body and Design panels, the
-//! To do list, the Inspector; batch S2: Joint details, Member details,
+//! Design steps, the Inspector; batch S2: Joint details, Member details,
 //! the Detail view, the Loads panels and windows, FE results, Libraries,
 //! the Plugin manager, Load cases from a design code, Export options):
 //! every one opens a section of the manual that exists, for the table it
@@ -33,7 +33,7 @@ fn read(page: &str) -> String {
 
 /// Every table of every panel of the Geometry, Body and Design menus (but
 /// Joint and Member details and Weight & quantities, whose help is their
-/// own), the To do list and the Inspector have their section; the New
+/// own), the Design steps and the Inspector have their section; the New
 /// structure window, Weight & quantities, Continuous members, About and
 /// Unsaved changes too (help batch M1: the last two).
 #[test]
@@ -207,7 +207,7 @@ fn left_pane(h: &Harness<'static, StructureApp>) -> egui::Rect {
 }
 
 /// Geometry, Body (but generators, pole, extensions) and Design panels of
-/// the example tower, the To do list and the Inspector: each user guide ↗
+/// the example tower, the Design steps and the Inspector: each user guide ↗
 /// opens its section; rendered for the manual.
 #[test]
 fn the_panels_open_their_sections_and_are_rendered() {
@@ -254,7 +254,7 @@ fn the_panels_open_their_sections_and_are_rendered() {
             Some(Sheet::Library),
             "cross-section-library",
         ),
-        (Panel::Level, None, "to-do"),
+        (Panel::Level, None, "design-steps"),
     ] {
         open_and_click(&mut h, panel, sheet);
         let rect = used(&h);

@@ -178,7 +178,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Survey points | OHL-Design | Project › Terrain › Survey points…; Alt + drag in the plan | [terrain-surfaces#survey-points](terrain-surfaces.md#survey-points) |
 | Terrain surfaces (TIN) | OHL-Design | Project › Terrain › Terrain surfaces (TIN)…; File › Import | [terrain-surfaces#terrain-surfaces-tin](terrain-surfaces.md#terrain-surfaces-tin) |
 | Thermal rating | OHL-Design | Checks › Thermal rating… | [thermal-rating](thermal-rating.md) |
-| To do (level) | OHL-Structure | View › To do | [structure-app#to-do](structure-app.md#to-do) |
+| Design steps | OHL-Structure | View › Design steps | [structure-app#design-steps](structure-app.md#design-steps) |
 | Under unequal wind | OHL-Design | Checks › (check plugin) › …under unequal wind… | [distance-between-conductors](distance-between-conductors.md) |
 | Vegetation and danger trees | OHL-Design | Checks › Vegetation… | [vegetation](vegetation.md) |
 | Vertical clearances | OHL-Design | Checks › Ground clearances › Vertical clearances… | [vertical-clearances](vertical-clearances.md) |

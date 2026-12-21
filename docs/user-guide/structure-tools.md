@@ -20,7 +20,8 @@ application](structure-app.md). OHL-Design's tools: [Tools](tools.md).
 - **Escape** lets go of the tool: Select is held again (with the Link
   tool, the point chosen is dropped first). Over the Detail view, Escape
   first goes back from a member to its joint. With a tool's window open
-  (below) or the inventory, Escape closes that first.
+  (below) or the inventory, Escape closes that first; an open menu or list
+  before all.
 - **The inventory** — **E**, the **E** button beside the slots, or
   **Edit › Tools › Tool inventory**: every tool. Drag one onto a slot,
   drag a slot onto another to swap them, drag a slot into the inventory
@@ -492,7 +493,7 @@ writes both (one undo step); **Cancel** or **Escape** writes nothing.
 simple check, a plugin without them) the bolt is placed by the
 structure's **default minimums** ([Where no code gives minimum bolt
 distances](../theory/joint-plates.md#where-no-code-gives-minimum-bolt-distances)) — end and edge 1.5, spacing 3 bolt
-diameters to start with, set in Design › Analysis — said as *default
+diameters to start with, set in Design › Member cross-sections — said as *default
 minimum, assumed, not a code's* (2026-11-18). Bolts that break the
 minimums are drawn red, the clause on hover. Without an analysis the
 force per bolt the code's minimums take is the code plugin's own bolt

@@ -254,6 +254,26 @@ impl LoadCasesTab {
         });
     }
 
+    /// The load cases of the table, and how many of them take loads from
+    /// a line (as of the last [`LoadCasesTab::refresh`]).
+    pub fn case_counts(&self) -> (usize, usize) {
+        let Some(c) = &self.cache else {
+            return (0, 0);
+        };
+        let cases: std::collections::BTreeSet<&str> = c.table.cases().into_iter().collect();
+        let line = cases
+            .iter()
+            .filter(|n| {
+                c.line_cases.iter().any(|(x, _)| x == *n)
+                    || c.table
+                        .rows
+                        .iter()
+                        .any(|r| r.case == **n && r.source == ohl_structure_loads::Source::Line)
+            })
+            .count();
+        (cases.len(), line)
+    }
+
     /// Typed values that land on no row of the table (as of the last
     /// [`LoadCasesTab::refresh`]): a case renamed or gone since they were
     /// typed. Not run; shown apart, to be moved (2026-11-14).

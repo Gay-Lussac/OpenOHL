@@ -307,5 +307,5 @@ kind you gave it.
 - The same objects are edited in the line application's structure
   screen ([The structure screen](structure-screen.md)); saved here, every
   structure of the type follows in the line.
-- The header's **To do** lists what level 2 still lacks
-  ([To do](structure-app.md#to-do)).
+- The **Design steps** list what is still missing
+  ([Design steps](structure-app.md#design-steps)).

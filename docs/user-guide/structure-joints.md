@@ -194,7 +194,7 @@ out. Each change is one undo step.
   gauge beyond the leg less the edge distance, a pitch no larger than the
   bolt). The layout is checked against the design code's minimum
   distances (its plugin's), else against the structure's default
-  minimums (Design › Analysis), said as *default minimum, assumed, not a
+  minimums (Design › Member cross-sections), said as *default minimum, assumed, not a
   code's*. **Apply** writes them all at that end (bolt points given
   before go).
 - A row's **…** menu: **Clear this end**; **Same on every end of group
@@ -803,7 +803,7 @@ so it is always clear what a drag will change (each tool step by step:
 - [**Add bolt**](structure-tools.md#add-bolt): a bolt where clicked, by
   the design code's distances (a new gauge line offered when there is no
   room) — where the code gives none (the simple check, a plugin without
-  them) by the structure's **default minimums** (Design › Analysis;
+  them) by the structure's **default minimums** (Design › Member cross-sections;
   said: *default minimum, assumed, not a code's*); the force per bolt
   they take without an analysis is the code plugin's own bolt capacity
   (2026-11-18);

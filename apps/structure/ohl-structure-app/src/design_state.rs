@@ -18,6 +18,43 @@ use ohl_structure_link::{NOT_SAFE, StructureRun, UsageClass, classify, not_safe,
 use crate::app::StructureApp;
 use crate::layout::Panel;
 
+/// A part over 100 %, where it is worst.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Over {
+    /// What it is ("member L1", "joint J4", "the pole").
+    pub what: String,
+    /// The member, if it is one.
+    pub member: Option<String>,
+    /// Its usage.
+    pub usage: f64,
+    /// The case.
+    pub case: String,
+    /// What governs, as the check says it.
+    pub governs: String,
+}
+
+/// A usage in per cent as the results' tables round it, but one over the
+/// limit never reads 100 %, and one far beyond it is no number to compare.
+pub fn percent(usage: f64) -> String {
+    let p = usage * 100.0;
+    if p > 1000.0 {
+        return "over 1000 %".into();
+    }
+    let p = if p > 100.0 && p < 100.5 { 101.0 } else { p };
+    format!("{p:.0} %")
+}
+
+impl Over {
+    /// "member L1 at 190 % (case Wind)".
+    pub fn words(&self) -> String {
+        let u = match self.usage.is_finite() {
+            true => percent(self.usage),
+            false => "\u{221e}".into(),
+        };
+        format!("{} at {u} (case {})", self.what, self.case)
+    }
+}
+
 /// What a run comes to, over all its cases.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Verdict {
@@ -42,6 +79,8 @@ pub struct Verdict {
     pub not_safe_notes: BTreeSet<String>,
     /// The largest usage, what it is of and its case.
     pub largest: Option<(f64, String, String)>,
+    /// The parts over 100 %, the worst first.
+    pub over: Vec<Over>,
 }
 
 impl Verdict {
@@ -58,6 +97,20 @@ impl Verdict {
             self.largest = Some((u, what.to_owned(), case.to_owned()));
         }
         let class = classify(u, governs);
+        if class == UsageClass::Over {
+            let new = Over {
+                what: what.to_owned(),
+                member: what.strip_prefix("member ").map(str::to_owned),
+                usage: u,
+                case: case.to_owned(),
+                governs: governs.to_owned(),
+            };
+            match self.over.iter_mut().find(|o| o.what == what) {
+                Some(o) if usage_order(u, o.usage).is_gt() => *o = new,
+                Some(_) => {}
+                None => self.over.push(new),
+            }
+        }
         if class == UsageClass::NotSafe {
             self.not_safe.insert(what.to_owned());
         }
@@ -119,7 +172,7 @@ impl Verdict {
     /// The largest usage in words ("87 %"; none: "no usage").
     pub fn largest_words(&self) -> String {
         match &self.largest {
-            Some((u, ..)) if u.is_finite() => format!("{:.0} %", (u * 100.0).ceil()),
+            Some((u, ..)) if u.is_finite() => percent(*u),
             Some(_) => "\u{221e}".into(),
             None => "no usage".into(),
         }
@@ -171,6 +224,7 @@ pub fn verdict(run: &StructureRun) -> Verdict {
             None => {}
         }
     }
+    v.over.sort_by(|a, b| usage_order(b.usage, a.usage));
     v
 }
 
@@ -280,7 +334,7 @@ impl DesignState {
              pole's shaft for the load cases there are. It does not check the foundation, the \
              base plate and anchors, nor whether the load cases are all that a design needs.";
         match self {
-            DesignState::NotComplete => "The To do list says what is missing".into(),
+            DesignState::NotComplete => "The Design steps say what is missing".into(),
             DesignState::NoLoads => "Nothing can be calculated without a load case. Click: the \
                  Load case editor (cases from the line, or typed by hand)"
                 .into(),

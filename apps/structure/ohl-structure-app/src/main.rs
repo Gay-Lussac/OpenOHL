@@ -43,6 +43,7 @@ mod context_menu;
 mod create_ui_tests;
 mod create_window;
 mod design_state;
+mod design_steps;
 mod detail_tools;
 mod detail_view;
 mod export_menu;

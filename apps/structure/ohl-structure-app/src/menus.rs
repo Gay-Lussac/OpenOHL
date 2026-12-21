@@ -550,7 +550,7 @@ impl StructureApp {
             ui,
             "Reset layout",
             true,
-            "Every panel back where it starts: the text and edit panels (Inspector, To do, tables) \
+            "Every panel back where it starts: the text and edit panels (Inspector, Design steps, tables) \
              on the left, the 3D view on the right (the Detail view a tab on top of it)",
             "",
         ) {
@@ -642,6 +642,9 @@ impl StructureApp {
             self.kind_menu(ui);
             ui.separator();
         }
+        if area == Area::Design {
+            return self.design_menu(ui);
+        }
         let t = self.file.as_ref().map(|f| f.structure_arc());
         for p in Panel::of(area) {
             if t.as_ref().is_some_and(|t| p.applies(t).is_err()) {
@@ -656,7 +659,8 @@ impl StructureApp {
         }
         // A pole without joints and members: nothing to add or size there.
         if matches!(area, Area::Body | Area::Design)
-            && t.as_ref().is_some_and(|t| Panel::Joints.applies(t).is_err())
+            && t.as_ref()
+                .is_some_and(|t| Panel::Joints.applies(t).is_err())
         {
             return;
         }
@@ -664,156 +668,211 @@ impl StructureApp {
         match area {
             Area::Geometry => self.geometry_actions(ui),
             Area::Body => self.body_actions(ui),
-            Area::Design => {
-                let joints = t.as_ref().is_some_and(|t| !t.nodes.is_empty());
-                if icon_item(
-                    ui,
-                    Icon::Support,
-                    "Support the feet (pinned)",
-                    joints,
-                    "Every joint at the lowest level pinned (Supports)",
-                    "No joint yet: build the body first",
-                ) {
-                    self.support_feet();
-                    self.focus(Panel::Supports);
-                }
-                let tower = t
-                    .as_ref()
-                    .is_some_and(|t| ohl_structure_edit::is_tower(t.kind) && !t.members.is_empty());
-                let designed = t.as_ref().is_some_and(|t| t.detail().is_design());
-                if entry(
-                    ui,
-                    None,
-                    "Choose the members…",
-                    None,
-                    designed,
-                    "Proposes for each member group the lightest section of the section library \
-                     that passes the design check, the code's limits and the joint-fit limits \
-                     (the forces solved again until the choice settles); a table of the changes \
-                     with their weight and usage before and after — Apply takes the ticked \
-                     groups as one undo step",
-                    "A level 3 structure first (every member with a section)",
-                ) {
-                    self.open_sizing_window();
-                }
-                // A member without a section, the body's or a height
-                // extension's own (created on the extension, 2026-12-18).
-                let bare = t
-                    .as_ref()
-                    .is_some_and(|t| ohl_structure_link::outline_members::bare_members(t) > 0);
-                if entry(
-                    ui,
-                    None,
-                    "Create the members from the outline…",
-                    None,
-                    bare,
-                    "Proposes a section for every member without one: a first choice from its \
-                     role and length (the program's own starting rule), groups for the members \
-                     without one, then the lightest section per group that passes the design \
-                     check, the code's limits and the joint-fit limits — a table of the groups \
-                     with their first and final choice; Apply takes the ticked groups as one \
-                     undo step",
-                    "An outline with a member without a section first (every member has one: \
-                     Choose the members…)",
-                ) {
-                    self.open_create_window();
-                }
-                if entry(
-                    ui,
-                    None,
-                    "Continuous members…",
-                    None,
-                    tower,
-                    "The pairs of members in line (within 1°) of the same section, roll and \
-                     reference at every joint, proposed to run on through it as one part (no \
-                     cut, no bolts there; rigidly joined in the analysis; one piece in the part \
-                     lists): tick the ones to make so and Apply — one undo step. Never set by \
-                     itself.",
-                    "A tower with members first",
-                ) {
-                    self.open_continuous_window();
-                }
-                if entry(
-                    ui,
-                    None,
-                    "Orient angles…",
-                    None,
-                    tower,
-                    "Turns the legs and chords heel out with their flanges in the tower's faces, \
-                     lays the face members in their faces and the plan and hip members flat, \
-                     for a tower without orientation \
-                     data (an import, a tower drawn by hand); a preview first, Apply is one undo \
-                     step",
-                    "A tower with members first",
-                ) {
-                    self.open_orient_window();
-                }
-                if entry(
-                    ui,
-                    None,
-                    "Bolt grade…",
-                    None,
-                    tower,
-                    "Sets the grade of the bolts of the members picked, a member group's or the \
-                     whole tower (their strengths from SIA 263:2013 Table 2, recorded as set by \
-                     command), or takes it away; one undo step. Nothing takes a grade by itself",
-                    "A tower with members first",
-                ) {
-                    self.open_bolt_grade_window();
-                }
-                if entry(
-                    ui,
-                    None,
-                    "Lay out joints…",
-                    None,
-                    tower,
-                    "Places the member ends of the joints picked, a member group's or the whole \
-                     tower's so that they fit (pulled back, moved sideways only where needed, \
-                     onto the leg or onto plates), with a preview of each joint before and after \
-                     and the joints left for a hand detail; Apply is one undo step",
-                    "A tower with members first",
-                ) {
-                    let picked = self
-                        .selected
-                        .iter()
-                        .any(|h| matches!(h, ohl_structure_edit::Handle::Joint(_)));
-                    self.open_layout_window(if picked {
-                        crate::layout_window::Scope::Picked
-                    } else {
-                        crate::layout_window::Scope::Tower
-                    });
-                }
-                if entry(
-                    ui,
-                    None,
-                    "Detailing practice…",
-                    None,
-                    tower,
-                    "Sets the shop's preferences Lay out joints follows for this tower (the \
-                     parts it may make, faces, limits, plates and their thicknesses, the picked \
-                     bolt), written in the structure file over the code plugin's or the \
-                     default, value by value; one undo step",
-                    "A tower with members first",
-                ) {
-                    self.open_practice_window();
-                }
-                if entry(
-                    ui,
-                    None,
-                    "Review the joints left…",
-                    None,
-                    tower,
-                    "Every joint the automatic layout did not lay out whole, with why, grouped \
-                     by reason, and the joints whole and left of all: click one to see it in \
-                     the Detail view, step through them (P, N), lay it out or solve its \
-                     clashes from there, and tick each one reviewed (stored with the joint)",
-                    "A tower with members first",
-                ) {
-                    self.open_review_window(None);
-                }
-            }
+            Area::Design => {}
             Area::LoadCases => self.load_actions(ui),
             Area::Results => self.results_actions(ui),
+        }
+    }
+
+    /// The Design menu in the order of the work (2026-12-21): the feet, the
+    /// members, the joints, what is handed over; its panels and its actions
+    /// together under each heading.
+    fn design_menu(&mut self, ui: &mut egui::Ui) {
+        let t = self.file.as_ref().map(|f| f.structure_arc());
+        let shown = |p: Panel| t.as_ref().is_none_or(|t| p.applies(t).is_ok());
+        let mut open = None;
+        let mut panel = |ui: &mut egui::Ui, p: Panel| {
+            if shown(p) && entry(ui, None, p.title(), None, true, p.tip(), "") {
+                open = Some(p);
+            }
+        };
+        // A pole without joints and members: its own design, no tower's.
+        if t.as_ref()
+            .is_some_and(|t| Panel::Joints.applies(t).is_err())
+        {
+            for p in Panel::of(Area::Design) {
+                panel(ui, p);
+            }
+            if let Some(p) = open {
+                self.focus(p);
+            }
+            ui.separator();
+            self.report_item(ui);
+            return;
+        }
+        let joints = t.as_ref().is_some_and(|t| !t.nodes.is_empty());
+        let tower = t
+            .as_ref()
+            .is_some_and(|t| ohl_structure_edit::is_tower(t.kind) && !t.members.is_empty());
+        let designed = t.as_ref().is_some_and(|t| t.detail().is_design());
+        // A member without a section, the body's or a height extension's
+        // own (created on the extension, 2026-12-18).
+        let bare = t
+            .as_ref()
+            .is_some_and(|t| ohl_structure_link::outline_members::bare_members(t) > 0);
+        heading(ui, "Feet");
+        if icon_item(
+            ui,
+            Icon::Support,
+            "Support the feet (pinned)",
+            joints,
+            "Every joint at the lowest level pinned (Supports)",
+            "No joint yet: build the body first",
+        ) {
+            self.support_feet();
+            self.focus(Panel::Supports);
+        }
+        panel(ui, Panel::Supports);
+        ui.separator();
+        heading(ui, "Members");
+        if entry(
+            ui,
+            None,
+            "Create the members from the outline…",
+            None,
+            bare,
+            "Proposes a section for every member without one: a first choice from its \
+             role and length (the program's own starting rule), groups for the members \
+             without one, then the lightest section per group that passes the design \
+             check, the code's limits and the joint-fit limits — a table of the groups \
+             with their first and final choice; Apply takes the ticked groups as one \
+             undo step",
+            "An outline with a member without a section first (every member has one: \
+             Choose the members…)",
+        ) {
+            self.open_create_window();
+        }
+        if entry(
+            ui,
+            None,
+            "Choose the members…",
+            None,
+            designed,
+            "Proposes for each member group the lightest section of the section library \
+             that passes the design check, the code's limits and the joint-fit limits \
+             (the forces solved again until the choice settles); a table of the changes \
+             with their weight and usage before and after — Apply takes the ticked \
+             groups as one undo step",
+            "A level 3 structure first (every member with a section)",
+        ) {
+            self.open_sizing_window();
+        }
+        for p in [
+            Panel::MemberSections,
+            Panel::Groups,
+            Panel::SectionsMaterials,
+        ] {
+            panel(ui, p);
+        }
+        if entry(
+            ui,
+            None,
+            "Orient angles…",
+            None,
+            tower,
+            "Turns the legs and chords heel out with their flanges in the tower's faces, \
+             lays the face members in their faces and the plan and hip members flat, \
+             for a tower without orientation \
+             data (an import, a tower drawn by hand); a preview first, Apply is one undo \
+             step",
+            "A tower with members first",
+        ) {
+            self.open_orient_window();
+        }
+        if entry(
+            ui,
+            None,
+            "Continuous members…",
+            None,
+            tower,
+            "The pairs of members in line (within 1°) of the same section, roll and \
+             reference at every joint, proposed to run on through it as one part (no \
+             cut, no bolts there; rigidly joined in the analysis; one piece in the part \
+             lists): tick the ones to make so and Apply — one undo step. Never set by \
+             itself.",
+            "A tower with members first",
+        ) {
+            self.open_continuous_window();
+        }
+        ui.separator();
+        heading(ui, "Joints");
+        if entry(
+            ui,
+            None,
+            "Detailing practice…",
+            None,
+            tower,
+            "Sets the shop's preferences Lay out joints follows for this tower (the \
+             parts it may make, faces, limits, plates and their thicknesses, the picked \
+             bolt), written in the structure file over the code plugin's or the \
+             default, value by value; one undo step",
+            "A tower with members first",
+        ) {
+            self.open_practice_window();
+        }
+        if entry(
+            ui,
+            None,
+            "Bolt grade…",
+            None,
+            tower,
+            "Sets the grade of the bolts of the members picked, a member group's or the \
+             whole tower (their strengths from SIA 263:2013 Table 2, recorded as set by \
+             command), or takes it away; one undo step. Nothing takes a grade by itself",
+            "A tower with members first",
+        ) {
+            self.open_bolt_grade_window();
+        }
+        if entry(
+            ui,
+            None,
+            "Lay out joints…",
+            None,
+            tower,
+            "Places the member ends of the joints picked, a member group's or the whole \
+             tower's so that they fit (pulled back, moved sideways only where needed, \
+             onto the leg or onto plates), with a preview of each joint before and after \
+             and the joints left for a hand detail; Apply is one undo step",
+            "A tower with members first",
+        ) {
+            let picked = self
+                .selected
+                .iter()
+                .any(|h| matches!(h, ohl_structure_edit::Handle::Joint(_)));
+            self.open_layout_window(if picked {
+                crate::layout_window::Scope::Picked
+            } else {
+                crate::layout_window::Scope::Tower
+            });
+        }
+        if entry(
+            ui,
+            None,
+            "Review the joints left…",
+            None,
+            tower,
+            "Every joint the automatic layout did not lay out whole, with why, grouped \
+             by reason, and the joints whole and left of all: click one to see it in \
+             the Detail view, step through them (P, N), lay it out or solve its \
+             clashes from there, and tick each one reviewed (stored with the joint)",
+            "A tower with members first",
+        ) {
+            self.open_review_window(None);
+        }
+        for p in [Panel::JointDetails, Panel::MemberDetails] {
+            panel(ui, p);
+        }
+        ui.separator();
+        heading(ui, "To hand over");
+        panel(ui, Panel::Quantities);
+        self.report_item(ui);
+        if shown(Panel::PoleDesign) {
+            ui.separator();
+            heading(ui, "Pole");
+            panel(ui, Panel::PoleDesign);
+        }
+        if let Some(p) = open {
+            self.focus(p);
         }
     }
 
@@ -1057,15 +1116,15 @@ impl StructureApp {
         self.report_item(ui);
     }
 
-    /// Help: the manual, the To do list, the controls, About.
+    /// Help: the manual, the Design steps, the controls, About.
     fn help_menu(&mut self, ui: &mut egui::Ui) {
         crate::help::manual_entries(ui, &mut self.message);
         ui.separator();
         if item(
             ui,
-            "To do",
+            "Design steps",
             self.file.is_some(),
-            "What the next level lacks, then advice (the To do panel)",
+            "What the design still needs, in the order of the work",
             NO_FILE,
         ) {
             self.focus(Panel::Level);

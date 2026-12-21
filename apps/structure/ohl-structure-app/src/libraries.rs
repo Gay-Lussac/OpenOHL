@@ -794,14 +794,23 @@ impl StructureApp {
                         }
                     }
                     if let Some(into) = self.folders().map(|f| f.import_into(kind)) {
-                        ui.label(
-                            egui::RichText::new(match into {
-                                Ok(d) => format!("into {}", d.display()),
-                                Err(e) => e,
-                            })
-                            .small()
-                            .weak(),
-                        );
+                        // The folder by its last two names (the whole path on
+                        // hover): a long one was wrapped, its letters
+                        // pulled apart to the menu's width.
+                        let (text, whole) = match into {
+                            Ok(d) => {
+                                let names: Vec<_> = d.iter().collect();
+                                let last: PathBuf =
+                                    names[names.len().saturating_sub(2)..].iter().collect();
+                                (format!("into {}", last.display()), d.display().to_string())
+                            }
+                            Err(e) => (e.clone(), e),
+                        };
+                        ui.add(
+                            egui::Label::new(egui::RichText::new(text).small().weak())
+                                .wrap_mode(egui::TextWrapMode::Extend),
+                        )
+                        .on_hover_text(whole);
                     }
                 })
                 .response

@@ -85,7 +85,7 @@ Body and Design follow the detail levels, each opening its panels
   (tutorial)…**, **Glossary…** — the manual on this computer (the built
   book, else its sources; nothing is fetched from the internet) —,
   **Controls ›** (the views' mouse and keys) and **About**; in
-  OHL-Design also **Next steps**, in OHL-Structure **To do**.
+  OHL-Design also **Next steps**, in OHL-Structure **Design steps**.
 - The words are those of the [Glossary](glossary.md): one name per
   object, in both applications, the files and this manual.
 

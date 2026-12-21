@@ -341,7 +341,7 @@ impl StructureApp {
             format!(
                 "The members are checked in the simple form: joint details not taken. This \
                  table is the joint's design aid until every member end has its joint detail \
-                 (level 4; {bare} end(s) still without, the To do list names the joints) and \
+                 (level 4; {bare} end(s) still without, the count is in the Design steps) and \
                  Results \u{203a} Joint details in the calculation is ticked."
             )
         };

@@ -33,7 +33,7 @@ pub const DOCK_VERSION: u32 = 3;
 
 /// The menus of the work, in order: Geometry (level 1), Body (level 2),
 /// Design (level 3), Loads, Results. Each panel belongs to one (the 3D
-/// view, the Detail view, the Inspector, the To do list and the
+/// view, the Detail view, the Inspector, the Design steps and the
 /// Libraries to none: View's main panels).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub enum Area {
@@ -180,7 +180,7 @@ impl Panel {
     /// Its title (on its tab and in the View menu).
     pub fn title(self) -> &'static str {
         match self {
-            Panel::Level => "To do",
+            Panel::Level => "Design steps",
             Panel::View3d => "3D view",
             Panel::PointsInsulators => "Points & strings",
             Panel::WiresSets => "Wire points & sets",
@@ -212,8 +212,8 @@ impl Panel {
     pub fn tip(self) -> &'static str {
         match self {
             Panel::Level => {
-                "What the next level lacks, then advice: each item shows its row and selects its \
-                 object"
+                "What the design still needs, in the order of the work, each step with its button; \
+                 what fails, what is not on the safe side and what the program does not look at"
             }
             Panel::View3d => {
                 "The structure in 3D: select, and the hotbar's tools (move, add, link, delete)"
@@ -306,7 +306,7 @@ impl Panel {
     }
 
     /// View's main panels, in its order: the views, the Inspector, the
-    /// To do list, the Libraries (the tables are in View › Tables and
+    /// Design steps, the Libraries (the tables are in View › Tables and
     /// their menus).
     pub const MAIN: [Panel; 5] = [
         Panel::View3d,
@@ -426,7 +426,7 @@ impl Panel {
     pub fn guide(self, sheet: Option<Sheet>) -> Option<(&'static str, &'static str)> {
         let sheet = sheet.or_else(|| self.sheets().first().map(|s| s.0));
         Some(match (self, sheet) {
-            (Panel::Level, _) => ("user-guide/structure-app", "to-do"),
+            (Panel::Level, _) => ("user-guide/structure-app", "design-steps"),
             (Panel::Inspector, _) => ("user-guide/structure-app", "inspector"),
             (Panel::PointsInsulators, Some(Sheet::Strings)) => {
                 ("user-guide/structure-geometry", "strings")
@@ -485,7 +485,7 @@ pub fn is_view(panel: Panel) -> bool {
 /// The default arrangement (decided 2026-11-04: "the text and edit
 /// parameters on the left and 3d view with toolbar on the right"): two
 /// panes. On the left the text and edit panels as tabs — the Inspector,
-/// the To do list and the tables of the joints and members, so that every
+/// the Design steps and the tables of the joints and members, so that every
 /// title shows whole (the others — points and strings, supports,
 /// wire points, generators, loads, results … — open beside them from
 /// their menus; Joint and
@@ -526,7 +526,7 @@ const OLD_DEFAULTS: [&str; 3] = [
 /// The main surface's arrangement in a few letters: a split `H(..,..)`
 /// (side by side) or `V(..,..)` (one above the other), a leaf by what it
 /// holds — `3d` the 3D view alone, `dv` the Detail view alone, `i` the
-/// Inspector and the To do list, `d` Joint or Member details alone, `t`
+/// Inspector and the Design steps, `d` Joint or Member details alone, `t`
 /// tables, `x` anything else (a mix the user made).
 pub fn shape(dock: &DockState<Panel>) -> String {
     fn leaf(tabs: &[Panel]) -> &'static str {
@@ -583,7 +583,7 @@ pub fn is_old_default(dock: &DockState<Panel>) -> bool {
 
 /// The leaf a text or edit panel opened again goes to: one without a
 /// view (the left), the main window's first — one with the other of its
-/// pair (the Inspector and the To do list; Joint and Member details), else
+/// pair (the Inspector and the Design steps; Joint and Member details), else
 /// one with a panel of its menu, else the one with the Inspector or the To
 /// do list, else any; none: no such leaf.
 fn home(dock: &DockState<Panel>, panel: Panel) -> Option<NodePath> {

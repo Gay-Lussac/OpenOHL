@@ -46,6 +46,7 @@ level 3 the panel says what is missing.
 | **Deformed ×** | on; a factor set from the largest displacement when a run ends | the displacements drawn this many times larger in the 3D view; nothing in the results changes |
 | **Reactions** | on | the reactions drawn as the loads on the foundations (arrows into the ground, the largest 4 m) |
 | a case's line in the usage list (click) | — | that case shown (the same as **Shown:**) |
+| **Choose the members…** | shown when a member is over 100 % | opens [Choose the members](member-sizing.md): the lightest cross-section per group that passes; nothing is written before Apply |
 | **▾ Reactions (n)**, **▾ Members (n), most used first** | open | the case's tables (below); fold them to see the summary only |
 | **Make it a frame joint** | (beside a moment left out) | the members meeting that joint made frames (one undo step; [below](#offset-moments)) |
 
@@ -60,7 +61,8 @@ density](structure-loads.md#a-low-ice-density)).
 
 **Usage per check.** Over the cases the panel lists each check —
 *members (FE)*, *joints (plates, bolts)* and *pole* — with its **usage**
-(the largest), the **governing case** and **what governs**; cases that
+(the largest), the **governing case** and **what governs** (the cause in
+words since 2026-12-21, the check's own words with every number on hover); cases that
 did not solve are listed under it. Under the joints, a row **at ends left
 for a hand detail** counts apart the joint checks' rows at member ends
 the joint layout left as they were (their largest usage, its case, the

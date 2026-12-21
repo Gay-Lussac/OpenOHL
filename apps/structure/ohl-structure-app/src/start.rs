@@ -606,11 +606,7 @@ mod tests {
         .unwrap();
         assert_eq!(lib.sections.len(), 15);
         assert!(lib.missing_materials().is_empty());
-        assert!(
-            lib.sections
-                .iter()
-                .all(|s| s.name.contains("invented"))
-        );
+        assert!(lib.sections.iter().all(|s| s.name.contains("invented")));
         std::fs::remove_file(&mine).unwrap();
         copy_examples(&dir).unwrap();
         assert!(std::fs::read_to_string(&mine).unwrap().contains("section"));

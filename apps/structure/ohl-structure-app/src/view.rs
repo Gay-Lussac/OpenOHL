@@ -354,6 +354,22 @@ impl View {
         });
         if let Some(s) = self.standard.take() {
             s.apply(camera);
+            // The whole structure was in view: it still is, its foot above
+            // the hotbar (2026-12-21: a front view had it under the tools).
+            // Zoomed in, the zoom stays.
+            let (lo, hi) = g
+                .all()
+                .map(|p| p[2])
+                .chain([v.foot])
+                .fold((f64::MAX, f64::MIN), |(a, b), z| (a.min(z), b.max(z)));
+            let height = f64::from(rect.height());
+            let now = camera.metres_per_pixel(height);
+            if now * height > 0.8 * (hi - lo) {
+                let need = (hi - lo) / (height - HOTBAR_ROOM - 60.0).max(50.0);
+                camera.distance *= (need / now).max(1.0);
+                camera.target[2] =
+                    0.5 * (lo + hi) - 0.5 * HOTBAR_ROOM * camera.metres_per_pixel(height);
+            }
         }
         if let Some((min, max)) = self.zoom.take() {
             let b = Bounds { min, max };

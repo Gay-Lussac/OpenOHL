@@ -157,6 +157,8 @@ pub struct StructureApp {
     geometry: Option<(GeometryKey, std::sync::Arc<Geometry>)>,
     /// What the next level lacks, for the file's revision and that level.
     missing: Option<(MissingKey, std::sync::Arc<Vec<Missing>>)>,
+    /// The Design steps panel ([`crate::design_steps`]).
+    pub(crate) steps: crate::design_steps::StepsPanel,
     /// What is known of the design ([`crate::design_state`]).
     pub(crate) design_cache: crate::design_state::Cache,
     /// The window's title as set.
@@ -304,6 +306,7 @@ impl StructureApp {
             libs_stamp: 0,
             geometry: None,
             missing: None,
+            steps: Default::default(),
             design_cache: Default::default(),
             title: String::new(),
             body: Default::default(),
@@ -708,7 +711,10 @@ impl StructureApp {
             // Escape: the tool let go (with the Link tool, the point
             // chosen dropped first); 1-9: a slot of the hotbar; E: the
             // inventory.
-            if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+            // With a menu or a list open the key is its: it closes.
+            if !egui::Popup::is_any_open(ctx)
+                && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
+            {
                 // A tool's window open (or the inventory): it is closed,
                 // nothing done (decided 2026-11-14). Else over the Detail
                 // view (or with it in front): back from a member to its
@@ -796,8 +802,8 @@ impl StructureApp {
 
     /// What the next level lacks and the advice, for the file's revision
     /// (kept until it changes): the level they are for (none: level 3
-    /// reached), what it needs, the advice.
-    fn open_items(&mut self) -> Option<(Option<u8>, Vec<Missing>, Vec<Missing>)> {
+    /// reached), the items.
+    pub(crate) fn open_items(&mut self) -> Option<(Option<u8>, std::sync::Arc<Vec<Missing>>)> {
         let f = self.file.as_ref()?;
         let next = next_level_of(f.structure());
         let level = next.unwrap_or(3);
@@ -810,28 +816,29 @@ impl StructureApp {
                 items
             }
         };
-        let (needed, advice): (Vec<Missing>, Vec<Missing>) =
-            items.iter().cloned().partition(|m| m.need == Need::Level);
-        Some((next, needed, advice))
+        Some((next, items))
     }
 
     /// The header above the panels (UI review step 1, 2026-10-26):
-    /// the file's name (its full path on hover), the level, unsaved, a
-    /// button "N to do" bringing the To do list (the Level panel) to the
-    /// front; the placed structure's loads; a file that does not read.
+    /// the file's name (its full path on hover), the level, unsaved, what
+    /// is known of the design ([`crate::design_state`]) and the next step
+    /// as a button ([`crate::design_steps`]); the placed structure's
+    /// loads; a file that does not read.
     pub(crate) fn header(&mut self, ui: &mut egui::Ui) {
-        let Some((next, needed, advice)) = self.open_items() else {
-            return;
-        };
+        let steps = self.design_steps(ui.ctx());
+        let next = crate::design_steps::next(&steps)
+            .map(|k| &steps[k])
+            .filter(|s| s.status.calls())
+            .and_then(|s| Some((s.buttons.first()?, s)));
         let state = self.design_state();
         let mut go_state = None;
+        let mut take = None;
         let Some(f) = &self.file else {
             return;
         };
         let t = f.structure();
         let d = t.detail();
         let mut open_tab = false;
-        let mut to_do = false;
         ui.horizontal_wrapped(|ui| {
             let name = f
                 .path()
@@ -867,64 +874,40 @@ impl StructureApp {
                 .corner_radius(4.0)
                 .inner_margin(egui::Margin::symmetric(6, 1))
                 .show(ui, |ui| {
-                    ui.label(badge).on_hover_text(match next {
-                        Some(n) => format!("What level {n} needs: the To do list"),
-                        None => format!("Level {}: the highest level it has", d.level()),
-                    });
+                    ui.label(badge).on_hover_text(
+                        "1 drawing, 2 outline, 3 full design, 4 with joint details: what is \
+                         missing is in the Design steps",
+                    );
                 });
-            // Only what blocks a calculation counts as "to do" (level 3
-            // is what Results need); level 4 and the advice are optional
-            // and said apart (UI review 2026-11-11: "40 to do" on a
-            // finished tower read as broken).
-            let blocking = if next.is_some_and(|n| n <= 3) {
-                needed.len()
-            } else {
-                0
+            // Never "ready" (2026-12-21): what is known of the design, and
+            // the step to go on with.
+            use crate::design_state::Tone;
+            let color = match state.tone() {
+                Tone::Open => ui.visuals().warn_fg_color,
+                Tone::Bad => {
+                    let [r, g, b, _] = crate::results_tab::DOES_NOT_FIT_COLOUR;
+                    egui::Color32::from_rgb(r, g, b)
+                }
+                Tone::Doubt => {
+                    let [r, g, b, _] = crate::results_tab::NOT_SAFE_COLOUR;
+                    egui::Color32::from_rgb(r, g, b)
+                }
+                Tone::Good => ok_color(ui),
             };
-            if blocking > 0 {
-                let text = format!("{blocking} to do");
-                let tip = format!(
-                    "{blocking} needed for level {} (Results need level 3), {} advice \
-                     (optional): the To do list (click an item to show it)",
-                    next.unwrap_or(3),
-                    advice.len()
-                );
-                to_do = ui.button(text).on_hover_text(tip).clicked();
-            } else {
-                // Never "ready" (2026-12-21): what is known of the design.
-                use crate::design_state::Tone;
-                let color = match state.tone() {
-                    Tone::Open => ui.visuals().warn_fg_color,
-                    Tone::Bad => ui.visuals().error_fg_color,
-                    Tone::Doubt => {
-                        let [r, g, b, _] = crate::results_tab::NOT_SAFE_COLOUR;
-                        egui::Color32::from_rgb(r, g, b)
-                    }
-                    Tone::Good => ok_color(ui),
-                };
-                if ui
-                    .button(egui::RichText::new(state.words()).color(color))
-                    .on_hover_text(state.tip())
+            if ui
+                .button(egui::RichText::new(state.words()).color(color))
+                .on_hover_text(state.tip())
+                .clicked()
+            {
+                go_state = Some(state.panel());
+            }
+            if let Some(((text, tip, go), step)) = next
+                && ui
+                    .button(egui::RichText::new(format!("Next: {text}")).strong())
+                    .on_hover_text(format!("{}: {}\n{tip}", step.title, step.detail))
                     .clicked()
-                {
-                    go_state = Some(state.panel());
-                }
-                let mut parts = Vec::new();
-                if next == Some(4) && !needed.is_empty() {
-                    parts.push("level 4".to_owned());
-                }
-                if !advice.is_empty() {
-                    parts.push(format!("{} advice", advice.len()));
-                }
-                if !parts.is_empty() {
-                    let tip = "Optional, nothing of it blocks a calculation: what level 4 (the \
-                               joint details) still needs, and advice worth a look \u{2014} the \
-                               To do list (click an item to show it)";
-                    to_do = ui
-                        .button(format!("optional: {}", parts.join(", ")))
-                        .on_hover_text(tip)
-                        .clicked();
-                }
+            {
+                take = Some(go.clone());
             }
             if let Some(text) = self.loads.placed_title() {
                 ui.separator();
@@ -948,96 +931,15 @@ impl StructureApp {
         if open_tab {
             self.focus_request = Some(Panel::InTheLine);
         }
-        if to_do {
-            self.focus_request = Some(Panel::Level);
-        }
         if let Some(p) = go_state {
             self.focus_request = Some(p);
         }
-    }
-
-    /// The To do list (the Level panel): what the next level needs, then
-    /// the advice, each item showing its row (and selecting its object)
-    /// when clicked.
-    fn checklist_ui(&mut self, ui: &mut egui::Ui) {
-        let Some((next, needed, advice)) = self.open_items() else {
-            return;
-        };
-        let mut go: Option<Missing> = None;
-        let item = |ui: &mut egui::Ui, m: &Missing, go: &mut Option<Missing>| {
-            let tip = if m.target.is_some() {
-                "Show it in its table and select it"
-            } else {
-                "Show it in its table"
-            };
-            if ui
-                .link(format!("\u{2022} {}", m.reason))
-                .on_hover_text(tip)
-                .clicked()
-            {
-                *go = Some(m.clone());
-            }
-        };
-        match next {
-            Some(4) if !needed.is_empty() => {
-                ui.colored_label(
-                    ok_color(ui),
-                    "Level 3, the full design: nothing blocks a calculation.",
-                );
-                ui.add_space(6.0);
-                ui.strong("For level 4, the joint details \u{2014} optional");
-                ui.label(
-                    egui::RichText::new(
-                        "Only at level 4 can the calculation take the joint details (Results \
-                         \u{203a} Joint details in the calculation); until then the members \
-                         are checked in the simple form.",
-                    )
-                    .weak(),
-                );
-                for m in &needed {
-                    item(ui, m, &mut go);
-                }
-            }
-            Some(n) if !needed.is_empty() => {
-                ui.strong(format!(
-                    "For level {n} ({}) \u{2014} needed before a calculation",
-                    needed.len()
-                ));
-                for m in &needed {
-                    item(ui, m, &mut go);
-                }
-            }
-            Some(n) => {
-                ui.label(format!("Nothing lacks for level {n}."));
-            }
-            None => {
-                let d = self
-                    .file
-                    .as_ref()
-                    .map_or(ohl_structures::Detail::Design, |f| f.structure().detail());
-                ui.colored_label(
-                    ok_color(ui),
-                    format!("Level {}, the {}: nothing lacks.", d.level(), d.name()),
-                );
-            }
-        }
-        if !advice.is_empty() {
-            ui.add_space(6.0);
-            egui::CollapsingHeader::new(format!("Advice ({}) \u{2014} optional", advice.len()))
-                .id_salt("advice")
-                .default_open(needed.is_empty() || next == Some(4))
-                .show(ui, |ui| {
-                    for m in &advice {
-                        item(ui, m, &mut go);
-                    }
-                });
-        }
-        if let Some(m) = go {
-            self.go_to(&m);
+        if let Some(g) = take {
+            self.take_step(ui.ctx(), &g);
         }
     }
 
-    /// An item of the header clicked: its panel (opened if closed) and
+    /// An item of the Design steps clicked: its panel (opened if closed) and
     /// table, its row picked.
     pub fn go_to(&mut self, m: &Missing) {
         // A joint's details (level 4): the Joint details panel, on it.
@@ -1369,7 +1271,7 @@ impl StructureApp {
             crate::help::guide_button(ui, panel.title(), guide);
         }
         match panel {
-            Panel::Level => self.checklist_ui(ui),
+            Panel::Level => self.steps_ui(ui),
             Panel::View3d => self.view_ui(ui),
             Panel::LoadRecipes => self.load_recipes_ui(ui),
             Panel::LoadTable => self.load_table_ui(ui),

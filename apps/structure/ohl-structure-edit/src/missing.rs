@@ -108,13 +108,11 @@ pub fn missing(t: &StructureType, level: u8) -> Vec<Missing> {
                 "no member: build the body (Body › Generators › legs and panels), or add joints \
                  and members"
             }
-            (false, false) => "the [[body]] polylines lie in one plane: members (Body) or a 3D body",
+            (false, false) => {
+                "the [[body]] polylines lie in one plane: members (Body) or a 3D body"
+            }
         };
-        let place = if is_pole {
-            Place::Pole
-        } else {
-            Place::Body
-        };
+        let place = if is_pole { Place::Pole } else { Place::Body };
         out.push(Missing::level(why, None, place));
     }
     if level >= 3 && now < 3 {
@@ -340,6 +338,9 @@ fn advice(t: &StructureType) -> Vec<Missing> {
     }
     pairs.sort_unstable();
     let mut in_group: std::collections::BTreeMap<&str, (usize, &str)> = Default::default();
+    // What the generators made: one line in all (2026-12-21: a body and its
+    // arms gave thirteen, for bracing the program had drawn itself).
+    let mut made: (usize, &str) = (0, "");
     for (i, j) in pairs {
         let ((a, pa), (b, pb)) = (&ends[i], &ends[j]);
         {
@@ -347,6 +348,13 @@ fn advice(t: &StructureType) -> Vec<Missing> {
                 continue;
             }
             if crosses(pa[0], pa[1], pb[0], pb[1]) {
+                if a.made_by.is_some() && a.made_by == b.made_by {
+                    if made.0 == 0 {
+                        made.1 = a.id.as_str();
+                    }
+                    made.0 += 1;
+                    continue;
+                }
                 match (a.group.as_deref(), b.group.as_deref()) {
                     (Some(g), Some(h)) if g == h => {
                         in_group.entry(g).or_insert((0, a.id.as_str())).0 += 1;
@@ -359,6 +367,18 @@ fn advice(t: &StructureType) -> Vec<Missing> {
                 }
             }
         }
+    }
+    if made.0 > 0 {
+        out.push(Missing::advice(
+            format!(
+                "{} crossings without a joint in the bracing the generators made: as drawn, the \
+                 two diagonals of a panel pass each other and do not hold each other. Where they \
+                 are bolted together, a joint at the crossing says so",
+                made.0
+            ),
+            Some(Handle::Member(made.1.to_owned())),
+            Place::Members,
+        ));
     }
     for (g, (n, first)) in in_group {
         out.push(Missing::advice(

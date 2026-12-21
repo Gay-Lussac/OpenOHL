@@ -85,7 +85,11 @@ fn an_extension_gets_its_piece_and_a_leg() {
     h.run();
     assert_eq!(h.state().ext.picked.as_deref(), Some("+3"));
     // A plain extension at level 3: advice, the model leaves it out.
-    h.get_by_label("optional: level 4, 41 advice");
+    h.state_mut().focus(Panel::Level);
+    h.run();
+    h.get_by_label("Worth a look (41)");
+    h.state_mut().focus(Panel::Extensions);
+    h.run();
     h.get_by_label("Build the piece").click();
     h.run();
     let t = h.state().file.as_ref().unwrap().structure().clone();

@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: OHL-Structure, the Design steps)
+
+Built, in active development (not approved yet); no calculation changes.
+
+- **A list in the order of the work in place of *To do***, worked out from
+  the file, the load table and the last run; nothing is stored, editing
+  stays free. A lattice structure and a pole have lists of their own.
+- **What fails and what is not on the safe side are steps**, and so is what
+  the program does not look at (foundation, base plate, movement, vibration,
+  a pole's arms and joints, whether the load cases are all a design needs).
+  No step says that a design is finished.
+- **The next step is a button in the header**, also after a result over
+  100 % (*Choose the members*).
+- **The Design menu follows the same order** (feet, members, joints, to
+  hand over), panels and actions together under each heading.
+- **The angles are a step of their own** while Orient angles would turn
+  some.
+
 ## 2026-12-21 (built: OHL-Structure, the dead ends between nothing and a first design)
 
 A walk through the window from an empty start page to a first pylon stopped
