@@ -175,23 +175,6 @@ fn a_pole_without_its_own_weight_says_so() {
     );
 }
 
-/// A solid wood pole by SIA 265: until its weight is in its axial force
-/// its result says so, NOT ON THE SAFE SIDE (2026-12-21).
-#[test]
-fn a_wood_pole_says_its_weight_is_not_in_its_axial_force() {
-    let run = invented(
-        "material = \"wood\"\nwall = \"solid\"\nstrength_class = \"C24\"\n\
-         elasticity = \"11 GPa\"\ndensity = \"650 kg/m3\"\n",
-    );
-    let governs = &pole(&run, "top").governs;
-    assert!(governs.contains("SIA 265:2012"), "{governs}");
-    assert!(governs.contains("not in its axial force"), "{governs}");
-    assert!(
-        ohl_structure_link::case_state(&run.cases[0]).count(ohl_structure_link::Standing::NotSafe)
-            > 0
-    );
-}
-
 /// A pole on an extension (2026-12-21; before, checked as if it stood on
 /// the ground, without a word): 1 kN across at the top of a 24 m pole on a
 /// +6 m extension bends the real ground 30 kN m, 30/24 = 1.25 times the

@@ -64,6 +64,16 @@ replacing details the layout had made with other sections.
   layout's own rules are unchanged.
 - Built, in active development (not approved yet).
 
+## 2026-12-21 (core: a solid pole carries its own weight)
+
+`ohl-structures-fe`: the axial force of a **solid** shaft (a wood pole by
+SIA 265) lacked its own weight, and so did the moment of a tilted base's
+lean; a hollow one had both. Both now take the section's area, wall or
+whole. Not on the safe side before: the usage of a wood pole by SIA 265
+rises (by hand, 10 m of 300 mm C24 under 20 kN: 4.5 kN more at the ground).
+The generic check of bending alone changes only on a tilted base. The mark
+that said so is gone. No shipped example has a solid pole: none changes.
+
 ## 2026-12-21 (built: a leg is not given up before its bracing has its section)
 
 - **Fault**: Choose the members and Create the members try all groups

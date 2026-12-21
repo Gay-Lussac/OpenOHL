@@ -661,3 +661,56 @@ fn wood_by_sia265_and_steel_by_sia263() {
         c.governs
     );
 }
+
+/// A solid wood pole's own weight is in its axial force, and in the moment
+/// of a tilted base's lean (2026-12-21; before, only a hollow shaft's).
+///
+/// By hand, a cylinder D = 0.3 m, 10 m above the ground, 650 kg/m³:
+/// A = π·0.3²/4 = 0.0706858 m², its weight 0.0706858 × 10 × 650 × 9.80665
+/// = 4 505.8 N. With 20 kN down and 5 kN across at the top, at the ground
+/// N = 24 505.8 N, M = 50 kN·m; λ = 20/0.075 = 266.7. Leaning by 0.01 the
+/// top load is 0.1 m off, the weight's middle 0.05 m:
+/// M = 50 000 + 2 000 + 225.3 = 52 225.3 N·m.
+#[test]
+fn a_wood_pole_carries_its_own_weight() {
+    let text = "format = \"ohl-pole\"\nversion = 1\nid = \"w\"\nmaterial = \"wood\"\n\
+                length = \"12 m\"\nembedment = \"2 m\"\ntop_diameter = \"300 mm\"\n\
+                ground_diameter = \"300 mm\"\nstrength_class = \"C24\"\n\
+                density = \"650 kg/m3\"\n";
+    let pole = Pole::parse(text).unwrap();
+    let loads = [PoleLoad {
+        point: [0.0, 0.0, 10.0],
+        force: [5e3, 0.0, -20e3],
+        moment: [0.0; 3],
+    }];
+    let c24 = crate::sia265::class("C24").unwrap();
+    let kc = crate::sia265::kc(crate::sia265::lambda_rel(20.0 / 0.075, &c24));
+    let (a, w) = (0.070_685_8, 0.002_650_72);
+    let usage = |n: f64, m: f64| n / a / (kc * 12e6 * 0.6) + m / w / (14e6 * 0.6);
+    let check = |factor: f64, lean: [f64; 2]| {
+        crate::pole::check_pole_leaning(
+            &pole,
+            &loads,
+            [0.0; 2],
+            1.0,
+            factor,
+            lean,
+            false,
+            &default_budget(),
+        )
+        .unwrap()
+        .usage
+    };
+    for (factor, lean, n, m) in [
+        (0.0, [0.0; 2], 20_000.0, 50_000.0),
+        (1.0, [0.0; 2], 24_505.8, 50_000.0),
+        (1.5, [0.0; 2], 26_758.7, 50_000.0),
+        (1.0, [0.01, 0.0], 24_505.8, 52_225.3),
+    ] {
+        let (u, hand) = (check(factor, lean), usage(n, m));
+        assert!(
+            (u - hand).abs() < 1e-5 * hand,
+            "{factor} {lean:?}: {u} {hand}"
+        );
+    }
+}

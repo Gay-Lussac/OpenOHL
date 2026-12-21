@@ -696,6 +696,15 @@ impl Pole {
         }
     }
 
+    /// The shaft's cross-section area at height `h`, m²: a hollow shaft's
+    /// wall (as ASCE/SEI 48-19 takes it), a solid one's whole section.
+    fn section_area(&self, h: f64) -> f64 {
+        match self.shaft_at(h) {
+            Some(s) => s.area_inertia().0,
+            None => self.area(self.diameter_at(h)),
+        }
+    }
+
     /// Area at diameter `d`, m².
     pub(crate) fn area(&self, d: f64) -> f64 {
         match self.wall {
@@ -855,10 +864,8 @@ fn lean_moment(
         let dz = (top - h) / n as f64;
         for k in 0..n {
             let z = h + (k as f64 + 0.5) * dz;
-            if let Some(s) = pole.shaft_at(z) {
-                let w = s.area_inertia().0 * dz * pole.density * crate::model::G * self_weight;
-                add(z, -w);
-            }
+            let w = pole.section_area(z) * dz * pole.density * crate::model::G * self_weight;
+            add(z, -w);
         }
     }
     m
@@ -868,7 +875,9 @@ fn lean_moment(
 /// torsion at height `h`, N and N·m: the loads above (their vertical and
 /// horizontal parts, the torsion of their horizontal parts about the
 /// axis), the wind on the shaft above, the shaft's own weight above times
-/// `self_weight` (a hollow shaft: its wall's area at each height).
+/// `self_weight` (a hollow shaft: its wall's area at each height; a solid
+/// one, a wood pole, its whole section since 2026-12-21: before, no
+/// weight, not on the safe side).
 fn forces_at(
     pole: &Pole,
     loads: &[PoleLoad],
@@ -891,9 +900,7 @@ fn forces_at(
         for k in 0..n {
             let z = h + (k as f64 + 0.5) * dz;
             q += pole.drag_factor() * pole.diameter_at(z) * dz;
-            if let Some(s) = pole.shaft_at(z) {
-                w += s.area_inertia().0 * dz;
-            }
+            w += pole.section_area(z) * dz;
         }
         v[0] += q * wind[0];
         v[1] += q * wind[1];

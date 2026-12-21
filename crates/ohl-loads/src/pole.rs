@@ -134,13 +134,6 @@ pub fn pole_marks(pole: &Pole) -> Vec<&'static str> {
              P-Delta are too low, so its usage can be higher than shown; give its density \
              (Pole design, or the pole file)",
         );
-    } else if pole.by_timber_code() {
-        // Until the core takes a solid shaft's weight (item 5's change).
-        out.push(
-            "the pole's own weight is in its P-Delta but not in its axial force (nor in the \
-             moment of a lean), so its usage can be higher than shown; until it is, give the \
-             pole's weight as a vertical load at its top too",
-        );
     }
     // The one moment capacity at the ground line counts at every height
     // (2026-12-21: said; before, no word). Until the core lowers it with

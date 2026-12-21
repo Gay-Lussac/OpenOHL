@@ -215,10 +215,8 @@ the density in [Pole design](structure-design.md#pole-design) — typed, or
 taken from a material of the cross-section library — or in the `.ohlp`
 file.
 
-A solid **wood pole checked by SIA 265** has its weight in its P-Delta but
-not yet in its axial force: its result says so, NOT ON THE SAFE SIDE; until
-it is, give the pole's weight as a vertical load at its top too (on the
-safe side).
+A solid **wood pole checked by SIA 265** has its weight in its axial force
+as in its P-Delta since 2026-12-21; its usage is higher than before.
 
 ### The pole's drag
 
