@@ -463,22 +463,27 @@ fn a_lattice_pylon_from_nothing() {
     step_button(&mut h, "Joints", "Lay out joints…");
     assert!(h.state().layout_window.is_some());
     crate::layout_ui_tests::wait_apply(&mut h);
-    let (whole, part, left_as_is, wholes) = {
+    let (whole, feet, part, left_as_is, wholes) = {
         let w = h.state().layout_window.as_ref().unwrap();
-        let run = &w.preview.as_ref().unwrap().run;
-        let (whole, part, left, _) = crate::layout_window::joint_counts(run);
+        let p = w.preview.as_ref().unwrap();
+        let run = &p.run;
+        // The window's own count, by the one rule of a whole joint (a foot
+        // waits for its base detail and is counted apart).
+        let c = p.counts;
+        let (whole, part, left) = (c.whole, c.part, c.left);
         let ids: Vec<String> = run
             .laid_out()
             .filter(|o| o.whole())
             .map(|o| o.joint.clone())
             .collect();
-        (whole, part, left, ids)
+        (whole, c.feet, part, left, ids)
     };
     println!(
         "layout: {whole} whole, {part} in part, {left_as_is} left; orient {:?}",
         h.state().layout_window.as_ref().unwrap().orient
     );
-    let laid = whole + part;
+    // Apply writes the feet too (laid out but for their base).
+    let laid = whole + feet + part;
     let r = window(&h, "Lay out joints");
     shot(&mut h, "pylon-layout", r);
     h.get_all_by_label_contains("Apply (")
@@ -537,7 +542,12 @@ fn a_lattice_pylon_from_nothing() {
         joints: rows.iter().map(|r| r.joints.len()).sum(),
         whole,
         detailed: detailed.len(),
-        kinds_by_hand: rows.iter().filter(|r| r.detailed.is_empty()).count(),
+        // (The feet's kind waits for its base detail, not for a joint
+        // detail: not counted here.)
+        kinds_by_hand: rows
+            .iter()
+            .filter(|r| r.detailed.is_empty() && !r.to_do().is_empty())
+            .count(),
         joints_left: rows.iter().map(|r| r.to_do().len()).sum(),
     };
     println!("joints: {left:?}");

@@ -251,8 +251,8 @@ speaks of *KL/r*, its slenderness.
 1. In **Design steps** open **Joints** and click **Lay out joints…**.
 2. Leave every setting as it is and click **Run**. It takes about half a
    minute and shows its progress.
-3. Read the result: **60** of the 80 joints whole, 17 in part, 3 left as
-   they are, and why, the most frequent reason first. **Before and
+3. Read the result: **56** of the 80 joints whole, 4 feet waiting for
+   their base detail, 17 in part, 3 left as they are, and why, the most frequent reason first. **Before and
    after** shows a joint as it is and as it would be.
 4. Click **Apply (77 joints)**, then **Next: Calculate** again.
 
@@ -289,24 +289,24 @@ weaker.
    whose members arrive in the same way, mirrored, turned, at any width
    of the body, are one **kind**: 9 kinds, 80 joints, 56 joints detailed.
 2. One kind is finished: the layout did all its 56 joints.
-3. The other **8** kinds, **24** joints, wait for you; each row has
+3. The other **7** kinds, **20** joints, wait for you; each row has
    **Open …**, which shows one of them in the Detail view.
 
 ![Joints to detail: nine kinds, how many of each are detailed, Open for
 the first joint of each kind left](../images/tutorial-structure/pylon-kinds.png)
 
-What is left to do by hand is not 24 joints but **8** kinds: detail one
+What is left to do by hand is not 20 joints but **7** kinds: detail one
 joint of each in **Joint details** (a gusset plate, a bigger leg to bolt
 to, a member stopped a little earlier:
 [Joint details](../user-guide/structure-joints.md)). Its row then offers
 **Use …'s at the others…**: the window [Use this detail at other
 joints](../user-guide/joint-layout.md#use-this-detail-at-other-joints)
 lists the joints of the kind with what differs at each and copies the
-detail where it fits. That is 8 joints by hand and the other 16 copies;
+detail where it fits. That is 7 joints by hand and the other 13 copies;
 where a copy does not fit, the window says so and the joint stays yours.
 
-**The four feet** are among them: laid out whole, they still wait for
-their **base detail** (the stub or base plate and its anchors), which is
+**The four feet**, the ninth kind, come on top: laid out but for the
+leg's own end, they wait for their **base detail** (the stub or base plate and its anchors), which is
 always done by hand.
 
 **Be patient with this step, or leave it out.** The members' checks do
