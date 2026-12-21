@@ -40,7 +40,11 @@ what it assumes: [Members created from an outline](../theory/outline-members.md)
 A section **given by hand is kept** unless you tick its group to be
 sized too. A group for which **no section of the library passes** is not
 created: its members stay outline members and the structure stays
-level 2 there, said in its row.
+level 2 there, said in its row. On a structure with height extensions
+that is a group for which none passes on one of the forms (as written, or
+standing on an extension): its row names the form and the reason, and the
+other groups are proposed as usual (2026-12-21; before, the whole
+creation stopped with "missing field `section`").
 
 ## Setting it up
 
@@ -212,7 +216,13 @@ any number). It prints the estimate first, then per
 round the joints whole and left, the member steel, the groups changed,
 the floors and the times, the best round, why it ended, the floors and
 the joints left; `-o` writes the best round's file. Exit status 2 where
-a joint is left or a member is above the target in the best round.
+a joint is left, a member is above the target or a member has no section
+in the best round.
+
+Where a group has no passing section, what is left of level 4 is laid
+out for the others only: the report and the window say **NOT PASSING**
+with the number of members without a section and each group's reason, and
+the command ends with code 2 (2026-12-21).
 
 ```bash
 ohl-structure-size outline.ohls --to-level-4 --loads loads.csv -o tower.ohls

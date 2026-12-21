@@ -290,6 +290,20 @@ write it, whatever is ticked; its members stay without a section and the
 structure stays level 2 (its level is worked out from the file: every
 member with a section). Said per group, with the sizer's reason.
 
+**On a structure with extensions** (2026-12-21) the same: a group for
+which no section passes **on one of the forms** is not created on any —
+its section would not do where the structure stands on that form — and is
+named with each form and the sizer's reason there; the other groups keep
+their sections. A structure with a member without a section cannot be
+solved, so in the check of every form (step 4) the members left without
+one stand with the **heaviest section tried** for them, which does not
+pass: they are listed ABOVE THE TARGET, the largest usage is theirs, and
+the other groups' usages are those of the structure with these members at
+that section — not of the file as Apply leaves it. Give them a section
+(another family, a larger library, another arrangement) and create again.
+Before, the check stopped the whole creation with "missing field
+`section`" and no group was proposed.
+
 ## Conservative assumptions
 
 - **Conservative**: the first choice's share of the Euler load (half)
@@ -465,7 +479,9 @@ questions in the roadmap).
   lighter than created as written alone; two extensions with the same
   member ids and one with a longer leg only, every member created and
   passing on every form; an extension's members created on a body given
-  by hand.
+  by hand; a group no section passes for, on the body and on an
+  extension's piece alone: the others created, that one named with the
+  reason and listed above the target, the applied file level 2.
 - OHL-Structure's window (`create_ui_tests`): the run on the invented
   outline tower, the proposal (one group of legs, four of diagonals, four
   of horizontals), Apply as one undo step making it level 3, Escape,

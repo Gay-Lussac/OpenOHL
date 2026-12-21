@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: members created on a type with extensions where a group gets no section)
+
+Create the members from the outline stopped with "missing field
+`section`" on a structure type with height extensions as soon as no
+section passed for one group: the check of every form ran the structure
+with that group's members bare. Built, in active development (not approved
+yet): the groups that got a section are kept, the others are not created
+and are named with the form and the reason, as on a type without
+extensions. In the check their members stand with the heaviest section
+tried, so they are listed above the target: a structure with a member
+without a section is never presented as passing
+([theory](../theory/outline-members.md#5-height-extensions-2026-12-18)).
+Level 2 to 4 on such a structure lays out the joints of the others and
+says NOT PASSING with the number of members without a section, in the
+report, the window and the command's end (code 2); before, it could end
+as passing.
+
 ## 2026-12-21 (built: going up over a country stays fluid)
 
 **Decision (2026-12-17):** "The most important is that the view when

@@ -355,8 +355,7 @@ fn run(args: &Args) -> Result<bool, String> {
             std::fs::write(out, &r.text).map_err(|e| format!("{}: {e}", out.display()))?;
             println!("→ {}", out.display());
         }
-        let best = &r.rounds[r.best];
-        return Ok(best.left == 0 && best.over_target == 0);
+        return Ok(r.passes());
     }
     if args.create {
         let set = create_settings(args, settings)?;

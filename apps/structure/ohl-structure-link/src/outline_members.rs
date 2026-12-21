@@ -1468,15 +1468,26 @@ fn merged(
         forms.push((Some(e.as_str()), f.groups()));
     }
     let mut best: BTreeMap<String, (String, String)> = BTreeMap::new();
-    let mut refused: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    // Per group none of whose sections passes on a form: where and why, and
+    // the heaviest section tried (its members stand in the check with it).
+    let mut refused: BTreeMap<String, (Vec<String>, String)> = BTreeMap::new();
     for (form, groups) in &forms {
         for x in groups.iter().filter(|x| !x.not_sized) {
             let name = &x.group.name;
             if !group_passes(x) {
-                refused
-                    .entry(name.clone())
-                    .or_default()
-                    .push(form_words(*form));
+                let (at, tried) = refused.entry(name.clone()).or_default();
+                at.push(format!(
+                    "{} ({})",
+                    form_words(*form),
+                    if x.why.is_empty() {
+                        "above the target in the run"
+                    } else {
+                        &x.why
+                    }
+                ));
+                if tried.is_empty() || mpm(&x.to) > mpm(tried) + 1e-12 {
+                    *tried = x.to.clone();
+                }
                 continue;
             }
             if best
@@ -1623,9 +1634,14 @@ fn merged(
     // form has none passing.
     let mut heavier_than_own = 0;
     for (key, x, g) in &mut entries {
-        if let Some(where_) = refused.get(key.as_str()) {
+        if let Some((where_, tried)) = refused.get(key.as_str()) {
             if !g.bare.is_empty() {
                 g.takeable = false;
+                if *tried != x.to {
+                    x.to = tried.clone();
+                    x.bolts.clear();
+                    x.mass[1] = mpm(&x.to) * x.length;
+                }
                 g.said = Some(format!(
                     "no section of the library passes for it {}: its {} member(s) stay outline \
                      members — the structure stays level 2 there",
@@ -1648,9 +1664,33 @@ fn merged(
             x.mass[1] = mpm(&x.to) * x.length;
         }
     }
-    // The check: every form run with the sections taken; a group with a
-    // member above the target one section heavier, at most MAX_RAISES
-    // times.
+    // The members left without a section (their groups refused): named,
+    // with the reason.
+    let left: Vec<&(String, sizing::GroupChange, Created)> = entries
+        .iter()
+        .filter(|(_, _, g)| !g.takeable && !g.bare.is_empty())
+        .collect();
+    let left_note = (!left.is_empty()).then(|| {
+        format!(
+            "{} group(s) ({} member(s)) with no passing section on every form: not created — they \
+             stay outline members and the structure stays level 2 until they have a section \
+             (another family, a larger library, or another arrangement): {}. In the check of \
+             every form their members have the heaviest section tried, which does not pass \
+             (without one the structure cannot be solved): the other groups' usages hold with \
+             members at least that stiff there, not for the structure as Apply leaves it — create \
+             the members again when these have a section",
+            left.len(),
+            left.iter().map(|(_, _, g)| g.bare.len()).sum::<usize>(),
+            left.iter()
+                .map(|(_, x, g)| format!("{} ({} tried)", g.name, x.to))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    });
+    // The check: every form run with the sections taken (the members left
+    // without one with the heaviest tried: a member without a section
+    // cannot be solved); a group with a member above the target one
+    // section heavier, at most MAX_RAISES times.
     let skeleton: Creation = match &base {
         Some(c) => c.clone(),
         None => match on.iter().find_map(|(_, f)| match f {
@@ -1677,6 +1717,9 @@ fn merged(
         c.sizing.groups = entries.iter().map(|x| x.1.clone()).collect();
         c.groups = entries.iter().map(|x| x.2.clone()).collect();
         c.on_extensions = on_extensions.clone();
+        for g in c.groups.iter_mut().filter(|g| !g.bare.is_empty()) {
+            g.takeable = true;
+        }
         let text_v = apply(input.text, &c, &c.takeable())?;
         let t_v =
             StructureType::parse(Path::new("structure.ohls"), &text_v).map_err(|x| x.message)?;
@@ -1820,6 +1863,7 @@ fn merged(
     let not_on = |n: &&String| !n.starts_with(sizing::NOT_ON_EXTENSIONS);
     let mut sizing_notes: Vec<String> = c.sizing.notes.iter().filter(not_on).cloned().collect();
     let mut notes: Vec<String> = c.notes.clone();
+    notes.extend(left_note);
     for (e, f) in &on {
         let (n_own, n_bare) = match f {
             Form::Created(x) => (

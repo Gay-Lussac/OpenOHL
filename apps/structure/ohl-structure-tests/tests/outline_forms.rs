@@ -34,6 +34,11 @@ ultimate = "490 MPa"
 
 /// The library: [`SECTIONS`] with angles from 45 × 5 to 200 × 20.
 fn library() -> SectionLibrary {
+    library_up_to(200)
+}
+
+/// [`library`] with the angles up to `largest` mm only.
+fn library_up_to(largest: u32) -> SectionLibrary {
     let mut text = SECTIONS.to_owned();
     for (h, t, r) in [
         (45, 5, 6),
@@ -49,7 +54,10 @@ fn library() -> SectionLibrary {
         (150, 15, 13),
         (180, 16, 16),
         (200, 20, 18),
-    ] {
+    ]
+    .into_iter()
+    .filter(|(h, ..)| *h <= largest)
+    {
         text.push_str(&format!(
             "[[section]]\nid = \"L{h}x{t}\"\nshape = \"equal_angle\"\nh = \"{h} mm\"\n\
              t = \"{t} mm\"\nr = \"{r} mm\"\n"
@@ -477,4 +485,134 @@ fn an_extension_alone_is_created_on_the_body_given() {
     let applied = outline::apply(&text, &c, &c.takeable()).unwrap();
     let t = StructureType::parse(Path::new("t.ohls"), &applied).unwrap();
     assert_eq!(outline::bare_members(&t), 0);
+}
+
+/// A group no section of the library passes for, on an outline with an
+/// extension (before: the whole creation stopped, "missing field
+/// `section`"): the groups that got a section are kept, the one that did
+/// not stays without one, named with the reason, as on an outline without
+/// an extension; what is said of the structure never says it passes.
+#[test]
+fn a_group_without_a_section_leaves_the_others_created() {
+    // The legs carry some 2 000 kN together: too much for angles of 60 mm.
+    let lib = library_up_to(60);
+    let d = dir();
+    let heavy = |s: String| s.replacen("\"-20 kN\"", "\"-400 kN\"", 1);
+    let body = heavy(outline_text(false));
+    let text = format!("{body}{}", extension_text("+3", 3.0, 1.2));
+    let alone = created(&body, &lib, &d).unwrap();
+    assert!(alone.left_bare() > 0, "{:#?}", alone.groups);
+    let c = created(&text, &lib, &d).unwrap();
+    let (kept, left): (Vec<_>, Vec<_>) = c.groups.iter().partition(|g| g.takeable);
+    assert!(!kept.is_empty() && !left.is_empty(), "{:#?}", c.groups);
+    let bare: usize = c.groups.iter().map(|g| g.bare.len()).sum();
+    assert_eq!(bare, 48);
+    assert_eq!(
+        c.left_bare(),
+        left.iter().map(|g| g.bare.len()).sum::<usize>()
+    );
+    // Named with the reason, group by group and in the notes.
+    for g in &left {
+        let said = g.said.as_deref().unwrap();
+        assert!(
+            said.contains("no section of the library passes") && said.contains("stay outline"),
+            "{said}"
+        );
+        assert!(
+            c.notes
+                .iter()
+                .any(|n| n.contains("not created") && n.contains(&g.name)),
+            "{}: {:#?}",
+            g.name,
+            c.notes
+        );
+    }
+    // Never presented as passing: above the target, said.
+    assert!(!c.sizing.over_target.is_empty());
+    assert!(c.sizing.usage[1].is_some_and(|u| u > 1.0));
+    let summary = outline::summary(&c).join("\n");
+    assert!(summary.contains(&format!("{} member(s) stay outline members", c.left_bare())));
+    // Applied, with every group named too: those kept have their section,
+    // the others none, the structure level 2.
+    let every: Vec<String> = c.groups.iter().map(|g| g.name.clone()).collect();
+    for accepted in [c.takeable(), every] {
+        let applied = outline::apply(&text, &c, &accepted).unwrap();
+        let t = StructureType::parse(Path::new("t.ohls"), &applied).unwrap();
+        assert_eq!(t.detail(), ohl_structures::Detail::Outline);
+        assert_eq!(outline::bare_members(&t), c.left_bare());
+        let e = t.extension("+3").unwrap();
+        for (x, g) in c.sizing.groups.iter().zip(&c.groups) {
+            let of = if g.extension.is_some() {
+                &e.members
+            } else {
+                &t.members
+            };
+            for m in of.iter().filter(|m| x.group.members.contains(&m.id)) {
+                let want = g.takeable.then_some(x.to.as_str());
+                assert_eq!(m.section.as_deref(), want, "{}", m.id);
+            }
+        }
+    }
+}
+
+/// The same where only the extension's own piece has a group no section
+/// passes for: the body, given by hand, stays as it is.
+#[test]
+fn an_extensions_group_without_a_section_is_named() {
+    let d = dir();
+    let body = outline_text(false);
+    let all = created(&body, &library(), &d).unwrap();
+    let given = outline::apply(&body, &all, &all.takeable()).unwrap();
+    // (A leg of the piece 40 m long: no angle of the library is stiff
+    // enough.)
+    let text = format!("{given}{}", extension_text("+40", 40.0, 6.0));
+    let c = created(&text, &library(), &d).unwrap();
+    assert!(c.left_bare() > 0, "{:#?}", c.groups);
+    let applied = outline::apply(&text, &c, &c.takeable()).unwrap();
+    let t = StructureType::parse(Path::new("t.ohls"), &applied).unwrap();
+    assert!(t.members.iter().all(|m| m.section.is_some()));
+    assert_eq!(outline::bare_members(&t), c.left_bare());
+}
+
+/// Level 2 to 4 on such a structure (2026-12-21): what got a section is
+/// laid out, the members without one are said, and it never passes.
+#[test]
+fn level_four_with_members_without_a_section_does_not_pass() {
+    let lib = library_up_to(60);
+    let d = dir();
+    let mut text = outline_text(false).replacen("\"-20 kN\"", "\"-400 kN\"", 1);
+    text.push_str(&extension_text("+3", 3.0, 1.2));
+    let t = StructureType::parse(Path::new("t.ohls"), &text).unwrap();
+    let (table, recipes) = ohl_structure_export::own_load_table(&text, &lib).unwrap();
+    let cases = ohl_structure_link::cases_to_run(&table, &recipes, None);
+    use ohl_structure_link::level_four;
+    let mut r = level_four::run(
+        &level_four::Input {
+            structure: &t,
+            text: &text,
+            dir: Some(&d),
+            sections: &lib,
+            bolts: &ohl_structures::bolts::BoltLibrary::beside(&d).0,
+            table: &table,
+            recipes: &recipes,
+            cases: &cases,
+            layout: &Default::default(),
+        },
+        &Default::default(),
+        &ohl_core::budget::Budget::new(),
+        &|_| {},
+    )
+    .unwrap();
+    assert!(r.bare > 0 && !r.passes());
+    // (Neither with every joint whole and no member above the target.)
+    let best = r.best;
+    (r.rounds[best].left, r.rounds[best].over_target) = (0, 0);
+    assert!(!r.passes(), "a member without a section");
+    let said = level_four::summary(&r);
+    assert!(said[1].contains("NOT PASSING"), "{said:#?}");
+    assert!(
+        said.iter()
+            .any(|l| l.contains("no section of the library passes")),
+        "{said:#?}"
+    );
 }

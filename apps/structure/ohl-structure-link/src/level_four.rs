@@ -233,12 +233,25 @@ pub struct LevelFour {
     pub left: Vec<String>,
     /// The floors asked, member → least leg width, m (the last in force).
     pub floors: BTreeMap<String, f64>,
+    /// The members of the best round's file without a section (their groups
+    /// have none passing: they stay outline members, the structure level 2
+    /// there): with any, nothing passes ([`LevelFour::passes`]).
+    pub bare: usize,
     /// Why the loop ended, in words.
     pub ended: String,
     /// The run's notes (the first sizing's summary, each round's).
     pub notes: Vec<String>,
     /// The whole run's time.
     pub took: Duration,
+}
+
+impl LevelFour {
+    /// Whether the best round's structure passes: every member with a
+    /// section and at most at the target, no joint left.
+    pub fn passes(&self) -> bool {
+        let best = &self.rounds[self.best];
+        self.bare == 0 && best.left == 0 && best.over_target == 0
+    }
 }
 
 /// The estimated processor time of a run on `t` (s): the first sizing and
@@ -362,6 +375,12 @@ pub fn run(
         )
         .and_then(|c| {
             notes.extend(outline::summary(&c).into_iter().take(2));
+            notes.extend(
+                c.groups
+                    .iter()
+                    .filter(|g| !g.takeable && !g.bare.is_empty())
+                    .filter_map(|g| Some(format!("{}: {}", g.name, g.said.as_ref()?))),
+            );
             let n = c.takeable().len();
             let over = c.sizing.over_target.len();
             Ok((outline::apply(input.text, &c, &c.takeable())?, n, over))
@@ -532,7 +551,13 @@ pub fn run(
         );
         runs.push((level3.clone(), laid.text, left));
         if share.left == 0 {
-            ended = "every joint the layout can lay out is whole".to_owned();
+            ended = match outline::bare_members(&parse(&runs[k].1)?) {
+                0 => "every joint the layout can lay out is whole".to_owned(),
+                n => format!(
+                    "every joint the layout can lay out is whole, but {n} member(s) have no \
+                     section: their joints are not laid out"
+                ),
+            };
             break;
         }
         // (Question 20) Rounds in a row gaining no joint whole end the
@@ -684,7 +709,9 @@ pub fn run(
         ));
     }
     let (level3, text, left) = runs.swap_remove(best);
+    let bare = outline::bare_members(&parse(&text)?);
     Ok(LevelFour {
+        bare,
         rounds,
         best,
         text,
@@ -695,6 +722,15 @@ pub fn run(
         notes,
         took: started.elapsed(),
     })
+}
+
+/// What is said of a structure with `bare` members without a section.
+pub fn not_passing(bare: usize) -> String {
+    format!(
+        "NOT PASSING: {bare} member(s) have no section (none of the library passes for their \
+         group): the structure stays level 2 there; its other members were sized with a section \
+         tried in their place"
+    )
 }
 
 fn parse(text: &str) -> Result<StructureType, String> {
@@ -769,6 +805,9 @@ pub fn summary(r: &LevelFour) -> Vec<String> {
         r.ended,
         r.took.as_secs_f64()
     )];
+    if r.bare > 0 {
+        out.push(not_passing(r.bare));
+    }
     out.extend(r.notes.iter().cloned());
     if !r.floors.is_empty() {
         out.push(format!(

@@ -774,6 +774,9 @@ fn level4_report(ui: &mut egui::Ui, r: &LevelFour) {
         r.ended,
         r.took.as_secs_f64()
     ));
+    if r.bare > 0 {
+        crate::app::error_label(ui, level_four::not_passing(r.bare));
+    }
     let best = &r.rounds[r.best];
     if best.over_target > 0 {
         crate::app::error_label(
