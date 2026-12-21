@@ -850,6 +850,9 @@ impl StructureApp {
             // (the joint layout's, not chosen yet) level 3 for the joint
             // details (decided 2026-11-18; the core's level since the third
             // round, said here as everywhere the level is shown).
+            // (A pole without its elasticity: never "ready", its usage is
+            // too low.)
+            let pole_lacks = next.is_none() && needed.iter().any(|m| m.place == Place::Pole);
             let provisional = t.level_note().map(|_| t.provisional_bolts().len());
             let (level, chip) = match (d, provisional) {
                 (_, Some(n)) => (
@@ -857,6 +860,10 @@ impl StructureApp {
                     format!("full design ({n} provisional bolts: level 4 once none is)"),
                 ),
                 (ohl_structures::Detail::Joints, None) => (4, "joint details".to_owned()),
+                (d, None) if pole_lacks => (
+                    d.level(),
+                    format!("{}, without the pole's elasticity", d.name()),
+                ),
                 (d, None) => (d.level(), d.name().to_owned()),
             };
             let badge = egui::RichText::new(format!("Level {level} — {chip}"))
@@ -876,7 +883,7 @@ impl StructureApp {
             // is what Results need); level 4 and the advice are optional
             // and said apart (UI review 2026-11-11: "40 to do" on a
             // finished tower read as broken).
-            let blocking = if next.is_some_and(|n| n <= 3) {
+            let blocking = if next.is_some_and(|n| n <= 3) || pole_lacks {
                 needed.len()
             } else {
                 0
@@ -990,6 +997,16 @@ impl StructureApp {
             }
             Some(n) => {
                 ui.label(format!("Nothing lacks for level {n}."));
+            }
+            None if !needed.is_empty() => {
+                ui.strong(format!(
+                    "For a result on the safe side ({}) \u{2014} needed before a calculation \
+                     counts",
+                    needed.len()
+                ));
+                for m in &needed {
+                    item(ui, m, &mut go);
+                }
             }
             None => {
                 let d = self

@@ -83,7 +83,9 @@ const CROSSING: f64 = 1e-3;
 /// without a joint.
 ///
 /// A pole (`[pole]`) has its own items: level 2 its outline, level 3 its
-/// material, strength and wall (a thickness, solid or a section). At level
+/// material, strength and wall (a thickness, solid or a section); at level
+/// 3 without its elasticity it lacks that too (its moments are first order,
+/// not on the safe side), until it is given. At level
 /// 3 an extension without members is advice (the model leaves it out), an extension's member
 /// without a section or an extension body without a support a lack.
 pub fn missing(t: &StructureType, level: u8) -> Vec<Missing> {
@@ -190,6 +192,19 @@ pub fn missing(t: &StructureType, level: u8) -> Vec<Missing> {
                 }
             }
         }
+    }
+    if level >= 3
+        && now >= 3
+        && let Some(p) = pole
+        && !crate::pole::has_stiffness(p)
+    {
+        out.push(Missing::level(
+            "pole: no elasticity — NOT ON THE SAFE SIDE: the bending from the pole's lean \
+             (P-Delta) is left out, so its usage is too low; to make it safe, give the elasticity \
+             (or a cross-section with its material) in Pole design",
+            None,
+            Place::Pole,
+        ));
     }
     if level >= 3 && !t.members.is_empty() {
         for e in &t.extensions {

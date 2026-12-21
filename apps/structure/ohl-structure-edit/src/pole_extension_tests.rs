@@ -86,7 +86,22 @@ fn a_pole_is_outlined_and_designed() {
         .unwrap();
     }
     assert_eq!(f.structure().detail(), Detail::Design);
+    // Level 3, but its lean left out: said, needed.
+    let lacks = missing(f.structure(), 3);
+    assert_eq!(lacks.len(), 1, "{lacks:?}");
+    assert_eq!((lacks[0].need, lacks[0].place), (Need::Level, Place::Pole));
+    assert!(
+        lacks[0]
+            .reason
+            .starts_with("pole: no elasticity — NOT ON THE SAFE SIDE")
+    );
+    f.edit("pole elasticity", |doc, _| {
+        pole_edit::set_field(doc, "elasticity", "210")
+    })
+    .unwrap();
+    assert!(f.text().contains("elasticity = \"210 GPa\""));
     assert!(missing(f.structure(), 3).is_empty());
+    f.undo();
     // One undo: the wall goes, level 2 again.
     assert_eq!(f.undo().as_deref(), Some("pole wall"));
     assert_eq!(f.structure().detail(), Detail::Outline);
@@ -97,7 +112,7 @@ fn a_pole_is_outlined_and_designed() {
     assert!(f.text().contains("wall = \"solid\""), "{}", f.text());
     assert!(pole_edit::is_solid(f.doc()));
     assert_eq!(f.structure().detail(), Detail::Design);
-    assert!(missing(f.structure(), 3).is_empty());
+    assert_eq!(missing(f.structure(), 3).len(), 1);
     // Not solid: the wall is not given again (level 2).
     f.edit("pole not solid", |doc, _| pole_edit::set_solid(doc, false))
         .unwrap();
@@ -138,6 +153,84 @@ fn a_pole_is_outlined_and_designed() {
     assert_eq!(rings(&f).len(), 2);
     f.edit("no pole", |doc, _| pole_edit::remove_pole(doc));
     assert!(f.structure().pole.is_none());
+}
+
+/// The code checks' fields: the steel's yield stress, the wood's class,
+/// their units added to a bare number; what a general check leaves out is
+/// said; a library shaft of another shape gives the pole its shape.
+#[test]
+fn the_code_checks_of_a_pole_are_given_in_the_window() {
+    let mut f = StructureFile::parse(POLE, None).unwrap();
+    f.edit("pole outline", pole_edit::add_outline_row).unwrap();
+    let set = |f: &mut StructureFile, k: &str, v: &str| {
+        f.edit(k, |doc, _| pole_edit::set_field(doc, k, v))
+    };
+    let pole = |f: &StructureFile| {
+        f.structure()
+            .pole
+            .as_ref()
+            .and_then(PoleRef::inline)
+            .unwrap()
+            .clone()
+    };
+    for (k, v) in [
+        ("material", "steel"),
+        ("wall", "6"),
+        ("yield", "240"),
+        ("bend_radius", "20"),
+        ("code", "sia263-2013"),
+    ] {
+        set(&mut f, k, v).unwrap();
+    }
+    let p = pole(&f);
+    assert_eq!(p.yield_strength.map(|y| y.si()), Some(240e6));
+    assert!(f.text().contains("wall = \"6 mm\""), "{}", f.text());
+    assert_eq!(p.code.as_deref(), Some("sia263-2013"));
+    assert_eq!(f.structure().detail(), Detail::Design);
+    assert_eq!(pole_edit::strength_note(&p), None);
+    // A fibre stress on a steel shaft: the general check, said.
+    set(&mut f, "fibre_stress", "240").unwrap();
+    let note = pole_edit::strength_note(&pole(&f)).unwrap();
+    assert!(note.contains("no local buckling"), "{note}");
+    assert!(note.contains("To make it safe"), "{note}");
+    set(&mut f, "fibre_stress", "").unwrap();
+    // Wood by its class.
+    for k in ["yield", "bend_radius", "code"] {
+        set(&mut f, k, "").unwrap();
+    }
+    for (k, v) in [
+        ("material", "wood"),
+        ("wall", "solid"),
+        ("strength_class", "C24"),
+        ("moisture_class", "2"),
+    ] {
+        set(&mut f, k, v).unwrap();
+    }
+    let p = pole(&f);
+    assert_eq!(
+        (p.strength_class.as_deref(), p.moisture_class),
+        (Some("C24"), Some(2))
+    );
+    assert_eq!(f.structure().detail(), Detail::Design);
+    assert!(set(&mut f, "moisture_class", "4").is_err());
+    assert!(pole_edit::field_for("yield", Some("steel"), false));
+    assert!(!pole_edit::field_for("yield", Some("wood"), false));
+    assert!(!pole_edit::field_for("fibre_stress", Some("steel"), false));
+    // A 12-sided shaft for the round pole: its shape and ground width.
+    f.edit("pole section", |doc, t| {
+        pole_edit::set_section(doc, t, "POLE-12-430", Some(12), 0.43)
+    })
+    .unwrap();
+    let p = pole(&f);
+    assert_eq!(p.polygon_sides(), Some(12));
+    assert!((p.rings()[0].1 - 0.43).abs() < 1e-9);
+    assert!(pole_edit::has_stiffness(&p));
+    // One of the same shape leaves the outline.
+    f.edit("pole section", |doc, t| {
+        pole_edit::set_section(doc, t, "OTHER-12", Some(12), 0.5)
+    })
+    .unwrap();
+    assert!((pole(&f).rings()[0].1 - 0.43).abs() < 1e-9);
 }
 
 /// A named `.ohlp` brought into the file: two heights from the feet, the

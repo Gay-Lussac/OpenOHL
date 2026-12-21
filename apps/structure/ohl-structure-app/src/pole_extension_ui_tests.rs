@@ -66,13 +66,66 @@ fn a_pole_outline_is_edited() {
             .len(),
         2 + 8
     );
-    // Design › Pole: the pole check can read it.
+    // Design › Pole design: read, with what its capacities leave out.
     menu(&mut h, "Design", "Pole design");
     assert_eq!(h.state_mut().focused(), Some(Panel::PoleDesign));
-    h.get_by_label("The pole check can read the pole (level 3).");
+    h.get_by_label_contains("moment capacities given (a maker's table) check bending only");
     let t = h.state().file.as_ref().unwrap().structure().clone();
     assert_eq!(t.detail(), Detail::Design);
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
+/// A pole without its elasticity is never "full design, ready to
+/// calculate": the head line and the To do list say what lacks, the
+/// result's colour in the list of cases is not a pass; with the value the
+/// strength class offers the usage is larger. A steel pole takes a shaft
+/// of the library whatever its shape.
+#[test]
+fn a_pole_without_its_elasticity_is_not_ready() {
+    let path = copy_of("type-05.ohls", "pole-elasticity");
+    let dir = path.parent().unwrap().to_path_buf();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("pole = "), "{text}");
+    let pole = "\n[pole]\nmaterial = \"wood\"\nwall = \"solid\"\nfibre_stress = \"40 MPa\"\n\n\
+                [[pole.outline]]\nz = \"0 m\"\ndiameter = \"400 mm\"\n\n[[pole.outline]]\n\
+                z = \"27 m\"\ndiameter = \"220 mm\"\n";
+    let kept: Vec<&str> = text.lines().filter(|l| !l.starts_with("pole = ")).collect();
+    std::fs::write(&path, format!("{}\n{pole}", kept.join("\n"))).unwrap();
+    let mut h = harness(&path);
+    h.get_by_label("Level 3 — full design, without the pole's elasticity");
+    assert!(h.query_by_label("ready to calculate").is_none());
+    h.get_by_label("1 to do").click();
+    h.run();
+    h.get_by_label_contains("pole: no elasticity — NOT ON THE SAFE SIDE")
+        .click();
+    h.run();
+    assert_eq!(h.state_mut().focused(), Some(Panel::PoleDesign));
+    // Said in Pole design too, with the wood's bending-only check.
+    h.get_by_label_contains("a fibre stress or a moment capacity checks bending only");
+    h.get_by_label_contains("The arms are drawn only");
+    // The class offers its modulus.
+    let set = |h: &mut egui_kittest::Harness<'static, crate::app::StructureApp>,
+               k: &'static str,
+               v: &'static str| {
+        let f = h.state_mut().file.as_mut().unwrap();
+        f.edit(k, |doc, _| ohl_structure_edit::pole::set_field(doc, k, v))
+            .unwrap();
+        h.run();
+    };
+    set(&mut h, "strength_class", "C24");
+    h.get_by_label("take…").click();
+    h.run();
+    h.get_by_label_contains("7.3 GPa — C24").click();
+    h.run();
+    let f = h.state().file.as_ref().unwrap();
+    assert!(
+        f.text().contains("elasticity = \"7.3 GPa\""),
+        "{}",
+        f.text()
+    );
+    h.get_by_label("Level 3 — full design");
+    h.get_by_label("ready to calculate");
+    std::fs::remove_dir_all(dir).ok();
 }
 
 #[test]

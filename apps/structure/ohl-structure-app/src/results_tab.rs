@@ -946,7 +946,13 @@ impl StructureApp {
                         if incomplete.is_some() {
                             ui.weak(format!("({text} of the loads there are)"));
                         } else {
-                            ui.colored_label(rgb(usage_colour(c.usage(), "")), text);
+                            // (A pole's check not on the safe side is never
+                            // green here either.)
+                            let governs = match &c.pole {
+                                Some(Ok(p)) => p.governs.as_str(),
+                                _ => "",
+                            };
+                            ui.colored_label(rgb(usage_colour(c.usage(), governs)), text);
                         }
                     });
                 }

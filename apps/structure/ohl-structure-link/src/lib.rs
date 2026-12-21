@@ -219,6 +219,16 @@ pub mod whole_roll;
 #[cfg(test)]
 mod whole_roll_tests;
 
+/// The wood strength classes a pole may be of (SIA 265), each with its
+/// 5 % modulus E₀,₀₅, Pa: the lower, the pole leaning more (on the safe
+/// side for its P-Delta).
+pub fn wood_classes() -> Vec<(&'static str, f64)> {
+    ohl_structures_fe::sia265::class_names()
+        .into_iter()
+        .filter_map(|n| Some((n, ohl_structures_fe::sia265::class(n)?.e005 * 1e6)))
+        .collect()
+}
+
 pub use apply_detail::{Applied, ApplyRun, apply_detail};
 pub use clash::{BoltPiece, CLASH_TOLERANCE, Clash, ClashPart, clashes};
 pub use export::{
