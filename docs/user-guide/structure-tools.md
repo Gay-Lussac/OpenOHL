@@ -272,13 +272,14 @@ putting it down again: higher up, at the other side, or in another structure.
 4. Read what it makes and the lines under **To look at**.
 5. **Paste n members**: one undo step. The new members are selected.
 
-![The Paste members window over the 3D view: a copied panel drawn in green on joint J30, before anything is written; under To look at, that its three other feet land on no joint](../images/structure-tools/tool-paste-members.png)
+![The Paste members window over the 3D view: a copied panel drawn in green on top of the body at joint J30 before anything is written, stretched to the legs there, its four feet on the four joints](../images/structure-tools/tool-paste-members.png)
 
 | In the window | What it does |
 |---|---|
-| **Put its joint … on joint …** | which joint of the copy lands on the joint you click. To start with, the copy's lowest joint |
+| **Put its joint … on joint …** | which joint of the copy lands on the joint you click. To start with, the copy's lowest joint. (Stretched: **Put it at the height of joint …**, as all its corners land) |
 | **Turned by** 0°, 90°, 180°, 270° | the part turned about the vertical |
 | **mirrored** | left and right swapped, before it is turned |
+| **stretched to the legs here** / **as it is** | shown when the copy is a whole panel and the joint you click is on a leg of a four-legged body. Stretched: its four bottom corners go onto the legs at that height, its four top corners onto the legs at their next level, and everything between keeps its share of the way. The line below says the width and height before and after. At the top of a body the legs run on straight: this is how you build a tower upwards panel by panel |
 | **also at its mirrored places** | shown when the structure has a mirror symmetry: the part is put down at the other side too |
 | **with the joints' details** | the plates, bolts and connections of the joints that were copied whole. Each is looked at in its new place, as [Use this detail at other joints](joint-layout.md#use-this-detail-at-other-joints) does; one that does not fit is left out and said |
 | **keep the copy's sections** | shown when a group of the copy has another cross-section here. On: the pasted members keep theirs, in a new group. Off: they take the section that group has here |
@@ -308,6 +309,10 @@ putting it down again: higher up, at the other side, or in another structure.
 - **Nothing pasted counts as passing.** Run **Results** after.
 - The pasted members count as made by hand: a generator that made the copied
   ones does not change them any more.
+- A panel is not stretched onto one whose bracing a generator made: change
+  that panel's bracing in **Body › Generators**, or delete it first.
+- A stretched panel has steeper or flatter braces, so its members and joints
+  carry other forces than the copied ones.
 - A cross-section that is in none of the structure's libraries stops the
   paste and is named.
 

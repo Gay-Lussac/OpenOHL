@@ -16,6 +16,20 @@ Select** takes the whole panel, face, arm or group of what is selected, or
 everything above it. The parts are told from the geometry, not from names, so
 they are there for any lattice body with three legs or more.
 
+## 2026-12-21 (built: a copied panel stretched to the body)
+
+Built, in active development (not approved yet). A copied panel (four corners
+at its lowest and four at its highest joints, nothing outside them) is
+stretched onto the four legs where it is pasted: every joint keeps its share
+of the way between the corners.
+
+- **Where the body ends**, the legs run on straight and the copy keeps its
+  height, so that a body can be built upwards.
+- **Not onto a generator's own bracing**: building the generator again would
+  leave both. The window says which generator.
+- **An arm is not stretched yet**: it is pasted as it is, onto a body of the
+  same width.
+
 ## 2026-12-21 (built: a part of a structure copied and pasted)
 
 Built, in active development (not approved yet). Several members selected are

@@ -17,6 +17,7 @@ use eframe::egui;
 use ohl_structure_edit::Handle;
 use ohl_structure_edit::clip::Clip;
 use ohl_structure_link::joint_kinds::{Map, maps};
+use ohl_structure_link::paste_fit::{Fitted, fitted};
 use ohl_structure_link::paste_part::{PartAsk, Pasted, Placed, images, paste_part};
 use ohl_structures::StructureType;
 
@@ -36,6 +37,8 @@ pub(crate) struct PasteWindow {
     /// Quarter turns, and mirrored before.
     pub turn: usize,
     pub mirrored: bool,
+    /// A panel: stretched between the legs there.
+    pub stretch: bool,
     pub images: bool,
     pub details: bool,
     pub new_groups: bool,
@@ -75,6 +78,7 @@ impl PasteWindow {
             onto,
             turn: 0,
             mirrored: false,
+            stretch: true,
             images: true,
             details: true,
             new_groups: true,
@@ -83,8 +87,25 @@ impl PasteWindow {
         })
     }
 
+    /// The copy stretched to the panel at the joint picked, where both are
+    /// panels; or why not there.
+    fn fit(&self, t: &StructureType) -> Option<Result<Fitted, String>> {
+        fitted(
+            &self.part,
+            &map(self.turn, self.mirrored),
+            t,
+            self.onto.as_deref()?,
+        )
+    }
+
     /// Where it goes: each place (its mirrored ones too).
-    fn places(&self, t: &StructureType) -> Vec<Placed> {
+    fn places(&self, t: &StructureType, fit: Option<&Result<Fitted, String>>) -> Vec<Placed> {
+        // (Stretched, it is the whole width of the body: no image of it.)
+        if self.stretch
+            && let Some(f) = fit
+        {
+            return f.iter().map(|f| f.at.clone()).collect();
+        }
         let Some(to) = self
             .onto
             .as_ref()
@@ -108,7 +129,7 @@ impl PasteWindow {
 
     /// Its members as they would lie, drawn in the 3D view.
     pub(crate) fn ghost(&self, t: &StructureType) -> Vec<[[f64; 3]; 2]> {
-        self.places(t)
+        self.places(t, self.fit(t).as_ref())
             .iter()
             .flat_map(|p| p.lines(&self.part))
             .collect()
@@ -124,7 +145,14 @@ impl PasteWindow {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         (revision, libs, &self.held, &self.onto, self.turn).hash(&mut h);
-        (self.mirrored, self.images, self.details, self.new_groups).hash(&mut h);
+        (
+            self.mirrored,
+            self.stretch,
+            self.images,
+            self.details,
+            self.new_groups,
+        )
+            .hash(&mut h);
         h.finish()
     }
 }
@@ -153,7 +181,8 @@ impl StructureApp {
         }
         let t = f.structure();
         let key = w.key(f.revision(), self.libs_stamp);
-        let places = w.places(t);
+        let fit = w.fit(t);
+        let places = w.places(t, fit.as_ref());
         let has_images = !images(t).is_empty();
         let groups = other_sections(&w.part, t);
         if let Some((k, rx)) = &w.job {
@@ -215,15 +244,20 @@ impl StructureApp {
                     || crate::help::open_section(PASTE_PAGE.0, PASTE_PAGE.1),
                 );
                 ui.horizontal_wrapped(|ui| {
-                    ui.label("Put its joint");
-                    egui::ComboBox::from_id_salt("paste-held")
-                        .selected_text(&w.held)
-                        .show_ui(ui, |ui| {
-                            for j in &w.part.nodes {
-                                ui.selectable_value(&mut w.held, j.id.clone(), &j.id);
-                            }
-                        });
-                    ui.label("on joint");
+                    if w.stretch && fit.is_some() {
+                        // (All four corners land: none of them is held.)
+                        ui.label("Put it at the height of joint");
+                    } else {
+                        ui.label("Put its joint");
+                        egui::ComboBox::from_id_salt("paste-held")
+                            .selected_text(&w.held)
+                            .show_ui(ui, |ui| {
+                                for j in &w.part.nodes {
+                                    ui.selectable_value(&mut w.held, j.id.clone(), &j.id);
+                                }
+                            });
+                        ui.label("on joint");
+                    }
                     match &w.onto {
                         Some(j) => ui.strong(j),
                         None => ui.colored_label(
@@ -241,7 +275,26 @@ impl StructureApp {
                     ui.checkbox(&mut w.mirrored, "mirrored")
                         .on_hover_text("Left and right swapped, before it is turned");
                 });
-                if has_images {
+                if let Some(f) = &fit {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.radio_value(&mut w.stretch, true, "stretched to the legs here")
+                            .on_hover_text(
+                                "The copy is a panel: its four corners at the bottom go onto the \
+                                 legs at this height, its four at the top onto their next level, \
+                                 what is between in proportion. Where the body ends here, the legs \
+                                 run on straight",
+                            );
+                        ui.radio_value(&mut w.stretch, false, "as it is");
+                    });
+                    if w.stretch {
+                        match f {
+                            Ok(f) => ui.label(egui::RichText::new(&f.words).weak()),
+                            Err(e) => ui.colored_label(ui.visuals().warn_fg_color, e),
+                        };
+                    }
+                }
+                let stretched = w.stretch && fit.is_some();
+                if has_images && !stretched {
                     ui.checkbox(&mut w.images, "also at its mirrored places")
                         .on_hover_text(
                             "The structure has a mirror symmetry: the part is put down at the \
@@ -262,8 +315,10 @@ impl StructureApp {
                         ));
                 }
                 ui.separator();
+                let refused = stretched && matches!(fit, Some(Err(_)));
                 let ready = match (&w.onto, &w.tried) {
                     (None, _) => None,
+                    _ if refused => None,
                     (_, Some((k, r))) if *k == key => Some(r),
                     _ => {
                         ui.horizontal(|ui| {
@@ -294,6 +349,7 @@ impl StructureApp {
                     made > 0,
                     Some(match (&w.onto, ready) {
                         (None, _) => "Click the joint where it goes first",
+                        _ if refused => "It cannot go there: see above",
                         (_, Some(Ok(_))) => "Every one of its members is there already",
                         (_, Some(Err(_))) => "It cannot be pasted: see above",
                         _ => "It is being tried",
