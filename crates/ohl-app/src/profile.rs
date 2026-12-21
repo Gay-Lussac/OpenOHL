@@ -974,7 +974,7 @@ fn stable_sort_on_every_core<T: Send + Clone>(
 ) {
     /// Fewer than this: sorted on one core.
     const FEW: usize = 50_000;
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let threads = ohl_core::parallel::count();
     if items.len() < FEW || threads < 2 {
         items.sort_by(cmp);
         return;

@@ -207,6 +207,11 @@ pub const APP_NAME: &str = "OHL-Design";
 /// plugins there too.
 pub const STORAGE_ID: &str = ohl_plugins::STORAGE_ID; // storage id: kept
 
+/// The cores OHL-Design leaves free of the work it splits over every core
+/// (`ohl_core::parallel`), for its window's thread: with every core taken,
+/// a frame waited for one (decision of 2026-12-21).
+pub const CORES_LEFT_FREE: usize = 2;
+
 #[cfg(test)]
 mod area_tests;
 #[cfg(test)]
@@ -329,6 +334,7 @@ fn main() -> std::process::ExitCode {
     )
     .init();
     let args = Args::parse();
+    ohl_core::parallel::leave_free(CORES_LEFT_FREE);
     // The system fonts for sheet images, read once in the background (a
     // second or so) so the first sheet preview does not wait for them.
     ohl_drawing::png::load_fonts_in_background();

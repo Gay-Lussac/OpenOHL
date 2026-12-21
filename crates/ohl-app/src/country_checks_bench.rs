@@ -361,6 +361,7 @@ fn country_checks_window_benchmark() {
     if !crate::bench::gpu() {
         return;
     }
+    crate::country_bench::as_the_window();
     if var(ohl_io::ground_file::VARIABLE).is_some() {
         ohl_io::ground_file::begin(None);
     }

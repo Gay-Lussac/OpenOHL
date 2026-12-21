@@ -5696,6 +5696,54 @@ solves (a change of the field's settings, which saved reports hold). The
 first is not built (it would drift from the engine's placing without
 saying so). Open: the second, a proposal.
 
+### Two cores left free for the window, on a country (2026-12-21)
+
+OHL-Design leaves two of the cores free of the work it splits over every
+core (`ohl_core::parallel::leave_free`, [decision
+log](decisions.md#2026-12-21-built-ohl-design-leaves-two-cores-free-for-its-window-a-change-in-the-core)):
+the ground's pieces, the chunks' indexes and chunks, the profile's parts,
+the structures' bodies and the opening's reads take eight threads instead
+of ten on a 10-core machine, and its window's thread finds a core free.
+Every answer is the same, in the same order (test); the profile's LiDAR
+points are sorted on as many threads as the rest (the same order for any
+number of parts). The LiDAR's reader threads (half the cores, at most
+four), the calculations' own threads (the loads' Run, the checks) and the
+other crates' own loops are as they were.
+
+The same country, the opening benchmark's route switch (one route worked
+on, then another, the profile on it as Apply shows it), 13 runs of two
+switches (26) for each build, the builds taken in turns (`bench-fast`,
+the load average beside each):
+
+| | Every core | Two left free |
+|---|---|---|
+| Load | 4.5–15.4 | 6.6–13.5 |
+| Switches whose slowest frame is over 100 ms | 11 | 7 |
+| Frames over 100 ms in all | 13 | 7 |
+| Their slowest frames | 105–310 ms | 113–184 ms |
+| The ground near the new route there after (median) | 2.45–2.99 s (2.69 s) | 2.62–3.05 s (2.82 s) |
+| The opening's first picture (median) | 7.69–7.98 s (7.85 s) | 7.74–8.02 s (7.86 s) |
+| Opened again, the first picture (median) | 6.81–7.00 s (6.86 s) | 6.85–6.93 s (6.89 s) |
+| The opening's ground near the route (median) | 11.27–11.49 s (11.40 s) | 11.69–11.88 s (11.81 s) |
+| Opened again, its ground (median) | 10.17–10.44 s (10.34 s) | 10.68–10.84 s (10.79 s) |
+
+(The first run of the build with two cores free took 8.12 s for the
+ground after the switch and 16.64 s at the opening, as the first run of
+the other build before the measures, 8.01 s and 17.19 s: left out.)
+
+The first picture is as before; the ground near the route comes 0.4–0.45 s
+later at the opening (some 4 %) and 0.13 s later after a switch (5 %),
+its pieces made on eight cores instead of ten.
+
+Not reached: no frame over 100 ms after a switch (7 of 26 instead of the
+1 of 12 tried on 2026-12-21 with the work over every core on 8 of 10,
+whose runs were fewer and at a lower load). The frames over 100 ms left:
+the profile built (122–140 ms, 2), the chunks built taken (144 ms), the
+alignments' layer made (132 ms), the 3D view's height model (115 ms), the
+model's tab (125 ms), one with no part named (112 ms); each the window's
+own work, which before took up to twice as long (the profile built 272
+ms).
+
 ## Turning a country's 3D view (2026-12-18)
 
 The country network above (154 routes, 12 321 structures, 31 029 sections),

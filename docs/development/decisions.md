@@ -8,6 +8,29 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: OHL-Design leaves two cores free for its window, a change in the core)
+
+**Decision (2026-12-21):** "Okay for your proposal on 1 2 and 3" — the
+three proposals after the frames of a route switch, the memory and the
+electric field's steel were measured on a country.
+[Measured](performance.md#two-cores-left-free-for-the-window-on-a-country-2026-12-21).
+
+- **1. Two cores left free for the window** (built, a change in the
+  core): `ohl_core::parallel::leave_free(n)` (additive, 0 by default):
+  the work split over every core there takes the cores less `n`, at
+  least one. OHL-Design leaves two at its start (`CORES_LEFT_FREE`), so
+  that its window's thread does not wait for a core while the ground's
+  pieces, the display's pieces and the profile's parts are made on the
+  others; its benchmarks leave them as the window does. Only how many
+  threads work changes: every answer the same, in the same order (test).
+  The command line, the tests and the other applications as before.
+- **2. The session's line shared with the model's** (not built): the
+  session's line stays apart from the model's; the core's line keeps its
+  lists as they are.
+- **3. The electric field asking only the steel of its floors** (a
+  proposal, open): the engine asking for the steel of each box it solves
+  ([the field's steel](performance.md#the-electric-field-windows-steel-on-a-country-2026-12-21)).
+
 ## 2026-12-20 (built: the session's reference index shared with the model)
 
 **Decision (2026-12-20):** "Ok with A an C" — C, its part without a

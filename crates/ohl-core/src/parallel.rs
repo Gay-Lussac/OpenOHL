@@ -3,15 +3,33 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Work split over every core, one way for every crate (code review
-//! 2026-12-20, C1): as many threads as cores, each taking the next item in
-//! turn; the answers in the items' order, each the one given alone; a
-//! panic in one raised again here as it was.
+//! 2026-12-20, C1): as many threads as cores (less those a program leaves
+//! free, [`leave_free`]), each taking the next item in turn; the answers in
+//! the items' order, each the one given alone; a panic in one raised again
+//! here as it was.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// The number of cores (one where it cannot be told).
+/// The cores left free of the work split here (0 unless a program says
+/// otherwise with [`leave_free`]).
+static LEFT_FREE: AtomicUsize = AtomicUsize::new(0);
+
+/// Leaves `n` of the cores free of the work split here from now on, for
+/// the program's own threads (OHL-Design leaves two for its window's
+/// thread, decision of 2026-12-21): [`count`] gives the cores less `n`, at
+/// least one. Only how many threads work changes: every answer is the
+/// same, in the same order.
+pub fn leave_free(n: usize) {
+    LEFT_FREE.store(n, Ordering::Relaxed);
+}
+
+/// The number of cores (one where it cannot be told), less those left
+/// free ([`leave_free`]), at least one.
 pub fn count() -> usize {
-    std::thread::available_parallelism().map_or(1, usize::from)
+    std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .saturating_sub(LEFT_FREE.load(Ordering::Relaxed))
+        .max(1)
 }
 
 /// `make` of each of `of`, in their order, one after the other on every
@@ -115,5 +133,27 @@ mod tests {
             });
         });
         assert!(text.contains("the item 5000"), "{text}");
+    }
+
+    /// Whatever is left free, the same answers in the same order; never
+    /// fewer than one core.
+    #[test]
+    fn cores_left_free_give_the_same_answers() {
+        let cores = std::thread::available_parallelism().map_or(1, usize::from);
+        let items: Vec<u64> = (0..5_003).collect();
+        let want: Vec<u64> = items.iter().map(|k| k * 3 + 7).collect();
+        for n in [0, 1, 2, cores - 1, cores, cores + 3, usize::MAX] {
+            super::leave_free(n);
+            assert_eq!(super::count(), cores.saturating_sub(n).max(1), "{n}");
+            assert_eq!(super::map_by_parts(&items, 7, |k| k * 3 + 7), want, "{n}");
+            assert_eq!(
+                super::on_every_core(&items, |k| Ok::<_, ()>(k * 3 + 7)).unwrap(),
+                want,
+                "{n}"
+            );
+            assert_eq!(super::each_part(&[3u8, 1, 2], |k| k * 2), vec![6, 2, 4]);
+        }
+        super::leave_free(0);
+        assert_eq!(super::count(), cores);
     }
 }

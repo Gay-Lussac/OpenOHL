@@ -247,6 +247,11 @@ pub(crate) fn memory() -> f64 {
         / 1024.0
 }
 
+/// The cores left free as OHL-Design leaves them for its window's thread.
+pub(crate) fn as_the_window() {
+    ohl_core::parallel::leave_free(crate::CORES_LEFT_FREE);
+}
+
 pub(crate) fn load() -> String {
     let out = std::process::Command::new("uptime").output().unwrap();
     let t = String::from_utf8_lossy(&out.stdout).into_owned();
@@ -405,6 +410,7 @@ fn country_view_benchmark() {
     if !crate::bench::gpu() {
         return;
     }
+    as_the_window();
     // A route named: that one worked on and flown along, unless said.
     let ticked = var("OHL_BENCH_ROUTES").unwrap_or_else(|| {
         if var("OHL_BENCH_ROUTE").is_some() {
@@ -1024,6 +1030,7 @@ fn country_work_benchmark() {
     if !crate::bench::gpu() {
         return;
     }
+    as_the_window();
     let one = var("OHL_BENCH_ROUTES").is_none_or(|v| v == "one");
     let source = |view: ViewPrefs| Sources {
         file: file.clone().into(),
@@ -1313,6 +1320,7 @@ fn a_countrys_frames_stay_within_budget() {
     if !crate::bench::gpu() {
         return;
     }
+    as_the_window();
     let dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-country-budget-{}", std::process::id())),
     );
@@ -1419,6 +1427,7 @@ fn country_opening_benchmark() {
     if !crate::bench::gpu() {
         return;
     }
+    as_the_window();
     // Grounds kept as the window keeps them, where a folder is named.
     if var(ohl_io::ground_file::VARIABLE).is_some() {
         ohl_io::ground_file::begin(None);
@@ -1773,6 +1782,7 @@ fn country_memory_benchmark() {
     if !crate::bench::gpu() {
         return;
     }
+    as_the_window();
     if var(ohl_io::ground_file::VARIABLE).is_some() {
         ohl_io::ground_file::begin(None);
     }
