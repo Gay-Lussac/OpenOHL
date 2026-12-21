@@ -14,7 +14,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Alignment points table | OHL-Design | Tables menu / quick bar | [tables#the-alignment-points-table](tables.md#the-alignment-points-table) |
 | Alignments table | OHL-Design | Tables menu / quick bar | [tables#the-alignments-table](tables.md#the-alignments-table) |
 | Angles around structures | OHL-Design | Project › Structures › Angles around structures… | [angles-around-structures](angles-around-structures.md#angles-around-structures) |
-| Apply this joint's detail to similar joints | OHL-Structure | Joint details › Apply… | [joint-layout#apply-this-joints-detail-to-similar-joints](joint-layout.md#apply-this-joints-detail-to-similar-joints) |
+| Use joint …'s detail at other joints | OHL-Structure | Joint details › Use this detail at other joints… | [joint-layout#use-this-detail-at-other-joints](joint-layout.md#use-this-detail-at-other-joints) |
 | As-built wires | OHL-Design | Checks › As-built wires… | [as-built-wires](as-built-wires.md) |
 | Bill of materials: wires | OHL-Design | Plans & sheets › Bill of materials › Wires… | [bom-and-cost#in-the-application](bom-and-cost.md#in-the-application) |
 | Bimetallic conductor model | OHL-Design | Project › Criteria › Bimetallic conductor model… | [creep-and-bimetallic#bimetallic-conductor-model](creep-and-bimetallic.md#bimetallic-conductor-model) |

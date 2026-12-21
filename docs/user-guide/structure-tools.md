@@ -54,15 +54,16 @@ selected.
 
 **The default hotbar**, slots 1 to 9: Select, Edit, Move, Add a point,
 One string below the point, Link, Add a joint, Add a member, Delete.
-Two strings to one wire point, Insert a joint and Symmetry wait in the
-inventory.
+Two strings to one wire point, Insert a joint, Symmetry and Paint a member
+wait in the inventory.
 
 | Tool | Group | What a click does |
 |---|---|---|
-| [Select](#select) | Select and edit | selects (Shift + click: another) |
+| [Select](#select) | Select and edit | selects (Shift + click: another; Shift + drag: a box) |
 | [Edit](#edit) | Select and edit | opens where the object is edited (the Inspector; a tower's joint or member: the Detail view) |
 | [Move](#move) | Select and edit | a drag moves a joint or point |
 | [Delete](#delete) | Select and edit | deletes it with what goes with it, asked first |
+| [Paint a member](#paint-a-member) | Select and edit | gives the first member's section and data to the members clicked after it |
 | [Add a point](#add-a-point) | Geometry | an attachment point on the joint clicked, or at the top |
 | [One string below the point](#one-string-below-the-point) | Geometry | a string below the point clicked |
 | [Two strings to one wire point](#two-strings-to-one-wire-point) | Geometry | two strings from two points to one wire point |
@@ -83,7 +84,28 @@ wire points, to see and edit them in the Inspector and the tables.
 2. Click an object in the 3D view: it is selected (and its row in its
    table). **Shift + click** adds another, or takes it out again. A
    click on nothing clears the selection.
-3. Drag to turn the view.
+3. **Shift + drag** draws a box: every joint in it, and every member with
+   both ends in it, is selected too. Escape while drawing gives it up.
+4. Drag to turn the view.
+
+**The whole of something.** With a member or a joint selected, **Edit ›
+Select** (or a right-click, **Select**) selects at once:
+
+| Choice | What it selects |
+|---|---|
+| **This panel** | the members between the two levels of the legs it is in, all round the body, with the horizontals of both levels; not an arm |
+| **This face** | the members in the same face of the body, from the feet to the top. A leg lies in two faces: select a brace or a horizontal |
+| **This arm** | what stands out beyond the legs and hangs together with it |
+| **This group** | every member of the same group |
+| **Everything above here** | every member at its height and above: the head |
+
+![The 3D view after Edit › Select › This panel: the panel's legs, braces and horizontals and their eight joints in yellow, the rest of the body as before](../images/structure-tools/select-panel.png)
+
+The joints at their ends are selected too. A choice that does not fit what is
+selected is greyed out; point at it to read why. The legs are found by
+following the steepest members up from the supports, so this works for
+members drawn by hand as well as for generated ones, whatever they are
+called; a structure with fewer than three legs has no faces and arms.
 
 **Good to know.** Nothing moves with Select: joints and points move
 only with the Move tool held.
@@ -158,6 +180,80 @@ cannot stay without it.
   asked first; **Delete…** in an object's right-click menu too.
 - With a symmetry set, the mirror images go along.
 - **Undo**: one step.
+
+## Paint a member
+
+**What it is for.** Giving several members what one of them has: its
+cross-section, class, buckling lengths, bolt grade and kind.
+
+**How to use it**
+
+1. Hold **Paint a member** (from the inventory or Edit › Tools).
+2. Click the member to paint from. The strip names it.
+3. Click the members that should be like it, one after another.
+4. **Escape** stops.
+
+**Good to know**
+
+- Where a member lies, how it is turned about its axis and its group stay
+  as they are.
+- One use is **one undo step**, however many members were clicked.
+- The results are out of date after it: run **Results**. The joints that no
+  longer fit are named at the bottom of the window, as after
+  [a paste](#copy-cut-and-paste).
+- For many members at once, select them and use [Copy and
+  paste](#copy-cut-and-paste).
+
+## Copy, cut and paste
+
+**What it is for.** Making something once and using it again, here or in
+another structure: a joint's detail, a member end, a member's section and
+data, a plate's thickness.
+
+**How to use it**
+
+1. Select what to copy (table below).
+2. **⌘C** (Ctrl+C on Windows and Linux), or **Edit › Copy …**, or the
+   right-click menu. The entry says what it takes: *Copy joint J10's
+   detail*.
+3. Select where it goes, in this structure or in another window's.
+4. **⌘V** (Ctrl+V), or **Edit › Paste**.
+
+![The Edit menu with joint J10 selected: Copy joint J10's detail, Cut joint J10's detail and Paste, each with its shortcut](../images/structure-tools/edit-copy.png)
+
+| Selected when you copy | What is copied | Where you paste it |
+|---|---|---|
+| a joint | its detail: the connection of every member end there, its plates, the bolts where two members cross | opens the list of the joints it fits ([Use this detail at other joints](joint-layout.md#use-this-detail-at-other-joints)); with joints selected, only those are ticked |
+| a member and its joint, or a bolt picked in the Detail view | that end: how it is held, the leg bolted, its bolts, gauges and distances | the ends of the members selected at the joint selected; what each bolts onto stays |
+| a member | its cross-section, kind, class, buckling lengths and bolt grade | the members selected; their place, turn and group stay |
+| a plate picked in the Detail view | its thickness and steel | the plate picked; its outline stays |
+
+**Cut** (⌘X; Ctrl+X) is for a joint's detail and a member end: copied, and
+taken out as one undo step. The members and the joint stay, and a splice
+stays too, as a copy does not carry it.
+
+**Good to know**
+
+- Nothing is written before **Use at n joints** when you paste a joint's
+  detail; the other pastes are one undo step each.
+- **A paste is not a check.** Bolts that hold at one joint may be too few at
+  another: the results are out of date, run **Results** after.
+- **What no longer fits is named.** Ends, members and plates are given what was
+  copied at once; the joints they reach are looked at after, and a line at the
+  bottom of the window names those where something is wrong that was not before:
+  parts running into each other, a bolt too near an end or an edge, a leg that
+  no longer lies on what it bolts onto. Click a joint to go to it, point at it
+  to read what is wrong. The line goes with the next edit. Joints that the
+  program laid out itself are laid out again and usually stay right.
+
+![The bottom of the window after a paste: 1 joint no longer fits: J10, Close, and below it the message with The results are out of date: run Results](../images/structure-tools/no-longer-fits.png)
+
+- A cross-section that is in none of the other structure's libraries is
+  refused by its name: add it there first.
+- The copy is a text; it can be sent or kept. A program older than the one
+  that made it says so and pastes nothing.
+- While you type in a field, or with text selected on the screen, ⌘C and ⌘V
+  are the text's own.
 
 ## Add a point
 
@@ -398,10 +494,17 @@ take their mirror images along when added, moved or deleted.
    x = 0, left and right of the line), **y (ahead ↔ back)** (about
    y = 0) or **both**.
 3. **Make symmetric** gives every joint and member the mirror images it
-   lacks (greyed until a symmetry is chosen).
+   lacks (greyed until a symmetry is chosen). The message says how many
+   were added and how many of them were turned.
 
 **Good to know.** A click in the view selects while Symmetry is held. A
-joint on a mirror plane stays on it. Each change is one undo step. See
+joint on a mirror plane stays on it. Each new member's cross-section is
+the mirror image too (since 2026-12-21; before, its roll was copied, and an
+angle pointed its legs to the wrong side): its roll is worked out again; an
+angle with unequal legs runs the other way round, as only that mirrors it.
+A member with no turn given gets none, as on the other side: **Orient
+angles** turns both. A member whose cross-section is in no library keeps
+the turn as it is and is named: look at it. Each change is one undo step. See
 [Body](structure-body.md) and the theory's
 [Symmetry](../theory/structure-geometry.md#symmetry).
 

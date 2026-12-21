@@ -3194,6 +3194,12 @@ fn part_angle(q: &Profile, k: usize) -> Option<(Corner, Angle)> {
     ))
 }
 
+/// The widths of the legs of angle `k` (from 0) of built-up section `q`,
+/// along the section's y and z, m ([`part_angle`]).
+pub(crate) fn part_legs(q: &Profile, k: usize) -> Option<(f64, f64)> {
+    part_angle(q, k).map(|(_, g)| (g.b, g.h))
+}
+
 /// The angle of the built-up member `host` that `a` is seated on
 /// ([`facing`]), by its place among the section's angles (from 0), and
 /// that angle read as a single angle ([`part_angle`]: its legs' widths

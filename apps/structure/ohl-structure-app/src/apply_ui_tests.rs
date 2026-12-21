@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Apply this joint's detail to similar joints (J4, 2026-11-19): the
-//! window's preview names the joints like it and what changes there;
-//! Apply is one undo step; an unticked joint is left; Escape changes
+//! Use this detail at other joints (2026-12-21): the window's list names
+//! the joints of the kind, at any width, and what changes there; its button
+//! is one undo step and writes what the list said; an unticked joint is
+//! left; one detailed by hand is never ticked by itself; Escape changes
 //! nothing. With `OHL_RENDER_PNG` set, the window's picture for the user
 //! guide.
 
@@ -20,7 +21,7 @@ use crate::tests::harness;
 /// An invented body of four legs (face diagonals turning round it) with
 /// its angles oriented from its shape and joint J10 laid out, the example
 /// sections beside it.
-fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::PathBuf) {
+pub(crate) fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::PathBuf) {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-structure-{tag}-{}", std::process::id())),
@@ -31,7 +32,7 @@ fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::PathBuf) {
     let lib = ohl_structure_link::SectionLibrary::load(&sections).unwrap();
     let mut s =
         String::from("id = \"B\"\nname = \"symmetric body (invented)\"\nkind = \"lattice\"\n");
-    let levels = [(0.0, 2.0), (3.0, 1.8), (6.0, 1.6)];
+    let levels = [(0.0, 2.0), (3.0, 1.8), (6.0, 1.6), (8.5, 1.42)];
     let corners = [(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)];
     for (i, (z, h)) in levels.iter().enumerate() {
         for (c, (sx, sy)) in corners.iter().enumerate() {
@@ -51,7 +52,7 @@ fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::PathBuf) {
              kind = \"frame\"\ndesign = {{ class = \"{class}\" }}\n"
         );
     };
-    for i in 0..2 {
+    for i in 0..3 {
         for c in 0..4 {
             member(
                 format!("L{i}{c}"),
@@ -67,7 +68,7 @@ fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::PathBuf) {
             );
         }
     }
-    for i in 1..3 {
+    for i in 1..4 {
         for c in 0..4 {
             member(
                 format!("H{i}{c}"),
@@ -112,7 +113,7 @@ fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::PathBuf) {
 }
 
 /// Runs frames until the window's preview is there (at most ~30 s).
-fn wait_preview(h: &mut Harness<'static, StructureApp>) {
+pub(crate) fn wait_preview(h: &mut Harness<'static, StructureApp>) {
     for _ in 0..600 {
         h.step();
         if h.state()
@@ -129,48 +130,78 @@ fn wait_preview(h: &mut Harness<'static, StructureApp>) {
 }
 
 #[test]
-fn a_joints_detail_goes_to_the_joints_like_it_in_one_undo_step() {
+fn a_joints_detail_goes_to_the_joints_of_its_kind_in_one_undo_step() {
     let (mut h, dir) = open("apply-detail");
     let before = h.state().file.as_ref().unwrap().text();
     h.state_mut().apply_window = Some(crate::apply_window::ApplyWindow::new("J10"));
     h.step();
     wait_preview(&mut h);
-    {
+    let taken = {
         let w = h.state().apply_window.as_ref().unwrap();
-        let p = w.preview.as_ref().unwrap();
-        let to: Vec<&str> = p.all.applied.iter().map(|a| a.joint.as_str()).collect();
-        assert_eq!(to, ["J11", "J12", "J13"], "{:?}", p.all.left);
-    }
-    assert!(h.query_by_label_contains("J12 — turned").is_some());
-    crate::tool_window_tests::window_shot(
-        &mut h,
-        "Apply joint J10's detail to similar joints",
-        "apply-detail",
-    );
-    // Nothing written before Apply; J13 unticked: left.
-    assert_eq!(h.state().file.as_ref().unwrap().text(), before);
-    h.state_mut()
-        .apply_window
-        .as_mut()
-        .unwrap()
-        .unticked
-        .insert("J13".into());
-    h.step();
-    for _ in 0..600 {
-        h.step();
-        if h.query_by_label_contains("Apply (2 joints)").is_some() {
-            break;
+        let p = &w.preview.as_ref().unwrap().plan;
+        let to: Vec<&str> = p.uses.iter().map(|a| a.joint.as_str()).collect();
+        // Its own level's corners and the next one's, at another width.
+        assert_eq!(
+            to,
+            ["J11", "J12", "J13", "J20", "J21", "J22", "J23"],
+            "{:?}",
+            p.left
+        );
+        for u in &p.uses {
+            assert_eq!(w.ticked.contains(&u.joint), u.taken(), "{}", u.fit_words());
         }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-    h.get_by_label_contains("Apply (2 joints)").click();
+        // Those that differ the same way share a row, or each its own.
+        assert!(crate::apply_window::rows(p, false).len() < p.uses.len());
+        assert_eq!(crate::apply_window::rows(p, true).len(), p.uses.len());
+        w.ticked.clone()
+    };
+    assert!(
+        ["J11", "J12", "J13"].iter().all(|j| taken.contains(*j)),
+        "{taken:?}"
+    );
+    let title = "Use joint J10's detail at other joints";
+    crate::tool_window_tests::window_shot(&mut h, title, "apply-detail");
+    // Nothing written before the button; J13 unticked: left.
+    assert_eq!(h.state().file.as_ref().unwrap().text(), before);
+    let mut at = taken;
+    at.remove("J13");
+    h.state_mut().apply_window.as_mut().unwrap().ticked = at.clone();
     h.run_steps(2);
+    let shown = {
+        let w = h.state().apply_window.as_ref().unwrap();
+        let ask = ohl_structure_link::use_detail::UseAsk {
+            sections: &h.state().loads.sections,
+            bolts: &Default::default(),
+            dir: Some(&dir),
+            limit_deg: w.limit_deg,
+            sizes: w.sizes,
+            only: None,
+        };
+        let plan = &w.preview.as_ref().unwrap().plan;
+        ohl_structure_link::use_detail::use_detail(&before, (&before, "J10"), &ask, plan, &at)
+            .unwrap()
+    };
+    let button = format!("Use at {} joints", at.len());
+    h.get_by_label_contains(&button).click();
+    // (Time for a layout following the edit, did one follow it.)
+    for _ in 0..20 {
+        h.step();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
     assert!(h.state().apply_window.is_none());
     let f = h.state().file.as_ref().unwrap();
+    // The file is exactly what was worked out, nothing laid out after it;
+    // the copies count as given by hand.
+    assert_eq!(f.text(), shown);
+    let rec = ohl_structure_link::LayoutRecord::of(f.structure());
+    assert!(rec.joints.contains("J10"));
+    assert!(!rec.joints.contains("J12"), "{:?}", rec.joints);
     assert!(f.undo_name().unwrap().starts_with("Joint J10's detail"));
     let t = f.structure();
     assert!(t.connection("D12", "J12").is_some_and(|c| c.cut.is_some()));
     assert!(t.connection("D13", "J13").is_none());
+    let said = h.state().message.as_ref().unwrap().0.clone();
+    assert!(said.contains("Not calculated yet"), "{said}");
     h.state_mut().file.as_mut().unwrap().undo();
     assert_eq!(h.state().file.as_ref().unwrap().text(), before);
     std::fs::remove_dir_all(dir).ok();
@@ -186,5 +217,51 @@ fn escape_closes_the_apply_window_and_changes_nothing() {
     h.step();
     assert!(h.state().apply_window.is_none());
     assert_eq!(h.state().file.as_ref().unwrap().text(), before);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+/// A joint of the kind detailed by hand is listed and not ticked; a click on
+/// its row ticks it and shows it in the 3D view.
+#[test]
+fn a_joint_detailed_by_hand_is_not_ticked_and_a_row_is_shown_when_clicked() {
+    let (mut h, dir) = open("apply-hand");
+    h.state_mut()
+        .file
+        .as_mut()
+        .unwrap()
+        .edit_alone("an end by hand", |doc, _| {
+            let text = format!(
+                "{doc}\n[[connection]]\nmember = \"D11\"\njoint = \"J11\"\ncut = \"150 mm\"\n"
+            );
+            *doc = text.parse().unwrap();
+        });
+    h.state_mut().apply_window = Some(crate::apply_window::ApplyWindow::new("J10"));
+    h.step();
+    wait_preview(&mut h);
+    assert!(
+        !h.state()
+            .apply_window
+            .as_ref()
+            .unwrap()
+            .ticked
+            .contains("J11")
+    );
+    h.state_mut().apply_window.as_mut().unwrap().each = true;
+    h.run_steps(2);
+    h.get_by_role_and_label(eframe::egui::accesskit::Role::CheckBox, "J11")
+        .click();
+    h.run_steps(2);
+    assert!(
+        h.state()
+            .apply_window
+            .as_ref()
+            .unwrap()
+            .ticked
+            .contains("J11")
+    );
+    assert_eq!(
+        h.state().selected,
+        [ohl_structure_edit::Handle::Joint("J11".into())]
+    );
     std::fs::remove_dir_all(dir).ok();
 }

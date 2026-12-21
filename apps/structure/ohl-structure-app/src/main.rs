@@ -36,6 +36,7 @@ mod apply_window;
 mod body_tab;
 mod bolt_grade_window;
 mod case_editor;
+mod clip_ui;
 mod close_up;
 mod context_menu;
 #[cfg(test)]
@@ -50,6 +51,7 @@ mod help;
 mod icons;
 mod in_line_tab;
 mod inspector;
+mod joint_kinds_panel;
 mod joint_panel;
 mod joint_sketch;
 mod joint_tools;
@@ -60,6 +62,7 @@ mod link_tool;
 mod load_cases_tab;
 mod member_panel;
 mod menus;
+mod misfits;
 mod notices;
 mod orient_window;
 mod plate_outline_ui;
@@ -72,6 +75,7 @@ mod review_window;
 mod roll_ui;
 mod rows;
 mod section_editor;
+mod select_more;
 #[cfg(test)]
 mod sizing_ui_tests;
 mod sizing_window;
@@ -80,6 +84,7 @@ mod solve_window;
 mod start;
 mod style;
 mod tables;
+mod tick_rows;
 mod tools;
 mod view;
 
@@ -113,9 +118,13 @@ mod built_up_holds_ui_tests;
 #[cfg(test)]
 mod case_editor_tests;
 #[cfg(test)]
+mod clip_ui_tests;
+#[cfg(test)]
 mod glyph_tests;
 #[cfg(test)]
 mod help_ui_tests;
+#[cfg(test)]
+mod joint_kinds_ui_tests;
 #[cfg(test)]
 mod joint_lap_ui_tests;
 #[cfg(test)]
@@ -156,6 +165,8 @@ mod results_ui_tests;
 mod review_ui_tests;
 #[cfg(test)]
 mod section_editor_tests;
+#[cfg(test)]
+mod select_ui_tests;
 #[cfg(test)]
 mod self_sufficient_tests;
 #[cfg(test)]

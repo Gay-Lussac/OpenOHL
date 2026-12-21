@@ -239,6 +239,129 @@ approved yet).
   example line's, its z = 0 put 10 m above its feet) used 0.0572 % under
   50 mm of ice, now 0.0578 % as with its z = 0 at its feet.
 
+## 2026-12-21 (built: selecting a whole panel, face or arm)
+
+Built, in active development (not approved yet). **Shift + drag** draws a box in
+the 3D view (it turned the view as without Shift before), and **Edit ›
+Select** takes the whole panel, face, arm or group of what is selected, or
+everything above it. The parts are told from the geometry, not from names, so
+they are there for any lattice body with three legs or more.
+
+## 2026-12-21 (built: copy, cut and paste in OHL-Structure)
+
+Built, in active development (not approved yet).
+
+- **The copy is a text on the system clipboard**, so it goes to another
+  window and another structure, and can be kept. Its tables are those of the
+  structure file and are read by that file's reader.
+- **A joint's detail is always pasted through the list** that says where it
+  fits; ends, member data and plates go straight onto what is selected, as
+  the commands *to all members of the group* do.
+- **Cut takes a detail out, never a member**: members go with *Delete
+  selected…*, which asks.
+- **Paint a member**: one use is one undo step.
+- **What no longer fits is named after a paste** of an end, a member or a
+  plate, and after painting: only what was not wrong before, by the geometry of
+  the joint details, looked at beside the window. Whether a joint holds is
+  known after a run.
+
+## 2026-12-21 (built: the joints to detail, by kind)
+
+Built, in active development (not approved yet). The Joints panel opens
+with a fold **Joints to detail**: one line per kind of joint, how many of its
+joints are detailed, and one button for its next step, detail one or use it at
+the others. *Detailed* counts the ends that have a joint detail; it never says
+that a joint holds. Not called *Kinds of joints*: the panel's column **kind**
+is what hangs or stands at a joint.
+
+## 2026-12-21 (built: the window Use this detail at other joints)
+
+Built, in active development (not approved yet), in the place of *Apply this
+joint's detail to similar joints*.
+
+- **One window for all the joints of a kind**, at any width: the joints
+  where the detail fits are ticked, so the usual case is one click.
+- **Joints that differ the same way share a row**: a level's four corners
+  are one line, not four. One row per joint is a tick.
+- **What would replace or turn something given by hand is never ticked by
+  itself**, and a detail that does not fit neither; each row says why.
+- **The message after says that nothing is calculated yet.** A copy never
+  counts as passing.
+
+## 2026-12-21 (built: one kind of joint across the widths of a body)
+
+Built, in active development (not approved yet); the ground of the window
+that uses one joint's detail at the others. No calculation changes.
+
+- **A kind is the members arriving, not the size**: the same classes and
+  shapes of section, directions within 10° (a choice; the tool's limit),
+  mirrored or turned, lengths free. On an invented body of 13 panels this
+  makes seven kinds of its joints, at 10, 20 and 30° alike.
+- **The number and size of the bolts never change by themselves.** Places
+  and outlines follow the angles there, each change said.
+- **A member that lies another way about its axis is left so where the
+  detail fits it as it lies**; else the copy may turn it, because a
+  generated body has the braces of one level turned differently at its
+  corners. As a turn changes designed steel it is said with the angle, the
+  joint at the other end is looked at again, and nothing given by hand is
+  turned without its own tick.
+- **A detail that does not fit is not refused**: it is not taken by itself,
+  and marked as needing a hand detail when a person takes it all the same.
+- **Never called passing**: fitting is geometry; a run says whether a joint
+  holds.
+
+## 2026-12-21 (built: Make symmetric mirrors the cross-section too)
+
+Built, in active development (not approved yet); no calculation changes, but
+a structure completed with *Make symmetric* now has its angles turned the
+right way, which its joints, drawings and joint checks read.
+
+- **What was wrong**: the roll, the reference and the orientation of a member
+  were copied to its mirror image as they were. They say an angle about the
+  member's own axes, or directions of the structure, so the legs of an angle
+  pointed on the image where the source's pointed, not where the mirror puts
+  them.
+- **The turn is worked out from the outline** of the cross-section
+  (`ohl_structure_link::mirror_roll`), the same for every shape; whatever
+  places a member turned or mirrored takes it from here.
+- **An angle with unequal legs is not its own mirror image**: its member runs
+  the other way round there, the one way to say it in the file.
+- **A member nobody turned stays so**, on both sides alike; a cross-section
+  in no library is said, never guessed.
+
+## 2026-12-21 (built: a copied joint detail names its own joint's members)
+
+The first part of making a joint once and using it again in OHL-Structure.
+Built, in active development (not approved yet); no calculation changes.
+
+- **What was wrong**: *Apply this joint's detail to similar joints* rewrote
+  the names of some fields only. A bolt shared with another end
+  (`shares_bolt`), an end stacked on another (`stacked_on`), a plate's `on`,
+  `held_by` and `paired` went on naming the source joint's members and plates;
+  the reader dropped them there with a note, so the copy was another detail
+  than the one shown. The bolts where two members cross were left out without
+  a word. At a joint that is a mirror of the source, the leg of an **equal**
+  angle named `long` or `short` was copied as it was, though the mirror
+  carries it onto the other leg: a plate's own bolts were put on the wrong
+  leg.
+- **One list of every field that names something**
+  (`ohl_structure_edit::refs`), used by whatever copies: a test takes the
+  types of the file apart field by field and does not compile when the format
+  gets a field nobody has looked at. A name with nothing at the new place to
+  answer to it is taken out, never left to name another member by chance.
+- **What the preview shows is what the file holds.** The copies were written
+  as an ordinary edit, which the automatic layout follows: it laid the
+  copied joints out once more, and the file was not the preview any more.
+  They are written alone now, and **a copy counts as given by hand**, also
+  of a joint the program laid out: no later edit or run changes it by
+  itself. Bolts nobody has chosen yet stay marked as provisional there — a
+  plate's own bolts too, which lost the mark before —, so the structure
+  still says level 3, not 4, until they are changed or chosen.
+- **The button *Copy to the joints like it* is gone**: it matched joints by
+  the angle of each end only, so two equal diagonals could get each other's
+  detail, and it checked nothing. The window that shows, ticks and checks the
+  joints does the same with one more click.
+
 ## 2026-12-21 (built: a country's structure types let go once the project is open)
 
 OHL-Design held every structure type of the project as read (1 556

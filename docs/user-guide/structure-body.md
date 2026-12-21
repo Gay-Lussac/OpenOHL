@@ -62,6 +62,29 @@ decides where points may be linked ([Attachment points, joints and the
 Link tool](structure-geometry.md#attachment-points-joints-and-the-link-tool)).
 Its support is set in [Supports](structure-design.md#supports).
 
+### Joints to detail
+
+![The fold Joints to detail at the top of the Joints panel, on an invented tapering body: 3 kinds for 16 joints, each with its members, how many of its joints are detailed and its next step](../images/structure-app/structure-joint-kinds.png)
+
+(2026-12-21; built, in active development, not approved yet.) A tower with
+63 joints has far fewer joints to work out: the same joint comes back at its
+four corners and in every panel. Open **Joints to detail** at the top of the
+panel: one line per kind of joint, those that come back most often first.
+
+| What it shows | What it does |
+|---|---|
+| the first line | the kinds, the joints, how many are detailed, how many kinds are finished |
+| **J10 and 7 more** | the joints of the kind; a click shows them in the 3D view |
+| *2 leg, 4 bracing* | the members arriving at each of them, by class (by group where a member has no class) |
+| **not detailed**, **1 of 8 detailed**, **detailed** | how far the kind is. A joint is detailed when each of its member ends has its joint detail and no hand detail is asked for there |
+| **Open J10** | nothing detailed yet: opens the joint in the [Detail view](structure-joints.md#the-detail-view), to detail it once |
+| **Use J10's at the others…** | one is detailed: opens [Use this detail at other joints](joint-layout.md#use-this-detail-at-other-joints) for it |
+
+Joints are of one kind when their members arrive in the same classes and
+directions (within 10°), mirrored or turned, at any width of the body; the
+column **kind** below is another thing (what hangs or stands there).
+**Detailed does not mean that the joint holds**: the calculation says that.
+
 ## Members
 
 The members, one row each: a bar between two joints.
@@ -200,7 +223,8 @@ With it on, a joint or member added, moved (dragged in the view or typed
 in the Joints table) or deleted takes its mirror images along — about
 x = 0 (left and right of the line), y = 0 (ahead and back) or both. A
 joint on a mirror plane stays on it. **Make symmetric** adds the mirror
-images every joint and member lacks
+images every joint and member lacks, each member's cross-section turned as
+the mirror puts it
 ([theory](../theory/structure-geometry.md#symmetry)).
 
 ## Pole

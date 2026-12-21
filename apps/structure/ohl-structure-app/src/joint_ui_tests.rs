@@ -2330,17 +2330,22 @@ fn a_joint_is_detailed_step_by_step() {
     h.run();
     h.run();
     let t5 = text(&h);
-    let copy = h
-        .query_all_by_label_contains("joint(s) like it")
-        .next()
-        .expect("the copy button");
-    copy.scroll_to_me();
+    let button = "Use this detail at other joints…";
+    h.get_by_label(button).scroll_to_me();
     h.run();
     shot(&mut h, "walk-7-before-copy.png");
-    h.query_all_by_label_contains("joint(s) like it")
-        .next()
-        .unwrap()
-        .click();
+    h.get_by_label(button).click();
+    // (Its preview is worked out beside the window.)
+    for _ in 0..600 {
+        h.step();
+        let ready = |w: &crate::apply_window::ApplyWindow| w.preview.is_some();
+        if h.state().apply_window.as_ref().is_some_and(ready) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    h.run_steps(2);
+    h.get_by_label_contains("Use at ").click();
     h.run();
     let n = h
         .state()

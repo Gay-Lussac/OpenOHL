@@ -1155,18 +1155,23 @@ that order; "plan ideas to get the automatic layout working"):
   onto the others (`LayoutSettings::once_per_kind`, on by default; off:
   every joint on its own, for the comparison); each joint written and
   checked for clashes as before, the clash rounds planning a failing copy
-  on its own. `apply_detail::apply_detail(text, sections, bolts, joint,
-  only) -> ApplyRun { text, applied: Vec<Applied { joint, how, ends,
-  plates }>, left, seconds }`: the command *Apply this joint's detail to
-  similar joints* (OHL-Structure, the joint's bar in Joint details,
-  `apply_window`): the source's connections and plates copied onto the
-  joints of its kind (loose match: members only) — `onto`, `other_onto`,
-  plates' `outline`, `[plate.bend]` `to`/`line`, `welded_to`, welds' `to`,
-  `[plate.leg_bolts]` `member` mapped —, the target's own plates and
+  on its own. `use_detail::use_detail_plan(text, (from_text, joint), ask)
+  -> UsePlan { joint, uses: Vec<Use>, left, seconds }` and
+  `use_detail(text, from, ask, plan, at) -> text`: the command *Use this
+  detail at other joints* (OHL-Structure, the joint's bar in Joint details,
+  `apply_window`; until 2026-12-21 `apply_detail`): the source's connections
+  and plates copied onto the joints of its kind (matched by their members
+  only, `joint_kinds_near::near_of`: at other widths too) — every field that
+  names something mapped (`ohl_structure_edit::refs`, 2026-12-21), the
+  plates' `outline` and `[plate.bend]` `line` placed there, the crossing
+  bolts too, what another angle needs worked out again (`Use::changes`) —,
+  the target's own plates and
   connections there replaced (their plate ids reused: applied again, the
-  same file), the record's `ends`, `made`, `provisional`, `joints` and
-  `hand` following; a copy running into more than the source in its own
-  place left (said), a joint with a splice left. No format change. Tests:
+  same file), the target given by hand from then on (not in `joints`; in
+  `ends` and `made` only the marks that say how an end or a plate lies,
+  `layout_run::drawn_only`), the record's `provisional` and `hand`
+  following; a copy that does not fit in its own place is not taken by
+  itself and marked where it is (said), a joint with a splice left. No format change. Tests:
   `joint_kinds_tests` (a body's corners of one kind, another section not
   alike, a mapped plan as the joint's own, a run once per kind as every
   joint on its own, the words), `apply_detail_tests` (a laid-out joint

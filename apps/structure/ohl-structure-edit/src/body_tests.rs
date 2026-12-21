@@ -416,10 +416,17 @@ fn symmetry_mirrors_edits() {
     edits::add_member(&mut doc, &t, &a, &b).unwrap();
     set_symmetry(&mut doc, Some(Mirror::X));
     let t = read(&doc);
-    assert_eq!(symmetry::make_symmetric(&mut doc, &t), (2, 1));
+    let plain = |_: &ohl_structures::structures::TypeMember, _: [f64; 3], _: [[f64; 3]; 2]| {
+        symmetry::Image::Untold
+    };
+    let made = symmetry::make_symmetric(&mut doc, &t, &plain);
+    assert_eq!((made.joints.len(), made.members.len()), (2, 1));
     let t = read(&doc);
     assert_eq!((t.nodes.len(), t.members.len()), (4, 2));
-    assert_eq!(symmetry::make_symmetric(&mut doc, &t), (0, 0));
+    assert_eq!(
+        symmetry::make_symmetric(&mut doc, &t, &plain),
+        symmetry::Made::default()
+    );
     set_symmetry(&mut doc, None);
     assert!(read(&doc).symmetry.is_empty());
 }

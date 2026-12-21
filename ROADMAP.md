@@ -4184,7 +4184,8 @@ step, reasons left), and the work stops where it stops paying:
 - [x] J4. **Lay out once, apply to the joints like it**: the joints
   grouped by kind (the tower's symmetry and repeated panels), one
   solution per kind applied, mirrored, to the others; a command *Apply
-  this joint's detail to similar joints* for hand details too. Built
+  this joint's detail to similar joints* for hand details too (since
+  2026-12-21 *Use this detail at other joints*, at other widths too). Built
   2026-11-19, in active development, not approved yet (`joint_kinds`,
   `apply_detail`): the eight rigid maps keeping the vertical, matched
   geometrically (a tenth of a degree, 2 mm — the tool's tolerance) on

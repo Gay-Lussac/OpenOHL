@@ -19,7 +19,7 @@ use crate::tests::{copy_of, harness, menu_path};
 
 type H = Harness<'static, StructureApp>;
 
-fn drag(
+pub(crate) fn drag(
     h: &mut H,
     from: egui::Pos2,
     by: egui::Vec2,

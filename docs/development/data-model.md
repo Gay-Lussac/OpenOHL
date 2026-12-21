@@ -3100,6 +3100,23 @@ Placed into a line, a type becomes `PlacedStrings { points, strings,
 wires }` (global coordinates) that `Line::resolve` merges with the
 structure's own items.
 
+### A structure copy (clipboard text)
+
+What Copy puts on the clipboard in OHL-Structure
+(`ohl_structure_edit::clip::Clip`; not a file of a project): a small TOML
+text, read by `Clip::read`, which refuses other text, a newer `version` and
+a newer `structure_version` by name.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `format`, `version` | `"ohl-structure-clip"`, 1 | what it is |
+| `what` | `"joint"`, `"end"`, `"member"`, `"plate"` | what was copied |
+| `structure_version` | integer | the `.ohls` version its tables are written in |
+| `source` | string | the id of the structure it comes from (never a path) |
+| `of`, `at` | string, string? | the joint; the member (and its joint, an end); the plate |
+| `[fields]` | table | an end's, a member's or a plate's fields, as in the `.ohls` |
+| `[[node]]`, `[[member]]`, `[[connection]]`, `[[plate]]`, `[[crossing]]`, `[[section]]`, `[[generator]]`… | as in the `.ohls` | a joint: what its detail reads of the structure around it (`ohl_structure_link::clip_joint`), read by the structure file's own reader |
+
 ### Cross-section library (`.ohlsec`)
 
 Source: `crates/ohl-sections` (a core crate: the level 3 checks inside

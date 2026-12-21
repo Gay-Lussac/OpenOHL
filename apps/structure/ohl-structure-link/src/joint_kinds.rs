@@ -28,8 +28,8 @@
 //! What uses it: the layout run plans one joint of each kind and applies
 //! that plan, mapped, to the others (`layout_run`; each copy then
 //! checked for clashes in its own place, a copy that fails planned on its
-//! own); **Apply this joint's detail to similar joints**
-//! ([`crate::apply_detail()`]) copies a joint's connections and plates, mapped, to
+//! own); **Use this detail at other joints**
+//! ([`crate::use_detail::use_detail()`]) copies a joint's connections and plates, mapped, to
 //! the joints of its kind — a hand detail too.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -501,12 +501,6 @@ pub fn map_hold_legs(
     of: &JointDetail,
     here: &JointDetail,
 ) {
-    let leg_of = |a: &Arrival, name: &str| -> Option<[f64; 3]> {
-        let q = a.profile.as_ref()?;
-        let g = q.angle?;
-        let along_y = (name == "long") == (g.b >= g.h);
-        Some(if along_y { q.axes[1] } else { q.axes[2] })
-    };
     for h in p
         .plates
         .iter_mut()
@@ -526,19 +520,52 @@ pub fn map_hold_legs(
         ) else {
             continue;
         };
-        let (Some(v), Some(q)) = (leg_of(a, name), b.profile.as_ref()) else {
-            continue;
-        };
-        let Some(g) = q.angle else {
-            continue;
-        };
-        let v = l.dir(v);
-        let dot = |u: [f64; 3], w: [f64; 3]| u[0] * w[0] + u[1] * w[1] + u[2] * w[2];
-        let along_y = dot(v, q.axes[1]).abs() >= dot(v, q.axes[2]).abs();
-        h.leg = Some(if along_y == (g.b >= g.h) {
-            "long"
-        } else {
-            "short"
-        });
+        if let Some(leg) = leg_here(a, b, l, name, None) {
+            h.leg = Some(leg);
+        }
     }
+}
+
+/// The leg (`long` or `short`) of member end `here` that the map carries
+/// `of`'s leg `name` onto: under a mirror an equal angle's leg along its y
+/// can be the matched one's along its z, and the names, told apart by y and
+/// z when the legs are alike, swap. `parts`: the angle of a built-up member
+/// meant, there and here, from 1 (none: the member is an angle itself).
+/// None: no angle, or another name (`both`, `none`: as it is).
+pub(crate) fn leg_here(
+    of: &Arrival,
+    here: &Arrival,
+    l: &Like,
+    name: &str,
+    parts: Option<(u32, u32)>,
+) -> Option<&'static str> {
+    if name != "long" && name != "short" {
+        return None;
+    }
+    let (p, q) = (of.profile.as_ref()?, here.profile.as_ref()?);
+    let size = |p: &crate::joints::Profile, k: Option<u32>| match k {
+        None => p.angle.map(|g| (g.b, g.h)),
+        Some(k) => crate::joints::part_legs(p, (k as usize).checked_sub(1)?),
+    };
+    let (b, h) = size(p, parts.map(|x| x.0))?;
+    let along_y = (name == "long") == (b >= h);
+    let v = l.dir(if along_y { p.axes[1] } else { p.axes[2] });
+    let dot = |u: [f64; 3], w: [f64; 3]| u[0] * w[0] + u[1] * w[1] + u[2] * w[2];
+    let along_y = dot(v, q.axes[1]).abs() >= dot(v, q.axes[2]).abs();
+    let (b, h) = size(q, parts.map(|x| x.1))?;
+    Some(if along_y == (b >= h) { "long" } else { "short" })
+}
+
+/// Angle `k` (from 1) of built-up member end `of` as the map puts it on
+/// `here`: the angle whose heel lies there. None: no such angle.
+pub(crate) fn part_here(of: &Arrival, here: &Arrival, l: &Like, k: u32) -> Option<u32> {
+    let (p, q) = (of.profile.as_ref()?, here.profile.as_ref()?);
+    let at = |p: &crate::joints::Profile, yz: [f64; 2]| {
+        add(scale(p.axes[1], yz[0]), scale(p.axes[2], yz[1]))
+    };
+    let heel = l.dir(at(p, p.part_angles.get((k as usize).checked_sub(1)?)?.heel));
+    q.part_angles
+        .iter()
+        .position(|g| norm(sub(at(q, g.heel), heel)) <= LEN_TOL)
+        .map(|i| i as u32 + 1)
 }

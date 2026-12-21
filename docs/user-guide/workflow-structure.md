@@ -80,7 +80,7 @@ every result must be checked by a qualified engineer.
 3. **The joints left**: Design › [Review the joints left](joint-review.md#review-the-joints-left),
    each with its reason; one joint at a time in [Joint details](structure-joints.md#joint-details)
    ([Solve the clashes](joint-layout.md#solve-the-clashes),
-   [Apply this joint's detail to similar joints](joint-layout.md#apply-this-joints-detail-to-similar-joints)),
+   [Use this detail at other joints](joint-layout.md#use-this-detail-at-other-joints)),
    drawn in [the Detail view](structure-joints.md#the-detail-view) and
    corrected with [its tools](structure-tools.md#the-detail-views-tools).
 4. **A member's ends together**: [Member details](structure-joints.md#member-details),

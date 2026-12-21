@@ -31,7 +31,7 @@ themselves are not chosen here (that comes with the design codes).
    group's joints or the whole tower; tick **With their similar and
    symmetric joints** to lay those out alike (a run plans one joint of
    each kind and applies that plan to the joints like it, checked in each
-   one's own place — [J4](#apply-this-joints-detail-to-similar-joints)).
+   one's own place — [J4](#use-this-detail-at-other-joints)).
 4. Check the **settings** (each one's effect shows at once in the
    preview below): the gap between steel, the longest pull-back, the shift
    limit, the bolt for ends without bolts (and a connection preset per
@@ -1108,57 +1108,78 @@ whole four times in five; one with an end out of plane seldom — the
 reason is then usually that end (its leg cannot lie flat there), whatever
 the joint's place in the tower.
 
-## Apply this joint's detail to similar joints
+## Use this detail at other joints
 
-![The Apply this joint's detail to similar joints window: the joints like J10 of an invented body, each turned a quarter turn, with what changes there, ticked](../images/structure-tools/tool-apply-detail.png)
+![The Use this detail at other joints window for joint J10 of an invented tapering body: the joints of its level and of the next one, how each differs, what changes there, those that fit ticked](../images/structure-tools/tool-apply-detail.png)
 
-(2026-11-19, J4; built, in active development, not approved yet.) **What
-it is for:** a tower repeats its joints — its symmetry (mirror planes,
-quarter turns about its axis) and its repeated panels. Once one joint is
-detailed — laid out by **Lay out joints** or detailed by hand — this
-copies that detail, mirrored or turned, onto the joints like it, so they
-are made alike.
+(2026-12-21; built, in active development, not approved yet. It took the
+place of *Apply this joint's detail to similar joints*, which knew only a
+joint's mirror images.) **What it is for:** a tower repeats its joints: at
+its four corners, in every panel, up a body that gets narrower. Detail one of
+them, by hand or with **Lay out joints**, and use that detail at the others.
 
 **How to use it:**
 
-1. In **Joint details**, show the joint whose detail you want to copy.
-2. Click **Apply this joint's detail to similar joints…** in the joint's
-   bar (beside *Copy to the joints like it*).
-3. Read the **preview**, worked out on a copy: each joint like it, how
-   (mirrored across x or y or a diagonal, turned a quarter, a half or
-   three quarters, or the same moved: a repeated panel), how many member
-   ends get this joint's connections and how many plates it has before and
-   after; the joints left as they are, with why.
-4. Untick a joint to leave it as it is.
-5. **Apply**: one undo step. Escape or Cancel: nothing changes.
+1. In **Joint details**, show the joint whose detail you want to use.
+2. Click **Use this detail at other joints…** in the joint's bar. (Or, in
+   the Joints panel under
+   [**Joints to detail**](structure-body.md#joints-to-detail), **Use …'s at the others…**.)
+3. Read the list. The joints where the detail fits are ticked already.
+4. Click **Use at n joints**: one undo step. Then run **Results**: the
+   joints are not calculated by this.
 
 **The window:**
 
 | Field | What it does |
 |---|---|
-| The joints it changes | each joint like this one, ticked: changed. A joint is *like* this one when a move with a mirror or a quarter, half or three-quarter turn about the vertical carries every member end here onto one of it: the same direction and length (within a tenth of a degree and 2 mm — the tool's tolerance, not a standard's), the same cross-section turned alike, the same class |
-| Left as they are | a joint with a splice (here or there: its covers are copied by hand); a joint where the copy would run into more than it does here (the clash check in its own place) |
-| **Apply (n joints)** | one undo step; greyed while the preview is worked out or when no joint is ticked. **Enter** applies |
-| Cancel, Escape | nothing changes |
+| **Directions may differ by** | how far a member may point another way than at this joint and still be its counterpart (10° to start with). It only decides which joints are listed |
+| **also joints with other sizes of section** | lists joints whose members are of another size, a lighter angle higher up for example. The bolts keep their size and number; their distances are checked on that leg |
+| **Search** | shows the rows with that joint |
+| **all**, **fits**, **fits with changes**, **look first**, **does not fit** | shows the rows of one kind, with their number |
+| **All**, **None**, **Reverse** | tick or untick the rows shown |
+| **one row per joint** | off: joints that differ in the same way share one row |
+| a row | click: ticks or unticks it, and shows its joints in the 3D view; press and drag over rows: all of them; Shift-click: all from the row clicked before. The row says how the joint differs and what is worked out again there; point at it to read all of it |
+| **Cannot take it** | the joints of the kind it cannot be copied to, with why: a splice here or there |
+| **Use at n joints** | writes the ticked joints as one undo step. **Enter** does the same |
+| **Cancel**, Escape | nothing changes |
+
+**What the rows say:**
+
+- **fits**: the detail as it is.
+- **fits with changes**: something is worked out again there, because the
+  angles differ: bolts moved along a member to stay on the same line of the
+  leg, a plate's outline, the angle of a bent plate, where the steel stops,
+  a gauge on a smaller angle. A member that lies another way about its own
+  axis is **left as it lies** where the bolts fit through its other leg;
+  only else it is turned ("turns D21 by 90°").
+- **look first**: it fits, but you should agree first, so it is not ticked:
+  the joint is **already detailed by hand** (its own detail would be
+  replaced); the copy **turns a member** somebody turned by hand, or one
+  that runs to a joint detailed by hand; or the members can be matched in
+  two ways.
+- **does not fit**: with the reason, for example a bolt too near an edge,
+  parts running into each other, or a joint at the other end of a turned
+  brace whose detail no longer fits. Not ticked. Ticked all the same, the
+  joint gets the detail and is marked as needing a hand detail; you find it
+  in [Review the joints left](joint-review.md#review-the-joints-left).
 
 **Good to know:**
 
+- **Fitting is not holding.** The list looks at shapes and distances only.
+  Forces differ from joint to joint, so the bolts that are enough here may
+  not be enough there. Run **Results** after.
+- **The number, size and grade of the bolts are never changed**, nor a
+  plate's thickness.
 - At each joint changed, its own connections and plates are **replaced**
-  by this joint's: what an end bolts onto said with that joint's members
-  and its new plates, the plates' outlines and bend lines placed there,
-  the cuts, shifts and bolts as here (a shift is measured towards what the
-  end bolts onto, the bolts along and across a leg: the same on a mirrored
-  joint).
-- A **laid-out** detail stays *automatic* there (a later run or edit may
-  lay it out again); one **given by hand** stays yours; a joint left for a
-  hand detail is copied with the same words, said with its own members.
-- **Lay out joints** does this by itself: it plans one joint of each kind
-  and applies that plan to the joints like it — checked for clashes in
-  each one's own place, a joint where it does not fit planned on its own
+  by this joint's, every name in them said with that joint's members and
+  its new plates; the bolts where two members cross come with it.
+- **A copy counts as given by hand**, also of a joint the program laid out:
+  no later edit or run lays that joint out again. A bolt nobody has chosen
+  yet stays provisional.
+- **Lay out joints** repeats a plan at a joint's mirror images by itself
   ([theory](../theory/joint-layout.md#laid-out-once-applied-to-the-joints-like-it-j4)).
-- The joints are matched by their members only, not by their connections:
-  a joint like this one with other bolts or plates gets this one's.
-- **Undo** takes the whole copy back in one step.
+- How the kinds are found and what is worked out again: [One kind of joint
+  across widths](../theory/joint-layout.md#one-kind-of-joint-across-widths).
 
 ## Orient angles
 

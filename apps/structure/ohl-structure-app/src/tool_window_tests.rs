@@ -170,6 +170,17 @@ pub(crate) fn window_shot(h: &mut Harness<'static, StructureApp>, title: &str, n
         .unwrap();
 }
 
+/// The whole screen as it is, `screen-<name>.png`, with `OHL_RENDER_PNG` set.
+pub(crate) fn screen_shot(h: &mut Harness<'static, StructureApp>, name: &str) {
+    if let Some(dir) =
+        ohl_core::env::var_os("OHL_RENDER_PNG").filter(|_| ohl_render::headless_device().is_ok())
+    {
+        h.run_steps(4);
+        let path = std::path::PathBuf::from(dir).join(format!("screen-{name}.png"));
+        h.render().unwrap().save(path).unwrap();
+    }
+}
+
 /// The inventory, the Delete window and Edit's question, rendered (the
 /// New gauge line? window: in `joint_ui_tests`, where a bolt has no
 /// room).

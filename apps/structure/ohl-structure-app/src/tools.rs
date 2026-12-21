@@ -62,15 +62,18 @@ pub enum Tool {
     /// Inspector with its fields, its table's row, a tower's joint or
     /// member, once asked, in the Detail view with its details below.
     Edit,
+    /// A member clicked, then others: they get its section and data.
+    PaintMember,
 }
 
 impl Tool {
     /// Every tool, in the inventory's order.
-    pub const ALL: [Tool; 13] = [
+    pub const ALL: [Tool; 14] = [
         Tool::Select,
         Tool::Edit,
         Tool::Move,
         Tool::Delete,
+        Tool::PaintMember,
         Tool::AddPoint,
         Tool::OneString,
         Tool::TwoStrings,
@@ -105,6 +108,7 @@ impl Tool {
             Tool::InsertJoint => "Insert a joint",
             Tool::Delete => "Delete",
             Tool::Edit => "Edit",
+            Tool::PaintMember => "Paint a member",
         }
     }
 
@@ -112,7 +116,9 @@ impl Tool {
     /// editing, the geometry (level 1), the body (level 2).
     pub fn theme(self) -> &'static str {
         match self {
-            Tool::Select | Tool::Edit | Tool::Move | Tool::Delete => "Select and edit",
+            Tool::Select | Tool::Edit | Tool::Move | Tool::Delete | Tool::PaintMember => {
+                "Select and edit"
+            }
             Tool::AddPoint | Tool::OneString | Tool::TwoStrings | Tool::Link | Tool::MovePoint => {
                 "Geometry"
             }
@@ -136,13 +142,16 @@ impl Tool {
             Tool::InsertJoint => "insert-joint",
             Tool::Delete => "delete",
             Tool::Edit => "edit",
+            Tool::PaintMember => "paint-member",
         }
     }
 
     /// What a click (or a drag) in the view does with it.
     pub fn help(self) -> &'static str {
         match self {
-            Tool::Select => "Click: select (Shift + click: another); drag: turn the view",
+            Tool::Select => {
+                "Click: select (Shift: another; Shift + drag: a box); drag: turn the view"
+            }
             Tool::Move => "Drag a joint or point: move it (snapped; one undo step); click: select",
             Tool::AddJoint => {
                 "Click a joint: a joint above it; click elsewhere: a joint there (in the plane \
@@ -174,6 +183,10 @@ impl Tool {
                 "Click a member: a joint inserted on it (the member split there, continuous)"
             }
             Tool::Delete => "Click something: delete it with what goes with it (asked first)",
+            Tool::PaintMember => {
+                "Click a member, then others: each gets its section and data (not its place, turn \
+                 or group; one use is one undo step); Escape: stop"
+            }
             Tool::Edit => {
                 "Click a joint, member or point: its fields in the Inspector, its row in its \
                  table; a tower's joint or member: asked whether to open it in the Detail \
@@ -203,6 +216,7 @@ impl Tool {
             Tool::InsertJoint => Icon::InsertJoint,
             Tool::Delete => Icon::Delete,
             Tool::Edit => Icon::Edit,
+            Tool::PaintMember => Icon::PaintMember,
         }
     }
 }
@@ -375,6 +389,7 @@ impl StructureApp {
             return;
         }
         self.held = tool;
+        self.painter = None;
         match tool {
             Tool::Link | Tool::MovePoint => {
                 let mode = crate::link_tool::LinkMode::of(tool);
@@ -403,6 +418,7 @@ impl StructureApp {
             let was = self.tool();
             self.hotbar.hold(Tool::Select);
             self.held = Tool::Select;
+            self.painter = None;
             self.message = Some((format!("{} let go", was.name()), false));
         }
     }
@@ -581,6 +597,11 @@ impl StructureApp {
                     )
                     .on_hover_text("The length of a new string");
                 }
+                Tool::PaintMember => {
+                    if let Some(p) = &self.painter {
+                        ui.label(p.words());
+                    }
+                }
                 Tool::InsertJoint => {
                     ui.label("at");
                     crate::style::field(
@@ -684,6 +705,7 @@ impl StructureApp {
                 }
             }
             (Tool::InsertJoint, Some(Handle::Member(m))) => self.insert_joint(&m),
+            (Tool::PaintMember, Some(Handle::Member(m))) => self.paint_click(&m),
             (Tool::Delete, Some(h)) => {
                 self.selected = vec![h];
                 self.ask_delete();

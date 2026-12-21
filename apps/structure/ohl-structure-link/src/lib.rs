@@ -38,7 +38,6 @@
 //!   and load table as plain data for the exports
 //!   (`ohl-structure-export`: IFC, SAF, CSV).
 
-pub mod apply_detail;
 #[cfg(test)]
 mod apply_detail_tests;
 mod bends;
@@ -62,6 +61,9 @@ mod built_up_seat_tests;
 mod clash;
 #[cfg(test)]
 mod clash_tests;
+pub mod clip_joint;
+#[cfg(test)]
+mod clip_joint_tests;
 pub mod crossing_bolt;
 #[cfg(test)]
 mod crossing_bolt_tests;
@@ -93,6 +95,7 @@ mod joint_groups;
 #[cfg(test)]
 mod joint_groups_tests;
 pub mod joint_kinds;
+pub mod joint_kinds_near;
 #[cfg(test)]
 mod joint_kinds_tests;
 mod joint_layout;
@@ -135,9 +138,11 @@ mod memo;
 #[cfg(test)]
 mod memo_tests;
 pub mod not_covered;
+pub mod mirror_roll;
 #[cfg(test)]
 mod pull_flat_tests;
 pub use memo::set_threads as set_layout_threads;
+pub use mirror_roll::make_symmetric;
 
 /// The density a new ice load starts with in the structure application's
 /// load case editor, kg/m³: the weather cases' glaze ice when none is
@@ -213,6 +218,9 @@ pub mod state;
 #[cfg(test)]
 mod tilted_built_up_tests;
 pub mod two_plates;
+pub mod use_detail;
+#[cfg(test)]
+mod use_detail_tests;
 mod volumes;
 pub mod weighed_turns;
 #[cfg(test)]
@@ -222,7 +230,6 @@ pub mod whole_roll;
 #[cfg(test)]
 mod whole_roll_tests;
 
-pub use apply_detail::{Applied, ApplyRun, apply_detail};
 pub use clash::{BoltPiece, CLASH_TOLERANCE, Clash, ClashPart, clashes};
 pub use export::{
     ExportBolt, ExportKind, ExportLoad, ExportLoadCase, ExportMaterial, ExportMember, ExportNode,

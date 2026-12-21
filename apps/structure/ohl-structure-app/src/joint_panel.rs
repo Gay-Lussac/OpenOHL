@@ -52,6 +52,8 @@ pub enum Drawn {
 pub struct JointPanel {
     /// The details, for (file revision, libraries stamp).
     details: Option<((u64, u64), Details)>,
+    /// The kinds of joints of the Joints panel.
+    pub kinds: crate::joint_kinds_panel::KindsCache,
     /// The joint shown (follows the selection).
     pub joint: Option<String>,
     /// The face of the face view (none: the joint's first).
@@ -396,13 +398,7 @@ impl StructureApp {
         };
         member_notes(ui, j);
         let mut acts = Vec::new();
-        acts.extend(crate::joint_tools::joint_bar(
-            ui,
-            &t,
-            details,
-            j,
-            &mut self.buffers,
-        ));
+        acts.extend(crate::joint_tools::joint_bar(ui, &t, j, &mut self.buffers));
         let presets = self.presets();
         // What the table's values mean, drawn (decided 2026-11-04); with
         // the values of the member end whose bolt is picked.

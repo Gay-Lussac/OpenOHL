@@ -26,7 +26,7 @@ plates stay in the file, not shown.
 | **Detailing practice** | Design › Detailing practice… | the shop's practice the layout follows (welded plates, plate thicknesses, faces) | [Detailing practice](detailing-practice.md) |
 | **Review the joints left** | Design › Review the joints left… | the joints the layout did not lay out whole, by reason, ticked when reviewed | [Review the joints left](joint-review.md) |
 | **Solve the clashes** | Joint details › Solve the clashes… | the joint's best whole solution, before and after, applied in one click | [Solve the clashes](joint-layout.md#solve-the-clashes) |
-| **Apply this joint's detail to similar joints** | Joint details › Apply this joint's detail to similar joints… | the joint's connections and plates copied to the joints like it by symmetry | [Apply…](joint-layout.md#apply-this-joints-detail-to-similar-joints) |
+| **Use this detail at other joints** | Joint details › Use this detail at other joints… | the joint's connections, plates and bolts at its mirror images and at the same joint of other widths | [Use this detail…](joint-layout.md#use-this-detail-at-other-joints) |
 | **Continuous members** | Design › Continuous members… | the pairs of members running on through a joint as one part | [Continuous members](structure-design.md#continuous-members) |
 
 How the checks work: [Gusset plates and their welds](../theory/joint-plates.md),
@@ -65,8 +65,7 @@ The panel's controls, top to bottom as the panel draws them (12, then
 | **Solve the clashes…** | — | opens [Solve the clashes](joint-layout.md#solve-the-clashes) for this joint; beside it the clashes by kind (*2 steel, 2 bolt*) |
 | **▸ Problems (n)** | closed | the joint's problems by kind, each once ([below](#problems)) |
 | **Lay out joint…** | — | [Lay out joints](joint-layout.md#lay-out-joints) on this joint |
-| **Copy to the N joint(s) like it** | greyed with none | every member end's detail onto the joints with the same members ([Defining the joints](#defining-the-joints)) |
-| **Apply this joint's detail to similar joints…** | — | the window [Apply this joint's detail to similar joints](joint-layout.md#apply-this-joints-detail-to-similar-joints) (mirrored and turned joints too) |
+| **Use this detail at other joints…** | — | the window [Use this detail at other joints](joint-layout.md#use-this-detail-at-other-joints) (its mirror images, and other widths of the body) |
 | **+ Plate** | — | a gusset plate at the joint, the members bolting onto it chosen ([Defining the joints](#defining-the-joints)) |
 | **Make a welded plate for every member** | — | one welded plate made of a plate per member ([Each leg onto its own plate](#each-leg-onto-its-own-plate)) |
 | **+ Splice** | — | a splice of the leg running on through the joint ([Lap joints, double covers, continuous members](#lap-joints-double-covers-continuous-members)) |
@@ -201,20 +200,11 @@ out. Each change is one undo step.
   …** / **of class …** (what is given here on both ends of every member
   of the same group or class, what they bolt onto kept); **Save as a
   preset…** and **Apply a preset**.
-- **Copy to the N joint(s) like it**: every member end of this joint on
-  the joints with the same members — cross-section, class and angle to
-  what they bolt onto within 1°, so the mirror joints too — their
-  connections replaced, what they bolt onto matched, a plate copied to
-  each. Each end's own fit goes with it (2026-11-04): where its steel
-  **stops**, its **shift** (+ towards what it bolts onto, so the same on
-  a mirror joint) and its rolled edge — before, those fell back to
-  worked out on the copies.
-- **Apply this joint's detail to similar joints…** (2026-11-19): the
-  joints like it by the tower's symmetry and repeated panels (matched by
-  where their members are, turned alike), its connections **and plates**
-  — outlines and bend lines placed there — copied mirrored or turned, a
-  preview of which joints it changes first, one undo step
-  ([Apply this joint's detail to similar joints](joint-layout.md#apply-this-joints-detail-to-similar-joints)).
+- **Use this detail at other joints…**: this joint's connections, plates
+  and bolts at the other joints of its kind — its mirror images, and the
+  same joint at other widths of the body. A list says first at each joint
+  whether it fits and what is worked out again there; one undo step
+  ([Use this detail at other joints](joint-layout.md#use-this-detail-at-other-joints)).
 - **+ Plate** (2026-11-03): a gusset plate at the joint, on the joint's
   leg (10 mm to start: type its thickness); a joint may have several.
   The plates table gives each one's **Welded to** (a menu with a box per

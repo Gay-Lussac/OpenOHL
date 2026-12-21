@@ -237,7 +237,11 @@ pub struct StructureApp {
     /// The Create the members from the outline window
     /// ([`crate::create_window`]).
     pub create_window: Option<crate::create_window::CreateWindow>,
-    /// The Apply this joint's detail to similar joints window
+    /// The Paint a member tool's member painted from (none: the next click).
+    pub(crate) painter: Option<crate::clip_ui::Painter>,
+    /// What no longer fits after a paste ([`crate::misfits`]).
+    pub(crate) misfits: Option<crate::misfits::Misfits>,
+    /// The Use this detail at other joints window
     /// ([`crate::apply_window`]).
     pub apply_window: Option<crate::apply_window::ApplyWindow>,
     /// The Bolt grade window ([`crate::bolt_grade_window`]).
@@ -337,6 +341,8 @@ impl StructureApp {
             orient_window: None,
             sizing_window: None,
             create_window: None,
+            painter: None,
+            misfits: None,
             apply_window: None,
             bolt_grade_window: None,
             practice_window: None,
@@ -690,6 +696,7 @@ impl StructureApp {
         if quit {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
+        self.clip_keys(ctx);
         // Delete (or Backspace): what is selected, asked first (Edit ›
         // Delete selected…).
         if !self.selected.is_empty()
@@ -1260,6 +1267,7 @@ impl eframe::App for StructureApp {
         self.bolt_grade_window(&ctx);
         self.practice_window(&ctx);
         self.status_bar(ui);
+        self.misfits_bar(ui);
         self.notices.observe(&self.message, ctx.input(|i| i.time));
         // Above the 3D view's hotbar: a notice never covers a tool (the
         // delete tool at its right end, UI review 2026-11-11).
