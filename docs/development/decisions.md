@@ -36,6 +36,8 @@ development (not approved yet); no result changes.
   read them), looked at every 30 s.
 - **The drawn bodies hold none either** (`ohl-structures-fe`, a change in
   the core): the library they are made again from is a light copy of it.
+  **Decision (2026-12-21):** "yes to the core change". Without it next to
+  nothing is freed.
   The same bodies to the bit (test, with many threads asking at once).
 
 ## 2026-12-21 (built: a click of a tool goes down to the ground from any height)
