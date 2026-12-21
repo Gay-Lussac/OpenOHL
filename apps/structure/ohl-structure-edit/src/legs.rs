@@ -44,7 +44,17 @@ impl<'a> Legs<'a> {
         }
         let mut legs: Vec<Vec<[f64; 3]>> = Vec::new();
         let mut seen: BTreeSet<&str> = BTreeSet::new();
-        for (id, foot, _) in g.joints.iter().filter(|j| j.2) {
+        // The feet: the joints with a support; before any has one, the lowest.
+        let held = g.joints.iter().any(|j| j.2);
+        let low = g
+            .joints
+            .iter()
+            .map(|j| j.1[2])
+            .fold(f64::INFINITY, f64::min);
+        let foot = |j: &(String, [f64; 3], bool)| {
+            if held { j.2 } else { j.1[2] <= low + SAME }
+        };
+        for (id, foot, _) in g.joints.iter().filter(|j| foot(j)) {
             let (mut now, mut p) = (id.as_str(), *foot);
             let mut line = vec![p];
             seen.insert(now);

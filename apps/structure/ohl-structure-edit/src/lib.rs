@@ -16,7 +16,8 @@
 //! ([`extension_edits`]); the sections of the section library typed in
 //! the application ([`section_library`]); every field that names a joint, a
 //! member or a plate, for whatever copies them ([`mod@refs`]); a copy as text, for the
-//! clipboard ([`mod@clip`]).
+//! clipboard ([`mod@clip`]); a generator's panels made ordinary members
+//! ([`mod@hand_over`]).
 //!
 //! Axes are the structure's own: x right of the line, y ahead, z up,
 //! 0;0 at the centre.
@@ -30,6 +31,7 @@ pub mod file;
 pub mod generators;
 pub mod geometry;
 pub mod groups;
+pub mod hand_over;
 pub mod legs;
 pub mod links;
 pub mod load_cases;

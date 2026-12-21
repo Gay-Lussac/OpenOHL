@@ -16,6 +16,21 @@ Select** takes the whole panel, face, arm or group of what is selected, or
 everything above it. The parts are told from the geometry, not from names, so
 they are there for any lattice body with three legs or more.
 
+## 2026-12-21 (built: a generator's panels made ordinary members)
+
+Built, in active development (not approved yet).
+
+- **Pasting onto a generator's bracing does not end in a refusal**: the same
+  window offers to make the panels ordinary members, part of the same undo step,
+  what is lost said before.
+- **From a height to the generator's top, not one panel in the middle.** Its
+  names count the panels from the feet; the ones above would be renamed, and
+  with them every section and joint detail. What it keeps is compared with what
+  is there; where it would differ, one panel more is given up, in the end all.
+  No file format changes.
+- **The pasted bracing goes in the place of the one there** to start with, on
+  any body; a tick keeps the old one.
+
 ## 2026-12-21 (built: a copy pasted into another structure)
 
 Built, in active development (not approved yet).

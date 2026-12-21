@@ -18,6 +18,7 @@ use ohl_structure_edit::Handle;
 use ohl_structure_edit::clip::Clip;
 use ohl_structure_link::bring_along::Brought;
 use ohl_structure_link::joint_kinds::{Map, maps};
+use ohl_structure_link::make_room::{Room, make_room};
 use ohl_structure_link::paste_fit::{Fitted, fitted};
 use ohl_structure_link::paste_part::{PartAsk, Pasted, Placed, images, paste_part};
 use ohl_structures::{LibraryItem, StructureType};
@@ -40,6 +41,10 @@ pub(crate) struct PasteWindow {
     pub mirrored: bool,
     /// A panel: stretched between the legs there.
     pub stretch: bool,
+    /// The panels a generator made there made ordinary members.
+    pub ordinary: bool,
+    /// In place of the bracing there.
+    pub in_place: bool,
     pub images: bool,
     pub details: bool,
     pub new_groups: bool,
@@ -55,6 +60,8 @@ pub(crate) struct Tried {
     /// the paste writes there, in words.
     brought: Brought,
     along: Vec<String>,
+    /// What is given up or goes to make room for it.
+    room: Vec<String>,
 }
 
 /// The map of `turn` quarter turns, mirrored across x before.
@@ -89,6 +96,8 @@ impl PasteWindow {
             turn: 0,
             mirrored: false,
             stretch: true,
+            ordinary: false,
+            in_place: true,
             images: true,
             details: true,
             new_groups: true,
@@ -98,8 +107,8 @@ impl PasteWindow {
     }
 
     /// The copy stretched to the panel at the joint picked, where both are
-    /// panels; or why not there.
-    fn fit(&self, t: &StructureType) -> Option<Result<Fitted, String>> {
+    /// panels.
+    fn fit(&self, t: &StructureType) -> Option<Fitted> {
         fitted(
             &self.part,
             &map(self.turn, self.mirrored),
@@ -109,12 +118,12 @@ impl PasteWindow {
     }
 
     /// Where it goes: each place (its mirrored ones too).
-    fn places(&self, t: &StructureType, fit: Option<&Result<Fitted, String>>) -> Vec<Placed> {
+    fn places(&self, t: &StructureType, fit: Option<&Fitted>) -> Vec<Placed> {
         // (Stretched, it is the whole width of the body: no image of it.)
         if self.stretch
             && let Some(f) = fit
         {
-            return f.iter().map(|f| f.at.clone()).collect();
+            return vec![f.at.clone()];
         }
         let Some(to) = self
             .onto
@@ -157,7 +166,7 @@ impl PasteWindow {
         (revision, libs, &self.held, &self.onto, self.turn).hash(&mut h);
         (
             self.mirrored,
-            self.stretch,
+            (self.stretch, self.ordinary, self.in_place),
             self.images,
             self.details,
             self.new_groups,
@@ -198,6 +207,9 @@ impl StructureApp {
         let t = f.structure();
         let fit = w.fit(t);
         let places = w.places(t, fit.as_ref());
+        // A generator would build its own bracing again across the pasted one.
+        let refused =
+            w.stretch && !w.ordinary && fit.as_ref().is_some_and(|f| !f.made_by.is_empty());
         let has_images = !images(t).is_empty();
         let groups = other_sections(&w.part, t);
         if let Some((k, rx)) = &w.job {
@@ -215,6 +227,7 @@ impl StructureApp {
         let fresh = w.tried.as_ref().is_some_and(|x| x.0 == key);
         if !fresh
             && !places.is_empty()
+            && !refused
             && w.job.is_none()
             && let Some(brought) = brought
         {
@@ -224,6 +237,8 @@ impl StructureApp {
                 .and_then(|p| p.parent())
                 .map(std::path::Path::to_owned);
             let (details, new_groups) = (w.details, w.new_groups);
+            let room = fit.clone().filter(|_| w.stretch);
+            let (ordinary, in_place) = (w.ordinary, w.in_place);
             let (tx, rx) = channel();
             std::thread::spawn(move || {
                 let brought = match brought {
@@ -237,16 +252,29 @@ impl StructureApp {
                     details,
                     new_groups,
                 };
-                let r = paste_part(&text, &brought.clip, &places, &ask).and_then(|mut made| {
+                let r = (|| -> Result<(Pasted, Vec<String>, Vec<String>), String> {
+                    let room = match &room {
+                        Some(f) => make_room(&text, f, ordinary, in_place)?,
+                        None => Room::default(),
+                    };
+                    let text: &str = if room.text.is_empty() {
+                        &text
+                    } else {
+                        &room.text
+                    };
+                    let mut made = paste_part(text, &brought.clip, &places, &ask)?;
                     let t = StructureType::parse(std::path::Path::new("s.ohls"), &made.text)
                         .map_err(|e| e.to_string())?;
                     made.notes.extend(brought.notes.iter().cloned());
+                    made.notes.extend(room.loose(&t));
                     let along = brought.words(&t, false);
-                    Ok(Tried {
-                        made,
-                        brought,
-                        along,
-                    })
+                    Ok((made, along, room.words))
+                })()
+                .map(|(made, along, room)| Tried {
+                    made,
+                    brought,
+                    along,
+                    room,
                 });
                 let _ = tx.send(r);
             });
@@ -320,10 +348,8 @@ impl StructureApp {
                         ui.radio_value(&mut w.stretch, false, "as it is");
                     });
                     if w.stretch {
-                        match f {
-                            Ok(f) => ui.label(egui::RichText::new(&f.words).weak()),
-                            Err(e) => ui.colored_label(ui.visuals().warn_fg_color, e),
-                        };
+                        ui.label(egui::RichText::new(&f.words).weak());
+                        room_choices(ui, f, &mut w.ordinary, &mut w.in_place);
                     }
                 }
                 let stretched = w.stretch && fit.is_some();
@@ -348,7 +374,6 @@ impl StructureApp {
                         ));
                 }
                 ui.separator();
-                let refused = stretched && matches!(fit, Some(Err(_)));
                 let ready = match (&w.onto, &w.tried) {
                     (None, _) => None,
                     _ if refused => None,
@@ -364,6 +389,9 @@ impl StructureApp {
                 let mut writable = true;
                 match ready {
                     Some(Ok(p)) => {
+                        for x in &p.room {
+                            ui.label(x);
+                        }
                         summary(ui, &p.made);
                         writable = self.along_words(ui, &p.along);
                     }
@@ -386,7 +414,7 @@ impl StructureApp {
                     made > 0 && writable,
                     Some(match (&w.onto, ready) {
                         (None, _) => "Click the joint where it goes first",
-                        _ if refused => "It cannot go there: see above",
+                        _ if refused => "Tick \"Make these panels ordinary members\" first",
                         (_, Some(Ok(_))) if !writable => {
                             "What it brings along cannot be written: see above"
                         }
@@ -439,6 +467,41 @@ impl StructureApp {
             self.paste_window = Some(w);
         }
     }
+}
+
+/// What is asked about the bracing of the panel there.
+fn room_choices(ui: &mut egui::Ui, f: &Fitted, ordinary: &mut bool, in_place: &mut bool) {
+    if f.there.is_empty() {
+        return;
+    }
+    if !f.made_by.is_empty() {
+        if !*ordinary {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                format!(
+                    "The bracing there is made by generator {}, which would build it again across \
+                     the pasted one.",
+                    f.made_by.join(", ")
+                ),
+            );
+        }
+        ui.checkbox(ordinary, "Make these panels ordinary members")
+            .on_hover_text(
+                "The generator gives up the panels from this height up. They keep their names, \
+                 sections and joint details and are changed one by one from then on, as members \
+                 drawn by hand. The panels below stay the generator's. Part of the same one undo \
+                 step",
+            );
+    }
+    ui.checkbox(
+        in_place,
+        format!("In place of the {} bracing member(s) there", f.there.len()),
+    )
+    .on_hover_text(format!(
+        "On: they go, with their connections. Off: they stay, and the pasted ones lie across \
+         them; a member that is the same is not pasted again. {}",
+        f.there.join(", ")
+    ));
 }
 
 /// The groups of `part` whose members have another section in `t`.

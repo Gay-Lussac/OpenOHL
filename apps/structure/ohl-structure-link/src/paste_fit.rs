@@ -33,6 +33,14 @@ pub struct Fitted {
     pub at: Placed,
     /// What changes, in words ("width 1.95 m instead of 2.41 m, height 3.50 m").
     pub words: String,
+    /// The height of the joint it stands on, m.
+    pub z: f64,
+    /// The bracing of the panel there: its members between the two levels
+    /// that are no legs, no horizontals of a level and no arm's.
+    pub there: Vec<String>,
+    /// The generators that made some of it: their next build would put it
+    /// back ([`crate::make_room`]).
+    pub made_by: Vec<String>,
 }
 
 /// The four corners of `points`: the farthest in each quadrant about their
@@ -146,14 +154,8 @@ fn along_a_leg(legs: &Legs<'_>, m: &ohl_structures::structures::TypeMember) -> b
 
 /// The copied panel `part`, turned by `map`, stretched between the legs of
 /// `t` with its bottom at the height of joint `onto`. None: the copy is no
-/// panel, or `t` has no four legs with a joint there. Err: why it cannot go
-/// there though it is one.
-pub fn fitted(
-    part: &StructureType,
-    map: &Map,
-    t: &StructureType,
-    onto: &str,
-) -> Option<Result<Fitted, String>> {
+/// panel, or `t` has no four legs with a joint there.
+pub fn fitted(part: &StructureType, map: &Map, t: &StructureType, onto: &str) -> Option<Fitted> {
     let turned: Vec<(String, [f64; 3])> = part
         .nodes
         .iter()
@@ -187,34 +189,30 @@ pub fn fitted(
             ring(&on)?
         }
     };
-    if let Some(up) = up {
-        // A generator's own bracing there: mixed, the next build of it would
-        // leave the pasted members across its own.
-        let made: Vec<&str> = t
+    // The bracing there: the pasted one goes in its place, or across it.
+    let there: Vec<&ohl_structures::structures::TypeMember> = match up {
+        Some(up) => t
             .members
             .iter()
             .filter(|m| {
-                let at: Vec<f64> = m
+                let at: Vec<[f64; 3]> = m
                     .nodes
                     .iter()
-                    .filter_map(|j| legs.at.get(j.as_str()).map(|p| p[2]))
+                    .filter_map(|j| legs.at.get(j.as_str()).copied())
                     .collect();
-                m.made_by.is_some()
-                    && at.iter().all(|h| *h >= z - SAME && *h <= up + SAME)
-                    && at.iter().any(|h| *h > z + SAME)
-                    && at.iter().any(|h| *h < up - SAME)
+                at.len() == 2
+                    && at
+                        .iter()
+                        .all(|p| p[2] >= z - SAME && p[2] <= up + SAME && !legs.outside(*p))
+                    && at.iter().any(|p| p[2] > z + SAME)
+                    && at.iter().any(|p| p[2] < up - SAME)
                     && !along_a_leg(&legs, m)
             })
-            .filter_map(|m| m.made_by.as_deref())
-            .collect();
-        if let Some(by) = made.first() {
-            return Some(Err(format!(
-                "{} bracing member(s) there are made by {by}: change that panel's bracing in \
-                 Body › Generators, or delete them first",
-                made.len()
-            )));
-        }
-    }
+            .collect(),
+        None => Vec::new(),
+    };
+    let made_by: std::collections::BTreeSet<String> =
+        there.iter().filter_map(|m| m.made_by.clone()).collect();
     let to = [below, above];
     let at = turned
         .iter()
@@ -230,10 +228,13 @@ pub fn fitted(
             format!("{name} {b:.2} m instead of {a:.2} m")
         }
     };
-    Some(Ok(Fitted {
+    Some(Fitted {
         at: Placed { map: *map, at },
         words: format!("{}, {}", change("width", w0, w1), change("height", h0, h1)),
-    }))
+        z,
+        there: there.iter().map(|m| m.id.clone()).collect(),
+        made_by: made_by.into_iter().collect(),
+    })
 }
 
 #[cfg(test)]

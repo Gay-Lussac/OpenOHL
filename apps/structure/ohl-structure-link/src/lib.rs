@@ -137,6 +137,7 @@ mod level_near_tests;
 #[cfg(test)]
 mod level_plate_tests;
 mod level_weighed;
+pub mod make_room;
 mod memo;
 #[cfg(test)]
 mod memo_tests;

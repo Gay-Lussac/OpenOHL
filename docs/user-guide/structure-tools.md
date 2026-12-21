@@ -278,6 +278,8 @@ putting it down again: higher up, at the other side, or in another structure.
 | **Turned by** 0°, 90°, 180°, 270° | the part turned about the vertical |
 | **mirrored** | left and right swapped, before it is turned |
 | **stretched to the legs here** / **as it is** | shown when the copy is a whole panel and the joint you click is on a leg of a four-legged body. Stretched: its four bottom corners go onto the legs at that height, its four top corners onto the legs at their next level, and everything between keeps its share of the way. The line below says the width and height before and after. At the top of a body the legs run on straight: this is how you build a tower upwards panel by panel |
+| **Make these panels ordinary members** | shown when a [generator](structure-body.md) made the bracing there: it would build it again across the pasted one, so nothing is pasted before this is ticked. See [below](#onto-a-generators-panel) |
+| **In place of the n bracing members there** | shown when the panel there has bracing. On (to start with): those members go, with their connections, and the pasted ones take their place; the legs, the horizontals and arms stay. Off: they stay, and the pasted ones lie across them; one that is the same is not pasted again, so the details you gave it stay |
 | **also at its mirrored places** | shown when the structure has a mirror symmetry: the part is put down at the other side too |
 | **with the joints' details** | the plates, bolts and connections of the joints that were copied whole. Each is looked at in its new place, as [Use this detail at other joints](joint-layout.md#use-this-detail-at-other-joints) does; one that does not fit is left out and said |
 | **keep the copy's sections** | shown when a group of the copy has another cross-section here. On: the pasted members keep theirs, in a new group. Off: they take the section that group has here |
@@ -307,12 +309,39 @@ putting it down again: higher up, at the other side, or in another structure.
 - **Nothing pasted counts as passing.** Run **Results** after.
 - The pasted members count as made by hand: a generator that made the copied
   ones does not change them any more.
-- A panel is not stretched onto one whose bracing a generator made: change
-  that panel's bracing in **Body › Generators**, or delete it first.
 - A stretched panel has steeper or flatter braces, so its members and joints
   carry other forces than the copied ones.
 - Pasted into another structure, the cross-sections and steels it lacks
   [come along](#into-another-structure).
+
+### Onto a generator's panel
+
+A generator (**Body › Generators**) writes its panels again each time you change
+its form, so a member pasted among them would lie across what it builds. With
+**Make these panels ordinary members** it gives up the panels from the height
+you clicked up to its top:
+
+- Their members and joints **stay as they are**, with their names,
+  cross-sections, groups and joint details.
+- They **no longer follow the generator's form**: a new height, width or bracing
+  there does not reach them. You change them one by one, or paste.
+- The generator's panels **below stay its own**. Its panels stand on each other
+  from the feet and are numbered in that order, so one in the middle cannot be
+  given up alone without renaming those above.
+- An arm or a peak generator goes on working: it looks for the joints of the
+  body, whoever made them. One that would build something else after this is
+  given up too, and named.
+- Another panel added to the generator on top is refused afterwards, as the
+  names are taken: go on by pasting or drawing.
+
+The window says how many panels, members and joints it is before you press
+**Paste**. It is part of the same one undo step.
+
+![The Paste members window over a generator's body: Make these panels ordinary members is ticked, the panels from 6 m up, 2 of 4, become ordinary, and the 8 bracing members there go](../images/structure-tools/paste-ordinary.png)
+
+If a joint of the bracing taken out was in the middle of a leg, that leg stays
+in two pieces; where nothing pasted holds the joint, it is named under **To look
+at**.
 
 ### Into another structure
 

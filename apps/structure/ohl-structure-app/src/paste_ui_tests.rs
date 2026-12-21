@@ -159,3 +159,81 @@ fn a_section_comes_along_into_another_structure() {
     std::fs::remove_dir_all(dir).ok();
     std::fs::remove_dir_all(there).ok();
 }
+
+/// Onto a body a generator made: refused with the reason until its panels are
+/// made ordinary, in the same window and the same undo step.
+#[test]
+fn a_generators_panels_are_made_ordinary_on_the_way() {
+    use ohl_structure_edit::{Bracing, Generator, Kind, Panel, Panels};
+    let (mut h, dir) = crate::apply_ui_tests::open("paste-ordinary");
+    h.state_mut().selected = (0..4)
+        .flat_map(|c| [format!("L1{c}"), format!("D1{c}"), format!("H2{c}")])
+        .map(Handle::Member)
+        .collect();
+    h.step();
+    h.input_mut().events.push(egui::Event::Copy);
+    h.step();
+    let clip = h
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .find_map(|c| match c {
+            egui::OutputCommand::CopyText(s) => Some(s.clone()),
+            _ => None,
+        })
+        .expect("nothing copied");
+    // The structure is a generator's now.
+    let g = Generator {
+        id: "body".into(),
+        kind: Kind::Panels(Panels {
+            bottom: Some(0.0),
+            feet: [4.4, 4.4],
+            waist: [2.0, 2.0],
+            panels: [3.0, 6.0, 8.5, 10.5]
+                .map(|top| Panel {
+                    top,
+                    bracing: Bracing::X,
+                    horizontal: true,
+                    ..Default::default()
+                })
+                .to_vec(),
+            ..Default::default()
+        }),
+    };
+    let f = h.state_mut().file.as_mut().unwrap();
+    f.edit_alone("empty", |doc, _| {
+        for k in ["member", "node", "point", "connection", "plate"] {
+            doc.remove(k);
+        }
+    });
+    f.edit_alone("body", |doc, t| ohl_structure_edit::apply(doc, t, &g))
+        .unwrap();
+    let before = f.text();
+    h.input_mut().events.push(egui::Event::Paste(clip));
+    h.run_steps(3);
+    h.state_mut().selected = vec![Handle::Joint("body-L2-1".into())];
+    h.run_steps(3);
+    assert!(
+        h.query_by_label_contains("is made by generator body")
+            .is_some()
+    );
+    crate::tool_window_tests::window_shot(&mut h, "Paste members from", "paste-refused");
+    h.get_by_label("Make these panels ordinary members").click();
+    h.run_steps(2);
+    wait(&mut h);
+    assert!(h.query_by_label_contains("(2 of 4)").is_some());
+    crate::tool_window_tests::window_shot(&mut h, "Paste members from", "paste-ordinary");
+    assert_eq!(h.state().file.as_ref().unwrap().text(), before);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Paste 4 member(s)")
+        .click();
+    h.run_steps(3);
+    let t = h.state().file.as_ref().unwrap().structure();
+    let there = |id: &str| t.members.iter().filter(|m| m.id == id).count();
+    // The legs, horizontals and the panels beside it keep their names.
+    assert_eq!((there("body-M1"), t.members.len()), (1, 4 * 16 - 8 + 4));
+    assert!(!t.generators.is_empty());
+    h.state_mut().undo();
+    assert_eq!(h.state().file.as_ref().unwrap().text(), before);
+    std::fs::remove_dir_all(dir).ok();
+}

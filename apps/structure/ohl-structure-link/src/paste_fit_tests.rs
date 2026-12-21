@@ -3,8 +3,8 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! A copied panel stretched: onto a narrower panel all eight corners land;
-//! above the last one its legs run on straight; a generator's own bracing is
-//! not mixed with it.
+//! above the last one its legs run on straight; the bracing there makes room
+//! for it.
 
 use std::collections::BTreeSet;
 
@@ -13,6 +13,7 @@ use ohl_structures::{LibraryItem, StructureType};
 use crate::apply_detail_tests::mirror_body;
 use crate::joint_kinds::maps;
 use crate::joints_tests::library;
+use crate::make_room::make_room;
 use crate::paste_fit::fitted;
 use crate::paste_part::{PartAsk, Pasted, Placed, copy_part, paste_part};
 
@@ -66,7 +67,7 @@ fn a_panel_is_stretched_between_the_legs_where_it_goes() {
     // Onto the panel from 3 to 6 m, its braces taken out: they come back.
     let there = bare(&text, 1);
     for map in [&maps()[0], &maps()[4], &maps()[1]] {
-        let f = fitted(&part, map, &parse(&there), "J12").unwrap().unwrap();
+        let f = fitted(&part, map, &parse(&there), "J12").unwrap();
         assert!(
             f.words.contains("width 3.80 m instead of 4.40 m"),
             "{}",
@@ -77,9 +78,7 @@ fn a_panel_is_stretched_between_the_legs_where_it_goes() {
         assert_eq!((p.kept.len(), p.members.len()), (4, 8), "{:?}", p.notes);
     }
     // Onto the top: the legs run on straight, 3 m more.
-    let f = fitted(&part, &maps()[0], &parse(&text), "J31")
-        .unwrap()
-        .unwrap();
+    let f = fitted(&part, &maps()[0], &parse(&text), "J31").unwrap();
     let p = paste(&text, &clip, f.at);
     assert_eq!((p.on.len(), p.joints.len(), p.members.len()), (4, 4, 12));
     let t = parse(&p.text);
@@ -99,8 +98,10 @@ fn a_panel_is_stretched_between_the_legs_where_it_goes() {
     assert!(fitted(&face, &maps()[0], &parse(&text), "J12").is_none());
 }
 
+/// The bracing there makes room: taken out with what only it used; one a
+/// generator made becomes ordinary first, all in one text.
 #[test]
-fn a_generators_bracing_is_not_mixed() {
+fn the_bracing_there_makes_room() {
     let text = mirror_body(&LEVELS);
     let clip = copy_part(
         &text.parse().unwrap(),
@@ -110,9 +111,30 @@ fn a_generators_bracing_is_not_mixed() {
     )
     .unwrap();
     let (_, part) = clip.structure().unwrap();
-    let made = text.replace("id = \"D10\"", "id = \"D10\"\nmade_by = \"body\"");
-    let why = fitted(&part, &maps()[0], &parse(&made), "J12")
-        .unwrap()
-        .unwrap_err();
-    assert!(why.contains("made by body"), "{why}");
+    let mut text = text;
+    for i in 0..4 {
+        let d = format!("id = \"D1{i}\"");
+        text = text.replace(&d, &format!("{d}\nmade_by = \"body\""));
+    }
+    text.push_str(
+        "[[generator]]\nid = \"body\"\nkind = \"panels\"\nfeet = \"4.4 m\"\nwaist = \"2.7 m\"\n\
+         panel = [{ top = \"8.5 m\", bracing = \"x\" }]\n",
+    );
+    let f = fitted(&part, &maps()[0], &parse(&text), "J12").unwrap();
+    assert_eq!(f.made_by, ["body"]);
+    assert_eq!(f.there.len(), 8, "{:?}", f.there);
+    let room = make_room(&text, &f, true, true).unwrap();
+    assert!(room.words[0].contains("as a whole"), "{:?}", room.words);
+    assert!(room.words[1].contains("8 bracing member(s)"));
+    let t = parse(&room.text);
+    assert!(!room.text.contains("kind = \"panels\""));
+    assert!(t.members.iter().all(|m| m.made_by.is_none()));
+    let p = paste(&room.text, &clip, f.at.clone());
+    let after = parse(&p.text);
+    // As many as there were: eight braces for eight.
+    assert_eq!(after.members.len(), parse(&text).members.len());
+    assert_eq!(room.loose(&after), Vec::<String>::new());
+    // Kept, the pasted ones that are the same are not doubled.
+    let room = make_room(&text, &f, true, false).unwrap();
+    assert_eq!(paste(&room.text, &clip, f.at).members.len(), 0);
 }

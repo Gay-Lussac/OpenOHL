@@ -240,6 +240,11 @@ pub(crate) fn connections_going(
         .collect()
 }
 
+/// [`Removal::connections`] of the members and joints given, in words.
+pub fn connections_of(t: &StructureType, members: &[String], joints: &[String]) -> Vec<String> {
+    connections_going(t, members, joints)
+}
+
 /// Removes everything in `r` from the file: with the members and joints
 /// their connections and the plates at the joints; a connection onto a
 /// member or plate gone loses its `onto`; a joint whose last point goes
