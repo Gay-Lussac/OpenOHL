@@ -9,7 +9,7 @@
 //! [`crate::StructureFile::edit`]); comments and the rest stay.
 
 use ohl_structures::pole::SOLID;
-use ohl_structures::{PoleRef, PoleShape, PoleWall, StructureType};
+use ohl_structures::{InlinePole, PoleRef, PoleShape, PoleWall, StructureType};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
 
 use crate::body::ensure_version;
@@ -174,16 +174,40 @@ pub fn set_shape(doc: &mut DocumentMut, shape: PoleShape, sides: u32) {
 
 /// The level 3 fields and `embedment` a pole's table may hold, with how
 /// they are typed: a text with its unit, else a number.
-pub const POLE_FIELDS: [(&str, &str); 9] = [
+pub const POLE_FIELDS: [(&str, &str); 14] = [
     ("material", "wood, steel, concrete or other"),
     ("wall", "e.g. 8 mm, or solid (none: from the cross-section)"),
     (
         "section",
         "a hollow cross-section of the cross-section library",
     ),
-    ("fibre_stress", "wood: e.g. 55 MPa"),
-    ("moment_capacity", "at the ground line, e.g. 900 kN m"),
-    ("elasticity", "e.g. 210 GPa (P-Delta)"),
+    (
+        "yield",
+        "the steel's yield stress (empty: the cross-section's material): the shaft checked by its \
+         code, local buckling, shear and torsion included",
+    ),
+    (
+        "bend_radius",
+        "a polygon's inside bend radius, e.g. 20 mm (empty: sharp corners, on the safe side)",
+    ),
+    ("code", "asce48-19 (empty) or sia263-2013"),
+    (
+        "strength_class",
+        "a solid wood pole's class (SIA 265), e.g. C24: shear and torsion checked too",
+    ),
+    ("moisture_class", "1, 2 or 3 (empty: 3, on the safe side)"),
+    (
+        "fibre_stress",
+        "wood, e.g. 55 MPa: bending only (no shear, no torsion)",
+    ),
+    (
+        "moment_capacity",
+        "at the ground line, e.g. 900 kN m: bending only (no shear, no torsion)",
+    ),
+    (
+        "elasticity",
+        "e.g. 210 GPa (P-Delta: the bending from the pole's lean)",
+    ),
     ("density", "e.g. 7850 kg/m3 (the pole's weight)"),
     (
         "drag",
@@ -193,8 +217,103 @@ pub const POLE_FIELDS: [(&str, &str); 9] = [
     ("embedment", "depth in the ground, e.g. 3 m"),
 ];
 
+/// The unit a bare number typed in a field is taken in (written with it).
+fn unit_of(field: &str) -> Option<&'static str> {
+    Some(match field {
+        "wall" | "bend_radius" => "mm",
+        "yield" | "fibre_stress" => "MPa",
+        "elasticity" => "GPa",
+        "density" => "kg/m3",
+        "moment_capacity" => "kN m",
+        "embedment" => "m",
+        _ => return None,
+    })
+}
+
+/// Whether `field` is of use to a pole of `material` (`polygon`: of a
+/// polygonal cross-section): what Pole design shows, besides the fields
+/// already given.
+pub fn field_for(field: &str, material: Option<&str>, polygon: bool) -> bool {
+    match field {
+        "yield" | "code" => material == Some("steel"),
+        "bend_radius" => material == Some("steel") && polygon,
+        "strength_class" | "moisture_class" => material == Some("wood"),
+        "fibre_stress" => material != Some("steel"),
+        _ => true,
+    }
+}
+
+/// What the strength given leaves out, with what makes it safe (none:
+/// the pole is checked by a code, or nothing is given yet).
+pub fn strength_note(p: &InlinePole) -> Option<&'static str> {
+    let general = p.fibre_stress.is_some() || p.moment_capacity.is_some() || !p.capacity.is_empty();
+    match p.material.as_deref() {
+        _ if !general => None,
+        Some("steel") if p.wall != Some(PoleWall::Solid) && p.fibre_stress.is_some() => Some(
+            "NOT ON THE SAFE SIDE: a steel shaft with a fibre stress gets the general check, \
+             bending only: no local buckling of a thin wall, no shear, no torsion (a broken wire \
+             on an arm twists the pole). To make it safe, clear it and give the yield stress (or \
+             a cross-section of the library): the shaft is then checked by its code",
+        ),
+        Some("steel") if p.wall != Some(PoleWall::Solid) => Some(
+            "NOT ON THE SAFE SIDE: moment capacities given (a maker's table) check bending only: \
+             no shear, no torsion (a broken wire on an arm twists the pole). To make it safe, \
+             check those apart, or clear the capacities and give the yield stress: the shaft is \
+             then checked by its code",
+        ),
+        Some("wood") if p.wall == Some(PoleWall::Solid) => Some(
+            "NOT ON THE SAFE SIDE: a fibre stress or a moment capacity checks bending only: no \
+             shear, no torsion (a broken wire on an arm twists the pole). To make it safe, clear \
+             them and give the strength class: the pole is then checked by SIA 265",
+        ),
+        _ => Some(
+            "NOT ON THE SAFE SIDE: bending only is checked: no shear, no torsion (a broken wire \
+             on an arm twists the pole); check them apart",
+        ),
+    }
+}
+
+/// The pole's stiffness is given: its elasticity, or a cross-section with
+/// its material's. Without it the bending from the pole's lean (P-Delta)
+/// is left out and the usage is too low.
+pub fn has_stiffness(p: &InlinePole) -> bool {
+    p.elasticity.is_some() || p.section.is_some()
+}
+
+/// The hollow cross-section `id` of the library for the pole (empty: none,
+/// the wall typed), of `sides` (none: round) and width `d`, m. A pole of
+/// another shape takes the cross-section's, and its width at the lowest
+/// height of the outline.
+pub fn set_section(
+    doc: &mut DocumentMut,
+    t: &StructureType,
+    id: &str,
+    sides: Option<u32>,
+    d: f64,
+) -> Result<(), String> {
+    set_field(doc, "section", id)?;
+    if id.is_empty() {
+        return Ok(());
+    }
+    let now = t.pole.as_ref().and_then(PoleRef::inline);
+    if now.is_some_and(|p| p.polygon_sides() == sides) {
+        return Ok(());
+    }
+    match sides {
+        Some(n) => set_shape(doc, PoleShape::Polygon, n),
+        None => set_shape(doc, PoleShape::Round, 0),
+    }
+    if let Some(r) = rows(doc).and_then(|r| r.get_mut(0)) {
+        r.remove("circumference");
+        r.insert("diameter", millimetres(d));
+    }
+    Ok(())
+}
+
 /// Field `field` of the pole (one of [`POLE_FIELDS`]) as typed: `drag` a
-/// number, the others a text; empty removes it.
+/// number, `moisture_class` 1 to 3, the others a text — a bare number in
+/// a field with a unit in mm, MPa, GPa (elasticity), kg/m³, kN m or m;
+/// empty removes it.
 pub fn set_field(doc: &mut DocumentMut, field: &str, typed: &str) -> Result<(), String> {
     if !POLE_FIELDS.iter().any(|f| f.0 == field) {
         return Err(format!("pole: no field {field}"));
@@ -205,7 +324,19 @@ pub fn set_field(doc: &mut DocumentMut, field: &str, typed: &str) -> Result<(), 
         t.remove(field);
         return Ok(());
     }
-    if field == "drag" {
+    // "6" is 6 mm where a wall is asked for.
+    let with_unit = unit_of(field)
+        .filter(|_| typed.parse::<f64>().is_ok())
+        .map(|u| format!("{typed} {u}"));
+    let typed = with_unit.as_deref().unwrap_or(typed);
+    if field == "moisture_class" {
+        let v: i64 = typed
+            .parse()
+            .ok()
+            .filter(|v| (1..=3).contains(v))
+            .ok_or_else(|| format!("moisture class: 1, 2 or 3, not \"{typed}\""))?;
+        t.insert(field, toml_edit::value(v));
+    } else if field == "drag" {
         let v: f64 = typed
             .parse()
             .map_err(|_| format!("drag: a number, not \"{typed}\""))?;

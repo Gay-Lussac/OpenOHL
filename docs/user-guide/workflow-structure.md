@@ -11,6 +11,10 @@ the supports), **4** the joints detailed. The words are those of the
 [Glossary](glossary.md). Built, in active development (not approved yet);
 every result must be checked by a qualified engineer.
 
+New to it? Two tutorials do the work on an invented structure, with the
+reasons: [a lattice pylon](../tutorial/structure-lattice.md) and [a
+pole](../tutorial/structure-pole.md) from nothing.
+
 ## 1. The file
 
 1. **Start OHL-Structure** ([Starting it](structure-app.md#starting-it)):

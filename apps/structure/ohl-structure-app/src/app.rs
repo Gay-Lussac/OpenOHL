@@ -897,6 +897,12 @@ impl StructureApp {
             // (the joint layout's, not chosen yet) level 3 for the joint
             // details (decided 2026-11-18; the core's level since the third
             // round, said here as everywhere the level is shown).
+            // (A pole without its elasticity: never "ready", its usage is
+            // too low.)
+            let pole_lacks = d.is_design()
+                && ohl_structure_edit::missing(t, 3)
+                    .iter()
+                    .any(|m| m.need == ohl_structure_edit::Need::Level && m.place == Place::Pole);
             let provisional = t.level_note().map(|_| t.provisional_bolts().len());
             let (level, chip) = match (d, provisional) {
                 (_, Some(n)) => (
@@ -904,6 +910,10 @@ impl StructureApp {
                     format!("full design ({n} provisional bolts: level 4 once none is)"),
                 ),
                 (ohl_structures::Detail::Joints, None) => (4, "joint details".to_owned()),
+                (d, None) if pole_lacks => (
+                    d.level(),
+                    format!("{}, without the pole's elasticity", d.name()),
+                ),
                 (d, None) => (d.level(), d.name().to_owned()),
             };
             let badge = egui::RichText::new(format!("Level {level} — {chip}"))

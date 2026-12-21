@@ -1,0 +1,72 @@
+# The load cases of the tutorial "Design a lattice pylon from nothing"
+# (docs/tutorial/structure-lattice.md). Every value is INVENTED: it teaches
+# the program, it is no code's and no line's.
+format = "ohl-structure-load-cases"
+version = 4
+name = "Tutorial pylon: load cases (invented)"
+
+[[load_case]]
+name = "wind across"
+description = "wind from the left on the body, the wires pushed to the right"
+
+[[load_case.structure.wind]]
+from = "left"
+pressure = "950 Pa"
+factor = 1.0
+
+[[load_case.structure.point]]
+value = "12000 N"
+direction = "-z"
+points = "all"
+sets = [1, 2, 3]
+
+[[load_case.structure.point]]
+value = "15000 N"
+direction = "x"
+points = "all"
+sets = [1, 2, 3]
+
+[[load_case.structure.point]]
+value = "5000 N"
+direction = "-z"
+points = ["A-E1"]
+
+[[load_case.structure.point]]
+value = "6000 N"
+direction = "x"
+points = ["A-E1"]
+
+[[load_case]]
+name = "ice"
+description = "the wires heavy with ice, no wind"
+
+[[load_case.structure.point]]
+value = "28000 N"
+direction = "-z"
+points = "all"
+sets = [1, 2, 3]
+
+[[load_case.structure.point]]
+value = "11000 N"
+direction = "-z"
+points = ["A-E1"]
+
+[[load_case]]
+name = "broken wire"
+description = "the left phase wire broken: its pull ahead is left alone; the pylon is twisted"
+
+[[load_case.structure.point]]
+value = "12000 N"
+direction = "-z"
+points = "all"
+sets = [1, 2, 3]
+
+[[load_case.structure.point]]
+value = "5000 N"
+direction = "-z"
+points = ["A-E1"]
+
+[[load_case.structure.point]]
+value = "20000 N"
+direction = "y"
+points = ["A-L1"]

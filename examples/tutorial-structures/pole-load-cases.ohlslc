@@ -1,0 +1,43 @@
+# The load cases of the tutorial "Design a pole from nothing"
+# (docs/tutorial/structure-pole.md). Every value is INVENTED: it teaches the
+# program, it is no code's and no line's.
+format = "ohl-structure-load-cases"
+version = 4
+name = "Tutorial pole: load cases (invented)"
+
+[[load_case]]
+name = "wind across"
+description = "wind from the left on the pole, the wires pushed to the right"
+
+[[load_case.structure.wind]]
+from = "left"
+pressure = "950 Pa"
+factor = 1.0
+
+[[load_case.structure.point]]
+value = "4000 N"
+direction = "-z"
+points = "all"
+sets = [1, 2, 3]
+
+[[load_case.structure.point]]
+value = "3000 N"
+direction = "x"
+points = "all"
+sets = [1, 2, 3]
+
+[[load_case]]
+name = "broken wire"
+description = "the top wire broken: its pull ahead is left alone; the pole is bent and twisted"
+
+[[load_case.structure.point]]
+value = "4000 N"
+direction = "-z"
+points = "all"
+sets = [1, 2, 3]
+
+[[load_case.structure.point]]
+value = "8000 N"
+direction = "y"
+points = "all"
+sets = [1]

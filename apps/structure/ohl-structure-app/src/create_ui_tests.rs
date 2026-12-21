@@ -188,6 +188,7 @@ fn the_members_are_created_in_one_undo_step() {
     // Nothing written before Apply.
     assert_eq!(h.state().file.as_ref().unwrap().text(), before);
     // (The notes say "Apply (" too: the button by its whole label.)
+    h.run_steps(4);
     h.get_by_label("Apply (9 group(s))").click();
     h.run_steps(2);
     assert!(

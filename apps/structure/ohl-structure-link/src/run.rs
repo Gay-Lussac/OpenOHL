@@ -841,6 +841,23 @@ fn ice_on_shaft(on: &Pick, members: &[String]) -> (bool, String) {
     }
 }
 
+/// A pole without an elasticity: what every case's check leaves out, why it
+/// can be unsafe and what makes it safe (none: it has one). Each case's
+/// `governs` carries the check's own short mark besides.
+fn first_order_note(pole: &Pole) -> Option<String> {
+    pole.elasticity.is_none().then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: pole {} has no elasticity, so the bending from its lean is left \
+             out (P-Delta): loaded, a pole leans and its vertical loads and own weight then stand \
+             off its foot and bend it more. The moments are first order and the usage too low, the \
+             more the slenderer the pole and the heavier its loads. To make it safe, type the \
+             elasticity (Design › Pole design, or the pole file), or choose a cross-section whose \
+             material gives it",
+            pole.id
+        )
+    })
+}
+
 /// The pole check of case `case` with the rows of `table`: the line's own
 /// ([`ohl_loads::pole::PoleCase`]). `members`: the ids of the structure's
 /// members (an ice on some of them only).
@@ -1227,6 +1244,9 @@ pub fn analyse_structure_with(
             ground_capacity: p.capacity_at(0.0),
         })
     });
+    if let Some(Ok(p)) = &pole {
+        run.notes.extend(first_order_note(p));
+    }
     // The extension's own members (their surface loads).
     let piece: Vec<String> = match (input.extension.and_then(|e| t.extension(e)), &t.model) {
         (Some(e), None) => e.members.iter().map(|m| m.id.clone()).collect(),

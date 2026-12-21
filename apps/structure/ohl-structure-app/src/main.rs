@@ -38,8 +38,8 @@ mod body_tab;
 mod body_window;
 mod bolt_grade_window;
 mod case_editor;
-mod clip_ui;
 mod choices;
+mod clip_ui;
 mod close_up;
 mod context_menu;
 #[cfg(test)]
@@ -208,6 +208,8 @@ mod tension_compression_ui_tests;
 mod tests;
 #[cfg(test)]
 mod tool_window_tests;
+#[cfg(test)]
+mod tutorial_tests;
 #[cfg(test)]
 mod two_plates_ui_tests;
 #[cfg(test)]

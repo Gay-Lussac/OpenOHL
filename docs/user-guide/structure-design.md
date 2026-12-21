@@ -166,15 +166,27 @@ delete, their properties computed as typed, each change one undo step:
 
 | Control | Unit, default | What it does |
 |---|---|---|
-| **material** | wood / steel / concrete / other | the pole's material: a wood pole's capacity comes from its fibre stress; a hollow steel shaft with its yield stress and no capacity given is checked by [ASCE/SEI 48-19](../theory/asce48.md) ([Pole check](../theory/structures-fe.md#pole-check)) |
-| **cross-section** | *— (wall typed)* or a hollow cross-section of the library | a polygonal hollow cross-section with the pole's sides, or a circular hollow one for a round pole: its wall, and its material's elasticity and density when not typed |
+| **material** | wood / steel / concrete / other | the pole's material; the fields below follow it (a field already given is always shown). A hollow steel shaft with its yield stress is checked by its code ([ASCE/SEI 48-19](../theory/asce48.md), or SIA 263), a solid wood pole with its strength class by SIA 265 ([Pole check](../theory/structures-fe.md#pole-check)) |
+| **cross-section** | *— (wall typed)* or a hollow cross-section of the library | every polygonal or circular hollow cross-section: its wall, and its material's yield stress, elasticity and density when not typed. One of another shape than the outline gives the pole its shape and its width at the ground. The shortest way to a steel pole: choose one, then correct the outline |
 | **solid** | tick *no hollow* | `wall = "solid"`: no hollow; it stands for the wall at level 3. Unticked, the wall is not given until typed or a cross-section is chosen |
-| **wall** | length, e.g. 8 mm, or `solid` | the wall thickness (none: from the cross-section); another word is refused |
-| **fibre stress** | stress, e.g. 55 MPa | wood: its bending strength; capacity = fibre stress × section modulus at each height |
-| **moment capacity** | moment, e.g. 900 kN m | at the ground line, instead of a computed one |
-| **elasticity** | stress, e.g. 210 GPa | its modulus: the P-Delta amplification. Empty: none, the moments first order — said **NOT ON THE SAFE SIDE** on the result |
+| **wall** | length, e.g. 8 mm, or `solid`; a bare number is mm | the wall thickness (none: from the cross-section); another word is refused |
+| **yield stress** | stress; a bare number is MPa; empty: the cross-section's material's | steel: the shaft is checked by its code, local buckling of a thin wall, shear and torsion included |
+| **bend radius** | length, mm; empty: sharp corners (on the safe side) | a polygonal steel shaft's inside bend radius |
+| **code** | asce48-19 (default) or sia263-2013 | the code a hollow steel shaft is checked by |
+| **strength class** | C16, C24, C30, D30 | wood, solid: checked by SIA 265, shear and torsion included |
+| **moisture class** | 1, 2 or 3; empty: 3 (on the safe side) | the wood's, SIA 265 |
+| **fibre stress** | stress, e.g. 55 MPa; a bare number is MPa | not of steel: the bending strength; capacity = fibre stress × section modulus at each height. Bending only: no shear, no torsion, no local buckling — said **NOT ON THE SAFE SIDE**. When given, the codes' checks are not made |
+| **moment capacity** | moment, e.g. 900 kN m; a bare number is kN m | at the ground line, instead of a computed one; bending only, as above |
+| **elasticity** | stress, e.g. 210 GPa; a bare number is GPa | its modulus: the P-Delta amplification, the bending from the pole's lean. Empty: none, the moments first order, the usage too low — said **NOT ON THE SAFE SIDE** here, on the result and in the head line, where the pole counts as *without the pole's elasticity*, not *ready to calculate* |
 | **density** | e.g. 7850 kg/m³ | the pole's own weight, in its axial force and the P-Delta model. Empty (and no cross-section whose material gives one): the pole has no weight of its own — said **NOT ON THE SAFE SIDE** here and on every result; **Take a material's density** offers those of the cross-section library's materials |
 | **drag** | a number; empty: round 1.2, polygon 2.1 / cos(180°/n) | the shape factor on the wind on the shaft (pressure × drag × diameter). Empty (decided 2026-12-06 and 2026-12-08): a round pole takes 1.2, SIA 261 Tableau 72's largest for bars and tubes (conservative: most poles at a design pressure take 0.5–0.7 there — type it to take it); a polygonal pole of n sides takes the member wind's 2.1 for a polygonal tube (SIA 261 Tableau 71's boxes; a polygon is not in the table: assumed, conservative) on its width across the corners — 2.27 for 8 sides, 2.17 for 12 on the diameter across flats; a pole of many sides takes less: type its drag ([The pole's drag](../theory/structures-fe.md#the-poles-drag); [in the results](structure-results.md#the-poles-drag)) |
+
+**take…** beside an empty yield stress or elasticity offers the values of
+the cross-section library's materials, for wood the strength class's 5 %
+modulus (on the safe side); a typed value wins.
+
+The arms of a pole are drawn only: they are neither designed nor checked
+here, and neither is the foundation.
 
 Under them: the number of capacity rows by height (`[[pole.capacity]]`,
 edited in the file), then what level 3 still lacks, or *The pole check

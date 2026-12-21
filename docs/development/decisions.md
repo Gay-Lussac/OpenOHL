@@ -640,6 +640,42 @@ soon as they come back".
 - **Messages name the menus there are** (Design › Support the feet, Design ›
   Create the members from the outline…, Loads › Load case editor).
 
+## 2026-12-21 (built: Mirror wind asks which loads turn; a pole's fields for the codes)
+
+From a walk through OHL-Structure from nothing to a designed pylon and
+pole. Built, in active development (not approved yet); no computation
+changes, but what a person is led to give does.
+
+- **Mirror wind and the loads across the line.** It turned the wind on the
+  body and the line cases and left the point loads across the line as they
+  were, without a word: a wind on the wires typed by hand then acted against
+  the wind on the body (**not on the safe side**; the cases mirrored before
+  need a look). Such a load is the wind on the wires or their pull at an
+  angle, and the program cannot tell which. Now a window lists them, each
+  ticked as turning with the wind; what was done with each is written in the
+  new case's description. A line case without its other side is said NOT ON
+  THE SAFE SIDE with how to make one. Mirrored at once, as before, where
+  there is nothing to ask. Duplicate copies a case as it is; no other command
+  turns a case.
+- **A pole without its elasticity lacks something at level 3**: its moments
+  are first order and its usage too low (an invented slender wood pole: 86 %
+  shown, 111 % with it). It was "full design, ready to calculate, nothing
+  lacks". The run says it too, once for all its cases (`StructureRun::notes`:
+  what is left out, why, what makes it safe), beside the short mark in each
+  case's result. The file's level does not change (the core's rule).
+- **The fields the codes' checks read are in Pole design**: yield stress,
+  bend radius, code, strength class, moisture class; before only the fibre
+  stress was offered, whose general check looks at the bending alone. A
+  steel pole is no longer offered the fibre stress; one given is kept, shown
+  and said NOT ON THE SAFE SIDE with what makes it safe. Every hollow
+  cross-section of the library is offered from the start and gives the pole
+  its shape.
+- **Level 2 to 4 writes the round it showed**: Apply let the joint layout
+  follow the change, which laid the joints out again one by one, and fewer
+  were whole in the file than in the table (24 shown, 6 in the file on the
+  walk's pylon). The window scrolls between its first lines and its buttons:
+  on a screen 800 points high Apply stood below the lower edge.
+
 ## 2026-12-21 (built: a country's structure types let go once the project is open)
 
 OHL-Design held every structure type of the project as read (1 556

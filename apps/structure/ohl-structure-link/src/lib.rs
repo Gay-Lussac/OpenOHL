@@ -141,8 +141,8 @@ pub mod make_room;
 mod memo;
 #[cfg(test)]
 mod memo_tests;
-pub mod not_covered;
 pub mod mirror_roll;
+pub mod not_covered;
 pub mod paste_arm;
 pub mod paste_fit;
 #[cfg(test)]
@@ -226,8 +226,8 @@ mod solve_pass_tests;
 mod solve_tests;
 #[cfg(test)]
 mod stack_tests;
-pub mod state;
 pub mod stands;
+pub mod state;
 #[cfg(test)]
 mod tilted_built_up_tests;
 pub mod two_plates;
@@ -242,6 +242,16 @@ mod welds;
 pub mod whole_roll;
 #[cfg(test)]
 mod whole_roll_tests;
+
+/// The wood strength classes a pole may be of (SIA 265), each with its
+/// 5 % modulus E₀,₀₅, Pa: the lower, the pole leaning more (on the safe
+/// side for its P-Delta).
+pub fn wood_classes() -> Vec<(&'static str, f64)> {
+    ohl_structures_fe::sia265::class_names()
+        .into_iter()
+        .filter_map(|n| Some((n, ohl_structures_fe::sia265::class(n)?.e005 * 1e6)))
+        .collect()
+}
 
 pub use clash::{BoltPiece, CLASH_TOLERANCE, Clash, ClashPart, clashes};
 pub use export::{

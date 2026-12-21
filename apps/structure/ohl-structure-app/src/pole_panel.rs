@@ -325,6 +325,10 @@ impl StructureApp {
                 })
                 .unwrap_or_default()
         };
+        // The values offered beside a field: the materials of the library
+        // (their yield stresses, their elasticities), as written, with
+        // whose they are.
+        let mut offered: [Vec<(String, String)>; 2] = Default::default();
         egui::Grid::new("pole-design").striped(true).show(ui, |ui| {
             // Material: one of four.
             ui.strong("material");
@@ -344,28 +348,43 @@ impl StructureApp {
                 });
             }
             ui.end_row();
-            // A hollow section of the section library, when one fits.
+            // A hollow section of the section library: every one, a pole of
+            // another shape takes the section's.
             ui.strong("cross-section").on_hover_text(
-                "A hollow cross-section of the cross-section library (the one given, else next to the file), of the pole's shape \
-                 (polygonal with its sides, or circular): its wall, and its material's \
-                 elasticity and density when not typed",
+                "A hollow cross-section of the cross-section library (the one given, else next \
+                 to the file), a pole's shaft or a round tube: its wall, and its material's \
+                 yield stress, elasticity and density when not typed. One of another shape than \
+                 the outline changes the pole's shape to its own, and the diameter at the \
+                 ground to its width (Body \u{203a} Pole)",
             );
-            let fits: Vec<(String, String)> = match self.pole.library(&dir, self.sections_path.as_deref()) {
-                Ok(lib) => lib
-                    .sections
-                    .iter()
-                    .filter_map(|s| match (&s.shape, p.polygon_sides()) {
-                        (Shape::PolygonalHollow { sides, d, t }, Some(n)) if *sides == n => {
-                            Some((s.id.clone(), format!("{} × {:.1} mm", mm(*d), t * 1000.0)))
+            let fits: Vec<(String, String, Option<u32>, f64)> =
+                match self.pole.library(&dir, self.sections_path.as_deref()) {
+                    Ok(lib) => {
+                        for m in lib.materials.iter() {
+                            if let Some(y) = m.yield_strength {
+                                offered[0].push((number(y / 1e6) + " MPa", m.name.clone()));
+                            }
+                            offered[1].push((number(m.elasticity / 1e9) + " GPa", m.name.clone()));
                         }
-                        (Shape::CircularHollow { d, t }, None) => {
-                            Some((s.id.clone(), format!("{} × {:.1} mm", mm(*d), t * 1000.0)))
-                        }
-                        _ => None,
-                    })
-                    .collect(),
-                Err(_) => Vec::new(),
-            };
+                        lib.sections
+                            .iter()
+                            .filter_map(|s| {
+                                let (sides, d, t, shape) = match &s.shape {
+                                    Shape::PolygonalHollow { sides, d, t } => {
+                                        (Some(*sides), *d, *t, format!("{sides} sides, "))
+                                    }
+                                    Shape::CircularHollow { d, t } => {
+                                        (None, *d, *t, "round, ".to_owned())
+                                    }
+                                    _ => return None,
+                                };
+                                let what = format!("{shape}{} × {:.1} mm", mm(d), t * 1000.0);
+                                Some((s.id.clone(), what, sides, d))
+                            })
+                            .collect()
+                    }
+                    Err(_) => Vec::new(),
+                };
             let now = p.section.clone().unwrap_or_default();
             let mut chosen = now.clone();
             ui.add_enabled_ui(!fits.is_empty() || !now.is_empty(), |ui| {
@@ -378,20 +397,26 @@ impl StructureApp {
                     .width(170.0)
                     .show_ui(ui, |ui| {
                         ui.selectable_value(&mut chosen, String::new(), "— (wall typed)");
-                        for (id, what) in &fits {
+                        for (id, what, ..) in &fits {
                             ui.selectable_value(&mut chosen, id.clone(), format!("{id}  {what}"));
                         }
                     })
                     .response
                     .on_disabled_hover_text(
-                        "No hollow cross-section of the pole's shape in a cross-section library (.ohlsec) \
-                         next to the file: type the wall",
+                        "No hollow cross-section in a cross-section library (.ohlsec) next to \
+                         the file: type the wall",
                     );
             });
             if chosen != now {
-                let _ = f.edit("pole section", |doc, _| {
-                    pole_edit::set_field(doc, "section", &chosen)
-                });
+                let (sides, d) = fits
+                    .iter()
+                    .find(|f| f.0 == chosen)
+                    .map_or((None, 0.0), |f| (f.2, f.3));
+                if let Err(e) = f.edit("pole section", |doc, t| {
+                    pole_edit::set_section(doc, t, &chosen, sides, d)
+                }) {
+                    self.message = Some((e, true));
+                }
             }
             ui.end_row();
             // Solid: no hollow (wall = "solid"), level 3's wall.
@@ -417,9 +442,47 @@ impl StructureApp {
                 if matches!(field, "material" | "section" | "embedment") {
                     continue;
                 }
-                ui.strong(field.replace('_', " ")).on_hover_text(tip);
-                let key = format!("pole:{field}");
                 let current = doc_pole(f.doc(), field);
+                // Of no use to this material and not given: not shown.
+                if current.is_empty()
+                    && !pole_edit::field_for(
+                        field,
+                        p.material.as_deref(),
+                        p.polygon_sides().is_some(),
+                    )
+                {
+                    continue;
+                }
+                let label = match field {
+                    "yield" => "yield stress".to_owned(),
+                    f => f.replace('_', " "),
+                };
+                ui.strong(label).on_hover_text(tip);
+                if let Some(choices) = choices(field) {
+                    // One of a few: a list.
+                    let mut chosen = current.clone();
+                    egui::ComboBox::from_id_salt(("pole-choice", field))
+                        .selected_text(if chosen.is_empty() { "—" } else { &chosen })
+                        .width(150.0)
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut chosen, String::new(), "—");
+                            for c in choices {
+                                ui.selectable_value(&mut chosen, c.clone(), c);
+                            }
+                        })
+                        .response
+                        .on_hover_text(tip);
+                    if chosen != current
+                        && let Err(e) = f.edit(&format!("pole {field}"), |doc, _| {
+                            pole_edit::set_field(doc, field, &chosen)
+                        })
+                    {
+                        self.message = Some((e, true));
+                    }
+                    ui.end_row();
+                    continue;
+                }
+                let key = format!("pole:{field}");
                 let buf = self.buffers.entry(key.clone()).or_insert(current.clone());
                 let r = ui.add(
                     egui::TextEdit::singleline(buf)
@@ -433,11 +496,42 @@ impl StructureApp {
                     }) {
                         Ok(()) => {
                             self.buffers.remove(&key);
+                            self.message = None;
                         }
                         Err(e) => self.message = Some((e, true)),
                     }
                 } else if !r.has_focus() && *buf != current {
-                    *buf = current;
+                    *buf = current.clone();
+                }
+                // Values offered (typed ones win): the library materials',
+                // the wood class's.
+                let offers: Vec<(String, String)> = match field {
+                    "yield" => offered[0].clone(),
+                    "elasticity" if p.material.as_deref() == Some("wood") => wood_offer(p),
+                    "elasticity" => offered[1].clone(),
+                    _ => Vec::new(),
+                };
+                if current.is_empty() && !offers.is_empty() {
+                    if p.section.is_some() {
+                        ui.weak("the cross-section's material's");
+                    } else {
+                        ui.menu_button("take…", |ui| {
+                            for (value, whose) in &offers {
+                                if ui.button(format!("{value} — {whose}")).clicked() {
+                                    let _ = f.edit(&format!("pole {field}"), |doc, _| {
+                                        pole_edit::set_field(doc, field, value)
+                                    });
+                                    ui.close();
+                                }
+                            }
+                        })
+                        .response
+                        .on_hover_text(
+                            "Values of the cross-section library's materials (steel), or of the \
+                             strength class (wood: its 5 % modulus, on the safe side); a typed \
+                             value wins",
+                        );
+                    }
                 }
                 ui.end_row();
             }
@@ -451,9 +545,31 @@ impl StructureApp {
         self.pole_density_ui(ui, p, &dir);
         let lacks = p.missing_for_design();
         if lacks.is_empty() {
-            ui.colored_label(
-                crate::app::ok_color(ui),
-                "The pole check can read the pole (level 3).",
+            // What the check would leave out, each with what makes it safe.
+            let stiffness = (!pole_edit::has_stiffness(p)).then_some(
+                "NOT ON THE SAFE SIDE: no elasticity: the bending from the pole's lean (P-Delta) \
+                 is left out, so the usage is too low (a slender wood pole's by a quarter \
+                 and more); to make it safe, give the elasticity",
+            );
+            let notes: Vec<&str> = [stiffness, pole_edit::strength_note(p)]
+                .into_iter()
+                .flatten()
+                .collect();
+            for n in &notes {
+                ui.add(
+                    egui::Label::new(egui::RichText::new(*n).color(ui.visuals().warn_fg_color))
+                        .wrap(),
+                );
+            }
+            if notes.is_empty() {
+                ui.colored_label(
+                    crate::app::ok_color(ui),
+                    "The pole check can read the pole (level 3).",
+                );
+            }
+            ui.weak(
+                "The arms are drawn only: neither designed nor checked here. The check is of the \
+                 shaft above the ground: the foundation is not checked.",
             );
         } else {
             for l in lacks {
@@ -533,6 +649,42 @@ impl StructureApp {
 pub(crate) const NO_DENSITY: &str = "No density: NOT ON THE SAFE SIDE. The pole's own weight is \
      left out of its check (its axial force and its P-Delta), so its usage can be too low. Give \
      its density above.";
+
+/// A number shown without trailing zeros.
+fn number(v: f64) -> String {
+    let t = format!("{v:.3}");
+    t.trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
+/// The values of a field that takes one of a few (none: typed).
+fn choices(field: &str) -> Option<Vec<String>> {
+    match field {
+        "code" => Some(vec!["asce48-19".into(), "sia263-2013".into()]),
+        "strength_class" => Some(
+            ohl_structure_link::wood_classes()
+                .iter()
+                .map(|c| c.0.to_owned())
+                .collect(),
+        ),
+        "moisture_class" => Some((1..=3).map(|k| k.to_string()).collect()),
+        _ => None,
+    }
+}
+
+/// The elasticity offered for a wood pole: its strength class's 5 %
+/// modulus (none without a class).
+fn wood_offer(p: &InlinePole) -> Vec<(String, String)> {
+    ohl_structure_link::wood_classes()
+        .into_iter()
+        .filter(|c| p.strength_class.as_deref() == Some(c.0))
+        .map(|(n, e)| {
+            (
+                format!("{} GPa", number(e / 1e9)),
+                format!("{n}, 5 % value (SIA 265, Table 43)"),
+            )
+        })
+        .collect()
+}
 
 /// A width in millimetres, as shown.
 /// The button that pastes a pole copied in this or another structure.
