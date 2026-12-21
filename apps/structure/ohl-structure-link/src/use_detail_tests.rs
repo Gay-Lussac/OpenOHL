@@ -502,3 +502,42 @@ fn a_member_that_takes_the_detail_as_it_lies_is_not_turned() {
     };
     assert_eq!(r2(&text), r2(&after));
 }
+
+/// A joint the layout detailed already is of the kind and listed, but not
+/// taken by itself: its own detail would be replaced, which is said; one
+/// without a detail is taken.
+#[test]
+fn a_joint_laid_out_already_is_listed_but_not_taken() {
+    let lib = library();
+    let settings = LayoutSettings {
+        bolt: Some(BoltArea::picked(None, 0.016, None)),
+        ..Default::default()
+    };
+    let text = lay_out(
+        &mirror_body(&LEVELS),
+        &RunAsk {
+            library: &lib,
+            bolts: &Default::default(),
+            settings: &settings,
+            preset_fields: BTreeMap::new(),
+            joints: Some(["J10".to_owned(), "J11".to_owned()].into()),
+            replace_hand: false,
+        },
+    )
+    .unwrap()
+    .text;
+    let p = plan(&text, "J10", &lib, false);
+    let u = |j: &str| p.uses.iter().find(|u| u.joint == j).expect(j).clone();
+    let laid = u("J11");
+    assert!(laid.laid_out && !laid.by_hand && laid.replaces() && !laid.own_tick());
+    assert!(!laid.taken(), "{laid:?}");
+    if laid.why_not.is_none() {
+        assert_eq!(
+            laid.asks(),
+            Some("has its own detail (laid out): replaced if ticked")
+        );
+    }
+    let bare = u("J12");
+    assert!(!bare.laid_out && !bare.by_hand);
+    assert_eq!(bare.taken(), bare.why_not.is_none() && !bare.near.two_ways);
+}

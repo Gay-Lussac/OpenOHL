@@ -133,8 +133,10 @@ fn kinds() -> Vec<Kind> {
         ),
         (
             "look first",
-            "it fits, but something given by hand would be replaced, or its members can be \
-             matched in two ways: not ticked for you",
+            "it fits, but it has its own detail (laid out or by hand) that would be replaced, a \
+             member's turn given by hand would change, or its members can be matched in two ways: \
+             not ticked for you. What was given by hand needs its own tick: All, Reverse and a \
+             drag leave it",
             true,
         ),
         (
@@ -198,6 +200,9 @@ pub(crate) fn rows(plan: &UsePlan, each: bool) -> Vec<(TickRow, Vec<String>)> {
                 (Some(w), _) => w.clone(),
                 (None, Some(a)) => {
                     let mut s = a.to_owned();
+                    if u.own_tick() {
+                        s.push_str(" (its own tick: All leaves it)");
+                    }
                     if !u.changes.is_empty() {
                         s.push_str(&format!("; {}", u.changes.join(", ")));
                     }
@@ -212,6 +217,7 @@ pub(crate) fn rows(plan: &UsePlan, each: bool) -> Vec<(TickRow, Vec<String>)> {
                     kind: kind_of(u),
                     why,
                     search: joints.join(" ").to_lowercase(),
+                    own: u.own_tick(),
                 },
                 joints,
             )
@@ -485,9 +491,10 @@ impl StructureApp {
                         .count();
                     self.message = Some((
                         format!(
-                            "joint {}'s detail used at {n} joint(s) (one undo step){}. Not \
+                            "joint {}'s detail used at {n} joint(s) (one undo step){}{}. Not \
                              calculated yet: run Results.{along}",
                             w.joint,
+                            replaced_words(&p.plan, &w.ticked),
                             if marked == 0 {
                                 String::new()
                             } else {
@@ -504,6 +511,26 @@ impl StructureApp {
         if open && !cancel {
             self.apply_window = Some(w);
         }
+    }
+}
+
+/// How many of the joints ticked have their own detail replaced, in words
+/// (empty: none).
+pub(crate) fn replaced_words(plan: &UsePlan, ticked: &BTreeSet<String>) -> String {
+    let of = |hand: bool| {
+        plan.uses
+            .iter()
+            .filter(|u| ticked.contains(&u.joint) && u.replaces() && u.by_hand == hand)
+            .count()
+    };
+    match (of(false), of(true)) {
+        (0, 0) => String::new(),
+        (l, 0) => format!(", {l} of them with their own detail (laid out) replaced"),
+        (0, h) => format!(", {h} of them with their own detail (by hand) replaced"),
+        (l, h) => format!(
+            ", {} of them with their own detail replaced ({l} laid out, {h} by hand)",
+            l + h
+        ),
     }
 }
 
@@ -587,9 +614,10 @@ fn list(
     }
     ui.label(
         egui::RichText::new(format!(
-            "{} of {} joint(s) of this kind ticked. A row clicked is shown in the 3D view.",
+            "{} of {} joint(s) of this kind ticked{}. A row clicked is shown in the 3D view.",
             ticked.len(),
             plan.uses.len() + plan.left.len(),
+            replaced_words(plan, ticked),
         ))
         .weak(),
     );

@@ -102,6 +102,9 @@ pub struct Use {
     pub near: Near,
     /// It has a detail already that somebody gave by hand.
     pub by_hand: bool,
+    /// It has a detail already that the automatic layout made (and none
+    /// given by hand): replaced too if it is ticked, so not ticked by itself.
+    pub laid_out: bool,
     /// It turns a member somebody has to agree to turn, and why: its turn
     /// was given by hand, or the joint at its other end is detailed by hand.
     pub turn_asks: Option<String>,
@@ -119,10 +122,26 @@ pub struct Use {
 }
 
 impl Use {
-    /// Taken unless the person says otherwise: it fits, one way, and
-    /// nothing given by hand is replaced.
+    /// Taken unless the person says otherwise: it fits, one way, it has no
+    /// detail of its own yet (laid out or by hand), and nothing given by
+    /// hand is turned.
     pub fn taken(&self) -> bool {
-        self.why_not.is_none() && !self.by_hand && self.turn_asks.is_none() && !self.near.two_ways
+        self.why_not.is_none()
+            && !self.replaces()
+            && self.turn_asks.is_none()
+            && !self.near.two_ways
+    }
+
+    /// It has a detail of its own, the layout's or a person's, which the
+    /// copy replaces if it is ticked.
+    pub fn replaces(&self) -> bool {
+        self.by_hand || self.laid_out
+    }
+
+    /// It is ticked only by a tick of its own, never with others (All, a
+    /// drag): what it replaces or turns was given by hand.
+    pub fn own_tick(&self) -> bool {
+        self.by_hand || self.turn_asks.is_some()
     }
 
     /// Why it is not taken by itself though it fits, in words (none: it is,
@@ -131,7 +150,9 @@ impl Use {
         if self.why_not.is_some() {
             None
         } else if self.by_hand {
-            Some("already detailed by hand: taken, its own detail is replaced")
+            Some("has its own detail (by hand): replaced if ticked")
+        } else if self.laid_out {
+            Some("has its own detail (laid out): replaced if ticked")
         } else if let Some(why) = &self.turn_asks {
             Some(why)
         } else if self.near.two_ways {
@@ -176,6 +197,7 @@ impl Use {
             bare(&self.fit_words()),
             (
                 self.by_hand,
+                self.laid_out,
                 self.turn_asks.as_deref().map(bare),
                 self.near.two_ways
             )
@@ -363,6 +385,7 @@ pub fn use_detail_plan(
         };
         plan.uses.push(Use {
             by_hand: given.contains(&joint),
+            laid_out: !given.contains(&joint) && detailed(&t, &joint),
             turn_asks: None,
             ends,
             plates: (

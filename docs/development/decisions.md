@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: a joint's own detail is not replaced unasked)
+
+Decision (2026-12-21): "ticked to start with only the joints of the kind that
+have no detail yet". In **Use this detail at other joints…** a joint with a
+detail of its own, laid out by the program or given by hand, is listed with
+*has its own detail (laid out / by hand): replaced if ticked* and is never
+ticked when the window opens. **All** ticks the laid-out ones; one detailed by
+hand, or a copy that turns a member given by hand, needs a tick of its own
+(All, Reverse, a drag and Shift-click leave it). The count under the list and
+the message after **Use** say how many joints have their own detail replaced.
+Before, opened after Lay out joints, the window ticked most joints of the kind,
+replacing details the layout had made with other sections.
+
 ## 2026-12-21 (built: a leg is not given up before its bracing has its section)
 
 - **Fault**: Choose the members and Create the members try all groups

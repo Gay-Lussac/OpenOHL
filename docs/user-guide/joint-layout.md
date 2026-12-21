@@ -1213,8 +1213,9 @@ them, by hand or with **Lay out joints**, and use that detail at the others.
 | **also joints with other sizes of section** | lists joints whose members are of another size, a lighter angle higher up for example. The bolts keep their size and number; their distances are checked on that leg |
 | **Search** | shows the rows with that joint |
 | **all**, **fits**, **fits with changes**, **look first**, **does not fit** | shows the rows of one kind, with their number |
-| **All**, **None**, **Reverse** | tick or untick the rows shown |
+| **All**, **None**, **Reverse** | tick or untick the rows shown. A row whose joint is detailed by hand, or whose copy turns a member given by hand, is never ticked by them (nor by a drag or Shift-click): it says *its own tick: All leaves it*; click it alone |
 | **one row per joint** | off: joints that differ in the same way share one row |
+| the count under the rows | how many joints of the kind are ticked, and how many of them have their own detail replaced (laid out, by hand) |
 | a row | click: ticks or unticks it, and shows its joints in the 3D view; press and drag over rows: all of them; Shift-click: all from the row clicked before. The row says how the joint differs and what is worked out again there; point at it to read all of it |
 | **Cannot take it** | the joints of the kind it cannot be copied to, with why: a splice here or there |
 | **Use at n joints** | writes the ticked joints as one undo step. **Enter** does the same |
@@ -1229,11 +1230,15 @@ them, by hand or with **Lay out joints**, and use that detail at the others.
   a gauge on a smaller angle. A member that lies another way about its own
   axis is **left as it lies** where the bolts fit through its other leg;
   only else it is turned ("turns D21 by 90°").
-- **look first**: it fits, but you should agree first, so it is not ticked:
-  the joint is **already detailed by hand** (its own detail would be
-  replaced); the copy **turns a member** somebody turned by hand, or one
+- **look first**: it fits, but you should agree first, so it is not ticked
+  when the window opens: the joint **has its own detail**, laid out by the
+  program or given by hand (*has its own detail (laid out): replaced if
+  ticked*); the copy **turns a member** somebody turned by hand, or one
   that runs to a joint detailed by hand; or the members can be matched in
-  two ways.
+  two ways. A joint the program laid out is ticked by **All**; one detailed
+  by hand, or a turn given by hand, only by its own tick.
+  Decision (2026-12-21): "ticked to start with only the joints of the kind
+  that have no detail yet".
 - **does not fit**: with the reason, for example a bolt too near an edge,
   parts running into each other, or a joint at the other end of a turned
   brace whose detail no longer fits. Not ticked. Ticked all the same, the
@@ -1245,6 +1250,9 @@ them, by hand or with **Lay out joints**, and use that detail at the others.
 - **Fitting is not holding.** The list looks at shapes and distances only.
   Forces differ from joint to joint, so the bolts that are enough here may
   not be enough there. Run **Results** after.
+- **Only the joints with no detail yet are ticked to start with.** After
+  **Lay out joints** most joints of a kind have their own detail, often with
+  other sections than the joint copied from; ticking them replaces it.
 - **The number, size and grade of the bolts are never changed**, nor a
   plate's thickness.
 - At each joint changed, its own connections and plates are **replaced**

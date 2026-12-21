@@ -42,6 +42,9 @@ pub struct TickRow {
     pub why: String,
     /// What the search also looks in (groups, members), lower case.
     pub search: String,
+    /// Ticked only by a click on it alone: All, Reverse, a drag or a
+    /// shift-click over it leave it as it is unless they untick it.
+    pub own: bool,
 }
 
 impl TickRow {
@@ -71,6 +74,9 @@ pub fn apply(rows: &[TickRow], shown: &[usize], ticked: &mut BTreeSet<String>, a
             Action::None => false,
             Action::Reverse => !ticked.contains(key),
         };
+        if on && rows[k].own {
+            continue;
+        }
         set(ticked, key, on);
     }
 }
@@ -176,7 +182,7 @@ pub fn tick_rows(
         ui.label(egui::RichText::new(words).weak());
     });
     let sweep = Sweep::new(ui, id);
-    let mut given: Option<(std::ops::RangeInclusive<usize>, bool)> = None;
+    let mut given: Option<(std::ops::RangeInclusive<usize>, bool, bool)> = None;
     egui::Frame::group(ui.style())
         .inner_margin(4.0)
         .show(ui, |ui| {
@@ -198,9 +204,12 @@ pub fn tick_rows(
                     }
                 });
         });
-    if let Some((lines, on)) = given {
+    if let Some((lines, on, alone)) = given {
         for n in lines {
             if let Some(&k) = list.get(n) {
+                if on && rows[k].own && !alone {
+                    continue;
+                }
                 set(ticked, &rows[k].key, on);
             }
         }
@@ -222,7 +231,7 @@ fn draw_row(
     kind: &Kind,
     on: bool,
     height: f32,
-) -> Option<(std::ops::RangeInclusive<usize>, bool)> {
+) -> Option<(std::ops::RangeInclusive<usize>, bool, bool)> {
     let (rect, resp) = ui.allocate_exact_size(
         egui::vec2(ui.available_width().max(240.0), height),
         egui::Sense::click(),
@@ -293,7 +302,8 @@ impl Sweep {
     }
 
     /// Line `n` drawn at `rect` (its response `resp`, ticked: `on`): the
-    /// lines to give a state, and which; none: nothing happens here.
+    /// lines to give a state, which, and whether by a press or click on it
+    /// alone (not a drag or a shift-click); none: nothing happens here.
     fn row(
         &self,
         ui: &egui::Ui,
@@ -301,7 +311,7 @@ impl Sweep {
         rect: egui::Rect,
         resp: &egui::Response,
         on: bool,
-    ) -> Option<(std::ops::RangeInclusive<usize>, bool)> {
+    ) -> Option<(std::ops::RangeInclusive<usize>, bool, bool)> {
         let drag_key = self.id.with("drag");
         let anchor_key = self.id.with("anchor");
         let pressed_key = self.id.with("pressed");
@@ -319,8 +329,8 @@ impl Sweep {
             let v = !on;
             let anchor = ui.data(|d| d.get_temp::<usize>(anchor_key));
             out = Some(match anchor {
-                Some(a) if self.shift => (a.min(n)..=a.max(n), v),
-                _ => (n..=n, v),
+                Some(a) if self.shift => (a.min(n)..=a.max(n), v, false),
+                _ => (n..=n, v, true),
             });
             ui.data_mut(|d| {
                 d.insert_temp(drag_key, v);
@@ -331,14 +341,14 @@ impl Sweep {
             && let Some(v) = drag
             && v != on
         {
-            out = Some((n..=n, v));
+            out = Some((n..=n, v, false));
         }
         // A click without a press on it (the keyboard, a screen reader)
         // flips it; a press flipped it already.
         if resp.clicked() {
             let by_press = ui.data_mut(|d| d.remove_temp::<usize>(pressed_key));
             if by_press != Some(n) {
-                out = Some((n..=n, !on));
+                out = Some((n..=n, !on, true));
                 ui.data_mut(|d| d.insert_temp(anchor_key, n));
             }
         }
@@ -398,6 +408,7 @@ mod tests {
             kind,
             why: String::new(),
             search: group.into(),
+            own: false,
         })
         .collect()
     }

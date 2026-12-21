@@ -115,6 +115,7 @@ pub fn rows_of(t: &StructureType, rec: &LayoutRecord) -> Vec<TickRow> {
                 kind: stands as usize,
                 why: hand.cloned().unwrap_or_default(),
                 search: search.to_lowercase(),
+                own: false,
             })
         })
         .collect()
