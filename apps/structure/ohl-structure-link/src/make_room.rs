@@ -13,7 +13,7 @@ use std::path::Path;
 use ohl_structure_edit::edits::{Removal, connections_of, remove};
 use ohl_structure_edit::hand_over::hand_over;
 use ohl_structures::{LibraryItem, StructureType};
-use toml_edit::DocumentMut;
+use toml_edit::{DocumentMut, Item};
 
 use crate::paste_fit::Fitted;
 use ohl_core::geometry::vec3::{cross, norm, sub};
@@ -78,6 +78,7 @@ pub fn make_room(text: &str, f: &Fitted, ordinary: bool, in_place: bool) -> Resu
             joints,
             ..Default::default()
         };
+        let doc_before = doc.clone();
         remove(&mut doc, &r);
         let mut s = format!("The {} bracing member(s) there go", r.members.len());
         if !r.joints.is_empty() {
@@ -90,9 +91,67 @@ pub fn make_room(text: &str, f: &Fitted, ordinary: bool, in_place: bool) -> Resu
             ));
         }
         out.words.push(s);
+        out.words.extend(work_going(&t, &doc_before, &f.there));
     }
     out.text = doc.to_string();
     Ok(out)
+}
+
+/// What was worked out for the members `going` and goes with them, by name:
+/// their joint details, and what was typed at them by hand.
+fn work_going(t: &StructureType, doc: &DocumentMut, going: &[String]) -> Vec<String> {
+    let record = crate::layout_run::LayoutRecord::of(t);
+    let (mut detailed, mut typed) = (Vec::new(), Vec::new());
+    for id in going {
+        let ends: Vec<_> = t.connections.iter().filter(|c| c.member == *id).collect();
+        if !ends.is_empty() {
+            detailed.push(id.clone());
+        }
+        // (What the joint layout wrote is no hand's work.)
+        let turned = record.rolled.contains_key(id)
+            || record.oriented.contains_key(id)
+            || record.plane_turns.contains_key(id)
+            || record.flange_turns.contains_key(id);
+        let mut what: Vec<String> = doc
+            .get("member")
+            .and_then(Item::as_array_of_tables)
+            .into_iter()
+            .flatten()
+            .filter(|m| m.get("id").and_then(Item::as_str) == Some(id))
+            .flat_map(|m| m.iter().map(|(k, _)| k.to_owned()).collect::<Vec<_>>())
+            .filter(|k| {
+                !["id", "nodes", "section", "kind", "group", "made_by"].contains(&k.as_str())
+                    && !(turned && ["roll", "orientation", "reference"].contains(&k.as_str()))
+            })
+            .collect();
+        for c in ends {
+            if !record
+                .ends
+                .contains_key(&(c.member.clone(), c.joint.clone()))
+            {
+                what.push(format!("connection at {}", c.joint));
+            }
+        }
+        if !what.is_empty() {
+            typed.push(format!("{id} ({})", what.join(", ")));
+        }
+    }
+    let mut out = Vec::new();
+    if !detailed.is_empty() {
+        out.push(format!(
+            "{} of them have a joint detail, which goes too: {}",
+            detailed.len(),
+            detailed.join(", ")
+        ));
+    }
+    if !typed.is_empty() {
+        out.push(format!(
+            "{} of them have values set by hand, which go too: {}",
+            typed.len(),
+            typed.join(", ")
+        ));
+    }
+    out
 }
 
 impl Room {

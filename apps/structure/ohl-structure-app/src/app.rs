@@ -1433,7 +1433,7 @@ impl StructureApp {
         let solids = self.member_solids(ui.ctx());
         let plates = self.plate_solids();
         let bolts = self.bolt_solids();
-        let usage: Vec<(String, [u8; 4])> = if self.area == Area::Results {
+        let mut usage: Vec<(String, [u8; 4])> = if self.area == Area::Results {
             self.results
                 .shown()
                 .map(|r| {
@@ -1451,6 +1451,13 @@ impl StructureApp {
         } else {
             Vec::new()
         };
+        // What a paste takes out, in the colour of removal, whatever else is
+        // shown.
+        usage.extend(
+            self.paste_removes()
+                .into_iter()
+                .map(|m| (m, crate::paste_window::GOES)),
+        );
         let usage_key = {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();

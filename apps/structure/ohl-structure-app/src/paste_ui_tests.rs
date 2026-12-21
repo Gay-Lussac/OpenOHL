@@ -223,7 +223,19 @@ fn a_generators_panels_are_made_ordinary_on_the_way() {
     h.run_steps(2);
     wait(&mut h);
     assert!(h.query_by_label_contains("(2 of 4)").is_some());
+    assert!(
+        h.query_by_label_contains("takes no new panel on top")
+            .is_some()
+    );
+    // What goes is drawn: eight braces, until the tick is taken away.
+    assert_eq!(h.state().paste_removes().len(), 8);
     crate::tool_window_tests::window_shot(&mut h, "Paste members from", "paste-ordinary");
+    h.state_mut().selected.clear();
+    crate::tool_window_tests::screen_shot(&mut h, "paste-ordinary");
+    h.state_mut().paste_window.as_mut().unwrap().in_place = false;
+    assert!(h.state().paste_removes().is_empty());
+    h.state_mut().paste_window.as_mut().unwrap().in_place = true;
+    wait(&mut h);
     assert_eq!(h.state().file.as_ref().unwrap().text(), before);
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Paste 4 member(s)")
         .click();

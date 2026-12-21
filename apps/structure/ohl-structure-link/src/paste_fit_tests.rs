@@ -138,3 +138,49 @@ fn the_bracing_there_makes_room() {
     let room = make_room(&text, &f, true, false).unwrap();
     assert_eq!(paste(&room.text, &clip, f.at).members.len(), 0);
 }
+
+/// What was worked out for the bracing that goes is named: a joint detail,
+/// and what was typed at each (here they all give a `design`).
+#[test]
+fn what_goes_with_the_bracing_is_named() {
+    let text = mirror_body(&LEVELS);
+    let clip = copy_part(
+        &text.parse().unwrap(),
+        &parse(&text),
+        &panel(0),
+        &BTreeSet::new(),
+    )
+    .unwrap();
+    let (_, part) = clip.structure().unwrap();
+    let mut doc: toml_edit::DocumentMut = text.parse().unwrap();
+    let rows = doc["member"].as_array_of_tables_mut().unwrap();
+    for m in rows.iter_mut() {
+        match m["id"].as_str().unwrap() {
+            "D10" => m["k"] = toml_edit::value(0.8),
+            // (A leg stays: nothing of it is named.)
+            "L10" => m["k"] = toml_edit::value(0.9),
+            _ => {}
+        }
+    }
+    let at = parse(&doc.to_string())
+        .members
+        .iter()
+        .find(|m| m.id == "D11")
+        .unwrap()
+        .nodes[0]
+        .clone();
+    let text = format!("{doc}[[connection]]\nmember = \"D11\"\njoint = \"{at}\"\n");
+    let f = fitted(&part, &maps()[0], &parse(&text), "J12").unwrap();
+    let words = make_room(&text, &f, false, true).unwrap().words;
+    let said = |a: &str, b: &str| words.iter().any(|w| w.contains(a) && w.contains(b));
+    assert!(said("1 of them have a joint detail", "D11"), "{words:?}");
+    assert!(
+        said("8 of them have values set by hand", "D10 (design, k)"),
+        "{words:?}"
+    );
+    assert!(said(
+        "values set by hand",
+        &format!("D11 (design, connection at {at})")
+    ));
+    assert!(!words.iter().any(|w| w.contains("L10")), "{words:?}");
+}

@@ -29,7 +29,8 @@ Built, in active development (not approved yet).
   is there; where it would differ, one panel more is given up, in the end all.
   No file format changes.
 - **The pasted bracing goes in the place of the one there** to start with, on
-  any body; a tick keeps the old one.
+  any body; a tick keeps the old one. What goes is drawn red before the paste,
+  and members whose joint detail or typed values go with them are named.
 
 ## 2026-12-21 (built: a copy pasted into another structure)
 

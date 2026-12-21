@@ -29,6 +29,9 @@ use crate::app::StructureApp;
 pub(crate) const PASTE_PAGE: (&str, &str) = ("user-guide/structure-tools", PASTE_ANCHOR);
 const PASTE_ANCHOR: &str = "paste-members";
 
+/// The colour of the members a paste takes out, in the 3D view.
+pub(crate) const GOES: [u8; 4] = [240, 60, 50, 255];
+
 /// The window.
 pub(crate) struct PasteWindow {
     clip: Clip,
@@ -181,6 +184,16 @@ impl StructureApp {
     pub(crate) fn paste_ghost(&self) -> Vec<[[f64; 3]; 2]> {
         match (&self.paste_window, &self.file) {
             (Some(w), Some(f)) => w.ghost(f.structure()),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The members the paste would take out, drawn in [`GOES`].
+    pub(crate) fn paste_removes(&self) -> Vec<String> {
+        match (&self.paste_window, &self.file) {
+            (Some(w), Some(f)) if w.stretch && w.in_place => {
+                w.fit(f.structure()).map(|f| f.there).unwrap_or_default()
+            }
             _ => Vec::new(),
         }
     }
@@ -492,13 +505,24 @@ fn room_choices(ui: &mut egui::Ui, f: &Fitted, ordinary: &mut bool, in_place: &m
                  drawn by hand. The panels below stay the generator's. Part of the same one undo \
                  step",
             );
+        ui.label(
+            egui::RichText::new(format!(
+                "Afterwards generator {} takes no new panel on top: go on by pasting or drawing.",
+                f.made_by.join(", ")
+            ))
+            .weak(),
+        );
     }
     ui.checkbox(
         in_place,
-        format!("In place of the {} bracing member(s) there", f.there.len()),
+        format!(
+            "In place of the {} bracing member(s) there{}",
+            f.there.len(),
+            if *in_place { " (drawn red)" } else { "" }
+        ),
     )
     .on_hover_text(format!(
-        "On: they go, with their connections. Off: they stay, and the pasted ones lie across \
+        "On: they go, with their connections, drawn red in the 3D view until then. Off: they stay, and the pasted ones lie across \
          them; a member that is the same is not pasted again. {}",
         f.there.join(", ")
     ));
