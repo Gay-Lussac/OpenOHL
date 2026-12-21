@@ -547,7 +547,7 @@ elasticity = "210 GPa"               # P-Delta
 density = "7850 kg/m3"               # the pole's weight
 drag = 0.8                           # shape factor on the wind (none: round 1.2, polygon 2.1 across the corners)
 # fibre_stress = "55 MPa"            # wood: the moment capacity from the taper
-# moment_capacity = "900 kN m"       # at the ground line
+# moment_capacity = "900 kN m"       # at the ground line (less above, with the taper)
 
 [[pole.outline]]                     # level 2: the outside lines, from the feet up
 z = "0 m"                            # local z of the structure (the feet: the ground line)

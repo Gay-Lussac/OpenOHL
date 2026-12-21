@@ -751,7 +751,11 @@ fn pole_check() {
     });
     let c = check_pole(&stiff, &loads, [0.0, 0.0], 1.0, true, &default_budget()).unwrap();
     assert!(c.amplification > 1.01 && c.amplification < 1.5, "{c:?}");
-    // Strength factor and a capacity table.
+    // Strength factor and the capacity at the ground line, lower above it
+    // with the taper (2026-12-21; before, the same at every height: 0.5).
+    // By hand: no wall, so the modulus goes as D³, D(h) = 0.4 (1 − h/26);
+    // M(h)/M_c(h) = 40 (1 − h/10)/(80 (1 − h/26)³) is largest at h = 2 m,
+    // 0.5 × 0.8 × (13/12)³ = 0.508565.
     let steel = Pole::parse(
         "id = \"s\"\nmaterial = \"steel\"\nlength = \"15 m\"\nembedment = \"2 m\"\n\
          top_diameter = \"200 mm\"\nground_diameter = \"400 mm\"\nmoment_capacity = \"100 kN m\"\n",
@@ -770,7 +774,12 @@ fn pole_check() {
         &default_budget(),
     )
     .unwrap();
-    assert!(close(c.usage, 40e3 / (0.8 * 100e3), 1e-12), "{c:?}");
+    assert!(
+        close(c.usage, 0.5 * 0.8 * (13.0_f64 / 12.0).powi(3), 1e-4),
+        "{c:?}"
+    );
+    assert!((steel.capacity_at(0.0) - 100e3).abs() < 1e-6);
+    assert!((steel.capacity_at(13.0) - 100e3 / 8.0).abs() < 1e-6);
     assert!(Pole::parse("id = \"x\"\nmaterial = \"steel\"\nlength = \"10 m\"\ntop_diameter = \"1 m\"\nground_diameter = \"1 m\"\n").is_err());
 }
 

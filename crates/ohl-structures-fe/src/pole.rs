@@ -30,7 +30,7 @@
 //! #                              #   or sia263-2013 (crate::sia263)
 //! # strength_class = "C24"       # wood, solid, no capacity: SIA 265
 //! # moisture_class = 3           #   (crate::sia265; moisture 1-3, default 3)
-//! moment_capacity = "180 kN m"   # or: at the ground line
+//! moment_capacity = "180 kN m"   # or: at the ground line (less above, with the taper)
 //! elasticity = "11 GPa"          # optional: P-Delta amplification
 //! density = "650 kg/m3"          # optional: the pole's weight (P-Delta)
 //! drag = 1.0                     # shape factor on the wind pressure (none:
@@ -642,7 +642,10 @@ impl Pole {
 
     /// Moment capacity at height `h`, N·m: the table (linear, held beyond
     /// its ends), else the fibre stress × πD³/32, else the ground-line
-    /// capacity.
+    /// capacity in the ratio of the elastic section moduli, never above it
+    /// (2026-12-21; before, the same at every height, not on the safe side
+    /// for a tapered shaft). Without a wall the modulus is a solid's, which
+    /// falls faster than a hollow shaft's: on the safe side.
     pub fn capacity_at(&self, h: f64) -> f64 {
         if let (Some(first), Some(last)) = (self.capacity.first(), self.capacity.last()) {
             if h <= first.0 {
@@ -662,7 +665,10 @@ impl Pole {
             let d = self.diameter_at(h);
             return f * self.modulus(d);
         }
-        self.moment_capacity.unwrap_or(f64::INFINITY)
+        self.moment_capacity.map_or(f64::INFINITY, |m| {
+            let ground = self.modulus(self.diameter_at(0.0));
+            m * (self.modulus(self.diameter_at(h)) / ground).min(1.0)
+        })
     }
 
     /// Elastic section modulus at diameter `d`, m³: a polygon's farthest

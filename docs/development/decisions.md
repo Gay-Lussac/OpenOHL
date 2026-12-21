@@ -64,6 +64,17 @@ replacing details the layout had made with other sections.
   layout's own rules are unchanged.
 - Built, in active development (not approved yet).
 
+## 2026-12-21 (core: a pole's ground-line capacity falls with its taper)
+
+`ohl-structures-fe`: a pole's `moment_capacity`, given at the ground line,
+counted at every height. It is now lowered in the ratio of the elastic
+section moduli (a solid section's where no wall is given: on the safe
+side), so a height above the ground can govern and the usage of a tapered
+pole with this one number can rise (by hand, 400 to 200 mm over 13 m, a load
+at 10 m: 50.0 % to 50.9 % with the strength factor, at 2 m). The mark that
+said so is gone. No shipped example gives a capacity this way (the example
+line's steel pole has a table by height): none changes.
+
 ## 2026-12-21 (core: a solid pole carries its own weight)
 
 `ohl-structures-fe`: the axial force of a **solid** shaft (a wood pole by
