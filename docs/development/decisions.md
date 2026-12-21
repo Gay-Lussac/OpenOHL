@@ -8,6 +8,47 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: OHL-Structure, the dead ends between nothing and a first design)
+
+A walk through the window from an empty start page to a first pylon stopped
+at several places where only someone who knew the code could go on. Built, in
+active development (not approved yet); no calculation changes.
+**Decision (2026-12-21):** "You can directly go ahead with the changes as
+soon as they come back".
+
+- **The body's form has a preview at once**: for every structure with arms
+  at two or more heights *legs and panels* opened on an error, because the
+  default gave the last panel a width of its own, which is the waist.
+- **An invented series of fifteen equal angles** ships beside the invented
+  examples (`example-angles.ohlsec`, 43 to 253 mm), in a file and of a steel
+  of its own so that it can be brought into a folder by itself: with one
+  angle there was nothing to size a pylon with. Real rolled sizes would be
+  data with a source to cite; none is shipped.
+- **The example bolts are copied to a new structure** as the cross-sections
+  and insulators are. Where no bolt, or one angle, is there, *Create the
+  members* and *Choose the members* say it once, with one button that brings
+  the example; nothing is brought by itself.
+- **The header says what is known of the design**, never *ready to
+  calculate*: no load case, not calculated, out of date, what fails, not on
+  the safe side, or the largest usage and *passes*. *Passes* only when every
+  case of the table solved, every part has a usage and no check is NOT ON
+  THE SAFE SIDE. A run is read at one place (`design_state::verdict`).
+- **Angles are turned from the start.** After the generators the legs
+  stood 45° off the faces, *Lay out joints* finished 0 of 63 joints, and
+  nothing pointed to *Orient angles* (24 of 63 after it). A generator,
+  *Create the members* and *Choose the members* now turn the angles they
+  give a section to and nothing says the turn of, in the same undo step,
+  recorded as turned by *Orient angles* (not as typed), so that the joint
+  layout may still turn them.
+- **Red steel is explained** in the view (it does not fit at a joint yet;
+  no strength result), and a number typed alone for a cross-section's
+  dimension is in mm.
+- **A pole without joints and members** is not offered a tower's panels and
+  actions; a new pole's list of what is missing leads to its outline, not to
+  the generators.
+- **Messages name the menus there are** (Design › Support the feet, Design ›
+  Create the members from the outline…, Loads › Load case editor).
+
 ## 2026-12-21 (built: a country's structure types let go once the project is open)
 
 OHL-Design held every structure type of the project as read (1 556

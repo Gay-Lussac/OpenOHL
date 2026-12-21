@@ -795,6 +795,11 @@ impl View {
         }
         if v.usage_legend {
             usage_legend(&painter, rect);
+        } else if v.solids.iter().any(|m| m.misfit)
+            || v.plates.iter().any(|p| p.misfit)
+            || v.bolts.iter().any(|b| b.clash)
+        {
+            misfit_legend(&painter, rect);
         }
         self.snap_hover.paint(&painter);
         self.buttons(ui, rect);
@@ -890,6 +895,29 @@ fn usage_legend(painter: &egui::Painter, rect: egui::Rect) {
             egui::Color32::WHITE,
         );
     }
+}
+
+/// What red steel means, in the view's lower right corner (2026-12-21):
+/// shown while some is drawn and the members are not coloured by usage.
+fn misfit_legend(painter: &egui::Painter, rect: egui::Rect) {
+    let [r, g, b, _] = crate::close_up::MISFIT;
+    let text = painter.layout_no_wrap(
+        "red: does not fit at a joint yet (not a strength result)".to_owned(),
+        egui::FontId::proportional(12.0),
+        egui::Color32::WHITE,
+    );
+    let size = text.size() + egui::vec2(42.0, 8.0);
+    let at = rect.right_bottom() - size - egui::vec2(8.0, 8.0);
+    let frame = egui::Rect::from_min_size(at, size);
+    painter.rect_filled(frame, 3.0, egui::Color32::from_black_alpha(190));
+    painter.line_segment(
+        [
+            egui::pos2(at.x + 8.0, frame.center().y),
+            egui::pos2(at.x + 28.0, frame.center().y),
+        ],
+        egui::Stroke::new(3.0, egui::Color32::from_rgb(r, g, b)),
+    );
+    painter.galley(at + egui::vec2(34.0, 4.0), text, egui::Color32::WHITE);
 }
 
 /// Over the view: attach joints ringed, support joints marked with a

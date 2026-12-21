@@ -157,6 +157,8 @@ pub struct StructureApp {
     geometry: Option<(GeometryKey, std::sync::Arc<Geometry>)>,
     /// What the next level lacks, for the file's revision and that level.
     missing: Option<(MissingKey, std::sync::Arc<Vec<Missing>>)>,
+    /// What is known of the design ([`crate::design_state`]).
+    pub(crate) design_cache: crate::design_state::Cache,
     /// The window's title as set.
     title: String,
     /// The Body tab's tools: generator form, preview, group filter.
@@ -302,6 +304,7 @@ impl StructureApp {
             libs_stamp: 0,
             geometry: None,
             missing: None,
+            design_cache: Default::default(),
             title: String::new(),
             body: Default::default(),
             pole: Default::default(),
@@ -820,6 +823,8 @@ impl StructureApp {
         let Some((next, needed, advice)) = self.open_items() else {
             return;
         };
+        let state = self.design_state();
+        let mut go_state = None;
         let Some(f) = &self.file else {
             return;
         };
@@ -886,8 +891,24 @@ impl StructureApp {
                 );
                 to_do = ui.button(text).on_hover_text(tip).clicked();
             } else {
-                ui.colored_label(ok_color(ui), "ready to calculate")
-                    .on_hover_text("Nothing blocks a calculation: Results \u{203a} Run");
+                // Never "ready" (2026-12-21): what is known of the design.
+                use crate::design_state::Tone;
+                let color = match state.tone() {
+                    Tone::Open => ui.visuals().warn_fg_color,
+                    Tone::Bad => ui.visuals().error_fg_color,
+                    Tone::Doubt => {
+                        let [r, g, b, _] = crate::results_tab::NOT_SAFE_COLOUR;
+                        egui::Color32::from_rgb(r, g, b)
+                    }
+                    Tone::Good => ok_color(ui),
+                };
+                if ui
+                    .button(egui::RichText::new(state.words()).color(color))
+                    .on_hover_text(state.tip())
+                    .clicked()
+                {
+                    go_state = Some(state.panel());
+                }
                 let mut parts = Vec::new();
                 if next == Some(4) && !needed.is_empty() {
                     parts.push("level 4".to_owned());
@@ -929,6 +950,9 @@ impl StructureApp {
         }
         if to_do {
             self.focus_request = Some(Panel::Level);
+        }
+        if let Some(p) = go_state {
+            self.focus_request = Some(p);
         }
     }
 
@@ -1024,7 +1048,13 @@ impl StructureApp {
             self.focus_request = Some(Panel::JointDetails);
             return;
         }
+        // Members to create: the window that proposes them all.
+        if m.place == Place::CreateMembers {
+            self.open_create_window();
+            return;
+        }
         let sheet = match (m.need, m.place) {
+            (_, Place::Body | Place::CreateMembers) => Sheet::Generators,
             (Need::Level, Place::Members) if m.target.is_some() => Sheet::Design,
             (_, Place::Members) => Sheet::Members,
             (Need::Level, Place::Joints) => Sheet::Supports,
@@ -1354,7 +1384,22 @@ impl StructureApp {
             }
             Panel::MemberDetails => self.member_panel_ui(ui),
             Panel::Quantities => self.quantities_ui(ui),
-            _ => self.sheet_panel(ui, panel),
+            _ => {
+                // A tab left open that is of another kind of structure.
+                let why = self
+                    .file
+                    .as_ref()
+                    .and_then(|f| panel.applies(f.structure()).err());
+                match why {
+                    Some(why) => {
+                        ui.label(why);
+                        if ui.button("Pole").on_hover_text(Panel::Pole.tip()).clicked() {
+                            self.focus(Panel::Pole);
+                        }
+                    }
+                    None => self.sheet_panel(ui, panel),
+                }
+            }
         }
     }
 

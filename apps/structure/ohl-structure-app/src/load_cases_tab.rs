@@ -350,6 +350,12 @@ impl LoadCasesTab {
         self.changed();
     }
 
+    /// Another after every change of the loads that is not in the file
+    /// (values typed, the line's values, the cross-sections).
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+
     fn changed(&mut self) {
         self.generation += 1;
         self.overrides_dirty = true;

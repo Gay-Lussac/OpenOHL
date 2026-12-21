@@ -654,6 +654,12 @@ impl StructureApp {
                 self.focus(p);
             }
         }
+        // A pole without joints and members: nothing to add or size there.
+        if matches!(area, Area::Body | Area::Design)
+            && t.as_ref().is_some_and(|t| Panel::Joints.applies(t).is_err())
+        {
+            return;
+        }
         ui.separator();
         match area {
             Area::Geometry => self.geometry_actions(ui),

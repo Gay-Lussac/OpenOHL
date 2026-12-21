@@ -1169,7 +1169,9 @@ whose members carry no orientation — an import (the export a tower is
 imported from carries no member orientation, so every angle takes the
 default and its legs stand turned anyhow), a tower drawn by hand — gets
 its legs and chords turned as a tower is built, before **Lay out
-joints**.
+joints**. What OHL-Structure makes itself — a generator's members with a
+section, Create the members, a single angle Choose the members puts in —
+is turned the same way at once (since 2026-12-21).
 
 **Setting it up**, in order:
 

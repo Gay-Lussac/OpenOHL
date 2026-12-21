@@ -94,12 +94,14 @@ measured in that run (*Last run: …*).
 | 5. Floors only where wider legs help | on | (2026-12-10) a joint left asks its host a floor only where an end is left for a bolt or an edge distance that does not fit, a clash, or no room (not for an end's own roll, plane or length, a form, a value given by hand); a floor is kept into the next round only where its joints laid out better (fewer ends left), else dropped and its member not asked again in the run, each round saying how many it kept and dropped ([theory](../theory/member-sizing.md#floors-only-where-wider-legs-help-question-22)) | measured on eight real towers: from their outlines 624 instead of 753 joints whole, 149.8 instead of 210.5 t of member steel; from their real sections 694 instead of 881, 149.4 instead of 221.3 t (off: every joint left asks, every floor kept) | less (−5 % and −20 % measured) |
 | 5. Time limit (min) | 60 | looked at between the steps: a layout once started runs to its end, a sizing past the limit is stopped; the best round so far is kept, said | a short limit may end before the loop gains | the limit itself |
 | 5. Estimated | | before the run: the most processor time with every round, from the member and joint counts at the rates measured on eight real towers from level 2 to 4 (the most a run took per joint), the layout three times as long with Orient angles before each layout, under a minute in seconds, else in minutes with the seconds; the loop often ends sooner (it stops after two rounds in a row that gain no joint whole); after: *Last run: n round(s) laid out, s in all* (measured; the first layout counts as a round) | | |
+| *No bolt library beside the structure…*, **Bring the example bolts (invented)** | shown when it is so | without a bolt no joint can be checked: every member end would count as a joint-fit problem. The button copies the shipped bolts into `Bolts/` beside the structure (their values invented: to try with; your own: File › Import › Bolt libraries) | the joint fit is checked with them | none |
+| *Only 1 equal angle…*, **Bring the example angles (invented)** | shown with one equal angle or none | nothing to choose from: the button copies the shipped [series of fifteen](section-library.md#the-shipped-examples) into `Sections/` (invented: to try with) | a choice of fifteen | grows with the family's size |
 | **Create the members** | | runs the creation | | shown when done (measured) |
 | The totals | | members that can be created, in how many groups; their mass, the largest usage, the joint-fit problems with the final choice; the time and rounds; in the warning colour how many members stay outline members | | |
 | The notes | | NOT ON THE SAFE SIDE notes in the warning colour, in a box of their own; the rest (the starting rule, the roles from the shape, the groups proposed, the sizer's notes) in a box that scrolls; members above the target in a box of their own | | |
 | **Tick all**, **Untick all** | | above the table: ticks **Take** on every group that can be created, or on none | | |
 | The table | | per group: **Take** (ticked where it can be created; greyed with why on hover where not), the group (*proposed* where it is not in the file; its members on hover), its role and where it comes from (*shape*, *generator*), how many members, its longest member's buckling length (m), the first choice (why on hover), the final choice (why on hover; *none passes* in the warning colour), the usage with the final choice (with the first on hover), the mass (kg), the joint-fit problems (in words on hover) | | |
-| **Apply (n group(s))** | | writes the ticked groups, one undo step | | |
+| **Apply (n group(s))** | | writes the ticked groups, one undo step. The created members' angles that nothing says the turn of are turned into the faces in the same step, as [Orient angles](joint-layout.md#orient-angles) turns them (since 2026-12-21): marked as turned by the program, so Lay out joints may still turn them | | |
 | The level 2 to 4 report (section 5 ticked) | | per round: joints whole, joints left, the member steel (kg), the groups its sizing changed, the floors in force, the sizing's and the layout's time; the best round marked; why the loop ended; members above the target in the best round's sizing in the warning colour; *The report* (folded, scrolls): every line — the floors (member, least leg width), the joints left with their first reason | | |
 | **Apply (the best round)** | | writes the best round's file — the created (or sized) members and the laid-out joints — as one undo step; then run Results for the members' and the joints' checks | | |
 | Create again | | runs again with the settings above | | |
@@ -298,9 +300,9 @@ said with the family.
   SAFE SIDE) ([theory](../theory/outline-members.md#5-height-extensions-2026-12-18)).
 - No bolt library beside the structure: a created member has no bolt to
   check its joint fit with — every group is then shown with joint-fit
-  problems, said in the notes.
-- After Apply: **Design › Orient angles**, then **Lay out joints** (a
-  created angle lies as the file's roll says), and Results for the
+  problems. The window says so before the run, with a button that brings
+  the example bolts.
+- After Apply: the angles stand turned into the faces already; **Lay out joints**, and Results for the
   structure's usage. Choose the members sizes it again whenever the loads
   change.
 - **Undo** takes the whole Apply back in one step.

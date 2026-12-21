@@ -147,7 +147,16 @@ panel ([theory](../theory/structure-geometry.md#legs-and-panels)).
 A new body goes up to the lowest arm (the waist under the crossarms) in
 four X panels, then (since 2026-10-24) one panel to each higher arm level
 at the waist's width, so every arm has body joints beside it; without
-arms, four panels to the height.
+arms, four panels to the height. (Until 2026-12-21 the
+form opened on an error, *the last panel's width is the waist*, for every
+structure with arms at two or more heights.)
+
+An angle a generator makes or moves is turned into the faces in the same
+step, as [Orient angles](joint-layout.md#orient-angles) turns it, once it
+has a cross-section (since 2026-12-21; at first a generator's members have
+none: Create the members gives them one, and turns them). It counts as
+turned by the program, so Lay out joints may still turn it; a turn typed by
+hand stays.
 
 ![The legs and panels generator: the widths at the feet and at the waist, a panel's top, a panel's own width where the slope changes](../images/structure-app/legs-and-panels.svg)
 

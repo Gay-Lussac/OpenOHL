@@ -300,6 +300,65 @@ pub fn orient_angles(
     Ok(run)
 }
 
+/// The angles of `t` (with their members' ids) nothing says the turn of: a
+/// single or built-up angle without `roll`, `reference` and `orientation`.
+pub fn without_turn(t: &StructureType, library: &SectionLibrary) -> BTreeSet<String> {
+    t.members
+        .iter()
+        .filter(|m| m.roll.is_none() && m.reference.is_none() && m.orientation.is_none())
+        .filter(|m| {
+            m.section
+                .as_deref()
+                .and_then(|s| library.section(s))
+                .is_some_and(|s| {
+                    matches!(
+                        s.shape,
+                        Shape::EqualAngle { .. }
+                            | Shape::UnequalAngle { .. }
+                            | Shape::StarAngle { .. }
+                            | Shape::CrossAngle { .. }
+                    )
+                })
+        })
+        .map(|m| m.id.clone())
+        .collect()
+}
+
+/// [`orient_angles`] for the angles of `text` nothing says the turn of
+/// ([`without_turn`]), of the members `among` (none: every member): what a
+/// generator or a member window has just given a section. Their turn is
+/// marked as this command's, not as typed by hand, so the joint layout may
+/// still change it; every other member stays as it is. `again`: those this
+/// command turned before too (their joints have moved). The file after,
+/// and how many members turned.
+pub fn orient_new(
+    text: &str,
+    library: &SectionLibrary,
+    among: Option<&BTreeSet<String>>,
+    again: bool,
+) -> Result<(String, usize), String> {
+    let t = StructureType::parse(std::path::Path::new("structure.ohls"), text)
+        .map_err(|e| e.message)?;
+    let before = match again {
+        true => LayoutRecord::of(&t).oriented,
+        false => BTreeMap::new(),
+    };
+    let members: BTreeSet<String> = without_turn(&t, library)
+        .into_iter()
+        .chain(before.into_keys())
+        .filter(|m| among.is_none_or(|a| a.contains(m)))
+        .collect();
+    if members.is_empty() {
+        return Ok((text.to_owned(), 0));
+    }
+    let ask = OrientAsk {
+        members: Some(members),
+        ..Default::default()
+    };
+    let run = orient_angles(text, library, &ask)?;
+    Ok((run.text, run.turned.len()))
+}
+
 /// O44 L19: `run` (from the outline alone) with the layout record's turns
 /// from the joints' planes not weighed yet ([`LayoutRecord::plane_turns`])
 /// of the members it set taken out (their roll is the outline's now).

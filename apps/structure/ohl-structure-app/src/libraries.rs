@@ -694,9 +694,12 @@ impl StructureApp {
                 let into = folders.import_into(kind).unwrap_or_default();
                 self.message = Some((
                     format!(
-                        "imported {} {} file(s) into {}{}",
-                        done.written.len(),
-                        kind.title().to_lowercase(),
+                        "{}: {} brought into {}{}",
+                        kind.title(),
+                        match done.written.len() {
+                            1 => "1 file".to_owned(),
+                            n => format!("{n} files"),
+                        },
                         into.display(),
                         if done.replaced > 0 {
                             format!(" ({} replaced)", done.replaced)

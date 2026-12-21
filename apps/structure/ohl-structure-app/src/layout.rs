@@ -331,6 +331,21 @@ impl Panel {
             Panel::JointDetails | Panel::MemberDetails | Panel::Quantities if t.kind == K::Pole => {
                 Err("A tower's: this structure is a pole (Geometry › Structure kind)")
             }
+            // A pole is its shaft: no joints and members to list (2026-12-21;
+            // a file of kind pole that has some shows them).
+            Panel::Joints
+            | Panel::Members
+            | Panel::Generators
+            | Panel::Supports
+            | Panel::MemberSections
+            | Panel::Groups
+                if t.kind == K::Pole && t.nodes.is_empty() && t.members.is_empty() =>
+            {
+                Err(
+                    "A tower's: this structure is a pole without joints and members (Geometry › \
+                     Structure kind)",
+                )
+            }
             _ => Ok(()),
         }
     }

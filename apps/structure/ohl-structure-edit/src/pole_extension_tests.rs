@@ -40,7 +40,7 @@ fn a_pole_is_outlined_and_designed() {
     assert_eq!(f.structure().detail(), Detail::Stick);
     let lacks = missing(f.structure(), 2);
     assert!(
-        lacks[0].reason.starts_with("no member"),
+        lacks[0].reason.starts_with("no pole outline"),
         "{lacks:?} (no pole yet)"
     );
     f.edit("pole outline", pole_edit::add_outline_row).unwrap();

@@ -2386,7 +2386,7 @@ fn the_joints_are_taken_only_when_ticked_at_level_4() {
     std::fs::write(&tower, &all).unwrap();
     let mut h = harness(&tower);
     h.get_by_label("Level 4 — joint details");
-    h.get_by_label("ready to calculate");
+    h.get_by_label("no load case");
     menu(&mut h, "Results", "FE results");
     let structure = |h: &egui_kittest::Harness<'static, crate::app::StructureApp>| {
         h.state().file.as_ref().unwrap().structure().clone()

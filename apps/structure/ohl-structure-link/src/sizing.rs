@@ -2864,7 +2864,7 @@ pub(crate) fn size_from(
             notes.push(format!(
                 "{practice} member(s) with legs thicker than every plate the detailing practice \
                  lists: their ends onto a plate cannot be laid out (list a thicker plate in \
-                 Structures › Detailing practice, or detail them by hand)"
+                 Design › Detailing practice, or detail them by hand)"
             ));
         }
     }

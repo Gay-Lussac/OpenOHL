@@ -81,7 +81,7 @@ the application wrote to its error output. The line application's log
 makes a new structure file: an empty stick figure to build from, or a
 structure built from a template.
 
-![The New structure window: its user guide button, the id and name, Empty with its kind, the shipped templates, Another template file, the copy of the example cross-sections and insulators, and Create](../images/structure-app/structure-new-structure.png)
+![The New structure window: its user guide button, the id and name, Empty with its kind, the shipped templates, Another template file, the copy of the example cross-sections, bolts and insulators, and Create](../images/structure-app/structure-new-structure.png)
 
 | Control | Default | What it does |
 |---|---|---|
@@ -93,7 +93,7 @@ structure built from a template.
 | **Template *id*: *name*** | — | a structure template shipped with OpenOHL (`.ohlpt`, its path on hover); its id and name become `<template>-<role>` and *name (role)* unless typed |
 | **Another template file (.ohlpt)…** | — | a template file of your own, chosen on disk |
 | **built for** | suspension | a template's role: **suspension** or **strain**, built with the template's default dimensions (the line application's structure builder sets others: [New structure from a template](new-structure-from-a-template.md)) |
-| **Copy the example cross-sections and insulators beside it (to start from)** | ticked | the ones shipped with OpenOHL copied into `Sections/` and `Insulators/` beside the new file (a file there is kept); change or replace them later (File › Import, File › Export) |
+| **Copy the example cross-sections, bolts and insulators beside it (to start from)** | ticked | the ones shipped with OpenOHL copied into `Sections/`, `Bolts/` and `Insulators/` beside the new file (a file there is kept): among them a [series of fifteen equal angles](section-library.md#the-shipped-examples) to size a pylon with. **All values are invented**: to try with, not to build with; change or replace them later (File › Import, File › Export) |
 | **Create…** | — | asks where to write the file (`<id>.ohls`; an existing file is not replaced) and opens it: a lattice tower on **Generators**, a pole on **Pole** — the next step. Refused while the structure open has unsaved changes (save or undo them first) |
 
 ## Started for a placed structure
@@ -245,8 +245,8 @@ in active development):
 | **Edit** | **Undo** (⌘Z), **Redo** (Shift+⌘Z), each naming what it undoes · **Delete selected…** (Delete or Backspace: everything selected, with what goes with each, asked first; one undo step), **Clear selection** · **Tools ›** (**Tool inventory** (E), then every tool of the 3D view by its group — *Select and edit*, *Geometry*, *Body* —, its hotbar key 1–9 shown, the one held marked; the menu stays open until a tool is chosen) |
 | **View** | **Fit the view** · the main panels ticked (**3D view**, **Detail view**, **Inspector**, **To do**, **Libraries**) · **Tables ›** (every other panel, ticked, under a grey heading per menu; one of another structure kind greyed out, why on hover) · **Display options ›** (**Rigid links**, **Profiles as placed**, **Joints by their details**, **Joints with clashes**, **Volumes on the strings**, **Load arrows**, **Deformed**, **Reactions**, **Usage legend**) · **UI scale ›**, **Reset layout** |
 | **Geometry** | **Structure kind ›** · its panels · **Add a point**, **One string below the point**, **Two strings to one wire point** |
-| **Body** | its panels (Pole not for a tower without a pole) · **Add a joint**, **Add a member**, **Point on the joint** · **Symmetry ›** (none, or a mirror; **Make symmetric**) |
-| **Design** | its panels (Joint and Member details not for a pole, Pole design not for a tower without a pole) · **Support the feet (pinned)** |
+| **Body** | its panels (Pole not for a tower without a pole; for a pole without joints and members only Pole and Extensions, and no actions) · **Add a joint**, **Add a member**, **Point on the joint** · **Symmetry ›** (none, or a mirror; **Make symmetric**) |
+| **Design** | its panels (Joint and Member details not for a pole, Pole design not for a tower without a pole; for a pole without joints and members none of a tower's panels and actions) · **Support the feet (pinned)** |
 | **Loads** | **Load case editor**, **Load table**, **Line loads** · **Add a load case**, **Take the line's load cases**, **Store the line's cases…**, **Load cases from a design code…** ([Plugins](#plugins)), **Read the line's values again** |
 | **Results** | **FE results** · **Run the cases**, **Cancel the run** · **Structure report…** |
 | **Help** | **User guide…** (the manual on this computer, as in OHL-Design — the book built by `mdbook build`, else its sources in `docs/`, nothing fetched from the internet), **Start from scratch (tutorial)…** ([the tutorial](../tutorial/index.md) of the line application), **Glossary…** · **To do** (the panel) · **Controls ›** (the 3D view's and the Detail view's mouse and keys, the shortcuts) · **About OHL-Structure** (version, licence) |
@@ -279,10 +279,35 @@ Under the menus, the **header**: the file's name (its full path and the
 structure's id and name on hover), *\* unsaved* when it has changes, the
 level as a badge (**Level 3 — full design**, **Level 4 — joint details**),
 and what is left: a button **N to do** counting only what blocks a
-calculation (what levels 2 and 3 still lack), or, once nothing blocks,
-*ready to calculate* and a button **optional: level 4, N advice** — both
-bring the **To do** list to the front; for a placed structure, its loads (a link
-to Line loads).
+calculation (what levels 2 and 3 still lack; it brings the **To do** list to
+the front), or, once nothing blocks, **what is known of the design**
+([below](#what-the-header-says-of-the-design)) and a button **optional:
+level 4, N advice** (the To do list again); for a placed structure, its
+loads (a link to Line loads).
+
+#### What the header says of the design
+
+A complete file is not a design that stands (since 2026-12-21; before, the
+header said *ready to calculate*). The button says what is known now, worked
+out from the file, the load table and the last run; its hover says more, a
+click opens the panel where the next thing is done:
+
+| The button | Colour | When | A click opens |
+|---|---|---|---|
+| **no load case** | orange | the load table is empty: nothing can be calculated | Load case editor |
+| **not calculated** | orange | there are load cases, no run | FE results |
+| **calculating…** | orange | a run is going on | FE results |
+| **results out of date** | orange | the structure or its loads changed since the run | FE results |
+| **calculation failed** | red | the last run did not start (why: the hover) | FE results |
+| **calculated: 3 members over 100 %** (or the pole, joints not passing, cases not solved) | red | something fails in a case | FE results |
+| **calculated: 87 %, not on the safe side** | violet | nothing fails, but a check is NOT ON THE SAFE SIDE, a part has no usage, or a case lacks a wire of the line: the usage may be too low | FE results |
+| **calculated: 87 %, 1 of 12 cases** | orange | nothing fails, only some of the cases were run | FE results |
+| **calculated: 87 %, passes** | green | every case of the table solved, everything checked, nothing over 100 % | FE results |
+
+The usage is rounded up. *Passes* is about what a run checks: the members
+(and at level 4 the joints) or the pole's shaft, for the load cases there
+are. A run does not check the foundation, the base plate and anchors, nor
+whether the load cases are all that a design needs; the hover says so.
 
 Under the header, the **panels**, docked as in the line application:
 drag a panel's tab to move it (beside another, above, below, into
@@ -419,7 +444,10 @@ their menu or from View.
   case shown (while a load panel was the last clicked) or the results
   (while FE results was) are drawn over the structure; with the members
   coloured by usage, a **legend** at the bottom right gives the colours
-  (over 100 %, 90 to 100 %, under 90 %, no capacity).
+  (over 100 %, 90 to 100 %, under 90 %, no capacity). Without the usage,
+  steel drawn **red** does not fit at a joint yet: a line at the bottom
+  right says so (it is no strength result; rest the pointer on a member
+  for its words).
   **Profiles as placed** (2026-11-05; built, in active development, not
   approved yet): at level 3 every member is drawn as its steel — its
   cross-section turned by its roll, an angle seated with its leg bolted
@@ -511,7 +539,7 @@ worked out from the file, never stated (the header's badge;
 
 | Part | What it lists |
 |---|---|
-| **For level N (n) — needed before a calculation** | what level N (2 or 3) still lacks: no member yet; a member without a cross-section (one item per member; more than three: one line, set per group in Design › Groups); no supported joint; an attachment point on no joint of the members (tick it in the peak or crossarm generator, or link it); a support joint without a support; the same for each extension with a piece. A supported joint is one with a `support`: a structure standing only on `spring`s does not reach level 3 |
+| **For level N (n) — needed before a calculation** | what level N (2 or 3) still lacks: no member yet; a member without a cross-section (one item per member; more than three: one line, which opens [Create the members from the outline](structure-design.md#create-the-members-from-the-outline)); no supported joint; an attachment point on no joint of the members (tick it in the peak or crossarm generator, or link it); a support joint without a support; the same for each extension with a piece. A supported joint is one with a `support`: a structure standing only on `spring`s does not reach level 3 |
 | *Nothing lacks for level N.* | nothing blocks a calculation |
 | **For level 4, the joint details — optional** (at level 3) | the member ends without joint details: one line for all and one per joint (the eight joints with the most, then the rest counted); a click opens Joint details on that joint ([Joint details](structure-joints.md)) |
 | **Advice (n) — optional** (folded while the next level lacks something) | what reads but is worth a look, never counted in the level: a point on no joint or member (it carries no load in an analysis), a joint on one member or none, two members crossing without a joint (X-bracing bolted at the crossing is a common case) |

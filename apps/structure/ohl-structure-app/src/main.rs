@@ -36,11 +36,13 @@ mod apply_window;
 mod body_tab;
 mod bolt_grade_window;
 mod case_editor;
+mod choices;
 mod close_up;
 mod context_menu;
 #[cfg(test)]
 mod create_ui_tests;
 mod create_window;
+mod design_state;
 mod detail_tools;
 mod detail_view;
 mod export_menu;
@@ -168,6 +170,8 @@ mod solids_clear_ui_tests;
 mod solids_tests;
 #[cfg(test)]
 mod stack_ui_tests;
+#[cfg(test)]
+mod start_ui_tests;
 #[cfg(test)]
 #[path = "../../../../tools/test_temp_dirs.rs"]
 mod temp_dirs;

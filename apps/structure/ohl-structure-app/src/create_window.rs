@@ -261,7 +261,7 @@ impl StructureApp {
         }
         self.loads.refresh(f);
         if self.loads.table().cases().is_empty() {
-            return Some("No load case: the load table has none (the Load cases tab)".into());
+            return Some("No load case yet: Loads › Load case editor (from the line, or typed by hand)".into());
         }
         None
     }
@@ -390,6 +390,8 @@ impl StructureApp {
         let families = outline::families(&self.loads.sections);
         let default = outline::default_family(&self.loads.sections);
         let blocked = self.create_blocked();
+        let gaps = self.choice_gaps();
+        let mut bring = None;
         let fresh4 = w.to_level_4
             && w.level4
                 .as_ref()
@@ -436,6 +438,7 @@ impl StructureApp {
                     w.level4.as_ref().map(|r| &r.run),
                 );
                 ui.separator();
+                bring = crate::choices::gaps_ui(ui, &gaps);
                 if let Some(b) = &blocked {
                     crate::app::error_label(ui, b.as_str());
                 }
@@ -533,6 +536,12 @@ impl StructureApp {
                     run = true;
                 }
             });
+        if let Some(g) = bring
+            && self.bring_example(g)
+        {
+            // Worked out without it.
+            (w.result, w.level4) = (None, None);
+        }
         if run && !busy && blocked.is_none() {
             if w.to_level_4 {
                 self.start_level_four(&mut w, ctx);
@@ -582,6 +591,9 @@ impl StructureApp {
             let text = self.file.as_ref().map(|f| f.text()).unwrap_or_default();
             match outline::apply(&text, &r.creation, &accepted) {
                 Ok(new) => {
+                    // Their angles turned as Orient angles turns them.
+                    let ids = taken.iter().flat_map(|g| g.bare.iter().cloned()).collect();
+                    let (new, turned) = self.turn_new(new, &ids);
                     if let Some(f) = self.file.as_mut() {
                         f.edit(
                             &format!("Create the members from the outline ({n} group(s))"),
@@ -598,8 +610,8 @@ impl StructureApp {
                         .map_or(0, |f| outline::bare_members(f.structure()));
                     self.message = Some((
                         format!(
-                            "{members} member(s) created in {n} group(s) (one undo step){}; run \
-                             Results to see the structure's usage",
+                            "{members} member(s) created in {n} group(s) (one undo step){turned}{}; \
+                             run Results to see the structure's usage",
                             if left > 0 {
                                 format!(
                                     "; {left} member(s) still without a section: the structure \

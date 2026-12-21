@@ -117,7 +117,7 @@ impl StructureApp {
         }
         self.loads.refresh(f);
         if self.loads.table().cases().is_empty() {
-            return Some("No load case: the load table has none".into());
+            return Some("No load case yet: Loads › Load case editor (from the line, or typed by hand)".into());
         }
         None
     }
@@ -226,6 +226,8 @@ impl StructureApp {
             })
             .unwrap_or_default();
         let blocked = self.sizing_blocked();
+        let gaps = self.choice_gaps();
+        let mut bring = None;
         let fresh = w
             .result
             .as_ref()
@@ -246,6 +248,7 @@ impl StructureApp {
                 let last = w.result.as_ref().map(|r| &r.sizing);
                 setup(ui, &mut w.settings, &groups, last);
                 ui.separator();
+                bring = crate::choices::gaps_ui(ui, &gaps);
                 if let Some(b) = &blocked {
                     crate::app::error_label(ui, b.as_str());
                 }
@@ -312,6 +315,12 @@ impl StructureApp {
                     run = true;
                 }
             });
+        if let Some(g) = bring
+            && self.bring_example(g)
+        {
+            // Worked out without it.
+            w.result = None;
+        }
         if run && w.job.is_none() && blocked.is_none() {
             self.start_sizing(&mut w, ctx);
         }
@@ -326,6 +335,16 @@ impl StructureApp {
             let text = self.file.as_ref().map(|f| f.text()).unwrap_or_default();
             match sizing::apply(&text, &r.sizing, &accepted) {
                 Ok(new) => {
+                    // The angles nothing says the turn of (a single angle
+                    // chosen where there was none) turned at once.
+                    let ids = r
+                        .sizing
+                        .groups
+                        .iter()
+                        .filter(|g| g.changed() && w.accepted.contains(&g.group.name))
+                        .flat_map(|g| g.group.members.iter().cloned())
+                        .collect();
+                    let (new, turned) = self.turn_new(new, &ids);
                     if let Some(f) = self.file.as_mut() {
                         f.edit(&format!("Choose the members ({n} group(s))"), |doc, _| {
                             if let Ok(d) = new.parse::<toml_edit::DocumentMut>() {
@@ -335,8 +354,8 @@ impl StructureApp {
                     }
                     self.message = Some((
                         format!(
-                            "{n} member group(s) given the sections chosen (one undo step); run \
-                             Results to see the structure's usage"
+                            "{n} member group(s) given the sections chosen (one undo step){turned}; \
+                             run Results to see the structure's usage"
                         ),
                         false,
                     ));
@@ -407,7 +426,7 @@ fn setup(ui: &mut egui::Ui, s: &mut Settings, groups: &[String], last: Option<&S
          hole clear of the root fillet, the code's edge distance to the toe), it is long enough \
          for the bolts its ends have or their force needs (the code's end distance and spacing, \
          one line of bolts), and a plate the detailing practice's shop makes takes its leg \
-         (Structures › Detailing practice).",
+         (Design › Detailing practice…).",
     );
     ui.checkbox(&mut s.joint_fit, "Keep to the joint-fit limits")
         .on_hover_text(

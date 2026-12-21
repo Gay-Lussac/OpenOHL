@@ -116,9 +116,9 @@ fn a_structure_is_edited_undone_and_saved() {
     assert_eq!(h.state().area, Area::Design);
     assert_eq!(h.state_mut().focused(), Some(Panel::Supports));
     // The X-braces cross without a joint: advice, not a lack — nothing
-    // blocks a calculation, and the header says so; level 4 and the
-    // advice are optional.
-    h.get_by_label("ready to calculate");
+    // blocks a calculation, but nothing is calculated either, and the
+    // header says so; level 4 and the advice are optional.
+    h.get_by_label("not calculated");
     h.get_by_label("optional: level 4, 40 advice");
     assert!(h.query_by_label_contains(" to do").is_none());
     menu(&mut h, "Body", "Joints");
@@ -153,7 +153,7 @@ fn a_structure_is_edited_undone_and_saved() {
 }
 
 /// A stick figure: level 1, and for level 2 what it lacks (the header's
-/// "N to do": the To do list); the item clicked brings the Members panel
+/// "N to do": the To do list); the item clicked brings the Generators
 /// to the front.
 #[test]
 fn the_header_names_what_the_next_level_lacks() {
@@ -168,7 +168,7 @@ fn the_header_names_what_the_next_level_lacks() {
         .click();
     h.run_steps(3);
     assert_eq!(h.state().area, Area::Body);
-    assert_eq!(h.state_mut().focused(), Some(Panel::Members));
+    assert_eq!(h.state_mut().focused(), Some(Panel::Generators));
     // The placeholders say what comes.
     menu(&mut h, "Results", "FE results");
     assert_eq!(h.state().area, Area::Results);

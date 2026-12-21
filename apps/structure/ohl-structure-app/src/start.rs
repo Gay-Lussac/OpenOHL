@@ -103,9 +103,9 @@ pub struct NewStructure {
     /// The id and name last given from the template chosen (replaced when
     /// another is chosen, unless typed over).
     auto: (String, String),
-    /// The shipped example cross-sections and insulators copied beside it
-    /// (into `Sections/` and `Insulators/`; a file there kept), to start
-    /// from.
+    /// The shipped example cross-sections, bolts and insulators copied
+    /// beside it (into `Sections/`, `Bolts/` and `Insulators/`; a file there
+    /// kept), to start from.
     pub examples: bool,
 }
 
@@ -200,11 +200,13 @@ pub fn create(path: &Path, n: &NewStructure) -> Result<(), String> {
 
 /// The shipped example libraries copied beside a new structure in `dir`:
 /// the cross-sections into `Sections/`, the insulator assemblies into
-/// `Insulators/` (a file of the same name there kept).
+/// `Insulators/`, the bolts into `Bolts/` (a file of the same name there
+/// kept).
 pub fn copy_examples(dir: &Path) -> Result<(), String> {
     for (kind, into, ext) in [
         ("sections", "Sections", "ohlsec"),
         ("insulators", "Insulators", "ohli"),
+        ("bolts", "Bolts", "ohlb"),
     ] {
         let from = ohl_core::files::shipped_library(kind);
         let Ok(entries) = std::fs::read_dir(&from) else {
@@ -508,11 +510,13 @@ impl StructureApp {
                 ui.separator();
                 ui.checkbox(
                     &mut n.examples,
-                    "Copy the example cross-sections and insulators beside it (to start from)",
+                    "Copy the example cross-sections, bolts and insulators beside it (to start from)",
                 )
                 .on_hover_text(
-                    "The ones shipped with OpenOHL, into Sections/ and Insulators/ beside the new \
-                     file (a file there is kept); change or replace them later (File › Import, File › Export)",
+                    "The ones shipped with OpenOHL, into Sections/, Bolts/ and Insulators/ beside \
+                     the new file (a file there is kept). Their values are invented: to try with, \
+                     not to build with. Change or replace them later (File › Import, File › \
+                     Export)",
                 );
                 if let Some(e) = &n.error {
                     error_label(ui, e.as_str());
@@ -592,6 +596,21 @@ mod tests {
         copy_examples(&dir).unwrap();
         assert_eq!(std::fs::read_to_string(&mine).unwrap(), "# mine");
         assert!(dir.join("Insulators/example-suspension.ohli").is_file());
+        // The bolts too (2026-12-21): without them every member created
+        // was listed as a joint-fit problem.
+        assert!(dir.join("Bolts/example-bolts.ohlb").is_file());
+        // And a series of angles wide enough to choose from.
+        let lib = ohl_sections::SectionLibrary::load(
+            &dir.join("Sections").join(crate::choices::ANGLE_SERIES),
+        )
+        .unwrap();
+        assert_eq!(lib.sections.len(), 15);
+        assert!(lib.missing_materials().is_empty());
+        assert!(
+            lib.sections
+                .iter()
+                .all(|s| s.name.contains("invented"))
+        );
         std::fs::remove_file(&mine).unwrap();
         copy_examples(&dir).unwrap();
         assert!(std::fs::read_to_string(&mine).unwrap().contains("section"));

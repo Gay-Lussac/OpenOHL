@@ -27,6 +27,36 @@ pub struct Form {
     pub kind: Kind,
 }
 
+/// The angles generators `ids` made, turned as Orient angles turns them
+/// where they have a section and nobody typed their turn
+/// ([`ohl_structure_link::orient_new`]); left as they are where the
+/// structure cannot be read as a model yet (the Design steps say so).
+fn turn_made(
+    doc: &mut toml_edit::DocumentMut,
+    sections: &ohl_sections::SectionLibrary,
+    ids: &[String],
+) {
+    let made: std::collections::BTreeSet<String> = doc
+        .get("member")
+        .and_then(toml_edit::Item::as_array_of_tables)
+        .into_iter()
+        .flatten()
+        .filter(|m| {
+            m.get("made_by")
+                .and_then(toml_edit::Item::as_str)
+                .is_some_and(|g| ids.iter().any(|x| x == g))
+        })
+        .filter_map(|m| m.get("id")?.as_str().map(str::to_owned))
+        .collect();
+    if let Ok((new, n)) =
+        ohl_structure_link::orient_new(&doc.to_string(), sections, Some(&made), true)
+        && n > 0
+        && let Ok(d) = new.parse()
+    {
+        *doc = d;
+    }
+}
+
 /// The kinds offered, in order: a key and a name.
 const KINDS: [(&str, &str); 4] = [
     ("panels", "legs and panels"),
@@ -124,12 +154,15 @@ fn default_kind(t: &StructureType, key: &str) -> Kind {
                 if let Some(p) = panels.last_mut() {
                     p.width = Some(waist);
                 }
-                for z in &levels[1..] {
+                let last = levels.len() - 1;
+                for (k, z) in levels.iter().enumerate().skip(1) {
                     panels.push(Panel {
                         top: round3(*z),
                         bracing: Bracing::X,
                         horizontal: true,
-                        width: Some(waist),
+                        // The last panel's width is the waist itself: given
+                        // again, the generator refuses it.
+                        width: (k < last).then_some(waist),
                         ..Default::default()
                     });
                 }
@@ -559,13 +592,31 @@ impl StructureApp {
         let Some(f) = &mut self.file else {
             return;
         };
+        // What it made or moved: its angles turned in the same step.
+        let sections = self.loads.sections.clone();
+        let turn = |doc: &mut toml_edit::DocumentMut, ids: &[String]| {
+            turn_made(doc, &sections, ids);
+        };
         let r = match &a {
-            Action::RebuildAll => f.edit("rebuild all", rebuild_all),
-            Action::Rebuild(id) => f.edit(&format!("rebuild {id}"), |doc, t| rebuild(doc, t, id)),
+            Action::RebuildAll => f.edit("rebuild all", |doc, t| {
+                let r = rebuild_all(doc, t)?;
+                let ids: Vec<String> = generators(t)?.into_iter().map(|g| g.id).collect();
+                turn(doc, &ids);
+                Ok(r)
+            }),
+            Action::Rebuild(id) => f.edit(&format!("rebuild {id}"), |doc, t| {
+                let r = rebuild(doc, t, id)?;
+                turn(doc, std::slice::from_ref(id));
+                Ok(r)
+            }),
             Action::Remove(id) => Ok(f.edit(&format!("remove generator {id}"), |doc, t| {
                 remove_generator(doc, t, id)
             })),
-            Action::Apply(g) => f.edit(&format!("generator {}", g.id), |doc, t| apply(doc, t, g)),
+            Action::Apply(g) => f.edit(&format!("generator {}", g.id), |doc, t| {
+                let r = apply(doc, t, g)?;
+                turn(doc, std::slice::from_ref(&g.id));
+                Ok(r)
+            }),
         };
         match r {
             Ok(r) => {

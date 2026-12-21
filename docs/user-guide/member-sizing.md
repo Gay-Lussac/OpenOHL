@@ -79,12 +79,14 @@ measured in that run (*Last run: …*).
 | 3. Groups: Split | none | each member of the group, with its mirror images, gets its own section | lighter, more different sections | a little more per split group |
 | 3. Groups: Keep | none | the group is left as it is | — | less |
 | 4. Model: Rounds at most | 10 (at least 2) | each round solves every case with the sections chosen and chooses again | not settled within them: the heavier of the last two choices, said; the line under it gives each round's time | one solve of every case and one trial per section tried, per round |
+| *No bolt library beside the structure…*, **Bring the example bolts (invented)** | shown when it is so | without a bolt no joint can be checked: every member end would count as a joint-fit problem. The button copies the shipped bolts into `Bolts/` beside the structure (their values invented: to try with; your own: File › Import › Bolt libraries) | the joint fit is checked with them | none |
+| *Only 1 equal angle…*, **Bring the example angles (invented)** | shown with one equal angle or none | nothing to choose from: the button copies the shipped [series of fifteen](section-library.md#the-shipped-examples) into `Sections/` (invented: to try with) | a choice of fifteen | grows with the family's size |
 | **Choose the members** | | runs the sizer | | shown when done (measured) |
 | The totals | | groups changed, the sized members' mass before → after, the largest usage before → after, joint-fit problems before → after, the time, the rounds and trials | | |
 | The notes | | NOT ON THE SAFE SIDE notes in the warning colour, always shown; the rest (the joint-fit rules' source, groups to detail by hand, members without a known bolt, …) in a box that scrolls; members above the target in a box of their own | | |
 | **Tick all changes**, **Untick all** | | above the table: ticks **Take** on every group whose section changes, or on none | | |
 | The table | | per group: **Take** (ticked for every change), the group (its members on hover), how many members, the section before → after (why on hover, the section without the joint-fit limits where it differs, the design data removed), the mass (kg) before → after, the usage before → after (what governs on hover; above the target in the warning colour), the governing case, the joint-fit problems before → after (in the warning colour where some are left) | | |
-| **Apply (n group(s))** | | writes the ticked groups' sections, one undo step | | |
+| **Apply (n group(s))** | | writes the ticked groups' sections, one undo step. Angles of these groups that nothing says the turn of are turned into the faces in the same step, as [Orient angles](joint-layout.md#orient-angles) turns them (since 2026-12-21): marked as turned by the program, so Lay out joints may still turn them | | |
 | Choose again | | runs again with the settings above | | |
 | Cancel, Escape | | closes the window, a run going on stopped; nothing changes | | |
 
