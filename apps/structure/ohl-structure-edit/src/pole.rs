@@ -254,7 +254,9 @@ pub fn remove_pole(doc: &mut DocumentMut) {
 /// Brings the `.ohlp` pole named by `pole = "id"` into the file (`text`:
 /// that file's text): its diameters at the ground line and the top
 /// become a two-height outline from the feet, its other fields are
-/// copied (the pole check gives the same numbers).
+/// copied (the pole check gives the same numbers; until 2026-12-21 its
+/// yield strength, bend radius, code, strength and moisture class were
+/// lost, and with them the check by a code).
 pub fn bring_in(doc: &mut DocumentMut, t: &StructureType, text: &str) -> Result<(), String> {
     let file: toml::Table = toml::from_str(text).map_err(|e| e.to_string())?;
     let length = |k: &str| -> Result<Option<f64>, String> {
@@ -291,6 +293,11 @@ pub fn bring_in(doc: &mut DocumentMut, t: &StructureType, text: &str) -> Result<
         "material",
         "wall",
         "fibre_stress",
+        "yield",
+        "bend_radius",
+        "code",
+        "strength_class",
+        "moisture_class",
         "moment_capacity",
         "elasticity",
         "density",

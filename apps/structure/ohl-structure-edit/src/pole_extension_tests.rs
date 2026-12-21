@@ -206,6 +206,28 @@ fn a_pole_file_is_brought_in() {
     .unwrap();
     assert!(pole_edit::is_solid(f.doc()));
     assert_eq!(f.structure().detail(), Detail::Design);
+    // What it is checked with by a code comes too (2026-12-21).
+    f.undo();
+    let coded = ohlp.replace(
+        "wall = \"8 mm\"",
+        "wall = \"8 mm\"\nyield = \"355 MPa\"\nbend_radius = \"30 mm\"\n\
+         code = \"sia263-2013\"\nstrength_class = \"C24\"\nmoisture_class = 2",
+    );
+    f.edit("bring the pole in", |doc, t| {
+        pole_edit::bring_in(doc, t, &coded)
+    })
+    .unwrap();
+    let p = f
+        .structure()
+        .pole
+        .as_ref()
+        .and_then(PoleRef::inline)
+        .unwrap();
+    assert_eq!(p.yield_strength.map(|y| y.si()), Some(355e6));
+    assert_eq!(p.bend_radius.map(|r| r.si()), Some(0.03));
+    assert_eq!(p.code.as_deref(), Some("sia263-2013"));
+    assert_eq!(p.strength_class.as_deref(), Some("C24"));
+    assert_eq!(p.moisture_class, Some(2));
 }
 
 /// A four-legged body on supported feet (z = 0).

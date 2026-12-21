@@ -8,6 +8,15 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: a pole's file brought in keeps its code)
+
+**Bring into this file** (OHL-Structure) copied a `.ohlp` pole without its
+yield strength, bend radius, code, strength class and moisture class: a pole
+checked by ASCE/SEI 48, SIA 263 or SIA 265 was then checked by its other
+values or not at all, though the window says the numbers stay the same. They
+are copied. Built, in active development (not approved yet). A pole brought
+in before with one of them: give it again in Pole design.
+
 ## 2026-12-21 (built: members beyond a limit or a rule of the code are never a pass)
 
 The bundled ASCE 10-97 and SIA 263 checks said some things only in words
