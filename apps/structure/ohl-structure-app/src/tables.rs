@@ -1111,6 +1111,29 @@ impl StructureApp {
             self.buffers.remove("point-joint-search");
             self.request_link(&label, &joint, "the list");
         }
+        // A second circuit without typing it (2026-12-21): the points
+        // picked, else all that have no point across the line.
+        let picked: Vec<String> = self
+            .selected
+            .iter()
+            .filter_map(|h| match h {
+                Handle::Point(p) => Some(p.clone()),
+                _ => None,
+            })
+            .collect();
+        let alone = edit::without_other_side(t, (!picked.is_empty()).then_some(&picked));
+        if !alone.is_empty()
+            && ui
+                .button(format!("The other side too ({})", alone.join(", ")))
+                .on_hover_text(
+                    "Each of these points gets one across the line with the same strings and the \
+                     next free set numbers (a second circuit). Points picked: those alone. One \
+                     undo step",
+                )
+                .clicked()
+        {
+            self.other_side_too(&alone);
+        }
         if t.points.is_empty() {
             ui.label(
                 egui::RichText::new("No point yet: Geometry › Add a point (or Body › Point on the joint, on a joint selected).")

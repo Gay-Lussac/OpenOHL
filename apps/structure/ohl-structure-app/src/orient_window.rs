@@ -94,6 +94,22 @@ impl StructureApp {
         });
     }
 
+    /// `text` with the angles of `members` that nothing says the turn of
+    /// turned as this window turns them ([`ohl_structure_link::orient_new`]):
+    /// what a member window or a generator has just given a section
+    /// (2026-12-21). The text after and a few words for the message (why
+    /// not, where they could not be turned: they stay as they are).
+    pub(crate) fn turn_new(&self, text: String, members: &BTreeSet<String>) -> (String, String) {
+        match ohl_structure_link::orient_new(&text, &self.loads.sections, Some(members), false) {
+            Ok((_, 0)) => (text, String::new()),
+            Ok((new, n)) => (new, format!(", {n} angle(s) turned into the faces")),
+            Err(e) => (
+                text,
+                format!(", the angles not turned yet ({e}; Design › Orient angles)"),
+            ),
+        }
+    }
+
     /// The members the window's scope names (none: every member).
     fn orient_members(&self, w: &OrientWindow) -> Option<BTreeSet<String>> {
         let f = self.file.as_ref()?;

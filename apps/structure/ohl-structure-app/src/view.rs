@@ -357,6 +357,22 @@ impl View {
         });
         if let Some(s) = self.standard.take() {
             s.apply(camera);
+            // The whole structure was in view: it still is, its foot above
+            // the hotbar (2026-12-21: a front view had it under the tools).
+            // Zoomed in, the zoom stays.
+            let (lo, hi) = g
+                .all()
+                .map(|p| p[2])
+                .chain([v.foot])
+                .fold((f64::MAX, f64::MIN), |(a, b), z| (a.min(z), b.max(z)));
+            let height = f64::from(rect.height());
+            let now = camera.metres_per_pixel(height);
+            if now * height > 0.8 * (hi - lo) {
+                let need = (hi - lo) / (height - HOTBAR_ROOM - 60.0).max(50.0);
+                camera.distance *= (need / now).max(1.0);
+                camera.target[2] =
+                    0.5 * (lo + hi) - 0.5 * HOTBAR_ROOM * camera.metres_per_pixel(height);
+            }
         }
         if let Some((min, max)) = self.zoom.take() {
             let b = Bounds { min, max };
@@ -834,6 +850,11 @@ impl View {
         }
         if v.usage_legend {
             usage_legend(&painter, rect);
+        } else if v.solids.iter().any(|m| m.misfit)
+            || v.plates.iter().any(|p| p.misfit)
+            || v.bolts.iter().any(|b| b.clash)
+        {
+            misfit_legend(&painter, rect);
         }
         self.snap_hover.paint(&painter);
         if let Some(b) = box_now {
@@ -934,6 +955,29 @@ fn usage_legend(painter: &egui::Painter, rect: egui::Rect) {
             egui::Color32::WHITE,
         );
     }
+}
+
+/// What red steel means, in the view's lower right corner (2026-12-21):
+/// shown while some is drawn and the members are not coloured by usage.
+fn misfit_legend(painter: &egui::Painter, rect: egui::Rect) {
+    let [r, g, b, _] = crate::close_up::MISFIT;
+    let text = painter.layout_no_wrap(
+        "red: does not fit at a joint yet (not a strength result)".to_owned(),
+        egui::FontId::proportional(12.0),
+        egui::Color32::WHITE,
+    );
+    let size = text.size() + egui::vec2(42.0, 8.0);
+    let at = rect.right_bottom() - size - egui::vec2(8.0, 8.0);
+    let frame = egui::Rect::from_min_size(at, size);
+    painter.rect_filled(frame, 3.0, egui::Color32::from_black_alpha(190));
+    painter.line_segment(
+        [
+            egui::pos2(at.x + 8.0, frame.center().y),
+            egui::pos2(at.x + 28.0, frame.center().y),
+        ],
+        egui::Stroke::new(3.0, egui::Color32::from_rgb(r, g, b)),
+    );
+    painter.galley(at + egui::vec2(34.0, 4.0), text, egui::Color32::WHITE);
 }
 
 /// Over the view: attach joints ringed, support joints marked with a

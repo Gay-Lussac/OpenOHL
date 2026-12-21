@@ -254,6 +254,26 @@ impl LoadCasesTab {
         });
     }
 
+    /// The load cases of the table, and how many of them take loads from
+    /// a line (as of the last [`LoadCasesTab::refresh`]).
+    pub fn case_counts(&self) -> (usize, usize) {
+        let Some(c) = &self.cache else {
+            return (0, 0);
+        };
+        let cases: std::collections::BTreeSet<&str> = c.table.cases().into_iter().collect();
+        let line = cases
+            .iter()
+            .filter(|n| {
+                c.line_cases.iter().any(|(x, _)| x == *n)
+                    || c.table
+                        .rows
+                        .iter()
+                        .any(|r| r.case == **n && r.source == ohl_structure_loads::Source::Line)
+            })
+            .count();
+        (cases.len(), line)
+    }
+
     /// Typed values that land on no row of the table (as of the last
     /// [`LoadCasesTab::refresh`]): a case renamed or gone since they were
     /// typed. Not run; shown apart, to be moved (2026-11-14).
@@ -348,6 +368,12 @@ impl LoadCasesTab {
     pub fn clear_value(&mut self, r: &LoadRow) {
         self.overrides.retain(|o| !o.is_over(r));
         self.changed();
+    }
+
+    /// Another after every change of the loads that is not in the file
+    /// (values typed, the line's values, the cross-sections).
+    pub fn generation(&self) -> u64 {
+        self.generation
     }
 
     fn changed(&mut self) {
@@ -1085,8 +1111,7 @@ pub fn export_recipes(f: &StructureFile, path: &Path) -> Result<(), String> {
     std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// How the description of a case stored from the line starts.
-pub const STORED_FROM_LINE: &str = "Stored from the line";
+pub use ohl_structure_loads::STORED_FROM_LINE;
 
 /// The line's forces as rows of the load table: per line case (in the
 /// line's order, then any other) and attachment point, the transverse,

@@ -112,12 +112,14 @@
 //! values typed over its table come back as `<stem>.<id>.loads.csv`
 //! ([`overrides_path`]).
 
+mod by_hand;
 mod csv;
 mod parts;
 mod placed;
 mod recipe;
 mod table;
 
+pub use by_hand::{Pull, STORED_FROM_LINE, TYPED_BY_HAND, WireLoad, parse_sets, typed_by_hand};
 pub use parts::{
     BodyWindLoad, Converted, ICE_DENSITY_LOW, IceLoad, LineForces, OwnLoads, PART_BLOCK, Part,
     PointLoad, SPAN_SHARE_ASSUMPTION, SnowLoad, WindFrom, convert_older, describe, ice_text,

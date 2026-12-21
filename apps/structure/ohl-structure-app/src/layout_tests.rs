@@ -28,7 +28,7 @@ fn rect_of(app: &crate::app::StructureApp, panel: Panel) -> eframe::egui::Rect {
 
 /// The default arrangement (decided 2026-11-04: "the text and edit
 /// parameters on the left and 3d view with toolbar on the right"): two
-/// panes — the Inspector, the To do list and the tables as tabs on the
+/// panes — the Inspector, the Design steps and the tables as tabs on the
 /// left, the 3D view alone on the right; the Load case editor not open.
 #[test]
 fn a_new_file_has_two_panes_text_left_3d_right() {
@@ -228,22 +228,20 @@ fn a_menu_action_focuses_its_panel() {
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
 
-/// An item of the To do list (the header's "N to do") opens its closed
-/// panel, in front.
+/// A button of the Design steps opens its closed panel, in front.
 #[test]
 fn a_header_link_opens_a_closed_panel() {
     let path = copy_of("type-01.ohls", "layout-link");
     let mut h = harness(&path);
-    close_panel(&mut h.state_mut().dock, Panel::Members);
+    close_panel(&mut h.state_mut().dock, Panel::Generators);
     h.run();
-    assert!(!h.state().is_open(Panel::Members));
-    h.get_by_label_contains(" to do").click();
+    assert!(!h.state().is_open(Panel::Generators));
+    h.state_mut().focus(Panel::Level);
     h.run();
-    h.get_by_label("\u{2022} no member: build the body (Body › Generators › legs and panels), or add joints and members")
-        .click();
+    h.get_by_label("Generators").click();
     h.run_steps(3);
-    assert!(h.state().is_open(Panel::Members));
-    assert_eq!(h.state_mut().focused(), Some(Panel::Members));
+    assert!(h.state().is_open(Panel::Generators));
+    assert_eq!(h.state_mut().focused(), Some(Panel::Generators));
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
 
@@ -300,7 +298,7 @@ fn the_arrangement_is_kept_between_runs() {
 }
 
 /// The default before 2026-11-04 (version 2): the 3D view in the middle,
-/// the Inspector and the To do list on its right, the tables below it —
+/// the Inspector and the Design steps on its right, the tables below it —
 /// the Detail view beside the 3D view and the details beside the tables
 /// when they had been opened.
 fn old_default(detail: bool) -> egui_dock::DockState<Panel> {

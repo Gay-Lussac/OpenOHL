@@ -216,6 +216,7 @@ mod solve_tests;
 #[cfg(test)]
 mod stack_tests;
 pub mod state;
+pub mod stands;
 #[cfg(test)]
 mod tilted_built_up_tests;
 pub mod two_plates;
@@ -284,7 +285,7 @@ pub use ohl_structures::connections::{
 pub use ohl_structures_fe::bolt_rules::{BoltRules, Breach, Snap, breaches, snap};
 pub use orient::{
     CORNER_DEG, IN_LINE_DEG, OrientAsk, OrientKind, OrientMethod, OrientRun, OrientedMember,
-    PARALLEL_DEG, orient_angles,
+    PARALLEL_DEG, orient_angles, orient_new, without_turn,
 };
 pub use plate_checks::{
     EndForces, NotFitting, PlateCase, PlatePart, PlatePlans, PlateUsage, joints_not_fitting,

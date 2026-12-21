@@ -10,8 +10,7 @@ OpenOHL computes each profile's properties from its dimensions; values
 you give replace the computed ones.
 
 All profiles are **your data** (supplier tables, drawings). OpenOHL ships
-only an invented example, `libraries/sections/example-sections.ohlsec`,
-with one profile of each shape — its dimensions are made up.
+only [invented examples](#the-shipped-examples).
 
 The file is TOML with units on every quantity, like the other libraries;
 an unknown key is an error that names it.
@@ -77,6 +76,21 @@ grade): the member sizer takes only the one with the higher yield
 strength (as high: the first by id) — the other is never the better
 choice — and says which it left out (question 17, 2026-12-09); a group
 whose own section is the one left out keeps it as its start.
+
+## The shipped examples
+
+Two files in `libraries/sections`, both **invented** (every name says so;
+no maker rolls these sizes): to try with, not to build with.
+
+| File | What it holds |
+|---|---|
+| `example-sections.ohlsec` | one profile of each shape, to see the format |
+| `example-angles.ohlsec` | a series of fifteen equal angles, 43 × 4 to 253 × 25 mm, of an invented steel (yield strength 330 MPa): wide enough to size a lattice pylon with [Create the members](structure-design.md#create-the-members-from-the-outline) and [Choose the members](structure-design.md#choose-the-members) |
+
+A new structure takes both along (*Copy the example cross-sections, bolts
+and insulators beside it*). Where a structure's libraries hold one equal
+angle or none, the two windows say so and offer **Bring the example angles
+(invented)**.
 
 ## Shapes
 
@@ -283,7 +297,7 @@ library has.
 - **+ New cross-section** opens the form: id, name, description, **shape** (the
   shapes above), **material** (the library's materials, or the file's
   `default_material`) and the shape's dimensions typed with their units
-  (`61 mm`; `sides` a number, `back` long or short); a `general`
+  (`61 mm`; a number alone is taken in mm, and written so; `sides` a number, `back` long or short); a `general`
   cross-section takes its area and
   second moments. The **properties** are computed as you type — area,
   second moments about y, z and the principal axes, torsion constant,

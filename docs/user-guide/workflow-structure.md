@@ -19,7 +19,7 @@ every result must be checked by a qualified engineer.
    comes from OHL-Design: **Open in OHL-Structure…** in its properties
    ([Started for a placed structure](structure-app.md#started-for-a-placed-structure)),
    with the line's forces and links.
-2. **What is still missing** for the next level: View › [To do](structure-app.md#to-do).
+2. **What is still missing** for the next level: View › [Design steps](structure-app.md#design-steps).
 
 ## 2. Geometry (level 1)
 

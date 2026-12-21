@@ -243,8 +243,17 @@ pub fn report_html(input: &ReportInput) -> String {
     }
 
     // Load cases.
+    let by_hand = ohl_structure_loads::typed_by_hand(input.table, input.recipes);
+    if !by_hand.is_empty() {
+        let _ = writeln!(
+            h,
+            "<p class=\"warn\">Loads {}: {}.</p>",
+            ohl_structure_loads::TYPED_BY_HAND,
+            esc(&by_hand.join("; "))
+        );
+    }
     h.push_str(
-        "<h2>Load cases</h2>\n<table><tr><th>Case</th><th>Description</th><th>Strength</th>\
+        "<h2>Load cases</h2>\n<table><tr><th>Case</th><th>Description</th><th>Forces</th><th>Strength</th>\
          <th>Self-weight</th><th>Rows</th><th>Without a value</th><th>Σ loads x; y; z kN</th>\
          <th>Status</th><th>Comes to</th></tr>\n",
     );
@@ -282,11 +291,15 @@ pub fn report_html(input: &ReportInput) -> String {
         }
         let _ = writeln!(
             h,
-            "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td>\
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td>\
              <td class=\"n\">{rows}</td><td class=\"n\">{missing}</td><td class=\"n\">{sum}</td>\
              <td>{}</td><td class=\"{}\">{}</td></tr>",
             esc(&c.name),
             esc(recipe.map_or("", |r| r.description.as_str())),
+            match by_hand.contains(&c.name) {
+                true => "typed by hand",
+                false => "from the line, or none at the points",
+            },
             recipe.map_or(1.0, |r| r.strength),
             recipe.map_or(1.0, |r| r.self_weight_factor()),
             esc(&if status.is_empty() {

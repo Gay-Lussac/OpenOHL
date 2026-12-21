@@ -979,7 +979,7 @@ impl StructureApp {
                         "The bolts of this member end in one go, checked against the minimum \
                          distances of the design code of the capacity method; where it gives \
                          none (the simple check, a plugin without them), against the \
-                         structure's default minimums (Design › Analysis: default minimum, \
+                         structure's default minimums (Design › Member cross-sections: default minimum, \
                          assumed, not a code's).",
                     );
                 if ui.small_button("Close").clicked() {

@@ -4,7 +4,7 @@
 
 //! The panels' and the New structure window's **user guide ↗** (help
 //! review 2026-12-06, batch S1: the Geometry, Body and Design panels, the
-//! To do list, the Inspector; batch S2: Joint details, Member details,
+//! Design steps, the Inspector; batch S2: Joint details, Member details,
 //! the Detail view, the Loads panels and windows, FE results, Libraries,
 //! the Plugin manager, Load cases from a design code, Export options):
 //! every one opens a section of the manual that exists, for the table it
@@ -33,7 +33,7 @@ fn read(page: &str) -> String {
 
 /// Every table of every panel of the Geometry, Body and Design menus (but
 /// Joint and Member details and Weight & quantities, whose help is their
-/// own), the To do list and the Inspector have their section; the New
+/// own), the Design steps and the Inspector have their section; the New
 /// structure window, Weight & quantities, Continuous members, About and
 /// Unsaved changes too (help batch M1: the last two).
 #[test]
@@ -112,7 +112,7 @@ fn shots() -> Option<PathBuf> {
 /// Saves the window as `structure-<name>.png` (all of it, or the part
 /// `crop` in points), and the controls drawn in that part as
 /// `<name>.controls.txt` (role and name, in their order on the screen).
-fn shot(h: &mut Harness<'static, StructureApp>, name: &str, crop: Option<egui::Rect>) {
+pub(crate) fn shot(h: &mut Harness<'static, StructureApp>, name: &str, crop: Option<egui::Rect>) {
     let Some(dir) = shots() else {
         return;
     };
@@ -195,7 +195,7 @@ fn tables_alone(h: &mut Harness<'static, StructureApp>) {
 }
 
 /// The left pane (the text and edit panels) beside the 3D view.
-fn left_pane(h: &Harness<'static, StructureApp>) -> egui::Rect {
+pub(crate) fn left_pane(h: &Harness<'static, StructureApp>) -> egui::Rect {
     let all = h.ctx.content_rect();
     egui::Rect::from_min_max(
         all.min,
@@ -207,7 +207,7 @@ fn left_pane(h: &Harness<'static, StructureApp>) -> egui::Rect {
 }
 
 /// Geometry, Body (but generators, pole, extensions) and Design panels of
-/// the example tower, the To do list and the Inspector: each user guide ↗
+/// the example tower, the Design steps and the Inspector: each user guide ↗
 /// opens its section; rendered for the manual.
 #[test]
 fn the_panels_open_their_sections_and_are_rendered() {
@@ -254,9 +254,13 @@ fn the_panels_open_their_sections_and_are_rendered() {
             Some(Sheet::Library),
             "cross-section-library",
         ),
-        (Panel::Level, None, "to-do"),
+        // Its picture: the steps after a run over 100 % (proposal_ui_tests).
+        (Panel::Level, None, ""),
     ] {
         open_and_click(&mut h, panel, sheet);
+        if name.is_empty() {
+            continue;
+        }
         let rect = used(&h);
         shot(&mut h, name, Some(rect));
     }
@@ -329,6 +333,9 @@ fn the_new_structure_window_opens_its_section() {
         crate::help::guide_outcome(&h.ctx, "New structure"),
         Some(Ok(format!("{page}#{anchor}")))
     );
+    h.get_by_label("Barrel, two circuits, one earth wire")
+        .click();
+    h.run();
     let window = h
         .query_all_by_label_contains("New structure")
         .filter(|n| n.accesskit_node().bounding_box().is_some())

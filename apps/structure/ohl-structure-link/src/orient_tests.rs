@@ -656,3 +656,45 @@ fn crossing_diagonals_running_on_lie_in_their_face_not_as_chords() {
     assert_in_their_faces(&r, &r.text, axis);
     assert_eq!(orient(&r.text, false).text, r.text);
 }
+
+/// What has just been given a section (2026-12-21): the angles nothing
+/// says the turn of are turned as the command turns them, marked as its
+/// own; a turn typed by hand and members not asked for stay; asked again,
+/// nothing changes; `again` turns those whose joints moved.
+#[test]
+fn only_what_has_no_turn_is_turned_and_marked() {
+    use crate::orient::{orient_new, without_turn};
+    let text = body(&[(0.0, 2.0, 2.0), (5.0, 1.5, 1.5), (10.0, 1.0, 1.0)], &[1]);
+    let by_hand = text.replacen("id = \"L00\"\n", "id = \"L00\"\nroll = \"7°\"\n", 1);
+    let parsed = |s: &str| StructureType::parse(std::path::Path::new("t.ohls"), s).unwrap();
+    let bare = without_turn(&parsed(&by_hand), &library());
+    assert!(!bare.contains("L00") && bare.contains("L01"));
+    let legs: BTreeSet<String> = ["L00", "L01", "L02"].map(str::to_owned).into();
+    let (after, n) = orient_new(&by_hand, &library(), Some(&legs), false).unwrap();
+    assert_eq!(n, 2, "the typed turn and the members not asked for stay");
+    let t = parsed(&after);
+    let roll = |id: &str| t.members.iter().find(|m| m.id == id).unwrap().roll.clone();
+    assert_eq!(
+        roll("L00")
+            .and_then(|v| v.as_str().map(str::to_owned))
+            .as_deref(),
+        Some("7°")
+    );
+    assert!(roll("L01").is_some() && roll("L03").is_none());
+    let record = LayoutRecord::of(&t);
+    assert!(record.oriented.contains_key("L01") && !record.oriented.contains_key("L00"));
+    assert_eq!(
+        orient_new(&after, &library(), Some(&legs), false).unwrap(),
+        (after.clone(), 0)
+    );
+    // The body made rectangular: turned again only when asked.
+    let moved = after.replace("[\"2 m\", \"2 m\"", "[\"3 m\", \"2 m\"");
+    assert_ne!(moved, after);
+    assert_eq!(
+        orient_new(&moved, &library(), Some(&legs), false)
+            .unwrap()
+            .1,
+        0
+    );
+    assert!(orient_new(&moved, &library(), Some(&legs), true).is_ok());
+}

@@ -925,7 +925,7 @@ fn missing_for_level_two_of_a_stick_figure() {
     let m = missing(t, 2);
     assert_eq!(m.len(), 1, "{m:?}");
     assert_eq!(m[0].need, Need::Level);
-    assert_eq!(m[0].place, Place::Members);
+    assert_eq!(m[0].place, Place::Body);
     assert!(m[0].reason.contains("no member"));
 }
 

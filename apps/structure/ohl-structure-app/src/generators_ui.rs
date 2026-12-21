@@ -27,6 +27,36 @@ pub struct Form {
     pub kind: Kind,
 }
 
+/// The angles generators `ids` made, turned as Orient angles turns them
+/// where they have a section and nobody typed their turn
+/// ([`ohl_structure_link::orient_new`]); left as they are where the
+/// structure cannot be read as a model yet (the Design steps say so).
+pub(crate) fn turn_made(
+    doc: &mut toml_edit::DocumentMut,
+    sections: &ohl_sections::SectionLibrary,
+    ids: &[String],
+) {
+    let made: std::collections::BTreeSet<String> = doc
+        .get("member")
+        .and_then(toml_edit::Item::as_array_of_tables)
+        .into_iter()
+        .flatten()
+        .filter(|m| {
+            m.get("made_by")
+                .and_then(toml_edit::Item::as_str)
+                .is_some_and(|g| ids.iter().any(|x| x == g))
+        })
+        .filter_map(|m| m.get("id")?.as_str().map(str::to_owned))
+        .collect();
+    if let Ok((new, n)) =
+        ohl_structure_link::orient_new(&doc.to_string(), sections, Some(&made), true)
+        && n > 0
+        && let Ok(d) = new.parse()
+    {
+        *doc = d;
+    }
+}
+
 /// The kinds offered, in order: a key and a name.
 const KINDS: [(&str, &str); 4] = [
     ("panels", "legs and panels"),
@@ -124,12 +154,15 @@ fn default_kind(t: &StructureType, key: &str) -> Kind {
                 if let Some(p) = panels.last_mut() {
                     p.width = Some(waist);
                 }
-                for z in &levels[1..] {
+                let last = levels.len() - 1;
+                for (k, z) in levels.iter().enumerate().skip(1) {
                     panels.push(Panel {
                         top: round3(*z),
                         bracing: Bracing::X,
                         horizontal: true,
-                        width: Some(waist),
+                        // The last panel's width is the waist itself: given
+                        // again, the generator refuses it.
+                        width: (k < last).then_some(waist),
                         ..Default::default()
                     });
                 }
@@ -228,7 +261,7 @@ fn kind_ui(ui: &mut egui::Ui, t: &StructureType, kind: &mut Kind) {
                  each crossarm generator of the file starts from (the body is built again by \
                  itself when a crossarm is added). A panel's own plan bracing goes first.",
             );
-            let mut drop = None;
+            let (mut drop, mut split) = (None, None);
             egui::Grid::new("panels-form").striped(true).show(ui, |ui| {
                 for (h, tip) in [
                     ("panel", ""),
@@ -280,6 +313,13 @@ fn kind_ui(ui: &mut egui::Ui, t: &StructureType, kind: &mut Kind) {
                         });
                     plan_combo(ui, ("plan", k), &mut panel.plan);
                     if ui
+                        .button("½")
+                        .on_hover_text("Cut this panel in two of equal height, both as it is")
+                        .clicked()
+                    {
+                        split = Some(k);
+                    }
+                    if ui
                         .add_enabled(n > 1, egui::Button::new("×"))
                         .on_hover_text("Remove this panel")
                         .clicked()
@@ -291,6 +331,17 @@ fn kind_ui(ui: &mut egui::Ui, t: &StructureType, kind: &mut Kind) {
             });
             if let Some(k) = drop {
                 p.panels.remove(k);
+            }
+            if let Some(k) = split {
+                let below = match k {
+                    0 => p.bottom.unwrap_or_else(|| t.foot_level()),
+                    _ => p.panels[k - 1].top,
+                };
+                let mut lower = p.panels[k].clone();
+                lower.top = round3((below + lower.top) / 2.0);
+                // Its width on the line between those below and above.
+                lower.width = None;
+                p.panels.insert(k, lower);
             }
             if ui
                 .button("+ Panel")
@@ -417,8 +468,24 @@ impl StructureApp {
         };
         let mut action = None;
         // The generators of the file.
+        let points = t.points.iter().any(off_axis);
+        let on_lattice = t.pole.is_none() || !t.members.is_empty();
+        if ui
+            .add_enabled(
+                points && on_lattice,
+                egui::Button::new(egui::RichText::new("Propose the whole body…").strong()),
+            )
+            .on_hover_text(
+                "Legs, panels, arms, peak and feet from the height and the attachment points, in \
+                 one window with a live picture (Body › Body from the attachment points…)",
+            )
+            .on_disabled_hover_text("An attachment point beside the axis first (Points & strings)")
+            .clicked()
+        {
+            self.open_body_window();
+        }
         ui.horizontal_wrapped(|ui| {
-            ui.label("New:");
+            ui.label("Or one part at a time:");
             for (key, name) in KINDS {
                 if ui.button(name).clicked() {
                     let like = match key {
@@ -559,13 +626,31 @@ impl StructureApp {
         let Some(f) = &mut self.file else {
             return;
         };
+        // What it made or moved: its angles turned in the same step.
+        let sections = self.loads.sections.clone();
+        let turn = |doc: &mut toml_edit::DocumentMut, ids: &[String]| {
+            turn_made(doc, &sections, ids);
+        };
         let r = match &a {
-            Action::RebuildAll => f.edit("rebuild all", rebuild_all),
-            Action::Rebuild(id) => f.edit(&format!("rebuild {id}"), |doc, t| rebuild(doc, t, id)),
+            Action::RebuildAll => f.edit("rebuild all", |doc, t| {
+                let r = rebuild_all(doc, t)?;
+                let ids: Vec<String> = generators(t)?.into_iter().map(|g| g.id).collect();
+                turn(doc, &ids);
+                Ok(r)
+            }),
+            Action::Rebuild(id) => f.edit(&format!("rebuild {id}"), |doc, t| {
+                let r = rebuild(doc, t, id)?;
+                turn(doc, std::slice::from_ref(id));
+                Ok(r)
+            }),
             Action::Remove(id) => Ok(f.edit(&format!("remove generator {id}"), |doc, t| {
                 remove_generator(doc, t, id)
             })),
-            Action::Apply(g) => f.edit(&format!("generator {}", g.id), |doc, t| apply(doc, t, g)),
+            Action::Apply(g) => f.edit(&format!("generator {}", g.id), |doc, t| {
+                let r = apply(doc, t, g)?;
+                turn(doc, std::slice::from_ref(&g.id));
+                Ok(r)
+            }),
         };
         match r {
             Ok(r) => {

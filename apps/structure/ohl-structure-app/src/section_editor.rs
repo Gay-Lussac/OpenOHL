@@ -823,7 +823,14 @@ impl StructureApp {
                             "back" => "long or short",
                             _ => "e.g. 6 mm",
                         };
-                        text(ui, k, what, v, hint);
+                        let r = text(ui, k, what, v, hint);
+                        // A bare number is in mm, and says so.
+                        if r.lost_focus()
+                            && !matches!(*k, "sides" | "back")
+                            && v.trim().parse::<f64>().is_ok()
+                        {
+                            *v = format!("{} mm", v.trim());
+                        }
                     }
                     for (k, what) in kind.given {
                         let v = ed.draft.given.entry((*k).to_owned()).or_default();
@@ -1263,15 +1270,23 @@ impl StructureApp {
     }
 }
 
-/// A row of the form: label (with what it is), the field typed.
-fn form_field(ui: &mut egui::Ui, label: &str, tip: &str, v: &mut String, hint: &str) {
+/// A row of the form: label (with what it is), the field typed; the
+/// field.
+fn form_field(
+    ui: &mut egui::Ui,
+    label: &str,
+    tip: &str,
+    v: &mut String,
+    hint: &str,
+) -> egui::Response {
     ui.label(label).on_hover_text(tip);
-    ui.add(
+    let r = ui.add(
         egui::TextEdit::singleline(v)
             .desired_width(200.0)
             .hint_text(hint),
     );
     ui.end_row();
+    r
 }
 
 /// A draft checked ([`StructureApp::check_draft`]).

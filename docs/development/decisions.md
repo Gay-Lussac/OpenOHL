@@ -406,6 +406,105 @@ yet); the layout itself is unchanged (the same files).
   comparisons shown. The time's hover lists each step with its seconds.
 - The run's thread has a main thread's stack, as the layout's other threads.
 
+## 2026-12-21 (built: OHL-Structure, new structures with dimensions, loads without a line)
+
+Built, in active development (not approved yet); the calculation itself does
+not change.
+
+- **New structure has a picture and dimensions**: the shape's heights and
+  widths are changed in the window, drawn with its dimensions; a structure
+  there is can be copied under a new id, with the libraries beside it.
+- **Loads without a line**: one table from wind span, weight span, tension
+  and line angle, or forces typed; ordinary load cases, wind from both sides
+  by default. The program proposes no wind, ice or factor.
+- **Said wherever they are used**: a case with forces at the points and none
+  from a line is *typed by hand, not from a line* in the Design steps, the
+  results and the report. Worked out from the load table, not stored: a case
+  stored from a line earlier is not named so.
+- **Set numbers take ranges** (`1-6`) wherever they are typed in the load
+  cases.
+
+## 2026-12-21 (built: OHL-Structure, the body from the attachment points)
+
+Built, in active development (not approved yet).
+
+- **One window proposes the whole body**: widths, panels, arms, peak and
+  feet from the height and the points, with a live picture and one Apply,
+  written with the generators there are, so each part can be changed after.
+- **The proportions are measured, not guessed**: medians of 7 985 lattice
+  masts in open laser scanning data of overhead lines
+  ([theory](../theory/structure-geometry.md#proportions-of-the-proposed-body)).
+  They are a start, no check.
+- **Does it stand?** The drawing is solved with a probe section and small
+  loads before anything is written; a joint that is free is named. It says
+  nothing of strength.
+- **A middle phase** (a point on the axis inside the body) hangs from the
+  body's four corners at its next level up; the peak generator takes such a
+  point too, before it refused one below the top.
+- **The other side too**: points without one across the line get it with
+  their strings, in that window and under the points table.
+- **Several groups picked get one cross-section together**; a panel can be
+  cut in two in the generator's form.
+
+## 2026-12-21 (built: OHL-Structure, the Design steps)
+
+Built, in active development (not approved yet); no calculation changes.
+
+- **A list in the order of the work in place of *To do***, worked out from
+  the file, the load table and the last run; nothing is stored, editing
+  stays free. A lattice structure and a pole have lists of their own.
+- **What fails and what is not on the safe side are steps**, and so is what
+  the program does not look at (foundation, base plate, movement, vibration,
+  a pole's arms and joints, whether the load cases are all a design needs).
+  No step says that a design is finished.
+- **The next step is a button in the header**, also after a result over
+  100 % (*Choose the members*).
+- **The Design menu follows the same order** (feet, members, joints, to
+  hand over), panels and actions together under each heading.
+- **The angles are a step of their own** while Orient angles would turn
+  some.
+
+## 2026-12-21 (built: OHL-Structure, the dead ends between nothing and a first design)
+
+A walk through the window from an empty start page to a first pylon stopped
+at several places where only someone who knew the code could go on. Built, in
+active development (not approved yet); no calculation changes.
+**Decision (2026-12-21):** "You can directly go ahead with the changes as
+soon as they come back".
+
+- **The body's form has a preview at once**: for every structure with arms
+  at two or more heights *legs and panels* opened on an error, because the
+  default gave the last panel a width of its own, which is the waist.
+- **An invented series of fifteen equal angles** ships beside the invented
+  examples (`example-angles.ohlsec`, 43 to 253 mm), in a file and of a steel
+  of its own so that it can be brought into a folder by itself: with one
+  angle there was nothing to size a pylon with. Real rolled sizes would be
+  data with a source to cite; none is shipped.
+- **The example bolts are copied to a new structure** as the cross-sections
+  and insulators are. Where no bolt, or one angle, is there, *Create the
+  members* and *Choose the members* say it once, with one button that brings
+  the example; nothing is brought by itself.
+- **The header says what is known of the design**, never *ready to
+  calculate*: no load case, not calculated, out of date, what fails, not on
+  the safe side, or the largest usage and *passes*. *Passes* only when every
+  case of the table solved, every part has a usage and no check is NOT ON
+  THE SAFE SIDE. A run is read at one place (`design_state::verdict`).
+- **Angles are turned from the start.** After the generators the legs
+  stood 45° off the faces, *Lay out joints* finished 0 of 63 joints, and
+  nothing pointed to *Orient angles* (24 of 63 after it). A generator,
+  *Create the members* and *Choose the members* now turn the angles they
+  give a section to and nothing says the turn of, in the same undo step,
+  recorded as turned by *Orient angles* (not as typed), so that the joint
+  layout may still turn them.
+- **Red steel is explained** in the view (it does not fit at a joint yet;
+  no strength result), and a number typed alone for a cross-section's
+  dimension is in mm.
+- **A pole without joints and members** is not offered a tower's panels and
+  actions; a new pole's list of what is missing leads to its outline, not to
+  the generators.
+- **Messages name the menus there are** (Design › Support the feet, Design ›
+  Create the members from the outline…, Loads › Load case editor).
+
 ## 2026-12-21 (built: a country's structure types let go once the project is open)
 
 OHL-Design held every structure type of the project as read (1 556

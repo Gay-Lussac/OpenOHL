@@ -299,9 +299,61 @@ impl StructureApp {
             );
             return;
         }
+        // One section for several groups at once: the groups picked.
+        let picked: Vec<&ohl_structure_edit::Group> = all
+            .iter()
+            .filter(|g| {
+                !g.members.is_empty()
+                    && g.members
+                        .iter()
+                        .all(|m| self.selected.contains(&Handle::Member(m.clone())))
+            })
+            .collect();
+        ui.horizontal_wrapped(|ui| {
+            if picked.len() < 2 {
+                ui.label(
+                    egui::RichText::new(
+                        "Click a group to pick it, ⌘ or Ctrl and click for several: they can be \
+                         given one cross-section together.",
+                    )
+                    .weak(),
+                );
+                return;
+            }
+            let members: usize = picked.iter().map(|g| g.members.len()).sum();
+            ui.label(format!(
+                "{} groups picked ({members} members):",
+                picked.len()
+            ));
+            let mut chosen: Option<String> = None;
+            egui::ComboBox::from_id_salt("groups-section")
+                .selected_text("one cross-section for all…")
+                .width(180.0)
+                .show_ui(ui, |ui| {
+                    for s in sections.iter() {
+                        ui.selectable_value(&mut chosen, Some(s.clone()), s);
+                    }
+                })
+                .response
+                .on_hover_text("Written on every member of these groups; one undo step");
+            if let Some(s) = chosen {
+                let names: Vec<String> = picked.iter().map(|g| g.name.clone()).collect();
+                f.edit(
+                    &format!("cross-section of {} groups", names.len()),
+                    |doc, t| {
+                        for g in &names {
+                            set_group_section(doc, t, g, Some(&s));
+                        }
+                    },
+                );
+            }
+        });
         egui::Grid::new("groups").striped(true).show(ui, |ui| {
             for (h, tip) in [
-                ("group", "Click: pick its members"),
+                (
+                    "group",
+                    "Click: pick its members; with ⌘ or Ctrl: with those picked",
+                ),
                 ("members", ""),
                 ("cross-section", "Written on every member of the group"),
                 ("kind", "Written on every member of the group"),
@@ -320,7 +372,11 @@ impl StructureApp {
                 let handles: Vec<Handle> = gr.members.iter().cloned().map(Handle::Member).collect();
                 let on = !handles.is_empty() && handles.iter().all(|h| self.selected.contains(h));
                 if ui.selectable_label(on, &gr.name).clicked() {
-                    self.selected = handles;
+                    match (ui.input(|i| i.modifiers.command), on) {
+                        (false, _) => self.selected = handles,
+                        (true, true) => self.selected.retain(|h| !handles.contains(h)),
+                        (true, false) => self.selected.extend(handles),
+                    }
                 }
                 crate::style::num_label(ui, gr.members.len().to_string());
                 let current = if gr.mixed_sections {

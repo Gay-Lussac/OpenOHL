@@ -544,7 +544,14 @@ fn the_shipped_example_reads() {
         assert!(s.wind_width(deg(0.0)) > 0.0, "{}", s.id);
     }
     let folder = SectionLibrary::load(path.parent().unwrap()).unwrap();
-    assert_eq!(folder.sections.len(), lib.sections.len());
+    // Beside it the invented series of angles, a material of its own.
+    let series = SectionLibrary::load(&path.with_file_name("example-angles.ohlsec")).unwrap();
+    assert!(series.missing_materials().is_empty());
+    assert_eq!(series.sections.len(), 15);
+    assert_eq!(
+        folder.sections.len(),
+        lib.sections.len() + series.sections.len()
+    );
 }
 
 /// Wind factors of the `[wind]` table (numbers invented): read, checked,

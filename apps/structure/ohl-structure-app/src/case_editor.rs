@@ -165,17 +165,9 @@ fn span_share_cells(
     out
 }
 
-/// Set numbers typed (`1; 2`, `1, 2`; empty: none).
+/// Set numbers typed (`1; 2`, `1, 2`, `1-6`; empty: none).
 fn sets(typed: &str) -> Result<Vec<u32>, String> {
-    typed
-        .split([';', ','])
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(|s| {
-            s.parse()
-                .map_err(|_| format!("\"{s}\" is not a set number"))
-        })
-        .collect()
+    ohl_structure_loads::parse_sets(typed)
 }
 
 fn sets_text(s: &[u32]) -> String {
@@ -498,6 +490,16 @@ impl StructureApp {
              and adds the loads on the structure itself (2. self weight, wind on the body, ice, \
              point loads). + Case adds one, Import recipes… takes them from another structure.",
         );
+        if ui
+            .button("Loads without a line…")
+            .on_hover_text(
+                "Load cases from wind span, weight span, tension and line angle, or from forces \
+                 typed, for a structure that stands in no line yet",
+            )
+            .clicked()
+        {
+            self.open_hand_loads();
+        }
         if ui
             .add_enabled(
                 !line.is_empty(),

@@ -138,6 +138,58 @@ them, no eccentricity. Where the steel is seated off its work line, the
 joint details and their checks take it ([Joint
 details](../user-guide/structure-joints.md#joint-details)).
 
+## Proportions of the proposed body
+
+*Body from the attachment points* ([user guide](../user-guide/structure-body.md#body-from-the-attachment-points))
+proposes a body from the feet and the points alone. Its proportions are
+**measured, not guessed**: from open laser scanning data of overhead lines,
+7 985 lattice masts of 131 lines whose legs and arms are all well seen (a
+mast with a leg or an arm not seen is left out). They say where masts of
+one country usually are; they are **no rule and no check**. Whether the
+structure stands, and how strong it must be, is for the calculation with
+its cross-sections and load cases.
+
+With *L* the longest arm from the axis to its tip and *s* the height
+between the lowest and the highest arm, all in metres:
+
+| Proposed | Formula | The masts measured (median; eight of ten between) |
+|---|---|---|
+| Width at the lowest arm | 0.22 + 0.21 · *L* + 0.075 · *s* | half are within 0.30 m of the formula, nine of ten within 0.79 m |
+| Width at the feet | the width at the lowest arm + 0.080 per metre below it | 0.080 m per metre; 0.060 to 0.191 |
+| Width above the lowest arm | 0.072 less per metre | 0.072; 0.059 to 0.089 |
+| Height of an arm at the body | 0.75 + 0.15 · the arm's length from the axis | 0.21 m less to 0.34 m more than the formula |
+| Slope of crossed bracing | 37° | 1 637 crossed panels: 37°; 28° to 47° |
+| Slope of single bracing | 28° | 30 984 diagonals: 28°; 22° to 36° (flatter where the face is wide: 32° at 1 to 2 m, 24° at 5 to 6 m) |
+
+As ratios, by the number of arm levels with an arm on both sides:
+
+| Arm levels | Masts | Height, m | Width at the feet / height | Width at the lowest arm / longest arm | Width at the highest / at the lowest arm |
+|---|---|---|---|---|---|
+| 2 | 190 | 43 (30–60) | 0.120 (0.095–0.151) | 0.25 (0.20–0.30) | 0.83 (0.79–0.86) |
+| 3 | 6 749 | 49 (38–63) | 0.108 (0.092–0.176) | 0.35 (0.31–0.41) | 0.66 (0.62–0.71) |
+| 4 | 787 | 61 (48–76) | 0.108 (0.086–0.159) | 0.41 (0.34–0.49) | 0.55 (0.52–0.61) |
+
+The body is square in plan (the width along the line over that across it:
+1.00 to 1.02). The widths are of the outside of the steel; the proposal
+takes them for the work lines, so it is a few centimetres wider than such a
+mast. K, diamond and warren patterns were not measured: K and diamond take
+the crossed slope, warren the single one.
+
+**The panels.** A panel is as high as its faces' slope makes it for the
+body's width there. From level z₀ (width w₀) to z₁ (width w₁), with
+k = (w₁ − w₀)/(z₁ − z₀) and the slope α, the number of panels is
+ln(w₁/w₀)/(k · tan α), rounded, and their tops divide it so that every
+panel keeps the same slope (a body of constant width: equal panels). Each
+arm adds a panel of its own height at the body, so the upper chords start
+at a level of the body made for them.
+
+**Does it stand?** The drawing is solved with one probe section (the same
+for every member, its size without meaning) and 1 kN at every attachment
+point, across the line, along it and down, on its supports. A joint free to
+move in a direction is named. It says that the bracing is complete, not
+that it is strong or stiff enough: buckling, strength and the real loads
+come with the [calculation](structures-fe.md).
+
 ## Crossarms
 
 For each **point** ticked, an arm from the body face on its side:

@@ -1,7 +1,7 @@
 # Example bolt library. Every bolt below is INVENTED (odd values on
 # purpose): it shows the format, it is not a standard's or a supplier's
 # table. Put your own bolts in a .ohlb file in Bolts/ next to the
-# structures (OHL-Structure: File › Libraries › Import).
+# structures (OHL-Structure: File › Import › Bolt libraries).
 format = "ohl-bolts"
 version = 1
 

@@ -694,9 +694,12 @@ impl StructureApp {
                 let into = folders.import_into(kind).unwrap_or_default();
                 self.message = Some((
                     format!(
-                        "imported {} {} file(s) into {}{}",
-                        done.written.len(),
-                        kind.title().to_lowercase(),
+                        "{}: {} brought into {}{}",
+                        kind.title(),
+                        match done.written.len() {
+                            1 => "1 file".to_owned(),
+                            n => format!("{n} files"),
+                        },
                         into.display(),
                         if done.replaced > 0 {
                             format!(" ({} replaced)", done.replaced)
@@ -791,14 +794,23 @@ impl StructureApp {
                         }
                     }
                     if let Some(into) = self.folders().map(|f| f.import_into(kind)) {
-                        ui.label(
-                            egui::RichText::new(match into {
-                                Ok(d) => format!("into {}", d.display()),
-                                Err(e) => e,
-                            })
-                            .small()
-                            .weak(),
-                        );
+                        // The folder by its last two names (the whole path on
+                        // hover): a long one was wrapped, its letters
+                        // pulled apart to the menu's width.
+                        let (text, whole) = match into {
+                            Ok(d) => {
+                                let names: Vec<_> = d.iter().collect();
+                                let last: PathBuf =
+                                    names[names.len().saturating_sub(2)..].iter().collect();
+                                (format!("into {}", last.display()), d.display().to_string())
+                            }
+                            Err(e) => (e.clone(), e),
+                        };
+                        ui.add(
+                            egui::Label::new(egui::RichText::new(text).small().weak())
+                                .wrap_mode(egui::TextWrapMode::Extend),
+                        )
+                        .on_hover_text(whole);
                     }
                 })
                 .response

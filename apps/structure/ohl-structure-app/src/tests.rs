@@ -116,11 +116,14 @@ fn a_structure_is_edited_undone_and_saved() {
     assert_eq!(h.state().area, Area::Design);
     assert_eq!(h.state_mut().focused(), Some(Panel::Supports));
     // The X-braces cross without a joint: advice, not a lack — nothing
-    // blocks a calculation, and the header says so; level 4 and the
-    // advice are optional.
-    h.get_by_label("ready to calculate");
-    h.get_by_label("optional: level 4, 40 advice");
-    assert!(h.query_by_label_contains(" to do").is_none());
+    // blocks a calculation, but nothing is calculated either, and the
+    // header says so, with the step to go on with; the advice is at the
+    // end of the Design steps.
+    h.get_by_label("not calculated");
+    h.get_by_label_contains("Next: ");
+    h.state_mut().focus(Panel::Level);
+    h.run();
+    h.get_by_label("Worth a look (40)");
     menu(&mut h, "Body", "Joints");
     assert_eq!(h.state().area, Area::Body);
     h.state_mut().selected = vec![Handle::Joint("A1".into())];
@@ -152,23 +155,28 @@ fn a_structure_is_edited_undone_and_saved() {
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
 
-/// A stick figure: level 1, and for level 2 what it lacks (the header's
-/// "N to do": the To do list); the item clicked brings the Members panel
-/// to the front.
+/// A stick figure: level 1, "not complete", and the next step as a button
+/// that leads to the Generators; the Design steps list the same step.
 #[test]
-fn the_header_names_what_the_next_level_lacks() {
+fn the_header_names_the_next_step() {
     let path = copy_of("type-01.ohls", "level");
     let mut h = harness(&path);
     h.get_by_label("Level 1 — stick figure");
-    h.get_by_label_contains(" to do").click();
+    h.get_by_label("not complete").click();
     h.run();
     assert_eq!(h.state_mut().focused(), Some(Panel::Level));
-    h.get_by_label_contains("For level 2");
-    h.get_by_label("\u{2022} no member: build the body (Body › Generators › legs and panels), or add joints and members")
-        .click();
+    h.get_by_label("2. Body");
+    assert!(
+        h.query_all_by_label_contains("no member yet")
+            .next()
+            .is_some()
+    );
+    h.get_by_label("Next: Propose the body…").click();
     h.run_steps(3);
-    assert_eq!(h.state().area, Area::Body);
-    assert_eq!(h.state_mut().focused(), Some(Panel::Members));
+    assert!(h.state().body_window.is_some());
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    assert!(h.state().body_window.is_none());
     // The placeholders say what comes.
     menu(&mut h, "Results", "FE results");
     assert_eq!(h.state().area, Area::Results);

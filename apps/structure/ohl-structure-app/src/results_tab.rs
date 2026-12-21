@@ -284,6 +284,11 @@ impl ResultsTab {
         self.generation = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
     }
 
+    /// The height extension of the last run (none: as written).
+    pub fn ran_extension(&self) -> Option<&str> {
+        self.ran_ext.as_deref()
+    }
+
     /// The run, solved.
     pub fn run(&self) -> Option<&StructureRun> {
         self.results.as_ref()?.as_ref().ok()
@@ -723,8 +728,8 @@ impl StructureApp {
                     )
                     .on_hover_text(JOINT_DETAILS_TIP)
                     .on_disabled_hover_text(format!(
-                        "Needs level 4: {} member end(s) have no joint detail yet (the To do \
-                         list names the joints; Design \u{203a} Joint details). Until then the \
+                        "Needs level 4: {} member end(s) have no joint detail yet \
+                         (Design \u{203a} Joint details). Until then the \
                          members are checked in the simple form.",
                         t.ends_without_joint_details().len()
                     ));
@@ -927,7 +932,25 @@ impl StructureApp {
                 );
         }
         for n in &run.notes {
-            ui.colored_label(ui.visuals().warn_fg_color, n);
+            ui.colored_label(ui.visuals().warn_fg_color, field_named(n));
+        }
+        // Not a line's loads: said, wherever they are used (2026-12-21).
+        let by_hand =
+            ohl_structure_loads::typed_by_hand(self.loads.table(), self.loads.run_recipes());
+        if !by_hand.is_empty() {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                format!(
+                    "Loads {}: {}",
+                    ohl_structure_loads::TYPED_BY_HAND,
+                    by_hand.join("; ")
+                ),
+            )
+            .on_hover_text(
+                "The forces at the points of these cases were typed (Loads without a line, the \
+                 Load case editor or the load table). In a line, open the structure from there: \
+                 the line's own load cases take their place",
+            );
         }
         // Per check: the largest usage and its case.
         egui::Grid::new("results-checks")
@@ -947,7 +970,7 @@ impl StructureApp {
                     ui.colored_label(rgb(state_colour(&state)), pct(s.usage))
                         .on_hover_text(state_hover(&state));
                     ui.label(&s.case);
-                    ui.label(&s.governs);
+                    reason_ui(ui, &s.governs);
                     ui.end_row();
                     // Why it is not green: what its parts are marked with,
                     // equal ones once with their count (2026-12-21).
@@ -994,6 +1017,23 @@ impl StructureApp {
                     }
                 }
             });
+        // Members over 100 %: what does it in seconds, where it is read
+        // (2026-12-21: a person set ninety cross-sections by hand).
+        let over = run
+            .checks()
+            .iter()
+            .any(|s| s.check == "members" && s.usage.is_some_and(|u| u.is_nan() || u > 1.0));
+        if over
+            && ui
+                .button("Choose the members…")
+                .on_hover_text(
+                    "The lightest cross-section per group that passes these load cases; nothing \
+                     is written before Apply",
+                )
+                .clicked()
+        {
+            self.open_sizing_window();
+        }
         ui.horizontal_wrapped(|ui| {
             ui.label("Shown:");
             let names: Vec<&str> = run.cases.iter().map(|c| c.name.as_str()).collect();
@@ -1222,6 +1262,34 @@ fn pole_ui(ui: &mut egui::Ui, p: &PoleResult) {
         });
 }
 
+/// What governs, the cause in words first, wrapped; the check's own words
+/// with every number on the hover (2026-12-21: they were one line some
+/// thousand pixels long).
+fn reason_ui(ui: &mut egui::Ui, governs: &str) {
+    let plain = crate::design_steps::plain_reason(governs);
+    ui.scope(|ui| {
+        ui.set_max_width(ui.available_width().clamp(240.0, 460.0));
+        let doubt = governs.contains("NOT ON THE SAFE SIDE") && !plain.contains("SAFE SIDE");
+        let text = match doubt {
+            true => format!("{plain}. NOT ON THE SAFE SIDE: see the whole text"),
+            false => plain.clone(),
+        };
+        let r = ui.add(egui::Label::new(text).wrap());
+        if *governs != plain {
+            r.on_hover_text(format!("The check's own words:\n{governs}"));
+        }
+    });
+}
+
+/// A note of the calculation with the field of this window it asks for, in
+/// place of the line of the file (2026-12-21).
+fn field_named(note: &str) -> String {
+    note.replace(
+        "give [analysis] dead_load_factor",
+        "give a dead-load factor (Design › Member cross-sections, first row)",
+    )
+}
+
 /// The members' places in `r`, most used first; a usage that is not a
 /// number first of all (`ohl_structure_link::usage_order`).
 fn members_order(r: &CaseResult) -> Vec<usize> {
@@ -1326,7 +1394,7 @@ fn case_ui(ui: &mut egui::Ui, r: &CaseResult, shown: (u64, usize)) {
             ui.end_row();
         });
     for n in &r.notes {
-        ui.colored_label(ui.visuals().warn_fg_color, n);
+        ui.colored_label(ui.visuals().warn_fg_color, field_named(n));
     }
     egui::CollapsingHeader::new(format!("Reactions ({})", r.reactions.len()))
         .id_salt("reactions")

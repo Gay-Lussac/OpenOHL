@@ -29,6 +29,10 @@ pub enum Place {
     Joints,
     /// Members.
     Members,
+    /// The body's generators (no member yet).
+    Body,
+    /// The window that creates the members from the outline.
+    CreateMembers,
     /// Sections and materials.
     Sections,
     /// The pole (its outline, its design).
@@ -90,22 +94,25 @@ pub fn missing(t: &StructureType, level: u8) -> Vec<Missing> {
     let mut out = Vec::new();
     let now = t.detail().level();
     let pole = t.pole.as_ref().and_then(PoleRef::inline);
+    // A pole without its [pole] table yet (a new one) is still a pole.
+    let is_pole = pole.is_some()
+        || (t.kind == ohl_structures::structures::StructureKind::Pole
+            && t.pole.is_none()
+            && t.members.is_empty());
     if level >= 2 && now < 2 {
-        let why = match (pole, t.body.is_empty()) {
-            (Some(_), _) => {
+        let why = match (is_pole, t.body.is_empty()) {
+            (true, _) => {
                 "no pole outline: diameters at two heights at least (Body › Pole), or members"
             }
-            (None, true) => {
+            (false, true) => {
                 "no member: build the body (Body › Generators › legs and panels), or add joints \
                  and members"
             }
-            (None, false) => "the [[body]] polylines lie in one plane: members (Body) or a 3D body",
+            (false, false) => {
+                "the [[body]] polylines lie in one plane: members (Body) or a 3D body"
+            }
         };
-        let place = if pole.is_some() {
-            Place::Pole
-        } else {
-            Place::Members
-        };
+        let place = if is_pole { Place::Pole } else { Place::Body };
         out.push(Missing::level(why, None, place));
     }
     if level >= 3 && now < 3 {
@@ -127,13 +134,13 @@ pub fn missing(t: &StructureType, level: u8) -> Vec<Missing> {
         } else {
             let bare: Vec<_> = t.members.iter().filter(|m| m.section.is_none()).collect();
             if bare.len() > 3 {
-                // Many (a body just built): one line, set per group.
+                // Many (a body just built): one line, created in one window.
                 let groups: std::collections::BTreeSet<&str> =
                     bare.iter().filter_map(|m| m.group.as_deref()).collect();
                 out.push(Missing::level(
                     format!(
-                        "{} members without a cross-section{}: set them per group (Design › \
-                         Groups)",
+                        "{} members without a cross-section{}: Design › Create the members from \
+                         the outline… proposes them all (or set one by hand: Design › Member cross-sections)",
                         bare.len(),
                         if groups.is_empty() {
                             String::new()
@@ -142,7 +149,7 @@ pub fn missing(t: &StructureType, level: u8) -> Vec<Missing> {
                         }
                     ),
                     None,
-                    Place::Members,
+                    Place::CreateMembers,
                 ));
             } else {
                 for m in bare {
@@ -155,7 +162,7 @@ pub fn missing(t: &StructureType, level: u8) -> Vec<Missing> {
             }
             if !t.nodes.iter().any(|n| n.support.is_some()) {
                 out.push(Missing::level(
-                    "no supported joint: Support the feet (Design › Joints)",
+                    "no supported joint: Design › Support the feet (pinned)",
                     None,
                     Place::Joints,
                 ));
@@ -345,6 +352,9 @@ fn advice(t: &StructureType) -> Vec<Missing> {
     }
     pairs.sort_unstable();
     let mut in_group: std::collections::BTreeMap<&str, (usize, &str)> = Default::default();
+    // What the generators made: one line in all (2026-12-21: a body and its
+    // arms gave thirteen, for bracing the program had drawn itself).
+    let mut made: (usize, &str) = (0, "");
     for (i, j) in pairs {
         let ((a, pa), (b, pb)) = (&ends[i], &ends[j]);
         {
@@ -352,6 +362,13 @@ fn advice(t: &StructureType) -> Vec<Missing> {
                 continue;
             }
             if crosses(pa[0], pa[1], pb[0], pb[1]) {
+                if a.made_by.is_some() && a.made_by == b.made_by {
+                    if made.0 == 0 {
+                        made.1 = a.id.as_str();
+                    }
+                    made.0 += 1;
+                    continue;
+                }
                 match (a.group.as_deref(), b.group.as_deref()) {
                     (Some(g), Some(h)) if g == h => {
                         in_group.entry(g).or_insert((0, a.id.as_str())).0 += 1;
@@ -364,6 +381,18 @@ fn advice(t: &StructureType) -> Vec<Missing> {
                 }
             }
         }
+    }
+    if made.0 > 0 {
+        out.push(Missing::advice(
+            format!(
+                "{} crossings without a joint in the bracing the generators made: as drawn, the \
+                 two diagonals of a panel pass each other and do not hold each other. Where they \
+                 are bolted together, a joint at the crossing says so",
+                made.0
+            ),
+            Some(Handle::Member(made.1.to_owned())),
+            Place::Members,
+        ));
     }
     for (g, (n, first)) in in_group {
         out.push(Missing::advice(

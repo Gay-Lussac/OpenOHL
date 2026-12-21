@@ -63,6 +63,12 @@ The structure's attachment points, one row each: where a string hangs.
 | **length** | m | the offset's length (read only) |
 | **strings** | count | the strings hanging from it (read only) |
 
+**The other side too (…)** under the table (shown when a point has none
+across the line; since 2026-12-21) gives the points named there one across
+the line each, with the same strings and the next free set numbers, so a
+second circuit is not typed again; with points picked, those alone. One
+undo step.
+
 With no point yet the tab says how to add one. What a link changes in
 the results: a point on no joint of the members carries its strings'
 loads nowhere — the header's Advice and the results say so, **NOT ON THE
@@ -307,5 +313,5 @@ kind you gave it.
 - The same objects are edited in the line application's structure
   screen ([The structure screen](structure-screen.md)); saved here, every
   structure of the type follows in the line.
-- The header's **To do** lists what level 2 still lacks
-  ([To do](structure-app.md#to-do)).
+- The **Design steps** list what is still missing
+  ([Design steps](structure-app.md#design-steps)).
