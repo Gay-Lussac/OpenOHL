@@ -559,58 +559,84 @@ fn drawn(h: &mut Harness<'static, App>) -> String {
     s
 }
 
-/// A click of the measuring tool in first person from each height, where no
-/// ground is made yet: how long the window's frames take, and after how
-/// long its point is there.
+/// Clicks of the measuring tool on the ground 30 m beside structures of the
+/// country, along lines of sight 35° down from `heights` above them, on
+/// ground not asked about before (on the ground itself: a view this high
+/// clicks the structure beside, within some pixels): the time until the
+/// point is there, the slowest frame, and how far the point is from the one
+/// on the same line from 2 km away.
 fn clicks(
     h: &mut Harness<'static, App>,
     device: &eframe::wgpu::Device,
     target: [f64; 3],
     heights: &[f64],
 ) {
-    capture(h, true);
     let tool = crate::tools::Tool::MeasureDistance;
     h.state_mut().ready().unwrap().hotbar.hold(tool);
     println!("== a click of the measuring tool; load {}", load());
+    let ctx = h.ctx.clone();
     for (k, &up) in heights.iter().enumerate() {
         let r = h.state_mut().ready().unwrap();
         r.measuring.cancel();
-        // (Each its own way, over ground not asked about before.)
-        let mut c = eye_at(target, up, 0.0);
-        c.look(1.3 + 1.7 * k as f64, 0.0);
-        r.view3d.camera = Some(c);
-        let pos = r.view3d.rect.unwrap().center();
-        for pressed in [true, false] {
-            h.input_mut().events.push(egui::Event::PointerButton {
-                pos,
-                button: egui::PointerButton::Primary,
-                pressed,
-                modifiers: egui::Modifiers::NONE,
-            });
-        }
+        r.status = None;
+        let all = &r.model.line.structures;
+        let mut aimed = all[(k + 1) * all.len() / (heights.len() + 2)].position;
+        aimed[0] += 30.0;
+        let (sin, cos) = 35f64.to_radians().sin_cos();
+        let along = [0.0, cos, -sin];
+        let from = |away: f64| crate::edit::GroundRay {
+            from: [0, 1, 2].map(|i| aimed[i] - away * along[i]),
+            along,
+            // (The view over the first route.)
+            fallback_z: target[2],
+            clip: None,
+        };
+        let nothing = crate::selection::Use {
+            target: crate::selection::Selection::None,
+            at: None,
+            on: None,
+        };
         let t = Instant::now();
-        let mut frames = Vec::new();
+        if let Some((used, _)) = r.click_on_ground(&ctx, nothing, None, from(up / sin)) {
+            r.use_tool(used);
+        }
+        let first = t.elapsed().as_secs_f64() * 1e3;
+        let mut worst = 0f64;
+        let mut n = 0;
         let at = loop {
-            frames.push(frame(h, device));
-            let picks = &h.state_mut().ready().unwrap().measuring.picks;
-            if let Some(p) = picks.first() {
+            let r = h.state_mut().ready().unwrap();
+            if let Some(p) = r.measuring.picks.first() {
                 break Some(p.at);
             }
-            if t.elapsed().as_secs() > 60 {
+            if r.status.is_some() || t.elapsed().as_secs() > 60 {
                 break None;
             }
+            worst = worst.max(frame(h, device).total());
+            n += 1;
         };
-        let worst = frames.iter().map(Frame::total).fold(0.0, f64::max);
+        let took = t.elapsed().as_secs_f64();
+        let r = h.state_mut().ready().unwrap();
+        let low = from(2_000.0).meets(r.model.ground.as_deref(), &|| false);
         println!(
-            "  from {} km: the point after {:.2} s, {} frames, the slowest {worst:.0} ms; bits {}",
+            "  from {} km: after {took:.2} s, the click {first:.1} ms, {n} frames, the slowest \
+             {worst:.0} ms; {}",
             up / 1e3,
-            t.elapsed().as_secs_f64(),
-            frames.len(),
-            at.map_or("none".into(), |p| format!("{:x?}", p.map(f64::to_bits)))
+            match (at, low) {
+                (Some(p), Some(q)) => format!(
+                    "the point at {:.2} m, {:.2} m from that from 2 km away ({:.2} m)",
+                    p[2],
+                    [0, 1, 2]
+                        .map(|i| (p[i] - q[i]).powi(2))
+                        .iter()
+                        .sum::<f64>()
+                        .sqrt(),
+                    q[2]
+                ),
+                (p, q) => format!("{p:?}; from 2 km away {q:?}; {:?}", r.status),
+            }
         );
     }
     h.state_mut().ready().unwrap().measuring.cancel();
-    capture(h, false);
 }
 
 /// First person: the mouse captured, points and lines snapped to as set

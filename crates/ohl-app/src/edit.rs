@@ -725,25 +725,20 @@ impl Model {
     /// bit (2026-12-21: every move of the crosshair high over a country
     /// made the pieces under 20 km of the ray, up to 3.9 s in one frame).
     /// Not certain where it crossed pieces not made yet: the point is then
-    /// on the ground there behind them, or none where it meets none (never
-    /// the plane instead of ground not known).
+    /// on the ground there behind them, or none where it meets none.
     pub fn ground_hit_there(&self, ray: &GroundRay) -> (Option<[f64; 3]>, bool) {
         let g = self.ground.as_deref();
         let certain = std::cell::Cell::new(true);
-        let unknown = std::cell::Cell::new(false);
         let on = |x: f64, y: f64| {
             let (z, sure) = g.map_or((None, true), |g| g.height_there(x, y));
             certain.set(certain.get() && sure);
-            unknown.set(unknown.get() || (z.is_none() && !sure));
             z
         };
-        let met = g.and_then(|_| ray_meets(&on, ray.from, ray.along));
-        let at = met.or_else(|| {
-            (!unknown.get())
-                .then(|| plane_hit(ray.from, ray.along, ray.fallback_z))
-                .flatten()
-        });
-        (at.filter(|p| ray.shows(*p)), certain.get())
+        let at = match g {
+            Some(_) => ray_meets(&on, ray.from, ray.along).filter(|p| ray.shows(*p)),
+            None => ray.level(),
+        };
+        (at, certain.get())
     }
 
     /// The ground under (x, y), if there is ground there.
@@ -753,7 +748,7 @@ impl Model {
 }
 
 /// Where the ray from `a` along unit direction `d` first meets the ground
-/// `g` (within 20 km), else the horizontal plane through `fallback_z` (when
+/// `g` ([`ray_meets`]), else the horizontal plane through `fallback_z` (when
 /// the ray goes down to it). For the view's own use (turning about the
 /// cursor) on the ground drawn ([`Model::ground_drawn`]), so that no piece
 /// of a ground made in pieces is made on the way (before: every one the ray
@@ -775,7 +770,8 @@ pub struct GroundRay {
     pub from: [f64; 3],
     /// Its direction (unit).
     pub along: [f64; 3],
-    /// The height of the horizontal plane taken where it meets no ground.
+    /// The height of the horizontal plane taken where the project has no
+    /// ground ([`GroundRay::level`]).
     pub fallback_z: f64,
     /// A cut's panel: only ground within its slab.
     pub clip: Option<ohl_render::Clip>,
@@ -786,23 +782,51 @@ impl GroundRay {
         self.clip.is_none_or(|c| c.contains(p))
     }
 
-    /// Where it meets the ground `g` ([`ground_hit_on`]), its pieces made
-    /// on the way; none once `given_up` says so.
+    /// Where it meets the ground `g` ([`ray_meets`]), its pieces made on
+    /// the way; none once `given_up` says so, and none where it meets no
+    /// ground (2026-12-21: before, the point at the height of what the view
+    /// looks at, a height and a distance wrong without a word). Without any
+    /// ground in the project (`g` none): [`GroundRay::level`].
     pub fn meets(
         &self,
         g: Option<&ohl_terrain::Terrain>,
         given_up: &dyn Fn() -> bool,
     ) -> Option<[f64; 3]> {
-        let on = |x: f64, y: f64| g.filter(|_| !given_up()).and_then(|g| g.height(x, y));
-        g.and_then(|_| ray_meets(&on, self.from, self.along))
-            .or_else(|| plane_hit(self.from, self.along, self.fallback_z))
-            .filter(|p| self.shows(*p))
+        let Some(g) = g else {
+            return self.level();
+        };
+        let on = |x: f64, y: f64| (!given_up()).then(|| g.height(x, y)).flatten();
+        ray_meets(&on, self.from, self.along).filter(|p| self.shows(*p))
+    }
+
+    /// Its point at the height of what the view looks at: the click's in a
+    /// project without any ground, and what the drafting tools place where
+    /// there is none (said).
+    pub fn level(&self) -> Option<[f64; 3]> {
+        plane_hit(self.from, self.along, self.fallback_z).filter(|p| self.shows(*p))
     }
 }
 
 /// No ground lies higher, m: a ray above it is not asked about (from high
 /// over a country no piece of the ground is made for it).
 const HIGHEST_GROUND: f64 = 9_000.0;
+
+/// No ground lies lower, m: a ray going down is followed no further.
+const LOWEST_GROUND: f64 = -500.0;
+
+/// How far a ray is followed below [`HIGHEST_GROUND`] (or from the eye, when
+/// it is lower), m: one going down (some 9° or more below the horizon
+/// reach the lowest ground from any height), and one that does not.
+const FOLLOWED_DOWN: f64 = 60_000.0;
+const FOLLOWED_UP: f64 = 20_000.0;
+
+/// The longest step of a ray, m.
+const LONGEST_STEP: f64 = 50.0;
+
+/// How far below the edge of the ground a ray may pass for its point to be
+/// on that edge, m: farther below, it came down where there is no ground and
+/// is under it (no point: the ground there is not what is clicked).
+const UNDER_THE_EDGE: f64 = 1.0;
 
 /// Where the ray from `a` along unit direction `d` meets the horizontal
 /// plane through `z` (when it goes down to it).
@@ -812,7 +836,9 @@ fn plane_hit(a: [f64; 3], d: [f64; 3], z: f64) -> Option<[f64; 3]> {
 }
 
 /// Where the ray from `a` along unit direction `d` first meets the ground
-/// of height `ground_at`, within 20 km.
+/// of height `ground_at`: followed from the eye, however high, down to the
+/// ground (2026-12-21; before no farther than 20 km from the eye, so from
+/// higher no ground was found at all).
 fn ray_meets(
     ground_at: &dyn Fn(f64, f64) -> Option<f64>,
     a: [f64; 3],
@@ -826,10 +852,23 @@ fn ray_meets(
         }
         ground_at(p[0], p[1]).map(|z| p[2] <= z)
     };
-    // Steps growing with the distance (1 % of it, at least 0.5 m), then
-    // halving to 1 cm.
-    let (mut t0, mut t) = (0.0, 0.5);
-    while t < 20_000.0 {
+    // From high above: from where it comes below the highest ground.
+    let start = if a[2] <= HIGHEST_GROUND {
+        0.0
+    } else if d[2] < -1e-9 {
+        (HIGHEST_GROUND - a[2]) / d[2]
+    } else {
+        return None;
+    };
+    let (lowest, followed) = if d[2] < 0.0 {
+        (LOWEST_GROUND, FOLLOWED_DOWN)
+    } else {
+        (f64::NEG_INFINITY, FOLLOWED_UP)
+    };
+    // Steps growing with the distance (1 % of it, at least 0.5 m, at most
+    // LONGEST_STEP), then halving to 1 cm.
+    let (mut t0, mut t) = (start, start + 0.5);
+    while t - start < followed && at(t0)[2] >= lowest {
         if below(t) == Some(true) {
             let mut t1 = t;
             while t1 - t0 > 0.01 {
@@ -841,10 +880,15 @@ fn ray_meets(
                 }
             }
             let p = at(t1);
-            return Some([p[0], p[1], ground_at(p[0], p[1]).unwrap_or(p[2])]);
+            let z = ground_at(p[0], p[1]).unwrap_or(p[2]);
+            // Under the ground from beside it (none where it was before).
+            if t0 > start && z - p[2] > UNDER_THE_EDGE && below(t0).is_none() {
+                return None;
+            }
+            return Some([p[0], p[1], z]);
         }
         t0 = t;
-        t += (0.01 * t).max(0.5);
+        t += (0.01 * (t - start)).clamp(0.5, LONGEST_STEP);
     }
     None
 }

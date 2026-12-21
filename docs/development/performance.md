@@ -5884,8 +5884,10 @@ in both builds; load 14–17):
 | 30 km | 0.02 s, 17 ms | 0.01 s, 13 ms |
 | 100 km | 0.02 s, 15 ms | 0.01 s, 13 ms |
 
-(From above some 20 km the ground is farther than the 20 km a ray is
-followed: the point is on the level of what the view looks at, as before.)
+(In both of these builds each of these points was on the level of what the
+view looks at, not on the ground: the lines of sight met none. Since then
+a click goes down to the ground from any height, or says there is none:
+[below](#a-click-from-high-over-a-country-2026-12-21).)
 
 **The alignments**: 851 000 segments drawn before, 146 000 after (all the
 layers together); the drawing hidden altogether is not faster any more
@@ -5900,6 +5902,40 @@ Not reached: with the plan beside, up at once after Apply, no frame over
 ms otherwise: the thread waiting for a core while the new routes' ground is
 made). A click just after Apply, before what can be clicked is there, makes
 its own in its frame (0.15–0.2 s).
+
+### A click from high over a country (2026-12-21)
+
+A tool's click took the ground no farther than 20 km from the eye, in steps
+of 1 % of the distance: from high up it found none, or stepped over the
+narrow LiDAR ground along a route, and the point was at the height of what the view looks at, without a word. Now the
+line of sight is followed from where it comes below 9 km down to the
+ground, in steps of at most 50 m; the ground it needs is made on a thread
+of its own as for every click ([decision
+log](decisions.md#2026-12-21-built-a-click-of-a-tool-goes-down-to-the-ground-from-any-height)).
+
+Clicks of the distance tool on the ground 30 m beside structures of eight
+places of the country, 35° down, the view at the height of the first route
+(873 m); each line of sight's own ground, not made before
+(`country_sky_benchmark`, `OHL_BENCH_CLICKS`; two runs of each build in
+turns, load 6.8–9.1; the first run makes the pieces of the ground, the
+second finds them in the ground folder). How far the point is from the one
+on the same line of sight from 2 km away:
+
+| From above | Before | After | After, the point there: made / kept |
+|---|---|---|---|
+| 5 km | 0.00 m | 0.00 m | 1.75 / 0.17 s |
+| 10 km | 519 m | 0.00 m | 1.55 / 0.14 s |
+| 20 km | 593 m | 0.00 m | 0.00 / 0.00 s (there already) |
+| 30 km | 101 m | 0.00 m | 0.82 / 0.08 s |
+| 50 km | 760 m | 0.00 m | 1.66 / 0.16 s |
+| 100 km | 529 m | 0.00 m | 7.24 / 0.70 s |
+| 200 km | 676 m | 0.01 m | 0.66 / 0.04 s |
+| 300 km | 720 m | 0.00 m | 5.22 / 0.45 s |
+
+The window meanwhile: the click itself 0.1 ms, no frame over 3 ms. The time
+depends on how many pieces with LiDAR points the line of sight crosses
+(below 9 km, some 13 km on at 35°), not on the height. With objects near, a click from this high takes the object within some pixels
+(a structure, an attachment point), as before.
 
 ## Turning a country's 3D view (2026-12-18)
 

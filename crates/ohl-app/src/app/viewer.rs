@@ -520,6 +520,7 @@ impl TabViewer for Viewer<'_> {
             r.clicked_annotation = hit;
             if tools_here {
                 r.use_tool(target);
+                r.say_no_ground();
             } else {
                 // Select, the tool held kept.
                 let held = r.hotbar.clone();

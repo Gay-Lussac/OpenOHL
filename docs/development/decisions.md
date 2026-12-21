@@ -39,6 +39,32 @@ development (not approved yet); no result changes.
   rest is not less until they keep a light copy of it. Asked before it is
   changed.
 
+## 2026-12-21 (built: a click of a tool goes down to the ground from any height)
+
+A measuring click from more than some 20 km above the ground gave a point
+at the height of what the view looks at, without a word; so did a click
+where the ground does not reach, and from some 10 km up over the narrow
+LiDAR ground along a route. Built, in active development (not approved
+yet). On a country, 5 to 300 km up: within 1 cm of the point from 2 km
+away on the same line of sight, before 100–760 m off from 10 km up
+([measured](performance.md#a-click-from-high-over-a-country-2026-12-21)).
+
+- **The line of sight is followed down to the ground from any height**
+  (`GroundRay::meets`): from where it comes below 9 km (no ground is
+  higher) to 500 m below sea level, at most 60 km on (before: 20 km from
+  the eye); the steps at most 50 m. The point from high up is the one from
+  lower down on the same line (test: within 5 cm, 0.5 to 480 km). The
+  ground's pieces it needs are made beside the window as for any click;
+  the pointer still makes none.
+- **No point where the ground does not reach**: a measuring tool and a
+  note take none and say so. A line of sight that comes down beside the
+  ground and meets its edge from below is on no ground either.
+- **The tools that place something** (alignment points, structures, Place
+  by station, the corners of an area of LiDAR points) still take the height
+  of what the view looks at there — a route is laid out beyond the ground,
+  an area drawn round its edge — and now say which.
+- **A project without any ground**: that height, as before, nothing said.
+
 ## 2026-12-21 (built: members created on a type with extensions where a group gets no section)
 
 Create the members from the outline stopped with "missing field

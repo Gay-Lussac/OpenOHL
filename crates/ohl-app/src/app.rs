@@ -413,6 +413,9 @@ pub struct Ready {
     pub measure_hover: Option<crate::selection::Use>,
     /// A tool's click waiting for its ground to be made.
     click_waits: Option<click_ground::Waiting>,
+    /// What is said of the click being used, on no ground
+    /// ([`click_ground`]).
+    no_ground_said: Option<String>,
     /// Checks › Distance between conductors (LeV).
     pub phase_distance: crate::phase_distance::PhaseDistanceWindow,
     /// The distance between conductors under unequal wind (the same
@@ -674,6 +677,7 @@ impl Ready {
             case_groups: Default::default(),
             measure_hover: None,
             click_waits: None,
+            no_ground_said: None,
             clicked_annotation: None,
             phase_distance: Default::default(),
             unequal_wind: crate::phase_distance::PhaseDistanceWindow::new(

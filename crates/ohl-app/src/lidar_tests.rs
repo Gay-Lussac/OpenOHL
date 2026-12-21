@@ -1665,11 +1665,14 @@ fn drawing_on_the_ground_makes_no_piece_of_it() {
         clip: None,
     };
     assert_eq!(m.ground_hit_there(&ray(eye)), (None, false));
-    // Past every piece: the plane, as a click finds it.
-    let far = [p[0] + 1e6, p[1], p[2] + 500.0];
-    let (there, certain) = m.ground_hit_there(&ray(far));
-    assert!(certain && there.is_some());
-    assert_eq!(there, ray(far).meets(m.ground.as_deref(), &|| false));
+    // Past every piece: certain that there is no ground, no point at a
+    // height made up; without any ground in the project the height of what
+    // the view looks at.
+    let far = ray([p[0] + 1e6, p[1], p[2] + 500.0]);
+    assert_eq!(m.ground_hit_there(&far), (None, true));
+    assert_eq!(far.meets(m.ground.as_deref(), &|| false), None);
+    assert!(far.level().is_some_and(|q| (q[2] - p[2]).abs() < 1e-6));
+    assert_eq!(far.meets(None, &|| false), far.level());
     assert_eq!(made.0.load(Ordering::SeqCst), 0, "pieces made for drawing");
     // A calculation's height makes its piece (here: an empty one).
     assert!(m.ground_at(p[0], p[1]).is_none());
@@ -1713,14 +1716,75 @@ fn the_pointer_meets_the_ground_where_a_click_does() {
             clip: None,
         };
         let click = ray.meets(m.ground.as_deref(), &|| false);
-        assert_eq!(
-            click,
-            crate::edit::ground_hit_on(m.ground.as_deref(), eye, d, p[2])
-        );
+        // (The view's own turning takes the plane where there is none.)
+        let turned = crate::edit::ground_hit_on(m.ground.as_deref(), eye, d, p[2]);
+        assert_eq!(click.or_else(|| ray.level()), turned);
         assert_eq!(m.ground_hit_there(&ray), (click, true));
         met += usize::from(click.is_some());
     }
     assert!(met > 50, "{met}");
+}
+
+/// Along one ray the ground is met at the same point from any height of
+/// the eye on it (2026-12-21: from farther than 20 km the point was at the
+/// height of what the view looks at, without a word); a ray that comes down
+/// where there is no ground meets none, nor the edge of the ground from
+/// below.
+#[test]
+fn a_ray_meets_the_same_ground_from_any_height() {
+    // 6 km × 6 km of hills, 40 m between the points.
+    let height = |x: f64, y: f64| 600.0 + 80.0 * (x / 400.0).sin() * (y / 500.0).cos();
+    let points: Vec<[f64; 3]> = (0..150 * 150)
+        .map(|k| {
+            let (x, y) = (f64::from(k % 150) * 40.0, f64::from(k / 150) * 40.0);
+            [x, y, height(x, y)]
+        })
+        .collect();
+    let g =
+        ohl_terrain::Terrain::of_pieces(ohl_terrain::pieces::of_points(&points, 100.0).unwrap())
+            .unwrap();
+    let ray = |to: [f64; 3], yaw: f64, pitch: f64, up: f64| {
+        let along = [
+            pitch.cos() * yaw.cos(),
+            pitch.cos() * yaw.sin(),
+            -pitch.sin(),
+        ];
+        crate::edit::GroundRay {
+            from: [0, 1, 2].map(|k| to[k] - up / pitch.sin() * along[k]),
+            along,
+            fallback_z: 5_000.0,
+            clip: None,
+        }
+    };
+    for k in 0..40 {
+        let k = f64::from(k);
+        let to = [1500.0 + 70.0 * k, 4300.0 - 60.0 * k];
+        let to = [to[0], to[1], height(to[0], to[1])];
+        let pitch = (15.0 + 1.8 * k).to_radians();
+        let low = ray(to, k, pitch, 500.0).meets(Some(&g), &|| false).unwrap();
+        for up in [3e3, 8e3, 12e3, 25e3, 100e3, 480e3] {
+            let r = ray(to, k, pitch, up);
+            let high = r.meets(Some(&g), &|| false).unwrap();
+            let off = (0..3)
+                .map(|i| (high[i] - low[i]).powi(2))
+                .sum::<f64>()
+                .sqrt();
+            assert!(off < 0.05, "{k} from {up}: {off} m");
+            assert!((high[2] - g.height(high[0], high[1]).unwrap()).abs() < 1e-9);
+        }
+    }
+    // Down 300 m beside the ground, then under it.
+    let beside = ray([-300.0, 3000.0, 600.0], 0.0, 0.5, 30e3);
+    assert_eq!(beside.meets(Some(&g), &|| false), None);
+    // Past it, and up into the sky.
+    let past = ray([60e3, 0.0, 600.0], 0.0, 1.0, 30e3);
+    assert_eq!(past.meets(Some(&g), &|| false), None);
+    let up = crate::edit::GroundRay {
+        along: [0.0, 0.6, 0.8],
+        ..beside
+    };
+    assert_eq!(up.meets(Some(&g), &|| false), None);
+    assert_eq!(up.level(), None);
 }
 
 /// Flying high over a country with a measuring tool held makes no piece of
@@ -1738,18 +1802,16 @@ fn flying_with_a_measuring_tool_makes_no_ground() {
         );
         return;
     }
-    struct Counting(AtomicUsize);
+    struct Counting(AtomicUsize, f64);
     impl Make for Counting {
         fn make(&self, key: ohl_terrain::pieces::Key) -> Result<std::sync::Arc<Piece>, String> {
             self.0.fetch_add(1, Ordering::SeqCst);
-            Ok(std::sync::Arc::new(
-                Piece::kept(key, Vec::new(), 0, Vec::new(), Vec::new()).unwrap(),
-            ))
+            Ok(std::sync::Arc::new(flat_piece(key, self.1)))
         }
     }
     let mut m = load(&project_with_cloud_along("lidar-fly-measuring"));
-    let made = std::sync::Arc::new(Counting(AtomicUsize::new(0)));
     let p = m.line.structures[0].position;
+    let made = std::sync::Arc::new(Counting(AtomicUsize::new(0), p[2]));
     let (x, y) = ohl_terrain::pieces::key_of(p[0], p[1]);
     let keys = (x - 14..=x + 14)
         .flat_map(|x| (y - 14..=y + 14).map(move |y| (x, y)))
@@ -1846,30 +1908,30 @@ fn flying_with_a_measuring_tool_makes_no_ground() {
 fn a_click_waiting_for_its_ground_is_given_up_or_replaced() {
     use ohl_terrain::pieces::{Make, Piece};
     use std::sync::{Arc, Mutex};
-    /// Makes a piece only while the test does not hold it.
-    struct Held(Mutex<()>, std::sync::atomic::AtomicBool);
+    /// Makes a piece, flat ground at a height, only while the test does not
+    /// hold it.
+    struct Held(Mutex<()>, std::sync::atomic::AtomicBool, f64);
     impl Make for Held {
         fn make(&self, key: ohl_terrain::pieces::Key) -> Result<Arc<Piece>, String> {
             let _held = self.0.lock().unwrap_or_else(|e| e.into_inner());
             if self.1.load(std::sync::atomic::Ordering::SeqCst) {
                 return Err("the project's file could not be read (a test)".into());
             }
-            Ok(Arc::new(
-                Piece::kept(key, Vec::new(), 0, Vec::new(), Vec::new()).unwrap(),
-            ))
+            Ok(Arc::new(flat_piece(key, self.2)))
         }
     }
     let mut m = load(&project_with_cloud_along("lidar-click-waits"));
-    let make = Arc::new(Held(Mutex::new(()), false.into()));
+    let p = m.line.structures[0].position;
+    let make = Arc::new(Held(Mutex::new(()), false.into(), p[2]));
     let ground = |m: &Model| Some(Arc::new(asked_over(m, make.clone())));
     m.ground = ground(&m);
     m.ground_tiles = None;
-    let p = m.line.structures[0].position;
     let mut h = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
         .build_eframe(|_| App::with_model(m, None));
     (0..4).for_each(|_| h.step());
-    let click = |h: &mut Harness<'static, App>, x: f64| {
+    // (Down to the ground at the first structure, `x` beside it.)
+    let click_from = |h: &mut Harness<'static, App>, x: f64, up: f64| {
         let ctx = h.ctx.clone();
         let r = h.state_mut().ready().unwrap();
         // (A ground of which no piece is there.)
@@ -1881,14 +1943,15 @@ fn a_click_waiting_for_its_ground_is_given_up_or_replaced() {
             on: None,
         };
         let ray = crate::edit::GroundRay {
-            from: [p[0] + x, p[1], p[2] + 500.0],
+            from: [p[0] + x, p[1] - 0.75 * up, p[2] + up],
             along: [0.0, 0.6, -0.8],
-            fallback_z: p[2],
+            fallback_z: p[2] + 7.0,
             clip: None,
         };
         assert!(r.click_on_ground(&ctx, used, None, ray).is_none(), "used");
         assert!(r.click_waits());
     };
+    let click = |h: &mut Harness<'static, App>, x: f64| click_from(h, x, 500.0);
     let there = |h: &mut Harness<'static, App>| {
         let t = Instant::now();
         while h.state_mut().ready().unwrap().click_waits() {
@@ -1939,6 +2002,15 @@ fn a_click_waiting_for_its_ground_is_given_up_or_replaced() {
     drop(held);
     there(&mut h);
     assert_eq!(picks(&mut h), [p[0] + 40.0]);
+    // From 60 km up: its ground made beside the window, the point on it.
+    h.state_mut().ready().unwrap().measuring.cancel();
+    let held = make.0.lock().unwrap();
+    click_from(&mut h, 20.0, 60_000.0);
+    drop(held);
+    there(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    assert_eq!(r.measuring.picks.len(), 1);
+    assert_eq!(r.measuring.picks[0].at[2], p[2]);
     // Another tool.
     let held = make.0.lock().unwrap();
     click(&mut h, 0.0);
@@ -1962,6 +2034,84 @@ fn a_click_waiting_for_its_ground_is_given_up_or_replaced() {
         said(&mut h)
     );
     assert!(picks(&mut h).is_empty());
+}
+
+/// Where the project's ground does not reach under the click, a measuring
+/// tool takes no point and says so; a tool that places something takes the
+/// height of what the view looks at and says it. Without any ground every
+/// click takes that height, nothing said, as before.
+#[test]
+fn a_click_on_no_ground_is_said() {
+    use crate::tools::Tool;
+    let mut m = load(&project_with_cloud_along("lidar-click-no-ground"));
+    let p = m.line.structures[0].position;
+    let key = ohl_terrain::pieces::key_of(p[0], p[1]);
+    let piece = std::sync::Arc::new(flat_piece(key, p[2]));
+    m.ground = Some(std::sync::Arc::new(
+        ohl_terrain::Terrain::of_pieces(vec![piece]).unwrap(),
+    ));
+    m.ground_tiles = None;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .build_eframe(|_| App::with_model(m, None));
+    (0..4).for_each(|_| h.step());
+    let ctx = h.ctx.clone();
+    let r = h.state_mut().ready().unwrap();
+    let click = |r: &mut crate::app::Ready, tool, x: f64| {
+        r.status = None;
+        r.hotbar.hold(tool);
+        let used = crate::selection::Use {
+            target: Selection::None,
+            at: None,
+            on: None,
+        };
+        let ray = crate::edit::GroundRay {
+            from: [p[0] + x, p[1], p[2] + 30_000.0],
+            along: [0.0, 0.0, -1.0],
+            fallback_z: 7.0,
+            clip: None,
+        };
+        let used = r.click_on_ground(&ctx, used, None, ray).map(|u| u.0.at);
+        r.say_no_ground();
+        (used, r.status.take().map(|s| s.0).unwrap_or_default())
+    };
+    let (at, said) = click(r, Tool::MeasureDistance, 0.0);
+    assert_eq!(at.flatten().unwrap()[2], p[2]);
+    assert_eq!(said, "");
+    for tool in [Tool::MeasureDistance, Tool::MeasureHeight, Tool::Note] {
+        let (at, said) = click(r, tool, 50e3);
+        assert_eq!(at, None, "{tool:?}");
+        assert!(
+            said.contains("there is no ground under the click"),
+            "{said}"
+        );
+    }
+    for tool in [Tool::NewAlignment, Tool::AddStructure, Tool::LidarEdit] {
+        let (at, said) = click(r, tool, 50e3);
+        assert_eq!(at.flatten().unwrap()[2], 7.0, "{tool:?}");
+        assert!(
+            said.contains("7.0 m, the height of what the view looks"),
+            "{said}"
+        );
+    }
+    r.model.ground = None;
+    let (at, said) = click(r, Tool::MeasureDistance, 50e3);
+    assert_eq!(at.flatten().unwrap()[2], 7.0);
+    assert_eq!(said, "");
+}
+
+/// The piece of the ground at `key`, flat at the height `z`.
+fn flat_piece(key: ohl_terrain::pieces::Key, z: f64) -> ohl_terrain::pieces::Piece {
+    let side = ohl_terrain::pieces::SIDE;
+    let at = |i: i64, j: i64| [(key.0 + i) as f64 * side, (key.1 + j) as f64 * side, z];
+    ohl_terrain::pieces::Piece::kept(
+        key,
+        vec![at(0, 0), at(1, 0), at(1, 1), at(0, 1)],
+        1,
+        vec![[0, 1, 2], [0, 2, 3]],
+        Vec::new(),
+    )
+    .unwrap()
 }
 
 /// A ground in pieces over the line of `m`, none of them there, made by

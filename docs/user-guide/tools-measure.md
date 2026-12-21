@@ -51,6 +51,18 @@ under the click…" is written at the pointer, and the point is placed when
 it is there, the same as if it had been there before. **Escape** gives the
 click up, a newer click replaces it, another tool drops it.
 
+**From high up and where there is no ground** (2026-12-21). In the 3D view
+the click goes down to the ground from any height, straight along the line
+of sight: the point is the one you would get from lower down on the same
+line. Where the project's ground does not reach under the click, no point
+is taken and the tool says so ("there is no ground under the click…"):
+click where the ground is, or on an object. The tools that place something
+(alignment points, structures, the corners of an area of LiDAR points)
+take the height of what the view looks at there and say which: check where
+the point lies. In a project without any
+ground every click takes that height, as before: load a ground to measure
+heights ([terrain surfaces](terrain-surfaces.md)).
+
 Values are shown to 0.01 (m or °) and copied in full. Every tool that
 measures between two points (Distance, Stations, Wire to wire, Wire to
 object) also gives the direction from the first point to the second:

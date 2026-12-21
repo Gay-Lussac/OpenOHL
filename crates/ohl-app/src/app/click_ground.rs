@@ -12,6 +12,12 @@
 //! at once (the same code on the same ground, to the bit). Meanwhile the
 //! view says so; Escape gives the click up, a newer click replaces it,
 //! another tool or a change of the line drops it.
+//!
+//! **Where the project's ground does not reach under the click** no point
+//! is made up (2026-12-21): a measuring tool and a note take none and say
+//! so; a tool that places something there (an alignment point, a corner of
+//! an area of LiDAR points) takes the height of what the view looks at, and
+//! says it. Without any ground in the project: that height, as always.
 
 use super::*;
 use crate::edit::GroundRay;
@@ -55,6 +61,24 @@ impl Tool {
             t => t.measure().is_some() && *target == Selection::None,
         }
     }
+
+    /// Whether this tool places something where there is no ground too (a
+    /// route laid out beyond the ground of the project, an area drawn round
+    /// the edge of the LiDAR points): at the height of what the view looks
+    /// at, said. The others (measuring, notes) then take no point: what
+    /// they give would be a height and a distance to nowhere.
+    fn places_without_ground(self) -> bool {
+        matches!(
+            self,
+            Tool::NewAlignment
+                | Tool::AddAlignment
+                | Tool::EditAlignment
+                | Tool::AddStructure
+                | Tool::Station
+                | Tool::AddPost
+                | Tool::LidarEdit
+        )
+    }
 }
 
 impl Ready {
@@ -79,6 +103,9 @@ impl Ready {
                 return None;
             }
             used.at = at;
+            if at.is_none() && self.no_ground_clicked(tool, &mut used, &ray) {
+                return None;
+            }
         }
         // The ground the tool measures to.
         if tool.measure().is_some() {
@@ -91,6 +118,54 @@ impl Ready {
             }
         }
         Some((used, annotation))
+    }
+
+    /// The click `used` on no ground, its ray `ray` certain to meet none of
+    /// the project's: true where nothing is done with it, said why. A tool
+    /// that places something there takes the height of what the view looks
+    /// at, said.
+    fn no_ground_clicked(&mut self, tool: Tool, used: &mut Use, ray: &GroundRay) -> bool {
+        let on_nothing = used.target == Selection::None;
+        if self.model.ground.is_none() {
+            return false;
+        }
+        if !tool.places_without_ground() {
+            if !on_nothing {
+                return false;
+            }
+            self.status = Some((
+                format!(
+                    "{}: there is no ground under the click (the project's ground does not \
+                     reach there): no point taken — click where the ground is, or on an object",
+                    tool.name()
+                ),
+                true,
+            ));
+            return true;
+        }
+        used.at = ray.level();
+        self.no_ground_said = used.at.filter(|_| on_nothing).map(|p| {
+            format!(
+                "{}: there is no ground under the click: the point is taken at {:.1} m, the \
+                 height of what the view looks at — check where it lies",
+                tool.name(),
+                p[2]
+            )
+        });
+        if self.no_ground_said.is_some() {
+            self.status = None;
+        }
+        false
+    }
+
+    /// Says that the click just used was on no ground, unless the tool said
+    /// something else.
+    pub(crate) fn say_no_ground(&mut self) {
+        if let Some(w) = self.no_ground_said.take()
+            && !self.status.as_ref().is_some_and(|s| s.1)
+        {
+            self.status = Some((w, true));
+        }
     }
 
     fn wait_for(
@@ -222,9 +297,14 @@ pub(super) fn waiting_frame(ctx: &egui::Context, r: &mut Ready) {
         Some(Some(Ok(at))) => {
             if w.tool.wants_ground(&w.used.target) {
                 w.used.at = at;
+                if at.is_none() && r.no_ground_clicked(w.tool, &mut w.used, &w.ray) {
+                    ctx.request_repaint();
+                    return;
+                }
             }
             r.clicked_annotation = w.annotation;
             r.use_tool(w.used);
+            r.say_no_ground();
             ctx.request_repaint();
         }
         Some(Some(Err(why))) => r.status = Some((why, true)),
