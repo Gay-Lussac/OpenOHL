@@ -266,6 +266,28 @@ Select** takes the whole panel, face, arm or group of what is selected, or
 everything above it. The parts are told from the geometry, not from names, so
 they are there for any lattice body with three legs or more.
 
+## 2026-12-21 (built: kept details)
+
+Built, in active development (not approved yet).
+
+- **A copy kept as a file**, `Details/<name>.ohlkd` beside the structure: the
+  clipboard's text with a name, a description, tags and the date. Used as a
+  paste of it would be, so it is looked at in its new place; nothing kept
+  counts as passing.
+- **Edit › Keep as a detail…** and **Use a kept detail…** (also in the
+  right-click menu); the Libraries panel lists them as an eighth kind, with
+  **Use it**. The joint panel's bar is left as it is (another lane works on it).
+- **Three invented examples shipped**: an arm level of the body (a part), a leg
+  joint (a joint's detail) and a peak (a part), made by the program on an
+  invented body (Orient angles, then Lay out joints) and checked by a test like
+  any other detail. Only what the layout made without a clash carries a
+  detail: the leg joint; the arm level's and the peak's joints are not
+  detailed, and their descriptions say so. An arm tip was meant in place of the
+  leg joint: the layout leaves that joint to be done by hand, and the
+  structure file has no field for the string's hole; no format was changed.
+- The list is not filtered by the kind of the joint selected: a joint's detail
+  goes through the list of the joints it fits, which says where it fits.
+
 ## 2026-12-21 (built: an arm pasted onto legs of another width)
 
 Built, in active development (not approved yet).

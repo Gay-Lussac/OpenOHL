@@ -258,6 +258,9 @@ pub struct StructureApp {
     pub apply_window: Option<crate::apply_window::ApplyWindow>,
     /// The Paste members window ([`crate::paste_window`]).
     pub(crate) paste_window: Option<crate::paste_window::PasteWindow>,
+    /// Keep as a detail… and Use a kept detail… (2026-12-21).
+    pub(crate) keep_window: Option<crate::kept_details::KeepWindow>,
+    pub(crate) use_window: Option<crate::kept_details::UseWindow>,
     /// The Bolt grade window ([`crate::bolt_grade_window`]).
     pub bolt_grade_window: Option<crate::bolt_grade_window::BoltGradeWindow>,
     /// The Detailing practice window ([`crate::practice_window`], O44 L29).
@@ -365,6 +368,8 @@ impl StructureApp {
             misfits: None,
             apply_window: None,
             paste_window: None,
+            keep_window: None,
+            use_window: None,
             bolt_grade_window: None,
             practice_window: None,
             follow_stamp: None,
@@ -1245,6 +1250,8 @@ impl eframe::App for StructureApp {
         self.create_window(&ctx);
         self.apply_window(&ctx);
         self.paste_window(&ctx);
+        self.keep_window(&ctx);
+        self.use_window(&ctx);
         self.bolt_grade_window(&ctx);
         self.practice_window(&ctx);
         self.status_bar(ui);

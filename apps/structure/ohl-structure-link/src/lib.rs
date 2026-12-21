@@ -118,6 +118,8 @@ mod joints;
 #[cfg(test)]
 mod joints_tests;
 #[cfg(test)]
+mod kept_examples_tests;
+#[cfg(test)]
 mod lap_first_tests;
 mod layout_run;
 #[cfg(test)]

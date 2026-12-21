@@ -19,7 +19,7 @@ use ohl_structure_edit::clip::Clip;
 use ohl_structure_link::bring_along::Brought;
 use ohl_structure_link::joint_kinds::{Map, maps};
 use ohl_structure_link::make_room::{Room, make_room};
-use ohl_structure_link::paste_arm::{Reach, fitted_arm};
+use ohl_structure_link::paste_arm::{Reach, fitted_arm, points_out};
 use ohl_structure_link::paste_fit::{Fitted, fitted};
 use ohl_structure_link::paste_part::{PartAsk, Pasted, Placed, images, paste_part};
 use ohl_structures::{LibraryItem, StructureType};
@@ -47,6 +47,8 @@ pub(crate) struct PasteWindow {
     pub stretch: bool,
     /// An arm: from where its tip is as far as it was.
     pub reach: Reach,
+    /// The joint the turn was last chosen for.
+    turned_for: Option<String>,
     /// The panels a generator made there made ordinary members.
     pub ordinary: bool,
     /// In place of the bracing there.
@@ -103,6 +105,7 @@ impl PasteWindow {
             mirrored: false,
             stretch: true,
             reach: Reach::Axis,
+            turned_for: None,
             ordinary: false,
             in_place: true,
             images: true,
@@ -220,6 +223,16 @@ impl StructureApp {
         if let [Handle::Joint(j)] = self.selected.as_slice() {
             w.onto = Some(j.clone());
         }
+        // An arm onto a leg on the other side: turned there to start with.
+        if w.onto != w.turned_for
+            && let (Some(j), Some(f)) = (&w.onto, &self.file)
+            && let Some(p) = f.structure().nodes.iter().find(|n| n.id == *j)
+            && let Some((k, side)) = points_out(&w.part, &w.clip.open, &map(w.turn, w.mirrored))
+            && side * p.point[k].si() < -1e-3
+        {
+            w.turn = (w.turn + 2) % 4;
+        }
+        w.turned_for.clone_from(&w.onto);
         let Some(revision) = self.file.as_ref().map(|f| f.revision()) else {
             return;
         };
@@ -268,6 +281,7 @@ impl StructureApp {
                 .map(std::path::Path::to_owned);
             let (details, new_groups) = (w.details, w.new_groups);
             let room = fit.clone().and_then(Result::ok).filter(|_| w.stretch);
+            let fit_notes = room.as_ref().map(|f| f.notes.clone()).unwrap_or_default();
             let (ordinary, in_place) = (w.ordinary, w.in_place);
             let (tx, rx) = channel();
             std::thread::spawn(move || {
@@ -297,6 +311,7 @@ impl StructureApp {
                         .map_err(|e| e.to_string())?;
                     made.notes.extend(brought.notes.iter().cloned());
                     made.notes.extend(room.loose(&t));
+                    made.notes.extend(fit_notes);
                     let along = brought.words(&t, false);
                     Ok((made, along, room.words))
                 })()

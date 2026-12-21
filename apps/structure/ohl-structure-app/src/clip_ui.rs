@@ -528,6 +528,35 @@ impl StructureApp {
             ui.ctx()
                 .send_viewport_cmd(egui::ViewportCommand::RequestPaste);
         }
+        let keep = matches!(what, Ok(Taken::Joint(_) | Taken::Part(..)));
+        if entry(
+            ui,
+            None,
+            "Keep as a detail…",
+            None,
+            keep,
+            "A joint's detail or several members kept as a file beside the structure, with a \
+             name: used again here or in another structure with Use a kept detail…",
+            if what.is_ok() {
+                "Select one joint (its detail) or several members (a part)"
+            } else {
+                &why
+            },
+        ) {
+            self.open_keep_window();
+        }
+        if entry(
+            ui,
+            None,
+            "Use a kept detail…",
+            None,
+            self.file.is_some(),
+            "A detail kept beside the structure, or one of the invented examples shipped: put \
+             down as if pasted",
+            "No structure open",
+        ) {
+            self.open_use_window();
+        }
     }
 
     /// The Paint a member tool: a click on member `m`. The first is the one

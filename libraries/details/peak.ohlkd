@@ -1,0 +1,76 @@
+format = "ohl-structure-clip"
+version = 1
+what = "part"
+structure_version = 40
+source = "invented example"
+of = "4 member(s), 5 joint(s)"
+open = ["body-L5-1", "body-L5-2", "body-L5-3", "body-L5-4"]
+kind = "lattice"
+
+
+name = "Peak (invented example)"
+description = "A peak of four angles on the top of a square body. Its joints are not detailed: the program does not lay them out whole on this body, so detail them by hand where it is used. Invented, follows no standard"
+tags = ["example", "peak", "earth", "wire"]
+kept = "2026-12-21"
+[[node]]
+id = "body-L5-1"
+point = ["0.800 m", "0.800 m", "15.000 m"]
+
+[[node]]
+id = "body-L5-2"
+point = ["-0.800 m", "0.800 m", "15.000 m"]
+
+[[node]]
+id = "body-L5-3"
+point = ["-0.800 m", "-0.800 m", "15.000 m"]
+
+[[node]]
+id = "body-L5-4"
+point = ["0.800 m", "-0.800 m", "15.000 m"]
+
+[[node]]
+id = "peak-tip"
+point = ["0.000 m", "0.000 m", "18.000 m"]
+
+[[member]]
+id = "peak-M1"
+nodes = ["body-L5-1", "peak-tip"]
+group = "peak-peak"
+section = "EA-61x7"
+
+[[member]]
+id = "peak-M2"
+nodes = ["body-L5-2", "peak-tip"]
+group = "peak-peak"
+section = "EA-61x7"
+
+[[member]]
+id = "peak-M3"
+nodes = ["body-L5-3", "peak-tip"]
+group = "peak-peak"
+section = "EA-61x7"
+
+[[member]]
+id = "peak-M4"
+nodes = ["body-L5-4", "peak-tip"]
+group = "peak-peak"
+section = "EA-61x7"
+
+[[used_section]]
+id = "EA-61x7"
+name = "Equal angle 61 × 7 (invented)"
+shape = "equal_angle"
+h = "61 mm"
+t = "7 mm"
+r = "8 mm"
+material = "steel-example"
+
+[[used_material]]
+id = "steel-example"
+name = "Example steel (invented)"
+elasticity = "205 GPa"
+shear_modulus = "79 GPa"
+density = "7850 kg/m3"
+yield = "330 MPa"
+ultimate = "470 MPa"
+partial_factors = { gamma_m0 = 1.05, gamma_m1 = 1.1 }

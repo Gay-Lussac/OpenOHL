@@ -61,6 +61,9 @@ mod joint_kinds_panel;
 mod joint_panel;
 mod joint_sketch;
 mod joint_tools;
+mod kept_details;
+#[cfg(test)]
+mod kept_ui_tests;
 mod layout;
 mod layout_estimate;
 mod layout_joints;
