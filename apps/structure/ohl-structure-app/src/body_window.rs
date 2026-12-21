@@ -69,6 +69,13 @@ impl BodyWindow {
         h.finish()
     }
 
+    /// The drawing is being solved beside the window (its answer not taken
+    /// yet).
+    #[cfg(test)]
+    pub(crate) fn working(&self) -> bool {
+        self.job.is_some()
+    }
+
     /// Whether every joint of what was built is held (none: not known yet).
     pub fn stands(&self) -> Option<&Result<(), String>> {
         let key = self.built.as_ref()?.key;

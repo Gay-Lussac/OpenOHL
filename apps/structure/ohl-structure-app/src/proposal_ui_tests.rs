@@ -136,6 +136,9 @@ fn the_other_side_is_offered() {
     assert_eq!(structure(&h).points.len(), n - 3);
     menu(&mut h, "Body", "Body from the attachment points…");
     h.run_steps(2);
+    // The proposal is worked out beside the window: wait for it, as the
+    // other tests of this window do, before a click.
+    wait_for_answer(&mut h);
     h.get_by_label_contains("On one side of the line only");
     press(&mut h, "The other side too");
     assert_eq!(structure(&h).points.len(), n);

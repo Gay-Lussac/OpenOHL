@@ -58,11 +58,47 @@ pub(crate) fn harness_steps(path: &Path, max_steps: u64) -> Harness<'static, Str
 }
 
 /// Clicks the widget labelled `label`, scrolled into view first (the
-/// Load case editor's parts may lie below a short panel's edge).
+/// Load case editor's parts may lie below a short panel's edge), and
+/// settles ([`settle`]).
 pub(crate) fn press(h: &mut Harness<'static, StructureApp>, label: &str) {
     h.get_by_label(label).scroll_to_me();
-    h.run();
+    settle(h);
     h.get_by_label(label).click();
+    settle(h);
+}
+
+/// A thread of the application is working out something small beside the
+/// window, and asks for a frame when it is done: whether the proposed body
+/// stands, the angles to turn, the 3D view's solids, the quantities.
+pub(crate) fn background_working(app: &StructureApp) -> bool {
+    app.body_window.as_ref().is_some_and(|w| w.working())
+        || app.steps.working()
+        || app.solids.working()
+        || app.quantities.counting()
+}
+
+/// Frames until the application rests: while a thread of
+/// [`background_working`] is working, a frame each time it asks for one
+/// (its answer taken), until two frames in a row start none (a thread
+/// starts in the frame after an edit); then `run` to rest. Without it the
+/// thread's frame came in the middle of a `run`, at a moment that depends
+/// on the machine's load, and now and then ran it past its frames
+/// ("max_steps exceeded", 2026-12-22). At most 30 s.
+pub(crate) fn settle(h: &mut Harness<'static, StructureApp>) {
+    let start = std::time::Instant::now();
+    let mut idle = 0;
+    while idle < 2 {
+        h.step();
+        if background_working(h.state()) {
+            idle = 0;
+            while !h.ctx.has_requested_repaint() && start.elapsed().as_secs() < 30 {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        } else {
+            idle += 1;
+        }
+        assert!(start.elapsed().as_secs() < 30, "still working after 30 s");
+    }
     h.run();
 }
 

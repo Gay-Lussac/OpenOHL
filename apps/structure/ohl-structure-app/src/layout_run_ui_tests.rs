@@ -94,6 +94,28 @@ pub(crate) fn open_body(
     (h, dir)
 }
 
+/// Frames until the window has looked at the legs, beside it: until then
+/// Run waits (greyed), and under load one frame was not enough
+/// (2026-12-22). At most ~12 s.
+fn looked(h: &mut Harness<'static, StructureApp>) {
+    let mut n = 0;
+    while h
+        .state()
+        .layout_window
+        .as_ref()
+        .unwrap()
+        .look
+        .as_ref()
+        .is_none_or(|l| l.looking())
+    {
+        h.step();
+        n += 1;
+        assert!(n < 600, "the legs were not looked at");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    h.run();
+}
+
 /// Decided 2026-12-11: nothing is worked out when the window opens; *Run*
 /// works it out, its time is kept and is the next estimate; a setting
 /// changed after the run is said, and the run made again before Apply.
@@ -109,6 +131,7 @@ fn nothing_runs_before_run_is_pressed_and_a_change_asks_to_run_again() {
             .is_some()
     );
     assert!(h.query_by_label_contains("Apply (").is_none());
+    looked(&mut h);
     h.get_by_label("Run").click();
     h.run_steps(2);
     let w = h.state().layout_window.as_ref().unwrap();
@@ -144,6 +167,7 @@ fn a_run_is_cancelled_and_keeps_nothing() {
     let before = h.state().file.as_ref().unwrap().text();
     h.state_mut().open_layout_window(None);
     h.step();
+    looked(&mut h);
     // One frame starts the run; its end is only read in the next one, after
     // the keys.
     h.state_mut().layout_window.as_mut().unwrap().ask_run = true;

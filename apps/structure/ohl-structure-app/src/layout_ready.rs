@@ -117,6 +117,12 @@ impl Look {
         self.key == key
     }
 
+    /// It is still looking (its answer not taken yet).
+    #[cfg(test)]
+    pub(crate) fn looking(&self) -> bool {
+        self.rx.is_some()
+    }
+
     /// What it found; true beside it while it works.
     pub fn found(&mut self) -> (Option<&TurnedOff>, bool) {
         if let Some(rx) = &self.rx {

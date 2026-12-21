@@ -944,6 +944,15 @@ pub struct StepsPanel {
     job: Option<((u64, u64), Receiver<usize>)>,
 }
 
+impl StepsPanel {
+    /// The angles to turn are being counted beside the panel (the answer
+    /// not taken yet).
+    #[cfg(test)]
+    pub(crate) fn working(&self) -> bool {
+        self.job.is_some()
+    }
+}
+
 impl StructureApp {
     /// How many angles Orient angles would turn, worked out beside the
     /// window (none: not known yet).
