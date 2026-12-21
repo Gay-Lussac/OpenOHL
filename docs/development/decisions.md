@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: members without a density and one capacity for a tapered pole are said)
+
+- **A material without a density** gave its members no weight, and only a
+  missing dead-load factor was said. Both applications and `ohl structures
+  fe` now say how many members have none, NOT ON THE SAFE SIDE
+  (`ohl_member_check::no_density_note`). The default stays 0 in the core:
+  no change of it is needed for this.
+- **A pole's moment capacity given at the ground line** counts at every
+  height of a tapered shaft: marked until the core lowers it with the taper
+  (`ohl_loads::pole::pole_marks`).
+- No usage changes. Built, in active development (not approved yet).
+
 ## 2026-12-21 (built: a pole's file brought in keeps its code)
 
 **Bring into this file** (OHL-Structure) copied a `.ohlp` pole without its

@@ -269,3 +269,35 @@ fn a_pole_s_loads_left_out_are_never_a_pass() {
     let r = run_on(text, &open, &LineValues::default(), None);
     assert!(left(&r) > 0, "{:?}", pole(&r, "top").notes);
 }
+
+/// One moment capacity given at the ground line of a tapered pole counts at
+/// every height: said, NOT ON THE SAFE SIDE (2026-12-21; before, only the
+/// shear and torsion were); a cylinder, or the capacity by height, is not.
+#[test]
+fn a_ground_line_capacity_on_a_tapered_pole_says_so() {
+    let said = |top: &str, capacity: &str| {
+        let text = format!(
+            "format = \"ohl-structure\"\nversion = 3\nid = \"p\"\nname = \"p\"\n\
+             kind = \"other\"\n[[point]]\nlabel = \"A1\"\npoint = [\"0 m\", \"0 m\", \"10 m\"]\n\
+             [pole]\nmaterial = \"concrete\"\nwall = \"60 mm\"\nelasticity = \"35 GPa\"\n\
+             density = \"2500 kg/m3\"\n{capacity}\n\
+             [[pole.outline]]\nz = \"0 m\"\ndiameter = \"400 mm\"\n\
+             [[pole.outline]]\nz = \"10 m\"\ndiameter = \"{top}\"\n\
+             [[load_case]]\nname = \"top\"\n[[load_case.load]]\nvalue = \"1 kN\"\n\
+             direction = \"x\"\npoints = [\"A1\"]\n"
+        );
+        let (_, recipes) =
+            ohl_structure_export::own_load_table(&text, &ohl_sections::SectionLibrary::default())
+                .unwrap();
+        let r = run(&text, &recipes, &LineValues::default());
+        pole(&r, "top")
+            .governs
+            .contains("thinner and weaker higher up")
+    };
+    let one = "moment_capacity = \"180 kN m\"";
+    assert!(said("200 mm", one));
+    assert!(!said("400 mm", one));
+    let table = "[[pole.capacity]]\nheight = \"0 m\"\nmoment = \"180 kN m\"\n\
+                 [[pole.capacity]]\nheight = \"10 m\"\nmoment = \"60 kN m\"";
+    assert!(!said("200 mm", table));
+}

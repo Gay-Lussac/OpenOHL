@@ -212,3 +212,22 @@ fn a_redundant_member_without_its_nominal_force_is_marked() {
         "{redundant}"
     );
 }
+
+/// Members of a material without a density have no weight of their own:
+/// said with their number whatever the dead-load factor (2026-12-21;
+/// before, no word); with the density not.
+#[test]
+fn members_without_a_density_are_said() {
+    let said = |text: &str| {
+        run_text(text)
+            .notes
+            .iter()
+            .any(|n| n.starts_with("NOT ON THE SAFE SIDE: 4 member(s) have no weight"))
+    };
+    let text = TYPE.replace("ANALYSIS", "dead_load_factor = 1.15");
+    assert!(said(&text));
+    assert!(!said(&text.replace(
+        "yield = \"355 MPa\"",
+        "yield = \"355 MPa\"\ndensity = \"7850 kg/m3\""
+    )));
+}

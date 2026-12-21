@@ -2043,6 +2043,9 @@ fn analyse_one(
         }
     };
     let took = started.elapsed();
+    if let Some(note) = ohl_member_check::no_density_note(model) {
+        notes.push(note);
+    }
     if let Some(note) = ohl_structures_fe::dead_load_note(model) {
         notes.push(note);
     }

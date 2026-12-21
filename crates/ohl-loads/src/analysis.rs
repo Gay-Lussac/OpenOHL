@@ -800,6 +800,9 @@ impl Analyses {
                         notes.push(n);
                     }
                 }
+                if let Some(note) = ohl_member_check::no_density_note(model) {
+                    notes.push(format!("model: {note}"));
+                }
                 if let Some(note) = ohl_structures_fe::dead_load_note(model) {
                     notes.push(format!("model: {note}"));
                 }

@@ -142,6 +142,20 @@ pub fn pole_marks(pole: &Pole) -> Vec<&'static str> {
              pole's weight as a vertical load at its top too",
         );
     }
+    // The one moment capacity at the ground line counts at every height
+    // (2026-12-21: said; before, no word). Until the core lowers it with
+    // the taper.
+    if pole.capacity.is_empty()
+        && pole.fibre_stress.is_none()
+        && pole.moment_capacity.is_some()
+        && pole.top_diameter < pole.ground_diameter
+    {
+        out.push(
+            "the moment capacity given at the ground line is taken at every height, though the \
+             shaft is thinner and weaker higher up: a section above the ground can be used more \
+             than shown; give the capacity by height (its table)",
+        );
+    }
     out
 }
 

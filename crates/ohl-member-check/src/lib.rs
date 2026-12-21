@@ -134,6 +134,33 @@ pub const NO_CLIMBING_LOAD: &str = "climbing load not checked ([analysis] climbi
      given): a member too weak for a person on it would not be found here (ASCE 10-97 \
      commentary C2.2)";
 
+/// Said when members have no weight of their own because their material
+/// gives no density (2026-12-21; before, nothing said so, whatever the
+/// dead-load factor); none: every one has, or the self-weight is off.
+pub fn no_density_note(model: &Model) -> Option<String> {
+    const NAMED: usize = 10;
+    if !model.analysis.self_weight {
+        return None;
+    }
+    let of = |m: &ohl_structures_fe::Member| &model.sections[m.section];
+    let bare: Vec<&str> = model
+        .members
+        .iter()
+        .filter(|m| m.check && of(m).density <= 0.0 && of(m).area > 0.0)
+        .map(|m| m.id.as_str())
+        .collect();
+    (!bare.is_empty()).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: {} member(s) have no weight of their own, their material \
+             giving no density: the vertical loads are too low; give the material's density: \
+             {}{}",
+            bare.len(),
+            bare[..bare.len().min(NAMED)].join(", "),
+            if bare.len() > NAMED { ", …" } else { "" }
+        )
+    })
+}
+
 /// The folder beside a structure file where its plugins are looked for.
 pub const BESIDE: &str = "Plugins";
 
