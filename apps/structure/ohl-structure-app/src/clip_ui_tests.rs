@@ -155,7 +155,7 @@ fn members_and_ends_take_what_was_copied_and_other_text_changes_nothing() {
             .clone()
     };
     assert_eq!(section(&h, "L02").as_deref(), Some(other.as_str()));
-    assert!(said(&h).contains("Not calculated yet"), "{}", said(&h));
+    assert!(said(&h).contains("results are out of date"), "{}", said(&h));
     h.state_mut().file.as_mut().unwrap().undo();
     assert_eq!(text(&h), before);
     // An end: the member and its joint selected.
@@ -211,5 +211,74 @@ fn a_use_of_paint_a_member_is_one_undo_step() {
     assert_eq!(text(&h), before);
     h.state_mut().let_go_of_tool();
     assert!(h.state().painter.is_none());
+    std::fs::remove_dir_all(dir).ok();
+}
+
+/// A section pasted on a leg whose joint is detailed: the joint that no
+/// longer fits is named at the bottom of the window, a click goes to it, and
+/// the line goes with the next edit.
+#[test]
+fn a_paste_names_the_joints_that_no_longer_fit() {
+    use egui_kittest::kittest::Queryable;
+    let (mut h, dir) = open("clip-misfits");
+    // (J10's detail given by hand: else the program lays it out again.)
+    h.state_mut()
+        .file
+        .as_mut()
+        .unwrap()
+        .edit_alone("by hand", |doc, t| {
+            let mut rec = ohl_structure_link::LayoutRecord::of(t);
+            rec.joints.clear();
+            rec.provisional.clear();
+            rec.write(doc);
+            let a = "nodes = [\"J20\", \"J31\"]\nsection = \"";
+            let text = doc.to_string();
+            assert!(text.contains(&format!("{a}EA-61x7")));
+            *doc = text
+                .replacen(&format!("{a}EA-61x7"), &format!("{a}UA-83x52x6"), 1)
+                .parse()
+                .unwrap();
+        });
+    h.state_mut().selected = vec![member("D20")];
+    h.step();
+    let clip = copy(&mut h, false).unwrap();
+    // (Far from the detailed joint: nothing to say.)
+    let looked = |h: &mut App| {
+        for _ in 0..600 {
+            h.step();
+            match &h.state().misfits {
+                Some(m) if m.job.is_some() => {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+                m => return m.as_ref().map(|m| (m.joints.clone(), m.not.clone())),
+            }
+        }
+        panic!("not looked at in time");
+    };
+    h.state_mut().selected = vec![member("L21")];
+    h.step();
+    paste(&mut h, &clip);
+    assert_eq!(looked(&mut h), Some((Vec::new(), None)));
+    assert!(h.query_by_label_contains("no longer fit").is_none());
+    h.state_mut().selected = vec![member("L00"), member("L10")];
+    h.step();
+    paste(&mut h, &clip);
+    let (wrong, not) = looked(&mut h).expect("nothing looked at");
+    assert_eq!(not, None);
+    assert_eq!(
+        wrong.iter().map(|w| w.0.as_str()).collect::<Vec<_>>(),
+        ["J10"],
+        "{wrong:?}"
+    );
+    h.run_steps(2);
+    assert!(h.query_by_label("1 joint no longer fits:").is_some());
+    crate::tool_window_tests::screen_shot(&mut h, "misfits");
+    h.get_by_role_and_label(egui::accesskit::Role::Label, "J10")
+        .click();
+    h.run_steps(2);
+    assert_eq!(h.state().selected, [Handle::Joint("J10".into())]);
+    h.state_mut().file.as_mut().unwrap().undo();
+    h.run_steps(2);
+    assert!(h.state().misfits.is_none());
     std::fs::remove_dir_all(dir).ok();
 }

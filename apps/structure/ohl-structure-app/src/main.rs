@@ -62,6 +62,7 @@ mod link_tool;
 mod load_cases_tab;
 mod member_panel;
 mod menus;
+mod misfits;
 mod notices;
 mod orient_window;
 mod plate_outline_ui;

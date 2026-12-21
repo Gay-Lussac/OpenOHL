@@ -23,7 +23,7 @@ use crate::apply_window::ApplyWindow;
 use crate::joint_panel::Picked;
 
 /// Said after what changes the steel.
-const NOT_CALCULATED: &str = "Not calculated yet: run Results";
+const NOT_CALCULATED: &str = "The results are out of date: run Results";
 
 /// What Copy would take of the selection.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -232,11 +232,14 @@ impl StructureApp {
                         true,
                     );
                 }
+                let before = self.file.as_ref().map_or(String::new(), |f| f.text());
                 if let Some(f) = self.file.as_mut() {
                     f.edit(&format!("Paste {}", c.words()), |doc, _| {
                         clip::paste_end(doc, &c, &ends)
                     });
                 }
+                let at = ends.iter().map(|(_, j)| j.clone()).collect();
+                self.look_for_misfits(before, at);
                 self.say(
                     format!(
                         "{}: on {} member end(s) (what each bolts onto kept; one undo step). \
@@ -261,11 +264,14 @@ impl StructureApp {
                 if let Err(e) = self.section_there(&c) {
                     return self.say(e, true);
                 }
+                let before = self.file.as_ref().map_or(String::new(), |f| f.text());
                 if let Some(f) = self.file.as_mut() {
                     f.edit(&format!("Paste {}", c.words()), |doc, _| {
                         clip::paste_member(doc, &c, &ids)
                     });
                 }
+                let at = self.joints_of(&ids);
+                self.look_for_misfits(before, at);
                 self.say(
                     format!(
                         "{}: on {} member(s) (one undo step). {NOT_CALCULATED}",
@@ -286,11 +292,14 @@ impl StructureApp {
                         true,
                     );
                 };
+                let before = self.file.as_ref().map_or(String::new(), |f| f.text());
                 if let Some(f) = self.file.as_mut() {
                     f.edit(&format!("Paste {}", c.words()), |doc, _| {
                         clip::paste_plate(doc, &c, std::slice::from_ref(&id))
                     });
                 }
+                let at = self.joint_of_plate(&id);
+                self.look_for_misfits(before, at);
                 self.say(
                     format!(
                         "{}: on plate {id} (one undo step). {NOT_CALCULATED}",
@@ -442,12 +451,15 @@ impl StructureApp {
             p.ids.clear();
         }
         p.ids.push(m.to_owned());
+        let before = f.text();
         let (from, ids) = (p.from.clone(), p.ids.clone());
         f.edit(
             &format!("Paint {} member(s) as {}", ids.len(), from.of),
             |doc, _| clip::paste_member(doc, &from, &ids),
         );
         p.revision = Some(f.revision());
+        let at = self.joints_of(&ids);
+        self.look_for_misfits(before, at);
         let (n, of) = (ids.len(), from.of);
         self.say(
             format!(

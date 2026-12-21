@@ -194,6 +194,11 @@ fn zoom_id() -> egui::Id {
     egui::Id::new("structure-table-zoom")
 }
 
+/// Asks the 3D view to zoom on `h`, as a double-click on its row does.
+pub(crate) fn zoom_to(ctx: &egui::Context, h: Handle) {
+    ctx.data_mut(|d| d.insert_temp(zoom_id(), Some(h)));
+}
+
 /// The row double-clicked since the last call, if any: the 3D view zooms
 /// on it (decided 2026-11-04).
 pub(crate) fn take_zoom(ctx: &egui::Context) -> Option<Handle> {

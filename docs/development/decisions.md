@@ -29,6 +29,10 @@ Built, in active development (not approved yet).
 - **Cut takes a detail out, never a member**: members go with *Delete
   selected…*, which asks.
 - **Paint a member**: one use is one undo step.
+- **What no longer fits is named after a paste** of an end, a member or a
+  plate, and after painting: only what was not wrong before, by the geometry of
+  the joint details, looked at beside the window. Whether a joint holds is
+  known after a run.
 
 ## 2026-12-21 (built: the joints to detail, by kind)
 

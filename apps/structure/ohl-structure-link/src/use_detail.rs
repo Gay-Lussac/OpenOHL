@@ -845,15 +845,7 @@ fn other_ends(
         .filter(|u| !u.adapt.turns.is_empty() && !joints.contains(&u.joint))
         .collect();
     let after = write(text, t, d, source, &turning, false)?.to_string();
-    let look = |text: &str| -> Result<BTreeMap<String, Faults>, String> {
-        let (x, mut m) =
-            crate::joints::joint_details_and_model(text, ask.sections, ask.bolts, Some(&joints))?;
-        with_values(&mut m, ask.dir);
-        Ok(joints
-            .iter()
-            .filter_map(|j| Some((j.clone(), Faults::of(x.joint(j)?, m.as_ref()))))
-            .collect())
-    };
+    let look = |text: &str| faults_at(text, &joints, ask.sections, ask.bolts, ask.dir);
     let (was, mut now) = (look(text)?, look(&after)?);
     let short: BTreeMap<String, Option<String>> = was
         .iter()
@@ -872,6 +864,45 @@ fn other_ends(
         }
     }
     Ok(())
+}
+
+/// What is wrong at `joints` of `text`, each looked at in its place.
+fn faults_at(
+    text: &str,
+    joints: &BTreeSet<String>,
+    sections: &SectionLibrary,
+    bolts: &BoltLibrary,
+    dir: Option<&Path>,
+) -> Result<BTreeMap<String, Faults>, String> {
+    let (x, mut m) = crate::joints::joint_details_and_model(text, sections, bolts, Some(joints))?;
+    with_values(&mut m, dir);
+    Ok(joints
+        .iter()
+        .filter_map(|j| Some((j.clone(), Faults::of(x.joint(j)?, m.as_ref()))))
+        .collect())
+}
+
+/// Those of `joints` with something wrong in `after` that was not so, or
+/// less, in `before`, each with what: parts running into each other, a bolt
+/// too near an end or an edge by the design code's distances, a leg that no
+/// longer lies on what it bolts onto. Geometry only: not whether it holds.
+pub fn no_longer_fit(
+    before: &str,
+    after: &str,
+    joints: &BTreeSet<String>,
+    sections: &SectionLibrary,
+    bolts: &BoltLibrary,
+    dir: Option<&Path>,
+) -> Result<Vec<(String, String)>, String> {
+    let was = faults_at(before, joints, sections, bolts, dir)?;
+    let same = |who: &str| Some(who.to_owned());
+    Ok(faults_at(after, joints, sections, bolts, dir)?
+        .into_iter()
+        .filter_map(|(j, f)| {
+            let own = was.get(&j).cloned().unwrap_or_default();
+            Some((j, f.beyond(&own, same).words()?))
+        })
+        .collect())
 }
 
 fn with_values(m: &mut Option<Model>, dir: Option<&Path>) {

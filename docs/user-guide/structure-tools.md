@@ -198,7 +198,9 @@ cross-section, class, buckling lengths, bolt grade and kind.
 - Where a member lies, how it is turned about its axis and its group stay
   as they are.
 - One use is **one undo step**, however many members were clicked.
-- Nothing is calculated by it: run **Results** after.
+- The results are out of date after it: run **Results**. The joints that no
+  longer fit are named at the bottom of the window, as after
+  [a paste](#copy-cut-and-paste).
 - For many members at once, select them and use [Copy and
   paste](#copy-cut-and-paste).
 
@@ -235,9 +237,17 @@ stays too, as a copy does not carry it.
 - Nothing is written before **Use at n joints** when you paste a joint's
   detail; the other pastes are one undo step each.
 - **A paste is not a check.** Bolts that hold at one joint may be too few at
-  another: run **Results** after. Ends and members are given what was
-  copied without looking whether it fits; [Clashes](structure-joints.md#clashes)
-  and the joint checks say it.
+  another: the results are out of date, run **Results** after.
+- **What no longer fits is named.** Ends, members and plates are given what was
+  copied at once; the joints they reach are looked at after, and a line at the
+  bottom of the window names those where something is wrong that was not before:
+  parts running into each other, a bolt too near an end or an edge, a leg that
+  no longer lies on what it bolts onto. Click a joint to go to it, point at it
+  to read what is wrong. The line goes with the next edit. Joints that the
+  program laid out itself are laid out again and usually stay right.
+
+![The bottom of the window after a paste: 1 joint no longer fits: J10, Close, and below it the message with The results are out of date: run Results](../images/structure-tools/no-longer-fits.png)
+
 - A cross-section that is in none of the other structure's libraries is
   refused by its name: add it there first.
 - The copy is a text; it can be sent or kept. A program older than the one
