@@ -22,7 +22,7 @@ plates stay in the file, not shown.
 | **Detail view** | View › Detail view; opened with Joint or Member details | the joint drawn (close-up, face view) or the member laid flat, with its own tools | [below](#the-detail-view) |
 | **Orient angles** | Design › Orient angles… | the legs, chords and bracing of a tower without member orientations turned as built | [Orient angles](joint-layout.md#orient-angles) |
 | **Bolt grade** | Design › Bolt grade… | a grade (its strengths) for the bolts of the members picked, a group or the tower | [Bolt grade](bolt-grade.md) |
-| **Lay out joints** | Design › Lay out joints…; Joint details › Lay out joint… | every member end placed so that it fits, with a preview, Apply as one undo step | [Lay out joints](joint-layout.md#lay-out-joints) |
+| **Lay out joints** | Design › Lay out joints… (its one entry; the joints picked are ticked) | every member end placed so that it fits, with a preview, Apply as one undo step | [Lay out joints](joint-layout.md#lay-out-joints) |
 | **Detailing practice** | Design › Detailing practice… | the shop's practice the layout follows (welded plates, plate thicknesses, faces) | [Detailing practice](detailing-practice.md) |
 | **Review the joints left** | Design › Review the joints left… | the joints the layout did not lay out whole, by reason, ticked when reviewed | [Review the joints left](joint-review.md) |
 | **Solve the clashes** | Joint details › Solve the clashes… | the joint's best whole solution, before and after, applied in one click | [Solve the clashes](joint-layout.md#solve-the-clashes) |
@@ -64,7 +64,7 @@ The panel's controls, top to bottom as the panel draws them (12, then
 | *Group …*, *Members checked …* **(why?)** | — | the joint's group (leg running on, bracing, all in a flange's plane …) and whether the last run takes its details (the simple form leaves them out; the hover says why) |
 | **Solve the clashes…** | — | opens [Solve the clashes](joint-layout.md#solve-the-clashes) for this joint; beside it the clashes by kind (*2 steel, 2 bolt*) |
 | **▸ Problems (n)** | closed | the joint's problems by kind, each once ([below](#problems)) |
-| **Lay out joint…** | — | [Lay out joints](joint-layout.md#lay-out-joints) on this joint |
+| *Laid out automatically*, *Needs a hand detail* | — | what [Lay out joints](joint-layout.md#lay-out-joints) set at this joint, or why it left it (Design › Lay out joints… opens with the joint picked ticked) |
 | **Use this detail at other joints…** | — | the window [Use this detail at other joints](joint-layout.md#use-this-detail-at-other-joints) (its mirror images, and other widths of the body) |
 | **+ Plate** | — | a gusset plate at the joint, the members bolting onto it chosen ([Defining the joints](#defining-the-joints)) |
 | **Make a welded plate for every member** | — | one welded plate made of a plate per member ([Each leg onto its own plate](#each-leg-onto-its-own-plate)) |
@@ -898,7 +898,7 @@ places its members so that they fit.
 ## Lay out joints
 
 (2026-11-18; built, in active development.) **Design › Lay out joints…**
-and **Lay out joint…** in Joint details place a tower's member ends so
+places a tower's member ends so
 that they fit — pulled back, moved sideways only where needed, onto the
 leg or onto gusset plates — with a preview of each joint before and after,
 the joints left for a hand detail and why, and Apply as one undo step; the

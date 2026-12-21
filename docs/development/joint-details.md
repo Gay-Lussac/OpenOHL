@@ -790,8 +790,8 @@ only — the analysis keeps the member's axis there and the code's curve
 takes that normal framing eccentricity (ASCE 10-97 3.7.4.2, C3.7.4, C2.4),
 `shift` is only a move beyond it.
 
-**Stage 4 — the app** (`layout_window.rs`): Design › Lay out joints… and
-Joint details › Lay out joint… (the tool-window pattern), the preview on
+**Stage 4 — the app** (`layout_window.rs`): Design › Lay out joints…
+(the tool-window pattern; its one entry since 2026-12-21), the run on
 a thread (`joint_details_at`: the joints asked only), Apply as one undo
 step (`StructureFile::edit_alone`), Joint details' *laid out
 automatically* / *provisional bolts* / *Needs a hand detail*, the follow

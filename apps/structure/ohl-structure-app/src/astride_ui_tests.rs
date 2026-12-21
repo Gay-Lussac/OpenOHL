@@ -129,7 +129,7 @@ fn a_built_up_end_is_laid_out_astride_a_gusset_between_a_built_up_members_angles
     menu(&mut h, "Design", "Joint details");
     h.state_mut().selected = vec![Handle::Joint("N".into())];
     h.run_steps(3);
-    h.get_by_label("Lay out joint…").click();
+    crate::layout_ui_tests::open_for_picked(&mut h);
     h.step();
     crate::layout_ui_tests::wait_preview(&mut h);
     {

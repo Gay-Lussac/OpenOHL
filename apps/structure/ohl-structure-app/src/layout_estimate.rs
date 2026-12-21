@@ -229,7 +229,9 @@ pub fn about(seconds: f64) -> String {
 /// A clock time in words: "1 min 05 s", "42 s".
 pub fn clock(seconds: f64) -> String {
     let s = seconds.max(0.0).round() as u64;
-    if s < 60 {
+    if seconds < 1.0 {
+        "less than 1 s".into()
+    } else if s < 60 {
         format!("{s} s")
     } else if s < 3600 {
         format!("{} min {:02} s", s / 60, s % 60)

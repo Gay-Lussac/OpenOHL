@@ -116,7 +116,7 @@ fn a_plate_on_a_built_up_leg_is_held_by_bolts_through_the_angle_it_lies_on() {
     menu(&mut h, "Design", "Joint details");
     h.state_mut().selected = vec![Handle::Joint("N2".into())];
     h.run_steps(3);
-    h.get_by_label("Lay out joint…").click();
+    crate::layout_ui_tests::open_for_picked(&mut h);
     h.step();
     crate::layout_ui_tests::wait_preview(&mut h);
     {

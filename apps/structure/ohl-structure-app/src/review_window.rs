@@ -12,8 +12,8 @@
 //! on a joint selects it and its members in the 3D view and opens it in
 //! the Detail view, its details on the left (the two panes asked for);
 //! **‹ Previous** and **Next ›** (keys P and N) step through the list;
-//! from the joint, **Lay out this joint…** and **Solve the clashes…** open the
-//! existing windows for it. A **Reviewed** tick per joint is stored with
+//! **Solve the clashes…** opens its window for the joint, and Design › Lay
+//! out joints… opens with it ticked (it is the joint picked). A **Reviewed** tick per joint is stored with
 //! the joint (structure file version 29) and cleared when the joint's
 //! layout changes.
 //!
@@ -266,7 +266,6 @@ impl StructureApp {
         }
         let mut open = true;
         let mut close = false;
-        let mut lay_out: Option<String> = None;
         let mut solve: Option<String> = None;
         let problems = w.current.clone().and_then(|j| {
             self.joint_details()
@@ -294,8 +293,9 @@ impl StructureApp {
                      left as it is, one plate too small, too short); a joint the record keeps no \
                      reason for comes last. A click selects the joint and its members in the 3D \
                      view and opens it in the Detail view, its details on the left; ‹ Previous \
-                     and Next › (P, N) step through the list in its order; Lay out this joint… and \
-                     Solve the clashes… open those windows for the joint. Reviewed is stored \
+                     and Next › (P, N) step through the list in its order; Solve the clashes… opens \
+                     its window for the joint, and Design › Lay out joints… opens with it \
+                     ticked. Reviewed is stored \
                      with the joint (one undo step each) and cleared when the joint's layout \
                      changes (a run, an edit there, Solve the clashes): it is your mark only. \
                      Nothing is laid out or checked by this window.",
@@ -564,16 +564,6 @@ impl StructureApp {
                                 go = next;
                             }
                             if ui
-                                .button("Lay out this joint…")
-                                .on_hover_text(
-                                    "Lay out joints for this joint (with its similar and \
-                                     symmetric joints): a preview first, Apply one undo step",
-                                )
-                                .clicked()
-                            {
-                                lay_out = Some(r.joint.clone());
-                            }
-                            if ui
                                 .add_enabled(n > 0, egui::Button::new("Solve the clashes…"))
                                 .on_hover_text(
                                     "The joint's best whole solution worked out on copies, \
@@ -635,9 +625,6 @@ impl StructureApp {
             self.review_window = Some(w);
             self.review_go(&j);
             w = self.review_window.take().unwrap_or_default();
-        }
-        if let Some(j) = lay_out {
-            self.open_layout_window(Some([j].into()));
         }
         if let Some(j) = solve {
             self.open_solve_window(&j);
