@@ -258,9 +258,15 @@ bare members.
 **On an extension and on a pole** (the FE results run): the wind on the
 body and the ice act on the extension's own members as on the body (a
 note per load); the wind on the body (pressure × factor, from its
-direction) is also the wind on a pole (× the pole's drag); the ice is not
-on the pole (the pole check takes no ice of its own; said in the case's
-notes).
+direction) is also the wind on a pole (× the pole's drag); the ice on
+**every member** is on the pole's shaft too, its weight and the wider
+shaft for the wind ([the same as on the line](../theory/structure-wind.md#ice-on-the-structure));
+an ice on members named is on those only, and a name that is no member
+is taken for the pole (on the safe side) — the case's notes say which.
+Before 2026-12-21 no ice was on the pole here: an iced case gave a lower
+usage than on the line. On a pole without members the load table lists
+the wind and the ice as one row each, *on the pole's shaft: worked out by
+the pole check*.
 
 ## What the case does, in words
 

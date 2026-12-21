@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: the ice on a pole in OHL-Structure)
+
+OHL-Structure's pole check left the case's ice off the shaft (its weight
+and the wider shaft in the wind), with a note but not marked not on the
+safe side: the example line's steel pole used 29.7 % there and 32.3 % on
+the line in the same case (wind with 30 mm of ice on the structures).
+Built, in active development (not approved yet).
+
+- **One check for both applications** (`ohl_loads::pole::PoleCase`: the
+  loads, the ice, the wind, the lean of a tilted base): a case brought
+  from the line gives the line's usage, tested on the example line's pole
+  in each of its cases with and without ice.
+- **An ice on "every member" is the whole structure's**, the pole with
+  it; an ice on members named is on those only; a name that is no member
+  is taken for the pole (on the safe side). The case's notes say which.
+- **A pole without members** has its wind and ice as one row each of the
+  load table, *on the pole's shaft: worked out by the pole check*; before,
+  a row without a value (*selects no member*).
+
 ## 2026-12-21 (built: a pole's ice counted from its feet)
 
 Found by reading the code, confirmed by a test that failed: the ice on a

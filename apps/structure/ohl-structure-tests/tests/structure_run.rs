@@ -189,8 +189,9 @@ fn the_pole_check_of_the_line() {
             "[[load_case.load]]\npressure = \"800 Pa\"\ndirection = \"-x\"\nmembers = \"all\"\n",
         ),
         // The case's wind on the body (2026-10-25): 500 Pa × 1.6 from the
-        // right, the same wind on the pole; its weight on members not
-        // (said).
+        // right, the same wind on the pole; the ice on every member on
+        // the shaft too (2026-12-21): 10 N per metre of its 27 m above the
+        // ground, down, on its axis.
         (
             [-800.0, 0.0],
             "[[load_case.structure.wind]]\nfrom = \"right\"\npressure = \"500 Pa\"\n\
@@ -224,28 +225,29 @@ fn the_pole_check_of_the_line() {
         assert!(c.fe.is_none(), "a pole without members: no model");
         let p = c.pole.as_ref().unwrap().as_ref().unwrap();
         assert_eq!(p.wind, wind);
-        let direct = check_pole(
-            &pole,
-            &[PoleLoad {
-                point: t.point_local("A1", None).unwrap(),
-                force: [5000.0, 1000.0, -8000.0],
+        let mut on_pole = vec![PoleLoad {
+            point: t.point_local("A1", None).unwrap(),
+            force: [5000.0, 1000.0, -8000.0],
+            moment: [0.0; 3],
+        }];
+        if extra.contains("ice") {
+            // 10 N/m × 27 m = 270 N, in eight pieces at their middles.
+            assert_eq!(pole.height(), 27.0);
+            on_pole.extend((0..8).map(|k| PoleLoad {
+                point: [0.0, 0.0, 27.0 * (k as f64 + 0.5) / 8.0],
+                force: [0.0, 0.0, -270.0 / 8.0],
                 moment: [0.0; 3],
-            }],
-            wind,
-            0.9,
-            true,
-            &default_budget(),
-        )
-        .unwrap();
-        assert_eq!(
-            (p.usage, p.moment, p.height, p.ground_moment),
-            (
-                direct.usage,
-                direct.moment,
-                direct.height,
-                direct.ground_moment
-            )
-        );
+            }));
+        }
+        let direct = check_pole(&pole, &on_pole, wind, 0.9, true, &default_budget()).unwrap();
+        for (a, b) in [
+            (p.usage, direct.usage),
+            (p.moment, direct.moment),
+            (p.height, direct.height),
+            (p.ground_moment, direct.ground_moment),
+        ] {
+            assert!((a - b).abs() <= 1e-12 * b.abs(), "{a} {b}");
+        }
         if wind == [0.0, 0.0] {
             let hand = 26.0 * 5000f64.hypot(1000.0);
             assert!((p.ground_moment - hand).abs() < 1e-6, "{}", p.ground_moment);
@@ -264,7 +266,9 @@ fn the_pole_check_of_the_line() {
                 assert!(
                     p.notes
                         .iter()
-                        .any(|n| n.contains("ice on members: not on the pole"))
+                        .any(|n| n.contains("on the shaft too, 0.27 kN")),
+                    "{:?}",
+                    p.notes
                 );
             }
         }

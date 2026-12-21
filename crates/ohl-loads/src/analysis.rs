@@ -25,7 +25,7 @@ use ohl_structures_fe::{Loads, Model, Pole, PoleLoad};
 use ohl_weather::WeatherCase;
 
 use crate::capacity::{Check, Method};
-use crate::pole::{ShaftIce, iced_wind, pole_ice};
+use crate::pole::{PoleCase, ShaftIce};
 use crate::{IceOn, LoadCase};
 
 /// The weight of ice and snow on a model's members (version 4,
@@ -1107,7 +1107,10 @@ impl Analyses {
                 return None;
             }
         };
-        let mut on_pole = Vec::new();
+        // The pole's own weight in the P-Delta model times the vertical
+        // factor, as the members' own weight in the fe check (physics
+        // review 2026-10-26).
+        let mut on_pole = PoleCase::new(case.strength, case.vertical);
         for (label, [tr, lo, ve], extra) in loads {
             // A post insulator's moment (decided 2026-11-14): taken at its
             // point, bending and twisting the pole below it (2026-11-25;
@@ -1121,7 +1124,7 @@ impl Analyses {
                 ));
             }
             match point {
-                Some(point) => on_pole.push(PoleLoad {
+                Some(point) => on_pole.loads.push(PoleLoad {
                     point,
                     force: [*tr, *lo, -ve],
                     moment: *extra,
@@ -1134,20 +1137,13 @@ impl Analyses {
         // Ice on the shaft (version 4), times the vertical factor; the
         // wind on the iced pole: its pressure times (D + 2t)/D at the top,
         // the largest ratio (conservative).
-        let mut iced = 1.0;
         if let Some(w) = weather {
             match case.structure_ice_at(w, placed) {
                 Ok(Some(ice)) => {
-                    let on_shaft = ShaftIce::Layer(ice);
-                    let (ice_loads, total) = pole_ice(pole, on_shaft);
-                    on_pole.extend(ice_loads.into_iter().map(|mut l| {
-                        l.force[2] *= case.vertical;
-                        l
-                    }));
-                    iced = iced_wind(pole, on_shaft.widening());
+                    let total = on_pole.put_ice(pole, ShaftIce::Layer(ice), case.vertical);
                     notes.push(format!(
                         "pole: {}ice {:.0} mm of {:.0} kg/m³ on the shaft, {:.2} kN; its wind \
-                         times {iced:.3} ((D + 2t)/D at the top, conservative)",
+                         times {:.3} ((D + 2t)/D at the top, conservative)",
                         if case.takes_local_ice(w) {
                             "the structure's local "
                         } else {
@@ -1155,7 +1151,8 @@ impl Analyses {
                         },
                         ice.thickness * 1000.0,
                         ice.density,
-                        total / 1000.0
+                        total / 1000.0,
+                        on_pole.iced(pole)
                     ));
                 }
                 Ok(None) => {}
@@ -1167,7 +1164,7 @@ impl Analyses {
         }
         // The wind blows from the case's direction (by default across the
         // line, from the right: to −x).
-        let wind = weather.map_or([0.0; 2], |w| {
+        on_pole.wind = weather.map_or([0.0; 2], |w| {
             let body = case.structure_wind_at(w, placed);
             if body.is_own() && body.factored() > 0.0 {
                 notes.push(format!(
@@ -1178,69 +1175,33 @@ impl Analyses {
                 ));
             }
             let [tx, ty] = body.towards_xy();
-            [tx * body.factored() * iced, ty * body.factored() * iced]
+            [tx * body.factored(), ty * body.factored()]
         });
-
         // A tilted base (the measured foot movements, decided 2026-11-16):
         // the pole and its loads lean; the larger usage of with and
         // without the lean is kept (on the safe side).
-        let lean = match crate::feet::on_pole(placed) {
-            Ok(base) => base
-                .map(ohl_structures_fe::feet::pole_lean)
-                .filter(|l| *l != [0.0; 2]),
+        match crate::feet::on_pole(placed) {
+            Ok(base) => {
+                on_pole.lean = base.map_or([0.0; 2], ohl_structures_fe::feet::pole_lean);
+            }
             Err(e) => {
                 notes.push(format!(
                     "pole: NOT ON THE SAFE SIDE: foot movements not taken — {e}; a lean adds \
                      moment in the pole, so its usage can be too low; fix this to take them"
                 ));
-                None
             }
-        };
-        let budget = ohl_structures_fe::default_budget();
-        // The pole's own weight in the P-Delta model times the vertical
-        // factor, as the members' own weight in the fe check (physics
-        // review 2026-10-26).
-        let checked = ohl_structures_fe::check_pole_factored(
-            pole,
-            &on_pole,
-            wind,
-            case.strength,
-            case.vertical,
-            true,
-            &budget,
-        );
-        let checked = match (lean, checked) {
-            (Some(lean), Ok(upright)) => {
-                notes.push(format!(
-                    "pole: its base tilted ({:.3}° to the right, {:.3}° ahead; foot movements): \
-                     the larger usage of leaning and upright",
-                    lean[0].to_degrees(),
-                    lean[1].to_degrees()
-                ));
-                match ohl_structures_fe::check_pole_leaning(
-                    pole,
-                    &on_pole,
-                    wind,
-                    case.strength,
-                    case.vertical,
-                    lean,
-                    true,
-                    &budget,
-                ) {
-                    Ok(l)
-                        if ohl_structures_fe::check::usage_order(l.usage, upright.usage)
-                            .is_ge() =>
-                    {
-                        Ok(l)
-                    }
-                    Ok(_) => Ok(upright),
-                    Err(e) => Err(format!("leaning on its tilted base: {e}")),
-                }
-            }
-            (_, other) => other,
-        };
+        }
+        let checked = on_pole.check(pole, &ohl_structures_fe::default_budget());
+        if on_pole.lean != [0.0; 2] {
+            notes.push(format!(
+                "pole: its base tilted ({:.3}° to the right, {:.3}° ahead; foot movements): \
+                 the larger usage of leaning and upright",
+                on_pole.lean[0].to_degrees(),
+                on_pole.lean[1].to_degrees()
+            ));
+        }
         Some(match checked {
-            Ok(c) => Check {
+            Ok((c, _)) => Check {
                 method: Method::Pole,
                 usage: c.usage,
                 // Without P-Delta (no elasticity): not all on the

@@ -17,8 +17,9 @@
 //!
 //! [`StructureType::point_local`]: ohl_structures::StructureType::point_local
 
+use ohl_core::budget::Budget;
 use ohl_structures_fe::condense::PoleBody;
-use ohl_structures_fe::{Pole, PoleLoad};
+use ohl_structures_fe::{Pole, PoleCheck, PoleLoad};
 use ohl_weather::WeatherCase;
 
 use crate::{IceOn, LoadCase};
@@ -67,7 +68,7 @@ impl ShaftIce {
 /// the weight per metre given, as vertical loads on its axis at the
 /// middle of [`POLE_ICE_PIECES`] pieces of equal height above its feet;
 /// with the total weight, N. Unfactored.
-pub fn pole_ice(pole: &Pole, ice: ShaftIce) -> (Vec<PoleLoad>, f64) {
+pub(crate) fn pole_ice(pole: &Pole, ice: ShaftIce) -> (Vec<PoleLoad>, f64) {
     let piece = pole.height() / POLE_ICE_PIECES as f64;
     let mut total = 0.0;
     let loads = ice_heights(pole)
@@ -87,7 +88,7 @@ pub fn pole_ice(pole: &Pole, ice: ShaftIce) -> (Vec<PoleLoad>, f64) {
 /// What the wind's pressure on a pole is times for its ice, `widening`
 /// (m, 2·t) wider: (D + 2t)/D at the top, the largest ratio along the
 /// pole (conservative).
-pub fn iced_wind(pole: &Pole, widening: f64) -> f64 {
+fn iced_wind(pole: &Pole, widening: f64) -> f64 {
     let top = pole.diameter_at(pole.height());
     if top > 0.0 {
         (top + widening) / top
@@ -116,4 +117,96 @@ pub(crate) fn pole_body(
     let [tx, ty] = wind.towards_xy();
     b.wind = [tx * wind.pressure * iced, ty * wind.pressure * iced];
     b
+}
+
+/// A load case on a pole as the pole check takes it: the one check of
+/// both applications (the line's **pole** check, OHL-Structure's Results).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PoleCase {
+    /// The factored loads on the pole: the wires' at their points, and the
+    /// ice put on its shaft ([`PoleCase::put_ice`]).
+    pub loads: Vec<PoleLoad>,
+    /// The factored wind pressure on the bare pole along where it blows,
+    /// Pa (structure axes x, y).
+    pub wind: [f64; 2],
+    /// How much wider the ice makes the shaft for the wind, m.
+    pub widening: f64,
+    /// The case's strength factor.
+    pub strength: f64,
+    /// The case's factor on the pole's own weight.
+    pub self_weight: f64,
+    /// The lean of a tilted base, its axis's move per metre of height
+    /// (x, y; zero: upright).
+    pub lean: [f64; 2],
+}
+
+impl PoleCase {
+    /// A case with no load: strength factor and own weight's factor
+    /// given.
+    pub fn new(strength: f64, self_weight: f64) -> Self {
+        Self {
+            loads: Vec::new(),
+            wind: [0.0; 2],
+            widening: 0.0,
+            strength,
+            self_weight,
+            lean: [0.0; 2],
+        }
+    }
+
+    /// Puts `ice` on the shaft of `pole`: its weight times `factor` on the
+    /// axis ([`pole_ice`]) and the shaft wider for the wind. Gives its
+    /// weight, unfactored, N.
+    pub fn put_ice(&mut self, pole: &Pole, ice: ShaftIce, factor: f64) -> f64 {
+        let (loads, weight) = pole_ice(pole, ice);
+        self.loads.extend(loads.into_iter().map(|mut l| {
+            l.force[2] *= factor;
+            l
+        }));
+        self.widening += ice.widening();
+        weight
+    }
+
+    /// What the wind on `pole` is times for the ice on it
+    /// ([`iced_wind`]; 1 without).
+    pub fn iced(&self, pole: &Pole) -> f64 {
+        iced_wind(pole, self.widening)
+    }
+
+    /// The check of `pole`, P-Delta on; on a tilted base the larger usage
+    /// of leaning and upright (on the safe side), with both usages
+    /// (leaning, upright).
+    pub fn check(
+        &self,
+        pole: &Pole,
+        budget: &Budget,
+    ) -> Result<(PoleCheck, Option<[f64; 2]>), String> {
+        let iced = self.iced(pole);
+        let wind = self.wind.map(|w| w * iced);
+        let run = |lean: [f64; 2]| {
+            ohl_structures_fe::check_pole_leaning(
+                pole,
+                &self.loads,
+                wind,
+                self.strength,
+                self.self_weight,
+                lean,
+                true,
+                budget,
+            )
+        };
+        let upright = run([0.0; 2])?;
+        if self.lean == [0.0; 2] {
+            return Ok((upright, None));
+        }
+        let leaning = run(self.lean).map_err(|e| format!("leaning on its tilted base: {e}"))?;
+        let both = [leaning.usage, upright.usage];
+        let larger = if ohl_structures_fe::check::usage_order(leaning.usage, upright.usage).is_ge()
+        {
+            leaning
+        } else {
+            upright
+        };
+        Ok((larger, Some(both)))
+    }
 }

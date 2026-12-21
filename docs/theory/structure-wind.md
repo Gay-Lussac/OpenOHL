@@ -536,6 +536,14 @@ thickness is derived from a wire's diameter).
   on the iced pole is the pressure times \\( (D_{top} + 2t)/D_{top} \\).
   **Conservative:** that factor, the largest ratio along the pole (at the
   top, the smallest diameter), for the whole shaft.
+  **In OHL-Structure** an ice of a load recipe is on the pole's shaft
+  where it is on *every member* (since 2026-12-21; before, on no pole: not
+  on the safe side), by the same function (`ohl_loads::pole::PoleCase`): a
+  thickness as here, a load per metre \\( w \\) as \\( w \\) along the shaft
+  without widening it, each times the ice's own factor (and the pole's
+  weight times the case's self-weight factor). An ice on named members is
+  on those only; a name that is no member of the structure is taken for
+  the pole (**conservative**).
 - **Wind bands only (level 1 and 2 types):** no surface to put the ice
   on: none counted, the notes name the structures. **Not on the safe
   side.** Exact: a type with members or a pole.

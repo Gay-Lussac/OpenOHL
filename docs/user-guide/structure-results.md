@@ -139,7 +139,11 @@ ground line are the same; the piece below the feet is not checked), the
 horizontal pressures of the case's surface loads on **all members** as
 the wind pressure on the pole (times the pole's drag — none given: a
 round pole 1.2, a polygon the member wind's 2.1 on its width across
-the corners, [below](#the-poles-drag)), the case's
+the corners, [below](#the-poles-drag)), the case's **ice** on the
+shaft where it is on *every member* — its weight on the pole's axis and
+the shaft wider for the wind, as the line's own check takes it, so a
+case gives the same usage in both applications; an ice on members named
+is on those only (the case's notes say which) —, the case's
 strength factor, P-Delta when the pole gives its modulus. Rows on
 joints or members are not on the pole (said). The case shows **Pole
 check** with the usage, what governs (moment against capacity at a

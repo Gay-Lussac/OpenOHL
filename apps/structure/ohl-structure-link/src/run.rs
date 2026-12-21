@@ -27,7 +27,7 @@
 //!   wider), its ice and weight per metre on the piece's members it picks
 //!   (every member, or those named); a note per load. The point loads and
 //!   line forces are rows at points, as the body's.
-//! - **The pole check** ([`ohl_structures_fe::check_pole`], as the line's
+//! - **The pole check** ([`ohl_loads::pole::PoleCase::check`], the line's
 //!   `pole` check): the case's point rows at the structure's points as
 //!   written above the feet (the pole and its loads rise together on an
 //!   extension: the moments about the pole's own ground line are the
@@ -35,8 +35,12 @@
 //!   `members = "all"` and of its wind on the body (pressure × factor,
 //!   from its direction) as the wind pressure on the pole (times the
 //!   pole's drag), the case's strength factor, P-Delta when the pole gives
-//!   its modulus. The ice on members is not on the pole (said in the
-//!   case's notes: the pole check takes no ice of its own).
+//!   its modulus. The case's ice on **every member** is on the shaft too
+//!   (since 2026-12-21; before, left out): its weight on the pole's axis
+//!   and the shaft wider for the wind, by the line's own function
+//!   ([`ohl_loads::pole::PoleCase`]), so the same case gives the same usage
+//!   in both applications; an ice on members named is on those only
+//!   ([`ice_on_shaft`]).
 //! - **The placed structure's measured foot movements** (line-values
 //!   version 11, decided 2026-11-16; [`RunInput::feet`]): put on the
 //!   model's supports by the line's rule ([`ohl_structures_fe::feet`]) —
@@ -46,6 +50,8 @@
 use std::path::Path;
 
 use ohl_core::budget::Budget;
+use ohl_loads::IceOn;
+use ohl_loads::pole::{PoleCase, ShaftIce};
 use ohl_sections::SectionLibrary;
 use ohl_structure_loads::{At, LoadCaseRecipe, LoadTable, Pick};
 use ohl_structures::StructureType;
@@ -793,16 +799,47 @@ fn piece_part_loads(
     out
 }
 
-/// The pole check of case `case` with the rows of `table`.
+/// Whether an ice of a case is on the pole's shaft too (2026-12-21), with
+/// what to say of it: "every member" is the whole structure, the pole with
+/// it; members named are those only, where each is a member of the
+/// structure (`members`); a name that is none (the pole has no name of its
+/// own to give) is taken for the pole: on the safe side.
+fn ice_on_shaft(on: &Pick, members: &[String]) -> (bool, String) {
+    match on {
+        Pick::All => (true, "on the shaft too".into()),
+        Pick::These(ids) => match ids.iter().find(|id| !members.contains(id)) {
+            None => (
+                false,
+                "not on the shaft: the case puts it on the members named only (every member: \
+                 the pole too)"
+                    .into(),
+            ),
+            Some(id) => (
+                true,
+                format!(
+                    "on the shaft too: \"{id}\" is no member of the structure, so taken for the \
+                     pole (on the safe side)"
+                ),
+            ),
+        },
+    }
+}
+
+/// The pole check of case `case` with the rows of `table`: the line's own
+/// ([`ohl_loads::pole::PoleCase`]). `members`: the ids of the structure's
+/// members (an ice on some of them only).
 fn pole_case(
     input: &RunInput,
     pole: &Pole,
     case: &CaseToRun,
+    members: &[String],
     budget: &Budget,
 ) -> Result<PoleResult, String> {
     let t = input.structure;
     let mut notes = Vec::new();
-    let mut loads = Vec::new();
+    // The pole's own weight in the P-Delta model times the case's
+    // self-weight factor, as the members' (physics review 2026-10-26).
+    let mut on_pole = PoleCase::new(case.strength, case.self_weight);
     let mut elsewhere = 0;
     // A fixed post's moment at a point (2026-11-14): taken there, bending
     // and twisting the pole below it (2026-11-25; before, left out and
@@ -828,7 +865,7 @@ fn pole_case(
     for r in input.table.case(&case.name).filter(|r| r.missing.is_none()) {
         match r.at {
             At::Point => match t.point_local(&r.label, None) {
-                Some(point) => loads.push(PoleLoad {
+                Some(point) => on_pole.loads.push(PoleLoad {
                     point,
                     force: [r.force[0], r.force[1], -r.force[2]],
                     moment: r.moment,
@@ -838,6 +875,8 @@ fn pole_case(
                     r.label
                 )),
             },
+            // The pole's own wind or ice, below ("on the pole's shaft").
+            At::Member if r.label.is_empty() && r.force == [0.0; 3] => {}
             At::Joint | At::Member => elsewhere += 1,
         }
     }
@@ -891,59 +930,58 @@ fn pole_case(
                 )),
             }
         }
-        if !own.ice.is_empty() {
-            notes.push(
-                "ice on members: not on the pole (the pole check takes no ice of its own; \
-                 the ice on the members is in the finite-element model)"
-                    .into(),
-            );
+        for (k, ice) in own.ice.iter().enumerate() {
+            let (on, why) = ice_on_shaft(&ice.members, members);
+            let what = format!("ice {} ({})", k + 1, ohl_structure_loads::ice_text(ice));
+            let shaft = match (ice.thickness, ice.density, ice.load) {
+                (_, _, Some(w)) => ShaftIce::PerMetre(w),
+                (Some(thickness), Some(density), None) => {
+                    ShaftIce::Layer(IceOn { thickness, density })
+                }
+                _ => continue, // (Refused when the case is read.)
+            };
+            if !on {
+                notes.push(format!("{what}: {why}"));
+                continue;
+            }
+            let before = on_pole.iced(pole);
+            let weight = on_pole.put_ice(pole, shaft, ice.factor);
+            let iced = on_pole.iced(pole);
+            notes.push(format!(
+                "{what}: {why}, {:.2} kN{}",
+                weight / 1000.0,
+                if iced > before {
+                    format!(
+                        "; the wind on the pole times {iced:.3} ((D + 2t)/D at the top, \
+                         conservative)"
+                    )
+                } else {
+                    String::new()
+                }
+            ));
+        }
+        if !own.snow.is_empty() {
+            notes.push("no snow on a pole (no horizontal surface)".into());
         }
     }
-    // The pole's own weight in the P-Delta model times the case's
-    // self-weight factor, as the members' (physics review 2026-10-26).
-    let mut c = ohl_structures_fe::check_pole_factored(
-        pole,
-        &loads,
-        wind,
-        case.strength,
-        case.self_weight,
-        true,
-        budget,
-    )?;
+    on_pole.wind = wind;
     // Its base tilted (the line's measured foot movements): the larger
     // usage of leaning and upright.
     match ohl_structures_fe::feet::pole_base(&foot_moves(input)) {
-        Ok(Some(base)) => {
-            let lean = ohl_structures_fe::feet::pole_lean(base);
-            if lean != [0.0; 2] {
-                let leaning = ohl_structures_fe::check_pole_leaning(
-                    pole,
-                    &loads,
-                    wind,
-                    case.strength,
-                    case.self_weight,
-                    lean,
-                    true,
-                    budget,
-                )?;
-                notes.push(format!(
-                    "its base tilted by the line's foot movements ({:.3}° to the right, {:.3}° \
-                     ahead): the larger usage of leaning ({:.3}) and upright ({:.3})",
-                    lean[0].to_degrees(),
-                    lean[1].to_degrees(),
-                    leaning.usage,
-                    c.usage
-                ));
-                if ohl_structures_fe::check::usage_order(leaning.usage, c.usage).is_ge() {
-                    c = leaning;
-                }
-            }
-        }
-        Ok(None) => {}
+        Ok(base) => on_pole.lean = base.map_or([0.0; 2], ohl_structures_fe::feet::pole_lean),
         Err(e) => notes.push(format!(
             "NOT ON THE SAFE SIDE: the line's foot movements not taken — {e}; a lean adds \
              moment in the pole, so its usage can be too low; fix this to take them"
         )),
+    }
+    let (c, lean) = on_pole.check(pole, budget)?;
+    if let Some([leaning, upright]) = lean {
+        notes.push(format!(
+            "its base tilted by the line's foot movements ({:.3}° to the right, {:.3}° \
+             ahead): the larger usage of leaning ({leaning:.3}) and upright ({upright:.3})",
+            on_pole.lean[0].to_degrees(),
+            on_pole.lean[1].to_degrees()
+        ));
     }
     Ok(PoleResult {
         usage: c.usage,
@@ -1245,10 +1283,17 @@ pub fn analyse_structure_with(
         }
     }
     let names: Vec<String> = cases.iter().map(|c| c.name.clone()).collect();
+    // The structure's members, an extension's too (an ice on some only).
+    let member_ids: Vec<String> = model
+        .iter()
+        .flat_map(|m| m.members.iter().map(|x| x.id.clone()))
+        .chain(t.members.iter().map(|m| m.id.clone()))
+        .chain(piece.iter().cloned())
+        .collect();
     let poles: Vec<Option<Result<PoleResult, String>>> =
         crate::in_case_order(cases.len(), crate::threads(cases.len()), |k| {
             pole.as_ref().map(|p| match p {
-                Ok(p) => pole_case(input, p, &cases[k], budget),
+                Ok(p) => pole_case(input, p, &cases[k], &member_ids, budget),
                 Err(e) => Err(e.clone()),
             })
         });

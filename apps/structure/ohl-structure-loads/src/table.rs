@@ -896,6 +896,8 @@ fn part_rows(
     let ids: Vec<String> = areas
         .member_ids()
         .unwrap_or_else(|| structure.members.iter().map(|m| m.id.clone()).collect());
+    // A pole without members: its wind and ice are on its shaft.
+    let pole_only = ids.is_empty() && structure.pole.is_some();
     for (k, w) in own.wind.iter().enumerate() {
         let number = Some(Part::Wind.number(k));
         let text = crate::parts::wind_text(w);
@@ -918,6 +920,10 @@ fn part_rows(
             },
             (None, None) => continue,
         };
+        if pole_only {
+            rows.push(on_the_pole(case, number, Source::Wind, &text));
+            continue;
+        }
         let widened = |id: &str| own.widening(id);
         match areas.member_wind(pressure * w.factor, w.from.towards(), &widened) {
             Err(why) => rows.push(missing(why)),
@@ -962,6 +968,10 @@ fn part_rows(
         if let Some(why) = ice.density_warning() {
             text.push_str("; ");
             text.push_str(&why);
+        }
+        if pole_only {
+            rows.push(on_the_pole(case, number, Source::Ice, &text));
+            continue;
         }
         let chosen: Vec<&str> = match &ice.members {
             Pick::All => ids.iter().map(String::as_str).collect(),
@@ -1261,6 +1271,23 @@ pub fn needs_members(case: &LoadCaseRecipe) -> bool {
         })
 }
 
+/// The row of a load of case `case` that is on the shaft of a structure
+/// that is a pole without members (its wind, its ice; 2026-12-21): it says
+/// so and has no force of its own here, the pole check works it out at
+/// every height — before, a row without a value ("selects no member").
+fn on_the_pole(
+    case: &LoadCaseRecipe,
+    number: Option<usize>,
+    source: Source,
+    what: &str,
+) -> LoadRow {
+    LoadRow {
+        source,
+        note: format!("{what}; on the pole's shaft: worked out by the pole check, no value here"),
+        ..LoadRow::new(&case.name, number, At::Member, "")
+    }
+}
+
 fn surface_rows(
     case: &LoadCaseRecipe,
     number: Option<usize>,
@@ -1274,6 +1301,9 @@ fn surface_rows(
         Pick::All => structure.members.iter().map(|m| m.id.as_str()).collect(),
         Pick::These(v) => v.iter().map(String::as_str).collect(),
     };
+    if ids.is_empty() && structure.pole.is_some() && load.pressure.is_some() {
+        return vec![on_the_pole(case, number, Source::Recipe, "wind pressure")];
+    }
     if ids.is_empty() {
         return vec![
             LoadRow::new(&case.name, number, At::Member, "").missing("selects no member".into()),
