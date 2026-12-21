@@ -27,9 +27,8 @@ themselves are not chosen here (that comes with the design codes).
    their flanges in the tower's faces.
 2. Open **Design › Lay out joints…** (the joints picked, else the whole
    tower), or **Lay out joint…** in Joint details (that joint).
-3. Choose **which joints**: the joint shown, the joints picked, a member
-   group's joints or the whole tower; tick **With their similar and
-   symmetric joints** to lay those out alike (a run plans one joint of
+3. Tick **which joints** in [the list](#the-list-of-joints): the joints
+   picked are ticked, or all of them when none is (a run plans one joint of
    each kind and applies that plan to the joints like it, checked in each
    one's own place — [J4](#apply-this-joints-detail-to-similar-joints)).
 4. Check the **settings** (they take effect with the next run): the gap
@@ -108,6 +107,32 @@ themselves are not chosen here (that comes with the design codes).
    ![Lay out joints on an invented tower: a leg in two pieces of other sections C1 and C2 through joint J with a brace D, the splice proposed (Confirm, Confirm all) with what is assumed](../images/structure-tools/tool-lay-out-joints-leg-splices.png)
 8. **Apply**: one undo step. Escape or Cancel: nothing changes.
 
+### The list of joints
+
+(2026-12-21; built, in active development.)
+
+![The list of joints: the search, the buttons for what is shown, All, None, Reverse, and a row per joint with its members and where it stands](../images/structure-tools/tool-lay-out-joints-list.png)
+
+Every joint where two members or more meet, each with where it stands:
+
+| It says | Meaning |
+|---|---|
+| not laid out yet | no run was applied there and nothing is given by hand |
+| needs a hand detail: *why* | a run left it, or a part of it; a run tries it again. [Review the joints left](joint-review.md) goes through them |
+| given by hand | connections or plates given there by hand; a run keeps them and works round them, unless *Replace values given by hand* is ticked |
+| laid out whole | every member end of it placed by a run; a run lays it out again |
+
+- **Tick many at once**: press on a row and drag over others, all of them
+  get the state of the first. Shift-click ticks from the row clicked before.
+- **Search** by the joint, a member or a group: *legs* shows the joints of
+  the group *legs*. The buttons beside it (*all 63*, *not laid out yet 40*…)
+  show one kind.
+- **All**, **None** and **Reverse** act on the rows shown. A tick hidden by
+  the search stays, and the count says so.
+- **Only the *n* picked** ticks the joints picked in the 3D view and no
+  others. **+ those like them** adds the joints like the ones ticked:
+  mirroring them, or with the same member sections, classes and angles.
+
 ### The run, its time and Cancel
 
 (2026-12-21; built, in active development.) The last button of the window
@@ -158,7 +183,7 @@ date and the button is **Run again**.
 
 | Field | What it does |
 |---|---|
-| Joints | the joint shown · the joints picked · a member group's joints · the whole tower; with their similar and symmetric joints |
+| Joints | [the list](#the-list-of-joints) of the joints to lay out, each with where it stands |
 | Gap between steel (mm) | between the steel of members that do not bolt to each other, and from their bolts' nuts. **Not from a standard** (none was given): 10 mm to start with |
 | Longest pull-back (mm) | how far a member's steel may stop from the work point before a shift is tried. Not from a standard: 300 mm to start with (measured on the 78 tower files of a real line: 95 % of the ends laid out need at most 136 mm on every tower, the largest 344 mm) |
 | Shift limit (mm) | the largest sideways move of a gauge line off the work point (0: never moved). Not from a standard: 30 mm to start with (measured on the same towers: 37 of 18 289 ends needed a move, the largest 20 mm) |

@@ -633,7 +633,7 @@ impl StructureApp {
             w = self.review_window.take().unwrap_or_default();
         }
         if let Some(j) = lay_out {
-            self.open_layout_window(crate::layout_window::Scope::Joint(j));
+            self.open_layout_window(Some([j].into()));
         }
         if let Some(j) = solve {
             self.open_solve_window(&j);

@@ -171,7 +171,7 @@ impl StructureApp {
     /// members created (or sized), the joints laid out with Lay out joints'
     /// settings as its window starts them, the loop.
     fn start_level_four(&mut self, w: &mut CreateWindow, ctx: &egui::Context) {
-        let Some(lw) = self.new_layout_window(crate::layout_window::Scope::Tower) else {
+        let Some(lw) = self.new_layout_window(None) else {
             return;
         };
         let bolts = self.bolt_library();

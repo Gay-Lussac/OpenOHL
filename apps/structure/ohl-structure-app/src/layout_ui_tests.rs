@@ -208,7 +208,7 @@ fn escape_closes_the_window_and_changes_nothing() {
     let (mut h, dir) = open("layout-escape");
     let before = h.state().file.as_ref().unwrap().text();
     h.state_mut()
-        .open_layout_window(crate::layout_window::Scope::Joint("N2".into()));
+        .open_layout_window(Some(["N2".to_owned()].into()));
     h.step();
     h.key_press(eframe::egui::Key::Escape);
     h.step();
@@ -221,7 +221,7 @@ fn escape_closes_the_window_and_changes_nothing() {
 fn an_edit_near_a_laid_out_joint_is_followed_in_the_same_undo_step() {
     let (mut h, dir) = open("layout-follow");
     h.state_mut()
-        .open_layout_window(crate::layout_window::Scope::Joint("N2".into()));
+        .open_layout_window(Some(["N2".to_owned()].into()));
     wait_preview(&mut h);
     // A few frames more: Apply is enabled once the preview is the
     // window's (its key and the file's revision).
@@ -599,8 +599,7 @@ fn pieces_in_line_are_proposed_and_confirmed_in_one_undo_step() {
     let mut h = harness(&tower);
     h.run_steps(3);
     let before = h.state().file.as_ref().unwrap().text();
-    h.state_mut()
-        .open_layout_window(crate::layout_window::Scope::Tower);
+    h.state_mut().open_layout_window(None);
     wait_preview(&mut h);
     h.run_steps(4);
     {
@@ -720,8 +719,7 @@ fn leg_splices_are_proposed_and_confirmed_in_one_undo_step() {
     let mut h = harness(&tower);
     h.run_steps(3);
     let before = h.state().file.as_ref().unwrap().text();
-    h.state_mut()
-        .open_layout_window(crate::layout_window::Scope::Tower);
+    h.state_mut().open_layout_window(None);
     wait_preview(&mut h);
     h.run_steps(4);
     {
@@ -1016,7 +1014,7 @@ fn members_on_either_side_of_a_flange_in_the_window() {
     // (The window opened as Joint details' Lay out joint… opens it; that
     // button is clicked in the tests above.)
     h.state_mut()
-        .open_layout_window(crate::layout_window::Scope::Joint("N2".into()));
+        .open_layout_window(Some(["N2".to_owned()].into()));
     h.step();
     wait_preview(&mut h);
     {
@@ -1433,8 +1431,7 @@ fn a_chord_turn_is_offered_with_a_tick_and_applied_with_the_run() {
     let mut h = harness(&tower);
     h.run_steps(3);
     let before = h.state().file.as_ref().unwrap().text();
-    h.state_mut()
-        .open_layout_window(crate::layout_window::Scope::Tower);
+    h.state_mut().open_layout_window(None);
     wait_apply(&mut h);
     {
         let w = h.state().layout_window.as_ref().unwrap();
@@ -1810,7 +1807,7 @@ fn the_earlier_layout_at_a_joint_the_run_leaves_is_listed_and_taken_out_on_a_tic
     // A run with a longest pull-back of 10 mm leaves N2: the earlier
     // layout listed, kept.
     h.state_mut()
-        .open_layout_window(crate::layout_window::Scope::Joint("N2".into()));
+        .open_layout_window(Some(["N2".to_owned()].into()));
     {
         let w = h.state_mut().layout_window.as_mut().unwrap();
         assert!(!w.take_out);

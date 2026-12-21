@@ -116,8 +116,7 @@ fn the_practice_is_saved_in_the_file_in_one_undo_step() {
     // Lay out joints: its shift (the last run's or the practice's, 20 mm)
     // set to 40 mm goes beyond the practice — said, kept.
     h.state_mut().practice_window = None;
-    h.state_mut()
-        .open_layout_window(crate::layout_window::Scope::Tower);
+    h.state_mut().open_layout_window(None);
     h.state_mut().layout_window.as_mut().unwrap().shift_mm = 40.0;
     h.run_steps(2);
     assert!(

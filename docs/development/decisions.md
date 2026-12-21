@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: Lay out joints ticks its joints in a list)
+
+**Decision (2026-12-11):** "a list of joints i can pick from (select all,
+none, reverse, drag through to mass select or unselect) as in sections".
+Built, in active development (not approved yet).
+
+- The list takes the place of the four choices (the joint shown, the joints
+  picked, a group's, the whole tower) and of the tick *With their similar
+  and symmetric joints*: a group is found by the search, the similar ones
+  are added by a button and are then seen ticked. What is ticked is what
+  is laid out, and the number the window says.
+- **Each row says where the joint stands**, read from the file's layout
+  record; nothing is worked out for it. A joint with one member only is not
+  listed: nothing joins there.
+- **OHL-Design's list copied, not shared** (decided then): the shared crate
+  is unchanged; `tick_rows.rs` takes any rows, for other windows of
+  OHL-Structure.
+
 ## 2026-12-21 (built: Lay out joints runs only when asked, says how long, and can be cancelled)
 
 The window started laying out the whole tower the moment it opened, and

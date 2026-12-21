@@ -21,7 +21,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{Receiver, channel};
 
 use eframe::egui;
-use ohl_structure_edit::Handle;
 use ohl_structure_link::{BoltArea, JointDetails, LayoutRecord, LayoutRun, LayoutSettings};
 
 use crate::app::StructureApp;
@@ -37,19 +36,6 @@ pub const CLASSES: [&str; 4] = ["bracing", "redundant", "crossing", "leg"];
 /// The diameter of the bolt picked when the libraries have none, mm (the
 /// drawing's usual bolt; an assumption, changed in the window).
 const BOLT_START_MM: f64 = 16.0;
-
-/// Which joints.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Scope {
-    /// The joint shown in Joint details.
-    Joint(String),
-    /// The joints picked.
-    Picked,
-    /// The joints of a member group.
-    Group(String),
-    /// Every joint.
-    Tower,
-}
 
 /// The preview: a run on a copy, and the joints in detail before and
 /// after.
@@ -252,10 +238,12 @@ pub(crate) type Job<T> = Option<(u64, Receiver<Result<T, String>>)>;
 
 /// The Lay out joints window.
 pub struct LayoutWindow {
-    /// Which joints.
-    pub scope: Scope,
-    /// With their similar and symmetric joints.
-    pub similar: bool,
+    /// The joints ticked: those a run lays out.
+    pub ticked: BTreeSet<String>,
+    /// The search and the kind the list shows.
+    pub shown_rows: crate::tick_rows::Shown,
+    /// The list's rows, of the file's revision.
+    rows: (u64, std::sync::Arc<Vec<crate::tick_rows::TickRow>>),
     /// The gap between steel, mm.
     pub gap_mm: f64,
     /// The longest pull-back, mm.
@@ -474,12 +462,12 @@ impl LayoutWindow {
         }
     }
 
-    fn key(&self, revision: u64, libs: u64, targets: &BTreeSet<String>) -> u64 {
+    fn key(&self, revision: u64, libs: u64) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         revision.hash(&mut h);
         libs.hash(&mut h);
-        targets.hash(&mut h);
+        self.ticked.hash(&mut h);
         for v in [self.gap_mm, self.pull_mm, self.shift_mm, self.diameter_mm] {
             v.to_bits().hash(&mut h);
         }
@@ -504,17 +492,28 @@ impl LayoutWindow {
 }
 
 impl StructureApp {
-    /// Opens the Lay out joints window for `scope`, its settings those of
-    /// the last run (the file's record), else the starting values.
-    pub(crate) fn open_layout_window(&mut self, scope: Scope) {
-        self.layout_window = self.new_layout_window(scope);
+    /// Opens the Lay out joints window with `joints` ticked (none: all), its
+    /// settings those of the last run (the file's record), else the
+    /// starting values. Nothing is worked out.
+    pub(crate) fn open_layout_window(&mut self, joints: Option<BTreeSet<String>>) {
+        self.layout_window = self.new_layout_window(joints);
     }
 
-    /// The Lay out joints window for `scope` as it opens (the settings of
-    /// the last run, else the starting values); also the settings Solve
+    /// The Lay out joints window with `joints` ticked as it opens (the
+    /// settings of the last run, else the starting values); also the settings Solve
     /// the clashes runs the layout with.
-    pub(crate) fn new_layout_window(&mut self, scope: Scope) -> Option<LayoutWindow> {
+    pub(crate) fn new_layout_window(
+        &mut self,
+        joints: Option<BTreeSet<String>>,
+    ) -> Option<LayoutWindow> {
         let f = self.file.as_ref()?;
+        let rows = crate::layout_joints::rows(f.structure());
+        let ticked = rows
+            .iter()
+            .map(|r| r.key.clone())
+            .filter(|k| joints.as_ref().is_none_or(|j| j.contains(k)))
+            .collect();
+        let rows = (f.revision(), std::sync::Arc::new(rows));
         let record = LayoutRecord::of(f.structure());
         let rec = record.settings.clone();
         let (practice, practice_note) = self.layout_practice(&record);
@@ -535,8 +534,9 @@ impl StructureApp {
             None => (first, BOLT_START_MM),
         };
         Some(LayoutWindow {
-            scope,
-            similar: true,
+            ticked,
+            shown_rows: Default::default(),
+            rows,
             gap_mm: rec.as_ref().map_or(start.gap, |r| r.gap) * 1000.0,
             pull_mm: rec.as_ref().map_or(start.pull_back, |r| r.pull_back) * 1000.0,
             shift_mm: rec.as_ref().map_or(start.shift, |r| r.shift_limit) * 1000.0,
@@ -606,7 +606,7 @@ impl StructureApp {
         BTreeMap<String, toml_edit::Table>,
         Option<BoltArea>,
     )> {
-        let w = self.new_layout_window(Scope::Tower)?;
+        let w = self.new_layout_window(None)?;
         let bolts = self.bolt_library();
         let presets = self.preset_list();
         let mut s = w.settings(&bolts.0);
@@ -614,47 +614,6 @@ impl StructureApp {
         let leg = areas.get("leg").cloned().or_else(|| s.bolt.clone());
         s.presets = areas;
         Some((s, fields, leg))
-    }
-
-    /// The joints the window's scope names (with the similar and
-    /// symmetric ones when ticked).
-    fn layout_targets(&mut self, w: &LayoutWindow) -> Option<BTreeSet<String>> {
-        let f = self.file.as_ref()?;
-        let t = f.structure_arc();
-        let mut out: BTreeSet<String> = match &w.scope {
-            Scope::Joint(j) => BTreeSet::from([j.clone()]),
-            Scope::Picked => self
-                .selected
-                .iter()
-                .filter_map(|h| match h {
-                    Handle::Joint(j) => Some(j.clone()),
-                    _ => None,
-                })
-                .collect(),
-            Scope::Group(g) => t
-                .members
-                .iter()
-                .filter(|m| m.group.as_deref() == Some(g.as_str()))
-                .flat_map(|m| m.nodes.iter().cloned())
-                .collect(),
-            Scope::Tower => t.nodes.iter().map(|n| n.id.clone()).collect(),
-        };
-        if w.similar && w.scope != Scope::Tower {
-            let details = self.joint_details();
-            let mut more = BTreeSet::new();
-            for j in &out {
-                more.extend(ohl_structure_edit::symmetry::partners(&t, j));
-                if let Some(Ok(d)) = details.as_deref() {
-                    more.extend(
-                        ohl_structure_link::similar_joints(d, j)
-                            .into_iter()
-                            .map(|s| s.joint),
-                    );
-                }
-            }
-            out.extend(more);
-        }
-        Some(out)
     }
 
     /// The presets as (name, fields).
@@ -671,9 +630,6 @@ impl StructureApp {
         let Some(mut w) = self.layout_window.take() else {
             return;
         };
-        let Some(targets) = self.layout_targets(&w) else {
-            return;
-        };
         let bolts = self.bolt_library();
         let presets = self.preset_list();
         let (revision, nodes, has_cases) = match self.file.as_ref() {
@@ -684,7 +640,16 @@ impl StructureApp {
             ),
             None => return,
         };
-        let key = w.key(revision, self.libs_stamp, &targets);
+        if w.rows.0 != revision
+            && let Some(f) = self.file.as_ref()
+        {
+            let rows = crate::layout_joints::rows(f.structure());
+            // (A joint gone is not asked for.)
+            let there: BTreeSet<&String> = rows.iter().map(|r| &r.key).collect();
+            w.ticked.retain(|j| there.contains(j));
+            w.rows = (revision, std::sync::Arc::new(rows));
+        }
+        let key = w.key(revision, self.libs_stamp);
         // (Decided 2026-12-11) The run: only when Run is pressed; nothing is
         // worked out when the window opens or a setting changes.
         if let Some(ended) = w.running.as_ref().and_then(Running::ended)
@@ -716,10 +681,10 @@ impl StructureApp {
         let by_checks = w.by_checks && has_cases;
         let estimate = self
             .layout_times
-            .estimate(targets.len(), nodes, w.solve_left, by_checks);
+            .estimate(w.ticked.len(), nodes, w.solve_left, by_checks);
         if std::mem::take(&mut w.ask_run)
             && w.running.is_none()
-            && !targets.is_empty()
+            && !w.ticked.is_empty()
             && let Some(f) = self.file.as_ref()
         {
             let mut s = w.settings(&bolts.0);
@@ -732,7 +697,7 @@ impl StructureApp {
                 bolts: bolts.clone(),
                 settings: s,
                 fields,
-                joints: targets.clone(),
+                joints: w.ticked.clone(),
                 replace: w.replace,
                 ticked: w.turns.clone(),
                 plane_ticks: w.plane_ticks.clone(),
@@ -760,22 +725,8 @@ impl StructureApp {
         let mut practice_asked = false;
         let mut in_line: Option<Vec<ohl_structure_link::InLine>> = None;
         let mut leg_places: Option<LegPlaces> = None;
-        let groups: Vec<String> = self
-            .file
-            .as_ref()
-            .map(|f| {
-                ohl_structure_edit::groups(f.structure())
-                    .into_iter()
-                    .map(|g| g.name)
-                    .collect()
-            })
-            .unwrap_or_default();
-        let picked = self
-            .selected
-            .iter()
-            .filter(|h| matches!(h, Handle::Joint(_)))
-            .count();
-        let all = self.file.as_ref().map_or(0, |f| f.structure().nodes.len());
+        let picked: BTreeSet<String> = self.picked_joints().into_iter().collect();
+        let mut like_asked = false;
         egui::Window::new("Lay out joints")
             .open(&mut open)
             .collapsible(false)
@@ -811,53 +762,7 @@ impl StructureApp {
                 if w.running.is_some() {
                     ui.disable();
                 }
-                ohl_ui::tool_window::heading(
-                    ui,
-                    "Joints",
-                    "Which joints are laid out. Similar joints have the same member sections, \
-                     classes and angles (within 1°); symmetric ones mirror them ([[symmetry]]).",
-                );
-                if let Scope::Joint(j) = &w.scope {
-                    let j = j.clone();
-                    ui.radio_value(&mut w.scope, Scope::Joint(j.clone()), format!("Joint {j}"));
-                }
-                ui.radio_value(
-                    &mut w.scope,
-                    Scope::Picked,
-                    format!("The joints picked ({picked})"),
-                );
-                ui.horizontal(|ui| {
-                    let in_group = matches!(w.scope, Scope::Group(_));
-                    if ui.radio(in_group, "A member group's joints").clicked()
-                        && !in_group
-                        && let Some(g) = groups.first()
-                    {
-                        w.scope = Scope::Group(g.clone());
-                    }
-                    if let Scope::Group(g) = &mut w.scope {
-                        egui::ComboBox::from_id_salt("layout-group")
-                            .selected_text(g.clone())
-                            .show_ui(ui, |ui| {
-                                for x in &groups {
-                                    ui.selectable_value(g, x.clone(), x);
-                                }
-                            });
-                    }
-                });
-                ui.radio_value(
-                    &mut w.scope,
-                    Scope::Tower,
-                    format!("The whole tower ({all} joints)"),
-                );
-                ui.add_enabled(
-                    w.scope != Scope::Tower,
-                    egui::Checkbox::new(&mut w.similar, "With their similar and symmetric joints"),
-                );
-                ui.label(
-                    egui::RichText::new(format!("{} joint(s) to lay out", targets.len()))
-                        .small()
-                        .weak(),
-                );
+                like_asked = joints_ui(ui, &mut w, &picked);
                 ohl_ui::tool_window::heading(
                     ui,
                     "Settings",
@@ -1112,12 +1017,12 @@ impl StructureApp {
                         Keys::Escape,
                     )
                 } else {
-                    run_line(ui, targets.len(), estimate);
+                    run_line(ui, w.ticked.len(), estimate);
                     buttons(
                         ui,
                         if stale { "Run again" } else { "Run" },
-                        !targets.is_empty(),
-                        Some("No joint to lay out: choose the joints above"),
+                        !w.ticked.is_empty(),
+                        Some("No joint is ticked: tick the joints to lay out above"),
                         Keys::Escape,
                     )
                 };
@@ -1130,6 +1035,17 @@ impl StructureApp {
             });
         if usage_asked {
             self.start_usage(&mut w, ctx);
+        }
+        // (The joints in detail are worked out for it: on a press only.)
+        if like_asked {
+            let details = self.joint_details();
+            if let Some(f) = self.file.as_ref() {
+                let d = details.as_deref().and_then(|d| d.as_ref().ok());
+                let more = crate::layout_joints::like_them(f.structure(), d, &w.ticked);
+                let there: BTreeSet<&String> = w.rows.1.iter().map(|r| &r.key).collect();
+                w.ticked
+                    .extend(more.into_iter().filter(|j| there.contains(j)));
+            }
         }
         // (L29) The practice's editor, from its section below the preview.
         if practice_asked {
@@ -1521,6 +1437,58 @@ fn layout_practice_ui(ui: &mut egui::Ui, w: &mut LayoutWindow) -> bool {
             }
         });
     asked
+}
+
+/// The joints to lay out: the list to tick them in. True: *Tick those like
+/// them* was pressed.
+fn joints_ui(ui: &mut egui::Ui, w: &mut LayoutWindow, picked: &BTreeSet<String>) -> bool {
+    ohl_ui::tool_window::heading(
+        ui,
+        "Joints",
+        "Those ticked are laid out. Opened with joints picked in the 3D view, those are ticked, \
+         else every one. The list has the joints where two members or more meet. Joints alike are \
+         planned once and the plan taken to the others, checked in each one's own place.",
+    );
+    let rows = std::sync::Arc::clone(&w.rows.1);
+    let mut like = false;
+    crate::tick_rows::tick_rows(
+        ui,
+        egui::Id::new("layout-joints"),
+        &crate::layout_joints::kinds(),
+        &rows,
+        &mut w.shown_rows,
+        &mut w.ticked,
+        168.0,
+        "joint, member or group",
+        |ui, ticked| {
+            if !picked.is_empty()
+                && ui
+                    .button(format!("Only the {} picked", picked.len()))
+                    .on_hover_text("Tick the joints picked in the 3D view, untick all others")
+                    .clicked()
+            {
+                *ticked = rows
+                    .iter()
+                    .map(|r| r.key.clone())
+                    .filter(|k| picked.contains(k))
+                    .collect();
+            }
+            like = ui
+                .add_enabled(
+                    !ticked.is_empty() && ticked.len() < rows.len(),
+                    egui::Button::new("+ those like them"),
+                )
+                .on_hover_text(
+                    "Ticks also the joints like those ticked: mirroring them, or with the same \
+                     member sections, classes and angles (within 1°)",
+                )
+                .on_disabled_hover_text(
+                    "Tick some of the joints first: this adds the ones like them",
+                )
+                .clicked();
+        },
+    );
+    like
 }
 
 /// The line above *Run*: how many joints, and how long it will take on this
@@ -2470,7 +2438,7 @@ impl StructureApp {
             );
         }
         if open {
-            self.open_layout_window(Scope::Joint(joint.to_owned()));
+            self.open_layout_window(Some(BTreeSet::from([joint.to_owned()])));
         }
     }
 }

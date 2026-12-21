@@ -55,6 +55,7 @@ mod joint_sketch;
 mod joint_tools;
 mod layout;
 mod layout_estimate;
+mod layout_joints;
 mod layout_window;
 mod layout_work;
 mod libraries;
@@ -82,6 +83,7 @@ mod solve_window;
 mod start;
 mod style;
 mod tables;
+mod tick_rows;
 mod tools;
 mod view;
 

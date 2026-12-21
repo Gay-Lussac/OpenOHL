@@ -282,8 +282,8 @@ fn lay_out_joint_opens_from_the_list_and_escape_closes_that_first() {
     let j = current(&h).expect("a joint shown");
     h.get_by_label("Lay out this joint…").click();
     h.run_steps(2);
-    let scope = h.state().layout_window.as_ref().map(|w| w.scope.clone());
-    assert_eq!(scope, Some(crate::layout_window::Scope::Joint(j)));
+    let ticked = h.state().layout_window.as_ref().map(|w| w.ticked.clone());
+    assert_eq!(ticked, Some([j].into()));
     // Escape: Lay out joints closed, the list still open.
     h.key_press(eframe::egui::Key::Escape);
     h.run_steps(2);
