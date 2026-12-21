@@ -32,6 +32,16 @@ fn near(a: (f64, f64), b: (f64, f64)) -> bool {
     (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9
 }
 
+/// Level 3 is reached: all that is said of the pole is that it has no
+/// density (its own weight left out of its check, 2026-12-21).
+fn only_the_density(f: &StructureFile) -> bool {
+    let said = missing(f.structure(), 3);
+    said.len() == 1
+        && said[0].need == Need::Advice
+        && said[0].place == Place::Pole
+        && said[0].reason.contains("no density — NOT ON THE SAFE SIDE")
+}
+
 /// Level 1 → 2 by an outline, 2 → 3 by the design fields; each edit one
 /// undo step; a bad row refused.
 #[test]
@@ -86,7 +96,7 @@ fn a_pole_is_outlined_and_designed() {
         .unwrap();
     }
     assert_eq!(f.structure().detail(), Detail::Design);
-    assert!(missing(f.structure(), 3).is_empty());
+    assert!(only_the_density(&f));
     // One undo: the wall goes, level 2 again.
     assert_eq!(f.undo().as_deref(), Some("pole wall"));
     assert_eq!(f.structure().detail(), Detail::Outline);
@@ -97,7 +107,7 @@ fn a_pole_is_outlined_and_designed() {
     assert!(f.text().contains("wall = \"solid\""), "{}", f.text());
     assert!(pole_edit::is_solid(f.doc()));
     assert_eq!(f.structure().detail(), Detail::Design);
-    assert!(missing(f.structure(), 3).is_empty());
+    assert!(only_the_density(&f));
     // Not solid: the wall is not given again (level 2).
     f.edit("pole not solid", |doc, _| pole_edit::set_solid(doc, false))
         .unwrap();

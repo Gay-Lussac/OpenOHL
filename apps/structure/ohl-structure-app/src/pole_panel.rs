@@ -435,6 +435,7 @@ impl StructureApp {
                 p.capacity.len()
             ));
         }
+        self.pole_density_ui(ui, p, &dir);
         let lacks = p.missing_for_design();
         if lacks.is_empty() {
             ui.colored_label(
@@ -451,6 +452,74 @@ impl StructureApp {
         }
     }
 }
+
+impl StructureApp {
+    /// A pole without a density (2026-12-21): its own weight is in no
+    /// check, said, with the densities of the cross-section library's
+    /// materials to take.
+    fn pole_density_ui(&mut self, ui: &mut egui::Ui, p: &InlinePole, dir: &Path) {
+        if p.density.is_some_and(|d| d.si() > 0.0) {
+            return;
+        }
+        let library = self.pole.library(dir, self.sections_path.as_deref());
+        let mut materials: Vec<(String, f64)> = Vec::new();
+        if let Ok(lib) = library {
+            // The cross-section's own material gives it.
+            if p.density.is_none()
+                && p.section
+                    .as_deref()
+                    .and_then(|id| lib.section(id))
+                    .and_then(|s| lib.material_of(s))
+                    .is_some_and(|m| m.density > 0.0)
+            {
+                return;
+            }
+            materials.extend(
+                lib.materials
+                    .iter()
+                    .filter(|m| m.density > 0.0)
+                    .map(|m| (m.id.clone(), m.density)),
+            );
+        }
+        let [r, g, b, _] = crate::results_tab::NOT_SAFE_COLOUR;
+        ui.colored_label(egui::Color32::from_rgb(r, g, b), NO_DENSITY);
+        if materials.is_empty() {
+            return;
+        }
+        let mut taken = None;
+        egui::ComboBox::from_id_salt("pole-density")
+            .selected_text("Take a material's density")
+            .width(260.0)
+            .show_ui(ui, |ui| {
+                for (id, d) in &materials {
+                    if ui
+                        .selectable_label(false, format!("{id} — {d:.0} kg/m³"))
+                        .clicked()
+                    {
+                        taken = Some(*d);
+                    }
+                }
+            })
+            .response
+            .on_hover_text(
+                "The materials of the cross-section library with their densities: the one \
+                 picked is written as the pole's density (one undo step)",
+            );
+        if let (Some(d), Some(f)) = (taken, &mut self.file) {
+            if let Err(e) = f.edit("pole density", |doc, _| {
+                pole_edit::set_field(doc, "density", &format!("{d} kg/m3"))
+            }) {
+                self.message = Some((e, true));
+            }
+            self.buffers.remove("pole:density");
+        }
+    }
+}
+
+/// Said in Pole design for a pole without a density.
+pub(crate) const NO_DENSITY: &str = "No density: NOT ON THE SAFE SIDE. The pole's own weight is \
+     left out of its check (its axial force and its P-Delta), so its usage can be too low. Give \
+     its density above.";
 
 /// A width in millimetres, as shown.
 fn mm(v: f64) -> String {

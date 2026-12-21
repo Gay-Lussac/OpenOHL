@@ -123,3 +123,58 @@ fn an_iced_pole_has_the_line_s_usage() {
         );
     }
 }
+
+/// An invented pole, 1 kN across and 20 kN down at its top.
+fn invented(pole: &str) -> StructureRun {
+    let text = format!(
+        "format = \"ohl-structure\"\nversion = 3\nid = \"p\"\nname = \"p\"\n\
+         kind = \"other\"\n[[point]]\nlabel = \"A1\"\npoint = [\"0 m\", \"0 m\", \"10 m\"]\n\
+         [pole]\n{pole}\n[[pole.outline]]\nz = \"0 m\"\ndiameter = \"300 mm\"\n\
+         [[pole.outline]]\nz = \"10 m\"\ndiameter = \"300 mm\"\n\
+         [[load_case]]\nname = \"top\"\n[[load_case.load]]\nvalue = \"1 kN\"\n\
+         direction = \"x\"\npoints = [\"A1\"]\n[[load_case.load]]\nvalue = \"20 kN\"\n\
+         direction = \"down\"\npoints = [\"A1\"]\n"
+    );
+    let (_, recipes) =
+        ohl_structure_export::own_load_table(&text, &ohl_sections::SectionLibrary::default())
+            .unwrap();
+    run(&text, &recipes, &LineValues::default())
+}
+
+/// A pole without a density has no weight of its own in its check: said on
+/// its result as NOT ON THE SAFE SIDE (2026-12-21; before, nothing said
+/// so), never a pass; with the density it is not.
+#[test]
+fn a_pole_without_its_own_weight_says_so() {
+    let steel = "material = \"steel\"\nwall = \"8 mm\"\nyield = \"355 MPa\"\n\
+                 elasticity = \"210 GPa\"\nbend_radius = \"30 mm\"\nsides = 12\n";
+    let said = |run: &StructureRun| pole(run, "top").governs.contains("own weight");
+    let without = invented(steel);
+    assert!(said(&without), "{}", pole(&without, "top").governs);
+    let state = ohl_structure_link::case_state(&without.cases[0]);
+    assert_eq!(state.standing(), ohl_structure_link::Standing::NotSafe);
+    assert!(state.usage.unwrap() < 1.0);
+    let with = invented(&format!("{steel}density = \"7850 kg/m3\"\n"));
+    assert!(!said(&with), "{}", pole(&with, "top").governs);
+    assert!(
+        pole(&with, "top").usage > pole(&without, "top").usage,
+        "what was left out"
+    );
+}
+
+/// A solid wood pole by SIA 265: until its weight is in its axial force
+/// its result says so, NOT ON THE SAFE SIDE (2026-12-21).
+#[test]
+fn a_wood_pole_says_its_weight_is_not_in_its_axial_force() {
+    let run = invented(
+        "material = \"wood\"\nwall = \"solid\"\nstrength_class = \"C24\"\n\
+         elasticity = \"11 GPa\"\ndensity = \"650 kg/m3\"\n",
+    );
+    let governs = &pole(&run, "top").governs;
+    assert!(governs.starts_with("SIA 265"), "{governs}");
+    assert!(governs.contains("not in its axial force"), "{governs}");
+    assert_eq!(
+        ohl_structure_link::case_state(&run.cases[0]).standing(),
+        ohl_structure_link::Standing::NotSafe
+    );
+}

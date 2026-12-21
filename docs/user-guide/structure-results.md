@@ -170,6 +170,22 @@ height), the ground-line moment with its wind part, the P-Delta factor
 and the wind used. A pole structure without members has the pole check
 only.
 
+### The pole's own weight
+
+A pole without a **density** has no weight of its own in the check
+(2026-12-21: said on its result, in both applications and on the command
+line; before, nothing said so). **NOT ON THE SAFE SIDE**: the axial force
+of the shaft above each section and its share of the P-Delta
+amplification are left out, so the usage can be higher than shown. Give
+the density in [Pole design](structure-design.md#pole-design) — typed, or
+taken from a material of the cross-section library — or in the `.ohlp`
+file.
+
+A solid **wood pole checked by SIA 265** has its weight in its P-Delta but
+not yet in its axial force: its result says so, NOT ON THE SAFE SIDE; until
+it is, give the pole's weight as a vertical load at its top too (on the
+safe side).
+
 ### The pole's drag
 
 The wind on the shaft is the pressure × the **drag** × the diameter at

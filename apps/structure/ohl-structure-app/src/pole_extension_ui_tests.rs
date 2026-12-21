@@ -111,3 +111,43 @@ fn an_extension_gets_its_piece_and_a_leg() {
     h.get_by_label("leg A");
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
+
+/// A pole without a density (2026-12-21): Pole design says its own weight is
+/// left out, NOT ON THE SAFE SIDE, until one is given.
+#[test]
+fn a_pole_without_a_density_says_so() {
+    let path = copy_of("type-05.ohls", "pole-density");
+    copy_of("steel-pole-30m.ohlp", "pole-density");
+    let mut h = harness(&path);
+    menu(&mut h, "Body", "Pole");
+    h.get_by_label("Bring it into this file").click();
+    h.run();
+    menu(&mut h, "Design", "Pole design");
+    let density = |h: &egui_kittest::Harness<'static, crate::app::StructureApp>| {
+        let f = h.state().file.as_ref().unwrap();
+        let p = f.structure().pole.as_ref().and_then(PoleRef::inline);
+        p.and_then(|p| p.density).map(|d| d.si())
+    };
+    let said = crate::pole_panel::NO_DENSITY;
+    if density(&h).is_some() {
+        assert!(h.query_by_label(said).is_none(), "given: nothing said");
+        let f = h.state_mut().file.as_mut().unwrap();
+        f.edit("pole density", |doc, _| {
+            ohl_structure_edit::pole::set_field(doc, "density", "")
+        })
+        .unwrap();
+        h.run();
+    }
+    assert_eq!(density(&h), None);
+    h.get_by_label(said);
+    assert!(
+        h.state_mut()
+            .file
+            .as_ref()
+            .map(|f| ohl_structure_edit::missing(f.structure(), 3))
+            .unwrap()
+            .iter()
+            .any(|m| m.reason.contains("no density"))
+    );
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}

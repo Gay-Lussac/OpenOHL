@@ -119,6 +119,40 @@ pub(crate) fn pole_body(
     b
 }
 
+/// What the check of `pole` leaves out of its usage beside what the core
+/// says itself, each with why it can be unsafe and what makes it safe:
+/// said in what governs, in both applications and on the command line
+/// ([`mark_pole`]). Empty: nothing.
+///
+/// A pole without a density (2026-12-21) has no weight of its own: the
+/// check ran without it and nothing said so.
+pub fn pole_marks(pole: &Pole) -> Vec<&'static str> {
+    let mut out = Vec::new();
+    if pole.density == 0.0 {
+        out.push(
+            "the pole's own weight left out (no density given): its axial force and its \
+             P-Delta are too low, so its usage can be higher than shown; give its density \
+             (Pole design, or the pole file)",
+        );
+    } else if pole.by_timber_code() {
+        // Until the core takes a solid shaft's weight (item 5's change).
+        out.push(
+            "the pole's own weight is in its P-Delta but not in its axial force (nor in the \
+             moment of a lean), so its usage can be higher than shown; until it is, give the \
+             pole's weight as a vertical load at its top too",
+        );
+    }
+    out
+}
+
+/// Puts [`pole_marks`] of `pole` in what `governs` its check, as every
+/// part of a check not done is marked: never shown as passing.
+pub fn mark_pole(pole: &Pole, governs: &mut String) {
+    for m in pole_marks(pole) {
+        governs.push_str(&format!(" {} {m}]", ohl_structures_fe::check::NOT_SAFE));
+    }
+}
+
 /// A load case on a pole as the pole check takes it: the one check of
 /// both applications (the line's **pole** check, OHL-Structure's Results).
 #[derive(Debug, Clone, PartialEq)]
@@ -194,6 +228,10 @@ impl PoleCase {
                 true,
                 budget,
             )
+            .map(|mut c| {
+                mark_pole(pole, &mut c.governs);
+                c
+            })
         };
         let upright = run([0.0; 2])?;
         if self.lean == [0.0; 2] {

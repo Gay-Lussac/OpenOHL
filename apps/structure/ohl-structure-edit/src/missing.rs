@@ -223,6 +223,20 @@ pub fn missing(t: &StructureType, level: u8) -> Vec<Missing> {
     if level >= 4 && now == 3 && next_level_of(t) == Some(4) {
         out.extend(joint_items(t));
     }
+    // A pole without a density has no weight of its own in its check
+    // (2026-12-21); a cross-section's material may give it.
+    if level >= 3
+        && let Some(p) = pole
+        && p.section.is_none()
+        && p.density.is_none_or(|d| d.si() == 0.0)
+    {
+        out.push(Missing::advice(
+            "pole: no density — NOT ON THE SAFE SIDE: its own weight is left out of its check, so \
+             its usage can be too low; give its density (Design › Pole)",
+            None,
+            Place::Pole,
+        ));
+    }
     out.extend(advice(t));
     out
 }

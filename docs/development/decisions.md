@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: a pole without its own weight says so)
+
+A pole without a density was checked without any weight of its own, and
+nothing said so. Built, in active development (not approved yet); no usage
+changes.
+
+- **Marked NOT ON THE SAFE SIDE** in what governs, in both applications and
+  in `ohl structures pole`: what is left out (its axial force and P-Delta
+  lack its weight), why it can be unsafe, what makes it safe (the density).
+  It is not refused: level 3 stays as it was.
+- **Pole design asks for it** and offers the densities of the cross-section
+  library's materials; the list of what level 3 lacks says it as advice.
+- **A solid wood pole by SIA 265** is marked too: its weight is not in its
+  axial force (a change in the core, prepared apart).
+
 ## 2026-12-21 (built: a result is green only where every part passes)
 
 In OHL-Structure the list of cases took the colour of a usage alone: a

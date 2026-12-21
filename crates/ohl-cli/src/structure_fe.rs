@@ -846,7 +846,7 @@ pub fn pole(args: &PoleArgs) -> Result<(), String> {
         by_case.push((case, loads));
     }
     for (case, loads) in &by_case {
-        let c = ohl_structures_fe::check_pole(
+        let mut c = ohl_structures_fe::check_pole(
             &pole,
             loads,
             wind,
@@ -854,6 +854,7 @@ pub fn pole(args: &PoleArgs) -> Result<(), String> {
             !args.no_p_delta,
             &ohl_structures_fe::default_budget(),
         )?;
+        ohl_loads::pole::mark_pole(&pole, &mut c.governs);
         println!(
             "{case}: {:.1} %  {}; ground line {:.1} kN m (wind on the pole {:.1})",
             c.usage * 100.0,

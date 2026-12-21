@@ -172,7 +172,7 @@ delete, their properties computed as typed, each change one undo step:
 | **fibre stress** | stress, e.g. 55 MPa | wood: its bending strength; capacity = fibre stress × section modulus at each height |
 | **moment capacity** | moment, e.g. 900 kN m | at the ground line, instead of a computed one |
 | **elasticity** | stress, e.g. 210 GPa | its modulus: the P-Delta amplification. Empty: none, the moments first order — said **NOT ON THE SAFE SIDE** on the result |
-| **density** | e.g. 7850 kg/m³ | the pole's own weight in the P-Delta model |
+| **density** | e.g. 7850 kg/m³ | the pole's own weight, in its axial force and the P-Delta model. Empty (and no cross-section whose material gives one): the pole has no weight of its own — said **NOT ON THE SAFE SIDE** here and on every result; **Take a material's density** offers those of the cross-section library's materials |
 | **drag** | a number; empty: round 1.2, polygon 2.1 / cos(180°/n) | the shape factor on the wind on the shaft (pressure × drag × diameter). Empty (decided 2026-12-06 and 2026-12-08): a round pole takes 1.2, SIA 261 Tableau 72's largest for bars and tubes (conservative: most poles at a design pressure take 0.5–0.7 there — type it to take it); a polygonal pole of n sides takes the member wind's 2.1 for a polygonal tube (SIA 261 Tableau 71's boxes; a polygon is not in the table: assumed, conservative) on its width across the corners — 2.27 for 8 sides, 2.17 for 12 on the diameter across flats; a pole of many sides takes less: type its drag ([The pole's drag](../theory/structures-fe.md#the-poles-drag); [in the results](structure-results.md#the-poles-drag)) |
 
 Under them: the number of capacity rows by height (`[[pole.capacity]]`,
