@@ -154,3 +154,49 @@ pub fn like_them(
     }
     out
 }
+
+/// **A joint detailed by hand as the pattern** for the joints of its kind
+/// not whole yet (2026-12-21: offered first, never used by itself; the
+/// layout is then asked only for the rest).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pattern {
+    /// The joint detailed by hand (whole, not by a run).
+    pub from: String,
+    /// The members arriving there by class ("2 leg, 4 bracing").
+    pub what: String,
+    /// The joints of its kind not whole yet, the feet apart.
+    pub joints: Vec<String>,
+}
+
+/// Whether a joint of `t` is whole and detailed by hand, not by a run
+/// (the kinds are worked out only then).
+pub fn any_by_hand(t: &StructureType) -> bool {
+    use ohl_structure_link::joint_state::{JointState, joint_states_with};
+    let rec = LayoutRecord::of(t);
+    joint_states_with(t, &rec)
+        .iter()
+        .any(|(j, s)| *s == JointState::Whole && !rec.joints.contains(j))
+}
+
+/// The patterns of `t` from its kinds `kinds` ([`crate::joint_kinds_panel`]'s,
+/// [`ohl_structure_link::joint_kinds_near::kind_rows`]): per kind with a
+/// joint whole by hand and joints not whole, that joint (the first in the
+/// file's order) and those joints.
+pub fn patterns(
+    t: &StructureType,
+    kinds: &[ohl_structure_link::joint_kinds_near::KindRow],
+) -> Vec<Pattern> {
+    let rec = LayoutRecord::of(t);
+    kinds
+        .iter()
+        .filter_map(|k| {
+            let from = k.detailed.iter().find(|j| !rec.joints.contains(*j))?;
+            let joints: Vec<String> = k.to_do().into_iter().map(str::to_owned).collect();
+            (!joints.is_empty()).then(|| Pattern {
+                from: from.clone(),
+                what: k.what.clone(),
+                joints,
+            })
+        })
+        .collect()
+}

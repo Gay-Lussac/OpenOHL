@@ -157,6 +157,32 @@ Whole says nothing of whether the joint holds: the calculation does.
   others. **+ those like them** adds the joints like the ones ticked:
   mirroring them, or with the same member sections, classes and angles.
 
+### Joints detailed by hand, used first
+
+(2026-12-21; built, in active development.)
+
+![Lay out joints with a joint detailed by hand: above the list, Detailed by hand: use these first, the joint L1-1 with its members, the joints of its kind not whole yet, Use L1-1's at them… and Leave them out of the run](../images/structure-tools/tool-lay-out-joints-patterns.png)
+
+A joint you detailed yourself is the best pattern for the joints of its
+kind. Where the structure has one (whole, not laid out by a run) and the
+joints of its kind are not all whole yet, the window shows it above the
+list, under **Detailed by hand: use these first**, one line per kind:
+
+| It shows | What it does |
+|---|---|
+| **L1-1** *2 leg, 6 bracing* | the joint detailed by hand and the members arriving there, by class |
+| *3 joints of its kind not whole* | the joints of its kind without a whole detail (the feet apart); hover for their names |
+| **Use L1-1's at them…** | opens [Use this detail at other joints](#use-this-detail-at-other-joints) for that joint: each joint of its kind says whether the detail fits and what is worked out again there, the ones that fit ticked; nothing is written before its **Apply** |
+| **Leave them out of the run** | unticks those joints in the list below, so the run lays out only the rest (greyed when none of them is ticked) |
+
+Joints are of one kind as in [Joints to
+detail](structure-body.md#joints-to-detail): the same classes and
+directions within 10°, mirrored or turned, at any width of the body. At
+most six kinds are listed; Joints to detail lists them all. **The layout
+never takes a hand detail by itself**: the offer is shown first, and you
+decide (decided 2026-12-21). Nothing of this is worked out when no joint
+is detailed by hand.
+
 ### The run, its time and Cancel
 
 (2026-12-21; built, in active development.) The last button of the window
@@ -207,6 +233,7 @@ date and the button is **Run again**.
 
 | Field | What it does |
 |---|---|
+| Detailed by hand: use these first | only where a joint is detailed by hand: [its kind's joints not whole](#joints-detailed-by-hand-used-first), **Use …'s at them…**, **Leave them out of the run** |
 | Joints | [the list](#the-list-of-joints) of the joints to lay out, each with where it stands |
 | Orient the whole tower's angles first | there where the legs or chords stand turned off the faces: [above](#the-angles-oriented-first) |
 | Detailing practice, **Edit…** | whose shop practice the layout follows: this file's own `[layout_practice]` over the code plugin's of its member check, value by value, over the program's default. It says which kinds of parts the layout may make (bolted directly, a flat plate, a bent one, a welded one), the faces tried first, the plates' thicknesses and shapes. [Its editor](detailing-practice.md); its values, each with where it comes from and its effect, are under *More settings*. A practice with a value out of range is not used (red, with why) |

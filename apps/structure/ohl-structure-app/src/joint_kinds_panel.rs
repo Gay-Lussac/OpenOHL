@@ -52,7 +52,7 @@ pub(crate) fn summary(rows: &[KindRow]) -> String {
 impl StructureApp {
     /// The kinds of the file as it is; none: no file, or its joints do not
     /// read.
-    fn joint_kind_rows(&mut self) -> Option<Arc<Vec<KindRow>>> {
+    pub(crate) fn joint_kind_rows(&mut self) -> Option<Arc<Vec<KindRow>>> {
         let key = (self.file.as_ref()?.revision(), self.libs_stamp);
         if let Some((k, r)) = &self.joints.kinds.0
             && *k == key

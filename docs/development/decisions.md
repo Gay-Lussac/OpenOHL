@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: Lay out joints offers the joints detailed by hand first)
+
+- **Decision** (2026-12-21, the review of reuse, question 6): a joint
+  detailed by hand is offered first as the pattern for the joints of its
+  kind, never used by itself. Lay out joints shows, above its list of
+  joints, each kind with a joint whole and not laid out by a run (the one
+  rule of the same day) and joints not whole: *Use …'s at them…* opens Use
+  this detail at other joints, where each joint says whether the detail
+  fits and nothing is written before its Apply; *Leave them out of the
+  run* unticks those joints, so the layout is asked only for the rest.
+- The kinds are those of Joints to detail (worked out once per version of
+  the file and its libraries, and only when a joint is detailed by hand);
+  no change to the layout, the file format or the core.
+- Built, in active development (not approved yet).
+
 ## 2026-12-21 (built: one rule for a whole joint; feet counted apart)
 
 - **Fault**: Lay out joints' result counted a joint whole when the run

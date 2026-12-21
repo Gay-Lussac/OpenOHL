@@ -250,6 +250,12 @@ pub struct LayoutWindow {
     pub shown_rows: crate::tick_rows::Shown,
     /// The list's rows, of the file's revision.
     rows: (u64, std::sync::Arc<Vec<crate::tick_rows::TickRow>>),
+    /// The joints detailed by hand offered as patterns, of the file's
+    /// revision and the libraries' stamp.
+    pub(crate) patterns: (
+        (u64, u64),
+        std::sync::Arc<Vec<crate::layout_joints::Pattern>>,
+    ),
     /// The gap between steel, mm.
     pub gap_mm: f64,
     /// The longest pull-back, mm.
@@ -549,6 +555,7 @@ impl StructureApp {
         };
         Some(LayoutWindow {
             ticked,
+            patterns: ((u64::MAX, 0), Default::default()),
             shown_rows: Default::default(),
             rows,
             gap_mm: rec.as_ref().map_or(start.gap, |r| r.gap) * 1000.0,
@@ -666,6 +673,24 @@ impl StructureApp {
             w.ticked.retain(|j| there.contains(j));
             w.rows = (revision, std::sync::Arc::new(rows));
         }
+        // (2026-12-21) The joints detailed by hand, offered first for their
+        // kinds: the kinds worked out only where there is one.
+        if w.patterns.0 != (revision, self.libs_stamp) {
+            let by_hand = self
+                .file
+                .as_ref()
+                .is_some_and(|f| crate::layout_joints::any_by_hand(f.structure()));
+            let kinds = if by_hand {
+                self.joint_kind_rows()
+            } else {
+                None
+            };
+            let found = match (kinds, self.file.as_ref()) {
+                (Some(k), Some(f)) => crate::layout_joints::patterns(f.structure(), &k),
+                _ => Vec::new(),
+            };
+            w.patterns = ((revision, self.libs_stamp), std::sync::Arc::new(found));
+        }
         // How the legs and chords stand (looked at beside the window, once per
         // version of the file), and whether the run orients them first.
         let version = (revision, self.libs_stamp);
@@ -776,6 +801,7 @@ impl StructureApp {
         let mut leg_places: Option<LegPlaces> = None;
         let picked: BTreeSet<String> = self.picked_joints().into_iter().collect();
         let mut like_asked = false;
+        let mut use_asked: Option<String> = None;
         egui::Window::new("Lay out joints")
             .open(&mut open)
             .collapsible(false)
@@ -811,7 +837,7 @@ impl StructureApp {
                 if w.running.is_some() {
                     ui.disable();
                 }
-                like_asked = joints_ui(ui, &mut w, &picked);
+                (like_asked, use_asked) = joints_ui(ui, &mut w, &picked);
                 orient_asked = orient_ui(ui, &mut w, off.as_ref(), elsewhere, orient);
                 ohl_ui::tool_window::heading(
                     ui,
@@ -1129,6 +1155,12 @@ impl StructureApp {
         }
         if orient_asked {
             self.open_orient_window();
+        }
+        // (2026-12-21) A joint detailed by hand used at the others of its
+        // kind: in its own window, each joint said, nothing written before
+        // its Apply.
+        if let Some(j) = use_asked {
+            self.apply_window = Some(crate::apply_window::ApplyWindow::new(&j));
         }
         // (L29) The practice's editor, from its line.
         if practice_asked {
@@ -1620,9 +1652,14 @@ fn orient_ui(
     asked
 }
 
-/// The joints to lay out: the list to tick them in. True: *Tick those like
-/// them* was pressed.
-fn joints_ui(ui: &mut egui::Ui, w: &mut LayoutWindow, picked: &BTreeSet<String>) -> bool {
+/// The joints to lay out: the joints detailed by hand offered first, then
+/// the list to tick them in. Whether *+ those like them* was pressed, and
+/// the joint whose detail is asked to be used at the others of its kind.
+fn joints_ui(
+    ui: &mut egui::Ui,
+    w: &mut LayoutWindow,
+    picked: &BTreeSet<String>,
+) -> (bool, Option<String>) {
     ohl_ui::tool_window::heading(
         ui,
         "1  Joints",
@@ -1630,6 +1667,7 @@ fn joints_ui(ui: &mut egui::Ui, w: &mut LayoutWindow, picked: &BTreeSet<String>)
          else every one. The list has the joints where two members or more meet. Joints alike are \
          planned once and the plan taken to the others, checked in each one's own place.",
     );
+    let used = patterns_ui(ui, w);
     let rows = std::sync::Arc::clone(&w.rows.1);
     let mut like = false;
     crate::tick_rows::tick_rows(
@@ -1669,7 +1707,85 @@ fn joints_ui(ui: &mut egui::Ui, w: &mut LayoutWindow, picked: &BTreeSet<String>)
                 .clicked();
         },
     );
-    like
+    (like, used)
+}
+
+/// The most patterns shown (the others said in a count).
+const PATTERNS_SHOWN: usize = 6;
+
+/// The joints detailed by hand, each offered for the joints of its kind not
+/// whole yet: *Use …'s at them…* opens Use this detail at other joints,
+/// *Leave them out of the run* unticks them. Nothing is used by itself.
+fn patterns_ui(ui: &mut egui::Ui, w: &mut LayoutWindow) -> Option<String> {
+    let patterns = std::sync::Arc::clone(&w.patterns.1);
+    if patterns.is_empty() {
+        return None;
+    }
+    let mut used = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        ui.label(egui::RichText::new("Detailed by hand: use these first").strong());
+        ohl_ui::tool_window::question(
+            ui,
+            "A joint you detailed by hand is a pattern for the joints of its kind: members \
+             arriving in the same classes and directions (within 10°), mirrored or turned, at any \
+             width of the body. Use …'s at them… opens Use this detail at other joints: each joint \
+             says whether the detail fits there and what is worked out again, the ones that fit \
+             ticked, and nothing is written before its Apply. The layout never takes a hand \
+             detail by itself. Leave them out of the run unticks those joints below, so the run \
+             lays out only the rest; a run keeps what is given by hand anyway, unless Replace \
+             values given by hand is ticked.",
+        );
+    });
+    for p in patterns.iter().take(PATTERNS_SHOWN) {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            ui.label(egui::RichText::new(&p.from).strong());
+            ui.label(egui::RichText::new(&p.what).weak());
+            ui.label(format!(
+                "{} of its kind not whole",
+                crate::layout_window::joints_words(p.joints.len())
+            ))
+            .on_hover_text(p.joints.join(", "));
+            if ui
+                .button(format!("Use {}'s at them…", p.from))
+                .on_hover_text(format!(
+                    "Opens Use this detail at other joints for {}: each joint of its kind says \
+                     whether the detail fits; nothing is written before its Apply",
+                    p.from
+                ))
+                .clicked()
+            {
+                used = Some(p.from.clone());
+            }
+            let ticked = p.joints.iter().filter(|j| w.ticked.contains(*j)).count();
+            if ui
+                .add_enabled(ticked > 0, egui::Button::new("Leave them out of the run"))
+                .on_hover_text(format!(
+                    "Unticks the {} below, so the run lays out only the rest",
+                    crate::layout_window::joints_words(ticked)
+                ))
+                .on_disabled_hover_text("None of them is ticked below")
+                .clicked()
+            {
+                for j in &p.joints {
+                    w.ticked.remove(j);
+                }
+            }
+        });
+    }
+    if patterns.len() > PATTERNS_SHOWN {
+        ui.label(
+            egui::RichText::new(format!(
+                "{} more kinds with a joint detailed by hand: Joints to detail in the Joints \
+                 panel lists them all",
+                patterns.len() - PATTERNS_SHOWN
+            ))
+            .weak(),
+        );
+    }
+    ui.separator();
+    used
 }
 
 /// "1 joint", "12 joints".
