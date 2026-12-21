@@ -10,8 +10,7 @@
 use eframe::egui;
 use ohl_structure_edit::body::{set_symmetry, symmetry_option};
 use ohl_structure_edit::{
-    Geometry, Handle, Mirror, groups, set_group, set_group_field, set_group_kind,
-    set_group_section,
+    Geometry, Handle, Mirror, groups, set_group, set_group_field, set_group_kind, set_group_section,
 };
 use ohl_structures::StructureType;
 

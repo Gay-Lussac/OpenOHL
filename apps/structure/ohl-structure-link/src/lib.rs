@@ -1,4 +1,5 @@
 // This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+pub mod apply_detail;
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
@@ -38,7 +39,6 @@
 //!   and load table as plain data for the exports
 //!   (`ohl-structure-export`: IFC, SAF, CSV).
 
-pub mod apply_detail;
 #[cfg(test)]
 mod apply_detail_tests;
 mod bends;
@@ -93,6 +93,7 @@ mod joint_groups;
 #[cfg(test)]
 mod joint_groups_tests;
 pub mod joint_kinds;
+pub mod joint_kinds_near;
 #[cfg(test)]
 mod joint_kinds_tests;
 mod joint_layout;
@@ -212,6 +213,9 @@ mod stack_tests;
 #[cfg(test)]
 mod tilted_built_up_tests;
 pub mod two_plates;
+pub mod use_detail;
+#[cfg(test)]
+mod use_detail_tests;
 mod volumes;
 pub mod weighed_turns;
 #[cfg(test)]

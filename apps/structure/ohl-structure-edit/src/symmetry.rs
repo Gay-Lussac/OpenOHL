@@ -399,6 +399,10 @@ pub enum Image {
     },
 }
 
+/// How a member's image is turned: the member, the signs of the mirror along
+/// x, y, z, where the image runs from and to, m.
+pub type TurnOf<'a> = dyn Fn(&TypeMember, [f64; 3], [[f64; 3]; 2]) -> Image + 'a;
+
 /// What [`make_symmetric`] added.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Made {
@@ -416,11 +420,7 @@ pub struct Made {
 /// lacks (made by hand; a member's copy takes its fields: section, kind,
 /// group…, and the turn `turn` gives for the source, the signs of the
 /// mirror along x, y, z and where the image runs from and to).
-pub fn make_symmetric(
-    doc: &mut DocumentMut,
-    t: &StructureType,
-    turn: &dyn Fn(&TypeMember, [f64; 3], [[f64; 3]; 2]) -> Image,
-) -> Made {
+pub fn make_symmetric(doc: &mut DocumentMut, t: &StructureType, turn: &TurnOf<'_>) -> Made {
     let syms = syms(t);
     let mut w = Work::new(t);
     let mut made = Made::default();

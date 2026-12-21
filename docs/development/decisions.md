@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: one kind of joint across the widths of a body)
+
+Built, in active development (not approved yet); the ground of the window
+that uses one joint's detail at the others. No calculation changes.
+
+- **A kind is the members arriving, not the size**: the same classes and
+  shapes of section, directions within 10° (a choice; the tool's limit),
+  mirrored or turned, lengths free. On an invented body of 13 panels this
+  makes seven kinds of its joints, at 10, 20 and 30° alike.
+- **The number and size of the bolts never change by themselves.** Places
+  and outlines follow the angles there, each change said.
+- **A member that lies another way about its axis is left so where the
+  detail fits it as it lies**; else the copy may turn it, because a
+  generated body has the braces of one level turned differently at its
+  corners. As a turn changes designed steel it is said with the angle, the
+  joint at the other end is looked at again, and nothing given by hand is
+  turned without its own tick.
+- **A detail that does not fit is not refused**: it is not taken by itself,
+  and marked as needing a hand detail when a person takes it all the same.
+- **Never called passing**: fitting is geometry; a run says whether a joint
+  holds.
+
 ## 2026-12-21 (built: Make symmetric mirrors the cross-section too)
 
 Built, in active development (not approved yet); no calculation changes, but

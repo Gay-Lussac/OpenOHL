@@ -1064,6 +1064,60 @@ axis) and its repeated panels.
   into more than the source does is left as it was, said; a splice is not
   copied (by hand). One undo step.
 
+## One kind of joint across widths
+
+(2026-12-21; built, in active development, not approved yet. The code:
+`ohl_structure_link::joint_kinds_near`, `use_detail`.) The panels of a
+tapering body are the same panel at other sizes: from one level to the next
+the braces run a few degrees flatter or steeper and the members are shorter.
+The kinds above leave only the symmetry there, so a person details the same
+joint once per level.
+
+- **The kind.** Two joints are of one kind when, under one of the same eight
+  maps, their member ends pair one to one with the same class and the same
+  shape of cross-section, their directions within a limit (10° unless
+  chosen otherwise) and turned alike within it; lengths, and the size of
+  section when asked for, are free. **The limit is the tool's, not a
+  standard's**: it says which joints are offered the detail, never that it
+  holds there. Of several pairings the nearest is taken (the angles squared,
+  summed); where another is as near, the match says so and is not used by
+  itself.
+- **A brace turned another way about its own axis** is still of the kind.
+  First it is **left as it lies**: its bolts go through the leg that lies
+  as the matched one's, at the same distances from its own heel and end,
+  and the joint is looked at so. An angle running level from corner to
+  opposite corner inside the body can only be served so, as its two ends
+  see its standing leg on opposite sides. Only where that does not fit does
+  the copy **turn** it. That changes designed steel, at its other end
+  too: it is said with the member and the angle. Two copies that would turn
+  one member two ways take it as the first of them has it. Where turned it
+  does not fit either, it is left as it lies. Where the joint at the
+  other end keeps a detail, that joint is looked at again with the member
+  turned, and the copy does not fit when that detail no longer does. A
+  member turned by hand, and one whose other end is at a joint detailed by
+  hand, is turned only when a person ticks that joint. The member the
+  others bolt onto is never turned.
+- **Kept, always**: how each end is held, the leg bolted, its face; the
+  number, size and grade of the bolts, their gauge lines, gauges, pitch and
+  distances; a plate's thickness, steel and welds.
+- **Worked out again** from the angles there: where along a member its
+  bolts lie, so that they stay on the same line of the leg they go through;
+  a plate's outline, carried there and laid in the plane its members' legs
+  give there, drawn again round its bolts where one lies too near its edge;
+  the angle of a bent plate; where the steel stops, only where the copy
+  would run into something. On another size of section a gauge that leaves a
+  bolt too near the edge is taken in proportion to that leg.
+- **Whether it fits** is looked at on a copy in each joint's own place,
+  against what the joint copied from shows itself: no more parts running
+  into each other, no bolt nearer an end or an edge than the design code's
+  distances (the structure's own minimums where no code gives any) by more
+  than there, legs flat on what they bolt onto, bolts inside their plate.
+  Where it does not, the joint gets the detail only when a person asks for
+  it, and is then marked as needing a hand detail, with why.
+- **This is not a check of strength.** No force is looked at, so a detail
+  that fits may still be too weak where the forces are larger: the joint's
+  checks are out of date after a copy and only a run says that it holds.
+
 ## The quick round (L1)
 
 (**Decision (2026-11-19):** four ideas for the automatic layout, approved in this
