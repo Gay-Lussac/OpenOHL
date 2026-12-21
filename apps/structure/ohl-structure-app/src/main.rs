@@ -34,6 +34,7 @@
 mod app;
 mod apply_window;
 mod body_tab;
+mod body_window;
 mod bolt_grade_window;
 mod case_editor;
 mod choices;
@@ -69,6 +70,8 @@ mod plate_outline_ui;
 mod plugins_ui;
 mod pole_panel;
 mod practice_window;
+#[cfg(test)]
+mod proposal_ui_tests;
 mod quantities_panel;
 mod results_tab;
 mod review_window;

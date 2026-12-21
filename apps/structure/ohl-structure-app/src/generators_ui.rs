@@ -31,7 +31,7 @@ pub struct Form {
 /// where they have a section and nobody typed their turn
 /// ([`ohl_structure_link::orient_new`]); left as they are where the
 /// structure cannot be read as a model yet (the Design steps say so).
-fn turn_made(
+pub(crate) fn turn_made(
     doc: &mut toml_edit::DocumentMut,
     sections: &ohl_sections::SectionLibrary,
     ids: &[String],
@@ -261,7 +261,7 @@ fn kind_ui(ui: &mut egui::Ui, t: &StructureType, kind: &mut Kind) {
                  each crossarm generator of the file starts from (the body is built again by \
                  itself when a crossarm is added). A panel's own plan bracing goes first.",
             );
-            let mut drop = None;
+            let (mut drop, mut split) = (None, None);
             egui::Grid::new("panels-form").striped(true).show(ui, |ui| {
                 for (h, tip) in [
                     ("panel", ""),
@@ -313,6 +313,13 @@ fn kind_ui(ui: &mut egui::Ui, t: &StructureType, kind: &mut Kind) {
                         });
                     plan_combo(ui, ("plan", k), &mut panel.plan);
                     if ui
+                        .button("½")
+                        .on_hover_text("Cut this panel in two of equal height, both as it is")
+                        .clicked()
+                    {
+                        split = Some(k);
+                    }
+                    if ui
                         .add_enabled(n > 1, egui::Button::new("×"))
                         .on_hover_text("Remove this panel")
                         .clicked()
@@ -324,6 +331,17 @@ fn kind_ui(ui: &mut egui::Ui, t: &StructureType, kind: &mut Kind) {
             });
             if let Some(k) = drop {
                 p.panels.remove(k);
+            }
+            if let Some(k) = split {
+                let below = match k {
+                    0 => p.bottom.unwrap_or_else(|| t.foot_level()),
+                    _ => p.panels[k - 1].top,
+                };
+                let mut lower = p.panels[k].clone();
+                lower.top = round3((below + lower.top) / 2.0);
+                // Its width on the line between those below and above.
+                lower.width = None;
+                p.panels.insert(k, lower);
             }
             if ui
                 .button("+ Panel")
@@ -450,8 +468,24 @@ impl StructureApp {
         };
         let mut action = None;
         // The generators of the file.
+        let points = t.points.iter().any(off_axis);
+        let on_lattice = t.pole.is_none() || !t.members.is_empty();
+        if ui
+            .add_enabled(
+                points && on_lattice,
+                egui::Button::new(egui::RichText::new("Propose the whole body…").strong()),
+            )
+            .on_hover_text(
+                "Legs, panels, arms, peak and feet from the height and the attachment points, in \
+                 one window with a live picture (Body › Body from the attachment points…)",
+            )
+            .on_disabled_hover_text("An attachment point beside the axis first (Points & strings)")
+            .clicked()
+        {
+            self.open_body_window();
+        }
         ui.horizontal_wrapped(|ui| {
-            ui.label("New:");
+            ui.label("Or one part at a time:");
             for (key, name) in KINDS {
                 if ui.button(name).clicked() {
                     let like = match key {

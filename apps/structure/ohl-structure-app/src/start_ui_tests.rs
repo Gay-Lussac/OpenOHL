@@ -91,26 +91,6 @@ pub(crate) fn structure(h: &Harness<'static, StructureApp>) -> ohl_structures::S
     h.state().file.as_ref().unwrap().structure().clone()
 }
 
-/// The body, arms, peak and feet of a new structure, each with what its
-/// form starts with.
-fn build_body(h: &mut Harness<'static, StructureApp>) {
-    for form in ["legs and panels", "crossarms", "peak"] {
-        menu(h, "Body", "Generators");
-        press(h, form);
-        assert!(
-            h.query_by_label_contains("preview (in the view)").is_some(),
-            "{form}: no preview"
-        );
-        press(h, "Apply");
-        assert!(
-            !h.state().message.as_ref().is_some_and(|m| m.1),
-            "{form}: {:?}",
-            h.state().message
-        );
-    }
-    menu(h, "Design", "Support the feet (pinned)");
-}
-
 /// The legs-and-panels form of a structure with arms at two or more
 /// heights opened on an error ("the last panel's width is the waist"):
 /// every shipped lattice template has a preview at once.
@@ -146,7 +126,9 @@ fn a_pylon_is_sized_with_what_is_shipped() {
     let path = new_from("barrel-2c", "sized", true);
     with_cases(&path);
     let mut h = harness(&path);
-    build_body(&mut h);
+    h.state_mut().open_body_window();
+    crate::proposal_ui_tests::wait_for_answer(&mut h);
+    press(&mut h, "Apply");
     let t = structure(&h);
     assert!(t.members.len() >= 100, "{} members", t.members.len());
     assert_eq!(t.detail().level(), 2);
@@ -174,9 +156,14 @@ fn a_pylon_is_sized_with_what_is_shipped() {
     {
         let w = h.state().create_window.as_ref().unwrap();
         let c = &w.result.as_ref().expect("no proposal").creation;
-        // The longest members of the forms' start values find no angle of the
-        // series: said, and given the largest below.
-        assert!(c.left_bare() < 50, "{:?}", c.notes);
+        assert_eq!(
+            c.left_bare(),
+            0,
+            "{:?} {:?} {:?}",
+            c.notes,
+            c.sizing.notes,
+            c.groups
+        );
         assert!(
             c.sizing.over_target.is_empty(),
             "the series is not wide enough: {:?}",
@@ -190,16 +177,9 @@ fn a_pylon_is_sized_with_what_is_shipped() {
     );
     let n = {
         let w = h.state().create_window.as_ref().unwrap();
-        let c = &w.result.as_ref().unwrap().creation;
-        c.groups.iter().filter(|g| g.takeable).count()
+        w.result.as_ref().unwrap().creation.groups.len()
     };
     h.get_by_label(&format!("Apply ({n} group(s))")).click();
-    h.run_steps(3);
-    h.state_mut().file.as_mut().unwrap().edit("rest", |doc, t| {
-        for m in t.members.iter().filter(|m| m.section.is_none()) {
-            ohl_structure_edit::set_member_section(doc, &m.id, Some("EA-253x25"));
-        }
-    });
     h.run_steps(3);
     assert!(structure(&h).detail().is_design());
     // Complete is not calculated.
@@ -217,7 +197,7 @@ fn a_pylon_is_sized_with_what_is_shipped() {
         panic!("{s:?}");
     };
     assert_eq!((*left, verdict.cases), (0, 3));
-    assert!(verdict.unsolved.is_empty(), "{}", verdict.failing_words());
+    assert!(!verdict.fails(), "{}", verdict.failing_words());
     h.get_by_label(&s.words());
     screen(&mut h, "start-sized-pylon");
     // Something changed: the results are no longer of it.

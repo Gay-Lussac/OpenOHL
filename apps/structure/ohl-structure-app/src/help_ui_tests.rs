@@ -112,7 +112,7 @@ fn shots() -> Option<PathBuf> {
 /// Saves the window as `structure-<name>.png` (all of it, or the part
 /// `crop` in points), and the controls drawn in that part as
 /// `<name>.controls.txt` (role and name, in their order on the screen).
-fn shot(h: &mut Harness<'static, StructureApp>, name: &str, crop: Option<egui::Rect>) {
+pub(crate) fn shot(h: &mut Harness<'static, StructureApp>, name: &str, crop: Option<egui::Rect>) {
     let Some(dir) = shots() else {
         return;
     };
@@ -195,7 +195,7 @@ fn tables_alone(h: &mut Harness<'static, StructureApp>) {
 }
 
 /// The left pane (the text and edit panels) beside the 3D view.
-fn left_pane(h: &Harness<'static, StructureApp>) -> egui::Rect {
+pub(crate) fn left_pane(h: &Harness<'static, StructureApp>) -> egui::Rect {
     let all = h.ctx.content_rect();
     egui::Rect::from_min_max(
         all.min,

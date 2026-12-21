@@ -108,7 +108,8 @@ member of the group.
 
 | Column | Values | What it does |
 |---|---|---|
-| **group** | name | a click picks its members |
+| *n groups picked*: **one cross-section for all…** | with two groups or more picked (⌘ or Ctrl and click) | written on every member of these groups, one undo step |
+| **group** | name | a click picks its members; with ⌘ or Ctrl held, with those picked already |
 | **members** | count | its members |
 | **cross-section** | as in Member cross-sections, *mixed* when its members differ | written on every member of the group |
 | **kind** | truss / frame / cable / tension, *mixed* | written on every member of the group |

@@ -236,6 +236,8 @@ pub struct StructureApp {
     pub review_cache: crate::review_window::ReviewCache,
     /// The Orient angles window ([`crate::orient_window`]).
     pub orient_window: Option<crate::orient_window::OrientWindow>,
+    /// The Body from the attachment points window ([`crate::body_window`]).
+    pub body_window: Option<crate::body_window::BodyWindow>,
     /// The Choose the members window ([`crate::sizing_window`]).
     pub sizing_window: Option<crate::sizing_window::SizingWindow>,
     /// The Create the members from the outline window
@@ -341,6 +343,7 @@ impl StructureApp {
             review_window: None,
             review_cache: None,
             orient_window: None,
+            body_window: None,
             sizing_window: None,
             create_window: None,
             apply_window: None,
@@ -636,6 +639,7 @@ impl StructureApp {
             || self.layout_window.is_some()
             || self.solve_window.is_some()
             || self.orient_window.is_some()
+            || self.body_window.is_some()
             || self.sizing_window.is_some()
             || self.create_window.is_some()
             || self.apply_window.is_some()
@@ -646,6 +650,9 @@ impl StructureApp {
         self.layout_window = None;
         self.solve_window = None;
         self.orient_window = None;
+        if self.body_window.take().is_some() {
+            self.body.preview.clear();
+        }
         if let Some(w) = self.sizing_window.take() {
             w.cancel();
         }
@@ -1186,6 +1193,7 @@ impl eframe::App for StructureApp {
         self.solve_window(&ctx);
         self.review_window(&ctx);
         self.orient_window(&ctx);
+        self.body_window(&ctx);
         self.sizing_window(&ctx);
         self.create_window(&ctx);
         self.apply_window(&ctx);
@@ -1205,8 +1213,9 @@ impl eframe::App for StructureApp {
             egui::CentralPanel::default().show(ui, |ui| self.start_page(ui));
             return;
         }
-        // The generator's preview is drawn while its panel is.
-        if !self.panels_drawn.contains(&Panel::Generators) {
+        // The generator's preview is drawn while its panel is, the proposed
+        // body's while its window is open.
+        if !self.panels_drawn.contains(&Panel::Generators) && self.body_window.is_none() {
             self.body.preview.clear();
         }
         let before = (self.body.preview_stamp(), self.area);

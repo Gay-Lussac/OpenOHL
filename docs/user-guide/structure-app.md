@@ -548,7 +548,7 @@ A lattice (or portal) structure:
 | Step | What it says | Its buttons |
 |---|---|---|
 | **Attachment points** | how many points and strings; a point on no joint of the members (tick it in the peak or crossarm generator, or link it); ⚠ a point whose strings' loads do not reach the members | Attachment points |
-| **Body** | joints and members; none yet | Build the body, Generators |
+| **Body** | joints and members; none yet | Propose the body… ([the whole of it in one window](structure-body.md#body-from-the-attachment-points)), Generators |
 | **Feet** | how many joints are supported; none: the structure stands on nothing. A joint on a `spring` alone does not count | Support the feet (done at once, pinned), Supports |
 | **Load cases** | how many, and whether from the line or *typed by hand, not from a line* | Load case editor |
 | **Cross-sections** | members without one | Create the members…, then Choose the members… |

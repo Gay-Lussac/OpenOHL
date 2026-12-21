@@ -102,7 +102,8 @@ built again ([format](structure-library.md#body-generators-groups-and-symmetry))
 
 | Control | What it does |
 |---|---|
-| **New:** **legs and panels**, **crossarms**, **peak**, **copy a face** | opens the form of a new generator of that kind (below) |
+| **Propose the whole body…** | opens [Body from the attachment points](#body-from-the-attachment-points): everything below in one window |
+| **Or one part at a time:** **legs and panels**, **crossarms**, **peak**, **copy a face** | opens the form of a new generator of that kind (below) |
 | **Rebuild all** | every generator built again from its inputs, in file order (hand edits stay) |
 | the table: **generator**, **kind**, **joints**, **members** | each generator of the file, with the joints and members it made |
 | **Edit** | opens its form again: change its inputs, see the result, apply |
@@ -123,6 +124,43 @@ members made by hand are never touched; a joint it no longer makes stays
 while a member made by hand or a point uses it, and is listed under the
 table (*kept, as made by hand*).
 
+### Body from the attachment points
+
+**Body › Body from the attachment points…**, *Propose the whole body…* at the
+top of Generators, or *Propose the body…* in the
+[Design steps](structure-app.md#design-steps) (since 2026-12-21; built, in
+active development, not approved yet): legs, panels, arms, peak and feet in
+one window, proposed from the structure's feet and its attachment points,
+drawn in the 3D view while you change them, built with one **Apply** (one
+undo step). It needs an attachment point beside the axis.
+
+![Body from the attachment points on an invented structure with two circuits: the widths, the bracing, the arms with their height at the body, the peak and the feet; It stands in green; the body drawn in the 3D view beside it](../images/structure-app/structure-body-window.png)
+
+The proposal's proportions are
+[measured on lattice masts](../theory/structure-geometry.md#proportions-of-the-proposed-body):
+where they usually are, not a rule and not a check.
+
+| Control | Proposed | What it does |
+|---|---|---|
+| *On one side of the line only: …*, **The other side too** | shown when a point has none across the line | gives each such point one across the line, with the same strings and the next free set numbers (a second circuit); one undo step, and the body is proposed anew |
+| **Width at the feet** | the width at the lowest arm and 0.08 m more per metre below it | across and along the line alike; beside it its share of the height |
+| **Width at the lowest arm** | from the longest arm and the height between the arms | where the legs change slope |
+| **Width at the top** | 0.072 m less per metre above the lowest arm | where the highest arm's upper chords start |
+| **Bracing**, **slope** | crossed, 37° | the pattern of the four faces and the slope the panels' heights are made from: steeper makes fewer, higher panels; another pattern brings its usual slope |
+| **Redundants** | none | short members that halve (one) or quarter (two) the free lengths in the panels below the arms |
+| **Plan bracing** | x | bracing lying flat in the body at the arms and where the slope changes |
+| **Arms**: *at*, *to the points*, *reach*, **height at the body** | 0.75 m and 0.15 m per metre of the arm | how much higher the upper chords start than the lower ones; the body gets a panel of that height there. Points on one side at one level share one arm |
+| **Peak to …** | ticked when a point lies on the axis above the arms | four members from the top of the body to it |
+| *…: in the middle of the body* | shown when a point lies on the axis inside the body | a middle phase, hung from the body's four corners at its next level up |
+| **Support the feet (pinned)** | ticked | every joint at the lowest level held in place |
+| *n joints, n members* | | what Apply builds |
+| *It stands* / *It does not stand: …* | | whether every joint is held in all directions, asked of the drawing with a probe section and small loads; a joint that is free is named. It says nothing of strength: that is the calculation's |
+| *Takes the place of …* | shown when the file has generators | the body, crossarm and peak generators there are are replaced; members that stay keep their cross-section, what something else refers to is kept and said |
+| **Apply**, **Back to the proposal**, **Cancel** (Escape) | | builds it; every value as proposed; closes without a change |
+
+Afterwards the three generators *body*, *arms* and *peak* are in the table
+below, where each panel can still be changed on its own.
+
 ### Legs and panels
 
 A frustum (or frustums on each other) of four legs, braced panel by
@@ -141,6 +179,7 @@ panel ([theory](../theory/structure-geometry.md#legs-and-panels)).
 | **horizontals** | tick | horizontals at the panel's top (K and diamond write those they need) |
 | **redundants** | none / one / two | secondary members in the faces: one level (the main diagonals cut at their middle or crossing, braced to the legs' middles) or two (the halves cut again); group `body-redundant-<panel>` |
 | **plan** | none / x / diamond | plan bracing at the panel's top: x (corner to corner) or diamond (between the horizontals' middles, with a cross to the centre) |
+| **½** | — | cuts the panel in two of equal height, both as it is |
 | **×** | — | removes the panel |
 | **+ Panel** | — | a panel on top, as high as the one below |
 
@@ -190,7 +229,7 @@ where they are (Pole design).
 
 | Control | Default | What it does |
 |---|---|---|
-| the points, a tick each | the points on the axis above the feet + 1 m | a tip at each earth-wire point ticked, joined to the joints at the top of the body |
+| the points, a tick each | the points on the axis above the feet + 1 m | a tip at each earth-wire point ticked, joined to the joints at the top of the body; a point on the axis **inside** the body (a middle phase, since 2026-12-21) hangs from the body's corners at its next level up |
 | **height above the top** | m, 4 (shown when no point is ticked) | one tip on the axis that high above the top |
 
 ### Copy a face

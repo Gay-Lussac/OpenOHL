@@ -972,6 +972,21 @@ impl StructureApp {
     /// Body's actions: those of the Body tools, on what is selected; the
     /// symmetry.
     fn body_actions(&mut self, ui: &mut egui::Ui) {
+        let points = self
+            .file
+            .as_ref()
+            .is_some_and(|f| !f.structure().points.is_empty());
+        if item(
+            ui,
+            "Body from the attachment points…",
+            points,
+            "The whole lattice body in one window: widths, panels, arms, peak and feet proposed \
+             from the height and the points, with a live picture; one undo step",
+            "Attachment points first (Geometry › Points & strings)",
+        ) {
+            self.open_body_window();
+        }
+        ui.separator();
         let joints = self.picked_joints().len();
         if icon_item(
             ui,

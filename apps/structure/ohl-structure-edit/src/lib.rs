@@ -30,7 +30,9 @@ pub mod groups;
 pub mod links;
 pub mod load_cases;
 pub mod missing;
+pub mod other_side;
 pub mod pole;
+pub mod propose;
 pub mod rebuild;
 pub mod section_library;
 pub mod symmetry;
@@ -65,6 +67,8 @@ pub use load_cases::{
     take_line_load_cases,
 };
 pub use missing::{Missing, Need, Place, missing, next_level, next_level_of};
+pub use other_side::{mirror_points, without_other_side};
+pub use propose::{ArmLevel, BodyPlan, propose};
 pub use rebuild::{Report, apply, rebuild, rebuild_all, remove_generator};
 
 #[cfg(test)]
@@ -73,6 +77,8 @@ mod body_tests;
 mod generators_tests;
 #[cfg(test)]
 mod pole_extension_tests;
+#[cfg(test)]
+mod propose_tests;
 #[cfg(test)]
 #[path = "../../../../tools/test_temp_dirs.rs"]
 mod temp_dirs;

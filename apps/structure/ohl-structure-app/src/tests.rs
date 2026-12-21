@@ -171,10 +171,12 @@ fn the_header_names_the_next_step() {
             .next()
             .is_some()
     );
-    h.get_by_label("Next: Build the body").click();
+    h.get_by_label("Next: Propose the body…").click();
     h.run_steps(3);
-    assert_eq!(h.state().area, Area::Body);
-    assert_eq!(h.state_mut().focused(), Some(Panel::Generators));
+    assert!(h.state().body_window.is_some());
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    assert!(h.state().body_window.is_none());
     // The placeholders say what comes.
     menu(&mut h, "Results", "FE results");
     assert_eq!(h.state().area, Area::Results);

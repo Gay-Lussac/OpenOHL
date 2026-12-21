@@ -1064,12 +1064,19 @@ fn peak(t: &StructureType, id: &str, p: &Peak) -> Result<Body, String> {
         }
     }
     for (j, z) in &tips {
-        if *z <= top_z + SAME {
+        // Below the top: hung in the middle of the body from the corners of
+        // its next level up (a middle phase, 2026-12-21).
+        let from = match levels.iter().find(|(l, j)| *l > z + SAME && j.len() >= 3) {
+            Some((_, corners)) if *z < top_z - SAME => corners,
+            _ => top,
+        };
+        if (z - top_z).abs() <= SAME {
             return Err(format!(
-                "the peak's tip {j} must be above the top of the body ({top_z:.3} m)"
+                "the peak's tip {j} must be above the top of the body ({top_z:.3} m), or below it \
+                 to hang inside"
             ));
         }
-        for (r, _) in top {
+        for (r, _) in from {
             b.member(r, j, Some(format!("{id}-peak")));
         }
     }

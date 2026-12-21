@@ -228,7 +228,7 @@ fn a_menu_action_focuses_its_panel() {
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
 
-/// The next step in the header opens its closed panel, in front.
+/// A button of the Design steps opens its closed panel, in front.
 #[test]
 fn a_header_link_opens_a_closed_panel() {
     let path = copy_of("type-01.ohls", "layout-link");
@@ -236,7 +236,9 @@ fn a_header_link_opens_a_closed_panel() {
     close_panel(&mut h.state_mut().dock, Panel::Generators);
     h.run();
     assert!(!h.state().is_open(Panel::Generators));
-    h.get_by_label("Next: Build the body").click();
+    h.state_mut().focus(Panel::Level);
+    h.run();
+    h.get_by_label("Generators").click();
     h.run_steps(3);
     assert!(h.state().is_open(Panel::Generators));
     assert_eq!(h.state_mut().focused(), Some(Panel::Generators));

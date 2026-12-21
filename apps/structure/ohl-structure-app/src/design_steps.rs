@@ -91,6 +91,8 @@ impl Status {
 pub enum Go {
     /// A panel to the front.
     Panel(Panel),
+    /// The window that proposes the whole body.
+    Body,
     /// Every joint at the lowest level pinned.
     SupportFeet,
     /// The window that creates the members from the outline.
@@ -267,15 +269,20 @@ impl Facts<'_> {
 
     fn body(&self) -> Step {
         let t = self.t;
-        let tip = "Legs and panels, crossarms and the peak proposed from the height and the \
-                   attachment points, with a preview: Body › Generators";
+        let tip = "Widths, panels, arms, peak and feet proposed from the height and the attachment \
+                   points, with a live picture: Body › Body from the attachment points";
         if t.members.is_empty() {
             return Step::new(
                 "Body",
                 Status::Open,
-                "no member yet: legs and panels, then the crossarms and the peak",
+                "no member yet: legs, panels, arms and peak are proposed from the points",
             )
-            .button("Build the body", tip, Go::Panel(Panel::Generators));
+            .button("Propose the body…", tip, Go::Body)
+            .button(
+                "Generators",
+                "One part at a time: Body › Generators",
+                Go::Panel(Panel::Generators),
+            );
         }
         let level = self.lacks(&[Place::Body]);
         Step::new(
@@ -1025,6 +1032,7 @@ impl StructureApp {
     pub(crate) fn take_step(&mut self, ctx: &egui::Context, go: &Go) {
         match go {
             Go::Panel(p) => self.focus_request = Some(*p),
+            Go::Body => self.open_body_window(),
             Go::SupportFeet => {
                 self.support_feet();
             }

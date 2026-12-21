@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: OHL-Structure, the body from the attachment points)
+
+Built, in active development (not approved yet).
+
+- **One window proposes the whole body**: widths, panels, arms, peak and
+  feet from the height and the points, with a live picture and one Apply,
+  written with the generators there are, so each part can be changed after.
+- **The proportions are measured, not guessed**: medians of 7 985 lattice
+  masts in open laser scanning data of overhead lines
+  ([theory](../theory/structure-geometry.md#proportions-of-the-proposed-body)).
+  They are a start, no check.
+- **Does it stand?** The drawing is solved with a probe section and small
+  loads before anything is written; a joint that is free is named. It says
+  nothing of strength.
+- **A middle phase** (a point on the axis inside the body) hangs from the
+  body's four corners at its next level up; the peak generator takes such a
+  point too, before it refused one below the top.
+- **The other side too**: points without one across the line get it with
+  their strings, in that window and under the points table.
+- **Several groups picked get one cross-section together**; a panel can be
+  cut in two in the generator's form.
+
 ## 2026-12-21 (built: OHL-Structure, the Design steps)
 
 Built, in active development (not approved yet); no calculation changes.
