@@ -78,8 +78,13 @@ z = "16.000 m"
 diameter = "200 mm"
 
 [[load_case]]
-name = "wind across"
-description = "wind from the left on the pole, the wires pushed to the right"
+name = "Wind, from the left"
+description = "Typed by hand, not from a line"
+strength = 1.0
+self_weight = 1.0
+
+[load_case.structure]
+self_weight = 1.0
 
 [[load_case.structure.wind]]
 from = "left"
@@ -87,16 +92,42 @@ pressure = "950 Pa"
 factor = 1.0
 
 [[load_case.structure.point]]
-value = "4000 N"
-direction = "-z"
-points = "all"
-sets = [1, 2, 3]
+value = "1710 N"
+direction = "x"
+points = ["A-L1", "A-L2", "A-L3"]
+note = "5.00 N/m × weight span 180 m + string 0.30 kN; wind 950 Pa × (12.0 mm × wind span 150 m + -0.00 m²); tension 8.0 kN both sides, line angle 0.0°"
 
 [[load_case.structure.point]]
-value = "3000 N"
-direction = "x"
-points = "all"
-sets = [1, 2, 3]
+value = "1200 N"
+direction = "-z"
+points = ["A-L1", "A-L2", "A-L3"]
+note = "5.00 N/m × weight span 180 m + string 0.30 kN; wind 950 Pa × (12.0 mm × wind span 150 m + -0.00 m²); tension 8.0 kN both sides, line angle 0.0°"
+
+[[load_case]]
+name = "Wind, from the right"
+description = "Typed by hand, not from a line"
+strength = 1.0
+self_weight = 1.0
+
+[load_case.structure]
+self_weight = 1.0
+
+[[load_case.structure.wind]]
+from = "right"
+pressure = "950 Pa"
+factor = 1.0
+
+[[load_case.structure.point]]
+value = "1710 N"
+direction = "-x"
+points = ["A-L1", "A-L2", "A-L3"]
+note = "5.00 N/m × weight span 180 m + string 0.30 kN; wind -950 Pa × (12.0 mm × wind span 150 m + -0.00 m²); tension 8.0 kN both sides, line angle 0.0°"
+
+[[load_case.structure.point]]
+value = "1200 N"
+direction = "-z"
+points = ["A-L1", "A-L2", "A-L3"]
+note = "5.00 N/m × weight span 180 m + string 0.30 kN; wind -950 Pa × (12.0 mm × wind span 150 m + -0.00 m²); tension 8.0 kN both sides, line angle 0.0°"
 
 [[load_case]]
 name = "broken wire"

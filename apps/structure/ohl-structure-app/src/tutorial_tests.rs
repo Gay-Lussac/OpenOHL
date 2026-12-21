@@ -4,8 +4,9 @@
 
 //! The two tutorials "Design a lattice pylon from nothing" and "Design a
 //! pole from nothing" (docs/tutorial/structure-lattice.md and
-//! structure-pole.md), done step by step: a change that breaks a step of
-//! theirs fails here.
+//! structure-pole.md), done step by step with the buttons a person uses:
+//! a change that breaks a step of theirs fails here, and the numbers the
+//! pages give are those measured here.
 //!
 //! **The pictures, all in one run**: with `OHL_RENDER_PNG` set to a folder
 //! (and a GPU) each moment in [`IMAGES`] is saved there as `<name>.png`
@@ -15,15 +16,11 @@
 //!
 //! ```text
 //! USER=tester OHL_RENDER_PNG=/some/folder cargo test --release \
-//!     -p ohl-structure-app tutorial_tests
+//!     -p ohl-structure-app tutorial_tests -- --nocapture
 //! ```
 //!
-//! The joints of the pylon are laid out in that run only (half a minute);
-//! without pictures its members alone are created.
-//!
 //! What the harness cannot do is done through the function the window
-//! calls, said where: the file dialogs, and the long forms (a generator's
-//! table, a load case), whose own tests are elsewhere.
+//! calls, said where: the file dialogs, and the values typed into a form.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -31,46 +28,56 @@ use std::time::Duration;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use ohl_structure_edit::body::{
-    Bracing, Crossarm, Generator, Kind, Panels, Peak, Plan, Redundants,
-};
+use ohl_structure_edit::Handle;
+use ohl_structure_link::joint_kinds_near::{KindRow, NEAR_DEG, kind_rows};
 use ohl_structures::Detail;
 
 use crate::app::StructureApp;
 use crate::layout::Panel;
 use crate::start::{NewStructure, Source};
-use crate::tests::{menu, press};
+use crate::tests::press;
 
 /// Every picture of the two tutorials, in their order.
 const IMAGES: &[&str] = &[
     "pylon-new",
-    "pylon-points",
     "pylon-body",
-    "pylon-load-case",
+    "pylon-loads",
+    "pylon-steps",
     "pylon-create",
     "pylon-results",
-    "pylon-joints",
+    "pylon-layout",
+    "pylon-kinds",
+    "pylon-paste",
+    "pole-new",
     "pole-describe",
     "pole-design",
-    "pole-load-case",
+    "pole-loads",
     "pole-results",
     "pole-wood",
 ];
 
-/// The pylon's panels (step 3): their tops, m; a width at the top; the
-/// lower two with redundants.
-const PANELS: [(f64, Option<f64>, bool); 10] = [
-    (5.0, None, true),
-    (9.5, None, true),
-    (13.5, None, false),
-    (17.0, None, false),
-    (20.0, None, false),
-    (22.0, Some(1.6), false),
-    (23.5, Some(1.6), false),
-    (26.0, None, false),
-    (28.0, None, false),
-    (30.0, None, false),
+/// The pylon's dimensions in New structure (m; invented).
+const PYLON: &[(&str, f64)] = &[
+    ("lower_level", 22.0),
+    ("lower_half", 5.0),
+    ("upper_level", 28.0),
+    ("upper_across", 4.0),
+    ("peak", 34.0),
 ];
+
+/// What steps 6 and 7 of the lattice page say, measured here: kinds of
+/// joint, joints, laid out whole by Lay out joints, detailed (every end
+/// with its connection, no hand detail asked), kinds without any detail
+/// (one joint of each by hand), joints without a detail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct JointsLeft {
+    kinds: usize,
+    joints: usize,
+    whole: usize,
+    detailed: usize,
+    kinds_by_hand: usize,
+    joints_left: usize,
+}
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
@@ -93,6 +100,12 @@ fn shot(h: &mut Harness<'static, StructureApp>, name: &str, rect: Option<egui::R
     let Some(dir) = rendering() else {
         return;
     };
+    // (A notice of a temporary folder says nothing to the reader.)
+    h.state_mut().message = None;
+    h.state_mut()
+        .notices
+        .items
+        .retain(|n| !n.text.contains("/T/"));
     h.event(egui::Event::PointerGone);
     h.run_steps(4);
     let image = h.render().unwrap();
@@ -107,8 +120,12 @@ fn shot(h: &mut Harness<'static, StructureApp>, name: &str, rect: Option<egui::R
         .unwrap();
 }
 
-/// The left half and the 3D view below the menu are the whole window: a
-/// picture without its lowest line (messages name the folder).
+/// The window titled `title`, with a margin, for [`shot`].
+fn window(h: &Harness<'static, StructureApp>, title: &str) -> Option<egui::Rect> {
+    crate::tool_window_tests::window_rect(h, title).map(|r| r.expand(6.0))
+}
+
+/// The whole window without its lowest line (messages name the folder).
 fn above_the_message(h: &Harness<'static, StructureApp>) -> Option<egui::Rect> {
     let all = h.ctx.content_rect();
     Some(egui::Rect::from_min_max(
@@ -130,15 +147,15 @@ fn start_page() -> Harness<'static, StructureApp> {
     h
 }
 
-/// Step 1 of both: **New structure…**, the template, the id and the name,
-/// **Create…** (the file dialog's answer given here). The folder and the
+/// Step 1 of both: **New structure…**, the shape, its dimensions, the id
+/// and the name, **Create…** (the file dialog's answer given here). The
 /// file.
 fn new_from(
     h: &mut Harness<'static, StructureApp>,
     template: &str,
-    id: &str,
-    name: &str,
-    picture: Option<&str>,
+    sizes: &[(&str, f64)],
+    (id, name): (&str, &str),
+    picture: &str,
 ) -> PathBuf {
     let dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-structure-{id}-{}", std::process::id())),
@@ -147,7 +164,7 @@ fn new_from(
     std::fs::create_dir_all(&dir).unwrap();
     h.get_by_label("New structure…").click();
     h.run();
-    let radio = h
+    let shape = h
         .state()
         .new_structure
         .as_ref()
@@ -155,65 +172,70 @@ fn new_from(
         .templates
         .iter()
         .find(|t| t.1 == template)
-        .map(|t| format!("Template {}: {}", t.1, t.2))
+        .map(|t| t.2.clone())
         .expect("a shipped template");
-    h.get_by_label(&radio).click();
+    h.get_by_label(&shape).click();
     h.run();
-    let n = h.state_mut().new_structure.as_mut().unwrap();
-    n.id = id.into();
-    n.name = name.into();
-    h.run();
-    assert!(matches!(
-        h.state().new_structure.as_ref().unwrap().source,
-        Source::Template(..)
-    ));
-    if let Some(p) = picture {
-        // The window alone, the shipped templates named from OpenOHL's
-        // folder (the window shows where the chosen one is).
-        let kept = h.state().new_structure.clone().unwrap();
+    {
         let n = h.state_mut().new_structure.as_mut().unwrap();
-        let short = |p: &Path| {
-            Path::new("libraries/structure-templates").join(p.file_name().unwrap_or_default())
-        };
-        for t in &mut n.templates {
-            t.0 = short(&t.0);
+        assert!(matches!(n.source, Source::Template(..)));
+        let s = n.sizes.as_mut().expect("its dimensions");
+        for (k, v) in sizes {
+            assert!(s.values.dimensions.contains_key(*k), "{k}");
+            s.values.dimensions.insert((*k).into(), *v);
         }
-        if let Source::Template(p, _) = &mut n.source {
-            *p = short(p);
-        }
-        h.run();
-        shot(
-            h,
-            p,
-            Some(egui::Rect::from_min_max(
-                egui::pos2(14.0, 14.0),
-                egui::pos2(478.0, 494.0),
-            )),
-        );
-        h.state_mut().new_structure = Some(kept);
+        n.id = id.into();
+        n.name = name.into();
+        assert!(n.examples, "the examples ticked");
     }
+    h.run_steps(3);
+    h.get_by_label("Front view");
+    let r = window(h, "New structure");
+    shot(h, picture, r);
     let path = dir.join(format!("{id}.ohls"));
     let n: NewStructure = h.state_mut().new_structure.take().unwrap();
     h.state_mut().create_structure(&path, &n).unwrap();
-    h.run();
-    assert!(dir.join("Sections/example-sections.ohlsec").is_file());
-    // The example bolts and the series of angles beside it (a new
-    // structure brings them, or File › Import does).
-    for (kind, into, file) in [
-        ("sections", "Sections", "example-angles.ohlsec"),
-        ("bolts", "Bolts", "example-bolts.ohlb"),
+    h.run_steps(3);
+    for f in [
+        "Sections/example-sections.ohlsec",
+        "Sections/example-angles.ohlsec",
+        "Bolts/example-bolts.ohlb",
     ] {
-        let to = dir.join(into);
-        std::fs::create_dir_all(&to).unwrap();
-        std::fs::copy(
-            root().join("libraries").join(kind).join(file),
-            to.join(file),
-        )
-        .unwrap();
+        assert!(dir.join(f).is_file(), "{f}");
     }
-    h.state_mut().open(&path);
-    h.run();
     path
+}
+
+/// The header's **Next: …** button, which must say `what`.
+fn next(h: &mut Harness<'static, StructureApp>, what: &str) {
+    h.get_by_label(&format!("Next: {what}")).click();
+    h.run_steps(3);
+}
+
+/// The Design steps' button `button` of step `title` (unfolded first).
+fn step_button(h: &mut Harness<'static, StructureApp>, title: &str, button: &str) {
+    h.state_mut().focus(Panel::Level);
+    h.run_steps(3);
+    if h.query_by_label(button).is_none() {
+        h.get_all_by_label_contains(&format!(". {title}"))
+            .next()
+            .unwrap_or_else(|| panic!("no step {title}"))
+            .click();
+        h.run_steps(3);
+    }
+    h.get_by_label(button).click();
+    h.run_steps(3);
+}
+
+/// The Design steps as they stand, printed.
+fn print_steps(h: &mut Harness<'static, StructureApp>) {
+    let ctx = h.ctx.clone();
+    for s in h.state_mut().design_steps(&ctx).iter() {
+        println!("  step {} {:?}: {}", s.title, s.status, s.detail);
+        for i in &s.items {
+            println!("    {i:?}");
+        }
+    }
 }
 
 /// File › Import › Load cases…, the file chosen.
@@ -223,18 +245,44 @@ fn import_cases(h: &mut Harness<'static, StructureApp>, file: &str) {
     h.run();
 }
 
-/// The load case editor's window closed (its ✕), the view free again.
-fn close_editor(h: &mut Harness<'static, StructureApp>) {
-    crate::layout::close_panel(&mut h.state_mut().dock, Panel::LoadRecipes);
-    h.run();
-    assert!(!h.state().is_open(Panel::LoadRecipes));
+/// Loads without a line: the wind on wires of `rows` (weight N/m, width
+/// m, tension N), their spans (wind, weight; m), 950 Pa; both sides. Its picture `picture`.
+fn wind_without_a_line(
+    h: &mut Harness<'static, StructureApp>,
+    rows: &[(f64, f64, f64)],
+    [wind_span, weight_span]: [f64; 2],
+    picture: &str,
+) {
+    {
+        let w = h
+            .state_mut()
+            .hand_loads
+            .as_mut()
+            .expect("Loads without a line");
+        assert_eq!(w.rows.len(), rows.len(), "{:?}", w.rows);
+        assert!(w.both_sides);
+        w.wind = 950.0;
+        for (r, &(weight, width, tension)) in w.rows.iter_mut().zip(rows) {
+            r.wire.weight = weight;
+            r.wire.width = width;
+            r.wire.wind_span = wind_span;
+            r.wire.weight_span = weight_span;
+            r.wire.tension = tension;
+        }
+    }
+    h.run_steps(3);
+    let r = window(h, crate::hand_loads::TITLE);
+    shot(h, picture, r);
+    press(h, "Add the two cases");
+    h.get_by_label_contains("Added: Wind, from the left; Wind, from the right");
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    assert!(h.state().hand_loads.is_none());
 }
 
-/// Results › Run the cases, awaited.
+/// Runs the cases (the header's next step) and waits for them.
 fn run_cases(h: &mut Harness<'static, StructureApp>) {
-    h.state_mut().focus(Panel::Results);
-    let ctx = h.ctx.clone();
-    assert!(h.state_mut().run_results(&ctx), "the cases can run");
+    next(h, "Calculate");
     for _ in 0..1200 {
         h.step();
         if !h.state().results.running() && h.state().results.run().is_some() {
@@ -247,7 +295,7 @@ fn run_cases(h: &mut Harness<'static, StructureApp>) {
 }
 
 /// The largest usage of the members (or the pole) over the run's cases,
-/// with what governs.
+/// with what governs; the joints apart.
 fn largest(h: &Harness<'static, StructureApp>) -> (f64, String) {
     let run = h.state().results.run().expect("a run");
     assert!(run.cases.len() >= 2);
@@ -255,7 +303,6 @@ fn largest(h: &Harness<'static, StructureApp>) -> (f64, String) {
         .iter()
         .map(|c| match (&c.pole, &c.fe) {
             (Some(Ok(p)), _) => (p.usage, format!("{}: {}", c.name, p.governs)),
-            // (The joints not finished fail, as the page says.)
             (_, Some(Ok(r))) => {
                 let g = r.governing().expect("a member checked");
                 (g.usage.expect("a usage"), c.name.clone())
@@ -278,137 +325,100 @@ fn keep(h: &Harness<'static, StructureApp>, name: &str) {
     }
 }
 
+/// The kinds of joint as Joints to detail lists them.
+fn kinds(h: &mut Harness<'static, StructureApp>) -> Vec<KindRow> {
+    let d = h.state_mut().joint_details().expect("the joints read");
+    let d = d.as_ref().as_ref().expect("the joints read").clone();
+    let t = h.state().file.as_ref().unwrap().structure();
+    kind_rows(t, &d, NEAR_DEG, true)
+}
+
+/// What Ctrl/Cmd+C put on the clipboard.
+fn copied(h: &mut Harness<'static, StructureApp>) -> String {
+    h.step();
+    h.input_mut().events.push(egui::Event::Copy);
+    h.step();
+    h.output()
+        .platform_output
+        .commands
+        .iter()
+        .find_map(|c| match c {
+            egui::OutputCommand::CopyText(s) => Some(s.clone()),
+            _ => None,
+        })
+        .expect("nothing copied")
+}
+
 #[test]
 fn a_lattice_pylon_from_nothing() {
-    // Step 1: the file from the template.
+    // Step 1: the shape and its dimensions.
     let mut h = start_page();
-    let _path = new_from(
+    new_from(
         &mut h,
         "delta-1c",
-        "tutorial-pylon",
-        "Tutorial pylon",
-        Some("pylon-new"),
+        PYLON,
+        ("tutorial-pylon", "Tutorial pylon"),
+        "pylon-new",
     );
-    // Step 2: its points, strings and set numbers.
-    menu(&mut h, "Geometry", "Points & strings");
     {
         let t = h.state().file.as_ref().unwrap().structure();
         assert_eq!(t.detail(), Detail::Stick);
-        let g = ohl_structure_edit::geometry::geometry(t, &Default::default());
-        let at = |l: &str| {
-            let p = g.points.iter().find(|p| p.0 == l).unwrap().1;
-            [p[0], p[2]]
-        };
-        assert_eq!(
-            [at("A-L1"), at("A-L2"), at("A-L3"), at("A-E1")],
-            [[-5.0, 22.0], [4.0, 28.0], [5.0, 22.0], [0.0, 34.0]]
-        );
         assert_eq!(t.sets().len(), 4);
     }
-    let r = above_the_message(&h);
-    shot(&mut h, "pylon-points", r);
-    // Step 3: legs and panels, crossarms, peak (Body › Generators; the
-    // forms' values given here), and the feet.
-    let body = Generator {
-        id: "body".into(),
-        kind: Kind::Panels(Panels {
-            bottom: None,
-            feet: [5.0; 2],
-            waist: [1.6; 2],
-            panels: PANELS
-                .iter()
-                .map(|&(top, width, two)| ohl_structure_edit::body::Panel {
-                    top,
-                    bracing: Bracing::X,
-                    horizontal: true,
-                    width: width.map(|w| [w; 2]),
-                    redundants: if two {
-                        Redundants::One
-                    } else {
-                        Redundants::None
-                    },
-                    plan: Plan::default(),
-                })
-                .collect(),
-            plan_auto: Plan::X,
-        }),
-    };
-    let arms = Generator {
-        id: "arms".into(),
-        kind: Kind::Crossarm(Crossarm {
-            points: ["A-L1", "A-L2", "A-L3"].map(String::from).to_vec(),
-            ..Crossarm::default()
-        }),
-    };
-    let peak = Generator {
-        id: "peak".into(),
-        kind: Kind::Peak(Peak {
-            points: vec!["A-E1".into()],
-            height: 4.0,
-        }),
-    };
-    for g in [body, arms, peak] {
-        let f = h.state_mut().file.as_mut().unwrap();
-        f.edit(&format!("generator {}", g.id), |doc, t| {
-            ohl_structure_edit::apply(doc, t, &g)
-        })
-        .unwrap();
-        h.run();
-    }
-    // (The window builds the body again after the arms: its plan bracing
-    // at their levels.)
-    let f = h.state_mut().file.as_mut().unwrap();
-    f.edit("rebuild body", |doc, t| {
-        ohl_structure_edit::rebuild(doc, t, "body")
-    })
-    .unwrap();
-    h.run();
-    menu(&mut h, "Design", "Support the feet (pinned)");
-    h.state_mut().focus(Panel::Generators);
-    h.run();
+    // Step 2: the body from the attachment points.
+    next(&mut h, "Propose the body…");
+    crate::proposal_ui_tests::wait_for_answer(&mut h);
     {
-        let t = h.state().file.as_ref().unwrap().structure();
-        assert_eq!((t.nodes.len(), t.members.len()), (64, 224));
-        assert_eq!(t.detail(), Detail::Outline);
-        assert_eq!(t.nodes.iter().filter(|n| n.support.is_some()).count(), 4);
+        let w = h.state().body_window.as_ref().unwrap();
+        assert!(matches!(w.stands(), Some(Ok(()))), "it stands");
+        assert!(w.plan.as_ref().unwrap().pin_feet);
     }
     let r = above_the_message(&h);
     shot(&mut h, "pylon-body", r);
-    // Step 4: the load cases, before the steel.
+    h.get_by_label("Apply").click();
+    h.run_steps(4);
+    assert!(h.state().body_window.is_none());
+    let (joints, members) = {
+        let t = h.state().file.as_ref().unwrap().structure();
+        assert_eq!(t.detail(), Detail::Outline);
+        assert_eq!(t.nodes.iter().filter(|n| n.support.is_some()).count(), 4);
+        (t.nodes.len(), t.members.len())
+    };
+    println!("body: {joints} joints, {members} members");
+    // Step 3: the loads, without a line: the wind on the wires from their
+    // spans; ice and a broken wire from the shipped file.
+    next(&mut h, "Loads without a line…");
+    wind_without_a_line(
+        &mut h,
+        &[(16.0, 0.030, 30e3), (6.0, 0.016, 15e3)],
+        [350.0, 420.0],
+        "pylon-loads",
+    );
     import_cases(&mut h, "pylon-load-cases.ohlslc");
-    menu(&mut h, "Loads", "Load case editor");
+    assert_eq!(h.state().loads.recipes().unwrap().len(), 4);
+    // Step 4: the steel.
+    h.state_mut().focus(Panel::Level);
+    h.run_steps(3);
     let r = above_the_message(&h);
-    shot(&mut h, "pylon-load-case", r);
-    close_editor(&mut h);
-    assert_eq!(h.state().loads.recipes().unwrap().len(), 3);
-    // Step 5: every member's cross-section, and its joints.
-    menu(&mut h, "Design", "Create the members from the outline…");
+    shot(&mut h, "pylon-steps", r);
+    next(&mut h, "Create the members…");
+    assert!(h.state().create_window.is_some());
+    assert!(!h.state().create_window.as_ref().unwrap().to_level_4);
+    h.get_all_by_label("Create the members")
+        .last()
+        .unwrap()
+        .click();
     h.run_steps(2);
-    let joints = rendering().is_some();
-    if joints {
-        press(&mut h, "5. Level 2 to 4: lay out the joints too");
-        press(&mut h, "Lay out the joints too (level 2 to 4)");
-        press(&mut h, "Orient angles before each layout");
-        h.state_mut().create_window.as_mut().unwrap().rounds = 1;
-        h.get_by_label("Create and lay out the joints").click();
-        h.run_steps(2);
-    } else {
-        h.get_all_by_label("Create the members")
-            .last()
-            .unwrap()
-            .click();
-        h.run_steps(2);
-    }
     for _ in 0..6000 {
         h.step();
         let w = h.state().create_window.as_ref().unwrap();
         assert!(w.error.is_none(), "{:?}", w.error);
-        if w.result.is_some() && !joints || w.level4.is_some() {
+        if w.result.is_some() {
             break;
         }
         std::thread::sleep(Duration::from_millis(50));
     }
-    h.run_steps(4);
+    h.run_steps(6);
     // Apply is in sight on a screen of this size, whatever the result.
     let apply = h
         .get_all_by_label_contains("Apply (")
@@ -416,26 +426,18 @@ fn a_lattice_pylon_from_nothing() {
         .unwrap()
         .rect();
     assert!(h.ctx.content_rect().contains_rect(apply), "{apply:?}");
-    shot(&mut h, "pylon-create", None);
-    if joints {
+    let r = window(&h, crate::create_window::CREATE_TITLE);
+    shot(&mut h, "pylon-create", r);
+    let (groups, steel_kg) = {
         let w = h.state().create_window.as_ref().unwrap();
-        let r = &w.level4.as_ref().unwrap().run;
-        let best = &r.rounds[r.best];
-        println!(
-            "joints whole {} of {}, steel {:.0} kg",
-            best.whole,
-            best.whole + best.left,
-            best.mass
-        );
-        assert!(best.whole > 0);
-        press(&mut h, "Apply (the best round)");
-    } else {
-        let w = h.state().create_window.as_ref().unwrap();
-        let n = w.accepted.len();
-        assert_eq!(w.result.as_ref().unwrap().creation.left_bare(), 0);
-        press(&mut h, &format!("Apply ({n} group(s))"));
-    }
-    h.run_steps(2);
+        let c = &w.result.as_ref().unwrap().creation;
+        assert_eq!(c.left_bare(), 0);
+        println!("members: {:.0} kg", c.sizing.mass[1]);
+        (w.accepted.len(), c.sizing.mass[1])
+    };
+    h.get_by_label(&format!("Apply ({groups} group(s))"))
+        .click();
+    h.run_steps(3);
     assert!(h.state().create_window.is_none());
     assert!(
         h.state()
@@ -446,21 +448,204 @@ fn a_lattice_pylon_from_nothing() {
             .detail()
             .is_design()
     );
-    // Step 6: the calculation; no member over 100 %.
+    // Step 5: the calculation; no member over 100 %.
     run_cases(&mut h);
     let r = above_the_message(&h);
     shot(&mut h, "pylon-results", r);
     let (usage, what) = largest(&h);
     println!("pylon: {:.1} % ({what})", usage * 100.0);
     assert!(usage > 0.3 && usage < 1.0, "{usage} {what}");
-    if joints {
-        // Step 8: what is left at the joints.
-        h.state_mut().focus(Panel::JointDetails);
-        h.run_steps(4);
-        let r = above_the_message(&h);
-        shot(&mut h, "pylon-joints", r);
-    }
+    let (first_usage, first_case) = (usage, what);
     keep(&h, "tutorial-pylon");
+    // Step 6: the joints, laid out in one window, the angles oriented
+    // first.
+    print_steps(&mut h);
+    step_button(&mut h, "Joints", "Lay out joints…");
+    assert!(h.state().layout_window.is_some());
+    crate::layout_ui_tests::wait_apply(&mut h);
+    let (whole, part, left_as_is, wholes) = {
+        let w = h.state().layout_window.as_ref().unwrap();
+        let run = &w.preview.as_ref().unwrap().run;
+        let (whole, part, left, _) = crate::layout_window::joint_counts(run);
+        let ids: Vec<String> = run
+            .laid_out()
+            .filter(|o| o.whole())
+            .map(|o| o.joint.clone())
+            .collect();
+        (whole, part, left, ids)
+    };
+    println!(
+        "layout: {whole} whole, {part} in part, {left_as_is} left; orient {:?}",
+        h.state().layout_window.as_ref().unwrap().orient
+    );
+    let laid = whole + part;
+    let r = window(&h, "Lay out joints");
+    shot(&mut h, "pylon-layout", r);
+    h.get_all_by_label_contains("Apply (")
+        .next()
+        .unwrap()
+        .click();
+    h.run_steps(3);
+    assert!(h.state().layout_window.is_none());
+    run_cases(&mut h);
+    let (usage, what) = largest(&h);
+    let state = h.state_mut().design_state().words();
+    println!(
+        "after the layout: members {:.1} % ({what}); {state}",
+        usage * 100.0
+    );
+    print_steps(&mut h);
+    assert!(usage < 1.0, "the members still pass: {usage} {what}");
+    let not_passing = state
+        .strip_prefix("calculated: ")
+        .and_then(|s| s.strip_suffix(" joints not passing"))
+        .unwrap_or_else(|| panic!("{state}"))
+        .to_owned();
+    // Step 7: Joints to detail: the kinds, how many of each are detailed.
+    h.state_mut().focus(Panel::Joints);
+    h.run_steps(3);
+    h.get_by_label("Joints to detail").click();
+    h.run_steps(6);
+    let rows = kinds(&mut h);
+    let summary = crate::joint_kinds_panel::summary(&rows);
+    println!("{summary}");
+    h.get_by_label(&summary);
+    let r = above_the_message(&h);
+    shot(&mut h, "pylon-kinds", r);
+    for r in &rows {
+        println!(
+            "  {} ({}): {} of {} detailed",
+            r.joints[0],
+            r.what,
+            r.detailed.len(),
+            r.joints.len()
+        );
+    }
+    let detailed: Vec<&String> = rows.iter().flat_map(|r| &r.detailed).collect();
+    println!(
+        "  whole, not counted detailed: {:?}",
+        wholes
+            .iter()
+            .filter(|j| !detailed.contains(j))
+            .collect::<Vec<_>>()
+    );
+    // No kind has a detail at some joints and none at others: no "Use …'s
+    // at the others…" is offered (each kind left needs one joint by hand).
+    assert!(h.query_by_label_contains("at the others…").is_none());
+    let left = JointsLeft {
+        kinds: rows.len(),
+        joints: rows.iter().map(|r| r.joints.len()).sum(),
+        whole,
+        detailed: detailed.len(),
+        kinds_by_hand: rows.iter().filter(|r| r.detailed.is_empty()).count(),
+        joints_left: rows.iter().map(|r| r.to_do().len()).sum(),
+    };
+    println!("joints: {left:?}");
+    // Every kind left has none detailed: one joint of each by hand, the
+    // rest copies of it.
+    assert!(
+        rows.iter()
+            .all(|r| r.to_do().is_empty() || r.detailed.is_empty()),
+        "a kind with a detail and joints without: Use at the others"
+    );
+    // Step 8: copy and paste: the upper arm's members onto the other side
+    // of the body, drawn there before anything is written; left undone.
+    let before = h.state().file.as_ref().unwrap().text();
+    let (arm, root) = {
+        let t = h.state().file.as_ref().unwrap().structure();
+        let at: std::collections::BTreeMap<&str, [f64; 3]> = t
+            .nodes
+            .iter()
+            .map(|n| (n.id.as_str(), n.point.map(|v| v.si())))
+            .collect();
+        let arm: Vec<&ohl_structures::structures::TypeMember> = t
+            .members
+            .iter()
+            .filter(|m| {
+                m.made_by.as_deref().is_some_and(|g| g.starts_with("arm"))
+                    && m.nodes.iter().all(|n| at[n.as_str()][2] > 26.0)
+            })
+            .collect();
+        // Where it meets the body, lowest and nearest first.
+        let from = arm
+            .iter()
+            .flat_map(|m| &m.nodes)
+            .filter(|n| n.starts_with("body-"))
+            .map(|n| at[n.as_str()])
+            .min_by(|a, b| a[2].total_cmp(&b[2]).then(a[1].total_cmp(&b[1])))
+            .expect("the arm meets the body");
+        let root = at
+            .iter()
+            .find(|(_, p)| {
+                (p[0] - from[0]).abs() < 1e-6
+                    && (p[1] - from[1]).abs() < 1e-6
+                    && (p[2] - from[2]).abs() < 1e-6
+            })
+            .map(|(id, _)| (*id).to_owned())
+            .expect("the joint where it meets the body");
+        (
+            arm.iter()
+                .map(|m| Handle::Member(m.id.clone()))
+                .collect::<Vec<_>>(),
+            root,
+        )
+    };
+    println!("arm: {} members, onto {root}", arm.len());
+    h.state_mut().selected = arm;
+    let clip = copied(&mut h);
+    h.input_mut().events.push(egui::Event::Paste(clip));
+    h.run_steps(3);
+    // At the height of the joint clicked, turned half round: on the
+    // other side.
+    h.state_mut().selected = vec![Handle::Joint(root)];
+    let settle = |h: &mut Harness<'static, StructureApp>| {
+        // (Twice: a setting changed starts its try a frame later.)
+        let t0 = std::time::Instant::now();
+        for _ in 0..2 {
+            let t = std::time::Instant::now();
+            loop {
+                h.step();
+                if h.state().paste_window.as_ref().is_some_and(|w| w.settled()) {
+                    break;
+                }
+                assert!(t.elapsed().as_secs() < 90, "the paste is never tried");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            h.run_steps(3);
+        }
+        println!("paste tried in {:.1} s", t0.elapsed().as_secs_f64());
+    };
+    settle(&mut h);
+    h.get_by_label("180°").click();
+    settle(&mut h);
+    h.get_by_label_contains("4 new member(s)");
+    let r = above_the_message(&h);
+    shot(&mut h, "pylon-paste", r);
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    assert_eq!(h.state().file.as_ref().unwrap().text(), before);
+    // The page says these numbers.
+    let page = std::fs::read_to_string(root_page("structure-lattice.md")).unwrap();
+    for said in [
+        format!("{joints} joints and {members} members"),
+        format!("{} kinds", left.kinds),
+        format!("**{}** of the {} joints", left.whole, left.joints),
+        format!("{} joints detailed", left.detailed),
+        format!("**{}** kinds", left.kinds_by_hand),
+        format!("**{}** joints", left.joints_left),
+        format!("the other {} copies", left.joints_left - left.kinds_by_hand),
+        format!("Apply ({groups} group(s))"),
+        format!("about {:.1} t of steel", steel_kg / 1000.0),
+        format!("{:.0} % in *{first_case}*", first_usage * 100.0),
+        format!("Apply ({laid} joints)"),
+        format!("calculated: {not_passing} joints not passing"),
+    ] {
+        assert!(page.contains(&said), "the page says {said:?}");
+    }
+}
+
+fn root_page(name: &str) -> PathBuf {
+    root().join("docs/tutorial").join(name)
 }
 
 #[test]
@@ -468,16 +653,23 @@ fn a_pole_from_nothing() {
     use ohl_structure_edit::pole as pole_edit;
     // Step 1.
     let mut h = start_page();
-    let _path = new_from(&mut h, "pole-1c", "tutorial-pole", "Tutorial pole", None);
-    // Step 2: its outline; the program is on Body › Pole.
-    menu(&mut h, "Body", "Pole");
+    new_from(
+        &mut h,
+        "pole-1c",
+        &[],
+        ("tutorial-pole", "Tutorial pole"),
+        "pole-new",
+    );
+    // Step 2: its outline.
+    assert_eq!(h.state_mut().focused(), Some(Panel::Pole));
     h.get_by_label("Describe the pole").click();
     h.run();
     let r = above_the_message(&h);
     shot(&mut h, "pole-describe", r);
-    // Step 3: steel, a shaft of the library: its shape and its width at
-    // the ground follow, its top typed.
-    menu(&mut h, "Design", "Pole design");
+    // Step 3: steel, a shaft of the library: its shape, its width at the
+    // ground, its steel's yield stress, elasticity and density follow.
+    next(&mut h, "Pole design");
+    assert_eq!(h.state_mut().focused(), Some(Panel::PoleDesign));
     let f = h.state_mut().file.as_mut().unwrap();
     f.edit("pole material", |doc, _| {
         pole_edit::set_field(doc, "material", "steel")
@@ -487,31 +679,29 @@ fn a_pole_from_nothing() {
         pole_edit::set_section(doc, t, "POLE-12-430", Some(12), 0.43)
     })
     .unwrap();
-    h.run();
+    h.run_steps(3);
     h.get_by_label("Level 3 — full design");
-    // (Its yield stress and its elasticity.)
-    assert_eq!(
-        h.get_all_by_label("the cross-section's material's").count(),
-        2
-    );
+    assert!(h.query_by_label_contains("NOT ON THE SAFE SIDE").is_none());
     let r = above_the_message(&h);
     shot(&mut h, "pole-design", r);
     // Step 4: the load cases.
+    next(&mut h, "Loads without a line…");
+    wind_without_a_line(&mut h, &[(5.0, 0.012, 8e3)], [150.0, 180.0], "pole-loads");
     import_cases(&mut h, "pole-load-cases.ohlslc");
-    menu(&mut h, "Loads", "Load case editor");
-    let r = above_the_message(&h);
-    shot(&mut h, "pole-load-case", r);
-    close_editor(&mut h);
+    assert_eq!(h.state().loads.recipes().unwrap().len(), 3);
     // Step 5: the check, by the steel pole's code.
     run_cases(&mut h);
     let r = above_the_message(&h);
     shot(&mut h, "pole-results", r);
     let (steel, what) = largest(&h);
     println!("steel pole: {:.1} % ({what})", steel * 100.0);
+    print_steps(&mut h);
     assert!(steel > 0.3 && steel < 1.0, "{steel} {what}");
     assert!(!what.contains("NOT ON THE SAFE SIDE"), "{what}");
+    assert!(what.starts_with("Wind, from the left"), "{what}");
     keep(&h, "tutorial-pole");
-    // Step 7: the same pole in wood, by its strength class.
+    // Step 7: the same pole in wood, by its strength class: no density
+    // and no elasticity yet, both said.
     let f = h.state_mut().file.as_mut().unwrap();
     f.edit("pole section", |doc, t| {
         pole_edit::set_section(doc, t, "", None, 0.0)
@@ -532,23 +722,44 @@ fn a_pole_from_nothing() {
     .unwrap();
     h.run();
     h.state_mut().focus(Panel::PoleDesign);
-    h.run();
+    h.run_steps(3);
     h.get_by_label("Level 3 — full design, without the pole's elasticity");
+    h.get_by_label_contains("No density: NOT ON THE SAFE SIDE");
+    h.get_by_label_contains("NOT ON THE SAFE SIDE: no elasticity");
     let r = above_the_message(&h);
     shot(&mut h, "pole-wood", r);
     h.get_by_label("take…").click();
     h.run();
     h.get_by_label_contains("GPa — C24").click();
     h.run();
+    // (The supplier's density; this one invented.)
+    let f = h.state_mut().file.as_mut().unwrap();
+    f.edit("pole density", |doc, _| {
+        pole_edit::set_field(doc, "density", "500 kg/m3")
+    })
+    .unwrap();
+    h.run_steps(3);
+    assert!(h.query_by_label_contains("NOT ON THE SAFE SIDE").is_none());
     run_cases(&mut h);
     let (wood, what) = largest(&h);
     println!("wood pole: {:.1} % ({what})", wood * 100.0);
-    assert!(wood > steel, "a solid C24 pole of the same outline fails");
+    assert!(
+        wood > 10.0,
+        "a solid C24 pole of the same outline fails by far: {wood}"
+    );
+    let page = std::fs::read_to_string(root_page("structure-pole.md")).unwrap();
+    let hundreds = (wood * 100.0 / 100.0).round() as usize * 100;
+    for said in [
+        format!("{:.0} % with the wind from the left", steel * 100.0),
+        format!("some {} {:03} %", hundreds / 1000, hundreds % 1000),
+    ] {
+        assert!(page.contains(&said), "the page says {said:?}");
+    }
 }
 
-/// The finished structures shipped with the tutorials read, stand at level
-/// 3 with every member's cross-section in the libraries beside them, and
-/// their load cases are the tutorials'.
+/// The finished structures shipped with the tutorials read and stand at
+/// level 3 with every member's cross-section in the libraries beside them;
+/// the shipped load cases are among theirs.
 #[test]
 fn the_finished_structures_are_shipped() {
     for (file, cases) in [
@@ -564,8 +775,14 @@ fn the_finished_structures_are_shipped() {
             .into_iter()
             .map(|c| c.get("name").to_owned())
             .collect();
-        let names: Vec<String> = shipped.cases.iter().map(|c| c.name.clone()).collect();
-        assert_eq!(own, names, "{file}");
+        for c in &shipped.cases {
+            assert!(own.contains(&c.name), "{file}: {}", c.name);
+        }
+        let lib = ohl_structure_link::SectionLibrary::load(&examples().join("Sections")).unwrap();
+        for m in &f.structure().members {
+            let s = m.section.as_deref().expect("a section");
+            assert!(lib.section(s).is_some(), "{file}: {s}");
+        }
     }
 }
 
@@ -587,4 +804,9 @@ fn every_picture_is_made_here() {
     }
     let made: std::collections::BTreeSet<String> = IMAGES.iter().map(|s| (*s).into()).collect();
     assert_eq!(shown, made);
+    // Every picture in the folder is one of them.
+    for e in std::fs::read_dir(&folder).unwrap() {
+        let name = e.unwrap().file_name().to_string_lossy().into_owned();
+        assert!(made.contains(name.trim_end_matches(".png")), "{name}");
+    }
 }
