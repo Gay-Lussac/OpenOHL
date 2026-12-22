@@ -2058,7 +2058,7 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `ohl_app::check_ui::Scope::why_not`, 2026-12-15; `ohl zones` and the
   zone check do not read it) the sections the Wire tensions, String checks
   and Internal clearances windows take with their circuits and routes,
-  kept in their rule files' `[check]` with `local` (2026-11-03, Use local conditions; the old `structure_override`, `section_override` read and ignored), and the Internal clearances window's wind study `wind_study_min` (a pressure, > 0) and `wind_study_cases` (names, `*` `?`; empty: every case of the rules with wind) (2026-11-04, written only when given) (additive, optional:
+  kept in their rule files' `[check]` with `local` (2026-11-03, Use local conditions; since 2026-12-22 also read by `ohl tensions` and taken from a preset or an imported file by the Wire tensions window; the old `structure_override`, `section_override` read and ignored), and the Internal clearances window's wind study `wind_study_min` (a pressure, > 0) and `wind_study_cases` (names, `*` `?`; empty: every case of the rules with wind) (2026-11-04, written only when given) (additive, optional:
   a file without it reads as before; `ohl line` and `ohl zones` ignore
   it); that window keeps its wind in `[wind]` (`stepped`, `step`,
   `sides`; since 2026-10-28 `arc`: the wires against each other swung

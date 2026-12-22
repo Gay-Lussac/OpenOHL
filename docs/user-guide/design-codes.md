@@ -122,7 +122,9 @@ those with radial rules, the rule editor every preset. Applied in the
 Vertical window, a preset gives its vertical rules and the weather cases
 those rules name; in the Radial window its radial rules and theirs; in
 the vegetation panel its vegetation settings, its wind steps and its own
-weather cases — never a case only another check uses. So one preset may
+weather cases — never a case only another check uses. In Wire tensions it
+gives its tension rules, their weather cases and, with `[check] local =
+true`, the tick at **Use local conditions** (2026-12-22). So one preset may
 hold the rules of many checks (dozens of rules, each with its own cases)
 and the vegetation settings together. The previews group the rules by
 what they are to (the ground, LiDAR classes, the line's own wires, other

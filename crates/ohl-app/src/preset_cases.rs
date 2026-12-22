@@ -583,7 +583,8 @@ impl Part {
     }
 
     /// Preset `p` with only this part: its rules (and `[vegetation]` for
-    /// the vegetation check, `[wind]` / `[check]` as given) and the
+    /// the vegetation check, `[wind]` / `[check]` as given for the wire
+    /// clearances, `[check] local` for the wire tensions) and the
     /// weather cases they use, the texts edited in place.
     pub fn of_preset(self, p: &RulePresetChecked) -> Result<RulePresetChecked, String> {
         let mut doc: DocumentMut = p.rules_text.parse().map_err(|e| format!("{e}"))?;
@@ -614,9 +615,19 @@ impl Part {
             || self == Part::Check(PresetCheck::Lightning)
             || self == Part::Check(PresetCheck::IceShedding)
         {
-            // Its own rules only (2026-10-22, 2026-10-24).
+            // Its own rules only (2026-10-22, 2026-10-24). The wire
+            // tension check takes Use local conditions of `[check]` too
+            // (2026-12-22): without it a preset asking for the local ice
+            // was checked without, unsaid.
+            let local = self == Part::Check(PresetCheck::Tension)
+                && p.rules.check.as_ref().is_some_and(|c| c.local);
             for key in ["rule", "check", "wind", "vegetation"] {
                 doc.remove(key);
+            }
+            if local {
+                let mut check = toml_edit::Table::new();
+                check["local"] = toml_edit::value(true);
+                doc["check"] = Item::Table(check);
             }
         } else if self == Part::Check(PresetCheck::Vegetation) {
             doc.remove("rule");
@@ -1079,6 +1090,7 @@ case_pairs = [["ice by load", "Utility*"]]
     fn the_tension_check_takes_only_the_tension_rules() {
         let rules = "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"mixed\"\n\
             checks = [\"vertical\", \"tension\"]\n\
+            [check]\nlocal = true\ncircuits = [\"C1\"]\n\
             [[rule]]\nname = \"ground\"\ntarget = \"ground\"\nvertical = \"7 m\"\ncases = [\"V hot\"]\n\
             [[tension_rule]]\nname = \"iced, invented 0.4\"\ncases = [\"T ice\"]\nfactor = 0.4\n\
             [[tension_rule]]\nname = \"everyday H, invented 0.2\"\ncases = [\"T ice\"]\nfactor = 0.2\n\
@@ -1106,6 +1118,10 @@ case_pairs = [["ice by load", "Utility*"]]
         assert_eq!(t.rules.tension_rules.len(), 2);
         assert_eq!(t.rules.tension_rules[0].factor, 0.4);
         assert_eq!(case_names(&t), ["T ice"]);
+        // Use local conditions comes with them (2026-12-22), the preset's
+        // scope does not.
+        let check = t.rules.check.unwrap();
+        assert!(check.local && check.circuits.is_empty(), "{check:?}");
         let v = Part::Check(PresetCheck::Vertical).of_preset(&p).unwrap();
         assert_eq!(v.rules.rules.len(), 1);
         assert!(v.rules.tension_rules.is_empty());

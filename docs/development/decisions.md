@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-22 (built: the local ice counts in `ohl tensions` and with a preset)
+
+**Decision (2026-12-22):** ice defined locally above the weather case's has
+to count in the wire tensions. Two places left it out without saying so. In
+active development, not approved yet.
+
+- `ohl tensions` never read `[check] local` of its rule file. It now takes
+  the structures' local wind for strength and wire ice, as Checks › Wire
+  tensions does, also for `--sag-to-limits`, and says in every run whether
+  they were taken.
+- A preset with `[check] local = true` loaded in Wire tensions lost it. It
+  now ticks **Use local conditions**; rules that say nothing never untick
+  it.
+- Still open: presets loaded in Internal clearances, String checks, Ice
+  shedding, Lightning, the vegetation panel, and merged in the wire
+  clearance windows, do not tick the switch; the window **Sag to the
+  limits** and the other check commands do not take the local conditions.
+
 ## 2026-12-22 (corrected: no jumper load is left out on a part of the line)
 
 **Decision (2026-12-22):** "Go ahead", on correcting the core's line module

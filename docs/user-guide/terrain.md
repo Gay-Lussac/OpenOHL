@@ -324,7 +324,10 @@ tension_n, rts_n, factor, allowed_n, usage_pct, status, x, y, z, limit`,
 the point the most tensioned support; the span's structures since
 2026-12-02). Exit
 status 0: every span within its allowed tension, 1: some above, 2: an
-error (a rule file without tension rules too). The example's rule file
+error (a rule file without tension rules too). With `[check] local =
+true` in the rule file it takes the structures' [local
+conditions](weather.md#local-conditions), and it says in every run whether
+they were taken (2026-12-22). The example's rule file
 (`examples/synthetic-line/tension-rules.ohlr`) uses **invented** factors.
 The CSV ends with a `limit` column (`0.45 × RTS`, `H/w ≤ 1800 m`,
 `25.00 kN`).

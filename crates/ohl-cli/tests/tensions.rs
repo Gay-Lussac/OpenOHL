@@ -183,3 +183,133 @@ fn ohl_tensions_sags_to_the_limits_and_writes_them_back() {
     assert_eq!(run(&["--write"]).status.code(), Some(2));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Use local conditions (the rule file's `[check] local = true`,
+/// 2026-12-22) on the invented example line: a wire ice factor 2.25 at
+/// its first structure raises the tensions there, and the output says
+/// they were taken; without it the case as written, said not on the safe
+/// side. The factor at every structure: 45 N/m of ice in place of the
+/// case's 20, the tensions those of a case of 45 N/m.
+/// `--sag-to-limits` takes them too and writes only the stringing.
+#[test]
+fn ohl_tensions_takes_the_local_conditions_the_rule_file_asks() {
+    let ex = root().join("examples/synthetic-line");
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-tensions-local-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut line: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(ex.join("synthetic-line.ohl.json")).unwrap())
+            .unwrap();
+    line["structures"][0]["local"] = serde_json::json!({ "wire_ice": 2.25 });
+    let first = line["structures"][0]["id"].as_str().unwrap().to_owned();
+    let file = dir.join("line.ohl.json");
+    std::fs::write(&file, line.to_string()).unwrap();
+    let weather = |name: &str, load: u32| {
+        let p = dir.join(name);
+        std::fs::write(
+            &p,
+            format!(
+                "format = \"ohl-weather-cases\"\nversion = 1\n[[case]]\nname = \"iced\"\n\
+                 temperature = \"0 °C\"\nice_load = \"{load} N/m\"\n"
+            ),
+        )
+        .unwrap();
+        p
+    };
+    let (ice20, ice45) = (weather("20.ohlwc", 20), weather("45.ohlwc", 45));
+    let rules = |name: &str, check: &str| {
+        let p = dir.join(name);
+        std::fs::write(
+            &p,
+            format!(
+                "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"t\"\n{check}\
+                 [[tension_rule]]\nname = \"invented 0.5\"\ncases = [\"iced\"]\nfactor = 0.5\n"
+            ),
+        )
+        .unwrap();
+        p
+    };
+    let (plain, local) = (
+        rules("plain.ohlr", ""),
+        rules("local.ohlr", "[check]\nlocal = true\n"),
+    );
+    let csv = dir.join("t.csv");
+    // The tension of the first span of the sections at the structure.
+    let run = |weather: &std::path::Path, rules: &std::path::Path, extra: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
+            .arg("tensions")
+            .arg(&file)
+            .arg("--weather")
+            .arg(weather)
+            .arg("--rules")
+            .arg(rules)
+            .arg("--csv")
+            .arg(&csv)
+            .args(extra)
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        let t: Vec<(String, f64)> = std::fs::read_to_string(&csv)
+            .unwrap()
+            .lines()
+            .skip(1)
+            .map(fields)
+            .filter(|f| f[4] == first || f[5] == first)
+            .map(|f| (f[2].clone(), f[8].parse().unwrap()))
+            .collect();
+        assert!(!t.is_empty(), "{text}");
+        (text, t)
+    };
+    let (said_plain, base) = run(&ice20, &plain, &[]);
+    let (said, taken) = run(&ice20, &local, &[]);
+    assert!(said_plain.contains("NOT ON THE SAFE SIDE (local conditions not taken)"));
+    assert!(
+        said.contains("local conditions taken (wind for strength, wire ice): 1 structure(s)"),
+        "{said}"
+    );
+    let key = |t: &[(String, f64)]| {
+        let mut t = t.to_vec();
+        t.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        t
+    };
+    let (base, taken) = (key(&base), key(&taken));
+    assert!(
+        base.iter()
+            .zip(&taken)
+            .all(|(a, b)| a.0 == b.0 && b.1 > a.1 * 1.05),
+        "{base:?} {taken:?}"
+    );
+    // The factor at every structure: the case at 45 N/m itself. Without
+    // the line's jumper, which takes the case's ice as written.
+    line["jumpers"] = serde_json::json!([]);
+    for s in line["structures"].as_array_mut().unwrap() {
+        s["local"] = serde_json::json!({ "wire_ice": 2.25 });
+    }
+    std::fs::write(&file, line.to_string()).unwrap();
+    let all = key(&run(&ice20, &local, &[]).1);
+    let heavier = key(&run(&ice45, &plain, &[]).1);
+    for (a, b) in all.iter().zip(&heavier) {
+        assert!((a.1 - b.1).abs() < 1e-6 * b.1, "{a:?} {b:?}");
+    }
+    // Sagged to the limits with the local ice: the check after it at the
+    // limit, only the stringing written, the structures' factors kept as
+    // they were and none put on the spans.
+    let (said, _) = run(&ice20, &local, &["--sag-to-limits", "--write"]);
+    assert!(
+        said.contains("written:") && !said.contains("FAIL"),
+        "{said}"
+    );
+    let after: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(after["structures"][0]["local"]["wire_ice"], 2.25);
+    assert!(
+        after["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| s.get("ice_factors").is_none()),
+        "{after}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

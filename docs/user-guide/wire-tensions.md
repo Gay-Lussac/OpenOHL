@@ -127,8 +127,11 @@ below**: its fields appear under the list, titled *Editing rule n: name*.
 - **Preset ▾**: the rules of a design-code plugin or of the project; only
   their tension rules are taken, by **Merge** (by name) or **Replace**,
   and the weather cases they name are matched to the project's
-  ([Presets per check](design-codes.md#presets-per-check)).
-- **Import…** / **Export…**: rule files (`.ohlr`).
+  ([Presets per check](design-codes.md#presets-per-check)). A preset that
+  asks for the local conditions (`[check] local = true`) ticks **Use local
+  conditions** and says so (2026-12-22); no preset unticks it.
+- **Import…** / **Export…**: rule files (`.ohlr`). An imported file that
+  asks for the local conditions ticks **Use local conditions** too.
 - **Add rule** (a rule for every wire in every case, its factor to set),
   **Duplicate**, **Remove** (asked first), **Move up**, **Move down**.
   A new window has no rule: **Run** is greyed out, with the reason, while
@@ -165,7 +168,8 @@ narrows its wires further (its **Wires**).
 
 - **Use local conditions**: the line with its structures' local wind for
   strength and wire ice on their spans, each case solved again; said in
-  the notes. Its hover says the effect and the time it took last.
+  the notes. A structure whose **Wire ice** is above 1 then loads its
+  spans with more ice than the weather case. Its hover says the effect and the time it took last.
 - Before **Run**, one line says what a run will do: the sections and
   spans in the scope, in how many weather cases of the rules, and the
   time it should take (measured on the last run; before the first, *time
@@ -290,16 +294,28 @@ What is conservative and what is not: the result is the **tightest**
 line the rules allow — the least sag and the highest loads on the
 structures (check the clearances and the structures after it); each
 section is sagged alone, the sections sharing an assembly or a spacer as
-they are (check the wire tensions of the whole line after Apply)
+they are (check the wire tensions of the whole line after Apply).
+**NOT ON THE SAFE SIDE with local conditions**: this window sags with the
+weather cases as written, also with **Use local conditions** ticked. Left
+out: the larger wind or ice at structures with a factor above 1. The
+tension found can then be too high. Run the check with the switch ticked
+after Apply, or use `ohl tensions --sag-to-limits`, which takes them
 ([theory](../theory/sagtension.md#sag-to-limits-on-the-line)).
 
 ## Without the window
 
 `ohl tensions` runs the same check from the command line on the window's
-rule file, on the whole line and without local conditions (it does not
-read the `[check]` table), at the line's calculation level
+rule file, on the whole line (of the `[check]` table it reads only
+`local`), at the line's calculation level
 (`--structures-as rigid|linear` for one run; at level 3 each row also
 prints both solves' tensions), and writes the full report with `--csv`;
 `--sag-to-limits` gives each section the largest stringing tension that
 keeps every rule
 ([Wire tension rules](terrain.md#wire-tension-rules-tension_rule)).
+
+With `local = true` under `[check]` (what **Use local conditions** writes)
+it takes the structures' local wind for strength and wire ice, also with
+`--sag-to-limits`, and gives the window's result (2026-12-22; before, it
+left them out). It always says which: *local conditions taken (…): N
+structure(s)*, *not taken*, or that no structure gives any. Not taken
+while a structure's factor is above 1, it says **NOT ON THE SAFE SIDE**.

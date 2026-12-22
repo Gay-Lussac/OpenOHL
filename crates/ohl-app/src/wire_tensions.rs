@@ -179,6 +179,17 @@ impl WireTensionsWindow {
         }
     }
 
+    /// Ticks **Use local conditions** when rules loaded into the window
+    /// (a preset, a rule file imported) ask for it in their `[check]`;
+    /// never unticks it: rules that say nothing leave it as it is.
+    /// Whether it was ticked by this.
+    fn take_local(&mut self, set: &RuleSet) -> bool {
+        let asked = set.check.as_ref().is_some_and(|c| c.local);
+        let ticked = asked && !self.local;
+        self.local |= asked;
+        ticked
+    }
+
     /// Why the check cannot run (none: it can).
     pub fn why_not_run(&self) -> Option<String> {
         if self.rules.is_empty() {
@@ -690,7 +701,14 @@ impl WireTensionsWindow {
                         p.rules.tension_rules.clone(),
                         pick.how,
                     );
-                    self.status = Some((pick.said(&done, &lines), false));
+                    let mut said = pick.said(&done, &lines);
+                    if self.take_local(&p.rules) {
+                        said.push_str(
+                            "\nUse local conditions ticked: the preset asks for the structures' \
+                             local wind and ice",
+                        );
+                    }
+                    self.status = Some((said, false));
                     out.plugin_preset = Some((pick.group, p));
                     changed = true;
                 }
@@ -702,6 +720,7 @@ impl WireTensionsWindow {
         {
             match RuleSet::load(&p) {
                 Ok(set) => {
+                    self.take_local(&set);
                     self.rules = set.tension_rules;
                     changed = true;
                 }
@@ -921,6 +940,26 @@ mod tests {
                 .contains("[check]")
         );
     }
+
+    /// Rules loaded that ask for the local conditions tick the switch;
+    /// rules that say nothing never untick it.
+    #[test]
+    fn rules_loaded_tick_use_local_conditions_and_never_untick_it() {
+        let set = |check: &str| {
+            RuleSet::parse(&format!(
+                "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"t\"\n{check}\
+                 [[tension_rule]]\nname = \"invented 0.4\"\nfactor = 0.4\n"
+            ))
+            .unwrap()
+        };
+        let mut w = WireTensionsWindow::default();
+        assert!(!w.take_local(&set("")) && !w.local);
+        assert!(w.take_local(&set("[check]\nlocal = true\n")) && w.local);
+        // Ticked already: nothing to say; nothing given: kept.
+        assert!(!w.take_local(&set("[check]\nlocal = true\n")) && w.local);
+        assert!(!w.take_local(&set("")) && w.local);
+    }
+
     /// Every section a **user guide ↗** button opens is a heading of the
     /// window's own page (mdBook's anchors: lower case, spaces as `-`,
     /// punctuation dropped), the page in the book's summary.
