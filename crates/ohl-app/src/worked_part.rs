@@ -12,8 +12,8 @@
 //! of the routes worked on and those at the ends of their jumpers, closed
 //! under what couples sections in a solve — an assembly shared, a spacer,
 //! a jumper whose own pull is put on its clamps (the jumper pull option, a
-//! tapped jumper, a jumper with a cut length, which may be taut); and
-//! where a jumper may be taut, every section its passes may move. The same
+//! tapped jumper, a jumper with a cut length, which may be taut), a jumper
+//! between two towers; and where a jumper may be taut, every section its passes may move. The same
 //! rule as a parameter set's part ([`ohl_line::parameters::SetPart`]). The
 //! part ([`WorkedPart::line`]) holds more: what those sections read
 //! ([`ohl_line::part::solve_reads`]) — solved along, but not exactly (what
@@ -222,7 +222,17 @@ impl Joined {
         for (j, at) in line.jumpers.iter().zip(&ends) {
             // (A tapped jumper's loads go through its taps' chain whatever
             // the options: its sections together.)
-            if pull || j.on_tap() || taut(j) {
+            // One between two towers as well (2026-12-22): its load on a clamp
+            // depends on where the other is, and what a section reads
+            // ([`ohl_line::part::solve_reads`]) holds the jumpers at its
+            // towers but not the tower of their other end. Without it such
+            // a jumper weighed nothing on a section the part held as exact
+            // through another jumper.
+            let between = matches!(
+                (&j.from, &j.to),
+                (JumperEnd::Wire(a), JumperEnd::Wire(b)) if a.structure != b.structure
+            );
+            if pull || j.on_tap() || taut(j) || between {
                 groups.join_all(at);
             }
             // Tapped on another jumper: its load reaches that one's ends.
