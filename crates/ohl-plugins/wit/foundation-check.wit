@@ -1,0 +1,422 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// The plugin interface stays MPL-2.0 while OpenOHL is AGPL-3.0-or-later
+// (ADR-0011): a plugin built on it may keep any licence.
+
+// The check of a foundation by a norm, part of package ohl:plugin
+// (declared in plugin.wit). In a file of its own.
+
+/// **A foundation checked by a norm** (2026-12-22; added to interface
+/// version 0.3 without changing anything else: a plugin without it checks
+/// none). OpenOHL's foundation calculator gives resistances and rotations
+/// by published methods and knows no norm. The plugin is asked twice, with
+/// the calculator between:
+///
+/// 1. `basis`: which load cases count in which situation, with which factor
+///    on the loads and on the values of the ground, and the largest
+///    rotation. OpenOHL applies the factors itself and shows each value
+///    before and after; the plugin never sends back a load or a value.
+/// 2. OpenOHL calculates, once per situation.
+/// 3. `judge`: the verdicts on the results.
+///
+/// SI units, angles in rad. Forces and moments act **on the foundation**, in
+/// the structure's axes: right of the line, ahead, up.
+interface foundation-check {
+    /// A method of this plugin: a norm, or a part of it.
+    record foundation-method {
+        /// Its name as files and commands write it.
+        name: string,
+        /// As results name it, with its edition.
+        title: string,
+        /// The kinds of foundation it checks ("embedded", "block",
+        /// "footing").
+        shapes: list<string>,
+    }
+
+    /// A value somebody gave.
+    record given {
+        /// The value, SI.
+        value: f64,
+        /// Where it is from: "test", "report", "records", "map", "typical"
+        /// or "assumed".
+        origin: string,
+        /// The document, in words ("" none).
+        source: string,
+    }
+
+    /// A layer of the ground. A value not given is none, never 0.
+    record layer-values {
+        /// Its name.
+        name: string,
+        /// Its top below the surface, m.
+        top: f64,
+        /// Its underside, m (none: it goes on).
+        bottom: option<f64>,
+        /// Weight per volume above the water, N/m³.
+        weight: option<given>,
+        /// Weight per volume full of water, buoyancy not taken off, N/m³.
+        weight-saturated: option<given>,
+        /// Effective angle of friction, rad.
+        friction-angle: option<given>,
+        /// Effective cohesion, Pa.
+        cohesion: option<given>,
+        /// Undrained shear strength, Pa.
+        undrained-strength: option<given>,
+        /// Modulus in one-dimensional compression, Pa.
+        stiffness: option<given>,
+        /// Modulus of subgrade reaction 2 m below the surface, growing with
+        /// the depth, N/m³.
+        subgrade-at-two-metres: option<given>,
+        /// The same at every depth of the layer (instead), N/m³.
+        subgrade-constant: option<given>,
+        /// A rock's compressive strength, Pa.
+        rock-strength: option<given>,
+    }
+
+    /// The ground at the site.
+    record site {
+        /// Its id.
+        id: string,
+        /// Its layers from the surface down.
+        layers: list<layer-values>,
+        /// The steepest slope of the surface, rad (none: not given).
+        slope: option<given>,
+        /// The way it falls to, clockwise from the line ahead, rad.
+        slope-direction: option<given>,
+        /// The highest groundwater, below the surface, m (none: not known,
+        /// or see the next).
+        water: option<given>,
+        /// No groundwater found down to here, m.
+        no-water-down-to: option<given>,
+        /// The site is flooded frequently.
+        floods: bool,
+        /// The ground is not counted on down to here, m.
+        not-counted-to: option<given>,
+        /// The ground beside may be dug away down to here, m.
+        dug-away-to: option<given>,
+        /// Somebody checked the ground on site.
+        site-checked: bool,
+    }
+
+    /// A value with its name.
+    record named-value {
+        /// In words.
+        name: string,
+        /// Its symbol ("" none).
+        symbol: string,
+        /// The value.
+        value: f64,
+        /// Its SI unit ("" none).
+        unit: string,
+    }
+
+    /// The foundation.
+    record shape {
+        /// Its id.
+        id: string,
+        /// "embedded" (a pole set in the ground), "block" (one block under
+        /// one foot) or "footing" (a pad with a chimney under each foot).
+        kind: string,
+        /// Its measures as its file gives them ("length", "width",
+        /// "diameter", "depth", "above_ground", "pad_height", …), SI.
+        values: list<named-value>,
+        /// What its file says in words ("contact", "fill", "anchorage",
+        /// "concrete_class"): name and value.
+        words: list<tuple<string, string>>,
+    }
+
+    /// What acts on the foundation at a foot.
+    record foot-load {
+        /// Force, N.
+        force: tuple<f64, f64, f64>,
+        /// Moment, N·m.
+        moment: tuple<f64, f64, f64>,
+    }
+
+    /// A load case the structure was solved for. A case solved in several
+    /// ways is several here, told apart by `solve`: a situation that uses
+    /// one of them gets all.
+    record foundation-case {
+        /// Its name.
+        name: string,
+        /// Which solve of it ("": the only one).
+        solve: string,
+        /// The clause it stands for, in the words of whoever made it (""
+        /// none).
+        clause: string,
+        /// Every load has its value. False: the forces are too low.
+        complete: bool,
+        /// Per foot, in the order of `subject.feet`.
+        feet: list<foot-load>,
+        /// What of them is from the structure's own weight, per foot;
+        /// empty: not known, and `weight-factor` must then be `factor`.
+        of-weight: list<foot-load>,
+    }
+
+    /// What is checked.
+    record subject {
+        /// The structure's id.
+        structure: string,
+        /// Its feet, by name.
+        feet: list<string>,
+        /// The ground, as given, without any factor.
+        site: site,
+        /// The foundation: under every foot the same.
+        shape: shape,
+        /// Its load cases.
+        cases: list<foundation-case>,
+        /// The names of the load cases without a result.
+        failed: list<string>,
+        /// What limits of use are put on (depth, smallest width, longest
+        /// edge, slope), before any calculation.
+        measures: list<named-value>,
+        /// The text of the plugin's parameter file beside the foundation
+        /// ("" none).
+        parameters: string,
+    }
+
+    /// A value a factor is put on.
+    enum quantity {
+        /// Both weights per volume of a layer.
+        weight,
+        /// The tangent of the effective angle of friction.
+        friction-tangent,
+        /// The effective cohesion.
+        cohesion,
+        /// The undrained shear strength.
+        undrained-strength,
+        /// The modulus of subgrade reaction.
+        subgrade,
+        /// The modulus in one-dimensional compression.
+        stiffness,
+        /// A rock's compressive strength.
+        rock-strength,
+        /// The density of the foundation's concrete.
+        concrete-weight,
+    }
+
+    /// A factor on a value of the ground or of the concrete.
+    record ground-change {
+        /// Which.
+        quantity: quantity,
+        /// The value is divided by it (above 0).
+        divide-by: f64,
+        /// The layers, by index. Empty: every layer, and the fill of a
+        /// footing's pit.
+        layers: list<u32>,
+        /// The clause, in words.
+        source: string,
+    }
+
+    /// A load case in a situation.
+    record case-use {
+        /// Its index in the cases sent.
+        load-case: u32,
+        /// The factor on all but the structure's own weight (above 0).
+        factor: f64,
+        /// The factor on that weight (0 or more). Another than `factor` is
+        /// refused where the case does not say what is from the weight.
+        weight-factor: f64,
+        /// The clause, in words.
+        source: string,
+    }
+
+    /// One calculation asked for.
+    record situation {
+        /// Its name, once per answer ("overturning, normal loads").
+        name: string,
+        /// What it is for, with the clause.
+        purpose: string,
+        /// Its load cases, each once.
+        cases: list<case-use>,
+        /// The factors on the ground; at most one per value.
+        ground: list<ground-change>,
+        /// The largest rotation (its tangent); with it rotations get a
+        /// ratio.
+        rotation-limit: option<f64>,
+        /// The factor the plugin divides resistances by when it judges (1:
+        /// none): declared here for the report, **not applied by OpenOHL**.
+        resistance-divide-by: f64,
+        /// The calculator's methods asked for, by id; empty: all.
+        methods: list<string>,
+    }
+
+    /// What `basis` gives.
+    record basis-given {
+        /// The calculations.
+        situations: list<situation>,
+        /// The load cases the norm asks for and that are not among those
+        /// sent, in words: with one the check is not complete.
+        needed: list<string>,
+        /// What the check leaves out that makes it too favourable, each
+        /// with why and what makes it safe.
+        not-safe: list<string>,
+    }
+
+    /// What a method of the calculator finds.
+    enum method-kind {
+        /// The load at which the ground fails.
+        failure,
+        /// The same, for comparison only: not on the safe side.
+        comparison,
+        /// The rotation under the loads.
+        rotation,
+    }
+
+    /// How an assumption lies.
+    enum assumption-side {
+        /// On the safe side.
+        safe,
+        /// Neither.
+        neutral,
+        /// Can be too favourable.
+        not-safe,
+    }
+
+    /// Something a method takes for granted.
+    record assumption {
+        /// In words.
+        text: string,
+        /// How it lies.
+        side: assumption-side,
+    }
+
+    /// One load case by one method, with the situation's factors in it.
+    record case-result {
+        /// Its index in the cases sent.
+        load-case: u32,
+        /// Horizontal force, N; overturning moment, N·m; push down, N (a
+        /// pull: negative): what the method calculated with.
+        demand: tuple<f64, f64, f64>,
+        /// The horizontal force and the moment at the limit, in the
+        /// demand's proportion.
+        resistance: option<tuple<f64, f64>>,
+        /// Demand over resistance.
+        ratio: option<f64>,
+        /// The same without the ground beside a footing, where `ratio`
+        /// counts it.
+        ratio-without-beside: option<f64>,
+        /// No resistance at all: worse than any ratio.
+        no-resistance: bool,
+        /// The method has no answer for this load, and why.
+        unanswered: option<string>,
+        /// The values between.
+        values: list<named-value>,
+        /// What applies to this case.
+        notes: list<string>,
+    }
+
+    /// A method's results.
+    record method-result {
+        /// Its id ("broms-sand", "uplift", …).
+        id: string,
+        /// Its name.
+        title: string,
+        /// Its source.
+        source: string,
+        /// What it finds.
+        kind: method-kind,
+        /// Why it was not calculated; empty: it was. The methods of a
+        /// footing are each another way to fail: with one not calculated
+        /// OpenOHL calls the check not judged, whatever the verdicts.
+        missing: list<string>,
+        /// What it assumes.
+        assumptions: list<assumption>,
+        /// Per load case of the situation.
+        cases: list<case-result>,
+    }
+
+    /// The results at one foot. Of several failure methods the one with the
+    /// lowest resistance counts: a norm that takes another says why in its
+    /// verdict.
+    record foot-result {
+        /// The foot's name.
+        foot: string,
+        /// The methods.
+        methods: list<method-result>,
+    }
+
+    /// The results of a situation.
+    record situation-result {
+        /// Its index in the situations given. One that could not be
+        /// calculated has no result, and OpenOHL says it is not judged.
+        situation: u32,
+        /// Per foot.
+        feet: list<foot-result>,
+        /// The structure on all its feet together, where they stand apart.
+        whole: option<method-result>,
+        /// What is not calculated and can matter.
+        not-calculated: list<string>,
+    }
+
+    /// What a verdict is on.
+    variant place {
+        /// The foundation of one foot, by its name.
+        foot(string),
+        /// The foundation of every foot (a rule on its shape or the site).
+        every-foot,
+        /// The structure on all its feet together.
+        whole-structure,
+    }
+
+    /// A verdict.
+    record verdict {
+        /// The clause (never empty).
+        clause: string,
+        /// What is checked, in words.
+        title: string,
+        /// What it is on.
+        place: place,
+        /// The situation, by index (none: a rule without a calculation, a
+        /// least depth).
+        situation: option<u32>,
+        /// The load case that governs, by index in the cases sent.
+        load-case: option<u32>,
+        /// Share of what is allowed (1 = 100 %; infinite: no resistance;
+        /// none: a rule that is kept or not).
+        usage: option<f64>,
+        /// Whether the clause is kept (none: it could not be judged; the
+        /// words say why). Never true with a usage above 1.
+        fulfilled: option<bool>,
+        /// What is there.
+        demand: option<f64>,
+        /// What is allowed.
+        limit: option<f64>,
+        /// The SI unit of both ("" none).
+        unit: string,
+        /// How it was found, in words.
+        words: string,
+        /// What is left out that makes it too favourable, with why and what
+        /// makes it safe (none: nothing).
+        not-safe: option<string>,
+    }
+
+    /// The methods.
+    foundation-methods: func() -> list<foundation-method>;
+
+    /// What to calculate for `subject` by method `method`. The error says
+    /// why there is none.
+    basis: func(method: string, subject: subject) -> result<basis-given, string>;
+
+    /// The verdicts on the results: at least one per situation calculated
+    /// and foot (or one on every foot). A foot without one is shown as not
+    /// judged; `whole-structure` stands for no foot.
+    judge: func(method: string, subject: subject, basis: basis-given, results: list<situation-result>) -> result<list<verdict>, string>;
+}
+
+/// The `foundation-check` export alone: how the host finds it in any plugin
+/// (not a world to build plugins for).
+world foundation-check-export {
+    export foundation-check;
+}
+
+/// A plugin that checks foundations only.
+world foundation-code-plugin {
+    use types.{plugin-info};
+
+    /// Describes the plugin.
+    export describe: func() -> plugin-info;
+
+    export foundation-check;
+}

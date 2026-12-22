@@ -1,0 +1,8 @@
+[plugin]
+name = "foundation-check-example"
+version = "0.1.0"
+description = "Example plugin: a foundation check with invented rules, an illustration of the foundation-check interface, NOT a norm"
+sdk = "0.3"
+tier = "wasm"
+entry = "target/wasm32-wasip2/release/foundation_check_example.wasm"
+extension-points = ["foundation-check"]
