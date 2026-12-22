@@ -589,9 +589,18 @@ fn unplace(item: &mut Item) {
 /// structure itself ([`PART_KEYS`]), and to version 10
 /// ([`SPAN_SHARES_VERSION`]) when a case's line forces take a share of
 /// the spans' pull (`back`, `ahead`) or a load takes one of those pulls
-/// ([`SPAN_PULLS`]); a file without a `version` stays so.
+/// ([`SPAN_PULLS`]), and to version 41
+/// ([`ohl_structures::structures::WIRE_PULLS_VERSION`]) when a case gives a
+/// wire's own pull or a body wind that includes the shape
+/// ([`uses_wire_pulls_or_shape`]); a file without a `version` stays so.
 /// Run after every edit ([`crate::StructureFile::edit`]).
 pub fn raise_for_line_pressures(doc: &mut DocumentMut) {
+    if uses_wire_pulls_or_shape(doc) {
+        crate::edits::raise_version(
+            doc,
+            i64::from(ohl_structures::structures::WIRE_PULLS_VERSION),
+        );
+    }
     if uses_span_pulls(doc) {
         crate::edits::raise_version(doc, SPAN_SHARES_VERSION);
     }
@@ -625,6 +634,34 @@ pub fn raise_for_line_pressures(doc: &mut DocumentMut) {
     if uses {
         crate::edits::raise_version(doc, crate::body::OPTIONS_VERSION);
     }
+}
+
+/// The keys of a wind on the body that came with a pressure including the
+/// shape (2026-12-22).
+pub const SHAPE_KEYS: [&str; 3] = ["includes_shape", "lee", "above"];
+
+/// Whether a case of the file gives a wire's own pull (`[[load_case.pull]]`)
+/// or a wind on the body with one of [`SHAPE_KEYS`].
+fn uses_wire_pulls_or_shape(doc: &DocumentMut) -> bool {
+    // (Written as tables or in one line.)
+    fn has<'a>(rows: Option<&'a Item>, of: &dyn Fn(&dyn toml_edit::TableLike) -> bool) -> bool {
+        match rows {
+            Some(Item::ArrayOfTables(a)) => a.iter().any(|t| of(t)),
+            Some(Item::Value(Value::Array(a))) => {
+                a.iter().filter_map(Value::as_inline_table).any(|t| of(t))
+            }
+            _ => false,
+        }
+    }
+    has(doc.get("load_case"), &|c| {
+        has(c.get("pull"), &|_| true)
+            || has(
+                c.get("structure")
+                    .and_then(Item::as_table_like)
+                    .and_then(|s| s.get("wind")),
+                &|w| SHAPE_KEYS.iter().any(|k| w.contains_key(k)),
+            )
+    })
 }
 
 /// The structure file version of the shares of the spans' pull
@@ -1079,6 +1116,48 @@ pressure = "650 Pa"
         let t = reads(&d);
         assert!(!t.load_cases[0].contains_key("line"));
         assert!(!t.load_cases[0].contains_key("structure"));
+    }
+
+    /// A wire's own pull or a body wind that includes the shape raises the
+    /// file to version 41, which an older program refuses by its version;
+    /// a body wind without them does not.
+    #[test]
+    fn wire_pulls_and_shape_raise_the_version_to_41() {
+        let version = i64::from(ohl_structures::structures::WIRE_PULLS_VERSION);
+        let start = || -> DocumentMut {
+            format!("format = \"ohl-structure\"\nversion = 3\n{FILE}")
+                .parse()
+                .unwrap()
+        };
+        let case = |more: &str| {
+            format!("[[load_case]]\nname = \"own\"\n[[load_case.line]]\nresult = \"calm\"\n{more}")
+        };
+        let wind = "[load_case.structure]\n[[load_case.structure.wind]]\nfrom = \"left\"\n\
+                    pressure = \"650 Pa\"\n";
+        for (more, to) in [
+            (wind.to_owned(), PARTS_VERSION),
+            (format!("{wind}includes_shape = true\n"), version),
+            (format!("{wind}includes_shape = true\nlee = 0.5\n"), version),
+            (
+                "[[load_case.pull]]\nset = 1\nside = \"ahead\"\nshare = 0.7\n".to_owned(),
+                version,
+            ),
+        ] {
+            // Taken from a file of load cases (Import…).
+            let mut d = start();
+            assert_eq!(merge_load_cases(&mut d, &case(&more)).unwrap(), (1, 0));
+            raise_for_line_pressures(&mut d);
+            assert_eq!(d["version"].as_integer(), Some(to), "{more}");
+            // (Read as it is written.)
+            reads(&d);
+        }
+        // Written in one line.
+        let mut d: DocumentMut = "version = 3\n[[load_case]]\nname = \"a\"\n\
+            pull = [{ set = 1, side = \"back\" }]\n"
+            .parse()
+            .unwrap();
+        raise_for_line_pressures(&mut d);
+        assert_eq!(d["version"].as_integer(), Some(version));
     }
 
     /// Line forces taking a share of the spans' pull (`back`, `ahead`),

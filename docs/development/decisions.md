@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-22 (built: structure file version 41)
+
+**Decision (2026-12-22):** a load case in a structure file that gives one
+wire's own pull, or a wind on the body that includes the shape, raises the
+file to version 41 (`WIRE_PULLS_VERSION`). In active development, not
+approved yet.
+
+- **Why**: an older program reads a structure file's load cases as they come
+  and refuses only the keys it does not know, at the run. With the version it
+  refuses the whole file at the opening, with words ("newer version").
+- Written only by a file that uses them; every other file keeps its version.
+- The file of load cases on its own (`.ohlslc`) was at version 5 for them
+  already; the cases a design code made have a file of their own.
+
 ## 2026-12-22 (built: a wire clamped on a pole loads it)
 
 **Decision (2026-12-22):** the load of a wire clamped directly on a pole

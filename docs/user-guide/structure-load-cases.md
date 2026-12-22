@@ -577,7 +577,9 @@ points = "all"
 
 The same `[[load_case]]` tables as in the structure file; `format` and
 `version` as in every OpenOHL file. **Versions**: a `.ohlslc` is written
-at 4 when a case's line forces give `back` or `ahead` (or an older load
+at 5 when a case gives a wire's own pull or a wind that includes the shape
+(`[[load_case.pull]]`, `includes_shape`, `lee`, `above`; a structure file is
+then version 41, since 2026-12-22), else at 4 when a case's line forces give `back` or `ahead` (or an older load
 takes a `pull_…` value; a structure file is then version 10), else
 at 3 when a case has the parts (line forces, loads on the structure
 itself), else at 2 when an older load takes the line's `structure_wind`,

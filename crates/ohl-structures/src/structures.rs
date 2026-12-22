@@ -369,8 +369,18 @@ pub const STRUCTURE_FILE_FORMAT: &str = "ohl-structure";
 /// type's set of leg extensions, lengths any leg may take
 /// (`[[leg_extension]]`: [`StructureType::leg_extensions`],
 /// [`crate::extensions::LEG_EXTENSIONS_VERSION`]); a file holding one is
-/// written at 40.
-pub const STRUCTURE_FILE_VERSION: u32 = 40;
+/// written at 40. Version 41 (2026-12-22) adds to a load case one wire's
+/// own pull (`[[load_case.pull]]`) and, in the wind on the structure's body
+/// (`[[load_case.structure.wind]]`), a pressure that includes the shape
+/// (`includes_shape`, with `lee` and `above`) — raw tables here, read by
+/// the structure application; a file is written at 41 only when a case
+/// uses them ([`WIRE_PULLS_VERSION`]).
+pub const STRUCTURE_FILE_VERSION: u32 = 41;
+
+/// The version of a load case's `[[load_case.pull]]` and of `includes_shape`,
+/// `lee` and `above` in its wind on the body (2026-12-22): an older program
+/// would run the case without them, so it refuses the file by its version.
+pub const WIRE_PULLS_VERSION: u32 = 41;
 
 /// The structure file version of the detailing practice's values for the
 /// member sizer (`[layout_practice.sizing]` `longest_piece`,

@@ -3858,7 +3858,9 @@ The structure application's recipes
 `.ohls` as `[[load_case]]` (the core keeps them as raw tables,
 `StructureType::load_cases`), or on their own in a `.ohlslc` file
 (`format = "ohl-structure-load-cases"`, version 5 (2026-12-22): a case's
-`pull[]` and `includes_shape`, `lee`, `above` of its body wind; 4: `back` and `ahead`
+`pull[]` and `includes_shape`, `lee`, `above` of its body wind (in a `.ohls`
+version **41**, `ohl_structures::structures::WIRE_PULLS_VERSION`, raised after
+any edit leaving one; an older program refuses the file); 4: `back` and `ahead`
 of a case's line forces and the line quantities `pull_back_*`,
 `pull_ahead_*` (`LineQuantity::is_span_pull`, 17 quantities in
 `LineQuantity::ALL`; in a `.ohls` version **10**,
