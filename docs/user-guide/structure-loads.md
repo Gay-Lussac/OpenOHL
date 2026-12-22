@@ -12,6 +12,7 @@ development (not approved yet).
 | **Line loads** | Loads › Line loads; the header's link | the line's forces at a placed structure, per point and case | [below](#line-loads) |
 | **Store in the structure file** | Loads › Store the line's cases…; the Load table | the line's cases written into the file as cases of given values | [below](#store-in-the-structure-file) |
 | **Take the line's load cases** | Loads menu (a command) | one load case per older line case, every factor 1 | [below](#take-the-lines-load-cases) |
+| **Make the load cases** | Loads › Make the load cases… | the load cases a design code asks for at this place, from the wires at it | [Load cases by a design code](structure-made-cases.md) |
 | **Load cases from a design code** | Loads › Load cases from a design code… | a design-code plugin's load cases taken as recipes | [below](#load-cases-from-a-design-code) |
 
 The file format of the load cases (every field, with examples):

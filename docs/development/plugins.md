@@ -394,6 +394,38 @@ structure-wind;`), extension point `design-code` as before.
   (`ohl_code_common::no_structure_wind!()`), so they say so; a plugin that
   has its code's factors replaces the stub with its own function.
 
+### Load cases of a structure
+
+*Built 2026-12-22, in active development, not approved yet.* A design-code
+plugin may give the load cases its code asks for on **one placed
+structure**. The export is optional and stands apart
+(`wit/structure-load-cases.wit`, `ohl:plugin/structure-load-cases@0.1.0`):
+the interface's version stays, and a plugin without it loads as before.
+
+| Function | Gives |
+|---|---|
+| `offer` | the code's name, the types of structure, the groups of cases beyond the code, the options the code allows |
+| `propose` | the type proposed with its reason, the earth wires at the top |
+| `generate` | the cases as data, notes, and the line's load cases they take the place of |
+
+The host sends every wire at the structure (`wire-end`: set, section,
+system, phase, where it goes, how it is held, its pull in each of the line's
+load cases), the attachment points, the body, the height and what the user
+entered. A case names one line case, a share and a direction per wire, the
+wind on the body, loads at points, and **one factor** for all of it: the
+loads without it can be had, as foundations need.
+
+The host refuses an answer, with the reason, that names a wire, point or
+line case not sent, a share outside 0 to 1, a name twice, a value that is
+not finite, or more than its limits (`ohl_plugins::structure_load_cases`).
+The cases are data: a plugin computes nothing on the structure. What it
+leaves out goes in its notes, beginning with "NOT ON THE SAFE SIDE:" where
+that can be unsafe.
+
+An invented example with its tests is in
+`plugins/examples/structure-load-cases-example`. For the user: [Load cases
+by a design code](../user-guide/structure-made-cases.md).
+
 ### Rule presets
 
 A design-code plugin may also implement the optional `rule-presets`

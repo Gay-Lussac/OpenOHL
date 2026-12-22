@@ -169,6 +169,7 @@
   - [OHL-Structure tools](user-guide/structure-tools.md)
 - [Cross-section library (.ohlsec)](user-guide/section-library.md)
 - [Structure load cases (.ohlslc)](user-guide/structure-load-cases.md)
+- [Load cases by a design code](user-guide/structure-made-cases.md)
 
 # Reference: OHL-Foundations
 

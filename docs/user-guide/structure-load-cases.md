@@ -20,6 +20,9 @@ typed over its table with it ([Started for a placed
 structure](structure-app.md#started-for-a-placed-structure)). XLSX
 import and export come later; CSV works today.
 
+A design-code plugin can make them for a structure in a line: [Load cases
+by a design code](structure-made-cases.md).
+
 ## The flow
 
 A placed structure gets the line's loads as its **library cases** — the
@@ -215,6 +218,38 @@ read. In the Load case editor: the columns **Back %** and **Ahead %** of
 the line forces (empty: 100); the Line loads panel lists the four pulls
 per point and case.
 
+### One wire's pull (`[[load_case.pull]]`)
+
+*Built 2026-12-22, in active development, not approved yet* (file version
+5). `back` and `ahead` are one pair for every wire of the points. A pull
+names **one wire**:
+
+```toml
+[[load_case.pull]]
+set = 3
+side = "ahead"          # back or ahead, by the order of its section's points
+share = "50 %"          # 0 to 100 % of the solved pull (default: all)
+direction = 90.0        # optional: the way it acts, degrees
+by = "invented code 2"  # the design code and clause it is from
+```
+
+Per point, before the factors, over the wires named:
+
+```text
+force(T, L) = sent(T, L) + Σ (share · R · pull − pull)
+```
+
+R turns the pull into `direction` (0 to the right of the line, 90 ahead,
+180 to the left, 270 back; none: along the wire). A wire not named keeps
+its pull; the weight, the ice and the wind across the wire stay as solved.
+The pulls come from the line's values of version 13; without them the row
+gets **no line value**. Not together with `back` and `ahead` in one case,
+nor one wire twice.
+
+It is a load assumption, not an equilibrium state. Without `by` the row is
+marked **NOT ON THE SAFE SIDE**: with one wire slack the strings swing and
+the other pulls change. The exact treatment is a library case solved so.
+
 ## 2. Loads on the structure itself (`[load_case.structure]`)
 
 | Sub-part | Fields | In the load table |
@@ -241,6 +276,21 @@ the row is the member's whole force (normal to it, as the line's checks
 apply it). A member whose cross-section is not in the library has no
 area (its row says why). The two applications so give the same body
 wind.
+
+**A pressure that includes the shape** (`includes_shape = true`,
+2026-12-22, file version 5): some design codes give the wind as a force per
+area seen from the wind, the body's shape already in it. Each member then
+takes pressure × the area it shows to the wind, along the wind, with no
+shape, inclination or shielding factor; a pole pressure × its width, without
+its own drag. Two more keys go with it:
+
+- `lee` (0 to 1, default 1): the factor on a wall in the lee of another. 1
+  is the full wind on both walls, on the safe side;
+- `above = { height = "40 m", pressure = "900 Pa" }`: another pressure
+  above a height over the ground. A member reaching above it takes the
+  larger of the two on its whole length (*conservative assumption*).
+
+(Invented values.) A case without these keys is computed as before.
 
 **Ice and additional weight**: a thickness t of a density ρ all round
 each member's outline: its weight per metre ρ g (P t + π t²), P the

@@ -8,6 +8,37 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-22 (built: load cases of a structure by a design code)
+
+**Decision (2026-12-22):** a design-code plugin may give the load cases of
+one placed structure, by an optional interface of its own; OHL-Structure
+creates them in one window. In active development, not approved yet.
+
+- **The plugin gives data, the program computes.** Which wires pull, with
+  what share and in what direction, the wind on the body, one factor. The
+  host refuses an answer naming what it was not sent.
+- **The type is proposed, never decided silently**: the window shows the
+  reason and the user can change it.
+- **One wire's pull** in a load case (`[[load_case.pull]]`), since `back`
+  and `ahead` hold for every wire of a point. Without a code named it is
+  said not to be on the safe side.
+- **A pressure that includes the shape** is not multiplied by a shape
+  factor again. In the lee: the full wind (1), on the safe side; a smaller
+  value is the user's to choose where the code allows it. A member crossing
+  a height with another pressure takes the larger one.
+- **Made cases are kept per place**, not in the type other places share,
+  and are replaced as a whole. When the line changes they are made again;
+  where that cannot be, the results say so.
+- **The line's own load cases that are in them** are not run a second time.
+- **Never cases from weather that only has the right name**: the window
+  says what is missing and how to add it.
+- **The factor stays apart** from the loads: foundations need the loads
+  without it.
+- OHL-Design's Design code window no longer needs a parameter file: a plugin
+  with values of its own works without, another says what it needs.
+- The line-values file's version 13 also has the height extension the
+  structure stands on.
+
 ## 2026-12-22 (built: the line sends every wire at a structure)
 
 **Decision (2026-12-22):** the structure's load cases of a design code are

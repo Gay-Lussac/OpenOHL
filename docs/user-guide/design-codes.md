@@ -10,6 +10,14 @@ left out, and may give **clearance presets** for the Vertical and Radial
 clearances windows ([below](#clearance-presets)) and **rule presets** for
 any clearance rule set ([below](#rule-presets)).
 
+A plugin may also make the **load cases of one structure** from the wires
+at it ([Load cases by a design code](structure-made-cases.md)). The same
+plugin folder serves OHL-Design and OHL-Structure.
+
+A plugin with values of its own needs no parameter file: with none chosen,
+**Generate** asks the plugin with an empty one. A plugin that needs a value
+says which.
+
 **OpenOHL ships no code tables.** Standards are copyrighted, and their
 values change with editions and national annexes. Each plugin implements
 a code's *method*; every number — basic wind speeds, ice thicknesses,

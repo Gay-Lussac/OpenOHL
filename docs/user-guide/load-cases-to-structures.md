@@ -187,7 +187,8 @@ A value typed over a row whose case was later renamed lands on no row:
 it is **not run**, and the Load table lists it with **Move** to the case
 it belongs to ([OHL-Structure › Load cases](structure-loads.md)).
 
-See also: [Load cases](loads.md), [Load cases per
+See also: [Load cases by a design code](structure-made-cases.md) (made from
+the wires at one structure), [Load cases](loads.md), [Load cases per
 group](load-cases-per-group.md), [OHL-Structure ›
 Started for a placed structure](structure-app.md#started-for-a-placed-structure),
 [Structure load cases](structure-load-cases.md).

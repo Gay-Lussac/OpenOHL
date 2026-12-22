@@ -100,6 +100,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Load cases per group | OHL-Design | Project › Structures › Load cases per group… | [load-cases-per-group](load-cases-per-group.md) |
 | Load table | OHL-Structure | Loads menu | [structure-loads#load-table](structure-loads.md#load-table) |
 | Magnetic field | OHL-Design | Checks › Electrical › Magnetic field… | [magnetic-field](magnetic-field.md) |
+| Make the load cases | OHL-Structure | Loads › Make the load cases… | [structure-made-cases#make-the-load-cases](structure-made-cases.md#make-the-load-cases) |
 | Measurement / note (edit window) | OHL-Design | tool Edit on a kept measurement or note | [tools-general#edit-on-a-kept-measurement-or-a-note](tools-general.md#edit-on-a-kept-measurement-or-a-note) |
 | Measurements panel | OHL-Design | Edit › Tools › Measurements panel | [tools-measure#the-measurements-panel](tools-measure.md#the-measurements-panel) |
 | Measuring tools (Distance … Angle between points) | OHL-Design | tools of the Measure theme (no window) | [tools-measure#how-the-measuring-tools-work](tools-measure.md#how-the-measuring-tools-work) |
