@@ -15,10 +15,12 @@
 //! - [`ivey`]: ground with cohesion and friction, for comparison;
 //! - [`sulzberger`]: the rotation of a block, as published;
 //! - [`springs`]: the rotation in full equilibrium, on the same springs;
+//! - [`beam`]: a pole that bends in the ground, on the same springs;
 //! - [`bearing`]: what the ground under a block's base can carry.
 //!
 //! Theory: `docs/theory/foundations.md`.
 
+pub mod beam;
 pub mod bearing;
 pub mod broms;
 pub mod hays;
@@ -234,11 +236,17 @@ fn not_calculated(site: &Site, input: &Input) -> Vec<String> {
         out.push(note.clone());
     }
     if site.embedded {
-        out.push(
-            "The bending of the pole in the ground is not calculated: it is taken as rigid (see \
-             the methods)"
-                .to_owned(),
-        );
+        out.push(if site.bending_stiffness().is_ok() {
+            "The failure methods take the pole as rigid; its bending in the ground is calculated \
+             on springs, beside them"
+                .to_owned()
+        } else {
+            "NOT ON THE SAFE SIDE: the bending of the pole in the ground is not calculated, its \
+             bending stiffness is not given; it is taken as rigid, and a slender pole shifts and \
+             leans more; safe once `bending_stiffness` is given, or the elasticity with the \
+             structure"
+                .to_owned()
+        });
     }
     out
 }

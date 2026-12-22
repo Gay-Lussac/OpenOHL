@@ -7,6 +7,7 @@
 
 use std::path::Path;
 
+use ohl_foundation_calc::beam::{Beam, Head, Stretch};
 use ohl_foundation_calc::broms::{Clay, Sand};
 use ohl_foundation_calc::ivey::{self, Strength};
 use ohl_foundation_calc::springs::{Body, Load, Side};
@@ -125,6 +126,7 @@ fn block(i: &Inputs) -> Result<Outputs, String> {
         sides: vec![Side {
             from: 0.0,
             to: depth,
+            constant: 0.0,
             growth: modulus / depth,
         }],
         base: Vec::new(),
@@ -141,6 +143,62 @@ fn block(i: &Inputs) -> Result<Outputs, String> {
     .into())
 }
 
+/// A pole that bends, of one stiffness on springs `constant + growth z` per
+/// metre of depth; the toe free. `head_upright`: kept from leaning at its
+/// head (half of an endless beam under twice the force).
+fn beam(i: &Inputs) -> Result<Outputs, String> {
+    let or_zero = |key: &str| {
+        if i.contains_key(key) {
+            n(i, key)
+        } else {
+            Ok(0.0)
+        }
+    };
+    let depth = n(i, "depth_m")?;
+    let spring = [0.0, depth].map(|z| {
+        Ok::<f64, String>((or_zero("springs_kn_m2")? + or_zero("growth_kn_m3")? * z) * 1e3)
+    });
+    let [top, toe] = spring;
+    let solved = Beam {
+        stretches: vec![Stretch {
+            from: 0.0,
+            to: depth,
+            bending: [n(i, "bending_knm2")? * 1e3; 2],
+            springs: [top?, toe?],
+        }],
+        down: or_zero("down_kn")? * 1e3,
+    }
+    .solve()?;
+    let force = or_zero("force_kn")? * 1e3;
+    let mut moment = or_zero("moment_knm")? * 1e3 + force * or_zero("height_m")?;
+    if i.contains_key("head_upright") {
+        let k = solved.stiffness();
+        moment = force * k.force_per_lean / k.force_per_shift;
+    }
+    let head = Head { force, moment };
+    let at = solved.at(0.0, head);
+    let (z, most) = solved.largest(|z| solved.at(z, head).moment.abs());
+    let mut out: Outputs = [
+        ("shift_mm".to_owned(), at.shift * 1e3),
+        ("lean_mrad".to_owned(), at.lean * 1e3),
+        ("largest_moment_knm".to_owned(), most / 1e3),
+        ("its_depth_m".to_owned(), z),
+    ]
+    .into();
+    // The failure method's moment in sand beside it.
+    if i.contains_key("friction_deg") {
+        let s = Sand {
+            width: n(i, "width_m")?,
+            depth,
+            weight: n(i, "weight_kn_m3")? * 1e3,
+            friction_angle: n(i, "friction_deg")?.to_radians(),
+        };
+        let m = s.largest_moment(force, moment).1;
+        out.insert("broms_moment_knm".to_owned(), m / 1e3);
+    }
+    Ok(out)
+}
+
 #[test]
 fn published_examples_and_measured_tests() {
     let mut registry = Registry::new();
@@ -149,12 +207,13 @@ fn published_examples_and_measured_tests() {
         ("foundation.sand", sand),
         ("foundation.ivey", ivey_pier),
         ("foundation.sulzberger", block),
+        ("foundation.beam", beam),
     ] {
         registry.register(Box::new(Method(id, run)));
     }
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("benchmarks");
     let report = Report::run(&registry, load_cases(&folder).unwrap());
     println!("{}", report.to_markdown());
-    assert!(report.passed() >= 16);
+    assert!(report.passed() >= 33);
     assert!(report.all_passed(), "{}", report.to_markdown());
 }

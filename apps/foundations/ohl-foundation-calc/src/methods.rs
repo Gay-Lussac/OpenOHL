@@ -5,14 +5,18 @@
 //! Each method put to work on a foundation in its ground: the values it
 //! takes, what is missing for it, its assumptions, its load cases.
 
+use ohl_foundation_model::foundation::Fill;
 use ohl_foundation_model::loads::{CaseLoads, FootLoad};
 use ohl_foundation_model::origin::Missing;
 
+use crate::beam::{At, Head as Push, Solved};
 use crate::bearing::Ground;
 use crate::broms::{self, Clay, Sand};
 use crate::hays;
 use crate::ivey::{self, Strength};
-use crate::result::{Assumption, CaseResult, Demand, Kind, MethodResult, Side, Value};
+use crate::result::{
+    Assumption, CaseResult, Demand, Head, Kind, MethodResult, Side, Station, Value,
+};
 use crate::site::Site;
 use crate::springs::{Body, Load};
 use crate::sulzberger::Block;
@@ -36,6 +40,9 @@ pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
         out.push(sulzberger_block(site, input));
     }
     out.push(in_equilibrium(site, input));
+    if site.embedded {
+        out.push(pole_that_bends(site, input));
+    }
     out
 }
 
@@ -118,6 +125,8 @@ fn case(site: &Site, k: usize, c: &CaseLoads) -> (CaseResult, FootLoad) {
             no_resistance: false,
             values: Vec::new(),
             notes,
+            head: None,
+            profile: Vec::new(),
         },
         load,
     )
@@ -585,12 +594,7 @@ fn sulzberger_block(site: &Site, input: &Input) -> MethodResult {
         assumptions,
     }
     .run(rotation, || {
-        let growth = site.springs()?;
-        let side = growth
-            .iter()
-            .map(|s| s.growth)
-            .fold(f64::INFINITY, f64::min)
-            * site.depth;
+        let side = site.lowest_growth()? * site.depth;
         let base = site.base_modulus()?;
         let own = site.own_weight()?;
         let mut inputs = vec![
@@ -650,6 +654,20 @@ fn sulzberger_block(site: &Site, input: &Input) -> MethodResult {
     })
 }
 
+/// Rankine's passive pressure of a wide wall at `z` m below the surface
+/// counted on, Pa: in sand by the friction angle, in clay γ z + 2 c_u; both
+/// given: the lower. None: a strength or weight is missing.
+fn passive(site: &Site, z: f64) -> Option<f64> {
+    let stress = site.stress(z).ok()?;
+    let layer = site.layer_at(z);
+    let sand = (layer.friction_angle.as_ref()).map(|a| broms::passive(a.value.si()) * stress);
+    let clay = (layer.undrained_strength.as_ref()).map(|c| stress + 2.0 * c.value.si());
+    match (sand, clay) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    }
+}
+
 /// The largest share of the ground's passive pressure that `pressure` (Pa,
 /// by depth) takes on the sides, its depth, the pressure there, and the part
 /// of the depth where it is above the passive pressure; none: a strength or
@@ -658,22 +676,7 @@ fn against_passive(site: &Site, pressure: impl Fn(f64) -> f64) -> Option<[f64; 4
     let mut out = [0.0; 4];
     for k in 1..=DEPTHS {
         let z = site.depth * f64::from(k) / f64::from(DEPTHS);
-        let stress = site.stress(z).ok()?;
-        let layer = site.layer_at(z);
-        // Rankine's, of a wide wall: in sand by the friction angle, in clay
-        // γ z + 2 c_u; both given: the lower.
-        let sand = layer
-            .friction_angle
-            .as_ref()
-            .map(|a| broms::passive(a.value.si()) * stress);
-        let clay = layer
-            .undrained_strength
-            .as_ref()
-            .map(|c| stress + 2.0 * c.value.si());
-        let passive = match (sand, clay) {
-            (Some(a), Some(b)) => a.min(b),
-            (a, b) => a.or(b)?,
-        };
+        let passive = passive(site, z)?;
         let p = pressure(z);
         if p > passive {
             out[3] += 1.0 / f64::from(DEPTHS);
@@ -800,6 +803,11 @@ const UNDER_BASE: &str = "what the ground under the base carries: Vesić's facto
                           depth factors, the lowest values down to the base's smaller side below \
                           it, a round base as the square within it";
 
+/// How the springs lie with the depth.
+const MODULUS: &str = "the subgrade modulus grows from zero at the surface counted on to the value \
+                       given at 2 m and on in proportion, or is the same all through a layer \
+                       where it is given so; in each layer its own";
+
 fn in_equilibrium(site: &Site, input: &Input) -> MethodResult {
     let mut assumptions = vec![
         not_safe(
@@ -809,10 +817,7 @@ fn in_equilibrium(site: &Site, input: &Input) -> MethodResult {
              holds too",
         ),
         safe("friction on the sides and under the base is left out"),
-        neutral(
-            "the subgrade modulus grows from zero at the surface counted on to the value given at \
-             2 m and on in proportion, in each layer its own",
-        ),
+        neutral(MODULUS),
         safe("the base cannot pull; under an uplift it is left out"),
         neutral(&limit_note(input)),
     ];
@@ -825,8 +830,8 @@ fn in_equilibrium(site: &Site, input: &Input) -> MethodResult {
         assumptions.extend([
             safe("the pole's end does not count as a base"),
             not_safe(
-                "the pole is taken as rigid; its own bending in the ground adds to the lean; safe \
-                 for a pole much stiffer than the ground",
+                "the pole is taken as rigid; its own bending in the ground adds to the shift and \
+                 the lean; safe: the calculation of the pole that bends, beside this one",
             ),
         ]);
     } else {
@@ -870,7 +875,7 @@ fn in_equilibrium(site: &Site, input: &Input) -> MethodResult {
             value(
                 "subgrade modulus of the sides at h",
                 "C_h",
-                body.growth_at(site.depth) * site.depth,
+                body.modulus_at(site.depth),
                 "N/m³",
             ),
         ];
@@ -929,7 +934,7 @@ fn in_equilibrium(site: &Site, input: &Input) -> MethodResult {
             let base = state
                 .base_pressed
                 .map(|_| (at_base.down, state.base_off_centre));
-            against_ground(site, r, |z| body.growth_at(z) * z * far(z), base);
+            against_ground(site, r, |z| body.modulus_at(z) * far(z), base);
             if let Some(l) = input.rotation_limit {
                 match body.factor_at(&at_base, l.tan) {
                     Ok(k) => r.factor(k),
@@ -943,4 +948,226 @@ fn in_equilibrium(site: &Site, input: &Input) -> MethodResult {
         })?;
         Ok((inputs, cases))
     })
+}
+
+/// Depths the pole is given at.
+const STATIONS: u32 = 40;
+
+/// The lean over the rigid pole's from which that one is said to be too
+/// favourable: for the words only, nothing is judged by it.
+const BENDS_SAID: f64 = 1.05;
+
+fn pole_that_bends(site: &Site, input: &Input) -> MethodResult {
+    let mut assumptions = vec![
+        not_safe(
+            "a rotation, not a failure: the ground never yields in it; where the pressure on the \
+             sides is above the passive pressure (given per load case) the ground gives way \
+             there, and the pole shifts and leans more; safe where that share stays below 1 and a \
+             failure method holds too",
+        ),
+        not_safe(
+            "the largest moment is too small where the ground gives way near the surface, as the \
+             pole then carries the force deeper: a pile measured in dense sand (Mustang Island) \
+             had up to 40 % more moment than these springs give, and up to 12 % more than the \
+             larger of this one and the failure method's; safe where the share of the passive \
+             pressure stays below 1, or with a factor that covers it",
+        ),
+        safe("friction on the sides, and what the toe takes, are left out"),
+        neutral(MODULUS),
+        safe(
+            "the push down goes whole to the toe, nothing is taken off by friction on the way; a \
+             pull up, which would straighten the pole, is left out",
+        ),
+        not_safe(
+            "the pole's own weight in the ground is not in the push down; safe where the factor \
+             for the push down given per load case is near 1, as the weight is small beside it",
+        ),
+        safe("round: the sides push square to the surface, π/4 of the diameter counts"),
+        neutral(&limit_note(input)),
+    ];
+    if site.stiffness_of_structure() {
+        assumptions.push(not_safe(
+            "the pole's bending stiffness is the structure's at its ground line, all the way \
+             down, uncracked and sound; a pole that narrows below, a concrete one that cracks or \
+             a rotten one is softer; safe with its own `bending_stiffness` given by depth",
+        ));
+    }
+    let filled = (input.foundation.embedded.iter()).any(|e| e.fill == Some(Fill::Concrete));
+    if filled {
+        assumptions.push(safe(
+            "the concrete in the hole pushes the ground over its whole width, but what it adds to \
+             the pole's bending stiffness is left out",
+        ));
+    }
+    Method {
+        id: "bending-pole",
+        title: "Pole that bends, on subgrade springs",
+        source: "beam on springs (Winkler; M. Hetényi 1946), the exact solutions as in F. D. \
+                 Fischer, E. Gamsjäger, Technische Mechanik 28 (2008), equation 1; the springs of \
+                 the rigid pole; Rankine's passive pressure: GEC 9, equation 6-14, and report \
+                 211-3F, equation 2",
+        kind: Kind::Rotation,
+        assumptions,
+    }
+    .run(rotation, || {
+        let stiffness = site.bending_stiffness()?;
+        let sides = site.springs()?;
+        let width = site.push_width()[0];
+        let rigid = Body {
+            depth: site.depth,
+            push_width: site.push_width(),
+            sides,
+            base: Vec::new(),
+            base_modulus: 0.0,
+        };
+        let mut inputs = vec![
+            value("width the springs push against", "", width, "m"),
+            value("depth below the surface", "D", site.top + site.depth, "m"),
+            value("depth counted on", "h", site.depth, "m"),
+            value(
+                "subgrade modulus of the sides at the toe",
+                "C_h",
+                rigid.modulus_at(site.depth),
+                "N/m³",
+            ),
+        ];
+        for (at, v) in &stiffness {
+            let name = format!("bending stiffness {at:.2} m below the surface");
+            inputs.push(value(&name, "EI", *v, "N·m²"));
+        }
+        if let Some(l) = input.rotation_limit {
+            inputs.push(value("largest rotation given", "tan α_max", l.tan, ""));
+        }
+        let without = site.beam(0.0)?.solve();
+        let cases = cases(site, input, |r, d, load| {
+            let down = d.vertical.max(0.0);
+            let solved = site.beam(down)?.solve();
+            let (pole, without) = match (&solved, &without) {
+                (Ok(a), Ok(b)) => (a, b),
+                (Err(e), _) | (_, Err(e)) => {
+                    r.no_resistance = true;
+                    r.notes.push(format!("NOT CALCULATED: {e}"));
+                    return Ok(());
+                }
+            };
+            bent(site, r, load, pole, without, &rigid);
+            r.head = Some(Head {
+                down,
+                stiffness: pole.stiffness(),
+            });
+            if let Some(l) = input.rotation_limit {
+                // (The push down stays: shift and lean grow in proportion.)
+                let tan = rotation(r);
+                r.factor(if tan > 0.0 {
+                    l.tan / tan
+                } else {
+                    f64::INFINITY
+                });
+            }
+            Ok(())
+        })?;
+        Ok((inputs, cases))
+    })
+}
+
+/// The pole under one case's loads: its values, its profile and the
+/// pressures against the ground. `without`: without the push down.
+fn bent(
+    site: &Site,
+    r: &mut CaseResult,
+    load: &FootLoad,
+    pole: &Solved,
+    without: &Solved,
+    rigid: &Body,
+) {
+    // The moment about y tips the head to the right, the one about x back.
+    let heads = [
+        Push {
+            force: load.force[0],
+            moment: load.moment[1],
+        },
+        Push {
+            force: load.force[1],
+            moment: -load.moment[0],
+        },
+    ];
+    let of = |p: &Solved, z: f64, f: fn(&At) -> f64| heads.map(|h| f(&p.at(z, h)));
+    let size = |[x, y]: [f64; 2]| x.hypot(y);
+    let far = |z: f64| size(of(pole, z, |a| a.shift));
+    let lean = size(of(pole, 0.0, |a| a.lean));
+    let (z_m, moment) = pole.largest(|z| size(of(pole, z, |a| a.moment)));
+    let (z_v, shear) = pole.largest(|z| size(of(pole, z, |a| a.shear)));
+    r.values.extend([
+        value("rotation at the surface", "tan α", lean, ""),
+        value("shift at the surface", "u_0", far(0.0), "m"),
+        value("shift at the toe", "u_f", far(pole.length()), "m"),
+        value("largest moment in the pole", "M_max", moment, "N·m"),
+        value("its depth below the surface", "z_M", z_m, "m"),
+        value("largest horizontal force in it", "V_max", shear, "N"),
+        value("its depth below the surface", "z_V", z_v, "m"),
+    ]);
+    let first = size(of(without, 0.0, |a| a.shift));
+    if first > 0.0 {
+        let times = far(0.0) / first;
+        r.values.push(value(
+            "shift at the surface over that without the push down",
+            "",
+            times,
+            "",
+        ));
+    }
+    // The rigid pole on the same springs.
+    let stiff = rigid.solve(&Load {
+        force: [load.force[0], load.force[1]],
+        down: 0.0,
+        moment: site.moment_at(load, site.depth),
+    });
+    if let Ok(s) = stiff
+        && s.rotation() > 0.0
+    {
+        let (more, shift) = (lean / s.rotation(), size(s.shift(-site.top)));
+        r.values
+            .push(value("rotation over the rigid pole's", "", more, ""));
+        if shift > 0.0 {
+            r.values.push(value(
+                "shift over the rigid pole's",
+                "",
+                far(0.0) / shift,
+                "",
+            ));
+        }
+        if more > BENDS_SAID {
+            r.notes.push(format!(
+                "the rigid pole is not on the safe side here: this one leans {more:.2} times as \
+                 much; take the shift and the lean from this method"
+            ));
+        }
+    }
+    r.profile = (0..=STATIONS)
+        .map(|k| {
+            let depth = pole.length() * f64::from(k) / f64::from(STATIONS);
+            let below = depth - site.top;
+            let [lean_x, lean_y] = of(pole, depth, |a| a.lean);
+            let [m_x, m_y] = of(pole, depth, |a| a.moment);
+            Station {
+                depth,
+                shift: of(pole, depth, |a| a.shift),
+                rotation: [-lean_y, lean_x],
+                moment: [-m_y, m_x],
+                shear: of(pole, depth, |a| a.shear),
+                pressure: if below < 0.0 {
+                    0.0
+                } else {
+                    rigid.modulus_at(below) * far(depth)
+                },
+                passive: if below < 0.0 {
+                    Some(0.0)
+                } else {
+                    // (At the surface counted on, the layer below it.)
+                    passive(site, below.max(1e-6))
+                },
+            }
+        })
+        .collect();
+    against_ground(site, r, |z| rigid.modulus_at(z) * far(site.top + z), None);
 }

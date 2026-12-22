@@ -351,6 +351,7 @@ fn a_pole_s_foot_by_hand() {
     assert_eq!(l.feet.len(), 1);
     assert_eq!(l.feet[0].position, [0.0, 0.0, -1.0]);
     assert_eq!(l.feet[0].diameter, Some(0.3));
+    assert_eq!(l.feet[0].bending_stiffness, None);
     let c = &l.cases[0];
     let f = c.feet[0];
     let weight = std::f64::consts::FRAC_PI_4 * 0.09 * 10.0 * 600.0 * 9.80665;
@@ -371,6 +372,9 @@ fn a_pole_s_foot_by_hand() {
         None,
         JointOptions::default(),
     );
+    // Its stiffness, known now: E π D⁴/64.
+    let ei = 9e9 * std::f64::consts::PI * 0.3f64.powi(4) / 64.0;
+    assert!((e.feet[0].bending_stiffness.unwrap() / ei - 1.0).abs() < 1e-12);
     let m = e.cases[0].feet[0].moment;
     let times = m[1] / 23e3;
     assert!(times > 1.0 && times < 1.2, "{times}");

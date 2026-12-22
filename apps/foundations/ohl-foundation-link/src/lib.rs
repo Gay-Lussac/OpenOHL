@@ -152,6 +152,10 @@ pub fn support_loads(ask: &Ask, budget: &Budget) -> Result<SupportLoads, String>
                 Some(Ok(p)) => Some(p.ground_diameter),
                 _ => None,
             },
+            bending_stiffness: match &run.pole {
+                Some(Ok(p)) => p.ground_bending_stiffness,
+                _ => None,
+            },
         });
     } else {
         // Every case has the same supports: those of the first solved.
@@ -242,6 +246,7 @@ fn feet_of(r: &CaseResult) -> Vec<Foot> {
                 .find(|j| j.id == x.joint)
                 .map_or([f64::NAN; 3], |j| j.point),
             diameter: None,
+            bending_stiffness: None,
         })
         .collect()
 }

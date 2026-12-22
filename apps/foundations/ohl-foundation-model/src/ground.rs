@@ -153,9 +153,14 @@ pub struct Layer {
     /// Stiffness in one-dimensional compression (oedometer modulus).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stiffness: Option<Given<Stress>>,
-    /// Modulus of subgrade reaction at 2 m depth.
+    /// Modulus of subgrade reaction at 2 m depth, growing with the depth in
+    /// proportion.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subgrade_at_2m: Option<Given<ForcePerVolume>>,
+    /// Modulus of subgrade reaction, the same at every depth of the layer
+    /// (instead of `subgrade_at_2m`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subgrade_constant: Option<Given<ForcePerVolume>>,
     /// Rock: its compressive strength.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rock_strength: Option<Given<Stress>>,
@@ -219,6 +224,10 @@ impl GroundProfile {
                     "subgrade_at_2m",
                     l.subgrade_at_2m.as_ref().map(|v| v.value.si()),
                 ),
+                (
+                    "subgrade_constant",
+                    l.subgrade_constant.as_ref().map(|v| v.value.si()),
+                ),
                 ("stiffness", l.stiffness.as_ref().map(|v| v.value.si())),
                 (
                     "rock_strength",
@@ -241,6 +250,11 @@ impl GroundProfile {
                 && !(0.0..std::f64::consts::FRAC_PI_2).contains(&a)
             {
                 return Err(format!("{at}: friction_angle from 0 to below 90 deg"));
+            }
+            if l.subgrade_at_2m.is_some() && l.subgrade_constant.is_some() {
+                return Err(format!(
+                    "{at}: either subgrade_at_2m, growing with the depth, or subgrade_constant"
+                ));
             }
             if let (Some(w), Some(s)) = (&l.weight, &l.weight_saturated)
                 && s.value < w.value
@@ -420,6 +434,7 @@ impl GroundProfile {
                 ("undrained shear strength", s(&l.undrained_strength)),
                 ("stiffness", s(&l.stiffness)),
                 ("subgrade modulus", o(&l.subgrade_at_2m)),
+                ("subgrade modulus", o(&l.subgrade_constant)),
                 ("rock strength", s(&l.rock_strength)),
             ] {
                 if let Some(origin) = v {
@@ -591,6 +606,11 @@ mod tests {
             ("34 deg", "90 deg", "below 90"),
             ("21 kN/m3", "19 kN/m3", "less than weight"),
             ("16 kN/m3", "16 kPa", "kN/m3"),
+            (
+                "weight = \"16 kN/m3\"",
+                "subgrade_at_2m = \"30 MN/m3\"\nsubgrade_constant = \"30 MN/m3\"",
+                "either subgrade_at_2m",
+            ),
             ("depth = \"2 m\"", "", "either depth"),
             ("friction_angle", "friction", "unknown field"),
             ("origin = \"report\"", "", "origin"),

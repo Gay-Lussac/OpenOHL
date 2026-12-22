@@ -124,6 +124,13 @@ fn a_pole_from_its_structure_to_the_report() {
                 "pole-2.4"
             }
         );
+        // The pole bends with the stiffness its structure gave the loads.
+        let bends = (r["feet"][0]["methods"].as_array().unwrap().iter())
+            .find(|m| m["id"] == "bending-pole");
+        assert_eq!(bends.is_some(), foundation != "block");
+        if let Some(m) = bends {
+            assert!(m["cases"][0]["head"]["moment_per_lean"].is_number(), "{m}");
+        }
         assert!(std::fs::read_to_string(&html).unwrap().contains("</html>"));
     }
 }

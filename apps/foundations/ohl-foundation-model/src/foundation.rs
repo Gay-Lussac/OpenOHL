@@ -25,7 +25,8 @@
 //! ```
 //!
 //! - `[embedded]`: a pole set in the ground itself (`depth`, its
-//!   `diameter`, the hole's `hole_diameter`, what it is filled with).
+//!   `diameter`, the hole's `hole_diameter`, what it is filled with, its
+//!   `bending_stiffness` by depth).
 //! - `[block]`: one block of concrete under a structure with one foot.
 //! - `[footing]`: one per leg of a pylon, a pad with a chimney.
 //!
@@ -36,6 +37,7 @@ use ohl_core::units::{Density, Length, STANDARD_GRAVITY};
 use serde::{Deserialize, Serialize};
 
 use crate::origin::Missing;
+use crate::units::BendingStiffness;
 
 /// `format` of a foundation file.
 pub const FOUNDATION_FILE_FORMAT: &str = "ohl-foundation";
@@ -92,6 +94,23 @@ pub struct Embedded {
     /// What the hole is filled with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<Fill>,
+    /// The pole's own bending stiffness E·I, by depth, in a straight line
+    /// between two depths and the same above the first and below the last;
+    /// a depth given twice is a step. None: the structure's at its ground
+    /// line, all the way down.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bending_stiffness: Vec<StiffnessAt>,
+}
+
+/// A pole's bending stiffness at a depth.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StiffnessAt {
+    /// Below the surface.
+    #[serde(default)]
+    pub at: Length,
+    /// E·I there.
+    pub value: BendingStiffness,
 }
 
 /// What a pole's hole is filled with.
@@ -260,6 +279,17 @@ impl FoundationType {
                     return Err("the hole is narrower than the pole".into());
                 }
             }
+            let mut last = 0.0;
+            for s in &e.bending_stiffness {
+                let (at, v) = (s.at.si(), s.value.si());
+                if !(at.is_finite() && at >= last) {
+                    return Err("the depths of bending_stiffness go down from the surface".into());
+                }
+                if !(v.is_finite() && v > 0.0) {
+                    return Err("bending_stiffness is not above 0".into());
+                }
+                last = at;
+            }
             if self.concrete.is_some() {
                 return Err("[concrete] belongs to a block or a footing".into());
             }
@@ -411,6 +441,7 @@ mod tests {
         diameter = "0.3 m"
         hole_diameter = "0.6 m"
         fill = "gravel"
+        bending_stiffness = [{ value = "20 MN m2" }, { at = "2 m", value = "30 MN m2" }]
     "#;
 
     const FOOTING: &str = r#"
@@ -478,6 +509,9 @@ mod tests {
     fn what_cannot_be_built_is_refused() {
         for (text, from, to, says) in [
             (POLE, "0.6 m", "0.2 m", "narrower than the pole"),
+            (POLE, "at = \"2 m\"", "at = \"-1 m\"", "go down"),
+            (POLE, "30 MN m2", "0 MN m2", "bending_stiffness is not"),
+            (POLE, "30 MN m2", "30 MN m", "kN m2 or MN m2"),
             (BLOCK, "width = \"1.5 m\"", "", "length and width"),
             (BLOCK, "2.5 m", "-1 m", "above 0"),
             (BLOCK, "above_ground", "over_ground", "unknown field"),

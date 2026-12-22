@@ -21,15 +21,25 @@ type K = SMatrix<f64, 5, 5>;
 const ROUNDS: usize = 200;
 
 /// A layer the sides stand in: from, to (m below the surface), and the
-/// growth of its subgrade modulus with depth (N/m³ per m).
+/// subgrade modulus, `constant + growth · z`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Side {
     /// Its top, m below the surface.
     pub from: f64,
     /// Its underside, m below the surface.
     pub to: f64,
-    /// The growth of its subgrade modulus with depth, N/m⁴.
+    /// The part of its subgrade modulus that is the same at every depth,
+    /// N/m³.
+    pub constant: f64,
+    /// Its growth with the depth below the surface, N/m⁴.
     pub growth: f64,
+}
+
+impl Side {
+    /// Its subgrade modulus at the depth `z`, N/m³.
+    pub fn modulus(&self, z: f64) -> f64 {
+        self.constant + self.growth * z
+    }
 }
 
 /// The body. x is right of the line, y ahead.
@@ -134,17 +144,19 @@ impl State {
 impl Body {
     /// The stiffness of the sides at the base's centre.
     fn side_stiffness(&self) -> K {
-        // ∫ g z (h − z)ⁿ dz, n = 0, 1, 2.
+        // ∫ (c + g z) (h − z)ⁿ dz, n = 0, 1, 2.
         let h = self.depth;
         let mut i = [0.0; 3];
         for s in &self.sides {
             let at = |z: f64| {
                 let (z2, z3, z4) = (z * z / 2.0, z.powi(3) / 3.0, z.powi(4) / 4.0);
-                [z2, h * z2 - z3, h * h * z2 - 2.0 * h * z3 + z4]
+                let growing = [z2, h * z2 - z3, h * h * z2 - 2.0 * h * z3 + z4];
+                let constant = [z, h * z - z2, h * h * z - 2.0 * h * z2 + z3];
+                [0, 1, 2].map(|n| s.constant * constant[n] + s.growth * growing[n])
             };
             let (a, b) = (at(s.from), at(s.to));
             for n in 0..3 {
-                i[n] += s.growth * (b[n] - a[n]);
+                i[n] += b[n] - a[n];
             }
         }
         let [bx, by] = self.push_width;
@@ -253,13 +265,13 @@ impl Body {
         Err("no equilibrium found".into())
     }
 
-    /// The growth of the sides' subgrade modulus at depth `z`.
-    pub fn growth_at(&self, z: f64) -> f64 {
+    /// The sides' subgrade modulus at depth `z`, N/m³.
+    pub fn modulus_at(&self, z: f64) -> f64 {
         self.sides
             .iter()
             .find(|s| z <= s.to)
             .or(self.sides.last())
-            .map_or(0.0, |s| s.growth)
+            .map_or(0.0, |s| s.modulus(z))
     }
 
     /// The factor on the horizontal force and the moments (not on the push
@@ -296,6 +308,7 @@ mod tests {
             sides: vec![Side {
                 from: 0.0,
                 to: 2.5,
+                constant: 0.0,
                 growth: 24e6,
             }],
             base: vec![[-1.0, -0.75], [1.0, -0.75], [1.0, 0.75], [-1.0, 0.75]],
@@ -340,7 +353,7 @@ mod tests {
         for k in 0..n {
             let z = (f64::from(k) + 0.5) / f64::from(n) * h;
             let u = s.shift(z);
-            let c = b.growth_at(z) * z * h / f64::from(n);
+            let c = b.modulus_at(z) * h / f64::from(n);
             let p = [c * b.push_width[0] * u[0], c * b.push_width[1] * u[1]];
             force[0] += p[0];
             force[1] += p[1];
@@ -403,6 +416,36 @@ mod tests {
             18.0 * h / (24e6 * 1.5 * 2.5f64.powi(2)),
             1e-9,
         );
+    }
+
+    #[test]
+    fn a_constant_modulus_exactly_and_a_layer_of_it_in_equilibrium() {
+        // k = c b per metre: u₀ = 4 H / (k h), θ = 6 H / (k h²).
+        let mut b = body();
+        b.base.clear();
+        b.base_modulus = 0.0;
+        (b.sides[0].constant, b.sides[0].growth) = (40e6, 0.0);
+        let (h, k) = (12e3, 40e6 * 1.5);
+        let push = Load {
+            force: [h, 0.0],
+            down: 0.0,
+            moment: [0.0, h * 2.5],
+        };
+        let s = b.solve(&push).unwrap();
+        near(s.shift(0.0)[0], 4.0 * h / (k * 2.5), 1e-9);
+        near(s.rotation(), 6.0 * h / (k * 6.25), 1e-9);
+        // On a layer whose modulus grows.
+        b.sides[0].to = 1.0;
+        b.sides.push(Side {
+            from: 1.0,
+            to: 2.5,
+            constant: 0.0,
+            growth: 24e6,
+        });
+        let s = b.solve(&push).unwrap();
+        let (force, _, moment) = added_up(&b, &s);
+        near(force[0], h, 1e-3);
+        near(moment[1], h * 2.5, 1e-3);
     }
 
     #[test]

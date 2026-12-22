@@ -29,6 +29,7 @@ pub fn shown(v: &Value) -> String {
         "Pa" => (v.value / 1e3, "kPa"),
         "N/m" => (v.value / 1e3, "kN/m"),
         "N/m²" => (v.value / 1e3, "kN/m²"),
+        "N·m²" => (v.value / 1e6, "MN·m²"),
         "N/m³" if v.value.abs() >= 1e6 => (v.value / 1e6, "MN/m³"),
         "N/m³" => (v.value / 1e3, "kN/m³"),
         "rad" => (v.value.to_degrees(), "°"),
@@ -155,8 +156,11 @@ fn ground_table(g: &GroundProfile) -> Table {
         given_row(&mut t, &at, "cohesion c'", l.cohesion.as_ref(), g);
         let cu = l.undrained_strength.as_ref();
         given_row(&mut t, &at, "undrained shear strength c_u", cu, g);
-        let modulus = l.subgrade_at_2m.as_ref();
-        given_row(&mut t, &at, "subgrade modulus at 2 m", modulus, g);
+        let (what, modulus) = match &l.subgrade_constant {
+            Some(c) => ("subgrade modulus at every depth", Some(c)),
+            None => ("subgrade modulus at 2 m", l.subgrade_at_2m.as_ref()),
+        };
+        given_row(&mut t, &at, what, modulus, g);
     }
     t
 }
@@ -195,6 +199,17 @@ fn foundation_table(input: &Input) -> Table {
                     Fill::Concrete => "concrete",
                 }
                 .to_owned()
+            }),
+        );
+        let stiffness: Vec<String> = (e.bending_stiffness.iter())
+            .map(|s| format!("{} at {}", s.value, s.at))
+            .collect();
+        row(
+            "bending stiffness of the pole",
+            Some(if stiffness.is_empty() {
+                "as the structure's at the ground line".into()
+            } else {
+                stiffness.join(", ")
             }),
         );
     }
@@ -311,6 +326,11 @@ fn method(doc: &mut Document, m: &MethodResult) {
         ]);
     }
     doc.table(t);
+    if let Some(c) = m.governing.map(|k| &m.cases[k])
+        && !c.profile.is_empty()
+    {
+        profile(doc, c);
+    }
     let notes: Vec<String> = m
         .cases
         .iter()
@@ -337,6 +357,142 @@ fn method(doc: &mut Document, m: &MethodResult) {
             .map(|a| format!("{}{}", a.text, said(a.side)))
             .collect(),
     );
+}
+
+/// A pole's values by depth for a report, each as its size with the sign
+/// of the way the head goes: shift (mm), rotation (mrad), moment (kN·m),
+/// horizontal force (kN), pressure and passive pressure (kPa).
+fn by_depth(c: &CaseResult) -> Vec<(f64, [f64; 5], Option<f64>)> {
+    let head = c.profile[0].shift;
+    let signed = |v: [f64; 2], way: [f64; 2]| {
+        let along = v[0] * way[0] + v[1] * way[1];
+        v[0].hypot(v[1])
+            .copysign(if along < 0.0 { -1.0 } else { 1.0 })
+    };
+    // (About x and y: a head going to (x, y) turns about (−y, x).)
+    let turned = [-head[1], head[0]];
+    (c.profile.iter())
+        .map(|s| {
+            let values = [
+                signed(s.shift, head) * 1e3,
+                signed(s.rotation, turned) * 1e3,
+                signed(s.moment, turned) / 1e3,
+                signed(s.shear, head) / 1e3,
+                s.pressure / 1e3,
+            ];
+            (s.depth, values, s.passive.map(|p| p / 1e3))
+        })
+        .collect()
+}
+
+/// The pole by depth under one case: drawn, and as a table; its stiffness.
+fn profile(doc: &mut Document, c: &CaseResult) {
+    let rows = by_depth(c);
+    doc.figure(
+        curves(&rows),
+        "The pole in the ground under the case named governing: shift, bending moment, \
+         horizontal force in it, and the pressure on the ground (the passive pressure dashed).",
+    );
+    let mut t = Table::new(vec![
+        Column::num("Depth below the surface (m)"),
+        Column::num("Shift (mm)"),
+        Column::num("Rotation (mrad)"),
+        Column::num("Moment (kN·m)"),
+        Column::num("Horizontal force (kN)"),
+        Column::num("Pressure on the ground (kPa)"),
+        Column::num("Passive pressure (kPa)"),
+    ]);
+    // (Every second depth: the drawing and the results have them all.)
+    for (depth, values, passive) in rows.iter().step_by(2) {
+        let mut cells = vec![format!("{depth:.2}")];
+        // ("-0.00" is 0.)
+        cells.extend(values.map(|v| format!("{:.2}", (v * 100.0).round() / 100.0 + 0.0)));
+        cells.push(passive.map_or("–".into(), |p| format!("{p:.1}")));
+        t.row(cells);
+    }
+    doc.table(t);
+    if let Some(h) = &c.head {
+        doc.para(format!(
+            "Stiffness at the surface for a push down of {:.1} kN, for a structure standing on it: \
+             force = {:.4e} N/m × shift {:+.4e} N × rotation; moment = {:.4e} N × shift {:+.4e} \
+             N·m × rotation (the moment and the rotation positive where they tip the pole the way \
+             the force pushes).",
+            h.down / 1e3,
+            h.stiffness.force_per_shift,
+            h.stiffness.force_per_lean,
+            h.stiffness.force_per_lean,
+            h.stiffness.moment_per_lean,
+        ));
+    }
+}
+
+/// Four drawings side by side over the same depth.
+fn curves(rows: &[(f64, [f64; 5], Option<f64>)]) -> String {
+    const WIDE: f64 = 170.0;
+    const HIGH: f64 = 260.0;
+    const TOP: f64 = 34.0;
+    let deepest = rows.last().map_or(1.0, |r| r.0).max(1e-9);
+    let y = |depth: f64| TOP + depth / deepest * HIGH;
+    let mut out = format!(
+        "<svg viewBox=\"0 0 {:.0} {:.0}\" width=\"100%\" style=\"max-width:760px\" \
+         font-family=\"sans-serif\" font-size=\"11\">",
+        4.0 * WIDE + 40.0,
+        TOP + HIGH + 24.0
+    );
+    let line = |x: &dyn Fn(f64) -> f64, points: Vec<(f64, f64)>, style: &str| {
+        let at: Vec<String> = (points.iter())
+            .map(|(v, depth)| format!("{:.1},{:.1}", x(*v), y(*depth)))
+            .collect();
+        format!(
+            "<polyline points=\"{}\" fill=\"none\" {style}/>",
+            at.join(" ")
+        )
+    };
+    for (k, (name, of)) in [
+        ("Shift (mm)", 0),
+        ("Moment (kN·m)", 2),
+        ("Horizontal force (kN)", 3),
+        ("Pressure (kPa)", 4),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        #[allow(clippy::cast_precision_loss)]
+        let left = 40.0 + k as f64 * WIDE;
+        let values: Vec<(f64, f64)> = rows.iter().map(|r| (r.1[of], r.0)).collect();
+        // (The passive pressure is drawn as far as the pressure's scale.)
+        let low = values.iter().fold(0.0_f64, |a, v| a.min(v.0));
+        let high = values.iter().fold(0.0_f64, |a, v| a.max(v.0));
+        let span = (high - low).max(1e-9);
+        let x = |v: f64| left + (v - low) / span * (WIDE - 24.0);
+        out += &format!(
+            "<text x=\"{left:.1}\" y=\"12\">{name}</text>\
+             <text x=\"{left:.1}\" y=\"26\" fill=\"#666\">{low:.1} to {high:.1}</text>"
+        );
+        out += &line(
+            &x,
+            vec![(0.0, 0.0), (0.0, deepest)],
+            "stroke=\"#999\" stroke-width=\"1\"",
+        );
+        out += &line(&x, values, "stroke=\"#1f5fa8\" stroke-width=\"2\"");
+        if of == 4 {
+            let passive = (rows.iter())
+                .map_while(|r| r.2.filter(|p| *p <= high).map(|p| (p, r.0)))
+                .collect();
+            out += &line(
+                &x,
+                passive,
+                "stroke=\"#555\" stroke-width=\"1.5\" stroke-dasharray=\"5 3\"",
+            );
+        }
+    }
+    for (depth, _, _) in [rows.first(), rows.last()].into_iter().flatten() {
+        out += &format!(
+            "<text x=\"2\" y=\"{:.1}\">{depth:.2} m</text>",
+            y(*depth) + 4.0
+        );
+    }
+    out + "</svg>"
 }
 
 /// One line per method for the summary.

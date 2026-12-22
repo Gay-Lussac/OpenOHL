@@ -10,6 +10,8 @@
 
 use serde::Serialize;
 
+use crate::beam::HeadStiffness;
+
 /// `format` of a results file.
 pub const RESULTS_FORMAT: &str = "ohl-foundation-results";
 /// Version of the results written.
@@ -98,6 +100,49 @@ pub struct CaseResult {
     pub values: Vec<Value>,
     /// What applies to this case.
     pub notes: Vec<String>,
+    /// The stiffness at the head, for a structure standing on it (only by a
+    /// method that finds one).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub head: Option<Head>,
+    /// The pole from its head to its toe (only by a method that bends it).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub profile: Vec<Station>,
+}
+
+/// The stiffness of the foundation at the real surface, both horizontal
+/// directions the same (a round pole): force and moment there are the
+/// matrix [force_per_shift, force_per_lean; force_per_lean,
+/// moment_per_lean] times shift and lean, the moment and the lean positive
+/// where they tip the pole the way the force pushes.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Head {
+    /// The push down it holds for, N.
+    pub down: f64,
+    /// The matrix.
+    #[serde(flatten)]
+    pub stiffness: HeadStiffness,
+}
+
+/// The pole at a depth, structure axes: x right of the line, y ahead;
+/// moments and rotations about them.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Station {
+    /// Below the real surface, m.
+    pub depth: f64,
+    /// Shift in x and y, m.
+    pub shift: [f64; 2],
+    /// Rotation about x and y (tangents, small).
+    pub rotation: [f64; 2],
+    /// Bending moment about x and y, on the part below from the one above,
+    /// N·m.
+    pub moment: [f64; 2],
+    /// Horizontal force in x and y, the same way, N.
+    pub shear: [f64; 2],
+    /// The pressure on the ground at its side, Pa.
+    pub pressure: f64,
+    /// The ground's passive pressure there, Pa (none: a strength or weight
+    /// is missing).
+    pub passive: Option<f64>,
 }
 
 /// One method.

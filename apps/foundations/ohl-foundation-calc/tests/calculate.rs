@@ -54,6 +54,7 @@ fn loads(cases: &[(f64, f64, f64)]) -> SupportLoads {
             id: "base".into(),
             position: [0.0; 3],
             diameter: None,
+            bending_stiffness: None,
         }],
         cases: cases
             .iter()
@@ -373,4 +374,200 @@ fn the_report_has_every_input_and_no_verdict() {
     let json = serde_json::to_value(&r).unwrap();
     assert_eq!(json["format"], "ohl-foundation-results");
     assert!(json["feet"][0]["methods"][0]["cases"][0]["ratio"].is_number());
+}
+
+/// 0.5 m wide, 2 m deep, E·I 10 MN·m².
+fn slender() -> String {
+    format!("{POLE}\nbending_stiffness = [{{ value = \"10 MN m2\" }}]")
+}
+
+#[test]
+fn a_pole_that_bends_leans_more_than_the_rigid_one() {
+    let cases = [(5e3, 60e3, 50e3), (0.0, 60e3, 0.0)];
+    let r = Setup::new(&slender(), SAND, &cases).run();
+    let (bends, rigid) = (method(&r, "bending-pole"), method(&r, "springs"));
+    let c = &bends.cases[0];
+    let v = |symbol: &str| c.value(symbol).unwrap();
+    let stiff = rigid.cases[0].value("tan α").unwrap();
+    assert!(v("tan α") > 1.0 * stiff && v("tan α") < 1.5 * stiff);
+    let named = |name: &str| c.values.iter().find(|v| v.name.contains(name)).unwrap();
+    near(
+        named("rotation over the rigid").value,
+        v("tan α") / stiff,
+        1e-9,
+    );
+    // The push down shifts it further, a little.
+    let push = named("without the push down").value;
+    assert!(push > 1.0 && push < 1.1, "{push}");
+    // The largest moment lies below the surface and is larger than there.
+    assert!(v("M_max") > 50e3 && v("z_M") > 0.0);
+    // The profile begins with the loads and ends with nothing.
+    let (top, toe) = (c.profile[0], c.profile.last().unwrap());
+    near(top.moment[1], 50e3, 1e-9);
+    near(top.shear[0], 5e3, 1e-9);
+    near(top.shift[0], v("u_0"), 1e-9);
+    assert!(toe.moment[1].abs() < 1.0 && toe.shear[0].abs() < 1.0);
+    assert_eq!((top.shift[1], top.moment[0]), (0.0, 0.0));
+    // Passive pressure at 1 m: 3 × 20 kPa; the pressure C u, C = 30 MN/m³.
+    let at = c.profile[20];
+    near(at.depth, 1.0, 1e-9);
+    near(at.passive.unwrap(), 60e3, 1e-9);
+    near(at.pressure, 30e6 * at.shift[0].abs(), 1e-9);
+    // Shift and rotation at the surface times the stiffness: the loads.
+    let k = c.head.unwrap().stiffness;
+    let (u, t) = (top.shift[0], top.rotation[1]);
+    near(k.force_per_shift * u + k.force_per_lean * t, 5e3, 1e-6);
+    near(k.force_per_lean * u + k.moment_per_lean * t, 50e3, 1e-6);
+    // No load: no shift, and nothing that is not a number.
+    let still = &bends.cases[1];
+    assert_eq!(still.value("u_0"), Some(0.0));
+    assert!(still.values.iter().all(|v| v.value.is_finite()));
+    // A rotation: it does not govern among the failures, and gets a ratio
+    // only with a limit, in proportion.
+    assert_eq!((bends.kind, c.ratio), (Kind::Rotation, None));
+    let mut limited = Setup::new(&slender(), SAND, &cases);
+    limited.limit = Some(RotationLimit {
+        tan: 0.004,
+        source: "a rule (invented)".into(),
+    });
+    let l = limited.run();
+    let l = &method(&l, "bending-pole").cases[0];
+    near(l.ratio.unwrap(), v("tan α") / 0.004, 1e-9);
+}
+
+#[test]
+fn both_directions_together_are_one_push_the_way_they_add_up() {
+    // 3 and 4 kN with their moments 10 m up: 5 kN in between.
+    let one = Setup::new(&slender(), SAND, &[(5e3, 60e3, 50e3)]).run();
+    let mut s = Setup::new(&slender(), SAND, &[(5e3, 60e3, 50e3)]);
+    s.loads.cases[0].feet[0] = FootLoad {
+        force: [3e3, 4e3, -60e3],
+        moment: [-40e3, 30e3, 0.0],
+    };
+    let two = s.run();
+    let (a, b) = (
+        &method(&one, "bending-pole").cases[0],
+        &method(&two, "bending-pole").cases[0],
+    );
+    for symbol in ["tan α", "u_0", "u_f", "M_max", "V_max", "p/p_p"] {
+        near(b.value(symbol).unwrap(), a.value(symbol).unwrap(), 1e-6);
+    }
+    for (p, q) in a.profile.iter().zip(&b.profile) {
+        assert!((q.shift[0] - 0.6 * p.shift[0]).abs() < 1e-12);
+        assert!((q.shift[1] - 0.8 * p.shift[0]).abs() < 1e-12);
+        assert!((q.moment[0] + 0.8 * p.moment[1]).abs() < 1e-3);
+        assert!((q.rotation[0] + 0.8 * p.rotation[1]).abs() < 1e-12);
+    }
+}
+
+#[test]
+fn the_poles_stiffness_is_given_or_the_structures_or_missing() {
+    let cases = [(5e3, 10e3, 50e3)];
+    let mut s = Setup::new(POLE, SAND, &cases);
+    let r = s.run();
+    assert_eq!(
+        method(&r, "bending-pole").missing,
+        ["foundation pole and the loads on it: no bending stiffness of the pole given"]
+    );
+    let bending = |r: &Results| {
+        let of = |n: &&String| n.contains("bending") && !n.contains("strength");
+        r.not_calculated.iter().find(of).cloned().unwrap()
+    };
+    assert!(bending(&r).starts_with("NOT ON THE SAFE SIDE"));
+    // From the structure, said; its own value goes before it.
+    s.loads.feet[0].bending_stiffness = Some(10e6);
+    let r = s.run();
+    let from = |r: &Results| {
+        (method(r, "bending-pole").assumptions.iter()).any(|a| a.text.contains("the structure's"))
+    };
+    assert!(from(&r) && !bending(&r).starts_with("NOT ON"));
+    let mut own = Setup::new(&slender(), SAND, &cases);
+    own.loads.feet[0].bending_stiffness = Some(1e6);
+    let own = own.run();
+    assert!(!from(&own));
+    let tan = |r: &Results| method(r, "bending-pole").cases[0].value("tan α").unwrap();
+    near(tan(&own), tan(&r), 1e-12);
+    // Narrowing with the depth, and in one step: softer.
+    let more = |points: &str| {
+        let text = format!("{POLE}\nbending_stiffness = [{points}]");
+        tan(&Setup::new(&text, SAND, &cases).run())
+    };
+    let first = "{ value = \"10 MN m2\" }";
+    let narrows = more(&format!("{first}, {{ at = \"2 m\", value = \"2 MN m2\" }}"));
+    let steps = more(&format!(
+        "{first}, {{ at = \"0.5 m\", value = \"10 MN m2\" }}, {{ at = \"0.5 m\", value = \"2 MN m2\" }}"
+    ));
+    assert!(tan(&r) < narrows && narrows < steps, "{narrows} {steps}");
+}
+
+#[test]
+fn ground_not_counted_on_leaves_the_pole_free_there() {
+    let cases = [(5e3, 0.0, 50e3)];
+    let text = SAND.replace(
+        "slope = \"0 deg\"",
+        "slope = \"0 deg\"\nnot_counted_to = \"0.5 m\"",
+    );
+    // The topsoil not counted on is a layer without a strength.
+    let text = text.replace(
+        "[[layer]]",
+        "[[layer]]\nname = \"Topsoil\"\nto = \"0.5 m\"\nweight = \"16 kN/m3\"\n[[layer]]",
+    );
+    let r = Setup::new(&slender(), &text, &cases).run();
+    let c = &method(&r, "bending-pole").cases[0];
+    // 0.5 m deep the moment is M + H z, the force still whole.
+    let at = c.profile[10];
+    near(at.depth, 0.5, 1e-9);
+    near(at.moment[1], 52.5e3, 1e-6);
+    near(at.shear[0], 5e3, 1e-6);
+    assert_eq!(
+        (c.profile[5].pressure, c.profile[5].passive),
+        (0.0, Some(0.0))
+    );
+    // Known there too, of the layer below: the drawing goes on.
+    assert!(c.profile.iter().all(|s| s.passive.is_some()));
+    assert!(at.pressure < 1e-6 && c.profile[12].pressure > 0.0);
+}
+
+#[test]
+fn a_subgrade_modulus_the_same_at_every_depth() {
+    let text = SAND.replace("subgrade_at_2m", "subgrade_constant");
+    let cases = [(5e3, 60e3, 50e3)];
+    let r = Setup::new(POLE, &text, &cases).run();
+    // The rigid pole: k = 60 MN/m³ × π/4 × 0.5 m; lean 6 H/(k L²) + 12 M/(k L³).
+    let k = 60e6 * std::f64::consts::FRAC_PI_4 * 0.5;
+    let lean = 6.0 * 5e3 / (k * 4.0) + 12.0 * 50e3 / (k * 8.0);
+    near(
+        method(&r, "springs").cases[0].value("tan α").unwrap(),
+        lean,
+        1e-9,
+    );
+    // Sulzberger's method knows a growing one only: said, not filled in.
+    let r = Setup::new(BLOCK, &text, &cases).run();
+    assert!(method(&r, "sulzberger").missing[0].contains("subgrade modulus at 2 m"));
+    assert!(method(&r, "springs").cases[0].value("tan α").is_some());
+}
+
+#[test]
+fn the_report_draws_the_pole_by_depth() {
+    let s = Setup::new(&slender(), SAND, &[(5e3, 60e3, 50e3)]);
+    let r = s.run();
+    let html = document(&s.input(), &r, "2026-12-22").html();
+    for text in [
+        "Pole that bends, on subgrade springs",
+        "Stiffness at the surface",
+        "<svg",
+        "Depth below the surface (m)",
+        "10.0 MN·m²",
+    ] {
+        assert!(html.contains(text), "{text}");
+    }
+    assert!(!html.contains("NaN"));
+    let json = serde_json::to_value(&r).unwrap();
+    let method = (json["feet"][0]["methods"].as_array().unwrap().iter())
+        .find(|m| m["id"] == "bending-pole")
+        .unwrap();
+    assert!(method["cases"][0]["head"]["force_per_shift"].is_number());
+    assert_eq!(method["cases"][0]["profile"].as_array().unwrap().len(), 41);
+    // Other methods carry neither.
+    assert!(json["feet"][0]["methods"][0]["cases"][0]["profile"].is_null());
 }

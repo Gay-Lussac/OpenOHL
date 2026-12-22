@@ -14,6 +14,7 @@ use ohl_foundation_model::ground::{GroundProfile, Layer};
 use ohl_foundation_model::loads::{Foot, FootLoad};
 use ohl_foundation_model::origin::Missing;
 
+use crate::beam::{Beam, Stretch};
 use crate::result::Demand;
 use crate::springs::Side;
 
@@ -45,6 +46,8 @@ pub struct Site<'a> {
     /// What the sides of a block stand against, where that is not said to
     /// be the ground itself.
     pub contact: Option<String>,
+    /// A pole's bending stiffness at its ground line, from the loads, N·m².
+    head_stiffness: Option<f64>,
     /// What was taken, in words.
     pub notes: Vec<String>,
 }
@@ -62,6 +65,17 @@ pub struct Under {
     pub cohesion: f64,
     /// Undrained shear strength, Pa.
     pub undrained: Option<f64>,
+}
+
+/// The value at `z` of the line through `points` that holds at `mid`: the
+/// first value above the first point, the last below the last.
+fn line_through(points: &[(f64, f64)], mid: f64, z: f64) -> f64 {
+    let next = points.partition_point(|p| p.0 <= mid);
+    match (next.checked_sub(1).map(|k| points[k]), points.get(next)) {
+        (Some((a, va)), Some(&(b, vb))) => va + (z - a) / (b - a) * (vb - va),
+        (Some((_, v)), None) | (None, Some(&(_, v))) => v,
+        (None, None) => 0.0,
+    }
 }
 
 impl<'a> Site<'a> {
@@ -176,6 +190,7 @@ impl<'a> Site<'a> {
             embedded,
             foot: above,
             contact,
+            head_stiffness: foot.bending_stiffness,
             water: water.depth.filter(|w| *w < foundation.depth()),
             notes,
         })
@@ -289,36 +304,106 @@ impl<'a> Site<'a> {
         self.foundation.weight(self.water)
     }
 
-    /// The growth of the subgrade modulus with depth, per layer, N/m⁴: from
-    /// zero at the surface counted on to the value given at 2 m.
+    /// The subgrade modulus of the layers: the same all through one, or
+    /// growing from zero at the surface counted on to the value given at
+    /// 2 m and on.
     pub fn springs(&self) -> Result<Vec<Side>, Missing> {
         self.layers()
             .into_iter()
-            .map(|(k, from, to)| {
-                Ok(Side {
-                    from,
-                    to,
-                    growth: self.growth(k)?,
-                })
-            })
+            .map(|(k, from, to)| self.side(k, from, to))
             .collect()
     }
 
-    fn growth(&self, k: usize) -> Result<f64, Missing> {
-        let given = self.ground.layers[k].subgrade_at_2m.as_ref();
-        given.map(|c| c.value.si() / 2.0).ok_or_else(|| Missing {
-            what: "subgrade modulus at 2 m".into(),
-            of: self.ground.layer_name(k),
+    fn side(&self, k: usize, from: f64, to: f64) -> Result<Side, Missing> {
+        let l = &self.ground.layers[k];
+        let (constant, growth) = match (&l.subgrade_constant, &l.subgrade_at_2m) {
+            (Some(c), _) => (c.value.si(), 0.0),
+            (None, Some(g)) => (0.0, g.value.si() / 2.0),
+            (None, None) => {
+                return Err(Missing {
+                    what: "subgrade modulus".into(),
+                    of: self.ground.layer_name(k),
+                });
+            }
+        };
+        Ok(Side {
+            from,
+            to,
+            constant,
+            growth,
         })
+    }
+
+    /// The lowest growth of the subgrade modulus with the depth, N/m⁴, where
+    /// a method knows no other.
+    pub fn lowest_growth(&self) -> Result<f64, Missing> {
+        let of = |l: &Layer| l.subgrade_at_2m.as_ref().map(|v| v.value.si() / 2.0);
+        Ok(self.lowest("subgrade modulus at 2 m", of)?.0)
+    }
+
+    /// The pole as a beam from the real surface to its toe, its bending
+    /// stiffness and the ground's springs in the same stretches; the error
+    /// names the value missing. The width is the one the springs push
+    /// against.
+    pub fn beam(&self, down: f64) -> Result<Beam, Missing> {
+        let points = self.bending_stiffness()?;
+        let total = self.top + self.depth;
+        let sides = self.springs()?;
+        let mut cuts: Vec<f64> = (points.iter().map(|p| p.0))
+            .chain(sides.iter().map(|s| self.top + s.from))
+            .chain([0.0, total])
+            .filter(|z| (0.0..=total).contains(z))
+            .collect();
+        cuts.sort_by(f64::total_cmp);
+        cuts.dedup();
+        let width = self.push_width()[0];
+        let stretches = (cuts.windows(2))
+            .map(|w| {
+                let (from, to) = (w[0], w[1]);
+                let mid = 0.5 * (from + to);
+                let side =
+                    (sides.iter()).find(|s| (self.top + s.from..self.top + s.to).contains(&mid));
+                let spring = |z: f64| side.map_or(0.0, |s| s.modulus(z - self.top) * width);
+                Stretch {
+                    from,
+                    to,
+                    bending: [from, to].map(|z| line_through(&points, mid, z)),
+                    springs: [from, to].map(spring),
+                }
+            })
+            .collect();
+        Ok(Beam { stretches, down })
+    }
+
+    /// The pole's bending stiffness by depth below the real surface, N·m².
+    pub fn bending_stiffness(&self) -> Result<Vec<(f64, f64)>, Missing> {
+        let given = (self.foundation.embedded.iter()).flat_map(|e| &e.bending_stiffness);
+        let given: Vec<(f64, f64)> = given.map(|s| (s.at.si(), s.value.si())).collect();
+        if !given.is_empty() {
+            return Ok(given);
+        }
+        self.head_stiffness
+            .map(|v| vec![(0.0, v)])
+            .ok_or_else(|| Missing {
+                what: "bending stiffness of the pole".into(),
+                of: format!("foundation {} and the loads on it", self.foundation.id),
+            })
+    }
+
+    /// Whether the bending stiffness is the structure's at its ground line.
+    pub fn stiffness_of_structure(&self) -> bool {
+        (self.foundation.embedded.iter()).all(|e| e.bending_stiffness.is_empty())
     }
 
     /// The subgrade modulus under the base, N/m³: the lower of the layer it
     /// stands in and the one it stands on, at its depth.
     pub fn base_modulus(&self) -> Result<f64, Missing> {
         let end = self.top + self.depth;
-        let above = self.ground.layer_at(end);
-        let on = self.ground.layer_at(end + 1e-6);
-        Ok(self.growth(above)?.min(self.growth(on)?) * self.depth)
+        let of = |z| {
+            let side = self.side(self.ground.layer_at(z), 0.0, 0.0)?;
+            Ok(side.modulus(self.depth))
+        };
+        Ok(f64::min(of(end)?, of(end + 1e-6)?))
     }
 
     /// The base's outline, x right of the line and y along it, m.

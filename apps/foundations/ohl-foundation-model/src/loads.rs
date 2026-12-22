@@ -74,6 +74,9 @@ pub struct Foot {
     /// A pole's diameter at its ground line, m.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diameter: Option<f64>,
+    /// A pole's bending stiffness E·I at its ground line, N·m².
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bending_stiffness: Option<f64>,
 }
 
 /// A load case.
@@ -200,6 +203,9 @@ impl SupportLoads {
             if f.diameter.is_some_and(|d| !(d.is_finite() && d > 0.0)) {
                 return Err(format!("foot {}: diameter is not above 0", f.id));
             }
+            if (f.bending_stiffness).is_some_and(|v| !(v.is_finite() && v > 0.0)) {
+                return Err(format!("foot {}: bending stiffness is not above 0", f.id));
+            }
         }
         if self.cases.is_empty() && self.failed.is_empty() {
             return Err(format!("structure {}: no load case", self.structure));
@@ -257,6 +263,7 @@ mod tests {
                 id: "base".into(),
                 position: [0.0; 3],
                 diameter: Some(0.3),
+                bending_stiffness: Some(4e6),
             }],
             cases: vec![CaseLoads {
                 case: "wind".into(),
@@ -299,6 +306,9 @@ mod tests {
         let text = l.to_json().unwrap();
         assert!(!text.contains("-0.0"), "{text}");
         assert_eq!(SupportLoads::parse(&text).unwrap(), l);
+        let mut soft = l.clone();
+        soft.feet[0].bending_stiffness = Some(0.0);
+        assert!(soft.check().unwrap_err().contains("bending stiffness"));
         let mut twice = l.clone();
         twice.cases.push(l.cases[0].clone());
         assert!(twice.check().unwrap_err().contains("given twice"));
