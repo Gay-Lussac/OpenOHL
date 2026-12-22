@@ -602,6 +602,17 @@ fn the_window_says_what_is_not_calculated() {
         h.query_by_label("Working on route main of 2: Versions › Working on…")
             .is_some()
     );
+    // (Solved beside the window: there first.)
+    let t = std::time::Instant::now();
+    loop {
+        let r = h.state_mut().ready().unwrap();
+        if r.model.drawn_up(r.case) {
+            break;
+        }
+        assert!(t.elapsed().as_secs() < 60, "not solved");
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        h.step();
+    }
     {
         let r = h.state_mut().ready().unwrap();
         assert!(!r.model.cases[r.case].ready && r.model.drawn_up(r.case));

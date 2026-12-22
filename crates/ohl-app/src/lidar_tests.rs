@@ -1930,6 +1930,21 @@ fn a_click_waiting_for_its_ground_is_given_up_or_replaced() {
         .with_size(egui::vec2(1400.0, 900.0))
         .build_eframe(|_| App::with_model(m, None));
     (0..4).for_each(|_| h.step());
+    // (The project's own ground, made from its points beside the window,
+    // would take the place of the test's: there first.)
+    let quiet = |h: &mut Harness<'static, App>| {
+        let t = Instant::now();
+        loop {
+            let r = h.state_mut().ready().unwrap();
+            if !r.lidar_ground.running() && !r.lidar_ground_again {
+                break;
+            }
+            assert!(t.elapsed() < Duration::from_secs(60), "the ground not made");
+            std::thread::sleep(Duration::from_millis(2));
+            h.step();
+        }
+    };
+    quiet(&mut h);
     // (Down to the ground at the first structure, `x` beside it.)
     let click_from = |h: &mut Harness<'static, App>, x: f64, up: f64| {
         let ctx = h.ctx.clone();
@@ -2023,7 +2038,11 @@ fn a_click_waiting_for_its_ground_is_given_up_or_replaced() {
     h.state_mut().ready().unwrap().model.line_version += 1;
     h.step();
     assert!(said(&mut h).contains("line changed"), "{}", said(&mut h));
-    // A ground that cannot be made.
+    // A ground that cannot be made. (What the change of the line set off
+    // may need the pieces held: let go, and there first.)
+    drop(held);
+    quiet(&mut h);
+    let held = make.0.lock().unwrap();
     make.1.store(true, std::sync::atomic::Ordering::SeqCst);
     click(&mut h, 0.0);
     drop(held);
