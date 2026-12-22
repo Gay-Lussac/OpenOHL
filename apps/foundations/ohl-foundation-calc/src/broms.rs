@@ -8,8 +8,8 @@
 //!
 //! All loads are at the ground's surface: a horizontal force `h` (N) and an
 //! overturning moment `m` (N·m) acting together. The resistance is found
-//! along them: [`sand`] and [`clay`] give the factor both can be multiplied
-//! with until the ground fails.
+//! along them: [`Sand::factor`] and [`Clay::factor`] give the factor both
+//! can be multiplied with until the ground fails.
 
 use crate::root;
 

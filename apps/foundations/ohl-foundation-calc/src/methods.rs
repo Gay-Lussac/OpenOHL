@@ -302,7 +302,7 @@ fn broms_clay(site: &Site, input: &Input) -> MethodResult {
         ),
         not_safe(SHORT_LOADS),
     ]);
-    Method {
+    let mut out = Method {
         id: "broms-clay",
         title: "Broms 1964, short pile in clay",
         source: "FHWA-HIF-18-031 (GEC 9, 2018), section 6.5.1, equations 6-8 to 6-12",
@@ -339,8 +339,24 @@ fn broms_clay(site: &Site, input: &Input) -> MethodResult {
             })?;
             Ok((inputs, cases))
         },
-    )
+    );
+    // Not deeper than what it leaves out at the top: the method ends there,
+    // which says nothing of the ground.
+    if out.missing.is_empty() && site.depth <= 1.5 * site.width {
+        out.missing.push(format!(
+            "outside the method's range: it leaves out the top 1.5 B = {:.2} m, and the depth \
+             counted on is {:.2} m",
+            1.5 * site.width,
+            site.depth
+        ));
+        out.cases.clear();
+        out.governing = None;
+    }
+    out
 }
+
+/// The shallowest of the piers in clay measured (report 211-3F), widths.
+const TESTED_FROM: f64 = 2.8;
 
 fn hays_clay(site: &Site, input: &Input) -> MethodResult {
     let mut assumptions = shared(site);
@@ -358,6 +374,18 @@ fn hays_clay(site: &Site, input: &Input) -> MethodResult {
             "the source limits a rigid pier to a depth of about 6 widths, here it is {slender:.1}; \
              a more slender one bends and the ground gives way from the top down; safe for a \
              pier shown to be rigid"
+        )));
+    }
+    if slender < TESTED_FROM {
+        let alone = if slender <= 1.5 {
+            "; Broms' method does not reach here either, so this one stands alone"
+        } else {
+            ""
+        };
+        assumptions.push(not_safe(&format!(
+            "the piers measured were {TESTED_FROM} to 7.8 widths deep, here it is {slender:.1}: \
+             nothing shows that the method holds for so shallow a foundation{alone}; safe with a \
+             load test or a factor that covers it"
         )));
     }
     if !site.round {

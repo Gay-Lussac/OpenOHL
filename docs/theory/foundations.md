@@ -105,7 +105,8 @@ the top \\(1.5B\\), then \\(9 c_u B\\) per metre:
 g = \sqrt{\frac{M_{max}}{2.25\,c_u B}}, \qquad L_{min} = 1.5B + f + g \\]
 
 \\(\lambda\\) is found where \\(L_{min}\\) of the multiplied loads is
-\\(L\\). A pole not deeper than \\(1.5B\\) has no resistance by this method.
+\\(L\\). A foundation not deeper than \\(1.5B\\) is outside the
+method's range: it is then not calculated, and the result says why.
 
 **NOT ON THE SAFE SIDE** alone: of eight measured piers in clay it gives 25 to
 71 % too much in three (report 211-3F, table 3), because it does not count that
@@ -134,6 +135,10 @@ the equilibrium, and gives the report's worked example.
 - **NOT ON THE SAFE SIDE:** 8 to 17 % too much in three of the eight measured
   piers. Safe with a resistance factor or a load test. Beyond a depth of about
   six widths the source no longer calls a pier rigid; the result says so.
+- **NOT ON THE SAFE SIDE** for shallow foundations, such as wide blocks: the
+  piers measured were 2.8 to 7.8 widths deep. Below that nothing shows that the
+  method holds. Not deeper than \\(1.5B\\) it also stands alone, without Broms.
+  The result says both. Safe with a load test or a factor that covers it.
 
 **Rotation.** Equation 7 of the report, a mean curve of nine measured piers,
 \\(\omega\\) in degrees up to 2°:

@@ -328,12 +328,23 @@ fn clay_gives_two_methods_and_the_lower_governs() {
         assert!(method(&r, id).assumptions.iter().any(not_safe), "{id}");
     }
     assert!(method(&r, "broms-sand").missing[0].contains("friction angle"));
-    // Clay too shallow for Broms: no resistance, which governs.
+    let tested = |r: &Results| {
+        let hays = &method(r, "hays-clay").assumptions;
+        hays.iter()
+            .any(|a| a.side == Side::NotSafe && a.text.contains("the piers measured were"))
+    };
+    assert!(!tested(&r), "4 widths deep: as the piers measured");
+    // Not deeper than the 1.5 widths Broms leaves out: outside his range,
+    // which is no finding; Hays governs and says that it stands alone.
     let short = POLE.replace("2 m", "0.7 m");
     let r = Setup::new(&short, &clay, &[(8e3, 10e3, 60e3)]).run();
-    assert!(method(&r, "broms-clay").cases[0].no_resistance);
+    let broms = method(&r, "broms-clay");
+    assert!(broms.cases.is_empty() && broms.missing[0].contains("outside the method's range"));
     let (m, _) = r.feet[0].governing.unwrap();
-    assert_eq!(r.feet[0].methods[m].id, "broms-clay");
+    assert_eq!(r.feet[0].methods[m].id, "hays-clay");
+    assert!(tested(&r));
+    let hays = &r.feet[0].methods[m].assumptions;
+    assert!(hays.iter().any(|a| a.text.contains("stands alone")));
 }
 
 #[test]
