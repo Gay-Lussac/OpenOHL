@@ -1572,6 +1572,7 @@ impl pc::Guest for Sia263 {
                     .map(|c| pc::StrengthClass {
                         name: c.name.into(),
                         description: c.words(),
+                        elasticity: Some(c.e005 * 1e6),
                     })
                     .collect(),
                 moisture_classes: sia265::MOISTURE_CLASSES.to_vec(),
