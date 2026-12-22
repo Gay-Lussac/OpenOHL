@@ -1,0 +1,468 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The report of a calculation, one printable HTML page (`ohl-document`):
+//! what was calculated, every input with where it is from, every method
+//! with its source and assumptions, what is not calculated, what has to be
+//! confirmed at the site. No verdict.
+
+use ohl_document::{Column, Document, Table};
+use ohl_foundation_model::foundation::{Contact, Fill};
+use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::origin::{Given, Origin};
+
+use crate::Input;
+use crate::result::{CaseResult, FootResult, Kind, MethodResult, Results, Side, Value};
+
+/// Said at the top of every report and result.
+pub const NOT_CHECKED: &str = "Calculated, not checked: no norm plugin. The ratios are demand \
+                               over the resistance a published method gives, without a factor on \
+                               loads, ground or resistance except those already in the inputs; \
+                               they are no verdict.";
+
+/// A value with the unit it is read in.
+pub fn shown(v: &Value) -> String {
+    let (x, unit) = match v.unit {
+        "N" => (v.value / 1e3, "kN"),
+        "N·m" => (v.value / 1e3, "kN·m"),
+        "Pa" => (v.value / 1e3, "kPa"),
+        "N/m" => (v.value / 1e3, "kN/m"),
+        "N/m²" => (v.value / 1e3, "kN/m²"),
+        "N/m³" if v.value.abs() >= 1e6 => (v.value / 1e6, "MN/m³"),
+        "N/m³" => (v.value / 1e3, "kN/m³"),
+        "rad" => (v.value.to_degrees(), "°"),
+        "m" if v.value != 0.0 && v.value.abs() < 0.1 => (v.value * 1e3, "mm"),
+        u => (v.value, u),
+    };
+    let text = if x == 0.0 {
+        "0".to_owned()
+    } else if x.abs() < 0.1 {
+        format!("{x:.5}")
+    } else if x.abs() < 10.0 {
+        format!("{x:.3}")
+    } else {
+        format!("{x:.1}")
+    };
+    format!("{text} {unit}").trim_end().to_owned()
+}
+
+/// A ratio in words of numbers; never a verdict.
+pub fn ratio(c: &CaseResult) -> String {
+    if c.no_resistance {
+        "no resistance".into()
+    } else {
+        c.ratio.map_or("–".into(), |r| format!("{r:.2}"))
+    }
+}
+
+fn given_row<T: std::fmt::Display>(
+    table: &mut Table,
+    at: &str,
+    what: &str,
+    v: Option<&Given<T>>,
+    ground: &GroundProfile,
+) {
+    let cells = match v {
+        Some(v) => {
+            let own = if v.source.is_empty() {
+                &ground.source
+            } else {
+                &v.source
+            };
+            vec![
+                at.to_owned(),
+                what.to_owned(),
+                v.value.to_string(),
+                v.origin.unwrap_or(ground.origin).words().to_owned(),
+                own.clone(),
+            ]
+        }
+        None => vec![
+            at.to_owned(),
+            what.to_owned(),
+            "not given".into(),
+            String::new(),
+            String::new(),
+        ],
+    };
+    table.row(cells);
+}
+
+fn ground_table(g: &GroundProfile) -> Table {
+    let mut t = Table::new(
+        ["Layer", "Value", "Given", "Origin", "Source"]
+            .map(Column::text)
+            .to_vec(),
+    );
+    let site = "Site";
+    given_row(&mut t, site, "slope of the surface", g.slope.as_ref(), g);
+    if g.slope_direction.is_some() {
+        let way = g.slope_direction.as_ref();
+        given_row(&mut t, site, "falls to, from the line ahead", way, g);
+    }
+    if g.not_counted_to.is_some() {
+        given_row(
+            &mut t,
+            site,
+            "not counted on down to",
+            g.not_counted_to.as_ref(),
+            g,
+        );
+    }
+    let water = g.water.as_ref();
+    let none = water.and_then(|w| w.none_down_to.as_ref());
+    if none.is_some() {
+        given_row(&mut t, site, "no groundwater found down to", none, g);
+    } else {
+        let depth = water.and_then(|w| w.depth.as_ref());
+        given_row(&mut t, site, "groundwater at", depth, g);
+    }
+    if water.is_some_and(|w| w.floods) {
+        t.row(vec![
+            site.into(),
+            "frequent floods".into(),
+            "yes".into(),
+            g.origin.words().into(),
+            g.source.clone(),
+        ]);
+    }
+    let mut top = 0.0;
+    for l in &g.layers {
+        let at = match l.to {
+            Some(to) => {
+                let s = format!("{}, {top:.2} to {:.2} m", l.name, to.si());
+                top = to.si();
+                s
+            }
+            None => format!("{}, from {top:.2} m", l.name),
+        };
+        given_row(&mut t, &at, "weight per volume", l.weight.as_ref(), g);
+        given_row(
+            &mut t,
+            &at,
+            "saturated weight",
+            l.weight_saturated.as_ref(),
+            g,
+        );
+        given_row(
+            &mut t,
+            &at,
+            "friction angle φ'",
+            l.friction_angle.as_ref(),
+            g,
+        );
+        given_row(&mut t, &at, "cohesion c'", l.cohesion.as_ref(), g);
+        let cu = l.undrained_strength.as_ref();
+        given_row(&mut t, &at, "undrained shear strength c_u", cu, g);
+        let modulus = l.subgrade_at_2m.as_ref();
+        given_row(&mut t, &at, "subgrade modulus at 2 m", modulus, g);
+    }
+    t
+}
+
+fn foundation_table(input: &Input) -> Table {
+    let f = input.foundation;
+    let mut t = Table::new(vec![Column::text("Foundation"), Column::text("Given")]);
+    let mut row = |what: &str, v: Option<String>| {
+        if let Some(v) = v {
+            t.row(vec![what.into(), v]);
+        }
+    };
+    let text = |s: &str| (!s.is_empty()).then(|| s.to_owned());
+    row("id", Some(f.id.clone()));
+    row("name", text(&f.name));
+    row("source", text(&f.source));
+    if let Some(e) = &f.embedded {
+        row("kind", Some("pole set in the ground".into()));
+        row("depth", Some(e.depth.to_string()));
+        row(
+            "pole's diameter in the ground",
+            Some(
+                e.diameter
+                    .map_or("as the structure's at the ground line".into(), |d| {
+                        d.to_string()
+                    }),
+            ),
+        );
+        row("hole's diameter", e.hole_diameter.map(|d| d.to_string()));
+        row(
+            "fill",
+            e.fill.map(|f| {
+                match f {
+                    Fill::Excavated => "the ground dug out",
+                    Fill::Gravel => "gravel",
+                    Fill::Concrete => "concrete",
+                }
+                .to_owned()
+            }),
+        );
+    }
+    if let Some(b) = &f.block {
+        row("kind", Some("block".into()));
+        row("length along the line", b.length.map(|d| d.to_string()));
+        row("width across the line", b.width.map(|d| d.to_string()));
+        row("diameter", b.diameter.map(|d| d.to_string()));
+        row("depth", Some(b.depth.to_string()));
+        row("above the surface", Some(b.above_ground.to_string()));
+        row(
+            "the sides stand against",
+            Some(
+                match b.contact {
+                    Some(Contact::CastAgainstGround) => "the ground, cast against it",
+                    Some(Contact::Backfilled) => "a pit filled again",
+                    None => "not given",
+                }
+                .into(),
+            ),
+        );
+        row(
+            "socket",
+            b.socket
+                .map(|s| format!("{} deep, {} wide", s.depth, s.diameter)),
+        );
+    }
+    if let Some(c) = &f.concrete {
+        row("density of the concrete", c.density.map(|d| d.to_string()));
+        row("class of the concrete", text(&c.class));
+    }
+    t
+}
+
+fn loads_table(input: &Input) -> Table {
+    let mut t = Table::new(vec![
+        Column::text("Load case"),
+        Column::text("Clause"),
+        Column::num("Fx (kN)"),
+        Column::num("Fy (kN)"),
+        Column::num("Fz (kN)"),
+        Column::num("Mx (kN·m)"),
+        Column::num("My (kN·m)"),
+        Column::num("Mz (kN·m)"),
+        Column::text("Complete"),
+    ]);
+    for c in &input.loads.cases {
+        for f in &c.feet {
+            let mut cells = vec![c.title(), c.clause.clone()];
+            cells.extend(
+                f.force
+                    .iter()
+                    .chain(&f.moment)
+                    .map(|v| format!("{:.2}", v / 1e3)),
+            );
+            cells.push(if c.incomplete.is_empty() {
+                "yes".into()
+            } else {
+                format!("NO: {}", c.incomplete.join("; "))
+            });
+            t.row(cells);
+        }
+    }
+    t
+}
+
+/// "name symbol = value" of each.
+fn values(v: &[Value]) -> String {
+    v.iter()
+        .map(|v| {
+            if v.symbol.is_empty() {
+                format!("{} {}", v.name, shown(v))
+            } else {
+                format!("{} {} = {}", v.name, v.symbol, shown(v))
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+fn method(doc: &mut Document, m: &MethodResult) {
+    doc.h3(m.title);
+    doc.note(format!("Source: {}.", m.source));
+    if !m.missing.is_empty() {
+        doc.para(format!("Not calculated: {}.", m.missing.join("; ")));
+        return;
+    }
+    doc.para(format!("Values taken: {}.", values(&m.inputs)));
+    let mut t = Table::new(vec![
+        Column::text("Load case"),
+        Column::num("Demand H (kN)"),
+        Column::num("M (kN·m)"),
+        Column::num("Limit H (kN)"),
+        Column::num("M (kN·m)"),
+        Column::num("Demand / limit"),
+        Column::text("Values between"),
+    ]);
+    for (k, c) in m.cases.iter().enumerate() {
+        let kn = |v: f64| format!("{:.2}", v / 1e3);
+        let limit = c.resistance.map_or(["–".into(), "–".into()], |r| r.map(kn));
+        let [h, moment] = limit;
+        let mut title = c.title.clone();
+        if m.governing == Some(k) {
+            title += " (governs)";
+        }
+        t.row(vec![
+            title,
+            kn(c.demand.horizontal),
+            kn(c.demand.moment),
+            h,
+            moment,
+            ratio(c),
+            values(&c.values),
+        ]);
+    }
+    doc.table(t);
+    let notes: Vec<String> = m
+        .cases
+        .iter()
+        .flat_map(|c| {
+            c.notes
+                .iter()
+                .map(|n| match n.strip_prefix("NOT ON THE SAFE SIDE: ") {
+                    Some(rest) => format!("NOT ON THE SAFE SIDE: {}: {rest}", c.title),
+                    None => format!("{}: {n}", c.title),
+                })
+        })
+        .collect();
+    if !notes.is_empty() {
+        doc.list(notes);
+    }
+    doc.para("What it assumes:");
+    let said = |side: Side| match side {
+        Side::Safe => " (safe side)",
+        _ => "",
+    };
+    doc.list(
+        m.assumptions
+            .iter()
+            .map(|a| format!("{}{}", a.text, said(a.side)))
+            .collect(),
+    );
+}
+
+/// One line per method for the summary.
+pub fn summary(r: &Results) -> Vec<String> {
+    let mut out = Vec::new();
+    for f in &r.feet {
+        for m in &f.methods {
+            let what = match m.kind {
+                Kind::Failure => "failure",
+                Kind::Comparison => "for comparison",
+                Kind::Rotation => "rotation",
+            };
+            let Some(c) = m.governing.map(|k| &m.cases[k]) else {
+                out.push(format!(
+                    "{} ({what}): not calculated: {}",
+                    m.title,
+                    m.missing.join("; ")
+                ));
+                continue;
+            };
+            let mut line = format!("{} ({what}): {}: ", m.title, c.title);
+            if m.kind == Kind::Rotation {
+                let tan = c.value("tan α").unwrap_or(f64::NAN);
+                line += &format!("tan α = {tan:.5} ({:.2}°), ", tan.atan().to_degrees());
+            }
+            line += &if m.kind == Kind::Rotation && c.ratio.is_none() && !c.no_resistance {
+                "no largest rotation given".to_owned()
+            } else {
+                format!("demand / limit {}", ratio(c))
+            };
+            out.push(line);
+        }
+        if let Some((m, c)) = f.governing {
+            let (m, c) = (&f.methods[m], &f.methods[m].cases[c]);
+            out.push(format!(
+                "governs: {}, {}, demand / resistance {}",
+                m.title,
+                c.title,
+                ratio(c)
+            ));
+        } else {
+            out.push("no failure method could be calculated".into());
+        }
+    }
+    out
+}
+
+/// Per load case the resistance of every failure method, the lowest named.
+fn lowest_table(f: &FootResult) -> Option<Table> {
+    let failure: Vec<&MethodResult> = (f.methods.iter())
+        .filter(|m| m.kind == Kind::Failure && !m.cases.is_empty())
+        .collect();
+    let first = failure.first()?;
+    let mut columns = vec![Column::text("Load case")];
+    columns.extend(failure.iter().map(|m| Column::num(m.title)));
+    columns.push(Column::text("Lowest resistance, which counts"));
+    let mut t = Table::new(columns);
+    for (k, c) in first.cases.iter().enumerate() {
+        let mut row = vec![c.title.clone()];
+        row.extend(failure.iter().map(|m| ratio(&m.cases[k])));
+        row.push(f.lowest[k].map_or(String::new(), |m| f.methods[m].title.to_owned()));
+        t.row(row);
+    }
+    Some(t)
+}
+
+/// The report. `date` as it is printed.
+pub fn document(input: &Input, r: &Results, date: &str) -> Document {
+    let title = format!("{} on {}", r.foundation, r.ground);
+    let mut doc = Document::new("Foundation calculation", &title, date);
+    doc.para(NOT_CHECKED);
+    doc.h2("Summary");
+    doc.para(format!(
+        "Structure {}, foundation {}, ground {}; loads by {}; calculated by {}.",
+        r.structure, r.foundation, r.ground, input.loads.software, r.software
+    ));
+    doc.list(summary(r));
+    doc.para(format!("Measures: {}.", values(&r.measures)));
+    if !r.notes.is_empty() {
+        doc.list(r.notes.clone());
+    }
+    doc.h2("To be confirmed on site");
+    if r.to_confirm.is_empty() {
+        doc.para(
+            "Nothing: every value is from a test, a report or records, and the site was checked.",
+        );
+    } else {
+        doc.list(r.to_confirm.clone());
+    }
+    doc.h2("Not calculated");
+    doc.list(r.not_calculated.clone());
+    doc.h2("Inputs");
+    doc.table(foundation_table(input));
+    doc.table(ground_table(input.ground));
+    if let Some(c) = &input.ground.site_check {
+        doc.para(format!("Checked on site by {}, {}.", c.by, c.date));
+    }
+    let origin: Origin = input.ground.origin;
+    doc.note(format!(
+        "Ground {}: {} {}",
+        input.ground.id,
+        origin.words(),
+        input.ground.source
+    ));
+    if let Some(l) = input.rotation_limit {
+        doc.para(format!(
+            "Largest rotation: tan α = {} ({}).",
+            l.tan, l.source
+        ));
+    }
+    doc.table(loads_table(input));
+    doc.note(
+        "Loads on the foundation at the foot, factored as the structure was solved for them; x \
+         right of the line, y ahead, z up.",
+    );
+    for f in &r.feet {
+        doc.h2(format!("Methods, foot {}", f.foot));
+        if let Some(t) = lowest_table(f) {
+            doc.para(
+                "Demand over resistance by each failure method; the lowest resistance counts.",
+            );
+            doc.table(t);
+        }
+        for m in &f.methods {
+            method(&mut doc, m);
+        }
+    }
+    doc
+}

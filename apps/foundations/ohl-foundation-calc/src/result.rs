@@ -1,0 +1,205 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! What the calculator gives: per foot the methods that apply, each with
+//! its source, what it assumes, what is missing for it, and per load case
+//! the demand, the resistance along it, their ratio and the values between.
+//! No verdict: a ratio above 1 is a number like any other here, and a norm
+//! plugin says what it means.
+
+use serde::Serialize;
+
+/// `format` of a results file.
+pub const RESULTS_FORMAT: &str = "ohl-foundation-results";
+/// Version of the results written.
+pub const RESULTS_VERSION: u32 = 1;
+
+/// How a treatment lies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Side {
+    /// Too little resistance or too much movement: the safe side.
+    Safe,
+    /// Neither, or by the source's own tests either way.
+    Neutral,
+    /// Can be too favourable.
+    NotSafe,
+}
+
+/// Something a method takes for granted. One not on the safe side says what
+/// is left out, why it can be unsafe and what makes it safe.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Assumption {
+    /// In words.
+    pub text: String,
+    /// How it lies.
+    pub side: Side,
+}
+
+/// A value in SI units.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Value {
+    /// In words.
+    pub name: String,
+    /// As the source writes it.
+    pub symbol: String,
+    /// The value.
+    pub value: f64,
+    /// Its SI unit ("" none).
+    pub unit: &'static str,
+}
+
+/// What a method finds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// The load at which the ground fails.
+    Failure,
+    /// The same, for comparison only: not on the safe side by its source.
+    Comparison,
+    /// The rotation under the loads; a ratio only where a largest rotation
+    /// was given.
+    Rotation,
+}
+
+/// The loads at the surface the method calculates with.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Demand {
+    /// Horizontal force, N.
+    pub horizontal: f64,
+    /// Overturning moment, N·m.
+    pub moment: f64,
+    /// Push down, N (a pull up: negative), without the foundation's weight.
+    pub vertical: f64,
+}
+
+/// One load case by one method.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CaseResult {
+    /// Its index in the loads.
+    pub case: usize,
+    /// Its title.
+    pub title: String,
+    /// The clause it was made for, in its maker's words.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub clause: String,
+    /// The loads.
+    pub demand: Demand,
+    /// The horizontal force and the moment at the limit, in the demand's
+    /// proportion (none: no load, or no limit given).
+    pub resistance: Option<[f64; 2]>,
+    /// Demand over resistance (none: no limit given).
+    pub ratio: Option<f64>,
+    /// The foundation gives no resistance at all by this method: worse than
+    /// any ratio (`ratio` is none).
+    pub no_resistance: bool,
+    /// The values between.
+    pub values: Vec<Value>,
+    /// What applies to this case.
+    pub notes: Vec<String>,
+}
+
+/// One method.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct MethodResult {
+    /// Its short name in files.
+    pub id: &'static str,
+    /// Its name.
+    pub title: &'static str,
+    /// Where it is from, with the equations.
+    pub source: &'static str,
+    /// What it finds.
+    pub kind: Kind,
+    /// Why it was not calculated; empty: it was.
+    pub missing: Vec<String>,
+    /// The values taken for it.
+    pub inputs: Vec<Value>,
+    /// What it assumes.
+    pub assumptions: Vec<Assumption>,
+    /// Per load case.
+    pub cases: Vec<CaseResult>,
+    /// The index in `cases` of the one that governs: without resistance
+    /// first, then the largest ratio, or the largest rotation without one.
+    pub governing: Option<usize>,
+}
+
+/// The foundation of one foot.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct FootResult {
+    /// The foot.
+    pub foot: String,
+    /// The methods.
+    pub methods: Vec<MethodResult>,
+    /// Per load case of the loads: the failure method (index in `methods`)
+    /// with the lowest resistance, the one that counts; none: none could be
+    /// calculated.
+    pub lowest: Vec<Option<usize>>,
+    /// The method and case (indices) that govern among the failure methods.
+    pub governing: Option<(usize, usize)>,
+}
+
+/// A calculation.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Results {
+    /// [`RESULTS_FORMAT`].
+    pub format: &'static str,
+    /// [`RESULTS_VERSION`].
+    pub version: u32,
+    /// The program.
+    pub software: String,
+    /// The structure, the foundation and the ground, by id.
+    pub structure: String,
+    /// The foundation.
+    pub foundation: String,
+    /// The ground.
+    pub ground: String,
+    /// What the limits of use of rules are put on (the longest edge, the
+    /// slope, the depth over the width): data, not compared with any.
+    pub measures: Vec<Value>,
+    /// Per foot.
+    pub feet: Vec<FootResult>,
+    /// What applies to all of it.
+    pub notes: Vec<String>,
+    /// What is not calculated and can matter.
+    pub not_calculated: Vec<String>,
+    /// What has to be confirmed at the site.
+    pub to_confirm: Vec<String>,
+}
+
+impl MethodResult {
+    /// Finds `governing`: without resistance, the largest ratio, or the
+    /// largest value of `rank` for a method without ratios.
+    pub(crate) fn govern(&mut self, rank: impl Fn(&CaseResult) -> f64) {
+        self.governing = (0..self.cases.len()).reduce(|a, b| {
+            let of = |k: usize| {
+                let c = &self.cases[k];
+                if c.no_resistance {
+                    f64::INFINITY
+                } else {
+                    c.ratio.unwrap_or_else(|| rank(c))
+                }
+            };
+            if of(b) > of(a) { b } else { a }
+        });
+    }
+}
+
+impl CaseResult {
+    /// The value called `symbol`.
+    pub fn value(&self, symbol: &str) -> Option<f64> {
+        self.values
+            .iter()
+            .find(|v| v.symbol == symbol)
+            .map(|v| v.value)
+    }
+
+    /// Its ratio for ordering: infinite without resistance.
+    pub fn severity(&self) -> f64 {
+        if self.no_resistance {
+            f64::INFINITY
+        } else {
+            self.ratio.unwrap_or(0.0)
+        }
+    }
+}

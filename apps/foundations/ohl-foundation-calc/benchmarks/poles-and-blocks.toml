@@ -1,0 +1,236 @@
+# The methods of the foundations application against published examples and
+# measured load tests, in the benchmark format. Run by the test
+# `tests/benchmarks.rs` of this crate (the calculations are the
+# application's: the core's `ohl validate` cannot reach them). SI units; the
+# sources print US units, given in the notes.
+
+[[case]]
+id = "foundation-001"
+title = "Hays: the source's worked example, trial 1"
+calculation = "foundation.clay"
+reference = "Bierschwale, Coyle, Bartoskewitz: Field Tests and New Design Procedure for Laterally Loaded Drilled Shafts in Clay, Texas Transportation Institute, report 211-3F (FHWA/TX-81/09+211-3F), 1981, pages 97 to 101"
+notes = "B 2.5 ft, D 10 ft, c_u 2.28 ksf, 0.130 kcf, force 2.73 ft up. Printed: 50 kips, read from a chart; the equations solved exactly give 48.658 kips (checked by adding the pressure up numerically)."
+inputs.width_m = 0.762
+inputs.depth_m = 3.048
+inputs.strength_kpa = 109.167
+inputs.weight_kn_m3 = 20.4214
+inputs.height_m = 0.832104
+expected.hays_force_kn = { value = 222.411, rel_tol = 0.03 }
+
+[[case]]
+id = "foundation-002"
+title = "Hays: the source's worked example, trial 2"
+calculation = "foundation.clay"
+reference = "Bierschwale, Coyle, Bartoskewitz: Field Tests and New Design Procedure for Laterally Loaded Drilled Shafts in Clay, Texas Transportation Institute, report 211-3F (FHWA/TX-81/09+211-3F), 1981, pages 97 to 101"
+notes = "B 2.5 ft, D 15 ft, c_u 2.28 ksf, 0.130 kcf, force 2.73 ft up. Printed: 94 kips, read from a chart; the equations solved exactly give 92.211 kips (checked by adding the pressure up numerically)."
+inputs.width_m = 0.762
+inputs.depth_m = 4.572
+inputs.strength_kpa = 109.167
+inputs.weight_kn_m3 = 20.4214
+inputs.height_m = 0.832104
+expected.hays_force_kn = { value = 418.133, rel_tol = 0.03 }
+
+[[case]]
+id = "foundation-003"
+title = "Measured pier in clay, test of 1978: Hays and Broms against the load"
+calculation = "foundation.clay"
+reference = "Bierschwale, Coyle, Bartoskewitz: Field Tests and New Design Procedure for Laterally Loaded Drilled Shafts in Clay, Texas Transportation Institute, report 211-3F (FHWA/TX-81/09+211-3F), 1981, pages 21 to 65 and table 3, page 80"
+notes = "Measured 137 kips at 2 degrees; Hays' method printed 125, here 127.8 (7 % below the measured); Broms' printed 171, here 161.7 (18 % above it: not on the safe side). The expected value is the measured load, the tolerance the distance of the method. Weight of the ground 125 pcf assumed (120 to 130 pcf change the result by 0.4 %)."
+inputs.width_m = 0.9144
+inputs.depth_m = 4.572
+inputs.strength_kpa = 134.065
+inputs.weight_kn_m3 = 19.6359
+inputs.height_m = 0.79248
+expected.hays_force_kn = { value = 609.406, rel_tol = 0.08 }
+expected.broms_force_kn = { value = 609.406, rel_tol = 0.19 }
+
+[[case]]
+id = "foundation-004"
+title = "Measured pier in clay, test of 1979 (long-term steps): Hays and Broms against the load"
+calculation = "foundation.clay"
+reference = "Bierschwale, Coyle, Bartoskewitz: Field Tests and New Design Procedure for Laterally Loaded Drilled Shafts in Clay, Texas Transportation Institute, report 211-3F (FHWA/TX-81/09+211-3F), 1981, pages 21 to 65 and table 3, page 80"
+notes = "Measured 92 kips at 2 degrees; Hays' method here 92.8, Broms' 128.8 (40 % above the measured: not on the safe side). The source prints 108 and 157: more than its equations give for the strength measured for this test (157 is Broms' value for the strength of the 1978 test). The expected value is the measured load, the tolerance the distance of the method. Weight of the ground 125 pcf assumed (120 to 130 pcf change the result by 0.4 %)."
+inputs.width_m = 0.762
+inputs.depth_m = 4.572
+inputs.strength_kpa = 109.167
+inputs.weight_kn_m3 = 19.6359
+inputs.height_m = 0.79248
+expected.hays_force_kn = { value = 409.236, rel_tol = 0.02 }
+expected.broms_force_kn = { value = 409.236, rel_tol = 0.41 }
+
+[[case]]
+id = "foundation-005"
+title = "Measured pier in clay, test of 1977: Hays and Broms against the load"
+calculation = "foundation.clay"
+reference = "Bierschwale, Coyle, Bartoskewitz: Field Tests and New Design Procedure for Laterally Loaded Drilled Shafts in Clay, Texas Transportation Institute, report 211-3F (FHWA/TX-81/09+211-3F), 1981, pages 21 to 65 and table 3, page 80"
+notes = "Measured 172 kips at 2 degrees, where the pier itself broke: no pure failure of the ground. Hays' method here 186.1 (8 % above it; printed 191), Broms' 266.9 (55 % above it; printed 260). Neither is on the safe side. The expected value is the measured load, the tolerance the distance of the method. Weight of the ground 125 pcf assumed (120 to 130 pcf change the result by 0.4 %)."
+inputs.width_m = 0.9144
+inputs.depth_m = 6.096
+inputs.strength_kpa = 124.489
+inputs.weight_kn_m3 = 19.6359
+inputs.height_m = 0.79248
+expected.hays_force_kn = { value = 765.094, rel_tol = 0.09 }
+expected.broms_force_kn = { value = 765.094, rel_tol = 0.56 }
+
+[[case]]
+id = "foundation-006"
+title = "Measured pier in sand under a high force (Navasota): Broms against the load"
+calculation = "foundation.sand"
+reference = "Ivey, Dunlap: Design Procedure Compared to Full-Scale Tests of Drilled Shaft Footings, Texas Transportation Institute, report 105-3, 1970, figures 10 and 16"
+notes = "Hole 26 in wide, 6 ft deep, force 12 ft up. Measured 9200 lb at 5 degrees of rotation; Broms' method 5523 lb, 60 % of it: on the safe side (friction angle 35.65 degrees, the mean of 34.4 above and 36.9 below the rotation point; the small cohesion of the moist sand not counted). The tolerance is the distance of the method."
+inputs.width_m = 0.660197
+inputs.depth_m = 1.8288
+inputs.friction_deg = 35.65
+inputs.weight_kn_m3 = 17.5938
+inputs.height_m = 3.6576
+expected.broms_force_kn = { value = 40.9236, rel_tol = 0.41 }
+
+[[case]]
+id = "foundation-007"
+title = "Ivey: the source's worked example"
+calculation = "foundation.ivey"
+reference = "Ivey, Dunlap: Design Procedure Compared to Full-Scale Tests of Drilled Shaft Footings, Texas Transportation Institute, report 105-3, 1970, appendix A, pages 54 to 58"
+notes = "Printed 9500 lb and a rotation point at 0.61 D, by a third trial; solved exactly here 9414 lb."
+inputs.width_m = 0.660197
+inputs.depth_m = 1.8288
+inputs.height_m = 3.6576
+inputs.weight_kn_m3 = 15.7087
+inputs.cohesion_above_kpa = 9.57605
+inputs.friction_above_deg = 30.0
+inputs.cohesion_below_kpa = 9.57605
+inputs.friction_below_deg = 30.0
+inputs.vertical_kn = 24.5764
+expected.ivey_force_kn = { value = 42.2581, rel_tol = 0.015 }
+expected.rotation_depth_m = { value = 1.11557, rel_tol = 0.01 }
+
+[[case]]
+id = "foundation-008"
+title = "Ivey: the source's prediction for the measured pier in sand (Navasota)"
+calculation = "foundation.ivey"
+reference = "Ivey, Dunlap: Design Procedure Compared to Full-Scale Tests of Drilled Shaft Footings, Texas Transportation Institute, report 105-3, 1970, figure 16"
+notes = "Printed 9898 lb (measured 9200 lb, 7 % less). The push down it was calculated with is not printed; the example's 5525 lb taken, hence the tolerance."
+inputs.width_m = 0.660197
+inputs.depth_m = 1.8288
+inputs.height_m = 3.6576
+inputs.weight_kn_m3 = 17.5938
+inputs.cohesion_above_kpa = 3.8783
+inputs.friction_above_deg = 34.4
+inputs.cohesion_below_kpa = 6.70324
+inputs.friction_below_deg = 36.9
+inputs.vertical_kn = 24.5764
+expected.ivey_force_kn = { value = 44.0285, rel_tol = 0.04 }
+expected.rotation_depth_m = { value = 1.16738, rel_tol = 0.03 }
+
+[[case]]
+id = "foundation-009"
+title = "Ivey: the source's prediction for the measured pier in soft clay (Galveston)"
+calculation = "foundation.ivey"
+reference = "Ivey, Dunlap: Design Procedure Compared to Full-Scale Tests of Drilled Shaft Footings, Texas Transportation Institute, report 105-3, 1970, figure 17"
+notes = "Printed 2876 lb (measured 5500 lb)."
+inputs.width_m = 0.660197
+inputs.depth_m = 1.8288
+inputs.height_m = 3.6576
+inputs.weight_kn_m3 = 17.6723
+inputs.cohesion_above_kpa = 75.6508
+inputs.friction_above_deg = 4.2
+inputs.cohesion_below_kpa = 16.7581
+inputs.friction_below_deg = 0.0
+inputs.vertical_kn = 24.5764
+expected.ivey_force_kn = { value = 12.7931, rel_tol = 0.01 }
+expected.rotation_depth_m = { value = 0.341376, rel_tol = 0.02 }
+
+[[case]]
+id = "foundation-010"
+title = "Ivey: the source's prediction for the measured pier in sandy clay (Bryan)"
+calculation = "foundation.ivey"
+reference = "Ivey, Dunlap: Design Procedure Compared to Full-Scale Tests of Drilled Shaft Footings, Texas Transportation Institute, report 105-3, 1970, figure 18"
+notes = "Printed 15140 lb (measured 12400 lb, 18 % less: not on the safe side)."
+inputs.width_m = 0.660197
+inputs.depth_m = 1.8288
+inputs.height_m = 3.6576
+inputs.weight_kn_m3 = 21.3639
+inputs.cohesion_above_kpa = 112.519
+inputs.friction_above_deg = 3.0
+inputs.cohesion_below_kpa = 124.01
+inputs.friction_below_deg = 20.6
+inputs.vertical_kn = 24.5764
+expected.ivey_force_kn = { value = 67.3461, rel_tol = 0.01 }
+expected.rotation_depth_m = { value = 1.55448, rel_tol = 0.01 }
+
+[[case]]
+id = "foundation-011"
+title = "Sulzberger: the sides of a round block, 2.8 m counted on"
+calculation = "foundation.sulzberger"
+reference = "V. Alonso, master's thesis, University of Seville, section 6.1, equation 6.43 and table 6-7, pages 131 and 132"
+notes = "D 1.0 m counted whole as the width, C_h 60 MN/m3, tan = 0.005, the base left out. Both the published formula and the block in full equilibrium under a moment alone must give it. (The application counts pi/4 of the diameter, the safe side.) No published example with the base was found; the base is tested by hand and by adding the pressure up numerically."
+inputs.width_m = 1.0
+inputs.depth_m = 2.8
+inputs.side_modulus_mn_m3 = 60.0
+inputs.rotation = 0.005
+expected.formula_nm = { value = 182933, rel_tol = 1e-05 }
+expected.springs_nm = { value = 182933, rel_tol = 1e-05 }
+
+[[case]]
+id = "foundation-012"
+title = "Sulzberger: the sides of a round block, 3.5 m counted on"
+calculation = "foundation.sulzberger"
+reference = "V. Alonso, master's thesis, University of Seville, section 6.1, equation 6.43 and table 6-7, pages 131 and 132"
+notes = "D 1.0 m counted whole as the width, C_h 60 MN/m3, tan = 0.005, the base left out. Both the published formula and the block in full equilibrium under a moment alone must give it. (The application counts pi/4 of the diameter, the safe side.) No published example with the base was found; the base is tested by hand and by adding the pressure up numerically."
+inputs.width_m = 1.0
+inputs.depth_m = 3.5
+inputs.side_modulus_mn_m3 = 60.0
+inputs.rotation = 0.005
+expected.formula_nm = { value = 357292, rel_tol = 1e-05 }
+expected.springs_nm = { value = 357292, rel_tol = 1e-05 }
+
+[[case]]
+id = "foundation-013"
+title = "Hays: the worked example, trial 1, against its equations solved exactly"
+calculation = "foundation.clay"
+reference = "Equations 8, 9, 16 and 17 of report 211-3F (case foundation-001), solved apart from this program by halving, and by adding the pressure up strip by strip"
+notes = "48.658 kips."
+inputs.width_m = 0.762
+inputs.depth_m = 3.048
+inputs.strength_kpa = 109.167
+inputs.weight_kn_m3 = 20.4214
+inputs.height_m = 0.832104
+expected.hays_force_kn = { value = 216.443, rel_tol = 1e-4 }
+
+[[case]]
+id = "foundation-014"
+title = "Hays: the worked example, trial 2, against its equations solved exactly"
+calculation = "foundation.clay"
+reference = "Equations 8, 9, 16 and 17 of report 211-3F (case foundation-002), solved apart from this program by halving, and by adding the pressure up strip by strip"
+notes = "92.211 kips."
+inputs.width_m = 0.762
+inputs.depth_m = 4.572
+inputs.strength_kpa = 109.167
+inputs.weight_kn_m3 = 20.4214
+inputs.height_m = 0.832104
+expected.hays_force_kn = { value = 410.176, rel_tol = 1e-4 }
+
+[[case]]
+id = "foundation-015"
+title = "Measured pile in dense sand, Dunkirk DM7: Broms far below the load"
+calculation = "foundation.sand"
+reference = "R. McAdam et al.: Monotonic laterally loaded pile testing in a dense marine sand at Dunkirk, Geotechnique 70 (11), 2020, 986-998, tables 1 and 3"
+notes = "Force 10 m up; measured 49.6 kN at a shift of a tenth of the diameter. Broms with the critical-state friction angle of the paper, 32 degrees: 19.5 kN, 39 % of it. The paper names suction in the sand above the water as a help the method does not know. An extra comparison only: with a peak angle of 40 degrees, which is an assumption and not in the paper, 27.5 kN. The expected value is the measured load, the tolerance the distance of the method."
+inputs.width_m = 0.762
+inputs.depth_m = 2.24
+inputs.friction_deg = 32.0
+inputs.weight_kn_m3 = 17.1
+inputs.height_m = 10.0
+expected.broms_force_kn = { value = 49.6, rel_tol = 0.62 }
+
+[[case]]
+id = "foundation-016"
+title = "Measured pile in dense sand, Dunkirk DM4: Broms far below the load"
+calculation = "foundation.sand"
+reference = "R. McAdam et al.: Monotonic laterally loaded pile testing in a dense marine sand at Dunkirk, Geotechnique 70 (11), 2020, 986-998, tables 1 and 3"
+notes = "Force 10 m up; measured 226.0 kN at a shift of a tenth of the diameter. Broms with the critical-state friction angle of the paper, 32 degrees: 95.6 kN, 42 % of it. The paper names suction in the sand above the water as a help the method does not know. An extra comparison only: with a peak angle of 40 degrees, which is an assumption and not in the paper, 135.1 kN. The expected value is the measured load, the tolerance the distance of the method."
+inputs.width_m = 0.762
+inputs.depth_m = 3.98
+inputs.friction_deg = 32.0
+inputs.weight_kn_m3 = 17.1
+inputs.height_m = 10.0
+expected.broms_force_kn = { value = 226.0, rel_tol = 0.59 }

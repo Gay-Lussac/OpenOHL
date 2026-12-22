@@ -1,0 +1,372 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The foundation in its ground as the methods take it: the part of the
+//! depth counted on, the width, the layers it stands in with the lowest of
+//! their values.
+
+use std::f64::consts::PI;
+
+use ohl_core::units::Length;
+use ohl_foundation_model::foundation::{Contact, Fill, FoundationType};
+use ohl_foundation_model::ground::{GroundProfile, Layer};
+use ohl_foundation_model::loads::{Foot, FootLoad};
+use ohl_foundation_model::origin::Missing;
+
+use crate::result::Demand;
+use crate::springs::Side;
+
+/// Sides of the polygon a round base is calculated as: inscribed, 0.2 % of
+/// its area less, the safe side.
+const ROUND: u32 = 60;
+
+/// The foundation in its ground.
+#[derive(Debug, Clone)]
+pub struct Site<'a> {
+    foundation: &'a FoundationType,
+    ground: &'a GroundProfile,
+    /// Depth of the surface counted on, below the real one, m.
+    pub top: f64,
+    /// Depth below it, m.
+    pub depth: f64,
+    /// The smallest width, m.
+    pub width: f64,
+    /// Its extents right of the line and along it, m.
+    pub plan: [f64; 2],
+    /// Round in plan.
+    pub round: bool,
+    /// A pole set in the ground itself.
+    pub embedded: bool,
+    /// The foot above the real surface, m.
+    pub foot: f64,
+    /// The groundwater below the real surface, m.
+    pub water: Option<f64>,
+    /// What the sides of a block stand against, where that is not said to
+    /// be the ground itself.
+    pub contact: Option<String>,
+    /// What was taken, in words.
+    pub notes: Vec<String>,
+}
+
+/// The ground under a base.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Under {
+    /// Weight per volume, N/m³.
+    pub weight: f64,
+    /// Effective vertical stress beside the base, Pa.
+    pub stress: f64,
+    /// Friction angle φ', rad.
+    pub friction_angle: Option<f64>,
+    /// Cohesion c', Pa (not given: 0).
+    pub cohesion: f64,
+    /// Undrained shear strength, Pa.
+    pub undrained: Option<f64>,
+}
+
+impl<'a> Site<'a> {
+    /// The foundation under `foot` in the ground; the error says what
+    /// cannot be calculated here.
+    pub fn new(
+        foundation: &'a FoundationType,
+        ground: &'a GroundProfile,
+        foot: &Foot,
+    ) -> Result<Self, String> {
+        let mut notes = Vec::new();
+        let (plan, round, embedded, above) = if let Some(e) = &foundation.embedded {
+            let pole = match (e.diameter, foot.diameter) {
+                (Some(d), _) => d.si(),
+                (None, Some(d)) => {
+                    notes.push(format!(
+                        "the pole's diameter in the ground taken as at the ground line, {d:.3} m"
+                    ));
+                    d
+                }
+                (None, None) => {
+                    return Err(format!(
+                        "foundation {}: no diameter given, and none with the loads",
+                        foundation.id
+                    ));
+                }
+            };
+            let hole = e.hole_diameter.map(Length::si).unwrap_or(pole);
+            if hole < pole {
+                return Err(format!(
+                    "foundation {}: the hole, {hole:.3} m, is narrower than the pole, {pole:.3} m",
+                    foundation.id
+                ));
+            }
+            let d = if e.fill == Some(Fill::Concrete) {
+                notes.push(format!(
+                    "the concrete in the hole counts: width {hole:.3} m, the hole's diameter"
+                ));
+                hole
+            } else {
+                if hole > pole {
+                    notes.push(format!(
+                        "NOT ON THE SAFE SIDE: the hole's fill ({}) is taken as strong as the \
+                         ground around it, and the pole's own diameter counts; a loosely filled \
+                         hole gives way before the ground does; safe with a fill tamped to at \
+                         least the ground's strength, or with the fill's own values given for \
+                         the ground",
+                        match e.fill {
+                            Some(Fill::Excavated) => "the ground dug out",
+                            Some(Fill::Gravel) => "gravel",
+                            _ => "not given",
+                        }
+                    ));
+                }
+                pole
+            };
+            ([d, d], true, true, 0.0)
+        } else if let Some(b) = &foundation.block {
+            let (plan, round) = match (b.length, b.width, b.diameter) {
+                // Length along the line (y), width across it (x).
+                (Some(l), Some(w), _) => ([w.si(), l.si()], false),
+                (_, _, Some(d)) => ([d.si(); 2], true),
+                _ => return Err(format!("foundation {}: no plan", foundation.id)),
+            };
+            (plan, round, false, b.above_ground.si())
+        } else {
+            return Err(format!(
+                "foundation {}: a footing under each leg is a later stage",
+                foundation.id
+            ));
+        };
+        let contact = foundation.block.as_ref().and_then(|b| match b.contact {
+            Some(Contact::CastAgainstGround) => None,
+            Some(Contact::Backfilled) => Some(
+                "NOT ON THE SAFE SIDE: the pit beside the block is filled again, and the sides \
+                 are calculated with the values of the ground; the fill is looser, the block \
+                 rotates more and holds less; safe with the fill's own values given for the \
+                 ground beside the block, or cast against the ground"
+                    .to_owned(),
+            ),
+            None => Some(
+                "NOT ON THE SAFE SIDE: it is not given whether the concrete is cast against the \
+                 ground or the pit filled again (`contact`); the sides are calculated with the \
+                 values of the ground, and a fill is looser; safe once it is cast against the \
+                 ground and said so"
+                    .to_owned(),
+            ),
+        });
+        let top = ground.not_counted_to.as_ref().map_or(0.0, |d| d.value.si());
+        let depth = foundation.depth() - top;
+        if depth <= 0.0 {
+            return Err(format!(
+                "foundation {} ends in the {top:.2} m of ground not counted on",
+                foundation.id
+            ));
+        }
+        if top > 0.0 {
+            notes.push(format!(
+                "the ground is counted on from {top:.2} m below the surface"
+            ));
+        }
+        let water = ground.water_taken(foundation.depth());
+        notes.extend(water.note);
+        Ok(Self {
+            foundation,
+            ground,
+            top,
+            depth,
+            width: plan[0].min(plan[1]),
+            plan,
+            round,
+            embedded,
+            foot: above,
+            contact,
+            water: water.depth.filter(|w| *w < foundation.depth()),
+            notes,
+        })
+    }
+
+    /// The layers it stands in: index, from and to below the surface
+    /// counted on, m.
+    pub fn layers(&self) -> Vec<(usize, f64, f64)> {
+        self.layers_between(0.0, self.depth)
+    }
+
+    /// The layers between two depths below the surface counted on.
+    fn layers_between(&self, start: f64, end: f64) -> Vec<(usize, f64, f64)> {
+        let (start, end) = (self.top + start, self.top + end);
+        let last = self.ground.layers.len() - 1;
+        let mut from = 0.0;
+        let mut out = Vec::new();
+        for (k, l) in self.ground.layers.iter().enumerate() {
+            // (The last layer goes on.)
+            let to = if k == last {
+                end
+            } else {
+                l.to.map_or(end, |t| t.si().min(end))
+            };
+            let a = f64::max(from, start);
+            if to > a {
+                out.push((k, a - self.top, to - self.top));
+            }
+            from = to;
+        }
+        out
+    }
+
+    /// The ground under the base down to its smaller side below it: the
+    /// lowest weight and strengths there; a strength is none where a layer
+    /// has none. The effective stress beside the base.
+    pub fn under_base(&self) -> Result<Under, Missing> {
+        let layers = self.layers_between(self.depth, self.depth + self.width);
+        let lowest = |of: fn(&Layer) -> Option<f64>| {
+            layers
+                .iter()
+                .map(|(k, _, _)| of(&self.ground.layers[*k]))
+                .try_fold(f64::INFINITY, |a, v| v.map(|v| a.min(v)))
+        };
+        // The water anywhere in that depth: the ground weighs as under it.
+        let end = self.top + self.depth + self.width;
+        let wet = self.ground.water_taken(end).depth.is_some_and(|w| w < end);
+        let mut weight = f64::INFINITY;
+        for (k, _, _) in &layers {
+            weight = weight.min(self.ground.weight(*k, wet)?);
+        }
+        Ok(Under {
+            weight,
+            stress: self.stress(self.depth)?,
+            friction_angle: lowest(|l| l.friction_angle.as_ref().map(|v| v.value.si())),
+            cohesion: lowest(|l| Some(l.cohesion.as_ref().map_or(0.0, |v| v.value.si())))
+                .unwrap_or(0.0),
+            undrained: lowest(|l| l.undrained_strength.as_ref().map(|v| v.value.si())),
+        })
+    }
+
+    /// The lowest value of the layers it stands in, and in which.
+    pub fn lowest(
+        &self,
+        what: &str,
+        of: impl Fn(&Layer) -> Option<f64>,
+    ) -> Result<(f64, usize), Missing> {
+        let mut out = (f64::INFINITY, 0);
+        for (k, _, _) in self.layers() {
+            let v = of(&self.ground.layers[k]).ok_or_else(|| Missing {
+                what: what.into(),
+                of: self.ground.layer_name(k),
+            })?;
+            if v < out.0 {
+                out = (v, k);
+            }
+        }
+        Ok(out)
+    }
+
+    /// The lowest weight per volume over the depth, the water taken off
+    /// where it stands, N/m³.
+    pub fn weight(&self) -> Result<f64, Missing> {
+        let mut out = f64::INFINITY;
+        for (k, from, to) in self.layers() {
+            let water = self.water.map_or(f64::INFINITY, |w| w - self.top);
+            if from < water {
+                out = out.min(self.ground.weight(k, false)?);
+            }
+            if to > water {
+                out = out.min(self.ground.weight(k, true)?);
+            }
+        }
+        Ok(out)
+    }
+
+    /// The effective vertical stress `z` m below the surface counted on, Pa
+    /// (the ground not counted on weighs nothing).
+    pub fn stress(&self, z: f64) -> Result<f64, Missing> {
+        let of = |d| self.ground.effective_stress(d, self.water);
+        Ok(of(self.top + z)? - of(self.top)?)
+    }
+
+    /// The layer at `z` m below the surface counted on.
+    pub fn layer_at(&self, z: f64) -> &Layer {
+        &self.ground.layers[self.ground.layer_at(self.top + z)]
+    }
+
+    /// The foundation's weight, less the water it displaces, N.
+    pub fn own_weight(&self) -> Result<f64, Missing> {
+        self.foundation.weight(self.water)
+    }
+
+    /// The growth of the subgrade modulus with depth, per layer, N/m⁴: from
+    /// zero at the surface counted on to the value given at 2 m.
+    pub fn springs(&self) -> Result<Vec<Side>, Missing> {
+        self.layers()
+            .into_iter()
+            .map(|(k, from, to)| {
+                Ok(Side {
+                    from,
+                    to,
+                    growth: self.growth(k)?,
+                })
+            })
+            .collect()
+    }
+
+    fn growth(&self, k: usize) -> Result<f64, Missing> {
+        let given = self.ground.layers[k].subgrade_at_2m.as_ref();
+        given.map(|c| c.value.si() / 2.0).ok_or_else(|| Missing {
+            what: "subgrade modulus at 2 m".into(),
+            of: self.ground.layer_name(k),
+        })
+    }
+
+    /// The subgrade modulus under the base, N/m³: the lower of the layer it
+    /// stands in and the one it stands on, at its depth.
+    pub fn base_modulus(&self) -> Result<f64, Missing> {
+        let end = self.top + self.depth;
+        let above = self.ground.layer_at(end);
+        let on = self.ground.layer_at(end + 1e-6);
+        Ok(self.growth(above)?.min(self.growth(on)?) * self.depth)
+    }
+
+    /// The base's outline, x right of the line and y along it, m.
+    pub fn outline(&self) -> Vec<[f64; 2]> {
+        let [x, y] = self.plan.map(|v| v / 2.0);
+        if self.round {
+            (0..ROUND)
+                .map(|k| {
+                    let a = 2.0 * PI * f64::from(k) / f64::from(ROUND);
+                    [x * a.cos(), x * a.sin()]
+                })
+                .collect()
+        } else {
+            vec![[-x, -y], [x, -y], [x, y], [-x, y]]
+        }
+    }
+
+    /// The widths the sides push with, right of the line and along it, m: a
+    /// round side's springs stand square to it, without friction: π/4 of
+    /// its diameter.
+    pub fn push_width(&self) -> [f64; 2] {
+        if self.round {
+            [PI / 4.0 * self.plan[0]; 2]
+        } else {
+            [self.plan[1], self.plan[0]]
+        }
+    }
+
+    /// The moment about x and y at `z` m below the surface counted on.
+    pub fn moment_at(&self, load: &FootLoad, z: f64) -> [f64; 2] {
+        load.moment_at(self.foot + self.top + z)
+    }
+
+    /// The loads at the surface counted on, force and moment taken as
+    /// acting the same way, and whether they do not.
+    pub fn demand(&self, load: &FootLoad) -> (Demand, bool) {
+        let m = self.moment_at(load, 0.0);
+        let (horizontal, moment) = (load.horizontal(), m[0].hypot(m[1]));
+        // The way the moment (mx, my) overturns: (my, −mx).
+        let along = load.force[0] * m[1] - load.force[1] * m[0];
+        let apart = along < (1.0 - 1e-6) * horizontal * moment;
+        (
+            Demand {
+                horizontal,
+                moment,
+                vertical: load.compression() - load.uplift(),
+            },
+            apart,
+        )
+    }
+}

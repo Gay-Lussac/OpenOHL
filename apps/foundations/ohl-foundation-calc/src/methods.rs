@@ -1,0 +1,918 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Each method put to work on a foundation in its ground: the values it
+//! takes, what is missing for it, its assumptions, its load cases.
+
+use ohl_foundation_model::loads::{CaseLoads, FootLoad};
+use ohl_foundation_model::origin::Missing;
+
+use crate::bearing::Ground;
+use crate::broms::{self, Clay, Sand};
+use crate::hays;
+use crate::ivey::{self, Strength};
+use crate::result::{Assumption, CaseResult, Demand, Kind, MethodResult, Side, Value};
+use crate::site::Site;
+use crate::springs::{Body, Load};
+use crate::sulzberger::Block;
+use crate::{Input, value};
+
+/// Depths at which the pressure on the sides is held against the ground's
+/// passive pressure.
+const DEPTHS: u32 = 100;
+
+/// Every method for the foundation, those with a value missing included.
+pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
+    let mut out = vec![
+        broms_sand(site, input),
+        broms_clay(site, input),
+        hays_clay(site, input),
+    ];
+    if site.round {
+        out.push(ivey_pier(site, input));
+    }
+    if !site.embedded {
+        out.push(sulzberger_block(site, input));
+    }
+    out.push(in_equilibrium(site, input));
+    out
+}
+
+fn safe(text: &str) -> Assumption {
+    Assumption {
+        text: text.into(),
+        side: Side::Safe,
+    }
+}
+
+fn neutral(text: &str) -> Assumption {
+    Assumption {
+        text: text.into(),
+        side: Side::Neutral,
+    }
+}
+
+fn not_safe(text: &str) -> Assumption {
+    Assumption {
+        text: format!("NOT ON THE SAFE SIDE: {text}"),
+        side: Side::NotSafe,
+    }
+}
+
+/// What every failure method here shares.
+fn shared(site: &Site) -> Vec<Assumption> {
+    let mut out = vec![
+        safe(
+            "the ground is one layer in the method: the lowest strength and the lowest weight of \
+             the layers over the depth are taken",
+        ),
+        safe("the push down and the foundation's weight do not help"),
+    ];
+    if !site.round {
+        out.push(safe(
+            "the smaller side is taken as the width, whichever way the loads act",
+        ));
+    }
+    out.push(if site.embedded {
+        not_safe(
+            "the pole is taken as rigid; a slender pole bends in the ground, breaks or leans \
+             before the ground gives way over its whole depth; safe for a pole stiff and strong \
+             enough for the largest moment given",
+        )
+    } else {
+        not_safe(NO_BLOCK_TEST)
+    });
+    out
+}
+
+/// One load case with its demand; what is missing in its loads is said.
+fn case(site: &Site, k: usize, c: &CaseLoads) -> (CaseResult, FootLoad) {
+    let load = c.feet[0];
+    let (demand, apart) = site.demand(&load);
+    let mut notes: Vec<String> = c
+        .incomplete
+        .iter()
+        .map(|m| {
+            format!(
+                "NOT ON THE SAFE SIDE: the loads of this case are not complete ({m}); the forces \
+                 are too low by them; safe once every load has its value"
+            )
+        })
+        .collect();
+    if apart {
+        notes.push(
+            "the horizontal force and the moment act in different directions, taken as acting \
+             the same way (safe side)"
+                .into(),
+        );
+    }
+    (
+        CaseResult {
+            case: k,
+            title: c.title(),
+            clause: c.clause.clone(),
+            demand,
+            resistance: None,
+            ratio: None,
+            no_resistance: false,
+            values: Vec::new(),
+            notes,
+        },
+        load,
+    )
+}
+
+impl CaseResult {
+    /// The resistance along the demand from the factor on it.
+    fn factor(&mut self, k: f64) {
+        let d = &self.demand;
+        if k == 0.0 {
+            self.no_resistance = true;
+        } else if k.is_finite() {
+            self.resistance = Some([d.horizontal * k, d.moment * k]);
+            self.ratio = Some(1.0 / k);
+        } else {
+            self.ratio = Some(0.0);
+        }
+    }
+
+    /// The largest moment, where the ground holds at all: beyond its
+    /// resistance there is no equilibrium to take one from.
+    fn largest_moment(&mut self, (depth, moment): (f64, f64)) {
+        if self.no_resistance || self.ratio.is_some_and(|r| r > 1.0) {
+            self.notes.push(
+                "no largest moment given: the loads are above the ground's resistance".into(),
+            );
+        } else {
+            self.values.extend([
+                value(
+                    "largest moment in the pole or block",
+                    "M_max",
+                    moment,
+                    "N·m",
+                ),
+                value("its depth below the surface counted on", "z_M", depth, "m"),
+            ]);
+        }
+    }
+}
+
+/// A method, filled by `run`, which gives the values taken and the cases;
+/// a value missing stops it.
+struct Method {
+    id: &'static str,
+    title: &'static str,
+    source: &'static str,
+    kind: Kind,
+    assumptions: Vec<Assumption>,
+}
+
+type Ran = (Vec<Value>, Vec<CaseResult>);
+
+impl Method {
+    fn run(
+        self,
+        rank: impl Fn(&CaseResult) -> f64,
+        run: impl FnOnce() -> Result<Ran, Missing>,
+    ) -> MethodResult {
+        let (mut missing, mut inputs, mut cases) = (Vec::new(), Vec::new(), Vec::new());
+        match run() {
+            Ok((i, c)) => (inputs, cases) = (i, c),
+            Err(m) => missing.push(m.to_string()),
+        }
+        let mut out = MethodResult {
+            id: self.id,
+            title: self.title,
+            source: self.source,
+            kind: self.kind,
+            missing,
+            inputs,
+            assumptions: self.assumptions,
+            cases,
+            governing: None,
+        };
+        out.govern(rank);
+        out
+    }
+}
+
+/// Every case by `f`, from its demand.
+fn cases(
+    site: &Site,
+    input: &Input,
+    mut f: impl FnMut(&mut CaseResult, Demand, &FootLoad) -> Result<(), Missing>,
+) -> Result<Vec<CaseResult>, Missing> {
+    (input.loads.cases.iter().enumerate())
+        .map(|(k, c)| {
+            let (mut r, load) = case(site, k, c);
+            let demand = r.demand;
+            f(&mut r, demand, &load)?;
+            Ok(r)
+        })
+        .collect()
+}
+
+fn friction(site: &Site) -> Result<f64, Missing> {
+    let of =
+        |l: &ohl_foundation_model::ground::Layer| l.friction_angle.as_ref().map(|v| v.value.si());
+    Ok(site.lowest("friction angle", of)?.0)
+}
+
+fn undrained(site: &Site) -> Result<f64, Missing> {
+    let of = |l: &ohl_foundation_model::ground::Layer| {
+        l.undrained_strength.as_ref().map(|v| v.value.si())
+    };
+    Ok(site.lowest("undrained shear strength", of)?.0)
+}
+
+fn size(site: &Site) -> [Value; 2] {
+    [
+        value("width", "B", site.width, "m"),
+        value("depth counted on", "L", site.depth, "m"),
+    ]
+}
+
+fn broms_sand(site: &Site, input: &Input) -> MethodResult {
+    let mut assumptions = shared(site);
+    assumptions.extend([
+        safe(
+            "three times Rankine's passive pressure over the width; the pier measured in sand \
+             (report 105-3) held about 1.7 times what the method gives",
+        ),
+        safe("cohesion is not counted"),
+        not_safe(
+            "the ground's force behind the toe is put at the toe itself, with no depth of its \
+             own; it needs some, and the arm is shorter; covered by the pressure taken in the \
+             measured case, not proved for every shape; safe with a resistance factor or a load \
+             test",
+        ),
+    ]);
+    Method {
+        id: "broms-sand",
+        title: "Broms 1964, short pile in sand",
+        source: "FHWA-HIF-18-031 (GEC 9, 2018), section 6.5.2, equations 6-13 to 6-17",
+        kind: Kind::Failure,
+        assumptions,
+    }
+    .run(
+        |_| 0.0,
+        || {
+            let sand = Sand {
+                width: site.width,
+                depth: site.depth,
+                weight: site.weight()?,
+                friction_angle: friction(site)?,
+            };
+            let mut inputs = size(site).to_vec();
+            inputs.extend([
+                value("effective weight per volume", "γ'", sand.weight, "N/m³"),
+                value("friction angle", "φ'", sand.friction_angle, "rad"),
+                value(
+                    "passive pressure coefficient",
+                    "K_p",
+                    broms::passive(sand.friction_angle),
+                    "",
+                ),
+            ]);
+            let cases = cases(site, input, |r, d, _| {
+                r.factor(sand.factor(d.horizontal, d.moment));
+                r.largest_moment(sand.largest_moment(d.horizontal, d.moment));
+                Ok(())
+            })?;
+            Ok((inputs, cases))
+        },
+    )
+}
+
+/// What an undrained strength is good for.
+const SHORT_LOADS: &str = "the undrained strength holds for loads of short duration; clay under \
+                          a lasting load creeps and drains; safe for lasting loads once the \
+                          drained strength is calculated too";
+
+fn broms_clay(site: &Site, input: &Input) -> MethodResult {
+    let mut assumptions = shared(site);
+    assumptions.extend([
+        safe("the ground's resistance over the top 1.5 B is left out"),
+        not_safe(
+            "alone it is not enough: against eight measured piers in clay it gives 25 to 71 % too \
+             much in three: it does not count that the ground resists less near the surface than in depth; read \
+             it beside Hays' method and take the lower; safe with a resistance factor or a load \
+             test",
+        ),
+        not_safe(SHORT_LOADS),
+    ]);
+    Method {
+        id: "broms-clay",
+        title: "Broms 1964, short pile in clay",
+        source: "FHWA-HIF-18-031 (GEC 9, 2018), section 6.5.1, equations 6-8 to 6-12",
+        kind: Kind::Failure,
+        assumptions,
+    }
+    .run(
+        |_| 0.0,
+        || {
+            let clay = Clay {
+                width: site.width,
+                depth: site.depth,
+                strength: undrained(site)?,
+            };
+            let mut inputs = size(site).to_vec();
+            inputs.push(value(
+                "undrained shear strength",
+                "c_u",
+                clay.strength,
+                "Pa",
+            ));
+            let cases = cases(site, input, |r, d, _| {
+                r.factor(clay.factor(d.horizontal, d.moment));
+                if clay.strength > 0.0 {
+                    r.values.push(value(
+                        "depth needed",
+                        "L_min",
+                        clay.length_needed(d.horizontal, d.moment),
+                        "m",
+                    ));
+                }
+                r.largest_moment(clay.largest_moment(d.horizontal, d.moment));
+                Ok(())
+            })?;
+            Ok((inputs, cases))
+        },
+    )
+}
+
+fn hays_clay(site: &Site, input: &Input) -> MethodResult {
+    let mut assumptions = shared(site);
+    assumptions.extend([
+        safe("N_p = 2 at the surface whatever the strength; the source raises it in stiff clay"),
+        not_safe(
+            "against eight measured piers in clay the method gives 8 to 17 % too much in three, \
+             the scatter of the ground; safe with a resistance factor or a load test",
+        ),
+        not_safe(SHORT_LOADS),
+    ]);
+    let slender = site.depth / site.width;
+    if slender > 6.0 {
+        assumptions.push(not_safe(&format!(
+            "the source limits a rigid pier to a depth of about 6 widths, here it is {slender:.1}; \
+             a more slender one bends and the ground gives way from the top down; safe for a \
+             pier shown to be rigid"
+        )));
+    }
+    if !site.round {
+        assumptions.push(neutral(
+            "the source is for round piers; a block's width is taken as the diameter",
+        ));
+    }
+    Method {
+        id: "hays-clay",
+        title: "Hays et al. 1974, rigid pier in clay",
+        source: "Texas Transportation Institute, report 211-3F (FHWA/TX-81/09+211-3F, 1981), \
+                 pages 82 to 101, equations 8, 9, 16 and 17; rotation: equation 7, page 67",
+        kind: Kind::Failure,
+        assumptions,
+    }
+    .run(
+        |_| 0.0,
+        || {
+            let pier = hays::Pier {
+                width: site.width,
+                depth: site.depth,
+                strength: undrained(site)?,
+                weight: site.weight()?,
+            };
+            let (p, a) = pier.resistance();
+            let mut inputs = size(site).to_vec();
+            inputs.extend([
+                value("undrained shear strength", "c_u", pier.strength, "Pa"),
+                value("effective weight per volume", "γ'", pier.weight, "N/m³"),
+                value("resistance per metre at the surface", "p_0", p, "N/m"),
+                value("its growth with depth", "a", a, "N/m²"),
+            ]);
+            let cases = cases(site, input, |r, d, _| {
+                if pier.strength == 0.0 {
+                    r.no_resistance = true;
+                    return Ok(());
+                }
+                let f = pier.failure(d.horizontal, d.moment);
+                r.factor(f.factor);
+                r.values.push(value(
+                    "depth it rotates about at failure",
+                    "Z",
+                    f.rotation_depth,
+                    "m",
+                ));
+                match r.ratio.and_then(hays::mean_rotation) {
+                    Some(w) => r.values.push(value(
+                        "rotation by the mean curve of nine measured piers (single ones 40 % \
+                         either way)",
+                        "ω",
+                        w.to_radians(),
+                        "rad",
+                    )),
+                    None => r
+                        .notes
+                        .push("no rotation given: beyond the 2° the curve goes to".into()),
+                }
+                r.largest_moment(pier.largest_moment(d.horizontal, d.moment));
+                Ok(())
+            })?;
+            Ok((inputs, cases))
+        },
+    )
+}
+
+fn ivey_pier(site: &Site, input: &Input) -> MethodResult {
+    Method {
+        id: "ivey",
+        title: "Ivey 1967, pier in ground with cohesion and friction",
+        source: "Texas Transportation Institute, report 105-3 (1970), appendix A, pages 54 to 58, \
+                 on the theory of report 105-1 (1967)",
+        kind: Kind::Comparison,
+        assumptions: vec![
+            safe(
+                "the lowest cohesion, friction angle and weight of the layers over the depth are \
+                 taken, above and below the depth it rotates about",
+            ),
+            not_safe(
+                "it gives the load at 5° of rotation with friction on the sides and the base, by \
+                 a fit to model tests; two of three measured piers held 7 and 18 % less; for \
+                 comparison, it governs nothing here; safe: the methods that do",
+            ),
+        ],
+    }
+    .run(
+        |_| 0.0,
+        || {
+            let cohesion = |l: &ohl_foundation_model::ground::Layer| {
+                Some(l.cohesion.as_ref().map_or(0.0, |v| v.value.si()))
+            };
+            // Clay without a friction angle: its undrained strength alone.
+            let strength = match (friction(site), undrained(site)) {
+                (Ok(friction_angle), _) => Strength {
+                    cohesion: site.lowest("cohesion", cohesion)?.0,
+                    friction_angle,
+                },
+                (Err(_), Ok(cohesion)) => Strength {
+                    cohesion,
+                    friction_angle: 0.0,
+                },
+                (Err(m), Err(_)) => return Err(m),
+            };
+            let (weight, own) = (site.weight()?, site.own_weight()?);
+            let mut inputs = size(site).to_vec();
+            inputs.extend([
+                value("cohesion", "c", strength.cohesion, "Pa"),
+                value("friction angle", "φ", strength.friction_angle, "rad"),
+                value("effective weight per volume", "γ'", weight, "N/m³"),
+                value(
+                    "multiplier of the earth pressure",
+                    "β",
+                    ivey::modifier(strength),
+                    "",
+                ),
+                value("foundation's own weight", "W", own, "N"),
+            ]);
+            // (Report 105-3, page 48: more than 15° with more than 500 psf.)
+            let untested =
+                strength.friction_angle > 15f64.to_radians() && strength.cohesion > 23.94e3;
+            let cases = cases(site, input, |r, d, _| {
+                let (k, a) = ivey::Pier {
+                    diameter: site.width,
+                    depth: site.depth,
+                    weight,
+                    above: strength,
+                    below: strength,
+                    vertical: (d.vertical + own).max(0.0),
+                }
+                .factor(d.horizontal, d.moment);
+                r.factor(k);
+                r.values.push(value("depth it rotates about", "a", a, "m"));
+                if untested {
+                    r.notes.push(
+                        "outside the tests of the source: more than 15° of friction with more \
+                         than 24 kPa of cohesion"
+                            .into(),
+                    );
+                }
+                Ok(())
+            })?;
+            Ok((inputs, cases))
+        },
+    )
+}
+
+/// The rotation as a value, for ranking cases without a ratio.
+fn rotation(c: &CaseResult) -> f64 {
+    c.value("tan α").unwrap_or(0.0)
+}
+
+fn limit_note(input: &Input) -> String {
+    input.rotation_limit.map_or(
+        "no largest rotation given: the rotation is said, no ratio".to_owned(),
+        |l| format!("largest rotation tan α = {} ({})", l.tan, l.source),
+    )
+}
+
+fn sulzberger_block(site: &Site, input: &Input) -> MethodResult {
+    let mut assumptions = vec![
+        not_safe(
+            "a rotation, not a failure: it does not show the safety against overturning by \
+             itself; the ground never yields in it; safe where the pressures stay below what the \
+             ground can carry (both given per load case) and a failure method holds too",
+        ),
+        not_safe(
+            "the horizontal force is left out of the block's balance, only its moment counts; a \
+             low structure with a large horizontal force shifts and rotates more; safe: the \
+             calculation in full equilibrium",
+        ),
+        not_safe(NO_BLOCK_TEST),
+        safe("the lowest subgrade modulus of the layers over the depth is taken"),
+        neutral(
+            "a base pressed all over: M_b = C_k b a³ tan α / 12, our own derivation from the same \
+             straight-line pressure, not in the sources; it meets their form at P a / 6",
+        ),
+        safe(UNDER_BASE),
+        not_safe(SOFT_GROUND),
+        neutral("the friction on the sides is left out"),
+        neutral(&limit_note(input)),
+    ];
+    if site.round {
+        assumptions.push(safe(
+            "round: the width of the sides is π/4 of the diameter (no friction) and the base is \
+             left out, as in the source",
+        ));
+    } else {
+        assumptions.push(safe(
+            "the loads are put along each side in turn, whole; the larger rotation counts",
+        ));
+    }
+    Method {
+        id: "sulzberger",
+        title: "Sulzberger, block on subgrade springs, as published",
+        source: "V. Alonso, master's thesis, University of Seville, section 6.1, equations 6.1 to \
+                 6.42; guide LRZ001 (2nd edition, 2024), section 8.3.1, pages 76 and 77",
+        kind: Kind::Rotation,
+        assumptions,
+    }
+    .run(rotation, || {
+        let growth = site.springs()?;
+        let side = growth
+            .iter()
+            .map(|s| s.growth)
+            .fold(f64::INFINITY, f64::min)
+            * site.depth;
+        let base = site.base_modulus()?;
+        let own = site.own_weight()?;
+        let mut inputs = vec![
+            value("side across the line", "", site.plan[0], "m"),
+            value("side along the line", "", site.plan[1], "m"),
+            value("depth counted on", "h", site.depth, "m"),
+            value("subgrade modulus of the sides at h", "C_h", side, "N/m³"),
+            value("subgrade modulus of the base", "C_k", base, "N/m³"),
+            value("foundation's own weight", "W", own, "N"),
+        ];
+        if let Some(l) = input.rotation_limit {
+            inputs.push(value("largest rotation given", "tan α_max", l.tan, ""));
+        }
+        let widths = site.push_width();
+        let cases = cases(site, input, |r, d, _| {
+            let down = d.vertical + own;
+            // About the point at two thirds of the depth.
+            let m = d.moment + d.horizontal * site.depth * 2.0 / 3.0;
+            let blocks = [0, 1].map(|k| Block {
+                along: site.plan[k],
+                across: widths[k],
+                depth: site.depth,
+                side_modulus: side,
+                base_modulus: base,
+                vertical: if site.round { 0.0 } else { down },
+            });
+            let tan = blocks.map(|b| b.rotation(m));
+            let worse = usize::from(tan[1] > tan[0]);
+            r.values.extend([
+                value("moment about two thirds of the depth", "M", m, "N·m"),
+                value("push down on the base", "P", down, "N"),
+                value("rotation", "tan α", tan[worse], ""),
+            ]);
+            let (b, tan) = (blocks[worse], tan[worse]);
+            let mut base = None;
+            if b.vertical > 0.0 {
+                r.values.push(value(
+                    "largest pressure under the base",
+                    "σ_b",
+                    b.base_pressure(tan),
+                    "Pa",
+                ));
+                let mut off = [0.0; 2];
+                off[worse] = b.base(tan) / b.vertical;
+                base = Some((b.vertical, off));
+            }
+            against_ground(site, r, |z| b.side_pressure(tan, z), base);
+            if let Some(l) = input.rotation_limit {
+                let given = blocks[0].moment(l.tan).min(blocks[1].moment(l.tan));
+                r.values
+                    .push(value("moment at the largest rotation", "M_R", given, "N·m"));
+                r.factor(if m > 0.0 { given / m } else { f64::INFINITY });
+            }
+            Ok(())
+        })?;
+        Ok((inputs, cases))
+    })
+}
+
+/// The largest share of the ground's passive pressure that `pressure` (Pa,
+/// by depth) takes on the sides, its depth, the pressure there, and the part
+/// of the depth where it is above the passive pressure; none: a strength or
+/// weight is missing.
+fn against_passive(site: &Site, pressure: impl Fn(f64) -> f64) -> Option<[f64; 4]> {
+    let mut out = [0.0; 4];
+    for k in 1..=DEPTHS {
+        let z = site.depth * f64::from(k) / f64::from(DEPTHS);
+        let stress = site.stress(z).ok()?;
+        let layer = site.layer_at(z);
+        // Rankine's, of a wide wall: in sand by the friction angle, in clay
+        // γ z + 2 c_u; both given: the lower.
+        let sand = layer
+            .friction_angle
+            .as_ref()
+            .map(|a| broms::passive(a.value.si()) * stress);
+        let clay = layer
+            .undrained_strength
+            .as_ref()
+            .map(|c| stress + 2.0 * c.value.si());
+        let passive = match (sand, clay) {
+            (Some(a), Some(b)) => a.min(b),
+            (a, b) => a.or(b)?,
+        };
+        let p = pressure(z);
+        if p > passive {
+            out[3] += 1.0 / f64::from(DEPTHS);
+        }
+        if passive > 0.0 && p / passive > out[0] {
+            out = [p / passive, z, p, out[3]];
+        }
+    }
+    Some(out)
+}
+
+/// What the ground under the base carries of a push down acting `off` its
+/// centre, N; none: a strength or weight is missing.
+fn under_base(site: &Site, off: [f64; 2]) -> Option<f64> {
+    let u = site.under_base().ok()?;
+    let ground = |cohesion, friction_angle| Ground {
+        weight: u.weight,
+        stress: u.stress,
+        cohesion,
+        friction_angle,
+    };
+    // Round: the square within the circle, turned to the load.
+    let (sides, off) = if site.round {
+        let side = site.width / 2f64.sqrt();
+        ([side; 2], [off[0].hypot(off[1]), 0.0])
+    } else {
+        (site.plan, off)
+    };
+    let drained = u.friction_angle.map(|a| ground(u.cohesion, a));
+    let undrained = u.undrained.map(|c| ground(c, 0.0));
+    (drained.into_iter().chain(undrained))
+        .map(|g| g.carries(sides, off))
+        .reduce(f64::min)
+}
+
+/// Holds the pressures at the rotation found against what the ground can
+/// carry: the sides by depth, and the push down on the base (N) acting off
+/// its centre.
+fn against_ground(
+    site: &Site,
+    r: &mut CaseResult,
+    sides: impl Fn(f64) -> f64,
+    base: Option<(f64, [f64; 2])>,
+) {
+    match against_passive(site, sides) {
+        Some([share, z, p, over]) => {
+            r.values.extend([
+                value(
+                    "largest share of the passive pressure on the sides",
+                    "p/p_p",
+                    share,
+                    "",
+                ),
+                value("its depth below the surface counted on", "z_p", z, "m"),
+                value("the pressure there", "p", p, "Pa"),
+                value("part of the depth where it is above 1", "", over, ""),
+            ]);
+            if share > 1.0 {
+                r.notes.push(format!(
+                    "NOT ON THE SAFE SIDE: over {:.0} % of the depth the pressure on the side is \
+                     above the passive pressure (at most {share:.2} times, {z:.2} m deep); the \
+                     springs do not know that the ground gives way there, and the rotation is \
+                     larger than given; safe with a larger foundation, or by the failure methods",
+                    100.0 * over
+                ));
+            }
+        }
+        None => r.notes.push(
+            "NOT ON THE SAFE SIDE: the pressure on the sides is not held against the passive \
+             pressure, a layer has no strength or weight given; the ground can give way before; \
+             safe once they are given"
+                .into(),
+        ),
+    }
+    let Some((down, off)) = base else {
+        return;
+    };
+    let Some(carried) = under_base(site, off) else {
+        r.notes.push(
+            "NOT ON THE SAFE SIDE: the push down is not held against what the ground under the \
+             base carries, a layer there has no strength or weight given; soft ground can give \
+             way under it; safe once they are given"
+                .into(),
+        );
+        return;
+    };
+    r.values.push(value(
+        "what the ground under the base carries at that place",
+        "N_ult",
+        carried,
+        "N",
+    ));
+    if carried > 0.0 {
+        r.values.push(value(
+            "share of it the push down takes",
+            "P/N_ult",
+            down / carried,
+            "",
+        ));
+    }
+    if down > carried {
+        r.notes.push(
+            "NOT ON THE SAFE SIDE: the push down is above what the ground under the base \
+             carries, and the springs do not know that it gives way; the block sinks and rotates \
+             more than given; safe with a larger base"
+                .into(),
+        );
+    }
+}
+
+/// No measurement to hold a block's result against.
+const NO_BLOCK_TEST: &str = "no open measured test of a block foundation was found; the \
+                             calculation is checked against published and exact numbers only; \
+                             safe with a load test or a factor that covers it";
+
+/// What the bearing capacity leaves out.
+const SOFT_GROUND: &str = "in soft or loose ground the source lowers what the ground under the \
+                           base carries by a rigidity factor, which is not built; safe in stiff \
+                           or dense ground, or with a factor for it";
+
+/// How the ground under the base is taken.
+const UNDER_BASE: &str = "what the ground under the base carries: Vesić's factors (EPRI EL-2870, \
+                          1983, equations 7-2 to 7-4 and 7-26 to 7-31) on the effective area, no \
+                          depth factors, the lowest values down to the base's smaller side below \
+                          it, a round base as the square within it";
+
+fn in_equilibrium(site: &Site, input: &Input) -> MethodResult {
+    let mut assumptions = vec![
+        not_safe(
+            "a rotation, not a failure: the ground never yields in it; where the pressure on the \
+             sides is above the passive pressure (given per load case) the ground gives way and \
+             the rotation is larger; safe where that share stays below 1 and a failure method \
+             holds too",
+        ),
+        safe("friction on the sides and under the base is left out"),
+        neutral(
+            "the subgrade modulus grows from zero at the surface counted on to the value given at \
+             2 m and on in proportion, in each layer its own",
+        ),
+        safe("the base cannot pull; under an uplift it is left out"),
+        neutral(&limit_note(input)),
+    ];
+    if site.round {
+        assumptions.push(safe(
+            "round: the sides push square to the surface, π/4 of the diameter counts",
+        ));
+    }
+    if site.embedded {
+        assumptions.extend([
+            safe("the pole's end does not count as a base"),
+            not_safe(
+                "the pole is taken as rigid; its own bending in the ground adds to the lean; safe \
+                 for a pole much stiffer than the ground",
+            ),
+        ]);
+    } else {
+        assumptions.extend([
+            not_safe(NO_BLOCK_TEST),
+            safe(UNDER_BASE),
+            not_safe(SOFT_GROUND),
+        ]);
+    }
+    Method {
+        id: "springs",
+        title: "Block or pole on subgrade springs in full equilibrium",
+        source: "the springs of Sulzberger's method (University of Seville thesis, equations 6.1 \
+                 to 6.9; guide LRZ001, section 8.3.1) with the equilibrium of the horizontal \
+                 force, the push down and the moments in both directions; Rankine's passive \
+                 pressure: GEC 9, equation 6-14, and report 211-3F, equation 2",
+        kind: Kind::Rotation,
+        assumptions,
+    }
+    .run(rotation, || {
+        let own = if site.embedded {
+            0.0
+        } else {
+            site.own_weight()?
+        };
+        let body = Body {
+            depth: site.depth,
+            push_width: site.push_width(),
+            sides: site.springs()?,
+            base: if site.embedded {
+                Vec::new()
+            } else {
+                site.outline()
+            },
+            base_modulus: site.base_modulus()?,
+        };
+        let mut inputs = vec![
+            value("side across the line", "", site.plan[0], "m"),
+            value("side along the line", "", site.plan[1], "m"),
+            value("depth counted on", "h", site.depth, "m"),
+            value(
+                "subgrade modulus of the sides at h",
+                "C_h",
+                body.growth_at(site.depth) * site.depth,
+                "N/m³",
+            ),
+        ];
+        if !site.embedded {
+            inputs.extend([
+                value(
+                    "subgrade modulus of the base",
+                    "C_k",
+                    body.base_modulus,
+                    "N/m³",
+                ),
+                value("foundation's own weight", "W", own, "N"),
+            ]);
+        }
+        if let Some(l) = input.rotation_limit {
+            inputs.push(value("largest rotation given", "tan α_max", l.tan, ""));
+        }
+        let cases = cases(site, input, |r, d, load| {
+            let at_base = Load {
+                force: [load.force[0], load.force[1]],
+                down: d.vertical + own,
+                moment: site.moment_at(load, site.depth),
+            };
+            let state = match body.solve(&at_base) {
+                Ok(s) => s,
+                Err(e) => {
+                    r.no_resistance = true;
+                    r.notes.push(format!("NOT CALCULATED: {e}"));
+                    return Ok(());
+                }
+            };
+            let far = |z: f64| {
+                let [x, y] = state.shift(z);
+                x.hypot(y)
+            };
+            r.values.extend([
+                value("rotation", "tan α", state.rotation(), ""),
+                value("shift at the real surface", "u_0", far(-site.top), "m"),
+                value("shift at the foot", "u_f", far(-site.top - site.foot), "m"),
+            ]);
+            if let Some(p) = state.base_pressed {
+                r.values.extend([
+                    value("part of the base pressed", "", p, ""),
+                    value(
+                        "largest pressure under the base",
+                        "σ_b",
+                        state.base_pressure,
+                        "Pa",
+                    ),
+                    value("settlement of its centre", "w", state.settlement(), "m"),
+                ]);
+            } else if !site.embedded {
+                r.notes
+                    .push("nothing pushes down on the base: it is left out".into());
+            }
+            let base = state
+                .base_pressed
+                .map(|_| (at_base.down, state.base_off_centre));
+            against_ground(site, r, |z| body.growth_at(z) * z * far(z), base);
+            if let Some(l) = input.rotation_limit {
+                match body.factor_at(&at_base, l.tan) {
+                    Ok(k) => r.factor(k),
+                    Err(e) => {
+                        r.no_resistance = true;
+                        r.notes.push(format!("NOT CALCULATED: {e}"));
+                    }
+                }
+            }
+            Ok(())
+        })?;
+        Ok((inputs, cases))
+    })
+}

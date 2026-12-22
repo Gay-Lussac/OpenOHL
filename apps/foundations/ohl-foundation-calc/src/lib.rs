@@ -1,0 +1,244 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The calculator of OpenOHL's foundations application: from a foundation,
+//! the ground and a structure's loads to resistances and rotations by
+//! published methods. It gives **no verdict** and holds no value of any
+//! standard: what a ratio or a rotation may be, the factors on loads,
+//! ground and resistances, and the depths asked for are a norm plugin's.
+//! The numbers in the methods are their sources' own.
+//!
+//! Stage 2: a pole set in the ground and one block under one foot.
+//! - [`broms`]: failure in sand, and in clay;
+//! - [`hays`]: failure in clay;
+//! - [`ivey`]: ground with cohesion and friction, for comparison;
+//! - [`sulzberger`]: the rotation of a block, as published;
+//! - [`springs`]: the rotation in full equilibrium, on the same springs;
+//! - [`bearing`]: what the ground under a block's base can carry.
+//!
+//! Theory: `docs/theory/foundations.md`.
+
+pub mod bearing;
+pub mod broms;
+pub mod hays;
+pub mod ivey;
+mod methods;
+pub mod report;
+pub mod result;
+mod root;
+pub mod site;
+pub mod springs;
+pub mod sulzberger;
+
+use ohl_foundation_model::foundation::FoundationType;
+use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::loads::SupportLoads;
+
+pub use result::{FootResult, Results};
+use result::{RESULTS_FORMAT, RESULTS_VERSION, Value};
+use site::Site;
+
+/// The largest rotation allowed, given by whoever knows the rule for it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RotationLimit {
+    /// Its tangent.
+    pub tan: f64,
+    /// Whose value it is, in words.
+    pub source: String,
+}
+
+/// What is calculated.
+#[derive(Debug, Clone, Copy)]
+pub struct Input<'a> {
+    /// The foundation.
+    pub foundation: &'a FoundationType,
+    /// The ground.
+    pub ground: &'a GroundProfile,
+    /// The loads.
+    pub loads: &'a SupportLoads,
+    /// The largest rotation (none: rotations are given without a ratio).
+    pub rotation_limit: Option<&'a RotationLimit>,
+    /// The program, for the results.
+    pub software: &'a str,
+}
+
+/// Calculates every method that applies. The error says what cannot be
+/// calculated at all; a value missing for one method is said there.
+pub fn calculate(input: &Input) -> Result<Results, String> {
+    input.foundation.check()?;
+    input.ground.check()?;
+    input.loads.check()?;
+    if let Some(l) = input.rotation_limit
+        && !(l.tan.is_finite() && l.tan > 0.0)
+    {
+        return Err("the largest rotation is not above 0".into());
+    }
+    let [foot] = input.loads.feet.as_slice() else {
+        return Err(format!(
+            "structure {} stands on {} feet: pole and block foundations take one (foundations \
+             of several feet are a later stage)",
+            input.loads.structure,
+            input.loads.feet.len()
+        ));
+    };
+    let site = Site::new(input.foundation, input.ground, foot)?;
+    let methods = methods::all(&site, input);
+    // The lowest resistance counts: per load case the failure method with
+    // the largest ratio, then the load case where that is largest.
+    let severity = |(m, c): (usize, usize)| methods[m].cases[c].severity();
+    let worse = |a: (usize, usize), b: (usize, usize)| {
+        if severity(b) > severity(a) { b } else { a }
+    };
+    let lowest: Vec<Option<usize>> = (0..input.loads.cases.len())
+        .map(|c| {
+            (methods.iter().enumerate())
+                .filter(|(_, m)| m.kind == result::Kind::Failure && m.cases.len() > c)
+                .map(|(m, _)| (m, c))
+                .reduce(worse)
+                .map(|(m, _)| m)
+        })
+        .collect();
+    let governing = (lowest.iter().enumerate())
+        .filter_map(|(c, m)| m.map(|m| (m, c)))
+        .reduce(worse);
+    let mut notes = input.loads.notes.clone();
+    notes.extend(site.notes.iter().cloned());
+    for f in &input.loads.failed {
+        notes.push(format!(
+            "NOT ON THE SAFE SIDE: load case \"{}\" is not calculated, the structure has no \
+             result for it ({}); it can be the governing one; safe once it is solved",
+            f.case, f.why
+        ));
+    }
+    Ok(Results {
+        format: RESULTS_FORMAT,
+        version: RESULTS_VERSION,
+        software: input.software.to_owned(),
+        structure: input.loads.structure.clone(),
+        foundation: input.foundation.id.clone(),
+        ground: input.ground.id.clone(),
+        measures: measures(&site, input),
+        feet: vec![FootResult {
+            foot: foot.id.clone(),
+            methods,
+            lowest,
+            governing,
+        }],
+        notes,
+        not_calculated: not_calculated(&site, input),
+        to_confirm: input.ground.to_confirm(),
+    })
+}
+
+/// A value for the results.
+pub(crate) fn value(name: &str, symbol: &str, value: f64, unit: &'static str) -> Value {
+    Value {
+        name: name.to_owned(),
+        symbol: symbol.to_owned(),
+        value,
+        unit,
+    }
+}
+
+fn measures(site: &Site, input: &Input) -> Vec<Value> {
+    let mut out = vec![
+        value(
+            "depth below the surface",
+            "D",
+            input.foundation.depth(),
+            "m",
+        ),
+        value("depth counted on", "L", site.depth, "m"),
+        value("smallest width", "B", site.width, "m"),
+        value(
+            "depth counted on over width",
+            "L/B",
+            site.depth / site.width,
+            "",
+        ),
+        value(
+            "longest edge",
+            "",
+            site.plan[0].max(site.plan[1]).max(input.foundation.depth()),
+            "m",
+        ),
+    ];
+    if let Some(a) = &input.ground.slope {
+        out.push(value("slope of the surface", "", a.value.si(), "rad"));
+    }
+    if let Some(a) = &input.ground.slope_direction {
+        out.push(value(
+            "the way it falls to, clockwise from the line ahead",
+            "",
+            a.value.si(),
+            "rad",
+        ));
+    }
+    out
+}
+
+fn not_calculated(site: &Site, input: &Input) -> Vec<String> {
+    let mut out = vec![
+        "NOT ON THE SAFE SIDE: the strength of the pole in the ground, or of the block's concrete \
+         and reinforcement, is not calculated; the largest moment lies below the surface and is \
+         larger than there; safe once the pole or block is checked for the largest moment given"
+            .to_owned(),
+    ];
+    if !site.embedded {
+        out.push(
+            "The settlement of the block with time is not calculated: the springs give the first \
+             one only"
+                .to_owned(),
+        );
+    }
+    if site.embedded {
+        out.push(
+            "NOT ON THE SAFE SIDE: what the ground carries under and beside a pole pushed down is \
+             not calculated; a heavy pole on soft ground can sink; safe once the push down is \
+             held against it"
+                .to_owned(),
+        );
+    }
+    let any = |f: fn(&ohl_foundation_model::loads::FootLoad) -> bool| {
+        input.loads.cases.iter().any(|c| c.feet.iter().any(f))
+    };
+    if any(|f| f.uplift() > 0.0) {
+        out.push(
+            "NOT ON THE SAFE SIDE: a load case pulls the foundation up; its resistance to being \
+             pulled out is not calculated; safe once it is"
+                .to_owned(),
+        );
+    }
+    if any(|f| f.moment[2].abs() > 1e-6 * (f.moment[0].hypot(f.moment[1]) + 1.0)) {
+        out.push(
+            "NOT ON THE SAFE SIDE: a load case twists the foundation about its vertical axis; \
+             the ground's resistance to it is not calculated, and it takes a part of what resists \
+             the overturning; safe once the twist is held against the friction on the sides"
+                .to_owned(),
+        );
+    }
+    let slope = input.ground.slope.as_ref().map(|a| a.value.si());
+    if slope != Some(0.0) {
+        out.push(format!(
+            "NOT ON THE SAFE SIDE: the methods are for a level surface and {}; ground falling \
+             away beside the foundation resists less, and a steep slope can slide as a whole; \
+             safe where the ground is level, or once the slope is calculated",
+            slope.map_or("the slope is not given".to_owned(), |a| format!(
+                "the ground slopes by {:.1}°",
+                a.to_degrees()
+            ))
+        ));
+    }
+    if let Some(note) = &site.contact {
+        out.push(note.clone());
+    }
+    if site.embedded {
+        out.push(
+            "The bending of the pole in the ground is not calculated: it is taken as rigid (see \
+             the methods)"
+                .to_owned(),
+        );
+    }
+    out
+}
