@@ -373,6 +373,22 @@ impl GroundProfile {
         }
     }
 
+    /// The same ground with the water taken for `depth` m lowered to there;
+    /// none: it stands no higher anyway.
+    pub fn water_lowered(&self, depth: Length) -> Option<Self> {
+        self.water_taken(depth.si())
+            .depth
+            .filter(|w| *w < depth.si())?;
+        Some(Self {
+            water: Some(Water {
+                depth: Some(Given::plain(depth)),
+                none_down_to: None,
+                floods: false,
+            }),
+            ..self.clone()
+        })
+    }
+
     /// The weight per volume of layer `k`, N/m³: above the water as given;
     /// below it the saturated weight less the water's (no saturated weight
     /// given: the one above the water, which is less, the safe side where
@@ -619,6 +635,10 @@ mod tests {
         assert!(w.note.unwrap().contains("2.5 m only"));
         g.water.as_mut().unwrap().floods = true;
         assert_eq!(g.water_taken(3.0).depth, Some(0.0));
+        // Lowered to the underside, where it stands higher.
+        let low = g.water_lowered(Length::from_si(3.0)).unwrap();
+        assert_eq!(low.water_taken(5.0).depth, Some(3.0));
+        assert_eq!(low.water_lowered(Length::from_si(3.0)), None);
     }
 
     #[test]

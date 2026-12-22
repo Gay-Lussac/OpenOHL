@@ -81,6 +81,48 @@ impl Held {
     }
 }
 
+/// Differences between two states that only the arithmetic makes.
+pub(crate) const SAME: f64 = 1.0001;
+
+/// Said where the footing with its full weight is the worse one.
+pub(crate) const LOW_WATER: &str = "the worse of two: the groundwater down at the underside, the \
+                                    footing with its full weight";
+
+/// Fills `r` for each state of the groundwater ([`Site::waters`]) and keeps
+/// the worse: a load above the resistance, else one without an answer, else
+/// the larger ratio.
+pub(crate) fn worse<S>(states: &[S], r: &mut CaseResult, f: impl Fn(&S, &mut CaseResult)) {
+    let rank = |c: &CaseResult| match c.severity() {
+        s if s > 1.0 => (2, s),
+        _ if c.open.is_some() => (1, 0.0),
+        s => (0, s),
+    };
+    let mut without: Option<f64> = None;
+    let mut out: Option<CaseResult> = None;
+    for (k, s) in states.iter().enumerate() {
+        let mut c = r.clone();
+        f(s, &mut c);
+        without = [without, c.ratio_without_beside]
+            .into_iter()
+            .flatten()
+            .reduce(f64::max);
+        let more = out.as_ref().is_none_or(|o| {
+            let ((a, was), (b, is)) = (rank(o), rank(&c));
+            b > a || (b == a && is > was * SAME)
+        });
+        if more {
+            if k > 0 {
+                c.notes.push(LOW_WATER.into());
+            }
+            out = Some(c);
+        }
+    }
+    if let Some(mut c) = out {
+        c.ratio_without_beside = c.ratio_without_beside.and(without);
+        *r = c;
+    }
+}
+
 /// The loads at the middle of a footing's underside.
 struct AtBase {
     /// The push down, N, the weights with it (a pull: below 0).
@@ -263,6 +305,65 @@ impl Carries {
     }
 }
 
+/// A footing with one state of the groundwater.
+struct State<'s, 'a> {
+    site: &'s Site<'a>,
+    held: Held,
+    ground: Carries,
+    under: Under,
+    pressing: Pressing,
+    beside: Result<Beside, String>,
+}
+
+impl<'s, 'a> State<'s, 'a> {
+    /// The water at its highest, and down at the underside.
+    fn of(site: &'s Site<'a>) -> Result<Vec<Self>, Missing> {
+        site.waters()
+            .map(|site| {
+                let held = Held::of(site)?;
+                let (ground, under) = Carries::of(site)?;
+                Ok(Self {
+                    pressing: Pressing::of(site, &held)?,
+                    beside: site.beside_pad(),
+                    site,
+                    held,
+                    ground,
+                    under,
+                })
+            })
+            .collect()
+    }
+
+    fn inputs(states: &[Self]) -> Vec<Value> {
+        let mut out = Vec::new();
+        if let Some(s) = states.first() {
+            out.extend(size(s.site));
+            out.extend(s.held.values());
+            out.extend(s.ground.values(&s.under));
+        }
+        for s in states.iter().skip(1) {
+            out.push(full_weight(&s.held));
+            out.push(value(
+                "effective stress beside the base with the water so",
+                "",
+                s.under.stress,
+                "Pa",
+            ));
+        }
+        out
+    }
+}
+
+/// The weight of a footing with the water down at its underside.
+pub(crate) fn full_weight(held: &Held) -> Value {
+    value(
+        "weight of the footing and of the ground on its pad, the water down at the underside",
+        "",
+        held.weight(),
+        "N",
+    )
+}
+
 fn size(site: &Site) -> [Value; 3] {
     [
         value("pad across the line", "", site.plan[0], "m"),
@@ -370,19 +471,25 @@ const PULLED_OFF: &str = "the leg pulls the footing off its base, nothing presse
 /// Said where a pulled footing's load leaves the pad.
 const PULLED_ASIDE: &str = "the leg pulls, and what little presses lies outside the pad";
 
+/// How the groundwater is taken by what presses.
+pub(crate) fn waters() -> Assumption {
+    safe(
+        "calculated with the groundwater at its highest and with it down at the underside, where \
+         the footing presses with its full weight; the worse counts, and is said where it is the \
+         second",
+    )
+}
+
 /// Taken by every method of a footing pressed on the ground.
 fn pressed(site: &Site) -> Vec<Assumption> {
     let mut out = if site.piles().is_empty() {
         vec![neutral(
-            "the weight of the footing and of the ground on its pad press with the load; the water \
-             is at its highest level",
+            "the weight of the footing and of the ground on its pad press with the load",
         )]
     } else {
         let mut out = piled::shared(site, None);
         out.extend([
-            neutral(
-                "only the pad's share presses on the ground; the water is at its highest level",
-            ),
+            neutral("only the pad's share presses on the ground"),
             safe(
                 "the horizontal force the piles do not take along their axes is all on the base: \
                  what they take by bending is not counted",
@@ -390,6 +497,7 @@ fn pressed(site: &Site) -> Vec<Assumption> {
         ]);
         out
     };
+    out.push(waters());
     if site.under_base().is_ok_and(|u| u.undrained.is_none()) {
         out.push(neutral(
             "drained strengths only: no undrained strength is given for every layer under the base",
@@ -523,52 +631,51 @@ fn bearing(site: &Site, input: &Input) -> MethodResult {
     .run(
         |_| 0.0,
         || {
-            let held = Held::of(site)?;
-            let (ground, under) = Carries::of(site)?;
-            let mut inputs = size(site).to_vec();
-            inputs.extend(held.values());
-            inputs.extend(ground.values(&under));
-            let pressing = Pressing::of(site, &held)?;
+            let states = State::of(site)?;
+            let inputs = State::inputs(&states);
             let cases = cases(site, input, |r, _, load| {
-                let b = match pressing.pressing(site, load, &ground) {
-                    Ok(b) => b,
-                    Err(why) => {
-                        r.open = Some(why);
-                        return Ok(());
+                worse(&states, r, |s, r| {
+                    let (site, ground) = (s.site, &s.ground);
+                    let b = match s.pressing.pressing(site, load, ground) {
+                        Ok(b) => b,
+                        Err(why) => {
+                            r.open = Some(why);
+                            return;
+                        }
+                    };
+                    if b.down <= 0.0 {
+                        r.ratio = Some(0.0);
+                        r.notes.push(if site.piles().is_empty() {
+                            PULLED_OFF.into()
+                        } else {
+                            "the pad does not press on the ground: the piles hold it all".into()
+                        });
+                        return;
                     }
-                };
-                if b.down <= 0.0 {
-                    r.ratio = Some(0.0);
-                    r.notes.push(if site.piles().is_empty() {
-                        PULLED_OFF.into()
+                    let off = b.off();
+                    let most = ground.most(site.plan, &b);
+                    if most <= 0.0 && load.uplift() > 0.0 {
+                        r.open = Some(nothing_presses(PULLED_ASIDE));
                     } else {
-                        "the pad does not press on the ground: the piles hold it all".into()
-                    });
-                    return Ok(());
-                }
-                let off = b.off();
-                let most = ground.most(site.plan, &b);
-                if most <= 0.0 && load.uplift() > 0.0 {
-                    r.open = Some(nothing_presses(PULLED_ASIDE));
-                } else {
-                    r.factor(over(most, b.down));
-                }
-                r.resistance = None;
-                r.values
-                    .push(value("push down on the base", "N", b.down, "N"));
-                r.values.extend(eccentricities(site, off));
-                let area: f64 = effective(site.plan, off).iter().product();
-                if area > 0.0 {
-                    r.values.extend([
-                        value("effective area", "A'", area, "m²"),
-                        value("pressure on it", "N/A'", b.down / area, "Pa"),
-                        value("pressure the ground carries", "", most / area, "Pa"),
-                        value("push down the ground carries", "N_ult", most, "N"),
-                    ]);
-                } else if r.open.is_none() {
-                    r.notes
-                        .push("the load acts outside the pad: it tips over".into());
-                }
+                        r.factor(over(most, b.down));
+                    }
+                    r.resistance = None;
+                    r.values
+                        .push(value("push down on the base", "N", b.down, "N"));
+                    r.values.extend(eccentricities(site, off));
+                    let area: f64 = effective(site.plan, off).iter().product();
+                    if area > 0.0 {
+                        r.values.extend([
+                            value("effective area", "A'", area, "m²"),
+                            value("pressure on it", "N/A'", b.down / area, "Pa"),
+                            value("pressure the ground carries", "", most / area, "Pa"),
+                            value("push down the ground carries", "N_ult", most, "N"),
+                        ]);
+                    } else if r.open.is_none() {
+                        r.notes
+                            .push("the load acts outside the pad: it tips over".into());
+                    }
+                });
                 Ok(())
             })?;
             Ok((inputs, cases))
@@ -613,18 +720,16 @@ fn sliding(site: &Site, input: &Input) -> MethodResult {
     .run(
         |_| 0.0,
         || {
-            let held = Held::of(site)?;
-            let (ground, under) = Carries::of(site)?;
-            let mut inputs = size(site).to_vec();
-            inputs.extend(held.values());
-            inputs.extend(ground.values(&under));
-            let pressing = Pressing::of(site, &held)?;
+            let states = State::of(site)?;
+            let inputs = State::inputs(&states);
             let cases = cases(site, input, |r, _, load| {
-                let b = match pressing.at_base(site, load, Base::Slides) {
+                worse(&states, r, |s, r| {
+                    let (site, ground) = (s.site, &s.ground);
+                let b = match s.pressing.at_base(site, load, Base::Slides) {
                     Ok(b) => b,
                     Err(why) => {
                         r.open = Some(why);
-                        return Ok(());
+                        return;
                     }
                 };
                 let along = b.push[0].hypot(b.push[1]);
@@ -632,7 +737,7 @@ fn sliding(site: &Site, input: &Input) -> MethodResult {
                     .push(value("push down on the base", "N", b.down.max(0.0), "N"));
                 if along <= 0.0 {
                     r.ratio = Some(0.0);
-                    return Ok(());
+                    return;
                 }
                 let pulled = load.uplift() > 0.0;
                 if b.down <= 0.0 {
@@ -641,19 +746,19 @@ fn sliding(site: &Site, input: &Input) -> MethodResult {
                     } else {
                         PILES_ONLY.into()
                     });
-                    return Ok(());
+                    return;
                 }
                 let most = ground.along(site.plan, &b);
                 r.values
                     .push(value("force the base carries", "T_max", most, "N"));
                 if most <= 0.0 && pulled {
                     r.open = Some(nothing_presses(PULLED_ASIDE));
-                    return Ok(());
+                    return;
                 }
                 r.factor(over(most, along));
                 if pulled {
                     r.notes.push(PULLS.into());
-                } else if let Ok(e) = &by_side
+                } else if let Ok(e) = &s.beside
                     && r.ratio.is_some()
                 {
                     r.ratio_without_beside = r.ratio;
@@ -661,6 +766,7 @@ fn sliding(site: &Site, input: &Input) -> MethodResult {
                     r.values.extend(beside_values(e));
                 }
                 r.resistance = None;
+                });
                 Ok(())
             })?;
             Ok((inputs, cases))
@@ -700,23 +806,22 @@ fn tipping(site: &Site, input: &Input) -> MethodResult {
     .run(
         |_| 0.0,
         || {
-            let held = Held::of(site)?;
-            let (ground, under) = Carries::of(site)?;
-            let mut inputs = size(site).to_vec();
-            inputs.extend(held.values());
-            inputs.extend(ground.values(&under));
+            let states = State::of(site)?;
+            let inputs = State::inputs(&states);
             let cases = cases(site, input, |r, _, load| {
-                let b = AtBase::new(site, load, held.weight());
+                worse(&states, r, |s, r| {
+                    let (site, ground) = (s.site, &s.ground);
+                let b = AtBase::new(site, load, s.held.weight());
                 let moment = b.moment[0].hypot(b.moment[1]);
                 r.values
                     .push(value("moment at the underside", "M_b", moment, "N·m"));
                 if b.push == [0.0; 2] && moment == 0.0 {
                     r.ratio = Some(0.0);
-                    return Ok(());
+                    return;
                 }
                 if b.down <= 0.0 {
                     r.open = Some(nothing_presses(PULLED_OFF));
-                    return Ok(());
+                    return;
                 }
                 let left = |k: f64, e: Option<&Beside>| {
                     ground.most(site.plan, &b.times(k, e)) - b.down
@@ -731,7 +836,7 @@ fn tipping(site: &Site, input: &Input) -> MethodResult {
                     r.factor(alone);
                     if load.uplift() > 0.0 {
                         r.notes.push(PULLS.into());
-                    } else if let Ok(e) = &by_side
+                    } else if let Ok(e) = &s.beside
                         && b.push != [0.0; 2]
                     {
                         // (Where force and moment tip opposite ways the
@@ -750,6 +855,7 @@ fn tipping(site: &Site, input: &Input) -> MethodResult {
                     edge[0].max(edge[1]),
                     "",
                 ));
+                });
                 Ok(())
             })?;
             Ok((inputs, cases))

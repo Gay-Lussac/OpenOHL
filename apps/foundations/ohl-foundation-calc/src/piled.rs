@@ -13,10 +13,10 @@ use ohl_foundation_model::loads::FootLoad;
 use ohl_foundation_model::origin::Missing;
 use ohl_foundation_model::piles::{PileRow, Section};
 
-use crate::footings::{Held, over};
+use crate::footings::{self, Held, SAME, over};
 use crate::group::{Base, Bed, Group, Load, Pile, Shares};
 use crate::methods::{Method, cases, neutral, not_safe, safe};
-use crate::result::{Assumption, Kind, MethodResult, Value};
+use crate::result::{Assumption, CaseResult, Kind, MethodResult, Value};
 use crate::site::{Below, Site};
 use crate::{Input, value};
 
@@ -107,6 +107,15 @@ fn stiffness(row: &PileRow) -> Result<[f64; 2], Missing> {
 }
 
 impl Piled {
+    /// It with the groundwater at its highest, and down at the underside:
+    /// what hangs on the piles is the footing's full weight then, and what
+    /// they hold does not depend on the water.
+    fn waters<'s, 'a>(site: &'s Site<'a>) -> Result<Vec<(&'s Site<'a>, Self)>, Missing> {
+        (site.waters())
+            .map(|s| Ok((s, Self::new(s, &Held::of(s)?)?)))
+            .collect()
+    }
+
     /// The piles of a footing that has some.
     pub fn new(site: &Site, held: &Held) -> Result<Self, Missing> {
         let (mut piles, mut springs, mut inputs) = (Vec::new(), Vec::new(), Vec::new());
@@ -473,9 +482,10 @@ fn of_pile(site: &Site, of: Of) -> Vec<Assumption> {
 /// The piles' axial forces against what the ground holds on them, or
 /// against their steel.
 fn along(site: &Site, input: &Input, of: Of) -> MethodResult {
-    let held = Held::of(site);
-    let piled = held.and_then(|h| Piled::new(site, &h));
-    let mut assumptions = shared(site, piled.as_ref().ok());
+    let piled = Piled::waters(site);
+    let first = piled.as_ref().ok().and_then(|p| p.first());
+    let mut assumptions = shared(site, first.map(|(_, p)| p));
+    assumptions.push(footings::waters());
     assumptions.extend(of_pile(site, of));
     if site.piles().iter().any(|r| r.grout_elasticity.is_none()) {
         assumptions.push(not_safe(
@@ -508,9 +518,9 @@ fn along(site: &Site, input: &Input, of: Of) -> MethodResult {
     .run(
         |_| 0.0,
         || {
-            let p = piled?;
+            let states = piled?;
             // The pile that is nearest to what it holds: the share, which.
-            let worst = |s: &Shares| {
+            let worst = |p: &Piled, s: &Shares| {
                 (s.piles.iter().zip(&p.piles).enumerate())
                     .map(|(k, (n, pile))| {
                         let r = match of {
@@ -525,76 +535,98 @@ fn along(site: &Site, input: &Input, of: Of) -> MethodResult {
                     )
             };
             let cases = cases(site, input, |r, _, load| {
-                let alone = p.alone(site, load);
-                let slides = match p.shares(site, load, Base::Slides) {
-                    Ok(s) => s,
-                    Err(why) => {
-                        r.open = Some(not_held(&why));
-                        return Ok(());
-                    }
-                };
-                let left = slides.left != [0.0; 2];
-                let holds = (p.shares(site, load, Base::Holds).ok())
-                    .filter(|h| p.group.bed.is_some() && worst(h).0 > worst(&slides).0 * SAME);
-                if holds.is_some() {
-                    r.notes.push(HOLDS.into());
-                }
-                let shares = holds.unwrap_or(slides);
-                let (share, k, most) = worst(&shares);
-                r.factor(over(1.0, share));
-                r.resistance = None;
-                let n = shares.piles[k];
-                let way = if n > 0.0 { "push on" } else { "pull on" };
-                let movement = n / p.group.piles[k].stiffness[usize::from(n > 0.0)];
-                r.values.extend([
-                    value(
-                        &format!("{way} the pile nearest to its limit, {}", p.piles[k].title),
-                        "N",
-                        n.abs(),
-                        "N",
-                    ),
-                    value("what it holds", "R", most, "N"),
-                    value("its head goes in by (out: below 0)", "s", movement, "m"),
-                ]);
-                r.values.extend(shares_of(&shares));
-                match alone {
-                    _ if p.group.bed.is_none() => {}
-                    Ok(a) => {
-                        r.values.push(value(
-                            "ratio with a pad that carries nothing",
-                            "",
-                            worst(&a).0,
-                            "",
-                        ));
-                        let left = a.left[0].hypot(a.left[1]);
-                        if left > 0.0 {
-                            r.notes.push(format!(
-                                "NOT ON THE SAFE SIDE: without the ground under the pad {:.1} kN \
-                                 of the horizontal force are held by nothing along the piles' \
-                                 axes; ground that settles away or is washed out leaves them to \
-                                 the piles' bending; safe with rows raked so that they hold it",
-                                left / 1e3
-                            ));
+                footings::worse(&states, r, |(site, p), r| {
+                    let slides = match p.shares(site, load, Base::Slides) {
+                        Ok(s) => s,
+                        Err(why) => {
+                            r.open = Some(not_held(&why));
+                            return;
                         }
+                    };
+                    if of == Of::Steel && slides.left != [0.0; 2] {
+                        r.notes.push(BENDS.into());
                     }
-                    Err(why) => r.notes.push(format!(
-                        "NOT ON THE SAFE SIDE: without the ground under the pad {why}; ground that \
-                         settles away or is washed out takes the footing with it; safe with piles \
-                         that hold the load alone"
-                    )),
-                }
-                if of == Of::Steel && left {
-                    r.notes.push(BENDS.into());
+                    let holds = (p.shares(site, load, Base::Holds).ok()).filter(|h| {
+                        p.group.bed.is_some() && worst(p, h).0 > worst(p, &slides).0 * SAME
+                    });
+                    if holds.is_some() {
+                        r.notes.push(HOLDS.into());
+                    }
+                    let shares = holds.unwrap_or(slides);
+                    let (share, k, most) = worst(p, &shares);
+                    r.factor(over(1.0, share));
+                    r.resistance = None;
+                    let n = shares.piles[k];
+                    let way = if n > 0.0 { "push on" } else { "pull on" };
+                    let movement = n / p.group.piles[k].stiffness[usize::from(n > 0.0)];
+                    r.values.extend([
+                        value(
+                            &format!("{way} the pile nearest to its limit, {}", p.piles[k].title),
+                            "N",
+                            n.abs(),
+                            "N",
+                        ),
+                        value("what it holds", "R", most, "N"),
+                        value("its head goes in by (out: below 0)", "s", movement, "m"),
+                    ]);
+                    r.values.extend(shares_of(&shares));
+                });
+                if states[0].1.group.bed.is_some() && r.open.is_none() {
+                    without_pad(&states, r, load, &worst);
                 }
                 Ok(())
             })?;
-            Ok((p.inputs, cases))
+            let mut inputs = Vec::new();
+            for (k, (site, p)) in states.into_iter().enumerate() {
+                let held = Held::of(site)?;
+                if k == 0 {
+                    inputs = p.inputs;
+                    inputs.extend(held.values());
+                } else {
+                    inputs.push(footings::full_weight(&held));
+                }
+            }
+            Ok((inputs, cases))
         },
     )
 }
 
-/// Differences between the two states that only the arithmetic makes.
-const SAME: f64 = 1.0001;
+/// What the piles would have to hold if the ground under the pad carried
+/// nothing: the worse state of the groundwater.
+fn without_pad(
+    states: &[(&Site, Piled)],
+    r: &mut CaseResult,
+    load: &FootLoad,
+    worst: &dyn Fn(&Piled, &Shares) -> (f64, usize, f64),
+) {
+    let (mut ratio, mut left): (Option<f64>, f64) = (None, 0.0);
+    for (site, p) in states {
+        match p.alone(site, load) {
+            Ok(a) => {
+                ratio = Some(worst(p, &a).0.max(ratio.unwrap_or(0.0)));
+                left = left.max(a.left[0].hypot(a.left[1]));
+            }
+            Err(why) => {
+                r.notes.push(format!(
+                    "NOT ON THE SAFE SIDE: without the ground under the pad {why}; ground that \
+                     settles away or is washed out takes the footing with it; safe with piles that \
+                     hold the load alone"
+                ));
+                return;
+            }
+        }
+    }
+    r.values
+        .extend(ratio.map(|a| value("ratio with a pad that carries nothing", "", a, "")));
+    if left > 0.0 {
+        r.notes.push(format!(
+            "NOT ON THE SAFE SIDE: without the ground under the pad {:.1} kN of the horizontal \
+             force are held by nothing along the piles' axes; ground that settles away or is washed \
+             out leaves them to the piles' bending; safe with rows raked so that they hold it",
+            left / 1e3
+        ));
+    }
+}
 
 /// Said where the state with a base that holds is the worse one.
 const HOLDS: &str = "the worse of two: a base that holds the pad sideways (with one that slides \

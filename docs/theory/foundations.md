@@ -395,6 +395,27 @@ same ground.
 groundwater the water they displace is taken off; groundwater not known is taken at
 the surface, and said. The ground above the surface counted on weighs nothing.
 
+**The groundwater, high and low.** What holds a footing down is least with the water at its
+highest: *pulled up* and *the structure as a whole* take that. What presses is most with the
+water low, and piles do not hold more for it. So everything that presses (the ground under the
+pad, sliding, tipping, the forces on piles) is calculated twice, with the water at its highest and
+with it down at the underside, and **the worse counts**; the result says so where it is the
+second. *Conservative.*
+
+- *Lower than the underside* is never worse: the footing weighs the same, and the ground under it
+  carries more.
+- *Clay under the pad* is where low water governs: its undrained strength does not change with the
+  water, the weight on it does. In sand the ground beside and below gets heavier too, and high
+  water mostly governs.
+- *Sliding of a footing without piles:* the highest water is always the worse one. \\(N\\), and with it
+  \\(N\tan\varphi'\\) and the effective area, and the ground beside are all least there, while the
+  horizontal force does not change.
+- *In between:* a push in the middle over what the ground carries is a ratio of two straight
+  lines in the water's depth, so it is largest at one of the two ends. With a moment and a
+  horizontal force that is not shown in general; two pads, two depths, four kinds of ground, with
+  and without piles, under 32 loads and with seven levels in between gave no larger ratio.
+- The weight above the water is `weight` as given in the ground file. Give the one of wet ground.
+
 **Cast against the ground or filled again.** The pit above a pad is always filled
 again. `[footing.fill]` gives the fill's own weight and friction angle: its weight
 lies on the pad, and beside the footing the lower friction of ground and fill counts.
@@ -573,8 +594,8 @@ the pad's part through [Ground under the pad](#ground-under-the-pad) and [Slidin
   holds is not known. Both ends are solved, a base that slides and one that holds; the worse one
   counts for the piles, and for the pressure under the pad as far as the friction reaches.
   Sliding is calculated on the base that slides: the piles have then taken what they can.
-- *Neutral:* the weights of the concrete and of the ground on the pad act with the load from
-  the start.
+- *Conservative:* the weights of the concrete and of the ground on the pad act with the load from
+  the start, with the groundwater [high and low](#separate-footings): the worse counts.
 - *Conservative:* the friction on the sides of the footing is not counted. It needs
   centimetres of movement, the piles millimetres.
 - **NOT ON THE SAFE SIDE** for the piles: the ground under the pad takes a share for as long

@@ -62,6 +62,9 @@ pub struct Site<'a> {
     head_stiffness: Option<f64>,
     /// What was taken, in words.
     pub notes: Vec<String>,
+    /// The same footing with the groundwater down at its underside (none:
+    /// it never stands higher, or this is no footing).
+    pub low: Option<Box<Self>>,
 }
 
 /// The ground under a base.
@@ -266,7 +269,13 @@ impl<'a> Site<'a> {
             head_stiffness: foot.bending_stiffness,
             water: water.depth.filter(|w| *w < foundation.depth()),
             notes,
+            low: None,
         })
+    }
+
+    /// It with the groundwater at its highest, and down at its underside.
+    pub fn waters(&self) -> impl Iterator<Item = &Self> {
+        std::iter::once(self).chain(self.low.as_deref())
     }
 
     /// The layers it stands in: index, from and to below the surface

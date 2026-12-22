@@ -93,12 +93,20 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         ));
     }
     apart(input)?;
+    // A footing weighs less in the water: what presses is calculated with it
+    // at its highest and down at the underside.
+    let low = (input.foundation.footing.as_ref()).and_then(|f| input.ground.water_lowered(f.depth));
     let sites: Vec<Site> = (feet.iter().enumerate())
         .map(|(index, foot)| {
-            let mut site = Site::new(input.foundation, input.ground, foot)?;
-            site.index = index;
-            site.clear = clear(input, index);
-            Ok::<_, String>(site)
+            let site = |ground| {
+                let mut site = Site::new(input.foundation, ground, foot)?;
+                site.index = index;
+                site.clear = clear(input, index);
+                Ok::<_, String>(site)
+            };
+            let mut at = site(input.ground)?;
+            at.low = low.as_ref().map(site).transpose()?.map(Box::new);
+            Ok::<_, String>(at)
         })
         .collect::<Result<_, _>>()?;
     let site = &sites[0];

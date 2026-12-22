@@ -108,6 +108,10 @@ and the ground under the pad and sliding with the pad's share. Pad and piles sha
 their stiffness; the resistances are never added
 ([theory](../theory/foundations.md#footings-on-micropiles)).
 
+- *The worse of two: the groundwater down at the underside* on a load case: without the water's
+  lift the footing weighs more, and that governs there. Every footing's pressing methods are
+  calculated with the water high and low
+  ([why](../theory/foundations.md#separate-footings)).
 - The table names the pile nearest to its limit, its force and how far its head goes in or out.
 - *Ratio with a pad that carries nothing* is what the piles would have to hold if the ground
   under the pad settled away. In soft clay take that one. Clay that still settles also drags the

@@ -229,6 +229,9 @@ active development, not approved yet
   table. Raked piles take a horizontal force along their axes; bending, buckling and the group
   pushed down as one are said and not calculated. Rows are given for one leg and mirrored for
   the others.
+- **The groundwater high and low** for what presses on the ground or on piles: at its highest a
+  footing weighs least, which is not the safe side there. Both are calculated and the worse counts;
+  what is pulled up keeps the highest water.
 - **Bending stiffness:** the foundation's own by depth, else the structure's at
   its ground line, said. New optional keys, the files stay at version 1: none of
   these formats has been in a release.

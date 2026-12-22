@@ -126,6 +126,58 @@ fn all(force: [f64; 3]) -> [[f64; 3]; 4] {
 
 // 2.868 m³ of concrete and 3.64 m² × 1 m of ground on the pad.
 const WEIGHT: f64 = 2.868 * 2400.0 * 9.80665 + 72_800.0;
+/// The same ground, the water at the surface or not known.
+fn wet(ground: &str) -> [String; 2] {
+    let w = "    [water]\n    none_down_to = \"20 m\"\n";
+    assert!(ground.contains(w));
+    [
+        ground.replace(w, "    [water]\n    depth = \"0 m\"\n"),
+        ground.replace(w, ""),
+    ]
+}
+
+/// What hangs on the piles is the footing's full weight once the water is
+/// low: high water, or water not known, makes no push smaller.
+#[test]
+fn high_water_takes_nothing_off_the_push_on_the_piles() {
+    let push = [all([0.0, 40e3, -400e3])];
+    let not_counted = PILED.replace(
+        "    [[footing.pile]]",
+        "    pad_carries = false\n    [[footing.pile]]",
+    );
+    let dry = run(&not_counted, SAND, &push);
+    // By hand: a quarter each, and the moment over two rows 1.4 m apart.
+    let most = (400e3 + WEIGHT) / 4.0 + 40e3 * 1.9 / 2.8;
+    near(of(&dry, 0, "pile-bond").value("N").unwrap(), most, 1e-5);
+    for ground in wet(SAND) {
+        for id in ["pile-bond", "pile-steel"] {
+            let r = run(&not_counted, &ground, &push);
+            let c = of(&r, 0, id);
+            near(c.value("N").unwrap(), most, 1e-5);
+            assert!(
+                c.notes
+                    .iter()
+                    .any(|n| n.contains("groundwater down at the underside"))
+            );
+            // With the pad on its bed too, and what the piles hold alone.
+            let (r, dry) = (run(PILED, &ground, &push), run(PILED, SAND, &push));
+            let (c, d) = (of(&r, 0, id), of(&dry, 0, id));
+            assert!(c.ratio.unwrap() >= d.ratio.unwrap() * (1.0 - 1e-6));
+            let alone = |c: &CaseResult| {
+                let v = c.values.iter().find(|v| v.name.contains("carries nothing"));
+                v.unwrap().value
+            };
+            near(alone(c), alone(d), 1e-5);
+        }
+        // Pulled, the highest water is the worse one: 1 m³ of water a m³.
+        let pull = [all([0.0, 0.0, 600e3])];
+        let r = run(PILED, &ground, &pull);
+        let c = of(&r, 0, "pile-bond");
+        assert!(c.value("N").unwrap() > (600e3 - WEIGHT) / 4.0 + 1e3);
+        assert!(!c.notes.iter().any(|n| n.contains("groundwater down")));
+    }
+}
+
 // 100 kPa on 6 m of a hole 150 mm wide.
 const BOND: f64 = 100e3 * std::f64::consts::PI * 0.15 * 6.0;
 

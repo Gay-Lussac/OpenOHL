@@ -394,6 +394,52 @@ fn clay_takes_the_lower_of_both_strengths_and_no_friction_unsaid() {
     assert!(m.cases.is_empty() && m.missing[0].contains("friction angle or undrained"));
 }
 
+/// On clay the full weight presses and the ground carries no more for it: a
+/// footing under high water is calculated without its lift too. In sand high
+/// water stays the worse one.
+#[test]
+fn what_presses_is_calculated_with_the_water_high_and_low() {
+    let water = |ground: &str, w: &str| {
+        let dry = "none_down_to = \"8 m\"";
+        assert!(ground.contains(dry));
+        ground.replace(dry, w)
+    };
+    let push = [[0.0, 0.0, -500e3]; 4];
+    let clay = SAND.replace(
+        "friction_angle = \"30 deg\"",
+        "undrained_strength = \"40 kPa\"",
+    );
+    let low = "groundwater down at the underside";
+    let said = |c: &CaseResult| c.notes.iter().any(|n| n.contains(low));
+    // Water down at the underside from the start, and at the surface.
+    let deep = run(PAD, &water(&clay, "depth = \"2.5 m\""), &[push]);
+    let high = run(PAD, &water(&clay, "depth = \"0 m\""), &[push]);
+    let (d, h) = (
+        of(&deep, 0, "footing-bearing"),
+        of(&high, 0, "footing-bearing"),
+    );
+    near(d.value("N").unwrap(), 500e3 + CONCRETE + ON_PAD, 1e-9);
+    // Square, on clay: 5.14 c (1 + 0.2) and the ground beside, 2.5 m of 20
+    // kN/m³.
+    let carries = 9.0 * ((2.0 + std::f64::consts::PI) * 40e3 * (1.0 + 1.0 / 5.14159) + 50e3);
+    near(d.value("N_ult").unwrap(), carries, 1e-4);
+    let ratio = (500e3 + CONCRETE + ON_PAD) / carries;
+    near(d.ratio.unwrap(), ratio, 1e-4);
+    let light = 500e3 + CONCRETE + ON_PAD - 9806.65 * (9.0 * 0.5 + 9.0 * 2.0);
+    let less = light / (carries - 9.0 * 2.5 * 9806.65);
+    near(h.ratio.unwrap(), ratio.max(less), 1e-4);
+    assert_eq!(said(h), ratio > less);
+    assert!(ratio > less, "{ratio} {less}");
+    assert!(!said(d));
+    // Sand: the ground beside carries less, and slides earlier.
+    let high = run(PAD, &water(SAND, "depth = \"0 m\""), &[TIPS]);
+    let dry = run(PAD, SAND, &[TIPS]);
+    for id in ["footing-bearing", "footing-sliding", "footing-tipping"] {
+        let (h, d) = (of(&high, 2, id), of(&dry, 2, id));
+        assert!(!said(h) && h.ratio > d.ratio, "{id}");
+    }
+}
+
 #[test]
 fn pads_that_overlap_are_refused() {
     let wide = PAD.replace("3 m\"\n    width = \"3 m", "7 m\"\n    width = \"7 m");
