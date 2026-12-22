@@ -1906,6 +1906,9 @@ fn flying_with_a_measuring_tool_makes_no_ground() {
 /// meanwhile, not used and said; a ground that cannot be made refuses it.
 #[test]
 fn a_click_waiting_for_its_ground_is_given_up_or_replaced() {
+    if in_a_process_of_its_own("a_click_waiting_for_its_ground_is_given_up_or_replaced") {
+        return;
+    }
     use ohl_terrain::pieces::{Make, Piece};
     use std::sync::{Arc, Mutex};
     /// Makes a piece, flat ground at a height, only while the test does not
@@ -2153,6 +2156,33 @@ fn asked_over(
     ohl_terrain::Terrain::asked(keys, 60.0, make, Vec::new())
 }
 
+/// Runs the test `name` of this file in a process of its own, and fails
+/// where it fails; false in that process, where the test is to go on.
+///
+/// For a test whose ground cannot be made on purpose: the count of such
+/// pieces is the program's ([`crate::job::GroundWatch`]), so every run of
+/// the tests beside it in the same process would be refused as well
+/// (`cargo test`; under nextest each test has its own process anyway).
+fn in_a_process_of_its_own(name: &str) -> bool {
+    const IN_IT: &str = "OHL_TEST_PROCESS_OF_ITS_OWN";
+    if std::env::var_os(IN_IT).is_some() {
+        return false;
+    }
+    let test = format!("lidar_tests::{name}");
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([test.as_str(), "--exact", "--nocapture"])
+        .env(IN_IT, "1")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success() && said.contains("1 passed"),
+        "{said}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    true
+}
+
 /// Pieces that cannot be made (the project file gone, say).
 struct Gone;
 
@@ -2174,6 +2204,9 @@ impl ohl_terrain::pieces::Make for Gone {
 /// failure not yet seen by the window).
 #[test]
 fn every_run_on_a_ground_that_cannot_be_made_is_refused() {
+    if in_a_process_of_its_own("every_run_on_a_ground_that_cannot_be_made_is_refused") {
+        return;
+    }
     let mut m = crate::tests::synthetic_project_on_ground("ground-refused");
     m.ground = Some(std::sync::Arc::new(asked_over(
         &m,
