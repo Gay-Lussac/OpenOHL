@@ -20,8 +20,8 @@ mod bindings {
 }
 
 pub use bindings::exports::ohl::plugin::structure_load_values::{
-    ForceCoefficient, GroundSnow, Inclination, ReferenceWidth, ShaftCoefficient, SnowCoefficient,
-    SnowValues, WindValues,
+    AltitudeLimit, ForceCoefficient, GroundSnow, Inclination, ReferenceWidth, ShaftCoefficient,
+    SnowCoefficient, SnowValues, WindValues,
 };
 
 /// Export name of the optional `structure-load-values` interface of any
@@ -139,6 +139,16 @@ fn check_snow(s: &SnowValues) -> Result<(), String> {
             g.base, g.altitude, g.least
         ));
     }
+    if let Some(l) = &g.up_to {
+        said("the snow's altitude limit", &l.clause)?;
+        said("the snow's altitude limit", &l.above)?;
+        if !positive(l.altitude) {
+            return Err(format!(
+                "the snow's altitude limit: {} m (above 0)",
+                l.altitude
+            ));
+        }
+    }
     for (what, c) in [("μ", &s.shape), ("C_e", &s.exposure), ("C_T", &s.thermal)] {
         said(what, &c.clause)?;
         if !positive(c.value) {
@@ -253,6 +263,7 @@ mod tests {
                 altitude: 500.0,
                 least: 0.0,
                 source: "(1)".into(),
+                up_to: None,
             },
             shape: c(shape),
             exposure: c(1.0),
@@ -260,6 +271,18 @@ mod tests {
         };
         assert_eq!(check_snow(&snow(500.0, 0.7)), Ok(()));
         assert!(check_snow(&snow(f64::INFINITY, 0.7)).is_err());
+        let mut limited = snow(500.0, 0.7);
+        let mut limit = |altitude, clause: &str| {
+            limited.ground.up_to = Some(AltitudeLimit {
+                altitude,
+                clause: clause.into(),
+                above: "a study".into(),
+            });
+            check_snow(&limited)
+        };
+        assert_eq!(limit(1500.0, "1.3"), Ok(()));
+        assert!(limit(f64::NAN, "1.3").unwrap_err().contains("altitude"));
+        assert!(limit(1500.0, " ").unwrap_err().contains("not said"));
         let e = check_snow(&snow(500.0, 0.0)).unwrap_err();
         assert!(e.contains("μ"), "{e}");
     }

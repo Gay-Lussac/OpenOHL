@@ -32,6 +32,11 @@ with its recommendations (questions 2, 5 and 9).
   takes the drag factor 1 and there is no snow on it, each said NOT ON THE
   SAFE SIDE with what is left out, why and what makes it safe; an inclined
   member takes its full force, on the safe side.
+- **New, said only:** above the altitude up to which the standard gives the
+  snow on the ground (SIA 261, 5.1.4: 2000 m, data of the plugin too), the
+  snow taken from the altitude is said NOT ON THE SAFE SIDE in the case's
+  notes, in the load case's form and in the case handed to OHL-Structure.
+  The number stays.
 - The interface is additive: a plugin built before answers as it did.
 
 ## 2026-12-22 (built: a pole under a centred load can buckle)

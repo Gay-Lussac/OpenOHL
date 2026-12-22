@@ -980,6 +980,10 @@ pub fn library_recipes(
                     factor: lc.vertical,
                 });
             }
+            if let Some(beyond) = lc.structure_snow_beyond(placed) {
+                about.push(beyond);
+                r.description = about.join("\n");
+            }
             match lc.structure_snow_at(placed) {
                 Ok(Some(snow)) if snow.load() > 0.0 => own.snow.push(SnowLoad {
                     load: snow.load(),

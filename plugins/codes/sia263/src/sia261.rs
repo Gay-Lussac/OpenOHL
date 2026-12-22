@@ -221,6 +221,8 @@ pub struct GroundSnow {
     pub least: f64,
     /// The formula.
     pub source: &'static str,
+    /// Up to which altitude, m, by which clause, and what above it.
+    pub up_to: (f64, &'static str, &'static str),
 }
 
 /// See [`GroundSnow`].
@@ -229,6 +231,7 @@ pub const GROUND_SNOW: GroundSnow = GroundSnow {
     altitude: 350.0,
     least: 900.0,
     source: "(10)",
+    up_to: (2000.0, "5.1.4", "studies of the site"),
 };
 
 /// A coefficient of the snow load (9): its value, clause and condition.

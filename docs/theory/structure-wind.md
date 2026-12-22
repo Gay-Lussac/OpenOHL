@@ -602,6 +602,15 @@ the members' forces from it, are too low; what makes it safe — OpenOHL
 installed anew, or \\( s_k \\), \\( \mu \\), \\( C_e \\) and
 \\( C_T \\) given.
 
+**Above 2000 m** SIA 261 gives no snow load (5.1.4: it is to be found by
+investigations of the snow heights and drifts at the site). Where a
+structure stands higher (the higher of its ground and its reference
+altitude) and \\( s_k \\) comes from its altitude, formula (10) is used all
+the same and said **NOT ON THE SAFE SIDE**: the real snow can be heavier;
+\\( s_k \\) given from such a study makes it safe. **Not checked:** the
+clause also leaves out places exposed to extreme snow and wind, which the
+program cannot know: give \\( s_k \\) there too.
+
 - **Members (fe check):** on every member with a profile, \\( q_k \\)
   times its plan — the profile's width seen from above times the member's
   length projected on the ground (\\( d\,L\,\sin\varphi \\), \\( \varphi \\)

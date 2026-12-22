@@ -6,7 +6,7 @@
 //! conductors, the structure wind's direction, ice and snow on the
 //! structures.
 
-use ohl_line::local::{GroundSnow, SnowCoefficient, SnowValues};
+use ohl_line::local::{AltitudeLimit, GroundSnow, SnowCoefficient, SnowValues};
 use serde::Deserialize;
 
 /// A load case's **removed conductor** (`[[case.removed]]`, version 4;
@@ -152,6 +152,11 @@ pub fn snow_values() -> Result<&'static SnowValues, &'static str> {
                     altitude: s.ground.altitude,
                     least: s.ground.least,
                     source: s.ground.source.clone(),
+                    up_to: s.ground.up_to.as_ref().map(|l| AltitudeLimit {
+                        altitude: l.altitude,
+                        clause: l.clause.clone(),
+                        above: l.above.clone(),
+                    }),
                 },
                 shape: coefficient(&s.shape),
                 exposure: coefficient(&s.exposure),

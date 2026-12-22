@@ -1662,6 +1662,11 @@ impl lv::Guest for Sia263 {
                 altitude: g.altitude,
                 least: g.least,
                 source: g.source.into(),
+                up_to: Some(lv::AltitudeLimit {
+                    altitude: g.up_to.0,
+                    clause: g.up_to.1.into(),
+                    above: g.up_to.2.into(),
+                }),
             },
             shape: snow_coefficient(sia261::SHAPE),
             exposure: snow_coefficient(sia261::EXPOSURE),

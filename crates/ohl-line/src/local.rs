@@ -129,6 +129,19 @@ pub struct GroundSnow {
     pub least: f64,
     /// The formula in the standard ("(10)").
     pub source: String,
+    /// Up to which altitude the standard gives it (none: any).
+    pub up_to: Option<AltitudeLimit>,
+}
+
+/// The altitude up to which a standard's value holds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AltitudeLimit {
+    /// m above sea level.
+    pub altitude: f64,
+    /// The clause ("5.1.4").
+    pub clause: String,
+    /// What the standard asks for above it, in words.
+    pub above: String,
 }
 
 impl GroundSnow {
@@ -275,6 +288,7 @@ mod tests {
                 altitude: 400.0,
                 least: 500.0,
                 source: "(1)".into(),
+                up_to: None,
             },
             shape: coefficient(0.9),
             exposure: coefficient(1.0),

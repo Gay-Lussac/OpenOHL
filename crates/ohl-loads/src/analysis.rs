@@ -1041,6 +1041,9 @@ impl Analyses {
                     None
                 }
             };
+            if let Some(beyond) = case.structure_snow_beyond(placed) {
+                notes.push(format!("model: {beyond}"));
+            }
             let weights = body_weights(model, ice, snow.map(|s| s.load()));
             if let Some(i) = ice {
                 notes.push(format!(

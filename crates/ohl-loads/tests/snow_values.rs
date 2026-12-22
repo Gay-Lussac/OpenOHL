@@ -126,6 +126,41 @@ fn values() -> Vec<String> {
     out
 }
 
+/// Above 2000 m SIA 261 gives no snow on the ground (5.1.4): the formula's
+/// value is used and said not on the safe side, whether the reference
+/// altitude or the ground the structure stands on is higher; not with s_k
+/// given, nor at 2000 m itself.
+#[test]
+fn above_the_standards_altitude_it_is_said() {
+    if !built() {
+        return;
+    }
+    let mut case = LoadCase::from_weather("w");
+    case.on_structure.snow = true;
+    let said = |case: &LoadCase, h0: f64, z: f64, given| {
+        let mut s = ohl_line::Structure::new("T".to_owned(), [0.0, 0.0, z]);
+        s.local.snow_altitude = Some(h0);
+        s.local.snow_ground = given;
+        assert!(case.structure_snow_at(Some(&s)).unwrap().is_some() == case.on_structure.snow);
+        case.structure_snow_beyond(Some(&s))
+    };
+    assert_eq!(said(&case, 2000.0, 2000.0, None), None);
+    for (h0, z) in [(2000.5, 0.0), (1900.0, 2100.0)] {
+        let s = said(&case, h0, z, None).unwrap();
+        for part in [
+            "NOT ON THE SAFE SIDE",
+            "above 2000 m SIA 261:2014",
+            "5.1.4",
+            "s_k",
+        ] {
+            assert!(s.contains(part), "{part}: {s}");
+        }
+    }
+    assert_eq!(said(&case, 2500.0, 2500.0, Some(9000.0)), None);
+    case.on_structure.snow = false;
+    assert_eq!(said(&case, 2500.0, 2500.0, None), None);
+}
+
 /// Every value as recorded.
 #[test]
 fn the_snow_gives_the_cores_numbers() {

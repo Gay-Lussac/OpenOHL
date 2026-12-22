@@ -1290,6 +1290,26 @@ impl LoadCase {
         Ok(on(Some(given)))
     }
 
+    /// Whether structure `s` stands higher than the standard gives the snow
+    /// on the ground for ([`ohl_line::local::GroundSnow::up_to`]; the higher
+    /// of its reference altitude and the ground it is placed at), its s_k
+    /// taken from the altitude: said NOT ON THE SAFE SIDE, in words for the
+    /// results. None: not, s_k given, or no snow in this case.
+    pub fn structure_snow_beyond(&self, s: Option<&ohl_line::Structure>) -> Option<String> {
+        let s = s.filter(|s| self.on_structure.snow && s.local.snow_needs_values())?;
+        let v = snow_values().ok()?;
+        let up_to = v.ground.up_to.as_ref()?;
+        (s.local.snow_altitude?.max(s.position[2]) > up_to.altitude).then(|| {
+            format!(
+                "snow on the structures: NOT ON THE SAFE SIDE: above {} m {} gives no snow on the \
+                 ground ({}: {}); its formula {} is used all the same, and the real snow can be \
+                 heavier. Give the snow on the ground s_k of a study of the site (the \
+                 structure's local snow_ground)",
+                up_to.altitude, v.standard, up_to.clause, up_to.above, v.ground.source
+            )
+        })
+    }
+
     /// Checks the factors.
     pub fn validate(&self) -> Result<(), String> {
         if self.name.trim().is_empty() {

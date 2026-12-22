@@ -65,6 +65,7 @@ pub fn add_structure_loads(
         }
         let mut without: Vec<&str> = Vec::new();
         let mut no_snow: Vec<&str> = Vec::new();
+        let mut beyond: (Vec<&str>, String) = Default::default();
         for s in &line.structures {
             if !sets.takes(&s.id, r.case.set_name()) {
                 continue;
@@ -78,6 +79,10 @@ pub fn add_structure_loads(
                     None
                 }
             };
+            if let Some(why) = r.case.structure_snow_beyond(Some(s)) {
+                beyond.0.push(&s.id);
+                beyond.1 = why;
+            }
             let snow = match r.case.structure_snow_at(Some(s)) {
                 Ok(None) if r.case.on_structure.snow => {
                     no_snow.push(&s.id);
@@ -149,6 +154,10 @@ pub fn add_structure_loads(
                     couple_factored: [0.0; 3],
                 });
             }
+        }
+        if !beyond.0.is_empty() {
+            r.notes
+                .push(format!("{} — at {}", beyond.1, beyond.0.join(", ")));
         }
         if !no_snow.is_empty() {
             r.notes.push(format!(

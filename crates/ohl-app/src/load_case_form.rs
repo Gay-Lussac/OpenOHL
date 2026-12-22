@@ -461,7 +461,12 @@ fn snow_by_structure(case: &LoadCase, line: Option<&ohl_line::Line>) -> String {
         return "s_k per structure (Structures table › local conditions)".into();
     };
     let mut snowed: Vec<String> = Vec::new();
+    let mut beyond: (Vec<&str>, String) = Default::default();
     for s in &line.structures {
+        if let Some(why) = case.structure_snow_beyond(Some(s)) {
+            beyond.0.push(&s.id);
+            beyond.1 = why;
+        }
         match case.structure_snow_at(Some(s)) {
             Ok(Some(o)) => snowed.push(format!(
                 "{} s_k {:.2} kN/m², q {:.2} kN/m²",
@@ -491,10 +496,14 @@ fn snow_by_structure(case: &LoadCase, line: Option<&ohl_line::Line>) -> String {
     if more > 0 {
         s.push_str(&format!(" and {more} more"));
     }
-    format!(
+    let mut s = format!(
         "s_k per structure (Structures table): {s} ({} of {n} structure(s))",
         snowed.len()
-    )
+    );
+    if !beyond.0.is_empty() {
+        s.push_str(&format!(". At {}: {}", beyond.0.join(", "), beyond.1));
+    }
+    s
 }
 
 /// A number as typed back: no trailing zeros.
@@ -2582,6 +2591,7 @@ mod tests {
                 altitude: 1.0,
                 least: 0.0,
                 source: "(1)".into(),
+                up_to: None,
             },
             shape: c(0.7, "1.1", "on a flat surface"),
             exposure: c(1.0, "1.2", ""),

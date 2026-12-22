@@ -2872,6 +2872,17 @@ interface structure-load-values {
         polygonal-shaft: shaft-coefficient,
     }
 
+    /// The altitude up to which a value holds. Above it OpenOHL still
+    /// applies the formula and says NOT ON THE SAFE SIDE.
+    record altitude-limit {
+        /// m above sea level.
+        altitude: f64,
+        /// The clause ("5.1.4").
+        clause: string,
+        /// What the standard asks for above it, in words.
+        above: string,
+    }
+
     /// The snow on the ground from the reference altitude h_0:
     /// s_k = (1 + (h_0 / altitude)²) × base, at least `least`.
     record ground-snow {
@@ -2883,6 +2894,8 @@ interface structure-load-values {
         least: f64,
         /// The formula's number ("(10)").
         source: string,
+        /// Up to which altitude the standard gives it (none: any).
+        up-to: option<altitude-limit>,
     }
 
     /// A coefficient of the snow load, taken where none is given.
