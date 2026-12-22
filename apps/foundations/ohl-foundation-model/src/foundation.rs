@@ -28,16 +28,18 @@
 //!   `diameter`, the hole's `hole_diameter`, what it is filled with, its
 //!   `bending_stiffness` by depth).
 //! - `[block]`: one block of concrete under a structure with one foot.
-//! - `[footing]`: one per leg of a pylon, a pad with a chimney.
+//! - `[footing]`: one per leg of a pylon, a pad with a chimney; the pit
+//!   above the pad is filled again, with `[footing.fill]` where the fill's
+//!   own values are known.
 //!
 //! How deep a pole must stand, how long it may stand in concrete, the
 //! classes a concrete needs are a norm plugin's; it reads these fields.
 
-use ohl_core::units::{Density, Length, STANDARD_GRAVITY};
+use ohl_core::units::{Angle, Density, Length, STANDARD_GRAVITY};
 use serde::{Deserialize, Serialize};
 
-use crate::origin::Missing;
-use crate::units::BendingStiffness;
+use crate::origin::{Given, Missing, Origin};
+use crate::units::{BendingStiffness, ForcePerVolume};
 
 /// `format` of a foundation file.
 pub const FOUNDATION_FILE_FORMAT: &str = "ohl-foundation";
@@ -198,6 +200,69 @@ pub struct Footing {
     /// How the leg is held in it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub anchorage: Option<Anchorage>,
+    /// What the pit is filled with; none: not known, the ground's values are
+    /// taken and that is said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<PitFill>,
+}
+
+impl Footing {
+    /// The chimney's area in plan, m².
+    pub fn chimney_area(&self) -> f64 {
+        plan(
+            self.chimney_width,
+            self.chimney_width,
+            self.chimney_diameter,
+        )
+        .unwrap_or(0.0)
+    }
+}
+
+/// The ground filled back into a footing's pit, all of it above the pad.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PitFill {
+    /// Where its values come from, unless one says otherwise.
+    pub origin: Origin,
+    /// The document they are in.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
+    /// Weight per volume above the groundwater.
+    pub weight: Given<ForcePerVolume>,
+    /// Weight per volume full of water (without buoyancy); none: as above
+    /// the water, which is less (safe side).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight_saturated: Option<Given<ForcePerVolume>>,
+    /// Effective angle of friction φ'.
+    pub friction_angle: Given<Angle>,
+}
+
+impl PitFill {
+    /// The weight per volume, N/m³, less the water's below it.
+    pub fn weight_at(&self, below_water: bool) -> f64 {
+        let dry = self.weight.value.si();
+        if below_water {
+            let full = (self.weight_saturated.as_ref()).map_or(dry, |v| v.value.si());
+            (full - crate::units::WATER.si()).max(0.0)
+        } else {
+            dry
+        }
+    }
+
+    fn check(&self) -> Result<(), String> {
+        let (dry, full) = (&self.weight, &self.weight_saturated);
+        let good = |v: &Given<ForcePerVolume>| v.value.si().is_finite() && v.value.si() > 0.0;
+        if !good(dry) || full.as_ref().is_some_and(|v| !good(v)) {
+            return Err("the fill's weight is not above 0".into());
+        }
+        if full.as_ref().is_some_and(|v| v.value < dry.value) {
+            return Err("the fill's weight_saturated is less than its weight".into());
+        }
+        if !(0.0..std::f64::consts::FRAC_PI_2).contains(&self.friction_angle.value.si()) {
+            return Err("the fill's friction_angle from 0 to below 90 deg".into());
+        }
+        Ok(())
+    }
 }
 
 /// How a leg is held in its foundation.
@@ -345,8 +410,31 @@ impl FoundationType {
             if f.pad_height > f.depth {
                 return Err("the pad is higher than it lies deep".into());
             }
+            if let Some(fill) = &f.fill {
+                fill.check()?;
+            }
         }
         Ok(())
+    }
+
+    /// What has still to be confirmed at the site, in words.
+    pub fn to_confirm(&self) -> Vec<String> {
+        let Some(fill) = self.footing.as_ref().and_then(|f| f.fill.as_ref()) else {
+            return Vec::new();
+        };
+        let saturated = fill.weight_saturated.as_ref();
+        [
+            ("weight", Some(fill.weight.origin)),
+            ("saturated weight", saturated.map(|v| v.origin)),
+            ("friction angle", Some(fill.friction_angle.origin)),
+        ]
+        .into_iter()
+        .filter_map(|(what, given)| {
+            let o = given?.unwrap_or(fill.origin);
+            o.to_confirm()
+                .then(|| format!("fill of foundation {}: {what} ({})", self.id, o.words()))
+        })
+        .collect()
     }
 
     /// Its underside below the surface, m.
@@ -377,8 +465,7 @@ impl FoundationType {
         if let Some(f) = &self.footing {
             let pad_top = f.depth.si() - f.pad_height.si();
             parts.push((f.length.si() * f.width.si(), pad_top, f.depth.si(), 1.0));
-            let chimney = plan(f.chimney_width, f.chimney_width, f.chimney_diameter).unwrap_or(0.0);
-            parts.push((chimney, -f.above_ground.si(), pad_top, 1.0));
+            parts.push((f.chimney_area(), -f.above_ground.si(), pad_top, 1.0));
         }
         parts.iter().fold((0.0, 0.0), |(all, under), p| {
             let (area, top, bottom, sign) = *p;
@@ -494,6 +581,30 @@ mod tests {
         // 1 m deep and below: the pad and 1 m of the chimney.
         assert!((f.concrete_volume(1.0).1 - 5.14).abs() < 1e-12);
         assert_eq!(f.depth(), 2.5);
+    }
+
+    #[test]
+    fn a_footings_fill_has_its_own_values() {
+        let text = FOOTING.replace(
+            "[concrete]",
+            "[footing.fill]\norigin = \"assumed\"\nweight = \"17 kN/m3\"\n\
+             friction_angle = { value = \"28 deg\", origin = \"test\" }\n[concrete]",
+        );
+        let f = FoundationType::parse(&text).unwrap();
+        let fill = f.footing.as_ref().unwrap().fill.as_ref().unwrap();
+        assert_eq!(fill.weight_at(false), 17e3);
+        // No saturated weight: 17 less the water's.
+        assert!((fill.weight_at(true) - (17e3 - 1000.0 * STANDARD_GRAVITY)).abs() < 1.0);
+        assert_eq!(
+            f.to_confirm(),
+            ["fill of foundation f: weight (assumed, to be confirmed)"]
+        );
+        let again = FoundationType::parse(&toml::to_string(&f).unwrap()).unwrap();
+        assert_eq!(again, f);
+        for (from, to) in [("17 kN", "-1 kN"), ("28 deg", "95 deg")] {
+            let e = FoundationType::parse(&text.replace(from, to)).unwrap_err();
+            assert!(e.contains("the fill's"), "{e}");
+        }
     }
 
     #[test]

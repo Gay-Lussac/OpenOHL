@@ -8,6 +8,7 @@
 //! No verdict: a ratio above 1 is a number like any other here, and a norm
 //! plugin says what it means.
 
+use ohl_foundation_model::loads::CaseLoads;
 use serde::Serialize;
 
 use crate::beam::HeadStiffness;
@@ -206,6 +207,10 @@ pub struct Results {
     pub measures: Vec<Value>,
     /// Per foot.
     pub feet: Vec<FootResult>,
+    /// The structure with all its feet together (separate footings only):
+    /// it never counts instead of the feet, only beside them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub whole: Option<MethodResult>,
     /// What applies to all of it.
     pub notes: Vec<String>,
     /// What is not calculated and can matter.
@@ -233,6 +238,30 @@ impl MethodResult {
 }
 
 impl CaseResult {
+    /// Case `k` of the loads without a result yet; what is missing in its
+    /// loads is said.
+    pub(crate) fn new(k: usize, c: &CaseLoads, demand: Demand) -> Self {
+        let said = |m: &String| {
+            format!(
+                "NOT ON THE SAFE SIDE: the loads of this case are not complete ({m}); the forces \
+                 are too low by them; safe once every load has its value"
+            )
+        };
+        Self {
+            case: k,
+            title: c.title(),
+            clause: c.clause.clone(),
+            demand,
+            resistance: None,
+            ratio: None,
+            no_resistance: false,
+            values: Vec::new(),
+            notes: c.incomplete.iter().map(said).collect(),
+            head: None,
+            profile: Vec::new(),
+        }
+    }
+
     /// The value called `symbol`.
     pub fn value(&self, symbol: &str) -> Option<f64> {
         self.values

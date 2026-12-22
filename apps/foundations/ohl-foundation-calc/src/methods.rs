@@ -12,6 +12,7 @@ use ohl_foundation_model::origin::Missing;
 use crate::beam::{At, Beam, Head as Push, Solved};
 use crate::bearing::Ground;
 use crate::broms::{self, Clay, Sand};
+use crate::footings;
 use crate::hays;
 use crate::ivey::{self, Strength};
 use crate::result::{
@@ -29,6 +30,9 @@ const DEPTHS: u32 = 100;
 
 /// Every method for the foundation, those with a value missing included.
 pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
+    if site.pad() {
+        return footings::all(site, input);
+    }
     let mut out = vec![
         broms_sand(site, input),
         broms_clay(site, input),
@@ -47,21 +51,21 @@ pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
     out
 }
 
-fn safe(text: &str) -> Assumption {
+pub(crate) fn safe(text: &str) -> Assumption {
     Assumption {
         text: text.into(),
         side: Side::Safe,
     }
 }
 
-fn neutral(text: &str) -> Assumption {
+pub(crate) fn neutral(text: &str) -> Assumption {
     Assumption {
         text: text.into(),
         side: Side::Neutral,
     }
 }
 
-fn not_safe(text: &str) -> Assumption {
+pub(crate) fn not_safe(text: &str) -> Assumption {
     Assumption {
         text: format!("NOT ON THE SAFE SIDE: {text}"),
         side: Side::NotSafe,
@@ -94,48 +98,24 @@ fn shared(site: &Site) -> Vec<Assumption> {
     out
 }
 
-/// One load case with its demand; what is missing in its loads is said.
+/// One load case with its demand on the foundation's foot.
 fn case(site: &Site, k: usize, c: &CaseLoads) -> (CaseResult, FootLoad) {
-    let load = c.feet[0];
+    let load = c.feet[site.index];
     let (demand, apart) = site.demand(&load);
-    let mut notes: Vec<String> = c
-        .incomplete
-        .iter()
-        .map(|m| {
-            format!(
-                "NOT ON THE SAFE SIDE: the loads of this case are not complete ({m}); the forces \
-                 are too low by them; safe once every load has its value"
-            )
-        })
-        .collect();
-    if apart {
-        notes.push(
+    let mut out = CaseResult::new(k, c, demand);
+    if apart && !site.pad() {
+        out.notes.push(
             "the horizontal force and the moment act in different directions, taken as acting \
              the same way (safe side)"
                 .into(),
         );
     }
-    (
-        CaseResult {
-            case: k,
-            title: c.title(),
-            clause: c.clause.clone(),
-            demand,
-            resistance: None,
-            ratio: None,
-            no_resistance: false,
-            values: Vec::new(),
-            notes,
-            head: None,
-            profile: Vec::new(),
-        },
-        load,
-    )
+    (out, load)
 }
 
 impl CaseResult {
     /// The resistance along the demand from the factor on it.
-    fn factor(&mut self, k: f64) {
+    pub(crate) fn factor(&mut self, k: f64) {
         let d = &self.demand;
         if k == 0.0 {
             self.no_resistance = true;
@@ -170,18 +150,18 @@ impl CaseResult {
 
 /// A method, filled by `run`, which gives the values taken and the cases;
 /// a value missing stops it.
-struct Method {
-    id: &'static str,
-    title: &'static str,
-    source: &'static str,
-    kind: Kind,
-    assumptions: Vec<Assumption>,
+pub(crate) struct Method {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub source: &'static str,
+    pub kind: Kind,
+    pub assumptions: Vec<Assumption>,
 }
 
-type Ran = (Vec<Value>, Vec<CaseResult>);
+pub(crate) type Ran = (Vec<Value>, Vec<CaseResult>);
 
 impl Method {
-    fn run(
+    pub(crate) fn run(
         self,
         rank: impl Fn(&CaseResult) -> f64,
         run: impl FnOnce() -> Result<Ran, Missing>,
@@ -208,7 +188,7 @@ impl Method {
 }
 
 /// Every case by `f`, from its demand.
-fn cases(
+pub(crate) fn cases(
     site: &Site,
     input: &Input,
     mut f: impl FnMut(&mut CaseResult, Demand, &FootLoad) -> Result<(), Missing>,
@@ -296,7 +276,7 @@ fn broms_sand(site: &Site, input: &Input) -> MethodResult {
 }
 
 /// What an undrained strength is good for.
-const SHORT_LOADS: &str = "the undrained strength holds for loads of short duration; clay under \
+pub(crate) const SHORT_LOADS: &str = "the undrained strength holds for loads of short duration; clay under \
                           a lasting load creeps and drains; safe for lasting loads once the \
                           drained strength is calculated too";
 

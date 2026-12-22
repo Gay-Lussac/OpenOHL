@@ -1,0 +1,266 @@
+# Separate footings against measured pull-out tests and published values, in
+# the benchmark format; run as the other file beside this one.
+
+[[case]]
+id = "foundation-050"
+title = "Measured pads pulled up in sand"
+calculation = "foundation.uplift"
+reference = "S. Labocha, R. Czyz, A. Biernacka, Acta Sci. Pol. Architectura 19 (2), 2020, 59-66, DOI 10.22630/ASPA.2020.19.2.18"
+notes = "Precast pad 3.0 x 3.8 m, 2.5 m deep (a figure reads 2.7 m), 11 143 kg, its volume from an assumed 2400 kg/m3; medium sand; mean of three tests (1100, 1000, 1050 kN). Measured 1050 kN, calculated 802 kN, 24 % less: on the safe side. The expected value is the measured one, the tolerance the distance of the method."
+inputs.area_m2 = 11.4
+inputs.perimeter_m = 13.6
+inputs.depth_m = 2.5
+inputs.weight_kn_m3 = 18.95
+inputs.friction_deg = 35.5
+inputs.concrete_kn = 109.28
+inputs.concrete_m3 = 4.643
+expected.uplift_kn = { value = 1050.0, rel_tol = 0.24 }
+
+[[case]]
+id = "foundation-051"
+title = "Measured grillages of old towers pulled up in gravel, no. 84"
+calculation = "foundation.uplift"
+reference = "EPRI EL-6965 (1990), J. P. Stewart and F. H. Kulhawy: Field Evaluation of Grillage Foundation Uplift Capacity, tables 2-1, 6-8, 6-12 and 7-3 to 7-8 (https://restservice.epri.com/publicdownload/EL-6965/0/Product)"
+notes = "Grillage 7 x 7 ft, 9.3 ft deep, in gravel fill, 120 pcf, 40 degrees; the steel's weight left out; mean of three tests. Measured 609 kN, calculated 437 kN, 28 % less: on the safe side. The expected value is the measured one, the tolerance the distance of the method."
+inputs.area_m2 = 4.55225
+inputs.perimeter_m = 8.5344
+inputs.depth_m = 2.83464
+inputs.weight_kn_m3 = 18.8504
+inputs.friction_deg = 40.0
+inputs.concrete_kn = 0.0
+inputs.concrete_m3 = 0.0
+expected.uplift_kn = { value = 609.0, rel_tol = 0.29 }
+
+[[case]]
+id = "foundation-052"
+title = "Measured grillages of old towers pulled up in gravel, no. 4"
+calculation = "foundation.uplift"
+reference = "EPRI EL-6965 (1990), J. P. Stewart and F. H. Kulhawy: Field Evaluation of Grillage Foundation Uplift Capacity, tables 2-1, 6-8, 6-12 and 7-3 to 7-8 (https://restservice.epri.com/publicdownload/EL-6965/0/Product)"
+notes = "Grillage 4.75 x 5 ft, 10.5 ft deep, in gravel fill, 120 pcf, 40 degrees; the steel's weight left out; mean of three tests. Measured 463 kN, calculated 305 kN, 34 % less: on the safe side. The expected value is the measured one, the tolerance the distance of the method."
+inputs.area_m2 = 2.20645
+inputs.perimeter_m = 5.9436
+inputs.depth_m = 3.2004
+inputs.weight_kn_m3 = 18.8504
+inputs.friction_deg = 40.0
+inputs.concrete_kn = 0.0
+inputs.concrete_m3 = 0.0
+expected.uplift_kn = { value = 463.0, rel_tol = 0.35 }
+
+[[case]]
+id = "foundation-053"
+title = "Measured grillages of old towers pulled up in gravel, X2"
+calculation = "foundation.uplift"
+reference = "EPRI EL-6965 (1990), J. P. Stewart and F. H. Kulhawy: Field Evaluation of Grillage Foundation Uplift Capacity, tables 2-1, 6-8, 6-12 and 7-3 to 7-8 (https://restservice.epri.com/publicdownload/EL-6965/0/Product)"
+notes = "Grillage 3 x 3 ft, 7.2 ft deep, in gravel fill, 120 pcf, 40 degrees; the steel's weight left out; mean of two tests. Measured 142 kN, calculated 84 kN, 41 % less: on the safe side. The expected value is the measured one, the tolerance the distance of the method."
+inputs.area_m2 = 0.83613
+inputs.perimeter_m = 3.6576
+inputs.depth_m = 2.19456
+inputs.weight_kn_m3 = 18.8504
+inputs.friction_deg = 40.0
+inputs.concrete_kn = 0.0
+inputs.concrete_m3 = 0.0
+expected.uplift_kn = { value = 142.0, rel_tol = 0.41 }
+
+[[case]]
+id = "foundation-054"
+title = "Measured cross-shaped pads pulled up in sand"
+calculation = "foundation.uplift"
+reference = "S. Labocha and J. Paluszynski: Testing of innovative foundations of 400 kV OHL transmission towers, 2022, tables 1 and 2, DOI 10.17512/bozpe.2022.11.04"
+notes = "Pad 3.8 m overall with arms 2.4 m wide, 0.5 m thick, chimney 0.7 x 0.7 m (area 12.48 m2, perimeter 15.2 m), 2.5 m deep; the concrete's 24 kN/m3 assumed; the measured cohesion left out; mean of three tests (1600, 1550 and, after rain, 1170 kN). Measured 1440 kN, calculated 905 kN, 37 % less: on the safe side. The expected value is the measured one, the tolerance the distance of the method."
+inputs.area_m2 = 12.48
+inputs.perimeter_m = 15.2
+inputs.depth_m = 2.5
+inputs.weight_kn_m3 = 19.2995
+inputs.friction_deg = 32.0
+inputs.concrete_kn = 173.28
+inputs.concrete_m3 = 7.22
+expected.uplift_kn = { value = 1440.0, rel_tol = 0.38 }
+
+[[case]]
+id = "foundation-055"
+title = "Measured cross-shaped pads pulled up in clayey soil"
+calculation = "foundation.uplift"
+reference = "S. Labocha and J. Paluszynski: Testing of innovative foundations of 400 kV OHL transmission towers, 2022, tables 1 and 2, DOI 10.17512/bozpe.2022.11.04"
+notes = "Pad 3.8 m overall with arms 2.4 m wide, 0.5 m thick, chimney 0.7 x 0.7 m (area 12.48 m2, perimeter 15.2 m), 2.5 m deep; the concrete's 24 kN/m3 assumed; the measured cohesion left out; mean of three tests (1200, 1350, 1350 kN). Measured 1300 kN, calculated 977 kN, 25 % less: on the safe side. The expected value is the measured one, the tolerance the distance of the method."
+inputs.area_m2 = 12.48
+inputs.perimeter_m = 15.2
+inputs.depth_m = 2.5
+inputs.weight_kn_m3 = 21.6629
+inputs.friction_deg = 26.6
+inputs.concrete_kn = 173.28
+inputs.concrete_m3 = 7.22
+expected.uplift_kn = { value = 1300.0, rel_tol = 0.26 }
+
+[[case]]
+id = "foundation-056"
+title = "Pad of a published table, 2.4 m wide"
+calculation = "foundation.uplift"
+reference = "H. Schad, Foundations of power line pylons on gypsum bearing soils, Otto-Graf-Journal 10 (1999), 50-59, table 1"
+notes = "15 kN/m3, 15 degrees, concrete 10 kN/m3 heavier than the ground. The source's own formula, which has another friction term, 2 (H/B) sin of the angle, prints 454.6 kN and gives 466.5 kN when recalculated; its finite elements give 504, 819 and 960 kN for the three pads. This model gives 427 kN, 8 % less. The expected value is the recalculated one, the tolerance the distance."
+inputs.area_m2 = 5.76
+inputs.perimeter_m = 9.6
+inputs.depth_m = 3.0
+inputs.weight_kn_m3 = 15.0
+inputs.friction_deg = 15.0
+inputs.concrete_kn = 98.9
+inputs.concrete_m3 = 3.956
+expected.uplift_kn = { value = 466.5, rel_tol = 0.09 }
+
+[[case]]
+id = "foundation-057"
+title = "Pad of a published table, 2.8 m wide"
+calculation = "foundation.uplift"
+reference = "H. Schad, Foundations of power line pylons on gypsum bearing soils, Otto-Graf-Journal 10 (1999), 50-59, table 1"
+notes = "15 kN/m3, 15 degrees, concrete 10 kN/m3 heavier than the ground. The source's own formula, which has another friction term, 2 (H/B) sin of the angle, prints 775.1 kN and gives 776.2 kN when recalculated; its finite elements give 504, 819 and 960 kN for the three pads. This model gives 711 kN, 8 % less. The expected value is the recalculated one, the tolerance the distance."
+inputs.area_m2 = 7.84
+inputs.perimeter_m = 11.2
+inputs.depth_m = 3.6
+inputs.weight_kn_m3 = 15.0
+inputs.friction_deg = 15.0
+inputs.concrete_kn = 177.75
+inputs.concrete_m3 = 7.11
+expected.uplift_kn = { value = 776.2, rel_tol = 0.09 }
+
+[[case]]
+id = "foundation-058"
+title = "Pad of a published table, 3.0 m wide"
+calculation = "foundation.uplift"
+reference = "H. Schad, Foundations of power line pylons on gypsum bearing soils, Otto-Graf-Journal 10 (1999), 50-59, table 1"
+notes = "15 kN/m3, 15 degrees, concrete 10 kN/m3 heavier than the ground. The source's own formula, which has another friction term, 2 (H/B) sin of the angle, prints 929 kN and gives 928.4 kN when recalculated; its finite elements give 504, 819 and 960 kN for the three pads. This model gives 850 kN, 8 % less. The expected value is the recalculated one, the tolerance the distance."
+inputs.area_m2 = 9.0
+inputs.perimeter_m = 12.0
+inputs.depth_m = 3.8
+inputs.weight_kn_m3 = 15.0
+inputs.friction_deg = 15.0
+inputs.concrete_kn = 197.5
+inputs.concrete_m3 = 7.9
+expected.uplift_kn = { value = 928.4, rel_tol = 0.09 }
+
+[[case]]
+id = "foundation-059"
+title = "Bearing, worked example: effective sides, pressure, sliding"
+calculation = "foundation.bearing"
+reference = "FHWA GEC 6 (FHWA-SA-02-054, 2002), appendix B, example 1, pages B-3 to B-15 (https://rosap.ntl.bts.gov/view/dot/40555)"
+notes = "4.9 m square, 8070 kN, moments 620 and 944.5 kNm, 209 kN along; the weight of footing and cover, 1159 kN, counts for sliding only, as in the source; its rounded tan of the friction angle is 0.7."
+inputs.side_x_m = 4.9
+inputs.side_y_m = 4.9
+inputs.off_x_m = 0.076828
+inputs.off_y_m = 0.117038
+inputs.down_kn = 8070.0
+inputs.tan_inclination = 0.025898389095415118
+inputs.weight_kn = 1159.0
+inputs.weight_kn_m3 = 19.6
+inputs.stress_kpa = 45.08
+inputs.friction_deg = 35.0
+expected.effective_x_m = { value = 4.75, rel_tol = 0.002 }
+expected.effective_y_m = { value = 4.67, rel_tol = 0.002 }
+expected.pressure_kpa = { value = 364.0, rel_tol = 0.002 }
+expected.sliding = { value = 31.0, rel_tol = 0.005 }
+
+[[case]]
+id = "foundation-060"
+title = "Measured strip on sand, 0 widths deep, off centre 0.15 widths, inclined 0 degrees"
+calculation = "foundation.bearing"
+reference = "C. Atalar, C. R. Patra, B. M. Das, N. Sivakugan, 18th ICSMGE, Paris 2013, table 3 (https://dspace.nitrkl.ac.in/dspace/handle/2080/2019)"
+notes = "Model, 0.10 m wide. Failure pressure 86.3 kPa, 0.517 of the one under a central upright load (166.8 kPa); calculated 0.490 of it, 5 % less: on the safe side. Only the reductions compare: the small model carries about twice the calculated pressure. The expected value is the measured one, the tolerance the distance of the method."
+inputs.side_x_m = 0.1
+inputs.side_y_m = 1000.0
+inputs.off_x_m = 0.015
+inputs.off_y_m = 0.0
+inputs.down_kn = 1.0
+inputs.tan_inclination = 0.0
+inputs.weight_kn = 0.0
+inputs.weight_kn_m3 = 14.36
+inputs.stress_kpa = 0.0
+inputs.friction_deg = 40.8
+expected.reduction = { value = 0.5174, rel_tol = 0.06 }
+
+[[case]]
+id = "foundation-061"
+title = "Measured strip on sand, 0 widths deep, off centre 0 widths, inclined 10 degrees"
+calculation = "foundation.bearing"
+reference = "C. Atalar, C. R. Patra, B. M. Das, N. Sivakugan, 18th ICSMGE, Paris 2013, table 3 (https://dspace.nitrkl.ac.in/dspace/handle/2080/2019)"
+notes = "Model, 0.10 m wide. Failure pressure 96.1 kPa, 0.576 of the one under a central upright load (166.8 kPa); calculated 0.559 of it, 3 % less: on the safe side. Only the reductions compare: the small model carries about twice the calculated pressure. The expected value is the measured one, the tolerance the distance of the method."
+inputs.side_x_m = 0.1
+inputs.side_y_m = 1000.0
+inputs.off_x_m = 0.0
+inputs.off_y_m = 0.0
+inputs.down_kn = 1.0
+inputs.tan_inclination = 0.176327
+inputs.weight_kn = 0.0
+inputs.weight_kn_m3 = 14.36
+inputs.stress_kpa = 0.0
+inputs.friction_deg = 40.8
+expected.reduction = { value = 0.5761, rel_tol = 0.04 }
+
+[[case]]
+id = "foundation-062"
+title = "Measured strip on sand, 0 widths deep, off centre 0 widths, inclined 20 degrees"
+calculation = "foundation.bearing"
+reference = "C. Atalar, C. R. Patra, B. M. Das, N. Sivakugan, 18th ICSMGE, Paris 2013, table 3 (https://dspace.nitrkl.ac.in/dspace/handle/2080/2019)"
+notes = "Model, 0.10 m wide. Failure pressure 43.2 kPa, 0.259 of the one under a central upright load (166.8 kPa); calculated 0.257 of it, 1 % less: on the safe side. Only the reductions compare: the small model carries about twice the calculated pressure. The expected value is the measured one, the tolerance the distance of the method."
+inputs.side_x_m = 0.1
+inputs.side_y_m = 1000.0
+inputs.off_x_m = 0.0
+inputs.off_y_m = 0.0
+inputs.down_kn = 1.0
+inputs.tan_inclination = 0.36397
+inputs.weight_kn = 0.0
+inputs.weight_kn_m3 = 14.36
+inputs.stress_kpa = 0.0
+inputs.friction_deg = 40.8
+expected.reduction = { value = 0.259, rel_tol = 0.01 }
+
+[[case]]
+id = "foundation-063"
+title = "Measured strip on sand, 0 widths deep, off centre 0.15 widths, inclined 20 degrees"
+calculation = "foundation.bearing"
+reference = "C. Atalar, C. R. Patra, B. M. Das, N. Sivakugan, 18th ICSMGE, Paris 2013, table 3 (https://dspace.nitrkl.ac.in/dspace/handle/2080/2019)"
+notes = "Model, 0.10 m wide. Failure pressure 23.5 kPa, 0.141 of the one under a central upright load (166.8 kPa); calculated 0.126 of it, 11 % less: on the safe side. Only the reductions compare: the small model carries about twice the calculated pressure. The expected value is the measured one, the tolerance the distance of the method."
+inputs.side_x_m = 0.1
+inputs.side_y_m = 1000.0
+inputs.off_x_m = 0.015
+inputs.off_y_m = 0.0
+inputs.down_kn = 1.0
+inputs.tan_inclination = 0.36397
+inputs.weight_kn = 0.0
+inputs.weight_kn_m3 = 14.36
+inputs.stress_kpa = 0.0
+inputs.friction_deg = 40.8
+expected.reduction = { value = 0.1409, rel_tol = 0.11 }
+
+[[case]]
+id = "foundation-064"
+title = "Measured strip on sand, 1 widths deep, off centre 0.15 widths, inclined 0 degrees"
+calculation = "foundation.bearing"
+reference = "C. Atalar, C. R. Patra, B. M. Das, N. Sivakugan, 18th ICSMGE, Paris 2013, table 3 (https://dspace.nitrkl.ac.in/dspace/handle/2080/2019)"
+notes = "Model, 0.10 m wide. Failure pressure 245.3 kPa, 0.695 of the one under a central upright load (353.2 kPa); calculated 0.602 of it, 13 % less: on the safe side. Only the reductions compare: the small model carries about twice the calculated pressure. The expected value is the measured one, the tolerance the distance of the method."
+inputs.side_x_m = 0.1
+inputs.side_y_m = 1000.0
+inputs.off_x_m = 0.015
+inputs.off_y_m = 0.0
+inputs.down_kn = 1.0
+inputs.tan_inclination = 0.0
+inputs.weight_kn = 0.0
+inputs.weight_kn_m3 = 14.36
+inputs.stress_kpa = 1.436
+inputs.friction_deg = 40.8
+expected.reduction = { value = 0.6945, rel_tol = 0.14 }
+
+[[case]]
+id = "foundation-065"
+title = "Measured strip on sand, 1 widths deep, off centre 0 widths, inclined 20 degrees"
+calculation = "foundation.bearing"
+reference = "C. Atalar, C. R. Patra, B. M. Das, N. Sivakugan, 18th ICSMGE, Paris 2013, table 3 (https://dspace.nitrkl.ac.in/dspace/handle/2080/2019)"
+notes = "Model, 0.10 m wide. Failure pressure 183.5 kPa, 0.520 of the one under a central upright load (353.2 kPa); calculated 0.336 of it, 35 % less: on the safe side. Only the reductions compare: the small model carries about twice the calculated pressure. The expected value is the measured one, the tolerance the distance of the method."
+inputs.side_x_m = 0.1
+inputs.side_y_m = 1000.0
+inputs.off_x_m = 0.0
+inputs.off_y_m = 0.0
+inputs.down_kn = 1.0
+inputs.tan_inclination = 0.36397
+inputs.weight_kn = 0.0
+inputs.weight_kn_m3 = 14.36
+inputs.stress_kpa = 1.436
+inputs.friction_deg = 40.8
+expected.reduction = { value = 0.5195, rel_tol = 0.36 }

@@ -8,7 +8,7 @@
 //! confirmed at the site. No verdict.
 
 use ohl_document::{Column, Document, Table};
-use ohl_foundation_model::foundation::{Contact, Fill};
+use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, PitFill};
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::origin::{Given, Origin};
 
@@ -165,6 +165,14 @@ fn ground_table(g: &GroundProfile) -> Table {
     t
 }
 
+fn stands_against(c: Option<Contact>) -> &'static str {
+    match c {
+        Some(Contact::CastAgainstGround) => "the ground, cast against it",
+        Some(Contact::Backfilled) => "a pit filled again",
+        None => "not given",
+    }
+}
+
 fn foundation_table(input: &Input) -> Table {
     let f = input.foundation;
     let mut t = Table::new(vec![Column::text("Foundation"), Column::text("Given")]);
@@ -222,19 +230,67 @@ fn foundation_table(input: &Input) -> Table {
         row("above the surface", Some(b.above_ground.to_string()));
         row(
             "the sides stand against",
-            Some(
-                match b.contact {
-                    Some(Contact::CastAgainstGround) => "the ground, cast against it",
-                    Some(Contact::Backfilled) => "a pit filled again",
-                    None => "not given",
-                }
-                .into(),
-            ),
+            Some(stands_against(b.contact).into()),
         );
         row(
             "socket",
             b.socket
                 .map(|s| format!("{} deep, {} wide", s.depth, s.diameter)),
+        );
+    }
+    if let Some(p) = &f.footing {
+        row(
+            "kind",
+            Some("footing under each leg: a pad with a chimney".into()),
+        );
+        row("pad along the line", Some(p.length.to_string()));
+        row("pad across the line", Some(p.width.to_string()));
+        row("pad's height", Some(p.pad_height.to_string()));
+        row("chimney, square", p.chimney_width.map(|d| d.to_string()));
+        row("chimney, round", p.chimney_diameter.map(|d| d.to_string()));
+        row("depth", Some(p.depth.to_string()));
+        row("above the surface", Some(p.above_ground.to_string()));
+        row(
+            "the pad stands against",
+            Some(stands_against(p.contact).into()),
+        );
+        row(
+            "the leg is held by",
+            p.anchorage.map(|a| {
+                match a {
+                    Anchorage::Stub => "a stub in the concrete",
+                    Anchorage::BasePlate => "a base plate on anchor bolts",
+                }
+                .to_owned()
+            }),
+        );
+        let fill = p.fill.as_ref();
+        let given = |v: String, o: Option<Origin>, f: &PitFill| {
+            format!("{v} ({})", o.unwrap_or(f.origin).words())
+        };
+        row(
+            "fill of the pit, weight",
+            Some(fill.map_or("not given".into(), |f| {
+                given(f.weight.value.to_string(), f.weight.origin, f)
+            })),
+        );
+        row(
+            "fill of the pit, saturated weight",
+            fill.and_then(|f| {
+                let v = f.weight_saturated.as_ref()?;
+                Some(given(v.value.to_string(), v.origin, f))
+            }),
+        );
+        row(
+            "fill of the pit, friction angle φ'",
+            Some(fill.map_or("not given".into(), |f| {
+                let v = &f.friction_angle;
+                given(v.value.to_string(), v.origin, f)
+            })),
+        );
+        row(
+            "source of the fill's values",
+            fill.and_then(|f| text(&f.source)),
         );
     }
     if let Some(c) = &f.concrete {
@@ -247,6 +303,7 @@ fn foundation_table(input: &Input) -> Table {
 fn loads_table(input: &Input) -> Table {
     let mut t = Table::new(vec![
         Column::text("Load case"),
+        Column::text("Foot"),
         Column::text("Clause"),
         Column::num("Fx (kN)"),
         Column::num("Fy (kN)"),
@@ -257,8 +314,8 @@ fn loads_table(input: &Input) -> Table {
         Column::text("Complete"),
     ]);
     for c in &input.loads.cases {
-        for f in &c.feet {
-            let mut cells = vec![c.title(), c.clause.clone()];
+        for (f, foot) in c.feet.iter().zip(&input.loads.feet) {
+            let mut cells = vec![c.title(), foot.id.clone(), c.clause.clone()];
             cells.extend(
                 f.force
                     .iter()
@@ -302,6 +359,7 @@ fn method(doc: &mut Document, m: &MethodResult) {
         Column::text("Load case"),
         Column::num("Demand H (kN)"),
         Column::num("M (kN·m)"),
+        Column::num("Push down (kN)"),
         Column::num("Limit H (kN)"),
         Column::num("M (kN·m)"),
         Column::num("Demand / limit"),
@@ -319,6 +377,7 @@ fn method(doc: &mut Document, m: &MethodResult) {
             title,
             kn(c.demand.horizontal),
             kn(c.demand.moment),
+            kn(c.demand.vertical),
             h,
             moment,
             ratio(c),
@@ -498,7 +557,13 @@ fn curves(rows: &[(f64, [f64; 5], Option<f64>)]) -> String {
 /// One line per method for the summary.
 pub fn summary(r: &Results) -> Vec<String> {
     let mut out = Vec::new();
+    let several = r.feet.len() > 1;
     for f in &r.feet {
+        let at = if several {
+            format!("foot {}: ", f.foot)
+        } else {
+            String::new()
+        };
         for m in &f.methods {
             let what = match m.kind {
                 Kind::Failure => "failure",
@@ -507,13 +572,13 @@ pub fn summary(r: &Results) -> Vec<String> {
             };
             let Some(c) = m.governing.map(|k| &m.cases[k]) else {
                 out.push(format!(
-                    "{} ({what}): not calculated: {}",
+                    "{at}{} ({what}): not calculated: {}",
                     m.title,
                     m.missing.join("; ")
                 ));
                 continue;
             };
-            let mut line = format!("{} ({what}): {}: ", m.title, c.title);
+            let mut line = format!("{at}{} ({what}): {}: ", m.title, c.title);
             if m.kind == Kind::Rotation {
                 let tan = c.value("tan α").unwrap_or(f64::NAN);
                 line += &format!("tan α = {tan:.5} ({:.2}°), ", tan.atan().to_degrees());
@@ -528,14 +593,20 @@ pub fn summary(r: &Results) -> Vec<String> {
         if let Some((m, c)) = f.governing {
             let (m, c) = (&f.methods[m], &f.methods[m].cases[c]);
             out.push(format!(
-                "governs: {}, {}, demand / resistance {}",
+                "{at}governs: {}, {}, demand / resistance {}",
                 m.title,
                 c.title,
                 ratio(c)
             ));
         } else {
-            out.push("no failure method could be calculated".into());
+            out.push(format!("{at}no failure method could be calculated"));
         }
+    }
+    if let Some(m) = &r.whole {
+        out.push(match m.governing.map(|k| &m.cases[k]) {
+            Some(c) => format!("{}: {}: demand / limit {}", m.title, c.title, ratio(c)),
+            None => format!("{}: not calculated: {}", m.title, m.missing.join("; ")),
+        });
     }
     out
 }
@@ -619,6 +690,10 @@ pub fn document(input: &Input, r: &Results, date: &str) -> Document {
         for m in &f.methods {
             method(&mut doc, m);
         }
+    }
+    if let Some(m) = &r.whole {
+        doc.h2("The structure with all its feet");
+        method(&mut doc, m);
     }
     doc
 }

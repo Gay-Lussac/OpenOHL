@@ -16,8 +16,10 @@ use ohl_foundation_model::origin::Missing;
 
 use crate::beam::{Beam, Stretch};
 use crate::broms;
+use crate::footings;
 use crate::result::Demand;
 use crate::springs::Side;
+use crate::uplift::Part;
 
 /// Sides of the polygon a round base is calculated as: inscribed, 0.2 % of
 /// its area less, the safe side.
@@ -40,6 +42,8 @@ pub struct Site<'a> {
     pub round: bool,
     /// A pole set in the ground itself.
     pub embedded: bool,
+    /// Which of the structure's feet it carries.
+    pub index: usize,
     /// The foot above the real surface, m.
     pub foot: f64,
     /// The groundwater below the real surface, m.
@@ -149,12 +153,32 @@ impl<'a> Site<'a> {
                 _ => return Err(format!("foundation {}: no plan", foundation.id)),
             };
             (plan, round, false, b.above_ground.si())
+        } else if let Some(f) = &foundation.footing {
+            let plan = [f.width.si(), f.length.si()];
+            (plan, false, false, f.above_ground.si())
         } else {
-            return Err(format!(
-                "foundation {}: a footing under each leg is a later stage",
-                foundation.id
-            ));
+            return Err(format!("foundation {}: no shape", foundation.id));
         };
+        let pit = (foundation.footing.as_ref())
+            .filter(|f| f.fill.is_none())
+            .map(|f| {
+                let how = match f.contact {
+                    Some(Contact::CastAgainstGround) => {
+                        "the pad is cast against the ground, but the pit above it is filled again"
+                    }
+                    Some(Contact::Backfilled) => "the pit is filled again",
+                    None => {
+                        "it is not given what the pad stands against (`contact`), and the pit is \
+                         filled again"
+                    }
+                };
+                format!(
+                    "NOT ON THE SAFE SIDE: {how}, and the fill's own weight and friction angle are \
+                     not given (`[footing.fill]`); the ground's are taken, and a fill is lighter \
+                     and looser: it holds less against a pull; safe once the fill's values are \
+                     given"
+                )
+            });
         let contact = foundation.block.as_ref().and_then(|b| match b.contact {
             Some(Contact::CastAgainstGround) => None,
             Some(Contact::Backfilled) => Some(
@@ -172,6 +196,7 @@ impl<'a> Site<'a> {
                     .to_owned(),
             ),
         });
+        let contact = contact.or(pit);
         let top = ground.not_counted_to.as_ref().map_or(0.0, |d| d.value.si());
         let depth = foundation.depth() - top;
         if depth <= 0.0 {
@@ -196,6 +221,7 @@ impl<'a> Site<'a> {
             plan,
             round,
             embedded,
+            index: 0,
             foot: above,
             contact,
             head_stiffness: foot.bending_stiffness,
@@ -310,6 +336,91 @@ impl<'a> Site<'a> {
     /// The foundation's weight, less the water it displaces, N.
     pub fn own_weight(&self) -> Result<f64, Missing> {
         self.foundation.weight(self.water)
+    }
+
+    /// Whether it is a footing, one of several under a structure.
+    pub fn pad(&self) -> bool {
+        self.foundation.footing.is_some()
+    }
+
+    /// What the pad of a footing stands against, as given.
+    pub fn filled(&self) -> Option<Contact> {
+        self.foundation.footing.as_ref().and_then(|f| f.contact)
+    }
+
+    /// The effective vertical stress in the pit's fill `z` m below the
+    /// surface counted on, Pa; none: its own values are not given.
+    fn fill_stress(&self, z: f64) -> Option<(f64, f64)> {
+        let fill = self.foundation.footing.as_ref()?.fill.as_ref()?;
+        let dry = (self.water.unwrap_or(f64::INFINITY) - self.top).clamp(0.0, z);
+        let stress = fill.weight_at(false) * dry + fill.weight_at(true) * (z - dry);
+        Some((stress, fill.friction_angle.value.si()))
+    }
+
+    /// The weight of the ground on a footing's pad beside its chimney, N,
+    /// the water it displaces taken off: the fill's where it is given.
+    pub fn ground_on_pad(&self) -> Result<f64, Missing> {
+        let Some(f) = &self.foundation.footing else {
+            return Ok(0.0);
+        };
+        let z = (self.depth - f.pad_height.si()).max(0.0);
+        let stress = match self.fill_stress(z) {
+            Some((s, _)) => s,
+            None => self.stress(z)?,
+        };
+        Ok(stress * (self.plan[0] * self.plan[1] - f.chimney_area()))
+    }
+
+    /// `of` a friction angle times the effective vertical stress beside the
+    /// footing, over its depth: the lower of the ground's and the fill's,
+    /// 0 in a layer without a friction angle.
+    pub fn friction_beside(&self, of: fn(f64) -> f64) -> Result<Vec<Part>, Missing> {
+        self.beside(0.0, of)
+    }
+
+    /// The same from `from` m below the surface counted on.
+    fn beside(&self, from: f64, of: fn(f64) -> f64) -> Result<Vec<Part>, Missing> {
+        let mut cuts: Vec<f64> = (self.layers().iter().map(|l| l.1))
+            .chain(self.water.map(|w| w - self.top))
+            .chain([from, self.depth])
+            .filter(|z| (from..=self.depth).contains(z))
+            .collect();
+        in_order(&mut cuts);
+        footings::parts(&cuts, |mid, ends| {
+            let ground = match &self.layer_at(mid).friction_angle {
+                Some(a) => {
+                    let k = of(a.value.si());
+                    [k * self.stress(ends[0])?, k * self.stress(ends[1])?]
+                }
+                None => return Ok([0.0; 2]),
+            };
+            // (Two straight lines: the lower at either end is not above the
+            // lower in between.)
+            Ok([0, 1].map(|e| match self.fill_stress(ends[e]) {
+                Some((s, a)) => ground[e].min(of(a) * s),
+                None => ground[e],
+            }))
+        })
+    }
+
+    /// The layers beside it without a friction angle.
+    pub fn without_friction(&self) -> Vec<String> {
+        (self.layers().iter())
+            .filter(|(k, _, _)| self.ground.layers[*k].friction_angle.is_none())
+            .map(|(k, _, _)| self.ground.layer_name(*k))
+            .collect()
+    }
+
+    /// Rankine's passive force on a pad's smaller side, N, the ground's or
+    /// the fill's, whichever is lower; none: a friction angle or weight is
+    /// missing there.
+    pub fn passive_beside_pad(&self) -> Option<f64> {
+        let f = self.foundation.footing.as_ref()?;
+        let from = (self.depth - f.pad_height.si()).max(0.0);
+        let known = (self.layers().iter())
+            .all(|(k, _, to)| *to <= from || self.ground.layers[*k].friction_angle.is_some());
+        let parts = self.beside(from, broms::passive).ok()?;
+        known.then(|| crate::uplift::side_friction(self.width, &parts))
     }
 
     /// The subgrade modulus of the layers: the same all through one, or

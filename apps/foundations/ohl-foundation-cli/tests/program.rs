@@ -136,6 +136,57 @@ fn a_pole_from_its_structure_to_the_report() {
 }
 
 #[test]
+fn a_tower_on_four_footings() {
+    let dir = folder("tower");
+    let (loads, json, html) = (
+        dir.join("loads.json"),
+        dir.join("results.json"),
+        dir.join("report.html"),
+    );
+    let tower = example("tutorial-structures/tutorial-pylon.ohls");
+    let o = run(&[
+        "loads".as_ref(),
+        tower.as_ref(),
+        "-o".as_ref(),
+        loads.as_ref(),
+    ]);
+    assert!(o.status.success(), "{}", text(&o));
+    let (f, g) = (
+        example("foundations/pad-footing.ohlfo"),
+        example("foundations/gravel.ohlgr"),
+    );
+    let o = run(&[
+        "calculate".as_ref(),
+        "--foundation".as_ref(),
+        f.as_ref(),
+        "--ground".as_ref(),
+        g.as_ref(),
+        "--loads".as_ref(),
+        loads.as_ref(),
+        "-o".as_ref(),
+        json.as_ref(),
+        "-r".as_ref(),
+        html.as_ref(),
+    ]);
+    let said = text(&o);
+    assert!(o.status.success(), "{said}");
+    let read = |p: &Path| std::fs::read_to_string(p).unwrap();
+    let r: serde_json::Value = serde_json::from_str(&read(&json)).unwrap();
+    let cases = serde_json::from_str::<serde_json::Value>(&read(&loads)).unwrap();
+    let cases = cases["cases"].as_array().unwrap().len();
+    let feet = r["feet"].as_array().unwrap();
+    assert_eq!(feet.len(), 4);
+    // Every foot by every method in every case, and all of them together.
+    let all = |m: &serde_json::Value| m["cases"].as_array().unwrap().len() == cases;
+    for f in feet {
+        assert!(f["methods"].as_array().unwrap().iter().all(all));
+    }
+    assert!(all(&r["whole"]));
+    assert!(said.contains("The structure as a whole"), "{said}");
+    assert!(read(&html).contains("The structure with all its feet"));
+}
+
+#[test]
 fn a_typo_and_a_strange_file_are_refused() {
     let dir = folder("typo");
     let bad = dir.join("bad.ohlgr");

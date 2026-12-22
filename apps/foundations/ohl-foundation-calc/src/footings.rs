@@ -1,0 +1,737 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Separate footings, a pad with a chimney under each leg of a structure:
+//! each method put to work on one of them, and on all together. Every
+//! load case is taken whole, all its feet from one solve.
+
+use ohl_foundation_model::foundation::Contact;
+use ohl_foundation_model::loads::{FootLoad, SupportLoads};
+use ohl_foundation_model::origin::Missing;
+
+use crate::bearing::{Ground, effective};
+use crate::methods::{Method, SHORT_LOADS, cases, neutral, not_safe, safe};
+use crate::result::{Assumption, CaseResult, Demand, Kind, MethodResult, Value};
+use crate::site::{Site, Under};
+use crate::uplift::{self, Part};
+use crate::{Input, root, value};
+
+/// The methods of one footing.
+pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
+    vec![
+        pulled_up(site, input),
+        bearing(site, input),
+        sliding(site, input),
+        tipping(site, input),
+    ]
+}
+
+/// What holds a footing down, N: its concrete, less the water it displaces;
+/// the ground on its pad; the friction on the sides of the block lifted,
+/// with the earth pressure at rest and with the active one.
+struct Held {
+    concrete: f64,
+    ground: f64,
+    friction: f64,
+    friction_active: f64,
+    /// Layers without a friction angle: none counted there.
+    without: Vec<String>,
+}
+
+impl Held {
+    fn weight(&self) -> f64 {
+        self.concrete + self.ground
+    }
+
+    fn uplift(&self) -> f64 {
+        self.weight() + self.friction
+    }
+
+    fn values(&self) -> [Value; 2] {
+        [
+            value(
+                "weight of the concrete, less the water it displaces",
+                "W_c",
+                self.concrete,
+                "N",
+            ),
+            value("weight of the ground on the pad", "W_g", self.ground, "N"),
+        ]
+    }
+
+    fn of(site: &Site) -> Result<Self, Missing> {
+        let perimeter = 2.0 * (site.plan[0] + site.plan[1]);
+        let rest = site.friction_beside(uplift::at_rest)?;
+        let active = site.friction_beside(uplift::active)?;
+        Ok(Self {
+            concrete: site.own_weight()?,
+            ground: site.ground_on_pad()?,
+            friction: uplift::side_friction(perimeter, &rest),
+            friction_active: uplift::side_friction(perimeter, &active),
+            without: site.without_friction(),
+        })
+    }
+}
+
+/// The loads at the middle of a footing's underside.
+struct AtBase {
+    /// The push down, N, the weights with it (a pull: below 0).
+    down: f64,
+    /// Horizontal, right of the line and along it, N.
+    push: [f64; 2],
+    /// The moment that tips it right of the line and along it, N·m.
+    moment: [f64; 2],
+}
+
+impl AtBase {
+    fn new(site: &Site, load: &FootLoad, weight: f64) -> Self {
+        let m = site.moment_at(load, site.depth);
+        Self {
+            down: load.compression() - load.uplift() + weight,
+            push: [load.force[0], load.force[1]],
+            moment: [m[1], -m[0]],
+        }
+    }
+
+    /// How far off the middle the push down acts, m.
+    fn off(&self) -> [f64; 2] {
+        self.moment.map(|m| m / self.down)
+    }
+}
+
+/// What the ground under a footing carries: the drained and the undrained
+/// strength, each where it is given.
+struct Carries {
+    drained: Option<Ground>,
+    undrained: Option<Ground>,
+}
+
+impl Carries {
+    fn of(site: &Site) -> Result<(Self, Under), Missing> {
+        let u = site.under_base()?;
+        let ground = |cohesion, friction_angle| Ground {
+            weight: u.weight,
+            stress: u.stress,
+            cohesion,
+            friction_angle,
+        };
+        let out = Self {
+            drained: u.friction_angle.map(|a| ground(u.cohesion, a)),
+            undrained: u.undrained.map(|c| ground(c, 0.0)),
+        };
+        if out.drained.is_none() && out.undrained.is_none() {
+            return Err(Missing {
+                what: "friction angle or undrained shear strength in every layer".into(),
+                of: "the ground under the base".into(),
+            });
+        }
+        Ok((out, u))
+    }
+
+    /// The vertical load carried, N, the lower of the two.
+    fn most(&self, sides: [f64; 2], b: &AtBase) -> f64 {
+        (self.drained.iter())
+            .chain(&self.undrained)
+            .map(|g| g.carries_pushed(sides, b.off(), b.push, b.down))
+            .fold(f64::INFINITY, f64::min)
+    }
+
+    /// The horizontal force the underside carries, N, the lower of the two:
+    /// N tan φ', and the undrained strength over the effective area
+    /// (equation 7-39).
+    fn along(&self, sides: [f64; 2], b: &AtBase) -> f64 {
+        let area = effective(sides, b.off()).iter().product();
+        (self.drained.iter())
+            .chain(&self.undrained)
+            .map(|g| g.carries_along(b.down, area))
+            .fold(f64::INFINITY, f64::min)
+    }
+
+    fn values(&self, u: &Under) -> Vec<Value> {
+        let mut out = vec![
+            value(
+                "lowest effective weight per volume below the base",
+                "γ'",
+                u.weight,
+                "N/m³",
+            ),
+            value("effective stress beside the base", "q", u.stress, "Pa"),
+        ];
+        if let Some(g) = self.drained {
+            let [nc, nq, ng] = g.factors();
+            out.extend([
+                value("lowest friction angle", "φ'", g.friction_angle, "rad"),
+                value("lowest cohesion", "c'", g.cohesion, "Pa"),
+                value("bearing capacity factor", "N_c", nc, ""),
+                value("bearing capacity factor", "N_q", nq, ""),
+                value("bearing capacity factor", "N_γ", ng, ""),
+            ]);
+        }
+        if let Some(g) = self.undrained {
+            out.push(value(
+                "lowest undrained shear strength",
+                "c_u",
+                g.cohesion,
+                "Pa",
+            ));
+        }
+        out
+    }
+}
+
+fn size(site: &Site) -> [Value; 3] {
+    [
+        value("pad across the line", "", site.plan[0], "m"),
+        value("pad along the line", "", site.plan[1], "m"),
+        value("depth of the underside counted on", "D", site.depth, "m"),
+    ]
+}
+
+/// Taken by every method of a footing pressed on the ground.
+fn pressed(site: &Site) -> Vec<Assumption> {
+    let mut out = vec![
+        safe(
+            "what the ground beside the footing takes of the horizontal force and the moment, and \
+             the friction on its sides, are left out",
+        ),
+        neutral(
+            "the weight of the footing and of the ground on its pad press with the load; the water \
+             is at its highest level",
+        ),
+    ];
+    if site.under_base().is_ok_and(|u| u.undrained.is_none()) {
+        out.push(neutral(
+            "drained strengths only: no undrained strength is given for every layer under the base",
+        ));
+    } else {
+        out.push(not_safe(SHORT_LOADS));
+    }
+    out
+}
+
+/// Said where a footing leaves its base.
+const PULLED_OFF: &str = "nothing presses on the base, the load pulls the footing off it";
+
+fn pulled_up(site: &Site, input: &Input) -> MethodResult {
+    let mut assumptions = vec![
+        safe(
+            "the earth pressure on the sides is the one at rest, 1 − sin φ'; the pads and grillages \
+             measured held 1.3 to 1.7 times what the method gives",
+        ),
+        safe("cohesion on the sides and tension under the base are not counted"),
+        safe(
+            "at each depth the lower friction of the ground and of the fill counts, where the \
+             fill's own values are given",
+        ),
+        not_safe(
+            "a horizontal force and a moment acting with the pull are not in it: they press the \
+             footing to one side and take a part of what holds it; safe once sliding and tipping \
+             hold too, and with a factor",
+        ),
+        not_safe(
+            "the pull is what is left after the structure's own weight in the load case: a factor \
+             on what is left looks larger than one with that weight counted as resistance; safe \
+             with load cases in which the weight has the factor a norm asks for where it helps",
+        ),
+        not_safe(
+            "rain and repeated loads lower the resistance (a measured pad held a quarter less after \
+             rain); safe with the water at its highest level and a factor",
+        ),
+    ];
+    if site.filled() != Some(Contact::CastAgainstGround) {
+        assumptions.push(not_safe(
+            "a wide pit filled loosely presses on the block lifted with the active pressure only, \
+             which is less; the resistance with it is given beside; safe with a fill tamped in \
+             layers, or by that lower value",
+        ));
+    }
+    Method {
+        id: "uplift",
+        title: "Pulled up: weight and friction on upright sides",
+        source: "F. H. Kulhawy et al. 1983 in EPRI EL-2870, section 9, equations 9-1, 9-7 and 9-8b, \
+                 table 9-1",
+        kind: Kind::Failure,
+        assumptions,
+    }
+    .run(
+        |_| 0.0,
+        || {
+            let held = Held::of(site)?;
+            let mut inputs = size(site).to_vec();
+            inputs.extend(held.values());
+            inputs.extend([
+                value(
+                    "friction on the sides of the block lifted",
+                    "Q_s",
+                    held.friction,
+                    "N",
+                ),
+                value("resistance to the pull", "Q_u", held.uplift(), "N"),
+                value(
+                    "resistance with the active earth pressure",
+                    "",
+                    held.weight() + held.friction_active,
+                    "N",
+                ),
+            ]);
+            let cases = cases(site, input, |r, _, load| {
+                r.factor(over(held.uplift(), load.uplift()));
+                r.values.extend([
+                    value("pull", "T", load.uplift(), "N"),
+                    value("resistance to it", "Q_u", held.uplift(), "N"),
+                ]);
+                // (No horizontal limit: the pull is upright.)
+                r.resistance = None;
+                if load.uplift() > 0.0 {
+                    r.notes.extend(held.without.iter().map(|l| {
+                        format!("{l}: no friction angle given, no friction counted there (safe side)")
+                    }));
+                }
+                Ok(())
+            })?;
+            Ok((inputs, cases))
+        },
+    )
+}
+
+/// How many times `load` fits into `most`: infinite without load.
+fn over(most: f64, load: f64) -> f64 {
+    if load > 0.0 {
+        most / load
+    } else {
+        f64::INFINITY
+    }
+}
+
+fn bearing(site: &Site, input: &Input) -> MethodResult {
+    let mut assumptions = pressed(site);
+    assumptions.extend([
+        safe("no depth factors: the pit is filled again above the pad"),
+        safe(
+            "the lowest weight and strengths from the base to the pad's smaller side below it; the \
+             lower of the drained and the undrained answer",
+        ),
+        not_safe(
+            "in soft or loose ground the source lowers the result by a factor for the ground's \
+             stiffness, not built; safe in stiff and dense ground",
+        ),
+        neutral(
+            "the ratio is the push down over what the ground carries at this case's eccentricity \
+             and inclination",
+        ),
+    ]);
+    Method {
+        id: "footing-bearing",
+        title: "Ground under the pad: Vesić, effective area",
+        source: "A. S. Vesić in EPRI EL-2870 (1983), section 7, equations 7-2 to 7-4, 7-26 to 7-31 \
+                 and those for inclined loads",
+        kind: Kind::Failure,
+        assumptions,
+    }
+    .run(
+        |_| 0.0,
+        || {
+            let held = Held::of(site)?;
+            let (ground, under) = Carries::of(site)?;
+            let mut inputs = size(site).to_vec();
+            inputs.extend(held.values());
+            inputs.extend(ground.values(&under));
+            let cases = cases(site, input, |r, _, load| {
+                let b = AtBase::new(site, load, held.weight());
+                if b.down <= 0.0 {
+                    r.ratio = Some(0.0);
+                    r.notes.push(PULLED_OFF.into());
+                    return Ok(());
+                }
+                let off = b.off();
+                let most = ground.most(site.plan, &b);
+                r.factor(over(most, b.down));
+                r.resistance = None;
+                r.values
+                    .push(value("push down on the base", "N", b.down, "N"));
+                r.values.extend(eccentricities(site, off));
+                let area: f64 = effective(site.plan, off).iter().product();
+                if area > 0.0 {
+                    r.values.extend([
+                        value("effective area", "A'", area, "m²"),
+                        value("pressure on it", "N/A'", b.down / area, "Pa"),
+                        value("pressure the ground carries", "", most / area, "Pa"),
+                        value("push down the ground carries", "N_ult", most, "N"),
+                    ]);
+                } else {
+                    r.notes
+                        .push("the load acts outside the pad: it tips over".into());
+                }
+                Ok(())
+            })?;
+            Ok((inputs, cases))
+        },
+    )
+}
+
+/// The eccentricities over the pad's sides.
+fn eccentricities(site: &Site, off: [f64; 2]) -> [Value; 2] {
+    let [x, y] = [0, 1].map(|k| off[k].abs() / site.plan[k]);
+    [
+        value(
+            "eccentricity over the side, across the line",
+            "e_x/b",
+            x,
+            "",
+        ),
+        value("eccentricity over the side, along the line", "e_y/l", y, ""),
+    ]
+}
+
+fn sliding(site: &Site, input: &Input) -> MethodResult {
+    let mut assumptions = pressed(site);
+    assumptions.extend([
+        safe("cohesion is not counted beside friction"),
+        not_safe(
+            "the pad is cast on the ground, which gives it the ground's full friction or undrained \
+             strength; a precast pad or one on a sheet slides earlier; safe when cast on the ground",
+        ),
+    ]);
+    Method {
+        id: "footing-sliding",
+        title: "Sliding on the base",
+        source: "EPRI EL-2870 (1983), section 7, equation 7-39, δ = φ'",
+        kind: Kind::Failure,
+        assumptions,
+    }
+    .run(
+        |_| 0.0,
+        || {
+            let held = Held::of(site)?;
+            let (ground, under) = Carries::of(site)?;
+            let mut inputs = size(site).to_vec();
+            inputs.extend(held.values());
+            inputs.extend(ground.values(&under));
+            let beside = site.passive_beside_pad();
+            let cases = cases(site, input, |r, d, load| {
+                let b = AtBase::new(site, load, held.weight());
+                r.values
+                    .push(value("push down on the base", "N", b.down.max(0.0), "N"));
+                if d.horizontal > 0.0
+                    && let Some(p) = beside
+                {
+                    r.values.push(value(
+                        "Rankine's passive force on the pad's smaller side, not counted",
+                        "E_p",
+                        p,
+                        "N",
+                    ));
+                }
+                if b.down <= 0.0 && d.horizontal > 0.0 {
+                    r.no_resistance = true;
+                    r.notes.push(format!(
+                        "{PULLED_OFF}: the ground beside it has to take the whole horizontal force"
+                    ));
+                    return Ok(());
+                }
+                let most = if d.horizontal > 0.0 {
+                    ground.along(site.plan, &b)
+                } else {
+                    0.0
+                };
+                r.factor(over(most, d.horizontal));
+                r.resistance = None;
+                if d.horizontal > 0.0 {
+                    r.values
+                        .push(value("force the base carries", "T_max", most, "N"));
+                }
+                Ok(())
+            })?;
+            Ok((inputs, cases))
+        },
+    )
+}
+
+/// The largest factor on the horizontal force and the moment is found to
+/// this share of it.
+const FOUND: f64 = 1e-9;
+
+fn tipping(site: &Site, input: &Input) -> MethodResult {
+    let mut assumptions = pressed(site);
+    assumptions.extend([
+        neutral(
+            "our own definition, no published source: the horizontal force and the moment grow \
+             together, the push down stays, until the ground under the effective area no longer \
+             carries it. The moment over the one about the pad's edge is given beside it",
+        ),
+        not_safe(
+            "a push down that would shrink with the horizontal load stays whole in it; safe with a \
+             load case that has the smallest push down with the largest horizontal force",
+        ),
+    ]);
+    Method {
+        id: "footing-tipping",
+        title: "Tipping over of the single footing",
+        source: "equilibrium, with the bearing capacity by EPRI EL-2870, section 7",
+        kind: Kind::Failure,
+        assumptions,
+    }
+    .run(
+        |_| 0.0,
+        || {
+            let held = Held::of(site)?;
+            let (ground, under) = Carries::of(site)?;
+            let mut inputs = size(site).to_vec();
+            inputs.extend(held.values());
+            inputs.extend(ground.values(&under));
+            let cases = cases(site, input, |r, _, load| {
+                let b = AtBase::new(site, load, held.weight());
+                let moment = b.moment[0].hypot(b.moment[1]);
+                r.values
+                    .push(value("moment at the underside", "M_b", moment, "N·m"));
+                if b.push == [0.0; 2] && moment == 0.0 {
+                    r.ratio = Some(0.0);
+                    return Ok(());
+                }
+                if b.down <= 0.0 {
+                    r.no_resistance = true;
+                    r.notes.push(format!(
+                        "{PULLED_OFF}: the ground beside it has to take the whole moment"
+                    ));
+                    return Ok(());
+                }
+                let left = |k: f64| {
+                    let more = AtBase {
+                        down: b.down,
+                        push: b.push.map(|v| k * v),
+                        moment: b.moment.map(|v| k * v),
+                    };
+                    ground.most(site.plan, &more) - b.down
+                };
+                if left(0.0) <= 0.0 {
+                    r.no_resistance = true;
+                    r.notes
+                        .push("the ground does not carry the push down alone".into());
+                } else {
+                    r.factor(root::rising_from_zero_within(FOUND, |k| -left(k)));
+                }
+                let edge = [0, 1].map(|k| b.moment[k].abs() / (b.down * site.plan[k] / 2.0));
+                r.values
+                    .push(value("push down on the base", "N", b.down, "N"));
+                r.values.push(value(
+                    "moment over the one that tips it about its edge",
+                    "",
+                    edge[0].max(edge[1]),
+                    "",
+                ));
+                Ok(())
+            })?;
+            Ok((inputs, cases))
+        },
+    )
+}
+
+/// The structure with all its footings, tipping over about the line through
+/// two of them: a stiff body, each other footing holding with its
+/// resistance to a pull. `sites`: per foot.
+pub fn as_a_whole(sites: &[Site], input: &Input) -> Option<MethodResult> {
+    if sites.len() < 2 {
+        return None;
+    }
+    let loads = input.loads;
+    let method = Method {
+        id: "whole-uplift",
+        title: "The structure as a whole, tipping over its feet",
+        source: "equilibrium of a stiff body; per footing the resistance to a pull",
+        kind: Kind::Failure,
+        assumptions: vec![
+            neutral(
+                "our own definition, no published source: about the line through two outer feet, \
+                 the moment of all loads on the feet over that of the footings' resistances to a \
+                 pull; the line with the largest ratio counts",
+            ),
+            not_safe(
+                "the footings share the pull as if the structure were stiff and every one held \
+                 with its whole resistance at once; the one pulled most gives way first; safe only \
+                 together with the pull on each leg",
+            ),
+            not_safe(
+                "the ground under the pressed feet is taken as firm, the line through their \
+                 middles; safe once bearing holds",
+            ),
+            not_safe(
+                "the structure's own weight in the load case is already off the pull, not counted \
+                 as resistance: a factor looks larger than one with the weight on the other side; \
+                 safe with load cases in which the weight has the factor a norm asks for where it \
+                 helps",
+            ),
+        ],
+    };
+    Some(method.run(
+        |_| 0.0,
+        || {
+            let held: Vec<f64> = (sites.iter())
+                .map(|s| Held::of(s).map(|h| h.uplift()))
+                .collect::<Result<_, _>>()?;
+            // The middle of each underside, structure axes.
+            let feet: Vec<[f64; 3]> = (loads.feet.iter().zip(sites))
+                .map(|(f, s)| {
+                    let [x, y, z] = f.position;
+                    [x, y, z - s.foot - s.top - s.depth]
+                })
+                .collect();
+            let lines = outer_lines(&feet);
+            if lines.is_empty() {
+                return Err(Missing {
+                    what: "three feet that do not stand in one line".into(),
+                    of: format!("structure {}", loads.structure),
+                });
+            }
+            let inputs = (loads.feet.iter().zip(&held))
+                .map(|(f, q)| {
+                    value(
+                        &format!("resistance to a pull, foot {}", f.id),
+                        "Q_u",
+                        *q,
+                        "N",
+                    )
+                })
+                .collect();
+            let cases = (0..loads.cases.len())
+                .map(|k| whole_case(loads, k, sites, (&feet, &held, &lines)))
+                .collect();
+            Ok((inputs, cases))
+        },
+    ))
+}
+
+/// One load case of the structure as a whole.
+fn whole_case(
+    loads: &SupportLoads,
+    k: usize,
+    sites: &[Site],
+    (feet, held, lines): (&[[f64; 3]], &[f64], &[[usize; 2]]),
+) -> CaseResult {
+    let c = &loads.cases[k];
+    let sum = c.sum();
+    let mut r = CaseResult::new(
+        k,
+        c,
+        Demand {
+            horizontal: sum[0].hypot(sum[1]),
+            moment: 0.0,
+            vertical: -sum[2],
+        },
+    );
+    // Per line the moments that lift the other feet: of the loads, and of
+    // what holds them.
+    let about = |[a, b]: [usize; 2]| {
+        let (from, to) = (feet[a], feet[b]);
+        let long = (0..3)
+            .map(|i| (to[i] - from[i]).powi(2))
+            .sum::<f64>()
+            .sqrt();
+        let e = [0, 1, 2].map(|i| (to[i] - from[i]) / long);
+        let turn = |at: [f64; 3], f: [f64; 3]| {
+            let r = [0, 1, 2].map(|i| at[i] - from[i]);
+            let m = [
+                r[1] * f[2] - r[2] * f[1],
+                r[2] * f[0] - r[0] * f[2],
+                r[0] * f[1] - r[1] * f[0],
+            ];
+            (0..3).map(|i| m[i] * e[i]).sum::<f64>()
+        };
+        let (mut lifts, mut holds) = (0.0, 0.0);
+        for (i, load) in c.feet.iter().enumerate() {
+            // The loads act at the foot, above the underside.
+            let mut at = feet[i];
+            at[2] += sites[i].foot + sites[i].top + sites[i].depth;
+            lifts += turn(at, load.force) + (0..3).map(|i| load.moment[i] * e[i]).sum::<f64>();
+            holds += turn(feet[i], [0.0, 0.0, held[i]]);
+        }
+        (lifts, holds)
+    };
+    let share = |line: &[usize; 2]| {
+        let (lifts, holds) = about(*line);
+        lifts / holds
+    };
+    let worst = (lines.iter()).max_by(|a, b| share(a).total_cmp(&share(b)));
+    if let Some(line) = worst {
+        let (lifts, holds) = about(*line);
+        r.demand.moment = lifts.max(0.0);
+        r.factor(over(holds, lifts));
+        r.resistance = None;
+        r.values.extend([
+            value(
+                &format!(
+                    "moment that lifts it about the line through feet {} and {}",
+                    loads.feet[line[0]].id, loads.feet[line[1]].id
+                ),
+                "M_o",
+                lifts,
+                "N·m",
+            ),
+            value("moment that holds it", "M_r", holds, "N·m"),
+        ]);
+    }
+    let pull = c.feet.iter().map(FootLoad::uplift).fold(0.0, f64::max);
+    r.values
+        .push(value("largest pull on one foot", "T", pull, "N"));
+    r
+}
+
+/// The lines through two feet with all others on their left seen from
+/// above: the ones a structure can tip over.
+fn outer_lines(feet: &[[f64; 3]]) -> Vec<[usize; 2]> {
+    let mut out = Vec::new();
+    for a in 0..feet.len() {
+        for b in 0..feet.len() {
+            let along = [feet[b][0] - feet[a][0], feet[b][1] - feet[a][1]];
+            let long = along[0].hypot(along[1]);
+            if long < 1e-6 {
+                continue;
+            }
+            let left = |c: &[f64; 3]| {
+                (along[0] * (c[1] - feet[a][1]) - along[1] * (c[0] - feet[a][0])) / long
+            };
+            if feet.iter().all(|c| left(c) > -1e-6) && feet.iter().any(|c| left(c) > 1e-6) {
+                out.push([a, b]);
+            }
+        }
+    }
+    out
+}
+
+/// The friction parts of a depth from its cuts: `at` gives the friction at
+/// both ends of a part.
+pub(crate) fn parts(
+    cuts: &[f64],
+    mut at: impl FnMut(f64, [f64; 2]) -> Result<[f64; 2], Missing>,
+) -> Result<Vec<Part>, Missing> {
+    cuts.windows(2)
+        .map(|w| {
+            Ok(Part {
+                from: w[0],
+                to: w[1],
+                friction: at(0.5 * (w[0] + w[1]), [w[0], w[1]])?,
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_lines_a_structure_tips_over() {
+        let four = [
+            [-3.0, -3.0, 0.0],
+            [3.0, -3.0, 0.0],
+            [3.0, 3.0, 0.0],
+            [-3.0, 3.0, 0.0],
+        ];
+        assert_eq!(outer_lines(&four), [[0, 1], [1, 2], [2, 3], [3, 0]]);
+        // One in the middle carries, but no line goes through it.
+        let mut five = four.to_vec();
+        five.push([0.0; 3]);
+        assert_eq!(outer_lines(&five).len(), 4);
+        assert!(outer_lines(&four[..2]).is_empty());
+    }
+}

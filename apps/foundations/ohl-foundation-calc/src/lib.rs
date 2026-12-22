@@ -9,20 +9,23 @@
 //! ground and resistances, and the depths asked for are a norm plugin's.
 //! The numbers in the methods are their sources' own.
 //!
-//! Stage 2: a pole set in the ground and one block under one foot.
+//! A pole set in the ground, one block under one foot, or separate footings
+//! under the legs of a structure.
 //! - [`broms`]: failure in sand, and in clay;
 //! - [`hays`]: failure in clay;
 //! - [`ivey`]: ground with cohesion and friction, for comparison;
 //! - [`sulzberger`]: the rotation of a block, as published;
 //! - [`springs`]: the rotation in full equilibrium, on the same springs;
 //! - [`beam`]: a pole that bends in the ground, on the same springs;
-//! - [`bearing`]: what the ground under a block's base can carry.
+//! - [`bearing`]: what the ground under a base can carry;
+//! - [`uplift`]: a footing pulled up.
 //!
 //! Theory: `docs/theory/foundations.md`.
 
 pub mod beam;
 pub mod bearing;
 pub mod broms;
+mod footings;
 pub mod hays;
 pub mod ivey;
 mod methods;
@@ -32,6 +35,7 @@ mod root;
 pub mod site;
 pub mod springs;
 pub mod sulzberger;
+pub mod uplift;
 
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -76,34 +80,32 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
     {
         return Err("the largest rotation is not above 0".into());
     }
-    let [foot] = input.loads.feet.as_slice() else {
+    let feet = &input.loads.feet;
+    if input.foundation.footing.is_none() && feet.len() != 1 {
         return Err(format!(
-            "structure {} stands on {} feet: pole and block foundations take one (foundations \
-             of several feet are a later stage)",
+            "structure {} stands on {} feet: pole and block foundations take one, a [footing] is \
+             one under each foot",
             input.loads.structure,
-            input.loads.feet.len()
+            feet.len()
         ));
-    };
-    let site = Site::new(input.foundation, input.ground, foot)?;
-    let methods = methods::all(&site, input);
-    // The lowest resistance counts: per load case the failure method with
-    // the largest ratio, then the load case where that is largest.
-    let severity = |(m, c): (usize, usize)| methods[m].cases[c].severity();
-    let worse = |a: (usize, usize), b: (usize, usize)| {
-        if severity(b) > severity(a) { b } else { a }
-    };
-    let lowest: Vec<Option<usize>> = (0..input.loads.cases.len())
-        .map(|c| {
-            (methods.iter().enumerate())
-                .filter(|(_, m)| m.kind == result::Kind::Failure && m.cases.len() > c)
-                .map(|(m, _)| (m, c))
-                .reduce(worse)
-                .map(|(m, _)| m)
+    }
+    apart(input)?;
+    let sites: Vec<Site> = (feet.iter().enumerate())
+        .map(|(index, foot)| {
+            let mut site = Site::new(input.foundation, input.ground, foot)?;
+            site.index = index;
+            Ok::<_, String>(site)
         })
+        .collect::<Result<_, _>>()?;
+    let site = &sites[0];
+    let feet = (feet.iter().zip(&sites))
+        .map(|(foot, site)| foot_result(&foot.id, methods::all(site, input), input))
         .collect();
-    let governing = (lowest.iter().enumerate())
-        .filter_map(|(c, m)| m.map(|m| (m, c)))
-        .reduce(worse);
+    let whole = if site.pad() {
+        footings::as_a_whole(&sites, input)
+    } else {
+        None
+    };
     let mut notes = input.loads.notes.clone();
     notes.extend(site.notes.iter().cloned());
     for f in &input.loads.failed {
@@ -120,17 +122,64 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         structure: input.loads.structure.clone(),
         foundation: input.foundation.id.clone(),
         ground: input.ground.id.clone(),
-        measures: measures(&site, input),
-        feet: vec![FootResult {
-            foot: foot.id.clone(),
-            methods,
-            lowest,
-            governing,
-        }],
+        measures: measures(site, input),
+        feet,
+        whole,
         notes,
-        not_calculated: not_calculated(&site, input),
-        to_confirm: input.ground.to_confirm(),
+        not_calculated: not_calculated(site, input),
+        to_confirm: (input.ground.to_confirm().into_iter())
+            .chain(input.foundation.to_confirm())
+            .collect(),
     })
+}
+
+/// Whether the pads of a structure's footings lie apart; the error names
+/// two that do not.
+fn apart(input: &Input) -> Result<(), String> {
+    let Some(f) = &input.foundation.footing else {
+        return Ok(());
+    };
+    let feet = &input.loads.feet;
+    for (k, a) in feet.iter().enumerate() {
+        for b in &feet[..k] {
+            let [x, y] = [0, 1].map(|i| (a.position[i] - b.position[i]).abs());
+            if x < f.width.si() && y < f.length.si() {
+                return Err(format!(
+                    "foundation {}: the pads under feet {} and {} overlap",
+                    input.foundation.id, b.id, a.id
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The methods of one foot, with what counts. The lowest resistance does:
+/// per load case the failure method with the largest ratio, then the load
+/// case where that is largest.
+fn foot_result(foot: &str, methods: Vec<result::MethodResult>, input: &Input) -> FootResult {
+    let severity = |(m, c): (usize, usize)| methods[m].cases[c].severity();
+    let worse = |a: (usize, usize), b: (usize, usize)| {
+        if severity(b) > severity(a) { b } else { a }
+    };
+    let lowest: Vec<Option<usize>> = (0..input.loads.cases.len())
+        .map(|c| {
+            (methods.iter().enumerate())
+                .filter(|(_, m)| m.kind == result::Kind::Failure && m.cases.len() > c)
+                .map(|(m, _)| (m, c))
+                .reduce(worse)
+                .map(|(m, _)| m)
+        })
+        .collect();
+    let governing = (lowest.iter().enumerate())
+        .filter_map(|(c, m)| m.map(|m| (m, c)))
+        .reduce(worse);
+    FootResult {
+        foot: foot.to_owned(),
+        methods,
+        lowest,
+        governing,
+    }
 }
 
 /// A value for the results.
@@ -180,14 +229,32 @@ fn measures(site: &Site, input: &Input) -> Vec<Value> {
     out
 }
 
+/// What is not calculated for separate footings.
+const FOOTINGS_LEAVE_OUT: [&str; 3] = [
+    "NOT ON THE SAFE SIDE: the strength of the pad, the chimney, their reinforcement and the \
+     leg's hold in the concrete is not calculated; each can fail before the ground does; safe \
+     once they are checked for the forces given",
+    "NOT ON THE SAFE SIDE: how far a footing settles, lifts or tilts under the loads is not \
+     calculated; feet that move apart put more load on the structure's members, and a footing \
+     needs a few centimetres of lift for its whole resistance to a pull; safe once the movements \
+     are held against what the structure bears",
+    "Every foot stands on the same footing in the same ground: where they differ, calculate each \
+     kind",
+];
+
+/// The same of a pole or a block.
+const BODY: &str = "NOT ON THE SAFE SIDE: the strength of the pole in the ground, or of the \
+                    block's concrete and reinforcement, is not calculated; the largest moment \
+                    lies below the surface and is larger than there; safe once the pole or block \
+                    is checked for the largest moment given";
+
 fn not_calculated(site: &Site, input: &Input) -> Vec<String> {
-    let mut out = vec![
-        "NOT ON THE SAFE SIDE: the strength of the pole in the ground, or of the block's concrete \
-         and reinforcement, is not calculated; the largest moment lies below the surface and is \
-         larger than there; safe once the pole or block is checked for the largest moment given"
-            .to_owned(),
-    ];
-    if !site.embedded {
+    let mut out: Vec<String> = if site.pad() {
+        FOOTINGS_LEAVE_OUT.map(str::to_owned).to_vec()
+    } else {
+        vec![BODY.to_owned()]
+    };
+    if !site.embedded && !site.pad() {
         out.push(
             "The settlement of the block with time is not calculated: the springs give the first \
              one only"
@@ -205,7 +272,7 @@ fn not_calculated(site: &Site, input: &Input) -> Vec<String> {
     let any = |f: fn(&ohl_foundation_model::loads::FootLoad) -> bool| {
         input.loads.cases.iter().any(|c| c.feet.iter().any(f))
     };
-    if any(|f| f.uplift() > 0.0) {
+    if !site.pad() && any(|f| f.uplift() > 0.0) {
         out.push(
             "NOT ON THE SAFE SIDE: a load case pulls the foundation up; its resistance to being \
              pulled out is not calculated; safe once it is"

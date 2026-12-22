@@ -8,9 +8,11 @@
 use std::path::Path;
 
 use ohl_foundation_calc::beam::{Beam, Head, Stretch};
+use ohl_foundation_calc::bearing::{Ground, effective};
 use ohl_foundation_calc::broms::{Clay, LEFT_OUT, Sand, clay_carries, sand_carries};
 use ohl_foundation_calc::ivey::{self, Strength};
 use ohl_foundation_calc::springs::{Body, Load, Side};
+use ohl_foundation_calc::uplift::{Part, at_rest, side_friction};
 use ohl_foundation_calc::{hays, sulzberger};
 use ohl_validation::{Calculation, Inputs, Outputs, Registry, Report, load_cases};
 
@@ -23,6 +25,58 @@ fn n(i: &Inputs, key: &str) -> Result<f64, String> {
 
 fn toml_number(v: &toml::Value) -> Option<f64> {
     v.as_float().or(v.as_integer().map(|v| v as f64))
+}
+
+/// A footing pulled up in one layer without water: the pad's area and
+/// perimeter, its depth, the concrete's weight and volume.
+fn pulled_up(i: &Inputs) -> Result<Outputs, String> {
+    let (area, depth) = (n(i, "area_m2")?, n(i, "depth_m")?);
+    let (weight, phi) = (
+        n(i, "weight_kn_m3")? * 1e3,
+        n(i, "friction_deg")?.to_radians(),
+    );
+    let sides = Part {
+        from: 0.0,
+        to: depth,
+        friction: [0.0, at_rest(phi) * weight * depth],
+    };
+    let force = n(i, "concrete_kn")? * 1e3
+        + (area * depth - n(i, "concrete_m3")?) * weight
+        + side_friction(n(i, "perimeter_m")?, &[sides]);
+    Ok([("uplift_kn".to_owned(), force / 1e3)].into())
+}
+
+/// A base on sand pressed off its centre and along it: the effective sides,
+/// the pressure on them, sliding, and what it carries over what it does
+/// without either (`tan_inclination`: of the load).
+fn bearing(i: &Inputs) -> Result<Outputs, String> {
+    let ground = Ground {
+        weight: n(i, "weight_kn_m3")? * 1e3,
+        stress: n(i, "stress_kpa")? * 1e3,
+        cohesion: 0.0,
+        friction_angle: n(i, "friction_deg")?.to_radians(),
+    };
+    let sides = [n(i, "side_x_m")?, n(i, "side_y_m")?];
+    let off = [n(i, "off_x_m")?, n(i, "off_y_m")?];
+    let down = n(i, "down_kn")? * 1e3;
+    let push = down * n(i, "tan_inclination")?;
+    let of = effective(sides, off);
+    let area = of[0] * of[1];
+    let least = ground.carries_pushed(sides, off, [push, 0.0], down);
+    Ok([
+        ("effective_x_m".to_owned(), of[0]),
+        ("effective_y_m".to_owned(), of[1]),
+        ("pressure_kpa".to_owned(), down / area / 1e3),
+        (
+            "reduction".to_owned(),
+            least / ground.carries(sides, [0.0; 2]),
+        ),
+        (
+            "sliding".to_owned(),
+            ground.carries_along(down + n(i, "weight_kn")? * 1e3, area) / push,
+        ),
+    ]
+    .into())
 }
 
 type Run = fn(&Inputs) -> Result<Outputs, String>;
@@ -284,12 +338,14 @@ fn published_examples_and_measured_tests() {
         ("foundation.sulzberger", block),
         ("foundation.beam", beam),
         ("foundation.yielding", yielding),
+        ("foundation.uplift", pulled_up),
+        ("foundation.bearing", bearing),
     ] {
         registry.register(Box::new(Method(id, run)));
     }
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("benchmarks");
     let report = Report::run(&registry, load_cases(&folder).unwrap());
     println!("{}", report.to_markdown());
-    assert!(report.passed() >= 49);
+    assert!(report.passed() >= 65);
     assert!(report.all_passed(), "{}", report.to_markdown());
 }
