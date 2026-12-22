@@ -341,8 +341,10 @@ pub struct TargetTyped {
 pub fn targets_reached(model: &mut Model, targets: &[TargetTyped]) -> Vec<String> {
     let mut out = Vec::new();
     for t in targets {
-        // (For the routes worked on, when the section is one of theirs.)
-        if model.not_worked(&t.section, t.case) {
+        // (For the routes worked on, when the section is one of theirs;
+        // on a large line, solved with the edit already.)
+        if model.solved(t.case).is_some_and(|c| c.holds(&t.section)) {
+        } else if model.not_worked(&t.section, t.case) {
             model.ensure_solved(t.case);
         } else {
             model.ensure_drawn(t.case);

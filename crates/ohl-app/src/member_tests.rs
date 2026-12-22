@@ -259,6 +259,7 @@ fn another_lines_solids_are_drawn_near_as_the_lines_own() {
         color: [200, 100, 200],
         serial: model::next_serial(),
         part: None,
+        solved_from: Default::default(),
     });
     m.other_lines_whole = true;
     let near = |layer: Layer| {

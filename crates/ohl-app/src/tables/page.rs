@@ -980,6 +980,11 @@ impl TablePage {
         for cells in &mut self.added {
             cells.resize(columns.len(), String::new());
         }
+        // (What is solved of every section is in these: all worked on
+        // solved, whatever the views show.)
+        if matches!(kind, TableKind::Sections | TableKind::Strings) {
+            model.ask_every();
+        }
         let rows = self.cached_rows(kind, model, case);
         if kind == TableKind::Sections {
             self.initial.refresh(model);

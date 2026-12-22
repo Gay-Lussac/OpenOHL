@@ -176,6 +176,13 @@ pub(super) fn display_window(ctx: &egui::Context, r: &mut Ready) {
                 }
             });
         }
+        // On a large line: how much of them is solved for the view.
+        if let Some(said) = r.model.view_words(r.case) {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(egui::RichText::new(said).small());
+                crate::check_help::question(ui, crate::view_solves::HELP);
+            });
+        }
         ui.separator();
         ui.label(
             egui::RichText::new(

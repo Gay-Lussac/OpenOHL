@@ -173,6 +173,18 @@ impl TabViewer for Viewer<'_> {
                     self.lod,
                     select_held,
                 );
+                // What it shows of the wires ([`crate::view_solves`]).
+                if r.visible.contains(&Layer::Wires)
+                    && let (Some(camera), Some(rect)) = (r.view3d.camera, r.view3d.rect)
+                {
+                    let row = self.lod.row(Layer::Wires);
+                    r.views.three = Some((
+                        camera,
+                        f64::from(rect.width()) / f64::from(rect.height().max(1.0)),
+                        r.view3d.clip,
+                        row.net_rule().from[2].min(row.render_distance),
+                    ));
+                }
                 if let Some(done) = r.view3d.handles.done.take() {
                     r.handle_done(done);
                 }
@@ -188,7 +200,7 @@ impl TabViewer for Viewer<'_> {
             Tab::Plan => {
                 r.plan.measuring = false;
                 r.plan.measure = overlay;
-                r.plan.ui(
+                let used = r.plan.ui(
                     ui,
                     &r.model,
                     r.case,
@@ -197,7 +209,9 @@ impl TabViewer for Viewer<'_> {
                     &r.visible,
                     r.drawings.preview(ui.ctx(), &r.model, r.case),
                     buttons,
-                )
+                );
+                r.views.plan = r.plan.looked.take();
+                used
             }
             Tab::Profile => {
                 // Right-click: "Cross-section here" is in the object's

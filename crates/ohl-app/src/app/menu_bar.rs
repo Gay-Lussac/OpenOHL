@@ -1277,6 +1277,17 @@ pub(super) fn model_panel(
                 .weak(),
             );
         }
+        // On a large line only what the views have shown is.
+        if let Some(said) = r.model.view_words(r.case) {
+            ui.label(
+                egui::RichText::new(format!(
+                    "{said}. Failures and warnings are of the sections solved so far."
+                ))
+                .small()
+                .weak(),
+            )
+            .on_hover_text(crate::view_solves::HELP);
+        }
         // Failures by weather case (the cases are chosen with Display
         // weather cases).
         // Each one a link: that weather case is shown and the views go to

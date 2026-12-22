@@ -203,6 +203,11 @@ pub struct Ready {
     pub visible: HashSet<Layer>,
     /// 3D view.
     pub view3d: View3d,
+    /// What the views showed of the wires in the last frame
+    /// ([`crate::view_solves`]).
+    pub views: crate::view_solves::Views,
+    /// When they rested, and what the model was told.
+    pub look: crate::view_solves::Look,
     /// Plan view.
     pub plan: PlanView,
     /// Profile view.
@@ -589,6 +594,8 @@ impl Ready {
             snaps: crate::selection::Snaps::default(),
             visible,
             view3d,
+            views: Default::default(),
+            look: Default::default(),
             plan: PlanView::default(),
             profile: ProfileView::default(),
             xsections: crate::xsection::CrossSections::default(),
@@ -2311,10 +2318,18 @@ impl Ready {
         if self.model.poll_others() {
             self.view3d.dirty.insert(crate::scene::Layer::OtherLines);
         }
+        // On a large line: what the views of the last frame show, solved in
+        // these cases once they rest ([`crate::view_solves`]).
+        let views = std::mem::take(&mut self.views);
+        self.look
+            .frame(&mut self.model, &views, &self.selection, ctx);
         self.model.want(need, ctx);
         // The cases an edit left to solve, once the edits have settled.
         self.model.catch_up(ctx);
-        let done = self.model.poll_solving();
+        let (done, in_view) = self.model.poll_solved();
+        if in_view {
+            self.solved_in_view();
+        }
         if !done.is_empty() {
             self.status = Some((format!("solved: {}", done.join(", ")), false));
             self.clearances.stale = true;
@@ -2331,6 +2346,27 @@ impl Ready {
                 ),
                 _ => (text, error),
             });
+        }
+    }
+
+    /// A batch solved for the views came ([`crate::view_solves`]): what is
+    /// drawn of the wires again. Nothing said in the status bar beside the
+    /// count, no check out of date: the line and its cases are the same.
+    fn solved_in_view(&mut self) {
+        self.view3d.dirty.extend([
+            Layer::Structures,
+            Layer::Wires,
+            Layer::OtherCases,
+            Layer::Selection,
+        ]);
+        // (The profile when some of its spans waited.)
+        if self
+            .profile
+            .not_calculated
+            .iter()
+            .any(|x| x.why == crate::worked_part::Why::NotYet)
+        {
+            self.profile.changed();
         }
     }
 
@@ -3656,6 +3692,12 @@ fn status_bar(ui: &mut egui::Ui, ready: &mut Ready) {
                     .chain(own)
                     .collect();
                 ui.label(egui::RichText::new(format!("solving {}…", names.join(", "))).small());
+            }
+            // A large line: how much is solved for the view.
+            if let Some(said) = ready.model.view_words(ready.case) {
+                ui.separator();
+                ui.label(egui::RichText::new(said).small())
+                    .on_hover_text(crate::view_solves::HELP);
             }
             // The ground of the LiDAR points being made.
             match &ready.model.ground_wait {

@@ -41,8 +41,10 @@ const INTRO: &str = "Choose a branch and tick its routes: the ticked routes are 
 
 const INTRO_MORE: &str = "Only the ticked routes are calculated for the views: opening, another \
      weather case and every edit stay quick on a large network. The others are drawn faded, \"not \
-     calculated: not worked on\", and you cannot change what is theirs. A check, sheet, report or \
-     export still calculates everything it covers, whatever is ticked.\n\nA tower shared with a \
+     calculated: not worked on\", and you cannot change what is theirs. With more than 2 000 \
+     sections ticked, the views calculate those they show first, the others when you get there. A \
+     check, table, sheet, report or export still calculates everything it covers, whatever is \
+     ticked or in view.\n\nA tower shared with a \
      route you have not ticked can be changed as long as that route stays connected; its results \
      are then marked out of date.\n\nNothing happens before Apply: no calculation, no change of \
      branch, nothing written. Cancel or Escape leave everything as it was. Each branch remembers \

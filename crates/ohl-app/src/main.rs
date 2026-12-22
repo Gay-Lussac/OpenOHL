@@ -190,6 +190,7 @@ mod vegetation;
 mod versions;
 mod versions_routes;
 mod view3d;
+mod view_solves;
 mod wire_curves;
 mod wire_models;
 mod wire_style;
@@ -226,6 +227,8 @@ mod country_bench;
 mod country_checks_bench;
 #[cfg(test)]
 mod country_sky_bench;
+#[cfg(test)]
+mod country_solve_bench;
 #[cfg(test)]
 mod glyph_tests;
 #[cfg(test)]

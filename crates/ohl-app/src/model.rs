@@ -274,6 +274,11 @@ pub struct Solved {
     /// `shapes`, `jumpers`, `failed` and `unsolved`. None: the whole line
     /// (`ready`), or nothing yet.
     pub covers: Option<std::sync::Arc<crate::worked_part::WorkedPart>>,
+    /// On a large line solved for what the views show
+    /// ([`crate::view_solves`]): the sections they showed, each solved with
+    /// the jumpers at it ([`Solved::covers`] holds more: what is solved
+    /// together with them). Empty: not solved so.
+    pub asked: std::sync::Arc<std::collections::BTreeSet<String>>,
     /// Counted up ([`next_serial`]) whenever it is made or solved again:
     /// another serial, another solution (the Tables page's rows,
     /// [`crate::tables::TablePage::cached_rows`]).
@@ -408,6 +413,9 @@ pub struct Solving {
     pub version: u64,
     /// The whole line, not only the routes worked on.
     pub whole: bool,
+    /// The sections the views show ([`crate::view_solves`]), of the routes
+    /// worked on.
+    pub view: bool,
     /// The answer.
     pub rx: std::sync::mpsc::Receiver<Solved>,
 }
@@ -516,6 +524,7 @@ impl Solved {
             bundles: Default::default(),
             ready: false,
             covers: None,
+            asked: Default::default(),
             serial: next_serial(),
         }
     }
@@ -568,6 +577,7 @@ impl Solved {
             live: std::sync::Arc::new(live),
             ready: true,
             covers: None,
+            asked: Default::default(),
             serial: 0,
         };
         s.refresh(line);
@@ -766,6 +776,10 @@ pub struct OtherLine {
     /// another serial, another line or solution (what the lines on the
     /// ground solved for it are kept by).
     pub serial: u64,
+    /// On a large line, the solution of the line worked on each case was
+    /// solved from ([`Solved::serial`]): solved again from another
+    /// ([`crate::view_solves`]).
+    pub solved_from: std::collections::BTreeMap<usize, u64>,
     /// The part of it solved for the routes worked on (the same routes as
     /// the line worked on's; none: whole), by those routes; none: not
     /// worked out yet ([`OtherLine::worked_part`]).
@@ -964,6 +978,9 @@ pub struct Model {
     pub remote: Option<crate::remote::Remote>,
     /// Weather cases being solved in the background.
     pub solving: Vec<Solving>,
+    /// On a large line, what the views show and ask to be solved
+    /// ([`crate::view_solves`]).
+    pub view: crate::view_solves::ViewSolves,
     /// Counts the changes of `line` (a solve started before one is
     /// dropped).
     pub line_version: u64,
@@ -2051,9 +2068,10 @@ pub struct ModelKept {
         Option<std::sync::Arc<crate::worked_part::WorkedPart>>,
     >,
     /// The sections not worked on as drawn, by the line's version, the
-    /// routes and the libraries' revision ([`Model::not_calculated`]).
+    /// routes, the libraries' revision and whether they are solved by the
+    /// view ([`Model::not_calculated`]).
     not_calculated: crate::kept::Kept<
-        (u64, std::collections::BTreeSet<String>, u64),
+        (u64, std::collections::BTreeSet<String>, u64, bool),
         std::sync::Arc<crate::worked_part::NotCalculatedById>,
     >,
     /// Those of them drawn ([`Model::not_calculated_shown`]).
@@ -2202,6 +2220,7 @@ struct NotCalculatedKey {
     line: u64,
     routes: std::collections::BTreeSet<String>,
     libraries: u64,
+    by_view: bool,
     case: usize,
     shown: Vec<usize>,
     per_section: bool,
@@ -2585,7 +2604,30 @@ impl Model {
         // stand: a section there not worked on is made again.)
         let part = self.worked_part();
         let libraries = self.revisions.libraries;
-        let drawn = |v: u64| (v, on.clone(), libraries);
+        // (On a large line every section is drawn so where it is not
+        // solved: those there made again, the others kept.)
+        if self.by_view() {
+            let index = self.line_index();
+            let (line, library) = (&self.line, &self.library);
+            let drawn = |v: u64| (v, on.clone(), libraries, true);
+            self.kept
+                .not_calculated
+                .carry(&drawn(before), drawn(now), |mut all| {
+                    let by_id = std::sync::Arc::make_mut(&mut all);
+                    for s in &line.sections {
+                        if s.points.iter().any(|p| p.structure == id)
+                            && let Some(d) = by_id.get_mut(&s.id)
+                        {
+                            *d = std::sync::Arc::new(crate::worked_part::NotCalculated::of(
+                                line, &index, library, s, d.why,
+                            ));
+                        }
+                    }
+                    all
+                });
+            return;
+        }
+        let drawn = |v: u64| (v, on.clone(), libraries, false);
         if part.is_some_and(|part| {
             self.line.sections.iter().all(|s| {
                 part.sections.contains(&s.id) || s.points.iter().all(|p| p.structure != id)
@@ -2677,8 +2719,12 @@ impl Model {
     }
 
     /// Whether the views need no solve in weather case `k`: solved whole,
-    /// or for the routes worked on.
+    /// or for the routes worked on; on a large line, for what they show
+    /// ([`crate::view_solves`]).
     pub fn drawn_up(&self, k: usize) -> bool {
+        if self.by_view() {
+            return self.view_up(k);
+        }
         self.cases.get(k).is_some_and(|c| {
             c.solved_as_shown() || {
                 let part = self.worked_part();
@@ -2689,28 +2735,36 @@ impl Model {
 
     /// Whether section or jumper `id` has no answer in weather case `k`
     /// because its routes are not worked on — "not calculated", neither
-    /// failed nor about to be solved by itself.
+    /// failed nor about to be solved by itself ([`Model::missing`]).
     pub fn not_worked(&self, id: &str, k: usize) -> bool {
-        let Some(part) = self.worked_part() else {
-            return false;
-        };
-        !part.sections.contains(id)
-            && !part.jumpers.contains(id)
-            && !self.solved(k).is_some_and(|c| c.holds(id))
+        self.missing(id, k) == Some(crate::worked_part::Why::NotWorkedOn)
     }
 
     /// The sections not solved with the routes worked on, as drawn from
     /// their stringing data, by id ([`crate::worked_part::NotCalculated`]);
-    /// empty: the whole line is solved.
+    /// empty: the whole line is solved. On a large line solved as the views
+    /// show it ([`crate::view_solves`]): every section.
     pub fn not_calculated(&self) -> std::sync::Arc<crate::worked_part::NotCalculatedById> {
-        let Some(part) = self.worked_part() else {
+        use crate::worked_part::Why;
+        let (part, by_view) = (self.worked_part(), self.by_view());
+        if part.is_none() && !by_view {
             return Default::default();
-        };
+        }
         let key = (
             self.line_version,
             self.work_routes.clone(),
             self.revisions.libraries,
+            by_view,
         );
+        let none = std::collections::BTreeSet::new();
+        let solved = match &part {
+            Some(p) if !by_view => &p.sections,
+            _ => &none,
+        };
+        let why = |id: &str| match &part {
+            Some(p) if !p.sections.contains(id) => Why::NotWorkedOn,
+            _ => Why::NotYet,
+        };
         // Those drawn for the routes worked on before, of the same line
         // and libraries: kept.
         let before = self
@@ -2726,8 +2780,9 @@ impl Model {
                 &self.line,
                 || &**index.get_or_init(|| self.line_index()),
                 &self.library,
-                &part.sections,
+                solved,
                 before.as_deref(),
+                why,
             ))
         })
     }
@@ -2735,8 +2790,10 @@ impl Model {
     /// Every section drawn as not calculated with weather case `case`
     /// shown, each once, in line order: not worked on, and in none of the
     /// cases it is drawn in solved (a case a check solved whole draws it
-    /// as solved). Kept while nothing it is made from changes (the plan
-    /// asks every frame).
+    /// as solved); on a large line those no view has shown yet too, not
+    /// solved in one of the cases they are drawn in
+    /// ([`crate::view_solves`]). Kept while nothing it is made from changes
+    /// (the plan asks every frame).
     pub fn not_calculated_shown(
         &self,
         case: usize,
@@ -2749,6 +2806,7 @@ impl Model {
             line: self.line_version,
             routes: self.work_routes.clone(),
             libraries: self.revisions.libraries,
+            by_view: self.by_view(),
             case,
             shown: self.shown_cases.clone(),
             per_section: self.cases_shown == CasesShown::PerSection,
@@ -2768,10 +2826,14 @@ impl Model {
                     .iter()
                     .filter_map(|s| all.get(&s.id))
                     .filter(|d| {
-                        !self
-                            .section_cases(&d.section, case)
+                        let cases = self.section_cases(&d.section, case);
+                        let mut held = cases
                             .iter()
-                            .any(|&k| self.solved(k).is_some_and(|c| c.holds(&d.section)))
+                            .map(|&k| self.solved(k).is_some_and(|c| c.holds(&d.section)));
+                        match d.why {
+                            crate::worked_part::Why::NotWorkedOn => !held.any(|h| h),
+                            crate::worked_part::Why::NotYet => !held.all(|h| h),
+                        }
                     })
                     .cloned()
                     .collect(),
@@ -2788,9 +2850,7 @@ impl Model {
         span: usize,
         case: usize,
     ) -> Option<Vec<[f64; 3]>> {
-        if !self.not_worked(section, self.section_case(section, case)) {
-            return None;
-        }
+        self.missing(section, self.section_case(section, case))?;
         let drawn = self.not_calculated();
         let points = drawn.get(section)?.spans.get(span)?;
         (points.len() > 1).then(|| points.clone())
@@ -2858,6 +2918,7 @@ impl Model {
             viewer_session: None,
             remote: None,
             solving: Vec::new(),
+            view: self.view.shared_copy(),
             line_version: self.line_version,
             project_version: self.project_version,
             shown_cases: self.shown_cases.clone(),
@@ -3298,15 +3359,23 @@ impl Model {
 
     /// Solves the weather cases `wanted` that the views are not up to date
     /// in, in the background (one thread each): on the routes worked on
-    /// ([`Model::worked_part`]; every route: the whole line).
-    /// [`Model::poll_solving`] takes them.
+    /// ([`Model::worked_part`]; every route: the whole line); on a large
+    /// line, the sections the views show ([`crate::view_solves`]).
+    /// [`Model::poll_solved`] takes them.
     ///
     /// **For views only**: who needs every section asks
     /// [`Model::want_whole`] or [`Model::ensure_solved`].
     pub fn want(&mut self, wanted: impl IntoIterator<Item = usize>, ctx: &eframe::egui::Context) {
         let now = std::time::Instant::now();
-        for k in wanted {
+        let wanted: Vec<usize> = wanted.into_iter().collect();
+        for &k in &wanted {
             self.recently_wanted.insert(k, now);
+        }
+        if self.by_view() {
+            self.want_in_view(&wanted, ctx);
+            return;
+        }
+        for k in wanted {
             self.start_solving(k, false, ctx);
         }
     }
@@ -3341,6 +3410,11 @@ impl Model {
         }
     }
 
+    /// Solves weather case `k` in the background on every route worked on.
+    pub(crate) fn solve_worked(&mut self, k: usize, ctx: &eframe::egui::Context) {
+        self.start_solving(k, false, ctx);
+    }
+
     /// Solves weather case `k` in the background when it is not solved
     /// (nor being solved), a few at a time: the whole line, or what the
     /// routes worked on need.
@@ -3355,7 +3429,7 @@ impl Model {
             || self
                 .solving
                 .iter()
-                .any(|s| s.case == k && (s.whole || part.is_some()))
+                .any(|s| s.case == k && (s.whole || part.is_some() && !s.view))
         {
             return;
         }
@@ -3385,6 +3459,7 @@ impl Model {
             case: k,
             version: self.line_version,
             whole,
+            view: false,
             rx,
         });
     }
@@ -3410,7 +3485,12 @@ impl Model {
         let (Some(at), Some(settle)) = (self.edited_at, self.catch_up_after) else {
             return;
         };
-        let recent = self.recent_cases();
+        // (On a large line a case is solved for the views that show it.)
+        let recent = if self.by_view() {
+            Vec::new()
+        } else {
+            self.recent_cases()
+        };
         if recent.iter().all(|&k| self.drawn_up(k)) {
             self.edited_at = None;
             return;
@@ -3478,17 +3558,29 @@ impl Model {
         // With routes ticked, on the same routes ([`Model::worked_part`]).
         let drawn: Vec<bool> = wanted.iter().map(|&k| self.drawn_up(k)).collect();
         let routes = self.worked_part().and(self.working_on().cloned());
+        let by_view = self.by_view();
         for o in &mut self.other_lines {
             if o.differs_for != self.line_version {
                 o.differs = Differences::between_with(&self.line, &o.line, &o.cables_changed);
                 o.differs_for = self.line_version;
             }
-            let part = o.worked_part(routes.as_ref());
+            let part = if by_view {
+                None
+            } else {
+                o.worked_part(routes.as_ref())
+            };
             for (&k, &drawn) in wanted.iter().zip(&drawn) {
                 let (Some(mine), Some(theirs)) = (self.cases.get(k), o.cases.get(k)) else {
                     continue;
                 };
                 if o.solving.iter().any(|(j, _)| *j == k) {
+                    continue;
+                }
+                // On a large line solved for the views: the sections the line
+                // worked on holds, and those that differ, when it holds
+                // others.
+                let in_view = by_view && !mine.ready;
+                if in_view && (!mine.answered() || o.solved_from.get(&k) == Some(&mine.serial)) {
                     continue;
                 }
                 // From the line worked on's, when it has it.
@@ -3503,9 +3595,15 @@ impl Model {
                 let line = o.line.clone();
                 let dirty: Vec<String> = o.differs.sections.iter().cloned().collect();
                 let part = part.clone();
+                o.solved_from.insert(k, mine.serial);
                 let (tx, rx) = std::sync::mpsc::channel();
                 let ctx = ctx.clone();
                 crate::off_thread::spawn("another line solved", None, move || {
+                    let part = if in_view {
+                        crate::view_solves::other_part(&line, &main, &dirty)
+                    } else {
+                        part
+                    };
                     main.update_on(&line, &library, &dirty, part);
                     let _ = tx.send(OtherSolve { main });
                     ctx.request_repaint();
@@ -3537,32 +3635,45 @@ impl Model {
         any
     }
 
+    /// [`Model::poll_solved`], the names (the tests).
+    #[cfg(test)]
+    pub fn poll_solving(&mut self) -> Vec<String> {
+        self.poll_solved().0
+    }
+
     /// Takes the weather cases solved in the background; their names. A
     /// case solved from a line changed since is dropped (wanted again, it
     /// is solved again), one on a part too when the routes worked on
-    /// changed meanwhile or the whole line is solved already.
-    pub fn poll_solving(&mut self) -> Vec<String> {
+    /// changed meanwhile or the whole line is solved already. And whether a
+    /// batch solved for the views came ([`crate::view_solves`]; not among
+    /// the names).
+    pub fn poll_solved(&mut self) -> (Vec<String>, bool) {
         let mut done = Vec::new();
+        let mut in_view = false;
         let version = self.line_version;
         let mut keep = Vec::new();
         for run in std::mem::take(&mut self.solving) {
             match run.rx.try_recv() {
                 Ok(mut s) if run.version == version && run.case < self.cases.len() => {
-                    let part = self.worked_part();
                     let k = run.case;
+                    if run.view {
+                        in_view |= self.take_in_view(k, s);
+                        continue;
+                    }
+                    let part = self.worked_part();
                     if !s.ready && (self.cases[k].ready || !s.drawn_for(part.as_deref())) {
                         continue;
                     }
                     done.push(s.case.name.clone());
                     s.inherit(&self.cases[k]);
-                    self.cases[k] = s.into();
+                    crate::off_thread::dropped(std::mem::replace(&mut self.cases[k], s.into()));
                 }
                 Ok(_) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {}
                 Err(std::sync::mpsc::TryRecvError::Empty) => keep.push(run),
             }
         }
         self.solving = keep;
-        done
+        (done, in_view)
     }
 
     /// Solves weather case `k` now if it is not, **the whole line**
@@ -4234,6 +4345,7 @@ impl Model {
             library: own.cables,
             cables_changed,
             part: None,
+            solved_from: Default::default(),
         });
         Ok(text)
     }
@@ -4324,12 +4436,14 @@ impl Model {
         // On the routes worked on, as the display solves them.
         let part = self.worked_part();
         let on = part.as_ref().map_or(&*self.line, |p| &p.line);
+        // (On a large line, as the views show it: in the background.)
+        let by_view = self.by_view();
         self.cases = cases
             .into_iter()
             .enumerate()
             .map(|(k, c)| {
                 let c = as_shown(c);
-                if k == 0 || was.contains(&c.name) {
+                if !by_view && (k == 0 || was.contains(&c.name)) {
                     let before = old.iter().find(|o| o.case.name == c.name);
                     let mut s = Solved::on_part(on, &self.library, c, part.clone(), None);
                     // Sections that stop solving keep their last shape.
@@ -4908,6 +5022,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
     } else {
         (None, None)
     };
+    let view_above = sources.first_routes.then_some(crate::view_solves::ABOVE);
     // Only the weather case shown first is solved now; the others when
     // they are shown or a check needs them (Model::want).
     let mut solved = Vec::new();
@@ -4917,6 +5032,20 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
     for (k, case) in cases.into_iter().enumerate() {
         let case = as_shown(case);
         if k > 0 {
+            solved.push(Solved::pending(case));
+            continue;
+        }
+        // A large line in the window: solved for the views, as they show it
+        // ([`crate::view_solves`]).
+        if view_above.is_some_and(|n| {
+            line.sections.len() > n
+                && !ground_lines.reads_wires()
+                && part.as_ref().is_none_or(|p| p.sections.len() > n)
+        }) {
+            step(
+                format!("case \"{}\": solved where the views show it", case.name),
+                &mut log,
+            );
             solved.push(Solved::pending(case));
             continue;
         }
@@ -5267,6 +5396,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         viewer_session,
         remote: None,
         solving: Vec::new(),
+        view: crate::view_solves::ViewSolves::above(view_above),
         line_version: 0,
         project_version: 0,
     };

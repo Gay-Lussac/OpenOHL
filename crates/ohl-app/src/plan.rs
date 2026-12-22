@@ -70,6 +70,9 @@ pub struct PlanView {
     pub electric_field: crate::field_overlay::Overlay,
     /// Other users (server mode): where each looks, with their name.
     pub peers: Vec<(String, [f64; 3])>,
+    /// What of the plan its wires were drawn for in the last frame; taken
+    /// by the app ([`crate::view_solves`]).
+    pub looked: Option<crate::plan_net::Window>,
     /// Where it was drawn in the last frame (its page in front), if it was.
     pub drawn: Option<egui::Rect>,
     /// Orthophoto tiles read.
@@ -849,6 +852,7 @@ impl PlanView {
             scale,
         };
         self.net.paint(painter, model, &chosen, window, to_screen);
+        self.looked = Some(window);
         // Sections not solved in a case they are drawn in: dashed red
         // where they were (last solved shape, another case's, or the
         // chords); a click picks the span, its properties say why.

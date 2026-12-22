@@ -25,6 +25,7 @@ use crate::field_common::FieldPage;
 use crate::field_overlay::{self, Level, Overlay};
 use crate::job::Job;
 use crate::model::Model;
+use crate::worked_part::Why;
 
 /// Volumes and panel cuts reach this far above the highest wire, m.
 pub const ABOVE: f64 = 10.0;
@@ -144,8 +145,11 @@ pub struct PieceStats {
     pub spans: usize,
     /// Sections not calculated because their routes are not worked on:
     /// in the pieces and their length by an estimate, in neither the
-    /// longest nor the most off.
+    /// longest nor the most off; on a large line those no view has shown
+    /// yet too.
     pub not_worked: usize,
+    /// Why.
+    pub why: Why,
 }
 
 impl PieceStats {
@@ -158,7 +162,7 @@ impl PieceStats {
             " {} section(s) {}: their pieces estimated from the others'; a run solves the \
              whole line first.",
             self.not_worked,
-            crate::worked_part::NOT_CALCULATED
+            self.why.what()
         )
     }
 
@@ -247,6 +251,7 @@ pub(crate) fn piece_stats(
                 };
                 let subs = section.bundle_offsets().len().max(1);
                 st.not_worked += 1;
+                st.why = d.why;
                 for p in d.spans.iter().filter(|p| p.len() > 1) {
                     let (a, b) = (p[0], p[p.len() - 1]);
                     let l = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2))

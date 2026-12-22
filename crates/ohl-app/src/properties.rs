@@ -1968,7 +1968,8 @@ pub fn cases_box(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui)) {
 
 /// The cell of a weather case a section or jumper has no result in:
 /// "—" when the case is not solved yet (why: [`unsolved_note`], said once
-/// above the table), "not calculated" when its routes are not worked on,
+/// above the table), or not for it on a large line, "not calculated" when
+/// its routes are not worked on,
 /// "failed" when it was solved and this failed.
 fn unsolved_cell(model: &Model, id: &str, k: usize) -> Cell {
     if model.not_worked(id, k) {
@@ -2008,8 +2009,17 @@ fn unsolved_note(ui: &mut egui::Ui, model: &Model, id: &str, solve_all: &mut boo
         );
         return;
     }
+    // (On a large line a case is solved for what the views show: whether it
+    // is for this one.)
+    let by_view = model.by_view();
     let pending = (0..model.cases.len())
-        .filter(|&k| !model.drawn_up(k))
+        .filter(|&k| {
+            if by_view {
+                !model.cases[k].holds(id)
+            } else {
+                !model.drawn_up(k)
+            }
+        })
         .count();
     if pending == 0 {
         return;

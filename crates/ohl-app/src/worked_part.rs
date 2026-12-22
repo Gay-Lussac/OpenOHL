@@ -13,9 +13,10 @@
 //! under what couples sections in a solve — an assembly shared, a spacer,
 //! a jumper whose own pull is put on its clamps (the jumper pull option, a
 //! tapped jumper, a jumper with a cut length, which may be taut), a jumper
-//! between two towers; and where a jumper may be taut, every section its passes may move. The same
-//! rule as a parameter set's part ([`ohl_line::parameters::SetPart`]). The
-//! part ([`WorkedPart::line`]) holds more: what those sections read
+//! between two towers; and where a jumper may be taut, every section its
+//! passes may move. The rule of a parameter set's part
+//! ([`ohl_line::parameters::SetPart`]), which does not take the jumpers
+//! between two towers. The part ([`WorkedPart::line`]) holds more: what those sections read
 //! ([`ohl_line::part::solve_reads`]) — solved along, but not exactly (what
 //! *they* read is not all there), so never shown nor handed out.
 //!
@@ -41,6 +42,43 @@ pub const NOT_CALCULATED: &str = "not calculated: not worked on";
 
 /// Where to change it, after [`NOT_CALCULATED`].
 pub const HOW_TO_CALCULATE: &str = "tick its route in Versions › Working on…";
+
+/// What a section or jumper the display has not solved yet says: a large
+/// line's are solved as the views show them ([`crate::view_solves`]).
+pub const NOT_YET: &str = "not solved yet";
+
+/// When it will be, after [`NOT_YET`].
+pub const WHEN_SOLVED: &str = "solved when a view shows its wires from near, or when it is \
+                               selected; the checks solve every section they cover";
+
+/// Why a section or jumper has no answer in a weather case the display
+/// solves.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Why {
+    /// Its routes are not worked on: never solved by itself.
+    #[default]
+    NotWorkedOn,
+    /// No view has shown its wires yet ([`crate::view_solves`]).
+    NotYet,
+}
+
+impl Why {
+    /// What it is: [`NOT_CALCULATED`] or [`NOT_YET`].
+    pub fn what(self) -> &'static str {
+        match self {
+            Self::NotWorkedOn => NOT_CALCULATED,
+            Self::NotYet => NOT_YET,
+        }
+    }
+
+    /// What makes it solved: [`HOW_TO_CALCULATE`] or [`WHEN_SOLVED`].
+    pub fn how(self) -> &'static str {
+        match self {
+            Self::NotWorkedOn => HOW_TO_CALCULATE,
+            Self::NotYet => WHEN_SOLVED,
+        }
+    }
+}
 
 /// The part of a line the display solves for the routes worked on.
 #[derive(Debug, Clone, PartialEq)]
@@ -258,6 +296,41 @@ impl Joined {
             taut: line.jumpers.iter().any(taut),
         }
     }
+
+    /// The jumpers of `line` at a clamp (or tapped on a span) of one of
+    /// `sections`: what a view showing those sections shows too.
+    pub fn jumpers_at(&self, line: &Line, sections: &BTreeSet<String>) -> BTreeSet<String> {
+        let at: Vec<bool> = line
+            .sections
+            .iter()
+            .map(|s| sections.contains(&s.id))
+            .collect();
+        line.jumpers
+            .iter()
+            .zip(&self.ends)
+            .filter(|(_, ends)| ends.iter().any(|&k| at[k]))
+            .map(|(j, _)| j.id.clone())
+            .collect()
+    }
+
+    /// How many sections are solved together with each section, for each
+    /// group of them: the closures' sizes, the largest first (a taut
+    /// jumper's pull joins every group pulled on).
+    #[cfg(test)]
+    pub fn sizes(&self) -> Vec<usize> {
+        let mut n: BTreeMap<usize, usize> = BTreeMap::new();
+        for r in &self.root {
+            let r = if self.taut && self.pulled.contains(r) {
+                usize::MAX
+            } else {
+                *r
+            };
+            *n.entry(r).or_default() += 1;
+        }
+        let mut n: Vec<usize> = n.into_values().collect();
+        n.sort_unstable_by(|a, b| b.cmp(a));
+        n
+    }
 }
 
 /// Whether some jumper's own pull may be put on its clamps in `line` (an
@@ -303,10 +376,10 @@ impl Groups {
     }
 }
 
-/// A section not solved because its routes are not worked on, as drawn in
-/// its place: from its stringing data, never a solution — a type of its
-/// own, so that no check, table, report, sheet or export can take it for
-/// one.
+/// A section not solved because its routes are not worked on, or because no
+/// view of a large line has shown it yet ([`Why`]), as drawn in its
+/// place: from its stringing data, never a solution — a type of its own, so
+/// that no check, table, report, sheet or export can take it for one.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NotCalculated {
     /// The section.
@@ -315,6 +388,8 @@ pub struct NotCalculated {
     pub spans: Vec<Vec<[f64; 3]>>,
     /// Where the shape comes from, in words.
     pub from: &'static str,
+    /// Why it is not solved.
+    pub why: Why,
 }
 
 /// What the drawn sag comes from.
@@ -330,17 +405,22 @@ impl NotCalculated {
     /// What a view says of it.
     pub fn words(&self) -> String {
         format!(
-            "{} {NOT_CALCULATED} — {}; {HOW_TO_CALCULATE}",
-            self.section, self.from
+            "{} {} — {}; {}",
+            self.section,
+            self.why.what(),
+            self.from,
+            self.why.how()
         )
     }
 
-    /// `section` of `line` drawn from its stringing data.
-    fn of(
+    /// `section` of `line`, not solved because of `why`, drawn from its
+    /// stringing data.
+    pub fn of(
         line: &Line,
         index: &LineIndex,
         library: &ohl_cables::Library,
         section: &Section,
+        why: Why,
     ) -> Self {
         let at: Vec<Option<[f64; 3]>> = section
             .points
@@ -376,6 +456,7 @@ impl NotCalculated {
             } else {
                 FROM_CHORDS
             },
+            why,
         }
     }
 }
@@ -437,7 +518,7 @@ pub fn not_calculated(
     library: &ohl_cables::Library,
     exact: &BTreeSet<String>,
 ) -> NotCalculatedById {
-    not_calculated_from(line, || index, library, exact, None)
+    not_calculated_from(line, || index, library, exact, None, |_| Why::NotWorkedOn)
 }
 
 /// `not_calculated`, each section taken from `made` where it is there:
@@ -445,13 +526,15 @@ pub fn not_calculated(
 /// (a section is drawn from its own stringing data and where its
 /// structures stand, whatever the routes; 2026-12-18: all drawn again at
 /// each change of the routes, 0.5–0.7 s on a country network). The line's
-/// index is asked only for a section not there.
+/// index is asked only for a section not there. `why`: why each is not
+/// solved.
 pub fn not_calculated_from<'i>(
     line: &Line,
     index: impl FnOnce() -> &'i LineIndex,
     library: &ohl_cables::Library,
     exact: &BTreeSet<String>,
     made: Option<&NotCalculatedById>,
+    why: impl Fn(&str) -> Why + Sync,
 ) -> NotCalculatedById {
     /// Fewer sections to draw than this: drawn on one core.
     const FEW: usize = 32;
@@ -459,7 +542,10 @@ pub fn not_calculated_from<'i>(
         .sections
         .iter()
         .filter(|s| !exact.contains(&s.id))
-        .map(|s| (s, made.and_then(|m| m.get(&s.id))))
+        .map(|s| {
+            let made = made.and_then(|m| m.get(&s.id));
+            (s, made.filter(|d| d.why == why(&s.id)))
+        })
         .collect();
     // Those not drawn before, drawn side by side on every core (2026-12-19:
     // the sections of the route left, 126 ms on one on a country network),
@@ -473,7 +559,9 @@ pub fn not_calculated_from<'i>(
         Vec::new()
     } else {
         let index = index();
-        let draw = |s: &&Section| std::sync::Arc::new(NotCalculated::of(line, index, library, s));
+        let draw = |s: &&Section| {
+            std::sync::Arc::new(NotCalculated::of(line, index, library, s, why(&s.id)))
+        };
         let threads = ohl_core::parallel::count();
         if todo.len() < FEW || threads < 2 {
             todo.iter().map(draw).collect()
@@ -495,12 +583,15 @@ pub fn not_calculated_from<'i>(
 }
 
 /// Section `id`'s or jumper `id`'s words where a value of it is missing
-/// in weather case `k` because its routes are not worked on; none: it is
-/// solved there, or will be.
+/// in weather case `k` because its routes are not worked on, or because no
+/// view has shown it yet (then it is asked for, [`Model::ask_for`]: what
+/// is looked at is solved); none: it is solved there, or will be.
 pub fn why_no_value(model: &Model, id: &str, k: usize) -> Option<String> {
-    model
-        .not_worked(id, k)
-        .then(|| format!("{NOT_CALCULATED} ({HOW_TO_CALCULATE})"))
+    let why = model.missing(id, k)?;
+    if why == Why::NotYet {
+        model.ask_for(id);
+    }
+    Some(format!("{} ({})", why.what(), why.how()))
 }
 
 #[cfg(test)]
@@ -527,7 +618,12 @@ mod drawn_tests {
             .sections
             .iter()
             .filter(|s| !exact.contains(&s.id))
-            .map(|s| (s.id.clone(), NotCalculated::of(&line, &index, &library, s)))
+            .map(|s| {
+                (
+                    s.id.clone(),
+                    NotCalculated::of(&line, &index, &library, s, Why::NotWorkedOn),
+                )
+            })
             .collect();
         assert!(one.len() > 64, "{}", one.len());
         let same = |made: &NotCalculatedById| {
@@ -536,7 +632,14 @@ mod drawn_tests {
                 assert_eq!(**made.get(id).unwrap(), *d, "{id}");
             }
         };
-        let all = not_calculated_from(&line, || &index, &library, &exact, None);
+        let all = not_calculated_from(
+            &line,
+            || &index,
+            &library,
+            &exact,
+            None,
+            |_| Why::NotWorkedOn,
+        );
         same(&all);
         // A few kept from before (the very ones), the rest drawn.
         let before: NotCalculatedById = all
@@ -544,7 +647,14 @@ mod drawn_tests {
             .take(5)
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
-        let again = not_calculated_from(&line, || &index, &library, &exact, Some(&before));
+        let again = not_calculated_from(
+            &line,
+            || &index,
+            &library,
+            &exact,
+            Some(&before),
+            |_| Why::NotWorkedOn,
+        );
         same(&again);
         for (k, v) in &before {
             assert!(std::sync::Arc::ptr_eq(v, &again[k]));

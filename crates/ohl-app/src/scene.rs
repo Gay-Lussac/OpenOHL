@@ -8,6 +8,7 @@ use ohl_render::Scene;
 
 use crate::model::Model;
 use crate::selection::Selection;
+use crate::worked_part::Why;
 
 /// The layers of the 3D view, in drawing order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -723,6 +724,10 @@ pub fn role_color(scheme: &ohl_lidar::ClassScheme, code: u8) -> Option<[u8; 3]> 
 /// Off the routes worked on (Versions › Working on…): grey and faint (or not
 /// drawn: Versions › Working on… › Hide the other routes).
 pub(crate) const FADED: [u8; 4] = [130, 134, 140, 70];
+
+/// How much is seen of a wire not solved yet, in its own colour
+/// ([`crate::view_solves`]).
+pub(crate) const NOT_YET_ALPHA: u8 = 110;
 
 fn rgba(c: [u8; 3], a: u8) -> [u8; 4] {
     [c[0], c[1], c[2], a]
@@ -1493,7 +1498,8 @@ pub enum WireItem {
         def: Option<u32>,
     },
     /// Span `span` of section `section` of those not calculated
-    /// ([`Model::not_calculated_shown`]).
+    /// ([`Model::not_calculated_shown`]): grey, its routes not worked on;
+    /// thin in its own colour, not solved yet ([`crate::view_solves`]).
     Faded {
         /// Its place among them.
         section: u32,
@@ -1577,8 +1583,8 @@ impl<'a> WireMaker<'a> {
             scope: model.scope_kept(),
             // The sections not calculated because their routes are not
             // worked on: faded, thin, from their stringing data (display
-            // only).
-            faded: if shown && tint.is_none() && !model.hide_other_routes {
+            // only); on a large line, those no view has shown yet.
+            faded: if shown && tint.is_none() && (!model.hide_other_routes || model.by_view()) {
                 model.not_calculated_shown(case)
             } else {
                 Default::default()
@@ -1615,6 +1621,9 @@ impl<'a> WireMaker<'a> {
         let mut out = Vec::new();
         let faded_span = crate::perf::span("wire items: not calculated");
         for (n, drawn) in self.faded.iter().enumerate() {
+            if model.hide_other_routes && drawn.why == Why::NotWorkedOn {
+                continue;
+            }
             for (k, points) in drawn.spans.iter().enumerate() {
                 if points.len() > 1 {
                     out.push(WireItem::Faded {
@@ -1734,6 +1743,24 @@ impl<'a> WireMaker<'a> {
         if faded { FADED } else { rgba(c, self.alpha) }
     }
 
+    /// How section `n` of those not calculated is drawn: grey, its routes
+    /// not worked on; in its own colour, not solved yet — thin and seen
+    /// through where the wires are drawn as wires, from afar (`overview`)
+    /// as when it is solved: only its spans' ends are seen there.
+    fn faded_look(&self, n: u32, overview: bool) -> ([u8; 4], f32) {
+        match self.faded.get(n as usize) {
+            Some(d) if d.why == Why::NotYet => {
+                let c = self.styles.section(&d.section).color;
+                if overview {
+                    (rgba(c, self.alpha), 2.0)
+                } else {
+                    (rgba(c, NOT_YET_ALPHA), 1.0)
+                }
+            }
+            _ => (FADED, 1.0),
+        }
+    }
+
     /// The colour of span `shape`'s section.
     fn section_color(&self, section: &str, color: [u8; 3]) -> [u8; 4] {
         let faded = self
@@ -1777,7 +1804,10 @@ impl<'a> WireMaker<'a> {
                 let color = self.section_color(section, self.styles.section(section).color);
                 Some((ends(self.points(item)?)?, color, 2.0))
             }
-            WireItem::Faded { .. } => Some((ends(self.points(item)?)?, FADED, 1.0)),
+            WireItem::Faded { section, .. } => {
+                let (color, width) = self.faded_look(*section, true);
+                Some((ends(self.points(item)?)?, color, width))
+            }
             WireItem::Made(p) if p.levels.1 >= 2 && !p.filled && !p.dot => {
                 Some((ends(&p.points)?, p.color, p.width))
             }
@@ -1798,10 +1828,11 @@ impl<'a> WireMaker<'a> {
                     out.push(p.clone());
                 }
             }
-            WireItem::Faded { .. } => {
+            WireItem::Faded { section, .. } => {
                 if detail.at(0, 2) {
                     let points = self.points(item)?;
-                    let mut p = Prim::new(middle(points), points.to_vec(), FADED, 1.0).at(0, 2);
+                    let (color, width) = self.faded_look(*section, false);
+                    let mut p = Prim::new(middle(points), points.to_vec(), color, width).at(0, 2);
                     p.thinned = true;
                     out.push(p);
                 }
@@ -2920,7 +2951,8 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
                                     && let Some(points) =
                                         model.not_calculated_span(section, *span, case)
                                 {
-                                    // Not worked on: where it is drawn.
+                                    // Not worked on, or not solved yet:
+                                    // where it is drawn.
                                     s.polyline(&points, hi, 2.5);
                                 }
                                 continue;

@@ -43,6 +43,7 @@ use crate::model::Model;
 use crate::scene::Layer;
 use crate::selection::Selection;
 use crate::view3d::{CutOutline, View3d};
+use crate::worked_part::Why;
 
 /// The depth a cut opens with: what lies this far before and behind the
 /// plane (along the line) is shown, m.
@@ -280,25 +281,35 @@ pub struct Contents {
     pub wires: Vec<WireCut>,
     /// The structures.
     pub structures: Vec<StructureCut>,
-    /// The sections crossing the plane that are not calculated because
-    /// their routes are not worked on: not among the wires, said beside
-    /// them ([`Contents::left_out`]).
-    pub not_calculated: Vec<String>,
+    /// The sections crossing the plane that are not calculated, and why
+    /// (their routes not worked on; not solved yet: asked for): not among
+    /// the wires, said beside them ([`Contents::left_out`]).
+    pub not_calculated: Vec<(String, Why)>,
 }
 
 impl Contents {
     /// What is said of the wires crossing the cut that are not
     /// calculated; none: every wire is in it.
     pub fn left_out(&self) -> Option<String> {
-        let n = self.not_calculated.len();
-        (n > 0).then(|| {
-            format!(
-                "{n} wire{} crossing here {}: {}",
-                if n == 1 { "" } else { "s" },
-                crate::worked_part::NOT_CALCULATED,
-                crate::worked_part::HOW_TO_CALCULATE
-            )
-        })
+        let said: Vec<String> = [Why::NotWorkedOn, Why::NotYet]
+            .into_iter()
+            .filter_map(|why| {
+                let n = self.not_calculated.iter().filter(|x| x.1 == why).count();
+                (n > 0).then(|| {
+                    format!(
+                        "{n} wire{} crossing here {}: {}",
+                        if n == 1 { "" } else { "s" },
+                        why.what(),
+                        // (Being solved: asked for by the cut.)
+                        match why {
+                            Why::NotWorkedOn => why.how(),
+                            Why::NotYet => "being solved",
+                        }
+                    )
+                })
+            })
+            .collect();
+        (!said.is_empty()).then(|| said.join("; "))
     }
 }
 
@@ -367,7 +378,10 @@ pub fn contents(model: &Model, case: usize, plane: &Plane, depth: f64, width: f6
             .iter()
             .any(|s| !crossings(plane, s, width).is_empty())
         {
-            out.not_calculated.push(drawn.section.clone());
+            if drawn.why == Why::NotYet {
+                model.ask_for(&drawn.section);
+            }
+            out.not_calculated.push((drawn.section.clone(), drawn.why));
         }
     }
     for k in model.shown(case) {

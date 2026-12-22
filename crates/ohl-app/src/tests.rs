@@ -84,6 +84,7 @@ mod types_drawings;
 mod types_light;
 mod ui_review;
 mod versions_menu;
+mod view_solves;
 mod window;
 mod wire_models;
 mod worked_checks;

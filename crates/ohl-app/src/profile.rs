@@ -14,6 +14,7 @@ use ohl_drawing::RouteDrawing;
 use crate::model::Model;
 use crate::scene::rgb;
 use crate::selection::Selection;
+use crate::worked_part::Why;
 
 /// The profile page's section of the views' page: its bar's **Profile:
 /// user guide ↗** (the help review, decided 2026-12-06: every window
@@ -26,10 +27,10 @@ pub struct ProfileView {
     /// What it shows (none yet: the route with most structures).
     pub(crate) show: Option<Show>,
     pub(crate) drawing: Option<(Key, Built)>,
-    /// The spans between its structures not calculated because their
-    /// routes are not worked on, as (distance along, height): drawn faded
-    /// and said, never among the drawing's wires.
-    pub(crate) not_calculated: Vec<Vec<[f64; 2]>>,
+    /// The spans between its structures not calculated (their routes not
+    /// worked on; on a large line not solved yet): drawn faded and said,
+    /// never among the drawing's wires.
+    pub(crate) not_calculated: Vec<NotCalculatedAlong>,
     /// Where a click under the pointer would pick (the snap marker): the
     /// click's own search, again only when the pointer or the view moved.
     pub snap_hover: ohl_ui::snap_marker::Hover,
@@ -749,7 +750,7 @@ pub(crate) struct DrawingMade {
     points_note: Option<String>,
     /// The drawing (none: nothing to draw).
     built: Option<Built>,
-    not_calculated: Vec<Vec<[f64; 2]>>,
+    not_calculated: Vec<NotCalculatedAlong>,
     took: std::time::Duration,
 }
 
@@ -2601,35 +2602,47 @@ impl ProfileView {
         if let Some((_, shapes)) = &self.wires {
             painter.extend(shapes.iter().cloned());
         }
-        // Not calculated (not worked on): faded, said at the top.
+        // Not calculated (not worked on, or not solved yet: those in the
+        // stretch shown asked for): faded, said at the top.
         if !self.not_calculated.is_empty() {
             let [r, g, b, a] = crate::scene::FADED;
             let faded = egui::Color32::from_rgba_unmultiplied(r, g, b, a);
-            if !model.hide_other_routes {
-                for p in &self.not_calculated {
-                    if p.iter().all(|p| p[0] < s0) || p.iter().all(|p| p[0] > s1) {
-                        continue;
-                    }
+            for x in &self.not_calculated {
+                let p = &x.points;
+                if p.iter().all(|p| p[0] < s0) || p.iter().all(|p| p[0] > s1) {
+                    continue;
+                }
+                if x.why == Why::NotYet {
+                    model.ask_for(&x.section);
+                }
+                if x.why == Why::NotYet || !model.hide_other_routes {
                     painter.add(egui::Shape::line(
                         p.iter().map(|p| to_screen(p[0], p[1])).collect(),
                         egui::Stroke::new(1.0, faded),
                     ));
                 }
             }
+            let said: Vec<String> = [Why::NotWorkedOn, Why::NotYet]
+                .into_iter()
+                .filter_map(|why| {
+                    let n = self.not_calculated.iter().filter(|x| x.why == why).count();
+                    (n > 0).then(|| {
+                        format!(
+                            "{n} span{} here {}: {}",
+                            if n == 1 { "" } else { "s" },
+                            why.what(),
+                            match why {
+                                Why::NotWorkedOn => why.how(),
+                                Why::NotYet => "solved as you look at them",
+                            }
+                        )
+                    })
+                })
+                .collect();
             painter.text(
                 rect.left_top() + egui::vec2(8.0, 20.0),
                 egui::Align2::LEFT_TOP,
-                format!(
-                    "{} span{} here {}: {}",
-                    self.not_calculated.len(),
-                    if self.not_calculated.len() == 1 {
-                        ""
-                    } else {
-                        "s"
-                    },
-                    crate::worked_part::NOT_CALCULATED,
-                    crate::worked_part::HOW_TO_CALCULATE
-                ),
+                said.join("; "),
                 egui::FontId::proportional(11.0),
                 egui::Color32::from_gray(190),
             );
@@ -3099,14 +3112,24 @@ fn sheet_preview<'a>(
     (sheets, curves)
 }
 
+/// A span of the profile not calculated.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct NotCalculatedAlong {
+    /// Its section.
+    pub section: String,
+    /// Why it is not calculated.
+    pub why: Why,
+    /// Where it is drawn: (distance along, height).
+    pub points: Vec<[f64; 2]>,
+}
+
 /// The spans of the sections not calculated with weather case `case` shown
-/// ([`Model::not_calculated_shown`]) between two structures drawn in `d`,
-/// as (distance along, height).
+/// ([`Model::not_calculated_shown`]) between two structures drawn in `d`.
 fn not_calculated_along(
     model: &Model,
     case: usize,
     d: &ohl_drawing::RouteDrawing,
-) -> Vec<Vec<[f64; 2]>> {
+) -> Vec<NotCalculatedAlong> {
     let shown = model.not_calculated_shown(case);
     if shown.is_empty() {
         return Vec::new();
@@ -3132,12 +3155,14 @@ fn not_calculated_along(
         };
         for (ends, points) in sec.points.windows(2).zip(&drawn.spans) {
             if points.len() > 1 && ends.iter().all(|p| here.contains(p.structure.as_str())) {
-                out.push(
-                    points
+                out.push(NotCalculatedAlong {
+                    section: drawn.section.clone(),
+                    why: drawn.why,
+                    points: points
                         .iter()
                         .map(|p| [centre.project(*p).0, p[2]])
                         .collect(),
-                );
+                });
             }
         }
     }

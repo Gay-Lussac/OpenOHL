@@ -58,7 +58,7 @@ struct Run {
     draws: usize,
 }
 
-fn median(v: impl Iterator<Item = f64>) -> f64 {
+pub(crate) fn median(v: impl Iterator<Item = f64>) -> f64 {
     let mut v: Vec<f64> = v.collect();
     v.sort_by(f64::total_cmp);
     v.get(v.len() / 2).copied().unwrap_or(0.0)
@@ -300,7 +300,7 @@ pub(crate) fn settle(h: &mut Harness<'static, App>, s: f64) -> (usize, f64, f64)
     }
 }
 
-fn camera(target: [f64; 3], distance: f64) -> ohl_render::Camera {
+pub(crate) fn camera(target: [f64; 3], distance: f64) -> ohl_render::Camera {
     ohl_render::Camera {
         target,
         distance,
@@ -323,7 +323,7 @@ fn longest_route(m: &model::Model) -> String {
 
 /// The structures of the longest alignment, in its order: what is flown
 /// along. The middle of the network by its structures.
-fn way(m: &model::Model) -> Vec<[f64; 3]> {
+pub(crate) fn way(m: &model::Model) -> Vec<[f64; 3]> {
     let views = m.alignment_views();
     let length = |p: &[[f64; 3]]| {
         p.windows(2)
@@ -344,7 +344,7 @@ fn way(m: &model::Model) -> Vec<[f64; 3]> {
 }
 
 /// The place `d` m along `way`.
-fn along(way: &[[f64; 3]], mut d: f64) -> [f64; 3] {
+pub(crate) fn along(way: &[[f64; 3]], mut d: f64) -> [f64; 3] {
     for w in way.windows(2) {
         let l = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
         if d <= l && l > 0.0 {
@@ -1037,6 +1037,9 @@ fn country_work_benchmark() {
         point_budget: 0,
         corridor: 60.0,
         view: Some(view),
+        // As the window: a large line solved for the view (2026-12-22);
+        // OHL_BENCH_WHOLE: every section worked on, as before.
+        first_routes: var("OHL_BENCH_WHOLE").is_none(),
         ..Sources::default()
     };
     println!("load {}", load());

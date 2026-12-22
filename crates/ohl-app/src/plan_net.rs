@@ -24,6 +24,7 @@ use ohl_line::solve::SectionShape;
 
 use crate::model::{Model, UnsolvedDrawn};
 use crate::selection::Selection;
+use crate::worked_part::Why;
 
 /// The side of the squares, m.
 const SQUARE: f64 = 2_000.0;
@@ -31,6 +32,9 @@ const SQUARE: f64 = 2_000.0;
 /// Below this scale (pixels per metre) the wires are drawn from afar: a
 /// span of 300 m is 24 px long.
 pub const COARSE_BELOW: f64 = 0.08;
+
+/// The width of a solved section's wires, points.
+const SOLVED_WIDTH: f32 = 1.5;
 
 /// Where a wire drawn comes from.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -64,6 +68,9 @@ struct Look {
     arrow: Option<bool>,
     /// Off the routes worked on.
     faded: bool,
+    /// Not solved yet ([`crate::view_solves`]): from afar, where only the
+    /// spans' ends are seen, drawn as solved.
+    yet: bool,
 }
 
 /// A square of the plan: its wires' box and the wires in it, in the
@@ -217,7 +224,7 @@ impl PlanNet {
                 let style = styles.section(&s.id);
                 let look = looks.of(
                     off,
-                    1.5,
+                    SOLVED_WIDTH,
                     style.color,
                     &style.pattern,
                     directions.and_then(|d| d.sections.get(&s.id).copied()),
@@ -237,6 +244,10 @@ impl PlanNet {
         self.not_calculated = model.not_calculated_shown(case);
         let off = looks.of(true, 1.0, [0; 3], &[], None);
         for (n, drawn) in self.not_calculated.iter().enumerate() {
+            let off = match drawn.why {
+                Why::NotWorkedOn => off,
+                Why::NotYet => looks.not_yet(styles.section(&drawn.section).color),
+            };
             for span in 0..drawn.spans.len() {
                 from.push((
                     What::Faded {
@@ -357,7 +368,13 @@ impl PlanNet {
                             continue;
                         }
                         let [a, b] = x.ends.map(|p| to_screen([p[0], p[1], 0.0]));
-                        lines.add(a, b, look.width, on_each_other(look.color, x.wires));
+                        let (color, width) = if look.yet {
+                            let [r, g, b, _] = look.color.to_srgba_unmultiplied();
+                            (egui::Color32::from_rgb(r, g, b), SOLVED_WIDTH)
+                        } else {
+                            (look.color, look.width)
+                        };
+                        lines.add(a, b, width, on_each_other(color, x.wires));
                         drawn += 1;
                     }
                 }
@@ -574,7 +591,7 @@ impl PlanNet {
         reach: f64,
         to_screen: impl Fn([f64; 3]) -> egui::Pos2 + Copy,
     ) -> Option<Arc<crate::worked_part::NotCalculated>> {
-        if self.not_calculated.is_empty() || model.hide_other_routes {
+        if self.not_calculated.is_empty() {
             return None;
         }
         let by = (reach + 2.0) / scale;
@@ -588,6 +605,9 @@ impl PlanNet {
                 return None;
             };
             let drawn = self.not_calculated.get(section as usize)?;
+            if model.hide_other_routes && drawn.why == Why::NotWorkedOn {
+                return None;
+            }
             let pts = crate::plan::on_screen(drawn.spans.get(span as usize)?, to_screen);
             near(&pts, at, reach).then(|| drawn.clone())
         })
@@ -774,6 +794,26 @@ impl Looks {
                 pattern: pattern.to_vec(),
                 arrow,
                 faded: off,
+                yet: false,
+            });
+            self.all.len() as u32 - 1
+        })
+    }
+
+    /// The place of the look of a wire of colour `c` not solved yet: thin
+    /// and seen through.
+    fn not_yet(&mut self, c: [u8; 3]) -> u32 {
+        let color =
+            egui::Color32::from_rgba_unmultiplied(c[0], c[1], c[2], crate::scene::NOT_YET_ALPHA);
+        let key = (color.to_array(), 1.0f32.to_bits(), Vec::new(), None, false);
+        *self.by.entry(key).or_insert_with(|| {
+            self.all.push(Look {
+                color,
+                width: 1.0,
+                pattern: Vec::new(),
+                arrow: None,
+                faded: false,
+                yet: true,
             });
             self.all.len() as u32 - 1
         })

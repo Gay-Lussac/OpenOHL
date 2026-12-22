@@ -20,7 +20,7 @@ pub(super) fn routes(ids: &[&str]) -> BTreeSet<String> {
     ids.iter().map(|s| (*s).to_owned()).collect()
 }
 
-fn example() -> ohl_line::Line {
+pub(super) fn example() -> ohl_line::Line {
     ohl_line::Line::load(&root().join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap()
 }
 
@@ -111,7 +111,7 @@ pub(super) fn beside(line: &mut ohl_line::Line) {
 
 /// [`beside`], the branch apart: the route beside reads the main route's
 /// wires, not the branch's.
-fn beside_only(line: &mut ohl_line::Line) {
+pub(super) fn beside_only(line: &mut ohl_line::Line) {
     beside(line);
     let jumper = line.jumpers.pop().unwrap();
     apart(line);
@@ -153,7 +153,7 @@ pub(super) fn forget(m: &mut Model) {
 
 /// What a section or jumper of `c` is, to the last digit: its shape, else
 /// why it failed.
-fn answers(c: &Solved, id: &str) -> String {
+pub(super) fn answers(c: &Solved, id: &str) -> String {
     format!(
         "{:?} {:?} {:?}",
         c.shapes.iter().find(|s| s.section == id),

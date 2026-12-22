@@ -413,15 +413,25 @@ impl Model {
         if solving {
             // On the routes worked on ([`Model::worked_part`]), but for a
             // case something shown asks whole ([`Model::want_whole`]).
+            // On a large line, on what the views have shown
+            // ([`crate::view_solves`]).
             let part = self.worked_part();
+            let by_view = self.by_view();
             let now = Instant::now();
-            for (k, c) in self.cases.iter_mut().enumerate() {
+            for k in 0..self.cases.len() {
+                let c = &mut self.cases[k];
                 if live.contains(&k) && !reference_switched {
                     let whole = c.ready
                         && self
                             .whole_wanted
                             .get(&k)
                             .is_some_and(|t| now.duration_since(*t) < KEEP_LIVE);
+                    if by_view && !whole {
+                        if c.answered() {
+                            solved += self.edited_in_view(k, &dirty);
+                        }
+                        continue;
+                    }
                     let part = part.clone().filter(|_| !whole);
                     solved += c.update_on(&self.line, &self.library, &dirty, part);
                 } else if c.answered() {
@@ -430,7 +440,7 @@ impl Model {
                 }
             }
             // Solves under way started from the line before: dropped
-            // when they arrive ([`Model::poll_solving`], the line's
+            // when they arrive ([`Model::poll_solved`], the line's
             // version), the cases asked for again.
             self.edited_at = if reference_switched {
                 // Not even the cases an edit before left: solved when
@@ -447,6 +457,9 @@ impl Model {
                 c.adopt(&part);
             }
         }
+        // (A solution for the views keeps its part: nothing a solve reads
+        // changed, so it is brought to the line as it is now at the next
+        // solve.)
         times.solve = t.elapsed();
         times.total = started.elapsed();
         let how = match &whole {
@@ -682,6 +695,9 @@ impl Model {
         self.carry_through_preview(before, id);
         self.previewing = true;
         let dirty = self.sections_through(id);
+        if self.moved_in_view(case, id, &dirty) {
+            return;
+        }
         let part = self.worked_part();
         if let Some(c) = self.cases.get_mut(case) {
             c.update_on(&self.line, &self.library, &dirty, part);
@@ -708,6 +724,9 @@ impl Model {
         };
         self.line_version += 1;
         self.now_in_step(whole.is_none());
+        if self.moved_in_view(case, id, &dirty) {
+            return;
+        }
         let part = self.worked_part();
         if let Some(c) = self.cases.get_mut(case) {
             c.update_on(&self.line, &self.library, &dirty, part);
