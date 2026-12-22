@@ -407,9 +407,18 @@ interface foundation-check {
     /// why there is none.
     basis: func(method: string, subject: subject) -> result<basis-given, string>;
 
-    /// The verdicts on the results: at least one per situation calculated
-    /// and foot (or one on every foot). A foot without one is shown as not
-    /// judged; `whole-structure` stands for no foot.
+    /// The verdicts on the results, per situation calculated: at least one
+    /// on each foot (or one on every foot), and one on the whole structure
+    /// where the results have `whole`. Neither stands for the other.
+    ///
+    /// Silence is no pass. OpenOHL lists as not judged what has no verdict
+    /// and, where every verdict on a place says fulfilled:
+    /// - for footings, each method without an answer for a load, and each
+    ///   with the demand above the resistance (`ratio` times
+    ///   `resistance-divide-by` above 1, or `no-resistance`);
+    /// - for poles and blocks, where the methods are several answers to one
+    ///   question, a demand above every one of them; one above the lowest
+    ///   only is the plugin's choice, said in `words` (empty: listed).
     judge: func(method: string, subject: subject, basis: basis-given, results: list<situation-result>) -> result<list<verdict>, string>;
 }
 

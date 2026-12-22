@@ -151,7 +151,14 @@ interface `foundation-check` ([plugins](plugins.md)). Built
   verdict kept and nothing open. A load case without a result or with loads missing, a
   case the norm asks for and does not find, a situation that could not be calculated,
   a way a footing can fail that was not calculated (a value missing), a foot without a
-  verdict: each is listed and none of them passes.
+  verdict, the whole structure without one where it was calculated: each is listed and
+  none of them passes.
+- **What a plugin passes over is open** (`check::passed_over`), where all its verdicts on
+  a place say kept. A footing: every method without an answer for a load, and every one
+  with the demand above the resistance, the plugin's own factor on it included. A pole or
+  a block, whose methods are several answers to one question: a demand above every one of
+  them. One above the lowest only is the plugin's choice, and its verdict has to say why
+  in words.
 - **A split that is not there:** a plugin that asks for another factor on the
   structure's own weight, with a loads file that does not say what is from it, gets that
   situation not calculated, with the reason, and the outcome is not judged.

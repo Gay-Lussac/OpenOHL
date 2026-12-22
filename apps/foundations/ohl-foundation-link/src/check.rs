@@ -14,16 +14,18 @@
 //! 3. the plugin judges the results.
 //!
 //! **Never a pass by silence.** A situation that could not be calculated, a
-//! foot without a verdict, a way a footing can fail that was not calculated,
-//! a load case without a result or not complete, a case the norm asks for
-//! and does not find: each is listed
+//! foot without a verdict, the whole structure without one, a load case
+//! without a result or not complete, a case the norm asks for and does not
+//! find: each is listed. So is what the calculator found and a plugin that
+//! says "kept" passes over ([`passed_over`]): a method without an answer, a
+//! load above what a method gives
 //! ([`Checked::not_judged`]) and the outcome is then not
 //! [`Outcome::Kept`]. A plugin that fails gives a [`Checked`] with why.
 
 use std::path::{Path, PathBuf};
 
 use ohl_core::units::{Angle, Density, Stress};
-use ohl_foundation_calc::result::Results;
+use ohl_foundation_calc::result::{CaseResult, Kind, MethodResult, Results};
 use ohl_foundation_calc::{Input, RotationLimit, calculate};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -324,12 +326,7 @@ fn judge(norm: &Norm, input: &Input, results: &Results, out: &mut Checked) -> Re
     for (k, s) in basis.situations.iter().enumerate() {
         let (done, cases) = situation(s, input);
         match (&done.results, &done.not_calculated) {
-            (Some(r), _) => {
-                if input.foundation.footing.is_some() {
-                    out.not_judged.extend(ways_open(&s.name, r));
-                }
-                calculated.push(sent::results(k, r, &cases));
-            }
+            (Some(r), _) => calculated.push(sent::results(k, r, &cases)),
             (None, why) => out.not_judged.push(format!(
                 "situation \"{}\" is not calculated: {}",
                 s.name,
@@ -342,22 +339,16 @@ fn judge(norm: &Norm, input: &Input, results: &Results, out: &mut Checked) -> Re
         .foundation_verdicts(&norm.dir, name, &subject, &basis, &calculated)
         .map_err(|e| e.to_string())?
         .ok_or_else(gone)?;
-    // Every foot of every situation calculated.
-    for r in &calculated {
-        for foot in &subject.feet {
-            let on = |v: &wit::Verdict| {
-                v.situation == Some(r.situation)
-                    && match &v.place {
-                        Place::Foot(f) => f == foot,
-                        Place::EveryFoot => true,
-                        Place::WholeStructure => false,
-                    }
-            };
-            if !verdicts.iter().any(on) {
-                out.not_judged.push(format!(
-                    "situation \"{}\", foot {foot}: the plugin gives no verdict",
-                    basis.situations[r.situation as usize].name
-                ));
+    let pad = input.foundation.footing.is_some();
+    for (k, (s, done)) in basis.situations.iter().zip(&out.situations).enumerate() {
+        if let Some(r) = &done.results {
+            let on: Vec<&wit::Verdict> = (verdicts.iter())
+                .filter(|v| v.situation.is_some_and(|s| s as usize == k))
+                .collect();
+            for said in passed_over(s, r, pad, &on) {
+                if !out.not_judged.contains(&said) {
+                    out.not_judged.push(said);
+                }
             }
         }
     }
@@ -367,19 +358,167 @@ fn judge(norm: &Norm, input: &Input, results: &Results, out: &mut Checked) -> Re
     Ok(())
 }
 
-/// The methods of footings that were not calculated. Each is another way to
-/// fail, so none stands for another (those of a pole or a block are several
-/// answers to one question).
-fn ways_open(situation: &str, r: &Results) -> Vec<String> {
+/// What `verdicts`, those on the situation `s`, leave out of its results
+/// `r`: every foot, and the structure as a whole where it was calculated,
+/// needs one; and where all of them say "kept", what the calculator found
+/// against it.
+fn passed_over(
+    s: &wit::Situation,
+    r: &Results,
+    pad: bool,
+    verdicts: &[&wit::Verdict],
+) -> Vec<String> {
     let mut out = Vec::new();
-    for m in (r.feet.iter().flat_map(|f| &f.methods)).chain(&r.whole) {
-        let said = format!(
-            "situation \"{situation}\", {}: not calculated: {}",
-            m.title,
-            m.missing.join("; ")
-        );
-        if !m.missing.is_empty() && !out.contains(&said) {
-            out.push(said);
+    let mut look = |place: &str, methods: &[&MethodResult], on: &dyn Fn(&Place) -> bool| {
+        let on: Vec<_> = verdicts.iter().filter(|v| on(&v.place)).collect();
+        let at = format!("situation \"{}\"", s.name);
+        if on.is_empty() {
+            out.push(format!("{at}, {place}: the plugin gives no verdict"));
+        }
+        let kept = on.iter().all(|v| v.fulfilled == Some(true));
+        let why = on.iter().any(|v| !v.words.trim().is_empty());
+        let found = if pad {
+            ways_to_fail(methods, s.resistance_divide_by, kept, place)
+        } else if kept {
+            several_answers(methods, s, why, place)
+        } else {
+            Vec::new()
+        };
+        out.extend(found.into_iter().map(|f| format!("{at}, {f}")));
+    };
+    for f in &r.feet {
+        let methods: Vec<&MethodResult> = f.methods.iter().collect();
+        look(&format!("foot {}", f.foot), &methods, &|p| match p {
+            Place::Foot(name) => *name == f.foot,
+            Place::EveryFoot => true,
+            Place::WholeStructure => false,
+        });
+    }
+    if let Some(m) = &r.whole {
+        look("the whole structure", &[m], &|p| {
+            matches!(p, Place::WholeStructure)
+        });
+    }
+    out
+}
+
+/// How far the load of `c` is above what its method gives, with the
+/// plugin's own factor on the resistance; none: it is not.
+fn above(m: &MethodResult, c: &CaseResult, divide_by: f64) -> Option<String> {
+    let by = if m.kind == Kind::Failure {
+        divide_by
+    } else {
+        1.0
+    };
+    if c.no_resistance {
+        return Some("no resistance at all".into());
+    }
+    let ratio = c.ratio? * by;
+    (ratio > 1.0).then(|| {
+        let limit = if m.kind == Kind::Failure {
+            "resistance"
+        } else {
+            "limit"
+        };
+        let factor = if by == 1.0 {
+            String::new()
+        } else {
+            format!(" with the factor {by} on the resistance")
+        };
+        format!("demand / {limit} {ratio:.2}{factor}")
+    })
+}
+
+/// A footing: each method is another way to fail, so none stands for
+/// another. One not calculated is always listed; one without an answer, or
+/// with the load above its resistance, where the verdicts say `kept`.
+fn ways_to_fail(methods: &[&MethodResult], divide_by: f64, kept: bool, place: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for m in methods {
+        if !m.missing.is_empty() {
+            // (The same for every foot.)
+            out.push(format!(
+                "{}: not calculated: {}",
+                m.title,
+                m.missing.join("; ")
+            ));
+        }
+        if !kept {
+            continue;
+        }
+        for c in &m.cases {
+            let found = match &c.open {
+                Some(why) => Some(format!("no answer: {why}")),
+                None if m.kind == Kind::Comparison => None,
+                None => above(m, c, divide_by),
+            };
+            if let Some(found) = found {
+                out.push(format!(
+                    "{place}, {}, {}: {found}; the plugin passes over it",
+                    m.title, c.title
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// A pole or a block: the methods of one kind are several answers to one
+/// question, and a norm may choose. It cannot choose one that holds where
+/// none does; and where the lowest does not and another does, its verdict
+/// has to say `why`.
+fn several_answers(
+    methods: &[&MethodResult],
+    s: &wit::Situation,
+    why: bool,
+    place: &str,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    for kind in [Kind::Failure, Kind::Rotation] {
+        let of: Vec<_> = (methods.iter())
+            .filter(|m| m.kind == kind && !m.cases.is_empty())
+            .collect();
+        if of.is_empty() {
+            // (A situation for the rotation needs no failure.)
+            if kind == Kind::Failure && s.rotation_limit.is_none() {
+                out.push(format!("{place}: no failure method could be calculated"));
+            }
+            continue;
+        }
+        for k in 0..of[0].cases.len() {
+            let answers: Vec<_> = (of.iter())
+                .filter(|m| m.cases[k].ratio.is_some() || m.cases[k].no_resistance)
+                .collect();
+            let Some(worst) = (answers.iter()).reduce(|a, b| {
+                if b.cases[k].severity() > a.cases[k].severity() {
+                    b
+                } else {
+                    a
+                }
+            }) else {
+                if let Some(o) = of.iter().find_map(|m| m.cases[k].open.as_ref()) {
+                    out.push(format!("{place}, {}: no answer: {o}", of[0].cases[k].title));
+                }
+                continue;
+            };
+            let c = &worst.cases[k];
+            let Some(found) = above(worst, c, s.resistance_divide_by) else {
+                continue;
+            };
+            let none =
+                (answers.iter()).all(|m| above(m, &m.cases[k], s.resistance_divide_by).is_some());
+            if none {
+                out.push(format!(
+                    "{place}, {}, {}: {found}, and no other method holds more than the load; the \
+                     plugin passes over it",
+                    worst.title, c.title
+                ));
+            } else if !why {
+                out.push(format!(
+                    "{place}, {}, {}: {found}; the plugin takes another method and does not say why",
+                    worst.title, c.title
+                ));
+            }
         }
     }
     out
@@ -650,6 +789,7 @@ fn fill<'a>(
 
 #[cfg(test)]
 mod tests {
+    use ohl_foundation_calc::result::FootResult;
     use ohl_foundation_model::loads::{CaseLoads, Foot, FootLoad};
 
     use super::*;
@@ -762,6 +902,142 @@ density = "2420 kg/m3"
         }
         let c = g.layers[0].cohesion.as_ref().unwrap().value.si();
         assert!((c - 10e3).abs() < 1e-9, "{c}");
+    }
+
+    /// Results of one situation for two feet, one method each and the whole
+    /// structure, and what verdicts leave out of them.
+    #[test]
+    fn what_a_plugin_passes_over_is_open() {
+        let case = |ratio: Option<f64>, open: Option<&str>| CaseResult {
+            case: 0,
+            title: "wind".into(),
+            clause: String::new(),
+            demand: ohl_foundation_calc::result::Demand {
+                horizontal: 0.0,
+                moment: 0.0,
+                vertical: 0.0,
+            },
+            resistance: None,
+            ratio,
+            ratio_without_beside: None,
+            no_resistance: false,
+            open: open.map(str::to_owned),
+            values: Vec::new(),
+            notes: Vec::new(),
+            head: None,
+            profile: Vec::new(),
+        };
+        let method = |title: &'static str, c: CaseResult| MethodResult {
+            id: title,
+            title,
+            source: "",
+            kind: Kind::Failure,
+            assumptions: Vec::new(),
+            inputs: Vec::new(),
+            missing: Vec::new(),
+            governing: Some(0),
+            cases: vec![c],
+        };
+        let results = |methods: Vec<MethodResult>, whole: Option<f64>| Results {
+            format: "",
+            version: 1,
+            software: String::new(),
+            structure: String::new(),
+            foundation: String::new(),
+            ground: String::new(),
+            measures: Vec::new(),
+            feet: vec![FootResult {
+                foot: "a".into(),
+                methods,
+                lowest: Vec::new(),
+                governing: None,
+            }],
+            whole: whole.map(|r| method("Whole", case(Some(r), None))),
+            notes: Vec::new(),
+            not_calculated: Vec::new(),
+            to_confirm: Vec::new(),
+        };
+        let situation = |divide_by| wit::Situation {
+            name: "s".into(),
+            purpose: "p".into(),
+            cases: Vec::new(),
+            ground: Vec::new(),
+            rotation_limit: None,
+            resistance_divide_by: divide_by,
+            methods: Vec::new(),
+        };
+        let verdict = |place: Place, kept: Option<bool>, words: &str| wit::Verdict {
+            clause: "X 1".into(),
+            title: "t".into(),
+            place,
+            situation: Some(0),
+            load_case: None,
+            usage: None,
+            fulfilled: kept,
+            demand: None,
+            limit: None,
+            unit: String::new(),
+            words: words.into(),
+            not_safe: None,
+        };
+        let foot = || Place::Foot("a".into());
+        let kept = [
+            verdict(foot(), Some(true), "good"),
+            verdict(Place::WholeStructure, Some(true), "good"),
+        ];
+        let open = |r: &Results, pad: bool, by: f64, v: &[wit::Verdict]| {
+            passed_over(&situation(by), r, pad, &v.iter().collect::<Vec<_>>())
+        };
+        let fine = || vec![method("Slides", case(Some(0.8), None))];
+        let good = results(fine(), Some(0.5));
+        assert_eq!(open(&good, true, 1.0, &kept), Vec::<String>::new());
+        // No verdict on the whole structure, though it was calculated; one
+        // on every foot is none on it.
+        for v in [&kept[..1], &[verdict(Place::EveryFoot, Some(true), "")]] {
+            let said = open(&good, true, 1.0, v);
+            assert_eq!(said.len(), 1, "{said:?}");
+            assert!(said[0].contains("the whole structure: the plugin gives no verdict"));
+        }
+        // A way to fail without an answer.
+        let mut two = fine();
+        two.push(method("Tips", case(None, Some("nothing presses"))));
+        let said = open(&results(two, None), true, 1.0, &kept);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].contains("foot a, Tips, wind: no answer: nothing presses"));
+        // One above its resistance, by itself or with the plugin's factor.
+        let over = || vec![method("Slides", case(Some(1.2), None)), fine().remove(0)];
+        let said = open(&results(over(), Some(0.5)), true, 1.0, &kept);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].contains("foot a, Slides, wind: demand / resistance 1.20"));
+        let said = open(&good, true, 1.5, &kept);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].contains("1.20 with the factor 1.5 on the resistance"));
+        let said = open(&results(fine(), Some(1.1)), true, 1.0, &kept);
+        assert!(said[0].contains("the whole structure, Whole, wind: demand / resistance 1.10"));
+        // Not kept, or not judged: said by the verdict already.
+        for k in [Some(false), None] {
+            let v = [verdict(foot(), k, "")];
+            assert!(open(&results(over(), None), true, 1.0, &v).is_empty());
+        }
+        // A pole: another method may count, if the verdict says so; not
+        // where every one is above.
+        let pole = results(over(), None);
+        assert!(open(&pole, false, 1.0, &kept).is_empty());
+        let said = open(&pole, false, 1.0, &[verdict(foot(), Some(true), " ")]);
+        assert!(
+            said.len() == 1 && said[0].contains("does not say why"),
+            "{said:?}"
+        );
+        let said = open(&pole, false, 1.5, &kept);
+        assert!(
+            said.len() == 1 && said[0].contains("no other method"),
+            "{said:?}"
+        );
+        let said = open(&results(Vec::new(), None), false, 1.0, &kept);
+        assert!(
+            said.len() == 1 && said[0].contains("no failure method"),
+            "{said:?}"
+        );
     }
 
     /// A plugin that names one solve of a case gets the other too.

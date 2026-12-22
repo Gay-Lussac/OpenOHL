@@ -212,6 +212,9 @@ active development, not approved yet
   since a factor on a friction angle changes a resistance more than in proportion; then
   the plugin judges. A plugin never sends back a load or a value. Kept needs every
   verdict kept and nothing open: a missing load case or value is *not judged*, no pass.
+  So is a verdict "kept" that passes over a method without an answer, a demand above a
+  resistance, or the structure as a whole. A footing's methods are each another way to
+  fail; those of a pole are several answers, and a norm may choose if it says why.
 - **The structure's own weight in the loads** (`of_weight`): one more solve under that
   weight alone, for norms that put another factor on it. A file without it and a plugin
   that asks for two factors: that situation is not calculated, in words. The factors are

@@ -1284,7 +1284,9 @@ further optional export carries them:
   `Plugins/<plugin>.toml` beside the foundation comes as `parameters`. A
   factor on the own weight that differs from the other needs `of-weight` in
   the loads; without it the situation is not calculated, with the reason,
-  and the check does not pass. The host refuses factors that are not
+  and the check does not pass. Nor does it where the verdicts leave out the
+  whole structure, a method without an answer or a demand above a
+  resistance: these are listed as not judged. The host refuses factors that are not
   numbers or not above 0, two factors on one value, load cases, layers,
   feet and situations not sent, names used twice, a verdict that says kept
   above its limit (`ohl_plugins::foundation_check`,
