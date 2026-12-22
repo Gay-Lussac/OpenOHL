@@ -1,7 +1,7 @@
 # Foundations: poles in the ground and blocks
 
 Implemented in `apps/foundations/ohl-foundation-calc` (`broms.rs`,
-`hays.rs`, `ivey.rs`, `sulzberger.rs`, `springs.rs`, `bearing.rs`; what each takes from
+`hays.rs`, `ivey.rs`, `sulzberger.rs`, `springs.rs`, `beam.rs`, `bearing.rs`; what each takes from
 the ground: `site.rs`, `methods.rs`). In active development, not approved
 yet; pre-alpha: results must be verified by a qualified engineer.
 
@@ -23,6 +23,7 @@ One foundation under one foot: a pole set in the ground, or a block.
 | [Ivey](#ivey-for-comparison) | load at 5° rotation | round, c and φ | no, comparison |
 | [Sulzberger](#sulzberger-as-published) | rotation | block, subgrade modulus | no, rotation |
 | [Springs in full equilibrium](#springs-in-full-equilibrium) | rotation | both, subgrade modulus | no, rotation |
+| [A pole that bends](#a-pole-that-bends) | shift, rotation, moment and force by depth, stiffness at the surface | pole, subgrade modulus, bending stiffness | no, rotation |
 
 Every method runs when its values are given. One without a value it needs is
 listed with the value missing; nothing is filled in. Of the failure methods
@@ -190,7 +191,9 @@ is **our own derivation**, not in the sources. The two meet at \\(Pa/6\\). The r
   the diameter and no base; the whole load along each side in turn.
 
 The moduli come from the value at 2 m depth of the ground's file
-(`subgrade_at_2m`), in proportion to the depth. \\(C_k\\) is the lower of the
+(`subgrade_at_2m`), in proportion to the depth. This method knows no other: a
+layer with a modulus that is the same at every depth (`subgrade_constant`) is
+named as missing, and the springs of the next method take it. \\(C_k\\) is the lower of the
 layer the block stands in and the one it stands on, at the base's depth.
 
 ## Springs in full equilibrium
@@ -213,16 +216,113 @@ point comes out at two thirds of the depth, and Sulzberger's formula with it.
   equation 2). Above 1 the ground gives way there and the rotation is larger.
   Near the surface that comes early, since the modulus and the passive
   pressure both start from zero there.
-- **NOT ON THE SAFE SIDE** for a pole: it is taken as rigid.
+- **NOT ON THE SAFE SIDE** for a pole: it is taken as rigid. The next method
+  bends it, and says [when that matters](#when-a-pole-is-rigid).
 
 **With a largest rotation given** (by the user or, later, a norm plugin; there
 is no default), force and moment are multiplied until the rotation reaches it,
 the push down unchanged, and the ratio is one over that factor. Without one,
 the rotation is given and no ratio.
 
+## A pole that bends
+
+The same springs, but the pole is a beam with its own bending stiffness
+\\(EI\\). Source: the beam on springs of E. Winkler and M. Hetényi (*Beams on
+Elastic Foundation*, 1946), its exact solutions read in F. D. Fischer and E.
+Gamsjäger, [Technische Mechanik 28 (2008)](https://journals.ub.ovgu.de/index.php/techmech/article/download/835/811/2224),
+equation 1. With the shift \\(u\\), the depth \\(z\\) and the push down
+\\(N\\):
+
+\\[ (EI\,u'')'' + N u'' + k(z)\,u = 0, \qquad k(z) = \tfrac{\pi}{4} D\, C(z) \\]
+
+At the surface the force and the moment act; the toe is free.
+
+- **The stiffness of the pole** is given by depth (`bending_stiffness`), in a
+  straight line between two depths or with a step. Without it the structure's at
+  its ground line is taken, all the way down. **NOT ON THE SAFE SIDE** where the
+  pole narrows below, a concrete one cracks or a wood one rots: it is then
+  softer. Safe with its own values.
+- **The ground:** each layer has its own modulus \\(C\\), growing with the depth
+  or the same all through. Where the ground is not counted on, the pole is free.
+- **The push down** bends the pole further as it moves aside. It goes whole to
+  the toe (*conservative*: friction on the way takes some off). A pull up, which
+  would straighten the pole, is left out (*conservative*). The result gives the
+  shift over the one without the push down. The pole's own weight in the ground
+  is not in \\(N\\): **NOT ON THE SAFE SIDE**, but small where that factor is
+  near 1. Under a push that no ground could hold it buckles, and the result says
+  so.
+- **The ground never yields** in the springs: **NOT ON THE SAFE SIDE** where the
+  [pressure](#pressures-against-the-ground) is above the passive pressure. The
+  pole then shifts and leans more. Its **largest moment is larger too**, because
+  it carries the force deeper. A pile measured in dense sand (below) had up to
+  40 % more moment than the springs give. The larger of the springs' and Broms'
+  moment was at most 11 % below the measured one. Safe where the share of the
+  passive pressure stays below 1, or with a factor that covers it.
+- *Conservative:* no friction on the sides, nothing taken by the toe; concrete
+  in the hole counts for the width, not for the stiffness.
+
+**Results per load case:** rotation and shift at the surface, the largest moment
+and the largest horizontal force in the pole with their depths, the pressures,
+and all of them at 41 depths. The case that governs is drawn in the report.
+
+**Stiffness at the surface**, for a structure standing on it:
+
+\\[ \begin{pmatrix} H \\\\ M \end{pmatrix} =
+\begin{pmatrix} K_{uu} & K_{u\theta} \\\\ K_{u\theta} & K_{\theta\theta} \end{pmatrix}
+\begin{pmatrix} u \\\\ \theta \end{pmatrix} \\]
+
+\\(M\\) and \\(\theta\\) count positive where they tip the pole the way
+\\(H\\) pushes, so \\(K_{u\theta}\\) is below 0. It holds for the push down of
+its load case. Nothing uses it yet: the structure is still solved on feet that do
+not move.
+
+**How it is solved.** Finite elements of cubic shape, at least 10 over the depth
+and 8 over the length \\((EI/k)^{1/4}\\). The forces come from the elements'
+equilibrium, so they balance the loads; what is left at the toe is checked.
+
+### When a pole is rigid
+
+A rigid pole on the same springs shifts and leans **less** than one that bends:
+**NOT ON THE SAFE SIDE** for shift and rotation. Its largest moment is **not
+smaller**: on the safe side, as long as the ground does not yield. The
+length that decides is \\(T = (EI/n)^{1/5}\\) for springs \\(k = n z\\), and
+\\(1/\lambda = (4EI/k)^{1/4}\\) for even ones. One layer, \\(L\\) deep, the
+pole that bends over the rigid one:
+
+| \\(L/T\\) | shift, force | rotation, force | moment, force | shift, moment | rotation, moment |
+|---|---|---|---|---|---|
+| 1 | 1.00 | 1.00 | 1.00 | 1.00 | 1.01 |
+| 1.5 | 1.01 | 1.03 | 1.00 | 1.03 | 1.10 |
+| 2 | 1.05 | 1.14 | 0.99 | 1.14 | 1.43 |
+| 3 | 1.36 | 1.98 | 0.90 | 1.98 | 4.09 |
+| 4 | 2.17 | 4.32 | 0.74 | 4.32 | 12.4 |
+
+| \\(\lambda L\\) | shift, force | rotation, force | moment, force | shift, moment | rotation, moment |
+|---|---|---|---|---|---|
+| 0.75 | 1.00 | 1.01 | 1.00 | 1.01 | 1.04 |
+| 1 | 1.01 | 1.04 | 0.99 | 1.04 | 1.12 |
+| 1.5 | 1.05 | 1.17 | 0.97 | 1.17 | 1.62 |
+| 2 | 1.14 | 1.51 | 0.91 | 1.51 | 2.87 |
+| 3 | 1.51 | 3.00 | 0.72 | 3.00 | 9.03 |
+
+(Exact solutions, by power series.) A pole is loaded by a moment more than by a
+force. So the rigid pole is good to about 5 % up to \\(L/T = 1.25\\) or
+\\(\lambda L = 0.75\\). The often used limit \\(L/T = 2\\) (for example Bhushan,
+below, who names up to 15 % on the shift) already misses 43 % of the rotation
+under a moment. The program needs no limit: it calculates both and gives their
+ratio per load case. Where the pole that bends leans more than 5 % more than the
+rigid one, it says to take this method.
+
+A wood pole is easily beyond it: 0.30 m thick with 9 GPa, 2.4 m deep in the
+example's gravel with concrete round it (\\(L/T = 3\\)), it leans 4.8 times as
+much as the rigid one.
+
+The failure methods take the pole as rigid too. They hold for a pole strong
+enough for the largest moment.
+
 ## Pressures against the ground
 
-Both spring methods give, at the rotation they find:
+The spring methods give, at the rotation they find:
 
 - **The sides:** the largest share of the passive pressure, and the part of the
   depth where it is above 1. Near the surface it is above 1 early. Sulzberger's
@@ -270,6 +370,12 @@ surface and is larger than the moment there.
 | Driven piles in dense sand, Dunkirk DM7 and DM4 | measured 49.6 and 226 kN | Broms 19.5 and 95.6 |
 | Bearing capacity, worked example (FHWA-SA-02-054, appendix B) | 2553 + 254 B kPa | the same |
 | A stiff body on springs growing with depth, force at the surface | exact | the same |
+| A pole that bends: endless beam, long pole under a force, a moment, a push down; a rigid one | exact | the same |
+| The same on springs growing with depth, L/T = 2, 3 and 5 | coefficients read from published curves | within 3 % |
+| Drilled pier in sand, the source's own line by the same springs, 200 kips | 1.90 in | 1.90 |
+| The same pier, shift at 100 and 200 kips | measured 0.55 and 1.75 in | 0.95 and 1.90 |
+| Pile in dense sand (Mustang Island), 52 kN | measured 2.2 mm, 72 kN·m | 2.3 mm, 67 kN·m |
+| The same pile, 207 kN, the ground yielded | measured 21.1 mm, 361 kN·m | 9.1 mm, 266 kN·m (Broms 370) |
 | Ivey, worked example | 9500 lb, by trial | 9414 |
 | Ivey's predictions, three sites | 9898, 2876, 15140 lb | 10257, 2898, 15097 |
 | Sulzberger, sides of a round block, two depths | 182 933 and 357 292 N·m | the same, by formula and by springs |
@@ -277,6 +383,18 @@ surface and is larger than the moment there.
 The Dunkirk piles (R. McAdam et al., Géotechnique 70 (11), 2020, tables 1 and
 3) are taken with the paper's critical-state friction angle, 32°. Suction in the
 sand above the water helped them.
+
+**The pole that bends** (beam on springs): the curves for springs growing with
+the depth are Matlock's and Reese's, read in J. A. T. Ruigrok's thesis (*Laterally
+Loaded Piles*, Delft, 2010, appendix A, figures 4-1 to 4-7), as is the test at
+Mustang Island (Cox et al. 1974; appendix B, table 3-1). The drilled pier is
+number 4 of K. Bhushan et al.,
+[*Lateral Load Tests on Drilled Piers in Sand*](https://www.groupdelta.com/Papers/Lateral-Load-Tests-on-Drilled-Piers-in-Sand.pdf),
+figure 8. Its springs are far softer than the ground was at small loads (2.8
+times the measured shift at 50 kips) and right near its largest load. Those at
+Mustang Island were found from the first part of that test itself, so its small
+loads prove little; its large ones show what springs that never yield leave out.
+A layered ground and a narrowing pole are tested against the equation itself.
 
 **No open measured test of a block foundation was found**, and no published
 example with Sulzberger's base term. The base term is tested by hand, and the springs by adding the pressures up strip by strip.

@@ -69,6 +69,15 @@ gives way; *rotation* methods how far the foundation turns while it does not;
 *for comparison* governs nothing. In clay read Broms and Hays together: the
 lower resistance counts.
 
+**A pole in the ground is calculated twice on springs**, rigid and bending. The
+bending one needs its bending stiffness, from the foundation's file or from a
+structure whose pole has an `elasticity`. It gives the shift, the rotation, the
+largest moment and the largest horizontal force with their depths; the report
+draws them by depth. *Rotation over the rigid pole's* says how much the rigid
+calculation leaves out: near 1 either will do, above it take the bending one.
+The **stiffness at the surface** (in the results `head`: force and moment per
+shift and lean) is for a structure standing on the pole; nothing takes it yet.
+
 **Not calculated** names the value a method misses. Lines starting with **NOT
 ON THE SAFE SIDE** say what is left out, why it can matter and what makes it
 safe. Among them always: the strength of the pole or concrete, for which the
@@ -128,8 +137,9 @@ cohesion = "5 kPa"
 ```
 
 A layer may also give `undrained_strength`, `stiffness` (in one-dimensional
-compression), `subgrade_at_2m` (modulus of subgrade reaction at 2 m depth)
-and `rock_strength`. Every number here is invented.
+compression), `subgrade_at_2m` (modulus of subgrade reaction at 2 m depth,
+growing with the depth in proportion) or instead `subgrade_constant` (the same at
+every depth of the layer), and `rock_strength`. Every number here is invented.
 
 A value not given is **missing**: a calculation that needs it stops and
 names it. Groundwater not given is taken at the surface, on the safe side,
@@ -160,7 +170,20 @@ class = "C-example"               # words for a norm plugin
 
 `[embedded]` is a pole set in the ground itself (`depth`, `diameter` of the
 pole in the ground, else the structure's at its ground line, `hole_diameter`,
-`fill`: `excavated`, `gravel` or `concrete`). `[footing]` is a pad with a
+`fill`: `excavated`, `gravel` or `concrete`, `bending_stiffness`).
+`bending_stiffness` is the pole's own E·I by depth below the surface, in a
+straight line between two depths; a depth given twice is a step, and one value
+alone holds all the way:
+
+```toml
+[embedded]
+depth = "2.4 m"
+diameter = "0.4 m"
+bending_stiffness = [{ at = "0 m", value = "25 MN m2" }, { at = "2.4 m", value = "30 MN m2" }]
+```
+
+Without it the stiffness of the structure's pole at its ground line is taken; the
+file `loads` writes has it where the pole has an `elasticity`.  `[footing]` is a pad with a
 chimney, one per leg (`length`, `width`, `pad_height`, `chimney_width` or
 `chimney_diameter`, `depth`, `above_ground`, `anchorage`: `stub` or
 `base_plate`).

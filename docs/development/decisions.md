@@ -112,6 +112,14 @@ active development, not approved yet
 - **Rotation on two paths:** Sulzberger as published, and the same springs in
   full equilibrium, because the published form leaves the horizontal force
   out. The largest rotation has no default.
+- **A pole that bends in the ground** is a beam on the same springs, beside the
+  rigid one, not instead of it: their ratio per load case says whether the rigid
+  one was good. No limit of slenderness is used. The springs do not yield; two
+  measured piles show what that leaves out (the largest moment 26 % too small in
+  one), so the result says it.
+- **Bending stiffness:** the foundation's own by depth, else the structure's at
+  its ground line, said. New optional keys, the files stay at version 1: none of
+  these formats has been in a release.
 
 ## 2026-12-22 (built: on a large line the display solves where you look)
 
