@@ -3830,27 +3830,39 @@ impl Line {
     /// What the wires that hang at the structure itself take (the jumpers,
     /// the strings holding them), on the safe side.
     pub fn wind_factor_at_structure(&self, structure: &str) -> f64 {
+        self.factor_at_structure(structure, Section::has_local_wind, Section::wind_factor)
+    }
+
+    /// The local ice factor at structure `structure` (2026-12-22), as
+    /// [`Line::wind_factor_at_structure`]: what the jumpers there take.
+    pub fn ice_factor_at_structure(&self, structure: &str) -> f64 {
+        self.factor_at_structure(structure, Section::has_local_ice, Section::ice_factor)
+    }
+
+    /// The largest `factor` of the spans next to `structure` in every
+    /// section through it; a section without any (`has`) counts 1.
+    fn factor_at_structure(
+        &self,
+        structure: &str,
+        has: fn(&Section) -> bool,
+        factor: fn(&Section, usize) -> f64,
+    ) -> f64 {
         let mut f: Option<f64> = None;
-        for s in self
-            .sections_through(structure)
-            .filter(|s| s.has_local_wind())
-        {
-            for (k, p) in s.points.iter().enumerate() {
-                if p.structure == structure {
-                    let x = s.wind_factor_at_point(k);
-                    f = Some(f.map_or(x, |y| y.max(x)));
-                }
+        let mut larger = |x: f64| f = Some(f.map_or(x, |y| y.max(x)));
+        for s in self.sections_through(structure) {
+            if !has(s) {
+                larger(1.0);
+                continue;
+            }
+            let spans = s.points.len().saturating_sub(1);
+            for (k, _) in (s.points.iter().enumerate()).filter(|(_, p)| p.structure == structure) {
+                let next = [k.checked_sub(1), (k < spans).then_some(k)];
+                next.into_iter()
+                    .flatten()
+                    .for_each(|n| larger(factor(s, n)));
             }
         }
-        // Next to a section without local winds too: at least 1 there.
-        let plain = self
-            .sections_through(structure)
-            .any(|s| !s.has_local_wind());
-        match f {
-            Some(x) if plain => x.max(1.0),
-            Some(x) => x,
-            None => 1.0,
-        }
+        f.unwrap_or(1.0)
     }
 
     /// The wind factor of jumper `jumper` in the solve: its local one
@@ -3917,11 +3929,29 @@ impl Line {
         if !local {
             return 1.0;
         }
+        self.largest_at_ends(jumper, Self::wind_factor_at_structure)
+    }
+
+    /// The local ice factor of jumper `jumper` (decided 2026-12-22): the
+    /// largest at the structures of its ends
+    /// ([`Line::ice_factor_at_structure`]). A load case's own ice
+    /// ([`Line::jumper_case_factors`]) comes on top.
+    pub fn jumper_local_ice_factor(&self, jumper: &Jumper) -> f64 {
+        let local = lookups::with(self, |l| l.local_ice(self))
+            .unwrap_or_else(|| self.sections.iter().any(Section::has_local_ice));
+        if !local {
+            return 1.0;
+        }
+        self.largest_at_ends(jumper, Self::ice_factor_at_structure)
+    }
+
+    /// The largest `factor` at the structures of `jumper`'s ends.
+    fn largest_at_ends(&self, jumper: &Jumper, factor: fn(&Self, &str) -> f64) -> f64 {
         let mut structures = self.end_structures(&jumper.from);
         structures.extend(self.end_structures(&jumper.to));
         structures
             .iter()
-            .map(|s| self.wind_factor_at_structure(s))
+            .map(|s| factor(self, s))
             .fold(None, |a: Option<f64>, x| Some(a.map_or(x, |y| y.max(x))))
             .unwrap_or(1.0)
     }

@@ -244,3 +244,80 @@ fn a_jumper_takes_the_larger_of_its_spans_factors() {
     }
     assert_eq!(both.jumper_case_factors(&j), Some((0.7, 0.6)));
 }
+
+/// A jumper takes the largest local ice factor of the spans next to its
+/// ends, as the local wind (decided 2026-12-22); by hand: with an ice load
+/// per metre, the ice part of its end loads is the factor times the
+/// case's, not below the case's least load, a load case's own factor on
+/// top. No local ice: as before, bit for bit.
+#[test]
+fn a_jumper_takes_the_local_ice_of_the_spans_next_to_it() {
+    use ohl_core::units::ForcePerLength;
+    let line = crate::tests::example();
+    let lib = library();
+    let j = line.jumpers[0].clone();
+    let at: Vec<String> = [&j.from, &j.to]
+        .into_iter()
+        .flat_map(|e| line.end_structures(e))
+        .collect();
+    // On the spans next to the jumper, one factor in the first section
+    // there, another in the others; 9 on every span farther off.
+    let with = |first: f64, others: f64| {
+        let mut l = line.clone();
+        let mut f = first;
+        for s in &mut l.sections {
+            let near = |n: usize| at.contains(&s.points[n].structure);
+            let spans = 0..s.points.len() - 1;
+            s.ice_factors = spans
+                .map(|span| crate::SpanWind {
+                    span,
+                    factor: if near(span) || near(span + 1) { f } else { 9.0 },
+                })
+                .collect();
+            if (0..s.points.len()).any(near) {
+                f = others;
+            }
+        }
+        l
+    };
+    assert_eq!(line.jumper_local_ice_factor(&j), 1.0);
+    let still = iced(-5.0, 0.0, 0.0);
+    let ice = WeatherCase {
+        ice_load: Some(ForcePerLength::from_si(10.0)),
+        ..still.clone()
+    };
+    let least = WeatherCase {
+        ice_load_min: Some(ForcePerLength::from_si(8.0)),
+        ..ice.clone()
+    };
+    let z = |l: &Line, c: &WeatherCase| -> Vec<f64> {
+        crate::jumper::end_loads(l, c, |id| lib.get(id))
+            .values()
+            .map(|f| f[2])
+            .collect()
+    };
+    let (bare, once) = (z(&line, &still), z(&line, &ice));
+    assert!(!bare.is_empty());
+    for (first, others, case, want) in [
+        (1.5, 1.2, &ice, 1.5),
+        (1.2, 1.5, &ice, 1.5),
+        (0.5, 0.6, &ice, 0.6),
+        (0.5, 0.6, &least, 0.8),
+        (1.5, 0.6, &least, 1.5),
+    ] {
+        let l = with(first, others);
+        assert_eq!(l.jumper_local_ice_factor(&j), first.max(others));
+        for ((b, o), m) in bare.iter().zip(&once).zip(z(&l, case)) {
+            let (a, c) = (o - b, m - b);
+            assert!(a < -1.0, "{a}");
+            assert!((c / a - want).abs() < 1e-12, "{first} {others}: {c} {a}");
+        }
+    }
+    // A section there without local ice counts 1.
+    let mut one = with(0.5, 0.6);
+    let k = (one.sections.iter())
+        .position(|s| s.points.iter().any(|p| at.contains(&p.structure)))
+        .unwrap();
+    one.sections[k].ice_factors.clear();
+    assert_eq!(one.jumper_local_ice_factor(&j), 1.0);
+}

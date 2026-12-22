@@ -2571,14 +2571,18 @@ pub fn taut_riser(
 
 /// The weather case `case` on jumper `jumper` (of cable `cable`): its wind
 /// times the jumper's factor ([`Line::jumper_wind_factor`]: the local wind,
-/// a load case's own), its ice load times a load case's own factor
+/// a load case's own), its ice times its local factor
+/// ([`Line::jumper_local_ice_factor`], not below the case's least load) and
+/// a load case's own
 /// ([`Line::jumper_case_factors`]; a thickness turned into the one weighing
 /// that much on the jumper's wire). The case as before without them.
 fn jumper_case(line: &Line, jumper: &Jumper, case: &WeatherCase, cable: &Cable) -> WeatherCase {
-    let wind = case.with_wind_factor(line.jumper_wind_factor(jumper));
+    let local = case
+        .with_wind_factor(line.jumper_wind_factor(jumper))
+        .with_ice_factor(line.jumper_local_ice_factor(jumper));
     match line.jumper_case_factors(jumper) {
-        Some((ice, _)) => wind.with_ice_load_factor(ice, cable.diameter),
-        None => wind,
+        Some((ice, _)) => local.with_ice_load_factor(ice, cable.diameter),
+        None => local,
     }
 }
 

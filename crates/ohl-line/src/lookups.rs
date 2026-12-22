@@ -54,6 +54,7 @@ pub(crate) struct Lookups {
     route_grid: OnceLock<crate::route::RouteGrid>,
     holding: OnceLock<Arc<crate::solve::Holding>>,
     local_wind: OnceLock<bool>,
+    local_ice: OnceLock<bool>,
     end_loads: Mutex<Vec<(String, Arc<JumperLoadMap>)>>,
     end_loads_on: Mutex<Vec<(String, Arc<JumperLoadMap>)>>,
     jumper_reach: OnceLock<crate::jumper::JumperReach>,
@@ -182,6 +183,13 @@ impl Lookups {
             .get_or_init(|| line.sections.iter().any(crate::Section::has_local_wind))
     }
 
+    /// Whether a section of the line has local ice.
+    pub(crate) fn local_ice(&self, line: &Line) -> bool {
+        *self
+            .local_ice
+            .get_or_init(|| line.sections.iter().any(crate::Section::has_local_ice))
+    }
+
     /// The jumpers' estimated loads in `case` with the solve's wire
     /// library `library` ([`crate::jumper::end_loads`]), worked out once
     /// per case; none when `library` is not the solve's.
@@ -274,6 +282,7 @@ impl Lookups {
             route_grid: OnceLock::new(),
             holding: OnceLock::new(),
             local_wind: OnceLock::new(),
+            local_ice: OnceLock::new(),
             end_loads: Mutex::new(Vec::new()),
             end_loads_on: Mutex::new(Vec::new()),
             jumper_reach: OnceLock::new(),
@@ -526,7 +535,7 @@ mod tests {
                 "{:?} {:?} {} {:?}\n",
                 at(line.jumper_by_id(&j.id).map(|x| x as _)),
                 at(line.jumper_section(j).map(|x| x as _)),
-                line.jumper_wind_factor(j).to_bits(),
+                (line.jumper_wind_factor(j) + 1000.0 * line.jumper_local_ice_factor(j)).to_bits(),
                 line.end_structures(&j.to),
             );
         }
@@ -546,7 +555,7 @@ mod tests {
     fn the_lookups_answer_as_the_searches() {
         let mut line = crate::tests::example();
         // Ids given twice (refused by the validation, answered all the
-        // same), a local wind.
+        // same), a local wind, local ice.
         let mut twin = line.structures[1].clone();
         twin.position[0] += 5.0;
         line.structures.push(twin);
@@ -555,6 +564,10 @@ mod tests {
         line.sections[1].wind_factors = vec![crate::SpanWind {
             span: 0,
             factor: 1.3,
+        }];
+        line.sections[1].ice_factors = vec![crate::SpanWind {
+            span: 0,
+            factor: 1.7,
         }];
         let searched = answers(&line);
         assert!(with(&line, |_| ()).is_none());
