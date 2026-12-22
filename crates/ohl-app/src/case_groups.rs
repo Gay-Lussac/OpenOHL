@@ -325,7 +325,7 @@ impl GroupsWindow {
             format!(
                 "format = \"{}\"\nversion = {}\nname = \"Weather cases\"\n",
                 ohl_weather::WEATHER_FILE_FORMAT,
-                ohl_weather::WEATHER_FILE_VERSION
+                ohl_weather::NEW_WEATHER_FILE_VERSION
             )
         });
         match with_groups(&text, edit) {

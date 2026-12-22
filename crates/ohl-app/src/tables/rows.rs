@@ -852,6 +852,7 @@ pub(super) fn weather_cells(w: &ohl_weather::WeatherCase, order: usize, q: f64) 
     c[W_ICE] = f(w.ice_thickness.si() * 1000.0, 1);
     c[W_ICE_DENSITY] = w.ice_density.map_or(String::new(), |v| f(v.si(), 0));
     c[W_ICE_LOAD] = w.ice_load.map_or(String::new(), |v| f(v.si(), 2));
+    c[W_ICE_LOAD_MIN] = w.ice_load_min.map_or(String::new(), |v| f(v.si(), 2));
     c[W_TEMP] = f(w.temperature.celsius(), 1);
     c[W_AMBIENT] = w
         .ambient_temperature

@@ -428,6 +428,11 @@ const CASE: &[Field] = &[
     ("ice_thickness", "\"10 mm\"", "radial ice thickness"),
     ("ice_load", "\"15 N/m\"", "or: ice load per length"),
     (
+        "ice_load_min",
+        "\"15 N/m\"",
+        "with an ice load: the least a local ice factor may leave (file version 3)",
+    ),
+    (
         "ice_density",
         "\"913 kg/m³\"",
         "ice density (wind diameter)",

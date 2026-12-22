@@ -64,6 +64,14 @@ pub struct WeatherCase {
     /// Or: ice load per length of wire (instead of a thickness).
     #[serde(default)]
     pub ice_load: Option<ForcePerLength>,
+    /// The least ice load per length of wire a **local** ice factor may
+    /// leave ([`WeatherCase::with_ice_factor`]): a design code's minimum
+    /// (decided 2026-12-22). With an [`WeatherCase::ice_load`] only, and
+    /// not above it; none: a factor below 1 lowers the ice without limit.
+    /// A load case's own ice on some spans is not a local condition and
+    /// goes below it ([`WeatherCase::with_ice_load_factor`]).
+    #[serde(default)]
+    pub ice_load_min: Option<ForcePerLength>,
     /// Ice density (default glaze ice, 913 kg/m³): with a thickness, the
     /// ice weight; with a load, the iced diameter for the wind.
     #[serde(default)]
@@ -120,6 +128,8 @@ struct WeatherCaseFile {
     #[serde(default)]
     ice_load: Option<ForcePerLength>,
     #[serde(default)]
+    ice_load_min: Option<ForcePerLength>,
+    #[serde(default)]
     ice_density: Option<Density>,
     #[serde(default)]
     wind_pressure: Stress,
@@ -168,6 +178,7 @@ impl From<WeatherCaseFile> for WeatherCase {
             temperature: f.temperature,
             ice_thickness: f.ice_thickness,
             ice_load: f.ice_load,
+            ice_load_min: f.ice_load_min,
             ice_density: f.ice_density,
             wind_pressure: f.wind_pressure,
             wind_from,
@@ -228,6 +239,7 @@ impl WeatherCase {
             temperature,
             ice_thickness: Length::ZERO,
             ice_load: None,
+            ice_load_min: None,
             ice_density: None,
             wind_pressure: Stress::ZERO,
             wind_from: WindSide::Right,
@@ -324,6 +336,25 @@ impl WeatherCase {
                 return bad("give the ice as a thickness or as a load, not both");
             }
         }
+        if let Some(least) = self.ice_load_min {
+            if !non_negative(least.si()) {
+                return bad("the least ice load (ice_load_min) must be ≥ 0");
+            }
+            match self.ice_load {
+                None => {
+                    return bad(
+                        "the least ice load (ice_load_min) needs an ice load (ice_load), not a \
+                         thickness",
+                    );
+                }
+                Some(w) if least.si() > w.si() => {
+                    return bad(
+                        "the least ice load (ice_load_min) is above the ice load (ice_load)",
+                    );
+                }
+                Some(_) => {}
+            }
+        }
         if self
             .ice_density
             .is_some_and(|d| d.si().is_nan() || d.si() <= 0.0)
@@ -408,14 +439,20 @@ impl WeatherCase {
     }
 
     /// The case with its ice (thickness and given load) times `factor`
-    /// (local ice; the same case when 1 or without ice).
+    /// (local ice; the same case when 1 or without ice), a given load not
+    /// below its least ([`WeatherCase::ice_load_min`]).
     pub fn with_ice_factor(&self, factor: f64) -> Self {
         if factor == 1.0 || (self.ice_thickness.si() == 0.0 && self.ice_load.is_none()) {
             return self.clone();
         }
         Self {
             ice_thickness: Length::from_si(self.ice_thickness.si() * factor),
-            ice_load: self.ice_load.map(|l| l * factor),
+            ice_load: self.ice_load.map(|l| {
+                let l = l * factor;
+                self.ice_load_min
+                    .filter(|least| least.si() > l.si())
+                    .unwrap_or(l)
+            }),
             ..self.clone()
         }
     }
@@ -453,6 +490,7 @@ impl WeatherCase {
             name: format!("{} without ice", self.name),
             ice_thickness: Length::ZERO,
             ice_load: None,
+            ice_load_min: None,
             ..self.clone()
         }
     }
@@ -530,11 +568,15 @@ impl WeatherCase {
     pub fn summary(&self) -> String {
         let mut parts = vec![format!("{:.1} °C", self.temperature.celsius())];
         match self.ice_load {
-            Some(w) => parts.push(format!(
-                "ice {:.2} N/m ({:.0} kg/m³)",
-                w.newtons_per_meter(),
-                self.ice_density_or_glaze().kilograms_per_cubic_meter()
-            )),
+            Some(w) => parts.push(
+                format!(
+                    "ice {:.2} N/m ({:.0} kg/m³)",
+                    w.newtons_per_meter(),
+                    self.ice_density_or_glaze().kilograms_per_cubic_meter()
+                ) + &self.ice_load_min.map_or(String::new(), |l| {
+                    format!(", locally at least {:.2} N/m", l.newtons_per_meter())
+                }),
+            ),
             None if self.ice_thickness.si() > 0.0 => parts.push(format!(
                 "ice {:.1} mm ({:.0} kg/m³)",
                 self.ice_thickness.millimeters(),
@@ -591,7 +633,8 @@ impl WeatherCase {
     ///   density), or both a **thickness** with the same thickness and
     ///   density, or both a **load** with the same load and density — a
     ///   density not given is glaze ice ([`GLAZE_ICE_DENSITY`]), as the
-    ///   loads take it. A thickness and a load are never the same: the
+    ///   loads take it; for a load also the same least
+    ///   ([`WeatherCase::ice_load_min`]: local ice differs with it). A thickness and a load are never the same: the
     ///   load of a thickness depends on the wire's diameter;
     /// - the wind pressure; with wind, also the side it comes from, its
     ///   own direction (none the same only as none; 90° and `"right"` the
@@ -618,7 +661,13 @@ impl WeatherCase {
                 );
                 let amount = match (self.ice_load, other.ice_load) {
                     (None, None) => same_number(self.ice_thickness.si(), other.ice_thickness.si()),
-                    (Some(a), Some(b)) => same_number(a.si(), b.si()),
+                    (Some(a), Some(b)) => {
+                        same_number(a.si(), b.si())
+                            && same_option(
+                                self.ice_load_min.map(|l| l.si()),
+                                other.ice_load_min.map(|l| l.si()),
+                            )
+                    }
                     _ => false,
                 };
                 density && amount
@@ -652,8 +701,13 @@ pub const WEATHER_FILE_EXTENSION: &str = "ohlwc";
 pub const WEATHER_FILE_FORMAT: &str = "ohl-weather-cases";
 /// Newest format version read: 2 adds a case's wind direction
 /// (`wind_direction`, [`WeatherCase::wind_direction`]; decided 2026-11-15),
-/// written only by a file with one; version 1 files read as before.
-pub const WEATHER_FILE_VERSION: u32 = 2;
+/// written only by a file with one; 3 a case's least ice load
+/// (`ice_load_min`, [`WeatherCase::ice_load_min`]; decided 2026-12-22),
+/// written only by a file with one. Older files read as before.
+pub const WEATHER_FILE_VERSION: u32 = 3;
+/// The version a new, empty file is written with: raised only when a case
+/// needs a later one, so that programs from before it read the file.
+pub const NEW_WEATHER_FILE_VERSION: u32 = 2;
 
 /// The text of OpenOHL's **default weather cases**
 /// (`libraries/weather/default-weather-cases.ohlwc`; decided 2026-11-15:
@@ -961,6 +1015,64 @@ pub fn wind_pressure(speed: Speed, air_density: Density) -> Stress {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The least ice load (decided 2026-12-22): a local factor below 1
+    /// stops at it, one above 1 is not touched; a load case's own ice on
+    /// some spans goes below it; read from version 3 files, refused where
+    /// it can do nothing or contradicts the load.
+    #[test]
+    fn a_local_ice_factor_stops_at_the_least_ice_load() {
+        let file = |keys: &str| {
+            WeatherCases::parse(&format!(
+                "format = \"ohl-weather-cases\"\nversion = 3\n[[case]]\nname = \"ice\"\n\
+                 temperature = \"0 °C\"\n{keys}"
+            ))
+        };
+        let set = file("ice_load = \"30 N/m\"\nice_load_min = \"20 N/m\"\n").unwrap();
+        let c = &set.cases[0];
+        let load = |c: &WeatherCase| c.ice_load.unwrap().si();
+        for (factor, want) in [
+            (1.0, 30.0),
+            (0.8, 24.0),
+            (0.5, 20.0),
+            (0.0, 20.0),
+            (2.0, 60.0),
+        ] {
+            assert!(
+                (load(&c.with_ice_factor(factor)) - want).abs() < 1e-9,
+                "{factor}"
+            );
+        }
+        assert!((load(&c.with_ice_load_factor(0.5, Length::from_si(0.02))) - 15.0).abs() < 1e-9);
+        assert_eq!(c.without_ice().ice_load_min, None);
+        assert!(
+            c.summary().contains("locally at least 20.00 N/m"),
+            "{}",
+            c.summary()
+        );
+        // Without one: as before.
+        let free = &file("ice_load = \"30 N/m\"\n").unwrap().cases[0];
+        assert!((load(&free.with_ice_factor(0.5)) - 15.0).abs() < 1e-9);
+        assert!(!c.same_physics(free) && c.same_physics(&c.clone()));
+        for (keys, why) in [
+            (
+                "ice_load = \"10 N/m\"\nice_load_min = \"20 N/m\"\n",
+                "above the ice load",
+            ),
+            (
+                "ice_thickness = \"10 mm\"\nice_load_min = \"20 N/m\"\n",
+                "needs an ice load",
+            ),
+            ("ice_load_min = \"20 N/m\"\n", "needs an ice load"),
+            (
+                "ice_load = \"30 N/m\"\nice_load_min = \"-1 N/m\"\n",
+                "must be ≥ 0",
+            ),
+        ] {
+            let e = file(keys).unwrap_err();
+            assert!(e.contains(why), "{e}");
+        }
+    }
 
     fn close(actual: f64, expected: f64, rel_tol: f64) {
         assert!(

@@ -1057,6 +1057,7 @@ pub(super) const W_ICE_LOAD: usize = 9;
 pub(super) const W_TEMP: usize = 10;
 pub(super) const W_AMBIENT: usize = 11;
 pub(super) const W_DIRECTION: usize = 12;
+pub(super) const W_ICE_LOAD_MIN: usize = 13;
 
 pub(super) const WEATHER: &[Column] = &[
     (
@@ -1124,5 +1125,12 @@ pub(super) const WEATHER: &[Column] = &[
          (clockwise; or ahead, right, back, left). Empty, 90 or 270: across, every span the full \
          pressure (drawn as given: without a direction from the right, 90°; the other side \
          is a case of its own)",
+    ),
+    (
+        "Least local ice\nN/m",
+        100.0,
+        Yes,
+        "with an ice load: a local ice factor below 1 (a structure's or a span's) never takes the \
+         load under this, e.g. a design code's minimum. Empty: no limit",
     ),
 ];

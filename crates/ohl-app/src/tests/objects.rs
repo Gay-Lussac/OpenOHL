@@ -929,6 +929,8 @@ fn the_weather_case_table_writes_its_file() {
     );
     set_cell(&mut harness, kind, "3", "Wind velocity\nm/s", "20");
     set_cell(&mut harness, kind, "3", "Name\n ", "rime ice and wind");
+    // The least ice load a local factor leaves (file version 3).
+    set_cell(&mut harness, kind, "3", "Least local ice\nN/m", "15");
     set_cell(&mut harness, kind, "0", "Wire temp\n°C", "warm");
     assert!(apply_table(&mut harness, kind, false).is_err());
     set_cell(&mut harness, kind, "0", "Wire temp\n°C", "10.0");
@@ -976,12 +978,14 @@ fn the_weather_case_table_writes_its_file() {
     assert!((high.wind_velocity() - 40.0).abs() < 1e-9);
     let rime = case("rime ice and wind");
     assert_eq!(rime.air_density_factor, Some(0.6));
+    assert_eq!(rime.ice_load_min.map(|l| l.si()), Some(15.0));
     assert!(
         (rime.wind_pressure.si() - 240.0).abs() < 1e-6,
         "{}",
         rime.wind_pressure.si()
     );
     let written = std::fs::read_to_string(&path).unwrap();
+    assert!(written.contains("version = 3"), "{written}");
     assert!(
         written.starts_with("# Example weather cases"),
         "comments kept"

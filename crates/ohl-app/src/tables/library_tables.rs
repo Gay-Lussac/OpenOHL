@@ -529,7 +529,7 @@ pub(super) fn weather_file(
         format!(
             "format = \"{}\"\nversion = {}\nname = \"Weather cases\"\n",
             ohl_weather::WEATHER_FILE_FORMAT,
-            ohl_weather::WEATHER_FILE_VERSION
+            ohl_weather::NEW_WEATHER_FILE_VERSION
         )
     } else {
         std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?
@@ -616,6 +616,9 @@ pub(super) fn weather_file(
         if touched(W_ICE_LOAD) {
             set("ice_load", number(W_ICE_LOAD, "N/m")?);
         }
+        if touched(W_ICE_LOAD_MIN) {
+            set("ice_load_min", number(W_ICE_LOAD_MIN, "N/m")?);
+        }
         if touched(W_ICE_DENSITY) {
             set("ice_density", number(W_ICE_DENSITY, "kg/m³")?);
         }
@@ -691,18 +694,28 @@ pub(super) fn weather_file(
         array.push(t);
     }
     doc.insert("case", toml_edit::Item::ArrayOfTables(array));
-    // A direction needs version 2 (written only then).
-    let directed = doc
-        .get("case")
-        .and_then(toml_edit::Item::as_array_of_tables)
-        .is_some_and(|a| a.iter().any(|t| t.contains_key("wind_direction")));
-    if directed
-        && doc
-            .get("version")
-            .and_then(toml_edit::Item::as_integer)
-            .is_none_or(|v| v < 2)
+    // A direction needs version 2, a least ice load version 3 (written
+    // only then).
+    let has = |key: &str| {
+        doc.get("case")
+            .and_then(toml_edit::Item::as_array_of_tables)
+            .is_some_and(|a| a.iter().any(|t| t.contains_key(key)))
+    };
+    let needed = if has("ice_load_min") {
+        3
+    } else if has("wind_direction") {
+        2
+    } else {
+        1
+    };
+    if doc
+        .get("version")
+        .and_then(toml_edit::Item::as_integer)
+        .unwrap_or(0)
+        < needed
+        && needed > 1
     {
-        doc["version"] = toml_edit::value(2);
+        doc["version"] = toml_edit::value(needed);
     }
     // The weather case groups name the cases renamed by their new names.
     if let Some(groups) = doc

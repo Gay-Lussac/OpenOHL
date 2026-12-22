@@ -526,7 +526,7 @@ mod tests {
         // Without wind the direction does not matter.
         assert!(c[3].same_physics(&crate::WeatherCase::still("x", c[3].temperature)));
         // A newer version refused.
-        assert!(crate::WeatherCases::parse("version = 3\n").is_err());
+        assert!(crate::WeatherCases::parse("version = 4\n").is_err());
     }
 
     /// A span rising 30°, wind along it: cross-flow 3.75 N/m normal to it,
