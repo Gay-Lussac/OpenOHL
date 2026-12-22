@@ -77,6 +77,7 @@ fn run_with(pad: &str, ground: &str, cases: &[[[f64; 3]; 4]], moment: [f64; 3]) 
                         moment,
                     })
                     .collect(),
+                of_weight: Vec::new(),
                 incomplete: Vec::new(),
                 notes: Vec::new(),
             })

@@ -96,6 +96,12 @@ pub struct CaseLoads {
     pub clause: String,
     /// Per foot, in the order of [`SupportLoads::feet`].
     pub feet: Vec<FootLoad>,
+    /// What of `feet` is from the structure's own weight, per foot in the
+    /// same order; empty: not known. For norms that put another factor on
+    /// that weight than on the rest ([`CaseLoads::factored`]). The wires'
+    /// weight is not in it, nor ice.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub of_weight: Vec<FootLoad>,
     /// The loads missing in it (the structure's load without a value, …):
     /// the forces on the feet are too low by them. Empty: complete.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -113,6 +119,42 @@ impl CaseLoads {
         } else {
             format!("{} ({})", self.case, self.solve)
         }
+    }
+
+    /// The loads on the feet with `factor` on all but the structure's own
+    /// weight and `weight_factor` on that:
+    ///
+    /// \\( F = f \, (F_{all} - F_{weight}) + f_w \, F_{weight} \\)
+    ///
+    /// Exact for a structure that answers in proportion to its loads. The
+    /// error: the two factors differ and what is from the weight is not
+    /// known; one is never taken for the other.
+    pub fn factored(&self, factor: f64, weight_factor: f64) -> Result<Vec<FootLoad>, String> {
+        let times = |f: &FootLoad, k: f64| FootLoad {
+            force: f.force.map(|v| k * v),
+            moment: f.moment.map(|v| k * v),
+        };
+        if factor == weight_factor {
+            return Ok(self.feet.iter().map(|f| times(f, factor)).collect());
+        }
+        if self.of_weight.len() != self.feet.len() {
+            return Err(format!(
+                "load case \"{}\": a factor of {weight_factor} is asked on the structure's own \
+                 weight and {factor} on the rest, and the loads do not say what part of them is \
+                 from that weight (`of_weight`). Write them again from the structure with this \
+                 version of `ohl-foundation loads`, or give load cases that hold the factors",
+                self.title()
+            ));
+        }
+        let of = |all: [f64; 3], weight: [f64; 3]| {
+            [0, 1, 2].map(|k| factor * (all[k] - weight[k]) + weight_factor * weight[k])
+        };
+        Ok((self.feet.iter().zip(&self.of_weight))
+            .map(|(f, w)| FootLoad {
+                force: of(f.force, w.force),
+                moment: of(f.moment, w.moment),
+            })
+            .collect())
     }
 
     /// The sum of the forces on the feet, N.
@@ -231,9 +273,16 @@ impl SupportLoads {
                     self.feet.len()
                 ));
             }
-            if !c
-                .feet
-                .iter()
+            if !c.of_weight.is_empty() && c.of_weight.len() != self.feet.len() {
+                return Err(format!(
+                    "load case \"{}\": of_weight has {} feet of {}",
+                    c.case,
+                    c.of_weight.len(),
+                    self.feet.len()
+                ));
+            }
+            if !(c.feet.iter())
+                .chain(&c.of_weight)
                 .all(|f| f.force.iter().chain(&f.moment).all(|v| v.is_finite()))
             {
                 return Err(format!("load case \"{}\": not a number", c.case));
@@ -273,6 +322,7 @@ mod tests {
                     [-10e3, 0.0, 50e3],
                     [0.0, -100e3, 0.0],
                 )],
+                of_weight: Vec::new(),
                 incomplete: Vec::new(),
                 notes: Vec::new(),
             }],
@@ -298,6 +348,37 @@ mod tests {
             moment: [-100e3, 0.0, 0.0],
         };
         assert_eq!(a.moment_at(2.0), [-120e3, 0.0]);
+    }
+
+    /// A foot of a pylon pulled up by 80 kN after 20 kN of the structure's
+    /// weight: 100 kN of pull from the rest. With 1.5 on the rest and 1 on
+    /// the weight 150 − 20 = 130 kN, not 1.5 · 80 = 120 kN.
+    #[test]
+    fn the_weight_takes_its_own_factor() {
+        let mut c = loads().cases[0].clone();
+        c.feet[0] = FootLoad {
+            force: [10e3, 0.0, 80e3],
+            moment: [0.0, 30e3, 0.0],
+        };
+        let e = c.factored(1.5, 1.0).unwrap_err();
+        assert!(e.contains("own weight") && e.contains("of_weight"), "{e}");
+        assert_eq!(c.factored(1.5, 1.5).unwrap()[0].force, [15e3, 0.0, 120e3]);
+        c.of_weight = vec![FootLoad {
+            force: [2e3, 0.0, -20e3],
+            moment: [0.0, 6e3, 0.0],
+        }];
+        let f = c.factored(1.5, 1.0).unwrap()[0];
+        assert_eq!(f.force, [14e3, 0.0, 130e3]);
+        assert_eq!(f.moment, [0.0, 42e3, 0.0]);
+        // Both 1: as it stands, to the last bit.
+        assert_eq!(c.factored(1.0, 1.0).unwrap(), c.feet);
+        // Read as written, and never for some of the feet only.
+        let mut l = loads();
+        l.cases[0] = c;
+        assert_eq!(SupportLoads::parse(&l.to_json().unwrap()).unwrap(), l);
+        let more = l.cases[0].of_weight[0];
+        l.cases[0].of_weight.push(more);
+        assert!(l.check().unwrap_err().contains("of_weight has 2 feet of 1"));
     }
 
     #[test]

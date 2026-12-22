@@ -24,7 +24,8 @@ use ohl_foundation_model::loads::{
     CaseLoads, FailedCase, Foot, FootLoad, LOADS_FILE_FORMAT, LOADS_FILE_VERSION, SupportLoads,
 };
 use ohl_structure_link::{
-    CaseResult, RunInput, SectionAreas, StructureCase, analyse_structure_with, cases_to_run,
+    CaseResult, CaseToRun, RunInput, SectionAreas, StructureCase, analyse_structure_with,
+    cases_to_run,
 };
 use ohl_structure_loads::{LineValues, LoadCaseRecipe, StructureLoadCases};
 use ohl_structures::{LibraryItem as _, StructureType};
@@ -70,10 +71,13 @@ pub fn default_budget() -> Budget {
 
 /// The loads of a structure on its foundations, every load case: a pole's
 /// at its ground line, else the reactions of the supports of its model,
-/// turned round.
+/// turned round. What of them is from the structure's own weight comes from
+/// the same structure solved under that weight alone, with the case's factor
+/// on it ([`CaseLoads::of_weight`]).
 ///
 /// Expected cost: the structure's own run (a few milliseconds per case for
-/// a few hundred members); `budget` bounds each case.
+/// a few hundred members), one case more per factor on the weight; `budget`
+/// bounds each case.
 ///
 /// Err: the file does not read or has no load case, it has neither members
 /// nor a pole, or it has both (which loads reach which foot is not known).
@@ -88,7 +92,7 @@ pub fn support_loads(ask: &Ask, budget: &Budget) -> Result<SupportLoads, String>
             &own
         }
     };
-    let cases = cases_to_run(table, &recipes, ask.case);
+    let mut cases = cases_to_run(table, &recipes, ask.case);
     if cases.is_empty() {
         return Err(match ask.case {
             Some(c) => format!("structure {}: no load case \"{c}\"", t.id),
@@ -98,6 +102,11 @@ pub fn support_loads(ask: &Ask, budget: &Budget) -> Result<SupportLoads, String>
             ),
         });
     }
+    let asked = cases.len();
+    // Under its own weight alone, once per factor on it: such a case has no
+    // row in the table and no recipe.
+    let weights = under_weight(&cases, table);
+    cases.extend(weights.iter().cloned());
     let run = analyse_structure_with(
         &RunInput {
             structure: &t,
@@ -165,7 +174,13 @@ pub fn support_loads(ask: &Ask, budget: &Budget) -> Result<SupportLoads, String>
             .find_map(|c| Some(feet_of(c.fe.as_ref()?.as_ref().ok()?)))
             .unwrap_or_default();
     }
-    for c in &run.cases {
+    let (own, alone) = run.cases.split_at(asked.min(run.cases.len()));
+    // What each solve under the weight alone puts on the feet.
+    let alone: Vec<(f64, Vec<Solve>)> = (weights.iter().zip(alone))
+        .filter_map(|(w, c)| Some((w.self_weight, solves(c, &out.feet).ok()?)))
+        .collect();
+    let mut unknown = false;
+    for (c, asked) in own.iter().zip(&cases) {
         // Rows without a value are said by the solve too; here with their
         // place.
         let incomplete: Vec<String> = table
@@ -185,9 +200,14 @@ pub fn support_loads(ask: &Ask, budget: &Budget) -> Result<SupportLoads, String>
                     incomplete.extend(missing);
                     CaseLoads {
                         case: c.name.clone(),
-                        solve,
                         // (A structure's load case has no such words.)
                         clause: String::new(),
+                        of_weight: {
+                            let of = of_weight(&alone, asked.self_weight, &solve, feet.len());
+                            unknown |= of.is_empty();
+                            of
+                        },
+                        solve,
                         feet,
                         incomplete,
                         notes,
@@ -199,7 +219,10 @@ pub fn support_loads(ask: &Ask, budget: &Budget) -> Result<SupportLoads, String>
             }),
         }
     }
-    if out.feet.is_empty() {
+    if unknown {
+        out.notes.push(NO_WEIGHT.to_owned());
+    }
+    if out.cases.is_empty() {
         let why: Vec<String> = out
             .failed
             .iter()
@@ -221,6 +244,50 @@ const RIGID: &str = "NOT ON THE SAFE SIDE: the structure was solved on feet that
      tilts lets the structure lean, and its vertical loads then bend it more, so the moment on \
      the foundation can be larger than given here. What makes it safe: keep a margin where the \
      calculated tilt is not small; the tilt given back to the structure is a later stage";
+
+/// Said where the part from the structure's own weight is left out.
+const NO_WEIGHT: &str = "what of the forces is from the structure's own weight is not known for \
+     every load case (the structure is solved without its weight, or did not solve under it \
+     alone); a norm that puts another factor on that weight than on the rest cannot be applied \
+     to those";
+
+/// A case under the structure's own weight alone for each factor `cases`
+/// have on it, with names `table` does not know.
+fn under_weight(cases: &[CaseToRun], table: &LoadTable) -> Vec<CaseToRun> {
+    let mut out: Vec<CaseToRun> = Vec::new();
+    for c in cases.iter().filter(|c| c.self_weight != 0.0) {
+        if out.iter().any(|o| o.self_weight == c.self_weight) {
+            continue;
+        }
+        let mut name = format!("own weight x {}", c.self_weight);
+        while table.cases().contains(&name.as_str()) {
+            name.push('\'');
+        }
+        out.push(CaseToRun {
+            name,
+            strength: 1.0,
+            self_weight: c.self_weight,
+        });
+    }
+    out
+}
+
+/// What of a solve called `solve` with `factor` on the structure's own
+/// weight is from that weight, per foot; empty: not known.
+fn of_weight(alone: &[(f64, Vec<Solve>)], factor: f64, solve: &str, feet: usize) -> Vec<FootLoad> {
+    if factor == 0.0 {
+        return vec![FootLoad::default(); feet];
+    }
+    alone
+        .iter()
+        .find(|(f, _)| *f == factor)
+        .and_then(|(_, solves)| solves.iter().find(|s| s.0 == solve))
+        .map(|(_, loads, _)| loads.clone())
+        // No weight in the model: it can stand among the loads instead, and
+        // would be taken for one of them.
+        .filter(|loads| loads.iter().any(|f| f.force[2] != 0.0))
+        .unwrap_or_default()
+}
 
 /// Whether a note says that loads are left out of the case: its forces on
 /// the feet are then too low.

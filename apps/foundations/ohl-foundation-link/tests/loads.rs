@@ -419,3 +419,79 @@ fn a_pole_on_an_extension_is_refused_and_the_example_solves() {
     assert!(f.force[0] > 3.0 * 1710.0 && f.moment[1] > 0.0, "{f:?}");
     assert!(f.compression() > 3.0 * 1200.0, "{f:?}");
 }
+
+/// What of the forces is from the structure's own weight, by hand. A leg of
+/// the pyramid is √24 m long and weighs W = 7850 · 10⁻³ · √24 · g; half of
+/// it hangs at the top, and its leg pushes the foot out by half of that
+/// half: W / 4 in x and in y, W down.
+#[test]
+fn the_part_of_the_structure_s_own_weight_by_hand() {
+    let heavy = |text: &str| {
+        text.replace("self_weight = false", "self_weight = true")
+            .replace(
+                "yield = \"200 MPa\"\n",
+                "yield = \"200 MPa\"\ndensity = \"7850 kg/m3\"\n",
+            )
+    };
+    let table = LoadTable {
+        rows: vec![row("wind", "top", [40e3, 0.0, 20e3])],
+    };
+    let l = solve(&heavy(PYRAMID), Some(&table), JointOptions::default());
+    assert_eq!(l.cases.len(), 1);
+    let w = 7850.0 * 1e-3 * 24f64.sqrt() * 9.80665;
+    let c = &l.cases[0];
+    let k = l.feet.iter().position(|f| f.id == "br").unwrap();
+    near(c.of_weight[k].force, [w / 4.0, -w / 4.0, -w], 1e-6 * w);
+    // The rest is the wind's, as without the weight (above): 25 kN down, half of
+    // it in x and in y, the way the leg pushes.
+    let rest = c.factored(1.0, 0.0).unwrap()[k];
+    near(rest.force, [12.5e3, -12.5e3, -25e3], 1.0);
+    // The structure solved without its weight: not known, said.
+    let light = solve(PYRAMID, Some(&table), JointOptions::default());
+    assert!(light.cases[0].of_weight.is_empty());
+    assert!(
+        light
+            .notes
+            .iter()
+            .any(|n| n.contains("own weight is not known"))
+    );
+    assert!(
+        !l.notes
+            .iter()
+            .any(|n| n.contains("own weight is not known"))
+    );
+    // Each solve of the joint options with its own.
+    let table = LoadTable {
+        rows: vec![row("pull", "b", [1890e3, 0.0, 0.0])],
+    };
+    let options = JointOptions {
+        end_releases: false,
+        bolt_slip: true,
+    };
+    let both = solve(&heavy(SLIP), Some(&table), options);
+    assert_eq!(both.cases.len(), 2);
+    for c in &both.cases {
+        let down: f64 = c.of_weight.iter().map(|f| -f.force[2]).sum();
+        let of = 7850.0 * 1e-3 * 2.0 * 9.80665;
+        assert!((down - of).abs() < 1e-6 * of, "{down} {of}");
+    }
+}
+
+/// Two cases with another factor on the pole's own weight: each its own.
+#[test]
+fn the_part_of_a_pole_s_own_weight_has_the_case_s_factor() {
+    let more = "[[load_case]]\nname = \"light\"\nself_weight = 0.9\n\
+                [[load_case.structure.point]]\nvalue = \"2000 N\"\ndirection = \"x\"\n\
+                points = [\"A1\"]\n";
+    let l = solve(&(pole("") + more), None, JointOptions::default());
+    let weight = std::f64::consts::FRAC_PI_4 * 0.09 * 10.0 * 600.0 * 9.80665;
+    assert_eq!(l.cases.len(), 2);
+    for (c, factor) in l.cases.iter().zip([1.0, 0.9]) {
+        near(
+            c.of_weight[0].force,
+            [0.0, 0.0, -factor * weight],
+            1e-6 * weight,
+        );
+        near(c.of_weight[0].moment, [0.0; 3], 1e-9);
+    }
+}

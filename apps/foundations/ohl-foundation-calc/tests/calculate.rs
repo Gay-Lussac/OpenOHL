@@ -67,6 +67,7 @@ fn loads(cases: &[(f64, f64, f64)]) -> SupportLoads {
                     force: [*h, 0.0, -down],
                     moment: [0.0, *m, 0.0],
                 }],
+                of_weight: Vec::new(),
                 incomplete: Vec::new(),
                 notes: Vec::new(),
             })
