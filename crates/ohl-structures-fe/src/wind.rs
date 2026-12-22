@@ -782,6 +782,9 @@ impl<'a> MemberWindSetup<'a> {
         let mut outside_face_drag = 0usize;
         let mut outside_shielding = 0usize;
         let mut tally = LawTally::default();
+        // The standard's coefficient of each section, looked up once: many
+        // members share one.
+        let mut code_of: Vec<Option<Option<CodeDrag>>> = vec![None; model.sections.len()];
         for (k, m) in model.members.iter().enumerate() {
             let Some((normal, sin, bare)) = model.across(m, w) else {
                 continue;
@@ -827,8 +830,10 @@ impl<'a> MemberWindSetup<'a> {
                     // (2026-11-15).
                     None => match profile
                         .filter(|_| !model.analysis.drag_given)
-                        .and_then(|p| self.values.ok()?.code_drag(p))
-                    {
+                        .and_then(|p| {
+                            *code_of[m.section]
+                                .get_or_insert_with(|| self.values.ok()?.code_drag(p))
+                        }) {
                         Some(code) => {
                             tally.code.push((shape, code));
                             Some((code.on_width(bare), DragFrom::Code))

@@ -18,17 +18,18 @@ fn wind_values_for_tests() -> WindValues {
     };
     let extent = ReferenceWidth::LargerExtent;
     let angle = "71 (p. 109), angles: the largest c_f over the wind's angles, on the longer leg";
-    let cross =
-        "71 (p. 109), angles in a star (cross): the largest c_f, on the larger extent";
+    let cross = "71 (p. 109), angles in a star (cross): the largest c_f, on the larger extent";
     let round = "72 (p. 110), bars and tubes: the largest c_f (d·√q_p0·(z/10)^α_r ≤ 0.07), on \
                  the diameter";
-    let curve = |rows: &[[f64; 5]], profiles: &str, name: &str| Curve {
-        angles: vec![0.0, 15.0, 30.0, 45.0, 60.0],
-        rows: rows.iter().map(|r| r.to_vec()).collect(),
-        table: "Tab. 74".into(),
-        page: "p. 112".into(),
-        profiles: profiles.into(),
-        name: name.into(),
+    let curve = |rows: &[[f64; 5]], profiles: &str, name: &str| {
+        Curve::new(
+            vec![0.0, 15.0, 30.0, 45.0, 60.0],
+            rows.iter().map(|r| r.to_vec()).collect(),
+            "Tab. 74".into(),
+            "p. 112".into(),
+            profiles.into(),
+            name.into(),
+        )
     };
     WindValues {
         standard: "SIA 261:2014".into(),

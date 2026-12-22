@@ -88,6 +88,9 @@ pub struct Curve {
     pub profiles: String,
     /// The factor's name ("c_red").
     pub name: String,
+    /// The first row in words ([`Curve::words`]), made once: every wind's
+    /// notes hold them.
+    words: String,
 }
 
 /// The force coefficient of a pole's shaft without a drag factor.
@@ -160,6 +163,30 @@ pub fn beta_degrees(sin_theta: f64) -> f64 {
 }
 
 impl Curve {
+    /// The curve of a table: `angles` rising from 0 to below 90 (two at
+    /// least), a value per angle in each of the `rows` (one at least), the
+    /// first of each not 0 — as `ohl_plugins::load_values` checks it.
+    pub fn new(
+        angles: Vec<f64>,
+        rows: Vec<Vec<f64>>,
+        table: String,
+        page: String,
+        profiles: String,
+        name: String,
+    ) -> Self {
+        let mut c = Self {
+            angles,
+            rows,
+            table,
+            page,
+            profiles,
+            name,
+            words: String::new(),
+        };
+        c.words = c.in_words();
+        c
+    }
+
     /// The last angle, degrees.
     fn last(&self) -> f64 {
         self.angles.last().copied().unwrap_or(0.0)
@@ -204,7 +231,11 @@ impl Curve {
 
     /// The first row in words: its name, the values and their angles, and
     /// what is taken beyond the last one.
-    pub fn words(&self) -> String {
+    pub fn words(&self) -> &str {
+        &self.words
+    }
+
+    fn in_words(&self) -> String {
         let list = |xs: &[f64], decimals: bool| {
             xs.iter()
                 .map(|x| {

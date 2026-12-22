@@ -78,14 +78,7 @@ pub fn snow() -> Result<&'static SnowValues, &'static str> {
 }
 
 fn curve(i: wit::Inclination) -> Curve {
-    Curve {
-        angles: i.angles,
-        rows: i.rows,
-        table: i.table,
-        page: i.page,
-        profiles: i.profiles,
-        name: i.name,
-    }
+    Curve::new(i.angles, i.rows, i.table, i.page, i.profiles, i.name)
 }
 
 fn wind_values(w: wit::WindValues) -> WindValues {
