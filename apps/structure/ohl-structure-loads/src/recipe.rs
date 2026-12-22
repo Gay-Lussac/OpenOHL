@@ -21,7 +21,7 @@ use crate::pulls::WirePull;
 pub const STRUCTURE_LOAD_CASE_FILE_FORMAT: &str = "ohl-structure-load-cases";
 /// Newest format version read. Version 5 (2026-12-22) adds one wire's
 /// share and direction of its pull (`[[load_case.pull]]`,
-/// [`crate::pulls`]) and a wind on the body whose pressure includes the
+/// [`WirePull`]) and a wind on the body whose pressure includes the
 /// body's shape (`includes_shape`, `lee`, `above` of
 /// `[[load_case.structure.wind]]`). Version 4 (decided 2026-11-10) adds the
 /// shares of the back and ahead spans' pull a case's line forces take
