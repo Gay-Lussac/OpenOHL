@@ -108,10 +108,17 @@ case, only the two lengths were shown. With some subconductors gone from
 a span its part was taken over the whole bundle's load, too short: **not
 on the safe side** for a span pulling up.)
 
+With a broken wire in every span in turn, and at calculation levels 3
+and 4, a case has several solves. \\( L_g \\) is worked out in **each on
+its own**, the least and the largest kept. (Until 2026-12-23 it was that
+of the largest vertical load only: **not on the safe side** for uplift,
+as the least may belong to another break.)
+
 Tested: local ice of factor 2 and local wind of factor 1.5 against the
 weather case with those loads; and two spans with different ice (local,
 or the load case's own) or an added weight on one against their
-catenaries by hand, one of the two pulling up.
+catenaries by hand, one of the two pulling up; every break, and the
+rigid and the flexible solve, against the same cases one by one.
 
 ## Loads without a line
 

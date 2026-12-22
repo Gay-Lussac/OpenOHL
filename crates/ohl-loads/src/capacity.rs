@@ -169,7 +169,8 @@ pub struct StructureUsage {
     /// Wind span, m: the largest over the conductor positions.
     pub wind_span: f64,
     /// Weight span, m: smallest and largest over the conductor positions
-    /// (none: no wire load found).
+    /// and, with a broken wire in every span or at calculation level 3 and
+    /// 4, over every solve of the case (none: no wire load found).
     pub weight_span: Option<[f64; 2]>,
     /// Method 1, when the type gives allowable spans.
     pub spans: Option<Check>,
@@ -403,9 +404,7 @@ struct AtPoint {
     /// post insulator's: [`crate::AttachmentLoad::lever`]) about it,
     /// structure axes (right, ahead, up), N·m.
     moment: [f64; 3],
-    /// The unfactored vertical load (down), N.
-    vertical: f64,
-    /// Each span's part of it.
+    /// The spans pulling there.
     spans: Vec<crate::SpanVertical>,
     /// The sets of the wires hanging there.
     sets: Vec<u32>,
@@ -543,6 +542,28 @@ fn line_angles(line: &Line) -> BTreeMap<String, f64> {
         }
     }
     out
+}
+
+/// The loads of one solve of a case ([`CaseLoads::check_variants`]).
+struct Solve<'a> {
+    /// In words (`span 3 broken`, `level 3`; empty: the case's only one).
+    words: String,
+    /// Its loads at the points of each structure.
+    at: BTreeMap<&'a str, Vec<&'a crate::AttachmentLoad>>,
+}
+
+/// Every solve of case `r`.
+fn solves(r: &CaseLoads) -> Vec<Solve<'_>> {
+    r.check_variants()
+        .into_iter()
+        .map(|v| {
+            let mut at: BTreeMap<&str, Vec<&crate::AttachmentLoad>> = BTreeMap::new();
+            for l in v.loads.iter().filter(|l| !l.point.is_empty()) {
+                at.entry(l.structure.as_str()).or_default().push(l);
+            }
+            Solve { words: v.words, at }
+        })
+        .collect()
 }
 
 /// The weight span of a conductor position, m, the least and the largest
@@ -761,7 +782,6 @@ fn usage_pass(
                 for (sum, m) in e.moment.iter_mut().zip(lever_moment(l)) {
                     *sum += m;
                 }
-                e.vertical += l.local[2];
                 e.spans.extend_from_slice(&l.span_verticals);
                 for set in &l.sets {
                     if !e.sets.contains(set) {
@@ -772,6 +792,10 @@ fn usage_pass(
             at
         })
         .collect();
+    // Per case, each set of loads solved on its own (every break of a
+    // broken wire in every span, the rigid and the flexible solve), by
+    // structure: what the weight spans are read from.
+    let solved: Vec<Vec<Solve>> = results.iter().map(solves).collect();
     let by_case: Vec<BTreeMap<&str, ByPoint>> = results
         .iter()
         .zip(&points)
@@ -801,7 +825,7 @@ fn usage_pass(
         })
         .collect();
     // One structure `id` in one case `r`, its points `points`.
-    let one = |r: &CaseLoads, id: &str, points: &ByPoint| -> StructureUsage {
+    let one = |r: &CaseLoads, solves: &[Solve], id: &str, points: &ByPoint| -> StructureUsage {
         let points = points.as_slice();
         let case = weather.iter().find(|w| w.name == r.case.weather);
         let on = local
@@ -847,7 +871,10 @@ fn usage_pass(
         // The wind span (summed over its ends) and the weight
         // span: the wires' vertical load at its points, without
         // the strings, over their vertical load per metre
-        // ([`weight_span_of`]). The wind a load case's own rules put on
+        // ([`weight_span_of`]), in every solve of the case on its own: the
+        // loads summed per point keep the largest by size, whose weight
+        // span need not be the least (2026-12-23; before, theirs only: not
+        // on the safe side for uplift). The wind a load case's own rules put on
         // a span counts as its local wind does: the span as long as takes
         // that wind at the case's pressure.
         let own_wind = |section: &str, span: usize| {
@@ -857,21 +884,19 @@ fn usage_pass(
                 .find(|v| v.section == section && v.span == span)
                 .map_or(1.0, |v| v.wind)
         };
-        let mut by_position: BTreeMap<&Key, (f64, Option<[f64; 2]>)> = BTreeMap::new();
-        for (pos, sets) in &ends {
-            let e = by_position.entry(pos).or_default();
-            for set in sets {
-                let halves = on.get(&(id.to_owned(), *set));
-                for h in halves.into_iter().flatten() {
-                    e.0 += h.wind_span(own_wind);
-                }
-            }
-            let here: Vec<&AtPoint> = points
+        let mut wind_span = 0.0f64;
+        // The least and the largest, each with the solve giving it.
+        let mut weight: Option<[(f64, &str); 2]> = None;
+        for sets in ends.values() {
+            let halves = sets
                 .iter()
-                .filter(|(_, p)| p.sets.iter().any(|s| sets.contains(s)))
-                .map(|(_, p)| *p)
-                .collect();
-            let vertical: f64 = here.iter().map(|p| p.vertical).sum();
+                .filter_map(|set| on.get(&(id.to_owned(), *set)))
+                .flatten();
+            wind_span = wind_span.max(
+                halves
+                    .map(|h| h.wind_span(own_wind))
+                    .fold(0.0, |a, b| a + b),
+            );
             let strings: f64 = structure.map_or(0.0, |s| {
                 let mut seen = std::collections::BTreeSet::new();
                 for set in sets {
@@ -881,22 +906,28 @@ fn usage_pass(
                 }
                 seen.iter().map(|&i| s.strings[i].weight).sum()
             });
-            let sides: Vec<(f64, f64)> = here
-                .iter()
-                .flat_map(|p| &p.spans)
-                .filter(|v| v.per_metre > 0.0)
-                .map(|v| (v.vertical, v.per_metre))
-                .collect();
-            e.1 = weight_span_of(vertical - strings, &sides);
+            for solve in solves {
+                let here = solve.at.get(id).into_iter().flatten();
+                let here = here.filter(|l| l.sets.iter().any(|s| sets.contains(s)));
+                let (mut vertical, mut sides) = (0.0, Vec::new());
+                for l in here {
+                    vertical += l.local[2];
+                    let spans = l.span_verticals.iter().filter(|v| v.per_metre > 0.0);
+                    sides.extend(spans.map(|v| (v.vertical, v.per_metre)));
+                }
+                let Some([lo, hi]) = weight_span_of(vertical - strings, &sides) else {
+                    continue;
+                };
+                let words = solve.words.as_str();
+                let w = weight.get_or_insert([(lo, words), (hi, words)]);
+                if lo < w[0].0 {
+                    w[0] = (lo, words);
+                }
+                if hi > w[1].0 {
+                    w[1] = (hi, words);
+                }
+            }
         }
-        let wind_span = by_position.values().map(|v| v.0).fold(0.0, f64::max);
-        let spans: Vec<[f64; 2]> = by_position.values().filter_map(|v| v.1).collect();
-        let weight_span = (!spans.is_empty()).then(|| {
-            [
-                spans.iter().map(|s| s[0]).fold(f64::INFINITY, f64::min),
-                spans.iter().map(|s| s[1]).fold(f64::NEG_INFINITY, f64::max),
-            ]
-        });
         let mut notes = Vec::new();
         match (&type_id, capacity) {
             (None, _) => notes.push("no structure type: not checked".into()),
@@ -934,12 +965,20 @@ fn usage_pass(
                         wind_span / allowed.wind_span,
                         format!("wind span {wind_span:.0} m of {:.0} m", allowed.wind_span),
                     );
-                    if let Some([lo, hi]) = weight_span {
+                    if let Some([(lo, lo_in), (hi, hi_in)]) = weight {
+                        let of = |words: &str| match words {
+                            "" => String::new(),
+                            w => format!(" ({w})"),
+                        };
                         let r = hi / allowed.weight_span;
                         if r > worst.0 {
                             worst = (
                                 r,
-                                format!("weight span {hi:.0} m of {:.0} m", allowed.weight_span),
+                                format!(
+                                    "weight span {hi:.0} m of {:.0} m{}",
+                                    allowed.weight_span,
+                                    of(hi_in)
+                                ),
                             );
                         }
                         if let Some(min) = allowed.min_weight_span
@@ -951,7 +990,8 @@ fn usage_pass(
                                     r,
                                     format!(
                                         "weight span {lo:.0} m below the minimum \
-                                         {min:.0} m (uplift)"
+                                         {min:.0} m (uplift){}",
+                                        of(lo_in)
                                     ),
                                 );
                             }
@@ -1182,7 +1222,7 @@ fn usage_pass(
             structure_type: type_id,
             line_angle_deg,
             wind_span,
-            weight_span,
+            weight_span: weight.map(|w| w.map(|x| x.0)),
             spans: spans_check,
             loads: loads_check,
             fe,
@@ -1222,7 +1262,7 @@ fn usage_pass(
             };
             let each = cases
                 .iter()
-                .map(|&c| one(&results[c], id, &by_case[c][id]))
+                .map(|&c| one(&results[c], &solved[c], id, &by_case[c][id]))
                 .collect();
             mine.push((k, each));
             let n = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;

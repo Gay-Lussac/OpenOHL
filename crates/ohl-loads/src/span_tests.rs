@@ -768,6 +768,68 @@ fn a_case_s_wind_on_a_span_counts_in_the_wind_span() {
     }
 }
 
+/// The worst of the wind spans, and the least and the largest weight span,
+/// of T2 in the cases `r`.
+fn worst_at_t2(line: &Line, weather: &[WeatherCase], r: &[CaseLoads]) -> [f64; 2] {
+    let found = usage_spans(line, weather, r);
+    let t2 = || found.iter().filter(|x| x.1 == "T2").map(|x| x.3);
+    [
+        t2().map(|w| w[0]).fold(f64::INFINITY, f64::min),
+        t2().map(|w| w[1]).fold(f64::NEG_INFINITY, f64::max),
+    ]
+}
+
+/// A wire broken in every span in turn: the least weight span is that of
+/// the break giving it, though another break's vertical load is larger by
+/// size (before 2026-12-23 only that one's was taken: above 0, where the
+/// break of the back span leaves T2 pulled up). The type's least weight
+/// span fails, naming the break.
+#[test]
+fn the_least_weight_span_is_taken_over_every_break() {
+    let mut line = climbing_line();
+    line.structures[2].wires[0].position[2] += 60.0;
+    let weather = weather();
+    let of = |span: &str| {
+        cases(&format!(
+            "[[case]]\nname = \"broken\"\nweather = \"bare\"\n\
+             [case.broken]\nsection = \"S1\"\nspan = {span}\n"
+        ))
+        .remove(0)
+    };
+    let r = run(&line, &[of("\"every\"")]);
+    let apart = run(&line, &[of("1"), of("2")]);
+    let [lo, hi] = worst_at_t2(&line, &weather, &r);
+    assert_eq!([lo, hi], worst_at_t2(&line, &weather, &apart));
+    assert!(lo < -5.0 && hi > 100.0, "{lo} {hi}");
+    // The loads kept per point: those of the largest vertical load.
+    let largest = at(&r, "broken", "T2", "A1");
+    assert!(largest.local[2] > 1000.0, "{:?}", largest.local);
+
+    line.structures[1].structure_type = Some("t".into());
+    let t: ohl_structures::StructureType = toml::from_str(
+        "id = \"t\"\nname = \"t\"\nkind = \"lattice\"\n[[capacity.spans]]\n\
+         angle = \"0 deg\"\nwind_span = \"400 m\"\nweight_span = \"600 m\"\n\
+         min_weight_span = \"0 m\"\n",
+    )
+    .unwrap();
+    let mut types = ohl_structures::StructureLibrary::default();
+    types
+        .insert(&std::path::PathBuf::from("t.ohls"), t)
+        .unwrap();
+    let u = capacity::usage(&line, &types, &library(), &weather, &r);
+    let t2 = u[0]
+        .structures
+        .iter()
+        .find(|s| s.structure == "T2")
+        .unwrap();
+    let check = t2.spans.as_ref().unwrap();
+    assert!((check.usage - (1.0 - lo / 600.0)).abs() < 1e-9, "{check:?}");
+    assert!(
+        check.governs.ends_with("(uplift) (span 1 broken)"),
+        "{check:?}"
+    );
+}
+
 /// The load per metre of a span with some of its bundle broken: the wires
 /// left when the broken ones are gone, all of them when they hang in the
 /// spacers; of a whole phase broken, what hung there.

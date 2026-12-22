@@ -3817,7 +3817,8 @@ keeps the pulls of the break giving each component); `span_verticals`
 `per_metre` the load per metre it was solved with in N/m, the whole
 bundle's, `wind` the load case's own wind factor on the span; 2026-12-23): the vertical part of the same end pulls, shared alike, for
 the weight span of `capacity` (the envelope: the break's giving the
-vertical); not in the loads
+vertical; the weight span reads every solve of the case,
+`CaseLoads::check_variants`); not in the loads
 CSV; sent to OHL-Structure as four line quantities.
 `AttachmentLoad::broken_span`
 

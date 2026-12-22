@@ -382,6 +382,23 @@ fn the_usage_takes_the_worse_of_rigid_and_level_three() {
             }
         }
     }
+    // The weight spans: the least and the largest of the two solves, each
+    // on its own (2026-12-23; before, those of the larger vertical load).
+    for (l, whole) in level.iter().zip(&b) {
+        let apart = capacity::usage(&line, &types, &library, &weather, &l.each_break());
+        assert_eq!(apart.len(), l.check_variants().len());
+        for s in &whole.structures {
+            let each: Vec<[f64; 2]> = apart
+                .iter()
+                .flat_map(|c| c.structures.iter().filter(|x| x.structure == s.structure))
+                .filter_map(|x| x.weight_span)
+                .collect();
+            let least = each.iter().map(|w| w[0]).reduce(f64::min);
+            let most = each.iter().map(|w| w[1]).reduce(f64::max);
+            assert_eq!(s.weight_span.map(|w| w[0]), least, "{}", s.structure);
+            assert_eq!(s.weight_span.map(|w| w[1]), most, "{}", s.structure);
+        }
+    }
     println!("level 3 governs: {flexible_governs:?}");
     // OHL-Structure gets both solves as cases of their own, each with
     // its level.

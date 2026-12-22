@@ -1692,7 +1692,7 @@ pub struct SpanVertical {
     /// Down, N, unfactored (the whole bundle's; negative: it pulls up).
     pub vertical: f64,
     /// The vertical load per metre the span was solved with, N/m, the
-    /// whole bundle's ([`span_per_metre`]).
+    /// whole bundle's.
     pub per_metre: f64,
     /// The load case's own factor on the wind pressure of the span
     /// ([`LoadCase::spans`]; 1 without), over its local one.

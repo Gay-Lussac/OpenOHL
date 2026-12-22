@@ -37,9 +37,11 @@ of Parts A, B and C).
   single spans, with the bundles whole and with one wire at a position.
 - Found while searching for the fault of the ice shedding check elsewhere.
   Now tested against the heavier weather case and by hand.
-- **Open, NOT ON THE SAFE SIDE, written in the user guide:** with a broken
-  wire in every span in turn, and at calculation levels 3 and 4, the least
-  weight span is that of the largest vertical load.
+- Also corrected: with a **broken wire in every span** in turn, and at
+  **calculation levels 3 and 4**, the weight span was that of the largest
+  vertical load only, **not on the safe side** for the least one. Now
+  every break and both solves are looked at, each on its own, and what
+  governs names the one it comes from.
 
 ## 2026-12-22 (corrected: one span shedding its local ice jumps as high as it should)
 
