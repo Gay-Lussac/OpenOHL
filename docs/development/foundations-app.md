@@ -114,8 +114,13 @@ optionally a largest rotation, and gives `Results`.
   the pad's share and the horizontal force left over, with a base that slides or one that
   holds), `piled` the piles' strengths and the
   methods. *Ground under the pad* and *Sliding* are the footing's own methods with the pad's
-  share as their load (`footings::Pressing`). Bending of the piles can take the bending pole's
-  springs (`beam`) later.
+  share as their load (`footings::Pressing`).
+- **Piles that bend** (`bending`): each pile gets its head's stiffness across the axis
+  (`Pile::across`) from the bending pole's beam. `bend` goes round: `beam::Yielding::answer`
+  (stiffness with the springs as they are), `Group::solve`, `Yielding::soften` (springs as soft
+  as the heads now ask), until nothing changes. A state of the pad can so be found where single
+  piles have reached what the ground holds beside them, because their heads are moved, not
+  pushed.
 - **The ground beside a footing** (`Site::beside_pad`) gives a force and its height, or
   the reason why it is not counted, which becomes an assumption of the method.
   `CaseResult::ratio_without_beside` keeps the ratio without it.

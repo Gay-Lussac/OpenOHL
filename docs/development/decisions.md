@@ -406,8 +406,11 @@ active development, not approved yet
   each held against its own resistance, never the two added: the friction beside a footing
   needs centimetres, the piles millimetres. The ratio with a pad that carries nothing stands
   beside, for ground that settles away. No bond strength is built in, although the source has a
-  table. Raked piles take a horizontal force along their axes; bending, buckling and the group
-  pushed down as one are said and not calculated. Rows are given for one leg and mirrored for
+  table. Raked piles take a horizontal force along their axes; the rest **bends the piles**, which
+  hold it alone, without friction under the pad: axial force and bending are added as shares.
+  How the heads are held and whether the grout is cracked is not guessed: both ways are
+  calculated and the worse counts, unless the head is given. Buckling and the group pushed down
+  as one are said and not calculated. Rows are given for one leg and mirrored for
   the others.
 - **The groundwater high and low** for what presses on the ground or on piles: at its highest a
   footing weighs least, which is not the safe side there. Both are calculated and the worse counts;

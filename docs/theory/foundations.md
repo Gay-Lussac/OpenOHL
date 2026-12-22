@@ -31,6 +31,7 @@ structure with several legs, a [footing under each](#separate-footings).
 | [Tipping of one footing](#tipping-of-one-footing) | failure | footing, φ′ or c_u | yes |
 | [Piles: what the ground holds on them](#what-the-ground-holds-on-a-pile) | failure | footing on micropiles, bond strength or a load test | yes |
 | [Piles: steel and grout](#steel-and-grout) | failure | footing on micropiles, yield strength | yes |
+| [Piles: axial force and bending together](#axial-force-and-bending-together) | failure | footing on micropiles, yield strength, subgrade modulus | yes |
 | [Pulled up, with piles](#pulled-up-with-piles) | failure | footing on micropiles | yes |
 | [The structure as a whole](#the-structure-as-a-whole) | failure | all footings together | beside the feet |
 | [A pole that bends](#a-pole-that-bends) | shift, rotation, moment and force by depth, stiffness at the surface | pole, subgrade modulus, bending stiffness | no, rotation |
@@ -604,8 +605,6 @@ the pad's part through [Ground under the pad](#ground-under-the-pad) and [Slidin
   modulus only that one is calculated.
 - **A pad that is not counted on** (`pad_carries = false`): the piles hold the whole load, and
   no share of the ground has to be shown. *Conservative* for the share only: see the next point.
-  Upright piles then leave a horizontal
-  force that nothing holds: *no answer*.
 - **NOT ON THE SAFE SIDE:** ground that settles round the piles drags them down (negative skin
   friction). That force comes on top of the load and is largest at the top of the bond length. The
   source has a method (section 5.17: the bond of the settling layers over the whole length above the
@@ -619,10 +618,10 @@ the pad's part through [Ground under the pad](#ground-under-the-pad) and [Slidin
   piles take more. Safe with a factor, or with a stiffness measured on the group.
 - **NOT ON THE SAFE SIDE:** the pad does not bend. In a thin one the piles nearest to the
   chimney take more. Safe with a pad as stiff as its strength asks for, checked on its own.
-- **A horizontal force** goes into raked piles along their axes. What is left stays on the
-  base and has to be held there with the pad's share of the push alone (*conservative*: what
-  the piles take by bending is not counted). Upright piles leave all of it. Where the pad does
-  not press, the result is *no answer*, with why.
+- **A horizontal force** goes into raked piles along their axes; upright piles take none that
+  way. What is left bends the piles, and they alone have to hold it:
+  [axial force and bending together](#axial-force-and-bending-together). *Sliding on the base* is
+  given beside it for comparison only, with the pad's share of the push alone.
 - **Piles whose axes all meet in one point** hold no moment about it: four piles splayed evenly
   from the corners take a horizontal force along their axes only at one height. Rows of two
   kinds, some raked and some upright, take both.
@@ -671,12 +670,62 @@ for the cased and the uncased part; the weaker one counts with the whole force
 (*conservative*). In the cased part \\(f_y\\) is the lower one of bar and casing, as in the
 source's example (*conservative*). Without a grout strength only the steel carries.
 
-- **NOT ON THE SAFE SIDE:** bending takes a part of the steel and is not in it. Safe where
-  raked piles take the horizontal force along their axes.
+- This is the axial force alone, the largest it can be. Bending takes a part of the steel: the
+  next section.
 - **NOT ON THE SAFE SIDE:** buckling in very soft ground or in a hole in the rock. The source
   has a method (equation 5-28), not built. Safe in firm ground.
 - **NOT ON THE SAFE SIDE:** couplers, the casing's joints, the pile's hold in the pad, rust.
   Safe once they carry at least the forces given, with the steel left after its life.
+
+### Axial force and bending together
+
+Source: the same manual, 5.18.2 (steps 1 to 6), 5.19 and equations 5-4, 5-6 and 5-26. Now each
+pile is a spring along its axis **and** a beam in the ground across it, the
+[pole that bends](#a-pole-that-bends) in ground that yields. The stiff pad moves all heads at once;
+six equations of equilibrium for the pad, the beams' springs softened until nothing changes. Raked
+and upright piles so share the horizontal force by their stiffness. At the worst depth of the worst
+pile:
+
+\\[ \text{ratio} = \frac{N}{R_s} + \frac{M}{W f_y} \\]
+
+\\(R_s\\) as above, for the cased and the uncased part on their own. \\(W\\) is the casing's alone,
+below it the bar's alone. This is the source's equation 5-6 without the factors in its allowable
+stresses.
+
+- *Conservative:* the piles alone hold the horizontal force and the twist: no friction under the
+  pad, no ground beside it. The bed under the pad still takes its share of the push and the
+  moment; the ratio without it stands beside.
+- *Conservative:* **how the pad holds the heads.** `head = "fixed"`: they turn only with the pad.
+  `"hinged"`: they turn freely. Not given: both, the worse counts, as the source does for the
+  steel (5.18.2, step 5). **NOT ON THE SAFE SIDE** with `"fixed"` for a pile that does not reach far
+  enough into the pad; the source's table 5-11 gives lengths.
+- *Conservative:* **the pile's stiffness** once with its steel alone, the grout cracked, once with
+  the whole grout; the worse counts. A stiff pile draws a larger moment, a soft one moves more.
+  **NOT ON THE SAFE SIDE** without the grout's elasticity: only the steel is stiff then.
+- *Conservative:* what the ground carries beside a pile is Broms', as for a pole, but counted from
+  the pad's underside: the ground above it weighs nothing. Under a pad that lifts off, nothing
+  presses there. With the ground above counted, the largest moment in the source's sample
+  problem 2 came out 16 % **too small**; without it 3 % too large with a head that cannot turn, and
+  2.7 times too large with one that can (benchmarks foundation-066 to 069; the source used
+  another program with other springs, no measurement). The example's piles solved a second way,
+  by finite differences apart from the program: within 0.1 %.
+- **NOT ON THE SAFE SIDE:** the ground softens before it gives way, as for
+  [a pole](#the-springs-that-yield-against-measured-piles). Said with each result.
+- *Conservative:* piles close together. In the direction of the force the first row keeps 0.8 of
+  the ground's push, the second 0.4, all others 0.3 (5.19.2, step 2 b, meant for 3 diameters). It is
+  whole where no other pile is within 7 diameters that way and 3 across (5.19.1).
+- **NOT ON THE SAFE SIDE:** across a raked pile the ground is taken as beside an upright one. No
+  source for the difference was read. Safe with a factor, or with upright rows.
+- **A push bends the pile further** as it moves aside. It is whole down to the bond length and falls
+  evenly to nothing over it (as for [the movement](#how-much-a-pile-gives)); in the ratio it counts
+  whole at every depth. *Conservative:* what a pull would straighten is left out.
+- **A screwed casing** (`threaded = true`) counts in bending with half its wall (equation 5-26)
+  wherever the largest moment lies: *conservative*, a joint need not be there. **NOT ON THE SAFE
+  SIDE** where it is not said.
+- **NOT ON THE SAFE SIDE:** the shear in the steel, and the pad's reinforcement round the heads.
+  Safe once shown with the forces given.
+- **No equilibrium** means that the ground beside the piles gives way or that they buckle under
+  the push: *no resistance*.
 
 ### Pulled up, with piles
 
@@ -737,7 +786,7 @@ vertical axis, sloping ground, the strength of the pole or the concrete. For
 the last, the largest moment and its depth are given: it lies below the
 surface and is larger than the moment there. For separate footings: the strength of
 pad, chimney, reinforcement and the leg's hold in the concrete; settlement, lift and
-tilt. For micropiles: their bending, buckling, the group pushed down as one block, creep.
+tilt. For micropiles: their buckling where the ground is soft, the group pushed down as one block, creep.
 
 ## Validation
 
@@ -762,6 +811,8 @@ tilt. For micropiles: their bending, buckling, the group pushed down as one bloc
 | The same pile, 207 kN, springs that never yield | measured 21.1 mm, 361 kN·m | 9.1 mm, 266 kN·m (Broms 370) |
 | A stiff pole and a long one in ground that yields | exact | the same |
 | The piles of Mustang Island (207 kN) and Sabine (80 kN) in ground that yields | another program, finite differences | within 0.3 % |
+| Micropile of FHWA NHI-05-039, sample problem 2, head that cannot turn | another program: 3.4 mm, 37 kN·m | 3.4 mm, 38.5 kN·m |
+| the same, head that turns freely | another program: 14.7 mm, 48 kN·m | 73 mm, 130 kN·m |
 | Ivey, worked example | 9500 lb, by trial | 9414 |
 | Ivey's predictions, three sites | 9898, 2876, 15140 lb | 10257, 2898, 15097 |
 | Sulzberger, sides of a round block, two depths | 182 933 and 357 292 N·m | the same, by formula and by springs |

@@ -102,10 +102,10 @@ to letting it tip over. Read it beside the pull on each leg, never instead of it
   and show separately that the ground beside takes the horizontal force
   ([why](../theory/foundations.md#a-leg-that-pulls-and-hardly-presses)).
 
-**A footing on micropiles** (`[[footing.pile]]`, [below](#micropiles)) goes through five
-methods: what the ground holds on the piles, their steel and grout, the pull with the piles,
-and the ground under the pad and sliding with the pad's share. Pad and piles share the load by
-their stiffness; the resistances are never added
+**A footing on micropiles** (`[[footing.pile]]`, [below](#micropiles)) goes through six
+methods: what the ground holds on the piles, their steel and grout, axial force and bending
+together, the pull with the piles, and the ground under the pad and sliding with the pad's
+share. Pad and piles share the load by their stiffness; the resistances are never added
 ([theory](../theory/foundations.md#footings-on-micropiles)).
 
 - *The worse of two: the groundwater down at the underside* on a load case: without the water's
@@ -122,11 +122,17 @@ their stiffness; the resistances are never added
   `pad_carries = false`; the pad then has nothing to show.
 - *Horizontal force the piles do not take*: upright piles take none along their axes. The pad
   then has to hold it with its small share of the push, and the ratio in *Sliding* is often
-  above 1. Rake the piles, or show their bending separately; it is not calculated.
+  above 1. That is for comparison: *Piles: axial force and bending together* shows whether the
+  piles hold that force alone.
+- *Piles: axial force and bending together* is often the method that governs, by the bar alone
+  below a casing or without one. What helps: a casing over the length that bends (the result
+  gives the depth), raked rows, `head = "fixed"` where the piles reach far enough into the pad.
+  Take the casing out of the example: the bar alone does not get through the soft clay.
+  *No equilibrium* means that the ground beside gives way or a pile buckles.
 
 ```bash
 ohl-foundation loads examples/tutorial-structures/tutorial-pylon.ohls -o pylon-loads.json
-ohl-foundation calculate --foundation examples/foundations/pad-footing.ohlfo \\
+ohl-foundation calculate --foundation examples/foundations/pad-footing.ohlfo \
   --ground examples/foundations/gravel.ohlgr --loads pylon-loads.json -r report.html
 ```
 
@@ -314,7 +320,8 @@ bar_yield = "500 MPa"
 elasticity = "200 GPa"            # of the steel
 grout_strength = "25 MPa"         # optional: else only the steel carries a push
 grout_elasticity = "20 GPa"       # optional: else only the steel is stiff
-casing = { diameter = "140 mm", wall = "8 mm", length = "3 m", yield = "240 MPa" }   # optional
+casing = { diameter = "140 mm", wall = "8 mm", length = "3 m", yield = "240 MPa", threaded = true }   # optional
+head = "fixed"                    # or "hinged"; optional: else both are calculated
 tested = { pull = "600 kN", push = "700 kN", stiffness = "120000 kN/m", origin = "test" }   # optional
 ```
 
@@ -322,8 +329,13 @@ tested = { pull = "600 kN", push = "700 kN", stiffness = "120000 kN/m", origin =
   the other legs they are mirrored: a positive number always points away from the middle of the
   structure, and a pile that leans outwards leans outwards under every leg.
 - `pad_carries = false` under `[footing]`: the ground under the pad is not counted on, the piles
-  hold the whole load. Some have to be raked and some upright, or nothing holds the horizontal
-  force and the moment together ([why](../theory/foundations.md#who-takes-what)).
+  hold the whole load.
+- **Rows of two kinds, some raked and some upright,** hold a horizontal force and a moment along
+  their axes ([why](../theory/foundations.md#who-takes-what)). Upright piles alone bend for the
+  horizontal force, and four piles splayed evenly for the moment.
+- `head`: how the pad holds the piles' heads. `"fixed"` only where they reach far enough into it.
+- `threaded`: whether the casing's pieces are screwed together. A thread leaves half the wall for
+  bending.
 - Give steel as it is after its life: take off what rusts.
 - `tested` is what a pile of this kind held at most in a load test, and its force over the
   movement of its head. It counts instead of the ground's `bond_strength` and of the stiffness
