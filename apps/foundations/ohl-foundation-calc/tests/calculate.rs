@@ -5,7 +5,7 @@
 //! A calculation from files to results: by hand, with values missing, and
 //! its report.
 
-use ohl_foundation_calc::report::document;
+use ohl_foundation_calc::report::{document, summary};
 use ohl_foundation_calc::result::{Kind, MethodResult, Side};
 use ohl_foundation_calc::{Input, Results, RotationLimit, calculate};
 use ohl_foundation_model::foundation::FoundationType;
@@ -504,6 +504,43 @@ fn a_pole_in_ground_that_gives_way() {
             .iter()
             .any(|n| n.contains("NOT ON THE SAFE SIDE: a layer has no strength"))
     );
+}
+
+#[test]
+fn how_much_too_small_a_bending_pole_can_be_stands_on_its_result() {
+    let clay = SAND.replace(
+        "friction_angle = \"30 deg\"",
+        "undrained_strength = \"80 kPa\"",
+    );
+    let both = clay.replace(
+        "[[layer]]",
+        "[[layer]]\nname = \"Top\"\nto = \"1 m\"\nweight = \"19 kN/m3\"\n\
+         friction_angle = \"30 deg\"\nsubgrade_at_2m = \"40 MN/m3\"\n[[layer]]",
+    );
+    let (in_clay, in_sand) = ("up to 47 %", "up to 9 %");
+    for (ground, clayey, sandy) in [
+        (SAND, false, true),
+        (&clay, true, false),
+        (&both, true, true),
+    ] {
+        let r = Setup::new(&slender(), ground, &[(1e3, 60e3, 10e3), (2e3, 60e3, 15e3)]).run();
+        let m = method(&r, "bending-pole");
+        // With every case, and in the summary once.
+        for c in &m.cases {
+            for (text, there) in [(in_clay, clayey), (in_sand, sandy)] {
+                let found: Vec<_> = c.notes.iter().filter(|n| n.contains(text)).collect();
+                assert_eq!(found.len(), usize::from(there), "{:?}", c.notes);
+                assert!(found.iter().all(|n| {
+                    n.starts_with("NOT ON THE SAFE SIDE") && n.contains("; safe with the moment")
+                }));
+            }
+        }
+        let summary = summary(&r);
+        for (text, there) in [(in_clay, clayey), (in_sand, sandy)] {
+            let n = summary.iter().filter(|l| l.contains(text)).count();
+            assert_eq!(n, usize::from(there), "{summary:?}");
+        }
+    }
 }
 
 #[test]

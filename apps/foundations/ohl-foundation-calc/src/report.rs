@@ -22,6 +22,9 @@ pub const NOT_CHECKED: &str = "Calculated, not checked: no norm plugin. The rati
                                loads, ground or resistance except those already in the inputs; \
                                they are no verdict.";
 
+/// How a note begins that says what is not on the safe side.
+const UNSAFE: &str = "NOT ON THE SAFE SIDE";
+
 /// A value with the unit it is read in.
 pub fn shown(v: &Value) -> String {
     let (x, unit) = match v.unit {
@@ -612,6 +615,13 @@ pub fn summary(r: &Results) -> Vec<String> {
                 format!("demand / limit {}", ratio(c))
             };
             out.push(line);
+            // What makes these numbers too small belongs beside them.
+            for n in c.notes.iter().filter(|n| n.starts_with(UNSAFE)) {
+                let n = format!("{at}{}: {n}", m.title);
+                if !out.contains(&n) {
+                    out.push(n);
+                }
+            }
         }
         if let Some((m, c)) = f.governing {
             let (m, c) = (&f.methods[m], &f.methods[m].cases[c]);

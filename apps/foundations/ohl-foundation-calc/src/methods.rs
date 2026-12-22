@@ -6,6 +6,7 @@
 //! takes, what is missing for it, its assumptions, its load cases.
 
 use ohl_foundation_model::foundation::Fill;
+use ohl_foundation_model::ground::Layer;
 use ohl_foundation_model::loads::{CaseLoads, FootLoad};
 use ohl_foundation_model::origin::Missing;
 
@@ -1088,6 +1089,35 @@ fn both(pole: &Solved, heads: [Push; 2], z: f64, f: fn(&At) -> f64) -> f64 {
     x.hypot(y)
 }
 
+/// The same said with every case, for the ground the pole stands in: by how
+/// much its values were too small against the piles measured there.
+const SOFTER_CLAY: &str = "NOT ON THE SAFE SIDE in clay: the largest moment can be up to 20 % too \
+     small and the shift up to 47 % (piles measured in clay): the ground softens long before it \
+     gives way, and these springs only then; safe with the moment taken 1.3 times and the shift \
+     1.9 times as large, which covers those piles, or with a load test";
+
+/// In sand; the largest gap lies at middling loads.
+const SOFTER_SAND: &str = "NOT ON THE SAFE SIDE in sand: at loads well below what the ground \
+     holds the largest moment can be up to 9 % too small and the shift up to 26 % (a pile \
+     measured in dense sand): the ground softens long before it gives way, and these springs only \
+     then; safe with the moment taken 1.1 times and the shift 1.4 times as large, which covers \
+     that pile, or with a load test";
+
+/// What of the two applies to the layers the pole stands in.
+fn softer(site: &Site) -> Vec<String> {
+    let any = |has: fn(&Layer) -> bool| {
+        (site.layers().iter()).any(|(_, from, to)| has(site.layer_at(0.5 * (from + to))))
+    };
+    let mut out = Vec::new();
+    if any(|l| l.undrained_strength.is_some()) {
+        out.push(SOFTER_CLAY.into());
+    }
+    if any(|l| l.friction_angle.is_some()) {
+        out.push(SOFTER_SAND.into());
+    }
+    out
+}
+
 /// The pole under one case's loads: its values, its profile and the
 /// pressures against the ground. `without`: the pole without the push down.
 fn bent(
@@ -1113,6 +1143,7 @@ fn bent(
         value("largest horizontal force in it", "V_max", shear, "N"),
         value("its depth below the surface", "z_V", z_v, "m"),
     ]);
+    r.notes.extend(softer(site));
     // Where the ground gives way.
     let depths = (1..=DEPTHS).map(|k| site.top + site.depth * f64::from(k) / f64::from(DEPTHS));
     let (mut yields, mut unknown) = (0.0, false);

@@ -118,8 +118,9 @@ active development, not approved yet
 - **Its ground gives way** at Broms' pressures (sand 3 K_p σ'v, clay 9 c_u below
   1.5 widths). Springs that never yield gave a largest moment 26 % too small for a
   pile measured in dense sand; with the limit it is 3 % too large at that load, but
-  up to 9 % too small at smaller ones and up to 20 % in clay, and the result says
-  so. A load the ground cannot carry gets the reason and no number.
+  up to 9 % too small at smaller ones and up to 20 % in clay (its shift up to 47 %).
+  Each load case says so with what makes it safe; softer curves in clay come later. A load
+  the ground cannot carry gets the reason and no number.
 - **Separate footings** ([theory](../theory/foundations.md#separate-footings)): pulled
   up, bearing, sliding, tipping, per foot and whole load case. The resistance to a
   pull is weight and friction on upright sides at rest pressure, 24 to 41 % below six

@@ -292,8 +292,10 @@ p_u = 0 \ (z < 1.5B), \quad 9 c_u B \ (z \ge 1.5B) \ \text{(clay)} \\]
   springs only then. Against measured piles the largest moment came out up to
   9 % too small in dense sand and up to 20 % in clay, the shift up to 26 % and
   47 %. In two other tests in sand the shift was 1.3 to 6 times the measured one
-  ([table](#the-springs-that-yield-against-measured-piles)). Safe with a factor on
-  the loads or the ground that covers it, or a load test.
+  ([table](#the-springs-that-yield-against-measured-piles)). Every load case says so for
+  the ground it stands in, with what makes it safe: in clay the moment taken 1.3 times and
+  the shift 1.9 times as large, in sand 1.1 and 1.4 times. That covers the piles measured, no
+  more; or a load test. Curves that soften from the start are not built yet.
 
 **Results per load case:** rotation and shift at the surface, the largest moment
 and the largest horizontal force in the pole with their depths, the part of the

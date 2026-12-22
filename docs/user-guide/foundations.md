@@ -78,8 +78,9 @@ calculation leaves out: near 1 either will do, above it take the bending one.
 The ground beside a bending pole gives way at the pressure it can carry; the
 result says over which part of the depth, and how many times the loads (λ) it
 would hold in all. **A load it cannot carry gets no number, only the reason.** The
-largest moment can still be up to a fifth too small
-([measured piles](../theory/foundations.md#the-springs-that-yield-against-measured-piles)).
+largest moment can still be up to a fifth too small in clay and a tenth in sand, the shift
+more ([measured piles](../theory/foundations.md#the-springs-that-yield-against-measured-piles)).
+The summary and each load case say by how much, and what makes it safe.
 The **stiffness at the surface** (in the results `head`: force and moment per
 shift and lean) is for a structure standing on the pole; nothing takes it yet.
 
