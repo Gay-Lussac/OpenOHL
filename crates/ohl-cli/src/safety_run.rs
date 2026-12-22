@@ -124,6 +124,13 @@ pub fn run(a: SafetyArgs) -> Result<(), String> {
     let formats = Format::parse_list(&a.format)?;
     let (mut line, library) = load(&a.model)?;
     let chosen = cases(&a.cases, &mut line)?;
+    let (line, local) = crate::local::conditions(
+        line,
+        ohl_line::local::Purpose::Clearance,
+        &chosen,
+        a.cases.local,
+        crate::local::TO_TAKE_FLAG,
+    );
     let params = SafetyParams {
         distance: a.distance.clone(),
         margin: a.margin,
@@ -169,12 +176,6 @@ pub fn run(a: SafetyArgs) -> Result<(), String> {
         &budget,
         &Default::default(),
     )?;
-    let local = crate::local::ignored(
-        &line,
-        ohl_line::local::Purpose::Clearance,
-        &chosen,
-        "This command never takes them; Checks › Safety volumes in OHL-Design does (Use local conditions)",
-    );
     v.notes.splice(0..0, local);
     let wind = safety_volume::wind_text(a.wind, steps.margins());
     println!(

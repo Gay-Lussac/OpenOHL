@@ -175,6 +175,13 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
     if let Some(n) = line.reference_note() {
         println!("note: {n}");
     }
+    let (line, mut local) = crate::local::conditions(
+        line,
+        ohl_line::local::Purpose::Clearance,
+        &chosen,
+        crate::local::asked(a.cases.local, &set),
+        crate::local::TO_TAKE,
+    );
     let mut solved = Vec::new();
     for case in &chosen {
         if !set.internal_rules.iter().any(|r| r.applies(&case.name)) {
@@ -227,12 +234,6 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
         &Default::default(),
         &budget,
     )?;
-    let mut local = crate::local::ignored(
-        &line,
-        ohl_line::local::Purpose::Clearance,
-        &chosen,
-        "This command never takes them; Checks › Internal clearances in OHL-Design does (Use local conditions)",
-    );
     local.extend(wind_study_note(&line, &chosen));
     report.notes.splice(0..0, local);
     let views = ohl_clearance::internal_view::views(&report, &views, &placed);

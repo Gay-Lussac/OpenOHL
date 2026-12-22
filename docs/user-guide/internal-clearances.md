@@ -359,5 +359,8 @@ ohl internal examples/synthetic-line/synthetic-line-typed.ohl.json \
   --rules my-internal-rules.ohlr --csv internal.csv
 ```
 
-It does not apply the window's scope, Use local conditions or the wind
-study yet.
+With `--local`, or `local = true` under `[check]` in the rule file, it
+takes the structures' [local conditions](weather.md#local-conditions) as
+**Use local conditions** does. It does not apply the window's scope or the
+wind study yet; a wind study left out is said, **NOT ON THE SAFE SIDE**
+where it gives more than a weather case's wind.

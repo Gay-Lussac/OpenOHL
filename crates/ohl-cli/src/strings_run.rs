@@ -42,6 +42,14 @@ pub fn run(a: &StringsArgs) -> Result<bool, String> {
     }
     let mut l = load_with_structures(&a.model)?;
     let chosen = cases(&a.cases, &mut l.line)?;
+    let (taken, local) = crate::local::conditions(
+        l.line,
+        ohl_line::local::Purpose::Strength,
+        &chosen,
+        crate::local::asked(a.cases.local, &set),
+        crate::local::TO_TAKE,
+    );
+    l.line = taken;
     // The line's calculation level (or --structures-as): at level 3 each
     // case solved rigid and flexible, the worse kept.
     let level = check_level(&l, &chosen)?;
@@ -103,12 +111,6 @@ pub fn run(a: &StringsArgs) -> Result<bool, String> {
         (report, change) = strings::envelope(report, check(true), level.level.number());
     }
     report.notes.splice(0..0, level.notes(&tally, change));
-    let local = crate::local::ignored(
-        line,
-        ohl_line::local::Purpose::Strength,
-        &chosen,
-        "This command never takes them; Checks › String checks in OHL-Design does (Use local conditions)",
-    );
     report.notes.splice(0..0, local);
     // No strength factor (decided 2026-12-06): said before the notes.
     if let Some(w) = report.strength_warning(&set.string_rules) {

@@ -53,6 +53,13 @@ pub fn run(a: &IceSheddingArgs) -> Result<bool, String> {
             all.push(c);
         }
     }
+    let (line, local) = crate::local::conditions(
+        line,
+        ohl_line::local::Purpose::Strength,
+        &all,
+        crate::local::asked(a.cases.local, &set),
+        crate::local::TO_TAKE,
+    );
     let rules = &set.ice_shedding_rules;
     let (plan, notes) = ice_shedding::solves(rules, &all, checked);
     for n in &notes {
@@ -99,12 +106,6 @@ pub fn run(a: &IceSheddingArgs) -> Result<bool, String> {
         None,
         &budget,
     )?;
-    let local = crate::local::ignored(
-        &line,
-        ohl_line::local::Purpose::Strength,
-        &all,
-        "This command never takes them; Checks › Ice shedding in OHL-Design does (Use local conditions)",
-    );
     for n in local.iter().chain(&report.notes) {
         println!("  note: {n}");
     }

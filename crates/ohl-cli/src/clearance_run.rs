@@ -62,6 +62,9 @@ pub struct Prepared {
     /// Classes of each rule (empty but for point rules).
     point_classes: Vec<Vec<u8>>,
     other_lines: Vec<Line>,
+    /// The rule file asks for the structures' local conditions (`[check]
+    /// local = true`).
+    asks_local: bool,
     /// Section potentials of this line and of the other lines.
     voltages: Vec<Option<Potential>>,
     other_voltages: Vec<Option<Potential>>,
@@ -79,6 +82,38 @@ impl Prepared {
     /// `top` (the highest wire point: a rule's altitude term).
     fn reach(&self, rule: &Rule, top: f64) -> f64 {
         rule.reach_in_plan(&self.voltages, &self.other_voltages, top)
+    }
+
+    /// `line` as its wires are checked in `cases`: with the structures'
+    /// local conditions when asked (`flag`, or the rule file's `[check]
+    /// local`), the other lines with theirs; whether asked, and what to
+    /// say.
+    pub fn take_local(
+        &mut self,
+        line: &Line,
+        cases: &[WeatherCase],
+        flag: bool,
+    ) -> (Line, bool, Vec<String>) {
+        let asked = flag || self.asks_local;
+        let take = |l: Line| {
+            crate::local::conditions(
+                l,
+                ohl_line::local::Purpose::Clearance,
+                cases,
+                asked,
+                crate::local::TO_TAKE,
+            )
+        };
+        let (line, mut notes) = take(line.clone());
+        for o in &mut self.other_lines {
+            let gives = ohl_line::local::has_local(o);
+            let (other, said) = take(o.clone());
+            if gives {
+                notes.extend(said.into_iter().map(|n| format!("{}: {n}", other.name)));
+            }
+            *o = other;
+        }
+        (line, asked, notes)
     }
 
     /// The rules.
@@ -255,9 +290,13 @@ fn marker(extras: &mut ViewerExtras, rule: &Rule, label: String, r: &WireResult)
 
 /// Loads everything the checks need, once.
 pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
-    let mut rules = match o.rules {
-        Some(path) => RuleSet::load_with(path, &(&line.defaults).into())?.rules,
-        None => Vec::new(),
+    let (mut rules, asks_local) = match o.rules {
+        Some(path) => {
+            let set = RuleSet::load_with(path, &(&line.defaults).into())?;
+            let asks = crate::local::asked(false, &set);
+            (set.rules, asks)
+        }
+        None => (Vec::new(), false),
     };
     if let Some(v) = o.clearance {
         rules.extend(RuleSet::ground(v).rules);
@@ -519,6 +558,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         origin,
         point_classes,
         other_lines,
+        asks_local,
         voltages,
         other_voltages,
         scope: None,

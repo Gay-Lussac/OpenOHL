@@ -271,10 +271,16 @@ same wind, from the memo of solves). Which wind a check takes:
 The **wire ice** factor is taken by every check with the switch ticked.
 A design-code plugin's preset, or a rule file imported, ticks the switch in
 every check window that loads one when it says `local = true` under
-`[check]` (2026-12-22); one that says nothing never unticks it. On the command line `ohl tensions` takes the local conditions when
-its rule file says `local = true` under `[check]`. The other commands take
-the weather cases as written and say so (2026-12-22): **NOT ON THE SAFE
-SIDE** where a structure's factor above 1 is left out.
+`[check]` (2026-12-22); one that says nothing never unticks it. On the
+command line the check commands (`ohl tensions`, `strings`, `internal`,
+`lightning`, `ice-shedding`, `zones`, `safety-volume`, `clearance
+galloping` and `row`, `lidar vegetation`, `report`, and the clearance rules
+of `ohl line`) take the local conditions with `--local`, or when their rule
+file says `local = true` under `[check]`. Each run says whether they were
+taken: **NOT ON THE SAFE SIDE** where a structure's factor above 1 is left
+out. Never taken, and said: the tensions, sags and drawings of `ohl line`,
+`ohl electrical`, `ohl thermal`, and a structure's **wind study** in `ohl
+internal`.
 The **structure ice** is taken by every load case that takes the local
 conditions (the switch, or the case's own **Use local conditions**) and
 whose weather case has ice, unless the case gives ice of its own (decided 2026-11-04: "yes apply local ice too"), and by the cases giving *the

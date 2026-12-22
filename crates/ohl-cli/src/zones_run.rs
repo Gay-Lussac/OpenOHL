@@ -106,6 +106,12 @@ pub struct ZonesArgs {
     /// file's `routes` and `alignments`; an unknown id is refused).
     #[arg(long = "route")]
     pub routes: Vec<String>,
+    /// Take the structures' local conditions: their factors on the wind and
+    /// the ice of their spans, as **Use local conditions** in OHL-Design
+    /// (also taken when the rule file says `local = true` under
+    /// `[check]`).
+    #[arg(long)]
+    pub local: bool,
     /// Check only the sections and jumpers on this alignment, by id
     /// (repeatable; see `--route`).
     #[arg(long = "alignment")]
@@ -566,6 +572,13 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     let (weather, weather_from) = weather_cases(args, session.as_ref(), &libs)?;
     line.set_weather_cases(&weather.cases);
     let cases = weather.select(&args.case, &[])?;
+    let (line, local) = crate::local::conditions(
+        line,
+        ohl_line::local::Purpose::Clearance,
+        &cases,
+        crate::local::asked(args.local, &set),
+        crate::local::TO_TAKE,
+    );
     let states = zone::wind_states(&cases, |n| rules.iter().any(|r| r.applies(n)), &wind);
     if states.is_empty() {
         return Err(format!(
@@ -787,12 +800,6 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
         result
     })
     .map_err(stopped)?;
-    let local = crate::local::ignored(
-        &line,
-        ohl_line::local::Purpose::Clearance,
-        &cases,
-        "This command never takes them; Checks › Vertical and radial clearances in OHL-Design does (Use local conditions)",
-    );
     result.zone.notes.splice(0..0, local);
     print_report(&result, &scheme);
     if let Some(out) = &args.csv {

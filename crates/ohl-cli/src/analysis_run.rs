@@ -80,6 +80,12 @@ pub struct CaseArgs {
     /// Weather cases to run, by tag (repeatable).
     #[arg(long)]
     pub tag: Vec<String>,
+    /// Take the structures' local conditions: their factors on the wind and
+    /// the ice of their spans, as **Use local conditions** in OHL-Design
+    /// (also taken when the rule file says `local = true` under
+    /// `[check]`).
+    #[arg(long)]
+    pub local: bool,
 }
 
 /// Points: a project's point cloud or LAS/LAZ tiles.
@@ -614,12 +620,14 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
         } => {
             let (mut line, library) = load(&model)?;
             let chosen = cases(&case_args, &mut line)?;
-            for n in crate::local::ignored(
-                &line,
+            let (line, local) = crate::local::conditions(
+                line,
                 ohl_line::local::Purpose::Strength,
                 &chosen,
-                "This command never takes them; Checks › Galloping in OHL-Design does (Use local conditions)",
-            ) {
+                case_args.local,
+                crate::local::TO_TAKE_FLAG,
+            );
+            for n in &local {
                 println!("note: {n}");
             }
             let params = GallopingParams::load(&params)?;
@@ -739,12 +747,14 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
         } => {
             let (mut line, library) = load(&model)?;
             let chosen = cases(&case_args, &mut line)?;
-            for n in crate::local::ignored(
-                &line,
+            let (line, local) = crate::local::conditions(
+                line,
                 ohl_line::local::Purpose::Clearance,
                 &chosen,
-                "This command never takes them",
-            ) {
+                case_args.local,
+                crate::local::TO_TAKE_FLAG,
+            );
+            for n in &local {
                 println!("note: {n}");
             }
             let (left, right) = (left.unwrap_or(half_width), right.unwrap_or(half_width));
@@ -1004,12 +1014,14 @@ pub fn classify(a: ClassifyArgs) -> Result<(), String> {
 pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
     let (mut line, library) = load(&a.model)?;
     let chosen = cases(&a.cases, &mut line)?;
-    for n in crate::local::ignored(
-        &line,
+    let (line, local) = crate::local::conditions(
+        line,
         ohl_line::local::Purpose::Clearance,
         &chosen,
-        "This command never takes them; Checks › Vegetation in OHL-Design does (Use local conditions)",
-    ) {
+        a.cases.local,
+        crate::local::TO_TAKE_FLAG,
+    );
+    for n in &local {
         println!("note: {n}");
     }
     let (source, scheme) = source(&a.points)?;

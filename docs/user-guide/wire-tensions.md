@@ -279,13 +279,14 @@ table's bar (**Sag to the limits…**, for the sections selected) opens
 the window **Sag to the limits**: what `ohl tensions --sag-to-limits`
 does (below), for those sections, shown before anything changes.
 
-![Sag to the limits for section S1 of the example line after Run: the rule, the weather case, the stringing now and the one found, the rule, case and span that govern at 100 %, the trials, and the notes under them](../images/analyses/sag-to-limits.png)
+![Sag to the limits for section S1 of the example line after Run: the rule, the weather case, the switch Use local conditions, the stringing now and the one found, the rule, case and span that govern at 100 %, the trials, and the notes under them](../images/analyses/sag-to-limits.png)
 
 | Setting | What it is — and what it changes |
 |---|---|
 | **sections** (?) | The sections sagged: the section whose window it was, or those selected in the table. Each is sagged alone. |
 | **tension rules** (?), **Open Wire tensions…** | The rules of this window as shown (else its rule file): their limits are what the stringing is raised to. The button opens this window to change them; open Sag to the limits again after. |
 | **weather cases** (?) | The project's weather cases the rules apply to: each trial tension is solved in each. More cases: a longer run, never a looser answer. |
+| **Use local conditions** | The structures' local wind for strength and wire ice on their spans, as in the check. Ticked at first when it is ticked in the Wire tensions window, or when its rule file says so. Changing it takes the result away: Run again. |
 | **Run** (footer) | Finds each section's stringing from the line as it is now, in the background: about 40 trial solves of the section per case, by bisection to 10⁻⁶, at most 60 s a section; the footer says how long it will take (from the last run) and Stop discards the run. Nothing changes. |
 | results: **section**, **now**, **found**, **governed by**, **trials** | Per section: its stringing now and the one found — the highest horizontal tension, rounded down to a newton, at its own temperature and condition — the rule, weather case and span that govern with the share of its limit used, and the solves made. *Not sagged*: a clipped-in section, a run stopped, or no tension found within the limits; the reason is under the row. The notes under the table hold for every result. |
 | **Apply** (Enter) / **Cancel** (Escape) | Apply writes the stringings found as one change of the project (Edit › Undo takes it back); greyed, with the reason, before a run, when nothing differs, or when the line changed since the run (Run again). Cancel changes nothing. |
@@ -295,11 +296,9 @@ line the rules allow — the least sag and the highest loads on the
 structures (check the clearances and the structures after it); each
 section is sagged alone, the sections sharing an assembly or a spacer as
 they are (check the wire tensions of the whole line after Apply).
-**NOT ON THE SAFE SIDE with local conditions**: this window sags with the
-weather cases as written, also with **Use local conditions** ticked. Left
-out: the larger wind or ice at structures with a factor above 1. The
-tension found can then be too high. Run the check with the switch ticked
-after Apply, or use `ohl tensions --sag-to-limits`, which takes them
+With **Use local conditions** unticked the weather cases are taken as
+written: where a structure's factor is above 1 the tension found can be too
+high, and the result says **NOT ON THE SAFE SIDE**
 ([theory](../theory/sagtension.md#sag-to-limits-on-the-line)).
 
 ## Without the window
@@ -314,7 +313,7 @@ keeps every rule
 ([Wire tension rules](terrain.md#wire-tension-rules-tension_rule)).
 
 With `local = true` under `[check]` (what **Use local conditions** writes)
-it takes the structures' local wind for strength and wire ice, also with
+or `--local` it takes the structures' local wind for strength and wire ice, also with
 `--sag-to-limits`, and gives the window's result (2026-12-22; before, it
 left them out). It says which: *local conditions taken (…): N
 structure(s)*, or *not taken*; nothing when no structure gives a factor for

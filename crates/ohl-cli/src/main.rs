@@ -506,6 +506,13 @@ struct LineArgs {
     /// other lines and wires of this line.
     #[arg(long)]
     rules: Option<PathBuf>,
+    /// The clearance rules with the structures' local conditions: their
+    /// factors on the wind and the ice of their spans, as **Use local
+    /// conditions** in OHL-Design (also when the rule file says `local =
+    /// true` under `[check]`). The tensions, sags and drawings stay in the
+    /// weather cases as written.
+    #[arg(long = "local")]
+    local_rules: bool,
     /// Another line (.ohl.json) for wire-to-wire clearances (repeatable);
     /// solved in the same weather with the same libraries.
     #[arg(long)]
@@ -2454,6 +2461,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         solve_reference,
         save_reference,
         keep_reference,
+        local_rules,
     } = args;
     use ohl_core::files::shipped_library;
 
@@ -2588,17 +2596,14 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             &line,
             ohl_line::local::Purpose::Strength,
             &cases,
-            "This command never takes them for the tensions and sags it prints; `ohl tensions` \
-             does for its check",
+            "The tensions, sags and drawings of this command never take them (--local: its \
+             clearance rules do); `ohl tensions --local` does",
         );
+        let (rules_line, rules_local, said) = prepared.take_local(&line, &cases, *local_rules);
+        // Its rules on wires of their own: solved again for them.
+        let own_wires = rules_local && rules_line != line;
         if !prepared.rules().is_empty() {
-            for n in local::ignored(
-                &line,
-                ohl_line::local::Purpose::Clearance,
-                &cases,
-                "This command never takes them; Checks › Clearances in OHL-Design does (Use local \
-                 conditions)",
-            ) {
+            for n in said {
                 if !local.contains(&n) {
                     local.push(n);
                 }
@@ -2680,10 +2685,10 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                     prepared.set_rules(ohl_clearance::calculation::only(&all_rules, calc));
                 }
                 let (own_shapes, own_jumpers);
-                let l = ohl_clearance::calculation::line_for(&line, calc);
+                let l = ohl_clearance::calculation::line_for(&rules_line, calc);
                 let (gs, gj) = match calc {
-                    None => (&shapes, &jumpers),
-                    Some(c) => {
+                    None if !own_wires => (&shapes, &jumpers),
+                    _ => {
                         let mut ss = Vec::new();
                         for (section, r) in l
                             .sections
@@ -2693,7 +2698,8 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                             match r {
                                 Ok(x) => ss.push(x),
                                 Err(e) => {
-                                    println!("  {} by {}: not solved: {e}", section.id, c.label())
+                                    let by = calc.map_or("local conditions".into(), |c| c.label());
+                                    println!("  {} by {by}: not solved: {e}", section.id)
                                 }
                             }
                         }
@@ -2741,7 +2747,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 prepared.set_rules(ohl_clearance::calculation::only(&all_rules, calc));
             }
             clearance_run::cross_cases(
-                &line,
+                &rules_line,
                 &prepared,
                 &case_wires[g],
                 &mut clearance_rows,

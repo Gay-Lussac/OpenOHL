@@ -377,5 +377,6 @@ exposed first; `--csv` writes every field, `--json` the rows and every
 cross-section. The ground: `--terrain` or `--surface`, else the
 project's surface of the checks, else its point cloud's ground, else
 straight between the structures' feet (a warning). Exit status 0: every
-phase covered, 1: some exposed, 2: an error. It does not apply **Use
-local conditions** yet.
+phase covered, 1: some exposed, 2: an error. With `--local`, or `local = true`
+under `[check]` in the rule file, it takes the structures' [local
+conditions](weather.md#local-conditions) as **Use local conditions** does.

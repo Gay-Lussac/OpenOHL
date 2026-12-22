@@ -72,6 +72,12 @@ pub struct ReportArgs {
     /// targets of the rules to other lines (as `ohl line --other-line`).
     #[arg(long)]
     pub other_line: Vec<PathBuf>,
+    /// clearances, wires, internal, summary: take the structures' local
+    /// conditions, their factors on the wind and the ice of their spans, as
+    /// **Use local conditions** in OHL-Design (also taken when the rule
+    /// file says `local = true` under `[check]`).
+    #[arg(long)]
+    pub local: bool,
     /// Clearances: the measure checked when the rule file has both:
     /// vertical or radial.
     #[arg(long)]
@@ -284,13 +290,12 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
                         .then_some(a.model.file.as_path()),
                 },
             )?;
+            let (checked, _, local) = p.take_local(line, &chosen, a.local);
+            let line = &checked;
             let mut c = crate::clearance_run::check_cases(line, library, &chosen, &mut p)?;
-            let local = crate::local::ignored(
-                line,
-                ohl_line::local::Purpose::Clearance,
-                &chosen,
-                "This command never takes them; Checks › Clearances in OHL-Design does (Use local conditions)",
-            );
+            for n in &local {
+                println!("note: {n}");
+            }
             c.notes.splice(0..0, local);
             let source = format!("ohl line --rules {}", rules.display());
             let classes: Vec<(u8, String)> = p
@@ -336,6 +341,7 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
                     weather,
                     case: a.case.clone().into_iter().collect(),
                     tag: Vec::new(),
+                    local: a.local,
                 },
                 rules: rules.clone(),
                 sections: None,
@@ -496,6 +502,14 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
                 ),
                 (None, first) => first,
             };
+            let (taken, local) = crate::local::conditions(
+                line.clone(),
+                ohl_line::local::Purpose::Strength,
+                case.map_or(&[], std::slice::from_ref),
+                a.local,
+                crate::local::TO_TAKE_FLAG,
+            );
+            let line = &taken;
             let shapes: Vec<ohl_line::solve::SectionShape> = match case {
                 Some(c) => {
                     let t = std::time::Instant::now();
@@ -544,15 +558,10 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
                     ..Run::default()
                 },
             );
-            if let Some(c) = case {
-                let local = crate::local::ignored(
-                    line,
-                    ohl_line::local::Purpose::Strength,
-                    std::slice::from_ref(c),
-                    "This command never takes them",
-                );
-                s.lifted.splice(0..0, local);
+            for n in &local {
+                println!("note: {n}");
             }
+            s.lifted.splice(0..0, local);
             println!(
                 "summary: {} structures, {} sections, {} spans in the case",
                 s.structures.len(),
@@ -650,6 +659,7 @@ fn zones_args(a: &ReportArgs) -> Result<crate::zones_run::ZonesArgs, String> {
         search_distance: None,
         circuits: a.circuit.clone(),
         routes: Vec::new(),
+        local: a.local,
         alignments: Vec::new(),
         method: None,
         swing_arc: false,

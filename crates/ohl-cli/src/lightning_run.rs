@@ -81,6 +81,13 @@ pub fn run(a: &LightningArgs) -> Result<bool, String> {
             cases.push(c);
         }
     }
+    let (line, local) = crate::local::conditions(
+        line,
+        ohl_line::local::Purpose::Clearance,
+        &cases,
+        crate::local::asked(a.cases.local, &set),
+        crate::local::TO_TAKE,
+    );
     let solve = |line: &ohl_line::Line, case: &ohl_weather::WeatherCase| -> lightning::Solved {
         ohl_line::solve::solve_line(line, &library, case)
             .into_iter()
@@ -98,12 +105,6 @@ pub fn run(a: &LightningArgs) -> Result<bool, String> {
         &AtomicUsize::new(0),
         &AtomicBool::new(false),
     )?;
-    let local = crate::local::ignored(
-        &line,
-        ohl_line::local::Purpose::Clearance,
-        &cases,
-        "This command never takes them; Checks › Lightning in OHL-Design does (Use local conditions)",
-    );
     for n in local.iter().chain(&report.notes) {
         println!("  note: {n}");
     }

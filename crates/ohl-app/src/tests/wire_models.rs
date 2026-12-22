@@ -354,6 +354,78 @@ fn sag_to_the_limits_is_shown_before_apply_and_applied_as_one_change() {
     assert_eq!(r.model.line.sections[0].stringing, before);
 }
 
+/// **Sag to the limits** with the structures' local conditions
+/// (2026-12-22): **Use local conditions** as in Wire tensions when it
+/// opens; ticked, it finds what the command finds on the line with them, a
+/// lower tension; unticked, it says NOT ON THE SAFE SIDE.
+#[test]
+fn sag_to_the_limits_takes_the_local_conditions() {
+    use ohl_clearance::tension::TensionRule;
+    let mut model = synthetic_project("sag-limits-local");
+    let mut rule = TensionRule::blank("iced 40 %");
+    rule.cases = vec!["glaze ice".into()];
+    rule.factor = 0.4;
+    model.line.structures[0].local.wire_ice = Some(2.0);
+    let ctx = egui::Context::default();
+    let find = |local: bool| {
+        let mut w = crate::sag_limits::SagToLimitsWindow::default();
+        w.open_for(
+            &model,
+            vec!["S1".into()],
+            std::slice::from_ref(&rule),
+            local,
+        );
+        assert_eq!(w.local, local);
+        w.start(&model, &ctx);
+        let t = std::time::Instant::now();
+        while w.job.result.is_none() {
+            assert!(t.elapsed().as_secs() < 120, "the run hangs");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            w.job.poll();
+        }
+        let found = w.job.result.unwrap().unwrap();
+        let Some(ohl_line::Stringing::Tension {
+            horizontal_tension, ..
+        }) = found.sections[0].stringing
+        else {
+            panic!("{:?}", found.sections);
+        };
+        (horizontal_tension, found.notes)
+    };
+    let (without, said) = find(false);
+    assert!(
+        said.iter().any(|n| n.contains("NOT ON THE SAFE SIDE")),
+        "{said:?}"
+    );
+    let (with, said) = find(true);
+    assert!(
+        !said.iter().any(|n| n.contains("NOT ON THE SAFE SIDE")),
+        "{said:?}"
+    );
+    assert!(said[0].contains("1 structure(s)"), "{said:?}");
+    assert!(with < 0.95 * without, "{with} {without}");
+    let line = ohl_line::local::localized(&model.line, ohl_line::local::Purpose::Strength);
+    let cases: Vec<_> = model
+        .cases
+        .iter()
+        .map(|c| c.case.clone())
+        .filter(|c| rule.applies(&c.name))
+        .collect();
+    let cli = ohl_clearance::tension::sag_to_limits(
+        &line,
+        &model.library,
+        std::slice::from_ref(&rule),
+        &cases,
+        &["S1".to_owned()],
+        &Default::default(),
+        &ohl_core::budget::Budget::new(),
+    );
+    assert!(matches!(
+        cli.sections[0].stringing,
+        Some(ohl_line::Stringing::Tension { horizontal_tension, .. }) if horizontal_tension == with
+    ));
+}
+
 /// The **Initial [kN]** column on the synthetic country (`OHL_BENCH_PYLONS`,
 /// 12 000 by default; every section strung after creep): the table's rows
 /// built (nothing worked back), then the rows a table shows worked back as

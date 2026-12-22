@@ -209,9 +209,8 @@ pub fn run(a: &TensionsArgs) -> Result<bool, String> {
         l.line,
         ohl_line::local::Purpose::Strength,
         &chosen,
-        set.check.as_ref().is_some_and(|c| c.local),
-        "To take them, give `local = true` under [check] in the rule file (Use local conditions \
-         in Checks › Wire tensions)",
+        crate::local::asked(a.cases.local, &set),
+        crate::local::TO_TAKE,
     );
     l.line = line;
     for n in &notes {

@@ -172,10 +172,12 @@ results are marked *out of date* when the line changes
 ```text
 ohl strings LINE.ohl.json|PROJECT.ohl --rules RULES.ohlr
     --weather CASES.ohlwc [--case NAME]… [--tag TAG]…
-    [--csv OUT.csv] [--structures-as rigid|linear|full]
+    [--csv OUT.csv] [--structures-as rigid|linear|full] [--local]
     [--library WIRES.ohlw] [--structures DIR] [--insulators DIR]
 ```
 
 Exit status 0: every string within its limits; 1: some beyond; 2: an
-error. The rule file's `[[string_rule]]` tables:
+error. `--local`, or `local = true` under `[check]` in the rule file: the
+structures' [local conditions](weather.md#local-conditions) taken, as **Use
+local conditions** does. The rule file's `[[string_rule]]` tables:
 [String rules](terrain.md#string-rules-string_rule).

@@ -772,7 +772,8 @@ pub(super) fn sag_limits_window(ctx: &egui::Context, r: &mut Ready) {
 /// window's rules (as shown there, else its rule file).
 pub(crate) fn open_sag_limits(r: &mut Ready, sections: Vec<String>) {
     let shown = r.wire_tensions.rules.clone();
-    r.sag_limits.open_for(&r.model, sections, &shown);
+    let local = r.wire_tensions.local;
+    r.sag_limits.open_for(&r.model, sections, &shown, local);
 }
 
 pub(super) fn move_window(ctx: &egui::Context, r: &mut Ready) {

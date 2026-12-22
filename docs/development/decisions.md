@@ -23,6 +23,26 @@ of Parts A, B and C).
 - Found by comparing the command's result with that of the heavier weather
   case; now a test.
 
+## 2026-12-22 (built: the check commands and Sag to the limits take local conditions)
+
+**Decision (2026-12-22):** the check commands take the structures' local
+conditions, with `--local` or by their rule file's `[check] local = true`,
+and so does the window **Sag to the limits**. In active development, not
+approved yet.
+
+- The same factors as the check windows take: wind for strength in the
+  string, tension, ice shedding and galloping checks; wind for clearances in
+  the others; wire ice in all.
+- `ohl line`: its **clearance rules** take them, on wires solved again for
+  them. The tensions, sags, drawings and exports stay in the weather cases
+  as written, and it says so. Another line crossed (`--other-line`) is taken
+  with its own.
+- **Sag to the limits** has the switch, set as in Wire tensions when it
+  opens.
+- Still open, each says so: `ohl electrical` and `ohl thermal` never take
+  them, as the windows of the application; nor the checks run on a server
+  or an offline network file; nor `ohl internal` a structure's wind study.
+
 ## 2026-12-22 (built: a preset ticks Use local conditions in every window)
 
 **Decision (2026-12-22):** `[check] local = true` of a preset, or of a rule

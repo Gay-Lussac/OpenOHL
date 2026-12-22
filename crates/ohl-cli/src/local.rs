@@ -8,6 +8,20 @@ use ohl_line::Line;
 use ohl_line::local::{LocalConditions, Purpose, localized};
 use ohl_weather::WeatherCase;
 
+/// How to have them taken by a check with a rule file.
+pub(crate) const TO_TAKE: &str = "To take them, give --local, or `local = true` under [check] in \
+                                  the rule file (Use local conditions in OHL-Design)";
+
+/// How to have them taken by a command without a rule file.
+pub(crate) const TO_TAKE_FLAG: &str =
+    "To take them, give --local (Use local conditions in OHL-Design)";
+
+/// Whether they are asked for: `flag` (`--local`) or the rule file's
+/// `[check] local`.
+pub(crate) fn asked(flag: bool, set: &ohl_clearance::rules::RuleSet) -> bool {
+    flag || set.check.as_ref().is_some_and(|c| c.local)
+}
+
 /// The wind a purpose takes, in words (as the windows say it).
 fn wind_words(purpose: Purpose) -> &'static str {
     match purpose {

@@ -365,4 +365,6 @@ ohl clearance galloping synthetic-line.ohl.json \
 It prints the *NOT CHECKED* notes and the 20 worst pairs per
 case (spans counted from 0 there, from 1 in the window); `--csv` writes
 every pair (with both spans' structures, the overlap, both ellipses' axes
-and the first wire's position). It does not apply the window's scope or Use local conditions.
+and the first wire's position). With `--local` it takes the structures'
+[local conditions](weather.md#local-conditions) as **Use local conditions**
+does. It does not apply the window's scope.

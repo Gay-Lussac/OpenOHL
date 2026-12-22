@@ -54,9 +54,20 @@ pub struct SagToLimitsWindow {
     pub sections: Vec<String>,
     /// The tension rules, or why there are none.
     rules: Option<Result<Vec<TensionRule>, String>>,
+    /// **Use local conditions**: sagged with the structures' local wind for
+    /// strength and wire ice on their spans, as the check after it.
+    pub local: bool,
     /// The run and its answer.
     pub(crate) job: Job<Found>,
 }
+
+/// Its **Use local conditions**: the wind taken, its name for the run
+/// times, what it takes them for.
+const LOCAL: (ohl_line::local::Purpose, &str, &str) = (
+    ohl_line::local::Purpose::Strength,
+    "sag-to-limits",
+    "the tensions the rules limit",
+);
 
 /// The opening sentence of the window.
 const WHAT: &str = "For each section: the highest stringing tension at which no span \
@@ -79,16 +90,69 @@ const MORE: &str = "As `ohl tensions --sag-to-limits`: each section in the block
 impl SagToLimitsWindow {
     /// Opens it for `sections` with the tension rules `shown` (those of
     /// the Wire tensions window, when it has any), else those of the
-    /// project's rule file.
-    pub fn open_for(&mut self, model: &Model, sections: Vec<String>, shown: &[TensionRule]) {
+    /// project's rule file; **Use local conditions** as there (`local`,
+    /// with the rules shown; else the file's `[check]`).
+    pub fn open_for(
+        &mut self,
+        model: &Model,
+        sections: Vec<String>,
+        shown: &[TensionRule],
+        local: bool,
+    ) {
         self.open = true;
         self.sections = sections;
         self.job = Job::default();
+        self.local = local;
         self.rules = Some(if shown.is_empty() {
-            rules_of_file(model)
+            rules_of_file(model).map(|(rules, asked)| {
+                self.local |= asked;
+                rules
+            })
         } else {
             Ok(shown.to_vec())
         });
+    }
+
+    /// What it says of the structures' local conditions left out (none:
+    /// taken, or no structure with a factor its cases would take): NOT ON
+    /// THE SAFE SIDE with a factor above 1.
+    fn left_out(&self, model: &Model) -> Option<String> {
+        if self.local {
+            return None;
+        }
+        let named = self.cases(model);
+        let cases = || {
+            let named = &named;
+            model
+                .cases
+                .iter()
+                .map(|c| &c.case)
+                .filter(move |c| named.contains(&c.name))
+        };
+        let wind = cases().any(|c| c.wind_pressure.si() > 0.0);
+        let ice = cases().any(|c| c.has_ice());
+        let most = model
+            .line
+            .structures
+            .iter()
+            .flat_map(|s| {
+                [
+                    s.local.wind_static.filter(|_| wind),
+                    s.local.wire_ice.filter(|_| ice),
+                ]
+            })
+            .flatten()
+            .reduce(f64::max)?;
+        Some(if most > 1.0 {
+            format!(
+                "NOT ON THE SAFE SIDE (local conditions not taken): a structure's local wind or \
+                 ice factor is above 1 (the largest {most}). Its spans carry more than the \
+                 weather cases as written: the tension found can be too high there. Tick Use \
+                 local conditions and Run again"
+            )
+        } else {
+            "local conditions not taken: the weather cases as written".into()
+        })
     }
 
     /// The rules (empty: none, or not read).
@@ -137,7 +201,8 @@ impl SagToLimitsWindow {
         if self.why_not(model).is_some() {
             return;
         }
-        let line = model.line.clone();
+        let left_out = self.left_out(model);
+        let local = crate::local_solve::prepare(&model.line, self.local, LOCAL.0);
         let library = model.library.clone();
         let rules = self.rules().to_vec();
         let cases: Vec<ohl_weather::WeatherCase> = model
@@ -151,13 +216,15 @@ impl SagToLimitsWindow {
         self.job.run_units = ids.len() * cases.len();
         let token = self.job.cancel_token();
         self.job.start_at(ctx, model.revision(), move || {
+            let started = std::time::Instant::now();
+            let line = local.line();
             let budget = ohl_core::budget::Budget::new()
                 .time_limit(std::time::Duration::from_secs(
                     tension::SAG_TO_LIMITS_SECONDS,
                 ))
                 .cancel_token(token);
             let out = tension::sag_to_limits(
-                &line,
+                line,
                 &library,
                 &rules,
                 &cases,
@@ -165,9 +232,14 @@ impl SagToLimitsWindow {
                 &Default::default(),
                 &budget,
             );
+            let mut notes = local.notes();
+            notes.extend(left_out);
+            notes.extend(crate::local_solve::low_wind_notes(line));
+            notes.extend(out.notes);
+            local.finish(LOCAL.1, started.elapsed());
             Ok(Found {
                 sections: out.sections,
-                notes: out.notes,
+                notes,
                 rules: rules.iter().map(|r| r.name.clone()).collect(),
                 line_version,
             })
@@ -274,6 +346,10 @@ impl SagToLimitsWindow {
                 ui.add(egui::Label::new(self.cases(model).join(", ")).wrap());
                 ui.end_row();
             });
+        // As in Checks › Wire tensions; another answer: Run again.
+        if crate::local_solve::switch(ui, &mut self.local, LOCAL.1, LOCAL.0, LOCAL.2, line) {
+            self.job = Job::default();
+        }
         let why = self.why_not(model);
         let cases = self.cases(model).len();
         let plan = crate::check_ui::Plan::new(
@@ -337,13 +413,17 @@ impl SagToLimitsWindow {
     }
 }
 
-/// The rules of the project's Wire tensions rule file (or why none).
-fn rules_of_file(model: &Model) -> Result<Vec<TensionRule>, String> {
+/// The rules of the project's Wire tensions rule file, and whether it asks
+/// for the structures' local conditions (or why none).
+fn rules_of_file(model: &Model) -> Result<(Vec<TensionRule>, bool), String> {
     let file = crate::wire_tensions::project_file(model);
     if !file.exists() {
         return Err("no tension rules yet: make them in Checks › Wire tensions…".into());
     }
-    ohl_clearance::rules::RuleSet::load(&file).map(|s| s.tension_rules)
+    ohl_clearance::rules::RuleSet::load(&file).map(|s| {
+        let local = s.check.as_ref().is_some_and(|c| c.local);
+        (s.tension_rules, local)
+    })
 }
 
 /// The rule, case and span that govern a section, in words ("\"rule\"
