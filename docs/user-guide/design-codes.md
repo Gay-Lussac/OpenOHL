@@ -12,7 +12,8 @@ any clearance rule set ([below](#rule-presets)).
 
 A plugin may also make the **load cases of one structure** from the wires
 at it ([Load cases by a design code](structure-made-cases.md)). The same
-plugin folder serves OHL-Design and OHL-Structure.
+plugin folder serves OHL-Design and OHL-Structure, and so does the parameter
+file chosen here ([below](#the-parameter-file-in-both-applications)).
 
 A plugin with values of its own needs no parameter file: with none chosen,
 **Generate** asks the plugin with an empty one. A plugin that needs a value
@@ -104,8 +105,8 @@ names unique).
 
 In the desktop application the **Preset** (a dropdown) of every check window's rule
 table (2026-10-28) lists the rule presets of the design-code plugins turned on,
-read with the parameter file chosen in Project › Criteria › Design code (none
-chosen: an empty one), shows one with its distances at the project's
+read with the parameter file chosen in Project › Criteria › Design code, else
+the one kept with the project (neither: an empty one), shows one with its distances at the project's
 voltages, and **merges** it into the rule file chosen (a rule of the same
 name replaced, the others added) or **replaces** its rules — one command,
 undone by Undo ([Clearances](desktop-app.md#clearances)). From the
@@ -252,6 +253,30 @@ Load cases from a design code…** writes the wind factors into the section
 library the structure reads when the files are written (the tick), and
 says when the code gives none.
 
+### The parameter file in both applications
+
+*Built 2026-12-22, in active development (not approved yet).* **Generate**
+keeps the parameter file it used as `Plugins/<plugin>.toml` beside the
+structure types, in the project like any library file. Nothing is copied by
+hand:
+
+- **OHL-Structure** asks the plugin with it for a structure's load cases, and
+  makes those cases again when another one arrives;
+- the **member checks** read it when they use the same plugin (partial
+  factors, for instance), in both applications;
+- the next time the project opens it is taken without being chosen again
+  (*the one kept from before*), here and for the presets.
+
+A file on disk changed after Generate counts only after the next Generate.
+**The plugin's own values** takes the kept file away: the plugin then works
+without one everywhere; press Generate for the cases. With a line file instead
+of a project the file goes into `Plugins/` in the line's structure folder;
+with the structure types shipped with the program it is not handed over, and
+the message says so.
+
+A project given to somebody else holds the file, with the numbers of your
+standard in it.
+
 ## The Design code window
 
 *Built, in active development (not approved yet).* **Project › Criteria ›
@@ -267,7 +292,8 @@ picked (invented values).*
 | **Design code: user guide ↗** | | | | Opens this section. |
 | code (list) | a plugin | *— choose a code —* | the design-code plugins in use (File › Plugins › Plugin manager); one that does not load is greyed, its problem on hover | The code whose method computes the cases. Its version and description below. |
 | **user guide (plugin) ↗** | | | | The plugin's own pages on its cases and as a whole, when it ships them ([Help pages of a plugin](../development/plugins.md#help-pages)). |
-| **Parameter file…** | `.toml` | none chosen | any file | Your values from the standard you hold. Nothing is generated without one. |
+| **Parameter file…** | `.toml` | the one kept from before, else none | any file | Your values from the standard you hold. Without one the plugin takes its own values; one that has none says what it needs. Generate keeps it beside the structure types ([above](#the-parameter-file-in-both-applications)). |
+| **The plugin's own values** | button | — | shown with a file chosen or kept | No parameter file any more: the kept one leaves the project (Undo brings it back), and the plugin works without one here, in OHL-Structure and in the member checks. |
 | **Save the plugin's template…** | `.toml` | *<files>-parameters.toml* | | A parameter file to start from: its schema in comments, **every value an invented placeholder** — replace them all. |
 | **Files** | name | the plugin's name | a file name | The names of the weather case (`.ohlwc`) and load case (`.ohllc`) files written — in the project's libraries, or next to a line file. **A file of that name is replaced.** |
 | **Generate** | | | greyed without a code and a parameter file | Runs the code on the parameter file: the weather cases (matched to yours by weather first: one with the same weather is yours, the others added), the load cases, the clearance presets, the wind factors for structures. The model then uses them (the weather cases solved, Structure loads taking the load cases). A spinner while it runs; the window then says what was written and how many cases were already yours. |

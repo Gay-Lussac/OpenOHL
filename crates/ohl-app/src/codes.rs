@@ -53,7 +53,8 @@ pub fn choices(plugins: &crate::plugins::Plugins) -> Vec<Choice> {
 }
 
 enum Reply {
-    Generated(Result<Box<Generated>, String>),
+    /// The cases, and the parameter file's text they were made with.
+    Generated(Result<(Box<Generated>, Option<String>), String>),
     Template(Result<PathBuf, String>),
 }
 
@@ -64,7 +65,8 @@ pub struct DesignCodeWindow {
     pub open: bool,
     /// The plugin chosen (its directory).
     pub plugin: Option<PathBuf>,
-    /// The parameter file.
+    /// The parameter file chosen (none: the one kept, [`kept_parameters`],
+    /// else the plugin's own values).
     pub params: Option<PathBuf>,
     /// Name of both files written (without extension; default the
     /// plugin's name).
@@ -82,27 +84,44 @@ impl DesignCodeWindow {
         self.job.is_some()
     }
 
-    /// Runs the chosen plugin on the parameter file (on a worker thread).
-    /// Without a file it gets an empty text (2026-12-22): a code whose
-    /// values are in the plugin gives its cases, one that needs a value
-    /// says which (never the placeholders of its template).
-    pub fn generate(&mut self) {
+    /// Chooses the plugin in `dir`: another one does not take the parameter
+    /// file of the one before.
+    fn choose(&mut self, name: &str, dir: PathBuf) {
+        if self.plugin.as_ref() != Some(&dir) {
+            self.params = None;
+        }
+        self.plugin = Some(dir);
+        if self.file_name.trim().is_empty() {
+            self.file_name = name.to_owned();
+        }
+    }
+
+    /// Runs the chosen plugin on the parameter file, else on the one `kept`
+    /// (on a worker thread). Without a file it gets an empty text
+    /// (2026-12-22): a code whose values are in the plugin gives its cases,
+    /// one that needs a value says which (never the placeholders of its
+    /// template).
+    pub fn generate(&mut self, kept: Option<PathBuf>) {
         let Some(dir) = self.plugin.clone() else {
             return;
         };
-        let params = self.params.clone();
+        let params = self.params.clone().or(kept);
         let (tx, rx) = channel();
         std::thread::spawn(move || {
             let result = params
                 .as_ref()
                 .map_or_else(
-                    || Ok(String::new()),
-                    |p| std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display())),
+                    || Ok(None),
+                    |p| {
+                        std::fs::read_to_string(p)
+                            .map(Some)
+                            .map_err(|e| format!("{}: {e}", p.display()))
+                    },
                 )
                 .and_then(|text| {
                     let host = ohl_plugins::WasmHost::new().map_err(|e| e.to_string())?;
-                    ohl_io::codes::generate(&host, &dir, &text)
-                        .map(Box::new)
+                    ohl_io::codes::generate(&host, &dir, text.as_deref().unwrap_or_default())
+                        .map(|g| (Box::new(g), text))
                         .map_err(|e| match &params {
                             Some(_) => e,
                             None => format!(
@@ -183,15 +202,97 @@ pub fn targets(r: &Ready, base: &str) -> (PathBuf, PathBuf) {
     )
 }
 
+/// Where the plugins' parameter files are read beside the structure types,
+/// by the member checks and by OHL-Structure: the project's working copies
+/// (library kind [`crate::model::PLUGIN_PARAMETERS`]), else `Plugins/` in
+/// the line's structure folder. None: the types are those shipped with the
+/// program, nothing is written there.
+fn parameters_folder(r: &Ready) -> Option<PathBuf> {
+    if let (Some(work), Ok(_)) = (&r.model.library_dir, &r.model.editing) {
+        return Some(work.join(crate::model::library_folder(
+            crate::model::PLUGIN_PARAMETERS,
+        )));
+    }
+    let types = crate::model::structures_dir(&r.model.sources);
+    (types != ohl_core::files::shipped_library("structures"))
+        .then(|| types.join(ohl_structure_link::plugin_check::BESIDE))
+}
+
+/// The parameter file kept for `plugin`: the one its last cases were made
+/// with, which OHL-Structure reads too.
+pub fn kept_parameters(r: &Ready, plugin: &str) -> Option<PathBuf> {
+    Some(parameters_folder(r)?.join(format!("{plugin}.toml"))).filter(|p| p.is_file())
+}
+
+/// The parameter file of the plugin `name` in `dir`: the one chosen in the
+/// window, else the one kept.
+pub fn parameters_of(r: &Ready, name: &str, dir: &Path) -> Option<PathBuf> {
+    let w = &r.design_code;
+    w.params
+        .clone()
+        .filter(|_| w.plugin.as_deref() == Some(dir))
+        .or_else(|| kept_parameters(r, name))
+}
+
+/// Keeps `text` as the parameter file of `plugin` ([`parameters_folder`];
+/// kept in the project with the other libraries), and says it.
+fn keep_parameters(r: &Ready, plugin: &str, text: &str) -> Result<String, String> {
+    let Some(dir) = parameters_folder(r) else {
+        return Ok(
+            "; the parameter file is not handed to OHL-Structure (the structure types are those \
+             shipped with the program)"
+                .into(),
+        );
+    };
+    let to = dir.join(format!("{plugin}.toml"));
+    let old = std::fs::read_to_string(&to).ok();
+    if old.as_deref() != Some(text) {
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        std::fs::write(&to, text).map_err(|e| format!("{}: {e}", to.display()))?;
+    }
+    Ok(format!(
+        "; the parameter file kept as Plugins/{plugin}.toml beside the structure types{}, where \
+         OHL-Structure and the member checks read it",
+        if old.is_some_and(|o| o != text) {
+            ", in place of the one before"
+        } else {
+            ""
+        }
+    ))
+}
+
+/// Lets the parameter file kept for `plugin` go: the plugin's own values
+/// again. What was done, in words.
+pub fn forget_parameters(r: &mut Ready, plugin: &str) -> Result<String, String> {
+    if let Some(p) = kept_parameters(r, plugin) {
+        std::fs::remove_file(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        r.model.store_libraries()?;
+    }
+    r.design_code.params = None;
+    r.rule_editor.presets.read_again();
+    Ok(format!(
+        "{plugin}: no parameter file any more; press Generate for the cases with the plugin's \
+         own values"
+    ))
+}
+
 /// Writes generated cases as `base`.ohlwc / .ohllc (see [`targets`]):
 /// with a weather case file in use, its cases kept and the code's of the
 /// same physics taken as them (the load cases naming them), only the
 /// others added ([`crate::preset_cases::Plan`]);
 /// and the clearance presets as `<plugin>-<name>`.ohlr / .ohlwc (the
 /// project's rule files and weather case files, else next to the line
-/// file); keeps them in the project and uses the cases for the model (the
-/// libraries read again, the cases solved). Returns what was done.
-pub fn apply(r: &mut Ready, g: &Generated, base: &str) -> Result<String, String> {
+/// file) and the parameter file's text `params` they were made with
+/// ([`keep_parameters`]: OHL-Structure then asks the plugin with the same
+/// one, 2026-12-22); keeps them in the project and uses the cases for the
+/// model (the libraries read again, the cases solved). Returns what was
+/// done.
+pub fn apply(
+    r: &mut Ready,
+    g: &Generated,
+    base: &str,
+    params: Option<&str>,
+) -> Result<String, String> {
     let (generated_weather, loads) = targets(r, base);
     // The code's cases matched to the project's (decided 2026-10-24: no
     // case created twice): one of the same physics is the project's, the
@@ -242,6 +343,12 @@ pub fn apply(r: &mut Ready, g: &Generated, base: &str) -> Result<String, String>
         _ => r.model.sections_folder(),
     };
     let wind = g.write_structure_wind(&sections_dir)?;
+    // (Before the project keeps its libraries below.)
+    let handed = match params {
+        Some(text) => keep_parameters(r, &g.plugin, text)?,
+        None => String::new(),
+    };
+    r.rule_editor.presets.read_again();
     r.model.sources.load_cases = Some(loads);
     r.library_saved(
         LibraryKind::WeatherCases,
@@ -302,6 +409,7 @@ pub fn apply(r: &mut Ready, g: &Generated, base: &str) -> Result<String, String>
         )),
         None => done.push_str(&format!("; {}", g.structure_wind_note())),
     }
+    done.push_str(&handed);
     Ok(done)
 }
 
@@ -311,11 +419,11 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
         return;
     }
     match r.design_code.poll(std::time::Duration::ZERO) {
-        Some(Reply::Generated(Ok(g))) => {
+        Some(Reply::Generated(Ok((g, params)))) => {
             let w = &mut r.design_code;
             let base = w.base_name();
             w.notes = g.notes.clone();
-            let result = base.and_then(|b| apply(r, &g, &b));
+            let result = base.and_then(|b| apply(r, &g, &b, params.as_deref()));
             r.design_code.status = Some(match result {
                 Ok(m) => (m, false),
                 Err(e) => (e, true),
@@ -335,6 +443,8 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
     }
     let list = choices(plugins);
     let in_project = r.model.library_dir.is_some() && r.model.editing.is_ok();
+    let kept: Vec<Option<PathBuf>> = list.iter().map(|c| kept_parameters(r, &c.name)).collect();
+    let mut forget = None;
     let w = &mut r.design_code;
     let mut open = true;
     let mut said = None;
@@ -367,12 +477,11 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
             if w.plugin.is_none()
                 && let (Some(c), None) = (usable.next(), usable.next())
             {
-                w.plugin = Some(c.dir.clone());
-                if w.file_name.trim().is_empty() {
-                    w.file_name = c.name.clone();
-                }
+                w.choose(&c.name, c.dir.clone());
             }
-            let chosen = list.iter().find(|c| Some(&c.dir) == w.plugin.as_ref());
+            let at = list.iter().position(|c| Some(&c.dir) == w.plugin.as_ref());
+            let chosen = at.map(|k| &list[k]);
+            let kept = at.and_then(|k| kept[k].clone());
             egui::ComboBox::from_id_salt("design-code-plugin")
                 .selected_text(chosen.map_or("— choose a code —", |c| c.name.as_str()))
                 .width(400.0)
@@ -389,10 +498,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
                             .on_hover_text(&c.description)
                             .on_disabled_hover_text(c.problem.clone().unwrap_or_default());
                         if r.clicked() {
-                            w.plugin = Some(c.dir.clone());
-                            if w.file_name.trim().is_empty() {
-                                w.file_name = c.name.clone();
-                            }
+                            w.choose(&c.name, c.dir.clone());
                         }
                     }
                 });
@@ -418,13 +524,36 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
                 {
                     w.params = Some(p);
                 }
-                ui.label(
-                    w.params
-                        .as_ref()
-                        .map_or("none chosen: the plugin's own values".into(), |p| {
-                            p.display().to_string()
-                        }),
-                );
+                match (&w.params, &kept) {
+                    (Some(p), _) => {
+                        ui.label(p.display().to_string()).on_hover_text(
+                            "Generate keeps it beside the structure types: OHL-Structure and the \
+                             member checks then read the same values",
+                        );
+                    }
+                    (None, Some(p)) => {
+                        ui.label("the one kept from before").on_hover_text(format!(
+                            "{}: the parameter file of the last cases, read by OHL-Structure and \
+                             the member checks too",
+                            p.display()
+                        ));
+                    }
+                    (None, None) => {
+                        ui.label("none chosen: the plugin's own values");
+                    }
+                }
+                if let Some(c) = chosen
+                    && (w.params.is_some() || kept.is_some())
+                    && ui
+                        .add_enabled(!w.busy(), egui::Button::new("The plugin's own values"))
+                        .on_hover_text(
+                            "No parameter file any more, here, in OHL-Structure and in the member \
+                             checks (Undo brings a project's back)",
+                        )
+                        .clicked()
+                {
+                    forget = Some(c.name.clone());
+                }
             });
             if ui
                 .add_enabled(
@@ -466,7 +595,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
                     )
                     .clicked()
                 {
-                    w.generate();
+                    w.generate(kept);
                 }
                 if w.busy() {
                     ui.spinner();
@@ -490,6 +619,12 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
                     });
             }
         });
+    if let Some(plugin) = forget {
+        r.design_code.status = Some(match forget_parameters(r, &plugin) {
+            Ok(m) => (m, false),
+            Err(e) => (e, true),
+        });
+    }
     if said.is_some() {
         r.status = said;
     }

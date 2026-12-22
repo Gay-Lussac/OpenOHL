@@ -8,6 +8,27 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-22 (built: a plugin's parameter file goes with the project)
+
+**Decision (2026-12-22):** the parameter file chosen for a design code in
+OHL-Design reaches OHL-Structure by itself. In active development, not
+approved yet.
+
+- A library kind of its own, `plugin-parameters`: `<plugin>.toml` in
+  `Plugins/` beside the structure types, the place the member checks and
+  OHL-Structure have always read it from. No new place to look, no new
+  setting.
+- **Written on Generate**, not when the file is chosen: what is kept is what
+  the cases of the line were made with.
+- **Taken again** when none is chosen; letting it go is a button of its own,
+  never a side effect.
+- **Before**, a parameter file beside the structure types of a line was not
+  taken into a project made from it, and the member checks there used the
+  plugin's own values. Such a project takes the file at its
+  next opening when it still lies there, and says so in its log.
+- A network enforces the kind by default, as every kind a computation reads;
+  an existing network lists it as not locked.
+
 ## 2026-12-22 (built: structure file version 41)
 
 **Decision (2026-12-22):** a load case in a structure file that gives one

@@ -1057,8 +1057,9 @@ pub fn open_read_only(path: &Path) -> Result<Session, String> {
 /// The library kinds a project keeps with its line (as the desktop
 /// application's `PROJECT_LIBRARIES`), each written to its folder of the
 /// working copies: poles, structure models and load tables go with the
-/// structure types, bolt libraries into `Bolts/` beside them.
-const PROJECT_LIBRARY_KINDS: [(&str, &str); 16] = [
+/// structure types, bolt libraries into `Bolts/` and the plugins' parameter
+/// files into `Plugins/` beside them.
+const PROJECT_LIBRARY_KINDS: [(&str, &str); 17] = [
     ("cables", "cables"),
     ("structures", "structures"),
     ("insulators", "insulators"),
@@ -1075,6 +1076,7 @@ const PROJECT_LIBRARY_KINDS: [(&str, &str); 16] = [
     ("field-plans", "field-plans"),
     ("parts", "parts"),
     ("loads", "structures"),
+    ("plugin-parameters", "structures/Plugins"),
 ];
 
 /// The libraries given on the command line (`None`: not given).
@@ -1195,9 +1197,9 @@ impl Libraries {
         let (structures, line) = match (given.structures, project("structures")) {
             (Some(p), _) => (p.to_path_buf(), given_text("structures", p, "--structures")),
             (None, Some((dir, mut t))) => {
-                // Poles, structure models, load tables and bolts beside
-                // them.
-                for kind in ["poles", "femodels", "loads", "bolts"] {
+                // Poles, structure models, load tables, bolts and the
+                // plugins' parameter files beside them.
+                for kind in ["poles", "femodels", "loads", "bolts", "plugin-parameters"] {
                     if let Some(n) = held(kind) {
                         t.push_str(&format!(", {kind} {}", files(n)));
                     }

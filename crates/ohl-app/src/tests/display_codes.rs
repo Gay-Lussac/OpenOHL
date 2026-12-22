@@ -667,7 +667,7 @@ fn design_code_cases_go_into_the_project() {
     let g = ohl_io::codes::generate(&host, &dir, &params).unwrap();
     let before: Vec<ohl_weather::WeatherCase> =
         r.model.cases.iter().map(|c| c.case.clone()).collect();
-    let report = crate::codes::apply(&mut r, &g, "en50341").unwrap();
+    let report = crate::codes::apply(&mut r, &g, "en50341", Some(&params)).unwrap();
     assert!(report.contains("6 weather cases ("), "{report}");
     // The project's cases kept, first; only the code's new ones added
     // (those of the same physics as one of the project's not).
@@ -688,7 +688,7 @@ fn design_code_cases_go_into_the_project() {
         assert!(names.contains(&c.weather), "{}", c.weather);
     }
     // Generated again: every case already the project's, none added.
-    let report = crate::codes::apply(&mut r, &g, "en50341").unwrap();
+    let report = crate::codes::apply(&mut r, &g, "en50341", Some(&params)).unwrap();
     assert!(
         report.contains("6 already yours, used; 0 added"),
         "{report}"
@@ -701,6 +701,78 @@ fn design_code_cases_go_into_the_project() {
         let files = session.library_files(kind).unwrap();
         assert!(files.iter().any(|(n, _)| n == name), "{kind}: {name}");
     }
+}
+
+/// The parameter file a design code's cases were made with goes with the
+/// project, beside the structure types: OHL-Structure and the member
+/// checks read the same one, no copying by hand (2026-12-22). Opened again,
+/// it is taken without being chosen; let go, it is gone from the project.
+#[test]
+fn a_design_code_s_parameter_file_reaches_ohl_structure() {
+    let w = "format = \"ohl-weather-cases\"\nversion = 1\n[[case]]\nname = \"a\"\ntemperature = \"5 °C\"\n";
+    let l = "format = \"ohl-load-cases\"\nversion = 1\n[[case]]\nname = \"x\"\nweather = \"a\"\n";
+    let g =
+        ohl_io::codes::Generated::check("code", w.into(), l.into(), vec![], Vec::new()).unwrap();
+    let mut r = crate::app::Ready::new(synthetic_project("code-parameters"));
+    let types = crate::model::structures_dir(&r.model.sources);
+    let read = |d: &std::path::Path| {
+        ohl_structure_link::plugin_check::parameters("code", Some(d))
+            .unwrap()
+            .map(|p| p.1)
+    };
+    let kept = |r: &crate::app::Ready| {
+        r.model
+            .editing
+            .as_ref()
+            .unwrap()
+            .session
+            .library_files(crate::model::PLUGIN_PARAMETERS)
+            .unwrap()
+    };
+    // Made with the plugin's own values: nothing handed over.
+    let report = crate::codes::apply(&mut r, &g, "code", None).unwrap();
+    assert!(!report.contains("parameter file"), "{report}");
+    assert_eq!((read(&types), kept(&r)), (None, Vec::new()));
+    // With a file.
+    let one = "ice = \"25 N/m\" # invented\n";
+    let report = crate::codes::apply(&mut r, &g, "code", Some(one)).unwrap();
+    assert!(
+        report.contains("kept as Plugins/code.toml beside the structure types, where"),
+        "{report}"
+    );
+    assert_eq!(read(&types).as_deref(), Some(one));
+    assert_eq!(kept(&r), [("code.toml".to_owned(), one.to_owned())]);
+    // With another one: in its place, said.
+    let two = "ice = \"30 N/m\" # invented\n";
+    let report = crate::codes::apply(&mut r, &g, "code", Some(two)).unwrap();
+    assert!(report.contains("in place of the one before"), "{report}");
+    assert_eq!(read(&types).as_deref(), Some(two));
+    // Opened again: there, and taken without being chosen.
+    let file = r.model.sources.file.clone();
+    drop(r);
+    let mut r = crate::app::Ready::new(
+        crate::model::load(
+            crate::model::Sources {
+                file: file.clone(),
+                point_budget: 1000,
+                corridor: 60.0,
+                user: Some("tester".into()),
+                ..Default::default()
+            },
+            &|_| {},
+        )
+        .unwrap(),
+    );
+    let types = crate::model::structures_dir(&r.model.sources);
+    assert_eq!(read(&types).as_deref(), Some(two));
+    let plugin = std::path::Path::new("code");
+    let taken = crate::codes::parameters_of(&r, "code", plugin).unwrap();
+    assert!(taken.ends_with("structures/Plugins/code.toml"), "{taken:?}");
+    assert!(crate::codes::parameters_of(&r, "another", plugin).is_none());
+    // Let go: the plugin's own values again, everywhere.
+    crate::codes::forget_parameters(&mut r, "code").unwrap();
+    assert_eq!((read(&types), kept(&r)), (None, Vec::new()));
+    assert!(crate::codes::parameters_of(&r, "code", plugin).is_none());
 }
 
 /// A design code's clearance presets: written into the project's rule
@@ -738,7 +810,7 @@ fn design_code_clearance_presets_load_into_the_window() {
     .unwrap();
     // Written next to the generated cases' files in the project.
     let work = r.model.library_dir.clone().unwrap();
-    let report = crate::codes::apply(&mut r, &g, "code").unwrap();
+    let report = crate::codes::apply(&mut r, &g, "code", None).unwrap();
     assert!(report.contains("code-vertical.ohlr"), "{report}");
     assert!(work.join("rules/code-vertical.ohlr").is_file());
     assert!(work.join("weather/code-vertical.ohlwc").is_file());

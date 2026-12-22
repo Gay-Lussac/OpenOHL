@@ -289,6 +289,22 @@ fn the_cases_are_proposed_created_followed_and_deleted() {
     let again = MadeCases::load(&kept).unwrap().unwrap();
     assert_eq!(again.entries, m.entries);
 
+    // Another parameter file beside the structure (OHL-Design hands it
+    // over): the plugin is asked again with it.
+    let handed = path.parent().unwrap().join("Plugins");
+    std::fs::create_dir_all(&handed).unwrap();
+    let handed = handed.join(format!("{}.toml", again.made_by.plugin));
+    std::fs::write(&handed, "# an invented value\n").unwrap();
+    until(&mut h, "made again with the parameter file", |h| {
+        h.state()
+            .loads
+            .made
+            .as_ref()
+            .is_some_and(|m| m.sent != again.sent)
+    });
+    let (text, error) = h.state().message.clone().unwrap();
+    assert!(text.contains("the same cases") && !error, "{text}");
+
     // The line loses its load cases: the made ones stay, said not to be
     // the line's of now; the window says what to add.
     write(&values, 25_000.0, &[]);

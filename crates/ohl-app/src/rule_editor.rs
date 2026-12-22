@@ -297,9 +297,9 @@ pub enum Load {
 pub struct PresetsWindow {
     /// The plugins were asked (read again with [`PresetsWindow::read`]).
     pub asked: bool,
-    /// The plugins asked (name, directory): read again when the enabled
-    /// design-code plugins change.
-    asked_for: Vec<(String, PathBuf)>,
+    /// The plugins asked (name, directory, parameter file): read again when
+    /// the enabled design-code plugins or their files change.
+    asked_for: Vec<(String, PathBuf, Option<PathBuf>)>,
     /// The presets read, per plugin, with the project's edits of their
     /// values ([`crate::preset_edits`]).
     pub list: Vec<PluginPresets>,
@@ -313,21 +313,29 @@ pub struct PresetsWindow {
 }
 
 impl PresetsWindow {
-    /// Reads the presets of the plugins in `dirs` (name, directory) on a
-    /// worker thread, with the parameter file `params` (none: empty).
-    pub fn read(&mut self, dirs: Vec<(String, PathBuf)>, params: Option<PathBuf>) {
+    /// Reads the presets again at the next need (a parameter file with
+    /// other values).
+    pub fn read_again(&mut self) {
+        self.asked_for.clear();
+    }
+
+    /// Reads the presets of the plugins in `dirs` (name, directory,
+    /// parameter file; none: empty) on a worker thread.
+    pub fn read(&mut self, dirs: Vec<(String, PathBuf, Option<PathBuf>)>) {
         let (tx, rx) = channel();
         std::thread::spawn(move || {
-            let text = params
-                .and_then(|p| std::fs::read_to_string(p).ok())
-                .unwrap_or_default();
             let host = ohl_plugins::WasmHost::new();
             let out = dirs
                 .into_iter()
-                .map(|(plugin, dir)| PluginPresets {
+                .map(|(plugin, dir, params)| PluginPresets {
                     plugin,
                     presets: match &host {
-                        Ok(h) => ohl_io::codes::rule_presets(h, &dir, &text),
+                        Ok(h) => params
+                            .map_or(Ok(String::new()), |p| {
+                                std::fs::read_to_string(&p)
+                                    .map_err(|e| format!("{}: {e}", p.display()))
+                            })
+                            .and_then(|text| ohl_io::codes::rule_presets(h, &dir, &text)),
                         Err(e) => Err(e.to_string()),
                     },
                     dir,
@@ -1538,12 +1546,15 @@ fn merge_ui(ui: &mut egui::Ui, e: &mut RuleEditor, voltages: &[f64]) {
 /// preset…, the vertical and radial clearance windows, the vegetation
 /// panel ([`preset_dropdown`]).
 pub fn ensure_presets(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plugins) {
-    let w = &mut r.rule_editor.presets;
-    let dirs: Vec<(String, PathBuf)> = crate::codes::choices(plugins)
+    let dirs: Vec<(String, PathBuf, Option<PathBuf>)> = crate::codes::choices(plugins)
         .into_iter()
         .filter(|c| c.problem.is_none())
-        .map(|c| (c.name, c.dir))
+        .map(|c| {
+            let params = crate::codes::parameters_of(r, &c.name, &c.dir);
+            (c.name, c.dir, params)
+        })
         .collect();
+    let w = &mut r.rule_editor.presets;
     // Once, and again when a plugin is added, removed, turned on or off.
     if !w.busy() && ((w.list.is_empty() && !w.asked) || dirs != w.asked_for) {
         w.asked = true;
@@ -1552,7 +1563,7 @@ pub fn ensure_presets(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugi
             w.list.clear();
             w.original.clear();
         } else {
-            w.read(dirs, r.design_code.params.clone());
+            w.read(dirs);
         }
     }
     w.poll(std::time::Duration::ZERO);

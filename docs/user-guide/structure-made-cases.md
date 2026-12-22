@@ -26,13 +26,12 @@ Status: built, in active development (not approved yet).
 settings: a plugin added or turned on in one is there in the other the
 next time it starts.
 
-What a plugin reads in OHL-Structure beyond the wires comes from the same
-place as for its other checks: a parameter file `Plugins/<plugin>.toml`
-beside the structure file ([Structure
-analysis](structure-analysis.md)). Without one the plugin takes
-its own values. The parameter file chosen in OHL-Design is **not** handed
-over: where yours asks for more than the code (more wind, more ice), copy
-it there.
+**The parameter file goes along** (2026-12-22): Generate in OHL-Design keeps
+the one it used as `Plugins/<plugin>.toml` beside the structure file, where
+this application reads it ([Design
+codes](design-codes.md#the-parameter-file-in-both-applications)). Without one
+the plugin takes its own values. A structure opened on its own, without a
+project, reads the file you put there.
 
 ## Make the load cases
 
@@ -73,7 +72,8 @@ their number is shown, the pointer on it lists them.
   version, its content's hash and your entries. Another place with the same
   structure file has its own. A project keeps the file; an older
   OHL-Design opening the project leaves it out, and Create makes it again.
-- **When the line changes they are made again** with the same entries, and
+- **When the line or the parameter file changes they are made again** with the
+  same entries, and
   the message says how many are new and how many are gone. Where that cannot
   be done (the plugin is missing or is another build, the line lost a
   case), the results say **NOT ON THE SAFE SIDE**: a wire added since has

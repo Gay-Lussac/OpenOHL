@@ -618,15 +618,16 @@ pub(crate) fn model_libs(
 
 /// The library kinds a structure's usage check reads, each with the
 /// folder OHL-Design keeps it in (a type's model and pole files beside
-/// it, its bolts below): the same layout, so a type's files find each
+/// it, its bolts and its plugins' parameter files below): the same layout, so a type's files find each
 /// other (2026-11-25).
 #[cfg(feature = "offline-checks")]
-pub(crate) const CHECK_LIBRARIES: [(&str, &str); 6] = [
+pub(crate) const CHECK_LIBRARIES: [(&str, &str); 7] = [
     ("structures", "structures"),
     ("poles", "structures"),
     ("femodels", "structures"),
     ("loads", "structures"),
     ("bolts", "structures/Bolts"),
+    ("plugin-parameters", "structures/Plugins"),
     ("sections", "sections"),
 ];
 

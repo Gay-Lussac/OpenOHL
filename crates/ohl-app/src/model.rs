@@ -1530,8 +1530,11 @@ pub fn remember_weather(session: &ohl_session::Session, path: &Path) {
 /// field plan templates (2026-11-02, `.ohlfp`), how the fields' cuts are
 /// drawn and in which weather the wires hang. `parts`: the parts libraries
 /// (2026-12-13, `.ohlparts`, roadmap O31), what the bill of parts is made
-/// from.
-pub const PROJECT_LIBRARIES: [(&str, &str); 16] = [
+/// from. `plugin-parameters` ([`PLUGIN_PARAMETERS`], 2026-12-22): the
+/// parameter files of the plugins, `<plugin>.toml`, in `Plugins/` beside the
+/// structure types, where the member checks and OHL-Structure read them
+/// ([`ohl_structure_link::plugin_check::parameters`]).
+pub const PROJECT_LIBRARIES: [(&str, &str); 17] = [
     ("cables", ohl_cables::WIRE_FILE_EXTENSION),
     (
         "structures",
@@ -1560,16 +1563,22 @@ pub const PROJECT_LIBRARIES: [(&str, &str); 16] = [
     ),
     (ohl_bom::parts::KIND, ohl_bom::parts::PARTS_FILE_EXTENSION),
     ("loads", "csv"),
+    (PLUGIN_PARAMETERS, "toml"),
 ];
+
+/// The library kind of the plugins' parameter files.
+pub const PLUGIN_PARAMETERS: &str = "plugin-parameters";
 
 /// The folder of library `kind` in the working folder and in an export:
 /// poles, structure models and typed structure loads go next to the
 /// structure types that name them, bolt libraries into `Bolts/` beside
-/// them (where a structure's bolts are read).
+/// them (where a structure's bolts are read), the plugins' parameter files
+/// into `Plugins/`.
 pub fn library_folder(kind: &str) -> &str {
     match kind {
         "poles" | "femodels" | "loads" => "structures",
         "bolts" => "structures/Bolts",
+        PLUGIN_PARAMETERS => "structures/Plugins",
         _ => kind,
     }
 }
@@ -1675,7 +1684,7 @@ fn project_libraries(
             "insulators" => sources.insulators.is_some(),
             "loadcases" => sources.load_cases.is_some(),
             "weather" => sources.weather.is_some(),
-            "poles" | "femodels" | "loads" | "bolts" => structures_given,
+            "poles" | "femodels" | "loads" | "bolts" | PLUGIN_PARAMETERS => structures_given,
             _ => false,
         };
         let stored = session.library_files(kind).map_err(|e| e.to_string())?;
@@ -1704,6 +1713,8 @@ fn project_libraries(
                 // The `Bolts/` folder beside the structure types.
                 "bolts" => own(structures_from.clone(), "structures")
                     .map(|d| d.join(ohl_structures::bolts::BOLTS_FOLDER)),
+                PLUGIN_PARAMETERS => own(structures_from.clone(), "structures")
+                    .map(|d| d.join(ohl_structure_link::plugin_check::BESIDE)),
                 // The `Sections/` folder next to the project, else the
                 // files next to it.
                 "sections" => own(sections_dir(sources), "sections"),

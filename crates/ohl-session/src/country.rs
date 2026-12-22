@@ -54,7 +54,7 @@ pub const REFERENCED_KINDS: [&str; 4] = ["cables", "structures", "insulators", "
 /// on a new network (`ohl network init`; additions by request), listed
 /// where an existing network leaves one unlocked (never locked silently).
 /// Not by default: costs, field plans, sheet templates.
-pub const ENFORCED_KINDS: [&str; 14] = [
+pub const ENFORCED_KINDS: [&str; 15] = [
     "cables",
     "structures",
     "insulators",
@@ -69,6 +69,7 @@ pub const ENFORCED_KINDS: [&str; 14] = [
     "sections",
     "bolts",
     "loads",
+    "plugin-parameters",
 ];
 
 /// An entry of a library file.

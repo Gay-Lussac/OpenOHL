@@ -332,7 +332,7 @@ fn the_lev_rule_presets_load_into_the_rule_file() {
         let r = harness.state_mut().ready().unwrap();
         r.rule_editor
             .presets
-            .read(vec![(name.clone(), dir.clone())], Some(params));
+            .read(vec![(name.clone(), dir.clone(), Some(params))]);
         assert!(
             r.rule_editor
                 .presets

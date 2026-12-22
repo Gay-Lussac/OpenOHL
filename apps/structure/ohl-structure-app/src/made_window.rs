@@ -103,8 +103,15 @@ pub struct Followed {
 }
 
 /// What a plugin is sent depends on: the file, the loads, the extension,
-/// the plugins in use.
-type Key = (u64, u64, Option<String>, Vec<(String, PathBuf)>);
+/// the plugins in use, when the parameter file of the made cases' plugin
+/// was written (OHL-Design hands over another one: 2026-12-22).
+type Key = (
+    u64,
+    u64,
+    Option<String>,
+    Vec<(String, PathBuf)>,
+    Option<std::time::SystemTime>,
+);
 
 /// Runs `work` on a thread of its own; its answer comes by the receiver.
 fn on_thread<T: Send + 'static>(
@@ -185,11 +192,18 @@ impl StructureApp {
 
     /// What [`StructureApp::sent_to_plugins`] depends on (none: no file).
     fn sent_key(&self) -> Option<Key> {
+        let parameters = self.loads.made.as_ref().and_then(|m| {
+            let dir = self.folder()?.join(plugin_check::BESIDE);
+            std::fs::metadata(dir.join(format!("{}.toml", m.made_by.plugin)))
+                .and_then(|m| m.modified())
+                .ok()
+        });
         Some((
             self.file.as_ref()?.revision(),
             self.loads.generation(),
             self.results_extension(),
             self.plugins.codes(),
+            parameters,
         ))
     }
 
