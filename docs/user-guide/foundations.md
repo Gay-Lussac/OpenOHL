@@ -110,7 +110,9 @@ their stiffness; the resistances are never added
 
 - The table names the pile nearest to its limit, its force and how far its head goes in or out.
 - *Ratio with a pad that carries nothing* is what the piles would have to hold if the ground
-  under the pad settled away. In soft clay take that one.
+  under the pad settled away. In soft clay take that one. Clay that still settles also drags the
+  piles down, and that force is not calculated
+  ([when to watch for it](../theory/foundations.md#who-takes-what)).
 - *Ground under the pad* above 1 with piles below 1: the pad gets more by its stiffness than the
   ground under it carries. Make the piles hold the whole load and say so with
   `pad_carries = false`; the pad then has nothing to show.

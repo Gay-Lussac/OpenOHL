@@ -5,7 +5,7 @@
 //! Footings on micropiles, against calculations by hand (invented numbers).
 
 use ohl_foundation_calc::report::document;
-use ohl_foundation_calc::result::{CaseResult, MethodResult};
+use ohl_foundation_calc::result::{CaseResult, MethodResult, Side};
 use ohl_foundation_calc::{Input, Results, calculate};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -343,6 +343,15 @@ fn what_is_missing_or_not_held_is_said() {
     assert_eq!(of(&r, 0, "footing-bearing").ratio, Some(0.0));
     let slides = of(&r, 0, "footing-sliding");
     assert!(slides.ratio.is_none() && slides.open.as_ref().unwrap().contains("does not press"));
+    // Settling ground is no harmless thing: it drags the piles down.
+    for r in [&r, &run(PILED, SAND, &load)] {
+        for id in ["pile-bond", "pile-steel"] {
+            let said = &method(r, 0, id).assumptions;
+            assert!(said.iter().all(|a| !a.text.contains("no harm")));
+            let drags = said.iter().find(|a| a.text.contains("drags them down"));
+            assert_eq!(drags.map(|a| a.side), Some(Side::NotSafe));
+        }
+    }
     // One pile in the middle holds no moment when the leg pulls.
     let one = PILED.replace(
         "at = [[\"0.7 m\", \"0.7 m\"], [\"-0.7 m\", \"0.7 m\"], [\"-0.7 m\", \"-0.7 m\"], \

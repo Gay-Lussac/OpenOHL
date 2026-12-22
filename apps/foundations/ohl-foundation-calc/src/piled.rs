@@ -364,10 +364,17 @@ pub fn shared(site: &Site, p: Option<&Piled>) -> Vec<Assumption> {
         "the pad does not bend; in a thin one the piles nearest to the chimney take more; safe \
          with a pad stiff enough, which is not checked here",
     ));
+    out.push(not_safe(
+        "ground that settles round the piles drags them down (negative skin friction): that force \
+         comes on top of the load, is largest at the top of the bond length, and bends raked piles \
+         too; the source has a method (5.17), not built; to be watched in soft clay, silt and peat, \
+         under a new fill, and where the groundwater is lowered; safe in ground that does not \
+         settle any more, or with that force added to the loads",
+    ));
     match p.map(Piled::bed) {
         _ if !site.pad_carries() => out.push(safe(
             "the ground under the pad is not counted on (`pad_carries = false`): the piles take the \
-             whole load, and it does no harm if the ground settles away",
+             whole load",
         )),
         Some(Err(m)) => out.push(safe(&format!(
             "for the piles: the ground under the pad is not counted ({m}); they take the whole load",

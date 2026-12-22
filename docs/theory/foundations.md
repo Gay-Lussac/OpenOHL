@@ -582,8 +582,15 @@ the pad's part through [Ground under the pad](#ground-under-the-pad) and [Slidin
   piles. Safe by the ratio *with a pad that carries nothing*, given beside. Without a subgrade
   modulus only that one is calculated.
 - **A pad that is not counted on** (`pad_carries = false`): the piles hold the whole load, and
-  no share of the ground has to be shown. *Conservative.* Upright piles then leave a horizontal
+  no share of the ground has to be shown. *Conservative* for the share only: see the next point.
+  Upright piles then leave a horizontal
   force that nothing holds: *no answer*.
+- **NOT ON THE SAFE SIDE:** ground that settles round the piles drags them down (negative skin
+  friction). That force comes on top of the load and is largest at the top of the bond length. The
+  source has a method (section 5.17: the bond of the settling layers over the whole length above the
+  bond), **not built**; it advises against raked piles there, because the ground bends them. To be
+  watched in soft clay, silt and peat, under a new fill, and where the groundwater is lowered. Safe
+  in ground that does not settle any more, or with that force added to the loads.
 - **NOT ON THE SAFE SIDE** for the pad: a pile slips along its grout before it gives way, and
   that is not calculated. It is then softer, and the pad gets more; so does stiffer ground. Safe
   with a stiffness from a load test at that load and the highest subgrade modulus expected.
