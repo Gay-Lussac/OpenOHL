@@ -25,6 +25,38 @@ to more than 100 000 folders.
   close: it may still save into the copy.
 - The project file is untouched: it holds the libraries.
 
+## 2026-12-22 (started: the foundations application)
+
+**Decision (2026-12-22):** "the foundation should be mostly a calculator and
+norms plugins that check the values but go ahead with recommendations". In
+active development, not approved yet
+([crates](foundations-app.md), [guide](../user-guide/foundations.md)).
+
+- `apps/foundations/` holds its crates, apart from the core; one of them
+  meets OpenOHL. No core crate changed.
+- It calculates and gives no verdict. No value of a standard is in it; norm
+  plugins will give factors and limits and judge (interface not built yet).
+- Poles first (one foot, one load path), then separate footings of lattice
+  towers, frames, piles, 3D finite elements.
+- **Loads by whole load cases**, not by single actions added up: a structure
+  is not linear, and a load case's factors go by direction.
+- **Each solve on its own**: `ohl-structure-link` keeps the reactions of
+  every solve of a case (`CaseResult::solves`) beside the envelope it shows,
+  because the envelope can hide an uplift. Nothing shown or computed before
+  changed. It also gives a pole's force and moment at the ground line as
+  vectors (`PoleResult::ground`).
+- Every ground value says where it comes from; a value nobody gave stops the
+  calculation that needs it. Groundwater not known is taken at the surface.
+- **Poles and blocks** ([theory](../theory/foundations.md)): only methods
+  whose equations were read in an open source: Broms and Hays for failure,
+  Sulzberger for the rotation, Ivey for comparison. Brinch Hansen is not
+  built: his equations were not found.
+- **Two answers in clay:** Broms alone is above the measured load in three of
+  eight tests, so Hays runs beside it and the lower resistance counts.
+- **Rotation on two paths:** Sulzberger as published, and the same springs in
+  full equilibrium, because the published form leaves the horizontal force
+  out. The largest rotation has no default.
+
 ## 2026-12-22 (built: SIA 261's wind and snow values are a plugin's)
 
 **Decision (2026-12-22):** "go ahead with both, buckling fix first". Stage 2

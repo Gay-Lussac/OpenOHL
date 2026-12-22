@@ -4201,6 +4201,27 @@ pass, 1 for one that did not go through (2026-12-21). Each side has its own type
 | `state` | of the run (and of each check and case, 2026-12-21; same version, a reader of before does not see it): `state` — `passes`, `not all checked`, `NOT ON THE SAFE SIDE` or `fails`, the worst of its parts (`ohl_structure_link::state`) —, `no_limit` (a usage without limit), `why` (a line for each reason, empty for a pass) |
 | `files` | `report`: `report`, `members_csv` (paths); else null |
 
+### Foundations (`apps/foundations`, `ohl-foundation-model`, in active development)
+
+[Crates](foundations-app.md), [fields](../user-guide/foundations.md). Not a
+library kind of a project yet: files on their own, read and written by
+`ohl-foundation`. A `Given<T>` is a value with a unit, or `{ value, origin?,
+source? }` (`origin`: `test`, `report`, `records`, `map`, `typical`,
+`assumed`; none: its file's).
+
+| File | Format | Rust type |
+|---|---|---|
+| ground at a site, `.ohlgr` (TOML, one profile) | `ohl-ground`, version 1: `id`, `name?`, `origin`, `source?`, `position?` (east, north, height, m), `slope?` (`Given<Angle>`), `slope_direction?` (`Given<Angle>`, clockwise from the line ahead), `not_counted_to?` (`Given<Length>`), `site_check?` (`by`, `date`), `water?` (`depth?` or `none_down_to?`, `Given<Length>`; `floods`), `[[layer]]` (`name`, `to?`; `Given`, all optional: `weight`, `weight_saturated`, `friction_angle`, `cohesion`, `undrained_strength`, `stiffness`, `subgrade_at_2m`, `rock_strength`) | `ground::GroundProfile`, `Layer`, `Water`, `SiteCheck` |
+| foundation type, `.ohlfo` (TOML, one type) | `ohl-foundation`, version 1: `id`, `name?`, `source?`, one of `[embedded]`, `[block]` (`socket?`, `contact?` `cast_against_ground` / `backfilled`), `[footing]` (`contact?`, `anchorage?`), `[concrete]?` (`density?`, `class?`) | `foundation::FoundationType` |
+| loads on the foundations (JSON, derived) | `ohl-support-loads`, version 1: `software`, `structure`, `feet[]` (`id`, `position`, m, `diameter?` of a pole, m), `cases[]` (`case`, `solve?`: which of several solves, `clause?`: free text, the clause it stands for, given by whoever made it, `feet[]` in the same order: `force` N and `moment` N·m **on the foundation**, structure axes; `incomplete?[]`, `notes?[]`), `failed?[]` (`case`, `why`), `notes?[]` | `loads::SupportLoads`, `CaseLoads`, `FootLoad`, `FailedCase` |
+| results (JSON, derived, written only) | `ohl-foundation-results`, version 1, SI units: `software`, `structure`, `foundation`, `ground` (ids), `measures[]` (`name`, `symbol`, `value`, `unit`), `feet[]` (`foot`, `methods[]`: `id`, `title`, `source`, `kind` `failure` / `comparison` / `rotation`, `missing[]`, `inputs[]`, `assumptions[]` (`text`, `side` `safe` / `neutral` / `not_safe`), `cases[]` (`case` index, `title`, `clause?`, `demand`, `resistance` [N, N·m], `ratio`, `no_resistance`, `values[]`, `notes[]`), `governing`; `lowest[]` per load case, `governing` [method, case]), `notes[]`, `not_calculated[]`, `to_confirm[]` | `ohl_foundation_calc::Results` |
+
+The loads come from `CaseResult::reaction_solves` (each solve of a case:
+`CaseResult::solves`, `SolveReactions`) and, for a pole,
+`PoleResult::ground` (`GroundForces`: force and first-order moment at the
+ground line, the P-Delta amplification), both of `ohl-structure-link`
+(2026-12-22).
+
 ### Safety volumes (`ohl_clearance::safety_volume`, `ohl_io::safety_volume`)
 
 Computed, not stored in the line. `SafetyParams`: `distance`

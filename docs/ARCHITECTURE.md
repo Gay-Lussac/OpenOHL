@@ -114,6 +114,12 @@ other application crates use the core's model and format crates directly
 (`ohl-core`, `ohl-structures`, `ohl-sections`), and `ohl-structure-app`
 also `ohl-render` and `ohl-plugins`.
 
+The foundations application (`apps/foundations/`, [its
+crates](development/foundations-app.md), in active development) stands on
+the structure application: only its `ohl-foundation-link` depends on
+`ohl-structure-link`; no crate of the core or of the structure application
+depends on it.
+
 **The boundary between the programs.** Where a core program needs the
 structure side, the programs talk instead of the crates depending on each
 other: OHL-Design starts OHL-Structure (`ohl-structure`, found through

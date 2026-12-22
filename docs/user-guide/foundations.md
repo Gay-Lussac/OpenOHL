@@ -1,0 +1,166 @@
+# Foundations (ohl-foundation)
+
+`ohl-foundation` is the command line of OHL-Foundations. It is in active
+development and not approved yet. It is a calculator: it gives forces and
+other values, never a verdict, and it holds no value of any standard.
+
+## The loads on the foundations
+
+```bash
+ohl-foundation loads examples/tutorial-structures/tutorial-pole.ohls -o pole-loads.json
+```
+
+Solves the load cases of a structure (`.ohls`) and writes what it puts on
+its foundations, per load case and foot. Without `-o` the file goes to the
+output.
+
+| Option | What |
+|---|---|
+| `--sections FILES…` | Cross-section libraries (`.ohlsec`) or folders. Default: the folder `Sections` beside the file |
+| `--table FILE` | A load table (CSV) as OHL-Structure writes it, for loads that come from a line. Default: the file's own load cases, without values from a line |
+| `--extension NAME` | The height extension the structure stands on |
+| `--case NAME` | This load case only |
+| `--end-releases`, `--bolt-slip` | The joint options of level 4. Each load case is then given twice, with and without them: use both |
+
+**How to read it.** The forces act *on the foundation*, along the
+structure's axes: x to the right of the line, y ahead, z up. A positive
+`Fz` pulls the foundation out of the ground, a negative one pushes it down.
+Forces are in kN and moments in kN m on the screen, in N and N m in the
+file. A moment is about the foot itself: a horizontal force turns the
+foundation further below it.
+
+**INCOMPLETE** marks a load case with loads missing (a value of the line, a
+member's area): the forces are too low by them. **NOT SOLVED** names a load
+case without a result. Neither is left out of the file.
+
+A pole has one foot, `pole`, at its ground line. A pole standing on an
+extension, and a structure with both members and a pole, are refused with
+the reason.
+
+A load case may carry a `clause`: the clause of an ordinance or standard it
+stands for, in the words of whoever made it. `loads` leaves it out; it can be
+written into the file, and comes back in the results and the report.
+
+## Calculating a pole or block foundation
+
+```bash
+ohl-foundation calculate --foundation examples/foundations/block.ohlfo \
+  --ground examples/foundations/gravel.ohlgr --loads pole-loads.json \
+  -o results.json -r report.html
+```
+
+Calculates a pole set in the ground or a block under one foot for every load
+case, by each published method whose values are given
+([theory](../theory/foundations.md)).
+
+| Option | What |
+|---|---|
+| `--foundation FILE`, `--ground FILE`, `--loads FILE` | The three inputs: `.ohlfo`, `.ohlgr`, and the file `loads` writes |
+| `--rotation-limit TAN` | The largest rotation allowed, as a tangent, from your project or norm. There is no default: without it rotations are given without a ratio |
+| `--rotation-limit-source TEXT` | Where that value is from, for the report |
+| `-o FILE` | The results (JSON) |
+| `-r FILE` | The report: one HTML page to print or save as PDF |
+
+**How to read it.** Each method names its governing load case and **demand /
+limit**: the loads over the resistance along them, 0.5 being half used. It is
+**no verdict**: no factor on loads, ground or resistance is in it unless it is
+already in your inputs. *Failure* methods give the load at which the ground
+gives way; *rotation* methods how far the foundation turns while it does not;
+*for comparison* governs nothing. In clay read Broms and Hays together: the
+lower resistance counts.
+
+**Not calculated** names the value a method misses. Lines starting with **NOT
+ON THE SAFE SIDE** say what is left out, why it can matter and what makes it
+safe. Among them always: the strength of the pole or concrete, for which the
+report gives the largest moment below the surface. For a block the rotation comes
+with the ground pressures at it, beside what the ground can carry. No open load
+test of a block foundation was found to hold these results against.
+
+The report repeats every input with its origin and lists what has to be
+confirmed at the site.
+
+## Checking files
+
+```bash
+ohl-foundation check site.ohlgr block.ohlfo pole-loads.json
+```
+
+Reads files of ground, foundations and loads, names what is wrong, and lists
+what has still to be confirmed at the site.
+
+## The ground (.ohlgr)
+
+One profile per file, its layers from the surface down. Every value may say
+where it comes from: `test`, `report`, `records`, `map`, `typical` or
+`assumed`. The last three have to be confirmed at the site.
+
+```toml
+format = "ohl-ground"
+version = 1
+id = "BH-3"
+name = "Borehole 3 (invented)"
+origin = "report"                 # of every value without its own
+source = "Ground report (invented)"
+slope = "0 deg"                   # of the surface
+slope_direction = "90 deg"        # it falls to: from the line ahead, clockwise
+not_counted_to = "0.4 m"          # frost, ploughing: the surface taken there
+
+[site_check]                      # who checked the ground on site
+by = "A. Example"
+date = "2026-05-12"
+
+[water]
+depth = "2.1 m"                   # its highest level
+# none_down_to = "6 m"            # or: none found down to this depth
+# floods = true                   # frequent floods: taken at the surface
+
+[[layer]]
+name = "Topsoil"
+to = "0.4 m"                      # depth of its underside
+weight = "17 kN/m3"
+
+[[layer]]                         # the last layer goes on downwards
+name = "Moraine"
+weight = "20 kN/m3"
+weight_saturated = "21 kN/m3"
+friction_angle = { value = "34 deg", origin = "test", source = "sample 4" }
+cohesion = "5 kPa"
+```
+
+A layer may also give `undrained_strength`, `stiffness` (in one-dimensional
+compression), `subgrade_at_2m` (modulus of subgrade reaction at 2 m depth)
+and `rock_strength`. Every number here is invented.
+
+A value not given is **missing**: a calculation that needs it stops and
+names it. Groundwater not given is taken at the surface, on the safe side,
+and the result says so.
+
+## Foundation types (.ohlfo)
+
+One type per file, with exactly one shape:
+
+```toml
+format = "ohl-foundation"
+version = 1
+id = "block-A"
+name = "Block (invented)"
+
+[block]                           # one block under a structure with one foot
+length = "2 m"                    # along the line
+width = "2 m"                     # across it; or diameter = "2 m"
+depth = "2.5 m"                   # its underside below the surface
+above_ground = "0.2 m"
+contact = "cast_against_ground"   # or "backfilled": a pit filled again
+socket = { depth = "1.8 m", diameter = "0.5 m" }   # a pole set in it
+
+[concrete]
+density = "2400 kg/m3"
+class = "C-example"               # words for a norm plugin
+```
+
+`[embedded]` is a pole set in the ground itself (`depth`, `diameter` of the
+pole in the ground, else the structure's at its ground line, `hole_diameter`,
+`fill`: `excavated`, `gravel` or `concrete`). `[footing]` is a pad with a
+chimney, one per leg (`length`, `width`, `pad_height`, `chimney_width` or
+`chimney_diameter`, `depth`, `above_ground`, `anchorage`: `stub` or
+`base_plate`).

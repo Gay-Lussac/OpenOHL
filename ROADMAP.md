@@ -15785,9 +15785,19 @@ view: the same check with another camera gives the same numbers.
 - Code cleanup for readability (2026-12-11, see [the decision log](docs/development/decisions.md)): duplicated helpers shared where they were the same to the letter, large inline tests in their own files; nothing computed, stored or shown changed. Built, in active development, not approved yet. Left for a decision: the code plugins' shared checks (they work on each plugin's own types), the background jobs of three windows (they behave differently from `Job`), the helpers a new `ohl-core` function would serve, and the paused joint layout
 
 ### Further ahead
-*Two further applications on the same engine, added (2026-10-18), in this order. Neither is started.*
+*Two further applications on the same engine, added (2026-10-18), in this order. The first is started (2026-12-22), in active development.*
 
 1. [ ] **OHL-Foundations** — the foundations of the structures: foundation types per structure (pad and chimney, piles, rock anchors, pole embedment…), their data in their own library files, the loads the structure checks give (level 1 and up) on them, checks by the user's code parameters (uplift, compression, overturning, sliding), bill of materials and costs; the structure's `height_adjust` linked to the foundation's reveal
+   *Decision (2026-12-22):* "the foundation should be mostly a calculator and norms plugins that check the values but go ahead with recommendations": no verdict and no value of a standard in the application. In active development, not approved ([crates](docs/development/foundations-app.md), [guide](docs/user-guide/foundations.md)). Stages:
+   1. Data and loads: ground (`.ohlgr`), foundation types (`.ohlfo`), the loads of a structure's load cases on its feet (`ohl-foundation loads`). *Built.* Open: a foundation placed at a structure of the line
+   2. Calculator for poles: a pole set in the ground, a block foundation, by published hand methods: failure in sand and clay, rotation on subgrade springs, a report (`ohl-foundation calculate`, [theory](docs/theory/foundations.md)). *Built.* Open: a pole pushed down, uplift, twist, sloping ground, a pole that bends in the ground, layered ground without taking its lowest values, the rigidity factor of the bearing capacity in soft ground; results still to come: load against rotation, movement against embedment, the stiffness at the head for the structure
+   3. The plugin interface for norms (factors before the calculation, a verdict after it), then the norm plugins
+   4. Calculator for lattice towers: separate footings (uplift, bearing, sliding, tilt)
+   5. Frame foundations and micropiles on springs
+   6. Checks of the concrete body and of the ground by norm plugins
+   7. First sizes, optimising by cost or concrete volume, existing foundations
+   8. 3D finite elements of foundation and layered ground, with uplift and a gaping base
+   9. Settlement, tilt and springs given back to the structure and the line; a window
 2. [ ] **OHL-Substations** — substations, where lines end: gantries, busbars and equipment
 
 > **Comment:**

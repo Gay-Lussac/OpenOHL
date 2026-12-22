@@ -170,6 +170,10 @@
 - [Cross-section library (.ohlsec)](user-guide/section-library.md)
 - [Structure load cases (.ohlslc)](user-guide/structure-load-cases.md)
 
+# Reference: OHL-Foundations
+
+- [Foundations (ohl-foundation, .ohlgr, .ohlfo)](user-guide/foundations.md)
+
 # Reference: OHL-Server
 
 - [OHL-Server, the admin app](user-guide/ohl-server.md)
@@ -223,6 +227,7 @@
 - [Wire tensions](theory/wire-tensions.md)
 - [Checks on a working set: what is pulled in](theory/scoped-checks.md)
 - [Parameters per route](theory/route-parameters.md)
+- [Foundations: poles in the ground and blocks](theory/foundations.md)
 
 # Validation
 
@@ -280,6 +285,7 @@
 - [Structure detail levels in checks](development/structure-detail.md)
 - [Building structures, levels 1 to 3](development/structure-building.md)
 - [Structure application crates](development/structure-app.md)
+- [Foundations application crates](development/foundations-app.md)
 - [Structure load cases: line forces and the structure's own loads (spec)](development/structure-load-cases-spec.md)
 - [A shared UI crate (plan)](development/ui-shared.md)
 - [Structure exports: IFC, SAF, CSV](development/structure-exports.md)

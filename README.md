@@ -80,7 +80,7 @@ Key pages:
 
 ## Workspace layout
 
-One Rust crate per module, in [`crates/`](crates/) (the structure application's crates are apart, in [`apps/structure/`](apps/structure/): see [Structure application crates](docs/development/structure-app.md)):
+One Rust crate per module, in [`crates/`](crates/) (the structure application's crates are apart, in [`apps/structure/`](apps/structure/): see [Structure application crates](docs/development/structure-app.md); the foundations application's in [`apps/foundations/`](apps/foundations/): [Foundations application crates](docs/development/foundations-app.md)):
 
 | Crate | What it holds |
 |---|---|
