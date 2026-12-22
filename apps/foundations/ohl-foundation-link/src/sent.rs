@@ -6,7 +6,7 @@
 //! the results in the records of the `foundation-check` interface. Nothing
 //! is judged or changed here.
 
-use ohl_core::units::{Angle, Length, Stress};
+use ohl_core::units::{Angle, Area, Force, ForcePerLength, Length, Stress};
 use ohl_foundation_calc::Input;
 use ohl_foundation_calc::result::{self, Kind, Results, Side};
 use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, FoundationType};
@@ -71,6 +71,7 @@ fn site(g: &GroundProfile) -> wit::Site {
                     subgrade_at_two_metres: volume(&l.subgrade_at_2m),
                     subgrade_constant: volume(&l.subgrade_constant),
                     rock_strength: stress(&l.rock_strength),
+                    bond_strength: stress(&l.bond_strength),
                 }
             })
             .collect(),
@@ -165,6 +166,49 @@ fn shape(f: &FoundationType, loads: &SupportLoads) -> wit::Shape {
                 Anchorage::BasePlate => "base_plate",
             }),
         );
+        say(
+            "pad_carries",
+            (p.pad_carries == Some(false)).then_some("false"),
+        );
+        for (k, r) in p.piles.iter().enumerate() {
+            let of = |name: &str| format!("pile.{}.{name}", k + 1);
+            #[allow(clippy::cast_precision_loss)]
+            put(&of("count"), "", Some(r.at.len() as f64));
+            for (name, v) in [
+                ("length", Some(r.length)),
+                ("bond_length", Some(r.bond_length)),
+                ("diameter", Some(r.diameter)),
+                ("bar_diameter", r.bar_diameter),
+                ("casing_diameter", r.casing.map(|c| c.diameter)),
+                ("casing_wall", r.casing.map(|c| c.wall)),
+                ("casing_length", r.casing.map(|c| c.length)),
+            ] {
+                put(&of(name), "m", v.map(Length::si));
+            }
+            put(&of("rake"), "rad", Some(r.rake.si()));
+            put(&of("bar_area"), "m²", r.bar_area.map(Area::si));
+            for (name, v) in [
+                ("bar_yield", r.bar_yield),
+                ("casing_yield", r.casing.map(|c| c.yields_at)),
+                ("elasticity", r.elasticity),
+                ("grout_strength", r.grout_strength),
+                ("grout_elasticity", r.grout_elasticity),
+            ] {
+                put(&of(name), "Pa", v.map(Stress::si));
+            }
+            say(&of("name"), Some(&r.name));
+            if let Some(t) = &r.tested {
+                put(&of("tested_pull"), "N", t.pull.map(Force::si));
+                put(&of("tested_push"), "N", t.push.map(Force::si));
+                put(
+                    &of("tested_stiffness"),
+                    "N/m",
+                    t.stiffness.map(ForcePerLength::si),
+                );
+                say(&of("tested_origin"), Some(origin(t.origin)));
+                say(&of("tested_source"), Some(&t.source));
+            }
+        }
     }
     if let Some(c) = &f.concrete {
         put("concrete_density", "kg/m³", c.density.map(|d| d.si()));
@@ -269,5 +313,55 @@ pub fn results(k: usize, r: &Results, cases: &[usize]) -> wit::SituationResult {
             .collect(),
         whole: r.whole.as_ref().map(|m| method(m, cases)),
         not_calculated: r.not_calculated.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every row of piles is sent, in SI, counted from 1.
+    #[test]
+    fn piles_are_sent_by_row() {
+        let f = FoundationType::parse(
+            r#"
+            id = "piled"
+            [footing]
+            length = "2 m"
+            width = "2 m"
+            pad_height = "0.5 m"
+            chimney_width = "0.5 m"
+            depth = "1.5 m"
+            [[footing.pile]]
+            at = [["0.7 m", "0 m"], ["-0.7 m", "0 m"]]
+            length = "8 m"
+            bond_length = "5 m"
+            diameter = "150 mm"
+            bar_area = "800 mm2"
+            tested = { pull = "300 kN", origin = "test", source = "invented" }
+            "#,
+        )
+        .unwrap();
+        let loads = SupportLoads {
+            format: String::new(),
+            version: 1,
+            software: String::new(),
+            structure: String::new(),
+            feet: Vec::new(),
+            cases: Vec::new(),
+            failed: Vec::new(),
+            notes: Vec::new(),
+        };
+        let s = shape(&f, &loads);
+        let of = |name: &str| s.values.iter().find(|v| v.name == name).map(|v| v.value);
+        assert_eq!(of("pile.1.count"), Some(2.0));
+        assert_eq!(of("pile.1.bond_length"), Some(5.0));
+        assert_eq!(of("pile.1.tested_pull"), Some(300e3));
+        assert_eq!(of("pile.1.tested_push"), None);
+        assert_eq!(of("pile.2.count"), None);
+        assert!(
+            s.words
+                .contains(&("pile.1.tested_source".into(), "invented".into()))
+        );
     }
 }

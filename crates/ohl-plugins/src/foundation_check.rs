@@ -176,6 +176,7 @@ pub fn quantity(q: Quantity) -> &'static str {
         Quantity::Stiffness => "stiffness",
         Quantity::RockStrength => "strength of the rock",
         Quantity::ConcreteWeight => "density of the concrete",
+        Quantity::BondStrength => "bond strength on a micropile",
     }
 }
 
@@ -324,6 +325,7 @@ mod tests {
             subgrade_at_two_metres: None,
             subgrade_constant: None,
             rock_strength: None,
+            bond_strength: None,
         };
         let case = |name: &str| FoundationCase {
             name: name.into(),

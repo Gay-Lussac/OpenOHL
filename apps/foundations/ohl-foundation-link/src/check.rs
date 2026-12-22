@@ -612,6 +612,7 @@ fn change(
             Quantity::Cohesion => &mut l.cohesion,
             Quantity::UndrainedStrength => &mut l.undrained_strength,
             Quantity::Stiffness => &mut l.stiffness,
+            Quantity::BondStrength => &mut l.bond_strength,
             _ => &mut l.rock_strength,
         };
         if let Some(v) = v {
@@ -667,6 +668,7 @@ weight = "19 kN/m3"
 weight_saturated = "21 kN/m3"
 friction_angle = "35 deg"
 subgrade_constant = "60 MN/m3"
+bond_strength = "130 kPa"
 "#;
     const PAD: &str = r#"
 id = "F"
@@ -754,6 +756,7 @@ density = "2420 kg/m3"
             (Quantity::UndrainedStrength, 0),
             (Quantity::Stiffness, 0),
             (Quantity::RockStrength, 0),
+            (Quantity::BondStrength, 1),
         ] {
             assert_eq!(put(change_of(q, 1.3, &[]), &mut g, &mut f).len(), n);
         }

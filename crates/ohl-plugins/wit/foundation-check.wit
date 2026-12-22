@@ -72,6 +72,8 @@ interface foundation-check {
         subgrade-constant: option<given>,
         /// A rock's compressive strength, Pa.
         rock-strength: option<given>,
+        /// The most it holds on the grout of a micropile, Pa.
+        bond-strength: option<given>,
     }
 
     /// The ground at the site.
@@ -119,7 +121,9 @@ interface foundation-check {
         /// one foot) or "footing" (a pad with a chimney under each foot).
         kind: string,
         /// Its measures as its file gives them ("length", "width",
-        /// "diameter", "depth", "above_ground", "pad_height", …), SI.
+        /// "diameter", "depth", "above_ground", "pad_height", …), SI. Rows
+        /// of micropiles under a footing count from 1: "pile.1.count",
+        /// "pile.1.length", …
         values: list<named-value>,
         /// What its file says in words ("contact", "fill", "anchorage",
         /// "concrete_class"): name and value.
@@ -194,6 +198,10 @@ interface foundation-check {
         rock-strength,
         /// The density of the foundation's concrete.
         concrete-weight,
+        /// What a layer holds on the grout of a micropile. Not what a pile
+        /// held in a load test: that is among the results' values, for the
+        /// plugin to divide when it judges.
+        bond-strength,
     }
 
     /// A factor on a value of the ground or of the concrete.
