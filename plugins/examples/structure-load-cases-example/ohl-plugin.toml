@@ -1,0 +1,8 @@
+[plugin]
+name = "structure-load-cases-example"
+version = "0.1.0"
+description = "Example design-code plugin: the load cases of a placed structure by invented rules (an illustration, not a design code)"
+sdk = "0.3"
+tier = "wasm"
+entry = "target/wasm32-wasip2/release/structure_load_cases_example.wasm"
+extension-points = ["design-code"]

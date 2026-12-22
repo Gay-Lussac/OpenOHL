@@ -43,6 +43,7 @@ pub mod load_values;
 pub mod pole_check;
 pub mod sdk;
 pub mod settings;
+pub mod structure_load_cases;
 pub use field_presets::{
     FIELD_PRESETS, FIELD_PRESETS_EXPORT, FieldInput, FieldInputTable, FieldPreset, InputPoint,
     OutFile, Outline, Place, PresetCut, ReportInput,
@@ -54,6 +55,7 @@ pub use settings::{
     Consent, PluginSettings, SETTINGS_FILE, STORAGE_ID, USER_DIR, consent_for, forget_consents,
     load_shared_consents, set_consents, shared_storage_dir, user_dir,
 };
+pub use structure_load_cases::STRUCTURE_LOAD_CASES_EXPORT;
 use wasmtime::component::{Component, Linker, ResourceTable};
 use wasmtime::{Config, Engine, ResourceLimiter, Store, Trap};
 use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};

@@ -1,0 +1,300 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// The plugin interface stays MPL-2.0 while OpenOHL is AGPL-3.0-or-later
+// (ADR-0011): a plugin built on it may keep any licence.
+
+// The load cases of a placed structure by a design code, part of package
+// ohl:plugin (declared in plugin.wit). In a file of its own.
+
+/// **The load cases a design code asks for on one placed structure**
+/// (2026-12-22; added to interface version 0.3 without changing anything
+/// else: a plugin without it makes none). OpenOHL sends every wire at the
+/// structure — where it goes, how it is held, its pull in each of the
+/// line's load cases — and what the user entered; the plugin gives the
+/// cases as data. OpenOHL checks them, writes them as load cases of the
+/// structure and computes them. SI units; angles as unit vectors in the
+/// structure's axes (right of the line, ahead).
+interface structure-load-cases {
+    /// How a wire is held at the structure.
+    enum held {
+        /// It passes on a suspension string or a post.
+        suspended,
+        /// Its section ends here and another wire goes on.
+        dead-ended,
+        /// Its section ends here and nothing goes on: its pull stays.
+        ending,
+    }
+
+    /// Which side of its wire point a wire leaves on, by the order of its
+    /// section's points (not a direction over the ground).
+    enum side {
+        /// The span before the wire point.
+        back,
+        /// The span after it.
+        ahead,
+    }
+
+    /// What the structure's body is built of.
+    enum body {
+        /// A lattice with angles (also one mixed with tubes).
+        angle-lattice,
+        /// A lattice of round tubes only.
+        round-lattice,
+        /// A round pole, or a polygonal one of 6 sides or more.
+        round-pole,
+        /// Any other solid pole.
+        flat-pole,
+    }
+
+    /// The pull of a wire in one of the line's load cases.
+    record pull {
+        /// The line's load case.
+        line-case: string,
+        /// The horizontal pull of the whole bundle, unfactored, N: right of
+        /// the line, ahead.
+        force: tuple<f64, f64>,
+    }
+
+    /// One wire on one side of the structure.
+    record wire-end {
+        /// Its section, for names.
+        section: string,
+        /// Its wire set at the structure.
+        set: u32,
+        /// The structure's attachment points holding it.
+        points: list<string>,
+        /// Its wire point from the structure's place: right, ahead, up, m.
+        at: tuple<f64, f64, f64>,
+        /// Its side.
+        side: side,
+        /// The next structure.
+        to: string,
+        /// The direction it leaves in: a unit vector in plan, from its own
+        /// wire points, never the route's.
+        direction: tuple<f64, f64>,
+        /// The span to the next structure, in plan, m.
+        span: f64,
+        /// Its section, dead end to dead end, in plan, m.
+        section-length: f64,
+        /// How it is held.
+        held: held,
+        /// An earth wire (no electrical system on its conductor path).
+        earth: bool,
+        /// Its electrical system.
+        system: option<string>,
+        /// Its phase ("" none).
+        phase: string,
+        /// Its subconductors (1: a single wire).
+        subconductors: u32,
+        /// The way the line's wind "from the right" blows on it, a unit
+        /// vector: a wire drawn against its route has the other one.
+        wind-from-right: tuple<f64, f64>,
+        /// Its pull per line case (0: the line's solve gives none).
+        pulls: list<pull>,
+        /// Why it has no pulls (none: it has).
+        no-pulls: option<string>,
+    }
+
+    /// An attachment point of the structure.
+    record attachment-point {
+        /// Its label.
+        label: string,
+        /// The wire sets it holds.
+        sets: list<u32>,
+        /// The area the wind blows on of the strings on it, m² (0: none
+        /// given). Their wind at the pressure of the line case's wind on
+        /// the wires is in the line's forces.
+        string-area: f64,
+    }
+
+    /// A building stage: the wire sets strung in it.
+    record stage {
+        /// Its name.
+        name: string,
+        /// The wire sets strung.
+        sets: list<u32>,
+    }
+
+    /// What the user entered for this structure.
+    record entries {
+        /// The type of the structure, one of `offer`'s kinds.
+        kind: string,
+        /// The wire sets of the earth wires at its top.
+        top-earth-sets: list<u32>,
+        /// The stages before the last one (every wire: always made).
+        stages: list<stage>,
+        /// The groups of cases switched off (ids of `offer`).
+        groups-off: list<string>,
+        /// The options taken (ids of `offer`).
+        options: list<string>,
+    }
+
+    /// What is sent.
+    record placed-structure {
+        /// Its id, for messages.
+        id: string,
+        /// Its highest point above its place, m.
+        height: f64,
+        /// Its local wind factor for strength (1: none).
+        local-wind: f64,
+        /// "steel", "concrete", "wood", or "" (not known).
+        material: string,
+        /// What its body is.
+        body: body,
+        /// Every wire end.
+        ends: list<wire-end>,
+        /// Every attachment point holding a wire.
+        points: list<attachment-point>,
+        /// The names of the line's load cases sent.
+        line-cases: list<string>,
+        /// The text of the structure's parameter file for the plugin (""
+        /// none), as `member-check-full` gets it.
+        parameters: string,
+    }
+
+    /// Something the user may choose.
+    record choice {
+        /// As files write it.
+        id: string,
+        /// As the window names it.
+        name: string,
+        /// What it does, in words, with its clause.
+        what: string,
+    }
+
+    /// What the plugin offers.
+    record offered {
+        /// The design code, as results name it.
+        code: string,
+        /// The types of structure it makes cases for.
+        kinds: list<choice>,
+        /// Groups of cases that can be switched off, on by default: those
+        /// beyond the code.
+        groups: list<choice>,
+        /// Options, off by default: what the code allows and does not
+        /// require.
+        options: list<choice>,
+    }
+
+    /// What the plugin proposes for the entries: shown with its reason,
+    /// used only when the user takes it.
+    record proposal {
+        /// The type, one of the kinds.
+        kind: string,
+        /// Why, with the clause.
+        reason: string,
+        /// The earth wires at the top.
+        top-earth-sets: list<u32>,
+    }
+
+    /// The line case a wire set takes its weight, its wind and its pulls
+    /// from.
+    record set-state {
+        /// The wire set.
+        set: u32,
+        /// One of the line cases sent.
+        line-case: string,
+    }
+
+    /// Part of a wire's pull.
+    record wire-pull {
+        /// The wire: its index in the ends sent.
+        end: u32,
+        /// The share of its pull in its set's line case, 0 to 1.
+        share: f64,
+        /// It acts this way instead of along the wire (a unit vector).
+        direction: option<tuple<f64, f64>>,
+    }
+
+    /// A wind on the structure's body.
+    record body-wind {
+        /// The way it blows, a unit vector.
+        towards: tuple<f64, f64>,
+        /// The pressure on the area seen from there, unfactored, Pa.
+        pressure: f64,
+        /// The pressure holds the shape of the body: no shape factor is put
+        /// on it.
+        includes-shape: bool,
+        /// The factor on the wall of a lattice in the lee of another, 0 to
+        /// 1 (1: the full wind).
+        lee: f64,
+        /// Another pressure on the parts above a height over the
+        /// structure's place: m, Pa.
+        above: option<tuple<f64, f64>>,
+    }
+
+    /// A load at an attachment point, unfactored (the wind on its strings
+    /// the line's forces lack).
+    record point-load {
+        /// The attachment point's label.
+        point: string,
+        /// Right, ahead, down, N.
+        force: tuple<f64, f64, f64>,
+        /// What it is.
+        what: string,
+    }
+
+    /// A load case. Every weight acts: of the structure, and of every wire
+    /// set in `states`, in its line case.
+    record load-case {
+        /// Unique among the cases given.
+        name: string,
+        /// Its number in the code.
+        clause: string,
+        /// The groups it belongs to (none: the code's own).
+        groups: list<string>,
+        /// The case in plain words.
+        sentence: string,
+        /// Its building stage (none: every wire strung).
+        stage: option<string>,
+        /// The name of the case it repeats with the pulls in another
+        /// direction (none: its own), for lists to show them together.
+        twin-of: option<string>,
+        /// Per wire set strung its line case, each once; a set not named is
+        /// not strung.
+        states: list<set-state>,
+        /// The wires that pull, each once; one not named does not.
+        pulls: list<wire-pull>,
+        /// The winds on the body.
+        winds: list<body-wind>,
+        /// The loads at points beside the line's.
+        points: list<point-load>,
+        /// One factor on every load, not in any force here (the
+        /// foundations need the forces without it).
+        factor: f64,
+        /// Where the factor is from, in words.
+        factor-from: string,
+        /// What is left out of this case, each in words; what makes it too
+        /// small begins with "NOT ON THE SAFE SIDE".
+        notes: list<string>,
+    }
+
+    /// What `generate` gives.
+    record made {
+        /// The load cases.
+        cases: list<load-case>,
+        /// What holds for all of them: what contradicts the type chosen,
+        /// cases that could not be made and why.
+        notes: list<string>,
+        /// The line cases these replace: the same loads by the same code,
+        /// which need no check of their own beside them.
+        replaces: list<string>,
+    }
+
+    /// What the plugin offers.
+    offer: func() -> offered;
+
+    /// The type and the earth wires at the top it proposes for `structure`.
+    propose: func(structure: placed-structure) -> result<proposal, string>;
+
+    /// The load cases of `structure` with `entries`. The error says what is
+    /// missing.
+    generate: func(structure: placed-structure, entries: entries) -> result<made, string>;
+}
+
+/// The `structure-load-cases` export alone: how the host finds it in any
+/// plugin (not a world to build plugins for).
+world structure-load-cases-export {
+    export structure-load-cases;
+}
