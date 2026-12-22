@@ -102,6 +102,11 @@ optionally a largest rotation, and gives `Results`.
   them. It stands beside the feet and never governs in their place. A footing's
   methods give no `resistance`, which is a horizontal force and a moment; their limit
   is in the values.
+- **The ground beside a footing** (`Site::beside_pad`) gives a force and its height, or
+  the reason why it is not counted, which becomes an assumption of the method.
+  `CaseResult::ratio_without_beside` keeps the ratio without it.
+- **`CaseResult::open`** is a load the method has no answer for (a leg that pulls and does
+  not press). It never governs, so the summary and the report say it on their own.
 - **A ratio is a number.** The words of a verdict do not occur in the results
   (a test looks for them in the report).
 - **Limits of use as data:** `measures` gives the longest edge, the slope and

@@ -16,6 +16,7 @@
 //! slope = "8 deg"                  # of the surface; not given is said
 //! slope_direction = "90 deg"       # it falls to, clockwise from the line ahead
 //! not_counted_to = "0.4 m"         # optional: frost, ploughing, a trench
+//! dug_away_to = "0.8 m"            # optional: beside a footing, see below
 //!
 //! [site_check]                     # optional: not given is said
 //! by = "A. Example"
@@ -38,7 +39,10 @@
 //! cohesion = "5 kPa"
 //! ```
 //!
-//! Depths are below the surface, straight down.
+//! Depths are below the surface, straight down. `dug_away_to`: as deep as the
+//! ground beside a footing may be dug away or washed out one day; what lies
+//! above does not help against sliding and tipping. Not given:
+//! `not_counted_to`; neither: the ground beside is not counted at all.
 
 use ohl_core::units::{Angle, Length, Stress};
 use serde::{Deserialize, Serialize};
@@ -90,6 +94,12 @@ pub struct GroundProfile {
     /// of it counts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub not_counted_to: Option<Given<Length>>,
+    /// As deep as the ground beside a footing may be dug away or washed out
+    /// one day: what is above does not push against it (0: it all stays).
+    /// None: [`Self::not_counted_to`]; neither: the ground beside is not
+    /// counted against sliding and tipping.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dug_away_to: Option<Given<Length>>,
     /// The ground checked on site.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site_check: Option<SiteCheck>,
@@ -273,10 +283,13 @@ impl GroundProfile {
         if (self.slope_direction.as_ref()).is_some_and(|v| !v.value.si().is_finite()) {
             return Err(format!("ground {id}: slope_direction is not a number"));
         }
-        if let Some(d) = self.not_counted_to.as_ref().map(|v| v.value.si())
-            && !(d.is_finite() && d >= 0.0)
-        {
-            return Err(format!("ground {id}: not_counted_to is below 0"));
+        for (what, d) in [
+            ("not_counted_to", &self.not_counted_to),
+            ("dug_away_to", &self.dug_away_to),
+        ] {
+            if (d.as_ref()).is_some_and(|d| !(d.value.si().is_finite() && d.value.si() >= 0.0)) {
+                return Err(format!("ground {id}: {what} is below 0"));
+            }
         }
         if let Some(w) = &self.water {
             if w.depth.is_some() == w.none_down_to.is_some() {
@@ -447,12 +460,13 @@ impl GroundProfile {
         {
             say("groundwater", &format!("ground {}", self.id), d.origin);
         }
-        if let Some(d) = &self.not_counted_to {
-            say(
-                "depth not counted on",
-                &format!("ground {}", self.id),
-                d.origin,
-            );
+        for (what, d) in [
+            ("depth not counted on", &self.not_counted_to),
+            ("depth the ground may be dug away to", &self.dug_away_to),
+        ] {
+            if let Some(d) = d {
+                say(what, &format!("ground {}", self.id), d.origin);
+            }
         }
         match &self.slope {
             Some(a) => say(

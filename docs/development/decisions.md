@@ -127,6 +127,13 @@ active development, not approved yet
   as a whole are both given as numbers. Tipping, of one footing and of the whole, has
   no published definition: our own, said. The pit's fill has its own optional values
   (`[footing.fill]`, version stays at 1).
+- **The ground beside a footing** counts by half of its passive force against sliding and
+  tipping of a leg that presses (FHWA-SA-02-054, section 8.5; USACE EM 1110-2-2100, 5-2 a and
+  5-3 b), below the depth it may be dug away to (`dug_away_to`, else `not_counted_to`). The
+  movement it needs and the ratio without it stand beside. Not on a slope, not where its wedge
+  reaches the next footing, and not for a leg that pulls: no source read has a method for
+  that. Such a leg's base says *no answer* where nothing presses, never *no resistance*; the
+  pull and the structure as a whole govern, and what stays open is said in the summary.
 - **Bending stiffness:** the foundation's own by depth, else the structure's at
   its ground line, said. New optional keys, the files stay at version 1: none of
   these formats has been in a release.

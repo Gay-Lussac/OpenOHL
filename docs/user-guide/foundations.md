@@ -87,9 +87,18 @@ shift and lean) is for a structure standing on the pole; nothing takes it yet.
 case: pulled up, ground under the pad, sliding, tipping. *Demand / limit* is then the pull
 over the resistance, the push down over what the ground carries, and so on, with the values
 between beside it. *The structure as a whole* comes last: how near all footings together are
-to letting it tip over. Read it beside the pull on each leg, never instead of it. *No
-resistance* in sliding or tipping of a leg that is pulled means that nothing presses on its
-base: the ground beside it has to hold it, which is not calculated.
+to letting it tip over. Read it beside the pull on each leg, never instead of it.
+
+- **The ground beside a pad** counts by half against sliding and tipping of a leg that
+  presses, where the site allows it. The table then says for example *0.05 (0.06 without the
+  ground beside it)*. Take the second where that ground may go, or where the structure does
+  not bear the movement given with it (a centimetre or two). If it is not counted, the
+  method's assumptions say why; most often `dug_away_to` is missing.
+- **A leg that pulls** hardly presses on its base. A ratio above 1 in sliding or tipping
+  then says what the base alone takes, not that the structure fails. *No answer* means that
+  nothing presses there at all. Look at *Pulled up* and *The structure as a whole* instead,
+  and show separately that the ground beside takes the horizontal force
+  ([why](../theory/foundations.md#a-leg-that-pulls-and-hardly-presses)).
 
 ```bash
 ohl-foundation loads examples/tutorial-structures/tutorial-pylon.ohls -o pylon-loads.json
@@ -132,6 +141,7 @@ source = "Ground report (invented)"
 slope = "0 deg"                   # of the surface
 slope_direction = "90 deg"        # it falls to: from the line ahead, clockwise
 not_counted_to = "0.4 m"          # frost, ploughing: the surface taken there
+dug_away_to = "0.8 m"             # beside a footing: may be dug away one day
 
 [site_check]                      # who checked the ground on site
 by = "A. Example"
@@ -159,6 +169,10 @@ A layer may also give `undrained_strength`, `stiffness` (in one-dimensional
 compression), `subgrade_at_2m` (modulus of subgrade reaction at 2 m depth,
 growing with the depth in proportion) or instead `subgrade_constant` (the same at
 every depth of the layer), and `rock_strength`. Every number here is invented.
+
+`dug_away_to` is for footings: the ground beside a pad helps against sliding and
+tipping only below that depth. `"0 m"` says that all of it stays. Without the line
+`not_counted_to` is taken; with neither, the ground beside is not counted.
 
 A value not given is **missing**: a calculation that needs it stops and
 names it. Groundwater not given is taken at the surface, on the safe side,

@@ -94,6 +94,7 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         .map(|(index, foot)| {
             let mut site = Site::new(input.foundation, input.ground, foot)?;
             site.index = index;
+            site.clear = clear(input, index);
             Ok::<_, String>(site)
         })
         .collect::<Result<_, _>>()?;
@@ -152,6 +153,22 @@ fn apart(input: &Input) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// The smallest distance in plan from the pad under foot `k` to another
+/// foot's, m.
+fn clear(input: &Input, k: usize) -> Option<f64> {
+    let f = input.foundation.footing.as_ref()?;
+    let feet = &input.loads.feet;
+    let pad = [f.width.si(), f.length.si()];
+    (feet.iter().enumerate())
+        .filter(|(i, _)| *i != k)
+        .map(|(_, b)| {
+            let [x, y] =
+                [0, 1].map(|i| ((feet[k].position[i] - b.position[i]).abs() - pad[i]).max(0.0));
+            x.hypot(y)
+        })
+        .reduce(f64::min)
 }
 
 /// The methods of one foot, with what counts. The lowest resistance does:

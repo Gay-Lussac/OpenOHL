@@ -13,6 +13,7 @@ use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::origin::{Given, Origin};
 
 use crate::Input;
+use crate::footings::PULLS;
 use crate::result::{CaseResult, FootResult, Kind, MethodResult, Results, Side, Value};
 
 /// Said at the top of every report and result.
@@ -52,8 +53,13 @@ pub fn shown(v: &Value) -> String {
 pub fn ratio(c: &CaseResult) -> String {
     if c.no_resistance {
         "no resistance".into()
+    } else if c.open.is_some() {
+        "no answer".into()
     } else {
-        c.ratio.map_or("–".into(), |r| format!("{r:.2}"))
+        let without = (c.ratio_without_beside)
+            .map(|r| format!(" ({r:.2} without the ground beside it)"))
+            .unwrap_or_default();
+        c.ratio.map_or("–".into(), |r| format!("{r:.2}{without}"))
     }
 }
 
@@ -110,6 +116,10 @@ fn ground_table(g: &GroundProfile) -> Table {
             g.not_counted_to.as_ref(),
             g,
         );
+    }
+    if g.dug_away_to.is_some() {
+        let dug = g.dug_away_to.as_ref();
+        given_row(&mut t, site, "may be dug away beside down to", dug, g);
     }
     let water = g.water.as_ref();
     let none = water.and_then(|w| w.none_down_to.as_ref());
@@ -394,12 +404,12 @@ fn method(doc: &mut Document, m: &MethodResult) {
         .cases
         .iter()
         .flat_map(|c| {
-            c.notes
-                .iter()
-                .map(|n| match n.strip_prefix("NOT ON THE SAFE SIDE: ") {
+            (c.open.iter().chain(&c.notes)).map(|n| {
+                match n.strip_prefix("NOT ON THE SAFE SIDE: ") {
                     Some(rest) => format!("NOT ON THE SAFE SIDE: {}: {rest}", c.title),
                     None => format!("{}: {n}", c.title),
-                })
+                }
+            })
         })
         .collect();
     if !notes.is_empty() {
@@ -558,6 +568,19 @@ fn curves(rows: &[(f64, [f64; 5], Option<f64>)]) -> String {
 pub fn summary(r: &Results) -> Vec<String> {
     let mut out = Vec::new();
     let several = r.feet.len() > 1;
+    // What is said of several feet, once, with where.
+    let mut said: Vec<(String, Vec<String>)> = Vec::new();
+    let mut say = |foot: &str, case: &str, text: &str| {
+        let place = if several {
+            format!("foot {foot}, {case}")
+        } else {
+            case.to_owned()
+        };
+        match said.iter_mut().find(|(t, _)| t == text) {
+            Some((_, places)) => places.push(place),
+            None => said.push((text.to_owned(), vec![place])),
+        }
+    };
     for f in &r.feet {
         let at = if several {
             format!("foot {}: ", f.foot)
@@ -598,10 +621,24 @@ pub fn summary(r: &Results) -> Vec<String> {
                 c.title,
                 ratio(c)
             ));
+            // A ratio above 1 there does not mean what it does elsewhere.
+            if c.notes.iter().any(|n| n == PULLS) {
+                say(&f.foot, &c.title, PULLS);
+            }
         } else {
             out.push(format!("{at}no failure method could be calculated"));
         }
+        // What no method answers is not hidden by the one that governs.
+        for (k, c) in f.methods.iter().flat_map(|m| &m.cases).enumerate() {
+            if let Some(why) = &c.open
+                && !(f.methods.iter().flat_map(|m| &m.cases).take(k))
+                    .any(|b| b.open.as_ref() == Some(why))
+            {
+                say(&f.foot, &c.title, why);
+            }
+        }
     }
+    out.extend((said.iter()).map(|(text, places)| format!("{}: {text}", places.join("; "))));
     if let Some(m) = &r.whole {
         out.push(match m.governing.map(|k| &m.cases[k]) {
             Some(c) => format!("{}: {}: demand / limit {}", m.title, c.title, ratio(c)),

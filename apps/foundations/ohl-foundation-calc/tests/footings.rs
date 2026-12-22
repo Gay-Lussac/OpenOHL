@@ -5,7 +5,7 @@
 //! Separate footings under a structure's feet, against calculations by hand
 //! (invented numbers).
 
-use ohl_foundation_calc::report::document;
+use ohl_foundation_calc::report::{document, ratio as shown, summary};
 use ohl_foundation_calc::result::{CaseResult, MethodResult};
 use ohl_foundation_calc::{Input, Results, calculate};
 use ohl_foundation_model::foundation::FoundationType;
@@ -46,6 +46,11 @@ const SAND: &str = r#"
 
 /// The feet at ± 3 m; per foot of each case the force on it, N.
 fn run(pad: &str, ground: &str, cases: &[[[f64; 3]; 4]]) -> Results {
+    run_with(pad, ground, cases, [0.0; 3])
+}
+
+/// The same with a moment on every foot, N·m.
+fn run_with(pad: &str, ground: &str, cases: &[[[f64; 3]; 4]], moment: [f64; 3]) -> Results {
     let at = [[-3.0, -3.0], [3.0, -3.0], [3.0, 3.0], [-3.0, 3.0]];
     let loads = SupportLoads {
         format: "ohl-support-loads".into(),
@@ -69,7 +74,7 @@ fn run(pad: &str, ground: &str, cases: &[[[f64; 3]; 4]]) -> Results {
                     .iter()
                     .map(|force| FootLoad {
                         force: *force,
-                        moment: [0.0; 3],
+                        moment,
                     })
                     .collect(),
                 incomplete: Vec::new(),
@@ -197,16 +202,126 @@ fn bearing_sliding_and_tipping_by_hand() {
     near(c.value("e_x/b").unwrap(), c.value("e_y/l").unwrap(), 1e-12);
 }
 
+/// The ground beside may be dug away that deep; its wedge then ends short
+/// of the next footing, 3 m away.
+fn dug(depth: &str) -> String {
+    let line = format!("origin = \"test\"\ndug_away_to = \"{depth}\"");
+    SAND.replacen("origin = \"test\"", &line, 1)
+}
+
 #[test]
-fn a_footing_pulled_off_its_base_has_nothing_to_slide_on() {
+fn half_of_the_ground_beside_counts_against_sliding_and_tipping_by_hand() {
+    let r = run(PAD, &dug("0.8 m"), &[TIPS]);
+    let bare = run(PAD, SAND, &[TIPS]);
+    // K_p = 3: 72 kPa at the pad's top, 102 at its underside, 0.5 m high and
+    // 3 m wide; half of it counts.
+    let half = 0.5 * 3.0 * 0.5 * (72e3 + 102e3) / 2.0;
+    let arm = (72.0 * 0.5 * 0.25 + 30.0 / 2.0 * 0.5 * 0.5 / 3.0) / 43.5;
+    let s = of(&r, 2, "footing-sliding");
+    near(s.value("E_p/2").unwrap(), half, 1e-9);
+    near(s.value("z_E").unwrap(), arm, 1e-9);
+    let base = (500e3 + CONCRETE + ON_PAD) * 30f64.to_radians().tan();
+    near(s.ratio.unwrap(), 40e3 / (base + half), 1e-9);
+    // The result without it stays beside.
+    for id in ["footing-sliding", "footing-tipping"] {
+        let (with, without) = (of(&r, 2, id), of(&bare, 2, id));
+        assert_eq!(with.ratio_without_beside, without.ratio, "{id}");
+        assert!(with.ratio < without.ratio, "{id}");
+        assert_eq!(without.ratio_without_beside, None);
+        assert!(shown(with).contains("without the ground beside it"));
+        // The leg that pulls gets nothing of it.
+        assert_eq!(of(&r, 0, id).ratio, of(&bare, 0, id).ratio);
+        assert_eq!(of(&r, 0, id).ratio_without_beside, None);
+        let said = |r: &Results| {
+            (method(r, 2, id).assumptions.iter()).any(|a| a.text.contains("is not counted: "))
+        };
+        assert!(said(&bare) && !said(&r));
+    }
+    let bearing = |r: &Results| of(r, 2, "footing-bearing").ratio;
+    assert_eq!(bearing(&r), bearing(&bare));
+    // Tipping: so many times the force, less what the ground beside holds
+    // where it holds it, and the base just carries the push down.
+    let more = 40e3 / of(&r, 2, "footing-tipping").ratio.unwrap();
+    let limit = TIPS.map(|[x, _, z]| [x, more - half, z]);
+    let limit = run_with(PAD, SAND, &[limit], [-half * (2.8 - arm), 0.0, 0.0]);
+    near(bearing(&limit).unwrap(), 1.0, 1e-6);
+}
+
+#[test]
+fn the_ground_beside_counts_only_where_the_source_and_the_site_allow_it() {
+    let why = |pad: &str, ground: &str| {
+        let r = run(pad, ground, &[TIPS]);
+        let m = method(&r, 2, "footing-sliding");
+        assert_eq!(m.cases[0].ratio_without_beside, None);
+        let said = |t: &str| t.split_once("is not counted: ").map(|(_, w)| w.to_owned());
+        m.assumptions.iter().find_map(|a| said(&a.text)).unwrap()
+    };
+    let good = dug("0.8 m");
+    assert!(why(PAD, SAND).contains("dug_away_to"));
+    assert!(why(PAD, &dug("0.5 m")).contains("next footing is 3.0 m away"));
+    assert!(why(PAD, &dug("2.5 m")).contains("down to the underside"));
+    assert!(why(PAD, &good.replace("0 deg", "3 deg")).contains("not given as level"));
+    let loose = PAD.replace("cast_against_ground", "backfilled");
+    assert!(why(&loose, &good).contains("[footing.fill]"));
+    let clay = good.replace(
+        "friction_angle = \"30 deg\"",
+        "undrained_strength = \"60 kPa\"",
+    );
+    assert!(why(PAD, &clay).contains("friction angle"));
+    let push = |pad: &str, ground: &str| {
+        let r = run(pad, ground, &[TIPS]);
+        of(&r, 2, "footing-sliding").value("E_p/2").unwrap()
+    };
+    // What is not counted on is taken where nothing else is given.
+    let top = good.replace("dug_away_to", "not_counted_to");
+    near(push(PAD, &top), push(PAD, &good), 1e-9);
+    // A looser fill, and an undrained strength of 10 kPa: 24 + 20 and
+    // 34 + 20 kPa.
+    let filled = loose.replace("[concrete]", FILL);
+    let k = (59f64.to_radians()).tan().powi(2);
+    near(push(&filled, &good), 0.75 * k * 17.0 / 20.0 * 29e3, 1e-9);
+    let soft = good.replace("30 deg\"", "30 deg\"\n    undrained_strength = \"10 kPa\"");
+    near(push(PAD, &soft), 0.75 * 49e3, 1e-9);
+}
+
+#[test]
+fn a_leg_that_pulls_says_what_its_base_leaves_open() {
     let mut pulled = TIPS;
     pulled[0][2] = 600e3;
     let r = run(PAD, SAND, &[pulled]);
     for id in ["footing-sliding", "footing-tipping"] {
         let c = of(&r, 0, id);
-        assert!(c.no_resistance && c.ratio.is_none(), "{id}");
-        assert!(c.notes.iter().any(|n| n.contains("the ground beside it")));
+        assert!(!c.no_resistance && c.ratio.is_none(), "{id}");
+        let open = c.open.as_ref().unwrap();
+        assert!(open.contains("does not mean that the structure fails"));
+        assert!(open.starts_with("NOT ON THE SAFE SIDE") && open.contains("\"Pulled up\""));
+        assert_eq!(shown(c), "no answer");
     }
+    // The pull governs, and what is open is said beside it, once a foot.
+    let (m, _) = r.feet[0].governing.unwrap();
+    assert_eq!(r.feet[0].methods[m].id, "uplift");
+    let open = |s: &&String| s.contains("not calculated, no source");
+    assert_eq!(summary(&r).iter().filter(open).count(), 1);
+    // It presses a little: the ratio, and what it means.
+    pulled[0] = [0.0, 40e3, 440e3];
+    let r = run(PAD, SAND, &[pulled]);
+    let c = of(&r, 0, "footing-sliding");
+    assert!(c.ratio.unwrap() > 1.0 && c.open.is_none());
+    assert!(c.notes[0].contains("not that the structure fails"), "{c:?}");
+    // It governs here, so the summary says it too, once for both feet.
+    let both = run(PAD, SAND, &[pulled.map(|_| pulled[0])]);
+    let means = |s: &&String| s.contains("not that the structure fails");
+    let lines = summary(&both);
+    assert_eq!(lines.iter().filter(means).count(), 1, "{lines:?}");
+    assert!(lines.iter().find(means).unwrap().matches("foot ").count() > 1);
+    // What presses lies outside the pad: open where the leg pulls, not where
+    // it is pressed.
+    assert!(of(&r, 0, "footing-bearing").open.is_some());
+    let pressed = TIPS.map(|[x, _, _]| [x, 400e3, -10e3]);
+    let r2 = run(PAD, SAND, &[pressed]);
+    assert!(of(&r2, 0, "footing-bearing").no_resistance);
+    pulled[0][2] = 600e3;
+    let r = run(PAD, SAND, &[pulled]);
     assert_eq!(of(&r, 0, "footing-bearing").ratio, Some(0.0));
     // The pull itself is held, by the friction too.
     assert!(of(&r, 0, "uplift").ratio.unwrap() < 1.0);

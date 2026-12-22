@@ -44,6 +44,9 @@ pub struct Site<'a> {
     pub embedded: bool,
     /// Which of the structure's feet it carries.
     pub index: usize,
+    /// The smallest distance in plan from its pad to another foot's, m
+    /// (none: there is no other).
+    pub clear: Option<f64>,
     /// The foot above the real surface, m.
     pub foot: f64,
     /// The groundwater below the real surface, m.
@@ -70,6 +73,20 @@ pub struct Under {
     pub cohesion: f64,
     /// Undrained shear strength, Pa.
     pub undrained: Option<f64>,
+}
+
+/// The ground beside a pad, pushed by it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Beside {
+    /// The whole passive force on the pad's smaller side, N.
+    pub whole: f64,
+    /// Where it acts, above the underside, m.
+    pub arm: f64,
+    /// From the depth the ground may be dug away to down to the underside,
+    /// m.
+    pub height: f64,
+    /// That depth, below the real surface, m.
+    pub gone: f64,
 }
 
 /// The value at `z` of the line through `points` that holds at `mid`: the
@@ -222,6 +239,7 @@ impl<'a> Site<'a> {
             round,
             embedded,
             index: 0,
+            clear: None,
             foot: above,
             contact,
             head_stiffness: foot.bending_stiffness,
@@ -375,11 +393,14 @@ impl<'a> Site<'a> {
     /// footing, over its depth: the lower of the ground's and the fill's,
     /// 0 in a layer without a friction angle.
     pub fn friction_beside(&self, of: fn(f64) -> f64) -> Result<Vec<Part>, Missing> {
-        self.beside(0.0, of)
+        self.beside(0.0, 0.0, of)
     }
 
-    /// The same from `from` m below the surface counted on.
-    fn beside(&self, from: f64, of: fn(f64) -> f64) -> Result<Vec<Part>, Missing> {
+    /// The same from `from` m below the surface counted on, the ground above
+    /// `gone` m taken off.
+    fn beside(&self, from: f64, gone: f64, of: fn(f64) -> f64) -> Result<Vec<Part>, Missing> {
+        let off = self.stress(gone)?;
+        let fill_off = self.fill_stress(gone).map_or(0.0, |(s, _)| s);
         let mut cuts: Vec<f64> = (self.layers().iter().map(|l| l.1))
             .chain(self.water.map(|w| w - self.top))
             .chain([from, self.depth])
@@ -390,14 +411,17 @@ impl<'a> Site<'a> {
             let ground = match &self.layer_at(mid).friction_angle {
                 Some(a) => {
                     let k = of(a.value.si());
-                    [k * self.stress(ends[0])?, k * self.stress(ends[1])?]
+                    [
+                        k * (self.stress(ends[0])? - off),
+                        k * (self.stress(ends[1])? - off),
+                    ]
                 }
                 None => return Ok([0.0; 2]),
             };
             // (Two straight lines: the lower at either end is not above the
             // lower in between.)
             Ok([0, 1].map(|e| match self.fill_stress(ends[e]) {
-                Some((s, a)) => ground[e].min(of(a) * s),
+                Some((s, a)) => ground[e].min(of(a) * (s - fill_off)),
                 None => ground[e],
             }))
         })
@@ -411,16 +435,90 @@ impl<'a> Site<'a> {
             .collect()
     }
 
-    /// Rankine's passive force on a pad's smaller side, N, the ground's or
-    /// the fill's, whichever is lower; none: a friction angle or weight is
-    /// missing there.
-    pub fn passive_beside_pad(&self) -> Option<f64> {
-        let f = self.foundation.footing.as_ref()?;
-        let from = (self.depth - f.pad_height.si()).max(0.0);
-        let known = (self.layers().iter())
-            .all(|(k, _, to)| *to <= from || self.ground.layers[*k].friction_angle.is_some());
-        let parts = self.beside(from, broms::passive).ok()?;
-        known.then(|| crate::uplift::side_friction(self.width, &parts))
+    /// What the ground beside the pad of a pressed footing holds against it;
+    /// the error says why it is not counted.
+    ///
+    /// Rankine's passive pressure on the pad's smaller side alone, the
+    /// chimney left out: \\( K_p \sigma'_v \\), and
+    /// \\( \sigma'_v + 2 c_u \\) where a layer has an undrained strength
+    /// too and that is lower; the fill's where it is lower. The ground above
+    /// the depth it may be dug away to weighs nothing.
+    pub fn beside_pad(&self) -> Result<Beside, String> {
+        let Some(f) = &self.foundation.footing else {
+            return Err("it is no footing".into());
+        };
+        let ground = self.ground;
+        let Some(dug) = ground
+            .dug_away_to
+            .as_ref()
+            .or(ground.not_counted_to.as_ref())
+        else {
+            return Err(
+                "it is not given how deep it may be dug away one day (`dug_away_to` of the \
+                 ground, 0 m where it stays)"
+                    .into(),
+            );
+        };
+        let gone = (dug.value.si() - self.top).max(0.0);
+        if gone >= self.depth {
+            return Err("it may be dug away down to the underside".into());
+        }
+        if f.contact != Some(Contact::CastAgainstGround) && f.fill.is_none() {
+            return Err(
+                "the pad is not said to be cast against it (`contact`), and the values of the \
+                 pit's fill are not given (`[footing.fill]`)"
+                    .into(),
+            );
+        }
+        if ground.slope.as_ref().map(|a| a.value.si()) != Some(0.0) {
+            return Err("the surface is not given as level; ground falling away holds less".into());
+        }
+        let angles = (self.layers_between(gone, self.depth).into_iter())
+            .filter_map(|(k, _, _)| ground.layers[k].friction_angle.as_ref())
+            .chain(f.fill.iter().map(|f| &f.friction_angle))
+            .map(|a| a.value.si());
+        let steepest = angles.fold(0.0, f64::max);
+        // The wedge pushed up reaches the surface that far from the pad.
+        let height = self.depth - gone;
+        let wedge = height * broms::passive(steepest).sqrt();
+        if let Some(clear) = self.clear
+            && clear < wedge
+        {
+            return Err(format!(
+                "the ground it would push up reaches {wedge:.1} m, and the next footing is \
+                 {clear:.1} m away"
+            ));
+        }
+        let from = (self.depth - f.pad_height.si()).max(gone);
+        let mut parts = (self.beside(from, gone, broms::passive)).map_err(|m| m.to_string())?;
+        let off = self.stress(gone).map_err(|m| m.to_string())?;
+        for p in &mut parts {
+            let layer = self.layer_at(0.5 * (p.from + p.to));
+            if let Some(cu) = &layer.undrained_strength {
+                for (z, v) in [p.from, p.to].into_iter().zip(&mut p.friction) {
+                    let stress = self.stress(z).map_err(|m| m.to_string())? - off;
+                    *v = v.min(stress + 2.0 * cu.value.si());
+                }
+            }
+        }
+        let whole = crate::uplift::side_friction(self.width, &parts);
+        if whole <= 0.0 {
+            return Err("no layer beside the pad has a friction angle".into());
+        }
+        // About the underside: each part a rectangle and a triangle.
+        let about: f64 = (parts.iter())
+            .map(|p| {
+                let (h, [a, b]) = (p.to - p.from, p.friction);
+                let up = self.depth - p.to;
+                h * (a * (up + h / 2.0) + (b - a) / 2.0 * (up + h / 3.0))
+            })
+            .sum();
+        Ok(Beside {
+            whole,
+            arm: about * self.width / whole,
+            height,
+            gone: self.top + gone,
+        })
     }
 
     /// The subgrade modulus of the layers: the same all through one, or

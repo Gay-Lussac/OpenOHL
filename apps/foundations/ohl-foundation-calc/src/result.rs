@@ -94,9 +94,19 @@ pub struct CaseResult {
     pub resistance: Option<[f64; 2]>,
     /// Demand over resistance (none: no limit given).
     pub ratio: Option<f64>,
+    /// The same without the ground beside the footing, where `ratio` counts
+    /// it: the one that holds when that ground is gone or the footing must
+    /// not move.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ratio_without_beside: Option<f64>,
     /// The foundation gives no resistance at all by this method: worse than
     /// any ratio (`ratio` is none).
     pub no_resistance: bool,
+    /// The method has no answer for this load, and why: neither held nor
+    /// not held by it (`ratio` is none). What it leaves open is said and
+    /// has to be shown another way.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open: Option<String>,
     /// The values between.
     pub values: Vec<Value>,
     /// What applies to this case.
@@ -254,7 +264,9 @@ impl CaseResult {
             demand,
             resistance: None,
             ratio: None,
+            ratio_without_beside: None,
             no_resistance: false,
+            open: None,
             values: Vec::new(),
             notes: c.incomplete.iter().map(said).collect(),
             head: None,

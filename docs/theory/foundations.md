@@ -399,7 +399,8 @@ with it, friction acts on the upright sides:
   active pressure only. The result gives that lower resistance beside the other. Safe
   with a fill tamped in layers, or by the lower value.
 - **NOT ON THE SAFE SIDE:** the horizontal force and the moment that come with the pull
-  are not in it. Safe once sliding and tipping hold too, and with a factor.
+  are not in it. Safe once sliding and tipping hold too, and with a factor
+  ([more](#a-leg-that-pulls-and-hardly-presses)).
 - **NOT ON THE SAFE SIDE:** the pull is what is left after the structure's own weight in
   that load case. With a pull of 100 from the wind and 60 of weight, a resistance of 60
   is 1.5 times the 40 left, but weight and resistance together are only 1.2 times the
@@ -428,7 +429,7 @@ n_B = \frac{2 + B'/L'}{1 + B'/L'}, \quad n_L = \frac{2 + L'/B'}{1 + L'/B'} \\]
 with both weights; the eccentricities come from the moments at the underside in both
 directions. The ratio is \\(N/N_{ult}\\) at this eccentricity and inclination.
 
-- *Conservative:* what the ground beside the footing takes is left out; no depth factors;
+- *Conservative:* what the ground beside the footing takes is left out here; no depth factors;
   the lowest values down to the pad's smaller side below it; the lower of the drained and
   the undrained answer.
 - **NOT ON THE SAFE SIDE** in soft or loose ground, as [below](#pressures-against-the-ground).
@@ -436,13 +437,13 @@ directions. The ratio is \\(N/N_{ult}\\) at this eccentricity and inclination.
 ### Sliding
 
 \\(T_{max} = N\tan\varphi'\\), and where an undrained strength is given not more than
-\\(c_u B'L'\\) (equation 7-39). *Conservative:* no cohesion beside friction, nothing from
-the ground beside the pad; Rankine's passive force on its smaller side is given as a number
-and not counted. **NOT ON THE SAFE SIDE** for a precast pad or one on a sheet: it is
-smoother than concrete cast on the ground, which is taken here.
+\\(c_u B'L'\\) (equation 7-39). *Conservative:* no cohesion beside friction.
+**NOT ON THE SAFE SIDE** for a precast pad or one on a sheet: it is
+smoother than concrete cast on the ground, which is taken here. For a leg that presses,
+[the ground beside](#the-ground-beside-a-footing) counts too:
 
-A footing pulled off its base (\\(N \le 0\\)) has nothing to slide on: the result says *no
-resistance*, and that the ground beside it has to take the whole force.
+\\[ \text{ratio} = \frac{H}{T_{max} + \tfrac12 E_p}, \qquad
+\text{and beside it } \frac{H}{T_{max}} \\]
 
 ### Tipping of one footing
 
@@ -451,6 +452,67 @@ together, \\(N\\) stays, until the ground under the effective area no longer car
 \\(N\\). A stiff footing would tip about its edge at \\(M = N B/2\\), but the ground
 yields before. The moment over that one is given beside it. **NOT ON THE SAFE SIDE** where a
 larger horizontal load comes with a smaller push down: safe with a load case that has both.
+
+For a leg that presses, [the ground beside](#the-ground-beside-a-footing) holds
+\\(E = \min(\tfrac12 E_p, H)\\) at its height \\(z_E\\) above the underside. The base
+then gets \\(H - E\\) and \\(M - E z_E\\). It takes nothing of a moment that comes without
+a horizontal force. The ratio without it stands beside.
+
+### The ground beside a footing
+
+A pad pushed sideways presses on the ground in front of it. Two open manuals were read
+for it:
+
+- FHWA-SA-02-054, [*Geotechnical Engineering Circular
+  6*](https://rosap.ntl.bts.gov/view/dot/40555) (2002). Section 5.4: the base resists at very
+  small movements, the ground beside only at much larger ones, so most designs leave it out.
+  Section 8.5, for narrow footings: count **one half** of the passive resistance where both are
+  added.
+- USACE [EM 1110-2-2100](https://damtoolbox.org/images/8/85/EM_1110-2-2100.pdf) (2005).
+  5-2 a: the ground's force on the resisting side is in the equilibrium of the
+  structure, for sliding, for the place of the resultant and for bearing. 5-3 b: half the
+  passive pressure needs a rotation of as little as 0.005, all of it 0.02 to 0.2; and one must
+  be certain that the ground stays and is neither dug away nor washed out.
+
+\\[ E_p = B_{min} \int_{z_1}^{D} K_p\,[\sigma'_v(z) - \sigma'_v(z_0)]\,dz, \qquad
+K_p = \tan^2(45° + \varphi'/2) \\]
+
+from the pad's top \\(z_1\\) to its underside \\(D\\). \\(z_0\\) is the depth the ground may be
+dug away to: `dug_away_to` of the ground, else `not_counted_to`. What is above it weighs
+nothing. Where a layer has an undrained strength too, the pressure is at most
+\\(\sigma'_v + 2c_u\\).
+
+- *Conservative:* the pad's smaller side whichever way the force acts, the lower of ground and
+  fill, no friction between pad and ground, nothing from the chimney's side or from a layer
+  without a friction angle. EM 1110-2-2100 lowers the passive force another way, with
+  \\(\tan\varphi\\) over the safety factor asked for. The half taken here is the smaller one for
+  every \\(\varphi'\\) up to 45° and every factor up to 1.75.
+- **The movement it needs** is given with each result: \\(0.005\,(D - z_0)\\) at the least. In
+  dense sand it is about twice that, read off the manual's figure 5-2. **NOT ON THE SAFE
+  SIDE** for a structure that does not bear it. Safe by the ratio without the ground beside.
+- **NOT ON THE SAFE SIDE** where the ground is dug away deeper than \\(z_0\\) one day. Safe once
+  `dug_away_to` is as deep as that can happen, or by the ratio without it.
+- **It is not counted**, and the result says why, where neither depth is given; where the pad
+  is not said to be cast against the ground and the fill has no values; where the surface is
+  not given as level; and where the wedge of ground it would push up,
+  \\((D - z_0)\sqrt{K_p}\\) long, reaches the next footing. That wedge would stand on ground
+  that moves too.
+- **A leg that pulls gets nothing of it.** Both manuals speak of footings that press. The ground
+  beside a pulled pad is lifted at the same time, and no source read has a method for it.
+
+### A leg that pulls and hardly presses
+
+Its base is then the wrong thing to ask. The result says so instead of *no resistance*:
+
+- **It presses a little:** the ratio stands, and says what the base alone takes of the horizontal
+  force and the moment. Above 1 it does not mean that the structure fails.
+- **Nothing presses, or what presses lies outside the pad:** *no answer*. This is said in the
+  summary too.
+
+Whether the footing is held is then said by [Pulled up](#pulled-up) and [The structure as a
+whole](#the-structure-as-a-whole): these two govern. **NOT ON THE SAFE SIDE:** the ground beside
+has to take the horizontal force and the moment the base does not, and that is not calculated.
+Safe once it is shown another way, or with a footing heavy enough to press.
 
 ### The structure as a whole
 
