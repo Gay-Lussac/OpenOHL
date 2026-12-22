@@ -40,7 +40,9 @@
 //!   structure of the working set, **whole** (a section runs from tension
 //!   structure to tension structure: the full section beyond a meeting
 //!   point), with what solving it reads — a crossing's or a parallel's
-//!   wires solved whole beside the working set. Read-only in the replica,
+//!   wires solved whole beside the working set — and what the sections of
+//!   a route picked whole read beyond it (a jumper hanging on a jumper).
+//!   Read-only in the replica,
 //!   listed apart ([`Extent::near`]) so that a server may leave it out
 //!   when its user may not see all of it; the routes the context meets are
 //!   named ([`ExtentSummary::met`]), each with its own parameters (its
@@ -843,7 +845,13 @@ impl Session {
                 &|id: &str| keep_of.contains(&(Of::Section, id.to_owned())),
             );
             perimeter_sections = found.len();
-            if !found.is_empty() {
+            // What a whole route's own sections read comes with it here
+            // (a part's is in the context above): it may reach beyond the
+            // perimeter (a jumper on a jumper), and a user who may not see
+            // it all still opens their route, told what is left out.
+            let mut reads = found.clone();
+            reads.extend(of(Kind::Section).difference(&sections).cloned());
+            if !reads.is_empty() {
                 let before = keep_of.clone();
                 let mut queue: Vec<(Of, String)> =
                     found.iter().map(|id| (Of::Section, id.clone())).collect();
@@ -851,7 +859,7 @@ impl Session {
                     line,
                     index,
                     &[],
-                    &found,
+                    &reads,
                     &[],
                     crate::interest::SOLVE_NEAR,
                 ));

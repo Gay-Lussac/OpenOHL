@@ -1879,7 +1879,11 @@ impl NetHost {
                     extent = m.session.extent_within(&spec.picks, 0.0);
                     extent.summary.notes.push(format!(
                         "the perimeter's sections of other routes left out: {hidden} object(s) \
-                         you have no access to (checks near them are not all checked)"
+                         you have no access to (checks near them are not all checked). NOT ON \
+                         THE SAFE SIDE where a jumper joins your wires to theirs: its load and \
+                         their pull are missing, so a clamp may hang elsewhere and a clearance \
+                         come out too large — have the checks run on the network's server, on \
+                         the whole line"
                     ));
                 }
                 let m = self.models.get_mut(&spec.model).expect("checked");

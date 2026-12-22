@@ -16,9 +16,10 @@
 //! between two towers; and where a jumper may be taut, every section its
 //! passes may move. The rule of a parameter set's part
 //! ([`ohl_line::parameters::SetPart`]), which does not take the jumpers
-//! between two towers. The part ([`WorkedPart::line`]) holds more: what those sections read
-//! ([`ohl_line::part::solve_reads`]) — solved along, but not exactly (what
-//! *they* read is not all there), so never shown nor handed out.
+//! between two towers. The part ([`WorkedPart::line`]) holds more: what
+//! those sections read ([`ohl_line::part::solve_reads`]) — solved along,
+//! but not exactly (what *they* read is not all there), so never shown nor
+//! handed out.
 //!
 //! **Safe side.** A case solved on a part says so: it is not
 //! [`ready`](crate::model::Solved::ready), which stays "the whole line
@@ -261,11 +262,10 @@ impl Joined {
             // (A tapped jumper's loads go through its taps' chain whatever
             // the options: its sections together.)
             // One between two towers as well (2026-12-22): its load on a clamp
-            // depends on where the other is, and what a section reads
-            // ([`ohl_line::part::solve_reads`]) holds the jumpers at its
-            // towers but not the tower of their other end. Without it such
-            // a jumper weighed nothing on a section the part held as exact
-            // through another jumper.
+            // depends on where the other is. What a section reads
+            // ([`ohl_line::part::solve_reads`]) holds that tower since the
+            // same day; joined all the same, so that a jumper shown has
+            // both its ends exact.
             let between = matches!(
                 (&j.from, &j.to),
                 (JumperEnd::Wire(a), JumperEnd::Wire(b)) if a.structure != b.structure

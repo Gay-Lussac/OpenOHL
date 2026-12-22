@@ -458,7 +458,9 @@ impl FileGaps {
         if !self.left_out.is_empty() {
             out.push(format!(
                 "neighbours you may not see were left out of the export ({} of other lines, {} \
-                 of this line): they are checked on the network's server only",
+                 of this line): they are checked on the network's server only. NOT ON \
+                 THE SAFE SIDE where a jumper joins your wires to theirs: its load and their \
+                 pull are missing here, and a clearance may come out too large",
                 self.left_out.other_lines, self.left_out.this_line
             ));
         }

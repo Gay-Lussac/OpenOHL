@@ -2394,3 +2394,330 @@ fn structure_loads_benchmark() {
     );
     assert!(digests.iter().all(|d| *d == digests[0]));
 }
+
+/// The synthetic example with lines of towers beside its main route, one
+/// per name of `beside`: towers `<name>1` to `<name>5`, sections `<name>S1`
+/// and `<name>S2`, a route and an alignment of its own, each 14 m farther
+/// out; no jumpers, the branch apart.
+fn lines_beside(names: &[&str]) -> Line {
+    let mut line =
+        Line::load(&root().join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap();
+    line.sections
+        .iter_mut()
+        .find(|s| s.id == "S3")
+        .unwrap()
+        .points
+        .remove(0);
+    line.jumpers.clear();
+    for (k, name) in names.iter().enumerate() {
+        let out = 14.0 * (k + 1) as f64;
+        let shift = |y: &mut serde_json::Value| *y = (y.as_f64().unwrap() - out).into();
+        for t in 1..=5 {
+            let mut v = serde_json::to_value(line.structure(&format!("T{t}")).unwrap()).unwrap();
+            v["id"] = format!("{name}{t}").into();
+            v["routes"] = serde_json::json!([name]);
+            shift(&mut v["position"][1]);
+            for list in ["points", "wires"] {
+                for p in v[list].as_array_mut().unwrap() {
+                    shift(&mut p["position"][1]);
+                }
+            }
+            line.structures.push(serde_json::from_value(v).unwrap());
+        }
+        for from in ["S1", "S2"] {
+            let mut s = line.sections.iter().find(|s| s.id == from).unwrap().clone();
+            s.id = format!("{name}{from}");
+            s.circuit_name = (*name).into();
+            for p in &mut s.points {
+                p.structure = format!("{name}{}", &p.structure[1..]);
+            }
+            line.sections.push(s);
+        }
+        line.routes
+            .push(serde_json::from_value(serde_json::json!({"id": name, "name": name})).unwrap());
+        for (e, t) in ["T1", "T5"].into_iter().enumerate() {
+            let p = line.structure(t).unwrap().position;
+            line.alignment_points.push(
+                serde_json::from_value(serde_json::json!({
+                    "id": format!("{name}-P{e}"), "position": [p[0], p[1] - out, p[2]]
+                }))
+                .unwrap(),
+            );
+        }
+        line.alignments.push(
+            serde_json::from_value(serde_json::json!({
+                "id": name, "name": name, "route": name,
+                "points": [format!("{name}-P0"), format!("{name}-P1")]
+            }))
+            .unwrap(),
+        );
+    }
+    line
+}
+
+/// A jumper between towers `a` and `b` (their third, set 1).
+fn between(line: &mut Line, id: &str, a: &str, b: &str) {
+    line.jumpers.push(
+        serde_json::from_value(serde_json::json!({
+            "id": id, "cable": "acsr-drake-26-7",
+            "from": {"structure": a, "set": 1}, "to": {"structure": b, "set": 1},
+            "sag": 1.5, "temperature": 15.0
+        }))
+        .unwrap(),
+    );
+}
+
+/// Route `route` given its own parameters: the strings a quarter as stiff.
+fn own_set(line: &mut Line, route: &str) {
+    let mut p = line.parameters();
+    p.defaults.insulator_stiffness *= 0.25;
+    line.routes
+        .iter_mut()
+        .find(|r| r.id == route)
+        .unwrap()
+        .parameters = Some(p);
+}
+
+/// Lines with a jumper whose load comes from a tower farther off, one
+/// route with its own parameters: between two towers, hanging on another
+/// jumper, tapped on a span, held by a string of a third tower.
+fn lines_joined_by_jumpers() -> Vec<(&'static str, Line)> {
+    let mut lines: Vec<(&str, Line)> = Vec::new();
+    for (name, jumpers, own) in [
+        ("from the set's route", vec![("J1", "U3", "T3")], "U"),
+        ("to the set's route", vec![("J1", "T3", "U3")], "U"),
+        (
+            "two in a row, from",
+            vec![("J1", "U3", "V3"), ("J2", "V3", "T3")],
+            "U",
+        ),
+        (
+            "two in a row, to",
+            vec![("J1", "V3", "U3"), ("J2", "T3", "V3")],
+            "U",
+        ),
+        (
+            "the middle route",
+            vec![("J1", "U3", "T3"), ("J2", "V3", "U3")],
+            "U",
+        ),
+    ] {
+        let mut line = lines_beside(&["U", "V"]);
+        for (id, a, b) in jumpers {
+            between(&mut line, id, a, b);
+        }
+        own_set(&mut line, own);
+        lines.push((name, line));
+    }
+    // Tapped jumpers calculated once (the wire carries the jumper's
+    // estimate): one hanging on the jumper between two towers, from a line
+    // farther out; one from a clamp to a span of a line beside.
+    let mut hanging = lines_beside(&["U", "V"]);
+    hanging.solver.taps = ohl_line::TapLoads::Once;
+    between(&mut hanging, "J1", "U3", "T3");
+    hanging.jumpers[0].points.push(
+        serde_json::from_value(
+            serde_json::json!({"label": "P", "at": {"fraction": 0.3}, "object": {"kind": "clamp"}}),
+        )
+        .unwrap(),
+    );
+    hanging.jumpers.push(
+        serde_json::from_value(serde_json::json!({
+            "id": "J2", "cable": "acsr-drake-26-7",
+            "from": {"structure": "V3", "set": 1},
+            "to": {"tap": {"jumper": {"jumper": "J1", "point": "P"}}},
+            "length": 18.9, "temperature": 15.0
+        }))
+        .unwrap(),
+    );
+    own_set(&mut hanging, "U");
+    lines.push(("hanging on a jumper", hanging));
+    let mut span = lines_beside(&["U", "V"]);
+    span.solver.taps = ohl_line::TapLoads::Once;
+    let s = span.sections.iter_mut().find(|s| s.id == "US1").unwrap();
+    s.span_points.push(
+        serde_json::from_value(serde_json::json!({
+            "label": "M", "span": 2, "at": {"fraction": 0.05},
+            "object": {"kind": "clamp"}
+        }))
+        .unwrap(),
+    );
+    span.jumpers.push(
+        serde_json::from_value(serde_json::json!({
+            "id": "J1", "cable": "acsr-drake-26-7",
+            "from": {"structure": "T3", "set": 1},
+            "to": {"tap": {"span": {"section": "US1", "point": "M"}}},
+            "length": 19.5, "temperature": 15.0
+        }))
+        .unwrap(),
+    );
+    own_set(&mut span, "V");
+    lines.push(("tapped on a span", span.clone()));
+    own_set(&mut span, "U");
+    lines.push(("tapped on a span, two sets", span));
+    // Held by a string of the tower between its ends.
+    let mut held = lines_beside(&["U", "V"]);
+    let u3 = held.structures.iter_mut().find(|s| s.id == "U3").unwrap();
+    let mut v = serde_json::to_value(&*u3).unwrap();
+    let top = v["points"][2]["position"].clone();
+    let label = v["points"][2]["label"].clone();
+    let mut at = top.clone();
+    at[2] = (top[2].as_f64().unwrap() - 3.0).into();
+    v["wires"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({"label": "JW", "position": at}));
+    v["strings"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "label": "SJ", "top": label, "wire": "JW",
+            "length": 3.0, "weight": 300.0
+        }));
+    *u3 = serde_json::from_value(v).unwrap();
+    between(&mut held, "J1", "V3", "T3");
+    let mut j = serde_json::to_value(&held.jumpers[0]).unwrap();
+    j.as_object_mut().unwrap().remove("sag");
+    j["length"] = 28.6.into();
+    j["supports"] = serde_json::json!([{"structure": "U3", "wire": "JW", "at": 0.5}]);
+    held.jumpers[0] = serde_json::from_value(j).unwrap();
+    own_set(&mut held, "V");
+    lines.push(("held on the tower between", held));
+    // Shorter than the towers are apart: it pulls its clamps together.
+    let mut taut = lines_beside(&["U", "V"]);
+    between(&mut taut, "J1", "U3", "T3");
+    taut.jumpers[0].sag = None;
+    taut.jumpers[0].length = Some(13.9);
+    own_set(&mut taut, "U");
+    lines.push(("taut between two towers", taut));
+    for (name, line) in &lines {
+        line.validate().unwrap_or_else(|e| panic!("{name}: {e}"));
+    }
+    lines
+}
+
+/// Each section as the whole line under its governing set, each jumper as
+/// under its first end's: a jumper reaching beyond the part a set is
+/// solved on keeps its load ([`ohl_line::part::solve_reads`]).
+#[test]
+fn route_parameter_parts_hold_the_jumpers_between_towers() {
+    let lib = cables();
+    let lines = lines_joined_by_jumpers();
+    let mut wrong: Vec<String> = Vec::new();
+    for (name, line) in lines {
+        let sets = line.parameter_sets();
+        let sizes: Vec<_> = {
+            let parts = ohl_line::parameters::SetParts::new(&line, &sets);
+            (0..sets.sets.len())
+                .map(|i| parts.part(i).map(|p| p.line.sections.len()))
+                .collect()
+        };
+        for k in 0..3 {
+            let case = weather(k);
+            let whole: Vec<SolvedLine> = sets
+                .sets
+                .iter()
+                .map(|(p, _)| SolvedLine::solve(&line.with_parameters(p), &lib, &case))
+                .collect();
+            let mixed = SolvedLine::solve(&line, &lib, &case);
+            let got = mixed.results(&line);
+            for (n, s) in line.sections.iter().enumerate() {
+                let want = whole[sets.governing(n)].results(&line);
+                if format!("{:?}", got[n]) != format!("{:?}", want[n]) {
+                    wrong.push(format!(
+                        "{name}, {}, parts {sizes:?}: section {}\n   got  {:.400}\n   want {:.400}",
+                        case.name,
+                        s.id,
+                        format!("{:?}", got[n]),
+                        format!("{:?}", want[n])
+                    ));
+                }
+            }
+            for got in mixed.jumper_results(&line) {
+                let id = &got.0;
+                if !whole.iter().any(|w| {
+                    w.jumper_results(&line)
+                        .iter()
+                        .any(|x| x.0 == *id && format!("{:?}", x.1) == format!("{:?}", got.1))
+                }) {
+                    wrong.push(format!(
+                        "{name}, {}, parts {sizes:?}: jumper {id}",
+                        case.name
+                    ));
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// The same lines without parameters of a route: the sections of a route
+/// picked as a working set, solved on what the working set keeps, are the
+/// whole line's.
+#[test]
+fn a_working_set_holds_the_jumpers_between_towers() {
+    use ohl_session::{Kind, Session, working_set::Pick};
+    let lib = cables();
+    let dir = crate::temp_dirs::removed_at_end(std::env::temp_dir().join(format!(
+        "ohl-synth-working-set-jumpers-{}",
+        std::process::id()
+    )));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (mut wrong, mut compared, mut smaller) = (Vec::new(), 0, 0);
+    for (n, (name, mut line)) in lines_joined_by_jumpers().into_iter().enumerate() {
+        for r in &mut line.routes {
+            r.parameters = None;
+        }
+        let mut session = Session::open(&dir.join(format!("{n}.ohl"))).unwrap();
+        session.import(&line, "ana").unwrap();
+        let line = session.line().clone();
+        let whole = SolvedLine::solve(&line, &lib, &weather(0));
+        for route in ["main", "U", "V"] {
+            let picks = [Pick::Route {
+                route: route.into(),
+            }];
+            // A perimeter shorter than the jumpers between the towers (a
+            // network's, 100 m or more, holds what these lines need by
+            // itself: a longer jumper would reach beyond it).
+            let e = session.extent_within(&picks, 1.0);
+            let has = |k: Kind, id: &str| e.keep.contains(&(k, id.to_owned()));
+            let mut part = line.clone();
+            part.structures.retain(|x| has(Kind::Structure, &x.id));
+            part.sections.retain(|x| has(Kind::Section, &x.id));
+            part.jumpers.retain(|x| has(Kind::Jumper, &x.id));
+            part.spacers.retain(|x| has(Kind::Spacer, &x.id));
+            part.alignments.retain(|x| has(Kind::Alignment, &x.id));
+            part.alignment_points
+                .retain(|x| has(Kind::AlignmentPoint, &x.id));
+            part.routes.retain(|x| has(Kind::Route, &x.id));
+            smaller += usize::from(part.sections.len() < line.sections.len());
+            let solved = SolvedLine::solve(&part, &lib, &weather(0));
+            for (id, got) in solved.results(&part) {
+                if !e.wanted.contains(&(Kind::Section, id.to_owned())) {
+                    continue;
+                }
+                compared += 1;
+                let want = whole.results(&line);
+                let want = want.iter().find(|x| x.0 == id).unwrap();
+                if format!("{got:?}") != format!("{:?}", want.1) {
+                    wrong.push(format!(
+                        "{name}, route {route}: section {id}\n   got  {:.900}\n   want {:.900}",
+                        format!("{got:?}"),
+                        format!("{:?}", want.1)
+                    ));
+                }
+            }
+        }
+    }
+    assert!(compared > 0 && smaller > 0, "{compared} {smaller}");
+    assert!(
+        wrong.is_empty(),
+        "{} wrong of {compared}: {wrong:#?}",
+        wrong.len()
+    );
+}

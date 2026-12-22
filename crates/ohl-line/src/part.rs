@@ -167,8 +167,10 @@ pub const SOLVE_NEAR: f64 = 500.0;
 /// What solving each of `sections` alone reads in `line` (and
 /// `structures`, `alignments` with their points and routes): its
 /// structures; every section and jumper at them (a jumper tapped on a span
-/// of a section there too, with what its taps lead to); its spacers and
-/// the sections they join; the structures of every section kept; the
+/// of a section there too), each jumper with the structures and the
+/// sections of both its ends, the structures of its helping strings, what
+/// its taps lead to and the jumpers hanging on it; its spacers and the
+/// sections they join; the structures of every section kept; the
 /// alignments whose points' bounds come within `near` of those
 /// structures, with their points and routes; the structures' own routes.
 pub fn solve_reads(
@@ -227,28 +229,45 @@ pub fn solve_reads(
                 secs.insert(sp.b.section.clone());
             }
         }
-        // Jumpers with what their taps lead to (sections, jumpers).
+        // Jumpers with what their load on a clamp is worked out from: the
+        // structures of both their ends and of their helping strings (one
+        // missing, the jumper would weigh nothing), the sections holding
+        // their far ends (one that pulls does so from where its clamps
+        // are), what their taps lead to (sections with their structures,
+        // jumpers), and the jumpers hanging on them, whose load goes on to
+        // their ends.
         let mut todo: Vec<String> = jumpers.iter().cloned().collect();
+        let mut done: BTreeSet<String> = BTreeSet::new();
         while let Some(j) = todo.pop() {
             let Some(jp) = index.jumper(line, &j) else {
                 continue;
             };
-            keep.insert((Of::Jumper, j.clone()));
+            if !done.insert(j.clone()) {
+                continue;
+            }
             for end in [&jp.from, &jp.to] {
                 match end {
                     JumperEnd::Tap { tap: Tap::Span(r) } => {
                         keep.insert((Of::Section, r.section.clone()));
+                        if let Some(tapped) = index.section(line, &r.section) {
+                            at.extend(tapped.points.iter().map(|p| p.structure.clone()));
+                        }
                     }
                     JumperEnd::Tap {
                         tap: Tap::Jumper { jumper, .. },
-                    } => {
-                        if !keep.contains(&(Of::Jumper, jumper.clone())) {
-                            todo.push(jumper.clone());
-                        }
+                    } => todo.push(jumper.clone()),
+                    JumperEnd::Wire(p) => {
+                        at.insert(p.structure.clone());
+                        let there = index.at_point(&p.structure, p.set, Of::Section);
+                        secs.extend(there.cloned());
                     }
-                    JumperEnd::Wire(_) => {}
                 }
             }
+            for c in jp.supports() {
+                at.insert(c.structure_id(jp).to_owned());
+            }
+            todo.extend(index.referrers_of(Of::Jumper, &j, Of::Jumper).cloned());
+            keep.insert((Of::Jumper, j));
         }
         for x in &secs {
             keep.insert((Of::Section, x.clone()));
