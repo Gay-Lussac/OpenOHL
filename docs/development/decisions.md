@@ -8,6 +8,62 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-22 (corrected: no jumper load is left out on a part of the line)
+
+**Decision (2026-12-22):** "Go ahead", on correcting the core's line module
+so that no jumper load is left out when part of a line is solved separately.
+
+- What a section reads (`ohl_line::part::solve_reads`) now holds, for every
+  jumper at its towers, the towers and the sections of both ends, the towers
+  of the helping strings, the span it is tapped on with that section's
+  towers, and the jumpers hanging on it. A tower missing, the jumper's load
+  could not be worked out and was left out without a word: **not on the
+  safe side**, clamps up to 30 mm too high on invented lines
+  ([theory](../theory/route-parameters.md#each-set-solved-on-its-part-of-the-line)).
+- Concerned: lines with a route that has its **own calculation
+  parameters**. A line without is solved whole and was right.
+- A server's **working set** of a **whole route** left out what the route's
+  sections read **beyond the network's perimeter** (100 m or more; a part
+  of a route had it). On the invented lines the perimeter alone held all
+  that was needed and no result changes; with a perimeter shorter than
+  their jumpers, as a longer jumper on a real line would find it, a clamp
+  was 11 mm off across the line and 1 mm too high (**not on the safe
+  side**). Now it comes with the route, read-only.
+- **A user who may not see all of it** still opens their route, as before:
+  what surrounds it is then left out whole and counted. The note now says
+  that this is not on the safe side where a jumper joins their wires to
+  the others', why, and that the checks are to be run on the network's
+  server, on the whole line.
+- Corrected where the fault was, not in each user of that function.
+
+## 2026-12-22 (corrected: jumpers take the local ice)
+
+**Decision (2026-12-22):** "Yes please", on jumpers taking the local ice of
+the spans next to them.
+
+- A jumper took the local **wind** at its towers and not the local **ice**:
+  **not on the safe side** with a factor above 1. On an invented line, ice of
+  20 N/m and a factor of 2, a jumper of 10.8 m had 550 N instead of 857 N,
+  and some 110 N were missing on each clamp. The spans were right.
+- It takes the largest factor of the spans next to its ends, as for the wind
+  ([theory](../theory/wirefe.md#local-ice-and-local-conditions)).
+  Without local ice no result changes.
+
+## 2026-12-22 (built: a least ice load under local ice factors)
+
+**Decision (2026-12-22):** "Go ahead", on an optional minimum ice load in the
+weather cases, so that a local factor below 1 cannot bring the ice under a
+design code's minimum.
+
+- `ice_load_min` of a weather case ([user guide](../user-guide/weather.md),
+  [theory](../theory/wirefe.md#local-ice-and-local-conditions)); weather
+  file version 3, written only by a file with one. No case has one unasked:
+  no result changes.
+- It limits **local conditions** only. Uneven ice inside a load case is
+  meant to go below it.
+- With an ice load only, not with a thickness: a code's minimum per metre
+  would need each wire's diameter to be compared with a thickness.
+
 ## 2026-12-22 (built: the libraries' working copies are removed)
 
 OHL-Design writes the libraries a project keeps to a working copy in the

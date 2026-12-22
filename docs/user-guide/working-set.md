@@ -81,7 +81,11 @@ what solving it reads: where your route crosses or runs beside another,
 that route's section is there in full, beyond the meeting point, solved
 under its own route's parameters. A note says how many sections and
 which routes were met. If you may not see all of them, none comes (the
-note says how many objects were left out, never which).
+note says how many objects were left out, never which). Your wires
+may then hang otherwise than on the whole line, **not on the safe side**:
+where a jumper joins your wires to theirs, its load and their pull are
+missing, and a clearance can come out too large. Have the checks run on
+the network's server, on the whole line, for such a route.
 
 **What is kept, and what can be lost**: the working set is written to a
 file of OHL-Design's own folder of joined projects (one per server

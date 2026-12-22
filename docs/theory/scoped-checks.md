@@ -371,8 +371,7 @@ solution **to the bit**. The part is made in two steps:
      reached and any jumper may be taut, every section a pulling jumper
      ends on, because the passes that settle the pulls stop together.
    - a jumper between two towers (since 2026-12-22): its load on a clamp
-     depends on where its other end is, and what a section reads (2) does
-     not hold the tower of that end.
+     depends on where its other end is.
 2. **What solving them reads**: the structures, the other sections and
    jumpers at them, the alignments near
    (`ohl_line::part::solve_reads`, the rule of the

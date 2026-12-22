@@ -61,7 +61,10 @@ decided 2026-12-10; `ohl_line::parameters::SetPart`), not the whole line:
    exact sections reach a pulling jumper, every section such jumpers join
    is exact too.
 2. **The part**: the exact sections and what solving them reads — their
-   structures, every section and jumper at those structures, their
+   structures, every section and jumper at those structures, each jumper
+   with what its load on a clamp is worked out from (the towers and the
+   sections of both its ends, the towers of its helping strings, the span it
+   is tapped on with its towers, the jumpers hanging on it; since 2026-12-22, below), their
    spacers and the sections those join, the alignments within 500 m with
    their points and routes (`ohl_line::part::part_of`, the country
    server's sub-line for a section solved alone).
@@ -69,6 +72,14 @@ decided 2026-12-10; `ohl_line::parameters::SetPart`), not the whole line:
    sections are every section, or a section of the part has no alignment
    of the part holding a span of it (its direction would then be the
    nearest segment of every alignment, which the part need not hold).
+
+**Corrected 2026-12-22.** Until then the part left out the tower at the far
+end of a jumper between two towers. Such a jumper then weighed **nothing**
+on its clamp, without a word. That was **not on the safe side**: the clamp
+came out too high, up to 30 mm on an invented line with jumpers of 14 m and
+1.5 m sag, more with longer or heavier ones. Only lines with a route that has
+its own parameters were concerned. A jumper on a tap is given by its length
+and joins its sections (1): these were solved together, and right.
 
 Each exact section's result in its part is the whole line's under the set,
 **bit for bit** — tested on the synthetic country over random

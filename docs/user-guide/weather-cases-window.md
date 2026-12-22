@@ -41,6 +41,7 @@ Every column, as the table shows it (its hover says the same):
 | **Ice thickness** | mm | Radial ice all round the wire. | no ice |
 | **Ice density** | kg/m³ | With a thickness: the ice's weight. With a load: the iced diameter for the wind and the clearances. | glaze ice, 913 |
 | **Ice load** | N/m | Or: the ice's weight per metre of wire, instead of a thickness (not both). | none |
+| **Least local ice** | N/m | With an ice load: a local ice factor below 1 (a structure's or a span's) never takes the load under this, e.g. a design code's minimum. The file is then written as version 3. | no limit |
 | **Wire temp** | °C | The wires' temperature in the case. | refused |
 | **Wind direction** | ° from | Where the wind comes from, relative to the line: 0 from ahead, 90 from the right, 180 from behind, 270 from the left, clockwise (or a name: ahead, right, back, left). 90 and 270 are across ([Wind on the line](../theory/wind.md)); another angle is one wind, each span its part normal to it. A direction given is the case's own: never turned by View › Display weather cases (2026-11-15). The file is written as version 2. | across: every span the full pressure, the side as View › Display weather cases shows it |
 | **Ambient temp** | °C | The air temperature, kept with the case for ratings. | not given |

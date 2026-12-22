@@ -620,5 +620,6 @@ page, opened by its **Weather cases table: user guide ↗**: [The Weather
 cases window](weather-cases-window.md) — every column (**#**, **Name**,
 **Description**, **Tags**, **Air density factor**, **Wind velocity**,
 **Wind pressure**, **Ice thickness**, **Ice density**, **Ice load**,
-**Wire temp**, **Ambient temp**, **Wind direction**) and where each
+**Wire temp**, **Ambient temp**, **Wind direction**,
+**Least local ice**) and where each
 value is used.

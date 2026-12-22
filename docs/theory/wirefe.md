@@ -234,6 +234,20 @@ ruling span takes the largest of the section's (on the safe side for the
 tension). With a factor of 1 everywhere the section is solved as before,
 bit for bit.
 
+A **jumper** takes the largest ice factor of the spans next to the towers of
+its ends, as it does for the wind (**Conservative:** a jumper beside one
+exposed span carries that span's ice). Until 2026-12-22 it carried the
+case's ice without the factor, which was **not on the safe side** for a
+factor above 1: too little load on its clamps.
+
+A weather case may give the **least ice load** its local factors leave
+(`ice_load_min`, 2026-12-22): a span with ice load \( q \) and factor
+\( f \) takes \( \max(f q, q_{min}) \). Without it a factor below 1 is
+**not on the safe side** where a design code asks for a minimum on every
+span: the ice goes under the code's without a word. It is given per case,
+as only the code knows its minimum. Uneven ice inside a load case is meant
+to go below it and is not limited.
+
 A structure's **local conditions** (`local` in the line file: factors on
 the wind for strength and for clearances and on the ice on the wires;
 the ice on its members; its snow on the ground, given or by SIA 261 (10)
