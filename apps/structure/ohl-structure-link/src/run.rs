@@ -62,7 +62,7 @@ use ohl_structures::StructureType;
 use ohl_structures::bolts::BoltLibrary;
 use ohl_structures_fe::{Model, NodalLoad, Pole, PoleLoad};
 
-use crate::support_solves::ground_forces;
+use crate::support_solves::{ground_bending_stiffness, ground_forces};
 use crate::{CaseResult, CaseToRun, GroundForces, analyse_one};
 
 /// What a run solves.
@@ -154,6 +154,9 @@ pub struct PoleInfo {
     pub drag: f64,
     /// The moment capacity at the ground line, N·m.
     pub ground_capacity: f64,
+    /// Its bending stiffness E·I at the ground line, N·m² (none: no
+    /// elasticity given), for its foundation.
+    pub ground_bending_stiffness: Option<f64>,
 }
 
 /// One case's pole check.
@@ -1286,6 +1289,7 @@ pub fn analyse_structure_with(
             top_diameter: p.top_diameter,
             drag: p.drag_factor(),
             ground_capacity: p.capacity_at(0.0),
+            ground_bending_stiffness: ground_bending_stiffness(p),
         })
     });
     if let Some(Ok(p)) = &pole {

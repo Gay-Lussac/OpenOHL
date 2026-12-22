@@ -132,6 +132,19 @@ pub(crate) fn ground_forces(on: &PoleCase, pole: &Pole, amplification: f64) -> G
     }
 }
 
+/// A pole's bending stiffness E·I at its ground line, N·m²: with the width
+/// D across, round or a regular polygon of n sides, I = P D³/64 · (1 +
+/// tan²(π/n)/3) for the perimeter P, less the hole's.
+pub(crate) fn ground_bending_stiffness(p: &Pole) -> Option<f64> {
+    let d = p.ground_diameter;
+    let corners = p
+        .sides
+        .map_or(0.0, |n| (std::f64::consts::PI / f64::from(n)).tan().powi(2));
+    let hole = p.wall.map_or(0.0, |t| (1.0 - 2.0 * t / d).max(0.0));
+    let i = p.perimeter_at(0.0) * d.powi(3) / 64.0 * (1.0 + corners / 3.0) * (1.0 - hole.powi(4));
+    Some(p.elasticity? * i)
+}
+
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
@@ -202,6 +215,35 @@ mod tests {
             near(g.moment[2], core.torsion);
             // Turned the way the loads push.
             assert!(g.moment[1] > 0.0 && g.moment[0] > 0.0, "{g:?}");
+        }
+    }
+
+    /// Against the second moment added up over the outline's triangles.
+    #[test]
+    fn the_bending_stiffness_of_a_round_and_a_twelve_sided_tube() {
+        let outline = |d: f64, n: u32| -> f64 {
+            // Width d across the flats: corners at d/2 / cos(π/n).
+            let a = std::f64::consts::PI / f64::from(n);
+            let r = d / 2.0 / a.cos();
+            let at = |k: u32| (2.0 * a * f64::from(k)).sin_cos();
+            (0..n)
+                .map(|k| {
+                    let ((y0, x0), (y1, x1)) = (at(k), at(k + 1));
+                    r.powi(4) * (x0 * y1 - x1 * y0) * (y0 * y0 + y0 * y1 + y1 * y1) / 12.0
+                })
+                .sum()
+        };
+        let text = "id = \"p\"\nmaterial = \"steel\"\nlength = \"20 m\"\nembedment = \"0 m\"\n\
+                    top_diameter = \"200 mm\"\nground_diameter = \"500 mm\"\nwall = \"8 mm\"\n\
+                    yield = \"355 MPa\"\ndensity = \"7850 kg/m3\"\ndrag = 1.3\n";
+        let mut pole = Pole::parse(text).unwrap();
+        assert_eq!(ground_bending_stiffness(&pole), None);
+        pole.elasticity = Some(210e9);
+        for (sides, n) in [(Some(12), 12), (None, 100_000)] {
+            pole.sides = sides;
+            let ei = 210e9 * (outline(0.5, n) - outline(0.484, n));
+            let got = ground_bending_stiffness(&pole).unwrap();
+            assert!((got / ei - 1.0).abs() < 1e-6, "{sides:?}: {got} {ei}");
         }
     }
 }

@@ -258,6 +258,7 @@ mod tests {
                     top_diameter: 0.2,
                     drag: 1.2,
                     ground_capacity: 1e5,
+                    ground_bending_stiffness: None,
                 })
             }),
             cases: cases
