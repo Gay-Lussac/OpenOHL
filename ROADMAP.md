@@ -3062,9 +3062,10 @@ forces, buckling lengths, sections, joint details), what comes back
 
 **The inventory and the plan of the move (2026-11-26).** Stage 3, the
 poles, is built since 2026-12-22 (**Decision (2026-12-22):** "go ahead with
-the move"), in active development, not approved yet: items 1 to 3 below
-are out of the core. The other stages are planned; the inventory is as it
-was written.
+the move"), and stage 2, SIA 261's wind and snow, the same day
+(**Decision (2026-12-22):** "go ahead with both, buckling fix first"), both
+in active development, not approved yet: items 1 to 5 below are out of the
+core. The other stages are planned; the inventory is as it was written.
 
 *1. Code rules still in the core* (searched in every crate and app for
 SIA 260 to 265, ASCE, 48-19, EN, partial factors, snow, wind
@@ -3266,6 +3267,17 @@ before the core's copy goes, as rounds 1 to 3 were; sizes S < M < L):
    benchmarks (`member_wind.toml`), the example line and the private
    towers identical; then `wind_law.rs` and the snow formulas leave the
    core. (M)
+   *State (2026-12-22): built, in active development (not approved yet).*
+   Taken before stage 1, so the values are in `sia263`. Built otherwise
+   than planned above: one new export, `structure-load-values`, gives the
+   wind's and the snow's values as data, asked once per process; the
+   section library format is unchanged (no version 3), and the values are
+   not in the parameter file. `wind_law.rs` keeps the law (interpolation,
+   taper, extents) and holds no number of the standard. Tests hold the
+   plugin to the core's numbers and words of before the move
+   (`crates/ohl-member-check/tests/wind_values.rs`,
+   `crates/ohl-loads/tests/snow_values.rs`); the comparison on the private
+   towers is open.
 3. **The poles** — the `pole-check` export; SIA 265 wood poles and SIA
    263 pole shafts into `sia`, ASCE/SEI 48-19 into `asce10` (moved
    together, so the pole check holds no code after it; `code` and the

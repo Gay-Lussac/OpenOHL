@@ -369,7 +369,7 @@ structure-wind;`), extension point `design-code` as before.
   member's force) and `member_law` (`"inclination"`, or `"sin2"` for
   comparison) — then with `version = 2` in the text (section library
   format 2) — each optional; a shape without a drag or an inclination
-  curve takes the built-in SIA 261 values. See
+  curve takes the SIA 261 values of the bundled plugin `sia263`. See
   [Cross-section library](../user-guide/section-library.md#wind-factors-for-structures-wind).
   The interface itself is unchanged: the new keys travel in the text, and
   a host before 2026-11-15 refuses a text using them (an unknown key).
@@ -1231,6 +1231,26 @@ further optional export carries them:
   CHECKED, NOT ON THE SAFE SIDE*, with why, and is an error at start.
   OHL-Structure and `ohl structures pole` call once per pole with every
   load case; the line's structure check once per structure and load case.
+- `structure-load-values` (2026-12-22, `code.wit`, additive: found by its
+  export name; world `structure-load-values-export`, and
+  `structure-code-loads-plugin` for a plugin with the whole structure-code
+  interface and the poles; roadmap O4 stage 2; built, in active
+  development, not approved yet). **The wind and snow values of a
+  standard, as data**: `wind()` gives the force coefficient per profile
+  shape with the width it is on, a gusset plate's least, the inclination
+  factors of sharp-edged and round profiles by the angle, and a round and a
+  polygonal pole shaft's coefficient; `snow()` the snow on the ground from
+  the reference altitude and μ, C_e and C_T; each with its source in words,
+  which the results quote. OpenOHL asks **once per process**, never per
+  member, and calculates with them itself (so no result depends on the
+  plugin's arithmetic). The host refuses a value that is not a number or
+  negative, angles that do not rise from 0 and rows of another length
+  (`ohl_plugins::load_values`). Only the bundled plugin `sia263` is asked
+  (SIA 261:2014; `ohl_member_check::load_values`), for every structure whose
+  user gives no value of their own, whatever its code. Missing or failing:
+  an error at start, the drag factor 1 and no snow, each said *NOT ON THE
+  SAFE SIDE* with why
+  ([theory](../theory/structure-wind.md)).
 - `joint-check-groups` (2026-11-19, `code.wit`, additive: found by its
   export name, its own records, world `joint-check-groups-export`; stage
   4.5 of the joint details): `check-joint-groups(method, group-input) ->

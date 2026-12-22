@@ -3,7 +3,7 @@
 Implemented in `crates/ohl-structures-fe/src/wind.rs` (`faces`,
 `MemberWindSetup`, `Model::member_wind_with`) and
 `crates/ohl-structures-fe/src/wind_law.rs` (the force law on one member:
-`inclination`, `code_drag`), with the factors read by
+`inclination`, `WindValues::code_drag`), with the factors read by
 `crates/ohl-sections/src/wind.rs` (`StructureWind`, the `[wind]` table of
 the cross-section library). Built, in active development (not approved yet);
 pre-alpha: results must be verified by a qualified engineer.
@@ -21,11 +21,30 @@ plugins](../development/plugins.md#wind-factors-for-structures)), or the
 user types them into a `[wind]` table of the cross-section library ([Cross-section
 library](../user-guide/section-library.md#wind-factors-for-structures-wind)),
 as is the inclination factor of a member at an angle to the wind (version
-2, below). Without data two things are built in (decided 2026-11-15, on the
-safe side): the **inclination factor** of SIA 261:2014 Tableau 74 and,
-where no drag factor is given at all, the **force coefficient** of the
-profile's shape from SIA 261:2014 Tableaux 71 and 72 (below); nothing is
-shielded — and the results say which.
+2, below). Where the user gives none, two things come from a standard
+(decided 2026-11-15, on the safe side): the **inclination factor** of SIA
+261:2014 Tableau 74 and, where no drag factor is given at all, the **force
+coefficient** of the profile's shape from SIA 261:2014 Tableaux 71 and 72
+(below); nothing is shielded — and the results say which.
+
+**Who gives SIA 261's values.** Since 2026-12-22 (built, in active
+development, not approved yet) they are not in the core: the plugin
+`sia263`, bundled with OpenOHL, gives them as data
+([`structure-load-values`](../development/plugins.md#member-checks)),
+for every structure, whatever code checks it — an ASCE 10-97 tower too, as
+before. OpenOHL asks once per run of the program and applies them itself:
+the pressure, the extents of the profile, the angles, the interpolation, the
+taper beyond the table and the shielding are computed here, and the results
+are those of before, bit for bit. **If the plugin is missing or fails**
+(an error when the applications start), a member without a drag factor takes
+the generic 1 and every inclined member its full force
+(\\( k = 1 \\)); the first is said **NOT ON THE SAFE SIDE** in the
+results: what is left out — the coefficient of the shape, 1.2 to 2.4 on
+its reference width; why it can be unsafe — the wind on the structure can be
+less than half of the standard's, and its members' forces with it; what makes
+it safe —
+OpenOHL installed anew, or a drag factor given. \\( k = 1 \\) is
+**conservative**.
 
 **Conservative:** without shielding factors nothing is shielded: every
 member takes its full wind, as if it stood alone. Exact: the code's
@@ -79,7 +98,7 @@ Decided 2026-11-15. Before, \\( k = \sin^2\theta \\) (the cross-flow law):
 normal to the wind (0.5 against 0.88 at 45° for an angle). Now the shape's
 curve when the cross-section library's `[wind]` gives one
 (`[wind.inclination.<shape>]`, \\( \beta \\) → factor, version 2: a
-design-code plugin's curve), else built in from **SIA 261:2014, Tableau
+design-code plugin's curve), else from **SIA 261:2014, Tableau
 74 "Coefficients pour treillis spatiaux" (p. 112)**. The table's
 \\( Q_\beta \\) is the force **perpendicular to the inclined bar**,
 \\( \beta \\) the angle between the wind and the bar's normal, on the bar's
@@ -570,9 +589,18 @@ The snow load on a horizontal surface by SIA 261:2014 (9):
 \\( s_k \\) the snow on the ground at the structure (its local
 `snow_ground`, or by SIA 261 (10) from its reference altitude
 `snow_altitude`, see [Finite-element wire systems](wirefe.md)); none where
-neither is given (said). Defaults: \\( \mu = 0.8 \\) (SIA 261 5.3.4, the
+neither is given (said). Where the user gives none: \\( \mu = 0.8 \\) (SIA 261 5.3.4, the
 coefficient where the snow cannot slide off), \\( C_e = 1.0 \\) (5.2.4,
-normal exposure), \\( C_T = 1.0 \\) (5.2.5); each may be given.
+normal exposure), \\( C_T = 1.0 \\) (5.2.5); each may be given. Formula
+(10), \\( s_k = [1 + (h_0/350)^2] \cdot 0.4 \\) kN/m², at least 0.9, and the
+three coefficients are SIA 261's data from the bundled plugin `sia263`
+(2026-12-22, as the wind's above); the product is OpenOHL's. **If the plugin
+is missing or fails** and one of these values is needed, the structure has
+no snow load, said **NOT ON THE SAFE SIDE** in the case's notes: what is
+left out — the snow's weight; why it can be unsafe — the vertical load, and
+the members' forces from it, are too low; what makes it safe — OpenOHL
+installed anew, or \\( s_k \\), \\( \mu \\), \\( C_e \\) and
+\\( C_T \\) given.
 
 - **Members (fe check):** on every member with a profile, \\( q_k \\)
   times its plan — the profile's width seen from above times the member's
@@ -642,7 +670,7 @@ panel with invented factors (drag 1.2 for round bars, η = 1 − φ):
 the faces found (four sides and the top), the solidity ratio
 \\( \varphi = 0.05 \cdot (10 + 2\sqrt{20}) / 8 = 0.1184 \\) by hand, the
 far face shielded, the force along the wind by hand with the round bars'
-inclination factor; the same panel without factors (the built-in 1.2 of
+inclination factor; the same panel without factors (the 1.2 of
 Tableau 72, nothing shielded); and the panel under the comparison law
 sin²θ with `[analysis] drag = 1` (the member wind before 2026-11-15,
 2534.427 N). Unit tests (`wind_tests.rs`) add a two-panel lattice tower
@@ -651,7 +679,7 @@ by solidity, a spacing axis, the table's range, and the members shielded
 at 45°; `wind_law_tests.rs` the inclination factor against Tableau 74 at
 its angles and between them, tapered below 30°, round against sharp-edged
 shapes, a curve given as data, the comparison law against the former
-formula bit for bit, the built-in coefficients per shape of the example
+formula bit for bit, the coefficients per shape of the example
 section library, and the synthetic example's type-02 model (178 members,
 invented angle profiles): every member's force at least the former one;
 the total along the wind +12.4 % (wind along x) and +9.5 % (along y) by

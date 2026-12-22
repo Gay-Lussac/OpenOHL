@@ -263,7 +263,7 @@ it or `member_law` says `version = 2`) is the factor on the force normal
 to a member at the angle β between the wind and the member's normal,
 linear between the angles, beyond the last angle its factor tapered with
 the projected area (× cos β / cos β_last); a
-shape without a curve takes the built-in one (SIA 261:2014 Tableau 74).
+shape without a curve takes SIA 261:2014 Tableau 74's, from the bundled plugin `sia263`.
 `member_law = "sin2"` puts back the cross-flow law sin²θ for comparison —
 not on the safe side (it gives inclined members less wind than the
 default), said in every result.

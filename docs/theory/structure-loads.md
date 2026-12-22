@@ -37,7 +37,7 @@ form's sections. Implemented in `crates/ohl-loads` (`lib.rs`,
   1.0 / 1.25 / 1.5 by reliability level, self-weight \\( \gamma_G = 1.0 \\),
   construction and maintenance \\( \gamma_P = 1.5 \\), security
   \\( \gamma_{A1} = \gamma_{A2} = 1.0 \\).
-- SIA 261:2014, 5.2.4, 5.2.5, 5.3.4: the snow on the structures
+- SIA 261:2014, 5.2.4, 5.2.5, 5.3.4: the snow on the structures, data of the bundled plugin `sia263`
   ([Snow on the structure](structure-wind.md#snow-on-the-structure)).
 
 OpenOHL ships **no code's values**: a design-code plugin writes a code's

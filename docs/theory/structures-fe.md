@@ -520,13 +520,15 @@ not said):
   and tubes, the largest)*).
 - **A polygonal shaft of \\( n \\) sides: the member wind's coefficient,
   \\( c_d = 2.1 / \cos(\pi/n) \\)** on the diameter across flats \\( D \\)
-  (`ohl_structures_fe::pole::polygon_drag`; decided 2026-12-08). SIA
+  (`ohl_structures_fe::pole::PoleDrag`; decided 2026-12-08). SIA
   261:2014 has no coefficient for a polygon. The member wind takes, for a
   polygonal tube, the larger of Tableau 71's (p. 109) two boxes — 2.1
   for the box 0.5 h × h at φ = 0°, 2.0 for the square h × h, on the
   reference area \\( h\,\ell \\) — on the width across the corners
   \\( D / \cos(\pi/n) \\) ([Force coefficient when no drag is given](structure-wind.md#force-coefficient-when-no-drag-is-given),
-  `wind_law::TAB71_BOX`). The pole takes the same force per metre:
+  the coefficients from the bundled plugin `sia263` since 2026-12-22, [who
+  gives them](structure-wind.md); without it the factor 1, said NOT ON THE
+  SAFE SIDE). The pole takes the same force per metre:
   \\( 2.1 \cdot D / \cos(\pi/n) = c_d\,D \\) — 2.27 for 8 sides, 2.17 for
   12, 2.14 for 16. **Assumed, conservative**: a polygon is not in the
   table; a box's sharp edges and flat face give it the largest

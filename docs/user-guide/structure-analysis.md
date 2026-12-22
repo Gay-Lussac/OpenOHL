@@ -229,7 +229,10 @@ any wind angle to the profile, on the table's reference width (decided 2026-11-1
 coefficient](../theory/structure-wind.md#force-coefficient-when-no-drag-is-given));
 a `general` cross-section keeps 1, said not on the safe side (a real profile's
 drag is often larger, so its wind can be too low; give `drag` in `[analysis]`
-or a `[wind]` drag for its shape). No member
+or a `[wind]` drag for its shape). SIA 261's values come from the plugin
+`sia263`, bundled with OpenOHL (2026-12-22): if it is missing, an error when
+the program starts, every member without a drag takes 1, said NOT ON THE SAFE
+SIDE with why. No member
 shields another without shielding factors; the notes say all of it.
 
 Approximations: an angle's legs do not shield each other ([Wind on the

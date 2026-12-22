@@ -8,6 +8,32 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-22 (built: SIA 261's wind and snow values are a plugin's)
+
+**Decision (2026-12-22):** "go ahead with both, buckling fix first". Stage 2
+of the plan in
+[roadmap O4](https://github.com/Gay-Lussac/OpenOHL/blob/main/ROADMAP.md),
+with its recommendations (questions 2, 5 and 9).
+
+- The core has no value of SIA 261 any more: the force coefficients
+  (Tableaux 71 and 72), the inclination factors (Tableau 74), the
+  coefficients of a pole's shaft, the snow on the ground (10) and μ, C_e and
+  C_T are data of the bundled plugin `sia263`, given through the new optional
+  export [`structure-load-values`](plugins.md#member-checks). It is asked
+  once per process; OpenOHL does the arithmetic.
+- **No result changes**: the numbers bit for bit and the words are those the
+  core gave, recorded before the move on invented profiles, structures,
+  poles and altitudes (`crates/ohl-member-check/tests/wind_values.rs`,
+  `crates/ohl-loads/tests/snow_values.rs`). No file and no format changed; a
+  value the user gives comes first, as before.
+- SIA 261 stays the default for every structure whose user gives no value,
+  whatever code checks it.
+- The plugin missing or failing: an error at start; the wind on a structure
+  takes the drag factor 1 and there is no snow on it, each said NOT ON THE
+  SAFE SIDE with what is left out, why and what makes it safe; an inclined
+  member takes its full force, on the safe side.
+- The interface is additive: a plugin built before answers as it did.
+
 ## 2026-12-22 (built: a pole under a centred load can buckle)
 
 **Decision (2026-12-22):** "go ahead with both, buckling fix first" (a core
@@ -51,7 +77,8 @@ with its recommendations.
   265 (21), with f_t,0,d of Table 6; the core left it out, which was not on
   the safe side. C16, which Table 6 (note 2) does not admit in tension, is
   marked NOT ON THE SAFE SIDE there.
-- Still in the core: SIA 261's wind and snow on structures and SIA 263's bolt
+- Still in the core then (the first of them moved later the same day, above):
+  SIA 261's wind and snow on structures and SIA 263's bolt
   grades (stages 1 and 2).
 
 Built, in active development (not approved yet).
