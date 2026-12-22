@@ -1203,6 +1203,34 @@ further optional export carries them:
   a plugin without it gives no limits and the sizer says so, NOT ON THE
   SAFE SIDE. Both bundled plugins have it (ASCE 10-97 3.3, 3.4, 3.7.1;
   SIA 263 4.5.1.7).
+- `pole-check` (2026-12-22, `code.wit`, additive: found by its export
+  name; world `pole-check-export`, and `structure-code-pole-plugin` for
+  a plugin with the whole structure-code interface; roadmap O4 stage 3;
+  built, in active development, not approved yet). **The shaft of a pole
+  by the plugin's code.** `pole-methods()` lists the pole methods: name
+  and title, for steel or wood shafts, the strength classes (each with
+  the modulus of elasticity Pole design offers, optional) and moisture
+  classes it knows — the applications' lists are these.
+  `check-pole(method, pole-input)` gets one pole with its sections (41
+  heights from the ground line up) and, for every load case, its strength
+  factor and at each section the axial force (compression positive), the
+  amplified bending moment, the shear and the torsion, with the text of
+  the structure's parameter file; it gives per load case the governing
+  section (the lowest of equal ones), its usage and bending capacity,
+  what governs, what else was taken (`basis`) and what is not checked
+  (`not-safe`, marked NOT ON THE SAFE SIDE). OpenOHL keeps the loads, the
+  P-Delta, the lean of a tilted base, the pole's buckling under its loads
+  and a pole with a capacity of its own. The words of a result: *title at
+  height, basis: check × strength factor; moment …*. The host refuses
+  another number of results than load cases, a section not sent, a usage
+  or capacity that is not a number or negative
+  (`ohl_plugins::pole_check`). Only the bundled plugins are asked
+  (`ohl_member_check::pole::METHODS`: `asce48-19` in `asce10`,
+  `sia263-2013` and `sia265-2012` in `sia263`, the names the files hold):
+  one that is missing, fails or has no `pole-check` leaves the pole *NOT
+  CHECKED, NOT ON THE SAFE SIDE*, with why, and is an error at start.
+  OHL-Structure and `ohl structures pole` call once per pole with every
+  load case; the line's structure check once per structure and load case.
 - `joint-check-groups` (2026-11-19, `code.wit`, additive: found by its
   export name, its own records, world `joint-check-groups-export`; stage
   4.5 of the joint details): `check-joint-groups(method, group-input) ->
@@ -1436,8 +1464,8 @@ further optional export carries them:
   WebAssembly file at the path the manifest names, under `plugins/codes/`
   beside the programs. The full check builds, lints and tests it
   (`plugins/codes/*`, its native tests). `simple` stays in the core;
-  ASCE 10-97 (the default) follows in a second round; the pole codes stay
-  in the core until a pole export exists. **Second round (2026-11-18):
+  ASCE 10-97 (the default) follows in a second round; the pole codes
+  follow on 2026-12-22 (`pole-check`, above). **Second round (2026-11-18):
   ASCE 10-97**, the default, is the bundled plugin `asce10`
   (`plugins/codes/asce10`): `"asce10-97"` and no `capacity` at all are
   aliases of its method `asce10-97`; the core runs no design code any
@@ -1473,7 +1501,13 @@ further optional export carries them:
   shipped examples' 2 256 member results, bits and words, against those
   the core gave — by SIA 263 and by ASCE 10-97), [SIA 263
   theory](../theory/sia263.md#validation), [ASCE 10-97
-  theory](../theory/asce10.md#validation).
+  theory](../theory/asce10.md#validation). The poles (2026-12-22):
+  `crates/ohl-member-check/tests/poles.rs` compares a wide set of invented
+  poles with what the core gave before its codes went
+  (`tests/poles-core.txt`, numbers as their bits, and words): bit for bit,
+  but for the usage and capacity of polygonal shafts whose tan(π/n) has
+  another last bit inside a WebAssembly plugin (6, 8, 16 sides: to 1e-13
+  of the value).
 
 ## Detailing practice
 

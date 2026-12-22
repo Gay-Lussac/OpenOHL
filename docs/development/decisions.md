@@ -8,6 +8,35 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-22 (built: the pole codes are plugins)
+
+**Decision (2026-12-22):** "go ahead with the move". Stage 3 of the plan in
+[roadmap O4](https://github.com/Gay-Lussac/OpenOHL/blob/main/ROADMAP.md),
+with its recommendations.
+
+- ASCE/SEI 48-19 (steel pole shafts) is a method of the bundled plugin
+  `asce10`; SIA 263 (steel pole shafts) and SIA 265 (wood poles) are methods
+  of the bundled plugin `sia263`. The core has no rule of a design code for
+  poles any more: it gives the forces along the shaft, the plugin says what
+  its code allows ([the interface `pole-check`](plugins.md#member-checks)).
+- The names in the files stay (`code = "asce48-19"`, `"sia263-2013"`, a
+  strength class for SIA 265); no file and no format changed. The formulas and
+  words are the core's; `crates/ohl-member-check/tests/poles.rs` holds the
+  plugins to the numbers of the core before the move.
+- **What changes**: the structure's parameter file for the plugin reaches a
+  pole's shaft (`Plugins/sia263.toml`: its γ_M1, said on the result when it
+  is not the standard's). A strength or moisture class the code does not know
+  is refused by the check and said in Pole design, no longer when the file is
+  read: the pole's loads and P-Delta need no class.
+- A plugin missing or failing: the pole is NOT CHECKED, NOT ON THE SAFE SIDE,
+  with why; never another method, never a pass; an error at start.
+- Pole design offers a wood class's 5 % modulus as before: the interface
+  carries it (`strength-class.elasticity`).
+- Still in the core: SIA 261's wind and snow on structures and SIA 263's bolt
+  grades (stages 1 and 2).
+
+Built, in active development (not approved yet).
+
 ## 2026-12-22 (a member beyond a limit of the code fails)
 
 **Decision (2026-12-22):** "Above slenderness should fail". It replaces the

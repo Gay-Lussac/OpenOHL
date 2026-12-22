@@ -227,7 +227,9 @@ pub struct InlinePole {
     /// it and no capacity given is checked by SIA 265).
     #[serde(default)]
     pub strength_class: Option<String>,
-    /// Its moisture class (SIA 265: 1, 2 or 3; none: 3).
+    /// Its moisture class (SIA 265: 1, 2 or 3; none: 3). Which strength and
+    /// moisture classes there are, the code's plugin says (2026-12-22): the
+    /// file reads with any.
     #[serde(default)]
     pub moisture_class: Option<u8>,
     /// Moment capacity at the ground line (e.g. `"900 kN m"`; read by the

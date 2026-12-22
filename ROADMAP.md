@@ -3060,10 +3060,11 @@ forces, buckling lengths, sections, joint details), what comes back
 > plan of the move follow as the next step (to be agreed before the
 > interface changes are built).
 
-**The inventory and the plan of the move (2026-11-26; planned, to be
-agreed before any interface change is built).** Nothing
-below is changed yet; what exists is built, in active development, not
-approved yet.
+**The inventory and the plan of the move (2026-11-26).** Stage 3, the
+poles, is built since 2026-12-22 (**Decision (2026-12-22):** "go ahead with
+the move"), in active development, not approved yet: items 1 to 3 below
+are out of the core. The other stages are planned; the inventory is as it
+was written.
 
 *1. Code rules still in the core* (searched in every crate and app for
 SIA 260 to 265, ASCE, 48-19, EN, partial factors, snow, wind
@@ -3272,6 +3273,16 @@ before the core's copy goes, as rounds 1 to 3 were; sizes S < M < L):
    of the tests, the validation and the private lines identical; the
    pole shafts then take γ_M1 from the parameter file (its default the
    core's 1.05: identical without one, said where one differs). (M–L)
+   *State (2026-12-22): built, in active development (not approved yet).*
+   Taken before stage 1, so SIA 263 and SIA 265 are in `sia263` (the name
+   `sia` comes with stage 1). `pole-check` carries the shaft at 41 heights
+   with the forces of every load case; the core holds no pole code
+   (`asce48.rs`, `sia263.rs`, `sia265.rs` gone). A test compares the
+   plugins with the core's numbers and words of before the move on
+   invented poles (`crates/ohl-member-check/tests/poles.rs`); the
+   comparison on the private lines is open. OHL-Structure asks once per pole, the line once
+   per structure and load case (one call with every case would need the
+   two passes of the member check: open, if its time shows).
 4. **SIA 260/261 load cases for OHL-Design** — `generate` and the
    parameter template in `sia`, the `design-code` extension point added;
    no core copy to compare against: checked by hand examples from the

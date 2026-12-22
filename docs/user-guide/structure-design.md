@@ -173,7 +173,7 @@ delete, their properties computed as typed, each change one undo step:
 | **yield stress** | stress; a bare number is MPa; empty: the cross-section's material's | steel: the shaft is checked by its code, local buckling of a thin wall, shear and torsion included |
 | **bend radius** | length, mm; empty: sharp corners (on the safe side) | a polygonal steel shaft's inside bend radius |
 | **code** | asce48-19 (default) or sia263-2013 | the code a hollow steel shaft is checked by |
-| **strength class** | C16, C24, C30, D30 | wood, solid: checked by SIA 265, shear and torsion included |
+| **strength class** | C16, C24, C30, D30 (the list of the SIA 265 check's plugin) | wood, solid: checked by SIA 265, shear and torsion included. A class it does not know is said here, and the pole is then not checked: **NOT ON THE SAFE SIDE** |
 | **moisture class** | 1, 2 or 3; empty: 3 (on the safe side) | the wood's, SIA 265 |
 | **fibre stress** | stress, e.g. 55 MPa; a bare number is MPa | not of steel: the bending strength; capacity = fibre stress × section modulus at each height. Bending only: no shear, no torsion, no local buckling — said **NOT ON THE SAFE SIDE**. When given, the codes' checks are not made |
 | **moment capacity** | moment, e.g. 900 kN m; a bare number is kN m | at the ground line, instead of a computed one; higher up it is lowered with the taper; bending only, as above |
