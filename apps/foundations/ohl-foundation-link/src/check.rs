@@ -1146,11 +1146,11 @@ density = "2420 kg/m3"
             of(&loads, vec![uses(2, 1.5), uses(0, 1.2)]),
             [(0, 1.2), (2, 1.5)]
         );
-        // Solved under 1.5 and 1.95 times its loads too: the first that
+        // Solved under 1.5 and 2 times its loads too: the first that
         // reaches the factor, none for the loads once.
         let more = |n: f64| format!("under {n} times its loads, divided by {n}");
-        loads.cases = vec![case("w", ""), case("w", &more(1.5)), case("w", &more(1.95))];
-        for (factor, with) in [(1.0, None), (1.3, Some(1)), (1.5, Some(1)), (1.95, Some(2))] {
+        loads.cases = vec![case("w", ""), case("w", &more(1.5)), case("w", &more(2.0))];
+        for (factor, with) in [(1.0, None), (1.3, Some(1)), (1.5, Some(1)), (1.8, Some(2))] {
             let want: Vec<_> = (std::iter::once(0).chain(with))
                 .map(|k| (k, factor))
                 .collect();
