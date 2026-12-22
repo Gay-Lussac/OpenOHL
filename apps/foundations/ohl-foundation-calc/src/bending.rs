@@ -67,20 +67,21 @@ fn turning(diameter: f64) -> f64 {
 impl Part {
     /// The push that buckles it in the ground, in as many waves as it takes,
     /// N: the least value of equation 5-28 for any length, 2 √(E I E_s), the
-    /// one behind equation 5-29. `beam` is the pile in its ground; its
-    /// softest place in this part counts.
-    fn buckles_at(&self, beam: &Beam) -> f64 {
+    /// one behind equation 5-29. `beam` is the pile in its ground, of which
+    /// the share `left` is left beside other piles; its softest place in this
+    /// part counts.
+    fn buckles_at(&self, beam: &Beam, left: f64) -> f64 {
         let soft = (beam.stretches.iter())
             .filter(|s| s.from < self.to && s.to > self.from)
             .flat_map(|s| s.springs)
             .fold(f64::INFINITY, f64::min);
-        2.0 * (self.thin * soft).sqrt()
+        2.0 * (self.thin * soft * left).sqrt()
     }
 
     /// The most it carries pushed in that ground, N: the source's column
     /// curve (equations 5-31 and 5-32) written with the push that buckles it.
-    fn buckled(&self, beam: &Beam) -> f64 {
-        let (whole, critical) = (self.along[1], self.buckles_at(beam));
+    fn buckled(&self, beam: &Beam, left: f64) -> f64 {
+        let (whole, critical) = (self.along[1], self.buckles_at(beam, left));
         if critical >= whole / 2.0 {
             whole * (1.0 - whole / (4.0 * critical))
         } else {
@@ -90,14 +91,30 @@ impl Part {
 }
 
 /// Per pile what its steel and grout carry pulled, and pushed in ground that
-/// may let it buckle, N; and the values that go with it.
-pub fn buckling(site: &Site) -> Result<(Vec<[f64; 2]>, Vec<Value>), Missing> {
+/// may let it buckle, N; and the values that go with it. `plan`: per pile its
+/// head and its diameter ([`Piled::plan`]). Which way they buckle is not
+/// known: the least that is left of the ground beside each, any way, counts,
+/// and for a row the least of its piles.
+pub fn buckling(
+    site: &Site,
+    plan: &[([f64; 2], f64)],
+) -> Result<(Vec<[f64; 2]>, Vec<Value>), Missing> {
     let across = Across::new(site)?;
     let mut inputs = Vec::new();
     let mut rows = Vec::new();
+    let least_left = any_way(plan);
     for (k, row) in site.piles().iter().enumerate() {
         let title = row.title(k);
         let beam = &across.beams[k][0];
+        let left = (across.row.iter().zip(&least_left))
+            .filter(|(row, _)| **row == k)
+            .fold(1.0, |a: f64, (_, l)| a.min(*l));
+        inputs.push(value(
+            &format!("a pile of {title}: left of the ground beside it in the shadow of others"),
+            "P_m",
+            left,
+            "",
+        ));
         let mut least = [f64::INFINITY; 2];
         for p in &across.parts[k] {
             let of = |what: &str| format!("a pile of {title}, {} part: {what}", p.name);
@@ -111,12 +128,20 @@ pub fn buckling(site: &Site) -> Result<(Vec<[f64; 2]>, Vec<Value>), Missing> {
                 value(
                     &of("buckles in its softest ground at"),
                     "P_cr",
-                    p.buckles_at(beam),
+                    p.buckles_at(beam, left),
                     "N",
                 ),
-                value(&of("carries pushed there"), "R_b", p.buckled(beam), "N"),
+                value(
+                    &of("carries pushed there"),
+                    "R_b",
+                    p.buckled(beam, left),
+                    "N",
+                ),
             ]);
-            least = [least[0].min(p.along[0]), least[1].min(p.buckled(beam))];
+            least = [
+                least[0].min(p.along[0]),
+                least[1].min(p.buckled(beam, left)),
+            ];
         }
         rows.push(least);
     }
@@ -221,6 +246,25 @@ fn shadows(piles: &[([f64; 2], f64)], towards: [f64; 2]) -> Vec<f64> {
             }
         })
         .collect()
+}
+
+/// The least that is left of the ground beside every pile, whichever way the
+/// group moves: the ways from pile to pile, and every 5° between.
+fn any_way(piles: &[([f64; 2], f64)]) -> Vec<f64> {
+    let ways = (piles.iter())
+        .flat_map(|(a, _)| (piles.iter()).map(move |(b, _)| [b[0] - a[0], b[1] - a[1]]))
+        .filter(|way| *way != [0.0; 2])
+        .chain((0..72).map(|k| {
+            let (sin, cos) = (f64::from(k) * PI / 36.0).sin_cos();
+            [cos, sin]
+        }));
+    let mut out = vec![1.0; piles.len()];
+    for way in ways {
+        for (out, left) in out.iter_mut().zip(shadows(piles, way)) {
+            *out = f64::min(*out, left);
+        }
+    }
+    out
 }
 
 /// Why pad and piles do not stand.
@@ -379,15 +423,16 @@ impl Across {
         bend(group, load, &beams, &hinged)
     }
 
-    /// Where the steel is nearest to its limit: N / R + M / (W f_y).
-    fn worst(&self, bent: &Bent) -> Option<Worst> {
+    /// Where the steel is nearest to its limit: N / R + M / (W f_y). `left`:
+    /// per pile what is left of the ground beside it.
+    fn worst(&self, bent: &Bent, left: &[f64]) -> Option<Worst> {
         let mut out: Option<Worst> = None;
         for (pile, (solved, heads)) in bent.piles.iter().enumerate() {
             let n = bent.shares.piles[pile];
             let beam = &self.beams[self.row[pile]][0];
             for part in &self.parts[self.row[pile]] {
                 let carries = if n > 0.0 {
-                    part.buckled(beam)
+                    part.buckled(beam, left[pile])
                 } else {
                     part.along[0]
                 };
@@ -490,6 +535,7 @@ fn assumptions(site: &Site) -> Vec<Assumption> {
         ),
     ];
     out.push(waters());
+    out.extend(piled::shadowed(site));
     if rows.iter().any(|r| r.head.is_none()) {
         out.push(safe(
             "how the heads are held in the pad is not given (`head`): calculated with heads that \
@@ -611,7 +657,7 @@ fn one(
     for way in &across.ways {
         match across.bent(p.group(), &at, &left, *way) {
             Ok(b) => {
-                if let Some(w) = across.worst(&b)
+                if let Some(w) = across.worst(&b, &left)
                     && worst.as_ref().is_none_or(|(o, ..)| w.ratio > o.ratio)
                 {
                     worst = Some((w, *way, b));
@@ -701,7 +747,7 @@ fn without_pad(p: &Piled, across: &Across, at: &Load, left: &[f64], r: &mut Case
     let mut most = 0.0;
     for way in &across.ways {
         match across.bent(&group, at, left, *way) {
-            Ok(b) => most = f64::max(most, across.worst(&b).map_or(0.0, |w| w.ratio)),
+            Ok(b) => most = f64::max(most, across.worst(&b, left).map_or(0.0, |w| w.ratio)),
             Err(_) => {
                 r.notes.push(
                     "NOT ON THE SAFE SIDE: without the ground under the pad the piles do not hold \
@@ -772,6 +818,11 @@ mod tests {
         // Beside each other, close: the first row's.
         let two = [([0.0, 0.0], 0.2), ([0.0, 0.5], 0.2)];
         assert_eq!(shadows(&two, [1.0, 0.0]), [first; 2]);
+        // Any way: two others stand ahead of each, of the middle one aslant;
+        // of two alone one of them.
+        assert_eq!(any_way(&plan(0.6)), [third; 9]);
+        assert_eq!(any_way(&two), [second; 2]);
+        assert_eq!(any_way(&plan(1.5)), [1.0; 9]);
     }
 
     /// The parts of a pile with this casing and next to no bar.
@@ -835,14 +886,19 @@ mod tests {
             let part = cased(&format!("diameter = \"{outer} mm\", wall = \"{wall} mm\""))[0];
             let mut ground = beam();
             ground.stretches[0].springs = [limit * 6894.76; 2];
-            let reaches = part.along[0] / part.buckles_at(&ground);
+            let reaches = part.along[0] / part.buckles_at(&ground, 1.0);
+            near(
+                part.buckles_at(&ground, 0.3) / part.buckles_at(&ground, 1.0),
+                0.3f64.sqrt(),
+                1e-9,
+            );
             assert!((reaches - 1.0).abs() < 0.01, "{outer} {wall}: {reaches}");
             // The column curve there: a quarter less.
             let whole = Part {
                 along: [part.along[0]; 2],
                 ..part
             };
-            near(whole.buckled(&ground) / part.along[0], 0.75, 0.003);
+            near(whole.buckled(&ground, 1.0) / part.along[0], 0.75, 0.003);
         }
         // Threaded: half the wall all along; pulled the same.
         let of = |more: &str| {
@@ -851,16 +907,16 @@ mod tests {
             ))[0]
         };
         let (plain, thread) = (of(""), of(", threaded = true"));
-        assert!(thread.buckles_at(&beam()) < 0.75 * plain.buckles_at(&beam()));
+        assert!(thread.buckles_at(&beam(), 1.0) < 0.75 * plain.buckles_at(&beam(), 1.0));
         assert_eq!(plain.along, thread.along);
         // The two halves of the curve meet.
         let at = |k: f64| {
-            let whole = k * plain.buckles_at(&beam());
+            let whole = k * plain.buckles_at(&beam(), 1.0);
             Part {
                 along: [whole; 2],
                 ..plain
             }
-            .buckled(&beam())
+            .buckled(&beam(), 1.0)
                 / whole
         };
         near(at(2.0 - 1e-9), 0.5, 1e-6);

@@ -334,7 +334,15 @@ tested = { pull = "600 kN", push = "700 kN", stiffness = "120000 kN/m", origin =
 - **Rows of two kinds, some raked and some upright,** hold a horizontal force and a moment along
   their axes ([why](../theory/foundations.md#who-takes-what)). Upright piles alone bend for the
   horizontal force, and four piles splayed evenly for the moment.
-- `head`: how the pad holds the piles' heads. `"fixed"` only where they reach far enough into it.
+- `head`: how the pad holds the piles' heads. **Not given, it can cost a factor of three in the
+  moment:** heads that turn freely are calculated too, and the worse counts. In the source's sample
+  problem the program finds 130 kN·m with heads that turn (the source's own calculation 48) and 38
+  with heads that cannot. `"fixed"` has to be shown. Table 5-11 of
+  [FHWA NHI-05-039](https://rosap.ntl.bts.gov/view/dot/50231) takes a head as fixed where the
+  **casing reaches 600 mm or more into the pad**, and as free to turn with 300 mm or less, with only
+  a bar in the pad (with or without a plate), where the pile ends at or below the pad's bottom
+  reinforcement, or with a single row of piles in the direction of the force. Between the two:
+  leave `head` out. The pad's reinforcement has to carry the moment at the head.
 - `threaded`: whether the casing's pieces are screwed together. A thread leaves half the wall for
   bending.
 - Give steel as it is after its life: take off what rusts.

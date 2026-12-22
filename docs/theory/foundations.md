@@ -718,6 +718,14 @@ stresses.
 - **NOT ON THE SAFE SIDE:** across a raked pile the ground is taken as beside an upright one. No
   source for the difference was read. Safe with a factor, or with upright rows.
 - **A push bends the pile further** as it moves aside. It is whole down to the bond length and falls
+- **NOT ON THE SAFE SIDE:** piles closer than 3 diameters have less left than that. The program
+  looks for the place where two piles come nearest to each other, from the heads down to the toes,
+  and says the distance where it is less. Safe with 3 diameters all the way down, which the source
+  asks for in all cases (5.5.1), or with a load test on the group. The same is said with what the
+  ground holds on the piles, and with their buckling.
+- **NOT ON THE SAFE SIDE:** the shadow is counted by the distance of the heads. Where piles raked
+  towards each other come within 7 diameters only lower down, that is said with the place. Safe
+  with 7 diameters all the way down.
   evenly to nothing over it (as for [the movement](#how-much-a-pile-gives)); in the ratio it counts
   whole at every depth. *Conservative:* what a pull would straighten is left out.
 - **A screwed casing** (`threaded = true`) counts in bending with half its wall (equation 5-26)
@@ -758,9 +766,11 @@ part carries, \\(R_s\\) being its steel and grout; its factor of safety is left 
   and without such ground.
 - **NOT ON THE SAFE SIDE:** through a hole in the rock a pile stands free over its height. The
   source has the column without ground for it (5.20.3), not built. Safe where none is found.
-- The shadow of piles close together is not in \\(P_{cr}\\), but in *axial force and bending
-  together*: there the pushed pile stands in weakened ground that yields, and buckles where it does
-  not find its equilibrium.
+- *Conservative:* **piles in each other's shadow.** \\(E_s\\) is what is left of the ground beside
+  the pile, 0.8, 0.4 or 0.3 of it as for the
+  [bending](#axial-force-and-bending-together). There the force says which way; here the least for
+  any way counts. The source gives these shares for a force from the side and says nothing of
+  buckling.
 
 ### Pulled up, with piles
 
