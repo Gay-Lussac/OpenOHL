@@ -75,7 +75,7 @@ use ohl_structures::{InlinePole, PoleRef, PoleWall, StructureType};
 use serde::Deserialize;
 
 use crate::model::{Analysis, Member, MemberKind, Model, NodalLoad, Node, Section};
-use crate::solve::{FeError, Loads, Options, solve};
+use crate::solve::{FeError, Loads, Options, Solution, solve};
 use crate::units::Moment;
 
 /// `format` of a pole file.
@@ -1516,9 +1516,28 @@ fn amplification(
         },
         budget,
     )?;
-    let second = solve(&model, &loads, &Options::default(), budget)?;
+    let second = second_order(&model, &loads, budget)?;
     let m1 = ground(&linear);
     Ok(if m1 > 0.0 { ground(&second) / m1 } else { 1.0 })
+}
+
+/// The second-order solve of a pole's frame model, refused above the
+/// buckling load also where nothing bends the pole: a centred vertical
+/// load leaves nothing out of balance after the first iteration, whose
+/// tangent has no axial force in it, so the tangent with it is tested here
+/// (2026-12-22; before, such a pole passed at any load).
+fn second_order(model: &Model, loads: &Loads, budget: &Budget) -> Result<Solution, FeError> {
+    let s = solve(model, loads, &Options::default(), budget)?;
+    if s.iterations <= 1 && !crate::condense::stands_at(model, &s) {
+        return Err(FeError::Unstable {
+            iteration: s.iterations,
+            modes: 1,
+            joints: Vec::new(),
+            compressed: Vec::new(),
+            straining: Vec::new(),
+        });
+    }
+    Ok(s)
 }
 
 /// [`amplification`] of a pole whose base is tilted by `lean`: the
@@ -1561,7 +1580,7 @@ fn amplification_leaning(
         }],
         ..Default::default()
     };
-    let second = solve(&model, &loads, &Options::default(), budget)?;
+    let second = second_order(&model, &loads, budget)?;
     let r = second
         .reactions
         .iter()

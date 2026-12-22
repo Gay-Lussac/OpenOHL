@@ -313,3 +313,75 @@ fn a_failing_code_is_never_a_pass() {
     assert!(check_pole(&pole, &good, [0.0; 2], 1.0, true, &b).is_err());
     assert!(check_pole_leaning(&pole, &good, [0.0; 2], 1.0, 1.0, [0.01, 0.0], true, &b).is_err());
 }
+
+/// A centred vertical load above the buckling load is found to buckle
+/// (2026-12-22; before, nothing bent the pole, the solve ended at its
+/// first iteration and the pole passed at any load). A tube of one section
+/// fixed at the ground line, free at its top: P_cr = π²EI/(4H²) (Euler).
+#[test]
+fn a_centred_load_above_the_buckling_load_buckles() {
+    // No weight: P_cr is the load's alone.
+    let text = format!("{STEEL}moment_capacity = \"500 kN m\"\nelasticity = \"210 GPa\"\n");
+    let pole = Pole::parse(&format!("{text}density = \"1e-6 kg/m3\"\n")).unwrap();
+    let (d, t, h): (f64, f64, f64) = (0.4, 0.008, 10.0);
+    let i = std::f64::consts::PI / 64.0 * (d.powi(4) - (d - 2.0 * t).powi(4));
+    let p_cr = std::f64::consts::PI.powi(2) * 210e9 * i / (4.0 * h * h);
+    let usage = |share: f64, off: f64, lean: [f64; 2], pole: &Pole| {
+        let loads = [PoleLoad {
+            point: [off, 0.0, h],
+            force: [0.0, 0.0, -share * p_cr],
+            moment: [0.0; 3],
+        }];
+        let case = PoleLoading {
+            lean,
+            ..loading("down", &loads)
+        };
+        let c = check_pole_cases(pole, &[case], true, &NoShaftCode, &default_budget())
+            .pop()
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            c.usage.is_infinite(),
+            c.governs.contains("buckles"),
+            "{c:?}"
+        );
+        c
+    };
+    // Below: stands, nothing bends it.
+    for share in [0.0, 0.5, 0.99] {
+        let c = usage(share, 0.0, [0.0; 2], &pole);
+        assert_eq!((c.usage, c.amplification), (0.0, 1.0), "{share}: {c:?}");
+    }
+    // Above, by one per cent and far above: buckles, whether nothing bends
+    // it, next to nothing does, or its base is tilted.
+    for share in [1.01, 1.5, 10.0, 1000.0] {
+        for (off, lean) in [
+            (0.0, [0.0; 2]),
+            (1e-12, [0.0; 2]),
+            (1e-3, [0.0; 2]),
+            (0.0, [1e-12, 0.0]),
+            (0.0, [0.01, 0.0]),
+        ] {
+            let c = usage(share, off, lean, &pole);
+            assert!(c.usage.is_infinite(), "{share} {off} {lean:?}: {c:?}");
+        }
+    }
+    // An uplift never buckles it.
+    assert_eq!(usage(-10.0, 0.0, [0.0; 2], &pole).usage, 0.0);
+    // The shaft's own weight counts: q H = 7.837 E I/H² alone buckles it
+    // (Timoshenko & Gere, "Theory of Elastic Stability", §2.12), at half
+    // the load beside it well before.
+    let area = std::f64::consts::PI / 4.0 * (d * d - (d - 2.0 * t).powi(2));
+    let q = 7.837 * 210e9 * i / h.powi(3);
+    let heavy = |share: f64| {
+        Pole::parse(&format!(
+            "{text}density = \"{} kg/m3\"\n",
+            share * q / (area * 9.80665)
+        ))
+        .unwrap()
+    };
+    assert_eq!(usage(0.0, 0.0, [0.0; 2], &heavy(0.98)).usage, 0.0);
+    assert!(usage(0.0, 0.0, [0.0; 2], &heavy(1.02)).usage.is_infinite());
+    assert_eq!(usage(0.5, 0.0, [0.0; 2], &heavy(0.4)).usage, 0.0);
+    assert!(usage(0.5, 0.0, [0.0; 2], &heavy(0.6)).usage.is_infinite());
+}

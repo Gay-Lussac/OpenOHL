@@ -555,6 +555,18 @@ member wind's polygonal tube (the test `pole_check` checks all three).
 
 **P-Delta amplification**: when the pole gives its modulus \\( E \\), a frame model of the pole above ground (12 tapered steps plus a node at every load, fixed at the ground line, solid or hollow, round or polygonal cross-sections, its own weight when it gives a density) is solved first order and second order with the same loads (offsets as moments); the ratio of the ground-line moments multiplies the moment at every height — exact at the ground line, a simplification above.
 
+**Buckling.** Vertical loads above the pole's elastic buckling load have no
+second-order equilibrium: the pole is said to buckle, its usage without
+limit. That is tested on the stiffness with the axial forces in it, also
+for loads that do not bend the pole at all: a vertical load on the axis of
+an upright pole without wind (2026-12-22; before, nothing was out of
+balance after the first solve, which has no axial force in it yet, and
+such a pole passed at any load — not on the safe side). Checked by hand on
+a tube of one section, fixed at the ground line and free at its top:
+\\( P_{cr} = \pi^2EI/4H^2 \\) (Euler) between 0.99 and 1.01 of it, and its
+own weight alone, \\( qH = 7.837\,EI/H^2 \\) (Timoshenko & Gere, §2.12)
+between 0.98 and 1.02.
+
 **Simplification:** that ratio above the ground line. The second-order share of the moment differs with the height (either way), so for a critical section above the ground line the amplified moment is approximate. Exact: the second-order moment at every height from the frame model.
 
 The pole's own weight in that model is times the load case's **vertical

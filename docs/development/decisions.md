@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-22 (built: a pole under a centred load can buckle)
+
+**Decision (2026-12-22):** "go ahead with both, buckling fix first" (a core
+change; the other is stage 2 of roadmap O4, SIA 261's wind and snow).
+
+- A pole under a purely centred vertical load above its elastic buckling
+  load is now found to buckle: it fails, its usage without limit. Before, it
+  passed at any load, which was not on the safe side: nothing bends such a
+  pole, so the second-order solve ended before it had tested the stiffness
+  with the axial force in it
+  ([theory](../theory/structures-fe.md#pole-check)).
+- Only a pole whose solve ends at its first iteration takes the extra test;
+  every other result is as before, bit for bit.
+- The solve of the lattice structures is not changed.
+
 ## 2026-12-22 (built: the pole codes are plugins)
 
 **Decision (2026-12-22):** "go ahead with the move". Stage 3 of the plan in
