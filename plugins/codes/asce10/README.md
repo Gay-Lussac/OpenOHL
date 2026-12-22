@@ -1,4 +1,4 @@
-# asce10 — ASCE 10-97 for structures (bundled, the default)
+# asce10 — ASCE 10-97 for structures, ASCE/SEI 48-19 for poles (bundled, the default)
 
 The member, joint and bolt-distance checks of lattice structures by
 **ASCE 10-97** (*Design of Latticed Steel Transmission Structures*,
@@ -15,6 +15,13 @@ default), or `capacity = "asce10-97"` (the old name is an alias of this
 plugin's method `asce10-97`; no file is rewritten). Theory:
 `docs/theory/asce10.md`.
 
+**Steel pole shafts** by **ASCE/SEI 48-19** (*Design of Steel
+Transmission Pole Structures*, 2020) since 2026-12-22, moved out of the
+core with the same formulas and words: a hollow steel pole with its yield
+strength, no capacity given and no `code`, or `code = "asce48-19"`.
+Built, in active development (not approved yet). Theory:
+`docs/theory/asce48.md`.
+
 | Export | What |
 | --- | --- |
 | `member-check` | its method `asce10-97` (`check-members` refused: the check needs the full records) |
@@ -30,11 +37,13 @@ plugin's method `asce10-97`; no file is rewritten). Theory:
 | `joint-check-bends-eccentric` | a bent plate's bend with the lap's eccentricity apart (2026-11-29, roadmap O44 L34, decision 21; `src/bends.rs`, `check_bend_eccentric`): the part of the moment about the bend line that is the eccentricity of the single angles bolted by one leg is taken on the plate only up to the yield of its section at the bend — where the bend would yield under it, the row shows the usage of the equilibrium parts alone, at least 100 % (at yield), and is marked NOT ON THE SAFE SIDE with its three parts. ASCE 10-97 takes that eccentricity in the member's own design (3.7.4.2, Eqs. 3.7-6 and 3.7-7; 3.10.2, 3.10.3) and has no rule for a connection plate's bending nor a plastic section capacity (3.14.1): the bound is OpenOHL's own rule |
 | `joint-check-groups-packing` | the joint's bolt groups with the packings in each bolt's grip (2026-11-27, roadmap O49 stage 1c): no packing rule in ASCE 10-97 (none found; noted), a packing above d/3 said NOT ON THE SAFE SIDE; no long-joint rule either (none found) |
 | `bolt-distances`, `bolt-distances-full` | 4.5 with the bolt's force; without an analysis the most one bolt can pass into the part: the smaller of its own design shear capacity (4.3.2: a given capacity, else 0.62 f_u on 0.6 of the gross area, times the shear planes; worked out by the plugin since 2026-11-18, third round) and its bearing cap 1.5 f_u d t (4.4, f_u the lower of the part's and the bolt's; 2026-11-24, O44 L16's question 4), the basis said; the edge as OpenOHL sends it (since 2026-11-26 a rolled angle's own leg rolled unless its connection says `rolled_edge = false`, a plate sheared) |
+| `pole-check` | its method `asce48-19` (2026-12-22, roadmap O4 stage 3; `src/poles.rs`, `src/asce48.rs`): a steel pole's hollow shaft, round or polygonal, by ASCE/SEI 48-19 5.2 under the forces OpenOHL works out at each height — per load case the governing height with its usage, moment capacity (F_y I/c) and clause; flats or a tube beyond the equations' range: not allowed (infinite), said; no yield strength or a solid section: an error, never a guess |
+| `layout-practice` | none: OpenOHL's default detailing practice applies (the export comes with the plugin's world) |
 
 ## Parameters
 
-None: ASCE 10-97's design strengths carry no resistance factor to set,
-and the core had no setting for its check. A parameter file
+None: neither ASCE 10-97's nor ASCE/SEI 48-19's strengths carry a
+resistance factor to set, and the core had no setting for its checks. A parameter file
 `Plugins/asce10.toml` beside a structure must be empty; one with a value
 in it is refused by name (never silently left out).
 
@@ -56,6 +65,11 @@ The proof that the move kept the numbers: `crates/ohl-member-check/tests/sia263.
 2 256 member results against those the core gave, their hash), and the
 core's own tests moved to `crates/ohl-member-check/tests/member_ends.rs`
 and `asce10.rs`.
+
+A pole's shaft gives the core's numbers of before 2026-12-22 with the
+same formulas in the same order of operations; the tangent of a polygon's
+half angle is WebAssembly's own, which for some numbers of sides (5, 6, 8,
+11, 14 and 16 up to 16) differs in its last bit from some computers' own.
 
 Licence: AGPL-3.0-or-later (OpenOHL's own code, and it uses OpenOHL's
 section library).
