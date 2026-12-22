@@ -67,6 +67,38 @@ the solve ([Structure flexibility](structure-flexibility.md#structure-loads-at-l
 **Exact** within the wire model: no ruling span, each span its own
 tension, the strings swung.
 
+## The weight span of a structure check
+
+The check against [allowable
+spans](../user-guide/loads.md#structure-usage-capacity-checks) takes the
+length of wire hanging on a conductor position. The two spans held there
+can carry different loads per metre \\( w_i \\): local ice, or another wire
+on the other side. Each span's part of the vertical load,
+\\( V_i \\) (down positive, its end pull as solved), is taken over its own:
+
+\\[ L_g = \sum_i \frac{V_i}{w_i} + \frac{V - \sum_i V_i}{w} \\]
+
+\\( V \\) is the whole vertical load at the position without the strings.
+What no span carries (a jumper, a hanging weight) is no length of a
+span. **Conservative:** it is taken once over the largest \\( w_i \\) there
+and once over the smallest; the smaller result goes against the minimum
+weight span (uplift), the larger against the allowable one. With one
+\\( w \\) at the position all this is \\( V / w \\).
+
+The sum \\( V \\) over one load per metre would not do, whichever is
+taken: 1000 N down at 20 N/m on one side and 900 N up at 10 N/m on the
+other are \\( 50 - 90 = -40 \\) m, though \\( V \\) points down.
+
+A load case that takes the structures' local conditions has its wind and
+weight spans on the line its wires were solved on, with each span's
+local wind and ice. (Until 2026-12-23 the weight span was taken over the
+weather case's own ice, too long with a factor above 1, and the wind
+span without the local wind.)
+
+Tested: local ice of factor 2 and local wind of factor 1.5 against the
+weather case with those loads; and two spans with different ice against
+their catenaries by hand.
+
 ## Loads without a line
 
 For a structure that stands in no line yet the forces at an attachment

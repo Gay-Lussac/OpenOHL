@@ -1617,6 +1617,13 @@ pub struct AttachmentLoad {
     /// structure load case scale the pulls of some sets only at a point
     /// holding several.
     pub pulls_by_set: Vec<SetPulls>,
+    /// The vertical part of each span's end pull at the point (2026-12-23),
+    /// shared between the structure points of a clamp as the horizontal
+    /// pulls: a share of [`AttachmentLoad::local`]'s vertical, which also
+    /// holds what no span carries (strings, jumpers). A broken span has an
+    /// entry of 0. What the weight span is made of
+    /// ([`capacity`], Method 1), each span over its own load per metre.
+    pub span_verticals: Vec<SpanVertical>,
     /// From the point to where the load acts, in the structure's axes
     /// (right, ahead, up), m: a **post insulator**'s top, or its middle
     /// for its own weight and wind (decided 2026-11-14) — the structure
@@ -1672,6 +1679,18 @@ pub struct SetPulls {
     pub back: [f64; 2],
     /// Its ahead spans' pull.
     pub ahead: [f64; 2],
+}
+
+/// The vertical part of one span's pull at a structure point
+/// ([`AttachmentLoad::span_verticals`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpanVertical {
+    /// The section.
+    pub section: String,
+    /// The span in it (0 = its first).
+    pub span: usize,
+    /// Down, N, unfactored (the whole bundle's; negative: it pulls up).
+    pub vertical: f64,
 }
 
 /// The entry of set `set` in `pulls` (kept in order of the sets), made
@@ -2913,6 +2932,9 @@ fn envelope(e: &mut AttachmentLoad, l: &AttachmentLoad, line: &Line) {
             e.factored[i] = l.factored[i];
             e.local[i] = l.local[i];
             kept[i] = theirs[i];
+            if i == 2 {
+                e.span_verticals.clone_from(&l.span_verticals);
+            }
             // The spans' pulls of the break giving the component: the
             // point's and each set's (a set without a pull in that
             // break: none).
@@ -3479,6 +3501,7 @@ fn loads_of_open(
                 sets: sets.clone(),
                 labels: supports.iter().map(|s| s.label.clone()).collect(),
                 pulls: span_pulls(&shape, k),
+                verticals: span_verticals(&shape, k),
             });
             for support in supports {
                 let place = Place {
@@ -3832,6 +3855,24 @@ struct PointPulls {
     labels: Vec<String>,
     /// Back, ahead: line axes (x, y), N.
     pulls: [[f64; 2]; 2],
+    /// The vertical parts of the same spans.
+    verticals: Vec<SpanVertical>,
+}
+
+/// The vertical part (down) of the end pull of the span before section
+/// point `k` of `shape` and of the span after it.
+fn span_verticals(shape: &ohl_line::solve::SectionShape, k: usize) -> Vec<SpanVertical> {
+    [(k.checked_sub(1), 1), (Some(k), 0)]
+        .into_iter()
+        .filter_map(|(span, end)| {
+            let span = span?;
+            Some(SpanVertical {
+                section: shape.section.clone(),
+                span,
+                vertical: -shape.spans.get(span)?.end_pulls[end][2],
+            })
+        })
+        .collect()
 }
 
 /// The horizontal pull on the clamp of section point `k` of `shape` from
@@ -3882,9 +3923,6 @@ fn add_span_pulls(
     pulls: &[PointPulls],
 ) {
     for p in pulls {
-        if p.pulls == [[0.0; 2]; 2] {
-            continue;
-        }
         let labels = if p.labels.is_empty() {
             pulls
                 .iter()
@@ -3901,6 +3939,29 @@ fn add_span_pulls(
         );
         let share = 1.0 / labels.len().max(1) as f64;
         for label in labels {
+            // A post's load stands at its lever, under a key of its own.
+            let key = (p.structure.clone(), label.clone());
+            let e = if at.contains_key(&key) {
+                at.get_mut(&key)
+            } else {
+                at.range_mut((p.structure.clone(), String::new())..)
+                    .take_while(|((s, _), _)| *s == p.structure)
+                    .map(|(_, l)| l)
+                    .find(|l| {
+                        l.point == *label
+                            && p.verticals.iter().any(|v| l.sections.contains(&v.section))
+                    })
+            };
+            if let Some(e) = e {
+                e.span_verticals
+                    .extend(p.verticals.iter().map(|v| SpanVertical {
+                        vertical: share * v.vertical,
+                        ..v.clone()
+                    }));
+            }
+            if p.pulls == [[0.0; 2]; 2] {
+                continue;
+            }
             let Some(e) = at.get_mut(&(p.structure.clone(), label.clone())) else {
                 continue;
             };
@@ -3984,6 +4045,7 @@ fn add(
         pull_back: [0.0; 2],
         pull_ahead: [0.0; 2],
         pulls_by_set: Vec::new(),
+        span_verticals: Vec::new(),
         couple: [0.0; 3],
         couple_factored: [0.0; 3],
     });
@@ -4140,6 +4202,7 @@ pub fn add_structure_wind(
                     pull_back: [0.0; 2],
                     pull_ahead: [0.0; 2],
                     pulls_by_set: Vec::new(),
+                    span_verticals: Vec::new(),
                     lever: [0.0; 3],
                     couple: [0.0; 3],
                     couple_factored: [0.0; 3],

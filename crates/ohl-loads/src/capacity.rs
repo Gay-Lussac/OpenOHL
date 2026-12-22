@@ -8,7 +8,7 @@
 //! - **Method 1, allowable spans**: the structure's wind span (half the sum
 //!   of the adjacent spans) and weight span (the wires' vertical load at
 //!   the attachments, without the insulators, over their vertical load per
-//!   metre — the distance between the low points of the adjacent spans for
+//!   metre, each span's own (`weight_span_of`) — the distance between the low points of the adjacent spans for
 //!   a catenary; negative under uplift) of each conductor position, both
 //!   sides summed: one attachment (a suspension point, a line end), or a
 //!   dead-end's back and ahead strings — separate attachments of the
@@ -405,8 +405,8 @@ struct AtPoint {
     moment: [f64; 3],
     /// The unfactored vertical load (down), N.
     vertical: f64,
-    /// The sections hanging there.
-    sections: Vec<String>,
+    /// Each span's part of it.
+    spans: Vec<crate::SpanVertical>,
     /// The sets of the wires hanging there.
     sets: Vec<u32>,
 }
@@ -515,17 +515,69 @@ fn line_angles(line: &Line) -> BTreeMap<String, f64> {
     out
 }
 
-/// Vertical load per metre of a section's whole bundle in `case`, N/m.
-fn bundle_weight(
-    line: &Line,
-    library: &ohl_cables::Library,
-    case: &WeatherCase,
-    section: &str,
-) -> Option<f64> {
-    let s = line.sections.iter().find(|s| s.id == section)?;
-    let cable = library.get(&s.cable)?;
-    let w = case.wire_load(cable.diameter, cable.weight()).vertical.si();
-    Some(w * f64::from(s.bundle.max(1)))
+/// The line one load case's spans are read on: as it is, or with the
+/// structures' local conditions ([`crate::LoadCase::use_local`]) as its
+/// wires were solved.
+struct SpansOf<'a> {
+    sections: BTreeMap<&'a str, &'a ohl_line::Section>,
+    /// [`wind_spans`].
+    wind: BTreeMap<Key, f64>,
+}
+
+impl<'a> SpansOf<'a> {
+    fn of(line: &'a Line) -> Self {
+        Self {
+            sections: line.sections.iter().map(|s| (s.id.as_str(), s)).collect(),
+            wind: wind_spans(line),
+        }
+    }
+
+    /// Vertical load per metre of the whole bundle of span `span` of a
+    /// section in `case`, N/m: with the span's own ice, as it was solved
+    /// with (2026-12-23; before, the case's: not on the safe side for the
+    /// least weight span with a local ice factor above 1).
+    fn weight_per_metre(
+        &self,
+        library: &ohl_cables::Library,
+        case: &WeatherCase,
+        section: &str,
+        span: usize,
+    ) -> Option<f64> {
+        let s = self.sections.get(section)?;
+        let cable = library.get(&s.cable)?;
+        let w = case
+            .with_ice_factor(s.ice_factor(span))
+            .wire_load(cable.diameter, cable.weight())
+            .vertical
+            .si();
+        Some(w * f64::from(s.bundle.max(1)))
+    }
+}
+
+/// The weight span of a conductor position, m, the least and the largest
+/// it can be: `vertical` its wires' load without the strings, N; `sides`
+/// of each span held there its part of that load, N, and its load per
+/// metre, N/m (above 0).
+///
+/// Each span's part over its own load per metre, added up. What no span
+/// carries (`vertical` less the parts: a jumper, a hanging weight) is no
+/// length of a span: it is taken over the largest and over the smallest
+/// load per metre there, the least and the largest result kept
+/// (conservative). Not the sum of the loads over one load per metre: with
+/// one span pulling up and the other down, no single value between the two
+/// bounds the weight span. With one load per metre at the position all
+/// that is `vertical` over it.
+fn weight_span_of(vertical: f64, sides: &[(f64, f64)]) -> Option<[f64; 2]> {
+    let first = sides.first()?.1;
+    if sides.iter().all(|(_, w)| *w == first) {
+        return Some([vertical / first; 2]);
+    }
+    let least = sides.iter().map(|s| s.1).fold(f64::INFINITY, f64::min);
+    let most = sides.iter().map(|s| s.1).fold(0.0, f64::max);
+    let rest = vertical - sides.iter().map(|s| s.0).sum::<f64>();
+    let spans: f64 = sides.iter().map(|(v, w)| v / w).sum();
+    let (a, b) = (rest / most, rest / least);
+    Some([spans + a.min(b), spans + a.max(b)])
 }
 
 /// The moment about its point of load `l`'s factored force acting at its
@@ -690,7 +742,13 @@ fn usage_pass(
 ) -> Option<Vec<CaseUsage>> {
     // Which cases each structure takes: resolved once (its groups).
     let sets = line.case_sets();
-    let wind = wind_spans(line);
+    let plain = SpansOf::of(line);
+    // The cases taking the structures' local conditions: on the line their
+    // wires were solved on (2026-12-23; before, the wind span of such a
+    // case left the local wind out).
+    let localized = (ohl_line::local::has_local(line) && results.iter().any(|r| r.case.use_local))
+        .then(|| ohl_line::local::localized(line, ohl_line::local::Purpose::Strength));
+    let local = localized.as_ref().map(SpansOf::of);
     let position = positions(line);
     let angles = line_angles(line);
     // Per case, per point of a structure: the factored loads and the
@@ -711,11 +769,7 @@ fn usage_pass(
                     *sum += m;
                 }
                 e.vertical += l.local[2];
-                for s in &l.sections {
-                    if !e.sections.contains(s) {
-                        e.sections.push(s.clone());
-                    }
-                }
+                e.spans.extend_from_slice(&l.span_verticals);
                 for set in &l.sets {
                     if !e.sets.contains(set) {
                         e.sets.push(*set);
@@ -757,6 +811,10 @@ fn usage_pass(
     let one = |r: &CaseLoads, id: &str, points: &ByPoint| -> StructureUsage {
         let points = points.as_slice();
         let case = weather.iter().find(|w| w.name == r.case.weather);
+        let on = local
+            .as_ref()
+            .filter(|_| r.case.use_local)
+            .unwrap_or(&plain);
         let structure = line.structure(id);
         let type_id = structure.and_then(|s| s.structure_type.clone());
         if sets.takes_none(id) {
@@ -795,12 +853,13 @@ fn usage_pass(
         }
         // The wind span (summed over its ends) and the weight
         // span: the wires' vertical load at its points, without
-        // the strings, over their vertical load per metre.
-        let mut by_position: BTreeMap<&Key, (f64, Option<f64>)> = BTreeMap::new();
+        // the strings, over their vertical load per metre
+        // ([`weight_span_of`]).
+        let mut by_position: BTreeMap<&Key, (f64, Option<[f64; 2]>)> = BTreeMap::new();
         for (pos, sets) in &ends {
             let e = by_position.entry(pos).or_default();
             for set in sets {
-                e.0 += wind.get(&(id.to_owned(), *set)).copied().unwrap_or(0.0);
+                e.0 += on.wind.get(&(id.to_owned(), *set)).copied().unwrap_or(0.0);
             }
             let here: Vec<&AtPoint> = points
                 .iter()
@@ -817,22 +876,22 @@ fn usage_pass(
                 }
                 seen.iter().map(|&i| s.strings[i].weight).sum()
             });
-            let ws: Vec<f64> = here
+            let sides: Vec<(f64, f64)> = here
                 .iter()
-                .flat_map(|p| &p.sections)
-                .filter_map(|s| bundle_weight(line, library, case?, s))
+                .flat_map(|p| &p.spans)
+                .filter_map(|v| {
+                    let w = on.weight_per_metre(library, case?, &v.section, v.span)?;
+                    (w > 0.0).then_some((v.vertical, w))
+                })
                 .collect();
-            let w = ws.iter().sum::<f64>() / ws.len().max(1) as f64;
-            if w > 0.0 {
-                e.1 = Some((vertical - strings) / w);
-            }
+            e.1 = weight_span_of(vertical - strings, &sides);
         }
         let wind_span = by_position.values().map(|v| v.0).fold(0.0, f64::max);
-        let spans: Vec<f64> = by_position.values().filter_map(|v| v.1).collect();
+        let spans: Vec<[f64; 2]> = by_position.values().filter_map(|v| v.1).collect();
         let weight_span = (!spans.is_empty()).then(|| {
             [
-                spans.iter().copied().fold(f64::INFINITY, f64::min),
-                spans.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+                spans.iter().map(|s| s[0]).fold(f64::INFINITY, f64::min),
+                spans.iter().map(|s| s[1]).fold(f64::NEG_INFINITY, f64::max),
             ]
         });
         let mut notes = Vec::new();
@@ -1338,4 +1397,23 @@ pub fn usage_csv(cases: &[CaseUsage]) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod weight_span_tests {
+    use super::weight_span_of;
+
+    /// By hand: 1000 N down at 20 N/m and 900 N up at 10 N/m are
+    /// 50 − 90 = −40 m, though the loads together point down; 100 N of a
+    /// jumper more are 5 to 10 m. One load per metre: the load over it.
+    #[test]
+    fn each_side_over_its_own_load_per_metre() {
+        let sides = [(1000.0, 20.0), (-900.0, 10.0)];
+        assert_eq!(weight_span_of(100.0, &sides), Some([-40.0, -40.0]));
+        assert_eq!(weight_span_of(200.0, &sides), Some([-35.0, -30.0]));
+        assert_eq!(weight_span_of(0.0, &sides), Some([-50.0, -45.0]));
+        let alike = [(1000.0, 20.0), (-900.0, 20.0)];
+        assert_eq!(weight_span_of(200.0, &alike), Some([10.0, 10.0]));
+        assert_eq!(weight_span_of(200.0, &[]), None);
+    }
 }

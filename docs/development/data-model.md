@@ -3812,7 +3812,11 @@ part along clamp to clamp; "back" the span before the point in its
 section's order, "ahead" the span after; a clamp held from several
 structure points shares it equally, `add_span_pulls`; a share of
 `local`, not added to it; the envelope of a broken wire in every span
-keeps the pulls of the break giving each component); not in the loads
+keeps the pulls of the break giving each component); `span_verticals`
+(`Vec<SpanVertical>`: `section`, `span` from 0, `vertical` in N down;
+2026-12-23): the vertical part of the same end pulls, shared alike, for
+the weight span of `capacity` (the envelope: the break's giving the
+vertical); not in the loads
 CSV; sent to OHL-Structure as four line quantities.
 `AttachmentLoad::broken_span`
 

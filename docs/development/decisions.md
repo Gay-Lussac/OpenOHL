@@ -8,6 +8,29 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-23 (corrected: weight and wind spans with local conditions)
+
+- The structure check against **allowable spans** took the weight span over
+  the weather case's ice, though the wires were solved with their local
+  ice. With a factor above 1 the weight span was too long: on the safe
+  side for the largest, **not for the least (uplift)**. A position with
+  different wires back and ahead was taken over the mean of the two.
+- Now **each span's part of the load over its own load per metre**, added
+  up; what no span carries over the largest and the smallest one, the
+  worse for each limit. One load per metre for the whole position (the
+  largest for the least weight span, the smallest for the largest) was
+  considered and not taken: with one span pulling up and the other down it
+  does not bound the weight span.
+- Also corrected: the **wind span** of a load case taking the local
+  conditions left the local wind out, **not on the safe side** with a
+  factor above 1. A span's own local wind always counted.
+- Nothing changes without local conditions and with one wire at a position.
+- Found while searching for the fault of the ice shedding check elsewhere.
+  Now tested against the heavier weather case and by hand.
+- **Open, NOT ON THE SAFE SIDE, written in the user guide:** with a broken
+  wire in every span in turn, and at calculation levels 3 and 4, the least
+  weight span is that of the largest vertical load.
+
 ## 2026-12-22 (corrected: one span shedding its local ice jumps as high as it should)
 
 - The ice shedding check with **one span shedding alone** took the span's
