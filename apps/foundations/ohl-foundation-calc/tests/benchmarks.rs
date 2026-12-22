@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use ohl_foundation_calc::beam::{Beam, Head, Stretch};
+use ohl_foundation_calc::beam::{Beam, Head, Stretch, Yielding};
 use ohl_foundation_calc::bearing::{Ground, effective};
 use ohl_foundation_calc::broms::{Clay, LEFT_OUT, Sand, clay_carries, sand_carries};
 use ohl_foundation_calc::ivey::{self, Strength};
@@ -328,6 +328,67 @@ fn yielding(i: &Inputs) -> Result<Outputs, String> {
     Ok(out)
 }
 
+/// A pushed pile in two layers of sand, its head `buried_m` below the
+/// surface, turning freely or (`head_upright`) not at all; what the ground
+/// above the head weighs counts for the most the ground carries only with
+/// `weighs_above`.
+fn pile_head(i: &Inputs) -> Result<Outputs, String> {
+    let (depth, buried, ends) = (
+        n(i, "depth_m")?,
+        n(i, "buried_m")?,
+        n(i, "first_layer_to_m")?,
+    );
+    let width = n(i, "width_m")?;
+    let weights = [n(i, "weight_kn_m3")? * 1e3, n(i, "weight_2_kn_m3")? * 1e3];
+    let above = if i.contains_key("weighs_above") {
+        weights[0] * buried
+    } else {
+        0.0
+    };
+    let stress = |z: f64| above + weights[0] * z.min(ends) + weights[1] * (z - ends).max(0.0);
+    let layer = |from: f64, to: f64, growth: &str, angle: &str| {
+        let (growth, angle) = (n(i, growth)? * 1e3, n(i, angle)?.to_radians());
+        Ok::<_, String>(Stretch {
+            from,
+            to,
+            bending: [n(i, "bending_knm2")? * 1e3; 2],
+            springs: [from, to].map(|z| growth * (z + buried)),
+            limits: Some([from, to].map(|z| sand_carries(angle, stress(z), width))),
+        })
+    };
+    let beam = Beam {
+        stretches: vec![
+            layer(0.0, ends, "growth_kn_m3", "friction_deg")?,
+            layer(ends, depth, "growth_2_kn_m3", "friction_2_deg")?,
+        ],
+        down: n(i, "down_kn")? * 1e3,
+    };
+    let force = n(i, "force_kn")? * 1e3;
+    let none = Head {
+        force: 0.0,
+        moment: 0.0,
+    };
+    let mut pole = Yielding::new(&beam, depth);
+    let (head, solved) = loop {
+        let k = pole.answer().map_err(|e| e.to_string())?;
+        let moment = if i.contains_key("head_upright") {
+            force * k.force_per_lean / k.force_per_shift
+        } else {
+            0.0
+        };
+        let head = Head { force, moment };
+        if pole.soften([head, none]) < 1e-6 * force {
+            break (head, pole.solved([head, none]).map_err(|e| e.to_string())?);
+        }
+    };
+    let most = solved.largest(|z| solved.at(z, head).moment.abs()).1;
+    Ok([
+        ("shift_mm".to_owned(), solved.at(0.0, head).shift * 1e3),
+        ("largest_moment_knm".to_owned(), most / 1e3),
+    ]
+    .into())
+}
+
 #[test]
 fn published_examples_and_measured_tests() {
     let mut registry = Registry::new();
@@ -338,6 +399,7 @@ fn published_examples_and_measured_tests() {
         ("foundation.sulzberger", block),
         ("foundation.beam", beam),
         ("foundation.yielding", yielding),
+        ("foundation.pile_head", pile_head),
         ("foundation.uplift", pulled_up),
         ("foundation.bearing", bearing),
     ] {
@@ -346,6 +408,6 @@ fn published_examples_and_measured_tests() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("benchmarks");
     let report = Report::run(&registry, load_cases(&folder).unwrap());
     println!("{}", report.to_markdown());
-    assert!(report.passed() >= 65);
+    assert!(report.passed() >= 69);
     assert!(report.all_passed(), "{}", report.to_markdown());
 }

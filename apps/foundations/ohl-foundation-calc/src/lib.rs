@@ -25,6 +25,7 @@
 
 pub mod beam;
 pub mod bearing;
+mod bending;
 pub mod broms;
 mod footings;
 pub mod group;

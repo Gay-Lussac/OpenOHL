@@ -1,0 +1,866 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Micropiles that bend: what they take of a footing's horizontal force and
+//! moment across their axes, and their steel under the axial force and the
+//! bending together. After FHWA NHI-05-039, *Micropile Design and
+//! Construction* (2005), 5.18 and 5.19; the piles in the ground are the
+//! bending pole's beams ([`crate::beam`]), their heads move with the pad
+//! ([`crate::group`]).
+
+use std::f64::consts::PI;
+
+use ohl_core::units::Stress;
+use ohl_foundation_model::loads::FootLoad;
+use ohl_foundation_model::origin::Missing;
+use ohl_foundation_model::piles::{PileHead, PileRow};
+
+use crate::beam::{Beam, Head, Solved, Yielding};
+use crate::footings::{self, over, waters};
+use crate::group::{Base, Group, Load, Shares};
+use crate::methods::{Method, SOFTER_CLAY, SOFTER_SAND, both, cases, neutral, not_safe, safe};
+use crate::piled::{self, Piled, carries, not_held};
+use crate::result::{Assumption, CaseResult, Kind, MethodResult, Value};
+use crate::site::Site;
+use crate::{Input, value};
+
+/// Rounds until springs, shares and pushes have settled, at most.
+const ROUNDS: usize = 2000;
+/// Their change in a round over the loads at which they have.
+const SETTLED: f64 = 1e-5;
+/// A head that has gone this part of the pile's length aside: the ground
+/// has given way.
+const GONE: f64 = 0.1;
+
+/// Within these distances piles weaken the ground for each other: in the
+/// direction of the force and across it, in diameters (5.19.1).
+const REACH: [f64; 2] = [7.0, 3.0];
+/// What is left of the ground's push on the first row that way, the second,
+/// and all behind it (5.19.2, step 2 b).
+const LEFT: [f64; 3] = [0.8, 0.4, 0.3];
+
+/// The upper or the lower part of a pile: from, to along it, m.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Part {
+    from: f64,
+    to: f64,
+    /// Bending stiffness of the steel alone, and with the whole grout, N·m².
+    bending: [f64; 2],
+    /// What it carries pulled and pushed, N.
+    along: [f64; 2],
+    /// The moment its steel carries alone, N·m.
+    moment: f64,
+    /// What that steel is.
+    name: &'static str,
+}
+
+/// I of a full circle.
+fn turning(diameter: f64) -> f64 {
+    PI / 64.0 * diameter.powi(4)
+}
+
+/// The cased part (none: it has none) and the one below it (none: the
+/// casing reaches the toe). In bending the casing alone counts, or below it
+/// the bar alone; a threaded casing with half its wall (equations 5-4 and
+/// 5-26).
+fn parts(row: &PileRow) -> Result<Vec<Part>, Missing> {
+    let missing = |what: &str| Missing {
+        what: what.into(),
+        of: "the micropiles".into(),
+    };
+    let bar_yields = (row.bar_yield).ok_or_else(|| missing("yield strength of the bar"))?;
+    let elastic = (row.elasticity.map(Stress::si))
+        .ok_or_else(|| missing("elasticity of the steel (for the bending)"))?;
+    let of_grout = row.grout_elasticity.map_or(0.0, Stress::si);
+    let grout = row.grout_strength.map_or(0.0, Stress::si);
+    let (cased, below) = row.sections();
+    let bar = (4.0 / PI * row.bar()).sqrt();
+    let (long, casing) = (row.length.si(), row.casing.map_or(0.0, |c| c.length.si()));
+    let mut out = Vec::new();
+    if let (Some(s), Some(c)) = (cased, row.casing) {
+        let (outer, wall) = (c.diameter.si(), c.wall.si());
+        let inside = outer - 2.0 * wall;
+        let steel = elastic * (turning(outer) - turning(inside) + turning(bar));
+        let counted = if c.threaded == Some(true) {
+            outer - wall
+        } else {
+            outer
+        };
+        let modulus = (turning(counted) - turning(inside)) / (counted / 2.0);
+        out.push(Part {
+            from: 0.0,
+            to: casing,
+            bending: [steel, steel + of_grout * (turning(inside) - turning(bar))],
+            along: carries(&s, bar_yields.si().min(c.yields_at.si()), grout),
+            moment: modulus * c.yields_at.si(),
+            name: "casing",
+        });
+    }
+    if casing < long {
+        let steel = elastic * turning(bar);
+        out.push(Part {
+            from: casing,
+            to: long,
+            bending: [
+                steel,
+                steel + of_grout * (turning(row.diameter.si()) - turning(bar)),
+            ],
+            along: carries(&below, bar_yields.si(), grout),
+            moment: turning(bar) / (bar / 2.0) * bar_yields.si(),
+            name: "bar",
+        });
+    }
+    Ok(out)
+}
+
+/// What is left of the ground's push on every pile when the group is pushed
+/// `towards`: by its row that way, the first, the second and all others;
+/// whole where no other pile is near.
+fn shadows(piles: &[([f64; 2], f64)], towards: [f64; 2]) -> Vec<f64> {
+    let size = towards[0].hypot(towards[1]);
+    if size == 0.0 {
+        return shadows(piles, [1.0, 0.0]);
+    }
+    let t = towards.map(|v| v / size);
+    // How far j is ahead of i and beside it, in diameters of the larger.
+    let apart = |i: usize, j: usize| {
+        let d = piles[i].1.max(piles[j].1);
+        let [x, y] = [0, 1].map(|c| (piles[j].0[c] - piles[i].0[c]) / d);
+        [x * t[0] + y * t[1], (x * t[1] - y * t[0]).abs()]
+    };
+    let near = |i: usize, j: usize| {
+        let [ahead, beside] = apart(i, j);
+        i != j && ahead.abs() <= REACH[0] && beside <= REACH[1]
+    };
+    let n = piles.len();
+    // From the front.
+    let mut order: Vec<usize> = (0..n).collect();
+    let along = |i: &usize| piles[*i].0[0] * t[0] + piles[*i].0[1] * t[1];
+    order.sort_by(|a, b| along(b).total_cmp(&along(a)));
+    let mut row = vec![0; n];
+    for &i in &order {
+        row[i] = (0..n)
+            .filter(|&j| near(i, j) && apart(i, j)[0] > 0.5)
+            .map(|j| row[j] + 1)
+            .max()
+            .unwrap_or(0);
+    }
+    (0..n)
+        .map(|i| {
+            if (0..n).any(|j| near(i, j)) {
+                LEFT[row[i].min(2)]
+            } else {
+                1.0
+            }
+        })
+        .collect()
+}
+
+/// Why pad and piles do not stand.
+enum Falls {
+    /// The ground beside the piles gives way, or a pile buckles.
+    GivesWay,
+    /// Nothing holds the load, in words.
+    Held(String),
+}
+
+/// Pad and piles under a load.
+struct Bent {
+    shares: Shares,
+    piles: Vec<(Solved, [Head; 2])>,
+}
+
+/// Pad and piles in equilibrium: every pile a spring along its axis and a
+/// beam across it, its head moved by the pad; the springs of the ground,
+/// the shares and the pushes that bend the piles further settle together.
+/// Each beam with where its bond length begins, m along it, over which the
+/// push in it falls to nothing. `hinged`: the piles whose heads turn freely.
+fn bend(group: &Group, load: &Load, beams: &[(Beam, f64)], hinged: &[bool]) -> Result<Bent, Falls> {
+    let mut group = group.clone();
+    let mut beams: Vec<Yielding> = beams
+        .iter()
+        .map(|(b, from)| Yielding::new(b, *from))
+        .collect();
+    let [h, m] = [
+        load.force[0].hypot(load.force[1]),
+        load.moment[0].hypot(load.moment[1]).hypot(load.moment[2]),
+    ];
+    let size = h + m + 1e-3 * load.down.abs();
+    if size == 0.0 {
+        return Err(Falls::Held("there is no load".into()));
+    }
+    let mut before = vec![0.0; beams.len()];
+    for _ in 0..ROUNDS {
+        for ((pile, beam), hinged) in group.piles.iter_mut().zip(&mut beams).zip(hinged) {
+            let k = beam.answer().map_err(|_| Falls::GivesWay)?;
+            if *hinged && k.moment_per_lean <= 0.0 {
+                return Err(Falls::GivesWay);
+            }
+            pile.across = Some(if *hinged { k.hinged() } else { k });
+        }
+        let shares = group.solve(load, Base::Slides).map_err(Falls::Held)?;
+        let mut change = 0.0;
+        let mut heads = Vec::with_capacity(beams.len());
+        for (k, (pile, beam)) in group.piles.iter().zip(&mut beams).enumerate() {
+            let moved = pile.moved(&shares.movement);
+            let of = pile.across.unwrap_or_default();
+            let head = moved.map(|m| of.pushed(m));
+            if moved[0][0].hypot(moved[1][0]) > GONE * beam.length() {
+                return Err(Falls::GivesWay);
+            }
+            // (An upright pull straightens it: left out.)
+            let push = shares.piles[k].max(0.0);
+            change += beam.soften(head) + (push - before[k]).abs() * 1e-2;
+            before[k] = push;
+            heads.push(head);
+        }
+        if change <= SETTLED * size {
+            if !group.stands(&shares.movement, Base::Slides) {
+                return Err(Falls::GivesWay);
+            }
+            let piles = (beams.into_iter().zip(heads))
+                .map(|(b, h)| b.solved(h).map(|s| (s, h)))
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|_| Falls::GivesWay)?;
+            return Ok(Bent { shares, piles });
+        }
+        for (beam, push) in beams.iter_mut().zip(&before) {
+            beam.pushed_down(*push);
+        }
+    }
+    Err(Falls::GivesWay)
+}
+
+/// The place where a pile's steel is nearest to its limit.
+struct Worst {
+    ratio: f64,
+    pile: usize,
+    part: Part,
+    depth: f64,
+    moment: f64,
+}
+
+/// A way the piles are calculated: grout whole or not counted, heads that
+/// can turn or not.
+#[derive(Clone, Copy, PartialEq)]
+struct Way {
+    whole: bool,
+    hinged: bool,
+}
+
+/// The piles of a footing across their axes.
+struct Across {
+    /// Per row its parts.
+    parts: Vec<Vec<Part>>,
+    /// Per row, steel alone and with the grout: a pile with no other near.
+    beams: Vec<[Beam; 2]>,
+    /// Per pile its row.
+    row: Vec<usize>,
+    /// Per row where the bond length begins, m along the pile.
+    bond: Vec<f64>,
+    fixed: Vec<Option<PileHead>>,
+    ways: Vec<Way>,
+}
+
+impl Across {
+    fn new(site: &Site) -> Result<Self, Missing> {
+        let rows = site.piles();
+        let parts = (rows.iter().map(parts)).collect::<Result<Vec<_>, _>>()?;
+        let beams = (rows.iter().zip(&parts))
+            .map(|(row, parts)| {
+                let of = |k: usize| {
+                    let parts: Vec<_> =
+                        parts.iter().map(|p| (p.from, p.to, p.bending[k])).collect();
+                    site.beam_of_pile(row, &parts)
+                };
+                Ok([of(0)?, of(1)?])
+            })
+            .collect::<Result<Vec<_>, Missing>>()?;
+        let grout = rows.iter().any(|r| r.grout_elasticity.is_some());
+        let open = rows.iter().any(|r| r.head.is_none());
+        let mut ways = Vec::new();
+        for whole in [true, false] {
+            for hinged in [false, true] {
+                if (grout || !whole) && (open || !hinged) {
+                    ways.push(Way { whole, hinged });
+                }
+            }
+        }
+        Ok(Self {
+            parts,
+            beams,
+            row: (rows.iter().enumerate())
+                .flat_map(|(k, r)| r.at.iter().map(move |_| k))
+                .collect(),
+            bond: (rows.iter().map(|r| r.length.si() - r.bond_length.si())).collect(),
+            fixed: rows.iter().map(|r| r.head).collect(),
+            ways,
+        })
+    }
+
+    /// Pad and piles calculated one way.
+    fn bent(&self, group: &Group, load: &Load, left: &[f64], way: Way) -> Result<Bent, Falls> {
+        let beams: Vec<(Beam, f64)> = (self.row.iter().zip(left))
+            .map(|(row, left)| {
+                let beam = &self.beams[*row][usize::from(way.whole)];
+                (beam.weakened(*left), self.bond[*row])
+            })
+            .collect();
+        let hinged: Vec<bool> = (self.row.iter())
+            .map(|row| self.fixed[*row].map_or(way.hinged, |h| h == PileHead::Hinged))
+            .collect();
+        bend(group, load, &beams, &hinged)
+    }
+
+    /// Where the steel is nearest to its limit: N / R + M / (W f_y).
+    fn worst(&self, bent: &Bent) -> Option<Worst> {
+        let mut out: Option<Worst> = None;
+        for (pile, (solved, heads)) in bent.piles.iter().enumerate() {
+            let n = bent.shares.piles[pile];
+            for part in &self.parts[self.row[pile]] {
+                let inside = |z: f64| z.clamp(part.from, part.to);
+                let (z, moment) = solved.largest(|z| both(solved, *heads, inside(z), |a| a.moment));
+                let ratio = n.abs() / part.along[usize::from(n > 0.0)] + moment / part.moment;
+                if out.as_ref().is_none_or(|o| ratio > o.ratio) {
+                    out = Some(Worst {
+                        ratio,
+                        pile,
+                        part: *part,
+                        depth: inside(z),
+                        moment,
+                    });
+                }
+            }
+        }
+        out
+    }
+}
+
+/// The way a horizontal force and a moment push the pad: the force's; none:
+/// the way the moment tips it.
+fn towards(load: &Load) -> [f64; 2] {
+    if load.force == [0.0; 2] {
+        [load.moment[1], -load.moment[0]]
+    } else {
+        load.force
+    }
+}
+
+/// The layers beside the piles have clay, have sand.
+fn softer(site: &Site) -> Vec<String> {
+    let reach = (site.piles().iter())
+        .map(|r| r.length.si() * r.axis()[2])
+        .fold(0.0, f64::max);
+    let below = site.below(reach).map(|b| b.0).unwrap_or_default();
+    let mut out = Vec::new();
+    if below.iter().any(|b| b.undrained.is_some()) {
+        out.push(SOFTER_CLAY.into());
+    }
+    if below.iter().any(|b| b.friction) {
+        out.push(SOFTER_SAND.into());
+    }
+    out
+}
+
+fn assumptions(site: &Site) -> Vec<Assumption> {
+    let rows = site.piles();
+    let mut out = vec![
+        neutral(
+            "pad and piles move together: each pile a spring along its axis and a beam in the \
+             ground across it, all solved at once, with the push in it that bends it further",
+        ),
+        safe(
+            "the piles alone hold the horizontal force: neither the friction under the pad nor the \
+             ground beside it is counted",
+        ),
+        neutral(
+            "the ground pushes back in proportion to the shift up to the most it carries at that \
+             depth (Broms), as on a pole that bends",
+        ),
+        not_safe(
+            "the ground softens long before it gives way, and these springs only then: against \
+             measured piles the largest moment came out up to 9 % too small in dense sand and up \
+             to 20 % in clay; safe with a factor on the loads or the ground that covers it, or a \
+             load test",
+        ),
+        safe(
+            "what the ground carries beside a pile is counted from the pad's underside down: the \
+             ground above it presses on nothing",
+        ),
+        safe(
+            "a subgrade modulus found under something wider than the pile is too low for it: softer \
+             ground gives larger moments",
+        ),
+        safe(
+            "piles in each other's shadow: 0.8 of the ground's push is left for the first row in \
+             the direction of the force, 0.4 for the second, 0.3 for all others, as the source \
+             asks for at 3 diameters; whole where no other pile is within 7 diameters that way and \
+             3 across",
+        ),
+        safe(
+            "in bending only the casing's steel carries, or below it the bar's alone, up to the \
+             yield strength at the edge; grout and bar in the casing would add to it",
+        ),
+        neutral(
+            "axial force and bending added as shares of what the section carries of each alone, at \
+             the depth of the largest moment, there the axial force whole; what bends the pile \
+             further falls evenly to nothing over the bond length",
+        ),
+        not_safe(
+            "the horizontal force in the steel itself is not checked, and neither is the pad's \
+             reinforcement round the heads, which has to carry their moments; safe once both are \
+             shown with the forces given",
+        ),
+    ];
+    out.push(waters());
+    if rows.iter().any(|r| r.head.is_none()) {
+        out.push(safe(
+            "how the heads are held in the pad is not given (`head`): calculated with heads that \
+             cannot turn in it and with heads that turn freely, the worse counts",
+        ));
+    }
+    if rows.iter().any(|r| r.head == Some(PileHead::Fixed)) {
+        out.push(not_safe(
+            "`head = \"fixed\"`: the pile reaches far enough into the pad to be held there; the \
+             source gives the lengths (table 5-11); safe without that line, or once it is shown",
+        ));
+    }
+    if rows.iter().any(|r| r.rake.si() > 0.0) {
+        out.push(not_safe(
+            "across a raked pile the ground is taken as beside an upright one; one that leans away \
+             from the push finds less of it, no source for how much was read; safe with a factor, \
+             or with the rows upright",
+        ));
+    }
+    if rows.iter().any(|r| r.grout_elasticity.is_none()) {
+        out.push(not_safe(
+            "no elasticity of the grout is given: only the steel is stiff, and a stiffer pile draws \
+             a larger moment; safe with it given",
+        ));
+    } else {
+        out.push(safe(
+            "calculated with the steel's stiffness alone, the grout cracked, and with the whole \
+             grout: the worse counts",
+        ));
+    }
+    let casings = || rows.iter().filter_map(|r| r.casing.as_ref());
+    if casings().any(|c| c.threaded.is_none()) {
+        out.push(not_safe(
+            "whether the casing is screwed together is not said (`threaded`), and it is taken as \
+             whole; a thread leaves half the wall; safe with it given",
+        ));
+    }
+    if casings().any(|c| c.threaded == Some(true)) {
+        out.push(safe(
+            "screwed casing: half the wall is taken at the depth of the largest moment, wherever \
+             the joints are",
+        ));
+    }
+    out
+}
+
+/// The steel of the piles under axial force and bending together.
+pub fn method(site: &Site, input: &Input) -> MethodResult {
+    let mut taken = assumptions(site);
+    taken.extend(piled::shared(site, None));
+    Method {
+        id: "pile-bending",
+        title: "Piles: axial force and bending together",
+        source: "FHWA NHI-05-039, Micropile Design and Construction (2005), 5.18.2, 5.19.2, \
+                 equations 5-4, 5-6 and 5-26 without the factors of its allowable stresses; the \
+                 piles as beams on springs that yield, as \"Pole that bends\"",
+        kind: Kind::Failure,
+        assumptions: taken,
+    }
+    .run(
+        |_| 0.0,
+        || {
+            let states = Piled::waters(site)?;
+            let across = Across::new(site)?;
+            let soft = softer(site);
+            let heads = states[0].1.plan();
+            let cases = cases(site, input, |r, _, load| {
+                footings::worse(&states, r, |(site, p), r| {
+                    one(site, p, &across, &heads, load, r);
+                });
+                r.notes.extend(soft.iter().cloned());
+                Ok(())
+            })?;
+            Ok((inputs(site, &across), cases))
+        },
+    )
+}
+
+fn inputs(site: &Site, across: &Across) -> Vec<Value> {
+    let mut out = Vec::new();
+    for (k, row) in site.piles().iter().enumerate() {
+        let title = row.title(k);
+        for p in &across.parts[k] {
+            let of = |what: &str| format!("a pile of {title}, {} part: {what}", p.name);
+            out.extend([
+                value(
+                    &of("bending stiffness of the steel"),
+                    "EI",
+                    p.bending[0],
+                    "N·m²",
+                ),
+                value(
+                    &of("the same with the whole grout"),
+                    "EI",
+                    p.bending[1],
+                    "N·m²",
+                ),
+                value(&of("carries pulled"), "R_t", p.along[0], "N"),
+                value(&of("carries pushed"), "R_c", p.along[1], "N"),
+                value(&of("moment its steel carries"), "W f_y", p.moment, "N·m"),
+            ]);
+        }
+    }
+    out
+}
+
+/// A case under one state of the groundwater: every way, the worst counts.
+fn one(
+    site: &Site,
+    p: &Piled,
+    across: &Across,
+    heads: &[([f64; 2], f64)],
+    load: &FootLoad,
+    r: &mut CaseResult,
+) {
+    let at = p.load(site, load);
+    let left = shadows(heads, towards(&at));
+    let mut worst: Option<(Worst, Way, Bent)> = None;
+    for way in &across.ways {
+        match across.bent(p.group(), &at, &left, *way) {
+            Ok(b) => {
+                if let Some(w) = across.worst(&b)
+                    && worst.as_ref().is_none_or(|(o, ..)| w.ratio > o.ratio)
+                {
+                    worst = Some((w, *way, b));
+                }
+            }
+            Err(Falls::GivesWay) => {
+                r.no_resistance = true;
+                r.notes.push(format!(
+                    "NOT CALCULATED: no equilibrium with {}: the ground beside the piles gives \
+                     way, or they buckle",
+                    said(*way, across)
+                ));
+                return;
+            }
+            Err(Falls::Held(why)) => {
+                r.open = Some(not_held(&why));
+                return;
+            }
+        }
+    }
+    let Some((w, way, bent)) = worst else {
+        return;
+    };
+    r.factor(over(1.0, w.ratio));
+    r.resistance = None;
+    let n = bent.shares.piles[w.pile];
+    let (solved, heads) = &bent.piles[w.pile];
+    let moved = bent.shares.movement;
+    r.values.extend([
+        value(
+            &format!(
+                "{} the pile nearest to its limit, {}",
+                if n > 0.0 { "push on" } else { "pull on" },
+                p.title(w.pile)
+            ),
+            "N",
+            n.abs(),
+            "N",
+        ),
+        value(
+            &format!("largest moment in its {} part", w.part.name),
+            "M",
+            w.moment,
+            "N·m",
+        ),
+        value("its distance from the head", "z_M", w.depth, "m"),
+        value(
+            "horizontal force in it at the head",
+            "V",
+            heads[0].force.hypot(heads[1].force),
+            "N",
+        ),
+        value("shift of the pad", "u", moved[0].hypot(moved[1]), "m"),
+        value("turn of the pad", "θ", moved[3].hypot(moved[4]), ""),
+        value(
+            "shift of that pile's head across its axis",
+            "u_p",
+            both(solved, *heads, 0.0, |a| a.shift),
+            "m",
+        ),
+    ]);
+    if left.iter().any(|l| *l < 1.0) {
+        let least = left[w.pile];
+        r.values.push(value(
+            "of the ground's push on that pile left in the shadow of others",
+            "P_m",
+            least,
+            "",
+        ));
+    }
+    let of = said(way, across);
+    if !of.is_empty() {
+        r.notes
+            .push(format!("the worst of the ways calculated: {of}"));
+    }
+    if p.group().bed.is_some() {
+        without_pad(p, across, &at, &left, r);
+    }
+}
+
+/// The ratio with a pad that carries nothing.
+fn without_pad(p: &Piled, across: &Across, at: &Load, left: &[f64], r: &mut CaseResult) {
+    let group = Group {
+        bed: None,
+        ..p.group().clone()
+    };
+    let mut most = 0.0;
+    for way in &across.ways {
+        match across.bent(&group, at, left, *way) {
+            Ok(b) => most = f64::max(most, across.worst(&b).map_or(0.0, |w| w.ratio)),
+            Err(_) => {
+                r.notes.push(
+                    "NOT ON THE SAFE SIDE: without the ground under the pad the piles do not hold \
+                     this load; ground that settles away or is washed out takes the footing with \
+                     it; safe with piles that hold the load alone"
+                        .into(),
+                );
+                return;
+            }
+        }
+    }
+    r.values
+        .push(value("ratio with a pad that carries nothing", "", most, ""));
+}
+
+/// A way in words.
+fn said(way: Way, across: &Across) -> String {
+    let mut out = Vec::new();
+    if across.fixed.iter().any(Option::is_none) {
+        out.push(if way.hinged {
+            "heads that turn freely in the pad"
+        } else {
+            "heads that cannot turn in the pad"
+        });
+    }
+    if across.ways.iter().any(|w| w.whole) {
+        out.push(if way.whole {
+            "the whole grout stiff"
+        } else {
+            "the steel alone stiff"
+        });
+    }
+    out.join(", ")
+}
+
+#[cfg(test)]
+mod tests {
+    use ohl_foundation_model::foundation::FoundationType;
+
+    use super::*;
+    use crate::beam::Stretch;
+    use crate::group::{Bed, Pile};
+
+    fn near(a: f64, b: f64, tol: f64) {
+        assert!((a - b).abs() <= tol, "{a} is not {b}");
+    }
+
+    /// Three rows of three, 3 diameters apart; two far apart.
+    #[test]
+    fn piles_stand_in_the_shadow_of_those_ahead() {
+        let plan = |step: f64| -> Vec<([f64; 2], f64)> {
+            (0..9_i32)
+                .map(|k| ([f64::from(k / 3) * step, f64::from(k % 3) * step], 0.2))
+                .collect()
+        };
+        let [first, second, third] = LEFT;
+        let rows = [
+            third, third, third, second, second, second, first, first, first,
+        ];
+        assert_eq!(shadows(&plan(0.6), [1.0, 0.0]), rows);
+        let mut back = rows;
+        back.reverse();
+        assert_eq!(shadows(&plan(0.6), [-3.0, 0.0]), back);
+        let across = shadows(&plan(0.6), [0.0, 2.0]);
+        assert_eq!(across[..3], [third, second, first]);
+        // Seven diameters and more in line, three across: each for itself.
+        assert_eq!(shadows(&plan(1.5), [1.0, 0.0]), [1.0; 9]);
+        // Beside each other, close: the first row's.
+        let two = [([0.0, 0.0], 0.2), ([0.0, 0.5], 0.2)];
+        assert_eq!(shadows(&two, [1.0, 0.0]), [first; 2]);
+    }
+
+    /// The casing of sample problem 2 (pages E-1 and E-4): I, W, and W at a
+    /// thread.
+    #[test]
+    fn the_casing_of_the_manuals_sample_problem() {
+        let of = |threaded: &str| {
+            let text = format!(
+                r#"
+                id = "f"
+                [footing]
+                length = "2 m"
+                width = "2 m"
+                pad_height = "0.6 m"
+                chimney_width = "0.6 m"
+                depth = "1.6 m"
+                [[footing.pile]]
+                at = [["0 m", "0 m"]]
+                length = "9 m"
+                bond_length = "6 m"
+                diameter = "200 mm"
+                bar_diameter = "1 mm"
+                bar_yield = "552 MPa"
+                casing = {{ diameter = "196.9 mm", wall = "15.1 mm", length = "3 m", yield = "552 MPa"{threaded} }}
+                elasticity = "200 GPa"
+                grout_strength = "27.6 MPa"
+                [concrete]
+                density = "2400 kg/m3"
+            "#
+            );
+            let f = FoundationType::parse(&text).unwrap();
+            parts(&f.footing.unwrap().piles[0]).unwrap()
+        };
+        let whole = of("");
+        assert_eq!(whole.len(), 2);
+        near(whole[0].bending[0] / 200e9, 3.587e-5, 2e-8);
+        near(whole[0].moment / 552e6, 3.64e-4, 1e-6);
+        near(whole[0].along[0] / 552e6, 8.63e-3, 1e-5);
+        near(of(", threaded = true")[0].moment / 552e6, 1.73e-4, 1e-6);
+        assert_eq!(of(", threaded = false"), whole);
+    }
+
+    fn pile(head: [f64; 2], axis: [f64; 3]) -> Pile {
+        Pile {
+            head,
+            axis,
+            stiffness: [6e7, 9e7],
+            across: None,
+        }
+    }
+
+    /// 9 m in ground that yields: 2 MN/m² all through, at most 60 kN/m.
+    fn beam() -> Beam {
+        Beam {
+            stretches: vec![Stretch {
+                from: 0.0,
+                to: 9.0,
+                bending: [1e6; 2],
+                springs: [2e6; 2],
+                limits: Some([5e3, 60e3]),
+            }],
+            down: 0.0,
+        }
+    }
+
+    /// What the heads get, put back into the pad: the load, all six of it,
+    /// with raked piles, a bed, yielded ground, heads held or not.
+    #[test]
+    fn the_heads_hold_the_load() {
+        let (sin, cos) = 15f64.to_radians().sin_cos();
+        let piles = vec![
+            pile([0.8, 0.8], [sin, 0.0, cos]),
+            pile([-0.8, 0.8], [0.0, sin, cos]),
+            pile([-0.8, -0.8], [0.0, 0.0, 1.0]),
+            pile([0.8, -0.8], [0.6 * sin, -0.8 * sin, cos]),
+        ];
+        let beams = vec![(beam(), 6.0); 4];
+        let load = Load {
+            force: [60e3, -35e3],
+            down: 500e3,
+            moment: [70e3, 90e3, 12e3],
+        };
+        for bed in [
+            None,
+            Some(Bed {
+                outline: vec![[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]],
+                modulus: 5e6,
+            }),
+        ] {
+            let group = Group {
+                piles: piles.clone(),
+                bed,
+            };
+            for hinged in [[false; 4], [true; 4], [true, false, true, false]] {
+                let Ok(b) = bend(&group, &load, &beams, &hinged) else {
+                    panic!("no equilibrium");
+                };
+                // Force and moment vectors in right, ahead, down.
+                let cross = |a: [f64; 3], b: [f64; 3]| {
+                    [
+                        a[1] * b[2] - a[2] * b[1],
+                        a[2] * b[0] - a[0] * b[2],
+                        a[0] * b[1] - a[1] * b[0],
+                    ]
+                };
+                let (mut force, mut turn) = ([0.0, 0.0, b.shares.pad], [0.0; 3]);
+                let [ox, oy] = b.shares.pad_off;
+                turn[0] += oy * b.shares.pad;
+                turn[1] -= ox * b.shares.pad;
+                for (k, p) in piles.iter().enumerate() {
+                    let a = p.axis;
+                    let level = a[0].hypot(a[2]);
+                    let e = [a[2] / level, 0.0, -a[0] / level];
+                    let ways = [e, cross(a, e)];
+                    let heads = b.piles[k].1;
+                    let mut f = a.map(|v| v * b.shares.piles[k]);
+                    for (way, head) in ways.iter().zip(heads) {
+                        // A lean that way is a turn about axis × way.
+                        let about = cross(*way, a);
+                        for i in 0..3 {
+                            f[i] += head.force * way[i];
+                            turn[i] += head.moment * about[i];
+                        }
+                        if hinged[k] {
+                            assert_eq!(head.moment, 0.0);
+                        }
+                    }
+                    let m = cross([p.head[0], p.head[1], 0.0], f);
+                    for i in 0..3 {
+                        force[i] += f[i];
+                        turn[i] += m[i];
+                    }
+                }
+                // (Moments that tip ahead and right, down counted downwards:
+                // those about x and y the other way round.)
+                let got = [force[0], force[1], force[2], -turn[0], -turn[1], turn[2]];
+                let want = [
+                    load.force[0],
+                    load.force[1],
+                    load.down,
+                    load.moment[0],
+                    load.moment[1],
+                    load.moment[2],
+                ];
+                for (g, w) in got.iter().zip(want) {
+                    near(*g, w, 50.0);
+                }
+                // The heads move as the pad does.
+                for (p, (solved, heads)) in piles.iter().zip(&b.piles) {
+                    let moved = p.moved(&b.shares.movement);
+                    for (m, h) in moved.iter().zip(heads) {
+                        near(solved.at(0.0, *h).shift, m[0], 2e-3 * m[0].abs().max(1e-4));
+                    }
+                }
+            }
+        }
+        // Ten times the horizontal force: the ground beside gives way.
+        let more = Load {
+            force: [1200e3, 0.0],
+            ..load
+        };
+        let group = Group { piles, bed: None };
+        assert!(matches!(
+            bend(&group, &more, &beams, &[true; 4]),
+            Err(Falls::GivesWay)
+        ));
+    }
+}

@@ -17,10 +17,11 @@
 //! diameter = "180 mm"          # the hole's
 //! bar_diameter = "40 mm"       # or bar_area
 //! bar_yield = "500 MPa"
-//! casing = { diameter = "140 mm", wall = "8 mm", length = "3 m", yield = "240 MPa" }
+//! casing = { diameter = "140 mm", wall = "8 mm", length = "3 m", yield = "240 MPa", threaded = true }
 //! elasticity = "200 GPa"       # of the steel
 //! grout_strength = "30 MPa"    # optional: else only the steel carries a push
 //! grout_elasticity = "20 GPa"  # optional: else only the steel is stiff
+//! head = "hinged"              # optional: or "fixed"; not given: both are calculated
 //! tested = { push = "900 kN", stiffness = "120000 kN/m", origin = "test" }  # optional
 //! ```
 //!
@@ -83,9 +84,22 @@ pub struct PileRow {
     /// The grout's modulus of elasticity; none: only the steel is stiff.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grout_elasticity: Option<Stress>,
+    /// How the pad holds its head; none: not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head: Option<PileHead>,
     /// A load test on such a pile in the same ground.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tested: Option<PileTest>,
+}
+
+/// How a pad holds the head of a pile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PileHead {
+    /// It turns only with the pad.
+    Fixed,
+    /// It turns freely.
+    Hinged,
 }
 
 /// A steel tube round the upper part of a pile, from its head down.
@@ -101,6 +115,9 @@ pub struct Casing {
     /// Its yield strength.
     #[serde(rename = "yield")]
     pub yields_at: Stress,
+    /// Whether its pieces are screwed together; none: not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub threaded: Option<bool>,
 }
 
 /// What a pile did in a load test on site.

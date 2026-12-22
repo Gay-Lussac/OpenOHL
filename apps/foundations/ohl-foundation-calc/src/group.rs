@@ -8,13 +8,14 @@
 //! stiffness; their resistances are never added.
 //!
 //! What the piles cannot take along their axes (a horizontal force on
-//! upright piles, a twist) is given back as left over: nothing here holds
-//! it. Raked piles push the pad sideways too, and how much of that the
-//! friction under it holds is not known: the two ends ([`Base`]) are each
-//! solved.
+//! upright piles, a twist) is given back as left over: nothing holds it,
+//! unless the piles bend ([`Pile::across`], filled by `bending`). Raked
+//! piles push the pad sideways too, and how much of that the friction under
+//! it holds is not known: the two ends ([`Base`]) are each solved.
 
 use nalgebra::{SMatrix, SVector};
 
+use crate::beam::HeadStiffness;
 use crate::springs::{moments, pressed};
 
 /// Shift right and ahead, settlement, rotations about x, y and the upright.
@@ -57,6 +58,9 @@ pub struct Pile {
     pub axis: [f64; 3],
     /// Its stiffness pulled and pushed, N/m.
     pub stiffness: [f64; 2],
+    /// What its head holds across the axis, the same all round; none:
+    /// nothing.
+    pub across: Option<HeadStiffness>,
 }
 
 impl Pile {
@@ -64,6 +68,40 @@ impl Pile {
     fn along(&self) -> V {
         let ([x, y], [a, b, c]) = (self.head, self.axis);
         V::from([a, b, c, -c * y, c * x, b * x - a * y])
+    }
+
+    /// Per one of two ways square to its axis: the shift of its head that
+    /// way and the lean (the head tipping that way) per movement of the pad.
+    fn ways(&self) -> [[V; 2]; 2] {
+        let ([x, y], a) = (self.head, self.axis);
+        let level = a[0].hypot(a[2]);
+        let first = [a[2] / level, 0.0, -a[0] / level];
+        let second = [
+            a[1] * first[2] - a[2] * first[1],
+            a[2] * first[0] - a[0] * first[2],
+            a[0] * first[1] - a[1] * first[0],
+        ];
+        [first, second].map(|e| {
+            [
+                V::from([e[0], e[1], e[2], -e[2] * y, e[2] * x, e[1] * x - e[0] * y]),
+                V::from([
+                    0.0,
+                    0.0,
+                    0.0,
+                    e[2] * a[1] - e[1] * a[2],
+                    e[0] * a[2] - e[2] * a[0],
+                    e[0] * a[1] - e[1] * a[0],
+                ]),
+            ]
+        })
+    }
+
+    /// Shift and lean of its head in the two ways square to its axis when
+    /// the pad has moved (right, ahead, down, turned about x, y and the
+    /// upright).
+    pub fn moved(&self, pad: &[f64; 6]) -> [[f64; 2]; 2] {
+        let q = V::from(*pad);
+        self.ways().map(|w| w.map(|g| g.dot(&q)))
     }
 
     fn spring(&self, movement: f64) -> f64 {
@@ -115,6 +153,9 @@ pub struct Shares {
     /// base holds, the piles take the whole horizontal force, or they stand
     /// upright.
     pub settles: Option<f64>,
+    /// How the pad's middle moves: right, ahead, down, turned about x, y and
+    /// the upright, m (against weak springs only, where nothing holds it).
+    pub movement: [f64; 6],
 }
 
 impl Group {
@@ -167,8 +208,24 @@ impl Group {
         for p in &self.piles {
             let g = p.along();
             k += g * g.transpose() * p.spring(g.dot(q));
+            if let Some(c) = &p.across {
+                for [shift, lean] in p.ways() {
+                    let both = shift * lean.transpose();
+                    k += shift * shift.transpose() * c.force_per_shift
+                        + (both + both.transpose()) * c.force_per_lean
+                        + lean * lean.transpose() * c.moment_per_lean;
+                }
+            }
         }
         k + K::from_diagonal(weak)
+    }
+
+    /// Whether the pad stands where it has `moved`: any further move is held
+    /// (piles pushed hard push their heads on, others have to hold them).
+    pub fn stands(&self, moved: &[f64; 6], base: Base) -> bool {
+        self.stiffness(&V::from(*moved), &self.weak(base))
+            .cholesky()
+            .is_some()
     }
 
     /// How `load` is shared with a pad held sideways as `base` says; the
@@ -197,6 +254,7 @@ impl Group {
                 pad_off: [0.0; 2],
                 left: [0.0; 2],
                 settles: Some(0.0),
+                movement: [0.0; 6],
             });
         }
         // Settled to begin with.
@@ -265,6 +323,7 @@ impl Group {
                 || left == [0.0; 2]
                 || self.piles.iter().all(|p| p.axis[2] == 1.0))
             .then_some(q[2]),
+            movement: q.into(),
         })
     }
 }
@@ -280,6 +339,7 @@ mod tests {
             head: [x, y],
             axis,
             stiffness: [k, k],
+            across: None,
         }
     }
 

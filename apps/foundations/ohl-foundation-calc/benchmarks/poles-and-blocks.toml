@@ -724,3 +724,95 @@ inputs.strength_kpa = 32.0
 inputs.force_kn = 105.0
 expected.shift_at_force_mm = { value = 56.1, rel_tol = 0.48 }
 expected.largest_moment_knm = { value = 150.0, rel_tol = 0.21 }
+
+[[case]]
+id = "foundation-066"
+title = "The manual's micropile, head that cannot turn"
+calculation = "foundation.pile_head"
+reference = "FHWA NHI-05-039, Micropile Design and Construction (2005), sample problem 2, pages E-1 to E-6 and the printout behind it (p-y curves of Reese 1974 for sand)"
+notes = "Cased micropile, 1423 kN down, 44.5 kN sideways, stiffness from the printout. Another program with other springs, no measurement. The ground above the head weighs nothing, as for piles under a pad. Manual 3.4 mm and 37.3 kNm; calculated 3.4 mm and 38.5 kNm, 3 % more. The expected values are the manual's, the tolerances the distance of the method."
+inputs.bending_knm2 = 7860.0
+inputs.depth_m = 12.19
+inputs.buried_m = 0.305
+inputs.first_layer_to_m = 3.048
+inputs.width_m = 0.19685
+inputs.friction_deg = 32.0
+inputs.friction_2_deg = 30.0
+inputs.weight_kn_m3 = 18.838
+inputs.weight_2_kn_m3 = 17.644
+inputs.growth_kn_m3 = 24430.0
+inputs.growth_2_kn_m3 = 16287.0
+inputs.down_kn = 1423.4
+inputs.force_kn = 44.482
+inputs.head_upright = true
+expected.shift_mm = { value = 3.403, rel_tol = 0.02 }
+expected.largest_moment_knm = { value = 37.293, rel_tol = 0.04 }
+
+[[case]]
+id = "foundation-067"
+title = "The manual's micropile, head that turns freely"
+calculation = "foundation.pile_head"
+reference = "FHWA NHI-05-039, Micropile Design and Construction (2005), sample problem 2, pages E-1 to E-6 and the printout behind it (p-y curves of Reese 1974 for sand)"
+notes = "Cased micropile, 1423 kN down, 44.5 kN sideways, stiffness from the printout. Another program with other springs, no measurement. The ground above the head weighs nothing, as for piles under a pad. Manual 14.7 mm and 48.4 kNm; calculated 73 mm, 4.9 times, and 130 kNm, 2.7 times as much: far on the safe side, near what the ground holds with so large a push. The expected values are the manual's, the tolerances the distance of the method."
+inputs.bending_knm2 = 7860.0
+inputs.depth_m = 12.19
+inputs.buried_m = 0.305
+inputs.first_layer_to_m = 3.048
+inputs.width_m = 0.19685
+inputs.friction_deg = 32.0
+inputs.friction_2_deg = 30.0
+inputs.weight_kn_m3 = 18.838
+inputs.weight_2_kn_m3 = 17.644
+inputs.growth_kn_m3 = 24430.0
+inputs.growth_2_kn_m3 = 16287.0
+inputs.down_kn = 1423.4
+inputs.force_kn = 44.482
+expected.shift_mm = { value = 14.724, rel_tol = 4.0 }
+expected.largest_moment_knm = { value = 48.361, rel_tol = 1.75 }
+
+[[case]]
+id = "foundation-068"
+title = "The manual's micropile, head that cannot turn, with the ground above it: NOT on the safe side"
+calculation = "foundation.pile_head"
+reference = "FHWA NHI-05-039, Micropile Design and Construction (2005), sample problem 2, pages E-1 to E-6 and the printout behind it (p-y curves of Reese 1974 for sand)"
+notes = "Cased micropile, 1423 kN down, 44.5 kN sideways, stiffness from the printout. Another program with other springs, no measurement. The ground above the head counted, which this program does not do for piles. Manual 3.4 mm and 37.3 kNm; calculated 2.3 mm, 33 % less, and 31 kNm, 16 % less: these springs soften later. The expected values are the manual's, the tolerances the distance of the method."
+inputs.bending_knm2 = 7860.0
+inputs.depth_m = 12.19
+inputs.buried_m = 0.305
+inputs.first_layer_to_m = 3.048
+inputs.width_m = 0.19685
+inputs.friction_deg = 32.0
+inputs.friction_2_deg = 30.0
+inputs.weight_kn_m3 = 18.838
+inputs.weight_2_kn_m3 = 17.644
+inputs.growth_kn_m3 = 24430.0
+inputs.growth_2_kn_m3 = 16287.0
+inputs.down_kn = 1423.4
+inputs.force_kn = 44.482
+inputs.head_upright = true
+inputs.weighs_above = true
+expected.shift_mm = { value = 3.403, rel_tol = 0.34 }
+expected.largest_moment_knm = { value = 37.293, rel_tol = 0.17 }
+
+[[case]]
+id = "foundation-069"
+title = "The manual's micropile, head that turns freely, with the ground above it"
+calculation = "foundation.pile_head"
+reference = "FHWA NHI-05-039, Micropile Design and Construction (2005), sample problem 2, pages E-1 to E-6 and the printout behind it (p-y curves of Reese 1974 for sand)"
+notes = "Cased micropile, 1423 kN down, 44.5 kN sideways, stiffness from the printout. Another program with other springs, no measurement. The ground above the head counted, which this program does not do for piles. Manual 14.7 mm and 48.4 kNm; calculated 19 mm, 1.3 times, and 57 kNm, 1.2 times as much. The expected values are the manual's, the tolerances the distance of the method."
+inputs.bending_knm2 = 7860.0
+inputs.depth_m = 12.19
+inputs.buried_m = 0.305
+inputs.first_layer_to_m = 3.048
+inputs.width_m = 0.19685
+inputs.friction_deg = 32.0
+inputs.friction_2_deg = 30.0
+inputs.weight_kn_m3 = 18.838
+inputs.weight_2_kn_m3 = 17.644
+inputs.growth_kn_m3 = 24430.0
+inputs.growth_2_kn_m3 = 16287.0
+inputs.down_kn = 1423.4
+inputs.force_kn = 44.482
+inputs.weighs_above = true
+expected.shift_mm = { value = 14.724, rel_tol = 0.35 }
+expected.largest_moment_knm = { value = 48.361, rel_tol = 0.2 }

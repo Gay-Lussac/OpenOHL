@@ -112,6 +112,16 @@ pub struct Below {
     pub undrained: Option<f64>,
 }
 
+/// The lower of what a layer carries as sand and as clay, at two ends: of
+/// two straight lines the lower at either end is not above the lower in
+/// between.
+fn lower(sand: Option<[f64; 2]>, clay: Option<[f64; 2]>) -> Option<[f64; 2]> {
+    match (sand, clay) {
+        (Some(a), Some(b)) => Some([a[0].min(b[0]), a[1].min(b[1])]),
+        (a, b) => a.or(b),
+    }
+}
+
 /// The value at `z` of the line through `points` that holds at `mid`: the
 /// first value above the first point, the last below the last.
 fn line_through(points: &[(f64, f64)], mid: f64, z: f64) -> f64 {
@@ -682,6 +692,55 @@ impl<'a> Site<'a> {
         Ok(Beam { stretches, down })
     }
 
+    /// A micropile with no other near it as a beam from the pad's underside
+    /// to its toe, `parts` of it (from, to along it, m; bending stiffness,
+    /// N·m²), without a push. The ground beside it as beside an upright pole
+    /// of the hole's width: the layers' subgrade modulus over π/4 of it, and
+    /// at most what Broms gives, the ground above the underside weighing
+    /// nothing.
+    pub fn beam_of_pile(&self, row: &PileRow, parts: &[(f64, f64, f64)]) -> Result<Beam, Missing> {
+        let (down, long, wide) = (row.axis()[2], row.length.si(), row.diameter.si());
+        let (ground, _) = self.below(long * down)?;
+        let mut cuts: Vec<f64> = (ground.iter().flat_map(|b| [b.from / down, b.to / down]))
+            .chain(parts.iter().flat_map(|p| [p.0, p.1]))
+            .chain([broms::LEFT_OUT * wide / down])
+            .filter(|s| (0.0..=long).contains(s))
+            .collect();
+        in_order(&mut cuts);
+        // The weight of the ground from the underside down to `z`.
+        let stress = |z: f64| -> f64 {
+            (ground.iter())
+                .map(|b| b.weight * (z.min(b.to) - b.from).max(0.0))
+                .sum()
+        };
+        let stretches = (cuts.windows(2))
+            .map(|w| {
+                let mid = 0.5 * (w[0] + w[1]);
+                let z = [w[0] * down, w[1] * down];
+                let k = self.ground.layer_at(self.top + self.depth + mid * down);
+                let side = self.side(k, 0.0, 0.0)?;
+                let layer = &self.ground.layers[k];
+                let sand = (layer.friction_angle.as_ref())
+                    .map(|a| z.map(|z| broms::sand_carries(a.value.si(), stress(z), wide)));
+                let clay = (layer.undrained_strength.as_ref())
+                    .map(|c| [broms::clay_carries(c.value.si(), mid * down, wide); 2]);
+                Ok(Stretch {
+                    from: w[0],
+                    to: w[1],
+                    bending: [(parts.iter())
+                        .find(|p| (p.0..p.1).contains(&mid))
+                        .map_or(0.0, |p| p.2); 2],
+                    springs: z.map(|z| side.modulus(self.depth + z) * PI / 4.0 * wide),
+                    limits: lower(sand, clay),
+                })
+            })
+            .collect::<Result<Vec<_>, Missing>>()?;
+        Ok(Beam {
+            stretches,
+            down: 0.0,
+        })
+    }
+
     /// The most the ground beside a pole carries per metre of depth, N/m, at
     /// the ends of a part of it (depths below the real surface; `mid` in
     /// between, within one layer and either above or below the water):
@@ -700,12 +759,7 @@ impl<'a> Site<'a> {
         });
         let clay = (layer.undrained_strength.as_ref())
             .map(|c| [broms::clay_carries(c.value.si(), below, self.width); 2]);
-        match (sand, clay) {
-            // (Two straight lines: the lower at either end is not above
-            // the lower in between.)
-            (Some(a), Some(b)) => Some([a[0].min(b[0]), a[1].min(b[1])]),
-            (a, b) => a.or(b),
-        }
+        lower(sand, clay)
     }
 
     /// The pole's bending stiffness by depth below the real surface, N·m².

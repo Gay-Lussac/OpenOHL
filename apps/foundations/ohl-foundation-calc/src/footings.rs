@@ -460,10 +460,8 @@ fn nothing_presses(why: &str) -> String {
 }
 
 /// Said where a pad on piles does not press and a horizontal force is left.
-const PILES_ONLY: &str = "NOT ON THE SAFE SIDE: the pad does not press on the ground, and the \
-     piles do not take the whole horizontal force along their axes. The rest has to bend the piles \
-     and push the ground beside, and neither is calculated; safe with raked piles that take it \
-     whole, or once the bending is calculated";
+const PILES_ONLY: &str =
+    "the pad does not press on the ground: the piles hold the horizontal force";
 
 /// Said where a footing leaves its base.
 const PULLED_OFF: &str = "the leg pulls the footing off its base, nothing presses there";
@@ -489,6 +487,7 @@ fn pressed(site: &Site) -> Vec<Assumption> {
     } else {
         let mut out = piled::shared(site, None);
         out.extend([
+            piled::sideways(),
             neutral("only the pad's share presses on the ground"),
             safe(
                 "the horizontal force the piles do not take along their axes is all on the base: \
@@ -701,6 +700,13 @@ fn sliding(site: &Site, input: &Input) -> MethodResult {
     let by_side = site.beside_pad();
     let mut assumptions = pressed(site);
     assumptions.extend(beside(&by_side));
+    let piled = !site.piles().is_empty();
+    if piled {
+        assumptions.push(neutral(
+            "for comparison: the base alone. The piles alone are shown to hold the whole \
+             horizontal force under \"Piles: axial force and bending together\"",
+        ));
+    }
     assumptions.extend([
         safe("cohesion is not counted beside friction"),
         not_safe(
@@ -711,10 +717,10 @@ fn sliding(site: &Site, input: &Input) -> MethodResult {
     Method {
         id: "footing-sliding",
         title: "Sliding on the base",
-        source: "EPRI EL-2870 (1983), section 7, equation 7-39, δ = φ'; the ground beside: FHWA-SA-02-054, \
-                 Geotechnical Engineering Circular 6 (2002), sections 5.4 and 8.5, and USACE EM \
+        source: "EPRI EL-2870 (1983), section 7, equation 7-39, δ = φ'; the ground beside: \
+                 FHWA-SA-02-054, Geotechnical Engineering Circular 6 (2002), sections 5.4 and 8.5, and USACE EM \
                  1110-2-2100 (2005), 5-3 b, figure 5-2",
-        kind: Kind::Failure,
+        kind: if piled { Kind::Comparison } else { Kind::Failure },
         assumptions,
     }
     .run(
@@ -740,14 +746,15 @@ fn sliding(site: &Site, input: &Input) -> MethodResult {
                     return;
                 }
                 let pulled = load.uplift() > 0.0;
-                if b.down <= 0.0 {
-                    r.open = Some(if site.piles().is_empty() {
-                        nothing_presses(PULLED_OFF)
-                    } else {
-                        PILES_ONLY.into()
-                    });
-                    return;
-                }
+                    if b.down <= 0.0 {
+                        if piled {
+                            r.ratio = Some(0.0);
+                            r.notes.push(PILES_ONLY.into());
+                        } else {
+                            r.open = Some(nothing_presses(PULLED_OFF));
+                        }
+                        return;
+                    }
                 let most = ground.along(site.plan, &b);
                 r.values
                     .push(value("force the base carries", "T_max", most, "N"));

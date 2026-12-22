@@ -433,7 +433,7 @@ fn above(m: &MethodResult, c: &CaseResult, divide_by: f64) -> Option<String> {
 /// with the load above its resistance, where the verdicts say `kept`.
 fn ways_to_fail(methods: &[&MethodResult], divide_by: f64, kept: bool, place: &str) -> Vec<String> {
     let mut out = Vec::new();
-    for m in methods {
+    for m in methods.iter().filter(|m| m.kind != Kind::Comparison) {
         if !m.missing.is_empty() {
             // (The same for every foot.)
             out.push(format!(
@@ -448,7 +448,6 @@ fn ways_to_fail(methods: &[&MethodResult], divide_by: f64, kept: bool, place: &s
         for c in &m.cases {
             let found = match &c.open {
                 Some(why) => Some(format!("no answer: {why}")),
-                None if m.kind == Kind::Comparison => None,
                 None => above(m, c, divide_by),
             };
             if let Some(found) = found {

@@ -1084,20 +1084,20 @@ fn pushes(load: &FootLoad) -> [Push; 2] {
 }
 
 /// A value of the pole at a depth, both directions together.
-fn both(pole: &Solved, heads: [Push; 2], z: f64, f: fn(&At) -> f64) -> f64 {
+pub(crate) fn both(pole: &Solved, heads: [Push; 2], z: f64, f: fn(&At) -> f64) -> f64 {
     let [x, y] = heads.map(|h| f(&pole.at(z, h)));
     x.hypot(y)
 }
 
 /// The same said with every case, for the ground the pole stands in: by how
 /// much its values were too small against the piles measured there.
-const SOFTER_CLAY: &str = "NOT ON THE SAFE SIDE in clay: the largest moment can be up to 20 % too \
+pub(crate) const SOFTER_CLAY: &str = "NOT ON THE SAFE SIDE in clay: the largest moment can be up to 20 % too \
      small and the shift up to 47 % (piles measured in clay): the ground softens long before it \
      gives way, and these springs only then; safe with the moment taken 1.3 times and the shift \
      1.9 times as large, which covers those piles, or with a load test";
 
 /// In sand; the largest gap lies at middling loads.
-const SOFTER_SAND: &str = "NOT ON THE SAFE SIDE in sand: at loads well below what the ground \
+pub(crate) const SOFTER_SAND: &str = "NOT ON THE SAFE SIDE in sand: at loads well below what the ground \
      holds the largest moment can be up to 9 % too small and the shift up to 26 % (a pile \
      measured in dense sand): the ground softens long before it gives way, and these springs only \
      then; safe with the moment taken 1.1 times and the shift 1.4 times as large, which covers \

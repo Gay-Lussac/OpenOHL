@@ -13,6 +13,7 @@ use ohl_foundation_model::loads::FootLoad;
 use ohl_foundation_model::origin::Missing;
 use ohl_foundation_model::piles::{PileRow, Section};
 
+use crate::bending;
 use crate::footings::{self, Held, SAME, over};
 use crate::group::{Base, Bed, Group, Load, Pile, Shares};
 use crate::methods::{Method, cases, neutral, not_safe, safe};
@@ -55,7 +56,7 @@ pub struct Piled {
 
 /// What the steel and the grout of a section carry, pulled and pushed, N
 /// (equations 5-23 and 5-24, one yield strength for all its steel).
-fn carries(s: &Section, yields: f64, grout: f64) -> [f64; 2] {
+pub(crate) fn carries(s: &Section, yields: f64, grout: f64) -> [f64; 2] {
     let steel = yields * (s.bar + s.casing);
     [steel, steel + GROUT * grout * s.grout]
 }
@@ -110,7 +111,7 @@ impl Piled {
     /// It with the groundwater at its highest, and down at the underside:
     /// what hangs on the piles is the footing's full weight then, and what
     /// they hold does not depend on the water.
-    fn waters<'s, 'a>(site: &'s Site<'a>) -> Result<Vec<(&'s Site<'a>, Self)>, Missing> {
+    pub fn waters<'s, 'a>(site: &'s Site<'a>) -> Result<Vec<(&'s Site<'a>, Self)>, Missing> {
         (site.waters())
             .map(|s| Ok((s, Self::new(s, &Held::of(s)?)?)))
             .collect()
@@ -152,6 +153,7 @@ impl Piled {
                     head,
                     axis: [a, b, down],
                     stiffness: stiff,
+                    across: None,
                 });
                 piles.push(Strong {
                     title: format!("pile {} of {title}", n + 1),
@@ -199,7 +201,23 @@ impl Piled {
         self.no_bed.clone().map_or(Ok(()), Err)
     }
 
-    fn load(&self, site: &Site, load: &FootLoad) -> Load {
+    /// Its piles as springs, and the ground under the pad.
+    pub fn group(&self) -> &Group {
+        &self.group
+    }
+
+    /// "pile 2 of outer row".
+    pub fn title(&self, pile: usize) -> &str {
+        &self.piles[pile].title
+    }
+
+    /// Per pile its head from the pad's middle and its hole's diameter, m.
+    pub fn plan(&self) -> Vec<([f64; 2], f64)> {
+        self.piles.iter().map(|p| (p.head, p.diameter)).collect()
+    }
+
+    /// What acts at the middle of the pad's underside, the weights with it.
+    pub fn load(&self, site: &Site, load: &FootLoad) -> Load {
         let [x, y] = site.moment_at(load, site.depth);
         Load {
             force: [load.force[0], load.force[1]],
@@ -349,10 +367,6 @@ pub fn shared(site: &Site, p: Option<&Piled>) -> Vec<Assumption> {
              modulus and never pulling; each takes its share by its stiffness, and each is held \
              against its own resistance, never the two added",
         ),
-        safe(
-            "how much of the piles' sideways push the friction under the pad holds is not known: \
-             calculated with a base that slides and with one that holds, the worse counts",
-        ),
         neutral(
             "the weight of the footing and of the ground on its pad acts with the load from the \
              start; the friction on the footing's sides is not counted, it needs centimetres \
@@ -398,6 +412,14 @@ pub fn shared(site: &Site, p: Option<&Piled>) -> Vec<Assumption> {
     out
 }
 
+/// How the base holds the pad where the piles' axial forces are looked for.
+pub fn sideways() -> Assumption {
+    safe(
+        "how much of the piles' sideways push the friction under the pad holds is not known: \
+         calculated with a base that slides and with one that holds, the worse counts",
+    )
+}
+
 /// Which of a pile's two resistances.
 #[derive(Clone, Copy, PartialEq)]
 enum Of {
@@ -410,6 +432,7 @@ pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
     vec![
         along(site, input, Of::Ground),
         along(site, input, Of::Steel),
+        bending::method(site, input),
         pulled_up(site, input),
     ]
 }
@@ -457,9 +480,9 @@ fn of_pile(site: &Site, of: Of) -> Vec<Assumption> {
              for both, as in the source's example; the weaker of the cased and the uncased part \
              counts with the whole force",
         ),
-        not_safe(
-            "bending from the horizontal force is not in it, and it takes a part of the steel; \
-             safe where raked piles take the horizontal force, or once the bending is calculated",
+        neutral(
+            "the axial force alone, the largest it can be; with the bending, which takes a part of \
+             the steel: \"Piles: axial force and bending together\"",
         ),
         not_safe(
             "a thin pile pushed can buckle in very soft ground or in a hole in the rock; the source \
@@ -485,7 +508,7 @@ fn along(site: &Site, input: &Input, of: Of) -> MethodResult {
     let piled = Piled::waters(site);
     let first = piled.as_ref().ok().and_then(|p| p.first());
     let mut assumptions = shared(site, first.map(|(_, p)| p));
-    assumptions.push(footings::waters());
+    assumptions.extend([sideways(), footings::waters()]);
     assumptions.extend(of_pile(site, of));
     if site.piles().iter().any(|r| r.grout_elasticity.is_none()) {
         assumptions.push(not_safe(
@@ -620,9 +643,8 @@ fn without_pad(
         .extend(ratio.map(|a| value("ratio with a pad that carries nothing", "", a, "")));
     if left > 0.0 {
         r.notes.push(format!(
-            "NOT ON THE SAFE SIDE: without the ground under the pad {:.1} kN of the horizontal \
-             force are held by nothing along the piles' axes; ground that settles away or is washed \
-             out leaves them to the piles' bending; safe with rows raked so that they hold it",
+            "without the ground under the pad {:.1} kN of the horizontal force are not held along \
+             the piles' axes: they bend, see \"Piles: axial force and bending together\"",
             left / 1e3
         ));
     }
@@ -633,10 +655,9 @@ const HOLDS: &str = "the worse of two: a base that holds the pad sideways (with 
                      the piles have less)";
 
 /// Said where the piles leave a horizontal force.
-const BENDS: &str = "NOT ON THE SAFE SIDE: the piles take no more of the horizontal force than \
-     their axes allow; the rest is held against the base under \"Sliding on the base\", and what \
-     the piles take of it by bending is not calculated: they bend, and that takes a part of their \
-     steel; safe with raked piles that take it whole, or once the bending is calculated";
+const BENDS: &str = "the piles take no more of the horizontal force than their axes allow; the rest \
+     bends them, or the base holds it: see \"Piles: axial force and bending together\" and \
+     \"Sliding on the base\"";
 
 /// Said where neither piles nor pad hold a load.
 pub fn not_held(why: &str) -> String {
@@ -747,9 +768,8 @@ fn pulled_up(site: &Site, input: &Input) -> MethodResult {
 
 /// What a footing on piles leaves out, beside what every footing does.
 pub const LEAVES_OUT: [&str; 2] = [
-    "NOT ON THE SAFE SIDE: the piles' bending under a horizontal force or a twist is not \
-     calculated; it takes a part of their steel and moves the footing sideways; safe where raked \
-     piles take the horizontal force along their axes",
+    "NOT ON THE SAFE SIDE: the reinforcement of the pad round the piles' heads, which carries their \
+     forces and moments into it, is not calculated; safe once it is shown",
     "NOT ON THE SAFE SIDE: no measured footing on micropiles with all its data was found; the \
      sharing between pad and piles is held against hand calculations only; safe with a load test \
      at the site",

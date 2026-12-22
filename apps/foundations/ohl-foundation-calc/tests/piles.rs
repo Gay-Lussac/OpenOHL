@@ -5,7 +5,7 @@
 //! Footings on micropiles, against calculations by hand (invented numbers).
 
 use ohl_foundation_calc::report::document;
-use ohl_foundation_calc::result::{CaseResult, MethodResult, Side};
+use ohl_foundation_calc::result::{CaseResult, Kind, MethodResult, Side};
 use ohl_foundation_calc::{Input, Results, calculate};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -126,6 +126,7 @@ fn all(force: [f64; 3]) -> [[f64; 3]; 4] {
 
 // 2.868 m³ of concrete and 3.64 m² × 1 m of ground on the pad.
 const WEIGHT: f64 = 2.868 * 2400.0 * 9.80665 + 72_800.0;
+
 /// The same ground, the water at the surface or not known.
 fn wet(ground: &str) -> [String; 2] {
     let w = "    [water]\n    none_down_to = \"20 m\"\n";
@@ -190,6 +191,7 @@ fn a_pull_hangs_on_the_piles() {
         [
             "pile-bond",
             "pile-steel",
+            "pile-bending",
             "pile-uplift",
             "footing-bearing",
             "footing-sliding"
@@ -239,7 +241,7 @@ fn a_push_is_shared_by_stiffness_and_each_held_alone() {
     assert!(
         c.notes
             .iter()
-            .any(|n| n.contains("40.0 kN of the horizontal force are held by nothing")),
+            .any(|n| n.contains("40.0 kN of the horizontal force are not held along")),
         "{:?}",
         c.notes
     );
@@ -248,7 +250,7 @@ fn a_push_is_shared_by_stiffness_and_each_held_alone() {
     near(c.value("H_b").unwrap(), 40e3, 1e-5);
     let steel = of(&r, 0, "pile-steel");
     assert!(
-        (steel.notes.iter()).any(|n| n.contains("what the piles take of it by bending")),
+        (steel.notes.iter()).any(|n| n.contains("the rest bends them")),
         "{:?}",
         steel.notes
     );
@@ -394,7 +396,13 @@ fn what_is_missing_or_not_held_is_said() {
     );
     assert_eq!(of(&r, 0, "footing-bearing").ratio, Some(0.0));
     let slides = of(&r, 0, "footing-sliding");
-    assert!(slides.ratio.is_none() && slides.open.as_ref().unwrap().contains("does not press"));
+    assert_eq!(slides.ratio, Some(0.0));
+    assert!(
+        slides
+            .notes
+            .iter()
+            .any(|n| n.contains("piles hold the horizontal force"))
+    );
     // Settling ground is no harmless thing: it drags the piles down.
     for r in [&r, &run(PILED, SAND, &load)] {
         for id in ["pile-bond", "pile-steel"] {
@@ -413,4 +421,111 @@ fn what_is_missing_or_not_held_is_said() {
     let r = run(&one, &soft, &[all([0.0, 40e3, 200e3])]);
     let c = of(&r, 0, "pile-bond");
     assert!(c.ratio.is_none() && c.open.as_ref().unwrap().contains("holds no moment"));
+}
+
+/// Long piles on springs that are the same all the way down and never
+/// yield, pulled so that no push bends them further: Hetényi's endless beam.
+#[test]
+fn piles_bend_as_the_exact_beam() {
+    let hinged = PILED.replace("    [concrete]", "    head = \"hinged\"\n    [concrete]");
+    let bare = SAND.replace("    friction_angle = \"35 deg\"\n", "");
+    let pull = [all([0.0, 40e3, 600e3])];
+    // The bar alone: 800 mm².
+    let d = (4.0 * 800e-6 / std::f64::consts::PI).sqrt();
+    let ei = 200e9 * std::f64::consts::PI / 64.0 * d.powi(4);
+    let carries = 500e6 * std::f64::consts::PI / 32.0 * d.powi(3);
+    let k = 25e6 * std::f64::consts::PI / 4.0 * 0.15;
+    let b = (k / (4.0 * ei)).powf(0.25);
+    let (each, m) = ((600e3 - WEIGHT) / 4.0, 40e3 * 1.9);
+    // Heads that turn freely: 10 kN on each, H/β e^(−π/4) sin(π/4).
+    let r = run(&hinged, &bare, &pull);
+    let c = of(&r, 0, "pile-bending");
+    let quarter = std::f64::consts::FRAC_PI_4;
+    let most = 10e3 / b * (-quarter).exp() * quarter.sin();
+    near(c.value("M").unwrap(), most, 1e-4);
+    near(c.value("z_M").unwrap(), quarter / b, 1e-2);
+    near(c.value("V").unwrap(), 10e3, 1e-5);
+    near(c.value("u").unwrap(), 2.0 * 10e3 * b / k, 1e-4);
+    let n = each + m / 2.8;
+    near(c.value("N").unwrap(), n, 1e-5);
+    near(c.ratio.unwrap(), n / 400e3 + most / carries, 1e-4);
+    // Heads that turn with the pad: two equations, its shift and its turn.
+    let (uu, ul, ll) = (4.0 * ei * b.powi(3), -2.0 * ei * b * b, 2.0 * ei * b);
+    let stiff = ll + 32e6 * 0.49;
+    let det = uu * stiff - ul * ul;
+    let (h, m) = (10e3, m / 4.0);
+    let (u, turn) = ((h * stiff - m * ul) / det, (uu * m - ul * h) / det);
+    let at_head = (ul * u + ll * turn).abs();
+    let fixed = hinged.replace("\"hinged\"", "\"fixed\"");
+    let r = run(&fixed, &bare, &pull);
+    let c = of(&r, 0, "pile-bending");
+    near(c.value("M").unwrap(), at_head, 1e-4);
+    near(c.value("u").unwrap(), u, 1e-4);
+    near(
+        c.ratio.unwrap(),
+        (each + 32e6 * 0.7 * turn) / 400e3 + at_head / carries,
+        1e-4,
+    );
+    // Not said how: the worse, here the heads that are held.
+    let r = run(PILED, &bare, &pull);
+    let both = of(&r, 0, "pile-bending");
+    assert!(at_head > most);
+    assert_eq!(both.ratio, c.ratio);
+    assert!(
+        both.notes
+            .iter()
+            .any(|n| n.contains("cannot turn in the pad"))
+    );
+}
+
+#[test]
+fn a_push_bends_piles_further_and_missing_values_are_named() {
+    let load = |down: f64| [all([0.0, 20e3, down])];
+    let cased = PILED.replace(
+        "    [concrete]",
+        "    casing = { diameter = \"120 mm\", wall = \"8 mm\", length = \"4 m\", \
+         yield = \"240 MPa\" }\n    [concrete]",
+    );
+    let alone = cased.replace(
+        "    [[footing.pile]]",
+        "    pad_carries = false\n    [[footing.pile]]",
+    );
+    // How far the pad goes aside on heads that turn freely.
+    let hinged = alone.replace("    [concrete]", "    head = \"hinged\"\n    [concrete]");
+    let shift = |down: f64| {
+        let r = run(&hinged, SAND, &load(down));
+        of(&r, 0, "pile-bending").value("u").unwrap()
+    };
+    let (little, much) = (shift(-1.0), shift(-500e3));
+    assert!(much > 1.05 * little, "{little} {much}");
+    // Ground that gives way beside them.
+    let r = run(&alone, SAND, &[all([0.0, 900e3, -10e3])]);
+    let c = of(&r, 0, "pile-bending");
+    assert!(c.no_resistance && c.notes.iter().any(|n| n.contains("gives way")));
+    // The bed under the pad takes a part; without it the piles' ratio is
+    // the one above.
+    let r = run(&cased, SAND, &load(-500e3));
+    let c = of(&r, 0, "pile-bending");
+    let v = c.values.iter().find(|v| v.name.contains("carries nothing"));
+    let r = run(&alone, SAND, &load(-500e3));
+    near(
+        v.unwrap().value,
+        of(&r, 0, "pile-bending").ratio.unwrap(),
+        1e-6,
+    );
+    // Sliding on the base is a comparison now, no way to fail of its own.
+    assert_eq!(method(&r, 0, "footing-sliding").kind, Kind::Comparison);
+    for (from, to, what) in [
+        (
+            "    subgrade_constant = \"25 MN/m3\"\n",
+            "",
+            "subgrade modulus",
+        ),
+        ("    weight = \"20 kN/m3\"\n", "", "weight"),
+    ] {
+        assert!(SAND.contains(from));
+        let r = run(PILED, &SAND.replace(from, to), &load(-500e3));
+        let m = method(&r, 0, "pile-bending");
+        assert!(m.missing[0].contains(what), "{:?}", m.missing);
+    }
 }

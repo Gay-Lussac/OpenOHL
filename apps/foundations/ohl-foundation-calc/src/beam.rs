@@ -148,7 +148,7 @@ pub struct At {
 
 /// The stiffness at the head: the force and the moment there are this
 /// matrix times the shift and the lean.
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize)]
 pub struct HeadStiffness {
     /// Force per shift without lean, N/m.
     pub force_per_shift: f64,
@@ -160,6 +160,48 @@ pub struct HeadStiffness {
     pub moment_per_lean: f64,
 }
 
+impl HeadStiffness {
+    /// From the shifts and the leans for a force of 1 N and for a moment of
+    /// 1 N·m.
+    fn from_unit(shift: [f64; 2], lean: [f64; 2]) -> Self {
+        // The inverse of [shift, lean] per [force, moment].
+        let det = shift[0] * lean[1] - lean[0] * shift[1];
+        Self {
+            force_per_shift: lean[1] / det,
+            force_per_lean: -shift[1] / det,
+            moment_per_lean: shift[0] / det,
+        }
+    }
+
+    /// Shift and lean, each for a force of 1 N and for a moment of 1 N·m.
+    fn inverse(&self) -> [[f64; 2]; 2] {
+        let [a, b, c] = [
+            self.force_per_shift,
+            self.force_per_lean,
+            self.moment_per_lean,
+        ];
+        let det = a * c - b * b;
+        [[c / det, -b / det], [-b / det, a / det]]
+    }
+
+    /// The same for a head that turns freely: no moment there.
+    pub fn hinged(self) -> Self {
+        let free = self.force_per_lean * self.force_per_lean / self.moment_per_lean;
+        Self {
+            force_per_shift: self.force_per_shift - free,
+            ..Self::default()
+        }
+    }
+
+    /// The force and the moment at the head that go with a shift and a lean.
+    pub fn pushed(&self, [shift, lean]: [f64; 2]) -> Head {
+        Head {
+            force: self.force_per_shift * shift + self.force_per_lean * lean,
+            moment: self.force_per_lean * shift + self.moment_per_lean * lean,
+        }
+    }
+}
+
 /// The pole solved for a force of 1 N and a moment of 1 N·m at its head
 /// (in ground that has yielded: with its springs as the loads left them).
 #[derive(Debug, Clone, PartialEq)]
@@ -167,12 +209,16 @@ pub struct Solved {
     /// The depths of the nodes, m.
     pub nodes: Vec<f64>,
     unit: [Vec<At>; 2],
-    /// Per element the springs at its ends, as soft as they are left.
+    /// Per element the springs at its ends, as soft as they are left, and
+    /// the push down through it.
     springs: Vec<[f64; 2]>,
-    down: f64,
+    down: Vec<f64>,
 }
 
 type M4 = [[f64; 4]; 4];
+/// Per node shift and slope for a force of 1 N and for a moment of 1 N·m at
+/// the head, and each element's stiffness.
+type Answer = (Vec<[f64; 2]>, Vec<M4>);
 
 /// The shapes of an element of length `h`, for the shift and its slope
 /// (du/dz) at its top and underside, at `s` from 0 to 1.
@@ -191,6 +237,10 @@ fn shapes(h: f64, s: f64) -> [f64; 4] {
 struct Part {
     /// Its length, m.
     h: f64,
+    /// The bending stiffness at its ends, N·m².
+    bending: [f64; 2],
+    /// The part of the push down that still goes through it.
+    share: f64,
     /// The stiffness of the pole itself with the push down.
     pole: M4,
     /// The springs at its ends, N/m², and their limits, N/m.
@@ -299,6 +349,7 @@ fn cubic(h: f64, s: f64, [a, da]: [f64; 2], [b, db]: [f64; 2]) -> f64 {
 }
 
 /// Nodes and elements, and what they answer.
+#[derive(Debug, Clone)]
 struct Mesh {
     nodes: Vec<f64>,
     parts: Vec<Part>,
@@ -331,6 +382,8 @@ impl Mesh {
                 let of = |v: [f64; 2]| ends.map(|x| v[0] + x * (v[1] - v[0]));
                 parts.push(Part {
                     h,
+                    bending: of(s.bending),
+                    share: 1.0,
                     pole: element(h, of(s.bending), beam.down),
                     springs: of(s.springs),
                     limits: s.limits.map(of),
@@ -344,7 +397,7 @@ impl Mesh {
 
     /// The shifts and slopes for a force of 1 and a moment of 1 at the
     /// head, and the elements' stiffnesses.
-    fn answer(&self) -> Result<(Vec<[f64; 2]>, Vec<M4>), Stop> {
+    fn answer(&self) -> Result<Answer, Stop> {
         let parts: Vec<M4> = self.parts.iter().map(Part::stiffness).collect();
         let mut k = vec![[0.0; 4]; 2 * self.nodes.len()];
         for (e, part) in parts.iter().enumerate() {
@@ -358,6 +411,45 @@ impl Mesh {
         // (The slope du/dz is the lean the other way round.)
         (f[0][0], f[1][1]) = (1.0, -1.0);
         Ok((solve_band(k, f).ok_or(Stop::Buckles)?, parts))
+    }
+
+    /// The same with the head held in shift and slope while the rest is
+    /// solved: also where the pole stands only because something holds its
+    /// head. With it the stiffness at the head.
+    fn answer_held(&self) -> Result<(Answer, HeadStiffness), Stop> {
+        let parts: Vec<M4> = self.parts.iter().map(Part::stiffness).collect();
+        let n = 2 * self.nodes.len();
+        let mut k = vec![[0.0; 4]; n - 2];
+        let mut f = vec![[0.0; 2]; n - 2];
+        for (e, part) in parts.iter().enumerate() {
+            for i in 0..4 {
+                for j in 0..=i {
+                    // (Below the head's two.)
+                    if 2 * e + j >= 2 {
+                        k[2 * e + i - 2][3 + j - i] += part[i][j];
+                    }
+                }
+            }
+        }
+        for (i, f) in f.iter_mut().take(2).enumerate() {
+            *f = [0, 1].map(|j| -parts[0][i + 2][j]);
+        }
+        let mut q = vec![[1.0, 0.0], [0.0, 1.0]];
+        q.extend(solve_band(k, f).ok_or(Stop::Buckles)?);
+        // The force and the moment (the other way round) per shift and slope.
+        let head =
+            [0, 1].map(|i| [0, 1].map(|c| (0..4).map(|j| parts[0][i][j] * q[j][c]).sum::<f64>()));
+        let stiffness = HeadStiffness {
+            force_per_shift: head[0][0],
+            force_per_lean: -0.5 * (head[0][1] + head[1][0]),
+            moment_per_lean: head[1][1],
+        };
+        // Per force and moment, as `answer` gives them.
+        let [shift, lean] = stiffness.inverse();
+        for q in &mut q {
+            *q = [0, 1].map(|c| q[0] * shift[c] - q[1] * lean[c]);
+        }
+        Ok(((q, parts), stiffness))
     }
 
     /// The pole from its shifts and slopes `q`: forces from the elements'
@@ -413,8 +505,28 @@ impl Mesh {
             nodes: self.nodes,
             unit,
             springs,
-            down: beam.down,
+            down: self.parts.iter().map(|p| p.share * beam.down).collect(),
         })
+    }
+}
+
+impl Mesh {
+    /// Softens the springs as far as the pole of `q` moves under `heads`;
+    /// the change of what they push back with, N.
+    fn soften(&mut self, q: &[[f64; 2]], heads: [Head; 2]) -> f64 {
+        let mut change = 0.0;
+        for (e, p) in self.parts.iter_mut().enumerate() {
+            for (left, (s, w)) in p.left.iter_mut().zip(GAUSS) {
+                let n = shapes(p.h, s);
+                let one = [0, 1].map(|c| (0..4).map(|i| n[i] * q[2 * e + i][c]).sum());
+                let shift = moved(heads, one);
+                let now = left_at(p.springs, p.limits, s, shift);
+                let spring = p.springs[0] + s * (p.springs[1] - p.springs[0]);
+                change += w * p.h * spring * shift * (now - *left).abs();
+                *left = now;
+            }
+        }
+        change
     }
 }
 
@@ -425,9 +537,91 @@ fn moved(heads: [Head; 2], one: [f64; 2]) -> f64 {
     x.hypot(y)
 }
 
+/// A pole whose head something else holds too (a pad on several), its
+/// springs softened round by round as far as its loads ask:
+/// [`Self::answer`], then the loads from its stiffness and what it is fixed
+/// to, then [`Self::soften`], until that changes nothing more.
+#[derive(Debug, Clone)]
+pub struct Yielding {
+    beam: Beam,
+    mesh: Mesh,
+    q: Vec<[f64; 2]>,
+    k: Vec<M4>,
+}
+
+impl Yielding {
+    /// The pole, nothing yielded yet. Its push down falls evenly to nothing
+    /// from `held_from` m below the head to the toe, where the ground takes it
+    /// off the sides (at the toe: it is whole all the way).
+    pub fn new(beam: &Beam, held_from: f64) -> Self {
+        let mut mesh = Mesh::new(beam);
+        let fades = beam.length() - held_from;
+        let ends = mesh.nodes.windows(2);
+        for (p, end) in mesh.parts.iter_mut().zip(ends) {
+            if fades > 0.0 {
+                let mid = 0.5 * (end[0] + end[1]);
+                p.share = ((beam.length() - mid) / fades).min(1.0);
+                p.pole = element(p.h, p.bending, p.share * beam.down);
+            }
+        }
+        Self {
+            mesh,
+            beam: beam.clone(),
+            q: Vec::new(),
+            k: Vec::new(),
+        }
+    }
+
+    /// Its length, m.
+    pub fn length(&self) -> f64 {
+        self.beam.length()
+    }
+
+    /// Another push down on it, N.
+    pub fn pushed_down(&mut self, down: f64) {
+        if down.to_bits() != self.beam.down.to_bits() {
+            self.beam.down = down;
+            for p in &mut self.mesh.parts {
+                p.pole = element(p.h, p.bending, p.share * down);
+            }
+        }
+    }
+
+    /// The stiffness at its head with the springs as they are. It can push
+    /// the head on (below 0) where the pole stands only because its head is
+    /// held; an error: it does not stand even so.
+    pub fn answer(&mut self) -> Result<HeadStiffness, Stop> {
+        let head;
+        ((self.q, self.k), head) = self.mesh.answer_held()?;
+        Ok(head)
+    }
+
+    /// Softens the springs as far as `heads` move the pole of the last
+    /// [`Self::answer`]; the change of what they push back with, N.
+    pub fn soften(&mut self, heads: [Head; 2]) -> f64 {
+        self.mesh.soften(&self.q, heads)
+    }
+
+    /// The pole of the last [`Self::answer`], its springs yielded under
+    /// `heads`.
+    pub fn solved(self, heads: [Head; 2]) -> Result<Solved, Stop> {
+        self.mesh.solved(&self.q, &self.k, &self.beam, Some(heads))
+    }
+}
+
 impl Beam {
     fn length(&self) -> f64 {
         self.stretches.last().map_or(0.0, |s| s.to)
+    }
+
+    /// The same in ground of which only this share is left.
+    pub fn weakened(&self, left: f64) -> Self {
+        let mut out = self.clone();
+        for s in &mut out.stretches {
+            s.springs = s.springs.map(|v| v * left);
+            s.limits = s.limits.map(|l| l.map(|v| v * left));
+        }
+        out
     }
 
     /// The springs' stiffness at `z` m below the head, N/m², and the most
@@ -476,19 +670,7 @@ impl Beam {
                 Err(Stop::Buckles) if mesh.parts.iter().any(|p| p.left != [1.0; 4]) => break,
                 Err(e) => return Err(e),
             };
-            let mut change = 0.0;
-            for (e, p) in mesh.parts.iter_mut().enumerate() {
-                for (left, (s, w)) in p.left.iter_mut().zip(GAUSS) {
-                    let n = shapes(p.h, s);
-                    let one = [0, 1].map(|c| (0..4).map(|i| n[i] * q[2 * e + i][c]).sum());
-                    let shift = moved(heads, one);
-                    let now = left_at(p.springs, p.limits, s, shift);
-                    let spring = p.springs[0] + s * (p.springs[1] - p.springs[0]);
-                    change += w * p.h * spring * shift * (now - *left).abs();
-                    *left = now;
-                }
-            }
-            if change <= SETTLED * loads {
+            if mesh.soften(&q, heads) <= SETTLED * loads {
                 return mesh.solved(&q, &k, self, Some(heads));
             }
         }
@@ -575,8 +757,8 @@ impl Solved {
             // (V = M' − N·lean and V' = −k u, the equilibrium of a slice.)
             moment: between(
                 |v| v.moment,
-                a.shear + self.down * a.lean,
-                b.shear + self.down * b.lean,
+                a.shear + self.down[e] * a.lean,
+                b.shear + self.down[e] * b.lean,
             ),
             shear: between(|v| v.shear, -ground[0] * a.shift, -ground[1] * b.shift),
         }
@@ -609,13 +791,7 @@ impl Solved {
     /// The stiffness at the head, with the push down on it.
     pub fn stiffness(&self) -> HeadStiffness {
         let (h, m) = (&self.unit[0][0], &self.unit[1][0]);
-        // The inverse of [shift, lean] per [force, moment].
-        let det = h.shift * m.lean - h.lean * m.shift;
-        HeadStiffness {
-            force_per_shift: m.lean / det,
-            force_per_lean: -m.shift / det,
-            moment_per_lean: h.shift / det,
-        }
+        HeadStiffness::from_unit([h.shift, m.shift], [h.lean, m.lean])
     }
 }
 
@@ -708,6 +884,33 @@ mod tests {
         // More than 2 √(k EI): it buckles.
         let e = even(40.0, ei, [k; 2], 2.1 * (k * ei).sqrt()).solve();
         assert_eq!(e.unwrap_err(), Stop::Buckles);
+        // A head held by a pad: beyond √(k EI), where the free one gives way,
+        // it still stands, up to 2 √(k EI).
+        let of = |n: f64| {
+            let beam = even(40.0, ei, [k; 2], n * (k * ei).sqrt());
+            Yielding::new(&beam, 30.0).answer()
+        };
+        assert_eq!(
+            even(40.0, ei, [k; 2], 1.05 * (k * ei).sqrt())
+                .solve()
+                .unwrap_err(),
+            Stop::Buckles
+        );
+        assert!(of(0.95).unwrap().hinged().force_per_shift > 0.0);
+        assert!(of(1.05).unwrap().hinged().force_per_shift < 0.0);
+        assert!(of(1.95).is_ok() && of(2.1).is_err());
+        // A push whole to the toe turns that aside first.
+        let whole = even(40.0, ei, [k; 2], 1.05 * (k * ei).sqrt());
+        assert!(Yielding::new(&whole, 40.0).answer().is_err());
+        // The same stiffness as from the free one.
+        let (held, free) = (
+            of(0.5).unwrap(),
+            even(40.0, ei, [k; 2], 0.5 * (k * ei).sqrt()),
+        );
+        let free = free.solve().unwrap().stiffness();
+        near(held.force_per_shift, free.force_per_shift, 1e-6);
+        near(held.force_per_lean, free.force_per_lean, 1e-6);
+        near(held.moment_per_lean, free.moment_per_lean, 1e-6);
     }
 
     #[test]

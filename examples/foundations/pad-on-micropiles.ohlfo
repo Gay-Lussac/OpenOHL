@@ -1,5 +1,7 @@
 # A small footing on eight micropiles under each leg (invented): raked ones at
-# the corners take the horizontal force, upright ones between them the moment.
+# the corners take much of the horizontal force, upright ones between them the
+# moment. The casing reaches through the soft clay: with the bar alone there the
+# piles buckle.
 format = "ohl-foundation"
 version = 1
 id = "pad-2.0-piles"
@@ -35,6 +37,7 @@ bar_yield = "500 MPa"
 elasticity = "200 GPa"
 grout_strength = "25 MPa"
 grout_elasticity = "20 GPa"
+casing = { diameter = "140 mm", wall = "8 mm", length = "6 m", yield = "355 MPa", threaded = true }
 
 [[footing.pile]]                  # each leans away from the middle of the pad
 name = "ahead, outside"
@@ -49,6 +52,7 @@ bar_yield = "500 MPa"
 elasticity = "200 GPa"
 grout_strength = "25 MPa"
 grout_elasticity = "20 GPa"
+casing = { diameter = "140 mm", wall = "8 mm", length = "6 m", yield = "355 MPa", threaded = true }
 
 [[footing.pile]]
 name = "behind, outside"
@@ -63,6 +67,7 @@ bar_yield = "500 MPa"
 elasticity = "200 GPa"
 grout_strength = "25 MPa"
 grout_elasticity = "20 GPa"
+casing = { diameter = "140 mm", wall = "8 mm", length = "6 m", yield = "355 MPa", threaded = true }
 
 [[footing.pile]]
 name = "behind, inside"
@@ -77,6 +82,7 @@ bar_yield = "500 MPa"
 elasticity = "200 GPa"
 grout_strength = "25 MPa"
 grout_elasticity = "20 GPa"
+casing = { diameter = "140 mm", wall = "8 mm", length = "6 m", yield = "355 MPa", threaded = true }
 
 [[footing.pile]]
 name = "ahead, inside"
@@ -91,6 +97,7 @@ bar_yield = "500 MPa"
 elasticity = "200 GPa"
 grout_strength = "25 MPa"
 grout_elasticity = "20 GPa"
+casing = { diameter = "140 mm", wall = "8 mm", length = "6 m", yield = "355 MPa", threaded = true }
 
 [concrete]
 density = "2400 kg/m3"
