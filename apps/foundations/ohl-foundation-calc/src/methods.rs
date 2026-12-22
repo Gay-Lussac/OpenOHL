@@ -21,7 +21,7 @@ use crate::result::{
 };
 use crate::root;
 use crate::site::Site;
-use crate::springs::{Body, Load};
+use crate::springs::{Body, Load, State};
 use crate::sulzberger::Block;
 use crate::{Input, value};
 
@@ -553,6 +553,7 @@ fn sulzberger_block(site: &Site, input: &Input) -> MethodResult {
              straight-line pressure, not in the sources; it meets their form at P a / 6",
         ),
         safe(UNDER_BASE),
+        safe(BLOCK_WATERS),
         not_safe(SOFT_GROUND),
         neutral("the friction on the sides is left out"),
         neutral(&limit_note(input)),
@@ -579,6 +580,7 @@ fn sulzberger_block(site: &Site, input: &Input) -> MethodResult {
         let side = site.lowest_growth()? * site.depth;
         let base = site.base_modulus()?;
         let own = site.own_weight()?;
+        let owns = (site.waters().map(Site::own_weight)).collect::<Result<Vec<_>, _>>()?;
         let mut inputs = vec![
             value("side across the line", "", site.plan[0], "m"),
             value("side along the line", "", site.plan[1], "m"),
@@ -611,7 +613,18 @@ fn sulzberger_block(site: &Site, input: &Input) -> MethodResult {
                 value("rotation", "tan α", tan[worse], ""),
             ]);
             let (b, tan) = (blocks[worse], tan[worse]);
-            let mut base = None;
+            let mut base = Vec::new();
+            for (site, own) in site.waters().zip(&owns) {
+                let b = Block {
+                    vertical: if site.round { 0.0 } else { d.vertical + own },
+                    ..b
+                };
+                if b.vertical > 0.0 {
+                    let mut off = [0.0; 2];
+                    off[worse] = b.base(b.rotation(m)) / b.vertical;
+                    base.push((site, b.vertical, off));
+                }
+            }
             if b.vertical > 0.0 {
                 r.values.push(value(
                     "largest pressure under the base",
@@ -619,11 +632,8 @@ fn sulzberger_block(site: &Site, input: &Input) -> MethodResult {
                     b.base_pressure(tan),
                     "Pa",
                 ));
-                let mut off = [0.0; 2];
-                off[worse] = b.base(tan) / b.vertical;
-                base = Some((b.vertical, off));
             }
-            against_ground(site, r, |z| b.side_pressure(tan, z), base);
+            against_ground(site, r, |z| b.side_pressure(tan, z), &base);
             if let Some(l) = input.rotation_limit {
                 let given = blocks[0].moment(l.tan).min(blocks[1].moment(l.tan));
                 r.values
@@ -694,15 +704,15 @@ fn under_base(site: &Site, off: [f64; 2]) -> Option<f64> {
         .reduce(f64::min)
 }
 
+/// A push down on the base, N, acting off its centre, m, and the state of
+/// the groundwater it belongs to.
+type Pushed<'s, 'a> = (&'s Site<'a>, f64, [f64; 2]);
+
 /// Holds the pressures at the rotation found against what the ground can
-/// carry: the sides by depth, and the push down on the base (N) acting off
-/// its centre.
-fn against_ground(
-    site: &Site,
-    r: &mut CaseResult,
-    sides: impl Fn(f64) -> f64,
-    base: Option<(f64, [f64; 2])>,
-) {
+/// carry: the sides by depth, and the push down on the base, for each state
+/// of the groundwater ([`Site::waters`]) in which it is pressed; the worse
+/// counts.
+fn against_ground(site: &Site, r: &mut CaseResult, sides: impl Fn(f64) -> f64, base: &[Pushed]) {
     match against_passive(site, sides) {
         Some([share, z, p, over]) => {
             r.values.extend([
@@ -733,10 +743,15 @@ fn against_ground(
                 .into(),
         ),
     }
-    let Some((down, off)) = base else {
-        return;
-    };
-    let Some(carried) = under_base(site, off) else {
+    // Per state the push down, what the ground carries, and whether the
+    // water is the lowered one.
+    let states: Option<Vec<(f64, f64, bool)>> = (base.iter())
+        .map(|(state, down, off)| {
+            let low = !std::ptr::eq(*state, site);
+            Some((*down, under_base(state, *off)?, low))
+        })
+        .collect();
+    let Some(states) = states else {
         r.notes.push(
             "NOT ON THE SAFE SIDE: the push down is not held against what the ground under the \
              base carries, a layer there has no strength or weight given; soft ground can give \
@@ -745,6 +760,30 @@ fn against_ground(
         );
         return;
     };
+    let share = |s: &(f64, f64, bool)| s.0 / s.1.max(f64::MIN_POSITIVE);
+    let worse = states.into_iter().reduce(|a, b| {
+        if share(&b) > share(&a) * footings::SAME {
+            b
+        } else {
+            a
+        }
+    });
+    let Some((down, carried, low)) = worse else {
+        return;
+    };
+    if low {
+        r.notes.push(
+            "the push under the base: the worse of two, the groundwater down at the underside, the \
+             block with its full weight"
+                .into(),
+        );
+        r.values.push(value(
+            "push down on the base with the water so",
+            "P_w",
+            down,
+            "N",
+        ));
+    }
     r.values.push(value(
         "what the ground under the base carries at that place",
         "N_ult",
@@ -785,6 +824,14 @@ const UNDER_BASE: &str = "what the ground under the base carries: Vesić's facto
                           depth factors, the lowest values down to the base's smaller side below \
                           it, a round base as the square within it";
 
+/// How the groundwater is taken for a block.
+const BLOCK_WATERS: &str = "the push down is held against what the ground under the base carries \
+                            with the groundwater at its highest and with it down at the \
+                            underside, where the block presses with its full weight; the worse \
+                            counts, and is said where it is the second; the rotation is \
+                            calculated with the water at its highest, where less weight holds the \
+                            block";
+
 /// How the springs lie with the depth.
 const MODULUS: &str = "the subgrade modulus grows from zero at the surface counted on to the value \
                        given at 2 m and on in proportion, or is the same all through a layer \
@@ -820,6 +867,7 @@ fn in_equilibrium(site: &Site, input: &Input) -> MethodResult {
         assumptions.extend([
             not_safe(NO_BLOCK_TEST),
             safe(UNDER_BASE),
+            safe(BLOCK_WATERS),
             not_safe(SOFT_GROUND),
         ]);
     }
@@ -834,11 +882,12 @@ fn in_equilibrium(site: &Site, input: &Input) -> MethodResult {
         assumptions,
     }
     .run(rotation, || {
-        let own = if site.embedded {
-            0.0
+        let owns = if site.embedded {
+            vec![0.0]
         } else {
-            site.own_weight()?
+            (site.waters().map(Site::own_weight)).collect::<Result<Vec<_>, _>>()?
         };
+        let own = owns[0];
         let body = Body {
             depth: site.depth,
             push_width: site.push_width(),
@@ -913,10 +962,17 @@ fn in_equilibrium(site: &Site, input: &Input) -> MethodResult {
                 r.notes
                     .push("nothing pushes down on the base: it is left out".into());
             }
-            let base = state
-                .base_pressed
-                .map(|_| (at_base.down, state.base_off_centre));
-            against_ground(site, r, |z| body.modulus_at(z) * far(z), base);
+            let mut base = Vec::new();
+            for (k, (site, own)) in site.waters().zip(&owns).enumerate() {
+                let down = d.vertical + own;
+                let of = |s: &State| s.base_pressed.map(|_| (site, down, s.base_off_centre));
+                base.extend(if k == 0 {
+                    of(&state)
+                } else {
+                    (body.solve(&Load { down, ..at_base }).ok()).and_then(|s| of(&s))
+                });
+            }
+            against_ground(site, r, |z| body.modulus_at(z) * far(z), &base);
             if let Some(l) = input.rotation_limit {
                 match body.factor_at(&at_base, l.tan) {
                     Ok(k) => r.factor(k),

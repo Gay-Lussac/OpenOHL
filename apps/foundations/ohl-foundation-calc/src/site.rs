@@ -62,8 +62,8 @@ pub struct Site<'a> {
     head_stiffness: Option<f64>,
     /// What was taken, in words.
     pub notes: Vec<String>,
-    /// The same footing with the groundwater down at its underside (none:
-    /// it never stands higher, or this is no footing).
+    /// The same footing or block with the groundwater down at its underside
+    /// (none: it never stands higher, or this is a pole).
     pub low: Option<Box<Self>>,
 }
 

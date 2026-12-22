@@ -41,6 +41,7 @@ pub mod springs;
 pub mod sulzberger;
 pub mod uplift;
 
+use ohl_core::units::Length;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::SupportLoads;
@@ -94,9 +95,12 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         ));
     }
     apart(input)?;
-    // A footing weighs less in the water: what presses is calculated with it
-    // at its highest and down at the underside.
-    let low = (input.foundation.footing.as_ref()).and_then(|f| input.ground.water_lowered(f.depth));
+    // A footing or a block weighs less in the water: what presses is
+    // calculated with it at its highest and down at the underside.
+    let depth = Length::from_si(input.foundation.depth());
+    let low = (input.foundation.embedded.is_none())
+        .then(|| input.ground.water_lowered(depth))
+        .flatten();
     let sites: Vec<Site> = (feet.iter().enumerate())
         .map(|(index, foot)| {
             let site = |ground| {

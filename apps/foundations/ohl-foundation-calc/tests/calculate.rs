@@ -6,7 +6,7 @@
 //! its report.
 
 use ohl_foundation_calc::report::{document, summary};
-use ohl_foundation_calc::result::{Kind, MethodResult, Side};
+use ohl_foundation_calc::result::{CaseResult, Kind, MethodResult, Side};
 use ohl_foundation_calc::{Input, Results, RotationLimit, calculate};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -250,6 +250,48 @@ fn a_block_rotates_by_the_springs_and_gets_a_ratio_only_with_a_limit() {
     // A rotation is no failure: it does not govern among them.
     let (m, _) = r.feet[0].governing.unwrap();
     assert_eq!(r.feet[0].methods[m].kind, Kind::Failure);
+}
+
+/// What a block presses the ground with, with the water high and low.
+#[test]
+fn a_block_presses_most_with_the_water_low() {
+    let ground = |water: &str| {
+        format!(
+            r#"
+            id = "clay"
+            origin = "test"
+            slope = "0 deg"
+            [water]
+            depth = "{water}"
+            [[layer]]
+            name = "Clay"
+            weight = "18 kN/m3"
+            weight_saturated = "19 kN/m3"
+            undrained_strength = "40 kPa"
+            subgrade_at_2m = "30 MN/m3"
+        "#
+        )
+    };
+    let load = [(5e3, 200e3, 40e3)];
+    let high = Setup::new(BLOCK, &ground("0.5 m"), &load).run();
+    let low = Setup::new(BLOCK, &ground("2.5 m"), &load).run();
+    // 2 m of the 2.5 m in the water, 1.5 × 2 m.
+    let (own, lift) = (9.0 * 2400.0 * 9.80665, 6.0 * 1000.0 * 9.80665);
+    for id in ["springs", "sulzberger"] {
+        let (h, l) = (&method(&high, id).cases[0], &method(&low, id).cases[0]);
+        let of = |c: &CaseResult, s: &str| c.value(s).unwrap();
+        near(of(h, "P/N_ult"), of(l, "P/N_ult"), 1e-9);
+        near(of(h, "N_ult"), of(l, "N_ult"), 1e-9);
+        near(of(h, "P_w"), 200e3 + own, 1e-9);
+        assert!(h.notes.iter().any(|n| n.contains("the worse of two")));
+        assert!(l.value("P_w").is_none());
+        // The rotation is still the one with the water high.
+        assert!(of(h, "tan α") >= of(l, "tan α"));
+    }
+    let c = &method(&high, "sulzberger").cases[0];
+    near(c.value("P").unwrap(), 200e3 + own - lift, 1e-9);
+    // Without the lift the clay carries hardly more.
+    assert!(c.value("P/N_ult").unwrap() > 1.05 * (200e3 + own - lift) / c.value("N_ult").unwrap());
 }
 
 #[test]

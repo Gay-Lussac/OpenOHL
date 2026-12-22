@@ -775,6 +775,12 @@ take the whole horizontal force. **NOT ON THE SAFE SIDE** in soft or loose
 ground, where the source lowers the result by a rigidity factor: it needs the
 ground's stiffness and is not built. Safe in stiff and dense ground.
 
+- **The groundwater:** in the water a block weighs less. The share under the base is calculated with
+  the water at its highest and with it down at the underside, and the worse one counts, as for
+  [footings](#separate-footings): *conservative*. In clay it is the second, and the result says so.
+  The rotation is calculated with the water at its highest, where less weight holds the block. A
+  pole's push down is not held against anything ([not calculated](#not-calculated)).
+
 Above 1 the ground gives way and the result says so. A share that could not be
 calculated is said too.
 
