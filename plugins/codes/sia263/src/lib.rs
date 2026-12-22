@@ -4,7 +4,7 @@
 
 //! **SIA 263:2013** (*Construction en acier / Stahlbau*) for OpenOHL's
 //! structures — members, joints and the bolt tools' minimum distances —
-//! as a plugin (`structure-code-plugin` world): the code OpenOHL's core
+//! as a plugin (`structure-code-pole-plugin` world): the code OpenOHL's core
 //! had (`ohl_structures_fe::sia263`, its branches of `check`, `plates`
 //! and `bolt_rules`), moved out of the core unchanged (decided 2026-11-17:
 //! "yes go ahead with your recommendations"; moved 2026-11-18). Built, in
@@ -28,8 +28,14 @@
 //!   bolt size; without an analysis the force per bolt shown with them is
 //!   the bolt's own design shear resistance by Table 16 over γ_M2
 //!   ([`sia263::bolt_shear`]; third round, 2026-11-18).
-//! - **Parameters** (`Plugins/sia263.toml` beside a structure): γ_M1, γ_M2,
-//!   f_uE ([`params`]); without a file, the standard's.
+//! - `pole-check` (2026-12-22, O4 stage 3): steel pole shafts by SIA 263,
+//!   method `sia263-2013` ([`shaft`]), and solid wood poles by **SIA
+//!   265:2012**, method `sia265-2012` ([`sia265`]), which the core had
+//!   until then; the governing section of each load case ([`poles`]).
+//! - `layout-practice`: none (OpenOHL's default practice).
+//! - **Parameters** (`Plugins/sia263.toml` beside a structure): γ_M1 (the
+//!   steel pole shafts' too), γ_M2, f_uE ([`params`]); without a file, the
+//!   standard's.
 //!
 //! What it has in common with the other lattice code plugin (buckling
 //! lengths from bracing, the records both codes read the same) is in
@@ -49,8 +55,12 @@ pub mod limits;
 pub mod memo;
 pub mod model;
 pub mod params;
+pub use ohl_lattice_common::pole;
+pub mod poles;
+pub mod shaft;
 pub mod shared;
 pub mod sia263;
+pub mod sia265;
 #[cfg(test)]
 mod tests;
 #[cfg(target_arch = "wasm32")]
