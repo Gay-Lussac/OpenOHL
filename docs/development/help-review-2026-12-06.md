@@ -415,6 +415,7 @@ What a reader needs, in the order they need it:
 | Line loads | Loads menu | [structure-loads#line-loads](../user-guide/structure-loads.md#line-loads) | same | ~0 | — | yes | no | 4 link(s) | ~0 | — | done (S2): own section, help entry, screenshot, columns (batch S2) | done (S2) |
 | Store in the structure file | Loads › Store the line's cases… | [structure-loads#store-in-the-structure-file](../user-guide/structure-loads.md#store-in-the-structure-file) | same | ~1 | — | yes | no | 1 link(s) | ~1 | — | done (S2): own section, help entry, screenshot (batch S2) | done (S2) |
 | Load cases from a design code | Plugins › … | [structure-loads#load-cases-from-a-design-code](../user-guide/structure-loads.md#load-cases-from-a-design-code) | same | ~3 | 2 of 2 | yes | no | 1 link(s) | ~1 | — | done (S2): own section, help entry, screenshot (batch S2) | done (S2) |
+| Make the load cases | Loads › Make the load cases… | [structure-made-cases#make-the-load-cases](../user-guide/structure-made-cases.md#make-the-load-cases) | same | ~5 | — | yes | no | none | ~0 | — | done (2026-12-22): page of its own, help entry, screenshot | done (2026-12-22) |
 
 ### Results
 
