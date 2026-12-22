@@ -177,7 +177,10 @@ A structure with a pole (`pole = "…"` or a `[pole]`
 table the check can read) gets the line's pole check
 ([Structure analysis](structure-analysis.md)) in every case: the case's
 point rows at the structure's points as written (on an extension, see
-[below](#a-pole-on-an-extension)), the
+[below](#a-pole-on-an-extension)) and at its **wires clamped on the pole**
+(a wire point with its own position and no string, an earth wire on the
+top say; since 2026-12-22, before left out and said *not a point of the
+structure*), the
 horizontal pressures of the case's surface loads on **all members** as
 the wind pressure on the pole (times the pole's drag — none given: a
 round pole 1.2, a polygon the member wind's 2.1 on its width across

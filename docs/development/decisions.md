@@ -8,6 +8,27 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-22 (built: a wire clamped on a pole loads it)
+
+**Decision (2026-12-22):** the load of a wire clamped directly on a pole
+counts in the pole check, in OHL-Structure and on the line. In active
+development, not approved yet.
+
+- **What it is**: a wire point with a position of its own and no string (an
+  earth wire on the pole's top, as an imported line has it). Its load comes
+  under the wire point's own label
+  (`ohl_structures::StructureType::load_local`).
+- **Before**, both checks left the load out and said so, "not a point of the
+  structure": not on the safe side, never shown as a pass. The usual way
+  round, a point added beside the wire, gives the same result and stays.
+- **A wire on strings without a position of its own** is not clamped: its
+  load comes at the strings' tops, as before.
+- **Not changed**: the finite-element check of a lattice needs a point linked
+  to a joint, and says so; the line solved with flexible structures takes a
+  clamped wire's point as rigid, as before.
+- Checked by hand in a test: the wire's force times its lever, in both
+  applications the same usage.
+
 ## 2026-12-22 (built: load cases of a structure by a design code)
 
 **Decision (2026-12-22):** a design-code plugin may give the load cases of

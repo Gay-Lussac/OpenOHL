@@ -937,7 +937,7 @@ fn pole_case(
             r.missing.is_none()
                 && r.moment != [0.0; 3]
                 && matches!(r.at, At::Point)
-                && t.point_local(&r.label, None).is_some()
+                && t.load_local(&r.label, None).is_some()
         })
         .map(|r| r.label.as_str())
         .collect();
@@ -950,7 +950,9 @@ fn pole_case(
     }
     for r in input.table.case(&case.name).filter(|r| r.missing.is_none()) {
         match r.at {
-            At::Point => match t.point_local(&r.label, None) {
+            // (A wire clamped on the pole too: its load comes under its own
+            // label, 2026-12-22.)
+            At::Point => match t.load_local(&r.label, None) {
                 Some(point) => on_pole.loads.push(PoleLoad {
                     point,
                     force: [r.force[0], r.force[1], -r.force[2]],

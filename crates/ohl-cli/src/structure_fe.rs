@@ -879,7 +879,7 @@ pub fn pole(args: &PoleArgs) -> Result<(), String> {
         let mut loads = Vec::new();
         for (label, [tr, lo, ve]) in at {
             let point = t
-                .point_local(&label, None)
+                .load_local(&label, None)
                 .ok_or_else(|| format!("type {} has no point {label}", t.id))?;
             loads.push(PoleLoad {
                 point,

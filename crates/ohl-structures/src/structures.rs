@@ -2504,6 +2504,25 @@ impl StructureType {
             .map(|p| [p[0].si(), p[1].si(), p[2].si() + dz])
     }
 
+    /// Where the load labelled `label` acts on the body, above the feet
+    /// and raised by the extension: its point ([`Self::point_local`]), or
+    /// a **wire point clamped on the body** (its own position, on no
+    /// string: an earth wire on a mast top, say), whose load comes under
+    /// the wire point's own label (2026-12-22; before, a pole check left
+    /// it out and said so). None for a wire point on strings: its load
+    /// comes at their tops.
+    pub fn load_local(&self, label: &str, extension: Option<&str>) -> Option<[f64; 3]> {
+        self.point_local(label, extension).or_else(|| {
+            let w = self.wires.iter().find(|w| w.label == label)?;
+            if self.strings.iter().any(|s| s.wire == label) {
+                return None;
+            }
+            let p = w.point?;
+            let dz = self.lift(extension).ok()?;
+            Some([p[0].si(), p[1].si(), p[2].si() + dz])
+        })
+    }
+
     /// The version 2 points, strings and wire points placed at `position`
     /// with `rotation_deg` and an optional extension. A wire point without
     /// a position hangs below its one string (a strain string with a side:

@@ -1221,7 +1221,9 @@ impl Analyses {
             // A post insulator's moment (decided 2026-11-14): taken at its
             // point, bending and twisting the pole below it (2026-11-25;
             // before, left out and said NOT ON THE SAFE SIDE).
-            let point = t.point_local(label, None);
+            // (A wire clamped on the pole too: its load comes under its
+            // own label.)
+            let point = t.load_local(label, None);
             if point.is_some() && extra.iter().any(|m| m.abs() > 1e-9) {
                 notes.push(format!(
                     "pole: point {label}: the moment of the post insulator on it ({:.2} kN m) \

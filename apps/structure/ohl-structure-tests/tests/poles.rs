@@ -137,6 +137,107 @@ fn an_iced_pole_has_the_line_s_usage() {
     }
 }
 
+/// The example line's pole (T6) with its wire **clamped on it**, 0.3 m
+/// off its axis and 26 m up, no string between: its load is in both
+/// applications' pole checks (2026-12-22; before, both left it out and
+/// said so). By hand, first order: the moment at the ground is
+/// \\( \\mathbf M = \\mathbf r \\times \\mathbf F \\) of the line's force on
+/// the wire, all of it here, since nothing else pulls on the pole.
+#[test]
+fn a_wire_clamped_on_the_pole_loads_it() {
+    let text = std::fs::read_to_string(structures().join("type-05.ohls")).unwrap();
+    let (head, rest) = text.split_once("[[wire]]").unwrap();
+    let (_, capacity) = rest.split_once("# Capacity").unwrap();
+    let text = format!(
+        "{head}[[wire]]\nlabel = \"W1\"\nset = 1\n\
+         point = [\"0.300 m\", \"0.000 m\", \"26.000 m\"]\n\n# Capacity{capacity}"
+    );
+    let mut types = ohl_structures::StructureLibrary::default();
+    for t in ohl_structures::StructureLibrary::load_dir(&structures())
+        .unwrap()
+        .iter()
+        .filter(|t| t.id != "type-05")
+    {
+        types
+            .insert(&structures().join(format!("{}.ohls", t.id)), t.clone())
+            .unwrap();
+    }
+    let path = structures().join("type-05.ohls");
+    let t = StructureType::parse(&path, &text).unwrap();
+    assert_eq!(t.point_local("W1", None), None);
+    assert_eq!(t.load_local("W1", None), Some([0.3, 0.0, 26.0]));
+    types.insert(&path, t).unwrap();
+    let line =
+        ohl_line::Line::load(&root().join("examples/synthetic-line/synthetic-line-typed.ohl.json"))
+            .unwrap()
+            .resolve(&types, &ohl_structures::InsulatorLibrary::default())
+            .unwrap();
+    let cables = ohl_cables::Library::load(&root().join("libraries/cables")).unwrap();
+    let of = |f: &str| root().join("examples/synthetic-line").join(f);
+    let weather = ohl_weather::WeatherCases::load(&of("weather-cases.ohlwc"))
+        .unwrap()
+        .cases;
+    let mut cases = ohl_loads::LoadCases::load(&of("load-cases.ohllc"))
+        .unwrap()
+        .cases;
+    // No wind on the pole itself: the wire's force alone.
+    for c in &mut cases {
+        c.structure = Some(ohl_loads::StructureWind {
+            wind_pressure: Some(0.0),
+            wind_factor: None,
+        });
+    }
+    let loads = ohl_loads::structure_loads(
+        &line,
+        &cables,
+        &weather,
+        &cases,
+        &ohl_wirefe::default_fe_budget(),
+    )
+    .unwrap();
+    let of_line = ohl_loads::capacity::usage(&line, &types, &cables, &weather, &loads);
+    let run = run(
+        &text,
+        &library_recipes(&loads, &weather, &line, "T6"),
+        &line_values(&loads, &line, "T6"),
+    );
+    let mut pulled = 0.0_f64;
+    for (case, l) in cases.iter().zip(&loads) {
+        let at: Vec<_> = l.loads.iter().filter(|a| a.structure == "T6").collect();
+        assert_eq!(at.len(), 1);
+        assert_eq!(at[0].label, "W1");
+        let f = at[0].factored;
+        let (x, h, down) = (0.3, 26.0, f[2]);
+        // r × F with F = (across, along, −down) at (0.3, 0, 26): bending
+        // about the axes along and across the line.
+        let by_hand = (h * f[1]).hypot(h * f[0] + x * down);
+        let p = pole(&run, &case.name);
+        assert!(
+            (p.ground_moment - by_hand).abs() < 1e-6 * by_hand.max(1.0),
+            "{}: {} N·m, by hand {by_hand}",
+            case.name,
+            p.ground_moment
+        );
+        assert!(
+            !p.notes.iter().any(|n| n.contains("not a point")),
+            "{:?}",
+            p.notes
+        );
+        let u = of_line.iter().find(|u| u.case == case.name).unwrap();
+        let s = u.structures.iter().find(|s| s.structure == "T6").unwrap();
+        let on_line = s.pole.as_ref().unwrap();
+        assert!(on_line.usage > 0.0);
+        assert!((p.usage - on_line.usage).abs() < 1e-9 * on_line.usage);
+        assert!(
+            !s.notes.iter().any(|n| n.contains("is not in the type")),
+            "{:?}",
+            s.notes
+        );
+        pulled = pulled.max(by_hand);
+    }
+    assert!(pulled > 1e4, "the wire pulls: {pulled} N·m");
+}
+
 /// An invented pole, 1 kN across and 20 kN down at its top.
 fn invented(pole: &str) -> StructureRun {
     let text = format!(
