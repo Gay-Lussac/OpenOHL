@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-22 (corrected: one span shedding its local ice jumps as high as it should)
+
+- The ice shedding check with **one span shedding alone** took the span's
+  solved sag with its local ice, but the ratio of the iced to the bare
+  weight from the weather case as written. With a factor above 1 the jump
+  was too small: **not on the safe side**. On the example line, ice of
+  20 N/m, a factor of 2.25 and wind: a jump of 8.4 m instead of 11.2 m, a
+  margin of 0.30 m instead of 0.20 m.
+- Concerned: spans with a local ice of their own, and **Use local
+  conditions** with a wire ice factor. A factor below 1 gave too large a
+  jump. Every span shedding was right, and nothing changes without local
+  ice.
+- Found by comparing the command's result with that of the heavier weather
+  case; now a test.
+
 ## 2026-12-22 (built: a preset ticks Use local conditions in every window)
 
 **Decision (2026-12-22):** `[check] local = true` of a preset, or of a rule
@@ -161,10 +176,8 @@ active development, not approved yet.
 - A preset with `[check] local = true` loaded in Wire tensions lost it. It
   now ticks **Use local conditions**; rules that say nothing never untick
   it.
-- Still open: presets loaded in Internal clearances, String checks, Ice
-  shedding, Lightning, the vegetation panel, and merged in the wire
-  clearance windows, do not tick the switch; the window **Sag to the
-  limits** and the other check commands do not take the local conditions.
+- The other windows' presets, the other check commands and **Sag to the
+  limits** left them out at first; built the same day (above).
 
 ## 2026-12-22 (corrected: no jumper load is left out on a part of the line)
 

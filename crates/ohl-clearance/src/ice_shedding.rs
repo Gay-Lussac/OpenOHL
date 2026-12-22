@@ -1013,11 +1013,15 @@ pub fn check(
                 };
                 let rise = match (rule.shedding, bare) {
                     (Shedding::One, _) => {
-                        let wi = case.wire_load(cable.diameter, cable.weight()).vertical.si();
-                        let wb = bare_case
-                            .wire_load(cable.diameter, cable.weight())
-                            .vertical
-                            .si();
+                        // The span's own ice, as it was solved with: the
+                        // case's times its local factor (2026-12-22).
+                        let load = |c: &WeatherCase| {
+                            c.with_ice_factor(section.ice_factor(w.span))
+                                .wire_load(cable.diameter, cable.weight())
+                                .vertical
+                                .si()
+                        };
+                        let (wi, wb) = (load(case), load(&bare_case));
                         if !(wb > 0.0 && wi > 0.0) {
                             continue;
                         }
@@ -1521,5 +1525,91 @@ mod tests {
             "rule,case,bare_case,section,span,from_structure,to_structure,other_section,\
              other_span,other_from_structure,other_to_structure,factor,"
         ));
+    }
+
+    /// Local ice of factor 2 on every span: every distance and rise is that
+    /// of the case with twice the ice, a span shedding alone too (before
+    /// 2026-12-22 its rise was that of the case's own ice, too small).
+    #[test]
+    fn local_ice_jumps_as_the_heavier_case() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let line =
+            Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap();
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let glaze = ohl_weather::WeatherCases::load(
+            &root.join("examples/synthetic-line/weather-cases.ohlwc"),
+        )
+        .unwrap()
+        .cases
+        .into_iter()
+        .find(|c| c.name == "glaze ice")
+        .unwrap();
+        let rule = |shedding| IceSheddingRule {
+            cases: vec!["glaze ice".into()],
+            shedding,
+            distance: Requirement::Fixed(0.5),
+            ..IceSheddingRule::blank("invented")
+        };
+        let run = |line: &Line, case: &WeatherCase, shedding| {
+            let (rules, cases) = (vec![rule(shedding)], vec![case.clone()]);
+            let (plan, _) = solves(&rules, &cases, 1);
+            let shapes: Vec<Vec<SectionShape>> = plan
+                .iter()
+                .map(|(c, _)| {
+                    ohl_line::solve::solve_line(line, &library, c)
+                        .into_iter()
+                        .map(Result::unwrap)
+                        .collect()
+                })
+                .collect();
+            let solved: Vec<Solved<'_>> = plan
+                .iter()
+                .zip(&shapes)
+                .map(|((c, k), s)| (c, *k, s.as_slice()))
+                .collect();
+            let report = check(
+                line,
+                &library,
+                &rules,
+                &cases,
+                1,
+                &solved,
+                &Default::default(),
+                None,
+                None,
+                &Budget::new(),
+            )
+            .unwrap();
+            assert!(!report.rows.is_empty());
+            report
+                .rows
+                .iter()
+                .map(|r| (r.rise, r.margin()))
+                .collect::<Vec<_>>()
+        };
+        let mut local = line.clone();
+        for s in &mut local.sections {
+            s.ice_factors = (0..s.points.len() - 1)
+                .map(|span| ohl_line::SpanWind { span, factor: 2.0 })
+                .collect();
+        }
+        for shedding in [Shedding::One, Shedding::All] {
+            let taken = run(&local, &glaze, shedding);
+            let heavier = run(&line, &glaze.with_ice_factor(2.0), shedding);
+            assert_eq!(taken.len(), heavier.len());
+            for (a, b) in taken.iter().zip(&heavier) {
+                assert!(
+                    (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9,
+                    "{shedding:?}: {a:?} {b:?}"
+                );
+            }
+        }
+        // One span alone rises higher with more ice.
+        let most = |v: Vec<(f64, f64)>| v.into_iter().map(|r| r.0).fold(0.0, f64::max);
+        let (more, less) = (
+            most(run(&local, &glaze, Shedding::One)),
+            most(run(&line, &glaze, Shedding::One)),
+        );
+        assert!(more > 1.1 * less, "{more} {less}");
     }
 }

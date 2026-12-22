@@ -81,7 +81,10 @@ sag; the bare wire hangs on the catenary of parameter
 \\[ c_b = c_i \, \frac{w_i}{w_b} \\]
 
 \\( w_i \\) and \\( w_b \\) the wire's vertical load per metre iced (in
-the iced case) and bare (in the bare case). With the catenary's
+the iced case) and bare (in the bare case), each with the span's
+[local ice](wirefe.md#local-ice-and-local-conditions) (corrected
+2026-12-22: before, \\( w_i \\) had the case's ice as written and the rise
+came out too small with a factor above 1, **not on the safe side**). With the catenary's
 deflection below its chord
 
 \\[ \delta(x) = \frac{h\,x}{l} - c\left[\cosh\frac{x-m}{c} - \cosh\frac{m}{c}\right],
