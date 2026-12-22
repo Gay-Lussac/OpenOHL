@@ -128,9 +128,11 @@ ohl-structure Structures/type-02.ohls --structure T2 \
   from Line › Criteria › Loads for structures are gone). They are
   computed as Checks › Structure loads does, in the background, and
   written beside the structure file as
-  `<name>.<structure>.line-values.json` (version 7: each case with its
-  source and, per case, the sections and jumpers at the structure that
-  did not solve; older versions still read). Until
+  `<name>.<structure>.line-values.json` (each case with its source and,
+  per case, the sections and jumpers at the structure that did not solve;
+  since version 13, 2026-12-22, also every wire at the structure: where it
+  goes, its direction, how it is held and its pull per case; older
+  versions still read). Until
   they are there the header says they are being computed; with no load
   case library it says so. When the line changes while the application is open
   (and stays unchanged for a second), the line application computes them

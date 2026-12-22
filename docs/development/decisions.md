@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-22 (built: the line sends every wire at a structure)
+
+**Decision (2026-12-22):** the structure's load cases of a design code are
+to be made from the wires at the structure: how many, where they go, how
+they are held. In active development, not approved yet.
+
+- The line-values file (version 13) has one entry per wire and side. A
+  **direction is the wire's own**, from its wire points to the next
+  structure, never the route's: a branch may stay on its route, phases may
+  go to separate portals, and `back` and `ahead` cannot say three
+  directions.
+- It also says which way the wind "from the right" blows on each wire. A
+  branch drawn towards the structure has its right on the main line's
+  left; adding the two forces would let them cancel, not on the safe side.
+- Two wires leaving one wire point on the same side have one pull together
+  in the line's results. It is not divided by a guess: the file says that
+  there is none for each.
+- An older OHL-Structure refuses a file of version 13 and says so. Nothing
+  computes from the new entries yet.
+
 ## 2026-12-22 (built: the local ice counts in `ohl tensions` and with a preset)
 
 **Decision (2026-12-22):** ice defined locally above the weather case's has

@@ -4060,8 +4060,30 @@ OHL-Structure: Design › Weight & quantities (`Panel::Quantities`,
 
 **Line-values file** (`<stem>.<placed structure>.line-values.json`
 beside the structure file, `ohl_structure_loads::PlacedValues`, JSON,
-`format = "ohl-structure-line-values"`, version 6 to 10; versions 1
-to 5 are read too; 10 (2026-11-16, calculation level 3 in the structure
+`format = "ohl-structure-line-values"`, version 6 to 13; versions 1
+to 5 are read too; 13 (2026-12-22, load cases made from the wires at a
+structure) adds `wire_ends` — `WireEnd`, one per wire and side, from the
+line (`ohl_structure_link::wire_ends`): `section`, `set`, `points` (the
+structure's points holding it), `at` (its wire point from the
+structure's place: right, ahead, up, m), `side` (`back`, `ahead`: which
+share of a line force scales it), `to` (the next structure), `direction`
+(right, ahead, a unit vector in plan from its own wire points at rest,
+never the route's), `wind_from_right` (the way the across wind from the
+right blows on it; a wire whose points run against its alignment has the
+other side), `span`, `section_length` (m, in plan), `attachment`
+(`suspended`, `dead_ended`, `ending`: dead-ended and no wire end at its
+wire point nor over a jumper of the structure goes on), `earth` (no
+electrical system on its whole conductor path), `system`, `circuit`,
+`phase`, `wire_type`, `subconductors`, `pulls` (per case `[right,
+ahead]`, N, the whole bundle, unfactored, a part of the points' forces; a
+case its section did not solve in is left out; 0 from a ruling span) or
+`no_pulls` (why there are none: two wires leaving one wire point on the
+same side share one pull) —, `string_areas` (`StringArea`: `point`,
+`area` m², the strings' and posts' wind area per structure point) and
+`local_wind` (the placed structure's `wind_static`, when it is not 1);
+written at 13 when there is a wire end, else at 12 or lower
+(`LINE_VALUES_FILE_VERSION_WITHOUT_WIRE_ENDS`); nothing computes from
+them yet; 12 (2026-12-13) adds `legs`; 11 (2026-11-16) adds `feet`; 10 (2026-11-16, calculation level 3 in the structure
 loads) adds `levels`, the level each case was solved at (2 rigid or 3,
 one per case in the order of `cases`, written only when a case is not
 at 2; `PlacedValues::level_of`); 9 (decided 2026-11-15: the two applications tell each

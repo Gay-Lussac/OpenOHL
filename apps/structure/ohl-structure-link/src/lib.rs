@@ -248,6 +248,7 @@ mod welds;
 pub mod whole_roll;
 #[cfg(test)]
 mod whole_roll_tests;
+pub mod wire_ends;
 
 /// A usage in percent; without limit (a member beyond a limit of the code,
 /// a pole that buckles): `∞`; none: `–`.
@@ -1081,6 +1082,12 @@ pub fn placed_values(
             .structure(structure)
             .map(|s| s.legs.clone())
             .unwrap_or_default(),
+        wire_ends: wire_ends::wire_ends(loads, line, structure),
+        string_areas: wire_ends::string_areas(line, structure),
+        local_wind: line
+            .structure(structure)
+            .and_then(|s| s.local.wind_static)
+            .filter(|f| *f != 1.0),
         ..PlacedValues::pending(structure, line_name, &structure_type, "")
     }
     // Version 7 only with a set's part of a point's pulls among them.

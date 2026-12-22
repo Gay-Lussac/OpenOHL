@@ -92,6 +92,20 @@
 //! its moved feet (each member's larger usage of with and without them).
 //! Written only when the structure has some; an older file has none.
 //!
+//! Version 13 (2026-12-22, load cases made from the wires at a structure)
+//! adds `wire_ends` ([`WireEnd`]): one entry per wire and side — its
+//! section, set, points, place, side (`back` or `ahead`), next structure,
+//! direction in plan from its own wire points, how it is held, whether it
+//! is an earth wire, its system, phase, type and subconductors, its span
+//! and its section's length, the way the wind from the right blows on it,
+//! and its pull per case (unfactored, a part of the points' forces, not
+//! added to them) or why there is none. A line that branches has more
+//! than two directions: `back` and `ahead` cannot say them. And
+//! `string_areas` ([`StringArea`]): the area the wind blows on of the
+//! strings on each point; `local_wind`: the placed structure's local wind
+//! factor for strength. Written when there is a wire end; an older file
+//! has none.
+//!
 //! Since 2026-11-15 (decided: Line › Criteria › Loads for structures is
 //! gone) the line sends the placed structure's library cases only, each
 //! `load_case`; a case of source `weather_case` (an unfactored weather case
@@ -114,10 +128,13 @@ pub const LINE_VALUES_FILE_FORMAT: &str = "ohl-structure-line-values";
 /// attachment points, 2026-11-15; 10: the calculation level of each
 /// case, 2026-11-16; 11: the placed structure's foot movements,
 /// 2026-11-16; 12: the placed structure's legs chosen one by one,
-/// 2026-12-13; older files are read too). The newest version read; a
-/// file is written at the lowest its values need
-/// ([`PlacedValues::needed_version`]).
-pub const LINE_VALUES_FILE_VERSION: u32 = 12;
+/// 2026-12-13; 13: the wire ends, 2026-12-22; older files are read too).
+/// The newest version read; a file is written at the lowest its values
+/// need ([`PlacedValues::needed_version`]).
+pub const LINE_VALUES_FILE_VERSION: u32 = 13;
+/// The version before the wire ends (what a file without them is written
+/// as at most).
+pub const LINE_VALUES_FILE_VERSION_WITHOUT_WIRE_ENDS: u32 = 12;
 /// The version before the legs chosen one by one (what a file without
 /// them is written as at most).
 pub const LINE_VALUES_FILE_VERSION_WITHOUT_LEGS: u32 = 11;
@@ -359,6 +376,135 @@ impl PlacedFeet {
     }
 }
 
+/// Which side of its wire point a wire leaves on, by the order of its
+/// section's points.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpanSide {
+    /// Towards the point before: what a line force's `back` scales.
+    Back,
+    /// Towards the point after: what `ahead` scales.
+    Ahead,
+}
+
+impl SpanSide {
+    /// `back` or `ahead`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Back => "back",
+            Self::Ahead => "ahead",
+        }
+    }
+}
+
+/// How a wire is held at the structure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WireAttachment {
+    /// It passes: its section goes on to the other side.
+    Suspended,
+    /// Its section ends here, and another wire goes on from the same wire
+    /// point or over a jumper of the structure.
+    DeadEnded,
+    /// Its section ends here and no wire goes on: its pull stays on the
+    /// structure for good.
+    Ending,
+}
+
+/// The pull of a wire end in one of the line's cases.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EndPull {
+    /// The line's case.
+    pub case: String,
+    /// The horizontal pull along the span, unfactored, the whole
+    /// bundle's: right of the line, ahead, N. Part of the point's force
+    /// (as `pull_back_*` and `pull_ahead_*`), not added to it.
+    pub pull: [f64; 2],
+}
+
+/// A wire end at the placed structure (version 13): one wire on one side.
+/// A wire that passes has two.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WireEnd {
+    /// The section it belongs to.
+    pub section: String,
+    /// Its wire set at the structure (a load case's `sets`).
+    pub set: u32,
+    /// The structure's attachment points holding it.
+    pub points: Vec<String>,
+    /// Its wire point from the structure's place, in the structure's axes
+    /// (right, ahead, up), m.
+    pub at: [f64; 3],
+    /// Its side: which of `back` and `ahead` scales its pull.
+    pub side: SpanSide,
+    /// The next structure on this side.
+    pub to: String,
+    /// The direction it leaves in, in plan, a unit vector in the
+    /// structure's axes (right, ahead), from the wire points at rest —
+    /// not from the route.
+    pub direction: [f64; 2],
+    /// The way a weather case's wind from the right of the line (the
+    /// across rule) blows on it, in plan, a unit vector in the structure's
+    /// axes: square to the wire. A wind from the left blows the other way.
+    /// A branch drawn towards the structure has it on its own route's
+    /// side, which may be the main line's left.
+    pub wind_from_right: [f64; 2],
+    /// The span to the next structure, in plan, m.
+    pub span: f64,
+    /// Its section's length in plan, dead end to dead end, m.
+    pub section_length: f64,
+    /// How it is held here.
+    pub attachment: WireAttachment,
+    /// An earth wire: no electrical system on its whole conductor path.
+    pub earth: bool,
+    /// Its electrical system.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system: Option<String>,
+    /// Its circuit.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub circuit: String,
+    /// Its phase label.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub phase: String,
+    /// Its wire type.
+    pub wire_type: String,
+    /// Its subconductors (1: a single wire).
+    pub subconductors: u32,
+    /// Its pull in each of the file's cases; a case its section did not
+    /// solve in is left out. A case solved without the structures' pulls
+    /// (the ruling span) gives 0: no pull, not a slack wire.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pulls: Vec<EndPull>,
+    /// Why there are no pulls, when there are none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_pulls: Option<String>,
+}
+
+impl WireEnd {
+    /// Its pull in case `case` along the wire, N, positive away from the
+    /// structure (none: the line gives none).
+    pub fn pull(&self, case: &str) -> Option<f64> {
+        self.pulls
+            .iter()
+            .find(|p| p.case == case)
+            .map(|p| p.pull[0] * self.direction[0] + p.pull[1] * self.direction[1])
+    }
+}
+
+/// The area the wind blows on of the strings on one structure point
+/// (version 13).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StringArea {
+    /// The structure point.
+    pub point: String,
+    /// The area, m² (its wind is in the point's forces, at the pressure
+    /// of the case's wind on the wires).
+    pub area: f64,
+}
+
 /// Another placed structure using the same structure file, with its
 /// values (for the envelope over the places, a reporting option only).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -445,6 +591,18 @@ pub struct PlacedValues {
     /// ([`PlacedValues::legs_note`]).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub legs: std::collections::BTreeMap<String, String>,
+    /// The wire ends at the placed structure (version 13, 2026-12-22;
+    /// [`WireEnd`]); older files: none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wire_ends: Vec<WireEnd>,
+    /// The area the wind blows on of the strings, per structure point
+    /// (version 13; [`StringArea`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub string_areas: Vec<StringArea>,
+    /// The placed structure's local wind factor for strength (version 13;
+    /// none: 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_wind: Option<f64>,
 }
 
 impl PlacedValues {
@@ -479,6 +637,9 @@ impl PlacedValues {
             levels: Vec::new(),
             feet: None,
             legs: Default::default(),
+            wire_ends: Vec::new(),
+            string_areas: Vec::new(),
+            local_wind: None,
         }
     }
 
@@ -501,8 +662,11 @@ impl PlacedValues {
             self.values.has_set_parts() || self.others.iter().any(|o| o.values.has_set_parts());
         let moments = !self.values.moments.is_empty()
             || self.others.iter().any(|o| !o.values.moments.is_empty());
-        if !self.legs.is_empty() {
+        if !self.wire_ends.is_empty() || !self.string_areas.is_empty() || self.local_wind.is_some()
+        {
             LINE_VALUES_FILE_VERSION
+        } else if !self.legs.is_empty() {
+            LINE_VALUES_FILE_VERSION_WITHOUT_WIRE_ENDS
         } else if self.feet.is_some() {
             LINE_VALUES_FILE_VERSION_WITHOUT_LEGS
         } else if !self.levels.is_empty() {
