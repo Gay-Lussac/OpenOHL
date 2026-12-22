@@ -1,9 +1,14 @@
 # Steel pole shafts by ASCE/SEI 48-19
 
-Implemented in `crates/ohl-structures-fe/src/asce48.rs` (`polygon_allowable`,
-`round_allowables`, `Shaft`, `usage`), used by the pole check
-(`crates/ohl-structures-fe/src/pole.rs`: `Pole::by_code`, `forces_at`,
-`check_pole_factored`). Built, in active development (not approved yet);
+Implemented in the plugin **`asce10`, bundled with OpenOHL**
+(`plugins/codes/asce10`: `asce48.rs` — `polygon_allowable`,
+`round_allowables`, `w_t`, `usage`, `check_pole` —, the shaft's section
+`Shaft` in `plugins/codes/lattice-common/src/pole.rs`), which checks poles
+since 2026-12-22 (its method `asce48-19` of the plugin interface
+`pole-check`; before, OpenOHL's core with the same formulas and
+words). OpenOHL works out the forces at each height
+(`crates/ohl-structures-fe/src/pole.rs`) and the plugin gives, per load
+case, the governing height. The plugin takes no parameters. Built, in active development (not approved yet);
 pre-alpha: results must be verified by a qualified engineer.
 
 **Source.** ASCE/SEI 48-19, *Design of Steel Transmission Pole
@@ -93,6 +98,9 @@ stress \\( \tau \\):
 - **shear** (5.2.4, Eq. 5.2-17): \\( \tau \le 0.58 F_y \\);
 - **round** (5.2.3.2.4): \\( f_a/F_a + f_b/F_b \le 1 \\) (5.2-12).
 
+No yield strength, or a solid section: the plugin refuses the pole with an
+error, never a value in its place.
+
 The usage is the largest ratio, the permitted stresses times the load
 case's strength factor \\( \phi \\); what governs names it: `ASCE/SEI
 48-19 at 0.0 m: compression side 214 MPa of F_a 317 MPa (Eq. 5.2-9, w/t
@@ -120,8 +128,12 @@ Unsafe where one of them governs; the standard's clause is the reference.
 
 ## Validation
 
-- Unit tests (`asce48::tests`): the permitted stresses of Table 5-1 and
+- Unit tests of the plugin (`asce48::tests`, `poles::tests`,
+  `pole::tests` in `lattice-common`): the permitted stresses of Table 5-1 and
   Eqs. 5.2-13 to 5.2-16 by hand, the range limits, the flat width with
-  and without a bend radius; (`pole_extension_tests::a_steel_shaft_by_asce48`)
-  a round shaft's combined stress at the ground line by hand, a given
-  capacity keeping the old check.
+  and without a bend radius; a round shaft's combined stress at the ground
+  line by hand; the governing height of each load case, the lowest of equal
+  ones; flats beyond the equations not allowed; no yield strength, a solid
+  section or a parameter file with values refused.
+- A pole with a given capacity keeps the moment check of the core
+  (`pole_extension_tests` in `ohl-structures-fe`).
