@@ -1,0 +1,10 @@
+# A pole set in the ground, the hole filled with concrete (invented).
+format = "ohl-foundation"
+version = 1
+id = "pole-2.4"
+name = "Pole 2.4 m in the ground, in concrete (invented)"
+
+[embedded]
+depth = "2.4 m"
+hole_diameter = "0.8 m"
+fill = "concrete"

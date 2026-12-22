@@ -1,0 +1,143 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The program from the structure's file to the report, with the examples.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod test_temp_dirs;
+use test_temp_dirs::removed_at_end;
+
+/// An invented wood pole, 10 m high, pulled at its top; it needs no plugin.
+const POLE: &str = r#"format = "ohl-structure"
+version = 23
+id = "p"
+name = "p"
+kind = "pole"
+[[point]]
+label = "A1"
+point = ["1 m", "0 m", "10 m"]
+[pole]
+material = "wood"
+wall = "solid"
+fibre_stress = "40 MPa"
+density = "600 kg/m3"
+elasticity = "9 GPa"
+[[pole.outline]]
+z = "0 m"
+diameter = "300 mm"
+[[pole.outline]]
+z = "10 m"
+diameter = "250 mm"
+[[load_case]]
+name = "top"
+[[load_case.structure.point]]
+value = "4000 N"
+direction = "x"
+points = ["A1"]
+[[load_case.structure.point]]
+value = "3000 N"
+direction = "-z"
+points = ["A1"]
+"#;
+
+fn example(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../examples")
+        .join(name)
+}
+
+fn folder(name: &str) -> PathBuf {
+    let name = format!("ohl-foundation-{name}-{}", std::process::id());
+    let dir = std::env::temp_dir().join(name);
+    std::fs::create_dir_all(&dir).unwrap();
+    removed_at_end(dir)
+}
+
+fn run(args: &[&std::ffi::OsStr]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_ohl-foundation"))
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn text(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr)
+}
+
+#[test]
+fn a_pole_from_its_structure_to_the_report() {
+    let dir = folder("pole");
+    let (loads, json, html) = (
+        dir.join("loads.json"),
+        dir.join("results.json"),
+        dir.join("report.html"),
+    );
+    let pole = dir.join("pole.ohls");
+    std::fs::write(&pole, POLE).unwrap();
+    let o = run(&[
+        "loads".as_ref(),
+        pole.as_ref(),
+        "-o".as_ref(),
+        loads.as_ref(),
+    ]);
+    assert!(o.status.success(), "{}", text(&o));
+    for (foundation, ground) in [
+        ("pole-in-ground", "gravel"),
+        ("pole-in-ground", "clay"),
+        ("block", "gravel"),
+        ("block", "clay"),
+    ] {
+        let f = example(&format!("foundations/{foundation}.ohlfo"));
+        let g = example(&format!("foundations/{ground}.ohlgr"));
+        let o = run(&["check".as_ref(), f.as_ref(), g.as_ref(), loads.as_ref()]);
+        assert!(o.status.success(), "{}", text(&o));
+        let o = run(&[
+            "calculate".as_ref(),
+            "--foundation".as_ref(),
+            f.as_ref(),
+            "--ground".as_ref(),
+            g.as_ref(),
+            "--loads".as_ref(),
+            loads.as_ref(),
+            "--rotation-limit".as_ref(),
+            "0.004".as_ref(),
+            "-o".as_ref(),
+            json.as_ref(),
+            "-r".as_ref(),
+            html.as_ref(),
+        ]);
+        let said = text(&o);
+        assert!(o.status.success(), "{said}");
+        assert!(said.contains("governs:"), "{said}");
+        assert!(said.contains("no norm plugin"), "{said}");
+        let r: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&json).unwrap()).unwrap();
+        assert_eq!(
+            r["foundation"],
+            if foundation == "block" {
+                "block-1.6"
+            } else {
+                "pole-2.4"
+            }
+        );
+        assert!(std::fs::read_to_string(&html).unwrap().contains("</html>"));
+    }
+}
+
+#[test]
+fn a_typo_and_a_strange_file_are_refused() {
+    let dir = folder("typo");
+    let bad = dir.join("bad.ohlgr");
+    let good = std::fs::read_to_string(example("foundations/gravel.ohlgr")).unwrap();
+    std::fs::write(&bad, good.replace("friction_angle", "friction")).unwrap();
+    let o = run(&["check".as_ref(), bad.as_ref()]);
+    assert!(!o.status.success());
+    assert!(text(&o).contains("friction"), "{}", text(&o));
+    let other = dir.join("a.txt");
+    std::fs::write(&other, "").unwrap();
+    assert!(!run(&["check".as_ref(), other.as_ref()]).status.success());
+}

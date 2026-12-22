@@ -1,0 +1,24 @@
+# Ground of a level site: silty gravel under topsoil (invented).
+format = "ohl-ground"
+version = 1
+id = "gravel"
+name = "Silty gravel under topsoil (invented)"
+origin = "report"
+source = "Ground report (invented)"
+slope = "0 deg"
+not_counted_to = { value = "0.3 m", source = "topsoil" }
+
+[water]
+none_down_to = "4 m"
+
+[[layer]]
+name = "Topsoil"
+to = "0.3 m"
+weight = "16 kN/m3"
+
+[[layer]]
+name = "Silty gravel"
+weight = "19 kN/m3"
+weight_saturated = "21 kN/m3"
+friction_angle = "33 deg"
+subgrade_at_2m = { value = "70 MN/m3", origin = "typical", source = "invented" }

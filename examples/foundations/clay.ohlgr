@@ -1,0 +1,26 @@
+# Ground of a level site: stiff clay, softer at the top (invented).
+format = "ohl-ground"
+version = 1
+id = "clay"
+name = "Stiff clay (invented)"
+origin = "test"
+source = "Vane tests (invented)"
+slope = "0 deg"
+
+[water]
+depth = "1.5 m"
+
+[[layer]]
+name = "Weathered clay"
+to = "1.2 m"
+weight = "18 kN/m3"
+weight_saturated = "18.5 kN/m3"
+undrained_strength = "45 kPa"
+subgrade_at_2m = { value = "30 MN/m3", origin = "typical", source = "invented" }
+
+[[layer]]
+name = "Stiff clay"
+weight = "19 kN/m3"
+weight_saturated = "19.5 kN/m3"
+undrained_strength = "80 kPa"
+subgrade_at_2m = { value = "50 MN/m3", origin = "typical", source = "invented" }

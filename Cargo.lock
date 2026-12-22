@@ -4543,6 +4543,54 @@ dependencies = [
 ]
 
 [[package]]
+name = "ohl-foundation-calc"
+version = "0.0.4"
+dependencies = [
+ "nalgebra",
+ "ohl-core",
+ "ohl-document",
+ "ohl-foundation-model",
+ "ohl-validation",
+ "serde",
+ "serde_json",
+ "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
+name = "ohl-foundation-cli"
+version = "0.0.4"
+dependencies = [
+ "clap",
+ "ohl-core",
+ "ohl-foundation-calc",
+ "ohl-foundation-link",
+ "ohl-foundation-model",
+ "serde_json",
+]
+
+[[package]]
+name = "ohl-foundation-link"
+version = "0.0.4"
+dependencies = [
+ "ohl-core",
+ "ohl-foundation-model",
+ "ohl-sections",
+ "ohl-structure-link",
+ "ohl-structure-loads",
+ "ohl-structures",
+]
+
+[[package]]
+name = "ohl-foundation-model"
+version = "0.0.4"
+dependencies = [
+ "ohl-core",
+ "serde",
+ "serde_json",
+ "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
 name = "ohl-io"
 version = "0.0.4"
 dependencies = [

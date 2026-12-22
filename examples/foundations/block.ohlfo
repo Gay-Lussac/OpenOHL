@@ -1,0 +1,16 @@
+# One block under a pole (invented).
+format = "ohl-foundation"
+version = 1
+id = "block-1.6"
+name = "Block 1.6 × 1.6 × 2.2 m (invented)"
+
+[block]
+length = "1.6 m"
+width = "1.6 m"
+depth = "2.2 m"
+above_ground = "0.2 m"
+contact = "cast_against_ground"
+socket = { depth = "1.6 m", diameter = "0.6 m" }
+
+[concrete]
+density = "2400 kg/m3"

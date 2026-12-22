@@ -1,0 +1,24 @@
+[package]
+name = "ohl-foundation-cli"
+description = "OpenOHL foundations: the command line `ohl-foundation`"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "ohl-foundation"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+ohl-core.workspace = true
+ohl-foundation-calc.workspace = true
+ohl-foundation-link.workspace = true
+ohl-foundation-model.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
