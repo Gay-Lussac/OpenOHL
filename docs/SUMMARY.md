@@ -227,7 +227,7 @@
 - [Wire tensions](theory/wire-tensions.md)
 - [Checks on a working set: what is pulled in](theory/scoped-checks.md)
 - [Parameters per route](theory/route-parameters.md)
-- [Foundations: poles in the ground and blocks](theory/foundations.md)
+- [Foundations: poles in the ground, blocks, separate footings](theory/foundations.md)
 
 # Validation
 

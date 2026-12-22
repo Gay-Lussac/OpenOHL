@@ -120,6 +120,13 @@ active development, not approved yet
   pile measured in dense sand; with the limit it is 3 % too large at that load, but
   up to 9 % too small at smaller ones and up to 20 % in clay, and the result says
   so. A load the ground cannot carry gets the reason and no number.
+- **Separate footings** ([theory](../theory/foundations.md#separate-footings)): pulled
+  up, bearing, sliding, tipping, per foot and whole load case. The resistance to a
+  pull is weight and friction on upright sides at rest pressure, 24 to 41 % below six
+  sets of measured footings; no cone. The pull on each leg and the structure tipping
+  as a whole are both given as numbers. Tipping, of one footing and of the whole, has
+  no published definition: our own, said. The pit's fill has its own optional values
+  (`[footing.fill]`, version stays at 1).
 - **Bending stiffness:** the foundation's own by depth, else the structure's at
   its ground line, said. New optional keys, the files stay at version 1: none of
   these formats has been in a release.

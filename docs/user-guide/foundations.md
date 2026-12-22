@@ -41,7 +41,7 @@ A load case may carry a `clause`: the clause of an ordinance or standard it
 stands for, in the words of whoever made it. `loads` leaves it out; it can be
 written into the file, and comes back in the results and the report.
 
-## Calculating a pole or block foundation
+## Calculating a foundation
 
 ```bash
 ohl-foundation calculate --foundation examples/foundations/block.ohlfo \
@@ -49,8 +49,8 @@ ohl-foundation calculate --foundation examples/foundations/block.ohlfo \
   -o results.json -r report.html
 ```
 
-Calculates a pole set in the ground or a block under one foot for every load
-case, by each published method whose values are given
+Calculates a pole set in the ground, a block under one foot or a footing under each
+leg for every load case, by each published method whose values are given
 ([theory](../theory/foundations.md)).
 
 | Option | What |
@@ -82,6 +82,20 @@ largest moment can still be up to a fifth too small
 ([measured piles](../theory/foundations.md#the-springs-that-yield-against-measured-piles)).
 The **stiffness at the surface** (in the results `head`: force and moment per
 shift and lean) is for a structure standing on the pole; nothing takes it yet.
+
+**A footing under each leg** (`[footing]`) goes through four methods per foot and load
+case: pulled up, ground under the pad, sliding, tipping. *Demand / limit* is then the pull
+over the resistance, the push down over what the ground carries, and so on, with the values
+between beside it. *The structure as a whole* comes last: how near all footings together are
+to letting it tip over. Read it beside the pull on each leg, never instead of it. *No
+resistance* in sliding or tipping of a leg that is pulled means that nothing presses on its
+base: the ground beside it has to hold it, which is not calculated.
+
+```bash
+ohl-foundation loads examples/tutorial-structures/tutorial-pylon.ohls -o pylon-loads.json
+ohl-foundation calculate --foundation examples/foundations/pad-footing.ohlfo \\
+  --ground examples/foundations/gravel.ohlgr --loads pylon-loads.json -r report.html
+```
 
 **Not calculated** names the value a method misses. Lines starting with **NOT
 ON THE SAFE SIDE** say what is left out, why it can matter and what makes it
@@ -190,5 +204,16 @@ bending_stiffness = [{ at = "0 m", value = "25 MN m2" }, { at = "2.4 m", value =
 Without it the stiffness of the structure's pole at its ground line is taken; the
 file `loads` writes has it where the pole has an `elasticity`.  `[footing]` is a pad with a
 chimney, one per leg (`length`, `width`, `pad_height`, `chimney_width` or
-`chimney_diameter`, `depth`, `above_ground`, `anchorage`: `stub` or
-`base_plate`).
+`chimney_diameter`, `depth`, `above_ground`, `contact`, `anchorage`: `stub` or
+`base_plate`). The pit above the pad is filled again; give the fill's own values:
+
+```toml
+[footing.fill]
+origin = "test"                   # as for the ground
+weight = "18 kN/m3"
+weight_saturated = "20 kN/m3"     # optional
+friction_angle = "30 deg"
+```
+
+Without them the ground's are taken, and the result says that this is not on the safe
+side.

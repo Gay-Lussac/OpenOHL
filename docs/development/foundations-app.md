@@ -80,7 +80,7 @@ the foundations.
 optionally a largest rotation, and gives `Results`.
 
 - **A method is two parts**: the equations alone, in SI numbers (`broms`,
-  `hays`, `ivey`, `sulzberger`, `springs`, `beam`, `bearing`), tested against published
+  `hays`, `ivey`, `sulzberger`, `springs`, `beam`, `bearing`, `uplift`), tested against published
   examples; and what it takes from the ground, what it assumes and what it
   says (`methods`).
 - **`Results` has a list of feet, each a list of methods, each a list of
@@ -97,6 +97,11 @@ optionally a largest rotation, and gives `Results`.
 - **The pole's bending stiffness** is the foundation's own (`bending_stiffness`)
   or the structure's at its ground line (`PoleInfo::ground_bending_stiffness`,
   carried in the loads file). With neither the method names it as missing.
+- **Separate footings** (`footings`): one `Site` per foot (`Site::index`), the same
+  methods for each, and `Results::whole` for the structure tipping over with all of
+  them. It stands beside the feet and never governs in their place. A footing's
+  methods give no `resistance`, which is a horizontal force and a moment; their limit
+  is in the values.
 - **A ratio is a number.** The words of a verdict do not occur in the results
   (a test looks for them in the report).
 - **Limits of use as data:** `measures` gives the longest edge, the slope and

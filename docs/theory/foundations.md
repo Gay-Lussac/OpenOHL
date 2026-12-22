@@ -1,7 +1,7 @@
-# Foundations: poles in the ground and blocks
+# Foundations: poles in the ground, blocks, separate footings
 
 Implemented in `apps/foundations/ohl-foundation-calc` (`broms.rs`,
-`hays.rs`, `ivey.rs`, `sulzberger.rs`, `springs.rs`, `beam.rs`, `bearing.rs`; what each takes from
+`hays.rs`, `ivey.rs`, `sulzberger.rs`, `springs.rs`, `beam.rs`, `bearing.rs`, `uplift.rs`, `footings.rs`; what each takes from
 the ground: `site.rs`, `methods.rs`). In active development, not approved
 yet; pre-alpha: results must be verified by a qualified engineer.
 
@@ -13,7 +13,8 @@ are their sources' own.
 
 ## What is calculated
 
-One foundation under one foot: a pole set in the ground, or a block.
+One foundation under one foot: a pole set in the ground, or a block. Under a
+structure with several legs, a [footing under each](#separate-footings).
 
 | Method | Finds | For | Governs |
 |---|---|---|---|
@@ -23,6 +24,11 @@ One foundation under one foot: a pole set in the ground, or a block.
 | [Ivey](#ivey-for-comparison) | load at 5° rotation | round, c and φ | no, comparison |
 | [Sulzberger](#sulzberger-as-published) | rotation | block, subgrade modulus | no, rotation |
 | [Springs in full equilibrium](#springs-in-full-equilibrium) | rotation | both, subgrade modulus | no, rotation |
+| [Pulled up](#pulled-up) | failure | footing, friction angle φ′ | yes |
+| [Ground under the pad](#ground-under-the-pad) | failure | footing, φ′ or c_u | yes |
+| [Sliding](#sliding) | failure | footing, φ′ or c_u | yes |
+| [Tipping of one footing](#tipping-of-one-footing) | failure | footing, φ′ or c_u | yes |
+| [The structure as a whole](#the-structure-as-a-whole) | failure | all footings together | beside the feet |
 | [A pole that bends](#a-pole-that-bends) | shift, rotation, moment and force by depth, stiffness at the surface | pole, subgrade modulus, bending stiffness | no, rotation |
 
 Every method runs when its values are given. One without a value it needs is
@@ -359,6 +365,107 @@ much as the rigid one.
 The failure methods take the pole as rigid too. They hold for a pole strong
 enough for the largest moment.
 
+## Separate footings
+
+A pad with a chimney under each leg. Every load case is taken whole, with all its
+feet from one solve, and every foot goes through every method; no largest value
+is put together from several cases. Every foot stands on the same footing in the
+same ground.
+
+**Weights.** The concrete, and the ground on the pad beside the chimney. Below the
+groundwater the water they displace is taken off; groundwater not known is taken at
+the surface, and said. The ground above the surface counted on weighs nothing.
+
+**Cast against the ground or filled again.** The pit above a pad is always filled
+again. `[footing.fill]` gives the fill's own weight and friction angle: its weight
+lies on the pad, and beside the footing the lower friction of ground and fill counts.
+**NOT ON THE SAFE SIDE** without it: the ground's values are then taken, and a fill
+is lighter and looser. The result says so. Safe once they are given.
+
+### Pulled up
+
+Source: F. H. Kulhawy et al. 1983 in EPRI
+[EL-2870](https://restservice.epri.com/publicdownload/EL-2870/0/Product), section 9,
+equations 9-1, 9-7 and 9-8b, table 9-1. The ground straight above the pad is lifted
+with it, friction acts on the upright sides:
+
+\\[ Q_u = W_c + W_g + 2(B + L)\int_0^D (1 - \sin\varphi')\tan\varphi'\,\sigma'_v(z)\,dz,
+\qquad \text{ratio} = T/Q_u \\]
+
+- *Conservative:* earth pressure at rest, no cohesion, no tension under the base, no
+  friction in a layer without a friction angle. Measured footings
+  ([below](#validation)) held 1.3 to 1.7 times this.
+- **NOT ON THE SAFE SIDE** for a wide pit filled loosely: there the source counts the
+  active pressure only. The result gives that lower resistance beside the other. Safe
+  with a fill tamped in layers, or by the lower value.
+- **NOT ON THE SAFE SIDE:** the horizontal force and the moment that come with the pull
+  are not in it. Safe once sliding and tipping hold too, and with a factor.
+- **NOT ON THE SAFE SIDE:** the pull is what is left after the structure's own weight in
+  that load case. With a pull of 100 from the wind and 60 of weight, a resistance of 60
+  is 1.5 times the 40 left, but weight and resistance together are only 1.2 times the
+  100. Safe with load cases in which the weight has the factor a norm asks for where it
+  helps.
+- **NOT ON THE SAFE SIDE:** rain and repeated loads. One measured pad held a quarter less
+  after rain. Safe with the water at its highest level and a factor.
+- A cone of ground leaning outwards is not calculated: its angle is no published
+  constant, and the angle for concrete cast against the ground gives too much for a pit
+  filled again.
+
+### Ground under the pad
+
+Vesić's bearing capacity with the effective area, as [below](#pressures-against-the-ground),
+with the source's factors for a horizontal force \\(H\\) (EL-2870, section 7):
+
+\\[ \zeta_q = \left[1 - \frac{H}{N + B'L'c\cot\varphi}\right]^n, \quad
+\zeta_\gamma = [\ldots]^{n+1}, \quad
+\zeta_c = \zeta_q - \frac{1 - \zeta_q}{N_c\tan\varphi}; \qquad
+\varphi = 0:\ \zeta_c = 1 - \frac{nH}{c N_c B'L'} \\]
+
+\\[ n = n_L\cos^2\theta + n_B\sin^2\theta, \quad
+n_B = \frac{2 + B'/L'}{1 + B'/L'}, \quad n_L = \frac{2 + L'/B'}{1 + L'/B'} \\]
+
+\\(\theta\\) is the angle between \\(H\\) and the longer side. \\(N\\) is the push down
+with both weights; the eccentricities come from the moments at the underside in both
+directions. The ratio is \\(N/N_{ult}\\) at this eccentricity and inclination.
+
+- *Conservative:* what the ground beside the footing takes is left out; no depth factors;
+  the lowest values down to the pad's smaller side below it; the lower of the drained and
+  the undrained answer.
+- **NOT ON THE SAFE SIDE** in soft or loose ground, as [below](#pressures-against-the-ground).
+
+### Sliding
+
+\\(T_{max} = N\tan\varphi'\\), and where an undrained strength is given not more than
+\\(c_u B'L'\\) (equation 7-39). *Conservative:* no cohesion beside friction, nothing from
+the ground beside the pad; Rankine's passive force on its smaller side is given as a number
+and not counted. **NOT ON THE SAFE SIDE** for a precast pad or one on a sheet: it is
+smoother than concrete cast on the ground, which is taken here.
+
+A footing pulled off its base (\\(N \le 0\\)) has nothing to slide on: the result says *no
+resistance*, and that the ground beside it has to take the whole force.
+
+### Tipping of one footing
+
+**Our own definition, no published source.** The horizontal force and the moment grow
+together, \\(N\\) stays, until the ground under the effective area no longer carries
+\\(N\\). A stiff footing would tip about its edge at \\(M = N B/2\\), but the ground
+yields before. The moment over that one is given beside it. **NOT ON THE SAFE SIDE** where a
+larger horizontal load comes with a smaller push down: safe with a load case that has both.
+
+### The structure as a whole
+
+**Our own definition, no published source.** The structure and its footings as one stiff
+body tip about the line through two outer feet, at the undersides. Per line:
+
+\\[ M_o = \text{moment of all loads on the feet}, \qquad M_r = \sum_i Q_{u,i}\,a_i,
+\qquad \text{ratio} = M_o/M_r \\]
+
+with \\(a_i\\) the distance of foot \\(i\\) from the line. The line with the largest ratio
+counts. **NOT ON THE SAFE SIDE** alone: it lets the footings share the pull, as if all of
+them held with their whole resistance at once. The leg pulled most gives way first. So the
+pull on each leg and this number are both given, and neither replaces the other. What is said
+above about the structure's own weight holds here too.
+
 ## Pressures against the ground
 
 The springs of a rigid block or pole never yield. Those methods give, at the
@@ -390,10 +497,12 @@ calculated is said too.
 ## Not calculated
 
 Each is said in every result where it applies, NOT ON THE SAFE SIDE: what
-the ground carries under a pole pushed down, pulling out, twist about the
+the ground carries under a pole pushed down, pulling out a pole or block, twist about the
 vertical axis, sloping ground, the strength of the pole or the concrete. For
 the last, the largest moment and its depth are given: it lies below the
-surface and is larger than the moment there.
+surface and is larger than the moment there. For separate footings: the strength of
+pad, chimney, reinforcement and the leg's hold in the concrete; settlement, lift and
+tilt.
 
 ## Validation
 
@@ -437,6 +546,41 @@ times the measured shift at 50 kips) and right near its largest load. Those at
 Mustang Island were found from the first part of that test itself, so its small
 loads prove little; its large ones show what springs that never yield leave out.
 A layered ground and a narrowing pole are tested against the equation itself.
+
+### Separate footings against measured ones
+
+Benchmarks foundation-050 to 065. Calculated with the earth pressure at rest and
+without cohesion.
+
+| Pulled up | Measured, mean | Calculated | |
+|---|---|---|---|
+| Pad 3.0 × 3.8 m in sand | 1050 kN | 802 | −24 % |
+| Grillages of old towers in gravel, 7 × 7 ft | 609 kN | 437 | −28 % |
+| the same, 4.75 × 5 ft | 463 kN | 305 | −34 % |
+| the same, 3 × 3 ft | 142 kN | 84 | −41 % |
+| Cross-shaped pad in sand with cohesion | 1440 kN | 905 | −37 % |
+| the same in clayey soil | 1300 kN | 977 | −25 % |
+
+Always below the test. Sources: S. Labocha et al. 2020, DOI
+[10.22630/ASPA.2020.19.2.18](https://doi.org/10.22630/ASPA.2020.19.2.18), and 2022, DOI
+[10.17512/bozpe.2022.11.04](https://doi.org/10.17512/bozpe.2022.11.04); J. P. Stewart and
+F. H. Kulhawy, EPRI
+[EL-6965](https://restservice.epri.com/publicdownload/EL-6965/0/Product) (1990). In the last
+two pads the concrete's weight is assumed. For three pads of a published table (H. Schad,
+Otto-Graf-Journal 10, 1999) the source's own formula gives 467, 776 and 928 kN; this one gives
+427, 711 and 850, 8 % less.
+
+| Pressed | Published or measured | Calculated |
+|---|---|---|
+| Worked example (FHWA-SA-02-054, appendix B): effective sides, pressure, sliding | 4.75 and 4.67 m, 364 kPa, 31 | the same |
+| Model strip on sand, 0.15 widths off centre: share of the central load | measured 0.52 | 0.49 |
+| the same, inclined 10° and 20° | measured 0.58 and 0.26 | 0.56 and 0.26 |
+| the same, off centre and 20° | measured 0.141 | 0.126 |
+| One width deep: off centre; 20° | measured 0.69; 0.52 | 0.60; 0.34 |
+
+The model tests (C. Atalar et al., ICSMGE Paris 2013) compare the reductions only: a small
+model carries about twice the calculated pressure. **No open full-scale test of a footing under
+an eccentric or inclined load was found**, and none of a tower tipping on its four footings.
 
 ### The springs that yield against measured piles
 
