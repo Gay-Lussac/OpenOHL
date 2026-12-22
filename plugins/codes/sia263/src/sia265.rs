@@ -19,8 +19,10 @@
 //! - Buckling (4.2.8): k_c by (30), (31) with β_c = 0.2 (solid timber),
 //!   λ_rel by (34) with f_c,0,k and E_0,05 of Table 43.
 //! - Bending with compression (37): σ_c,0,d/(k_c f_c,0,d) + σ_m,d/(k_m
-//!   f_m,d) ≤ 1, k_m = 1 (a round section does not tip); in tension
-//!   σ_m,d/f_m,d (no tension value is allowed in tension for C16, note 2).
+//!   f_m,d) ≤ 1, k_m = 1 (a round section does not tip); with tension (21):
+//!   σ_t,0,d/f_t,0,d + σ_m,d/f_m,d ≤ 1 (2026-12-22: until then the tension
+//!   was left out). C16 is not admitted for members in tension (Table 6,
+//!   note 2): a pole of C16 in net uplift is not on the safe side, said.
 //! - Shear and torsion: τ = 4V/(3A) + 16T/(πD³) ≤ f_v,d.
 
 use crate::pole::{Case, Pole, PoleResult, check_cases};
@@ -39,6 +41,8 @@ pub struct StrengthClass {
     pub name: &'static str,
     /// f_m,d.
     pub fm_d: f64,
+    /// f_t,0,d (C16: not admitted for members in tension, note 2).
+    pub ft0_d: f64,
     /// f_c,0,d.
     pub fc0_d: f64,
     /// f_v,d.
@@ -54,6 +58,7 @@ const CLASSES: [StrengthClass; 4] = [
     StrengthClass {
         name: "C16",
         fm_d: 9.5,
+        ft0_d: 5.5,
         fc0_d: 9.5,
         fv_d: 1.5,
         fc0_k: 17.0,
@@ -62,6 +67,7 @@ const CLASSES: [StrengthClass; 4] = [
     StrengthClass {
         name: "C24",
         fm_d: 14.0,
+        ft0_d: 8.0,
         fc0_d: 12.0,
         fv_d: 1.5,
         fc0_k: 21.0,
@@ -70,6 +76,7 @@ const CLASSES: [StrengthClass; 4] = [
     StrengthClass {
         name: "C30",
         fm_d: 17.5,
+        ft0_d: 10.5,
         fc0_d: 13.5,
         fv_d: 1.5,
         fc0_k: 23.0,
@@ -78,6 +85,7 @@ const CLASSES: [StrengthClass; 4] = [
     StrengthClass {
         name: "D30",
         fm_d: 17.0,
+        ft0_d: 10.0,
         fc0_d: 13.0,
         fv_d: 2.0,
         fc0_k: 23.0,
@@ -107,8 +115,9 @@ impl StrengthClass {
     /// In words, with its source: its design values of Table 6.
     pub fn words(&self) -> String {
         format!(
-            "f_m,d {} MPa, f_c,0,d {} MPa, f_v,d {} MPa before η_w ({TITLE} Table 6)",
-            self.fm_d, self.fc0_d, self.fv_d
+            "f_m,d {} MPa, f_t,0,d {} MPa, f_c,0,d {} MPa, f_v,d {} MPa before η_w ({TITLE} \
+             Table 6)",
+            self.fm_d, self.ft0_d, self.fc0_d, self.fv_d
         )
     }
 }
@@ -161,6 +170,7 @@ pub fn round_usage(
     let w = pi * d.powi(3) / 32.0;
     let mpa = 1e6 * eta_w * strength;
     let (fm, fc, fv) = (c.fm_d * mpa, c.fc0_d * mpa, c.fv_d * mpa / 2.0);
+    let (ft, st) = (c.ft0_d * mpa, (-p).max(0.0) / a);
     let sm = m.abs() / w;
     let sc = p.max(0.0) / a;
     let tau = 4.0 * v.abs() / (3.0 * a) + 16.0 * t.abs() / (pi * d.powi(3));
@@ -171,6 +181,17 @@ pub fn round_usage(
                 "σ_c {:.2} MPa / (k_c {kc:.3} · f_c,0,d {:.2}) + σ_m {:.2} / f_m,d {:.2} (37)",
                 sc / 1e6,
                 fc / 1e6,
+                sm / 1e6,
+                fm / 1e6
+            ),
+        )
+    } else if st > 0.0 {
+        (
+            st / ft + sm / fm,
+            format!(
+                "σ_t {:.2} MPa / f_t,0,d {:.2} + σ_m {:.2} / f_m,d {:.2} (21)",
+                st / 1e6,
+                ft / 1e6,
                 sm / 1e6,
                 fm / 1e6
             ),
@@ -199,6 +220,15 @@ pub fn round_usage(
 /// The moisture class taken when the pole gives none: the lowest strengths
 /// (a pole stands outdoors; said with the result).
 const MOISTURE_ASSUMED: u8 = 3;
+
+/// The class Table 6 (note 2) does not admit for members in tension.
+const NOT_IN_TENSION: &str = "C16";
+
+/// Said of a pole of [`NOT_IN_TENSION`] in tension at a section.
+const C16_IN_TENSION: &str = "the pole is in tension at a section (net uplift), and SIA 265 does \
+     not admit class C16 for members in tension (Table 6, note 2): its usage takes f_t,0,d 5.5 MPa \
+     all the same, which such wood may not reach; give the pole class C24 or higher, or hold the \
+     uplift another way";
 
 /// The governing section of a solid wood pole in each load case
 /// ([`round_usage`] at every section, k_c of the whole pole: a cantilever,
@@ -249,14 +279,22 @@ pub fn check_pole(pole: &Pole, cases: &[Case]) -> Result<Vec<PoleResult>, String
             ""
         }
     );
-    check_cases(pole, cases, &basis, None, |k, f, strength| {
+    let mut results = check_cases(pole, cases, &basis, None, |k, f, strength| {
         let d = pole.sections[k].diameter;
         let (u, words) = round_usage(
             d, f.axial, f.moment, f.shear, f.torsion, kc, &c, eta, strength,
         );
         let cap = c.fm_d * 1e6 * eta * std::f64::consts::PI * d.powi(3) / 32.0;
         (u, cap, words)
-    })
+    })?;
+    if c.name == NOT_IN_TENSION {
+        for (r, case) in results.iter_mut().zip(cases) {
+            if case.forces.iter().any(|f| f.axial < 0.0) {
+                r.not_safe = Some(C16_IN_TENSION.to_owned());
+            }
+        }
+    }
+    Ok(results)
 }
 
 #[cfg(test)]
@@ -268,8 +306,8 @@ mod tests {
     fn wood_by_hand() {
         let c = class("c24").unwrap();
         assert_eq!(
-            (c.fm_d, c.fc0_d, c.fc0_k, c.e005),
-            (14.0, 12.0, 21.0, 7300.0)
+            (c.fm_d, c.ft0_d, c.fc0_d, c.fc0_k, c.e005),
+            (14.0, 8.0, 12.0, 21.0, 7300.0)
         );
         assert!(class("C40").is_none());
         assert_eq!(eta_w(3), Some(0.60));
@@ -278,7 +316,8 @@ mod tests {
         assert_eq!(classes().len(), class_names().len());
         assert_eq!(
             c.words(),
-            "f_m,d 14 MPa, f_c,0,d 12 MPa, f_v,d 1.5 MPa before η_w (SIA 265:2012 Table 6)"
+            "f_m,d 14 MPa, f_t,0,d 8 MPa, f_c,0,d 12 MPa, f_v,d 1.5 MPa before η_w (SIA 265:2012 \
+             Table 6)"
         );
         assert!((kc(0.3) - 1.0).abs() < 1e-12);
         // λ_rel 1: k = 0.5 (1 + 0.14 + 1) = 1.07.
@@ -296,5 +335,10 @@ mod tests {
         let (u, words) = round_usage(d, p, m, 0.0, 0.0, k, &c, 0.6, 1.0);
         assert!((u - want).abs() < 1e-12, "{u} {want} {words}");
         assert!(words.contains("(37)"));
+        // In tension (21), k_c without effect.
+        let want = p / a / (8e6 * 0.6 * 0.9) + m / w / (14e6 * 0.6 * 0.9);
+        let (u, words) = round_usage(d, -p, m, 0.0, 0.0, k, &c, 0.6, 0.9);
+        assert!((u - want).abs() < 1e-12, "{u} {want} {words}");
+        assert!(words.contains("(21)"), "{words}");
     }
 }

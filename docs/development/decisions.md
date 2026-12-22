@@ -32,6 +32,10 @@ with its recommendations.
   with why; never another method, never a pass; an error at start.
 - Pole design offers a wood class's 5 % modulus as before: the interface
   carries it (`strength-class.elasticity`).
+- **After the move, a wood pole in net uplift** counts its tension by SIA
+  265 (21), with f_t,0,d of Table 6; the core left it out, which was not on
+  the safe side. C16, which Table 6 (note 2) does not admit in tension, is
+  marked NOT ON THE SAFE SIDE there.
 - Still in the core: SIA 261's wind and snow on structures and SIA 263's bolt
   grades (stages 1 and 2).
 

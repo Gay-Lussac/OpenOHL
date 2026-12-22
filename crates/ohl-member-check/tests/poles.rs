@@ -283,7 +283,8 @@ fn same_trigonometry(sides: Option<u32>) -> bool {
 /// for bit and the words of what governs — but for the usage and the
 /// capacity of the polygons whose tan(π/n) differs in its last bit in a
 /// plugin ([`same_trigonometry`]): those to 1e-13 of their value, the words
-/// the same.
+/// the same. A wood pole in net uplift has a higher usage: its tension is
+/// counted since 2026-12-22.
 #[test]
 fn the_poles_give_the_cores_numbers() {
     if !built() {
@@ -296,7 +297,7 @@ fn the_poles_give_the_cores_numbers() {
         )
     });
     let mut recorded = recorded.lines();
-    let (mut exact, mut near, mut wrong) = (0, 0, Vec::new());
+    let (mut exact, mut near, mut raised, mut wrong) = (0, 0, 0, Vec::new());
     for (pole, f) in poles() {
         let cases: Vec<Case> = cases(pole.height(), f)
             .into_iter()
@@ -319,6 +320,16 @@ fn the_poles_give_the_cores_numbers() {
                     continue;
                 }
             };
+            // SIA 265's tension in net uplift, left out by the core (and by
+            // the plugin as moved): counted since 2026-12-22, by (21).
+            if pole.strength_class.is_some() && case.name == "uplift" {
+                let before = f64::from_bits(u64::from_str_radix(parts[2], 16).unwrap());
+                if c.governs.contains("(21)") {
+                    assert!(c.usage > before, "{at}: {} {before}", c.usage);
+                    raised += 1;
+                    continue;
+                }
+            }
             if c.governs != parts[9] {
                 wrong.push(format!(
                     "{at}: governs \"{}\", recorded \"{}\"",
@@ -351,7 +362,11 @@ fn the_poles_give_the_cores_numbers() {
         }
     }
     assert_eq!(recorded.next(), None, "more recorded than checked");
-    eprintln!("{exact} numbers bit for bit, {near} of polygons to 1e-13");
+    eprintln!(
+        "{exact} numbers bit for bit, {near} of polygons to 1e-13; {raised} wood poles in net \
+         uplift above the core's usage"
+    );
+    assert!(raised > 0);
     assert!(
         wrong.is_empty(),
         "{} difference(s):\n{}",

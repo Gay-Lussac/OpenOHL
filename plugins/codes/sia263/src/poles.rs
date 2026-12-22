@@ -120,6 +120,33 @@ mod tests {
         assert!((r[0].usage / want - 0.6).abs() < 1e-9);
     }
 
+    /// A pole in net uplift: the tension counted by (21); of C16, not
+    /// admitted in tension, said as not on the safe side in that case only.
+    #[test]
+    fn a_wood_pole_in_net_uplift() {
+        let mut up = case([50e3, 25e3, 0.0], 1.0);
+        for f in &mut up.forces {
+            f.axial = -f.axial;
+        }
+        let cases = [case([50e3, 25e3, 0.0], 1.0), up];
+        let r = check_pole("sia265-2012", &wood(), &cases, "").unwrap();
+        let a = std::f64::consts::PI * 0.3f64.powi(2) / 4.0;
+        let w = std::f64::consts::PI * 0.3f64.powi(3) / 32.0;
+        let want = 20e3 / a / (8e6 * 0.6) + 50e3 / w / (14e6 * 0.6);
+        assert!((r[1].usage - want).abs() < 1e-9, "{} {want}", r[1].usage);
+        assert!(r[1].check.contains("(21)"), "{}", r[1].check);
+        assert_eq!(r[1].not_safe, None);
+        let mut soft = wood();
+        soft.strength_class = Some("C16".into());
+        let r = check_pole("sia265-2012", &soft, &cases, "").unwrap();
+        assert_eq!(r[0].not_safe, None);
+        let said = r[1].not_safe.as_deref().unwrap();
+        assert!(
+            said.contains("C16") && said.contains("C24 or higher"),
+            "{said}"
+        );
+    }
+
     /// The largest usage over the sections, the lowest of equal ones, per
     /// case with its strength factor; bit for bit the usage's own.
     #[test]
