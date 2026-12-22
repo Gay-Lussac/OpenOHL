@@ -117,7 +117,7 @@ pub struct ViewPrefs {
     #[serde(default)]
     pub section_display: crate::annotations::SectionDisplay,
     // (`wind`, the side the wind of the cases shown came from until
-    // 2026-11-16: read and ignored — both sides are always drawn.)
+    // 2026-11-16: read and ignored — a case is drawn as it is given.)
     /// How the display weather cases apply to the sections.
     #[serde(default)]
     pub cases_shown: CasesShown,
@@ -1779,7 +1779,7 @@ fn project_libraries(
                     ) {
                         Ok(()) => log(format!(
                             "weather cases {name}: the wind side removed (a case without a \
-                             direction is drawn from both sides)"
+                             direction is drawn from the right)"
                         )),
                         Err(e) => log(format!("weather cases {name}: not converted ({e})")),
                     }
