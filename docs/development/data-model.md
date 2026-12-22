@@ -5902,7 +5902,9 @@ A project line keeps its libraries as `library` objects; on opening, kinds
 it lacks are copied in from these places (one `library` log entry), and the
 model reads working copies written to a temporary folder — written again
 when another project line is chosen with other library files, or a
-library change is undone or redone. Per-user view settings (`ViewPrefs`) stay
+library change is undone or redone, and removed at the close or, left
+by a crash, by a later start (`crate::library_copies`, 2026-12-22).
+Per-user view settings (`ViewPrefs`) stay
 on the computer, never in the project — since 2026-10-20 with
 `vegetation_colors` (the two colours of the vegetation layers, grow-in
 points and danger trees, `[[r, g, b], [r, g, b]]`) and `ground_lines`

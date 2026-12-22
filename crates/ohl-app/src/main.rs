@@ -81,6 +81,7 @@ mod join_routes;
 mod joined_copy;
 mod kept;
 mod library;
+mod library_copies;
 mod lidar_clean;
 mod lidar_edit;
 mod lidar_window;
@@ -362,12 +363,15 @@ fn main() -> std::process::ExitCode {
         ground_later: None,
         streamed_above: None,
     };
+    library_copies::remove_at_close();
     if let Some(path) = args.screenshot {
         if !open {
             eprintln!("error: --screenshot needs a file");
             return std::process::ExitCode::FAILURE;
         }
-        return match screenshot(sources, &path, args.focus.as_deref(), args.distance) {
+        let shot = screenshot(sources, &path, args.focus.as_deref(), args.distance);
+        library_copies::closed(&model::libraries_root());
+        return match shot {
             Ok(()) => std::process::ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("error: {e}");

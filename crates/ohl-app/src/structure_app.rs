@@ -780,7 +780,10 @@ impl StructureApps {
             .stderr(std::process::Stdio::piped())
             .spawn();
         let mut child = match spawned {
-            Ok(c) => c,
+            Ok(c) => {
+                crate::library_copies::edited_outside();
+                c
+            }
             Err(e) => {
                 let text = format!(
                     "{} could not be started: {e}\n\nArguments: {}\n\nBuild it again (in the \

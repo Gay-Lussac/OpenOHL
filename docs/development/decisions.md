@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-22 (built: the libraries' working copies are removed)
+
+OHL-Design writes the libraries a project keeps to a working copy in the
+system's temporary folder, one per project and process: 131 MB for the
+whole country. They stayed there for good; on one computer they had added up
+to more than 100 000 folders.
+
+- They are removed when OHL-Design closes. Copies left by a crash are
+  removed by a later start, in the background, a day after their last
+  change; those of versions before this one after a week, because they do
+  not say whether their process still runs.
+- A running program holds a lock on a file of its own, which the system
+  lets go however the program ends, so a copy in use is never removed.
+- With OHL-Structure opened from OHL-Design nothing is removed at the
+  close: it may still save into the copy.
+- The project file is untouched: it holds the libraries.
+
 ## 2026-12-22 (built: SIA 261's wind and snow values are a plugin's)
 
 **Decision (2026-12-22):** "go ahead with both, buckling fix first". Stage 2

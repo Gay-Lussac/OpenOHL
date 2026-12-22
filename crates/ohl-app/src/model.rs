@@ -1568,8 +1568,9 @@ fn kind_files(at: &Path, kind: &str, extension: &str) -> Vec<PathBuf> {
     files
 }
 
-/// Where the working copies of projects' libraries go.
-fn libraries_root() -> PathBuf {
+/// Where the working copies of projects' libraries go
+/// ([`crate::library_copies`]: how long they stay).
+pub fn libraries_root() -> PathBuf {
     let t = std::env::temp_dir();
     std::fs::canonicalize(&t)
         .unwrap_or(t)
@@ -1637,6 +1638,7 @@ fn project_libraries(
         .ok()
         .flatten()
         .is_some();
+    crate::library_copies::claim(&libraries_root());
     let work = library_workdir(&sources.file);
     let _ = std::fs::remove_dir_all(&work);
     // Poles and structure models: from the structure types' folder (before

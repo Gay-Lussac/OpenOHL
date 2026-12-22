@@ -97,7 +97,9 @@ folder per kind; structure models, poles and the bolt libraries — in
 `structures` folder opens in OHL-Structure with its bolts). A user who may
 not change the project (a viewer) reads the libraries from their files as
 before. (The model reads working copies in a temporary folder; the
-project is what is kept.)
+project is what is kept. The copies are removed when OHL-Design closes;
+if it crashed, or OHL-Structure was opened from it and may still save
+into them, at a later start, a day after their last change.)
 
 ### Library sets per route
 

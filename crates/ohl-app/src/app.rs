@@ -2518,10 +2518,12 @@ fn note_joined(r: &Ready) {
 impl eframe::App for App {
     /// The window closes: the project too (everything written into the
     /// project file, every connection to it closed: no -wal and -shm files
-    /// left beside it), and the server it hosts stops.
+    /// left beside it), the server it hosts stops, and the working copies
+    /// of its libraries go.
     fn on_exit(&mut self) {
         self.stop_hosting();
         self.close();
+        crate::library_copies::closed(&crate::model::libraries_root());
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
