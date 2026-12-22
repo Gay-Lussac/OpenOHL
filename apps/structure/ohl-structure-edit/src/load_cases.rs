@@ -592,7 +592,7 @@ fn unplace(item: &mut Item) {
 /// ([`SPAN_PULLS`]), and to version 41
 /// ([`ohl_structures::structures::WIRE_PULLS_VERSION`]) when a case gives a
 /// wire's own pull or a body wind that includes the shape
-/// ([`uses_wire_pulls_or_shape`]); a file without a `version` stays so.
+/// (`uses_wire_pulls_or_shape`); a file without a `version` stays so.
 /// Run after every edit ([`crate::StructureFile::edit`]).
 pub fn raise_for_line_pressures(doc: &mut DocumentMut) {
     if uses_wire_pulls_or_shape(doc) {
