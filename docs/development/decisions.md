@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-22 (built: a preset ticks Use local conditions in every window)
+
+**Decision (2026-12-22):** `[check] local = true` of a preset, or of a rule
+file imported, ticks **Use local conditions** in every check window that
+loads one. In active development, not approved yet.
+
+- Before, only Wire tensions did; Internal clearances, String checks, Ice
+  shedding, Lightning, Vegetation, and a preset merged into the clearance
+  windows lost it without a word, **not on the safe side**.
+- The window says that it was ticked. Rules that say nothing never untick
+  it, also where they replace the window's.
+
 ## 2026-12-22 (built: every command says when it leaves local conditions out)
 
 **Decision (2026-12-22):** a command that does not take the structures'

@@ -561,7 +561,11 @@ impl IceSheddingWindow {
                         p.rules.ice_shedding_rules.clone(),
                         pick.how,
                     );
-                    self.status = Some((pick.said(&done, &lines), false));
+                    let mut said = pick.said(&done, &lines);
+                    if crate::local_solve::ask(&mut self.local, &p.rules) {
+                        said.push_str(crate::local_solve::ASKED);
+                    }
+                    self.status = Some((said, false));
                     out.plugin_preset = Some((pick.group, p));
                     changed = true;
                 }
@@ -573,6 +577,7 @@ impl IceSheddingWindow {
         {
             match RuleSet::load(&p) {
                 Ok(set) => {
+                    crate::local_solve::ask(&mut self.local, &set);
                     self.rules = set.ice_shedding_rules;
                     changed = true;
                 }

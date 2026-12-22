@@ -184,10 +184,7 @@ impl WireTensionsWindow {
     /// never unticks it: rules that say nothing leave it as it is.
     /// Whether it was ticked by this.
     fn take_local(&mut self, set: &RuleSet) -> bool {
-        let asked = set.check.as_ref().is_some_and(|c| c.local);
-        let ticked = asked && !self.local;
-        self.local |= asked;
-        ticked
+        crate::local_solve::ask(&mut self.local, set)
     }
 
     /// Why the check cannot run (none: it can).
@@ -703,10 +700,7 @@ impl WireTensionsWindow {
                     );
                     let mut said = pick.said(&done, &lines);
                     if self.take_local(&p.rules) {
-                        said.push_str(
-                            "\nUse local conditions ticked: the preset asks for the structures' \
-                             local wind and ice",
-                        );
+                        said.push_str(crate::local_solve::ASKED);
                     }
                     self.status = Some((said, false));
                     out.plugin_preset = Some((pick.group, p));

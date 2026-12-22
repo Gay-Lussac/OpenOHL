@@ -584,10 +584,21 @@ impl Part {
 
     /// Preset `p` with only this part: its rules (and `[vegetation]` for
     /// the vegetation check, `[wind]` / `[check]` as given for the wire
-    /// clearances, `[check] local` for the wire tensions) and the
+    /// clearances, `[check] local` alone for the other checks) and the
     /// weather cases they use, the texts edited in place.
     pub fn of_preset(self, p: &RulePresetChecked) -> Result<RulePresetChecked, String> {
         let mut doc: DocumentMut = p.rules_text.parse().map_err(|e| format!("{e}"))?;
+        // Use local conditions of `[check]` goes with every check's part
+        // (2026-12-22): without it a preset asking for the local ice was
+        // checked without, unsaid.
+        let local = p.rules.check.as_ref().is_some_and(|c| c.local);
+        let local_only = |doc: &mut DocumentMut| {
+            if local {
+                let mut check = toml_edit::Table::new();
+                check["local"] = toml_edit::value(true);
+                doc["check"] = Item::Table(check);
+            }
+        };
         doc.remove("checks");
         if self != Part::Rules && self != Part::Check(PresetCheck::Tension) {
             // The tension rules are the tension check's only.
@@ -615,23 +626,15 @@ impl Part {
             || self == Part::Check(PresetCheck::Lightning)
             || self == Part::Check(PresetCheck::IceShedding)
         {
-            // Its own rules only (2026-10-22, 2026-10-24). The wire
-            // tension check takes Use local conditions of `[check]` too
-            // (2026-12-22): without it a preset asking for the local ice
-            // was checked without, unsaid.
-            let local = self == Part::Check(PresetCheck::Tension)
-                && p.rules.check.as_ref().is_some_and(|c| c.local);
+            // Its own rules only (2026-10-22, 2026-10-24).
             for key in ["rule", "check", "wind", "vegetation"] {
                 doc.remove(key);
             }
-            if local {
-                let mut check = toml_edit::Table::new();
-                check["local"] = toml_edit::value(true);
-                doc["check"] = Item::Table(check);
-            }
+            local_only(&mut doc);
         } else if self == Part::Check(PresetCheck::Vegetation) {
             doc.remove("rule");
             doc.remove("check");
+            local_only(&mut doc);
         } else {
             doc.remove("vegetation");
             // The rules kept, read as the preset's (same order).
@@ -1122,7 +1125,19 @@ case_pairs = [["ice by load", "Utility*"]]
         // scope does not.
         let check = t.rules.check.unwrap();
         assert!(check.local && check.circuits.is_empty(), "{check:?}");
+        // So it does with every other check's part.
+        for c in [
+            PresetCheck::Strings,
+            PresetCheck::Internal,
+            PresetCheck::Lightning,
+            PresetCheck::IceShedding,
+            PresetCheck::Vegetation,
+        ] {
+            let check = Part::Check(c).of_preset(&p).unwrap().rules.check.unwrap();
+            assert!(check.local && check.circuits.is_empty(), "{c:?} {check:?}");
+        }
         let v = Part::Check(PresetCheck::Vertical).of_preset(&p).unwrap();
+        assert!(v.rules.check.as_ref().is_some_and(|c| c.local));
         assert_eq!(v.rules.rules.len(), 1);
         assert!(v.rules.tension_rules.is_empty());
         assert_eq!(case_names(&v), ["V hot"]);

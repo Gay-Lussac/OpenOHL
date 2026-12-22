@@ -279,7 +279,7 @@ pub struct ZoneWindow {
     pub aviation: Option<ohl_clearance::rules::Aviation>,
     loaded: bool,
     dirty: bool,
-    status: Option<(String, bool)>,
+    pub(crate) status: Option<(String, bool)>,
     running: Option<Running>,
     /// The last check's report.
     pub report: Option<Result<Report, String>>,
@@ -649,6 +649,9 @@ impl ZoneWindow {
     pub fn take_preset(&mut self, model: &Model, pick: check_ui::PresetPick, out: &mut Out) {
         let measure = self.zone.measure;
         let part = crate::preset_cases::Part::of(measure);
+        // Use local conditions as it is ticked now: rules that do not ask
+        // for it never untick it.
+        let ticked = self.check.local;
         match pick.taken(model, part) {
             Ok((p, lines)) => {
                 let done = match pick.how {
@@ -672,7 +675,12 @@ impl ZoneWindow {
                         crate::rule_table::merge(&mut self.rules, theirs, pick.how)
                     }
                 };
-                self.status = Some((pick.said(&done, &lines), false));
+                let mut said = pick.said(&done, &lines);
+                self.check.local = ticked;
+                if crate::local_solve::ask(&mut self.check.local, &p.rules) {
+                    said.push_str(crate::local_solve::ASKED);
+                }
+                self.status = Some((said, false));
                 out.plugin_preset = Some((pick.group, p));
                 self.dirty = true;
             }
@@ -1567,7 +1575,9 @@ impl ZoneWindow {
                 &(&crate::route_parameters::window_defaults(&model.line, &self.check).0).into(),
             ) {
                 Ok(set) => {
+                    let ticked = self.check.local;
                     self.take(model, &set);
+                    self.check.local |= ticked;
                     self.dirty = true;
                 }
                 Err(e) => self.status = Some((e, true)),

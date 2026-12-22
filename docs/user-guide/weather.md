@@ -269,9 +269,9 @@ same wind, from the memo of solves). Which wind a check takes:
 | Lightning | for clearances | the wires' positions against the shield wires |
 
 The **wire ice** factor is taken by every check with the switch ticked.
-A design-code plugin's preset can tick the switch in Wire tensions
-(2026-12-22); in the other check windows tick it yourself after loading a
-preset. On the command line `ohl tensions` takes the local conditions when
+A design-code plugin's preset, or a rule file imported, ticks the switch in
+every check window that loads one when it says `local = true` under
+`[check]` (2026-12-22); one that says nothing never unticks it. On the command line `ohl tensions` takes the local conditions when
 its rule file says `local = true` under `[check]`. The other commands take
 the weather cases as written and say so (2026-12-22): **NOT ON THE SAFE
 SIDE** where a structure's factor above 1 is left out.

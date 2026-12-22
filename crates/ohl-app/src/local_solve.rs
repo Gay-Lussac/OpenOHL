@@ -120,6 +120,22 @@ fn prepare_from(line: std::borrow::Cow<'_, Line>, ticked: bool, purpose: Purpose
     }
 }
 
+/// What a window says when rules loaded into it ticked its **Use local
+/// conditions** ([`ask`]).
+pub const ASKED: &str = "\nUse local conditions ticked: the preset asks for the structures' \
+                         local wind and ice";
+
+/// Ticks **Use local conditions** (`ticked`) when rules loaded into a
+/// check window (a preset, a rule file imported) ask for it in their
+/// `[check]`; never unticks it: rules that say nothing leave it as it is.
+/// Whether it was ticked by this.
+pub fn ask(ticked: &mut bool, set: &ohl_clearance::rules::RuleSet) -> bool {
+    let asked = set.check.as_ref().is_some_and(|c| c.local);
+    let now = asked && !*ticked;
+    *ticked |= asked;
+    now
+}
+
 /// The wind a purpose takes, in words.
 pub fn wind_words(purpose: Purpose) -> &'static str {
     match purpose {

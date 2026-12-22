@@ -453,7 +453,7 @@ fn a_plugin_preset_is_chosen_previewed_and_applied() {
     let (file, mut h) = opened("veg-preset");
     let head = "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"p\"\n";
     let trees = format!(
-        "{head}[wind]\nsteps = true\nstep = \"100 Pa\"\n[vegetation]\nclasses = [42, 43]\n\
+        "{head}[check]\nlocal = true\n[wind]\nsteps = true\nstep = \"100 Pa\"\n[vegetation]\nclasses = [42, 43]\n\
          clearance = {{ by_voltage = [[0, \"2.5 m\"], [220, \"7 m\"], [380, \"9 m\"]] }}\n\
          root_ball = 0.05\nfall_through_ground = true\nfall_allowance = \"2 m\"\n\
          max_base_ground_distance = \"5 m\"\nsearch_distance = \"50 m\"\n"
@@ -515,10 +515,13 @@ fn a_plugin_preset_is_chosen_previewed_and_applied() {
     h.get_by_label_contains("weather case \"max temperature\": uses your case \"max temperature\"");
     h.get_by_label_contains("weather case \"Test warm wind\": creates \"Test warm wind\"");
     assert!(h.query_all_by_label_contains("42").count() >= 1);
+    assert!(!h.state_mut().ready().unwrap().vegetation.local);
     h.get_by_label("Apply preset").click();
     h.run_steps(3);
     let entries = {
         let r = h.state_mut().ready().unwrap();
+        // Use local conditions as the preset asks (2026-12-22).
+        assert!(r.vegetation.local, "{:?}", r.status);
         let s = &r.vegetation.settings;
         assert_eq!(s.classes, [42, 43]);
         assert_eq!(s.clearance.at(380.0), Ok(9.0));

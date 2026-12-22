@@ -1803,12 +1803,14 @@ impl VegetationWindow {
                 .on_hover_text(
                     "Its values replace the panel's (edit them freely after); your weather \
                      cases of the same weather are used, the others created (one change, \
-                     undone by Undo); all of them ticked",
+                     undone by Undo); all of them ticked. Use local conditions is ticked when \
+                     the preset asks for it",
                 )
                 .clicked()
                 && let Ok((adapted, plan)) = matched
             {
                 self.settings.apply(v, p.rules.wind);
+                crate::local_solve::ask(&mut self.local, &p.rules);
                 if adapted.weather.is_some() {
                     self.pending_cases = Some(plan.names());
                 }
@@ -2651,6 +2653,9 @@ pub fn handle(r: &mut crate::app::Ready, out: Out) {
     }
     if let Some((plugin, p)) = out.preset {
         let mut text = format!("preset {plugin} {} applied to the vegetation check", p.name);
+        if p.rules.check.as_ref().is_some_and(|c| c.local) {
+            text.push_str("; Use local conditions ticked, as it asks");
+        }
         if let Some(wc) = &p.weather {
             match crate::rule_editor::preset_cases(r, &plugin, &p.name, &p.weather_text, wc) {
                 Ok(m) if !m.is_empty() => text = format!("{text}; {m}"),

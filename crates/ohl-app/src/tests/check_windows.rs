@@ -52,6 +52,63 @@ fn use_local_conditions_is_one_switch_kept_with_the_check() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A preset whose `[check]` says `local = true` ticks **Use local
+/// conditions** of the clearance windows, merged in or in place of the
+/// rules, and says so; one that says nothing never unticks it
+/// (2026-12-22).
+#[test]
+fn a_preset_ticks_use_local_conditions_and_none_unticks_it() {
+    use crate::rule_editor::Load;
+    let r = crate::app::Ready::new(synthetic_project("preset-local"));
+    let preset = |name: &str, check: &str| {
+        ohl_io::codes::check_rule_presets(
+            "code",
+            vec![ohl_plugins::RulePreset {
+                name: name.into(),
+                description: "invented test values".into(),
+                rules: format!(
+                    "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"p\"\n{check}\
+                     [[rule]]\nname = \"{name}\"\ntarget = \"ground\"\nvertical = \"7 m\"\n"
+                ),
+                weather_cases: String::new(),
+            }],
+        )
+        .unwrap()
+        .remove(0)
+    };
+    let (asks, silent) = (
+        preset("asks", "[check]\nlocal = true\n"),
+        preset("silent", ""),
+    );
+    for how in [Load::Merge, Load::Replace] {
+        let mut win = crate::clearance_zones::ZoneWindow::new(ohl_clearance::Measure::Vertical);
+        win.show(&r.model);
+        let mut take = |p: &ohl_io::codes::RulePresetChecked| {
+            win.take_preset(
+                &r.model,
+                crate::rule_table::PresetPick {
+                    group: "code".into(),
+                    preset: p.clone(),
+                    how,
+                },
+                &mut crate::clearance_zones::Out::default(),
+            );
+            let said = win.status.clone().unwrap();
+            assert!(!said.1, "{said:?}");
+            (
+                win.check.local,
+                said.0.contains("Use local conditions ticked"),
+            )
+        };
+        assert_eq!(take(&silent), (false, false));
+        assert_eq!(take(&asks), (true, true));
+        assert_eq!(take(&silent), (true, false));
+        assert_eq!(take(&asks), (true, false));
+        // Written back with the rules.
+        assert!(win.rule_set().check.unwrap().local);
+    }
+}
+
 fn window() -> Harness<'static, App> {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1500.0, 1000.0))
