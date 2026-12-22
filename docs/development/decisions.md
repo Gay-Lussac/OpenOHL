@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-22 (a member beyond a limit of the code fails)
+
+**Decision (2026-12-22):** "Above slenderness should fail". It replaces the
+decision of 2026-10-27 ("said, not refused").
+
+- A member whose mark says `[limit exceeded: …]` (from the bundled ASCE
+  10-97 and SIA 263 checks: KL/r, a leg's L/r, λ_K, w/t above 25, e_2 below
+  the hole) has a usage without limit (∞) in every application, whatever
+  its force, and so has its structure (`ohl_member_check::LIMIT_FAILS`). The
+  switch is one for all of these limits, not for the slenderness alone: the
+  codes allow none of them.
+- The mark stays in what governs the member: it says which limit, and what
+  is exceeded.
+- Decided the same day: the two changes of the core below for poles, a
+  solid pole's own weight and the ground-line capacity falling with the
+  taper.
+
+Built, in active development (not approved yet).
+
 ## 2026-12-21 (built: a joint's own detail is not replaced unasked)
 
 Decision (2026-12-21): "ticked to start with only the joints of the kind that

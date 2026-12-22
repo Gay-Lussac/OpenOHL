@@ -300,14 +300,11 @@ is decided: [End conditions](#end-conditions).
 **Slenderness limits** (3.4; `class_limit`): leg 150, other members 200,
 redundant 250; the standard limits a leg's \\( L/r \\), the others'
 \\( KL/r \\). A member without a class counts as the standard's *other
-members*. Above its limit a member is not allowed whatever its usage: it is
-not refused (Decision, 2026-10-27) but marked **limit exceeded**
-(`[limit exceeded: KL/r 210 above 200 (bracing, ASCE 10-97 3.4) …]`) and
-counted with the members not on the safe side in both applications, so
-neither it nor its structure ever reads as a pass (2026-12-21; before,
-words beside a green usage, a leg by its \\( KL/r \\), a member without a
-class not at all). `ohl_member_check::LIMIT_FAILS` is the one switch that
-would make it a failure. What makes it right: a shorter buckling length or
+members*. Above its limit a member in compression **fails** in both
+applications, whatever its force: its usage has no limit (∞) and what
+governs it says **limit exceeded** (`[limit exceeded: KL/r 210 above 200
+(bracing, ASCE 10-97 3.4) …]`; Decision, 2026-12-22; before, said and not
+refused). What makes it right: a shorter buckling length or
 a bigger section. The limits of
 tension-only members (3.4: \\( L/r \\) from 300 to 500) are not checked.
 
@@ -380,8 +377,8 @@ cross-section's allowable compression, when given, is taken as
 
 **Maximum \\( w/t \\)** (3.7.1): an angle's leg may not exceed
 \\( w/t = 25 \\). A leg above it gets the elastic \\( F_{cr} \\) and is
-marked *limit exceeded* as a slenderness is (`w/t 31.0 above 25 (ASCE 10-97
-3.7.1)`), never a pass, not refused.
+marked *limit exceeded* and fails as a slenderness does (`w/t 31.0 above 25
+(ASCE 10-97 3.7.1)`).
 A root radius missing from the profile makes \\( w \\) larger (said: "w/t
 without a root radius"), on the safe side.
 

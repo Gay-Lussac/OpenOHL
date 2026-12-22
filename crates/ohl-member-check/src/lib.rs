@@ -104,16 +104,15 @@ pub const NOT_CHECKED: &str = "NOT CHECKED, NOT ON THE SAFE SIDE";
 
 /// The mark a design code's plugin puts before a limit of the code a
 /// member breaks, in what governs it (`[limit exceeded: KL/r 210 above 200
-/// (bracing, ASCE 10-97 3.4) …]`; 2026-12-21). Such a member's usage says
-/// nothing of the limit: it is never shown as passing, counted with those
-/// not on the safe side ([`marked`]).
+/// (bracing, ASCE 10-97 3.4) …]`; 2026-12-21). Such a member fails
+/// ([`LIMIT_FAILS`]); it keeps the mark, which says why ([`marked`]).
 pub const LIMIT_EXCEEDED: &str = "[limit exceeded:";
 
 /// Whether a member breaking a limit of its code fails (its usage without
-/// limit). `false`: a slenderness limit exceeded is said, not refused
-/// (Decision, 2026-10-27); `true` here makes it a failure in every
-/// application.
-pub const LIMIT_FAILS: bool = false;
+/// limit), in every application: a slenderness, a width to thickness ratio
+/// or a bolt's distance the code does not allow, whatever the force
+/// (Decision, 2026-12-22; before, said and not refused, 2026-10-27).
+pub const LIMIT_FAILS: bool = true;
 
 /// Whether what `governs` a part says that its usage is not all there is:
 /// a check not on the safe side, or a limit of the code exceeded. Never a
