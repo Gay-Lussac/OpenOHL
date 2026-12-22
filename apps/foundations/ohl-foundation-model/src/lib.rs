@@ -1,0 +1,23 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! OHL-Foundations' data: the ground at a site ([`ground`], `.ohlgr`), the
+//! types of foundations ([`foundation`], `.ohlfo`) and the loads a
+//! structure puts on them ([`loads`]). In active development.
+//!
+//! **A calculator; the norms are plugins** (decided 2026-12-22). The
+//! application calculates forces, resistances, settlements and tilts by
+//! published methods and gives no verdict. Every factor and every limit is
+//! a norm plugin's, and the plugin judges. So nothing here is a value of a
+//! standard, not even as a default.
+//!
+//! **Every ground value says where it comes from** ([`origin::Given`]): a
+//! test, a report, a typical value, an assumption. A value nobody gave is
+//! missing ([`origin::Missing`]), never filled in silently.
+
+pub mod foundation;
+pub mod ground;
+pub mod loads;
+pub mod origin;
+pub mod units;

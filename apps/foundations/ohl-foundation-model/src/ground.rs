@@ -1,0 +1,605 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The ground at a site (`*.ohlgr`, one profile per file): its layers from
+//! the surface down, the groundwater, and who looked at it on site.
+//!
+//! ```toml
+//! format = "ohl-ground"
+//! version = 1
+//! id = "BH-3"
+//! name = "Borehole 3 (invented)"
+//! origin = "report"                # of every value without its own
+//! source = "Ground report 2026-04"
+//! position = [2600000.0, 1200000.0, 455.2]   # optional
+//! slope = "8 deg"                  # of the surface; not given is said
+//! slope_direction = "90 deg"       # it falls to, clockwise from the line ahead
+//! not_counted_to = "0.4 m"         # optional: frost, ploughing, a trench
+//!
+//! [site_check]                     # optional: not given is said
+//! by = "A. Example"
+//! date = "2026-05-12"
+//!
+//! [water]                          # not given: taken at the surface, said
+//! depth = "2.1 m"                  # highest level; or none_down_to = "6 m"
+//! floods = false                   # frequent floods
+//!
+//! [[layer]]
+//! name = "Topsoil"
+//! to = "0.4 m"                     # depth of its underside; the last: none
+//! weight = "17 kN/m3"
+//!
+//! [[layer]]
+//! name = "Moraine"
+//! weight = "20 kN/m3"
+//! weight_saturated = "21 kN/m3"
+//! friction_angle = { value = "34 deg", origin = "test", source = "sample 4" }
+//! cohesion = "5 kPa"
+//! ```
+//!
+//! Depths are below the surface, straight down.
+
+use ohl_core::units::{Angle, Length, Stress};
+use serde::{Deserialize, Serialize};
+
+use crate::origin::{Given, Missing, Origin};
+use crate::units::{ForcePerVolume, WATER};
+
+/// `format` of a ground file.
+pub const GROUND_FILE_FORMAT: &str = "ohl-ground";
+/// Newest format version read.
+pub const GROUND_FILE_VERSION: u32 = 1;
+/// File extension of ground profiles.
+pub const GROUND_FILE_EXTENSION: &str = "ohlgr";
+
+/// The ground at a site.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GroundProfile {
+    /// `"ohl-ground"` (optional).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+    /// Format version (optional).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<u32>,
+    /// Unique id.
+    pub id: String,
+    /// Name.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// Where its values come from, unless one says otherwise.
+    pub origin: Origin,
+    /// The document they are in.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
+    /// Where it was taken: east, north, height of the surface, m, in the
+    /// line's coordinate system.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<[f64; 3]>,
+    /// The steepest slope of the surface at the site (0: level); none: not
+    /// given, said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope: Option<Given<Angle>>,
+    /// The way it falls to, from the line's direction ahead, clockwise seen
+    /// from above; none: not given, said where the ground slopes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_direction: Option<Given<Angle>>,
+    /// The ground from the surface down to here is not counted on (frost,
+    /// ploughing, a trench to come): the surface is taken there. None: all
+    /// of it counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_counted_to: Option<Given<Length>>,
+    /// The ground checked on site.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site_check: Option<SiteCheck>,
+    /// The groundwater; none: not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub water: Option<Water>,
+    /// The layers from the surface down.
+    #[serde(rename = "layer")]
+    pub layers: Vec<Layer>,
+}
+
+/// Who checked the ground on site, and when.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SiteCheck {
+    /// Who.
+    pub by: String,
+    /// When.
+    pub date: String,
+}
+
+/// The groundwater: its highest level, or none found down to a depth.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Water {
+    /// Depth of its highest level.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth: Option<Given<Length>>,
+    /// None found down to this depth.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub none_down_to: Option<Given<Length>>,
+    /// The site is flooded frequently: the water then at the surface.
+    #[serde(default)]
+    pub floods: bool,
+}
+
+/// One layer. Values not given are missing, not zero.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Layer {
+    /// Name.
+    pub name: String,
+    /// Depth of its underside; the last layer: none, it goes on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<Length>,
+    /// Weight per volume above the groundwater.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight: Option<Given<ForcePerVolume>>,
+    /// Weight per volume full of water (without buoyancy).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight_saturated: Option<Given<ForcePerVolume>>,
+    /// Effective angle of friction φ'.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub friction_angle: Option<Given<Angle>>,
+    /// Effective cohesion c'.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cohesion: Option<Given<Stress>>,
+    /// Undrained shear strength c_u.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undrained_strength: Option<Given<Stress>>,
+    /// Stiffness in one-dimensional compression (oedometer modulus).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stiffness: Option<Given<Stress>>,
+    /// Modulus of subgrade reaction at 2 m depth.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subgrade_at_2m: Option<Given<ForcePerVolume>>,
+    /// Rock: its compressive strength.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rock_strength: Option<Given<Stress>>,
+}
+
+/// The groundwater a calculation takes, with why.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WaterTaken {
+    /// Its depth, m; none: none within the depth asked for.
+    pub depth: Option<f64>,
+    /// Said in the result when it is not a found level.
+    pub note: Option<String>,
+}
+
+impl GroundProfile {
+    /// Parses and checks a file.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let g: Self = toml::from_str(text).map_err(|e| e.to_string())?;
+        ohl_core::files::check_header(
+            g.format.as_deref(),
+            g.version,
+            GROUND_FILE_FORMAT,
+            GROUND_FILE_VERSION,
+            "ground",
+        )?;
+        g.check()?;
+        Ok(g)
+    }
+
+    /// Whether its values can be: depths going down, weights above 0, an
+    /// angle of friction below a right angle.
+    pub fn check(&self) -> Result<(), String> {
+        let id = &self.id;
+        if id.trim().is_empty() {
+            return Err("ground without an id".into());
+        }
+        if self.layers.is_empty() {
+            return Err(format!("ground {id}: no layer"));
+        }
+        let mut top = 0.0;
+        for (k, l) in self.layers.iter().enumerate() {
+            let at = self.layer_name(k);
+            let last = k + 1 == self.layers.len();
+            match l.to.map(Length::si) {
+                Some(to) if to.is_finite() && to > top => top = to,
+                Some(to) => return Err(format!("{at}: to {to} m is not below its top, {top} m")),
+                None if last => {}
+                None => {
+                    return Err(format!(
+                        "{at}: `to`, the depth of its underside, is missing"
+                    ));
+                }
+            }
+            for (what, v) in [
+                ("weight", l.weight.as_ref().map(|v| v.value.si())),
+                (
+                    "weight_saturated",
+                    l.weight_saturated.as_ref().map(|v| v.value.si()),
+                ),
+                (
+                    "subgrade_at_2m",
+                    l.subgrade_at_2m.as_ref().map(|v| v.value.si()),
+                ),
+                ("stiffness", l.stiffness.as_ref().map(|v| v.value.si())),
+                (
+                    "rock_strength",
+                    l.rock_strength.as_ref().map(|v| v.value.si()),
+                ),
+            ] {
+                if v.is_some_and(|v| !(v.is_finite() && v > 0.0)) {
+                    return Err(format!("{at}: {what} is not above 0"));
+                }
+            }
+            for (what, v) in [
+                ("cohesion", l.cohesion.as_ref()),
+                ("undrained_strength", l.undrained_strength.as_ref()),
+            ] {
+                if v.is_some_and(|v| !(v.value.si().is_finite() && v.value.si() >= 0.0)) {
+                    return Err(format!("{at}: {what} is below 0"));
+                }
+            }
+            if let Some(a) = l.friction_angle.as_ref().map(|v| v.value.si())
+                && !(0.0..std::f64::consts::FRAC_PI_2).contains(&a)
+            {
+                return Err(format!("{at}: friction_angle from 0 to below 90 deg"));
+            }
+            if let (Some(w), Some(s)) = (&l.weight, &l.weight_saturated)
+                && s.value < w.value
+            {
+                return Err(format!(
+                    "{at}: weight_saturated {} is less than weight {}",
+                    s.value, w.value
+                ));
+            }
+        }
+        if let Some(a) = self.slope.as_ref().map(|v| v.value.si())
+            && !(0.0..std::f64::consts::FRAC_PI_2).contains(&a)
+        {
+            return Err(format!("ground {id}: slope from 0 to below 90 deg"));
+        }
+        if (self.slope_direction.as_ref()).is_some_and(|v| !v.value.si().is_finite()) {
+            return Err(format!("ground {id}: slope_direction is not a number"));
+        }
+        if let Some(d) = self.not_counted_to.as_ref().map(|v| v.value.si())
+            && !(d.is_finite() && d >= 0.0)
+        {
+            return Err(format!("ground {id}: not_counted_to is below 0"));
+        }
+        if let Some(w) = &self.water {
+            if w.depth.is_some() == w.none_down_to.is_some() {
+                return Err(format!(
+                    "ground {id}: water takes either depth or none_down_to"
+                ));
+            }
+            let d = w.depth.as_ref().or(w.none_down_to.as_ref());
+            if d.is_some_and(|d| !(d.value.si().is_finite() && d.value.si() >= 0.0)) {
+                return Err(format!("ground {id}: the water's depth is below 0"));
+            }
+        }
+        Ok(())
+    }
+
+    /// "layer 2 (Moraine) of ground BH-3".
+    pub fn layer_name(&self, k: usize) -> String {
+        let name = self.layers.get(k).map_or("", |l| l.name.as_str());
+        format!("layer {} ({name}) of ground {}", k + 1, self.id)
+    }
+
+    /// The layer at `depth` (on a boundary: the upper one).
+    pub fn layer_at(&self, depth: f64) -> usize {
+        self.layers
+            .iter()
+            .position(|l| l.to.is_none_or(|t| depth <= t.si()))
+            .unwrap_or(self.layers.len().saturating_sub(1))
+    }
+
+    /// The groundwater to calculate with, down to `depth` m. Not known, or
+    /// not looked for deep enough: at the surface and at the depth looked
+    /// at, the safe side for weights and buoyancy.
+    pub fn water_taken(&self, depth: f64) -> WaterTaken {
+        let Some(w) = &self.water else {
+            return WaterTaken {
+                depth: Some(0.0),
+                note: Some(format!(
+                    "ground {}: groundwater not known, taken at the surface (safe side)",
+                    self.id
+                )),
+            };
+        };
+        if w.floods {
+            return WaterTaken {
+                depth: Some(0.0),
+                note: Some(format!(
+                    "ground {}: frequent floods, the water taken at the surface",
+                    self.id
+                )),
+            };
+        }
+        if let Some(d) = &w.depth {
+            return WaterTaken {
+                depth: Some(d.value.si()),
+                note: None,
+            };
+        }
+        let none = w.none_down_to.as_ref().map_or(0.0, |d| d.value.si());
+        if none >= depth {
+            return WaterTaken {
+                depth: None,
+                note: None,
+            };
+        }
+        WaterTaken {
+            depth: Some(none),
+            note: Some(format!(
+                "ground {}: looked for groundwater down to {none:.1} m only, taken there (safe \
+                 side)",
+                self.id
+            )),
+        }
+    }
+
+    /// The weight per volume of layer `k`, N/m³: above the water as given;
+    /// below it the saturated weight less the water's (no saturated weight
+    /// given: the one above the water, which is less, the safe side where
+    /// the ground's weight resists).
+    pub fn weight(&self, k: usize, below_water: bool) -> Result<f64, Missing> {
+        let l = &self.layers[k];
+        let dry = l.weight.as_ref().map(|v| v.value.si());
+        let full = l.weight_saturated.as_ref().map(|v| v.value.si());
+        let v = if below_water {
+            full.or(dry).map(|w| (w - WATER.si()).max(0.0))
+        } else {
+            dry
+        };
+        v.ok_or_else(|| Missing {
+            what: "weight".into(),
+            of: self.layer_name(k),
+        })
+    }
+
+    /// The effective vertical stress at `depth` m, Pa, with the water at
+    /// `water` m (none: none above `depth`):
+    ///
+    /// \\( \sigma'_v = \sum_i \gamma_i \, \Delta z_i \\), with
+    /// \\( \gamma' = \gamma_{sat} - \gamma_w \\) below the water.
+    pub fn effective_stress(&self, depth: f64, water: Option<f64>) -> Result<f64, Missing> {
+        let (mut top, mut sum) = (0.0, 0.0);
+        for (k, l) in self.layers.iter().enumerate() {
+            let bottom = l.to.map_or(depth, |t| t.si().min(depth));
+            if bottom > top {
+                let split = water.unwrap_or(f64::INFINITY).clamp(top, bottom);
+                if split > top {
+                    sum += self.weight(k, false)? * (split - top);
+                }
+                if bottom > split {
+                    sum += self.weight(k, true)? * (bottom - split);
+                }
+                top = bottom;
+            }
+            if top >= depth {
+                break;
+            }
+        }
+        // (Below the last underside given: the last layer goes on.)
+        if depth > top {
+            let k = self.layers.len() - 1;
+            let split = water.unwrap_or(f64::INFINITY).clamp(top, depth);
+            if split > top {
+                sum += self.weight(k, false)? * (split - top);
+            }
+            if depth > split {
+                sum += self.weight(k, true)? * (depth - split);
+            }
+        }
+        Ok(sum)
+    }
+
+    /// What has still to be confirmed at the site, in words, one per value.
+    pub fn to_confirm(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if self.site_check.is_none() {
+            out.push(format!("ground {}: not checked on site", self.id));
+        }
+        let mut say = |what: &str, at: &str, origin: Option<Origin>| {
+            let o = origin.unwrap_or(self.origin);
+            if o.to_confirm() {
+                out.push(format!("{at}: {what} ({})", o.words()));
+            }
+        };
+        for (k, l) in self.layers.iter().enumerate() {
+            let at = self.layer_name(k);
+            let o = |v: &Option<Given<ForcePerVolume>>| v.as_ref().map(|v| v.origin);
+            let s = |v: &Option<Given<Stress>>| v.as_ref().map(|v| v.origin);
+            for (what, v) in [
+                ("weight", o(&l.weight)),
+                ("saturated weight", o(&l.weight_saturated)),
+                (
+                    "angle of friction",
+                    l.friction_angle.as_ref().map(|v| v.origin),
+                ),
+                ("cohesion", s(&l.cohesion)),
+                ("undrained shear strength", s(&l.undrained_strength)),
+                ("stiffness", s(&l.stiffness)),
+                ("subgrade modulus", o(&l.subgrade_at_2m)),
+                ("rock strength", s(&l.rock_strength)),
+            ] {
+                if let Some(origin) = v {
+                    say(what, &at, origin);
+                }
+            }
+        }
+        if let Some(w) = &self.water
+            && let Some(d) = w.depth.as_ref().or(w.none_down_to.as_ref())
+        {
+            say("groundwater", &format!("ground {}", self.id), d.origin);
+        }
+        if let Some(d) = &self.not_counted_to {
+            say(
+                "depth not counted on",
+                &format!("ground {}", self.id),
+                d.origin,
+            );
+        }
+        match &self.slope {
+            Some(a) => say(
+                "slope of the surface",
+                &format!("ground {}", self.id),
+                a.origin,
+            ),
+            None => out.push(format!(
+                "ground {}: slope of the surface not given",
+                self.id
+            )),
+        }
+        let falls = self.slope.as_ref().is_some_and(|a| a.value.si() > 0.0);
+        if falls && self.slope_direction.is_none() {
+            out.push(format!(
+                "ground {}: the way the surface falls to not given",
+                self.id
+            ));
+        }
+        if self.water.is_none() {
+            out.push(format!("ground {}: groundwater not given", self.id));
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TEXT: &str = r#"
+        format = "ohl-ground"
+        version = 1
+        id = "BH-3"
+        origin = "report"
+        source = "Ground report (invented)"
+        slope = "0 deg"
+        [water]
+        depth = "2 m"
+        [[layer]]
+        name = "Topsoil"
+        to = "0.5 m"
+        weight = "16 kN/m3"
+        [[layer]]
+        name = "Moraine"
+        weight = "20 kN/m3"
+        weight_saturated = "21 kN/m3"
+        friction_angle = { value = "34 deg", origin = "typical" }
+    "#;
+
+    #[test]
+    fn a_profile_is_read_with_the_origin_of_each_value() {
+        let g = GroundProfile::parse(TEXT).unwrap();
+        assert_eq!(g.layers.len(), 2);
+        assert_eq!(g.layers[1].weight.as_ref().unwrap().origin, None);
+        let c = g.to_confirm();
+        assert_eq!(c.len(), 2, "{c:?}");
+        assert!(c[0].contains("not checked on site"));
+        assert!(c[1].contains("angle of friction") && c[1].contains("typical"));
+        let mut bare = g.clone();
+        (bare.slope, bare.water) = (None, None);
+        let c = bare.to_confirm();
+        assert!(
+            c.iter()
+                .any(|c| c.contains("slope") && c.contains("not given"))
+        );
+        assert!(c.iter().any(|c| c.contains("groundwater not given")));
+        let mut falls = g.clone();
+        falls.slope = Some(Given::plain(Angle::from_si(0.1)));
+        assert!(falls.to_confirm().iter().any(|c| c.contains("falls to")));
+        falls.slope_direction = Some(Given::plain(Angle::from_si(0.0)));
+        assert_eq!(falls.to_confirm().len(), 2);
+        // The top of the ground not counted on: its origin counts too, and
+        // it cannot lie above the surface.
+        let with = |v: &str| TEXT.replace("[water]", &format!("not_counted_to = {v}\n[water]"));
+        let top =
+            GroundProfile::parse(&with("{ value = \"0.4 m\", origin = \"assumed\" }")).unwrap();
+        assert!(
+            top.to_confirm()
+                .iter()
+                .any(|c| c.contains("not counted on"))
+        );
+        assert!(GroundProfile::parse(&with("\"-0.1 m\"")).is_err());
+        // Written and read again: the same.
+        let again = GroundProfile::parse(&toml::to_string(&g).unwrap()).unwrap();
+        assert_eq!(again, g);
+    }
+
+    #[test]
+    fn the_effective_stress_by_hand() {
+        let g = GroundProfile::parse(TEXT).unwrap();
+        // 0.5 m × 16 + 1.5 m × 20 = 38 kPa at the water.
+        let s = |d| g.effective_stress(d, Some(2.0)).unwrap();
+        assert!((s(2.0) - 38e3).abs() < 1e-6);
+        // One metre below: + 21 − 9.80665.
+        assert!((s(3.0) - (38e3 + 21e3 - 9806.65)).abs() < 1e-6);
+        // Without water: 0.5 × 16 + 2.5 × 20 = 58 kPa.
+        assert!((g.effective_stress(3.0, None).unwrap() - 58e3).abs() < 1e-6);
+        // The water at the surface weighs less than either.
+        let flooded = g.effective_stress(3.0, Some(0.0)).unwrap();
+        assert!(flooded < s(3.0));
+        // The last layer with an underside goes on below it the same.
+        let mut ends = g.clone();
+        ends.layers[1].to = Some(Length::from_si(2.5));
+        assert!((ends.effective_stress(3.0, Some(2.0)).unwrap() - s(3.0)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_value_nobody_gave_is_missing_with_its_place() {
+        let mut g = GroundProfile::parse(TEXT).unwrap();
+        g.layers[1].weight = None;
+        g.layers[1].weight_saturated = None;
+        let e = g.effective_stress(1.0, None).unwrap_err().to_string();
+        assert_eq!(e, "layer 2 (Moraine) of ground BH-3: no weight given");
+        // Not needed above it.
+        assert!(g.effective_stress(0.4, None).is_ok());
+    }
+
+    #[test]
+    fn unknown_groundwater_is_taken_on_the_safe_side_and_said() {
+        let mut g = GroundProfile::parse(TEXT).unwrap();
+        assert_eq!(g.water_taken(3.0).depth, Some(2.0));
+        assert_eq!(g.water_taken(3.0).note, None);
+        g.water = None;
+        let w = g.water_taken(3.0);
+        assert_eq!(w.depth, Some(0.0));
+        assert!(w.note.unwrap().contains("not known"));
+        let looked = |m: f64| {
+            Some(Water {
+                depth: None,
+                none_down_to: Some(Given::plain(Length::from_si(m))),
+                floods: false,
+            })
+        };
+        g.water = looked(6.0);
+        assert_eq!(g.water_taken(3.0).depth, None);
+        g.water = looked(2.5);
+        let w = g.water_taken(3.0);
+        assert_eq!(w.depth, Some(2.5));
+        assert!(w.note.unwrap().contains("2.5 m only"));
+        g.water.as_mut().unwrap().floods = true;
+        assert_eq!(g.water_taken(3.0).depth, Some(0.0));
+    }
+
+    #[test]
+    fn values_that_cannot_be_and_typos_are_refused() {
+        for (from, to, says) in [
+            ("to = \"0.5 m\"", "to = \"0 m\"", "not below its top"),
+            ("to = \"0.5 m\"", "", "`to`"),
+            ("16 kN/m3", "0 kN/m3", "above 0"),
+            ("34 deg", "90 deg", "below 90"),
+            ("21 kN/m3", "19 kN/m3", "less than weight"),
+            ("16 kN/m3", "16 kPa", "kN/m3"),
+            ("depth = \"2 m\"", "", "either depth"),
+            ("friction_angle", "friction", "unknown field"),
+            ("origin = \"report\"", "", "origin"),
+            ("version = 1", "version = 2", "newer"),
+            ("slope = \"0 deg\"", "slope = \"-3 deg\"", "slope from 0"),
+        ] {
+            assert!(TEXT.contains(from));
+            let e = GroundProfile::parse(&TEXT.replacen(from, to, 1)).unwrap_err();
+            assert!(e.contains(says), "{from} → {to}: {e}");
+        }
+    }
+}

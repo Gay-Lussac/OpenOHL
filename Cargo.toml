@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "apps/structure/*", "apps/server/*"]
+members = ["crates/*", "apps/structure/*", "apps/server/*", "apps/foundations/*"]
 exclude = ["plugins"]
 
 [workspace.package]
@@ -52,6 +52,9 @@ ohl-structure-loads = { path = "apps/structure/ohl-structure-loads" }
 ohl-structure-link = { path = "apps/structure/ohl-structure-link" }
 ohl-structure-edit = { path = "apps/structure/ohl-structure-edit" }
 ohl-structure-export = { path = "apps/structure/ohl-structure-export" }
+ohl-foundation-model = { path = "apps/foundations/ohl-foundation-model" }
+ohl-foundation-calc = { path = "apps/foundations/ohl-foundation-calc" }
+ohl-foundation-link = { path = "apps/foundations/ohl-foundation-link" }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

@@ -1,0 +1,504 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Types of foundations (`*.ohlfo`, one per file): what is built, no
+//! ground and no load.
+//!
+//! ```toml
+//! format = "ohl-foundation"
+//! version = 1
+//! id = "block-2x2x2.5"
+//! name = "Block 2 × 2 × 2.5 m (invented)"
+//!
+//! [block]                      # exactly one of: embedded, block, footing
+//! length = "2 m"               # along the line; or diameter
+//! width = "2 m"                # across
+//! depth = "2.5 m"              # its underside below the surface
+//! above_ground = "0.2 m"
+//! socket = { depth = "1.8 m", diameter = "0.5 m" }   # optional: a pole in it
+//! contact = "cast_against_ground"   # or "backfilled"; not given is said
+//!
+//! [concrete]                   # block and footing
+//! density = "2400 kg/m3"
+//! class = "C25/30"             # optional, words for a norm plugin
+//! ```
+//!
+//! - `[embedded]`: a pole set in the ground itself (`depth`, its
+//!   `diameter`, the hole's `hole_diameter`, what it is filled with).
+//! - `[block]`: one block of concrete under a structure with one foot.
+//! - `[footing]`: one per leg of a pylon, a pad with a chimney.
+//!
+//! How deep a pole must stand, how long it may stand in concrete, the
+//! classes a concrete needs are a norm plugin's; it reads these fields.
+
+use ohl_core::units::{Density, Length, STANDARD_GRAVITY};
+use serde::{Deserialize, Serialize};
+
+use crate::origin::Missing;
+
+/// `format` of a foundation file.
+pub const FOUNDATION_FILE_FORMAT: &str = "ohl-foundation";
+/// Newest format version read.
+pub const FOUNDATION_FILE_VERSION: u32 = 1;
+/// File extension of foundations.
+pub const FOUNDATION_FILE_EXTENSION: &str = "ohlfo";
+
+/// A type of foundation. Exactly one of its shapes is given.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FoundationType {
+    /// `"ohl-foundation"` (optional).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+    /// Format version (optional).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<u32>,
+    /// Unique id.
+    pub id: String,
+    /// Name.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// Drawing or record it is from.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
+    /// A pole set in the ground.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub embedded: Option<Embedded>,
+    /// A block under one foot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block: Option<Block>,
+    /// A pad with a chimney under each leg.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub footing: Option<Footing>,
+    /// The concrete of a block or footing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concrete: Option<Concrete>,
+}
+
+/// A pole set in the ground itself.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Embedded {
+    /// The pole's end below the surface.
+    pub depth: Length,
+    /// The pole's diameter in the ground, the smallest where it changes;
+    /// none: the structure's at its ground line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diameter: Option<Length>,
+    /// The hole's diameter; none: driven or as wide as the pole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hole_diameter: Option<Length>,
+    /// What the hole is filled with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<Fill>,
+}
+
+/// What a pole's hole is filled with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Fill {
+    /// The ground dug out, tamped in layers.
+    Excavated,
+    /// Gravel or stones, tamped in layers.
+    Gravel,
+    /// Concrete.
+    Concrete,
+}
+
+/// A block of concrete under one foot.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Block {
+    /// Along the line (with `width`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length: Option<Length>,
+    /// Across the line (with `length`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<Length>,
+    /// Round: its diameter (instead of `length` and `width`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diameter: Option<Length>,
+    /// Its underside below the surface.
+    pub depth: Length,
+    /// Its top above the surface.
+    #[serde(default)]
+    pub above_ground: Length,
+    /// The hole a pole stands in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub socket: Option<Socket>,
+    /// What its sides stand against; none: not given, said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contact: Option<Contact>,
+}
+
+/// What the sides of a block or footing stand against.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Contact {
+    /// The concrete cast against the ground as it stands.
+    CastAgainstGround,
+    /// A pit filled again beside the concrete.
+    Backfilled,
+}
+
+/// The hole of a block a pole stands in.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Socket {
+    /// Below the block's top.
+    pub depth: Length,
+    /// Its diameter.
+    pub diameter: Length,
+}
+
+/// A pad with a chimney, one per leg.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Footing {
+    /// The pad along the line.
+    pub length: Length,
+    /// The pad across the line.
+    pub width: Length,
+    /// The pad's height.
+    pub pad_height: Length,
+    /// The chimney's side (square); or `chimney_diameter`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chimney_width: Option<Length>,
+    /// The chimney's diameter (round).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chimney_diameter: Option<Length>,
+    /// The pad's underside below the surface.
+    pub depth: Length,
+    /// The chimney's top above the surface.
+    #[serde(default)]
+    pub above_ground: Length,
+    /// What its sides stand against; none: not given, said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contact: Option<Contact>,
+    /// How the leg is held in it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchorage: Option<Anchorage>,
+}
+
+/// How a leg is held in its foundation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Anchorage {
+    /// A stub of the leg set in the concrete.
+    Stub,
+    /// A base plate on anchor bolts.
+    BasePlate,
+}
+
+/// The concrete.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Concrete {
+    /// Its density with the reinforcement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub density: Option<Density>,
+    /// Its class, words for a norm plugin.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub class: String,
+}
+
+/// A plan shape.
+fn plan(length: Option<Length>, width: Option<Length>, diameter: Option<Length>) -> Option<f64> {
+    match (length, width, diameter) {
+        (Some(l), Some(w), None) => Some(l.si() * w.si()),
+        (None, None, Some(d)) => Some(std::f64::consts::FRAC_PI_4 * d.si().powi(2)),
+        _ => None,
+    }
+}
+
+/// `v` finite and above 0.
+fn positive(what: &str, v: Length) -> Result<(), String> {
+    if v.si().is_finite() && v.si() > 0.0 {
+        Ok(())
+    } else {
+        Err(format!("{what} is not above 0"))
+    }
+}
+
+impl FoundationType {
+    /// Parses and checks a file.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let f: Self = toml::from_str(text).map_err(|e| e.to_string())?;
+        ohl_core::files::check_header(
+            f.format.as_deref(),
+            f.version,
+            FOUNDATION_FILE_FORMAT,
+            FOUNDATION_FILE_VERSION,
+            "foundation",
+        )?;
+        f.check().map_err(|e| format!("foundation {}: {e}", f.id))?;
+        Ok(f)
+    }
+
+    /// Whether it can be built: one shape, its parts fitting each other.
+    pub fn check(&self) -> Result<(), String> {
+        if self.id.trim().is_empty() {
+            return Err("no id".into());
+        }
+        let shapes = [
+            self.embedded.is_some(),
+            self.block.is_some(),
+            self.footing.is_some(),
+        ];
+        if shapes.iter().filter(|s| **s).count() != 1 {
+            return Err("exactly one of [embedded], [block] and [footing]".into());
+        }
+        if let Some(e) = &self.embedded {
+            positive("depth", e.depth)?;
+            if let Some(d) = e.diameter {
+                positive("diameter", d)?;
+            }
+            if let Some(d) = e.hole_diameter {
+                positive("hole_diameter", d)?;
+                if e.diameter.is_some_and(|p| p > d) {
+                    return Err("the hole is narrower than the pole".into());
+                }
+            }
+            if self.concrete.is_some() {
+                return Err("[concrete] belongs to a block or a footing".into());
+            }
+        }
+        if let Some(b) = &self.block {
+            positive("depth", b.depth)?;
+            for (what, v) in [
+                ("length", b.length),
+                ("width", b.width),
+                ("diameter", b.diameter),
+            ] {
+                if let Some(v) = v {
+                    positive(what, v)?;
+                }
+            }
+            let Some(area) = plan(b.length, b.width, b.diameter) else {
+                return Err("a block takes length and width, or diameter".into());
+            };
+            above(b.above_ground)?;
+            if let Some(s) = b.socket {
+                positive("socket depth", s.depth)?;
+                positive("socket diameter", s.diameter)?;
+                let least = b.diameter.or(b
+                    .length
+                    .zip(b.width)
+                    .map(|(l, w)| if l < w { l } else { w }));
+                if s.depth.si() >= b.depth.si() + b.above_ground.si()
+                    || least.is_some_and(|l| s.diameter >= l)
+                    || plan(None, None, Some(s.diameter)).is_some_and(|a| a >= area)
+                {
+                    return Err("the socket does not fit into the block".into());
+                }
+            }
+        }
+        if let Some(f) = &self.footing {
+            for (what, v) in [
+                ("length", f.length),
+                ("width", f.width),
+                ("pad_height", f.pad_height),
+                ("depth", f.depth),
+            ] {
+                positive(what, v)?;
+            }
+            above(f.above_ground)?;
+            let side = match (f.chimney_width, f.chimney_diameter) {
+                (Some(s), None) | (None, Some(s)) => s,
+                _ => return Err("a chimney takes chimney_width or chimney_diameter".into()),
+            };
+            positive("the chimney's width", side)?;
+            if side > f.length || side > f.width {
+                return Err("the chimney is wider than its pad".into());
+            }
+            if f.pad_height > f.depth {
+                return Err("the pad is higher than it lies deep".into());
+            }
+        }
+        Ok(())
+    }
+
+    /// Its underside below the surface, m.
+    pub fn depth(&self) -> f64 {
+        self.embedded
+            .as_ref()
+            .map(|e| e.depth)
+            .or(self.block.as_ref().map(|b| b.depth))
+            .or(self.footing.as_ref().map(|f| f.depth))
+            .map_or(0.0, Length::si)
+    }
+
+    /// The volume of its concrete, m³: all of it, and what of it lies more
+    /// than `below` m under the surface (the part in the groundwater).
+    pub fn concrete_volume(&self, below: f64) -> (f64, f64) {
+        // Upright prisms: area, top and underside (depths; above the
+        // surface negative), and +1 for concrete, −1 for a hole in it.
+        let mut parts: Vec<(f64, f64, f64, f64)> = Vec::new();
+        if let Some(b) = &self.block {
+            let area = plan(b.length, b.width, b.diameter).unwrap_or(0.0);
+            let top = -b.above_ground.si();
+            parts.push((area, top, b.depth.si(), 1.0));
+            if let Some(s) = b.socket {
+                let hole = plan(None, None, Some(s.diameter)).unwrap_or(0.0);
+                parts.push((hole, top, top + s.depth.si(), -1.0));
+            }
+        }
+        if let Some(f) = &self.footing {
+            let pad_top = f.depth.si() - f.pad_height.si();
+            parts.push((f.length.si() * f.width.si(), pad_top, f.depth.si(), 1.0));
+            let chimney = plan(f.chimney_width, f.chimney_width, f.chimney_diameter).unwrap_or(0.0);
+            parts.push((chimney, -f.above_ground.si(), pad_top, 1.0));
+        }
+        parts.iter().fold((0.0, 0.0), |(all, under), p| {
+            let (area, top, bottom, sign) = *p;
+            let wet = (bottom - top.max(below)).max(0.0);
+            (
+                all + sign * area * (bottom - top),
+                under + sign * area * wet,
+            )
+        })
+    }
+
+    /// The weight of its concrete, N, less the water it displaces with the
+    /// groundwater `water` m deep (none: none reaches it).
+    pub fn weight(&self, water: Option<f64>) -> Result<f64, Missing> {
+        let (all, wet) = self.concrete_volume(water.unwrap_or(f64::INFINITY));
+        if all == 0.0 {
+            return Ok(0.0);
+        }
+        let density = self
+            .concrete
+            .as_ref()
+            .and_then(|c| c.density)
+            .ok_or_else(|| Missing {
+                what: "density of its concrete".into(),
+                of: format!("foundation {}", self.id),
+            })?;
+        Ok(all * density.si() * STANDARD_GRAVITY - wet * crate::units::WATER.si())
+    }
+}
+
+/// `above_ground` finite and not below 0.
+fn above(v: Length) -> Result<(), String> {
+    if v.si().is_finite() && v.si() >= 0.0 {
+        Ok(())
+    } else {
+        Err("above_ground is below 0".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BLOCK: &str = r#"
+        id = "b"
+        [block]
+        length = "2 m"
+        width = "1.5 m"
+        depth = "2.5 m"
+        above_ground = "0.5 m"
+        contact = "backfilled"
+        [concrete]
+        density = "2400 kg/m3"
+    "#;
+
+    const POLE: &str = r#"
+        id = "p"
+        [embedded]
+        depth = "2 m"
+        diameter = "0.3 m"
+        hole_diameter = "0.6 m"
+        fill = "gravel"
+    "#;
+
+    const FOOTING: &str = r#"
+        id = "f"
+        [footing]
+        length = "3 m"
+        width = "3 m"
+        pad_height = "0.5 m"
+        chimney_width = "0.8 m"
+        depth = "2.5 m"
+        above_ground = "0.3 m"
+        anchorage = "stub"
+        [concrete]
+        density = "2400 kg/m3"
+    "#;
+
+    #[test]
+    fn a_blocks_weight_and_buoyancy_by_hand() {
+        let f = FoundationType::parse(BLOCK).unwrap();
+        // 2 × 1.5 × 3 = 9 m³.
+        assert!((f.concrete_volume(f64::INFINITY).0 - 9.0).abs() < 1e-12);
+        let dry = 9.0 * 2400.0 * STANDARD_GRAVITY;
+        assert!((f.weight(None).unwrap() - dry).abs() < 1e-6);
+        // Water at 1 m: 1.5 m of it in the water, 4.5 m³.
+        let wet = dry - 4.5 * 1000.0 * STANDARD_GRAVITY;
+        assert!((f.weight(Some(1.0)).unwrap() - wet).abs() < 1e-6);
+        // Water at the surface: not the part above it.
+        let flooded = dry - 7.5 * 1000.0 * STANDARD_GRAVITY;
+        assert!((f.weight(Some(0.0)).unwrap() - flooded).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_socket_is_a_hole_in_the_block() {
+        let text = BLOCK.replace(
+            "above_ground = \"0.5 m\"",
+            "above_ground = \"0.5 m\"\nsocket = { depth = \"1.8 m\", diameter = \"0.5 m\" }",
+        );
+        let f = FoundationType::parse(&text).unwrap();
+        let hole = std::f64::consts::FRAC_PI_4 * 0.25 * 1.8;
+        assert!((f.concrete_volume(f64::INFINITY).0 - (9.0 - hole)).abs() < 1e-12);
+        let e = FoundationType::parse(&text.replace("1.8 m", "3 m")).unwrap_err();
+        assert!(e.contains("does not fit"), "{e}");
+    }
+
+    #[test]
+    fn a_footings_volume_by_hand() {
+        let f = FoundationType::parse(FOOTING).unwrap();
+        // Pad 4.5 m³, chimney 0.64 × (2.0 + 0.3) = 1.472 m³.
+        assert!((f.concrete_volume(f64::INFINITY).0 - 5.972).abs() < 1e-12);
+        // 1 m deep and below: the pad and 1 m of the chimney.
+        assert!((f.concrete_volume(1.0).1 - 5.14).abs() < 1e-12);
+        assert_eq!(f.depth(), 2.5);
+    }
+
+    #[test]
+    fn a_pole_in_the_ground_has_no_concrete_and_a_missing_density_is_said() {
+        let e = FoundationType::parse(POLE).unwrap();
+        assert_eq!(e.weight(Some(0.0)), Ok(0.0));
+        let b = FoundationType::parse(&BLOCK.replace("density = \"2400 kg/m3\"", "")).unwrap();
+        let m = b.weight(None).unwrap_err().to_string();
+        assert_eq!(m, "foundation b: no density of its concrete given");
+    }
+
+    #[test]
+    fn what_cannot_be_built_is_refused() {
+        for (text, from, to, says) in [
+            (POLE, "0.6 m", "0.2 m", "narrower than the pole"),
+            (BLOCK, "width = \"1.5 m\"", "", "length and width"),
+            (BLOCK, "2.5 m", "-1 m", "above 0"),
+            (BLOCK, "above_ground", "over_ground", "unknown field"),
+            (FOOTING, "0.8 m", "3.5 m", "wider than its pad"),
+            (FOOTING, "\"0.5 m\"", "\"2.6 m\"", "higher than"),
+            (FOOTING, "chimney_width = \"0.8 m\"", "", "chimney_width or"),
+            (
+                BLOCK,
+                "[concrete]",
+                "[embedded]\ndepth = \"2 m\"\n[concrete]",
+                "exactly one",
+            ),
+        ] {
+            assert!(text.contains(from));
+            let e = FoundationType::parse(&text.replacen(from, to, 1)).unwrap_err();
+            assert!(e.contains(says), "{from} → {to}: {e}");
+        }
+        for text in [POLE, BLOCK, FOOTING] {
+            let f = FoundationType::parse(text).unwrap();
+            let again = FoundationType::parse(&toml::to_string(&f).unwrap()).unwrap();
+            assert_eq!(again, f);
+        }
+    }
+}
