@@ -251,19 +251,50 @@ At the surface the force and the moment act; the toe is free.
   is not in \\(N\\): **NOT ON THE SAFE SIDE**, but small where that factor is
   near 1. Under a push that no ground could hold it buckles, and the result says
   so.
-- **The ground never yields** in the springs: **NOT ON THE SAFE SIDE** where the
-  [pressure](#pressures-against-the-ground) is above the passive pressure. The
-  pole then shifts and leans more. Its **largest moment is larger too**, because
-  it carries the force deeper. A pile measured in dense sand (below) had up to
-  40 % more moment than the springs give. The larger of the springs' and Broms'
-  moment was at most 11 % below the measured one. Safe where the share of the
-  passive pressure stays below 1, or with a factor that covers it.
 - *Conservative:* no friction on the sides, nothing taken by the toe; concrete
   in the hole counts for the width, not for the stiffness.
 
+### Ground that yields
+
+The springs push back with \\(k u\\) up to the most the ground carries at that
+depth, and with that from there on. Source: Broms 1964, read in FHWA-HIF-18-031,
+sections 6.5.1 and 6.5.2. Per metre of depth, over the pole's whole width
+\\(B\\):
+
+\\[ p_u = 3 K_p \sigma'_v(z) B \ \text{(sand)}, \qquad
+p_u = 0 \ (z < 1.5B), \quad 9 c_u B \ (z \ge 1.5B) \ \text{(clay)} \\]
+
+- \\(\sigma'_v\\) is the effective stress of the layers above, the depth
+  counted from the surface counted on. A layer with both strengths has the lower
+  of the two at each depth (*conservative*).
+- Both directions together: the ground yields against the way the pole goes
+  there, not in each direction alone.
+- **NOT ON THE SAFE SIDE** in a layer without a strength or a weight: there the
+  ground never gives way, and the result says so. Safe once they are given.
+- **A load the ground cannot carry gets no number**, only the reason. The result
+  gives \\(\lambda\\), how many times the loads the ground holds when it
+  gives way over the whole depth, one way above a point \\(x\\) and the other
+  way below it. With \\(F(z) = \int_0^z p_u\\) and
+  \\(S(z) = \int_0^z p_u\,\zeta\,d\zeta\\), \\(L\\) deep:
+
+\\[ \lambda H = 2F(x) - F(L), \qquad \lambda M = S(L) - 2S(x) \\]
+
+  This is less than Broms' own formula for sand, which puts the ground's force
+  behind the toe at the toe itself: for a moment alone 59 % of it. So a pole can
+  hold by Broms and have no equilibrium here.
+- **NOT ON THE SAFE SIDE:** real ground softens long before it gives way, these
+  springs only then. Against measured piles the largest moment came out up to
+  9 % too small in dense sand and up to 20 % in clay, the shift up to 26 % and
+  47 %. In two other tests in sand the shift was 1.3 to 6 times the measured one
+  ([table](#the-springs-that-yield-against-measured-piles)). Safe with a factor on
+  the loads or the ground that covers it, or a load test.
+
 **Results per load case:** rotation and shift at the surface, the largest moment
-and the largest horizontal force in the pole with their depths, the pressures,
-and all of them at 41 depths. The case that governs is drawn in the report.
+and the largest horizontal force in the pole with their depths, the part of the
+depth where the ground gives way, shift and moment over those in ground that
+never yields, \\(\lambda\\), and the pole at 41 depths with the pressure
+beside the most the ground carries (both over \\(B\\)). The case that governs
+is drawn in the report.
 
 **Stiffness at the surface**, for a structure standing on it:
 
@@ -272,19 +303,27 @@ and all of them at 41 depths. The case that governs is drawn in the report.
 \begin{pmatrix} u \\\\ \theta \end{pmatrix} \\]
 
 \\(M\\) and \\(\theta\\) count positive where they tip the pole the way
-\\(H\\) pushes, so \\(K_{u\theta}\\) is below 0. It holds for the push down of
-its load case. Nothing uses it yet: the structure is still solved on feet that do
+\\(H\\) pushes, so \\(K_{u\theta}\\) is below 0. It holds for its load
+case alone: where the ground has yielded, it is the load over the movement, and a
+further small load meets less. Nothing uses it yet: the structure is still solved on feet that do
 not move.
 
-**How it is solved.** Finite elements of cubic shape, at least 10 over the depth
-and 8 over the length \\((EI/k)^{1/4}\\). The forces come from the elements'
-equilibrium, so they balance the loads; what is left at the toe is checked.
+**How it is solved.** Finite elements of cubic shape, at least 60 over the
+depth and 8 over the length \\((EI/k)^{1/4}\\). A yielded
+spring is replaced by one as soft as its last shift asks, \\(p_u/u\\), and the
+pole solved again, until the springs' forces change by less than a millionth of
+the loads. The forces come from the elements' equilibrium, so they balance the
+loads; what is left at the toe is checked. After 3000 rounds without an end, or
+when the pole no longer holds the push down, there is no equilibrium. **With a
+largest rotation given**, force and moment grow until the rotation reaches it, each
+time solved anew.
 
 ### When a pole is rigid
 
 A rigid pole on the same springs shifts and leans **less** than one that bends:
 **NOT ON THE SAFE SIDE** for shift and rotation. Its largest moment is **not
-smaller**: on the safe side, as long as the ground does not yield. The
+smaller**: on the safe side, as long as the ground does not yield. (This part
+compares both in ground that never does.) The
 length that decides is \\(T = (EI/n)^{1/5}\\) for springs \\(k = n z\\), and
 \\(1/\lambda = (4EI/k)^{1/4}\\) for even ones. One layer, \\(L\\) deep, the
 pole that bends over the rigid one:
@@ -322,7 +361,8 @@ enough for the largest moment.
 
 ## Pressures against the ground
 
-The spring methods give, at the rotation they find:
+The springs of a rigid block or pole never yield. Those methods give, at the
+rotation they find:
 
 - **The sides:** the largest share of the passive pressure, and the part of the
   depth where it is above 1. Near the surface it is above 1 early. Sulzberger's
@@ -375,7 +415,9 @@ surface and is larger than the moment there.
 | Drilled pier in sand, the source's own line by the same springs, 200 kips | 1.90 in | 1.90 |
 | The same pier, shift at 100 and 200 kips | measured 0.55 and 1.75 in | 0.95 and 1.90 |
 | Pile in dense sand (Mustang Island), 52 kN | measured 2.2 mm, 72 kN·m | 2.3 mm, 67 kN·m |
-| The same pile, 207 kN, the ground yielded | measured 21.1 mm, 361 kN·m | 9.1 mm, 266 kN·m (Broms 370) |
+| The same pile, 207 kN, springs that never yield | measured 21.1 mm, 361 kN·m | 9.1 mm, 266 kN·m (Broms 370) |
+| A stiff pole and a long one in ground that yields | exact | the same |
+| The piles of Mustang Island (207 kN) and Sabine (80 kN) in ground that yields | another program, finite differences | within 0.3 % |
 | Ivey, worked example | 9500 lb, by trial | 9414 |
 | Ivey's predictions, three sites | 9898, 2876, 15140 lb | 10257, 2898, 15097 |
 | Sulzberger, sides of a round block, two depths | 182 933 and 357 292 N·m | the same, by formula and by springs |
@@ -395,6 +437,46 @@ times the measured shift at 50 kips) and right near its largest load. Those at
 Mustang Island were found from the first part of that test itself, so its small
 loads prove little; its large ones show what springs that never yield leave out.
 A layered ground and a narrowing pole are tested against the equation itself.
+
+### The springs that yield against measured piles
+
+Benchmarks foundation-036 to 049. Calculated over measured at the surface or at
+the force, as measured. These cases show the distance of the method, not that it
+agrees.
+
+| Test | Load | Shift, measured → calculated | Largest moment, measured → calculated |
+|---|---|---|---|
+| Dense sand, Mustang Island | 22 kN | 0.6 → 0.96 mm | 22 → 28 kN·m |
+| (modulus **from this same test**) | 52 kN | 2.2 → 2.3 | 72 → 67, −7 % |
+| | 100 kN | 6.1 → 4.7 | 150 → 137, **−9 %** |
+| | 144 kN | 11.1 → 8.3, **−26 %** | 233 → 222, −5 % |
+| | 167 kN | 14.4 → 10.7 | 278 → 273, −2 % |
+| | 207 kN | 21.1 → 16.1, −24 % | 361 → 370, +3 % |
+| Dense sand, Arkansas River | 92 kN | 4.2 → 6.3 mm, 1.5 × | not measured |
+| (modulus not from this test) | 248 kN | 14.1 → 49.5, 3.5 × | |
+| Drilled pier in sand | 50 kips | 0.17 → 0.32 in, 1.9 × | not measured |
+| (\\(n_h\\) 225 pci, not from this test) | 100 kips | 0.55 → 1.84, 3.3 × | |
+| (\\(n_h\\) 65 pci) | 100 kips | 0.55 → 3.43, 6.2 × | |
+| | 200 kips | 1.75 in → no equilibrium, \\(\lambda\\) 0.51 | |
+| Soft clay, Sabine | 35 kN | 16.6 → 28 mm | 54 → 55 kN·m |
+| | 80 kN | 69.6 → 77 | 155 → 141, **−9 %** |
+| Clay, Lake Austin | 33 kN | 11.4 → 8.7 mm, −24 % | 44 → 36 kN·m, −19 % |
+| | 105 kN | 56.1 → 29.7, **−47 %** | 150 → 119, **−20 %** |
+
+- **Does the moment cover the measured one?** At Mustang Island from about
+  200 kN on, where the ground near the surface has given way; between 52 and 167 kN
+  it is 2 to 9 % too small. In both clays it is too small near the largest loads.
+- Below the limits the springs are straight, the ground is not. That is the
+  distance at Mustang Island and Lake Austin.
+- In sand Broms' limit is low: the shift comes out too large where the ground gives
+  way over much of the depth, as in the drilled pier.
+- **The modulus in clay** is our own step: a straight line through half the limit
+  at the shift \\(2.5\,\varepsilon_{50} B\\), the rule of the thesis' curves for
+  soft clay with its table of strains (0.02 and 0.01). That rule was found at Lake
+  Austin itself. The program takes the modulus from the ground's file and does not
+  estimate one.
+- The thesis is J. A. T. Ruigrok's (above), appendix B, sections 2.1, 2.2, 3.1 and
+  3.3; the drilled pier is Bhushan's.
 
 **No open measured test of a block foundation was found**, and no published
 example with Sulzberger's base term. The base term is tested by hand, and the springs by adding the pressures up strip by strip.

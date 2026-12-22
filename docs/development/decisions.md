@@ -114,9 +114,12 @@ active development, not approved yet
   out. The largest rotation has no default.
 - **A pole that bends in the ground** is a beam on the same springs, beside the
   rigid one, not instead of it: their ratio per load case says whether the rigid
-  one was good. No limit of slenderness is used. The springs do not yield; two
-  measured piles show what that leaves out (the largest moment 26 % too small in
-  one), so the result says it.
+  one was good. No limit of slenderness is used.
+- **Its ground gives way** at Broms' pressures (sand 3 K_p σ'v, clay 9 c_u below
+  1.5 widths). Springs that never yield gave a largest moment 26 % too small for a
+  pile measured in dense sand; with the limit it is 3 % too large at that load, but
+  up to 9 % too small at smaller ones and up to 20 % in clay, and the result says
+  so. A load the ground cannot carry gets the reason and no number.
 - **Bending stiffness:** the foundation's own by depth, else the structure's at
   its ground line, said. New optional keys, the files stay at version 1: none of
   these formats has been in a release.

@@ -75,6 +75,11 @@ structure whose pole has an `elasticity`. It gives the shift, the rotation, the
 largest moment and the largest horizontal force with their depths; the report
 draws them by depth. *Rotation over the rigid pole's* says how much the rigid
 calculation leaves out: near 1 either will do, above it take the bending one.
+The ground beside a bending pole gives way at the pressure it can carry; the
+result says over which part of the depth, and how many times the loads (λ) it
+would hold in all. **A load it cannot carry gets no number, only the reason.** The
+largest moment can still be up to a fifth too small
+([measured piles](../theory/foundations.md#the-springs-that-yield-against-measured-piles)).
 The **stiffness at the surface** (in the results `head`: force and moment per
 shift and lean) is for a structure standing on the pole; nothing takes it yet.
 

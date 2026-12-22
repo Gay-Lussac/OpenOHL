@@ -361,7 +361,7 @@ fn method(doc: &mut Document, m: &MethodResult) {
 
 /// A pole's values by depth for a report, each as its size with the sign
 /// of the way the head goes: shift (mm), rotation (mrad), moment (kN·m),
-/// horizontal force (kN), pressure and passive pressure (kPa).
+/// horizontal force (kN), pressure and the most the ground carries (kPa).
 fn by_depth(c: &CaseResult) -> Vec<(f64, [f64; 5], Option<f64>)> {
     let head = c.profile[0].shift;
     let signed = |v: [f64; 2], way: [f64; 2]| {
@@ -380,7 +380,7 @@ fn by_depth(c: &CaseResult) -> Vec<(f64, [f64; 5], Option<f64>)> {
                 signed(s.shear, head) / 1e3,
                 s.pressure / 1e3,
             ];
-            (s.depth, values, s.passive.map(|p| p / 1e3))
+            (s.depth, values, s.carried.map(|p| p / 1e3))
         })
         .collect()
 }
@@ -391,7 +391,7 @@ fn profile(doc: &mut Document, c: &CaseResult) {
     doc.figure(
         curves(&rows),
         "The pole in the ground under the case named governing: shift, bending moment, \
-         horizontal force in it, and the pressure on the ground (the passive pressure dashed).",
+         horizontal force in it, and the pressure on the ground (dashed: the most it carries).",
     );
     let mut t = Table::new(vec![
         Column::num("Depth below the surface (m)"),
@@ -400,20 +400,20 @@ fn profile(doc: &mut Document, c: &CaseResult) {
         Column::num("Moment (kN·m)"),
         Column::num("Horizontal force (kN)"),
         Column::num("Pressure on the ground (kPa)"),
-        Column::num("Passive pressure (kPa)"),
+        Column::num("Most the ground carries (kPa)"),
     ]);
     // (Every second depth: the drawing and the results have them all.)
-    for (depth, values, passive) in rows.iter().step_by(2) {
+    for (depth, values, carried) in rows.iter().step_by(2) {
         let mut cells = vec![format!("{depth:.2}")];
         // ("-0.00" is 0.)
         cells.extend(values.map(|v| format!("{:.2}", (v * 100.0).round() / 100.0 + 0.0)));
-        cells.push(passive.map_or("–".into(), |p| format!("{p:.1}")));
+        cells.push(carried.map_or("–".into(), |p| format!("{p:.1}")));
         t.row(cells);
     }
     doc.table(t);
     if let Some(h) = &c.head {
         doc.para(format!(
-            "Stiffness at the surface for a push down of {:.1} kN, for a structure standing on it: \
+            "Stiffness at the surface under this load case (push down {:.1} kN), for a structure standing on it: \
              force = {:.4e} N/m × shift {:+.4e} N × rotation; moment = {:.4e} N × shift {:+.4e} \
              N·m × rotation (the moment and the rotation positive where they tip the pole the way \
              the force pushes).",
@@ -460,7 +460,7 @@ fn curves(rows: &[(f64, [f64; 5], Option<f64>)]) -> String {
         #[allow(clippy::cast_precision_loss)]
         let left = 40.0 + k as f64 * WIDE;
         let values: Vec<(f64, f64)> = rows.iter().map(|r| (r.1[of], r.0)).collect();
-        // (The passive pressure is drawn as far as the pressure's scale.)
+        // (What the ground carries is drawn as far as the pressure's scale.)
         let low = values.iter().fold(0.0_f64, |a, v| a.min(v.0));
         let high = values.iter().fold(0.0_f64, |a, v| a.max(v.0));
         let span = (high - low).max(1e-9);
@@ -476,12 +476,12 @@ fn curves(rows: &[(f64, [f64; 5], Option<f64>)]) -> String {
         );
         out += &line(&x, values, "stroke=\"#1f5fa8\" stroke-width=\"2\"");
         if of == 4 {
-            let passive = (rows.iter())
+            let carried = (rows.iter())
                 .map_while(|r| r.2.filter(|p| *p <= high).map(|p| (p, r.0)))
                 .collect();
             out += &line(
                 &x,
-                passive,
+                carried,
                 "stroke=\"#555\" stroke-width=\"1.5\" stroke-dasharray=\"5 3\"",
             );
         }

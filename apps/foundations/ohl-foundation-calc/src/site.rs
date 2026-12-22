@@ -15,6 +15,7 @@ use ohl_foundation_model::loads::{Foot, FootLoad};
 use ohl_foundation_model::origin::Missing;
 
 use crate::beam::{Beam, Stretch};
+use crate::broms;
 use crate::result::Demand;
 use crate::springs::Side;
 
@@ -76,6 +77,13 @@ fn line_through(points: &[(f64, f64)], mid: f64, z: f64) -> f64 {
         (Some((_, v)), None) | (None, Some(&(_, v))) => v,
         (None, None) => 0.0,
     }
+}
+
+/// Depths in order, those closer than a micrometre as one: 1.5 × 0.8 m is
+/// not quite 1.2 m, and a part that thin breaks the arithmetic.
+fn in_order(cuts: &mut Vec<f64>) {
+    cuts.sort_by(f64::total_cmp);
+    cuts.dedup_by(|a, b| *a - *b < 1e-6);
 }
 
 impl<'a> Site<'a> {
@@ -344,18 +352,18 @@ impl<'a> Site<'a> {
     /// The pole as a beam from the real surface to its toe, its bending
     /// stiffness and the ground's springs in the same stretches; the error
     /// names the value missing. The width is the one the springs push
-    /// against.
+    /// against; what the ground carries at most: [`Site::carries_beside`].
     pub fn beam(&self, down: f64) -> Result<Beam, Missing> {
         let points = self.bending_stiffness()?;
         let total = self.top + self.depth;
         let sides = self.springs()?;
         let mut cuts: Vec<f64> = (points.iter().map(|p| p.0))
             .chain(sides.iter().map(|s| self.top + s.from))
-            .chain([0.0, total])
+            .chain(self.water)
+            .chain([0.0, self.top + broms::LEFT_OUT * self.width, total])
             .filter(|z| (0.0..=total).contains(z))
             .collect();
-        cuts.sort_by(f64::total_cmp);
-        cuts.dedup();
+        in_order(&mut cuts);
         let width = self.push_width()[0];
         let stretches = (cuts.windows(2))
             .map(|w| {
@@ -369,10 +377,37 @@ impl<'a> Site<'a> {
                     to,
                     bending: [from, to].map(|z| line_through(&points, mid, z)),
                     springs: [from, to].map(spring),
+                    limits: self.carries_beside(mid, [from, to]),
                 }
             })
             .collect();
         Ok(Beam { stretches, down })
+    }
+
+    /// The most the ground beside a pole carries per metre of depth, N/m, at
+    /// the ends of a part of it (depths below the real surface; `mid` in
+    /// between, within one layer and either above or below the water):
+    /// Broms' for sand and for clay, the lower where a layer has both
+    /// strengths. None: it has none, or no weight.
+    pub fn carries_beside(&self, mid: f64, ends: [f64; 2]) -> Option<[f64; 2]> {
+        let below = mid - self.top;
+        if below < 0.0 {
+            return Some([0.0; 2]);
+        }
+        let layer = self.layer_at(below);
+        let sand = (layer.friction_angle.as_ref()).and_then(|a| {
+            let stress = |z: f64| self.stress((z - self.top).max(0.0)).ok();
+            let of = |s| broms::sand_carries(a.value.si(), s, self.width);
+            Some([of(stress(ends[0])?), of(stress(ends[1])?)])
+        });
+        let clay = (layer.undrained_strength.as_ref())
+            .map(|c| [broms::clay_carries(c.value.si(), below, self.width); 2]);
+        match (sand, clay) {
+            // (Two straight lines: the lower at either end is not above
+            // the lower in between.)
+            (Some(a), Some(b)) => Some([a[0].min(b[0]), a[1].min(b[1])]),
+            (a, b) => a.or(b),
+        }
     }
 
     /// The pole's bending stiffness by depth below the real surface, N·m².

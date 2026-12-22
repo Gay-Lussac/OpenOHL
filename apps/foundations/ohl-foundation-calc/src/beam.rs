@@ -16,12 +16,26 @@
 //! The forces come from the elements' equilibrium, not from the curvature,
 //! so they balance the loads whatever the mesh.
 //!
+//! **Ground that yields** ([`Beam::solve_yielding`]): each spring pushes
+//! back with \\( k u \\), at most with the limit of its [`Stretch`], against
+//! the way the pole has moved there in both directions together. Solved
+//! again and again with every yielded spring as soft as its last shift
+//! asks (the secant), until the forces of the springs no longer change.
+//! What comes out balances the loads, and near what the ground can hold it
+//! takes many rounds but goes astray nowhere: the pole's own bending keeps
+//! every step definite.
+//!
 //! **Signs**: the force, the shift and the shear are positive to one side;
 //! the moment and the lean are positive where they tip the head to that
 //! side.
 
+use crate::root;
+
 /// The fewest elements over the length.
 const FEWEST: f64 = 10.0;
+/// The same where the ground yields: the depth it ends at falls inside an
+/// element.
+const FEWEST_YIELDING: f64 = 60.0;
 /// Elements over the length on which springs and beam share the work,
 /// (EI/k)^¼.
 const PER_LENGTH: f64 = 8.0;
@@ -29,6 +43,11 @@ const PER_LENGTH: f64 = 8.0;
 const MOST: f64 = 4000.0;
 /// What of the loads may be left at the toe, where nothing holds the pole.
 const LEFT: f64 = 1e-5;
+/// Rounds until the yielding springs have settled, at most.
+const ROUNDS: usize = 3000;
+/// The change of the springs' forces in a round, over the loads, at which
+/// they have settled.
+const SETTLED: f64 = 1e-6;
 /// Gauss points on 0 to 1 and their weights: exact to the seventh power, the
 /// springs times two shapes.
 const GAUSS: [(f64, f64); 4] = [
@@ -50,6 +69,50 @@ pub struct Stretch {
     /// The springs' stiffness per metre of depth there, N/m² (0: no ground
     /// counted on).
     pub springs: [f64; 2],
+    /// The most the ground pushes back with per metre of depth there, N/m;
+    /// none: not known, it never yields.
+    pub limits: Option<[f64; 2]>,
+}
+
+impl Stretch {
+    fn at(&self, v: [f64; 2], z: f64) -> f64 {
+        v[0] + (z - self.from) / (self.to - self.from) * (v[1] - v[0])
+    }
+}
+
+/// Why there is no answer.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Stop {
+    /// Ground and pole do not hold the push down, however small the rest.
+    Buckles,
+    /// This share of the loads is left at the toe by the arithmetic.
+    Rough(f64),
+    /// The ground cannot carry the loads: the limits of the springs hold
+    /// this many times the loads, force and moment acting the same way.
+    GivesWay(f64),
+}
+
+impl std::fmt::Display for Stop {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Buckles => {
+                f.write_str("the ground and the pole do not hold the push down: the pole buckles")
+            }
+            Self::Rough(left) => write!(
+                f,
+                "the pole is too stiff or too soft against the ground to be calculated (a share \
+                 of {left:.1e} of the loads is left at its toe)"
+            ),
+            Self::GivesWay(times) if *times < 1.0 => write!(
+                f,
+                "the ground cannot carry this load: giving way over the whole depth it holds \
+                 {times:.2} times the load"
+            ),
+            Self::GivesWay(_) => f.write_str(
+                "no equilibrium found: the ground gives way under this load and the pole tips",
+            ),
+        }
+    }
 }
 
 /// The pole.
@@ -97,31 +160,78 @@ pub struct HeadStiffness {
     pub moment_per_lean: f64,
 }
 
-/// The pole solved for a force of 1 N and a moment of 1 N·m at its head.
+/// The pole solved for a force of 1 N and a moment of 1 N·m at its head
+/// (in ground that has yielded: with its springs as the loads left them).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Solved {
     /// The depths of the nodes, m.
     pub nodes: Vec<f64>,
     unit: [Vec<At>; 2],
-    /// Per element the springs at its ends.
+    /// Per element the springs at its ends, as soft as they are left.
     springs: Vec<[f64; 2]>,
     down: f64,
 }
 
 type M4 = [[f64; 4]; 4];
 
-/// An element of length `h`: the shapes are for the shift and its slope
-/// (du/dz) at its top and underside.
-fn element(h: f64, bending: [f64; 2], springs: [f64; 2], down: f64) -> M4 {
+/// The shapes of an element of length `h`, for the shift and its slope
+/// (du/dz) at its top and underside, at `s` from 0 to 1.
+fn shapes(h: f64, s: f64) -> [f64; 4] {
+    let (s2, s3) = (s * s, s * s * s);
+    [
+        1.0 - 3.0 * s2 + 2.0 * s3,
+        h * (s - 2.0 * s2 + s3),
+        3.0 * s2 - 2.0 * s3,
+        h * (s3 - s2),
+    ]
+}
+
+/// An element of the pole.
+#[derive(Debug, Clone)]
+struct Part {
+    /// Its length, m.
+    h: f64,
+    /// The stiffness of the pole itself with the push down.
+    pole: M4,
+    /// The springs at its ends, N/m², and their limits, N/m.
+    springs: [f64; 2],
+    limits: Option<[f64; 2]>,
+    /// What is left of the springs' stiffness at the Gauss points.
+    left: [f64; 4],
+}
+
+impl Part {
+    fn stiffness(&self) -> M4 {
+        let mut k = self.pole;
+        for ((s, w), left) in GAUSS.into_iter().zip(self.left) {
+            let n = shapes(self.h, s);
+            let ground = self.springs[0] + s * (self.springs[1] - self.springs[0]);
+            for i in 0..4 {
+                for j in 0..4 {
+                    k[i][j] += w * self.h * ground * left * n[i] * n[j];
+                }
+            }
+        }
+        k
+    }
+}
+
+/// What is left of a spring at `s` from 0 to 1 between two ends when the
+/// pole has moved by `shift` there.
+fn left_at(springs: [f64; 2], limits: Option<[f64; 2]>, s: f64, shift: f64) -> f64 {
+    let of = |v: [f64; 2]| v[0] + s * (v[1] - v[0]);
+    let push = of(springs) * shift;
+    match limits.map(of) {
+        Some(most) if push > most => most / push,
+        _ => 1.0,
+    }
+}
+
+/// The pole's own stiffness with the push down, over an element.
+fn element(h: f64, bending: [f64; 2], down: f64) -> M4 {
     let mut k = [[0.0; 4]; 4];
     for (s, w) in GAUSS {
-        let (s2, s3) = (s * s, s * s * s);
-        let n = [
-            1.0 - 3.0 * s2 + 2.0 * s3,
-            h * (s - 2.0 * s2 + s3),
-            3.0 * s2 - 2.0 * s3,
-            h * (s3 - s2),
-        ];
+        let s2 = s * s;
         let d = [
             (6.0 * s2 - 6.0 * s) / h,
             1.0 - 4.0 * s + 3.0 * s2,
@@ -135,10 +245,9 @@ fn element(h: f64, bending: [f64; 2], springs: [f64; 2], down: f64) -> M4 {
             (6.0 * s - 2.0) / h,
         ];
         let ei = bending[0] + s * (bending[1] - bending[0]);
-        let ground = springs[0] + s * (springs[1] - springs[0]);
         for i in 0..4 {
             for j in 0..4 {
-                k[i][j] += w * h * (ei * c[i] * c[j] + ground * n[i] * n[j] - down * d[i] * d[j]);
+                k[i][j] += w * h * (ei * c[i] * c[j] - down * d[i] * d[j]);
             }
         }
     }
@@ -189,21 +298,29 @@ fn cubic(h: f64, s: f64, [a, da]: [f64; 2], [b, db]: [f64; 2]) -> f64 {
         + h * db * (s3 - s2)
 }
 
-impl Beam {
-    /// The pole under its push down, for any force and moment at its head;
-    /// the error says why there is no answer.
-    pub fn solve(&self) -> Result<Solved, String> {
-        let length = self.stretches.last().map_or(0.0, |s| s.to);
-        let mut nodes = vec![0.0];
-        let mut parts: Vec<(M4, [f64; 2])> = Vec::new();
-        for s in &self.stretches {
+/// Nodes and elements, and what they answer.
+struct Mesh {
+    nodes: Vec<f64>,
+    parts: Vec<Part>,
+}
+
+impl Mesh {
+    fn new(beam: &Beam) -> Self {
+        let length = beam.length();
+        let (mut nodes, mut parts) = (vec![0.0], Vec::new());
+        for s in &beam.stretches {
             let long = s.to - s.from;
             if long <= 0.0 {
                 continue;
             }
+            let fewest = if s.limits.is_some() {
+                FEWEST_YIELDING
+            } else {
+                FEWEST
+            };
             let shared =
                 (s.bending[0].min(s.bending[1]) / s.springs[0].max(s.springs[1])).powf(0.25);
-            let n = (long / length * FEWEST)
+            let n = (long / length * fewest)
                 .max(long / shared * PER_LENGTH)
                 .ceil()
                 .clamp(1.0, MOST);
@@ -212,34 +329,56 @@ impl Beam {
             for e in 0..n as u32 {
                 let ends = [f64::from(e) / n, f64::from(e + 1) / n];
                 let of = |v: [f64; 2]| ends.map(|x| v[0] + x * (v[1] - v[0]));
-                let springs = of(s.springs);
-                parts.push((element(h, of(s.bending), springs, self.down), springs));
+                parts.push(Part {
+                    h,
+                    pole: element(h, of(s.bending), beam.down),
+                    springs: of(s.springs),
+                    limits: s.limits.map(of),
+                    left: [1.0; 4],
+                });
                 nodes.push(s.from + ends[1] * long);
             }
         }
-        let mut k = vec![[0.0; 4]; 2 * nodes.len()];
-        for (e, (part, _)) in parts.iter().enumerate() {
+        Self { nodes, parts }
+    }
+
+    /// The shifts and slopes for a force of 1 and a moment of 1 at the
+    /// head, and the elements' stiffnesses.
+    fn answer(&self) -> Result<(Vec<[f64; 2]>, Vec<M4>), Stop> {
+        let parts: Vec<M4> = self.parts.iter().map(Part::stiffness).collect();
+        let mut k = vec![[0.0; 4]; 2 * self.nodes.len()];
+        for (e, part) in parts.iter().enumerate() {
             for i in 0..4 {
                 for j in 0..=i {
                     k[2 * e + i][3 + j - i] += part[i][j];
                 }
             }
         }
-        let mut f = vec![[0.0; 2]; 2 * nodes.len()];
+        let mut f = vec![[0.0; 2]; 2 * self.nodes.len()];
         // (The slope du/dz is the lean the other way round.)
         (f[0][0], f[1][1]) = (1.0, -1.0);
-        let q = solve_band(k, f)
-            .ok_or("the ground and the pole do not hold the push down: the pole buckles")?;
+        Ok((solve_band(k, f).ok_or(Stop::Buckles)?, parts))
+    }
+
+    /// The pole from its shifts and slopes `q`: forces from the elements'
+    /// equilibrium. `heads`: the loads the springs have yielded under.
+    fn solved(
+        self,
+        q: &[[f64; 2]],
+        k: &[M4],
+        beam: &Beam,
+        heads: Option<[Head; 2]>,
+    ) -> Result<Solved, Stop> {
         let mut unit = [Vec::new(), Vec::new()];
         for (c, unit) in unit.iter_mut().enumerate() {
             let mut below = [0.0; 2];
-            for n in 0..nodes.len() {
+            for n in 0..self.nodes.len() {
                 let forces = |e: usize, i: usize| -> f64 {
-                    (0..4).map(|j| parts[e].0[i][j] * q[2 * e + j][c]).sum()
+                    (0..4).map(|j| k[e][i][j] * q[2 * e + j][c]).sum()
                 };
                 // What the element below the node is pushed with; at the
                 // toe what the one above is left with.
-                let [shear, moment] = if n < parts.len() {
+                let [shear, moment] = if n < k.len() {
                     [forces(n, 0), -forces(n, 1)]
                 } else {
                     below = [-forces(n - 1, 2), forces(n - 1, 3)];
@@ -253,21 +392,149 @@ impl Beam {
                 });
             }
             // Against 1 N, or the pair of forces 1 N·m is over the length.
+            let length = beam.length();
             let force = [1.0, 1.0 / length][c];
             let left = below[0].abs().max(below[1].abs() / length) / force;
             if left.is_nan() || left > LEFT {
-                return Err(format!(
-                    "the pole is too stiff or too soft against the ground to be calculated (a \
-                     share of {left:.1e} of the loads is left at its toe)"
-                ));
+                return Err(Stop::Rough(left));
             }
         }
+        let springs = (self.parts.iter().enumerate())
+            .map(|(e, p)| {
+                [0, 1].map(|end| {
+                    let moved = heads.map_or(0.0, |heads| moved(heads, q[2 * (e + end)]));
+                    #[allow(clippy::cast_precision_loss)]
+                    let s = end as f64;
+                    p.springs[end] * left_at(p.springs, p.limits, s, moved)
+                })
+            })
+            .collect();
         Ok(Solved {
-            nodes,
+            nodes: self.nodes,
             unit,
-            springs: parts.into_iter().map(|p| p.1).collect(),
-            down: self.down,
+            springs,
+            down: beam.down,
         })
+    }
+}
+
+/// How far a point goes under the loads in two directions, from its shifts
+/// for a force of 1 and a moment of 1.
+fn moved(heads: [Head; 2], one: [f64; 2]) -> f64 {
+    let [x, y] = heads.map(|h| h.force * one[0] + h.moment * one[1]);
+    x.hypot(y)
+}
+
+impl Beam {
+    fn length(&self) -> f64 {
+        self.stretches.last().map_or(0.0, |s| s.to)
+    }
+
+    /// The springs' stiffness at `z` m below the head, N/m², and the most
+    /// the ground pushes back with there, N/m (on a boundary: of the upper
+    /// stretch).
+    pub fn ground_at(&self, z: f64) -> (f64, Option<f64>) {
+        (self.stretches.iter().find(|s| z <= s.to))
+            .or(self.stretches.last())
+            .map_or((0.0, None), |s| {
+                (s.at(s.springs, z), s.limits.map(|l| s.at(l, z)))
+            })
+    }
+
+    /// The pole under its push down in ground that never yields, for any
+    /// force and moment at its head; the error says why there is no answer.
+    pub fn solve(&self) -> Result<Solved, Stop> {
+        let mesh = Mesh::new(self);
+        let (q, k) = mesh.answer()?;
+        mesh.solved(&q, &k, self, None)
+    }
+
+    /// The pole under its push down and `heads`, the loads in two
+    /// directions square to each other, in ground that yields. What comes
+    /// out holds for these loads only: its springs are as soft as they left
+    /// them.
+    pub fn solve_yielding(&self, heads: [Head; 2]) -> Result<Solved, Stop> {
+        let length = self.length();
+        let size = |h: Head| h.force.abs() + h.moment.abs() / length;
+        let loads = size(heads[0]).hypot(size(heads[1]));
+        let [force, moment] = [|h: Head| h.force, |h: Head| h.moment].map(|f| heads.map(f));
+        // Acting the same way, more than the ground holds: at once.
+        let whole = Head {
+            force: force[0].hypot(force[1]),
+            moment: moment[0].hypot(moment[1]),
+        };
+        let along = force[0] * moment[0] + force[1] * moment[1];
+        let holds = self.holds(whole);
+        if along >= (1.0 - 1e-9) * whole.force * whole.moment && holds <= 1.0 {
+            return Err(Stop::GivesWay(holds));
+        }
+        let mut mesh = Mesh::new(self);
+        for _ in 0..ROUNDS {
+            let (q, k) = match mesh.answer() {
+                Ok(a) => a,
+                // Definite with whole springs, no longer with yielded ones.
+                Err(Stop::Buckles) if mesh.parts.iter().any(|p| p.left != [1.0; 4]) => break,
+                Err(e) => return Err(e),
+            };
+            let mut change = 0.0;
+            for (e, p) in mesh.parts.iter_mut().enumerate() {
+                for (left, (s, w)) in p.left.iter_mut().zip(GAUSS) {
+                    let n = shapes(p.h, s);
+                    let one = [0, 1].map(|c| (0..4).map(|i| n[i] * q[2 * e + i][c]).sum());
+                    let shift = moved(heads, one);
+                    let now = left_at(p.springs, p.limits, s, shift);
+                    let spring = p.springs[0] + s * (p.springs[1] - p.springs[0]);
+                    change += w * p.h * spring * shift * (now - *left).abs();
+                    *left = now;
+                }
+            }
+            if change <= SETTLED * loads {
+                return mesh.solved(&q, &k, self, Some(heads));
+            }
+        }
+        Err(Stop::GivesWay(holds))
+    }
+
+    /// How many times the loads the ground holds when it gives way over the
+    /// whole depth, one way above a point and the other way below it: the
+    /// end of a pole that neither bends nor breaks, without the push down.
+    /// `head`: both acting the same way, not below 0. Infinite without load
+    /// or where a limit is not known.
+    pub fn holds(&self, head: Head) -> f64 {
+        let length = self.length();
+        let known = (self.stretches.iter()).all(|s| s.limits.is_some() || s.springs == [0.0; 2]);
+        let size = head.force * length + head.moment;
+        if !known || size == 0.0 {
+            return f64::INFINITY;
+        }
+        // The limits added up from the head to z, and their moment about it.
+        let taken = |z: f64| {
+            let mut sum = [0.0; 2];
+            for s in &self.stretches {
+                let (Some(l), to) = (s.limits, s.to.min(z)) else {
+                    continue;
+                };
+                let long = to - s.from;
+                if long > 0.0 {
+                    let (a, b) = (l[0], s.at(l, to));
+                    sum[0] += 0.5 * (a + b) * long;
+                    sum[1] += 0.5 * (a + b) * long * s.from + (a + 2.0 * b) * long * long / 6.0;
+                }
+            }
+            sum
+        };
+        let all = taken(length);
+        // What they hold at the head when it turns about z: force, moment.
+        let at = |z: f64| {
+            let above = taken(z);
+            [2.0 * above[0] - all[0], all[1] - 2.0 * above[1]]
+        };
+        let z = root::between(0.0, length, |z| {
+            let [force, moment] = at(z);
+            head.moment * force - head.force * moment
+        });
+        let [force, moment] = at(z);
+        (force * length + moment) / size
     }
 }
 
@@ -369,6 +636,7 @@ mod tests {
                 to: length,
                 bending: [ei; 2],
                 springs,
+                limits: None,
             }],
             down,
         }
@@ -439,7 +707,7 @@ mod tests {
         assert!(of(5e6) > 1.02 * of(0.0));
         // More than 2 √(k EI): it buckles.
         let e = even(40.0, ei, [k; 2], 2.1 * (k * ei).sqrt()).solve();
-        assert!(e.unwrap_err().contains("buckles"));
+        assert_eq!(e.unwrap_err(), Stop::Buckles);
     }
 
     #[test]
@@ -463,6 +731,7 @@ mod tests {
                         to: s.to,
                         bending: [ei; 2],
                         springs: [s.from, s.to].map(|z| s.modulus(z) * width),
+                        limits: None,
                     })
                     .collect()
             };
@@ -509,12 +778,14 @@ mod tests {
                     to: free,
                     bending: [4e7, 6e7],
                     springs: [0.0; 2],
+                    limits: None,
                 },
                 Stretch {
                     from: free,
                     to: 40.0,
                     bending: [ei; 2],
                     springs: [k; 2],
+                    limits: None,
                 },
             ],
             down: 0.0,
@@ -555,6 +826,7 @@ mod tests {
             to,
             bending,
             springs,
+            limits: None,
         };
         let parts = vec![
             stretch(0.0, 0.4, [9e6, 8e6], [0.0; 2]),
@@ -629,5 +901,162 @@ mod tests {
         near(k.force_per_shift, g / b, 1e-5);
         near(k.force_per_lean, -g / (2.0 * b * b), 1e-5);
         near(k.moment_per_lean, g / (2.0 * b.powi(3)), 1e-5);
+    }
+
+    /// `even` in ground that yields at `limits`.
+    fn yields(mut b: Beam, limits: [f64; 2]) -> Beam {
+        b.stretches[0].limits = Some(limits);
+        b
+    }
+
+    const NOTHING: Head = Head {
+        force: 0.0,
+        moment: 0.0,
+    };
+
+    #[test]
+    fn a_stiff_pole_turned_until_the_ends_yield_exactly() {
+        // About its middle by θ: springs whole within c = p/(k θ) of it,
+        // M = 2 (k θ c³/3 + p (h² − c²)/2), h half the length.
+        let (k, p, h, lean): (f64, f64, f64, f64) = (2e7, 60e3, 1.5, 0.004);
+        let c = p / (k * lean);
+        assert!(c < h);
+        let moment = 2.0 * (k * lean * c.powi(3) / 3.0 + p * (h * h - c * c) / 2.0);
+        let b = yields(even(2.0 * h, 1e12, [k; 2], 0.0), [p; 2]);
+        let head = Head { force: 0.0, moment };
+        for heads in [
+            [head, NOTHING],
+            // The same split between two directions.
+            [0.6, 0.8].map(|part| Head {
+                force: 0.0,
+                moment: part * moment,
+            }),
+        ] {
+            let s = b.solve_yielding(heads).unwrap();
+            let at = heads.map(|h| s.at(0.0, h));
+            near(at[0].lean.hypot(at[1].lean), lean, 1e-3);
+            near(at[0].shift.hypot(at[1].shift), lean * h, 1e-3);
+        }
+        // Giving way all over: p h²; and by a force and a moment that push
+        // it aside without turning it: 2 p h.
+        near(b.holds(head), p * h * h / moment, 1e-9);
+        let more = Head {
+            force: 0.0,
+            moment: 1.001 * p * h * h,
+        };
+        let e = b.solve_yielding([more, NOTHING]).unwrap_err();
+        assert!(matches!(e, Stop::GivesWay(t) if t < 1.0));
+        assert!(e.to_string().contains("cannot carry this load"), "{e}");
+        let aside = |force| Head {
+            force,
+            moment: -force * h,
+        };
+        let s = b.solve_yielding([aside(1.98 * p * h), NOTHING]).unwrap();
+        near(s.at(h, aside(1.98 * p * h)).shift, 0.99 * p / k, 1e-3);
+        assert!(b.solve_yielding([aside(2.02 * p * h), NOTHING]).is_err());
+    }
+
+    #[test]
+    fn a_long_pole_with_its_top_in_yielded_ground_exactly() {
+        // Down to a the ground pushes with p, below it is whole: a long pole
+        // under what is left at a, whose shift there is p/k.
+        let (ei, k, p, force): (f64, f64, f64, f64) = (5e7, 2e7, 60e3, 80e3);
+        let b = (k / (4.0 * ei)).powf(0.25);
+        let left = |a: f64| (force - p * a, force * a - p * a * a / 2.0);
+        let shift = |a: f64| {
+            let (h, m) = left(a);
+            2.0 * h * b / k + 2.0 * m * b * b / k
+        };
+        let a = root::between(0.0, 2.0, |a| shift(a) - p / k);
+        assert!(a > 0.5 && a < 1.9, "{a}");
+        let (h, m) = left(a);
+        let lean = 2.0 * h * b * b / k + 4.0 * m * b.powi(3) / k;
+        let top_lean = lean + (force * a * a / 2.0 - p * a.powi(3) / 6.0) / ei;
+        let top = p / k + lean * a + (force * a.powi(3) / 3.0 - p * a.powi(4) / 8.0) / ei;
+        // Below a: M = e^(−bz) (m cos bz + (m + h/b) sin bz).
+        let below = |z: f64| {
+            let (sin, cos) = (b * z).sin_cos();
+            (-b * z).exp() * (m * cos + (m + h / b) * sin)
+        };
+        let most = (0..4000)
+            .map(|i| below(f64::from(i) * 1e-3))
+            .fold(0.0, f64::max);
+        let head = Head { force, moment: 0.0 };
+        let pole = yields(even(30.0, ei, [k; 2], 0.0), [p; 2]);
+        let s = pole.solve_yielding([head, NOTHING]).unwrap();
+        let at = s.at(0.0, head);
+        near(at.shift, top, 1e-3);
+        near(at.lean, top_lean, 1e-3);
+        near(s.largest(|z| s.at(z, head).moment).1, most, 1e-3);
+        near(s.at(a, head).shear, h, 5e-3);
+        // Softer than whole springs, and the head's stiffness gives the
+        // loads back.
+        let whole = pole.solve().unwrap();
+        assert!(at.shift > 1.1 * whole.at(0.0, head).shift);
+        let stiffness = s.stiffness();
+        near(
+            stiffness.force_per_shift * at.shift + stiffness.force_per_lean * at.lean,
+            force,
+            1e-6,
+        );
+    }
+
+    #[test]
+    fn limits_never_reached_change_nothing_and_yielding_balances() {
+        let layers = |limits: f64| Beam {
+            stretches: vec![
+                Stretch {
+                    from: 0.0,
+                    to: 0.4,
+                    bending: [9e6; 2],
+                    springs: [0.0; 2],
+                    limits: Some([0.0; 2]),
+                },
+                Stretch {
+                    from: 0.4,
+                    to: 2.8,
+                    bending: [9e6, 5e6],
+                    springs: [0.0, 40e6],
+                    limits: Some([0.0, limits]),
+                },
+            ],
+            down: 200e3,
+        };
+        let head = Head {
+            force: 10e3,
+            moment: 40e3,
+        };
+        let other = Head {
+            force: -4e3,
+            moment: 15e3,
+        };
+        let whole = layers(1e9).solve().unwrap();
+        let same = layers(1e9).solve_yielding([head, other]).unwrap();
+        assert_eq!(whole.at(0.7, head), same.at(0.7, head));
+        // Both directions: what the ground pushes with, added up, is the
+        // load, and nowhere above its limit.
+        let b = layers(250e3);
+        let s = b.solve_yielding([head, other]).unwrap();
+        let (n, mut sum, mut about) = (40_000, [0.0; 2], [0.0; 2]);
+        for i in 0..n {
+            let z = (f64::from(i) + 0.5) / f64::from(n) * 2.8;
+            let u = [head, other].map(|h| s.at(z, h).shift);
+            let far = u[0].hypot(u[1]);
+            let (spring, most) = b.ground_at(z);
+            let push = (spring * far).min(most.unwrap()) * 2.8 / f64::from(n);
+            for d in 0..2 {
+                sum[d] += push * u[d] / far;
+                about[d] += push * u[d] / far * z;
+            }
+        }
+        for (d, h) in [head, other].into_iter().enumerate() {
+            assert!((sum[d] - h.force).abs() < 100.0, "{sum:?}");
+            // About the head: the moment, and the push down on the toe.
+            let toe = 200e3 * (s.at(0.0, h).shift - s.at(2.8, h).shift);
+            assert!((h.moment + about[d] + toe).abs() < 200.0, "{about:?}");
+        }
+        // Weaker ground: gives way.
+        let weak = layers(100e3).solve_yielding([head, NOTHING]);
+        assert!(matches!(weak, Err(Stop::GivesWay(_))));
     }
 }

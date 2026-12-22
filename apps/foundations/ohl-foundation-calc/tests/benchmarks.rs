@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use ohl_foundation_calc::beam::{Beam, Head, Stretch};
-use ohl_foundation_calc::broms::{Clay, Sand};
+use ohl_foundation_calc::broms::{Clay, LEFT_OUT, Sand, clay_carries, sand_carries};
 use ohl_foundation_calc::ivey::{self, Strength};
 use ohl_foundation_calc::springs::{Body, Load, Side};
 use ohl_foundation_calc::{hays, sulzberger};
@@ -165,10 +165,12 @@ fn beam(i: &Inputs) -> Result<Outputs, String> {
             to: depth,
             bending: [n(i, "bending_knm2")? * 1e3; 2],
             springs: [top?, toe?],
+            limits: None,
         }],
         down: or_zero("down_kn")? * 1e3,
     }
-    .solve()?;
+    .solve()
+    .map_err(|e| e.to_string())?;
     let force = or_zero("force_kn")? * 1e3;
     let mut moment = or_zero("moment_knm")? * 1e3 + force * or_zero("height_m")?;
     if i.contains_key("head_upright") {
@@ -199,6 +201,79 @@ fn beam(i: &Inputs) -> Result<Outputs, String> {
     Ok(out)
 }
 
+/// A pole in ground that yields at Broms' pressures, sand (`friction_deg`,
+/// `weight_kn_m3`) or clay (`strength_kpa`), the force `height_m` above the
+/// surface: shift there and at the surface, largest moment, and how many
+/// times the load the ground holds.
+fn yielding(i: &Inputs) -> Result<Outputs, String> {
+    let or_zero = |key: &str| {
+        if i.contains_key(key) {
+            n(i, key)
+        } else {
+            Ok(0.0)
+        }
+    };
+    let (width, depth, up) = (n(i, "width_m")?, n(i, "depth_m")?, or_zero("height_m")?);
+    let (constant, growth) = (
+        or_zero("springs_kn_m2")? * 1e3,
+        or_zero("growth_kn_m3")? * 1e3,
+    );
+    let sand = i.contains_key("friction_deg");
+    let carried = |mid: f64, z: f64| -> Result<f64, String> {
+        Ok(if sand {
+            sand_carries(
+                n(i, "friction_deg")?.to_radians(),
+                n(i, "weight_kn_m3")? * 1e3 * z,
+                width,
+            )
+        } else {
+            clay_carries(n(i, "strength_kpa")? * 1e3, mid, width)
+        })
+    };
+    let bending = [n(i, "bending_knm2")? * 1e3; 2];
+    let mut stretches = Vec::new();
+    if up > 0.0 {
+        stretches.push(Stretch {
+            from: 0.0,
+            to: up,
+            bending,
+            springs: [0.0; 2],
+            limits: Some([0.0; 2]),
+        });
+    }
+    let cuts = [0.0, LEFT_OUT * width, depth];
+    for w in cuts.windows(2) {
+        let mid = 0.5 * (w[0] + w[1]);
+        stretches.push(Stretch {
+            from: up + w[0],
+            to: up + w[1],
+            bending,
+            springs: [w[0], w[1]].map(|z| constant + growth * z),
+            limits: Some([carried(mid, w[0])?, carried(mid, w[1])?]),
+        });
+    }
+    let beam = Beam {
+        stretches,
+        down: 0.0,
+    };
+    let head = Head {
+        force: n(i, "force_kn")? * 1e3,
+        moment: 0.0,
+    };
+    let none = Head {
+        force: 0.0,
+        moment: 0.0,
+    };
+    let mut out: Outputs = [("holds_times".to_owned(), beam.holds(head))].into();
+    if let Ok(s) = beam.solve_yielding([head, none]) {
+        out.insert("shift_at_force_mm".to_owned(), s.at(0.0, head).shift * 1e3);
+        out.insert("shift_mm".to_owned(), s.at(up, head).shift * 1e3);
+        let most = s.largest(|z| s.at(z, head).moment.abs()).1;
+        out.insert("largest_moment_knm".to_owned(), most / 1e3);
+    }
+    Ok(out)
+}
+
 #[test]
 fn published_examples_and_measured_tests() {
     let mut registry = Registry::new();
@@ -208,12 +283,13 @@ fn published_examples_and_measured_tests() {
         ("foundation.ivey", ivey_pier),
         ("foundation.sulzberger", block),
         ("foundation.beam", beam),
+        ("foundation.yielding", yielding),
     ] {
         registry.register(Box::new(Method(id, run)));
     }
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("benchmarks");
     let report = Report::run(&registry, load_cases(&folder).unwrap());
     println!("{}", report.to_markdown());
-    assert!(report.passed() >= 33);
+    assert!(report.passed() >= 49);
     assert!(report.all_passed(), "{}", report.to_markdown());
 }

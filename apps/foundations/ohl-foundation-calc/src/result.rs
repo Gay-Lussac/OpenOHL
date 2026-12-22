@@ -113,7 +113,9 @@ pub struct CaseResult {
 /// directions the same (a round pole): force and moment there are the
 /// matrix [force_per_shift, force_per_lean; force_per_lean,
 /// moment_per_lean] times shift and lean, the moment and the lean positive
-/// where they tip the pole the way the force pushes.
+/// where they tip the pole the way the force pushes. In ground that has
+/// yielded it is the loads over the movement they made, for this load case
+/// alone: a further small load meets less.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Head {
     /// The push down it holds for, N.
@@ -138,11 +140,11 @@ pub struct Station {
     pub moment: [f64; 2],
     /// Horizontal force in x and y, the same way, N.
     pub shear: [f64; 2],
-    /// The pressure on the ground at its side, Pa.
+    /// The pressure on the ground at its side, over the width, Pa.
     pub pressure: f64,
-    /// The ground's passive pressure there, Pa (none: a strength or weight
-    /// is missing).
-    pub passive: Option<f64>,
+    /// The most the ground carries there, over the width, Pa (none: a
+    /// strength or weight is missing).
+    pub carried: Option<f64>,
 }
 
 /// One method.

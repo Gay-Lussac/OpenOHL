@@ -383,7 +383,8 @@ fn slender() -> String {
 
 #[test]
 fn a_pole_that_bends_leans_more_than_the_rigid_one() {
-    let cases = [(5e3, 60e3, 50e3), (0.0, 60e3, 0.0)];
+    // Small loads: the ground gives way nowhere.
+    let cases = [(1.5e3, 60e3, 15e3), (0.0, 60e3, 0.0)];
     let r = Setup::new(&slender(), SAND, &cases).run();
     let (bends, rigid) = (method(&r, "bending-pole"), method(&r, "springs"));
     let c = &bends.cases[0];
@@ -400,24 +401,27 @@ fn a_pole_that_bends_leans_more_than_the_rigid_one() {
     let push = named("without the push down").value;
     assert!(push > 1.0 && push < 1.1, "{push}");
     // The largest moment lies below the surface and is larger than there.
-    assert!(v("M_max") > 50e3 && v("z_M") > 0.0);
+    assert!(v("M_max") > 15e3 && v("z_M") > 0.0);
     // The profile begins with the loads and ends with nothing.
     let (top, toe) = (c.profile[0], c.profile.last().unwrap());
-    near(top.moment[1], 50e3, 1e-9);
-    near(top.shear[0], 5e3, 1e-9);
+    near(top.moment[1], 15e3, 1e-9);
+    near(top.shear[0], 1.5e3, 1e-9);
     near(top.shift[0], v("u_0"), 1e-9);
     assert!(toe.moment[1].abs() < 1.0 && toe.shear[0].abs() < 1.0);
     assert_eq!((top.shift[1], top.moment[0]), (0.0, 0.0));
-    // Passive pressure at 1 m: 3 × 20 kPa; the pressure C u, C = 30 MN/m³.
+    // At most at 1 m: 3 × 3 × 20 kPa; the pressure over the width π/4 C u,
+    // C = 30 MN/m³.
     let at = c.profile[20];
     near(at.depth, 1.0, 1e-9);
-    near(at.passive.unwrap(), 60e3, 1e-9);
-    near(at.pressure, 30e6 * at.shift[0].abs(), 1e-9);
+    near(at.carried.unwrap(), 180e3, 1e-9);
+    let spring = std::f64::consts::FRAC_PI_4 * 30e6;
+    near(at.pressure, spring * at.shift[0].abs(), 1e-9);
+    assert_eq!(named("gives way").value, 0.0);
     // Shift and rotation at the surface times the stiffness: the loads.
     let k = c.head.unwrap().stiffness;
     let (u, t) = (top.shift[0], top.rotation[1]);
-    near(k.force_per_shift * u + k.force_per_lean * t, 5e3, 1e-6);
-    near(k.force_per_lean * u + k.moment_per_lean * t, 50e3, 1e-6);
+    near(k.force_per_shift * u + k.force_per_lean * t, 1.5e3, 1e-6);
+    near(k.force_per_lean * u + k.moment_per_lean * t, 15e3, 1e-6);
     // No load: no shift, and nothing that is not a number.
     let still = &bends.cases[1];
     assert_eq!(still.value("u_0"), Some(0.0));
@@ -432,7 +436,102 @@ fn a_pole_that_bends_leans_more_than_the_rigid_one() {
     });
     let l = limited.run();
     let l = &method(&l, "bending-pole").cases[0];
-    near(l.ratio.unwrap(), v("tan α") / 0.004, 1e-9);
+    near(l.ratio.unwrap(), v("tan α") / 0.004, 1e-4);
+}
+
+#[test]
+fn a_pole_in_ground_that_gives_way() {
+    let run = |ground: &str, h: f64, m: f64, limit: Option<f64>| {
+        let mut s = Setup::new(&slender(), ground, &[(h, 60e3, m)]);
+        s.limit = limit.map(|tan| RotationLimit {
+            tan,
+            source: "a rule (invented)".into(),
+        });
+        let r = s.run();
+        method(&r, "bending-pole").cases[0].clone()
+    };
+    let named = |c: &ohl_foundation_calc::result::CaseResult, name: &str| {
+        c.values
+            .iter()
+            .find(|v| v.name.contains(name))
+            .map(|v| v.value)
+    };
+    let c = run(SAND, 4e3, 40e3, None);
+    let part = named(&c, "where the ground gives way").unwrap();
+    assert!(part > 0.05 && part < 0.95, "{part}");
+    assert!(named(&c, "shift at the surface over that in ground").unwrap() > 1.05);
+    assert!(named(&c, "largest moment over that in ground").unwrap() > 0.99);
+    assert!(c.value("λ").unwrap() > 1.0);
+    // Nowhere above what it carries, and the forces still balance.
+    assert!(
+        c.profile
+            .iter()
+            .all(|s| s.pressure <= s.carried.unwrap() * (1.0 + 1e-9))
+    );
+    assert!(
+        c.profile
+            .iter()
+            .any(|s| s.depth > 0.0 && s.pressure > 0.999 * s.carried.unwrap())
+    );
+    assert!(c.profile.last().unwrap().moment[1].abs() < 1.0);
+    // The largest rotation is reached at the load found for it.
+    let tan = c.value("tan α").unwrap();
+    let limited = run(SAND, 4e3, 40e3, Some(1.3 * tan));
+    let more = 1.0 / limited.ratio.unwrap();
+    assert!(more > 1.0 && more < 1.3, "{more}");
+    let there = run(SAND, more * 4e3, more * 40e3, None);
+    near(there.value("tan α").unwrap(), 1.3 * tan, 1e-3);
+    // More than the ground holds: said, and no number.
+    let over = run(SAND, 20e3, 200e3, Some(0.01));
+    assert!(over.no_resistance && over.values.is_empty() && over.head.is_none());
+    assert!(over.profile.is_empty() && over.ratio.is_none());
+    let why = &over.notes.last().unwrap();
+    assert!(
+        why.contains("NOT CALCULATED: the ground cannot carry this load"),
+        "{why}"
+    );
+    // Without a strength it never gives way, and that is said.
+    let text: String = (SAND
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("friction_angle")))
+    .map(|l| format!("{l}\n"))
+    .collect();
+    let whole = run(&text, 4e3, 40e3, None);
+    assert!(whole.value("tan α").unwrap() < tan && whole.value("λ").is_none());
+    assert!(
+        whole
+            .notes
+            .iter()
+            .any(|n| n.contains("NOT ON THE SAFE SIDE: a layer has no strength"))
+    );
+}
+
+#[test]
+fn a_layer_that_ends_where_clay_begins_to_count() {
+    // 1.5 widths of 0.8 m and the layer's 1.2 m differ in the last digit.
+    let ground = |to: &str| {
+        SAND.replace(
+            "friction_angle = \"30 deg\"",
+            "undrained_strength = \"80 kPa\"",
+        )
+        .replace(
+            "[[layer]]",
+            &format!(
+                "[[layer]]\nname = \"Top\"\nto = \"{to}\"\nweight = \"19 kN/m3\"\n\
+                      undrained_strength = \"60 kPa\"\nsubgrade_at_2m = \"40 MN/m3\"\n[[layer]]"
+            ),
+        )
+    };
+    let pole = format!(
+        "{}\nbending_stiffness = [{{ value = \"10 MN m2\" }}]",
+        POLE.replace("0.5 m", "0.8 m")
+    );
+    let lean = |to: &str| {
+        let r = Setup::new(&pole, &ground(to), &[(2e3, 5e3, 20e3)]).run();
+        let c = method(&r, "bending-pole").cases[0].clone();
+        c.value("tan α").unwrap_or_else(|| panic!("{:?}", c.notes))
+    };
+    near(lean("1.2 m"), lean("1.201 m"), 1e-2);
 }
 
 #[test]
@@ -449,7 +548,7 @@ fn both_directions_together_are_one_push_the_way_they_add_up() {
         &method(&one, "bending-pole").cases[0],
         &method(&two, "bending-pole").cases[0],
     );
-    for symbol in ["tan α", "u_0", "u_f", "M_max", "V_max", "p/p_p"] {
+    for symbol in ["tan α", "u_0", "u_f", "M_max", "V_max", "λ"] {
         near(b.value(symbol).unwrap(), a.value(symbol).unwrap(), 1e-6);
     }
     for (p, q) in a.profile.iter().zip(&b.profile) {
@@ -502,7 +601,7 @@ fn the_poles_stiffness_is_given_or_the_structures_or_missing() {
 
 #[test]
 fn ground_not_counted_on_leaves_the_pole_free_there() {
-    let cases = [(5e3, 0.0, 50e3)];
+    let cases = [(2e3, 0.0, 15e3)];
     let text = SAND.replace(
         "slope = \"0 deg\"",
         "slope = \"0 deg\"\nnot_counted_to = \"0.5 m\"",
@@ -517,14 +616,14 @@ fn ground_not_counted_on_leaves_the_pole_free_there() {
     // 0.5 m deep the moment is M + H z, the force still whole.
     let at = c.profile[10];
     near(at.depth, 0.5, 1e-9);
-    near(at.moment[1], 52.5e3, 1e-6);
-    near(at.shear[0], 5e3, 1e-6);
+    near(at.moment[1], 16e3, 1e-6);
+    near(at.shear[0], 2e3, 1e-6);
     assert_eq!(
-        (c.profile[5].pressure, c.profile[5].passive),
+        (c.profile[5].pressure, c.profile[5].carried),
         (0.0, Some(0.0))
     );
     // Known there too, of the layer below: the drawing goes on.
-    assert!(c.profile.iter().all(|s| s.passive.is_some()));
+    assert!(c.profile.iter().all(|s| s.carried.is_some()));
     assert!(at.pressure < 1e-6 && c.profile[12].pressure > 0.0);
 }
 
@@ -553,7 +652,7 @@ fn the_report_draws_the_pole_by_depth() {
     let r = s.run();
     let html = document(&s.input(), &r, "2026-12-22").html();
     for text in [
-        "Pole that bends, on subgrade springs",
+        "Pole that bends, on springs that yield",
         "Stiffness at the surface",
         "<svg",
         "Depth below the surface (m)",

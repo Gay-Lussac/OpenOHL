@@ -20,6 +20,27 @@ pub fn passive(friction_angle: f64) -> f64 {
         .powi(2)
 }
 
+/// The depth from the surface, in widths, over which the resistance of clay
+/// is left out.
+pub const LEFT_OUT: f64 = 1.5;
+
+/// What sand carries beside a pole at most, N/m of depth: three times
+/// Rankine's passive pressure over the width (section 6.5.2).
+pub fn sand_carries(friction_angle: f64, stress: f64, width: f64) -> f64 {
+    3.0 * passive(friction_angle) * stress * width
+}
+
+/// What clay carries beside a pole at most `z` m below the surface, N/m of
+/// depth: nothing down to 1.5 widths, 9 c_u over the width below
+/// (section 6.5.1).
+pub fn clay_carries(strength: f64, z: f64, width: f64) -> f64 {
+    if z < LEFT_OUT * width {
+        0.0
+    } else {
+        9.0 * strength * width
+    }
+}
+
 /// A pole in sand: width, depth (m), effective weight per volume (N/m³),
 /// friction angle (rad).
 #[derive(Debug, Clone, Copy)]
@@ -121,6 +142,8 @@ mod tests {
         // 5 kN with 50 kN·m at the surface: 60 kN·m about the toe.
         near(s.factor(5e3, 50e3), 2.0, 1e-12);
         assert_eq!(s.factor(0.0, 0.0), f64::INFINITY);
+        // 1 m deep: 3 × 3 × 20 kPa × 0.5 m.
+        near(sand_carries(s.friction_angle, 20e3, 0.5), 90e3, 1e-12);
         // f = √(5 / (1.5 × 0.5 × 20 × 3)) = 1/3 m; M = 50 + 5/3 − 15/27.
         let (f, m) = s.largest_moment(5e3, 50e3);
         near(f, 1.0 / 3.0, 1e-12);
@@ -141,6 +164,9 @@ mod tests {
         near(c(1.0).length_needed(36e3, 23.4e3), l, 1e-12);
         near(c(l).factor(36e3, 23.4e3), 1.0, 1e-9);
         assert!(c(l + 0.1).factor(36e3, 23.4e3) > 1.0);
+        // 9 × 50 kPa × 0.4 m, from 0.6 m down.
+        assert_eq!(clay_carries(50e3, 0.59, 0.4), 0.0);
+        near(clay_carries(50e3, 0.61, 0.4), 180e3, 1e-12);
         // A moment alone: 45 g² = M.
         near(c(1.6).factor(0.0, 45e3), 1.0, 1e-9);
         assert_eq!(c(0.6).factor(1.0, 0.0), 0.0);

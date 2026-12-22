@@ -88,7 +88,10 @@ optionally a largest rotation, and gives `Results`.
   `Kind` says what a method finds; only `Failure` governs.
 - **A pole that bends** (`beam`): `Beam::solve` answers for a force and a moment
   of 1 at the head under a fixed push down; every load and both directions are
-  then sums of the two (`Solved::at`). `CaseResult::profile` has the pole by
+  then sums of the two (`Solved::at`). `Beam::solve_yielding` takes the loads
+  themselves, since the ground gives way at a limit (`Stretch::limits`); its
+  answer is the same pair, on springs as soft as those loads left them, and holds
+  for them alone. `Beam::holds` is the load at which all of it gives way. `CaseResult::profile` has the pole by
   depth, `CaseResult::head` the stiffness at the surface, meant for the
   structure's calculation in a later stage; no other method gives either.
 - **The pole's bending stiffness** is the foundation's own (`bending_stiffness`)

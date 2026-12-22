@@ -9,7 +9,7 @@ use ohl_foundation_model::foundation::Fill;
 use ohl_foundation_model::loads::{CaseLoads, FootLoad};
 use ohl_foundation_model::origin::Missing;
 
-use crate::beam::{At, Head as Push, Solved};
+use crate::beam::{At, Beam, Head as Push, Solved};
 use crate::bearing::Ground;
 use crate::broms::{self, Clay, Sand};
 use crate::hays;
@@ -17,6 +17,7 @@ use crate::ivey::{self, Strength};
 use crate::result::{
     Assumption, CaseResult, Demand, Head, Kind, MethodResult, Side, Station, Value,
 };
+use crate::root;
 use crate::site::Site;
 use crate::springs::{Body, Load};
 use crate::sulzberger::Block;
@@ -957,21 +958,18 @@ const STATIONS: u32 = 40;
 /// favourable: for the words only, nothing is judged by it.
 const BENDS_SAID: f64 = 1.05;
 
+/// The largest rotation's load is found to this share of it.
+const LIMIT_FOUND: f64 = 1e-5;
+
 fn pole_that_bends(site: &Site, input: &Input) -> MethodResult {
     let mut assumptions = vec![
-        not_safe(
-            "a rotation, not a failure: the ground never yields in it; where the pressure on the \
-             sides is above the passive pressure (given per load case) the ground gives way \
-             there, and the pole shifts and leans more; safe where that share stays below 1 and a \
-             failure method holds too",
+        neutral(
+            "the ground pushes back in proportion to the shift up to the most it carries at that \
+             depth, and with that from there on: in sand three times Rankine's passive pressure \
+             over the pole's width, in clay nothing down to 1.5 widths and 9 c_u below (Broms); \
+             the lower where a layer has both strengths",
         ),
-        not_safe(
-            "the largest moment is too small where the ground gives way near the surface, as the \
-             pole then carries the force deeper: a pile measured in dense sand (Mustang Island) \
-             had up to 40 % more moment than these springs give, and up to 12 % more than the \
-             larger of this one and the failure method's; safe where the share of the passive \
-             pressure stays below 1, or with a factor that covers it",
-        ),
+        not_safe(YIELDING_TESTED),
         safe("friction on the sides, and what the toe takes, are left out"),
         neutral(MODULUS),
         safe(
@@ -982,7 +980,7 @@ fn pole_that_bends(site: &Site, input: &Input) -> MethodResult {
             "the pole's own weight in the ground is not in the push down; safe where the factor \
              for the push down given per load case is near 1, as the weight is small beside it",
         ),
-        safe("round: the sides push square to the surface, π/4 of the diameter counts"),
+        safe("round: the springs push square to the surface, π/4 of the diameter counts"),
         neutral(&limit_note(input)),
     ];
     if site.stiffness_of_structure() {
@@ -1001,27 +999,32 @@ fn pole_that_bends(site: &Site, input: &Input) -> MethodResult {
     }
     Method {
         id: "bending-pole",
-        title: "Pole that bends, on subgrade springs",
+        title: "Pole that bends, on springs that yield",
         source: "beam on springs (Winkler; M. Hetényi 1946), the exact solutions as in F. D. \
                  Fischer, E. Gamsjäger, Technische Mechanik 28 (2008), equation 1; the springs of \
-                 the rigid pole; Rankine's passive pressure: GEC 9, equation 6-14, and report \
-                 211-3F, equation 2",
+                 the rigid pole; the most the ground carries: Broms 1964 in FHWA-HIF-18-031 (GEC \
+                 9, 2018), sections 6.5.1 and 6.5.2",
         kind: Kind::Rotation,
         assumptions,
     }
     .run(rotation, || {
         let stiffness = site.bending_stiffness()?;
-        let sides = site.springs()?;
-        let width = site.push_width()[0];
         let rigid = Body {
             depth: site.depth,
             push_width: site.push_width(),
-            sides,
+            sides: site.springs()?,
             base: Vec::new(),
             base_modulus: 0.0,
         };
+        let without = site.beam(0.0)?;
         let mut inputs = vec![
-            value("width the springs push against", "", width, "m"),
+            value(
+                "width the springs push against",
+                "",
+                site.push_width()[0],
+                "m",
+            ),
+            value("width the ground carries over", "B", site.width, "m"),
             value("depth below the surface", "D", site.top + site.depth, "m"),
             value("depth counted on", "h", site.depth, "m"),
             value(
@@ -1031,6 +1034,10 @@ fn pole_that_bends(site: &Site, input: &Input) -> MethodResult {
                 "N/m³",
             ),
         ];
+        if let (_, Some(most)) = without.ground_at(site.top + site.depth) {
+            let name = "most the ground carries beside the toe, over the width";
+            inputs.push(value(name, "p_u", most / site.width, "Pa"));
+        }
         for (at, v) in &stiffness {
             let name = format!("bending stiffness {at:.2} m below the surface");
             inputs.push(value(&name, "EI", *v, "N·m²"));
@@ -1038,28 +1045,30 @@ fn pole_that_bends(site: &Site, input: &Input) -> MethodResult {
         if let Some(l) = input.rotation_limit {
             inputs.push(value("largest rotation given", "tan α_max", l.tan, ""));
         }
-        let without = site.beam(0.0)?.solve();
         let cases = cases(site, input, |r, d, load| {
-            let down = d.vertical.max(0.0);
-            let solved = site.beam(down)?.solve();
-            let (pole, without) = match (&solved, &without) {
-                (Ok(a), Ok(b)) => (a, b),
-                (Err(e), _) | (_, Err(e)) => {
+            let beam = site.beam(d.vertical.max(0.0))?;
+            let heads = pushes(load);
+            match beam.solve_yielding(heads) {
+                Ok(pole) => bent(site, r, load, (&beam, &pole), &without, &rigid),
+                Err(e) => {
                     r.no_resistance = true;
                     r.notes.push(format!("NOT CALCULATED: {e}"));
                     return Ok(());
                 }
-            };
-            bent(site, r, load, pole, without, &rigid);
-            r.head = Some(Head {
-                down,
-                stiffness: pole.stiffness(),
-            });
+            }
             if let Some(l) = input.rotation_limit {
-                // (The push down stays: shift and lean grow in proportion.)
-                let tan = rotation(r);
-                r.factor(if tan > 0.0 {
-                    l.tan / tan
+                // The push down stays; a load the ground does not carry is
+                // beyond the largest rotation.
+                let lean = |k: f64| {
+                    let more = heads.map(|h| Push {
+                        force: k * h.force,
+                        moment: k * h.moment,
+                    });
+                    (beam.solve_yielding(more))
+                        .map_or(f64::MAX, |s| both(&s, more, 0.0, |a| a.lean))
+                };
+                r.factor(if lean(1.0) > 0.0 {
+                    root::rising_from_zero_within(LIMIT_FOUND, |k| lean(k) - l.tan)
                 } else {
                     f64::INFINITY
                 });
@@ -1070,18 +1079,18 @@ fn pole_that_bends(site: &Site, input: &Input) -> MethodResult {
     })
 }
 
-/// The pole under one case's loads: its values, its profile and the
-/// pressures against the ground. `without`: without the push down.
-fn bent(
-    site: &Site,
-    r: &mut CaseResult,
-    load: &FootLoad,
-    pole: &Solved,
-    without: &Solved,
-    rigid: &Body,
-) {
-    // The moment about y tips the head to the right, the one about x back.
-    let heads = [
+/// How the pole on springs that yield stood against measured piles: the
+/// benchmarks foundation-036 to foundation-049.
+const YIELDING_TESTED: &str = "the ground softens long before it gives way, and these springs only \
+     then: against measured piles the largest moment came out up to 9 % too small in dense sand \
+     and up to 20 % in clay, the shift up to 26 % and 47 %; in two other tests in sand the shift \
+     was 1.3 to 6 times the measured one; safe with a factor on the loads or the ground that \
+     covers it, or a load test";
+
+/// What pushes at the pole's head, right of the line and along it: the
+/// moment about y tips it to the right, the one about x back.
+fn pushes(load: &FootLoad) -> [Push; 2] {
+    [
         Push {
             force: load.force[0],
             moment: load.moment[1],
@@ -1090,33 +1099,110 @@ fn bent(
             force: load.force[1],
             moment: -load.moment[0],
         },
-    ];
-    let of = |p: &Solved, z: f64, f: fn(&At) -> f64| heads.map(|h| f(&p.at(z, h)));
-    let size = |[x, y]: [f64; 2]| x.hypot(y);
-    let far = |z: f64| size(of(pole, z, |a| a.shift));
-    let lean = size(of(pole, 0.0, |a| a.lean));
-    let (z_m, moment) = pole.largest(|z| size(of(pole, z, |a| a.moment)));
-    let (z_v, shear) = pole.largest(|z| size(of(pole, z, |a| a.shear)));
+    ]
+}
+
+/// A value of the pole at a depth, both directions together.
+fn both(pole: &Solved, heads: [Push; 2], z: f64, f: fn(&At) -> f64) -> f64 {
+    let [x, y] = heads.map(|h| f(&pole.at(z, h)));
+    x.hypot(y)
+}
+
+/// The pole under one case's loads: its values, its profile and the
+/// pressures against the ground. `without`: the pole without the push down.
+fn bent(
+    site: &Site,
+    r: &mut CaseResult,
+    load: &FootLoad,
+    (beam, pole): (&Beam, &Solved),
+    without: &Beam,
+    rigid: &Body,
+) {
+    let heads = pushes(load);
+    let far = |z: f64| both(pole, heads, z, |a| a.shift);
+    let lean = both(pole, heads, 0.0, |a| a.lean);
+    let (z_m, moment) = pole.largest(|z| both(pole, heads, z, |a| a.moment));
+    let (z_v, shear) = pole.largest(|z| both(pole, heads, z, |a| a.shear));
+    let toe = pole.length();
     r.values.extend([
         value("rotation at the surface", "tan α", lean, ""),
         value("shift at the surface", "u_0", far(0.0), "m"),
-        value("shift at the toe", "u_f", far(pole.length()), "m"),
+        value("shift at the toe", "u_f", far(toe), "m"),
         value("largest moment in the pole", "M_max", moment, "N·m"),
         value("its depth below the surface", "z_M", z_m, "m"),
         value("largest horizontal force in it", "V_max", shear, "N"),
         value("its depth below the surface", "z_V", z_v, "m"),
     ]);
-    let first = size(of(without, 0.0, |a| a.shift));
-    if first > 0.0 {
-        let times = far(0.0) / first;
+    // Where the ground gives way.
+    let depths = (1..=DEPTHS).map(|k| site.top + site.depth * f64::from(k) / f64::from(DEPTHS));
+    let (mut yields, mut unknown) = (0.0, false);
+    for z in depths {
+        match beam.ground_at(z) {
+            (_, None) => unknown = true,
+            (spring, Some(most)) if spring * far(z) > most => yields += 1.0 / f64::from(DEPTHS),
+            _ => {}
+        }
+    }
+    r.values.push(value(
+        "part of the depth where the ground gives way",
+        "",
+        yields,
+        "",
+    ));
+    let holds = beam.holds(Push {
+        force: r.demand.horizontal,
+        moment: both(pole, heads, 0.0, |a| a.moment),
+    });
+    if holds.is_finite() {
         r.values.push(value(
-            "shift at the surface over that without the push down",
-            "",
-            times,
+            "times the loads the ground holds, giving way over the whole depth (force and moment \
+             the same way, no push down, a pole that does not bend)",
+            "λ",
+            holds,
             "",
         ));
     }
-    // The rigid pole on the same springs.
+    if unknown {
+        r.notes.push(
+            "NOT ON THE SAFE SIDE: a layer has no strength or no weight given, and the ground is \
+             taken as never giving way there; it can, and the pole then shifts and leans more and \
+             carries a larger moment; safe once they are given"
+                .into(),
+        );
+    }
+    // Against a pole in ground that never yields, and one not pushed down.
+    if let Ok(whole) = beam.solve() {
+        let first = both(&whole, heads, 0.0, |a| a.shift);
+        let (_, least) = whole.largest(|z| both(&whole, heads, z, |a| a.moment));
+        if yields > 0.0 && first > 0.0 && least > 0.0 {
+            r.values.extend([
+                value(
+                    "shift at the surface over that in ground that never yields",
+                    "",
+                    far(0.0) / first,
+                    "",
+                ),
+                value(
+                    "largest moment over that in ground that never yields",
+                    "",
+                    moment / least,
+                    "",
+                ),
+            ]);
+        }
+    }
+    if let Ok(light) = without.solve_yielding(heads) {
+        let first = both(&light, heads, 0.0, |a| a.shift);
+        if first > 0.0 {
+            r.values.push(value(
+                "shift at the surface over that without the push down",
+                "",
+                far(0.0) / first,
+                "",
+            ));
+        }
+    }
+    // The rigid pole on the same springs, never yielding.
     let stiff = rigid.solve(&Load {
         force: [load.force[0], load.force[1]],
         down: 0.0,
@@ -1125,7 +1211,8 @@ fn bent(
     if let Ok(s) = stiff
         && s.rotation() > 0.0
     {
-        let (more, shift) = (lean / s.rotation(), size(s.shift(-site.top)));
+        let [x, y] = s.shift(-site.top);
+        let (more, shift) = (lean / s.rotation(), x.hypot(y));
         r.values
             .push(value("rotation over the rigid pole's", "", more, ""));
         if shift > 0.0 {
@@ -1143,31 +1230,25 @@ fn bent(
             ));
         }
     }
+    r.head = Some(Head {
+        down: beam.down,
+        stiffness: pole.stiffness(),
+    });
     r.profile = (0..=STATIONS)
         .map(|k| {
-            let depth = pole.length() * f64::from(k) / f64::from(STATIONS);
-            let below = depth - site.top;
-            let [lean_x, lean_y] = of(pole, depth, |a| a.lean);
-            let [m_x, m_y] = of(pole, depth, |a| a.moment);
+            let depth = toe * f64::from(k) / f64::from(STATIONS);
+            let [x, y] = heads.map(|h| pole.at(depth, h));
+            let (spring, most) = beam.ground_at(depth);
+            let push = spring * x.shift.hypot(y.shift);
             Station {
                 depth,
-                shift: of(pole, depth, |a| a.shift),
-                rotation: [-lean_y, lean_x],
-                moment: [-m_y, m_x],
-                shear: of(pole, depth, |a| a.shear),
-                pressure: if below < 0.0 {
-                    0.0
-                } else {
-                    rigid.modulus_at(below) * far(depth)
-                },
-                passive: if below < 0.0 {
-                    Some(0.0)
-                } else {
-                    // (At the surface counted on, the layer below it.)
-                    passive(site, below.max(1e-6))
-                },
+                shift: [x.shift, y.shift],
+                rotation: [-y.lean, x.lean],
+                moment: [-y.moment, x.moment],
+                shear: [x.shear, y.shear],
+                pressure: most.map_or(push, |m| push.min(m)) / site.width,
+                carried: most.map(|m| m / site.width),
             }
         })
         .collect();
-    against_ground(site, r, |z| rigid.modulus_at(z) * far(site.top + z), None);
 }
