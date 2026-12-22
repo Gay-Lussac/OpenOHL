@@ -159,7 +159,7 @@ pub fn run(a: SafetyArgs) -> Result<(), String> {
     };
     let budget = Budget::new().time_limit(Duration::from_secs(a.time_limit));
     let t = Instant::now();
-    let v = safety_volume::run(
+    let mut v = safety_volume::run(
         &line,
         &library,
         &chosen,
@@ -169,6 +169,13 @@ pub fn run(a: SafetyArgs) -> Result<(), String> {
         &budget,
         &Default::default(),
     )?;
+    let local = crate::local::ignored(
+        &line,
+        ohl_line::local::Purpose::Clearance,
+        &chosen,
+        "This command never takes them; Checks › Safety volumes in OHL-Design does (Use local conditions)",
+    );
+    v.notes.splice(0..0, local);
     let wind = safety_volume::wind_text(a.wind, steps.margins());
     println!(
         "safety volumes of {}: {} weather cases, {wind}, {} positions ({:.2?})",

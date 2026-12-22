@@ -99,7 +99,13 @@ pub fn run(a: &IceSheddingArgs) -> Result<bool, String> {
         None,
         &budget,
     )?;
-    for n in &report.notes {
+    let local = crate::local::ignored(
+        &line,
+        ohl_line::local::Purpose::Strength,
+        &all,
+        "This command never takes them; Checks › Ice shedding in OHL-Design does (Use local conditions)",
+    );
+    for n in local.iter().chain(&report.notes) {
         println!("  note: {n}");
     }
     println!(

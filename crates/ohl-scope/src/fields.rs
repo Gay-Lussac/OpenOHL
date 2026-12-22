@@ -31,7 +31,9 @@ use ohl_weather::WeatherCase;
 use serde::{Deserialize, Serialize};
 
 use crate::bound::SegmentGrid;
-use crate::{Neighbour, NeighbourKind, Neighbourhood, PulledIn, Reach, WorkingSet, solve_wires};
+use crate::{
+    Neighbour, NeighbourKind, Neighbourhood, PulledIn, Reach, WorkingSet, local_note, solve_wires,
+};
 
 /// What a field check computes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -390,6 +392,7 @@ pub fn other_lines(
                 continue;
             }
         };
+        out.notes.extend(local_note(&m, &p, case));
         match line_field(&p, &lib, case, spec, Vec::new()) {
             Ok((f, wires, failed)) => {
                 for x in failed {
@@ -484,6 +487,7 @@ pub fn fields(
     own_sections.extend(ws_sections.iter().cloned());
     let list: Vec<String> = own_sections.into_iter().collect();
     let own_part = net.part(&ws.model, &[], &list)?;
+    notes.extend(local_note(&ws.model, &own_part, case));
     let stations = stations_of(&own_part, &ws_sections);
     let (own, _, failed) = line_field(&own_part, &library, case, spec, stations)?;
     not_all.extend(

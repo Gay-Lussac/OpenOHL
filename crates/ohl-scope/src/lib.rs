@@ -238,6 +238,39 @@ pub fn solve_budget() -> ohl_core::budget::Budget {
     ohl_core::budget::Budget::new().max_iterations(100)
 }
 
+/// What a scoped check in `case` says of the structures' local conditions
+/// (their factors on the wind for clearances and on the wire ice), which it
+/// does not take: NOT ON THE SAFE SIDE where one of `part` (of line
+/// `model`) is above 1; none where none is given or the case has no wind
+/// or ice for it (2026-12-22).
+pub fn local_note(model: &str, part: &Line, case: &WeatherCase) -> Option<String> {
+    let (wind, ice) = (case.wind_pressure.si() > 0.0, case.has_ice());
+    let most = part
+        .structures
+        .iter()
+        .flat_map(|s| {
+            [
+                s.local.wind_clearance.filter(|_| wind),
+                s.local.wire_ice.filter(|_| ice),
+            ]
+        })
+        .flatten()
+        .reduce(f64::max)?;
+    let safe = if most > 1.0 {
+        format!(
+            "NOT ON THE SAFE SIDE (local conditions not taken): a structure's local wind or ice \
+             factor is above 1 (the largest {most}), its spans carry more than the weather case \
+             as written. "
+        )
+    } else {
+        String::new()
+    };
+    Some(format!(
+        "line {model}: {safe}local conditions not taken. This check never takes them; the check \
+         windows of OHL-Design do (Use local conditions)"
+    ))
+}
+
 /// A part's wires solved, what did not solve, and the jumpers that can
 /// rest in two shapes without wind.
 #[derive(Debug, Default)]

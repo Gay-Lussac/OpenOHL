@@ -103,6 +103,13 @@ pub fn run(a: &StringsArgs) -> Result<bool, String> {
         (report, change) = strings::envelope(report, check(true), level.level.number());
     }
     report.notes.splice(0..0, level.notes(&tally, change));
+    let local = crate::local::ignored(
+        line,
+        ohl_line::local::Purpose::Strength,
+        &chosen,
+        "This command never takes them; Checks › String checks in OHL-Design does (Use local conditions)",
+    );
+    report.notes.splice(0..0, local);
     // No strength factor (decided 2026-12-06): said before the notes.
     if let Some(w) = report.strength_warning(&set.string_rules) {
         println!("  warning: {w}");

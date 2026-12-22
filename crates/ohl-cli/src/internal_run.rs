@@ -218,7 +218,7 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
     let fits = internal::string_fits(&line, &insulators);
     let budget = ohl_core::budget::Budget::new()
         .time_limit(std::time::Duration::from_secs(a.time_limit.max(1)));
-    let report = internal::check(
+    let mut report = internal::check(
         &line,
         &views,
         &placed,
@@ -227,6 +227,14 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
         &Default::default(),
         &budget,
     )?;
+    let mut local = crate::local::ignored(
+        &line,
+        ohl_line::local::Purpose::Clearance,
+        &chosen,
+        "This command never takes them; Checks › Internal clearances in OHL-Design does (Use local conditions)",
+    );
+    local.extend(wind_study_note(&line, &chosen));
+    report.notes.splice(0..0, local);
     let views = ohl_clearance::internal_view::views(&report, &views, &placed);
     Ok(Checked {
         line,
@@ -235,4 +243,35 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
         rules: set.internal_rules,
         library,
     })
+}
+
+/// What the check says of the structures' **wind study** (the pressure a
+/// study gives at a structure, 2026-11-04), which it does not take: NOT ON
+/// THE SAFE SIDE where one is above a case with wind of `cases`.
+fn wind_study_note(line: &ohl_line::Line, cases: &[ohl_weather::WeatherCase]) -> Option<String> {
+    let studies: Vec<f64> = line
+        .structures
+        .iter()
+        .filter_map(|s| s.local.wind_study)
+        .collect();
+    let most = studies.iter().copied().reduce(f64::max)?;
+    let least = cases
+        .iter()
+        .map(|c| c.wind_pressure.si())
+        .filter(|p| *p > 0.0)
+        .reduce(f64::min)?;
+    let safe = if most > least {
+        format!(
+            "NOT ON THE SAFE SIDE (wind study not taken): it gives up to {most} Pa, more than a \
+             weather case's {least} Pa, and the wires swing nearer to the structure than \
+             checked. "
+        )
+    } else {
+        String::new()
+    };
+    Some(format!(
+        "{safe}wind study of {} structure(s) not taken. Checks › Internal clearances in \
+         OHL-Design takes it (Use local conditions)",
+        studies.len()
+    ))
 }

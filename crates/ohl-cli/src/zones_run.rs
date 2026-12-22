@@ -765,7 +765,7 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     // project's run takes many minutes): the step, its share, the
     // points handed on and the time left at the pace so far.
     let finished = AtomicBool::new(false);
-    let result = std::thread::scope(|s| {
+    let mut result = std::thread::scope(|s| {
         s.spawn(|| progress_lines(&done, &read_progress, &finished));
         let result = zone::run_zone_check(
             &line,
@@ -787,6 +787,13 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
         result
     })
     .map_err(stopped)?;
+    let local = crate::local::ignored(
+        &line,
+        ohl_line::local::Purpose::Clearance,
+        &cases,
+        "This command never takes them; Checks › Vertical and radial clearances in OHL-Design does (Use local conditions)",
+    );
+    result.zone.notes.splice(0..0, local);
     print_report(&result, &scheme);
     if let Some(out) = &args.csv {
         std::fs::write(out, csv(&result, &scheme, &line))

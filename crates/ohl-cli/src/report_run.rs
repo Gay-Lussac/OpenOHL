@@ -284,7 +284,14 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
                         .then_some(a.model.file.as_path()),
                 },
             )?;
-            let c = crate::clearance_run::check_cases(line, library, &chosen, &mut p)?;
+            let mut c = crate::clearance_run::check_cases(line, library, &chosen, &mut p)?;
+            let local = crate::local::ignored(
+                line,
+                ohl_line::local::Purpose::Clearance,
+                &chosen,
+                "This command never takes them; Checks › Clearances in OHL-Design does (Use local conditions)",
+            );
+            c.notes.splice(0..0, local);
             let source = format!("ohl line --rules {}", rules.display());
             let classes: Vec<(u8, String)> = p
                 .scheme()
@@ -514,7 +521,7 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
                 .threads
                 .unwrap_or_else(ohl_construction::default_threads)
                 .max(1);
-            let s = ohl_reports::summary::summary(
+            let mut s = ohl_reports::summary::summary(
                 &ohl_reports::summary::Inputs {
                     line,
                     library,
@@ -537,6 +544,15 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
                     ..Run::default()
                 },
             );
+            if let Some(c) = case {
+                let local = crate::local::ignored(
+                    line,
+                    ohl_line::local::Purpose::Strength,
+                    std::slice::from_ref(c),
+                    "This command never takes them",
+                );
+                s.lifted.splice(0..0, local);
+            }
             println!(
                 "summary: {} structures, {} sections, {} spans in the case",
                 s.structures.len(),

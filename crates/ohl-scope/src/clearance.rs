@@ -38,7 +38,9 @@ use ohl_weather::WeatherCase;
 use serde::{Deserialize, Serialize};
 
 use crate::bound::{SegmentGrid, SpanChord};
-use crate::{Neighbour, NeighbourKind, Neighbourhood, PulledIn, Reach, WorkingSet, solve_wires};
+use crate::{
+    Neighbour, NeighbourKind, Neighbourhood, PulledIn, Reach, WorkingSet, local_note, solve_wires,
+};
 
 /// A wire: its model, its section (`jumper:ID` for a jumper) and span.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -282,6 +284,7 @@ pub fn clearances(
     let ws_jumpers: BTreeSet<String> = ws.jumpers.iter().cloned().collect();
     let library = net.library(&ws.model)?;
     let part = net.part(&ws.model, &[], &ws.sections)?;
+    notes.extend(local_note(&ws.model, &part, case));
     let solved = solve_wires(&part, &library, case, &ws_sections, Some(&ws_jumpers));
     // The jumpers of two shapes without wind are said where a rule of the
     // case takes jumpers (the rules to the ground and the points are not
@@ -405,6 +408,7 @@ pub fn clearances(
                     continue;
                 }
             };
+            notes.extend(local_note(&m, &part, case));
             let solved = solve_wires(&part, &lib, case, &secs, None);
             for f in solved.failed {
                 not_all.push(format!(

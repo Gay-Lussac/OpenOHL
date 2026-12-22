@@ -194,93 +194,6 @@ fn write_back(a: &TensionsArgs, found: &[(&str, &ohl_line::Stringing)]) -> Resul
     Ok(())
 }
 
-/// The line the check computes on: with `ticked` (the rule file's
-/// `[check] local`) its structures' local wind for strength and wire ice
-/// on their spans ([`ohl_line::local::localized`], as the window), else
-/// as it is; and what to say about it. A span's own local wind and ice
-/// always count.
-fn local_conditions(line: ohl_line::Line, ticked: bool) -> (ohl_line::Line, Vec<String>) {
-    let n = line
-        .structures
-        .iter()
-        .filter(|s| !s.local.is_empty())
-        .count();
-    let own: usize = line
-        .sections
-        .iter()
-        .map(|s| {
-            let spans = s.wind_factors.iter().chain(&s.ice_factors).map(|f| f.span);
-            spans.collect::<std::collections::BTreeSet<_>>().len()
-        })
-        .sum();
-    // What counts without any structure's.
-    let rest = if own == 0 {
-        "the weather cases as written".to_owned()
-    } else {
-        format!("only the own local wind and ice of {own} span(s) taken, as always")
-    };
-    let (line, note) = match (ticked, n) {
-        (true, 0) => (
-            line,
-            format!("local conditions asked by the rule file: no structure gives any — {rest}"),
-        ),
-        (true, _) => {
-            let note = format!(
-                "local conditions taken (wind for strength, wire ice): {n} structure(s), spans {}",
-                line.solver.local_spans.as_str()
-            );
-            let line = ohl_line::local::localized(&line, ohl_line::local::Purpose::Strength);
-            (line, note)
-        }
-        (false, 0) => (
-            line,
-            format!("local conditions: no structure gives any — {rest}"),
-        ),
-        (false, _) => {
-            let more = line.structures.iter().any(|s| {
-                [s.local.wind_static, s.local.wire_ice]
-                    .iter()
-                    .any(|f| f.is_some_and(|f| f > 1.0))
-            });
-            let safe = if more {
-                "NOT ON THE SAFE SIDE (local conditions not taken): a structure's local wind or \
-                 ice factor is above 1, its spans carry more than the weather cases as written. "
-            } else {
-                ""
-            };
-            (
-                line,
-                format!(
-                    "{safe}local conditions not taken, {n} structure(s) give some. To take them, \
-                     give `local = true` under [check] in the rule file (Use local conditions in \
-                     Checks › Wire tensions)"
-                ),
-            )
-        }
-    };
-    let mut notes = vec![note];
-    // The spans the line computed on gives less than the case.
-    for (what, load, pick) in [("wind", "wind", 0), ("ice", "ice or snow on the wires", 1)] {
-        let factors = line
-            .sections
-            .iter()
-            .flat_map(|s| [&s.wind_factors, &s.ice_factors][pick].iter())
-            .map(|f| f.factor)
-            .filter(|f| *f < 1.0);
-        let (n, least) = factors.fold((0, 1.0_f64), |(n, l), f| (n + 1, l.min(f)));
-        if n > 0 {
-            notes.push(format!(
-                "NOT ON THE SAFE SIDE (local {what}): a factor below 1 on {n} span(s), the \
-                 smallest {least}: they take less than the weather case's {load}. Unsafe if the \
-                 shelter is not there for every direction and season, or is lost, or if the \
-                 design code allows no less than the case. Safe where a study of the site gives \
-                 the factor and the code allows it"
-            ));
-        }
-    }
-    (line, notes)
-}
-
 /// Runs `ohl tensions`: whether every span is within its allowed tension.
 pub fn run(a: &TensionsArgs) -> Result<bool, String> {
     let set = RuleSet::load(&a.rules)?;
@@ -292,7 +205,14 @@ pub fn run(a: &TensionsArgs) -> Result<bool, String> {
     }
     let mut l = load_with_structures(&a.model)?;
     let chosen = cases(&a.cases, &mut l.line)?;
-    let (line, notes) = local_conditions(l.line, set.check.as_ref().is_some_and(|c| c.local));
+    let (line, notes) = crate::local::conditions(
+        l.line,
+        ohl_line::local::Purpose::Strength,
+        &chosen,
+        set.check.as_ref().is_some_and(|c| c.local),
+        "To take them, give `local = true` under [check] in the rule file (Use local conditions \
+         in Checks › Wire tensions)",
+    );
     l.line = line;
     for n in &notes {
         println!("note: {n}");

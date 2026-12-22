@@ -337,6 +337,28 @@ fn by_pair(results: &[RuleResult]) -> (Found, Vec<String>) {
     (out, not)
 }
 
+/// The structures' local conditions, which a scoped check does not take:
+/// said, NOT ON THE SAFE SIDE with a factor above 1; nothing where the
+/// case has no wind or ice for the factor, or none is given (2026-12-22).
+#[test]
+fn local_conditions_left_out_are_said() {
+    let (_, net) = country(40, 1, "local");
+    let code = net.models[0].0.clone();
+    let mut line = net.line(&code).clone();
+    let (calm, wind) = (case(&net, "10 °C"), case(&net, "10 °C + 300 Pa wind"));
+    assert_eq!(crate::local_note(&code, &line, &wind), None);
+    line.structures[0].local.wind_clearance = Some(1.3);
+    let said = crate::local_note(&code, &line, &wind).unwrap();
+    assert!(
+        said.contains("NOT ON THE SAFE SIDE") && said.contains("the largest 1.3"),
+        "{said}"
+    );
+    assert_eq!(crate::local_note(&code, &line, &calm), None);
+    line.structures[0].local.wind_clearance = Some(0.8);
+    let said = crate::local_note(&code, &line, &wind).unwrap();
+    assert!(!said.contains("NOT ON THE SAFE SIDE"), "{said}");
+}
+
 /// Clearances and crossings on working sets of several lines, scoped
 /// against the whole network: the same pairs, the same distances to the
 /// bit, the same violations — in two weather cases (still air, wind).

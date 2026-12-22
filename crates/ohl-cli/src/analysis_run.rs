@@ -614,6 +614,14 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
         } => {
             let (mut line, library) = load(&model)?;
             let chosen = cases(&case_args, &mut line)?;
+            for n in crate::local::ignored(
+                &line,
+                ohl_line::local::Purpose::Strength,
+                &chosen,
+                "This command never takes them; Checks › Galloping in OHL-Design does (Use local conditions)",
+            ) {
+                println!("note: {n}");
+            }
             let params = GallopingParams::load(&params)?;
             println!(
                 "galloping: {} — {} methods",
@@ -731,6 +739,14 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
         } => {
             let (mut line, library) = load(&model)?;
             let chosen = cases(&case_args, &mut line)?;
+            for n in crate::local::ignored(
+                &line,
+                ohl_line::local::Purpose::Clearance,
+                &chosen,
+                "This command never takes them",
+            ) {
+                println!("note: {n}");
+            }
             let (left, right) = (left.unwrap_or(half_width), right.unwrap_or(half_width));
             let centres = ohl_clearance::blowout::centrelines(&line);
             let mut rows = String::from(
@@ -988,6 +1004,14 @@ pub fn classify(a: ClassifyArgs) -> Result<(), String> {
 pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
     let (mut line, library) = load(&a.model)?;
     let chosen = cases(&a.cases, &mut line)?;
+    for n in crate::local::ignored(
+        &line,
+        ohl_line::local::Purpose::Clearance,
+        &chosen,
+        "This command never takes them; Checks › Vegetation in OHL-Design does (Use local conditions)",
+    ) {
+        println!("note: {n}");
+    }
     let (source, scheme) = source(&a.points)?;
     let classes = if a.classes.is_empty() {
         classes_of(&scheme, &a.role, &["vegetation"])?

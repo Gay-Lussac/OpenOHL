@@ -231,6 +231,7 @@ pub fn joint_lines(
                parts: &mut Vec<String>,
                not_all: &mut Vec<String>,
                notes: &mut Vec<String>| {
+        notes.extend(crate::local_note(model, part, case));
         let (shapes, jumpers, failed) = solved(part, lib, case);
         for f in failed {
             not_all.push(format!("line {model}: {f}: its field left out"));

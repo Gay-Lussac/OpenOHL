@@ -8,6 +8,27 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-22 (built: every command says when it leaves local conditions out)
+
+**Decision (2026-12-22):** a command that does not take the structures'
+local conditions says so in its result, NOT ON THE SAFE SIDE where a factor
+is above 1. In active development, not approved yet.
+
+- One place for all commands (`ohl_cli::local`), with the words of
+  `ohl tensions`: string, internal, lightning, ice shedding, clearance and
+  safety-volume checks, galloping, right of way, vegetation, the reports,
+  `ohl line`, `ohl electrical`, `ohl thermal`.
+- **Said only where it matters**: the factor is one the command would take
+  (wind for strength or for clearances, wire ice) and a weather case run
+  has wind or ice for it. A factor of 1 or less left out is on the safe
+  side and said without the warning.
+- The checks run on a server or an offline network file say it too, for the
+  route and for every line near it (`ohl_scope::local_note`).
+- `ohl internal` also says that it does not take a structure's **wind
+  study**.
+- Not concerned: a wire fitted to a survey (the case is the day's weather),
+  stringing charts (no wind, no ice).
+
 ## 2026-12-22 (built: a plugin's parameter file goes with the project)
 
 **Decision (2026-12-22):** the parameter file chosen for a design code in

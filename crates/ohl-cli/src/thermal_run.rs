@@ -401,6 +401,14 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
             ohl_core::units::Temperature::from_celsius(still),
         ),
     };
+    for n in crate::local::ignored(
+        &line,
+        ohl_line::local::Purpose::Clearance,
+        std::slice::from_ref(&base),
+        "This command never takes them",
+    ) {
+        println!("note: {n}");
+    }
     let ambient: Vec<Ambient> = match &a.ambient {
         Some(p) => AmbientCases::load(p)?.select(&a.ambient_case)?,
         None => Vec::new(),

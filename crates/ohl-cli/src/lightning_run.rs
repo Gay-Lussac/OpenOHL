@@ -98,7 +98,13 @@ pub fn run(a: &LightningArgs) -> Result<bool, String> {
         &AtomicUsize::new(0),
         &AtomicBool::new(false),
     )?;
-    for n in &report.notes {
+    let local = crate::local::ignored(
+        &line,
+        ohl_line::local::Purpose::Clearance,
+        &cases,
+        "This command never takes them; Checks › Lightning in OHL-Design does (Use local conditions)",
+    );
+    for n in local.iter().chain(&report.notes) {
         println!("  note: {n}");
     }
     for r in &set.lightning_rules {

@@ -27,6 +27,7 @@ mod internal_run;
 mod io_run;
 mod lightning_run;
 mod links_run;
+mod local;
 mod network_bench;
 mod network_bench_library;
 mod network_bench_model;
@@ -2580,6 +2581,31 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 ["--clearance-route", "--clearance-alignment"],
             )?;
             prepared.scope = Some(line.wires_on(routes, alignments));
+        }
+        // The structures' local conditions, which it leaves out: the wind
+        // for strength of its tensions, for clearances of its rules.
+        let mut local = local::ignored(
+            &line,
+            ohl_line::local::Purpose::Strength,
+            &cases,
+            "This command never takes them for the tensions and sags it prints; `ohl tensions` \
+             does for its check",
+        );
+        if !prepared.rules().is_empty() {
+            for n in local::ignored(
+                &line,
+                ohl_line::local::Purpose::Clearance,
+                &cases,
+                "This command never takes them; Checks › Clearances in OHL-Design does (Use local \
+                 conditions)",
+            ) {
+                if !local.contains(&n) {
+                    local.push(n);
+                }
+            }
+        }
+        for n in &local {
+            println!("note: {n}");
         }
         let mut clearance_rows = String::from(clearance_run::CSV_HEADER);
         // Outputs (viewer, CSV, drawings) show the first case.

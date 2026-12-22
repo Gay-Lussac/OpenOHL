@@ -316,6 +316,7 @@ keeps every rule
 With `local = true` under `[check]` (what **Use local conditions** writes)
 it takes the structures' local wind for strength and wire ice, also with
 `--sag-to-limits`, and gives the window's result (2026-12-22; before, it
-left them out). It always says which: *local conditions taken (…): N
-structure(s)*, *not taken*, or that no structure gives any. Not taken
-while a structure's factor is above 1, it says **NOT ON THE SAFE SIDE**.
+left them out). It says which: *local conditions taken (…): N
+structure(s)*, or *not taken*; nothing when no structure gives a factor for
+the wind or ice of the weather cases run. Not taken while a structure's
+factor is above 1, it says **NOT ON THE SAFE SIDE**.

@@ -534,6 +534,14 @@ fn gradient(a: &GradientArgs) -> Result<(), String> {
             ohl_weather::WeatherCase::still("still air", Temperature::from_celsius(a.temperature))
         }
     };
+    for n in crate::local::ignored(
+        &line,
+        ohl_line::local::Purpose::Clearance,
+        std::slice::from_ref(&case),
+        "This command never takes them",
+    ) {
+        println!("note: {n}");
+    }
     let mut voltages = Vec::new();
     for v in &a.voltage {
         let (circuit, kv) = v
@@ -671,6 +679,14 @@ fn parameters(a: &ParametersArgs) -> Result<(), String> {
         }
         _ => ohl_weather::WeatherCase::still("still air", Temperature::from_celsius(a.temperature)),
     };
+    for n in crate::local::ignored(
+        &line,
+        ohl_line::local::Purpose::Clearance,
+        std::slice::from_ref(&case),
+        "This command never takes them",
+    ) {
+        println!("note: {n}");
+    }
     let mut shapes = Vec::new();
     for (section, r) in line
         .sections
@@ -1163,6 +1179,17 @@ fn load_case(
         if name != case.name {
             per.push((k, pick(&name)?));
         }
+    }
+    let all: Vec<_> = std::iter::once(case.clone())
+        .chain(per.iter().map(|p| p.1.clone()))
+        .collect();
+    for n in crate::local::ignored(
+        &line,
+        ohl_line::local::Purpose::Clearance,
+        &all,
+        "This command never takes them",
+    ) {
+        println!("note: {n}");
     }
     Ok((line, library, case, per))
 }
