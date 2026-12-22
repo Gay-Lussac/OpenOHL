@@ -1,7 +1,8 @@
-# Foundations: poles in the ground, blocks, separate footings
+# Foundations: poles in the ground, blocks, separate footings, micropiles
 
 Implemented in `apps/foundations/ohl-foundation-calc` (`broms.rs`,
-`hays.rs`, `ivey.rs`, `sulzberger.rs`, `springs.rs`, `beam.rs`, `bearing.rs`, `uplift.rs`, `footings.rs`; what each takes from
+`hays.rs`, `ivey.rs`, `sulzberger.rs`, `springs.rs`, `beam.rs`, `bearing.rs`, `uplift.rs`, `footings.rs`,
+`group.rs`, `piled.rs`; what each takes from
 the ground: `site.rs`, `methods.rs`). In active development, not approved
 yet; pre-alpha: results must be verified by a qualified engineer.
 
@@ -28,6 +29,9 @@ structure with several legs, a [footing under each](#separate-footings).
 | [Ground under the pad](#ground-under-the-pad) | failure | footing, φ′ or c_u | yes |
 | [Sliding](#sliding) | failure | footing, φ′ or c_u | yes |
 | [Tipping of one footing](#tipping-of-one-footing) | failure | footing, φ′ or c_u | yes |
+| [Piles: what the ground holds on them](#what-the-ground-holds-on-a-pile) | failure | footing on micropiles, bond strength or a load test | yes |
+| [Piles: steel and grout](#steel-and-grout) | failure | footing on micropiles, yield strength | yes |
+| [Pulled up, with piles](#pulled-up-with-piles) | failure | footing on micropiles | yes |
 | [The structure as a whole](#the-structure-as-a-whole) | failure | all footings together | beside the feet |
 | [A pole that bends](#a-pole-that-bends) | shift, rotation, moment and force by depth, stiffness at the surface | pole, subgrade modulus, bending stiffness | no, rotation |
 
@@ -543,6 +547,132 @@ them held with their whole resistance at once. The leg pulled most gives way fir
 pull on each leg and this number are both given, and neither replaces the other. What is said
 above about the structure's own weight holds here too.
 
+## Footings on micropiles
+
+A pad with rows of micropiles under it: a drilled hole, a steel bar, grout, a casing round
+the upper part where there is one. Source, where no other is named: FHWA NHI-05-039,
+[*Micropile Design and Construction*](https://rosap.ntl.bts.gov/view/dot/50231) (2005),
+chapter 5 and sample problem 1. Its table of typical bond strengths is **not** in the
+program: a bond strength is always given, with where it is from, or a load test instead.
+
+### Who takes what
+
+**Our own definition, no published source for a footing with micropiles:** equilibrium of a
+stiff pad on common springs. Each pile is a spring along its own axis, the ground under the
+pad a bed with its subgrade modulus that presses and never pulls. With \\(a_i\\) the direction
+of pile \\(i\\) downwards, \\(u\\) the movement of its head and \\(w\\) the settlement under the pad:
+
+\\[ N_i = k_i\,(a_i \cdot u_i), \qquad p(x, y) = C_b \max(0, w(x, y)), \qquad
+\sum_i N_i a_i + \int p\,dA = \text{load, in every direction} \\]
+
+So pad and piles share a load by their stiffness, and **each is held against its own
+resistance; the two are never added**. The piles' part goes through the next two sections,
+the pad's part through [Ground under the pad](#ground-under-the-pad) and [Sliding](#sliding).
+
+- *Conservative:* raked piles push the pad sideways, and how much of that the friction under it
+  holds is not known. Both ends are solved, a base that slides and one that holds; the worse one
+  counts for the piles, and for the pressure under the pad as far as the friction reaches.
+  Sliding is calculated on the base that slides: the piles have then taken what they can.
+- *Neutral:* the weights of the concrete and of the ground on the pad act with the load from
+  the start.
+- *Conservative:* the friction on the sides of the footing is not counted. It needs
+  centimetres of movement, the piles millimetres.
+- **NOT ON THE SAFE SIDE** for the piles: the ground under the pad takes a share for as long
+  as it is as stiff as \\(C_b\\) says. Ground that settles away leaves the whole load to the
+  piles. Safe by the ratio *with a pad that carries nothing*, given beside. Without a subgrade
+  modulus only that one is calculated.
+- **A pad that is not counted on** (`pad_carries = false`): the piles hold the whole load, and
+  no share of the ground has to be shown. *Conservative.* Upright piles then leave a horizontal
+  force that nothing holds: *no answer*.
+- **NOT ON THE SAFE SIDE** for the pad: a pile slips along its grout before it gives way, and
+  that is not calculated. It is then softer, and the pad gets more; so does stiffer ground. Safe
+  with a stiffness from a load test at that load and the highest subgrade modulus expected.
+- **NOT ON THE SAFE SIDE:** each pile gives as if it stood alone. In a close group the outer
+  piles take more. Safe with a factor, or with a stiffness measured on the group.
+- **NOT ON THE SAFE SIDE:** the pad does not bend. In a thin one the piles nearest to the
+  chimney take more. Safe with a pad as stiff as its strength asks for, checked on its own.
+- **A horizontal force** goes into raked piles along their axes. What is left stays on the
+  base and has to be held there with the pad's share of the push alone (*conservative*: what
+  the piles take by bending is not counted). Upright piles leave all of it. Where the pad does
+  not press, the result is *no answer*, with why.
+- **Piles whose axes all meet in one point** hold no moment about it: four piles splayed evenly
+  from the corners take a horizontal force along their axes only at one height. Rows of two
+  kinds, some raked and some upright, take both.
+- **A pull with a moment on one pile, or on one row,** is not held along the axes: *no answer*.
+
+### How much a pile gives
+
+The force is whole down to the bond length and falls evenly to zero over it (equations 5-19 to
+5-22):
+
+\\[ k = \left[ \frac{L_c}{(EA)_c} + \frac{L_f - L_c}{(EA)_b} + \frac{L_b}{2\,(EA)_b} \right]^{-1} \\]
+
+with \\(L_c\\) the cased length, \\(L_f\\) the length above the bond, \\(L_b\\) the bond length (a
+casing that reaches into it counts with the force left there). Pulled, only steel is stiff;
+pushed, the grout too where its elasticity is given. A stiffness measured in a load test counts
+instead.
+
+### What the ground holds on a pile
+
+\\[ R_g = \sum_j \alpha_j\,\pi D_b\,L_{b,j} \\]
+
+over the layers \\(j\\) along the bond length, \\(D_b\\) the drilled hole (equation 5-9, there with
+one layer). The most a pile held in a load test counts instead of it, per direction.
+
+- *Conservative:* the toe and the ground above the bond length hold nothing.
+- **NOT ON THE SAFE SIDE:** a bond strength that is not from a load test at the site, with the
+  same drilling and grouting. The source's ranges for one kind of ground and grouting go up to 1 to 3. Safe
+  once tested there.
+- **NOT ON THE SAFE SIDE:** piles close together hold less each. In sand the source asks for
+  3 diameters between them; in soft clay it lowers the bond of a pushed group under 6 diameters
+  where the pad has no firm contact. Not built. Safe with that distance.
+- **NOT ON THE SAFE SIDE:** a pushed group can go down as one block or break through into
+  weaker ground below (equations 5-11 to 5-15). Not built. Safe in ground that gets stronger
+  with the depth.
+- **NOT ON THE SAFE SIDE:** creep under a lasting force, mostly in soft and plastic clay. Safe
+  with a load test that holds the load long enough.
+
+### Steel and grout
+
+Equations 5-23 and 5-24, the source's ultimate capacity:
+
+\\[ R_{s,\text{pull}} = f_y (A_{bar} + A_{casing}), \qquad
+R_{s,\text{push}} = 0.85 f'_c A_{grout} + f_y (A_{bar} + A_{casing}) \\]
+
+for the cased and the uncased part; the weaker one counts with the whole force
+(*conservative*). In the cased part \\(f_y\\) is the lower one of bar and casing, as in the
+source's example (*conservative*). Without a grout strength only the steel carries.
+
+- **NOT ON THE SAFE SIDE:** bending takes a part of the steel and is not in it. Safe where
+  raked piles take the horizontal force along their axes.
+- **NOT ON THE SAFE SIDE:** buckling in very soft ground or in a hole in the rock. The source
+  has a method (equation 5-28), not built. Safe in firm ground.
+- **NOT ON THE SAFE SIDE:** couplers, the casing's joints, the pile's hold in the pad, rust.
+  Safe once they carry at least the forces given, with the steel left after its life.
+
+### Pulled up, with piles
+
+\\[ Q_u = W_c + W_g + \min\left(\sum_i \min(R_{g,i}, R_{s,i}) \cos\alpha_i,\; Q_{ug}\right),
+\qquad \text{ratio} = T/Q_u \\]
+
+\\(Q_{ug}\\) is the ground the piles stand in, lifted as one block of the sides \\(X\\) by
+\\(Y\\) and the height \\(Z\\) from the toes to the pad:
+
+- every layer with a friction angle (equation 5-17): the weight of a block that opens 1 to 4
+  upwards, no strength counted. *Conservative* by the source. The layers are taken one by one;
+- every layer with an undrained strength (equation 5-16): \\(2Z(X+Y)\,\overline{c_u}\\) on upright
+  sides, and the weight between them. With both, the lower of the two;
+- layers of both kinds: *conservative*, upright sides, the undrained strength where it is
+  given, nothing elsewhere.
+- *Conservative:* the block reaches down to the shortest pile and is as wide as the heads or
+  the toes stand, whichever is less. Its sides stay upright where they would meet the next
+  footing's block.
+- **NOT ON THE SAFE SIDE** alone: all piles hold with their whole resistance at once. Under a
+  moment one gives way first. So the force on each pile counts beside it.
+
+One pile alone has no block. This \\(Q_u\\) is also what each footing holds in
+[the structure as a whole](#the-structure-as-a-whole).
+
 ## Pressures against the ground
 
 The springs of a rigid block or pole never yield. Those methods give, at the
@@ -579,7 +709,7 @@ vertical axis, sloping ground, the strength of the pole or the concrete. For
 the last, the largest moment and its depth are given: it lies below the
 surface and is larger than the moment there. For separate footings: the strength of
 pad, chimney, reinforcement and the leg's hold in the concrete; settlement, lift and
-tilt.
+tilt. For micropiles: their bending, buckling, the group pushed down as one block, creep.
 
 ## Validation
 
@@ -658,6 +788,24 @@ Otto-Graf-Journal 10, 1999) the source's own formula gives 467, 776 and 928 kN; 
 The model tests (C. Atalar et al., ICSMGE Paris 2013) compare the reductions only: a small
 model carries about twice the calculated pressure. **No open full-scale test of a footing under
 an eccentric or inclined load was found**, and none of a tower tipping on its four footings.
+
+### Micropiles against the manual's worked problem
+
+The unit tests hold the equations against sample problem 1 of FHWA NHI-05-039, pages D-8 to
+D-15 (its values are allowable ones: 0.55 of the yield strength, half of the bond).
+
+| | Printed | Calculated |
+|---|---|---|
+| Piles of the abutment, front and rear | 559 and 191 kN | 559 and 191 |
+| Cased part, pulled | 620 kN | 620 |
+| Bar alone, pulled | 415 kN | 415 |
+| Movement at 595 kN, cased and bonded part | 2.2 + 2.0 mm | 4.2 |
+
+**These are worked examples, no measurements.** No measured footing on micropiles with all
+its data (ground, bond, steel, forces, movements) was found in an open source. The sharing
+between pad and piles is held against hand calculations only, and against a second program of
+our own (a grid under the pad, another iteration) on the example with eight piles: every foot
+and load case the same to five digits.
 
 ### The springs that yield against measured piles
 

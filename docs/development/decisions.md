@@ -217,6 +217,15 @@ active development, not approved yet
   that asks for two factors: that situation is not calculated, in words. The factors are
   put on the reactions, *not on the safe side* where a structure leans under its load;
   load cases that hold the factors are better.
+- **Micropiles under footings** ([theory](../theory/foundations.md#footings-on-micropiles)),
+  after FHWA NHI-05-039: bond per layer or a load test, steel and grout, the head's movement,
+  the group lifted as one block. Built, not approved yet. *Pad and piles on common springs*,
+  each held against its own resistance, never the two added: the friction beside a footing
+  needs centimetres, the piles millimetres. The ratio with a pad that carries nothing stands
+  beside, for ground that settles away. No bond strength is built in, although the source has a
+  table. Raked piles take a horizontal force along their axes; bending, buckling and the group
+  pushed down as one are said and not calculated. Rows are given for one leg and mirrored for
+  the others.
 - **Bending stiffness:** the foundation's own by depth, else the structure's at
   its ground line, said. New optional keys, the files stay at version 1: none of
   these formats has been in a release.

@@ -87,7 +87,7 @@ the foundations.
 optionally a largest rotation, and gives `Results`.
 
 - **A method is two parts**: the equations alone, in SI numbers (`broms`,
-  `hays`, `ivey`, `sulzberger`, `springs`, `beam`, `bearing`, `uplift`), tested against published
+  `hays`, `ivey`, `sulzberger`, `springs`, `beam`, `bearing`, `uplift`, `group`), tested against published
   examples; and what it takes from the ground, what it assumes and what it
   says (`methods`).
 - **`Results` has a list of feet, each a list of methods, each a list of
@@ -109,6 +109,13 @@ optionally a largest rotation, and gives `Results`.
   them. It stands beside the feet and never governs in their place. A footing's
   methods give no `resistance`, which is a horizontal force and a moment; their limit
   is in the values.
+- **A footing on micropiles**: `group` has the mechanics alone (a stiff pad, piles as
+  springs along their axes, a bed that only presses: `Group::solve` gives every pile's force,
+  the pad's share and the horizontal force left over, with a base that slides or one that
+  holds), `piled` the piles' strengths and the
+  methods. *Ground under the pad* and *Sliding* are the footing's own methods with the pad's
+  share as their load (`footings::Pressing`). Bending of the piles can take the bending pole's
+  springs (`beam`) later.
 - **The ground beside a footing** (`Site::beside_pad`) gives a force and its height, or
   the reason why it is not counted, which becomes an assumption of the method.
   `CaseResult::ratio_without_beside` keeps the ratio without it.

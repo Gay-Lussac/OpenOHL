@@ -102,11 +102,29 @@ to letting it tip over. Read it beside the pull on each leg, never instead of it
   and show separately that the ground beside takes the horizontal force
   ([why](../theory/foundations.md#a-leg-that-pulls-and-hardly-presses)).
 
+**A footing on micropiles** (`[[footing.pile]]`, [below](#micropiles)) goes through five
+methods: what the ground holds on the piles, their steel and grout, the pull with the piles,
+and the ground under the pad and sliding with the pad's share. Pad and piles share the load by
+their stiffness; the resistances are never added
+([theory](../theory/foundations.md#footings-on-micropiles)).
+
+- The table names the pile nearest to its limit, its force and how far its head goes in or out.
+- *Ratio with a pad that carries nothing* is what the piles would have to hold if the ground
+  under the pad settled away. In soft clay take that one.
+- *Ground under the pad* above 1 with piles below 1: the pad gets more by its stiffness than the
+  ground under it carries. Make the piles hold the whole load and say so with
+  `pad_carries = false`; the pad then has nothing to show.
+- *Horizontal force the piles do not take*: upright piles take none along their axes. The pad
+  then has to hold it with its small share of the push, and the ratio in *Sliding* is often
+  above 1. Rake the piles, or show their bending separately; it is not calculated.
+
 ```bash
 ohl-foundation loads examples/tutorial-structures/tutorial-pylon.ohls -o pylon-loads.json
 ohl-foundation calculate --foundation examples/foundations/pad-footing.ohlfo \\
   --ground examples/foundations/gravel.ohlgr --loads pylon-loads.json -r report.html
 ```
+
+On micropiles through soft clay: `pad-on-micropiles.ohlfo` on `clay-over-gravel.ohlgr`.
 
 **Not calculated** names the value a method misses. Lines starting with **NOT
 ON THE SAFE SIDE** say what is left out, why it can matter and what makes it
@@ -205,7 +223,10 @@ cohesion = "5 kPa"
 A layer may also give `undrained_strength`, `stiffness` (in one-dimensional
 compression), `subgrade_at_2m` (modulus of subgrade reaction at 2 m depth,
 growing with the depth in proportion) or instead `subgrade_constant` (the same at
-every depth of the layer), and `rock_strength`. Every number here is invented.
+every depth of the layer), `rock_strength`, and `bond_strength`: the most it holds on the grout
+of a micropile, per area of the drilled hole's side. Only layers the bond length goes through
+need one. It depends on the drilling and grouting as much as on the ground: best from a load
+test at the site. Every number here is invented.
 
 `dug_away_to` is for footings: the ground beside a pad helps against sliding and
 tipping only below that depth. `"0 m"` says that all of it stays. Without the line
@@ -268,3 +289,36 @@ friction_angle = "30 deg"
 
 Without them the ground's are taken, and the result says that this is not on the safe
 side.
+
+### Micropiles
+
+One table per row of the same piles under the pad:
+
+```toml
+[[footing.pile]]
+name = "outer row"
+at = [["0.7 m", "-0.7 m"], ["0.7 m", "0.7 m"]]   # the heads: across, along the line
+rake = "10 deg"                   # off the upright; without it: upright
+towards = "90 deg"                # the way the toe goes, from the line ahead, clockwise
+length = "9 m"                    # along the pile, from the pad's underside
+bond_length = "6 m"               # its lowest part, that holds in the ground
+diameter = "180 mm"               # the drilled hole
+bar_diameter = "40 mm"            # or bar_area = "1250 mm2"
+bar_yield = "500 MPa"
+elasticity = "200 GPa"            # of the steel
+grout_strength = "25 MPa"         # optional: else only the steel carries a push
+grout_elasticity = "20 GPa"       # optional: else only the steel is stiff
+casing = { diameter = "140 mm", wall = "8 mm", length = "3 m", yield = "240 MPa" }   # optional
+tested = { pull = "600 kN", push = "700 kN", stiffness = "120000 kN/m", origin = "test" }   # optional
+```
+
+- **Positions are those under the leg ahead on the right**, from the middle of its pad. Under
+  the other legs they are mirrored: a positive number always points away from the middle of the
+  structure, and a pile that leans outwards leans outwards under every leg.
+- `pad_carries = false` under `[footing]`: the ground under the pad is not counted on, the piles
+  hold the whole load. Some have to be raked and some upright, or nothing holds the horizontal
+  force and the moment together ([why](../theory/foundations.md#who-takes-what)).
+- Give steel as it is after its life: take off what rusts.
+- `tested` is what a pile of this kind held at most in a load test, and its force over the
+  movement of its head. It counts instead of the ground's `bond_strength` and of the stiffness
+  worked out from steel and grout. Every value there is optional; `origin` is not.
