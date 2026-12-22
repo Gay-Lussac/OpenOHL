@@ -593,6 +593,22 @@ fn the_project_keeps_its_rules_costs_poles_and_models() {
     m.store_libraries().unwrap();
     let session = &m.editing.as_ref().unwrap().session;
     assert_eq!(session.library_files("loads").unwrap().len(), 2);
+    // The load cases a design-code plugin made for T2 as well; not another
+    // file of the same extension.
+    let made = work.join("structures/type-02.T2.made-cases.toml");
+    std::fs::write(&made, "x = 1\n").unwrap();
+    std::fs::write(work.join("structures/other.toml"), "x = 1\n").unwrap();
+    m.store_libraries().unwrap();
+    let names = |m: &crate::model::Model| -> Vec<String> {
+        let session = &m.editing.as_ref().unwrap().session;
+        let files = session.library_files("loads").unwrap();
+        files.into_iter().map(|f| f.0).collect()
+    };
+    assert_eq!(names(&m).len(), 3, "{:?}", names(&m));
+    assert!(names(&m).contains(&"type-02.T2.made-cases.toml".to_owned()));
+    std::fs::remove_file(&made).unwrap();
+    m.store_libraries().unwrap();
+    assert_eq!(names(&m).len(), 2);
     let r = crate::clearance::Clearances::new(&m, None);
     assert_eq!(r.files, [work.join("rules").join("clearance-rules.ohlr")]);
     assert!(matches!(r.rules, Some(Ok(_))), "the only file chosen");

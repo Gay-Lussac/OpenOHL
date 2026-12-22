@@ -246,6 +246,10 @@ pub struct StructureApp {
     pub body_window: Option<crate::body_window::BodyWindow>,
     /// The Choose the members window ([`crate::sizing_window`]).
     pub sizing_window: Option<crate::sizing_window::SizingWindow>,
+    /// The Make the load cases window ([`crate::made_window`]).
+    pub made_window: Option<crate::made_window::MadeWindow>,
+    /// Whether the made load cases are the line's of now.
+    pub(crate) followed: crate::made_window::Followed,
     /// The Create the members from the outline window
     /// ([`crate::create_window`]).
     pub create_window: Option<crate::create_window::CreateWindow>,
@@ -363,6 +367,8 @@ impl StructureApp {
             hand_loads: None,
             body_window: None,
             sizing_window: None,
+            made_window: None,
+            followed: Default::default(),
             create_window: None,
             painter: None,
             misfits: None,
@@ -408,6 +414,7 @@ impl StructureApp {
                 self.view = View::default();
                 self.drawn = None;
                 self.results = ResultsTab::default();
+                self.followed = Default::default();
                 self.load_libraries(path);
                 self.libs.listing = None;
                 self.recent.add(path);
@@ -512,6 +519,12 @@ impl StructureApp {
         match PlacedValues::load(path) {
             Ok(v) => {
                 self.placed_links_read(&v);
+                // Standing as in the line: its extension taken when it
+                // comes, or when the line changes it.
+                let before = self.loads.info.as_ref().and_then(|i| i.extension.clone());
+                if v.extension.is_some() && v.extension != before {
+                    self.ext.shown.clone_from(&v.extension);
+                }
                 self.loads.set_line_values(v);
             }
             Err(e) => self.loads.values_error = Some(e),
@@ -674,6 +687,7 @@ impl StructureApp {
             || self.body_window.is_some()
             || self.hand_loads.is_some()
             || self.sizing_window.is_some()
+            || self.made_window.is_some()
             || self.create_window.is_some()
             || self.apply_window.is_some()
             || self.paste_window.is_some()
@@ -686,6 +700,7 @@ impl StructureApp {
         self.mirror_window = None;
         self.orient_window = None;
         self.hand_loads = None;
+        self.made_window = None;
         if self.body_window.take().is_some() {
             self.body.preview.clear();
         }
@@ -1247,6 +1262,8 @@ impl eframe::App for StructureApp {
         self.body_window(&ctx);
         self.hand_loads_window(&ctx);
         self.sizing_window(&ctx);
+        self.follow_made(&ctx);
+        self.made_window(&ctx);
         self.create_window(&ctx);
         self.apply_window(&ctx);
         self.paste_window(&ctx);

@@ -103,8 +103,8 @@
 //! than two directions: `back` and `ahead` cannot say them. And
 //! `string_areas` ([`StringArea`]): the area the wind blows on of the
 //! strings on each point; `local_wind`: the placed structure's local wind
-//! factor for strength. Written when there is a wire end; an older file
-//! has none.
+//! factor for strength; `extension`: the height extension it stands on.
+//! An older file has none of them.
 //!
 //! Since 2026-11-15 (decided: Line › Criteria › Loads for structures is
 //! gone) the line sends the placed structure's library cases only, each
@@ -603,6 +603,10 @@ pub struct PlacedValues {
     /// none: 1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub local_wind: Option<f64>,
+    /// The height extension it stands on in the line (version 13; none: as
+    /// written, or an older file).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extension: Option<String>,
 }
 
 impl PlacedValues {
@@ -640,6 +644,7 @@ impl PlacedValues {
             wire_ends: Vec::new(),
             string_areas: Vec::new(),
             local_wind: None,
+            extension: None,
         }
     }
 
@@ -662,7 +667,10 @@ impl PlacedValues {
             self.values.has_set_parts() || self.others.iter().any(|o| o.values.has_set_parts());
         let moments = !self.values.moments.is_empty()
             || self.others.iter().any(|o| !o.values.moments.is_empty());
-        if !self.wire_ends.is_empty() || !self.string_areas.is_empty() || self.local_wind.is_some()
+        if !self.wire_ends.is_empty()
+            || !self.string_areas.is_empty()
+            || self.local_wind.is_some()
+            || self.extension.is_some()
         {
             LINE_VALUES_FILE_VERSION
         } else if !self.legs.is_empty() {
@@ -823,6 +831,19 @@ fn beside(structure_file: &Path, suffix: &str) -> PathBuf {
         .map_or("structure".into(), |s| s.to_string_lossy().into_owned());
     structure_file.with_file_name(format!("{stem}{suffix}"))
 }
+
+/// Where the load cases a design-code plugin made for placed structure
+/// `placed` are kept, beside the structure file:
+/// `<stem>.<placed structure>.made-cases.toml`.
+pub fn made_cases_path(structure_file: &Path, placed: &str) -> PathBuf {
+    beside(
+        structure_file,
+        &format!(".{}{MADE_CASES_SUFFIX}", file_part(placed)),
+    )
+}
+
+/// How the file names of [`made_cases_path`] end.
+pub const MADE_CASES_SUFFIX: &str = ".made-cases.toml";
 
 /// Where the values typed over the load table are kept, beside the
 /// structure file: `<stem>.loads.csv` for the structure on its own,

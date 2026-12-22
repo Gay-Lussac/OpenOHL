@@ -1097,6 +1097,16 @@ impl StructureApp {
             self.open_store();
             self.focus(Panel::LoadTable);
         }
+        if item(
+            ui,
+            "Make the load cases\u{2026}",
+            self.loads.placed.is_some() && self.file.is_some(),
+            "The load cases a design code asks for on this structure, made by a design-code \
+             plugin from the wires at it in the line; made again when the line changes",
+            "Opened on its own: open the structure from its place in a line (OHL-Design)",
+        ) {
+            self.open_made_window();
+        }
         self.code_item(ui);
         if item(
             ui,

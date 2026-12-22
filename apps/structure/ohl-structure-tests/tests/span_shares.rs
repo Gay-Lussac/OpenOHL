@@ -59,6 +59,7 @@ fn without_wire_ends(v: &PlacedValues) -> PlacedValues {
         wire_ends: Vec::new(),
         string_areas: Vec::new(),
         local_wind: None,
+        extension: None,
         ..v.clone()
     }
 }

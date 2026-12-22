@@ -1,0 +1,752 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! **The load cases a design-code plugin makes for one placed structure**
+//! (2026-12-22; built, in active development, not approved yet): what the
+//! plugin is sent ([`sent`]: the line-values file's wire ends, the body, the
+//! height), its answer as load cases of the structure ([`recipe`]), and the
+//! file they are kept in ([`MadeCases`], `<structure
+//! file>.<placed>.made-cases.toml`), marked with the plugin, its version and
+//! its content's hash, what the user entered and a fingerprint of what was
+//! sent: a line changed since is seen ([`MadeCases::is_of`]).
+//!
+//! They are never part of the structure type, which other places share, nor
+//! of the load cases written by hand. Every load of a case takes the one
+//! factor of the case ([`MadeCase::factor`]), so that the loads without it
+//! can be had ([`MadeCase::without_factor`]): foundations need those.
+
+use std::path::{Path, PathBuf};
+
+use ohl_plugins::structure_load_cases as plugin;
+use ohl_structure_loads::{
+    BodyWindLoad, Direction, LineForces, LoadCaseRecipe, OwnLoads, Pick, PlacedValues, PointLoad,
+    PressureAbove, SpanSide, WindFrom, WireAttachment, WirePull,
+};
+use ohl_structures::StructureType;
+use serde::{Deserialize, Serialize};
+
+use crate::{SectionLibrary, StructureRun};
+
+/// `format` of the file.
+pub const MADE_CASES_FILE_FORMAT: &str = "ohl-made-load-cases";
+
+/// Its version.
+pub const MADE_CASES_FILE_VERSION: u32 = 1;
+
+/// What the user entered ([`plugin::Entries`], as the file keeps it).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MadeEntries {
+    /// The type of the structure, as the plugin names it.
+    pub kind: String,
+    /// The wire sets of the earth wires at its top.
+    #[serde(default)]
+    pub top_earth_sets: Vec<u32>,
+    /// The groups of cases switched off.
+    #[serde(default)]
+    pub groups_off: Vec<String>,
+    /// The options taken.
+    #[serde(default)]
+    pub options: Vec<String>,
+    /// The building stages before the last one.
+    #[serde(rename = "stage", default, skip_serializing_if = "Vec::is_empty")]
+    pub stages: Vec<MadeStage>,
+}
+
+/// A building stage: the wire sets strung in it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MadeStage {
+    /// Its name.
+    pub name: String,
+    /// The wire sets strung.
+    pub sets: Vec<u32>,
+}
+
+impl MadeEntries {
+    /// As the plugin gets them.
+    pub fn for_plugin(&self) -> plugin::Entries {
+        plugin::Entries {
+            kind: self.kind.clone(),
+            top_earth_sets: self.top_earth_sets.clone(),
+            stages: self
+                .stages
+                .iter()
+                .map(|s| plugin::Stage {
+                    name: s.name.clone(),
+                    sets: s.sets.clone(),
+                })
+                .collect(),
+            groups_off: self.groups_off.clone(),
+            options: self.options.clone(),
+        }
+    }
+}
+
+/// The plugin the cases are from.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MadeBy {
+    /// Its name.
+    pub plugin: String,
+    /// Its version.
+    pub version: String,
+    /// The hash of its folder's content ([`ohl_plugins::content_hash`]):
+    /// another build of the same version is another one.
+    pub hash: String,
+    /// The design code, as the plugin names it.
+    pub code: String,
+}
+
+impl MadeBy {
+    /// "lattice-code 0.3.1".
+    pub fn words(&self) -> String {
+        format!("{} {}", self.plugin, self.version)
+    }
+}
+
+/// One load case made.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MadeCase {
+    /// Its number in the code.
+    pub clause: String,
+    /// The groups it belongs to (none: the code's own).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<String>,
+    /// Its building stage (none: every wire strung).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage: Option<String>,
+    /// The case it repeats with the pulls in another direction.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub twin_of: Option<String>,
+    /// The one factor on every load, in the load case below.
+    pub factor: f64,
+    /// Where it is from.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub factor_from: String,
+    /// What is left out of it, in words.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+    /// The load case.
+    #[serde(rename = "load_case")]
+    pub recipe: LoadCaseRecipe,
+}
+
+impl MadeCase {
+    /// The load case with every load as it is before [`MadeCase::factor`].
+    pub fn without_factor(&self) -> LoadCaseRecipe {
+        let mut r = self.recipe.clone();
+        let f = self.factor;
+        for l in &mut r.line {
+            l.vertical /= f;
+            l.transverse /= f;
+            l.longitudinal /= f;
+        }
+        if let Some(own) = &mut r.structure {
+            own.self_weight = own.self_weight.map(|w| w / f);
+            for w in &mut own.wind {
+                w.factor /= f;
+            }
+            for p in &mut own.point {
+                p.value /= f;
+            }
+        }
+        r
+    }
+}
+
+/// The cases made for one placed structure, as kept beside its structure
+/// file.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MadeCases {
+    /// [`MADE_CASES_FILE_FORMAT`].
+    pub format: String,
+    /// [`MADE_CASES_FILE_VERSION`].
+    pub version: u32,
+    /// The placed structure.
+    pub structure: String,
+    /// The fingerprint of what the plugin was sent ([`fingerprint`]).
+    pub sent: String,
+    /// What holds for all of them, as the plugin says it.
+    #[serde(default)]
+    pub notes: Vec<String>,
+    /// The line's load cases they take the place of.
+    #[serde(default)]
+    pub replaces: Vec<String>,
+    /// Who made them.
+    pub made_by: MadeBy,
+    /// What the user entered.
+    pub entries: MadeEntries,
+    /// The cases.
+    #[serde(rename = "case", default)]
+    pub cases: Vec<MadeCase>,
+}
+
+impl MadeCases {
+    /// Reads the file's text; a newer version is refused.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        #[derive(Deserialize)]
+        struct Head {
+            #[serde(default)]
+            format: String,
+            #[serde(default)]
+            version: u32,
+        }
+        let head: Head = toml::from_str(text).map_err(|e| e.to_string())?;
+        if head.format != MADE_CASES_FILE_FORMAT {
+            return Err(format!("not a {MADE_CASES_FILE_FORMAT} file"));
+        }
+        if head.version > MADE_CASES_FILE_VERSION {
+            return Err(format!(
+                "version {} is newer than this program reads ({MADE_CASES_FILE_VERSION})",
+                head.version
+            ));
+        }
+        let s: Self = toml::from_str(text).map_err(|e| e.to_string())?;
+        for c in &s.cases {
+            c.recipe
+                .check()
+                .map_err(|e| format!("load case \"{}\": {e}", c.recipe.name))?;
+            if !(c.factor.is_finite() && c.factor > 0.0) {
+                return Err(format!(
+                    "load case \"{}\": a factor of {}",
+                    c.recipe.name, c.factor
+                ));
+            }
+        }
+        Ok(s)
+    }
+
+    /// Reads the file (none there: none).
+    pub fn load(path: &Path) -> Result<Option<Self>, String> {
+        if !path.exists() {
+            return Ok(None);
+        }
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Self::parse(&text)
+            .map(Some)
+            .map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// The file's text.
+    pub fn to_toml(&self) -> Result<String, String> {
+        let text = toml::to_string(self).map_err(|e| e.to_string())?;
+        Ok(format!(
+            "# Load cases of the placed structure {} by {} ({}), made by OHL-Structure:\n\
+             # made again as a whole when the line changes. Do not write in them.\n{text}",
+            self.structure,
+            self.made_by.words(),
+            self.made_by.code
+        ))
+    }
+
+    /// Writes the file.
+    pub fn save(&self, path: &Path) -> Result<(), String> {
+        std::fs::write(path, self.to_toml()?).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// They were made from `s`: nothing the plugin reads has changed.
+    pub fn is_of(&self, s: &plugin::PlacedStructure) -> bool {
+        self.sent == fingerprint(s)
+    }
+
+    /// The load cases, to run beside the structure's own (`own`: the names
+    /// taken): one of the same name is renamed `<name> (made)`.
+    pub fn recipes(&self, own: &[String]) -> Vec<LoadCaseRecipe> {
+        self.cases
+            .iter()
+            .map(|c| {
+                let mut r = c.recipe.clone();
+                r.name = self.name_in(&c.recipe.name, own);
+                r
+            })
+            .collect()
+    }
+
+    fn name_in(&self, name: &str, own: &[String]) -> String {
+        if own.iter().any(|o| o == name) {
+            format!("{name} (made)")
+        } else {
+            name.to_owned()
+        }
+    }
+
+    /// The case behind the name `name` of a run ([`MadeCases::recipes`]).
+    pub fn case(&self, name: &str) -> Option<&MadeCase> {
+        let of = |n: &str| self.cases.iter().find(|c| c.recipe.name == n);
+        of(name).or_else(|| of(name.strip_suffix(" (made)")?))
+    }
+
+    /// Writes into a run what the plugin says is left out: of a case with
+    /// that case, of all of them with the run.
+    pub fn say_in(&self, run: &mut StructureRun) {
+        let mut any = false;
+        for c in &mut run.cases {
+            let Some(made) = self.case(&c.name) else {
+                continue;
+            };
+            any = true;
+            if let Some(Ok(r)) = &mut c.fe {
+                r.notes.extend(made.notes.iter().cloned());
+            } else if let Some(Ok(p)) = &mut c.pole {
+                p.notes.extend(made.notes.iter().cloned());
+            }
+        }
+        if any {
+            run.notes.extend(self.notes.iter().cloned());
+        }
+    }
+}
+
+/// The fingerprint of what a plugin is sent: another one means that
+/// something it reads changed (a wire, a pull, the body, the height).
+pub fn fingerprint(s: &plugin::PlacedStructure) -> String {
+    // Every field, floats in full.
+    format!(
+        "{:016x}",
+        ohl_core::text::fnv1a(format!("{s:?}").as_bytes())
+    )
+}
+
+/// Why nothing can be made for a structure opened from a line whose values
+/// lack the wires.
+pub const NO_WIRE_ENDS: &str = "The line's values say nothing of the wires at this structure: \
+     they are from an older OHL-Design, or not computed yet. Open the structure from OHL-Design \
+     again";
+
+/// What the plugin is sent of the placed structure of `v`, standing on
+/// extension `extension` of `t` (its file in folder `dir`).
+///
+/// The height is the highest point of the body, the wires or the height
+/// given in the file, over the structure's place. The body is of round
+/// tubes only when every member's section is known to be round; else it
+/// counts as one with angles. A set without a wire here is left out of its
+/// point: nothing hangs in it.
+pub fn sent(
+    t: &StructureType,
+    dir: &Path,
+    sections: &SectionLibrary,
+    v: &PlacedValues,
+    extension: Option<&str>,
+) -> Result<plugin::PlacedStructure, String> {
+    if v.wire_ends.is_empty() {
+        return Err(NO_WIRE_ENDS.into());
+    }
+    let pole = ohl_structures_fe::pole::structure_pole(
+        t,
+        dir,
+        sections,
+        crate::plugin_check::load_values::wind(),
+    )
+    .transpose()?;
+    let lift = t.lift(extension)?;
+    let mut top = v.wire_ends.iter().map(|e| e.at[2]).fold(0.0, f64::max);
+    for z in t
+        .points
+        .iter()
+        .map(|p| p.position()[2].si())
+        .chain(t.attachments.iter().map(|a| a.point[2].si()))
+        .chain(t.nodes.iter().map(|n| n.point[2].si()))
+        .chain(t.body.iter().flat_map(|o| &o.points).map(|p| p[2].si()))
+        .chain(t.height.map(|h| h.si()))
+        .chain(pole.iter().map(|p| p.length - p.embedment + t.foot_level()))
+    {
+        top = top.max(z + lift);
+    }
+    let (body, material) = match &pole {
+        Some(p) => (
+            match p.sides {
+                Some(n) if n < 6 => plugin::Body::FlatPole,
+                _ => plugin::Body::RoundPole,
+            },
+            match p.material {
+                ohl_structures_fe::pole::PoleMaterial::Wood => "wood",
+                ohl_structures_fe::pole::PoleMaterial::Steel => "steel",
+                ohl_structures_fe::pole::PoleMaterial::Concrete => "concrete",
+                ohl_structures_fe::pole::PoleMaterial::Other => "",
+            },
+        ),
+        None => lattice(t, sections),
+    };
+    let strung = |set: &u32| v.wire_ends.iter().any(|e| e.set == *set);
+    let area = |label: &str| {
+        v.string_areas
+            .iter()
+            .filter(|a| a.point == label)
+            .map(|a| a.area)
+            .sum()
+    };
+    Ok(plugin::PlacedStructure {
+        id: v.structure.clone(),
+        height: top,
+        local_wind: v.local_wind.unwrap_or(1.0),
+        material: material.to_owned(),
+        body,
+        ends: v
+            .wire_ends
+            .iter()
+            .map(|e| plugin::WireEnd {
+                section: e.section.clone(),
+                set: e.set,
+                points: e.points.clone(),
+                at: (e.at[0], e.at[1], e.at[2]),
+                side: match e.side {
+                    SpanSide::Back => plugin::Side::Back,
+                    SpanSide::Ahead => plugin::Side::Ahead,
+                },
+                to: e.to.clone(),
+                direction: (e.direction[0], e.direction[1]),
+                span: e.span,
+                section_length: e.section_length,
+                held: match e.attachment {
+                    WireAttachment::Suspended => plugin::Held::Suspended,
+                    WireAttachment::DeadEnded => plugin::Held::DeadEnded,
+                    WireAttachment::Ending => plugin::Held::Ending,
+                },
+                earth: e.earth,
+                system: e.system.clone(),
+                phase: e.phase.clone(),
+                subconductors: e.subconductors,
+                wind_from_right: (e.wind_from_right[0], e.wind_from_right[1]),
+                pulls: e
+                    .pulls
+                    .iter()
+                    .map(|p| plugin::Pull {
+                        line_case: p.case.clone(),
+                        force: (p.pull[0], p.pull[1]),
+                    })
+                    .collect(),
+                no_pulls: e.no_pulls.clone(),
+            })
+            .collect(),
+        points: v
+            .values
+            .points
+            .iter()
+            .map(|p| plugin::AttachmentPoint {
+                label: p.label.clone(),
+                sets: p.sets.iter().copied().filter(|s| strung(s)).collect(),
+                string_area: area(&p.label),
+            })
+            .filter(|p| !p.sets.is_empty())
+            .collect(),
+        line_cases: v.cases.clone(),
+        parameters: String::new(),
+    })
+}
+
+/// `s` with its parameter file for the plugin named `plugin`:
+/// `Plugins/<plugin>.toml` beside the structure file (`dir`), as the member
+/// checks take it (none there: the plugin's own values).
+pub fn with_parameters(
+    mut s: plugin::PlacedStructure,
+    dir: Option<&Path>,
+    plugin: &str,
+) -> Result<plugin::PlacedStructure, String> {
+    s.parameters = crate::plugin_check::parameters(plugin, dir)?.map_or_else(String::new, |p| p.1);
+    Ok(s)
+}
+
+/// What a lattice is built of: its body and material.
+fn lattice(t: &StructureType, sections: &SectionLibrary) -> (plugin::Body, &'static str) {
+    use ohl_sections::Shape;
+    let own = |id: &str| {
+        t.sections
+            .iter()
+            .find(|s| s.get("id").and_then(toml::Value::as_str) == Some(id))
+            .and_then(|s| s.get("shape").and_then(toml::Value::as_str))
+    };
+    let round = |id: &str| match sections.section(id) {
+        Some(s) => matches!(
+            s.shape,
+            Shape::CircularHollow { .. } | Shape::RoundBar { .. }
+        ),
+        None => matches!(own(id), Some("circular_hollow" | "round_bar")),
+    };
+    let body = if !t.members.is_empty()
+        && t.members
+            .iter()
+            .all(|m| m.section.as_deref().is_some_and(round))
+    {
+        plugin::Body::RoundLattice
+    } else {
+        plugin::Body::AngleLattice
+    };
+    // (A lattice's material: its sections' elasticity; one of steel when
+    // nothing says otherwise is an assumption the window shows.)
+    let elasticity = |id: &str| {
+        let m = sections.section(id)?.material.as_deref()?;
+        Some(sections.material(m)?.elasticity)
+    };
+    let steel = t
+        .members
+        .iter()
+        .filter_map(|m| elasticity(m.section.as_deref()?))
+        .all(|e| (180e9..=220e9).contains(&e));
+    (body, if steel { "steel" } else { "" })
+}
+
+/// The cases in their order, each that repeats another one right after it.
+fn twins_together(cases: &[plugin::LoadCase]) -> Vec<&plugin::LoadCase> {
+    let alone = |c: &&plugin::LoadCase| c.twin_of.is_none();
+    let mut out: Vec<&plugin::LoadCase> = cases
+        .iter()
+        .filter(alone)
+        .flat_map(|c| {
+            std::iter::once(c).chain(cases.iter().filter(|t| t.twin_of.as_ref() == Some(&c.name)))
+        })
+        .collect();
+    // (A twin of a twin: none is lost.)
+    for c in cases {
+        if !out.iter().any(|o| o.name == c.name) {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// The answer `m` of the plugin `by` to what it was sent (`s`) and what the
+/// user entered.
+pub fn made(
+    by: MadeBy,
+    entries: MadeEntries,
+    s: &plugin::PlacedStructure,
+    m: &plugin::Made,
+) -> MadeCases {
+    MadeCases {
+        format: MADE_CASES_FILE_FORMAT.into(),
+        version: MADE_CASES_FILE_VERSION,
+        structure: s.id.clone(),
+        sent: fingerprint(s),
+        notes: m.notes.clone(),
+        replaces: m.replaces.clone(),
+        cases: twins_together(&m.cases)
+            .into_iter()
+            .map(|c| MadeCase {
+                clause: c.clause.clone(),
+                groups: c.groups.clone(),
+                stage: c.stage.clone(),
+                twin_of: c.twin_of.clone(),
+                factor: c.factor,
+                factor_from: c.factor_from.clone(),
+                notes: c.notes.clone(),
+                recipe: recipe(&by.code, s, c),
+            })
+            .collect(),
+        made_by: by,
+        entries,
+    }
+}
+
+/// The angle of `(right, ahead)` in degrees, 0 to 360, without the noise of
+/// the last digits.
+fn degrees((x, y): (f64, f64)) -> f64 {
+    let d = y.atan2(x).to_degrees().rem_euclid(360.0);
+    (d * 1e9).round() / 1e9 % 360.0
+}
+
+/// Case `c` as a load case of the structure, its factor on every load:
+///
+/// - line forces: per line case the wire sets taking it, so that every
+///   weight and every wind across a wire acts;
+/// - a pull per wire that does not pull whole along itself: share 0 for
+///   one the plugin does not name;
+/// - the winds on the body, their pressures as the plugin gives them;
+/// - the loads at points, split on the axes; the body's weight.
+pub fn recipe(code: &str, s: &plugin::PlacedStructure, c: &plugin::LoadCase) -> LoadCaseRecipe {
+    let f = c.factor;
+    let by = format!("{code} {}", c.clause);
+    let mut r = LoadCaseRecipe::new(&c.name);
+    r.description = format!(
+        "{} ({by}{}; every load \u{d7} {f}{})",
+        c.sentence,
+        match c.groups.as_slice() {
+            [] => String::new(),
+            g => format!(", beyond the code: {}", g.join(", ")),
+        },
+        if c.factor_from.is_empty() {
+            String::new()
+        } else {
+            format!(", {}", c.factor_from)
+        }
+    );
+    for x in &c.states {
+        match r.line.iter_mut().find(|l| l.result == x.line_case) {
+            Some(l) => l.sets.push(x.set),
+            None => r.line.push(LineForces {
+                vertical: f,
+                transverse: f,
+                longitudinal: f,
+                sets: vec![x.set],
+                ..LineForces::new(&x.line_case)
+            }),
+        }
+    }
+    for (k, e) in s.ends.iter().enumerate() {
+        if !c.states.iter().any(|x| x.set == e.set) {
+            continue;
+        }
+        let given = c.pulls.iter().find(|p| p.end as usize == k);
+        let pull = WirePull {
+            set: e.set,
+            side: match e.side {
+                plugin::Side::Back => SpanSide::Back,
+                plugin::Side::Ahead => SpanSide::Ahead,
+            },
+            share: given.map_or(0.0, |p| p.share),
+            direction: given.and_then(|p| p.direction).map(degrees),
+            by: by.clone(),
+        };
+        if !pull.is_as_solved() {
+            r.pulls.push(pull);
+        }
+    }
+    let mut own = OwnLoads {
+        self_weight: Some(f),
+        ..OwnLoads::default()
+    };
+    for w in &c.winds {
+        // The plugin says where it blows, the file where it comes from (0:
+        // from the right, 90: from ahead).
+        own.wind.push(BodyWindLoad {
+            pressure: Some(w.pressure),
+            factor: f,
+            includes_shape: w.includes_shape,
+            lee: w.lee,
+            above: w
+                .above
+                .map(|(height, pressure)| PressureAbove { height, pressure }),
+            ..BodyWindLoad::new(WindFrom::from_degrees(degrees((
+                -w.towards.0,
+                -w.towards.1,
+            ))))
+        });
+    }
+    for p in &c.points {
+        let (x, y, z) = p.force;
+        for (value, plus, minus) in [
+            (x, Direction::Right, Direction::Left),
+            (y, Direction::Ahead, Direction::Back),
+            (z, Direction::Down, Direction::Up),
+        ] {
+            // (Nothing below a tenth of a newton: a direction's rounding.)
+            if value.abs() * f > 0.05 {
+                own.point.push(PointLoad {
+                    value: value.abs() * f,
+                    direction: if value > 0.0 { plus } else { minus },
+                    points: Some(Pick::These(vec![p.point.clone()])),
+                    sets: Vec::new(),
+                    phases: Vec::new(),
+                    note: p.what.clone(),
+                });
+            }
+        }
+    }
+    r.structure = Some(own);
+    r
+}
+
+/// A design-code plugin that makes the load cases of structures.
+#[derive(Debug, Clone)]
+pub struct Offer {
+    /// Its name.
+    pub name: String,
+    /// Its folder.
+    pub dir: PathBuf,
+    /// What it offers.
+    pub offered: plugin::Offered,
+    /// Its marks for the cases it makes.
+    pub by: MadeBy,
+}
+
+/// Those of `plugins` (name, folder) that make load cases of structures,
+/// and why one that may do so could not be asked.
+pub fn offers(
+    host: &ohl_plugins::WasmHost,
+    plugins: &[(String, PathBuf)],
+) -> (Vec<Offer>, Vec<String>) {
+    let (mut out, mut problems) = (Vec::new(), Vec::new());
+    for (name, dir) in plugins {
+        match host.structure_load_cases_offer(dir) {
+            Ok(None) => {}
+            Ok(Some(offered)) => match marks(dir, &offered.code) {
+                Ok(by) => out.push(Offer {
+                    name: name.clone(),
+                    dir: dir.clone(),
+                    offered,
+                    by,
+                }),
+                Err(e) => problems.push(format!("{name}: {e}")),
+            },
+            Err(e) => problems.push(format!("{name}: {e}")),
+        }
+    }
+    (out, problems)
+}
+
+fn marks(dir: &Path, code: &str) -> Result<MadeBy, String> {
+    let manifest = ohl_plugins::Manifest::load(dir).map_err(|e| e.to_string())?;
+    Ok(MadeBy {
+        plugin: manifest.plugin.name,
+        version: manifest.plugin.version,
+        hash: ohl_plugins::content_hash(dir)?,
+        code: code.to_owned(),
+    })
+}
+
+/// What a plugin answers for a structure.
+#[derive(Debug, Clone)]
+pub struct Answer {
+    /// The type it proposes with its reason, or why it proposes none.
+    pub proposal: Result<plugin::Proposal, String>,
+    /// The entries the cases were made with: those given, else the
+    /// proposal's.
+    pub entries: MadeEntries,
+    /// The cases, or what is missing.
+    pub made: Result<MadeCases, String>,
+}
+
+/// Asks `offer`'s plugin for its proposal for `s` and for the cases with
+/// `entries` (none: the proposal's, for the user to see before anything is
+/// created).
+pub fn ask(
+    host: &ohl_plugins::WasmHost,
+    offer: &Offer,
+    s: &plugin::PlacedStructure,
+    entries: Option<&MadeEntries>,
+) -> Answer {
+    let gone = || format!("{} makes no load cases of structures any more", offer.name);
+    let proposal = match host.propose_structure(&offer.dir, s) {
+        Ok(p) => p.ok_or_else(gone),
+        Err(e) => Err(e.to_string()),
+    };
+    let entries = match (entries, &proposal) {
+        (Some(e), _) => e.clone(),
+        (None, Ok(p)) => MadeEntries {
+            kind: p.kind.clone(),
+            top_earth_sets: p.top_earth_sets.clone(),
+            ..MadeEntries::default()
+        },
+        (None, Err(e)) => {
+            return Answer {
+                made: Err(e.clone()),
+                proposal,
+                entries: MadeEntries::default(),
+            };
+        }
+    };
+    let made = match host.make_structure_load_cases(&offer.dir, s, &entries.for_plugin()) {
+        Ok(m) => m
+            .ok_or_else(gone)
+            .map(|m| made(offer.by.clone(), entries.clone(), s, &m)),
+        Err(e) => Err(e.to_string()),
+    };
+    Answer {
+        proposal,
+        entries,
+        made,
+    }
+}

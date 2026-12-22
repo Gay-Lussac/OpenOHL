@@ -1521,7 +1521,9 @@ pub fn remember_weather(session: &ohl_session::Session, path: &Path) {
 /// `loads`: the values typed over a structure's load table in the
 /// structure application, `<stem>.loads.csv` (the type on its own) and
 /// `<stem>.<placed structure>.loads.csv` (one placed structure), beside
-/// the structure types ([`kind_files`]: only `*.loads.csv`). `bolts`: the
+/// the structure types ([`kind_files`]: only `*.loads.csv`), and the load
+/// cases a design-code plugin made for a placed structure there
+/// (`<stem>.<placed structure>.made-cases.toml`, 2026-12-22). `bolts`: the
 /// bolt libraries (2026-11-02), in `Bolts/` beside the structure types,
 /// where OHL-Structure and the structure checks read a structure's bolts
 /// ([`ohl_structures::bolts::BoltLibrary::beside`]). `field-plans`: the
@@ -1573,14 +1575,18 @@ pub fn library_folder(kind: &str) -> &str {
 }
 
 /// The files of library `kind` (extension `extension`) at `at`: for
-/// `loads` only the `*.loads.csv` files.
+/// `loads` only the `*.loads.csv` files and the made load cases.
 fn kind_files(at: &Path, kind: &str, extension: &str) -> Vec<PathBuf> {
     let mut files = files_at(at, extension);
     if kind == "loads" {
-        files.retain(|f| {
+        let ends = |f: &PathBuf, with: &str| {
             f.file_name()
-                .is_some_and(|n| n.to_string_lossy().ends_with(".loads.csv"))
-        });
+                .is_some_and(|n| n.to_string_lossy().ends_with(with))
+        };
+        files.retain(|f| ends(f, ".loads.csv"));
+        let mut made = files_at(at, "toml");
+        made.retain(|f| ends(f, ohl_structure_loads::MADE_CASES_SUFFIX));
+        files.append(&mut made);
     }
     files
 }

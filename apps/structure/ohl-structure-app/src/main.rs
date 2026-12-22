@@ -73,6 +73,9 @@ mod layout_work;
 mod libraries;
 mod link_tool;
 mod load_cases_tab;
+#[cfg(test)]
+mod made_ui_tests;
+mod made_window;
 mod member_panel;
 mod menus;
 mod misfits;

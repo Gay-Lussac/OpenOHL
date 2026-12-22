@@ -83,17 +83,33 @@ impl DesignCodeWindow {
     }
 
     /// Runs the chosen plugin on the parameter file (on a worker thread).
+    /// Without a file it gets an empty text (2026-12-22): a code whose
+    /// values are in the plugin gives its cases, one that needs a value
+    /// says which (never the placeholders of its template).
     pub fn generate(&mut self) {
-        let (Some(dir), Some(params)) = (self.plugin.clone(), self.params.clone()) else {
+        let Some(dir) = self.plugin.clone() else {
             return;
         };
+        let params = self.params.clone();
         let (tx, rx) = channel();
         std::thread::spawn(move || {
-            let result = std::fs::read_to_string(&params)
-                .map_err(|e| format!("{}: {e}", params.display()))
+            let result = params
+                .as_ref()
+                .map_or_else(
+                    || Ok(String::new()),
+                    |p| std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display())),
+                )
                 .and_then(|text| {
                     let host = ohl_plugins::WasmHost::new().map_err(|e| e.to_string())?;
-                    ohl_io::codes::generate(&host, &dir, &text).map(Box::new)
+                    ohl_io::codes::generate(&host, &dir, &text)
+                        .map(Box::new)
+                        .map_err(|e| match &params {
+                            Some(_) => e,
+                            None => format!(
+                                "no parameter file chosen, and the plugin has no values of its \
+                                 own for all it needs: {e}"
+                            ),
+                        })
                 });
             let _ = tx.send(Reply::Generated(result));
         });
@@ -331,9 +347,10 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
             said = crate::help::guide_button(ui, "Design code", crate::guides::DESIGN_CODE);
             ui.label(
                 egui::RichText::new(
-                    "Weather cases and load cases from a design-code plugin and your parameter \
-                     file. OpenOHL ships no code tables: every value of the code comes from your \
-                     file — start from the plugin's template and replace its placeholders.",
+                    "Weather cases and load cases from a design-code plugin. OpenOHL ships no code \
+                     tables: the values come from the plugin or from your parameter file — start \
+                     from the plugin's template and replace its placeholders. A plugin that has \
+                     the code's values itself needs no file.",
                 )
                 .small()
                 .weak(),
@@ -344,6 +361,16 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
                     "No design-code plugin: install one or add its folder (File › Plugins › Plugin \
                      manager), e.g. from plugins/codes.",
                 );
+            }
+            // The only one that can be used: nothing to choose.
+            let mut usable = list.iter().filter(|c| c.problem.is_none());
+            if w.plugin.is_none()
+                && let (Some(c), None) = (usable.next(), usable.next())
+            {
+                w.plugin = Some(c.dir.clone());
+                if w.file_name.trim().is_empty() {
+                    w.file_name = c.name.clone();
+                }
             }
             let chosen = list.iter().find(|c| Some(&c.dir) == w.plugin.as_ref());
             egui::ComboBox::from_id_salt("design-code-plugin")
@@ -394,7 +421,9 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
                 ui.label(
                     w.params
                         .as_ref()
-                        .map_or("none chosen".into(), |p| p.display().to_string()),
+                        .map_or("none chosen: the plugin's own values".into(), |p| {
+                            p.display().to_string()
+                        }),
                 );
             });
             if ui
@@ -428,11 +457,12 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
             });
             ui.separator();
             ui.horizontal(|ui| {
-                let ready = w.plugin.is_some() && w.params.is_some() && !w.busy();
+                let ready = w.plugin.is_some() && !w.busy();
                 if ui
                     .add_enabled(ready, egui::Button::new("Generate"))
                     .on_hover_text(
-                        "Run the code on the parameter file; the cases are used for the model",
+                        "Run the code (on the parameter file, if one is chosen); the cases are \
+                         used for the model",
                     )
                     .clicked()
                 {

@@ -14,6 +14,9 @@
 //! - **X** beyond the rules, a group that can be switched off: each wire
 //!   pulling alone at right angles to its own direction.
 //!
+//! The first line case is in 1.1 and is not to be run beside it; the others
+//! stay.
+//!
 //! One option: 0.7 of the wind on a lattice's wall in the lee. One factor,
 //! 1.2, on everything.
 //!
@@ -259,7 +262,7 @@ impl exports::ohl::plugin::structure_load_cases::Guest for Example {
         Ok(Made {
             cases,
             notes: vec!["Invented rules: for no design.".into()],
-            replaces: Vec::new(),
+            replaces: vec![first.clone()],
         })
     }
 }

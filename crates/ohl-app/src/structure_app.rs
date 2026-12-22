@@ -379,7 +379,8 @@ pub fn prepare_edit(
 pub enum Change {
     /// Structure file (path, structure id) saved.
     Structure(PathBuf, String),
-    /// Values typed over the load table saved (file, the structure id or
+    /// Values typed over the load table, or the load cases made by a
+    /// design-code plugin, saved or deleted (file, the structure id or
     /// placed structure).
     Loads(PathBuf, String),
     /// Library files imported (or changed) in a folder the application
@@ -618,6 +619,9 @@ struct Watched {
     /// The values typed over its load table: the file, its time and text
     /// when last read.
     overrides: (PathBuf, Option<SystemTime>, String),
+    /// The load cases a design-code plugin made for the placed structure
+    /// (written by the application): the file, its time and text.
+    made: Option<(PathBuf, Option<SystemTime>, String)>,
     /// The library folders the application may import into (the
     /// structure file's folder, its insulators and sections) and what was
     /// in them when last looked ([`library_signature`]).
@@ -910,6 +914,11 @@ impl StructureApps {
             |p| p.overrides.clone(),
         );
         let (m, t) = read(&at);
+        let made = placed.as_ref().map(|p| {
+            let at = ohl_structure_loads::made_cases_path(path, &p.structure);
+            let (m, t) = read(&at);
+            (at, m, t)
+        });
         self.watched.retain(|w| w.path != path);
         self.watched.push(Watched {
             path: path.to_path_buf(),
@@ -919,6 +928,7 @@ impl StructureApps {
             text,
             placed,
             overrides: (at, m, t),
+            made,
             libraries: (dirs, signature),
         });
     }
@@ -970,15 +980,16 @@ impl StructureApps {
                     changed.push(Change::Structure(w.path.clone(), w.id.clone()));
                 }
             }
-            let (at, before, old) = &mut w.overrides;
-            let modified = std::fs::metadata(&*at).and_then(|m| m.modified()).ok();
-            if modified != *before {
-                let (m, text) = read(at);
-                *before = m;
-                if text != *old {
-                    *old = text;
-                    let whose = w.placed.as_ref().map_or(&w.id, |p| &p.structure);
-                    changed.push(Change::Loads(at.clone(), whose.clone()));
+            for (at, before, old) in std::iter::once(&mut w.overrides).chain(&mut w.made) {
+                let modified = std::fs::metadata(&*at).and_then(|m| m.modified()).ok();
+                if modified != *before {
+                    let (m, text) = read(at);
+                    *before = m;
+                    if text != *old {
+                        *old = text;
+                        let whose = w.placed.as_ref().map_or(&w.id, |p| &p.structure);
+                        changed.push(Change::Loads(at.clone(), whose.clone()));
+                    }
                 }
             }
             let (dirs, before) = &mut w.libraries;
@@ -1560,6 +1571,16 @@ mod tests {
             apps.poll(),
             [Change::Loads(placed.overrides.clone(), "T2".into())]
         );
+        // The load cases a plugin made for T2, too: created, then deleted.
+        let made = ohl_structure_loads::made_cases_path(&path, "T2");
+        for text in [Some("cases"), None] {
+            match text {
+                Some(t) => std::fs::write(&made, t).unwrap(),
+                None => std::fs::remove_file(&made).unwrap(),
+            }
+            std::thread::sleep(POLL + Duration::from_millis(50));
+            assert_eq!(apps.poll(), [Change::Loads(made.clone(), "T2".into())]);
+        }
         std::fs::remove_dir_all(&dir).ok();
     }
 

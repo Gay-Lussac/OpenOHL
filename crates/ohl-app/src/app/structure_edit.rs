@@ -134,16 +134,22 @@ impl Ready {
         for c in self.structure_apps.poll() {
             match c {
                 Change::Structure(path, id) => self.structure_file_saved(&path, &id),
-                Change::Loads(_, whose) => {
+                Change::Loads(file, whose) => {
+                    let made = file
+                        .to_string_lossy()
+                        .ends_with(ohl_structure_loads::MADE_CASES_SUFFIX);
+                    let what = if made {
+                        "load cases by the design code"
+                    } else {
+                        "typed loads"
+                    };
                     self.status = Some(match self.model.store_libraries() {
-                        Ok(n) if n > 0 => {
-                            (format!("typed loads of {whose} kept in the project"), false)
-                        }
+                        Ok(n) if n > 0 => (format!("{what} of {whose} kept in the project"), false),
                         Ok(_) => (
-                            format!("typed loads of {whose} saved beside the structure file"),
+                            format!("{what} of {whose} saved beside the structure file"),
                             false,
                         ),
-                        Err(e) => (format!("keeping the typed loads of {whose}: {e}"), true),
+                        Err(e) => (format!("keeping the {what} of {whose}: {e}"), true),
                     });
                 }
                 // Libraries imported in the structure application (its

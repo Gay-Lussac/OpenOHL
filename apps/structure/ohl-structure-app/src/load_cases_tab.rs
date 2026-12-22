@@ -104,6 +104,13 @@ pub struct LoadCasesTab {
     pub sections_note: Option<(String, bool)>,
     /// Values typed over the table (this session; kept beside the file).
     pub overrides: Vec<Override>,
+    /// The load cases a design-code plugin made for the placed structure
+    /// ([`crate::made_window`]), kept in a file of their own beside the
+    /// structure file: they run with the others.
+    pub made: Option<ohl_structure_link::made_cases::MadeCases>,
+    /// Why the made cases are not those of the line and the structure of
+    /// now (none: they are, or are being looked at).
+    pub made_problem: Option<String>,
     /// Overrides changed since the file was saved.
     pub overrides_dirty: bool,
     /// Arrows drawn in the view.
@@ -130,6 +137,8 @@ impl Default for LoadCasesTab {
             sections: SectionLibrary::default(),
             sections_note: None,
             overrides: Vec::new(),
+            made: None,
+            made_problem: None,
             overrides_dirty: false,
             arrows: true,
             arrow_scale: 0.5,
@@ -154,6 +163,11 @@ impl LoadCasesTab {
             ..Self::default()
         };
         *self = kept;
+        // Before the typed values: an error of theirs is not to lose them.
+        if let Some(id) = self.placed.clone() {
+            let at = ohl_structure_loads::made_cases_path(path, &id);
+            self.made = ohl_structure_link::made_cases::MadeCases::load(&at)?;
+        }
         let at = ohl_structure_loads::overrides_path(path, self.placed.as_deref());
         if !at.exists() {
             return Ok(());
@@ -195,20 +209,35 @@ impl LoadCasesTab {
         // (decided 2026-11-03: "The library's cases"): its load cases, the
         // structure's own recipes extra; their line cases are taken by
         // them (no rows or body wind of their own).
-        let library = library_cases(self.info.as_ref(), &names);
-        let covered: Vec<&str> = library
+        let mut library = library_cases(self.info.as_ref(), &names);
+        let mut covered: Vec<String> = library
             .iter()
-            .flat_map(|c| c.line.iter().map(|l| l.result.as_str()))
+            .flat_map(|c| c.line.iter().map(|l| l.result.clone()))
             .collect();
+        // Those the made cases take the place of are not run beside them,
+        // unless the made ones are not the line's of now.
+        if let Some(m) = self.made.as_ref().filter(|_| self.made_problem.is_none()) {
+            library.retain(|c| !takes_place_of(m, c));
+            covered.extend(m.replaces.iter().cloned());
+        }
+        let taken: Vec<String> = names
+            .iter()
+            .cloned()
+            .chain(library.iter().map(|c| c.name.clone()))
+            .chain(self.line.values.iter().map(|v| v.case.clone()))
+            .collect();
+        let made = self
+            .made
+            .as_ref()
+            .map_or_else(Vec::new, |m| m.recipes(&taken));
         let (mut evaluated, mut line_cases) = line_rows(&self.line, order, &names, missing);
-        evaluated
-            .rows
-            .retain(|r| !covered.contains(&r.case.as_str()));
-        line_cases.retain(|(_, c)| !covered.contains(&c.as_str()));
+        evaluated.rows.retain(|r| !covered.contains(&r.case));
+        line_cases.retain(|(_, c)| !covered.contains(c));
         // The line cases' wind on the body: on the members (rows) when
         // there are some, on a pole (the run) in any case.
         let line_wind = line_wind_recipes(&line_cases, &self.line);
         let mut all: Vec<LoadCaseRecipe> = library.clone();
+        all.extend(made.iter().cloned());
         all.extend(cases.iter().cloned());
         if !t.members.is_empty() {
             all.extend(line_wind.iter().cloned());
@@ -225,6 +254,7 @@ impl LoadCasesTab {
         let run_recipes = resolve_line_pressures(
             &library
                 .iter()
+                .chain(&made)
                 .cloned()
                 .chain(cases.iter().cloned())
                 .chain(line_wind)
@@ -368,6 +398,43 @@ impl LoadCasesTab {
     pub fn clear_value(&mut self, r: &LoadRow) {
         self.overrides.retain(|o| !o.is_over(r));
         self.changed();
+    }
+
+    /// The made cases (none: taken away) with why they are not the line's
+    /// of now, if so.
+    pub fn set_made(
+        &mut self,
+        made: Option<ohl_structure_link::made_cases::MadeCases>,
+        problem: Option<String>,
+    ) {
+        self.made = made;
+        self.made_problem = problem;
+        self.generation += 1;
+    }
+
+    /// The case of `run` that its case `k` repeats with the pulls in another
+    /// direction ([`ohl_structure_link::made_cases::MadeCase::twin_of`]).
+    pub fn twin_of(&self, run: &ohl_structure_link::StructureRun, k: usize) -> Option<usize> {
+        let m = self.made.as_ref()?;
+        let of = m.case(&run.cases[k].name)?.twin_of.as_ref()?;
+        run.cases
+            .iter()
+            .position(|c| m.case(&c.name).is_some_and(|x| x.recipe.name == *of))
+    }
+
+    /// The made cases are not those of the line and the structure of now.
+    pub fn made_not_current(&mut self, why: String) {
+        if self.made_problem.as_ref() != Some(&why) {
+            self.made_problem = Some(why);
+            self.generation += 1;
+        }
+    }
+
+    /// The made cases are those of the line and the structure of now.
+    pub fn made_is_current(&mut self) {
+        if self.made_problem.take().is_some() {
+            self.generation += 1;
+        }
     }
 
     /// Another after every change of the loads that is not in the file
@@ -1231,6 +1298,12 @@ pub fn library_cases(info: Option<&PlacedValues>, own: &[String]) -> Vec<LoadCas
             })
             .collect()
     })
+}
+
+/// Whether library case `c` is one the made cases `m` take the place of: it
+/// is the line's case of that name, or only takes that one's forces.
+fn takes_place_of(m: &ohl_structure_link::made_cases::MadeCases, c: &LoadCaseRecipe) -> bool {
+    !c.line.is_empty() && c.line.iter().all(|l| m.replaces.contains(&l.result))
 }
 
 /// The note of the line cases' wind rows.

@@ -142,6 +142,7 @@ mod level_near_tests;
 #[cfg(test)]
 mod level_plate_tests;
 mod level_weighed;
+pub mod made_cases;
 pub mod make_room;
 mod memo;
 #[cfg(test)]
@@ -1090,6 +1091,7 @@ pub fn placed_values(
             .structure(structure)
             .and_then(|s| s.local.wind_static)
             .filter(|f| *f != 1.0),
+        extension: line.structure(structure).and_then(|s| s.extension.clone()),
         ..PlacedValues::pending(structure, line_name, &structure_type, "")
     }
     // Version 7 only with a set's part of a point's pulls among them.

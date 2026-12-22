@@ -72,6 +72,10 @@ pub struct ResultsTab {
     /// Reactions drawn.
     pub reactions: bool,
     running: Option<(Instant, Receiver<Run>, CancelToken)>,
+    /// How many cases the run going on solves.
+    running_cases: usize,
+    /// The time one case took in the last run (its setup shared out).
+    per_case: Option<Duration>,
     /// The run received, a number of its own in this process (the
     /// members' order kept for the results shown is of one run).
     pub generation: u64,
@@ -97,6 +101,8 @@ impl Default for ResultsTab {
             scale: 50.0,
             reactions: true,
             running: None,
+            running_cases: 0,
+            per_case: None,
             generation: 0,
             joint_options: Default::default(),
         }
@@ -251,6 +257,11 @@ impl ResultsTab {
             Err(TryRecvError::Disconnected) => Err("the computation stopped".into()),
         };
         self.took = Some(t.elapsed());
+        if let Ok(run) = &r
+            && !run.cases.is_empty()
+        {
+            self.per_case = Some(t.elapsed() / run.cases.len() as u32);
+        }
         self.running = None;
         self.shown = 0;
         // A scale that shows the largest displacement as about 1 m.
@@ -495,6 +506,15 @@ impl StructureApp {
         self.results.ran_with = (table.clone(), recipes.clone());
         let ext = extension.clone();
         let joint_options = self.results.joint_options;
+        self.results.running_cases = run.len();
+        // What the design code's plugin says is left out of its cases; that
+        // they are not the line's of now.
+        let made = self.loads.made.clone();
+        let old = self
+            .loads
+            .made_problem
+            .as_deref()
+            .map(crate::made_window::not_current_words);
         self.results.start(ctx, key, extension, move |budget| {
             ohl_structure_link::analyse_structure_with(
                 &RunInput {
@@ -513,8 +533,66 @@ impl StructureApp {
                 budget,
                 joint_options,
             )
+            .map(|mut run| {
+                if let Some(m) = &made {
+                    m.say_in(&mut run);
+                    run.notes.extend(old);
+                }
+                run
+            })
         });
         true
+    }
+
+    /// How long a run of `n` cases takes, from the first of them (`recipes`)
+    /// solved, to be worked out on a thread. None: nothing to solve here.
+    pub(crate) fn short_run(
+        &self,
+        recipes: Vec<LoadCaseRecipe>,
+    ) -> Option<impl FnOnce(usize) -> Option<Duration> + Send + 'static> {
+        let f = self.file.as_ref()?;
+        if !f.structure().detail().is_design() || recipes.is_empty() {
+            return None;
+        }
+        let (structure, text) = (f.structure().clone(), f.text());
+        let dir = f.path().and_then(Path::parent).map(Path::to_path_buf);
+        let sections = self.loads.sections.clone();
+        let line = self.loads.line.clone();
+        let extension = self.results_extension();
+        Some(move |n: usize| {
+            let dir = dir.as_deref();
+            let areas = ohl_structure_link::SectionAreas::new(&structure, &text, dir, &sections);
+            let time = |k: usize| {
+                let some = &recipes[..k];
+                let start = Instant::now();
+                let table =
+                    ohl_structure_loads::evaluate_with_areas(some, &structure, &line, &areas);
+                ohl_structure_link::analyse_structure(
+                    &RunInput {
+                        structure: &structure,
+                        text: &text,
+                        dir,
+                        sections: &sections,
+                        table: &table,
+                        recipes: some,
+                        cases: &cases_to_run(&table, some, None),
+                        extension: extension.as_deref(),
+                        bolts: None,
+                        feet: None,
+                        legs: None,
+                    },
+                    &Budget::new()
+                        .max_iterations(ITERATIONS)
+                        .time_limit(CASE_TIME),
+                )
+                .ok()?;
+                Some(start.elapsed())
+            };
+            let k = recipes.len();
+            let (one, few) = (time(1)?, time(k)?);
+            let each = few.saturating_sub(one) / (k.max(2) - 1) as u32;
+            Some(one + each * n.saturating_sub(1) as u32)
+        })
     }
 
     /// The load table and recipes of the last run (the joint layout's
@@ -694,7 +772,22 @@ impl StructureApp {
             }
             if let Some((started, _, cancel)) = &self.results.running {
                 ui.spinner();
-                ui.label(format!("solving… {:.1} s", started.elapsed().as_secs_f64()));
+                let so_far = started.elapsed().as_secs_f64();
+                let n = self.results.running_cases;
+                match self.results.per_case {
+                    Some(each) => {
+                        let about = each.as_secs_f64() * n as f64;
+                        ui.add(
+                            egui::ProgressBar::new((so_far / about.max(0.01)).min(0.98) as f32)
+                                .desired_width(120.0)
+                                .text(format!("{so_far:.1} of about {about:.1} s")),
+                        )
+                        .on_hover_text(format!("{n} case(s), as long each as in the last run"));
+                    }
+                    None => {
+                        ui.label(format!("solving {n} case(s)… {so_far:.1} s"));
+                    }
+                }
                 if ui.button("Cancel").clicked() {
                     cancel.cancel();
                 }
@@ -1061,10 +1154,15 @@ impl StructureApp {
         // solved.
         egui::ScrollArea::vertical()
             .id_salt("results-cases")
-            .max_height(70.0)
+            .max_height(if run.cases.len() > 12 { 160.0 } else { 70.0 })
             .auto_shrink([false, true])
             .show(ui, |ui| {
                 for (k, c) in run.cases.iter().enumerate() {
+                    // A made case that repeats another with its pulls in
+                    // another direction is shown on the other's line.
+                    if self.loads.twin_of(&run, k).is_some() {
+                        continue;
+                    }
                     let incomplete = self.loads.incomplete(&c.name);
                     ui.horizontal(|ui| {
                         if ui
@@ -1108,6 +1206,24 @@ impl StructureApp {
                             };
                             ui.colored_label(rgb(state_colour(&state)), text)
                                 .on_hover_text(state_hover(&state));
+                        }
+                        for (j, t) in run.cases.iter().enumerate() {
+                            if self.loads.twin_of(&run, j) != Some(k) {
+                                continue;
+                            }
+                            let Some(state) = self.results.case_states.get(j).map(now) else {
+                                continue;
+                            };
+                            let text =
+                                egui::RichText::new(format!("its twin {}", pct(state.usage)))
+                                    .color(rgb(state_colour(&state)));
+                            if ui
+                                .selectable_label(self.results.shown == j, text)
+                                .on_hover_text(format!("{}\n\n{}", t.name, state_hover(&state)))
+                                .clicked()
+                            {
+                                self.results.shown = j;
+                            }
                         }
                     });
                 }
