@@ -63,6 +63,16 @@ fn check_methods(name: &str, given: &[PoleMethod]) -> Result<(), PluginError> {
                 m.name
             )));
         }
+        if let Some(c) = m
+            .strength_classes
+            .iter()
+            .find(|c| c.elasticity.is_some_and(|e| !(e.is_finite() && e > 0.0)))
+        {
+            return Err(bad(format!(
+                "method {}: strength class {}: a modulus of elasticity that is none",
+                m.name, c.name
+            )));
+        }
     }
     Ok(())
 }
@@ -301,6 +311,17 @@ mod tests {
                 ..m.clone()
             }],
             "neither steel nor wood",
+        );
+        refused(
+            &[PoleMethod {
+                strength_classes: vec![StrengthClass {
+                    name: "A1".into(),
+                    description: String::new(),
+                    elasticity: Some(0.0),
+                }],
+                ..m
+            }],
+            "class A1: a modulus",
         );
     }
 }

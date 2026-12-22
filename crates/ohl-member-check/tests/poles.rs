@@ -457,6 +457,14 @@ fn a_wood_pole_by_sia265() {
     let names: Vec<&str> = classes.strength.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["C16", "C24", "C30", "D30"]);
     assert_eq!(classes.moisture, [1, 2, 3]);
+    // Each with its 5 % modulus, offered in Pole design.
+    assert!(
+        classes
+            .strength
+            .iter()
+            .all(|c| c.elasticity.is_some_and(|e| (5e9..9e9).contains(&e))),
+        "{classes:?}"
+    );
 }
 
 /// A steel shaft by SIA 263 where its code says so, its buckling as a

@@ -294,7 +294,7 @@ impl WoodClasses {
                 .map(|c| WoodClass {
                     name: c.name.clone(),
                     description: c.description.clone(),
-                    elasticity: None,
+                    elasticity: c.elasticity,
                 })
                 .collect(),
             moisture: m.moisture_classes.clone(),
@@ -349,6 +349,7 @@ mod tests {
                 .map(|name| wit::StrengthClass {
                     name: name.into(),
                     description: String::new(),
+                    elasticity: None,
                 })
                 .to_vec(),
             moisture_classes: vec![1, 2],

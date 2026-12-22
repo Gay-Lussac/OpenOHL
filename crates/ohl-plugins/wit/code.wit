@@ -2653,6 +2653,10 @@ interface pole-check {
         name: string,
         /// In words, with its source.
         description: string,
+        /// The modulus of elasticity its code gives for a pole's P-Delta,
+        /// on the safe side (timber: the 5 % value), Pa (none: not given):
+        /// the applications offer it as the pole's elasticity.
+        elasticity: option<f64>,
     }
 
     /// A pole method of this plugin.
