@@ -37,6 +37,7 @@
 //! weight_saturated = "21 kN/m3"
 //! friction_angle = { value = "34 deg", origin = "test", source = "sample 4" }
 //! cohesion = "5 kPa"
+//! bond_strength = { value = "150 kPa", origin = "test" }   # on a micropile's grout
 //! ```
 //!
 //! Depths are below the surface, straight down. `dug_away_to`: as deep as the
@@ -174,6 +175,10 @@ pub struct Layer {
     /// Rock: its compressive strength.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rock_strength: Option<Given<Stress>>,
+    /// The most this layer holds on the grout of a micropile, per area of
+    /// the drilled hole's side.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bond_strength: Option<Given<Stress>>,
 }
 
 /// The groundwater a calculation takes, with why.
@@ -242,6 +247,10 @@ impl GroundProfile {
                 (
                     "rock_strength",
                     l.rock_strength.as_ref().map(|v| v.value.si()),
+                ),
+                (
+                    "bond_strength",
+                    l.bond_strength.as_ref().map(|v| v.value.si()),
                 ),
             ] {
                 if v.is_some_and(|v| !(v.is_finite() && v > 0.0)) {
@@ -449,6 +458,7 @@ impl GroundProfile {
                 ("subgrade modulus", o(&l.subgrade_at_2m)),
                 ("subgrade modulus", o(&l.subgrade_constant)),
                 ("rock strength", s(&l.rock_strength)),
+                ("bond strength on a micropile", s(&l.bond_strength)),
             ] {
                 if let Some(origin) = v {
                     say(what, &at, origin);

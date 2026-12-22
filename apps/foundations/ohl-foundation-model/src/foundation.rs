@@ -30,7 +30,8 @@
 //! - `[block]`: one block of concrete under a structure with one foot.
 //! - `[footing]`: one per leg of a pylon, a pad with a chimney; the pit
 //!   above the pad is filled again, with `[footing.fill]` where the fill's
-//!   own values are known.
+//!   own values are known, and micropiles under the pad as `[[footing.pile]]`
+//!   ([`crate::piles`]).
 //!
 //! How deep a pole must stand, how long it may stand in concrete, the
 //! classes a concrete needs are a norm plugin's; it reads these fields.
@@ -39,6 +40,7 @@ use ohl_core::units::{Angle, Density, Length, STANDARD_GRAVITY};
 use serde::{Deserialize, Serialize};
 
 use crate::origin::{Given, Missing, Origin};
+use crate::piles::{self, PileRow};
 use crate::units::{BendingStiffness, ForcePerVolume};
 
 /// `format` of a foundation file.
@@ -204,6 +206,13 @@ pub struct Footing {
     /// taken and that is said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<PitFill>,
+    /// `false`: the ground under the pad is not counted on, the micropiles
+    /// hold the whole load (soft ground that settles away, a pad on fill).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pad_carries: Option<bool>,
+    /// Micropiles under the pad, by rows.
+    #[serde(default, rename = "pile", skip_serializing_if = "Vec::is_empty")]
+    pub piles: Vec<PileRow>,
 }
 
 impl Footing {
@@ -413,28 +422,53 @@ impl FoundationType {
             if let Some(fill) = &f.fill {
                 fill.check()?;
             }
+            piles::check(&f.piles, [f.width.si(), f.length.si()])?;
+            if f.pad_carries == Some(false) && f.piles.is_empty() {
+                return Err(
+                    "pad_carries = false: without micropiles nothing else carries the footing"
+                        .into(),
+                );
+            }
         }
         Ok(())
     }
 
     /// What has still to be confirmed at the site, in words.
     pub fn to_confirm(&self) -> Vec<String> {
-        let Some(fill) = self.footing.as_ref().and_then(|f| f.fill.as_ref()) else {
-            return Vec::new();
+        let mut out = Vec::new();
+        let Some(f) = &self.footing else {
+            return out;
         };
-        let saturated = fill.weight_saturated.as_ref();
-        [
-            ("weight", Some(fill.weight.origin)),
-            ("saturated weight", saturated.map(|v| v.origin)),
-            ("friction angle", Some(fill.friction_angle.origin)),
-        ]
-        .into_iter()
-        .filter_map(|(what, given)| {
-            let o = given?.unwrap_or(fill.origin);
-            o.to_confirm()
-                .then(|| format!("fill of foundation {}: {what} ({})", self.id, o.words()))
-        })
-        .collect()
+        if let Some(fill) = &f.fill {
+            let saturated = fill.weight_saturated.as_ref();
+            for (what, given) in [
+                ("weight", Some(fill.weight.origin)),
+                ("saturated weight", saturated.map(|v| v.origin)),
+                ("friction angle", Some(fill.friction_angle.origin)),
+            ] {
+                let Some(o) = given.map(|o| o.unwrap_or(fill.origin)) else {
+                    continue;
+                };
+                if o.to_confirm() {
+                    out.push(format!(
+                        "fill of foundation {}: {what} ({})",
+                        self.id,
+                        o.words()
+                    ));
+                }
+            }
+        }
+        for (k, row) in f.piles.iter().enumerate() {
+            if let Some(t) = row.tested.as_ref().filter(|t| t.origin.to_confirm()) {
+                out.push(format!(
+                    "pile {} of foundation {}: load test ({})",
+                    row.title(k),
+                    self.id,
+                    t.origin.words()
+                ));
+            }
+        }
+        out
     }
 
     /// Its underside below the surface, m.
