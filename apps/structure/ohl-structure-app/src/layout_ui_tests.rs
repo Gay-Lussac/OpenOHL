@@ -109,9 +109,10 @@ pub(crate) fn wait_preview(h: &mut Harness<'static, StructureApp>) {
     );
 }
 
-/// Runs frames until the run pressed has ended (at most ~30 s).
+/// Runs frames until the run pressed has ended (at most ~2 min: a layout
+/// takes longer while the full check keeps every core busy).
 pub(crate) fn wait_run(h: &mut Harness<'static, StructureApp>) {
-    for _ in 0..600 {
+    for _ in 0..2400 {
         h.step();
         let w = h.state().layout_window.as_ref().unwrap();
         if w.running.is_none() && !w.ask_run {
@@ -124,10 +125,10 @@ pub(crate) fn wait_run(h: &mut Harness<'static, StructureApp>) {
 }
 
 /// Runs frames until Apply is enabled: the preview is of what the window
-/// asks now (run again where something changed since); at most ~30 s.
+/// asks now (run again where something changed since); at most ~2 min.
 pub(crate) fn wait_apply(h: &mut Harness<'static, StructureApp>) {
     use egui_kittest::kittest::NodeT;
-    for _ in 0..600 {
+    for _ in 0..2400 {
         h.step();
         if h.query_by_label("Run").is_some() || h.query_by_label("Run again").is_some() {
             press_run(h);
