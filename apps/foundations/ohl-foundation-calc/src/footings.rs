@@ -395,8 +395,8 @@ fn beside(ground: &Result<Beside, String>) -> Vec<Assumption> {
     vec![
         neutral(
             "half of Rankine's passive force on the pad's smaller side is counted beside the base, \
-             as the source has it, because the ground beside needs far more movement than the base; \
-             the result without it stands beside",
+             as the source has it, because the ground beside needs far more movement than the \
+             base; the result without it stands beside",
         ),
         not_safe(&format!(
             "that half needs the footing to move: by {least:.0} mm at the least and about \
@@ -510,8 +510,8 @@ fn pressed(site: &Site) -> Vec<Assumption> {
 fn pulled_up(site: &Site, input: &Input) -> MethodResult {
     let mut assumptions = vec![
         safe(
-            "the earth pressure on the sides is the one at rest, 1 − sin φ'; the pads and grillages \
-             measured held 1.3 to 1.7 times what the method gives",
+            "the earth pressure on the sides is the one at rest, 1 − sin φ'; the pads and \
+             grillages measured held 1.3 to 1.7 times what the method gives",
         ),
         safe("cohesion on the sides and tension under the base are not counted"),
         safe(
@@ -529,8 +529,8 @@ fn pulled_up(site: &Site, input: &Input) -> MethodResult {
              with load cases in which the weight has the factor a norm asks for where it helps",
         ),
         not_safe(
-            "rain and repeated loads lower the resistance (a measured pad held a quarter less after \
-             rain); safe with the water at its highest level and a factor",
+            "rain and repeated loads lower the resistance (a measured pad held a quarter less \
+             after rain); safe with the water at its highest level and a factor",
         ),
     ];
     if site.filled() != Some(Contact::CastAgainstGround) {
@@ -543,8 +543,8 @@ fn pulled_up(site: &Site, input: &Input) -> MethodResult {
     Method {
         id: "uplift",
         title: "Pulled up: weight and friction on upright sides",
-        source: "F. H. Kulhawy et al. 1983 in EPRI EL-2870, section 9, equations 9-1, 9-7 and 9-8b, \
-                 table 9-1",
+        source: "F. H. Kulhawy et al. 1983 in EPRI EL-2870, section 9, equations 9-1, 9-7 and \
+                 9-8b, table 9-1",
         kind: Kind::Failure,
         assumptions,
     }
@@ -579,7 +579,9 @@ fn pulled_up(site: &Site, input: &Input) -> MethodResult {
                 r.resistance = None;
                 if load.uplift() > 0.0 {
                     r.notes.extend(held.without.iter().map(|l| {
-                        format!("{l}: no friction angle given, no friction counted there (safe side)")
+                        format!(
+                            "{l}: no friction angle given, no friction counted there (safe side)"
+                        )
                     }));
                 }
                 Ok(())
@@ -711,16 +713,21 @@ fn sliding(site: &Site, input: &Input) -> MethodResult {
         safe("cohesion is not counted beside friction"),
         not_safe(
             "the pad is cast on the ground, which gives it the ground's full friction or undrained \
-             strength; a precast pad or one on a sheet slides earlier; safe when cast on the ground",
+             strength; a precast pad or one on a sheet slides earlier; safe when cast on the \
+             ground",
         ),
     ]);
     Method {
         id: "footing-sliding",
         title: "Sliding on the base",
         source: "EPRI EL-2870 (1983), section 7, equation 7-39, δ = φ'; the ground beside: \
-                 FHWA-SA-02-054, Geotechnical Engineering Circular 6 (2002), sections 5.4 and 8.5, and USACE EM \
-                 1110-2-2100 (2005), 5-3 b, figure 5-2",
-        kind: if piled { Kind::Comparison } else { Kind::Failure },
+                 FHWA-SA-02-054, Geotechnical Engineering Circular 6 (2002), sections 5.4 and \
+                 8.5, and USACE EM 1110-2-2100 (2005), 5-3 b, figure 5-2",
+        kind: if piled {
+            Kind::Comparison
+        } else {
+            Kind::Failure
+        },
         assumptions,
     }
     .run(
@@ -731,21 +738,21 @@ fn sliding(site: &Site, input: &Input) -> MethodResult {
             let cases = cases(site, input, |r, _, load| {
                 worse(&states, r, |s, r| {
                     let (site, ground) = (s.site, &s.ground);
-                let b = match s.pressing.at_base(site, load, Base::Slides) {
-                    Ok(b) => b,
-                    Err(why) => {
-                        r.open = Some(why);
+                    let b = match s.pressing.at_base(site, load, Base::Slides) {
+                        Ok(b) => b,
+                        Err(why) => {
+                            r.open = Some(why);
+                            return;
+                        }
+                    };
+                    let along = b.push[0].hypot(b.push[1]);
+                    r.values
+                        .push(value("push down on the base", "N", b.down.max(0.0), "N"));
+                    if along <= 0.0 {
+                        r.ratio = Some(0.0);
                         return;
                     }
-                };
-                let along = b.push[0].hypot(b.push[1]);
-                r.values
-                    .push(value("push down on the base", "N", b.down.max(0.0), "N"));
-                if along <= 0.0 {
-                    r.ratio = Some(0.0);
-                    return;
-                }
-                let pulled = load.uplift() > 0.0;
+                    let pulled = load.uplift() > 0.0;
                     if b.down <= 0.0 {
                         if piled {
                             r.ratio = Some(0.0);
@@ -755,24 +762,24 @@ fn sliding(site: &Site, input: &Input) -> MethodResult {
                         }
                         return;
                     }
-                let most = ground.along(site.plan, &b);
-                r.values
-                    .push(value("force the base carries", "T_max", most, "N"));
-                if most <= 0.0 && pulled {
-                    r.open = Some(nothing_presses(PULLED_ASIDE));
-                    return;
-                }
-                r.factor(over(most, along));
-                if pulled {
-                    r.notes.push(PULLS.into());
-                } else if let Ok(e) = &s.beside
-                    && r.ratio.is_some()
-                {
-                    r.ratio_without_beside = r.ratio;
-                    r.factor(over(most + HALF * e.whole, along));
-                    r.values.extend(beside_values(e));
-                }
-                r.resistance = None;
+                    let most = ground.along(site.plan, &b);
+                    r.values
+                        .push(value("force the base carries", "T_max", most, "N"));
+                    if most <= 0.0 && pulled {
+                        r.open = Some(nothing_presses(PULLED_ASIDE));
+                        return;
+                    }
+                    r.factor(over(most, along));
+                    if pulled {
+                        r.notes.push(PULLS.into());
+                    } else if let Ok(e) = &s.beside
+                        && r.ratio.is_some()
+                    {
+                        r.ratio_without_beside = r.ratio;
+                        r.factor(over(most + HALF * e.whole, along));
+                        r.values.extend(beside_values(e));
+                    }
+                    r.resistance = None;
                 });
                 Ok(())
             })?;
@@ -794,7 +801,8 @@ fn tipping(site: &Site, input: &Input) -> MethodResult {
             "our own definition, no published source: the horizontal force and the moment grow \
              together, the push down stays, until the ground under the effective area no longer \
              carries it; the ground beside takes at most what pushes against it, and what it \
-             takes acts where its pressure does. The moment over the one about the pad's edge is given beside it",
+             takes acts where its pressure does. The moment over the one about the pad's edge is \
+             given beside it",
         ),
         not_safe(
             "a push down that would shrink with the horizontal load stays whole in it; safe with a \
@@ -804,9 +812,10 @@ fn tipping(site: &Site, input: &Input) -> MethodResult {
     Method {
         id: "footing-tipping",
         title: "Tipping over of the single footing",
-        source: "equilibrium, with the bearing capacity by EPRI EL-2870, section 7; the ground beside in \
-                 the equilibrium of the footing: USACE EM 1110-2-2100 (2005), 5-2 a and 5-3 b, the \
-                 half of it by FHWA-SA-02-054, Geotechnical Engineering Circular 6 (2002), section 8.5",
+        source: "equilibrium, with the bearing capacity by EPRI EL-2870, section 7; the ground \
+                 beside in the equilibrium of the footing: USACE EM 1110-2-2100 (2005), 5-2 a and \
+                 5-3 b, the half of it by FHWA-SA-02-054, Geotechnical Engineering Circular 6 \
+                 (2002), section 8.5",
         kind: Kind::Failure,
         assumptions,
     }
@@ -818,45 +827,45 @@ fn tipping(site: &Site, input: &Input) -> MethodResult {
             let cases = cases(site, input, |r, _, load| {
                 worse(&states, r, |s, r| {
                     let (site, ground) = (s.site, &s.ground);
-                let b = AtBase::new(site, load, s.held.weight());
-                let moment = b.moment[0].hypot(b.moment[1]);
-                r.values
-                    .push(value("moment at the underside", "M_b", moment, "N·m"));
-                if b.push == [0.0; 2] && moment == 0.0 {
-                    r.ratio = Some(0.0);
-                    return;
-                }
-                if b.down <= 0.0 {
-                    r.open = Some(nothing_presses(PULLED_OFF));
-                    return;
-                }
-                let left = |k: f64, e: Option<&Beside>| {
-                    ground.most(site.plan, &b.times(k, e)) - b.down
-                };
-                let most = |e| root::rising_from_zero_within(FOUND, |k| -left(k, e));
-                if left(0.0, None) <= 0.0 {
-                    r.no_resistance = true;
-                    r.notes
-                        .push("the ground does not carry the push down alone".into());
-                } else {
-                    let alone = most(None);
-                    r.factor(alone);
-                    if load.uplift() > 0.0 {
-                        r.notes.push(PULLS.into());
-                    } else if let Ok(e) = &s.beside
-                        && b.push != [0.0; 2]
-                    {
-                        // (Where force and moment tip opposite ways the
-                        // ground beside can only be left out.)
-                        r.ratio_without_beside = r.ratio;
-                        r.factor(most(Some(e)).max(alone));
-                        r.values.extend(beside_values(e));
+                    let b = AtBase::new(site, load, s.held.weight());
+                    let moment = b.moment[0].hypot(b.moment[1]);
+                    r.values
+                        .push(value("moment at the underside", "M_b", moment, "N·m"));
+                    if b.push == [0.0; 2] && moment == 0.0 {
+                        r.ratio = Some(0.0);
+                        return;
                     }
-                }
-                let edge = [0, 1].map(|k| b.moment[k].abs() / (b.down * site.plan[k] / 2.0));
-                r.values
-                    .push(value("push down on the base", "N", b.down, "N"));
-                r.values.push(value(
+                    if b.down <= 0.0 {
+                        r.open = Some(nothing_presses(PULLED_OFF));
+                        return;
+                    }
+                    let left = |k: f64, e: Option<&Beside>| {
+                        ground.most(site.plan, &b.times(k, e)) - b.down
+                    };
+                    let most = |e| root::rising_from_zero_within(FOUND, |k| -left(k, e));
+                    if left(0.0, None) <= 0.0 {
+                        r.no_resistance = true;
+                        r.notes
+                            .push("the ground does not carry the push down alone".into());
+                    } else {
+                        let alone = most(None);
+                        r.factor(alone);
+                        if load.uplift() > 0.0 {
+                            r.notes.push(PULLS.into());
+                        } else if let Ok(e) = &s.beside
+                            && b.push != [0.0; 2]
+                        {
+                            // (Where force and moment tip opposite ways the
+                            // ground beside can only be left out.)
+                            r.ratio_without_beside = r.ratio;
+                            r.factor(most(Some(e)).max(alone));
+                            r.values.extend(beside_values(e));
+                        }
+                    }
+                    let edge = [0, 1].map(|k| b.moment[k].abs() / (b.down * site.plan[k] / 2.0));
+                    r.values
+                        .push(value("push down on the base", "N", b.down, "N"));
+                    r.values.push(value(
                     "moment over the one that tips it about its edge, without the ground beside",
                     "",
                     edge[0].max(edge[1]),

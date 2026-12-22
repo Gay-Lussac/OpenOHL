@@ -513,7 +513,8 @@ fn several_answers(
                 ));
             } else if !why {
                 out.push(format!(
-                    "{place}, {}, {}: {found}; the plugin takes another method and does not say why",
+                    "{place}, {}, {}: {found}; the plugin takes another method and does not say \
+                     why",
                     worst.title, c.title
                 ));
             }

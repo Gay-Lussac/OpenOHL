@@ -596,10 +596,10 @@ fn profile(doc: &mut Document, c: &CaseResult) {
     doc.table(t);
     if let Some(h) = &c.head {
         doc.para(format!(
-            "Stiffness at the surface under this load case (push down {:.1} kN), for a structure standing on it: \
-             force = {:.4e} N/m × shift {:+.4e} N × rotation; moment = {:.4e} N × shift {:+.4e} \
-             N·m × rotation (the moment and the rotation positive where they tip the pole the way \
-             the force pushes).",
+            "Stiffness at the surface under this load case (push down {:.1} kN), for a structure \
+             standing on it: force = {:.4e} N/m × shift {:+.4e} N × rotation; moment = {:.4e} N × \
+             shift {:+.4e} N·m × rotation (the moment and the rotation positive where they tip \
+             the pole the way the force pushes).",
             h.down / 1e3,
             h.stiffness.force_per_shift,
             h.stiffness.force_per_lean,

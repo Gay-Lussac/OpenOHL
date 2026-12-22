@@ -277,9 +277,9 @@ fn broms_sand(site: &Site, input: &Input) -> MethodResult {
 }
 
 /// What an undrained strength is good for.
-pub(crate) const SHORT_LOADS: &str = "the undrained strength holds for loads of short duration; clay under \
-                          a lasting load creeps and drains; safe for lasting loads once the \
-                          drained strength is calculated too";
+pub(crate) const SHORT_LOADS: &str = "the undrained strength holds for loads of short duration; \
+                          clay under a lasting load creeps and drains; safe for lasting loads \
+                          once the drained strength is calculated too";
 
 fn broms_clay(site: &Site, input: &Input) -> MethodResult {
     let mut assumptions = shared(site);
@@ -287,9 +287,9 @@ fn broms_clay(site: &Site, input: &Input) -> MethodResult {
         safe("the ground's resistance over the top 1.5 B is left out"),
         not_safe(
             "alone it is not enough: against eight measured piers in clay it gives 25 to 71 % too \
-             much in three: it does not count that the ground resists less near the surface than in depth; read \
-             it beside Hays' method and take the lower; safe with a resistance factor or a load \
-             test",
+             much in three: it does not count that the ground resists less near the surface than \
+             in depth; read it beside Hays' method and take the lower; safe with a resistance \
+             factor or a load test",
         ),
         not_safe(SHORT_LOADS),
     ]);
@@ -1147,14 +1147,14 @@ pub(crate) fn both(pole: &Solved, heads: [Push; 2], z: f64, f: fn(&At) -> f64) -
 
 /// The same said with every case, for the ground the pole stands in: by how
 /// much its values were too small against the piles measured there.
-pub(crate) const SOFTER_CLAY: &str = "NOT ON THE SAFE SIDE in clay: the largest moment can be up to 20 % too \
-     small and the shift up to 47 % (piles measured in clay): the ground softens long before it \
-     gives way, and these springs only then; safe with the moment taken 1.3 times and the shift \
-     1.9 times as large, which covers those piles, or with a load test";
+pub(crate) const SOFTER_CLAY: &str = "NOT ON THE SAFE SIDE in clay: the largest moment can be up \
+     to 20 % too small and the shift up to 47 % (piles measured in clay): the ground softens long \
+     before it gives way, and these springs only then; safe with the moment taken 1.3 times and \
+     the shift 1.9 times as large, which covers those piles, or with a load test";
 
 /// In sand; the largest gap lies at middling loads.
-pub(crate) const SOFTER_SAND: &str = "NOT ON THE SAFE SIDE in sand: at loads well below what the ground \
-     holds the largest moment can be up to 9 % too small and the shift up to 26 % (a pile \
+pub(crate) const SOFTER_SAND: &str = "NOT ON THE SAFE SIDE in sand: at loads well below what the \
+     ground holds the largest moment can be up to 9 % too small and the shift up to 26 % (a pile \
      measured in dense sand): the ground softens long before it gives way, and these springs only \
      then; safe with the moment taken 1.1 times and the shift 1.4 times as large, which covers \
      that pile, or with a load test";

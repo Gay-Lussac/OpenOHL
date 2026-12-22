@@ -390,17 +390,18 @@ pub fn shared(site: &Site, p: Option<&Piled>) -> Vec<Assumption> {
     out.push(not_safe(
         "ground that settles round the piles drags them down (negative skin friction): that force \
          comes on top of the load, is largest at the top of the bond length, and bends raked piles \
-         too; the source has a method (5.17), not built; to be watched in soft clay, silt and peat, \
-         under a new fill, and where the groundwater is lowered; safe in ground that does not \
-         settle any more, or with that force added to the loads",
+         too; the source has a method (5.17), not built; to be watched in soft clay, silt and \
+         peat, under a new fill, and where the groundwater is lowered; safe in ground that does \
+         not settle any more, or with that force added to the loads",
     ));
     match p.map(Piled::bed) {
         _ if !site.pad_carries() => out.push(safe(
-            "the ground under the pad is not counted on (`pad_carries = false`): the piles take the \
-             whole load",
+            "the ground under the pad is not counted on (`pad_carries = false`): the piles take \
+             the whole load",
         )),
         Some(Err(m)) => out.push(safe(&format!(
-            "for the piles: the ground under the pad is not counted ({m}); they take the whole load",
+            "for the piles: the ground under the pad is not counted ({m}); they take the whole \
+             load",
         ))),
         _ => out.push(not_safe(
             "the ground under the pad takes a share as long as it is as stiff as its subgrade \
@@ -508,19 +509,19 @@ fn of_pile(site: &Site, of: Of) -> Vec<Assumption> {
 fn buckles(site: &Site) -> Vec<Assumption> {
     let mut out = vec![
         safe(
-            "the ground beside holds the pile as springs; the push that buckles it is the least one \
-             for any length (equation 5-28 at its lowest), in the softest ground beside each part, \
-             however thin that layer is",
+            "the ground beside holds the pile as springs; the push that buckles it is the least \
+             one for any length (equation 5-28 at its lowest), in the softest ground beside each \
+             part, however thin that layer is",
         ),
         safe(
             "only the steel is stiff, the grout is left out; the source's column curve (equations \
-             5-31 and 5-32) with the whole strength of steel and grout, also where the source lets a \
-             pile off (equation 5-29)",
+             5-31 and 5-32) with the whole strength of steel and grout, also where the source \
+             lets a pile off (equation 5-29)",
         ),
         not_safe(
-            "the ground is taken as elastic: soft clay creeps under a lasting push, and ground that \
-             liquefies or is washed out holds nothing; safe with a subgrade modulus for lasting \
-             loads, and without such ground",
+            "the ground is taken as elastic: soft clay creeps under a lasting push, and ground \
+             that liquefies or is washed out holds nothing; safe with a subgrade modulus for \
+             lasting loads, and without such ground",
         ),
         not_safe(
             "a pile through a hole in the rock or a void stands free there; the source has the \
@@ -709,8 +710,8 @@ const HOLDS: &str = "the worse of two: a base that holds the pad sideways (with 
                      the piles have less)";
 
 /// Said where the piles leave a horizontal force.
-const BENDS: &str = "the piles take no more of the horizontal force than their axes allow; the rest \
-     bends them, or the base holds it: see \"Piles: axial force and bending together\" and \
+const BENDS: &str = "the piles take no more of the horizontal force than their axes allow; the \
+     rest bends them, or the base holds it: see \"Piles: axial force and bending together\" and \
      \"Sliding on the base\"";
 
 /// Said where neither piles nor pad hold a load.
@@ -822,8 +823,8 @@ fn pulled_up(site: &Site, input: &Input) -> MethodResult {
 
 /// What a footing on piles leaves out, beside what every footing does.
 pub const LEAVES_OUT: [&str; 2] = [
-    "NOT ON THE SAFE SIDE: the reinforcement of the pad round the piles' heads, which carries their \
-     forces and moments into it, is not calculated; safe once it is shown",
+    "NOT ON THE SAFE SIDE: the reinforcement of the pad round the piles' heads, which carries \
+     their forces and moments into it, is not calculated; safe once it is shown",
     "NOT ON THE SAFE SIDE: no measured footing on micropiles with all its data was found; the \
      sharing between pad and piles is held against hand calculations only; safe with a load test \
      at the site",

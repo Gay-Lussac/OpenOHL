@@ -461,12 +461,12 @@ fn assumptions(site: &Site) -> Vec<Assumption> {
              ground above it presses on nothing",
         ),
         safe(
-            "a subgrade modulus found under something wider than the pile is too low for it: softer \
-             ground gives larger moments",
+            "a subgrade modulus found under something wider than the pile is too low for it: \
+             softer ground gives larger moments",
         ),
         neutral(
-            "a push is held against what the pile carries where it can buckle: \"Piles: buckling in \
-             the ground\"",
+            "a push is held against what the pile carries where it can buckle: \"Piles: buckling \
+             in the ground\"",
         ),
         safe(
             "piles in each other's shadow: 0.8 of the ground's push is left for the first row in \
@@ -511,8 +511,8 @@ fn assumptions(site: &Site) -> Vec<Assumption> {
     }
     if rows.iter().any(|r| r.grout_elasticity.is_none()) {
         out.push(not_safe(
-            "no elasticity of the grout is given: only the steel is stiff, and a stiffer pile draws \
-             a larger moment; safe with it given",
+            "no elasticity of the grout is given: only the steel is stiff, and a stiffer pile \
+             draws a larger moment; safe with it given",
         ));
     } else {
         out.push(safe(
