@@ -72,8 +72,10 @@ tension, the strings swung.
 The check against [allowable
 spans](../user-guide/loads.md#structure-usage-capacity-checks) takes the
 length of wire hanging on a conductor position. The two spans held there
-can carry different loads per metre \\( w_i \\): local ice, or another wire
-on the other side. Each span's part of the vertical load,
+can carry different loads per metre \\( w_i \\): local ice, a load case's
+[own weather on single spans](../user-guide/loads.md#version-8-ice-and-wind-on-single-spans-casespans)
+(its factor on the ice load, its added weight), some subconductors gone, or
+another wire on the other side. Each span's part of the vertical load,
 \\( V_i \\) (down positive, its end pull as solved), is taken over its own:
 
 \\[ L_g = \sum_i \frac{V_i}{w_i} + \frac{V - \sum_i V_i}{w} \\]
@@ -95,9 +97,21 @@ local wind and ice. (Until 2026-12-23 the weight span was taken over the
 weather case's own ice, too long with a factor above 1, and the wind
 span without the local wind.)
 
+The \\( w_i \\) come from the solve itself: the wire's weight, the ice with
+the span's local factor and then the load case's, the case's added weight,
+times the subconductors that carry them. The **wind span** counts a load
+case's wind factor on a span as it does a local one: the length that takes
+the same wind at the case's own pressure. (Until 2026-12-23 neither span
+took a load case's own weather on single spans into account. No usage
+came out too low by it: the allowable spans are not checked in such a
+case, only the two lengths were shown. With some subconductors gone from
+a span its part was taken over the whole bundle's load, too short: **not
+on the safe side** for a span pulling up.)
+
 Tested: local ice of factor 2 and local wind of factor 1.5 against the
-weather case with those loads; and two spans with different ice against
-their catenaries by hand.
+weather case with those loads; and two spans with different ice (local,
+or the load case's own) or an added weight on one against their
+catenaries by hand, one of the two pulling up.
 
 ## Loads without a line
 

@@ -1621,8 +1621,8 @@ pub struct AttachmentLoad {
     /// shared between the structure points of a clamp as the horizontal
     /// pulls: a share of [`AttachmentLoad::local`]'s vertical, which also
     /// holds what no span carries (strings, jumpers). A broken span has an
-    /// entry of 0. What the weight span is made of
-    /// ([`capacity`], Method 1), each span over its own load per metre.
+    /// entry of 0. What the weight span is made of ([`capacity`], Method
+    /// 1): each span over its own load per metre, kept with it.
     pub span_verticals: Vec<SpanVertical>,
     /// From the point to where the load acts, in the structure's axes
     /// (right, ahead, up), m: a **post insulator**'s top, or its middle
@@ -1691,6 +1691,47 @@ pub struct SpanVertical {
     pub span: usize,
     /// Down, N, unfactored (the whole bundle's; negative: it pulls up).
     pub vertical: f64,
+    /// The vertical load per metre the span was solved with, N/m, the
+    /// whole bundle's ([`span_per_metre`]).
+    pub per_metre: f64,
+    /// The load case's own factor on the wind pressure of the span
+    /// ([`LoadCase::spans`]; 1 without), over its local one.
+    pub wind: f64,
+}
+
+/// The vertical load per metre of span `span` of `section` as the solve in
+/// `w` has it, N/m, the whole bundle's: the wire's weight, the ice with the
+/// span's local factor, then with the load case's own on the ice load, and
+/// the case's added weight (`ohl_line::CaseSpan`). `breaks`: the section's
+/// broken spans; some subconductors gone from the span take their share
+/// with them, hanging in the spacers they do not
+/// (`ohl_line::solve::Break::hanging`); a whole phase broken carries
+/// nothing, and what hung there is what is given.
+fn span_per_metre(
+    section: &ohl_line::Section,
+    cable: &ohl_cables::Cable,
+    w: &WeatherCase,
+    span: usize,
+    breaks: &[Break],
+) -> f64 {
+    let own = section.case_span(span);
+    let mut w = w.with_ice_factor(section.ice_factor(span));
+    if let Some(x) = own {
+        w = w.with_ice_load_factor(x.ice, cable.diameter);
+    }
+    let wire = w.wire_load(cable.diameter, cable.weight()).vertical.si();
+    let bundle = section.bundle.max(1);
+    let here = || breaks.iter().filter(|b| b.span == span);
+    let gone = here()
+        .map(|b| b.subconductors.unwrap_or(bundle))
+        .max()
+        .unwrap_or(0);
+    let left = if gone >= bundle || here().any(|b| b.hanging) {
+        bundle
+    } else {
+        bundle - gone
+    };
+    (wire + own.map_or(0.0, |x| x.weight)) * f64::from(left)
 }
 
 /// The entry of set `set` in `pulls` (kept in order of the sets), made
@@ -3017,7 +3058,7 @@ fn case_loads(
         for shape in results.iter().flatten() {
             lifted.borrow_mut().add(&case.name, shape);
         }
-        loads_of(line, library, w, case, results, span_of)
+        loads_of(line, library, w, case, results, span_of, broken)
     };
     // Calculation level 3: the line's coupled solve with the structures'
     // stiffness (its pass 0 the rigid solve, bit for bit).
@@ -3428,7 +3469,8 @@ struct LevelInfo {
 
 /// The loads at the structures' points from the line solved in `w`
 /// (`results`, one per section of `line`), for load case `case`;
-/// `span_of` the broken span the loads name. With the line's lookups open
+/// `span_of` the broken span the loads name, `broken` the spans broken in
+/// that solve. With the line's lookups open
 /// (O17, item 14's question 31, 2026-12-11): the jumpers solved here (on
 /// support clamps, at ends where no section ends, on posts) find their
 /// sections and their cuts' keys through them instead of searching the
@@ -3440,9 +3482,10 @@ fn loads_of(
     case: &LoadCase,
     results: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
     span_of: Option<[usize; 3]>,
+    broken: &[(String, Vec<Break>)],
 ) -> Loads {
     ohl_line::lookups::indexed(line, Some(library), || {
-        loads_of_open(line, library, w, case, results, span_of)
+        loads_of_open(line, library, w, case, results, span_of, broken)
     })
 }
 
@@ -3454,6 +3497,7 @@ fn loads_of_open(
     case: &LoadCase,
     results: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
     span_of: Option<[usize; 3]>,
+    broken: &[(String, Vec<Break>)],
 ) -> Loads {
     // (structure, point) → load.
     let mut at: BTreeMap<(String, String), AttachmentLoad> = BTreeMap::new();
@@ -3475,6 +3519,10 @@ fn loads_of_open(
                 continue;
             }
         };
+        let breaks = broken
+            .iter()
+            .find(|(s, _)| *s == section.id)
+            .map_or(&[][..], |(_, b)| b);
         for (k, (point, supports)) in section
             .points
             .iter()
@@ -3501,7 +3549,7 @@ fn loads_of_open(
                 sets: sets.clone(),
                 labels: supports.iter().map(|s| s.label.clone()).collect(),
                 pulls: span_pulls(&shape, k),
-                verticals: span_verticals(&shape, k),
+                verticals: span_verticals(&shape, k, section, library, w, breaks),
             });
             for support in supports {
                 let place = Place {
@@ -3860,8 +3908,20 @@ struct PointPulls {
 }
 
 /// The vertical part (down) of the end pull of the span before section
-/// point `k` of `shape` and of the span after it.
-fn span_verticals(shape: &ohl_line::solve::SectionShape, k: usize) -> Vec<SpanVertical> {
+/// point `k` of `shape` (`section` solved in `w`, `breaks` broken) and of
+/// the span after it.
+fn span_verticals(
+    shape: &ohl_line::solve::SectionShape,
+    k: usize,
+    section: &ohl_line::Section,
+    library: &ohl_cables::Library,
+    w: &WeatherCase,
+    breaks: &[Break],
+) -> Vec<SpanVertical> {
+    // (Solved: its cable is there.)
+    let Some(cable) = library.get(&section.cable) else {
+        return Vec::new();
+    };
     [(k.checked_sub(1), 1), (Some(k), 0)]
         .into_iter()
         .filter_map(|(span, end)| {
@@ -3870,6 +3930,8 @@ fn span_verticals(shape: &ohl_line::solve::SectionShape, k: usize) -> Vec<SpanVe
                 section: shape.section.clone(),
                 span,
                 vertical: -shape.spans.get(span)?.end_pulls[end][2],
+                per_metre: span_per_metre(section, cable, w, span, breaks),
+                wind: section.case_span(span).map_or(1.0, |x| x.wind),
             })
         })
         .collect()

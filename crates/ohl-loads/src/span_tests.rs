@@ -630,3 +630,168 @@ fn spans_counted_along_the_route_at_level_three() {
         }
     }
 }
+
+/// Of every structure and case of `r`: wind span, least and largest weight
+/// span.
+fn usage_spans(
+    line: &Line,
+    weather: &[WeatherCase],
+    r: &[CaseLoads],
+) -> Vec<(String, String, f64, [f64; 2])> {
+    let types = ohl_structures::StructureLibrary::default();
+    capacity::usage(line, &types, &library(), weather, r)
+        .into_iter()
+        .flat_map(|c| {
+            let case = c.case;
+            c.structures.into_iter().map(move |s| {
+                (
+                    case.clone(),
+                    s.structure,
+                    s.wind_span,
+                    s.weight_span.unwrap(),
+                )
+            })
+        })
+        .collect()
+}
+
+/// The two spans at T2 by hand: from each span's horizontal tension H as
+/// solved and its load per metre w (`back`, `ahead`; the ice's cross-section
+/// is \\( \pi t (t + d) \\), so its load times the factor), the length of
+/// wire each hangs on the near clamp, C·sinh(a/2C − asinh(h/(2C·sinh(a/2C)))),
+/// C = H/w.
+fn weight_span_by_hand(
+    line: &Line,
+    weather: &WeatherCase,
+    spans: Vec<ohl_line::CaseSpan>,
+    w: [f64; 2],
+) -> f64 {
+    let mut solving = line.clone();
+    solving.sections[0].case_spans = spans;
+    let shape = ohl_line::solve::solve_line(&solving, &library(), weather)
+        .remove(0)
+        .unwrap();
+    let part = |span: usize, far: usize| {
+        let (near, far) = (shape.clamps[1], shape.clamps[far]);
+        let a = (far[0] - near[0]).hypot(far[1] - near[1]);
+        let c = shape.spans[span].horizontal_tension / w[span];
+        let m = a / (2.0 * c);
+        c * (m - ((far[2] - near[2]) / (2.0 * c * m.sinh())).asinh()).sinh()
+    };
+    let (back, ahead) = (part(0, 0), part(1, 2));
+    assert!(back > 100.0 && ahead < -5.0, "{back} {ahead}");
+    back + ahead
+}
+
+/// [`suspension_line`], T3 90 m higher: its span pulls T2 up.
+fn climbing_line() -> Line {
+    let mut line = suspension_line();
+    line.structures[2].wires[0].position[2] += 90.0;
+    line
+}
+
+/// Unbalanced ice, the span pulling up with less (or more) of it: the
+/// weight span is each span's part over the load per metre it was solved
+/// with, against the catenaries by hand. Before 2026-12-23 every span's
+/// part was taken over the weather case's full ice: with less ice on the
+/// span pulling up its part was too short, the least weight span too long.
+#[test]
+fn unbalanced_ice_gives_each_span_its_own_load_per_metre() {
+    let line = climbing_line();
+    let weather = weather();
+    let (_, own, ice) = drake();
+    for f in [0.3, 2.0] {
+        let c = cases(&format!(
+            "[[case]]\nname = \"ahead\"\nweather = \"ice\"\nmirror = false\n\
+             [[case.spans]]\nside = \"ahead\"\nice = {f:?}\n"
+        ));
+        let spans = vec![ohl_line::CaseSpan {
+            span: 1,
+            ice: f,
+            wind: 1.0,
+            weight: 0.0,
+        }];
+        let hand = weight_span_by_hand(&line, &weather[0], spans, [own + ice, own + f * ice]);
+        let r = run(&line, &c);
+        let found = usage_spans(&line, &weather, &r);
+        let t2 = found.iter().find(|x| x.1 == "T2").unwrap();
+        for x in t2.3 {
+            // (The wire's stretch, some 0.1 %, is not in the hand value.)
+            assert!((x - hand).abs() < 0.5, "{f}: {x} {hand}");
+        }
+    }
+}
+
+/// An added weight of twice the wire's own on the span pulling up counts in
+/// its load per metre (before 2026-12-23: left out, the span's part three
+/// times too long).
+#[test]
+fn an_added_weight_counts_in_the_weight_span() {
+    let line = climbing_line();
+    let weather = weather();
+    let (_, own, _) = drake();
+    let c = cases(
+        "[[case]]\nname = \"overload\"\nweather = \"bare\"\nmirror = false\n\
+         [[case.spans]]\nside = \"ahead\"\nweight = 2.0\n",
+    );
+    let spans = vec![ohl_line::CaseSpan {
+        span: 1,
+        ice: 1.0,
+        wind: 1.0,
+        weight: 2.0 * own,
+    }];
+    let hand = weight_span_by_hand(&line, &weather[1], spans, [own, 3.0 * own]);
+    let r = run(&line, &c);
+    let found = usage_spans(&line, &weather, &r);
+    let t2 = found.iter().find(|x| x.1 == "T2").unwrap();
+    for x in t2.3 {
+        assert!((x - hand).abs() < 0.5, "{x} {hand}");
+    }
+}
+
+/// The wind a case's rules put on a span counts in the wind span as its
+/// local wind does: none ahead leaves half, 1.5 times ahead gives
+/// (1 + 1.5)/2 of it.
+#[test]
+fn a_case_s_wind_on_a_span_counts_in_the_wind_span() {
+    let weather = weather();
+    for line in [strain_line(), suspension_line()] {
+        for f in [0.0, 1.5] {
+            let c = cases(&format!(
+                "[[case]]\nname = \"back\"\nweather = \"wind\"\nmirror = false\n\
+                 [[case.spans]]\nside = \"ahead\"\nwind = {f:?}\n"
+            ));
+            let found = usage_spans(&line, &weather, &run(&line, &c));
+            let t2 = found.iter().find(|x| x.1 == "T2").unwrap().2;
+            assert!((t2 - 150.0 * (1.0 + f)).abs() < 1e-9, "{f}: {t2}");
+        }
+    }
+}
+
+/// The load per metre of a span with some of its bundle broken: the wires
+/// left when the broken ones are gone, all of them when they hang in the
+/// spacers; of a whole phase broken, what hung there.
+#[test]
+fn a_broken_bundle_carries_the_load_per_metre_of_its_reading() {
+    let mut line = suspension_line();
+    line.sections[0].bundle = 4;
+    let (lib, weather) = (library(), weather());
+    let (_, own, ice) = drake();
+    let w = |span: usize, subconductors: Option<u32>, hanging: bool| {
+        let b = [Break {
+            span: 1,
+            subconductors,
+            hanging,
+        }];
+        let cable = lib.get(CABLE).unwrap();
+        span_per_metre(&line.sections[0], cable, &weather[0], span, &b) / (own + ice)
+    };
+    for (span, k, hanging, wires) in [
+        (1, Some(1), false, 3.0),
+        (1, Some(1), true, 4.0),
+        (1, None, false, 4.0),
+        (0, Some(1), false, 4.0),
+    ] {
+        assert!((w(span, k, hanging) - wires).abs() < 1e-9, "{span} {k:?}");
+    }
+}

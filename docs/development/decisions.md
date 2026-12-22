@@ -24,7 +24,17 @@ of Parts A, B and C).
 - Also corrected: the **wind span** of a load case taking the local
   conditions left the local wind out, **not on the safe side** with a
   factor above 1. A span's own local wind always counted.
-- Nothing changes without local conditions and with one wire at a position.
+- The same for a load case's **own weather on single spans**
+  (`[[case.spans]]`) and for some subconductors gone from a span: the load
+  per metre now comes with the loads, as the solve had it, so it cannot
+  differ from it again. The case's wind factor on a span counts in the
+  wind span, by the same reasoning as a local wind. With a case's own
+  weather only the lengths shown were wrong (the allowable spans are not
+  checked in such a case); with subconductors gone from a span pulling up
+  its part was too short, **not on the safe side** for the least weight
+  span.
+- Nothing changes without local conditions, without a case's own weather on
+  single spans, with the bundles whole and with one wire at a position.
 - Found while searching for the fault of the ice shedding check elsewhere.
   Now tested against the heavier weather case and by hand.
 - **Open, NOT ON THE SAFE SIDE, written in the user guide:** with a broken
