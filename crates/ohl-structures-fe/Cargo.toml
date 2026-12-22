@@ -23,5 +23,9 @@ criterion.workspace = true
 name = "drawn"
 harness = false
 
+[[bench]]
+name = "wind"
+harness = false
+
 [lints]
 workspace = true
