@@ -191,6 +191,7 @@ fn a_pull_hangs_on_the_piles() {
         [
             "pile-bond",
             "pile-steel",
+            "pile-buckling",
             "pile-bending",
             "pile-uplift",
             "footing-bearing",
@@ -476,6 +477,43 @@ fn piles_bend_as_the_exact_beam() {
             .iter()
             .any(|n| n.contains("cannot turn in the pad"))
     );
+}
+
+/// The bar alone in springs that are the same all the way down: 2 √(E I E_s)
+/// and the column curve, by hand.
+#[test]
+fn a_thin_pile_buckles_in_the_ground() {
+    let d = (4.0 * 800e-6 / std::f64::consts::PI).sqrt();
+    let ei = 200e9 * std::f64::consts::PI / 64.0 * d.powi(4);
+    let of_ground = |k: f64| 2.0 * (ei * k * std::f64::consts::PI / 4.0 * 0.15).sqrt();
+    for (modulus, critical) in [("25", of_ground(25e6)), ("2", of_ground(2e6))] {
+        let ground = SAND.replace("25 MN/m3", &format!("{modulus} MN/m3"));
+        let r = run(PILED, &ground, &[all([0.0, 0.0, -500e3])]);
+        let (buckles, steel) = (of(&r, 0, "pile-buckling"), of(&r, 0, "pile-steel"));
+        let n = steel.value("N").unwrap();
+        near(steel.ratio.unwrap(), n / 400e3, 1e-9);
+        let carries = if critical > 200e3 {
+            400e3 * (1.0 - 400e3 / (4.0 * critical))
+        } else {
+            critical
+        };
+        near(buckles.ratio.unwrap(), n / carries, 1e-6);
+        // The steel under axial force and bending has no more either.
+        let bends = of(&r, 0, "pile-bending");
+        assert!(bends.no_resistance || bends.ratio.unwrap() >= 0.999 * n / carries);
+        // Pulled it does not buckle.
+        let r = run(PILED, &ground, &[all([0.0, 0.0, 500e3])]);
+        assert_eq!(
+            of(&r, 0, "pile-buckling").ratio,
+            of(&r, 0, "pile-steel").ratio
+        );
+    }
+    let r = run(
+        PILED,
+        &SAND.replace("    subgrade_constant = \"25 MN/m3\"\n", ""),
+        &[all([0.0; 3])],
+    );
+    assert!(method(&r, 0, "pile-buckling").missing[0].contains("subgrade modulus"));
 }
 
 #[test]

@@ -425,6 +425,7 @@ pub fn sideways() -> Assumption {
 enum Of {
     Ground,
     Steel,
+    Buckling,
 }
 
 /// The methods of the piles.
@@ -432,6 +433,7 @@ pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
     vec![
         along(site, input, Of::Ground),
         along(site, input, Of::Steel),
+        along(site, input, Of::Buckling),
         bending::method(site, input),
         pulled_up(site, input),
     ]
@@ -474,6 +476,9 @@ fn of_pile(site: &Site, of: Of) -> Vec<Assumption> {
         }
         return out;
     }
+    if of == Of::Buckling {
+        return buckles(site);
+    }
     let mut out = vec![
         safe(
             "the steel at its yield strength, in the cased part the lower one of bar and casing \
@@ -484,10 +489,7 @@ fn of_pile(site: &Site, of: Of) -> Vec<Assumption> {
             "the axial force alone, the largest it can be; with the bending, which takes a part of \
              the steel: \"Piles: axial force and bending together\"",
         ),
-        not_safe(
-            "a thin pile pushed can buckle in very soft ground or in a hole in the rock; the source \
-             has a method, not built; safe in firm ground",
-        ),
+        neutral("without buckling: \"Piles: buckling in the ground\""),
         not_safe(
             "couplers, the casing's joints and the pile's hold in the pad are not calculated, and \
              steel rusts; safe once they carry at least the forces given, and with the steel left \
@@ -497,6 +499,45 @@ fn of_pile(site: &Site, of: Of) -> Vec<Assumption> {
     if rows.iter().any(|r| r.grout_strength.is_none()) {
         out.push(safe(
             "no grout strength is given: only the steel carries a push",
+        ));
+    }
+    out
+}
+
+/// The assumptions of a pile that buckles in the ground.
+fn buckles(site: &Site) -> Vec<Assumption> {
+    let mut out = vec![
+        safe(
+            "the ground beside holds the pile as springs; the push that buckles it is the least one \
+             for any length (equation 5-28 at its lowest), in the softest ground beside each part, \
+             however thin that layer is",
+        ),
+        safe(
+            "only the steel is stiff, the grout is left out; the source's column curve (equations \
+             5-31 and 5-32) with the whole strength of steel and grout, also where the source lets a \
+             pile off (equation 5-29)",
+        ),
+        not_safe(
+            "the ground is taken as elastic: soft clay creeps under a lasting push, and ground that \
+             liquefies or is washed out holds nothing; safe with a subgrade modulus for lasting \
+             loads, and without such ground",
+        ),
+        not_safe(
+            "a pile through a hole in the rock or a void stands free there; the source has the \
+             column without any ground for it, not built; safe where none is found",
+        ),
+        neutral(
+            "the head that moves aside with the pad is not in it, but in \"Piles: axial force and \
+             bending together\"",
+        ),
+    ];
+    if (site.piles().iter())
+        .filter_map(|r| r.casing.as_ref())
+        .any(|c| c.threaded.is_none())
+    {
+        out.push(not_safe(
+            "whether the casing is screwed together is not said (`threaded`), and it is taken as \
+             whole; a thread leaves half the wall; safe with it given",
         ));
     }
     out
@@ -524,6 +565,12 @@ fn along(site: &Site, input: &Input, of: Of) -> MethodResult {
             "FHWA NHI-05-039, Micropile Design and Construction (2005), equation 5-9; movement \
              5-19 to 5-22",
         ),
+        Of::Buckling => (
+            "pile-buckling",
+            "Piles: buckling in the ground",
+            "FHWA NHI-05-039, Micropile Design and Construction (2005), 5.20, equations 5-28, 5-31 \
+             and 5-32; at a thread 5-26; movement 5-19 to 5-22",
+        ),
         Of::Steel => (
             "pile-steel",
             "Piles: steel and grout",
@@ -542,6 +589,11 @@ fn along(site: &Site, input: &Input, of: Of) -> MethodResult {
         |_| 0.0,
         || {
             let states = piled?;
+            let (buckled, holds) = if of == Of::Buckling {
+                bending::buckling(site)?
+            } else {
+                Default::default()
+            };
             // The pile that is nearest to what it holds: the share, which.
             let worst = |p: &Piled, s: &Shares| {
                 (s.piles.iter().zip(&p.piles).enumerate())
@@ -549,6 +601,7 @@ fn along(site: &Site, input: &Input, of: Of) -> MethodResult {
                         let r = match of {
                             Of::Ground => pile.bond,
                             Of::Steel => pile.steel,
+                            Of::Buckling => buckled[k],
                         }[usize::from(*n > 0.0)];
                         (n.abs() / r, k, r)
                     })
@@ -609,6 +662,7 @@ fn along(site: &Site, input: &Input, of: Of) -> MethodResult {
                     inputs.push(footings::full_weight(&held));
                 }
             }
+            inputs.extend(holds);
             Ok((inputs, cases))
         },
     )

@@ -32,6 +32,7 @@ structure with several legs, a [footing under each](#separate-footings).
 | [Piles: what the ground holds on them](#what-the-ground-holds-on-a-pile) | failure | footing on micropiles, bond strength or a load test | yes |
 | [Piles: steel and grout](#steel-and-grout) | failure | footing on micropiles, yield strength | yes |
 | [Piles: axial force and bending together](#axial-force-and-bending-together) | failure | footing on micropiles, yield strength, subgrade modulus | yes |
+| [Piles: buckling in the ground](#buckling-in-the-ground) | failure | footing on micropiles, yield strength, subgrade modulus | yes |
 | [Pulled up, with piles](#pulled-up-with-piles) | failure | footing on micropiles | yes |
 | [The structure as a whole](#the-structure-as-a-whole) | failure | all footings together | beside the feet |
 | [A pole that bends](#a-pole-that-bends) | shift, rotation, moment and force by depth, stiffness at the surface | pole, subgrade modulus, bending stiffness | no, rotation |
@@ -672,8 +673,7 @@ source's example (*conservative*). Without a grout strength only the steel carri
 
 - This is the axial force alone, the largest it can be. Bending takes a part of the steel: the
   next section.
-- **NOT ON THE SAFE SIDE:** buckling in very soft ground or in a hole in the rock. The source
-  has a method (equation 5-28), not built. Safe in firm ground.
+- Without buckling: [the next section but one](#buckling-in-the-ground) has it.
 - **NOT ON THE SAFE SIDE:** couplers, the casing's joints, the pile's hold in the pad, rust.
   Safe once they carry at least the forces given, with the steel left after its life.
 
@@ -688,7 +688,8 @@ pile:
 
 \\[ \text{ratio} = \frac{N}{R_s} + \frac{M}{W f_y} \\]
 
-\\(R_s\\) as above, for the cased and the uncased part on their own. \\(W\\) is the casing's alone,
+\\(R_s\\) as above, for the cased and the uncased part on their own; pushed,
+[what it carries where it can buckle](#buckling-in-the-ground). \\(W\\) is the casing's alone,
 below it the bar's alone. This is the source's equation 5-6 without the factors in its allowable
 stresses.
 
@@ -726,6 +727,40 @@ stresses.
   Safe once shown with the forces given.
 - **No equilibrium** means that the ground beside the piles gives way or that they buckle under
   the push: *no resistance*.
+
+### Buckling in the ground
+
+Source: the same manual, 5.20, equations 5-28, 5-31 and 5-32. A thin pile pushed can buckle where
+the ground beside it is soft. With \\(E_s\\) the ground's springs beside the pile, N/m², and
+\\(l\\) the thickness of the soft layer:
+
+\\[ P_{cr} = \frac{\pi^2 E I}{l^2} + \frac{E_s l^2}{\pi^2} \;\ge\; 2\sqrt{E I\,E_s} \\]
+
+The right-hand side is its least value for any \\(l\\). The source's limit for the ground (equation
+5-29) is that value set equal to \\(A F_y\\). **Here the least value counts**, for each part of
+the pile with the softest springs beside it. The source's column curve then gives what the
+part carries, \\(R_s\\) being its steel and grout; its factor of safety is left out:
+
+\\[ R_b = R_s\left(1 - \frac{R_s}{4 P_{cr}}\right) \text{ for } P_{cr} \ge \tfrac12 R_s,
+\qquad R_b = P_{cr} \text{ below} \\]
+
+- *Conservative:* the least \\(P_{cr}\\), however thin the soft layer is. In a layer thinner than
+  \\(\pi\sqrt[4]{EI/E_s}\\) the pile carries more.
+- *Conservative:* only the steel is stiff; with a screwed casing half its wall (equation 5-26) all
+  along.
+- *Conservative:* the curve lowers the strength in firm ground too, where the source leaves
+  buckling out altogether (\\(E_s\\) above its limit): by a quarter at \\(P_{cr} = R_s\\).
+- \\(E_s\\) comes from the ground's subgrade modulus over the pile's width, the same springs as for
+  the bending. The source's tables of moduli by kind of ground are not built in.
+- **Pulled piles** do not buckle: their steel alone counts.
+- **NOT ON THE SAFE SIDE:** the ground is taken as elastic. Soft clay creeps under a lasting push;
+  ground that liquefies or is washed out holds nothing. Safe with a modulus for lasting loads,
+  and without such ground.
+- **NOT ON THE SAFE SIDE:** through a hole in the rock a pile stands free over its height. The
+  source has the column without ground for it (5.20.3), not built. Safe where none is found.
+- The shadow of piles close together is not in \\(P_{cr}\\), but in *axial force and bending
+  together*: there the pushed pile stands in weakened ground that yields, and buckles where it does
+  not find its equilibrium.
 
 ### Pulled up, with piles
 
@@ -792,7 +827,7 @@ vertical axis, sloping ground, the strength of the pole or the concrete. For
 the last, the largest moment and its depth are given: it lies below the
 surface and is larger than the moment there. For separate footings: the strength of
 pad, chimney, reinforcement and the leg's hold in the concrete; settlement, lift and
-tilt. For micropiles: their buckling where the ground is soft, the group pushed down as one block, creep.
+tilt. For micropiles: buckling through a hole in the rock, the group pushed down as one block, creep.
 
 ## Validation
 
@@ -819,6 +854,7 @@ tilt. For micropiles: their buckling where the ground is soft, the group pushed 
 | The piles of Mustang Island (207 kN) and Sabine (80 kN) in ground that yields | another program, finite differences | within 0.3 % |
 | Micropile of FHWA NHI-05-039, sample problem 2, head that cannot turn | another program: 3.4 mm, 37 kN·m | 3.4 mm, 38.5 kN·m |
 | the same, head that turns freely | another program: 14.7 mm, 48 kN·m | 73 mm, 130 kN·m |
+| Softest ground in which four casings reach their yield before they buckle (the same manual, figure 5-23) | 97, 105, 159, 71 lb/in² | within 1 % |
 | Ivey, worked example | 9500 lb, by trial | 9414 |
 | Ivey's predictions, three sites | 9898, 2876, 15140 lb | 10257, 2898, 15097 |
 | Sulzberger, sides of a round block, two depths | 182 933 and 357 292 N·m | the same, by formula and by springs |

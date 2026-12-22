@@ -409,8 +409,9 @@ active development, not approved yet
   table. Raked piles take a horizontal force along their axes; the rest **bends the piles**, which
   hold it alone, without friction under the pad: axial force and bending are added as shares.
   How the heads are held and whether the grout is cracked is not guessed: both ways are
-  calculated and the worse counts, unless the head is given. Buckling and the group pushed down
-  as one are said and not calculated. Rows are given for one leg and mirrored for
+  calculated and the worse counts, unless the head is given. **Buckling** takes the least
+  critical push for any thickness of the soft layer, so nobody has to say where that layer is.
+  The group pushed down as one is said and not calculated. Rows are given for one leg and mirrored for
   the others.
 - **The groundwater high and low** for what presses on the ground or on piles: at its highest a
   footing weighs least, which is not the safe side there. Both are calculated and the worse counts;

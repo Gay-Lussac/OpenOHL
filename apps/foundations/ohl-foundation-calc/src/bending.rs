@@ -47,8 +47,12 @@ struct Part {
     to: f64,
     /// Bending stiffness of the steel alone, and with the whole grout, N·m².
     bending: [f64; 2],
-    /// What it carries pulled and pushed, N.
+    /// What it carries pulled and pushed, N (pushed: before it buckles,
+    /// [`Self::buckled`]).
     along: [f64; 2],
+    /// Bending stiffness of the steel, at a thread where there are any,
+    /// N·m².
+    thin: f64,
     /// The moment its steel carries alone, N·m.
     moment: f64,
     /// What that steel is.
@@ -58,6 +62,66 @@ struct Part {
 /// I of a full circle.
 fn turning(diameter: f64) -> f64 {
     PI / 64.0 * diameter.powi(4)
+}
+
+impl Part {
+    /// The push that buckles it in the ground, in as many waves as it takes,
+    /// N: the least value of equation 5-28 for any length, 2 √(E I E_s), the
+    /// one behind equation 5-29. `beam` is the pile in its ground; its
+    /// softest place in this part counts.
+    fn buckles_at(&self, beam: &Beam) -> f64 {
+        let soft = (beam.stretches.iter())
+            .filter(|s| s.from < self.to && s.to > self.from)
+            .flat_map(|s| s.springs)
+            .fold(f64::INFINITY, f64::min);
+        2.0 * (self.thin * soft).sqrt()
+    }
+
+    /// The most it carries pushed in that ground, N: the source's column
+    /// curve (equations 5-31 and 5-32) written with the push that buckles it.
+    fn buckled(&self, beam: &Beam) -> f64 {
+        let (whole, critical) = (self.along[1], self.buckles_at(beam));
+        if critical >= whole / 2.0 {
+            whole * (1.0 - whole / (4.0 * critical))
+        } else {
+            critical
+        }
+    }
+}
+
+/// Per pile what its steel and grout carry pulled, and pushed in ground that
+/// may let it buckle, N; and the values that go with it.
+pub fn buckling(site: &Site) -> Result<(Vec<[f64; 2]>, Vec<Value>), Missing> {
+    let across = Across::new(site)?;
+    let mut inputs = Vec::new();
+    let mut rows = Vec::new();
+    for (k, row) in site.piles().iter().enumerate() {
+        let title = row.title(k);
+        let beam = &across.beams[k][0];
+        let mut least = [f64::INFINITY; 2];
+        for p in &across.parts[k] {
+            let of = |what: &str| format!("a pile of {title}, {} part: {what}", p.name);
+            inputs.extend([
+                value(
+                    &of("carries pushed, held all along"),
+                    "R_c",
+                    p.along[1],
+                    "N",
+                ),
+                value(
+                    &of("buckles in its softest ground at"),
+                    "P_cr",
+                    p.buckles_at(beam),
+                    "N",
+                ),
+                value(&of("carries pushed there"), "R_b", p.buckled(beam), "N"),
+            ]);
+            least = [least[0].min(p.along[0]), least[1].min(p.buckled(beam))];
+        }
+        rows.push(least);
+    }
+    let piles = across.row.iter().map(|k| rows[*k]).collect();
+    Ok((piles, inputs))
 }
 
 /// The cased part (none: it has none) and the one below it (none: the
@@ -94,6 +158,7 @@ fn parts(row: &PileRow) -> Result<Vec<Part>, Missing> {
             bending: [steel, steel + of_grout * (turning(inside) - turning(bar))],
             along: carries(&s, bar_yields.si().min(c.yields_at.si()), grout),
             moment: modulus * c.yields_at.si(),
+            thin: elastic * (turning(counted) - turning(inside) + turning(bar)),
             name: "casing",
         });
     }
@@ -108,6 +173,7 @@ fn parts(row: &PileRow) -> Result<Vec<Part>, Missing> {
             ],
             along: carries(&below, bar_yields.si(), grout),
             moment: turning(bar) / (bar / 2.0) * bar_yields.si(),
+            thin: steel,
             name: "bar",
         });
     }
@@ -318,10 +384,16 @@ impl Across {
         let mut out: Option<Worst> = None;
         for (pile, (solved, heads)) in bent.piles.iter().enumerate() {
             let n = bent.shares.piles[pile];
+            let beam = &self.beams[self.row[pile]][0];
             for part in &self.parts[self.row[pile]] {
+                let carries = if n > 0.0 {
+                    part.buckled(beam)
+                } else {
+                    part.along[0]
+                };
                 let inside = |z: f64| z.clamp(part.from, part.to);
                 let (z, moment) = solved.largest(|z| both(solved, *heads, inside(z), |a| a.moment));
-                let ratio = n.abs() / part.along[usize::from(n > 0.0)] + moment / part.moment;
+                let ratio = n.abs() / carries + moment / part.moment;
                 if out.as_ref().is_none_or(|o| ratio > o.ratio) {
                     out = Some(Worst {
                         ratio,
@@ -391,6 +463,10 @@ fn assumptions(site: &Site) -> Vec<Assumption> {
         safe(
             "a subgrade modulus found under something wider than the pile is too low for it: softer \
              ground gives larger moments",
+        ),
+        neutral(
+            "a push is held against what the pile carries where it can buckle: \"Piles: buckling in \
+             the ground\"",
         ),
         safe(
             "piles in each other's shadow: 0.8 of the ground's push is left for the first row in \
@@ -698,36 +774,43 @@ mod tests {
         assert_eq!(shadows(&two, [1.0, 0.0]), [first; 2]);
     }
 
+    /// The parts of a pile with this casing and next to no bar.
+    fn cased(casing: &str) -> Vec<Part> {
+        let text = format!(
+            r#"
+            id = "f"
+            [footing]
+            length = "2 m"
+            width = "2 m"
+            pad_height = "0.6 m"
+            chimney_width = "0.6 m"
+            depth = "1.6 m"
+            [[footing.pile]]
+            at = [["0 m", "0 m"]]
+            length = "9 m"
+            bond_length = "6 m"
+            diameter = "260 mm"
+            bar_diameter = "1 mm"
+            bar_yield = "552 MPa"
+            casing = {{ length = "3 m", yield = "552 MPa", {casing} }}
+            elasticity = "200 GPa"
+            grout_strength = "27.6 MPa"
+            [concrete]
+            density = "2400 kg/m3"
+        "#
+        );
+        let f = FoundationType::parse(&text).unwrap();
+        parts(&f.footing.unwrap().piles[0]).unwrap()
+    }
+
     /// The casing of sample problem 2 (pages E-1 and E-4): I, W, and W at a
     /// thread.
     #[test]
     fn the_casing_of_the_manuals_sample_problem() {
         let of = |threaded: &str| {
-            let text = format!(
-                r#"
-                id = "f"
-                [footing]
-                length = "2 m"
-                width = "2 m"
-                pad_height = "0.6 m"
-                chimney_width = "0.6 m"
-                depth = "1.6 m"
-                [[footing.pile]]
-                at = [["0 m", "0 m"]]
-                length = "9 m"
-                bond_length = "6 m"
-                diameter = "200 mm"
-                bar_diameter = "1 mm"
-                bar_yield = "552 MPa"
-                casing = {{ diameter = "196.9 mm", wall = "15.1 mm", length = "3 m", yield = "552 MPa"{threaded} }}
-                elasticity = "200 GPa"
-                grout_strength = "27.6 MPa"
-                [concrete]
-                density = "2400 kg/m3"
-            "#
-            );
-            let f = FoundationType::parse(&text).unwrap();
-            parts(&f.footing.unwrap().piles[0]).unwrap()
+            cased(&format!(
+                "diameter = \"196.9 mm\", wall = \"15.1 mm\"{threaded}"
+            ))
         };
         let whole = of("");
         assert_eq!(whole.len(), 2);
@@ -736,6 +819,53 @@ mod tests {
         near(whole[0].along[0] / 552e6, 8.63e-3, 1e-5);
         near(of(", threaded = true")[0].moment / 552e6, 1.73e-4, 1e-6);
         assert_eq!(of(", threaded = false"), whole);
+    }
+
+    /// Figure 5-23: the softest ground (lb/in²) in which casings of 80 ksi
+    /// (5.5 × 0.36 in, 7 × 0.5 in, 7 × 0.73 in, 9.625 × 0.47 in) reach their
+    /// yield before they buckle.
+    #[test]
+    fn casings_buckle_at_the_manuals_limits() {
+        for (outer, wall, limit) in [
+            (139.7, 9.144, 97.0),
+            (177.8, 12.7, 105.0),
+            (177.8, 18.542, 159.0),
+            (244.475, 11.938, 71.0),
+        ] {
+            let part = cased(&format!("diameter = \"{outer} mm\", wall = \"{wall} mm\""))[0];
+            let mut ground = beam();
+            ground.stretches[0].springs = [limit * 6894.76; 2];
+            let reaches = part.along[0] / part.buckles_at(&ground);
+            assert!((reaches - 1.0).abs() < 0.01, "{outer} {wall}: {reaches}");
+            // The column curve there: a quarter less.
+            let whole = Part {
+                along: [part.along[0]; 2],
+                ..part
+            };
+            near(whole.buckled(&ground) / part.along[0], 0.75, 0.003);
+        }
+        // Threaded: half the wall all along; pulled the same.
+        let of = |more: &str| {
+            cased(&format!(
+                "diameter = \"177.8 mm\", wall = \"12.7 mm\"{more}"
+            ))[0]
+        };
+        let (plain, thread) = (of(""), of(", threaded = true"));
+        assert!(thread.buckles_at(&beam()) < 0.75 * plain.buckles_at(&beam()));
+        assert_eq!(plain.along, thread.along);
+        // The two halves of the curve meet.
+        let at = |k: f64| {
+            let whole = k * plain.buckles_at(&beam());
+            Part {
+                along: [whole; 2],
+                ..plain
+            }
+            .buckled(&beam())
+                / whole
+        };
+        near(at(2.0 - 1e-9), 0.5, 1e-6);
+        near(at(2.0 + 1e-9), 0.5, 1e-6);
+        near(at(4.0), 0.25, 1e-9);
     }
 
     fn pile(head: [f64; 2], axis: [f64; 3]) -> Pile {

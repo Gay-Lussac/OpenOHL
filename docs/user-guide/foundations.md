@@ -102,9 +102,9 @@ to letting it tip over. Read it beside the pull on each leg, never instead of it
   and show separately that the ground beside takes the horizontal force
   ([why](../theory/foundations.md#a-leg-that-pulls-and-hardly-presses)).
 
-**A footing on micropiles** (`[[footing.pile]]`, [below](#micropiles)) goes through six
-methods: what the ground holds on the piles, their steel and grout, axial force and bending
-together, the pull with the piles, and the ground under the pad and sliding with the pad's
+**A footing on micropiles** (`[[footing.pile]]`, [below](#micropiles)) goes through seven
+methods: what the ground holds on the piles, their steel and grout, their buckling, axial force
+and bending together, the pull with the piles, and the ground under the pad and sliding with the pad's
 share. Pad and piles share the load by their stiffness; the resistances are never added
 ([theory](../theory/foundations.md#footings-on-micropiles)).
 
@@ -129,6 +129,7 @@ share. Pad and piles share the load by their stiffness; the resistances are neve
   gives the depth), raked rows, `head = "fixed"` where the piles reach far enough into the pad.
   Take the casing out of the example: the bar alone does not get through the soft clay.
   *No equilibrium* means that the ground beside gives way or a pile buckles.
+- *Piles: buckling in the ground* above 1: a casing through the soft layers, or more piles.
 
 ```bash
 ohl-foundation loads examples/tutorial-structures/tutorial-pylon.ohls -o pylon-loads.json
