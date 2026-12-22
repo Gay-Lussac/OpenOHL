@@ -16,11 +16,10 @@
 //! **Never a pass by silence.** A situation that could not be calculated, a
 //! foot without a verdict, the whole structure without one, a load case
 //! without a result or not complete, a case the norm asks for and does not
-//! find: each is listed. So is what the calculator found and a plugin that
-//! says "kept" passes over ([`passed_over`]): a method without an answer, a
-//! load above what a method gives
-//! ([`Checked::not_judged`]) and the outcome is then not
-//! [`Outcome::Kept`]. A plugin that fails gives a [`Checked`] with why.
+//! find: each is listed ([`Checked::not_judged`]), and the outcome is then
+//! not [`Outcome::Kept`]. So is what the calculator found and a plugin that
+//! says "kept" passes over (`passed_over`): a method without an answer, a
+//! load above what a method gives. A plugin that fails gives a [`Checked`] with why.
 
 use std::path::{Path, PathBuf};
 
