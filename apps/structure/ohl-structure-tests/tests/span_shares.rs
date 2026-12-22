@@ -52,6 +52,17 @@ fn case(name: &str, l: LineForces) -> LoadCaseRecipe {
     c
 }
 
+/// The values without the wires at the structure (version 13, 2026-12-22:
+/// they are always sent): the version the rest needs.
+fn without_wire_ends(v: &PlacedValues) -> PlacedValues {
+    PlacedValues {
+        wire_ends: Vec::new(),
+        string_areas: Vec::new(),
+        local_wind: None,
+        ..v.clone()
+    }
+}
+
 /// T2, a suspension structure on the straight part of the line, in still
 /// air ("everyday"): the line sends each point's force and the horizontal
 /// pull of its back and ahead spans; at a suspension point in still air
@@ -71,7 +82,8 @@ fn back_5_percent_on_a_suspension_structure_in_still_air() {
     let cases = structure_cases(&weather, &everyday());
     let loads = structure_case_loads(&line, &library, cases, &budget).unwrap();
     let placed = placed_values_with(&loads, &line, "T2", "synthetic");
-    assert_eq!(placed.version, 6);
+    assert_eq!(placed.version, 13);
+    assert_eq!(without_wire_ends(&placed).needed_version(), 6);
     let values = &placed.values;
     let dir = ex().join("Structures");
     let text = std::fs::read_to_string(dir.join("type-02.ohls")).unwrap();
@@ -289,10 +301,10 @@ fn a_shared_point_sends_each_sets_pull() {
     let cases = structure_cases(&weather, &everyday());
     let loads = structure_case_loads(&line, &library, cases, &budget).unwrap();
     let placed = placed_values_with(&loads, &line, "T2", "two sets");
-    assert_eq!(placed.version, 7);
+    assert_eq!(without_wire_ends(&placed).needed_version(), 7);
     // A structure whose points each hold one set: still version 6.
     assert_eq!(
-        placed_values_with(&loads, &line, "T1", "two sets").version,
+        without_wire_ends(&placed_values_with(&loads, &line, "T1", "two sets")).needed_version(),
         6
     );
     let values = &placed.values;

@@ -705,6 +705,21 @@ pub trait MemberAreas {
         )
     }
 
+    /// The wind of a pressure that includes the body's shape
+    /// ([`ShapeWind`]): on every member its pressure × the area the member
+    /// (`widened(id)` m wider, iced) shows to the wind, along the wind.
+    fn shape_wind(
+        &self,
+        wind: &ShapeWind,
+        widened: &dyn Fn(&str) -> f64,
+    ) -> Result<BodyWind, String> {
+        let _ = (wind, widened);
+        Err(
+            "no member wind: the structure's model and cross-section library are not known here"
+                .into(),
+        )
+    }
+
     /// The perimeter of member `id`'s outline (the profile's outer edge,
     /// an angle's inside faces too), m, or why it is not known.
     fn perimeter(&self, id: &str) -> Result<f64, String> {
@@ -724,6 +739,33 @@ pub trait MemberAreas {
     fn plan_area(&self, id: &str) -> Result<f64, String> {
         let _ = id;
         Err("no plan: the structure's model is not known here".into())
+    }
+}
+
+/// A wind on the body whose pressure includes the body's shape
+/// ([`crate::BodyWindLoad::includes_shape`]), its pressures times its
+/// factor.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShapeWind {
+    /// The pressure, Pa.
+    pub pressure: f64,
+    /// Where it blows: a unit vector, table axes (vertical down).
+    pub towards: [f64; 3],
+    /// The factor on a wall in the lee of another.
+    pub lee: f64,
+    /// Above this height over the structure's place, m, this pressure, Pa.
+    pub above: Option<(f64, f64)>,
+}
+
+impl ShapeWind {
+    /// Wind `w` of pressure `pressure` (unfactored, Pa).
+    pub fn of(w: &crate::BodyWindLoad, pressure: f64) -> Self {
+        Self {
+            pressure: pressure * w.factor,
+            towards: w.from.towards(),
+            lee: w.lee,
+            above: w.above.map(|a| (a.height, a.pressure * w.factor)),
+        }
     }
 }
 
@@ -925,7 +967,12 @@ fn part_rows(
             continue;
         }
         let widened = |id: &str| own.widening(id);
-        match areas.member_wind(pressure * w.factor, w.from.towards(), &widened) {
+        let body = if w.includes_shape {
+            areas.shape_wind(&ShapeWind::of(w, pressure), &widened)
+        } else {
+            areas.member_wind(pressure * w.factor, w.from.towards(), &widened)
+        };
+        match body {
             Err(why) => rows.push(missing(why)),
             Ok(body) => {
                 for (n, (id, f)) in body.members.into_iter().enumerate() {
@@ -1091,6 +1138,14 @@ fn line_force_rows(
             rows.push(r);
         }
     }
+    // (On the first line forces' rows only: said once.)
+    if number == Some(Part::Line.number(0)) {
+        for why in crate::pulls::not_there(&case.pulls, &case.line, targets, line) {
+            let mut r = LoadRow::new(&case.name, number, At::Point, "").missing(why);
+            r.source = Source::Line;
+            rows.push(r);
+        }
+    }
     if chosen.is_empty() {
         let mut r =
             LoadRow::new(&case.name, number, At::Point, "").missing("selects no point".into());
@@ -1155,6 +1210,24 @@ fn line_force_rows(
                 }
             }
         }
+        // The wires' own pulls (`[[load_case.pull]]`, 2026-12-22).
+        let changed = crate::pulls::change_at(&case.pulls, l, t, targets, line);
+        let pulls_changed = matches!(&changed, Some(Ok((_, note))) if !note.is_empty());
+        match changed {
+            None => {}
+            Some(Ok((add, note))) => {
+                sent[0] += add[0];
+                sent[1] += add[1];
+                if !note.is_empty() {
+                    row.note.push_str("; ");
+                    row.note.push_str(&note);
+                }
+            }
+            Some(Err(why)) => {
+                rows.push(row.missing(why));
+                continue;
+            }
+        }
         let f = l.factors();
         row.force = [0, 1, 2].map(|k| sent[k] * f[k]);
         // A fixed post's moment (2026-11-14), its components factored
@@ -1168,7 +1241,7 @@ fn line_force_rows(
                 m[0], m[1], m[2]
             ));
         }
-        if row.moment != [0.0; 3] && l.scales_span_pull() {
+        if row.moment != [0.0; 3] && (l.scales_span_pull() || pulls_changed) {
             row.note.push_str(
                 "; the post's moment from the whole pulls (not scaled: on the safe side only \
                  for back and ahead of 100 % or less)",

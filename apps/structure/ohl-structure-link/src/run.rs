@@ -728,6 +728,9 @@ fn piece_part_loads(
             ohl_member_check::load_values::wind(),
         );
         let extra: Vec<f64> = model.members.iter().map(|m| own.widening(&m.id)).collect();
+        // How much higher over the ground than drawn: the feet of the piece
+        // are below the body's.
+        let raised = model.nodes.iter().map(|n| -n.point[2]).fold(0.0, f64::max);
         for (k, w) in own.wind.iter().enumerate() {
             let Some(p) = w.pressure else {
                 notes.push(format!(
@@ -739,15 +742,38 @@ fn piece_part_loads(
                 continue;
             };
             let t = w.from.towards();
-            let wind = setup.wind_iced(p * w.factor, [t[0], t[1], -t[2]], &extra);
             let mut total = [0.0; 3];
-            for (row, r) in wind.members.iter().enumerate() {
-                if piece.contains(&r.member) {
-                    let f = wind.member_force(row);
+            let mut on = |k: usize, f: [f64; 3]| {
+                if piece.contains(&k) {
                     for (s, x) in total.iter_mut().zip(f) {
                         *s += x;
                     }
-                    half(r.member, f);
+                    half(k, f);
+                }
+            };
+            if w.includes_shape {
+                let faces = if w.lee < 1.0 {
+                    ohl_structures_fe::wind::faces(model)
+                } else {
+                    Vec::new()
+                };
+                let body = crate::shape_wind::on_body(
+                    model,
+                    &faces,
+                    &[],
+                    &ohl_structure_loads::ShapeWind::of(w, p),
+                    &extra,
+                    raised,
+                );
+                for (k, f) in body.members.into_iter().enumerate() {
+                    if let Some(f) = f {
+                        on(k, f);
+                    }
+                }
+            } else {
+                let wind = setup.wind_iced(p * w.factor, [t[0], t[1], -t[2]], &extra);
+                for (row, r) in wind.members.iter().enumerate() {
+                    on(r.member, wind.member_force(row));
                 }
             }
             notes.push(format!(
@@ -988,6 +1014,23 @@ fn pole_case(
         .and_then(|r| r.structure.as_ref());
     if let Some(own) = own {
         for (k, w) in own.wind.iter().enumerate() {
+            if w.includes_shape && w.pressure.is_some() {
+                match crate::shape_wind::on_a_pole(w, pole) {
+                    Some(Ok((p, said))) => {
+                        let t = w.from.towards();
+                        wind[0] += p * w.factor * t[0];
+                        wind[1] += p * w.factor * t[1];
+                        notes.push(format!(
+                            "wind on the pole: wind {} ({}): {said}",
+                            k + 1,
+                            ohl_structure_loads::wind_text(w)
+                        ));
+                    }
+                    Some(Err(why)) => notes.push(format!("wind {}: {why}", k + 1)),
+                    None => {}
+                }
+                continue;
+            }
             match w.pressure {
                 Some(p) => {
                     let t = w.from.towards();

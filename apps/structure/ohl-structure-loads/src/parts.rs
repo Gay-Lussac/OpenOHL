@@ -466,10 +466,93 @@ pub struct BodyWindLoad {
     /// Factor.
     #[serde(default = "one")]
     pub factor: f64,
+    /// The pressure holds the shape of the body (version 5, 2026-12-22: a
+    /// design code's force per area seen from the wind): each member takes
+    /// pressure × the area it shows to the wind, along the wind, with no
+    /// shape, inclination or shielding factor on it; a pole the pressure
+    /// × its width, without its own drag.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub includes_shape: bool,
+    /// With `includes_shape`: the factor on the members of a wall in the
+    /// lee of another, 0 to 1 (1: the full wind on both walls).
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub lee: f64,
+    /// With `includes_shape`: another pressure on the parts above a height.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub above: Option<PressureAbove>,
+}
+
+/// The pressure on the parts of the body above a height
+/// ([`BodyWindLoad::above`]).
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PressureAbove {
+    /// The height over the structure's place, m.
+    #[serde(deserialize_with = "de_length", serialize_with = "ser_m")]
+    pub height: f64,
+    /// The pressure on what is above it, Pa. A member reaching above the
+    /// height takes the larger of the two pressures on its whole length
+    /// (on the safe side).
+    #[serde(deserialize_with = "de_pressure", serialize_with = "ser_pa")]
+    pub pressure: f64,
+}
+
+fn is_one(x: &f64) -> bool {
+    *x == 1.0
+}
+
+fn ser_m<S: Serializer>(v: &f64, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_str(&format!("{v} m"))
+}
+
+fn de_length<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
+    ohl_core::units::si::de::<_, Length>(d)
 }
 
 impl BodyWindLoad {
+    /// A wind from `from` with no pressure yet, factor 1.
+    pub fn new(from: WindFrom) -> Self {
+        Self {
+            from,
+            pressure: None,
+            pressure_of: None,
+            factor: 1.0,
+            includes_shape: false,
+            lee: 1.0,
+            above: None,
+        }
+    }
+
+    /// It uses a key of version 5 (the pressure including the shape).
+    pub fn is_of_version_5(&self) -> bool {
+        self.includes_shape || self.lee != 1.0 || self.above.is_some()
+    }
+
+    /// The larger of its pressures (above a height, or below), Pa; none:
+    /// `pressure_of` not resolved.
+    pub fn largest_pressure(&self) -> Option<f64> {
+        self.pressure
+            .map(|p| p.max(self.above.map_or(0.0, |a| a.pressure)))
+    }
+
     fn check(&self) -> Result<(), String> {
+        if !self.includes_shape && (self.lee != 1.0 || self.above.is_some()) {
+            return Err(
+                "lee and above are for a pressure that includes the shape (includes_shape = true)"
+                    .into(),
+            );
+        }
+        if !(0.0..=1.0).contains(&self.lee) {
+            return Err(format!("lee {} (0 to 1; 1: the full wind)", self.lee));
+        }
+        if let Some(a) = self.above
+            && !(a.height.is_finite() && a.pressure.is_finite() && a.pressure >= 0.0)
+        {
+            return Err(format!(
+                "above: {} m, {} Pa (a height, and a pressure of 0 or more)",
+                a.height, a.pressure
+            ));
+        }
         match (self.pressure, &self.pressure_of) {
             (Some(_), Some(_)) => return Err("give pressure or pressure_of, not both".into()),
             (None, None) => {
@@ -903,11 +986,25 @@ pub fn wind_text(w: &BodyWindLoad) -> String {
         (None, Some(r)) => format!("the pressure of {r}"),
         (None, None) => "no pressure".to_owned(),
     };
-    format!(
+    let mut s = format!(
         "wind on the body {}, {pressure} × {}",
         w.from.words(),
         factor_text(w.factor)
-    )
+    );
+    if w.includes_shape {
+        s.push_str(", the shape included");
+        if w.lee != 1.0 {
+            s.push_str(&format!(", × {} on a wall in the lee", plain(w.lee)));
+        }
+        if let Some(a) = w.above {
+            s.push_str(&format!(
+                ", {} Pa above {} m",
+                plain(a.pressure),
+                plain(a.height)
+            ));
+        }
+    }
+    s
 }
 
 /// An ice load in words: "ice 20 mm (900 kg/m³) on every member × 1.0".
@@ -957,10 +1054,20 @@ pub fn point_text(p: &PointLoad) -> String {
 }
 
 /// What case `case` does, in words, its parts separated by " · ": the
-/// line forces, the self weight, the wind on the body, the ice, the
-/// point loads, and how many loads it has in the older form.
+/// line forces, the wires' own pulls, the self weight, the wind on the
+/// body, the ice, the point loads, and how many loads it has in the older
+/// form.
 pub fn describe(case: &LoadCaseRecipe) -> String {
     let mut parts: Vec<String> = case.line.iter().map(line_forces_text).collect();
+    let changed: Vec<_> = case
+        .pulls
+        .iter()
+        .filter(|p| !p.is_as_solved())
+        .cloned()
+        .collect();
+    if !changed.is_empty() {
+        parts.push(crate::pulls::wire_pulls_text(&changed));
+    }
     parts.push(format!(
         "self weight × {}",
         factor_text(case.self_weight_factor())

@@ -14,11 +14,16 @@ use ohl_core::units::{Force, Stress};
 use ohl_structures::StructureType;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::parts::{LineForces, OwnLoads, PART_BLOCK};
+use crate::parts::{BodyWindLoad, LineForces, OwnLoads, PART_BLOCK};
+use crate::pulls::WirePull;
 
 /// `format` of a structure load-case file.
 pub const STRUCTURE_LOAD_CASE_FILE_FORMAT: &str = "ohl-structure-load-cases";
-/// Newest format version read. Version 4 (decided 2026-11-10) adds the
+/// Newest format version read. Version 5 (2026-12-22) adds one wire's
+/// share and direction of its pull (`[[load_case.pull]]`,
+/// [`crate::pulls`]) and a wind on the body whose pressure includes the
+/// body's shape (`includes_shape`, `lee`, `above` of
+/// `[[load_case.structure.wind]]`). Version 4 (decided 2026-11-10) adds the
 /// shares of the back and ahead spans' pull a case's line forces take
 /// (`back`, `ahead` of `[[load_case.line]]`, percent) and the line
 /// quantities of those pulls (`pull_back_transverse`, …). Version 3 adds a case's two parts
@@ -27,7 +32,7 @@ pub const STRUCTURE_LOAD_CASE_FILE_FORMAT: &str = "ohl-structure-load-cases";
 /// quantities `structure_wind` and `structure_wind_factored` (a surface
 /// load taking the line case's wind on the structure body). A file is
 /// written at the lowest version its cases need ([`written_version`]).
-pub const STRUCTURE_LOAD_CASE_FILE_VERSION: u32 = 4;
+pub const STRUCTURE_LOAD_CASE_FILE_VERSION: u32 = 5;
 /// File extension of structure load-case files.
 pub const STRUCTURE_LOAD_CASE_FILE_EXTENSION: &str = "ohlslc";
 /// The case today's `[[load]]` (nodal forces) is read as.
@@ -563,6 +568,9 @@ pub struct LoadCaseRecipe {
     /// Line forces (part 1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub line: Vec<LineForces>,
+    /// The wires whose pull is not taken whole along the wire (version 5).
+    #[serde(rename = "pull", default, skip_serializing_if = "Vec::is_empty")]
+    pub pulls: Vec<WirePull>,
     /// Loads on the structure itself (part 2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub structure: Option<OwnLoads>,
@@ -581,6 +589,7 @@ impl LoadCaseRecipe {
             strength: 1.0,
             self_weight: 1.0,
             line: Vec::new(),
+            pulls: Vec::new(),
             structure: None,
             loads: Vec::new(),
         }
@@ -609,6 +618,17 @@ impl LoadCaseRecipe {
                 .loads
                 .iter()
                 .any(|l| l.what.is_some_and(LineQuantity::is_span_pull))
+    }
+
+    /// It needs version 5: a wire's own share or direction of its pull,
+    /// or a wind on the body whose pressure includes the body's shape.
+    pub fn uses_wire_pulls_or_shape(&self) -> bool {
+        !self.pulls.is_empty()
+            || self
+                .structure
+                .iter()
+                .flat_map(|s| &s.wind)
+                .any(BodyWindLoad::is_of_version_5)
     }
 
     /// The case as the TOML text of its `[[load_case]]` table (its keys at
@@ -665,6 +685,8 @@ impl LoadCaseRecipe {
             l.check()
                 .map_err(|e| format!("load case {}, line {}: {e}", self.name, k + 1))?;
         }
+        crate::pulls::check(&self.pulls, &self.line)
+            .map_err(|e| format!("load case {}: {e}", self.name))?;
         if let Some(s) = &self.structure {
             s.check()
                 .map_err(|e| format!("load case {}: {e}", self.name))?;
@@ -678,12 +700,15 @@ impl LoadCaseRecipe {
 }
 
 /// The version a structure load-case file holding `cases` is written at:
-/// 4 when a case takes a share of the spans' pull (`back`, `ahead`, or a
+/// 5 when a case gives a wire's own pull or a body wind including the
+/// shape, else 4 when a case takes a share of the spans' pull (`back`, `ahead`, or a
 /// load of a `pull_…` quantity), else
 /// 3 when a case has the parts (line forces, loads on the structure
 /// itself), else 2 when a load takes a structure wind of the line, else 1.
 pub fn written_version(cases: &[LoadCaseRecipe]) -> u32 {
-    if cases.iter().any(LoadCaseRecipe::uses_span_pulls) {
+    if cases.iter().any(LoadCaseRecipe::uses_wire_pulls_or_shape) {
+        5
+    } else if cases.iter().any(LoadCaseRecipe::uses_span_pulls) {
         4
     } else if cases.iter().any(LoadCaseRecipe::has_parts) {
         3

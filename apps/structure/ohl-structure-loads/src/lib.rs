@@ -116,15 +116,16 @@ mod by_hand;
 mod csv;
 mod parts;
 mod placed;
+mod pulls;
 mod recipe;
 mod table;
 
 pub use by_hand::{Pull, STORED_FROM_LINE, TYPED_BY_HAND, WireLoad, parse_sets, typed_by_hand};
 pub use parts::{
     AcrossLoad, BodyWindLoad, Converted, ICE_DENSITY_LOW, IceLoad, LineForces, Mirrored, OwnLoads,
-    PART_BLOCK, Part, PointLoad, SPAN_SHARE_ASSUMPTION, SnowLoad, WindFrom, across_loads,
-    convert_older, describe, ice_text, line_forces_text, mirror_wind, point_text, snow_text,
-    span_share_text, wind_text,
+    PART_BLOCK, Part, PointLoad, PressureAbove, SPAN_SHARE_ASSUMPTION, SnowLoad, WindFrom,
+    across_loads, convert_older, describe, ice_text, line_forces_text, mirror_wind, point_text,
+    snow_text, span_share_text, wind_text,
 };
 pub use placed::{
     CaseSource, EndPull, Governing, LINE_VALUES_FILE_FORMAT, LINE_VALUES_FILE_VERSION,
@@ -135,6 +136,7 @@ pub use placed::{
     SpanSide, StringArea, WireAttachment, WireEnd, file_part, incomplete_text, line_values_path,
     links_changed, overrides_path,
 };
+pub use pulls::{WirePull, wire_pull_text, wire_pulls_text};
 pub use recipe::{
     Direction, LineQuantity, LoadCaseRecipe, LoadRecipe, MODEL_CASE, Pick,
     STRUCTURE_LOAD_CASE_FILE_EXTENSION, STRUCTURE_LOAD_CASE_FILE_FORMAT,
@@ -142,12 +144,14 @@ pub use recipe::{
 };
 pub use table::{
     At, BodyWind, CaseWind, LinePoint, LineValue, LineValues, LoadRow, LoadTable, MemberAreas,
-    NoAreas, Override, PointMoments, Source, Target, evaluate, evaluate_with_areas, line_pressure,
-    model_rows, needs_members, resolve_line_pressures, targets,
+    NoAreas, Override, PointMoments, ShapeWind, Source, Target, evaluate, evaluate_with_areas,
+    line_pressure, model_rows, needs_members, resolve_line_pressures, targets,
 };
 
 #[cfg(test)]
 mod parts_tests;
+#[cfg(test)]
+mod pulls_tests;
 #[cfg(test)]
 mod span_share_tests;
 #[cfg(test)]

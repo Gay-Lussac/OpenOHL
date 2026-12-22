@@ -279,7 +279,7 @@ fn the_parts_read_check_and_set_the_version() {
     // The older form alone stays at version 1.
     assert_eq!(written_version(&[LoadCaseRecipe::new("plain")]), 1);
     // A newer version is said to be.
-    let newer = CASES.replace("version = 3", "version = 5");
+    let newer = CASES.replace("version = 3", "version = 6");
     assert!(
         StructureLoadCases::parse(&newer)
             .unwrap_err()
@@ -522,12 +522,14 @@ fn mirror_wind_swaps_left_and_right() {
         pressure: None,
         pressure_of: Some(LEFT.into()),
         factor: 1.0,
+        ..BodyWindLoad::new(WindFrom::Left)
     });
     own.wind.push(BodyWindLoad {
         from: WindFrom::Ahead,
         pressure: Some(100.0),
         pressure_of: None,
         factor: 1.0,
+        ..BodyWindLoad::new(WindFrom::Left)
     });
     let m = mirror_wind(&c, &[], &[]).case;
     assert_eq!(m.name, "ULS wind right");
@@ -575,6 +577,7 @@ fn mirror_wind_turns_the_loads_of_the_wind_across() {
             pressure: Some(950.0),
             pressure_of: None,
             factor: 1.0,
+            ..BodyWindLoad::new(WindFrom::Left)
         }],
         point: vec![
             point(12_000.0, Direction::Down, 1),

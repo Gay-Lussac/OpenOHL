@@ -213,6 +213,7 @@ mod astride_tests;
 mod grown_clear_tests;
 mod quantities;
 mod run;
+mod shape_wind;
 pub mod shared_bolt;
 #[cfg(test)]
 mod shared_bolt_tests;
@@ -961,6 +962,7 @@ pub fn library_recipes(
                     pressure: Some(body.pressure),
                     pressure_of: None,
                     factor: body.factor,
+                    ..BodyWindLoad::new(WindFrom::Left)
                 });
             }
             if let Some(w) = weather.iter().find(|w| w.name == lc.weather)
@@ -1185,6 +1187,11 @@ pub struct SectionAreas {
     model: Result<Model, String>,
     wind: Option<ohl_sections::StructureWind>,
     faces: std::cell::OnceCell<Vec<ohl_structures_fe::wind::Face>>,
+    /// The faces for the wall in the lee ([`shape_wind`]), found when a
+    /// case asks for it.
+    lee_faces: std::cell::OnceCell<Vec<ohl_structures_fe::wind::Face>>,
+    /// How much higher than drawn it can stand, m.
+    raised: f64,
     /// The structure file's text, its folder and its sections, for the
     /// joints' gusset plates (worked out once, when the wind needs them).
     text: String,
@@ -1207,6 +1214,8 @@ impl SectionAreas {
             model: model_of(structure, text, dir, sections),
             wind: sections.wind.clone(),
             faces: std::cell::OnceCell::new(),
+            lee_faces: std::cell::OnceCell::new(),
+            raised: shape_wind::tallest_extension(structure),
             text: text.to_owned(),
             dir: dir.map(Path::to_path_buf),
             sections: sections.clone(),
@@ -1410,6 +1419,64 @@ impl MemberAreas for SectionAreas {
             })
             .collect();
         let mut notes = w.notes;
+        notes.extend(plate_notes.iter().cloned());
+        Ok(ohl_structure_loads::BodyWind {
+            members,
+            joints,
+            notes,
+        })
+    }
+
+    fn shape_wind(
+        &self,
+        wind: &ohl_structure_loads::ShapeWind,
+        widened: &dyn Fn(&str) -> f64,
+    ) -> Result<ohl_structure_loads::BodyWind, String> {
+        let model = self.model("no member wind")?;
+        let faces = if wind.lee < 1.0 {
+            self.lee_faces
+                .get_or_init(|| ohl_structures_fe::wind::faces(model))
+                .as_slice()
+        } else {
+            &[]
+        };
+        let (plates, plate_notes) = self.plates(model);
+        let extra: Vec<f64> = model.members.iter().map(|m| widened(&m.id)).collect();
+        let on = shape_wind::on_body(model, faces, plates, wind, &extra, self.raised);
+        let down = |f: [f64; 3]| [f[0], f[1], -f[2]];
+        let members = model
+            .members
+            .iter()
+            .zip(on.members)
+            .map(|(m, f)| {
+                let f = f.map(down).ok_or_else(|| {
+                    format!(
+                        "no area: cross-section \"{}\" is not in the cross-section library",
+                        model.sections[m.section].id
+                    )
+                });
+                (m.id.clone(), f)
+            })
+            .collect();
+        let joints = plates
+            .iter()
+            .zip(on.plates)
+            .filter(|(_, f)| *f != [0.0; 3])
+            .map(|(p, f)| (model.nodes[p.node].id.clone(), down(f)))
+            .collect();
+        let mut notes = vec!["no shape factor on it: on the area each member shows".to_owned()];
+        if wind.lee < 1.0 {
+            notes.push(format!(
+                "{} member(s) in the lee of another face",
+                on.sheltered
+            ));
+        }
+        if wind.above.is_some() && self.raised > 0.0 {
+            notes.push(format!(
+                "heights with the tallest extension, {} m",
+                self.raised
+            ));
+        }
         notes.extend(plate_notes.iter().cloned());
         Ok(ohl_structure_loads::BodyWind {
             members,

@@ -239,6 +239,7 @@ fn a_pole_s_loads_left_out_are_never_a_pass() {
         pressure: None,
         pressure_of: Some("no such case".into()),
         factor: 1.0,
+        ..ohl_structure_loads::BodyWindLoad::new(ohl_structure_loads::WindFrom::Left)
     }];
     let r = run_on(text, &windy, &LineValues::default(), None);
     assert!(left(&r) > 0, "{:?}", pole(&r, "top").notes);

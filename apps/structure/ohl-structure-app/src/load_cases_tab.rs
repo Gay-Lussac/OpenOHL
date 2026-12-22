@@ -1871,6 +1871,9 @@ impl StructureApp {
                         pressure: None,
                         pressure_of: Some(r.clone()),
                         factor: 1.0,
+                        ..ohl_structure_loads::BodyWindLoad::new(
+                            ohl_structure_loads::WindFrom::Left,
+                        )
                     }],
                     ..Default::default()
                 });

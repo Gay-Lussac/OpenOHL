@@ -1210,6 +1210,7 @@ impl StructureApp {
                     pressure: if of.is_some() { None } else { Some(0.0) },
                     pressure_of: of.clone(),
                     factor: 1.0,
+                    ..BodyWindLoad::new(WindFrom::Left)
                 });
             });
             change = Some(("add a wind on the body".into(), next.clone(), PARTS));

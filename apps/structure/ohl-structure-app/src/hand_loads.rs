@@ -179,6 +179,7 @@ impl HandLoads {
                     pressure: Some(body),
                     pressure_of: None,
                     factor: self.factor,
+                    ..BodyWindLoad::new(from)
                 });
             }
             for (r, labels) in self.rows.iter().zip(&at) {

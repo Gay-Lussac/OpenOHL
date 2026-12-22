@@ -214,7 +214,8 @@ pub fn not_covered(
             let one_sided = |r: &LoadCaseRecipe| {
                 *k == 0
                     && (r.loads.iter().any(|l| l.one_sided.is_some())
-                        || r.line.iter().any(|l| l.scales_span_pull()))
+                        || r.line.iter().any(|l| l.scales_span_pull())
+                        || r.pulls.iter().any(|p| p.share < 1.0))
             };
             !run.cases.iter().any(|c| {
                 by_name(&c.name)
