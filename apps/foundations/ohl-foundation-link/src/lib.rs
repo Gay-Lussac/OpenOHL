@@ -1,0 +1,340 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Where OHL-Foundations meets OpenOHL: the one crate of `apps/foundations`
+//! that reads the structure application ([`support_loads`]). In active
+//! development.
+//!
+//! A structure file with its load cases becomes the loads on its
+//! foundations ([`SupportLoads`]): whole load cases, every foot of one
+//! solve together, each solve of a case solved in several ways a case of
+//! its own — never the envelope the structure's results show
+//! (`ohl_structure_link::joint_envelope`: it can hide an uplift).
+//!
+//! **The sign is turned round here, once** ([`FootLoad::from_reaction`]):
+//! the structure's results give what a support does to the structure, the
+//! file what the structure does to its foundation.
+
+use std::path::Path;
+use std::time::Duration;
+
+use ohl_core::budget::Budget;
+use ohl_foundation_model::loads::{
+    CaseLoads, FailedCase, Foot, FootLoad, LOADS_FILE_FORMAT, LOADS_FILE_VERSION, SupportLoads,
+};
+use ohl_structure_link::{
+    CaseResult, RunInput, SectionAreas, StructureCase, analyse_structure_with, cases_to_run,
+};
+use ohl_structure_loads::{LineValues, LoadCaseRecipe, StructureLoadCases};
+use ohl_structures::{LibraryItem as _, StructureType};
+
+pub use ohl_sections::SectionLibrary;
+pub use ohl_structure_link::JointOptions;
+pub use ohl_structure_loads::LoadTable;
+
+/// The name of a pole's one foot.
+pub const POLE_FOOT: &str = "pole";
+
+/// The share of a case's loads its reactions may miss before it is said.
+const IMBALANCE_SAID: f64 = 1e-3;
+
+/// What the loads on the foundations are asked of.
+pub struct Ask<'a> {
+    /// The structure file's text (`.ohls`).
+    pub text: &'a str,
+    /// Its folder (a pole or model file it names, its bolts).
+    pub dir: Option<&'a Path>,
+    /// The cross-section library.
+    pub sections: &'a SectionLibrary,
+    /// A load table in place of the file's own load cases.
+    pub table: Option<&'a LoadTable>,
+    /// The extension it stands on (none: as written).
+    pub extension: Option<&'a str>,
+    /// This load case only (none: every one).
+    pub case: Option<&'a str>,
+    /// The joint options (level 4): with either, every case is solved with
+    /// and without them, and both are given.
+    pub options: JointOptions,
+    /// The program asking, for the file.
+    pub software: &'a str,
+}
+
+/// The exit clauses of a case's solve: those the structure application
+/// takes (`ohl_structures_fe::default_budget`).
+pub fn default_budget() -> Budget {
+    Budget::new()
+        .max_iterations(200)
+        .time_limit(Duration::from_secs(30))
+}
+
+/// The loads of a structure on its foundations, every load case: a pole's
+/// at its ground line, else the reactions of the supports of its model,
+/// turned round.
+///
+/// Expected cost: the structure's own run (a few milliseconds per case for
+/// a few hundred members); `budget` bounds each case.
+///
+/// Err: the file does not read or has no load case, it has neither members
+/// nor a pole, or it has both (which loads reach which foot is not known).
+pub fn support_loads(ask: &Ask, budget: &Budget) -> Result<SupportLoads, String> {
+    let t = StructureType::parse(Path::new("structure.ohls"), ask.text).map_err(|e| e.message)?;
+    let recipes = StructureLoadCases::from_structure(&t)?;
+    let own;
+    let table = match ask.table {
+        Some(table) => table,
+        None => {
+            own = own_table(&t, ask, &recipes);
+            &own
+        }
+    };
+    let cases = cases_to_run(table, &recipes, ask.case);
+    if cases.is_empty() {
+        return Err(match ask.case {
+            Some(c) => format!("structure {}: no load case \"{c}\"", t.id),
+            None => format!(
+                "structure {}: no load case (give it [[load_case]] tables, or a load table)",
+                t.id
+            ),
+        });
+    }
+    let run = analyse_structure_with(
+        &RunInput {
+            structure: &t,
+            text: ask.text,
+            dir: ask.dir,
+            sections: ask.sections,
+            table,
+            recipes: &recipes,
+            cases: &cases,
+            extension: ask.extension,
+            bolts: None,
+            feet: None,
+            legs: None,
+        },
+        budget,
+        ask.options,
+    )?;
+    let has_model = ohl_structure_link::has_model(&t);
+    if has_model && run.pole.is_some() {
+        return Err(format!(
+            "structure {}: it has members and a pole: its loads would reach both the members' \
+             supports and the pole's foot, and how they share them is not known; give the pole \
+             as a member of the model, or as a structure of its own",
+            t.id
+        ));
+    }
+    if run.pole.is_some() && run.dz != 0.0 {
+        return Err(format!(
+            "structure {}: a pole on an extension: the shaft between its ground line and the \
+             ground, with its wind and weight, is not in the file, so the forces on its \
+             foundation are not known; give the pole with its whole height",
+            t.id
+        ));
+    }
+    let mut out = SupportLoads {
+        format: LOADS_FILE_FORMAT.into(),
+        version: LOADS_FILE_VERSION,
+        software: ask.software.to_owned(),
+        structure: t.id.clone(),
+        feet: Vec::new(),
+        cases: Vec::new(),
+        failed: Vec::new(),
+        notes: run.notes.clone(),
+    };
+    out.notes.push(RIGID.to_owned());
+    if run.pole.is_some() {
+        // A pole's points and its ground line are counted from its feet.
+        out.feet.push(Foot {
+            id: POLE_FOOT.into(),
+            position: [0.0, 0.0, t.foot.map_or(0.0, |f| f.si())],
+            diameter: match &run.pole {
+                Some(Ok(p)) => Some(p.ground_diameter),
+                _ => None,
+            },
+        });
+    } else {
+        // Every case has the same supports: those of the first solved.
+        out.feet = run
+            .cases
+            .iter()
+            .find_map(|c| Some(feet_of(c.fe.as_ref()?.as_ref().ok()?)))
+            .unwrap_or_default();
+    }
+    for c in &run.cases {
+        // Rows without a value are said by the solve too; here with their
+        // place.
+        let incomplete: Vec<String> = table
+            .case(&c.name)
+            .filter_map(|r| {
+                let why = r.missing.as_ref()?;
+                Some(format!("{} {}: {why}", r.at.as_str(), r.label))
+            })
+            .collect();
+        match solves(c, &out.feet) {
+            Ok(list) => out
+                .cases
+                .extend(list.into_iter().map(|(solve, feet, notes)| {
+                    let (missing, notes): (Vec<String>, Vec<String>) =
+                        notes.into_iter().partition(|n| left_out(n));
+                    let mut incomplete = incomplete.clone();
+                    incomplete.extend(missing);
+                    CaseLoads {
+                        case: c.name.clone(),
+                        solve,
+                        // (A structure's load case has no such words.)
+                        clause: String::new(),
+                        feet,
+                        incomplete,
+                        notes,
+                    }
+                })),
+            Err(why) => out.failed.push(FailedCase {
+                case: c.name.clone(),
+                why,
+            }),
+        }
+    }
+    if out.feet.is_empty() {
+        let why: Vec<String> = out
+            .failed
+            .iter()
+            .map(|f| format!("{}: {}", f.case, f.why))
+            .collect();
+        return Err(format!(
+            "structure {}: no load case solved: {}",
+            t.id,
+            why.join("; ")
+        ));
+    }
+    out.check()?;
+    Ok(out)
+}
+
+/// What the structure's run takes of its foundations.
+const RIGID: &str = "NOT ON THE SAFE SIDE: the structure was solved on feet that do not move. \
+     Left out: the foundations' own settlement and tilt. Why it can be unsafe: a foundation that \
+     tilts lets the structure lean, and its vertical loads then bend it more, so the moment on \
+     the foundation can be larger than given here. What makes it safe: keep a margin where the \
+     calculated tilt is not small; the tilt given back to the structure is a later stage";
+
+/// Whether a note says that loads are left out of the case: its forces on
+/// the feet are then too low.
+fn left_out(note: &str) -> bool {
+    note.starts_with("NOT ALL CHECKED") || note.contains("linked to no joint")
+}
+
+/// The file's own load cases evaluated without line values.
+fn own_table(t: &StructureType, ask: &Ask, recipes: &[LoadCaseRecipe]) -> LoadTable {
+    let areas = SectionAreas::new(t, ask.text, ask.dir, ask.sections);
+    ohl_structure_loads::evaluate_with_areas(recipes, t, &LineValues::default(), &areas)
+}
+
+/// The supports of a solved case, in the model's order.
+fn feet_of(r: &CaseResult) -> Vec<Foot> {
+    r.reactions
+        .iter()
+        .map(|x| Foot {
+            id: x.joint.clone(),
+            position: r
+                .joints
+                .iter()
+                .find(|j| j.id == x.joint)
+                .map_or([f64::NAN; 3], |j| j.point),
+            diameter: None,
+        })
+        .collect()
+}
+
+/// One solve: its name, the loads on the feet, its notes.
+type Solve = (String, Vec<FootLoad>, Vec<String>);
+
+/// The solves of a case, each with the loads of every foot.
+fn solves(c: &StructureCase, feet: &[Foot]) -> Result<Vec<Solve>, String> {
+    match (&c.fe, &c.pole) {
+        (Some(r), _) => {
+            let r = r.as_ref().map_err(Clone::clone)?;
+            r.reaction_solves()
+                .into_iter()
+                .map(|s| {
+                    let mut notes = r.notes.clone();
+                    let mut sum = r.load_sum;
+                    let loads = feet
+                        .iter()
+                        .map(|f| {
+                            let x = s
+                                .reactions
+                                .iter()
+                                .find(|x| x.joint == f.id)
+                                .ok_or_else(|| format!("no reaction at foot {}", f.id))?;
+                            for (s, v) in sum.iter_mut().zip(x.force) {
+                                *s += v;
+                            }
+                            Ok(FootLoad::from_reaction(x.force, x.moment))
+                        })
+                        .collect::<Result<Vec<_>, String>>()?;
+                    notes.extend(imbalance(sum, &loads));
+                    Ok((s.solve, loads, notes))
+                })
+                .collect()
+        }
+        (None, Some(p)) => {
+            let p = p.as_ref().map_err(Clone::clone)?;
+            let g = p
+                .ground
+                .ok_or("the pole buckles under its vertical loads: no force at its foot")?;
+            let mut notes = p.notes.clone();
+            if g.amplification > 1.0 {
+                notes.push(format!(
+                    "the bending moment at the ground line times {:.3} for the pole's lean under \
+                     its loads (P-Delta)",
+                    g.amplification
+                ));
+            }
+            // The marks of the check that bear on the forces, not on the
+            // pole's strength: no weight, no P-Delta, no drag.
+            notes.extend(marks(&p.governs));
+            Ok(vec![(
+                String::new(),
+                vec![FootLoad {
+                    force: g.force,
+                    moment: g.amplified_moment(),
+                }],
+                notes,
+            )])
+        }
+        (None, None) => Err("not solved".into()),
+    }
+}
+
+/// The marks "[not on the safe side: …]" in what governs a pole's check.
+fn marks(governs: &str) -> Vec<String> {
+    const MARK: &str = "[not on the safe side:";
+    governs
+        .match_indices(MARK)
+        .map(|(at, _)| {
+            let rest = &governs[at + MARK.len()..];
+            format!(
+                "NOT ON THE SAFE SIDE (the pole's check): {}",
+                rest.split(']').next().unwrap_or(rest).trim()
+            )
+        })
+        .collect()
+}
+
+/// Said when the reactions do not carry the loads: `sum` of both.
+fn imbalance(sum: [f64; 3], feet: &[FootLoad]) -> Option<String> {
+    let off = sum.iter().fold(0.0_f64, |a, v| a.max(v.abs()));
+    let largest = feet
+        .iter()
+        .flat_map(|f| f.force)
+        .fold(0.0_f64, |a, v| a.max(v.abs()));
+    (off > IMBALANCE_SAID * largest).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: the forces on the feet miss {:.2} kN of the loads, held in the \
+             solve at joints no member holds (stabilised), so the foundations can carry more than \
+             given here. To make it safe, give those joints a member that holds them",
+            off / 1e3
+        )
+    })
+}

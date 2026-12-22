@@ -1,0 +1,417 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The loads on the foundations against equilibrium by hand, on invented
+//! structures: a load to the right pushes the foundation to the right, a
+//! weight pushes it down, the feet on the side the load comes from are
+//! pulled up.
+
+use std::path::Path;
+
+use ohl_foundation_link::{
+    Ask, JointOptions, LoadTable, SectionLibrary, default_budget, support_loads,
+};
+use ohl_foundation_model::loads::{CaseLoads, SupportLoads};
+use ohl_structure_loads::{At, LoadRow, Source};
+
+fn ask<'a>(text: &'a str, sections: &'a SectionLibrary, table: Option<&'a LoadTable>) -> Ask<'a> {
+    Ask {
+        text,
+        dir: None,
+        sections,
+        table,
+        extension: None,
+        case: None,
+        options: JointOptions::default(),
+        software: "test",
+    }
+}
+
+fn solve(text: &str, table: Option<&LoadTable>, options: JointOptions) -> SupportLoads {
+    let sections = SectionLibrary::default();
+    let ask = Ask {
+        options,
+        ..ask(text, &sections, table)
+    };
+    support_loads(&ask, &default_budget()).unwrap()
+}
+
+fn row(case: &str, joint: &str, force: [f64; 3]) -> LoadRow {
+    LoadRow {
+        case: case.into(),
+        load: None,
+        at: At::Joint,
+        label: joint.into(),
+        force,
+        source: Source::Typed,
+        evaluated: None,
+        missing: None,
+        note: String::new(),
+        area: None,
+        moment: [0.0; 3],
+    }
+}
+
+fn near(a: [f64; 3], b: [f64; 3], tol: f64) {
+    for k in 0..3 {
+        assert!((a[k] - b[k]).abs() <= tol, "{a:?} against {b:?}");
+    }
+}
+
+/// Four legs from (±2, ±2, 0) m to a top at (0, 0, 4) m.
+const PYRAMID: &str = r#"id = "py"
+name = "pyramid (invented)"
+kind = "lattice"
+[analysis]
+nonlinear = false
+self_weight = false
+capacity = "simple"
+[[material]]
+id = "steel"
+elasticity = "210 GPa"
+yield = "200 MPa"
+[[section]]
+id = "s"
+material = "steel"
+area = "1000 mm2"
+iy = "200 cm4"
+iz = "200 cm4"
+[[node]]
+id = "bl"
+point = [-2, -2, 0]
+support = "pinned"
+[[node]]
+id = "br"
+point = [2, -2, 0]
+support = "pinned"
+[[node]]
+id = "al"
+point = [-2, 2, 0]
+support = "pinned"
+[[node]]
+id = "ar"
+point = [2, 2, 0]
+support = "pinned"
+[[node]]
+id = "top"
+point = [0, 0, 4]
+[[member]]
+id = "1"
+nodes = ["bl", "top"]
+section = "s"
+kind = "truss"
+[[member]]
+id = "2"
+nodes = ["br", "top"]
+section = "s"
+kind = "truss"
+[[member]]
+id = "3"
+nodes = ["al", "top"]
+section = "s"
+kind = "truss"
+[[member]]
+id = "4"
+nodes = ["ar", "top"]
+section = "s"
+kind = "truss"
+"#;
+
+/// 40 kN to the right and 20 kN down at the top. By hand: 5 kN down on each
+/// foot; the overturning 40 · 4 = 160 kN m over the 4 m between the feet
+/// gives a pair of 40 kN, 20 kN per foot: up on the left, down on the right.
+/// A leg pulls along itself, half its vertical part in x and in y: 15 / 2 to
+/// the right on the left feet, 25 / 2 on the right ones, 40 kN in all.
+#[test]
+fn four_feet_in_equilibrium_by_hand() {
+    let table = LoadTable {
+        rows: vec![
+            // (The table's vertical is down.)
+            row("wind", "top", [40e3, 0.0, 20e3]),
+            row("ahead", "top", [0.0, 40e3, 0.0]),
+        ],
+    };
+    let l = solve(PYRAMID, Some(&table), JointOptions::default());
+    assert_eq!(l.structure, "py");
+    let at = |id: &str| l.feet.iter().position(|f| f.id == id).unwrap();
+    assert_eq!(l.feet[at("bl")].position, [-2.0, -2.0, 0.0]);
+    let wind = &l.cases[0];
+    assert_eq!((wind.case.as_str(), wind.solve.as_str()), ("wind", ""));
+    for left in ["bl", "al"] {
+        let f = wind.feet[at(left)];
+        assert!((f.force[0] - 7.5e3).abs() < 1.0, "{f:?}");
+        assert!((f.uplift() - 15e3).abs() < 1.0, "{f:?}");
+        assert_eq!(f.compression(), 0.0);
+    }
+    for right in ["br", "ar"] {
+        let f = wind.feet[at(right)];
+        assert!((f.force[0] - 12.5e3).abs() < 1.0, "{f:?}");
+        assert!((f.compression() - 25e3).abs() < 1.0, "{f:?}");
+    }
+    near(wind.sum(), [40e3, 0.0, -20e3], 1e-3);
+    // Ahead: the two feet behind are pulled up, those ahead pushed down.
+    let ahead = &l.cases[1];
+    assert!((ahead.feet[at("bl")].uplift() - 20e3).abs() < 1.0);
+    assert!((ahead.feet[at("br")].uplift() - 20e3).abs() < 1.0);
+    assert!((ahead.feet[at("al")].compression() - 20e3).abs() < 1.0);
+    // The moments of the feet's forces about the origin are the loads'.
+    for (c, [mx, my]) in [(wind, [0.0, 160e3]), (ahead, [-160e3, 0.0])] {
+        let (mut x, mut y) = (0.0, 0.0);
+        for (p, f) in l.feet.iter().zip(&c.feet) {
+            let (r, f, m) = (p.position, f.force, f.moment);
+            x += r[1] * f[2] - r[2] * f[1] + m[0];
+            y += r[2] * f[0] - r[0] * f[2] + m[1];
+        }
+        assert!((x - mx).abs() < 1.0 && (y - my).abs() < 1.0, "{x} {y}");
+    }
+    assert!(wind.incomplete.is_empty() && l.failed.is_empty());
+    // Read again as written.
+    assert_eq!(SupportLoads::parse(&l.to_json().unwrap()).unwrap(), l);
+}
+
+/// What is missing or did not solve stays in the file.
+#[test]
+fn a_missing_load_and_a_failed_case_are_kept() {
+    let mut gap = row("gap", "top", [0.0; 3]);
+    gap.missing = Some("no line value".into());
+    let table = LoadTable {
+        rows: vec![
+            row("wind", "top", [40e3, 0.0, 0.0]),
+            row("gap", "top", [40e3, 0.0, 0.0]),
+            gap,
+            row("lost", "nowhere", [1e3, 0.0, 0.0]),
+        ],
+    };
+    let l = solve(PYRAMID, Some(&table), JointOptions::default());
+    let case = |n: &str| l.cases.iter().find(|c| c.case == n);
+    assert!(case("wind").unwrap().incomplete.is_empty());
+    let gap = &case("gap").unwrap().incomplete;
+    assert!(
+        gap.iter().any(|m| m == "joint top: no line value"),
+        "{gap:?}"
+    );
+    assert!(case("lost").is_none());
+    assert_eq!(l.failed.len(), 1);
+    assert!(l.failed[0].why.contains("nowhere"), "{:?}", l.failed);
+    // None solved: an error, with why.
+    let only = LoadTable {
+        rows: vec![row("lost", "nowhere", [1e3, 0.0, 0.0])],
+    };
+    let sections = SectionLibrary::default();
+    let e = support_loads(&ask(PYRAMID, &sections, Some(&only)), &default_budget()).unwrap_err();
+    assert!(
+        e.contains("no load case solved") && e.contains("nowhere"),
+        "{e}"
+    );
+    // A case by a name no one has.
+    let ask = Ask {
+        case: Some("storm"),
+        ..ask(PYRAMID, &sections, Some(&table))
+    };
+    let e = support_loads(&ask, &default_budget()).unwrap_err();
+    assert!(e.contains("no load case \"storm\""), "{e}");
+}
+
+/// Two bars in line between two supports, one with bolts that slip 3 mm
+/// (the joint options' own test structure: k = 210 MN/m each, P = 3kδ =
+/// 1890 kN at the middle). With the slip the feet take 630 and 1260 kN,
+/// without it 945 kN each; the envelope of the structure's results would
+/// give 945 and 1260 kN, more than the load, and no equilibrium. (Two
+/// sections: bars in line of the same one run through, without a joint.)
+const SLIP: &str = r#"id = "J"
+name = "joint options"
+kind = "lattice"
+[analysis]
+nonlinear = false
+self_weight = false
+capacity = "simple"
+[[material]]
+id = "steel"
+elasticity = "210 GPa"
+yield = "200 MPa"
+[[section]]
+id = "s"
+material = "steel"
+area = "1000 mm2"
+iy = "200 cm4"
+iz = "200 cm4"
+[[section]]
+id = "t"
+material = "steel"
+area = "1000 mm2"
+iy = "200 cm4"
+iz = "200 cm4"
+[[node]]
+id = "a"
+point = [0, 0, 0]
+support = "pinned"
+[[node]]
+id = "b"
+point = [1, 0, 0]
+support = ["y", "z"]
+[[node]]
+id = "c"
+point = [2, 0, 0]
+support = "pinned"
+[[member]]
+id = "ab"
+nodes = ["a", "b"]
+section = "s"
+kind = "truss"
+design = { bolts = { count = 2, diameter = "16 mm", hole = "17.5 mm" } }
+[[member]]
+id = "bc"
+nodes = ["b", "c"]
+section = "t"
+kind = "truss"
+"#;
+
+#[test]
+fn both_solves_of_the_joint_options_each_in_equilibrium() {
+    const P: f64 = 1890e3;
+    let table = LoadTable {
+        rows: vec![row("pull", "b", [P, 0.0, 0.0])],
+    };
+    let l = solve(
+        SLIP,
+        Some(&table),
+        JointOptions {
+            end_releases: false,
+            bolt_slip: true,
+        },
+    );
+    let solves: Vec<&str> = l.cases.iter().map(|c| c.solve.as_str()).collect();
+    assert_eq!(
+        solves,
+        ["with the joint options", "without the joint options"]
+    );
+    let x = |c: &CaseLoads, id: &str| {
+        let k = l.feet.iter().position(|f| f.id == id).unwrap();
+        c.feet[k].force[0]
+    };
+    for (c, [a, b]) in l.cases.iter().zip([[630e3, 1260e3], [945e3, 945e3]]) {
+        assert!((x(c, "a") - a).abs() < 1e-3 * P, "{c:?}");
+        assert!((x(c, "c") - b).abs() < 1e-3 * P, "{c:?}");
+        assert!((c.sum()[0] - P).abs() < 1e-3 * P, "{:?}", c.sum());
+    }
+    // One solve without the options, and no name to it.
+    let one = solve(SLIP, Some(&table), JointOptions::default());
+    assert_eq!(one.cases.len(), 1);
+    assert_eq!(one.cases[0].title(), "pull");
+}
+
+/// An invented solid pole, 300 mm all along, 10 m high, 600 kg/m³; at its
+/// top, 1 m to the right of its axis, 2 kN to the right, 1 kN ahead and 3
+/// kN down; its feet at z = −1 m.
+fn pole(more: &str) -> String {
+    format!(
+        r#"format = "ohl-structure"
+version = 23
+id = "p"
+name = "p"
+kind = "pole"
+foot = "-1 m"
+[[point]]
+label = "A1"
+point = ["1 m", "0 m", "9 m"]
+[pole]
+material = "wood"
+wall = "solid"
+fibre_stress = "40 MPa"
+density = "600 kg/m3"
+{more}
+[[pole.outline]]
+z = "-1 m"
+diameter = "300 mm"
+[[pole.outline]]
+z = "9 m"
+diameter = "300 mm"
+[[load_case]]
+name = "top"
+[[load_case.structure.point]]
+value = "2000 N"
+direction = "x"
+points = ["A1"]
+[[load_case.structure.point]]
+value = "1000 N"
+direction = "y"
+points = ["A1"]
+[[load_case.structure.point]]
+value = "3000 N"
+direction = "-z"
+points = ["A1"]
+"#
+    )
+}
+
+#[test]
+fn a_pole_s_foot_by_hand() {
+    let l = solve(&pole(""), None, JointOptions::default());
+    assert_eq!(l.feet.len(), 1);
+    assert_eq!(l.feet[0].position, [0.0, 0.0, -1.0]);
+    assert_eq!(l.feet[0].diameter, Some(0.3));
+    let c = &l.cases[0];
+    let f = c.feet[0];
+    let weight = std::f64::consts::FRAC_PI_4 * 0.09 * 10.0 * 600.0 * 9.80665;
+    near(f.force, [2e3, 1e3, -3e3 - weight], 1e-6 * weight);
+    // Mx = −10 · 1; My = 10 · 2 + 1 · 3; Mz = 1 · 1 kN m.
+    near(f.moment, [-10e3, 23e3, 1e3], 1e-6);
+    // No elasticity: first order, said.
+    let said = |l: &SupportLoads, w: &str| {
+        l.notes
+            .iter()
+            .chain(&l.cases[0].notes)
+            .any(|n| n.starts_with("NOT ON THE SAFE SIDE") && n.contains(w))
+    };
+    assert!(said(&l, "P-Delta"), "{:?} {:?}", l.notes, c.notes);
+    // With one: the bending larger by the lean, the torsion not.
+    let e = solve(
+        &pole("elasticity = \"9 GPa\""),
+        None,
+        JointOptions::default(),
+    );
+    let m = e.cases[0].feet[0].moment;
+    let times = m[1] / 23e3;
+    assert!(times > 1.0 && times < 1.2, "{times}");
+    assert!((m[0] / -10e3 - times).abs() < 1e-12);
+    assert!((m[2] - 1e3).abs() < 1e-6);
+    assert!(!said(&e, "no elasticity"));
+    // Feet that do not move: said.
+    assert!(said(&e, "feet that do not move"));
+}
+
+#[test]
+fn a_pole_on_an_extension_is_refused_and_the_example_solves() {
+    let sections = SectionLibrary::default();
+    let text = pole("").replace(
+        "[pole]\n",
+        "[[extension]]\nname = \"+3\"\ndz = \"3 m\"\n[pole]\n",
+    );
+    let ask3 = Ask {
+        extension: Some("+3"),
+        ..ask(&text, &sections, None)
+    };
+    let e = support_loads(&ask3, &default_budget()).unwrap_err();
+    assert!(e.contains("on an extension"), "{e}");
+    // The tutorial's pole, as an example writes it.
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/tutorial-structures");
+    let text = std::fs::read_to_string(dir.join("tutorial-pole.ohls")).unwrap();
+    let lib = SectionLibrary::load(&dir.join("Sections")).unwrap();
+    let ask = Ask {
+        dir: Some(&dir),
+        ..ask(&text, &lib, None)
+    };
+    let l = support_loads(&ask, &default_budget()).unwrap();
+    assert!(l.failed.is_empty(), "{:?}", l.failed);
+    let wind = l
+        .cases
+        .iter()
+        .find(|c| c.case == "Wind, from the left")
+        .unwrap();
+    let f = wind.feet[0];
+    // Blown to the right: pushed right, turned about +y; 3 × 1.71 kN and
+    // the wind on the shaft.
+    assert!(f.force[0] > 3.0 * 1710.0 && f.moment[1] > 0.0, "{f:?}");
+    assert!(f.compression() > 3.0 * 1200.0, "{f:?}");
+}

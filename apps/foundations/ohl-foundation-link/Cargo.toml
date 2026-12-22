@@ -1,0 +1,20 @@
+[package]
+name = "ohl-foundation-link"
+description = "OpenOHL foundations: where the application meets OpenOHL (a structure's loads on its foundations)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+ohl-core.workspace = true
+ohl-foundation-model.workspace = true
+ohl-sections.workspace = true
+ohl-structure-link.workspace = true
+ohl-structure-loads.workspace = true
+ohl-structures.workspace = true
+
+[lints]
+workspace = true
