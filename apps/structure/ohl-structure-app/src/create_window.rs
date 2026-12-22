@@ -1082,11 +1082,6 @@ fn setup(
         });
 }
 
-/// A usage in percent.
-fn pct(u: Option<f64>) -> String {
-    u.map_or("–".to_owned(), |u| format!("{:.0} %", u * 100.0))
-}
-
 /// The proposal: the totals, the notes, the table.
 fn proposal(ui: &mut egui::Ui, c: &Creation, accepted: &mut BTreeSet<String>) {
     let s = &c.sizing;
@@ -1100,7 +1095,7 @@ fn proposal(ui: &mut egui::Ui, c: &Creation, accepted: &mut BTreeSet<String>) {
             .filter(|g| g.takeable && !g.bare.is_empty())
             .count(),
         s.mass[1],
-        pct(s.usage[1]),
+        ohl_structure_link::percent(s.usage[1]),
         s.fit[1],
         c.took.as_secs_f64(),
         s.rounds.len()
@@ -1253,7 +1248,7 @@ fn proposal(ui: &mut egui::Ui, c: &Creation, accepted: &mut BTreeSet<String>) {
                             why.push_str(&format!("; without the joint-fit limits: {w}"));
                         }
                         ui.label(last).on_hover_text(why);
-                        let usage = egui::RichText::new(pct(x.usage[1]));
+                        let usage = egui::RichText::new(ohl_structure_link::percent(x.usage[1]));
                         ui.label(if x.over_target {
                             usage.color(warn)
                         } else {
@@ -1262,7 +1257,7 @@ fn proposal(ui: &mut egui::Ui, c: &Creation, accepted: &mut BTreeSet<String>) {
                         .on_hover_text(format!(
                             "{} — with the first choice {}",
                             x.governs,
-                            pct(x.usage[0])
+                            ohl_structure_link::percent(x.usage[0])
                         ));
                         ui.label(format!("{:.1}", x.mass[1]))
                             .on_hover_text(format!("With the first choice {:.1} kg", x.mass[0]));

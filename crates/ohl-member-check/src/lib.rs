@@ -760,14 +760,8 @@ pub fn input(model: &Model, cases: &[Solved]) -> wit::CheckInput {
 /// What OpenOHL adds to a member a plugin checked, whichever of its exports
 /// did: the mark of a redundant member without its nominal force
 /// ([`NO_REDUNDANT_FORCE`]: it is there for what it braces, not for the
-/// force the solve gives it, nearly none) in `governs`; its usage, without
-/// limit where [`LIMIT_FAILS`] and a limit of the code is exceeded.
-fn as_shown(
-    model: &Model,
-    m: &ohl_structures_fe::model::Member,
-    governs: &mut String,
-    usage: Option<f64>,
-) -> Option<f64> {
+/// force the solve gives it, nearly none) in `governs`.
+fn as_shown(model: &Model, m: &ohl_structures_fe::model::Member, governs: &mut String) {
     if m.design.class == Some(ohl_structures_fe::design::MemberClass::Redundant)
         && model.analysis.redundant_force.is_none()
     {
@@ -776,10 +770,15 @@ fn as_shown(
             ohl_structures_fe::check::NOT_SAFE
         ));
     }
-    if LIMIT_FAILS && governs.contains(LIMIT_EXCEEDED) {
-        Some(f64::INFINITY)
-    } else {
-        usage
+}
+
+/// The members of `usage` beyond a limit of the code fail, whatever their
+/// force: their usage without limit ([`LIMIT_FAILS`]).
+fn fail_beyond_limits(usage: &mut [MemberUsage]) {
+    for u in usage {
+        if LIMIT_FAILS && u.governs.contains(LIMIT_EXCEEDED) {
+            u.usage = Some(f64::INFINITY);
+        }
     }
 }
 
@@ -840,14 +839,14 @@ pub fn usages(
                         // members not on the safe side are.
                         governs.push_str(&format!(" {} {w}]", ohl_structures_fe::check::NOT_SAFE));
                     }
-                    let usage = as_shown(model, m, &mut governs, Some(u.usage));
+                    as_shown(model, m, &mut governs);
                     ohl_structures_fe::check::with_remarks(
                         model,
                         case.solution,
                         &crossings,
                         MemberUsage {
                             member: k,
-                            usage,
+                            usage: Some(u.usage),
                             governs,
                         },
                     )
@@ -891,7 +890,18 @@ pub fn calls() -> usize {
 pub fn check(model: &Model, cases: &[Solved]) -> Option<Result<Checked, String>> {
     let p = model.capacity_plugin.as_ref()?;
     let dir = p.dir.as_deref()?;
-    Some(check_in(model, p, dir, cases))
+    Some(check_in(model, p, dir, cases, true))
+}
+
+/// [`check`] with each member's usage by its force alone, a member beyond
+/// a limit of the code too (marked, [`LIMIT_EXCEEDED`]): for choosing
+/// sections, where the usage says how much more a member needs and the
+/// limits are held apart ([`limits::limits`]). Never a result to show: such
+/// a member fails.
+pub fn check_by_force(model: &Model, cases: &[Solved]) -> Option<Result<Checked, String>> {
+    let p = model.capacity_plugin.as_ref()?;
+    let dir = p.dir.as_deref()?;
+    Some(check_in(model, p, dir, cases, false))
 }
 
 /// The name of a case's solve on the structure's moved feet, as sent.
@@ -904,6 +914,7 @@ fn check_in(
     p: &PluginMethod,
     dir: &Path,
     cases: &[Solved],
+    limits_fail: bool,
 ) -> Result<Checked, String> {
     let host = crate::host().map_err(|e| format!("member check: {e}"))?;
     let fail = |e: ohl_plugins::PluginError| {
@@ -968,7 +979,12 @@ fn check_in(
         };
     // Back to one list per case: with foot movements, each member's
     // larger usage of the two.
-    let mut each = each.into_iter();
+    let mut each = each.into_iter().map(|mut u| {
+        if limits_fail {
+            fail_beyond_limits(&mut u);
+        }
+        u
+    });
     let mut usage = Vec::with_capacity(cases.len());
     for c in cases {
         let plain = each.next().unwrap_or_default();

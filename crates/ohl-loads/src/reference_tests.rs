@@ -512,5 +512,8 @@ fn the_reference_bodies_from_the_setups_models_are_those_of_before() {
 /// extensions (2026-12-13, structure file version 40; with the types'
 /// empty `leg_extensions` left out of their text, the part of before came
 /// out, checked): the types are hashed field by field, so a state stored
-/// before has another part and is solved again once (the safe side).
-const PINNED_BEFORE: &str = "86f15668b846db9910463706a10c97b4";
+/// before has another part and is solved again once (the safe side). Again
+/// 2026-12-22: the example's own file `type-02.ohls` gained the buckling
+/// lengths of its long members (with the file of before, the part of before
+/// came out, checked).
+const PINNED_BEFORE: &str = "480dbc449a5b5ed0249473b184cfd891";

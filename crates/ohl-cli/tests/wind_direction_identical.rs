@@ -202,10 +202,15 @@ fn the_example_line_gives_the_same_results_as_before() {
 /// members beyond KL/r 200, no wind on a body without library profiles,
 /// the generic pole check); compared field by field, every number of the
 /// four files the same: a new digest (before: 0xd013_aa4b_406e_1d0c).
+/// 2026-12-22: a member beyond a limit of the code fails, and the example
+/// tower type-02 has the buckling lengths that hold its long members at
+/// their middle; compared field by field: points, spans and loads the same,
+/// in the usage CSV only the rows of T2 and T4 (their usage by the model,
+/// what governs, the notes): a new digest (before: 0x5766_1652_86a2_f19a).
 #[test]
 fn the_typed_example_line_gives_the_same_results_as_before() {
     assert_eq!(
         digest("synthetic-line-typed.ohl.json", "typed"),
-        0x5766_1652_86a2_f19a
+        0x0002_92ce_fbbf_12de
     );
 }

@@ -521,7 +521,7 @@ impl StructureApp {
         let rgb = |[r, g, b, _]: [u8; 4]| egui::Color32::from_rgb(r, g, b);
         let colour =
             |u: Option<f64>, governs: &str| rgb(crate::results_tab::usage_colour(u, governs));
-        let pct = |u: Option<f64>| u.map_or("—".to_owned(), |u| format!("{:.0} %", u * 100.0));
+        let pct = ohl_structure_link::percent;
         // What the joint comes to over all its parts in every case: its
         // colour (2026-12-21: before, its most used part's alone).
         let all: Vec<ohl_structure_link::PlateUsage> = solved

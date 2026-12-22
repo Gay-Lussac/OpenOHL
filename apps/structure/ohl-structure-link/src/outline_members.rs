@@ -1642,12 +1642,16 @@ fn merged(
                     x.bolts.clear();
                     x.mass[1] = mpm(&x.to) * x.length;
                 }
-                g.said = Some(format!(
-                    "no section of the library passes for it {}: its {} member(s) stay outline \
-                     members — the structure stays level 2 there",
-                    where_.join(", "),
-                    g.bare.len()
-                ));
+                g.said = Some(if x.not_sized {
+                    given_fails(&x.from, &x.governs, g.bare.len())
+                } else {
+                    format!(
+                        "no section of the library passes for it {}: its {} member(s) stay \
+                         outline members — the structure stays level 2 there",
+                        where_.join(", "),
+                        g.bare.len()
+                    )
+                });
             }
             continue;
         }
@@ -2559,16 +2563,20 @@ fn create_on(
         } else {
             (
                 false,
-                Some(format!(
-                    "no section of the library passes for it ({}): its {} member(s) stay \
+                Some(if c.not_sized {
+                    given_fails(&c.from, &c.governs, bare_here.len())
+                } else {
+                    format!(
+                        "no section of the library passes for it ({}): its {} member(s) stay \
                      outline members — the structure stays level 2 there",
-                    if c.why.is_empty() {
-                        "above the target in the run"
-                    } else {
-                        &c.why
-                    },
-                    bare_here.len()
-                )),
+                        if c.why.is_empty() {
+                            "above the target in the run"
+                        } else {
+                            &c.why
+                        },
+                        bare_here.len()
+                    )
+                }),
             )
         };
         created.push(Created {
@@ -2856,9 +2864,27 @@ pub fn apply(text: &str, creation: &Creation, accepted: &[String]) -> Result<Str
     Ok(doc.to_string())
 }
 
+/// Why the `n` members without a section of a group whose section
+/// `section` was given by hand stay without one: it does not pass for them
+/// (`governs`: of the most used), and what to do.
+fn given_fails(section: &str, governs: &str, n: usize) -> String {
+    // The limit broken alone where one is, else what governs before its
+    // marks.
+    let what = match governs.split_once(ohl_member_check::LIMIT_EXCEEDED) {
+        Some((_, l)) => l.split(" — ").next().unwrap_or(l),
+        None => governs.split(" [").next().unwrap_or(governs),
+    }
+    .trim();
+    format!(
+        "the group's section {section}, given by hand, does not pass for its {n} member(s) \
+         without a section ({what}): they stay outline members — the structure stays level 2 \
+         there; tick Replace to size the group with them, or put them in a group of their own"
+    )
+}
+
 /// The proposal in lines, for the command line and the reports.
 pub fn summary(c: &Creation) -> Vec<String> {
-    let pct = |u: Option<f64>| u.map_or("–".to_owned(), |u| format!("{:.0} %", u * 100.0));
+    let pct = crate::percent;
     let bare: usize = c.groups.iter().map(|g| g.bare.len()).sum();
     let takeable: usize = c
         .groups
@@ -2948,9 +2974,9 @@ pub fn summary(c: &Creation) -> Vec<String> {
     out.extend(s.notes.iter().cloned());
     for o in &s.over_target {
         out.push(format!(
-            "ABOVE THE TARGET: member {} {:.0} % in {} ({})",
+            "ABOVE THE TARGET: member {} {} in {} ({})",
             o.member,
-            o.usage * 100.0,
+            crate::percent(Some(o.usage)),
             o.case,
             o.governs
         ));

@@ -517,11 +517,6 @@ fn tick(ui: &mut egui::Ui, list: &mut Vec<String>, name: &str) {
     }
 }
 
-/// A usage in percent.
-fn pct(u: Option<f64>) -> String {
-    u.map_or("–".to_owned(), |u| format!("{:.0} %", u * 100.0))
-}
-
 /// The proposal: the totals, the notes, the table.
 fn proposal(ui: &mut egui::Ui, s: &Sizing, accepted: &mut BTreeSet<String>) {
     let changed = s.groups.iter().filter(|g| g.changed()).count();
@@ -532,8 +527,8 @@ fn proposal(ui: &mut egui::Ui, s: &Sizing, accepted: &mut BTreeSet<String>) {
         s.groups.len(),
         s.mass[0],
         s.mass[1],
-        pct(s.usage[0]),
-        pct(s.usage[1]),
+        ohl_structure_link::percent(s.usage[0]),
+        ohl_structure_link::percent(s.usage[1]),
         s.fit[0],
         s.fit[1],
         s.took.as_secs_f64(),
@@ -696,8 +691,8 @@ fn proposal(ui: &mut egui::Ui, s: &Sizing, accepted: &mut BTreeSet<String>) {
                         ui.label(format!("{:.1} to {:.1}", g.mass[0], g.mass[1]));
                         let usage = egui::RichText::new(format!(
                             "{} to {}",
-                            pct(g.usage[0]),
-                            pct(g.usage[1])
+                            ohl_structure_link::percent(g.usage[0]),
+                            ohl_structure_link::percent(g.usage[1])
                         ));
                         ui.label(if g.over_target {
                             usage.color(warn)

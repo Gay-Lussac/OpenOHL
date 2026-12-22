@@ -306,6 +306,10 @@ point = ["6 m", "0 m", "30 m"]
 id = "A2"
 point = ["-6 m", "0 m", "30 m"]
 
+# length_ratios 0.5: an arm, horizontal or plan member is held at its
+# middle by secondary bracing that this stick model does not draw (an
+# assumption of the example; without it KL/r is above the 200 of ASCE
+# 10-97 3.4 and the member fails).
 [[member]]
 id = "m1"
 nodes = ["L0A", "L1A"]
@@ -390,31 +394,31 @@ k = 0.5
 id = "m13"
 nodes = ["L1A", "L1B"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m14"
 nodes = ["L1B", "L1C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m15"
 nodes = ["L1C", "L1D"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m16"
 nodes = ["L1D", "L1A"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m17"
 nodes = ["L1A", "L1C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m18"
@@ -500,31 +504,31 @@ k = 0.5
 id = "m30"
 nodes = ["L2A", "L2B"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m31"
 nodes = ["L2B", "L2C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m32"
 nodes = ["L2C", "L2D"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m33"
 nodes = ["L2D", "L2A"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m34"
 nodes = ["L2A", "L2C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m35"
@@ -610,31 +614,31 @@ k = 0.5
 id = "m47"
 nodes = ["L3A", "L3B"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m48"
 nodes = ["L3B", "L3C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m49"
 nodes = ["L3C", "L3D"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m50"
 nodes = ["L3D", "L3A"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m51"
 nodes = ["L3A", "L3C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m52"
@@ -720,31 +724,31 @@ k = 0.5
 id = "m64"
 nodes = ["L4A", "L4B"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m65"
 nodes = ["L4B", "L4C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m66"
 nodes = ["L4C", "L4D"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m67"
 nodes = ["L4D", "L4A"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m68"
 nodes = ["L4A", "L4C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m69"
@@ -830,31 +834,31 @@ k = 0.5
 id = "m81"
 nodes = ["L5A", "L5B"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m82"
 nodes = ["L5B", "L5C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m83"
 nodes = ["L5C", "L5D"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m84"
 nodes = ["L5D", "L5A"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m85"
 nodes = ["L5A", "L5C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m86"
@@ -940,31 +944,31 @@ k = 0.5
 id = "m98"
 nodes = ["L6A", "L6B"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m99"
 nodes = ["L6B", "L6C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m100"
 nodes = ["L6C", "L6D"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m101"
 nodes = ["L6D", "L6A"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m102"
 nodes = ["L6A", "L6C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m103"
@@ -1050,31 +1054,31 @@ k = 0.5
 id = "m115"
 nodes = ["L7A", "L7B"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m116"
 nodes = ["L7B", "L7C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m117"
 nodes = ["L7C", "L7D"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m118"
 nodes = ["L7D", "L7A"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m119"
 nodes = ["L7A", "L7C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m120"
@@ -1160,31 +1164,31 @@ k = 0.5
 id = "m132"
 nodes = ["L8A", "L8B"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m133"
 nodes = ["L8B", "L8C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m134"
 nodes = ["L8C", "L8D"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m135"
 nodes = ["L8D", "L8A"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m136"
 nodes = ["L8A", "L8C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m137"
@@ -1270,31 +1274,31 @@ k = 0.5
 id = "m149"
 nodes = ["L9A", "L9B"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m150"
 nodes = ["L9B", "L9C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m151"
 nodes = ["L9C", "L9D"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m152"
 nodes = ["L9D", "L9A"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m153"
 nodes = ["L9A", "L9C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m154"
@@ -1380,79 +1384,79 @@ k = 0.5
 id = "m166"
 nodes = ["L10A", "L10B"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m167"
 nodes = ["L10B", "L10C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m168"
 nodes = ["L10C", "L10D"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m169"
 nodes = ["L10D", "L10A"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m170"
 nodes = ["L10A", "L10C"]
 section = "brace"
-design = { class = "bracing", thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "6 mm", bolts = { diameter = "16 mm", count = 2, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m171"
 nodes = ["A1", "L10B"]
 section = "arm"
-design = { class = "bracing", thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m172"
 nodes = ["A1", "L10C"]
 section = "arm"
-design = { class = "bracing", thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m173"
 nodes = ["A1", "L9B"]
 section = "arm"
-design = { class = "bracing", thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m174"
 nodes = ["A1", "L9C"]
 section = "arm"
-design = { class = "bracing", thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m175"
 nodes = ["A2", "L10A"]
 section = "arm"
-design = { class = "bracing", thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m176"
 nodes = ["A2", "L10D"]
 section = "arm"
-design = { class = "bracing", thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m177"
 nodes = ["A2", "L9A"]
 section = "arm"
-design = { class = "bracing", thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 [[member]]
 id = "m178"
 nodes = ["A2", "L9D"]
 section = "arm"
-design = { class = "bracing", thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
+design = { class = "bracing", length_ratios = [0.5, 0.5, 0.5], thickness = "7 mm", bolts = { diameter = "16 mm", count = 3, ultimate = "800 MPa" }, end_distance = "30 mm", spacing = "55 mm", edge_distance = "25 mm" }
 
 # The model's own load case (ohl structures fe without --loads): wires
 # and wind at both attachments, structure axes (z up), invented values.

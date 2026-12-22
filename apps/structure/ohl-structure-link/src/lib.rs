@@ -248,6 +248,16 @@ pub mod whole_roll;
 #[cfg(test)]
 mod whole_roll_tests;
 
+/// A usage in percent; without limit (a member beyond a limit of the code,
+/// a pole that buckles): `∞`; none: `–`.
+pub fn percent(u: Option<f64>) -> String {
+    match u {
+        Some(u) if u.is_finite() => format!("{:.0} %", u * 100.0),
+        Some(_) => "∞".into(),
+        None => "–".into(),
+    }
+}
+
 /// The strength and moisture classes a wood pole may be of, as the timber
 /// code's plugin gives them (asked once per run of the program); Err: it
 /// gives none, and why.

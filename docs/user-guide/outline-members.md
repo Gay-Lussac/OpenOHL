@@ -38,7 +38,11 @@ what it assumes: [Members created from an outline](../theory/outline-members.md)
    with the chosen sections.
 
 A section **given by hand is kept** unless you tick its group to be
-sized too. A group for which **no section of the library passes** is not
+sized too. Where that section does not pass for the group's members
+without one (they are longer, on an extension for example, and beyond a
+slenderness limit), they stay outline members and the row says which
+limit: tick **Replace** to size the group with them. A group for which
+**no section of the library passes** is not
 created: its members stay outline members and the structure stays
 level 2 there, said in its row. On a structure with height extensions
 that is a group for which none passes on one of the forms (as written, or

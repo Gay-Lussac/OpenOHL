@@ -55,6 +55,9 @@ id = "m"
 nodes = ["a", "b"]
 section = "s"
 [member.design]
+# A secondary member (class redundant), so that lambda_K 212 is within its limit of 250 (4.5.1.7):
+# beyond its limit a member fails whatever its force.
+class = "redundant"
 length_ratios = [1, 1, 1]
 end_eccentricity = "none"
 end_restraint = "none"
