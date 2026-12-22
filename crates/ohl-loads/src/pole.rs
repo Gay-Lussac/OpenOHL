@@ -7,7 +7,9 @@
 //! One place for the line's pole check, its coupled solves at calculation
 //! levels 3 and 4, and OHL-Structure's pole check
 //! (`ohl_structure_link::run`), so that the same case gives the same
-//! usage in both applications (2026-12-21).
+//! usage in both applications (2026-12-21). A shaft checked by a design
+//! code is checked by its bundled plugin ([`ohl_member_check::pole`],
+//! 2026-12-22).
 //!
 //! Every height is above the pole's feet (its ground line), as the pole
 //! check, the wires' points ([`StructureType::point_local`]) and the
@@ -19,6 +21,7 @@
 
 use ohl_core::budget::Budget;
 use ohl_structures_fe::condense::PoleBody;
+use ohl_structures_fe::pole::{PoleDemand, PoleLoading, ShaftCode, pole_checks, pole_demand};
 use ohl_structures_fe::{Pole, PoleCheck, PoleLoad};
 use ohl_weather::WeatherCase;
 
@@ -260,49 +263,122 @@ impl PoleCase {
         iced_wind(pole, self.widening)
     }
 
-    /// The check of `pole`, P-Delta on; on a tilted base the larger usage
-    /// of leaning and upright (on the safe side), with both usages
-    /// (leaning, upright).
-    pub fn check(
-        &self,
-        pole: &Pole,
-        budget: &Budget,
-    ) -> Result<(PoleCheck, Option<[f64; 2]>), String> {
+    /// What the case (named `name` in messages) asks of `pole`, P-Delta on:
+    /// upright, and on a tilted base leaning too. [`check_demands`] makes
+    /// the check of it.
+    pub fn demand(&self, name: &str, pole: &Pole, budget: &Budget) -> Result<CaseDemand, String> {
         let iced = self.iced(pole);
-        let wind = self.wind.map(|w| w * iced);
-        let raised = self.raised_mark(pole);
-        let run = |lean: [f64; 2]| {
-            ohl_structures_fe::check_pole_leaning(
+        let of = |lean: [f64; 2]| {
+            pole_demand(
                 pole,
-                &self.loads,
-                wind,
-                self.strength,
-                self.self_weight,
-                lean,
+                &PoleLoading {
+                    name,
+                    loads: &self.loads,
+                    wind: self.wind.map(|w| w * iced),
+                    strength: self.strength,
+                    self_weight: self.self_weight,
+                    lean,
+                },
                 true,
                 budget,
             )
-            .map(|mut c| {
-                mark_pole(pole, &mut c.governs);
-                if let Some(m) = &raised {
-                    let mark = ohl_structures_fe::check::NOT_SAFE;
-                    c.governs.push_str(&format!(" {mark} {m}]"));
-                }
-                c
-            })
         };
-        let upright = run([0.0; 2])?;
-        if self.lean == [0.0; 2] {
-            return Ok((upright, None));
-        }
-        let leaning = run(self.lean).map_err(|e| format!("leaning on its tilted base: {e}"))?;
-        let both = [leaning.usage, upright.usage];
-        let larger = if ohl_structures_fe::check::usage_order(leaning.usage, upright.usage).is_ge()
-        {
-            leaning
+        let upright = of([0.0; 2])?;
+        let leaning = if self.lean == [0.0; 2] {
+            None
         } else {
-            upright
+            Some(of(self.lean).map_err(leaning_error)?)
         };
-        Ok((larger, Some(both)))
+        Ok(CaseDemand {
+            upright,
+            leaning,
+            raised: self.raised_mark(pole),
+        })
     }
+
+    /// The check of `pole`, P-Delta on, its shaft by `code` where a design
+    /// code checks it; on a tilted base the larger usage of leaning and
+    /// upright (on the safe side), with both usages (leaning, upright). One
+    /// case alone: [`check_demands`] asks the code once for many.
+    pub fn check(
+        &self,
+        name: &str,
+        pole: &Pole,
+        code: &dyn ShaftCode,
+        budget: &Budget,
+    ) -> CaseCheck {
+        check_demands(pole, vec![self.demand(name, pole, budget)], code)
+            .pop()
+            .expect("one load case")
+    }
+}
+
+fn leaning_error(e: String) -> String {
+    format!("leaning on its tilted base: {e}")
+}
+
+/// The check of one load case: the check, and on a tilted base the usages
+/// (leaning, upright) it is the larger of. Err: why it is not checked.
+pub type CaseCheck = Result<(PoleCheck, Option<[f64; 2]>), String>;
+
+/// What a load case asks of a pole ([`PoleCase::demand`]).
+#[derive(Debug, Clone)]
+pub struct CaseDemand {
+    upright: PoleDemand,
+    leaning: Option<PoleDemand>,
+    raised: Option<String>,
+}
+
+/// The check of `pole` for each of `demands` (its load cases'), in their
+/// order, its shaft by `code` where a design code checks it: asked once,
+/// with every load case. A demand that failed stays its error.
+pub fn check_demands(
+    pole: &Pole,
+    demands: Vec<Result<CaseDemand, String>>,
+    code: &dyn ShaftCode,
+) -> Vec<CaseCheck> {
+    // Upright, then leaning, of each load case: one after the other.
+    let mut asked = Vec::new();
+    let cases: Vec<Result<(bool, Option<String>), String>> = demands
+        .into_iter()
+        .map(|d| {
+            let d = d?;
+            asked.push(Ok(d.upright));
+            let leans = d.leaning.is_some();
+            asked.extend(d.leaning.map(Ok));
+            Ok((leans, d.raised))
+        })
+        .collect();
+    let mut checked = pole_checks(pole, asked, code).into_iter();
+    let mut next = |raised: &Option<String>| {
+        checked.next().expect("a check per demand").map(|mut c| {
+            mark_pole(pole, &mut c.governs);
+            if let Some(m) = raised {
+                let mark = ohl_structures_fe::check::NOT_SAFE;
+                c.governs.push_str(&format!(" {mark} {m}]"));
+            }
+            c
+        })
+    };
+    cases
+        .into_iter()
+        .map(|case| {
+            let (leans, raised) = case?;
+            let upright = next(&raised);
+            let leaning = leans.then(|| next(&raised));
+            let upright = upright?;
+            let Some(leaning) = leaning else {
+                return Ok((upright, None));
+            };
+            let leaning = leaning.map_err(leaning_error)?;
+            let both = [leaning.usage, upright.usage];
+            let larger =
+                if ohl_structures_fe::check::usage_order(leaning.usage, upright.usage).is_ge() {
+                    leaning
+                } else {
+                    upright
+                };
+            Ok((larger, Some(both)))
+        })
+        .collect()
 }

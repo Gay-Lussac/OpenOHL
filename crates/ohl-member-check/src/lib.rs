@@ -61,7 +61,8 @@
 //! - **Their settings everywhere** (2026-11-18): the structure's parameter
 //!   file reaches the joint check (`joint-check-moments`, else
 //!   `joint-check-full`, [`joints`]) and
-//!   Member details ([`with_parameters`]) as it reaches the member check.
+//!   Member details ([`with_parameters`]) as it reaches the member check,
+//!   and the check of a pole's shaft ([`pole`], 2026-12-22).
 //!
 //! This crate is the one place that knows both the finite-element
 //! results and the plugin host: `ohl-structures-fe` runs no plugins, and
@@ -73,6 +74,7 @@ pub mod default_bolts;
 pub mod full;
 pub mod joints;
 pub mod limits;
+pub mod pole;
 
 use ohl_plugins::member_check as wit;
 use ohl_sections::Shape;
@@ -192,7 +194,8 @@ pub fn is_bundled(plugin: &str) -> bool {
 }
 
 /// The bundled plugins checked as the applications start: each found,
-/// loading, giving its method through `member-check-full`. Err: which does
+/// loading, giving its method through `member-check-full` and its pole
+/// methods through `pole-check` ([`pole::METHODS`]). Err: which does
 /// not, and what that means — an error at start (decided 2026-11-17), never a
 /// fallback to another code.
 pub fn check_bundled() -> Result<(), String> {
@@ -234,7 +237,8 @@ pub fn check_bundled() -> Result<(), String> {
             return Err(refused(plugin, "built without member-check-full".into()));
         }
     }
-    Ok(())
+    // The pole shafts' methods (2026-12-22).
+    pole::check_methods().map_err(|(plugin, e)| refused(plugin, e))
 }
 
 /// The folders plugins are looked for in: `Plugins/` beside the

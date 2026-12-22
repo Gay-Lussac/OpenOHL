@@ -536,6 +536,12 @@ impl StructureApp {
                 ui.end_row();
             }
         });
+        let trouble = class_trouble(p);
+        if let Some(e) = &trouble {
+            ui.add(
+                egui::Label::new(egui::RichText::new(e).color(ui.visuals().warn_fg_color)).wrap(),
+            );
+        }
         if !p.capacity.is_empty() {
             ui.label(format!(
                 "{} capacity row(s) by height ([[pole.capacity]], edited in the file)",
@@ -561,7 +567,7 @@ impl StructureApp {
                         .wrap(),
                 );
             }
-            if notes.is_empty() {
+            if notes.is_empty() && trouble.is_none() {
                 ui.colored_label(
                     crate::app::ok_color(ui),
                     "The pole check can read the pole (level 3).",
@@ -659,14 +665,22 @@ fn number(v: f64) -> String {
 /// The values of a field that takes one of a few (none: typed).
 fn choices(field: &str) -> Option<Vec<String>> {
     match field {
-        "code" => Some(vec!["asce48-19".into(), "sia263-2013".into()]),
-        "strength_class" => Some(
-            ohl_structure_link::wood_classes()
-                .iter()
-                .map(|c| c.0.to_owned())
+        "code" => Some(
+            ohl_structure_link::plugin_check::pole::steel_codes()
+                .into_iter()
+                .map(str::to_owned)
                 .collect(),
         ),
-        "moisture_class" => Some((1..=3).map(|k| k.to_string()).collect()),
+        // The timber code's own classes; its plugin missing: typed, and
+        // said below the fields.
+        "strength_class" => {
+            let c = ohl_structure_link::wood_classes().ok()?;
+            Some(c.strength.iter().map(|c| c.name.clone()).collect())
+        }
+        "moisture_class" => {
+            let c = ohl_structure_link::wood_classes().ok()?;
+            Some(c.moisture.iter().map(u8::to_string).collect())
+        }
         _ => None,
     }
 }
@@ -674,16 +688,40 @@ fn choices(field: &str) -> Option<Vec<String>> {
 /// The elasticity offered for a wood pole: its strength class's 5 %
 /// modulus (none without a class).
 fn wood_offer(p: &InlinePole) -> Vec<(String, String)> {
-    ohl_structure_link::wood_classes()
-        .into_iter()
-        .filter(|c| p.strength_class.as_deref() == Some(c.0))
-        .map(|(n, e)| {
-            (
-                format!("{} GPa", number(e / 1e9)),
-                format!("{n}, 5 % value (SIA 265, Table 43)"),
-            )
+    let class = p.strength_class.as_deref().and_then(|name| {
+        let classes = ohl_structure_link::wood_classes().ok()?;
+        Some((classes.title.as_str(), classes.class(name)?))
+    });
+    class
+        .and_then(|(title, c)| {
+            Some((
+                format!("{} GPa", number(c.elasticity? / 1e9)),
+                format!("{}, 5 % value ({title})", c.name),
+            ))
         })
+        .into_iter()
         .collect()
+}
+
+/// What is wrong with a wood pole's classes (none: nothing): one its code
+/// does not know, or the code's plugin missing.
+fn class_trouble(p: &InlinePole) -> Option<String> {
+    if p.strength_class.is_none() && p.moisture_class.is_none() {
+        return None;
+    }
+    match ohl_structure_link::wood_classes() {
+        Ok(c) => c
+            .unknown(p.strength_class.as_deref(), p.moisture_class)
+            .map(|e| {
+                format!(
+                    "{e}: NOT ON THE SAFE SIDE: the pole is not checked by its class; choose \
+                     one of these"
+                )
+            }),
+        Err(e) => Some(format!(
+            "NOT ON THE SAFE SIDE: the pole is not checked by its strength class: {e}"
+        )),
+    }
 }
 
 /// A width in millimetres, as shown.

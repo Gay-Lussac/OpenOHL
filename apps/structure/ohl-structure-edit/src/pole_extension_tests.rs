@@ -229,7 +229,7 @@ fn the_code_checks_of_a_pole_are_given_in_the_window() {
         (Some("C24"), Some(2))
     );
     assert_eq!(f.structure().detail(), Detail::Design);
-    assert!(set(&mut f, "moisture_class", "4").is_err());
+    assert!(set(&mut f, "moisture_class", "dry").is_err());
     assert!(pole_edit::field_for("yield", Some("steel"), false));
     assert!(!pole_edit::field_for("yield", Some("wood"), false));
     assert!(!pole_edit::field_for("fibre_stress", Some("steel"), false));

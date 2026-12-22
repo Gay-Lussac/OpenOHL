@@ -27,7 +27,7 @@
 //!   wider), its ice and weight per metre on the piece's members it picks
 //!   (every member, or those named); a note per load. The point loads and
 //!   line forces are rows at points, as the body's.
-//! - **The pole check** ([`ohl_loads::pole::PoleCase::check`], the line's
+//! - **The pole check** ([`ohl_loads::pole::PoleCase`], the line's
 //!   `pole` check): the case's point rows at the structure's points as
 //!   written above the feet (the pole and its loads rise together on an
 //!   extension: the moments about the pole's own ground line are the
@@ -55,7 +55,7 @@ use ohl_structures_fe::check::usage_order;
 
 use crate::state::{Check, State, check_state};
 use ohl_loads::IceOn;
-use ohl_loads::pole::{PoleCase, ShaftIce};
+use ohl_loads::pole::{CaseCheck, CaseDemand, PoleCase, ShaftIce, check_demands};
 use ohl_sections::SectionLibrary;
 use ohl_structure_loads::{At, LoadCaseRecipe, LoadTable, Pick};
 use ohl_structures::StructureType;
@@ -858,16 +858,25 @@ fn first_order_note(pole: &Pole) -> Option<String> {
     })
 }
 
-/// The pole check of case `case` with the rows of `table`: the line's own
-/// ([`ohl_loads::pole::PoleCase`]). `members`: the ids of the structure's
-/// members (an ice on some of them only).
+/// What the pole check of a case takes, before its check.
+struct PoleCaseIn {
+    /// What the case asks of the pole (or why it cannot).
+    demand: Result<CaseDemand, String>,
+    wind: [f64; 2],
+    lean: [f64; 2],
+    notes: Vec<String>,
+}
+
+/// What case `case` asks of the pole with the rows of `table`, as the
+/// line's own pole check ([`ohl_loads::pole::PoleCase`]). `members`: the
+/// ids of the structure's members (an ice on some of them only).
 fn pole_case(
     input: &RunInput,
     pole: &Pole,
     case: &CaseToRun,
     members: &[String],
     budget: &Budget,
-) -> Result<PoleResult, String> {
+) -> PoleCaseIn {
     let t = input.structure;
     let mut notes = Vec::new();
     // The pole's own weight in the P-Delta model times the case's
@@ -1030,13 +1039,29 @@ fn pole_case(
              moment in the pole, so its usage can be too low; fix this to take them"
         )),
     }
-    let (c, lean) = on_pole.check(pole, budget)?;
-    if let Some([leaning, upright]) = lean {
+    PoleCaseIn {
+        demand: on_pole.demand(&case.name, pole, budget),
+        wind,
+        lean: on_pole.lean,
+        notes,
+    }
+}
+
+/// The result of a case's pole check `checked`, with what it took.
+fn pole_result(
+    pole: &Pole,
+    wind: [f64; 2],
+    lean: [f64; 2],
+    mut notes: Vec<String>,
+    checked: CaseCheck,
+) -> Result<PoleResult, String> {
+    let (c, both) = checked?;
+    if let Some([leaning, upright]) = both {
         notes.push(format!(
             "its base tilted by the line's foot movements ({:.3}° to the right, {:.3}° \
              ahead): the larger usage of leaning ({leaning:.3}) and upright ({upright:.3})",
-            on_pole.lean[0].to_degrees(),
-            on_pole.lean[1].to_degrees()
+            lean[0].to_degrees(),
+            lean[1].to_degrees()
         ));
     }
     Ok(PoleResult {
@@ -1351,13 +1376,27 @@ pub fn analyse_structure_with(
         .chain(t.members.iter().map(|m| m.id.clone()))
         .chain(piece.iter().cloned())
         .collect();
-    let poles: Vec<Option<Result<PoleResult, String>>> =
-        crate::in_case_order(cases.len(), crate::threads(cases.len()), |k| {
-            pole.as_ref().map(|p| match p {
-                Ok(p) => pole_case(input, p, &cases[k], &member_ids, budget),
-                Err(e) => Err(e.clone()),
-            })
-        });
+    let poles: Vec<Option<Result<PoleResult, String>>> = match &pole {
+        None => cases.iter().map(|_| None).collect(),
+        Some(Err(e)) => cases.iter().map(|_| Some(Err(e.clone()))).collect(),
+        Some(Ok(p)) => {
+            // The forces of each case on the cores, then the shaft's design
+            // code asked once with every case (2026-12-22).
+            let taken = crate::in_case_order(cases.len(), crate::threads(cases.len()), |k| {
+                pole_case(input, p, &cases[k], &member_ids, budget)
+            });
+            let code = ohl_member_check::pole::find(p, input.dir);
+            let (demands, rest): (Vec<_>, Vec<_>) = taken
+                .into_iter()
+                .map(|t| (t.demand, (t.wind, t.lean, t.notes)))
+                .unzip();
+            check_demands(p, demands, &code)
+                .into_iter()
+                .zip(rest)
+                .map(|(c, (wind, lean, notes))| Some(pole_result(p, wind, lean, notes, c)))
+                .collect()
+        }
+    };
     let fe_in = FeIn {
         input,
         cases,

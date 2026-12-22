@@ -16,8 +16,10 @@
 //! the weather case's wind on them is added (member wind).
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
+use ohl_member_check::pole::PoleShaftCode;
 use ohl_sections::SectionLibrary;
 use ohl_structures::{StructureLibrary, StructureType};
 use ohl_structures_fe::check::worst;
@@ -167,6 +169,10 @@ pub(crate) fn legs_not_modelled(t: &StructureType, legs: &ohl_structures::LegCho
 pub(crate) struct Analyses {
     models: BTreeMap<ModelKey, Result<Model, String>>,
     poles: BTreeMap<String, Result<Pole, String>>,
+    /// Each type's folder, with the design code its pole's shaft is
+    /// checked by and the structure's parameter file for it (2026-12-22),
+    /// found at its first check: a line's coupled solves need none.
+    pole_codes: BTreeMap<String, (PathBuf, OnceLock<PoleShaftCode>)>,
     /// The section library's wind factors (`[wind]`), when given.
     wind: Option<ohl_sections::StructureWind>,
     /// The lattice faces of each model, when the wind factors need them.
@@ -268,6 +274,8 @@ impl Analyses {
                 }
             }
             if let Some(pole) = ohl_structures_fe::pole::structure_pole(t, &dir, sections) {
+                out.pole_codes
+                    .insert(t.id.clone(), (dir.clone(), OnceLock::new()));
                 out.poles.insert(t.id.clone(), pole);
             }
         }
@@ -1276,7 +1284,15 @@ impl Analyses {
                 ));
             }
         }
-        let checked = on_pole.check(pole, &ohl_structures_fe::default_budget());
+        // Its shaft by its design code's plugin: one call per structure and
+        // load case (upright and leaning in it).
+        let (dir, code) = self.pole_codes.get(&t.id)?;
+        let checked = on_pole.check(
+            &case.name,
+            pole,
+            code.get_or_init(|| ohl_member_check::pole::find(pole, Some(dir))),
+            &ohl_structures_fe::default_budget(),
+        );
         if on_pole.lean != [0.0; 2] {
             notes.push(format!(
                 "pole: its base tilted ({:.3}° to the right, {:.3}° ahead; foot movements): \
@@ -1299,10 +1315,11 @@ impl Analyses {
             Err(e) => Check {
                 method: Method::Pole,
                 usage: f64::INFINITY,
+                // A code not there: not checked, never a pass.
+                not_safe: usize::from(e.contains(ohl_member_check::NOT_CHECKED)),
                 governs: e,
                 incomplete: false,
                 approximate: false,
-                not_safe: 0,
             },
         })
     }

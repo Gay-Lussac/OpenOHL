@@ -24,12 +24,12 @@
 //! wall = "6 mm"                  # or "solid"; optional (none: solid)
 //! fibre_stress = "55 MPa"        # wood: moment capacity from the taper
 //! # yield = "345 MPa"            # steel, hollow, no capacity given: the
-//! #                              #   shaft by ASCE/SEI 48-19 (crate::asce48)
+//! #                              #   shaft checked by its `code`
 //! # bend_radius = "20 mm"        # a polygon's inside bend radius (none: sharp)
 //! # code = "sia263-2013"         # the steel shaft's code: asce48-19 (default)
-//! #                              #   or sia263-2013 (crate::sia263)
+//! #                              #   or sia263-2013
 //! # strength_class = "C24"       # wood, solid, no capacity: SIA 265
-//! # moisture_class = 3           #   (crate::sia265; moisture 1-3, default 3)
+//! # moisture_class = 3           #   (its classes; no moisture class: the safe one)
 //! moment_capacity = "180 kN m"   # or: at the ground line (less above, with the taper)
 //! elasticity = "11 GPa"          # optional: P-Delta amplification
 //! density = "650 kg/m3"          # optional: the pole's weight (P-Delta)
@@ -56,6 +56,15 @@
 //! P-Delta amplification of the ground-line moment (a tapered frame model
 //! of the pole, [`solve`](mod@crate::solve)), against the strength factor times the
 //! capacity there. Usage: the largest ratio.
+//!
+//! **By a design code** (2026-12-22, roadmap O4 stage 3): a hollow steel
+//! shaft with its yield stress, or a solid wood pole with its strength
+//! class, and no capacity given, is checked by the method of a design code
+//! ([`Pole::code_method`]). This crate holds no rule of one: it works out
+//! the axial force, the amplified moment, the shear and the torsion at the
+//! same heights ([`pole_demand`]) and hands them, every load case at once,
+//! to a [`ShaftCode`] ([`check_pole_cases`]) — the bundled plugins, run by
+//! `ohl-member-check`. No answer: not checked, never a pass.
 
 use std::path::Path;
 
@@ -218,19 +227,18 @@ pub struct Pole {
     /// Wood: fibre stress, Pa.
     pub fibre_stress: Option<f64>,
     /// Steel: specified minimum yield stress, Pa — a hollow steel shaft
-    /// without a given capacity is checked by ASCE/SEI 48-19
-    /// ([`crate::asce48`]).
+    /// without a given capacity is checked by its [`Pole::code`].
     pub yield_strength: Option<f64>,
     /// Inside bend radius of a polygonal shaft, m (none: sharp corners).
     pub bend_radius: Option<f64>,
     /// The code a hollow steel shaft is checked by ([`PoleCode`]).
     pub code: PoleCode,
-    /// Wood: the strength class of SIA 265 (Table 6, e.g. "C24") — a
-    /// solid wood pole with it and no capacity given is checked by SIA
-    /// 265 ([`crate::sia265`]).
+    /// Wood: the strength class as its code names it (e.g. "C24") — a
+    /// solid wood pole with it and no capacity given is checked by the
+    /// timber code ([`WOOD_METHOD`]), which says when it does not know it.
     pub strength_class: Option<String>,
-    /// Its moisture class (SIA 265 Table 4: 1, 2 or 3; none: 3, on the
-    /// safe side for a pole outdoors).
+    /// Its moisture class as its code numbers them (none: the code takes
+    /// the one on the safe side for a pole outdoors, and says so).
     pub moisture_class: Option<u8>,
     /// Moment capacity at the ground line, N·m.
     pub moment_capacity: Option<f64>,
@@ -253,35 +261,48 @@ pub struct Pole {
 }
 
 /// The code a hollow steel shaft without a given capacity is checked by
-/// (`code` in a pole file or `[pole]`; decided 2026-11-03).
+/// (`code` in a pole file or `[pole]`; decided 2026-11-03). Its check is a
+/// bundled plugin's method since 2026-12-22 ([`ShaftCode`]); the name in
+/// the files is the method's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PoleCode {
-    /// ASCE/SEI 48-19 (`"asce48-19"`, the default; [`crate::asce48`]).
+    /// ASCE/SEI 48-19 (`"asce48-19"`, the default).
     #[default]
     Asce48,
-    /// SIA 263:2013 (`"sia263-2013"`; [`crate::sia263::shaft_usage`]).
+    /// SIA 263:2013 (`"sia263-2013"`).
     Sia263,
 }
 
+/// The method a solid wood pole with a strength class is checked by.
+pub const WOOD_METHOD: &str = "sia265-2012";
+
 impl PoleCode {
-    /// The code of a name (none: the default).
-    pub fn parse(name: Option<&str>) -> Result<Self, String> {
-        match name.map(str::trim) {
-            None | Some("asce48-19") => Ok(Self::Asce48),
-            Some(crate::sia263::NAME) => Ok(Self::Sia263),
-            Some(other) => Err(format!(
-                "code \"{other}\": asce48-19 (default) or {}",
-                crate::sia263::NAME
-            )),
+    /// Every code, the default first.
+    pub const ALL: [Self; 2] = [Self::Asce48, Self::Sia263];
+
+    /// Its name in files, and the name of its method.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Asce48 => "asce48-19",
+            Self::Sia263 => "sia263-2013",
         }
     }
 
-    /// As results name it.
-    pub fn title(self) -> &'static str {
-        match self {
-            Self::Asce48 => "ASCE/SEI 48-19",
-            Self::Sia263 => crate::sia263::TITLE,
-        }
+    /// The code of a name (none: the default).
+    pub fn parse(name: Option<&str>) -> Result<Self, String> {
+        let Some(name) = name.map(str::trim) else {
+            return Ok(Self::default());
+        };
+        Self::ALL
+            .into_iter()
+            .find(|c| c.name() == name)
+            .ok_or_else(|| {
+                format!(
+                    "code \"{name}\": {} (default) or {}",
+                    Self::Asce48.name(),
+                    Self::Sia263.name()
+                )
+            })
     }
 }
 
@@ -501,19 +522,6 @@ impl Pole {
         {
             return Err(format!("pole {id}: capacity heights must rise"));
         }
-        if let Some(c) = &self.strength_class
-            && crate::sia265::class(c).is_none()
-        {
-            return Err(format!(
-                "pole {id}: strength_class \"{c}\": one of {}",
-                crate::sia265::class_names().join(", ")
-            ));
-        }
-        if let Some(m) = self.moisture_class
-            && crate::sia265::eta_w(m).is_none()
-        {
-            return Err(format!("pole {id}: moisture_class {m}: 1, 2 or 3"));
-        }
         if self.fibre_stress.is_none()
             && self.moment_capacity.is_none()
             && self.capacity.is_empty()
@@ -528,7 +536,20 @@ impl Pole {
         Ok(())
     }
 
-    /// Whether the shaft is checked by ASCE/SEI 48-19 ([`crate::asce48`]):
+    /// The method of a design code the shaft is checked by, by its name in
+    /// the files (none: a capacity of its own is given): the steel code
+    /// ([`Pole::by_code`]) or the timber code ([`Pole::by_timber_code`]).
+    pub fn code_method(&self) -> Option<&'static str> {
+        if self.by_code() {
+            Some(self.code.name())
+        } else if self.by_timber_code() {
+            Some(WOOD_METHOD)
+        } else {
+            None
+        }
+    }
+
+    /// Whether the shaft is checked by a steel code ([`Pole::code`]):
     /// steel, hollow, its yield stress given, no capacity given (a given
     /// capacity — a table, a ground-line moment, a fibre stress — is used
     /// as before).
@@ -541,8 +562,8 @@ impl Pole {
             && self.fibre_stress.is_none()
     }
 
-    /// Whether the pole is checked by SIA 265 ([`crate::sia265`]): wood,
-    /// solid, its strength class given, no capacity given.
+    /// Whether the pole is checked by the timber code ([`WOOD_METHOD`]):
+    /// wood, solid, its strength class given, no capacity given.
     pub fn by_timber_code(&self) -> bool {
         self.material == PoleMaterial::Wood
             && self.wall.is_none()
@@ -550,17 +571,6 @@ impl Pole {
             && self.capacity.is_empty()
             && self.moment_capacity.is_none()
             && self.fibre_stress.is_none()
-    }
-
-    /// The shaft's cross-section at height `h` (ASCE/SEI 48-19), none
-    /// when it is solid.
-    pub fn shaft_at(&self, h: f64) -> Option<crate::asce48::Shaft> {
-        Some(crate::asce48::Shaft {
-            sides: self.sides,
-            d: self.diameter_at(h),
-            t: self.wall?,
-            bend_radius: self.bend_radius,
-        })
     }
 
     /// Height above ground, m.
@@ -703,12 +713,9 @@ impl Pole {
     }
 
     /// The shaft's cross-section area at height `h`, m²: a hollow shaft's
-    /// wall (as ASCE/SEI 48-19 takes it), a solid one's whole section.
+    /// wall, a solid one's whole section.
     fn section_area(&self, h: f64) -> f64 {
-        match self.shaft_at(h) {
-            Some(s) => s.area_inertia().0,
-            None => self.area(self.diameter_at(h)),
-        }
+        self.area(self.diameter_at(h))
     }
 
     /// Area at diameter `d`, m².
@@ -915,11 +922,120 @@ fn forces_at(
     (p, v[0].hypot(v[1]), t)
 }
 
-/// Checks a pole under `loads`, `wind` the factored wind pressure on it as
-/// a vector (x, y), Pa, `strength` the load case's strength factor. With
-/// `p_delta` and the pole's elasticity, the moments are amplified by the
-/// P-Delta ratio of a frame model of the pole (12 tapered elements, fixed
-/// at the ground line); its iterations use `budget`. The pole's own
+/// One load case on a pole, as its check takes it.
+#[derive(Debug, Clone, Copy)]
+pub struct PoleLoading<'a> {
+    /// Its name, for messages.
+    pub name: &'a str,
+    /// The factored loads on the pole.
+    pub loads: &'a [PoleLoad],
+    /// The factored wind pressure on the pole as a vector (x, y), Pa.
+    pub wind: [f64; 2],
+    /// The load case's strength factor.
+    pub strength: f64,
+    /// The factor on the pole's own weight (the case's vertical factor).
+    pub self_weight: f64,
+    /// The lean of a tilted base: the axis's horizontal move per metre of
+    /// height (x right of the line, y ahead; zero: upright).
+    pub lean: [f64; 2],
+}
+
+/// The forces on a shaft at one height, factored.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShaftForces {
+    /// Axial force, compression positive, N.
+    pub axial: f64,
+    /// Bending moment, amplified, N·m.
+    pub moment: f64,
+    /// Shear, N.
+    pub shear: f64,
+    /// Torsion, N·m.
+    pub torsion: f64,
+}
+
+/// The forces of one load case along a shaft.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShaftCase {
+    /// The load case's name, for messages.
+    pub name: String,
+    /// Its strength factor.
+    pub strength: f64,
+    /// The forces at each height of [`ShaftInput::heights`].
+    pub forces: Vec<ShaftForces>,
+}
+
+/// What a design code is asked: a pole's shaft with its forces.
+#[derive(Debug, Clone)]
+pub struct ShaftInput<'a> {
+    /// The pole: its section, strengths and classes.
+    pub pole: &'a Pole,
+    /// The heights checked above the ground line, m, rising from 0
+    /// (the diameter there: [`Pole::diameter_at`]).
+    pub heights: Vec<f64>,
+    /// The load cases.
+    pub cases: Vec<ShaftCase>,
+}
+
+/// What a design code answers for one load case: its governing section.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShaftResult {
+    /// The height's index in [`ShaftInput::heights`]: of the largest
+    /// usage, the lowest of equal ones.
+    pub section: usize,
+    /// Share of the capacity used (infinite: not allowed).
+    pub usage: f64,
+    /// The bending moment capacity there, before the strength factor, N·m.
+    pub capacity: f64,
+    /// What governs, in words with the clause.
+    pub check: String,
+    /// What else was taken for the pole, said after the height ("":
+    /// nothing).
+    pub basis: String,
+    /// What the code asks that is not checked (none: nothing).
+    pub not_safe: Option<String>,
+}
+
+/// A design code's answer for a pole.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShaftAnswer {
+    /// The code as results name it.
+    pub title: String,
+    /// The governing section of each load case, in their order.
+    pub results: Vec<ShaftResult>,
+}
+
+/// The design codes a pole's shaft is checked by (2026-12-22, roadmap O4
+/// stage 3): this crate gives the forces along the shaft, the code — a
+/// plugin, run by `ohl-member-check` — what it allows there.
+pub trait ShaftCode {
+    /// Checks the shaft of `input` by its method ([`Pole::code_method`]).
+    /// Err: the pole is not checked, said why; never another code's answer.
+    fn check_shaft(&self, input: &ShaftInput) -> Result<ShaftAnswer, String>;
+}
+
+/// No design code at hand: a pole with a capacity of its own is checked, a
+/// pole checked by a code is refused ([`check_pole`]).
+pub struct NoShaftCode;
+
+impl ShaftCode for NoShaftCode {
+    fn check_shaft(&self, input: &ShaftInput) -> Result<ShaftAnswer, String> {
+        Err(format!(
+            "pole {}: NOT CHECKED, NOT ON THE SAFE SIDE: its shaft is checked by {}, which is not \
+             at hand here, so an overload would not be found; check it where the design codes' \
+             plugins are",
+            input.pole.id,
+            input.pole.code_method().unwrap_or("a design code")
+        ))
+    }
+}
+
+/// Checks a pole **with a capacity of its own** under `loads`, `wind` the
+/// factored wind pressure on it as a vector (x, y), Pa, `strength` the load
+/// case's strength factor; a pole checked by a design code
+/// ([`Pole::code_method`]) needs [`check_pole_cases`] and is refused here.
+/// With `p_delta` and the pole's elasticity, the moments are amplified by
+/// the P-Delta ratio of a frame model of the pole (12 tapered elements,
+/// fixed at the ground line); its iterations use `budget`. The pole's own
 /// weight in that model is unfactored: [`check_pole_factored`] takes a
 /// load case's vertical factor on it. Err: a load, the wind or the
 /// strength factor not a finite number (named), or the P-Delta solve
@@ -986,63 +1102,96 @@ pub fn check_pole_leaning(
     p_delta: bool,
     budget: &Budget,
 ) -> Result<PoleCheck, String> {
+    let loading = PoleLoading {
+        name: "",
+        loads,
+        wind,
+        strength,
+        self_weight,
+        lean,
+    };
+    let demand = pole_demand(pole, &loading, p_delta, budget);
+    pole_checks(pole, vec![demand], &NoShaftCode)
+        .pop()
+        .expect("one load case")
+}
+
+/// Checks `pole` in every load case of `cases`, its shaft by `code` when a
+/// design code checks it — asked once, with every load case
+/// ([`pole_demand`] of each, then [`pole_checks`]).
+///
+/// Expected cost: a P-Delta solve of a 12-element frame per load case
+/// (well below a millisecond first order, a few with many iterations) and
+/// one call of the code.
+pub fn check_pole_cases(
+    pole: &Pole,
+    cases: &[PoleLoading],
+    p_delta: bool,
+    code: &dyn ShaftCode,
+    budget: &Budget,
+) -> Vec<Result<PoleCheck, String>> {
+    let demands = cases
+        .iter()
+        .map(|c| pole_demand(pole, c, p_delta, budget))
+        .collect();
+    pole_checks(pole, demands, code)
+}
+
+/// What one load case asks of a pole ([`pole_demand`]): the moments and
+/// the P-Delta amplification, and the forces along a shaft a design code
+/// checks. [`pole_checks`] makes the check of it.
+#[derive(Debug, Clone)]
+pub struct PoleDemand {
+    ground_moment: f64,
+    wind_moment: f64,
+    /// Infinite: the pole buckles.
+    amplification: f64,
+    kind: Demand,
+    /// What is not on the safe side of it (P-Delta not computed).
+    not_safe: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+enum Demand {
+    /// The pole buckles under its vertical loads.
+    Buckles,
+    /// A capacity of its own: the check's (usage, height, moment,
+    /// capacity) and the strength factor.
+    Own([f64; 4], f64),
+    /// A design code's: the forces along the shaft.
+    Shaft(ShaftCase),
+}
+
+/// The heights checked above the ground line, m.
+fn heights(pole: &Pole) -> impl Iterator<Item = f64> {
+    let height = pole.height();
+    (0..=HEIGHTS).map(move |k| height * k as f64 / HEIGHTS as f64)
+}
+
+/// What the load case `case` asks of `pole`: its moments (with `p_delta`
+/// and the pole's elasticity amplified, `budget` bounding the solve) and
+/// the forces along its shaft. Err: a load, the wind, the lean or a factor
+/// not a finite number (named), or the P-Delta solve failing.
+pub fn pole_demand(
+    pole: &Pole,
+    case: &PoleLoading,
+    p_delta: bool,
+    budget: &Budget,
+) -> Result<PoleDemand, String> {
+    let PoleLoading {
+        loads,
+        wind,
+        strength,
+        self_weight,
+        lean,
+        ..
+    } = *case;
     if !lean.iter().all(|v| v.is_finite()) {
         return Err(format!(
             "pole {}: the lean {lean:?} is not a finite number",
             pole.id
         ));
     }
-    let mut c = check_pole_first(
-        pole,
-        loads,
-        wind,
-        strength,
-        self_weight,
-        lean,
-        p_delta,
-        budget,
-    )?;
-    let mut not_safe = Vec::new();
-    match (p_delta, pole.elasticity) {
-        (true, Some(_)) => {}
-        (true, None) => not_safe.push(
-            "P-Delta not computed (no elasticity given for the pole or its material): the \
-             moments are first order, low by the amplification"
-                .to_owned(),
-        ),
-        (false, _) => not_safe.push(
-            "P-Delta not computed (P-Delta turned off): the moments are first order, low by \
-             the amplification"
-                .to_owned(),
-        ),
-    }
-    // The clauses that apply but are not covered (2026-11-08).
-    if c.governs.starts_with(crate::sia263::TITLE) {
-        not_safe.push("the pole's buckling as a member not checked (SIA 263 4.5.1)".to_owned());
-    } else if c.governs.starts_with("moment ") {
-        not_safe.push("generic check: shear and torsion not checked (no design code)".to_owned());
-    }
-    if !not_safe.is_empty() {
-        c.governs.push_str(&format!(
-            " {} {}]",
-            crate::check::NOT_SAFE,
-            not_safe.join(", ")
-        ));
-    }
-    Ok(c)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn check_pole_first(
-    pole: &Pole,
-    loads: &[PoleLoad],
-    wind: [f64; 2],
-    strength: f64,
-    self_weight: f64,
-    lean: [f64; 2],
-    p_delta: bool,
-    budget: &Budget,
-) -> Result<PoleCheck, String> {
     let leaning = lean != [0.0; 2];
     // The moment at a height, the lean's with it.
     let moment = |h: f64| {
@@ -1091,6 +1240,20 @@ fn check_pole_first(
     }
     let (ground, wind_ground) = moment(0.0);
     let ground_moment = ground[0].hypot(ground[1]);
+    let wind_moment = wind_ground[0].hypot(wind_ground[1]);
+    let not_safe = match (p_delta, pole.elasticity) {
+        (true, Some(_)) => None,
+        (true, None) => Some(
+            "P-Delta not computed (no elasticity given for the pole or its material): the \
+             moments are first order, low by the amplification"
+                .to_owned(),
+        ),
+        (false, _) => Some(
+            "P-Delta not computed (P-Delta turned off): the moments are first order, low by \
+             the amplification"
+                .to_owned(),
+        ),
+    };
     let amplified = |e: f64| {
         if leaning {
             amplification_leaning(
@@ -1111,150 +1274,194 @@ fn check_pole_first(
         (true, Some(e)) => match amplified(e) {
             Ok(a) => a,
             Err(FeError::Unstable { .. }) => {
-                return Ok(PoleCheck {
-                    usage: f64::INFINITY,
-                    height: 0.0,
-                    moment: f64::INFINITY,
-                    capacity: pole.capacity_at(0.0),
+                return Ok(PoleDemand {
                     ground_moment,
-                    wind_moment: wind_ground[0].hypot(wind_ground[1]),
+                    wind_moment,
                     amplification: f64::INFINITY,
-                    governs: "the pole buckles under the vertical loads (P-Delta)".into(),
+                    kind: Demand::Buckles,
+                    not_safe,
                 });
             }
             Err(e) => return Err(format!("pole {}: P-Delta: {e}", pole.id)),
         },
         _ => 1.0,
     };
-    // SIA 265: the class, η_w and the pole's k_c — a cantilever, L_K = 2H
-    // (fixed at the ground line, free at the top), its radius of gyration
-    // at mid-height (approximate for a tapered pole).
-    let timber = if pole.by_timber_code() {
-        let c = pole
-            .strength_class
-            .as_deref()
-            .and_then(crate::sia265::class)
-            .ok_or_else(|| format!("pole {}: strength class unknown", pole.id))?;
-        let eta = crate::sia265::eta_w(pole.moisture_class.unwrap_or(3)).unwrap_or(0.6);
-        let i = pole.diameter_at(pole.height() / 2.0) / 4.0;
-        let lambda = 2.0 * pole.height() / i;
-        Some((
-            c,
-            eta,
-            crate::sia265::kc(crate::sia265::lambda_rel(lambda, &c)),
-        ))
-    } else {
-        None
-    };
-    let mut worst: Option<(f64, f64, f64, f64, String)> = None;
-    for k in 0..=HEIGHTS {
-        let h = pole.height() * k as f64 / HEIGHTS as f64;
+    let bending = |h: f64| {
         let (m, _) = moment(h);
-        let moment = m[0].hypot(m[1]) * amplification;
-        let (usage, cap, words) = match (pole.by_code(), pole.shaft_at(h), pole.yield_strength) {
-            (true, Some(shaft), Some(fy)) => {
-                // ASCE/SEI 48-19: the axial force, shear and torsion of
-                // the loads above, with the moment.
-                let (p, v, t) = forces_at(pole, loads, wind, h, self_weight);
-                let (u, w) = match pole.code {
-                    PoleCode::Asce48 => crate::asce48::usage(&shaft, p, moment, v, t, fy, strength),
-                    PoleCode::Sia263 => {
-                        crate::sia263::shaft_usage(&shaft, p, moment, v, t, fy, strength)
+        m[0].hypot(m[1]) * amplification
+    };
+    let kind = if pole.code_method().is_some() {
+        // The axial force, shear and torsion of the loads above, with the
+        // moment.
+        Demand::Shaft(ShaftCase {
+            name: case.name.to_owned(),
+            strength,
+            forces: heights(pole)
+                .map(|h| {
+                    let moment = bending(h);
+                    let (axial, shear, torsion) = forces_at(pole, loads, wind, h, self_weight);
+                    ShaftForces {
+                        axial,
+                        moment,
+                        shear,
+                        torsion,
                     }
-                };
-                let (_, i) = shaft.area_inertia();
-                (u, fy * i / shaft.reach(), w)
+                })
+                .collect(),
+        })
+    } else {
+        let mut worst: Option<[f64; 4]> = None;
+        for h in heights(pole) {
+            let moment = bending(h);
+            let cap = pole.capacity_at(h);
+            let usage = moment / (strength * cap);
+            // A usage that is not a number (a capacity of 0) is the worst.
+            if worst.is_none_or(|w| crate::check::usage_order(usage, w[0]).is_gt()) {
+                worst = Some([usage, h, moment, cap]);
             }
-            _ if timber.is_some() => {
-                let (c, eta, kc) = timber.expect("checked");
-                let (p, v, t) = forces_at(pole, loads, wind, h, self_weight);
-                let d = pole.diameter_at(h);
-                let (u, w) = crate::sia265::round_usage(d, p, moment, v, t, kc, &c, eta, strength);
-                let cap = c.fm_d * 1e6 * eta * std::f64::consts::PI * d.powi(3) / 32.0;
-                (u, cap, w)
-            }
-            _ => {
-                let cap = pole.capacity_at(h);
-                (moment / (strength * cap), cap, String::new())
-            }
-        };
-        // A usage that is not a number (a capacity of 0) is the worst.
-        if worst
-            .as_ref()
-            .is_none_or(|w| crate::check::usage_order(usage, w.0).is_gt())
-        {
-            worst = Some((usage, h, moment, cap, words));
         }
-    }
-    let (usage, height, moment, capacity, code) = worst.expect("heights checked");
-    if let Some((c, eta, _)) = &timber {
-        return Ok(PoleCheck {
-            usage,
-            height,
-            moment,
-            capacity,
-            ground_moment,
-            wind_moment: wind_ground[0].hypot(wind_ground[1]),
-            amplification,
-            governs: format!(
-                "{} at {height:.1} m, {} η_w {eta}{}: {code} × {strength}; moment {:.1} kN m{}",
-                crate::sia265::TITLE,
-                c.name,
-                if pole.moisture_class.is_none() {
-                    " (moisture class 3 assumed)"
-                } else {
-                    ""
-                },
-                moment / 1000.0,
-                if amplification != 1.0 {
-                    format!(" (P-Delta × {amplification:.3})")
-                } else {
-                    String::new()
-                }
-            ),
-        });
-    }
-    if pole.by_code() {
-        return Ok(PoleCheck {
-            usage,
-            height,
-            moment,
-            capacity,
-            ground_moment,
-            wind_moment: wind_ground[0].hypot(wind_ground[1]),
-            amplification,
-            governs: format!(
-                "{} at {height:.1} m: {code} × {strength}; moment {:.1} kN m{}",
-                pole.code.title(),
-                moment / 1000.0,
-                if amplification != 1.0 {
-                    format!(" (P-Delta × {amplification:.3})")
-                } else {
-                    String::new()
-                }
-            ),
-        });
-    }
-    Ok(PoleCheck {
-        usage,
-        height,
-        moment,
-        capacity,
+        Demand::Own(worst.expect("heights checked"), strength)
+    };
+    Ok(PoleDemand {
         ground_moment,
-        wind_moment: wind_ground[0].hypot(wind_ground[1]),
+        wind_moment,
         amplification,
-        governs: format!(
-            "moment {:.1} kN m of {:.1} kN m × {strength} at {:.1} m{}",
-            moment / 1000.0,
-            capacity / 1000.0,
-            height,
-            if amplification != 1.0 {
-                format!(" (P-Delta × {amplification:.3})")
+        kind,
+        not_safe,
+    })
+}
+
+/// The check of `pole` for each of `demands` (its load cases'), in their
+/// order: by its own capacity, or its shaft by `code`, asked once with
+/// every load case (not at all when none needs it). A demand that failed
+/// stays its error; a code that fails gives each of its load cases the
+/// error: not checked, never a pass.
+pub fn pole_checks(
+    pole: &Pole,
+    demands: Vec<Result<PoleDemand, String>>,
+    code: &dyn ShaftCode,
+) -> Vec<Result<PoleCheck, String>> {
+    let mut demands = demands;
+    let cases: Vec<ShaftCase> = demands
+        .iter_mut()
+        .filter_map(|d| match d {
+            Ok(PoleDemand {
+                kind: Demand::Shaft(c),
+                ..
+            }) => Some(ShaftCase {
+                name: std::mem::take(&mut c.name),
+                strength: c.strength,
+                forces: std::mem::take(&mut c.forces),
+            }),
+            _ => None,
+        })
+        .collect();
+    let input = ShaftInput {
+        pole,
+        heights: heights(pole).collect(),
+        cases,
+    };
+    let answer = if input.cases.is_empty() {
+        None
+    } else {
+        Some(code.check_shaft(&input).and_then(|a| {
+            if a.results.len() == input.cases.len()
+                && a.results.iter().all(|r| r.section < input.heights.len())
+            {
+                Ok(a)
+            } else {
+                Err(format!(
+                    "pole {}: NOT CHECKED, NOT ON THE SAFE SIDE: {} gave no result for every load \
+                     case and height sent, so an overload would not be found",
+                    pole.id, a.title
+                ))
+            }
+        }))
+    };
+    let mut shafts = 0;
+    demands
+        .into_iter()
+        .map(|d| {
+            let d = d?;
+            let mut not_safe: Vec<String> = d.not_safe.iter().cloned().collect();
+            let amplified = if d.amplification != 1.0 {
+                format!(" (P-Delta × {:.3})", d.amplification)
             } else {
                 String::new()
+            };
+            let (usage, height, moment, capacity, mut governs) = match &d.kind {
+                Demand::Buckles => (
+                    f64::INFINITY,
+                    0.0,
+                    f64::INFINITY,
+                    pole.capacity_at(0.0),
+                    "the pole buckles under the vertical loads (P-Delta)".to_owned(),
+                ),
+                Demand::Own([usage, height, moment, capacity], strength) => {
+                    not_safe.push(
+                        "generic check: shear and torsion not checked (no design code)".to_owned(),
+                    );
+                    (
+                        *usage,
+                        *height,
+                        *moment,
+                        *capacity,
+                        format!(
+                            "moment {:.1} kN m of {:.1} kN m × {strength} at {height:.1} m\
+                             {amplified}",
+                            moment / 1000.0,
+                            capacity / 1000.0,
+                        ),
+                    )
+                }
+                Demand::Shaft(_) => {
+                    let n = shafts;
+                    shafts += 1;
+                    let a = match answer.as_ref().expect("a load case was sent") {
+                        Ok(a) => a,
+                        Err(e) => return Err(e.clone()),
+                    };
+                    let (r, case) = (&a.results[n], &input.cases[n]);
+                    let height = input.heights[r.section];
+                    let moment = case.forces[r.section].moment;
+                    // What the code asks and does not check (2026-11-08).
+                    not_safe.extend(r.not_safe.clone());
+                    (
+                        r.usage,
+                        height,
+                        moment,
+                        r.capacity,
+                        format!(
+                            "{} at {height:.1} m{}{}: {} × {}; moment {:.1} kN m{amplified}",
+                            a.title,
+                            if r.basis.is_empty() { "" } else { ", " },
+                            r.basis,
+                            r.check,
+                            case.strength,
+                            moment / 1000.0,
+                        ),
+                    )
+                }
+            };
+            if !not_safe.is_empty() {
+                governs.push_str(&format!(
+                    " {} {}]",
+                    crate::check::NOT_SAFE,
+                    not_safe.join(", ")
+                ));
             }
-        ),
-    })
+            Ok(PoleCheck {
+                usage,
+                height,
+                moment,
+                capacity,
+                ground_moment: d.ground_moment,
+                wind_moment: d.wind_moment,
+                amplification: d.amplification,
+                governs,
+            })
+        })
+        .collect()
 }
 
 /// Elements of the pole's frame model.

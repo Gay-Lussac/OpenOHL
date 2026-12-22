@@ -195,7 +195,10 @@ pub const POLE_FIELDS: [(&str, &str); 14] = [
         "strength_class",
         "a solid wood pole's class (SIA 265), e.g. C24: shear and torsion checked too",
     ),
-    ("moisture_class", "1, 2 or 3 (empty: 3, on the safe side)"),
+    (
+        "moisture_class",
+        "the wood's moisture class of its code (empty: the wettest, on the safe side)",
+    ),
     (
         "fibre_stress",
         "wood, e.g. 55 MPa: bending only (no shear, no torsion)",
@@ -311,7 +314,8 @@ pub fn set_section(
 }
 
 /// Field `field` of the pole (one of [`POLE_FIELDS`]) as typed: `drag` a
-/// number, `moisture_class` 1 to 3, the others a text — a bare number in
+/// number, `moisture_class` a whole number (which ones there are, the
+/// timber code's plugin says), the others a text — a bare number in
 /// a field with a unit in mm, MPa, GPa (elasticity), kg/m³, kN m or m;
 /// empty removes it.
 pub fn set_field(doc: &mut DocumentMut, field: &str, typed: &str) -> Result<(), String> {
@@ -330,12 +334,10 @@ pub fn set_field(doc: &mut DocumentMut, field: &str, typed: &str) -> Result<(), 
         .map(|u| format!("{typed} {u}"));
     let typed = with_unit.as_deref().unwrap_or(typed);
     if field == "moisture_class" {
-        let v: i64 = typed
+        let v: u8 = typed
             .parse()
-            .ok()
-            .filter(|v| (1..=3).contains(v))
-            .ok_or_else(|| format!("moisture class: 1, 2 or 3, not \"{typed}\""))?;
-        t.insert(field, toml_edit::value(v));
+            .map_err(|_| format!("moisture class: a class's number, not \"{typed}\""))?;
+        t.insert(field, toml_edit::value(i64::from(v)));
     } else if field == "drag" {
         let v: f64 = typed
             .parse()

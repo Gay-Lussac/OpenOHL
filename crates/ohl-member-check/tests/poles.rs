@@ -2,19 +2,53 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The pole codes moving out of the core (roadmap O4 stage 3, 2026-12-22):
-//! the results of a wide set of invented poles — round and polygonal
-//! shafts, walls, yields, both steel codes, every strength and moisture
-//! class of the wood, tilted bases, P-Delta on and off, strength factors —
-//! recorded from the core's own checks (every number's bits and what
-//! governs, [`FIXTURE`]) before they go.
+//! The pole codes as methods of the bundled plugins (moved out of the core
+//! 2026-12-22, roadmap O4 stage 3): **the same numbers and words as the core
+//! gave before the move** on a wide set of invented poles — round and
+//! polygonal shafts, walls, yields, both steel codes, every strength and
+//! moisture class of the wood, tilted bases, P-Delta on and off, strength
+//! factors ([`FIXTURE`]) —, the checks by hand that were the core's, and
+//! the structure's parameter file reaching a pole's shaft. The plugins are
+//! built for wasm32-wasip2 by the full check; without them these tests skip
+//! (fail with `OHL_REQUIRE_PLUGIN_TESTS`).
 
-use std::fmt::Write as _;
+use std::path::Path;
 
-use ohl_structures_fe::pole::{Pole, PoleCheck, PoleLoad};
+use ohl_structures_fe::pole::{Pole, PoleCheck, PoleLoad, PoleLoading, check_pole_cases};
 
-/// What the core gave, one line per pole and load case.
+/// What the core gave, one line per pole and load case: `pole|case|usage|
+/// height|moment|capacity|ground moment|wind moment|amplification|governs`,
+/// the numbers as their bits. Recorded by the ignored test
+/// `record_the_cores_poles` of the commit before the move ([`RECORDED_AT`]),
+/// whose core still held the codes; never recorded again from the plugins.
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/poles-core.txt");
+
+/// The commit whose core [`FIXTURE`] is recorded from.
+const RECORDED_AT: &str = "9a8112f9f";
+
+/// Whether the bundled plugins are built (else skip, or fail when the
+/// plugin tests are required).
+fn built() -> bool {
+    let missing: Vec<&str> = ["sia263", "asce10"]
+        .into_iter()
+        .filter(|p| {
+            !Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join(format!(
+                    "../../plugins/codes/{p}/target/wasm32-wasip2/release/{p}.wasm"
+                ))
+                .is_file()
+        })
+        .collect();
+    if missing.is_empty() {
+        return true;
+    }
+    assert!(
+        std::env::var_os("OHL_REQUIRE_PLUGIN_TESTS").is_none(),
+        "plugins/codes/{missing:?} not built"
+    );
+    eprintln!("skipping: plugins/codes/{missing:?} not built");
+    false
+}
 
 /// One invented load case.
 struct Case {
@@ -204,64 +238,264 @@ fn poles() -> Vec<(Pole, f64)> {
     out
 }
 
-/// The check of `pole` in `case`.
-fn check(pole: &Pole, case: &Case) -> Result<PoleCheck, String> {
-    ohl_structures_fe::check_pole_leaning(
-        pole,
-        &case.loads,
-        case.wind,
-        case.strength,
-        case.self_weight,
-        case.lean,
-        case.p_delta,
-        &ohl_structures_fe::default_budget(),
-    )
+/// The checks of `pole` in `cases` by the plugin of its code (every load
+/// case in one call), with the parameter files beside a structure in `dir`.
+fn check(pole: &Pole, cases: &[Case], dir: Option<&Path>) -> Vec<Result<PoleCheck, String>> {
+    let code = ohl_member_check::pole::find(pole, dir);
+    let budget = ohl_structures_fe::default_budget();
+    // P-Delta on and off: a call each.
+    let mut out: Vec<Option<Result<PoleCheck, String>>> = cases.iter().map(|_| None).collect();
+    for p_delta in [true, false] {
+        let at: Vec<usize> = (0..cases.len())
+            .filter(|k| cases[*k].p_delta == p_delta)
+            .collect();
+        let loadings: Vec<PoleLoading> = at
+            .iter()
+            .map(|k| &cases[*k])
+            .map(|c| PoleLoading {
+                name: c.name,
+                loads: &c.loads,
+                wind: c.wind,
+                strength: c.strength,
+                self_weight: c.self_weight,
+                lean: c.lean,
+            })
+            .collect();
+        let checked = check_pole_cases(pole, &loadings, p_delta, &code, &budget);
+        for (k, c) in at.into_iter().zip(checked) {
+            out[k] = Some(c);
+        }
+    }
+    out.into_iter().map(Option::unwrap).collect()
 }
 
-/// `pole|case|usage|height|moment|capacity|ground moment|wind moment|
-/// amplification|governs`, the numbers as their bits.
-fn lines() -> String {
-    let mut out = String::new();
+/// Whether the plugin's trigonometry gives the bits of the machine the
+/// fixture was recorded on for a shaft of `sides`: the round shafts and the
+/// wood need none; tan(π/n) and cos(π/n) of a polygon come from another
+/// mathematical library inside a WebAssembly plugin than in the core built
+/// for the machine, and differ in the last bit for some n (6, 8 and 16 of
+/// those here).
+fn same_trigonometry(sides: Option<u32>) -> bool {
+    sides.is_none_or(|n| [3, 4, 7, 9, 10, 12, 18].contains(&n))
+}
+
+/// The plugins give what the core gave before the move: every number bit
+/// for bit and the words of what governs — but for the usage and the
+/// capacity of the polygons whose tan(π/n) differs in its last bit in a
+/// plugin ([`same_trigonometry`]): those to 1e-13 of their value, the words
+/// the same.
+#[test]
+fn the_poles_give_the_cores_numbers() {
+    if !built() {
+        return;
+    }
+    let recorded = std::fs::read_to_string(FIXTURE).unwrap_or_else(|e| {
+        panic!(
+            "{FIXTURE}: {e}: record it once from the core of commit {RECORDED_AT} (its ignored \
+             test record_the_cores_poles, OHL_POLES_RECORD naming this file)"
+        )
+    });
+    let mut recorded = recorded.lines();
+    let (mut exact, mut near, mut wrong) = (0, 0, Vec::new());
     for (pole, f) in poles() {
-        for case in cases(pole.height(), f) {
-            // The heaviest load on some of the poles only.
-            if case.name == "heavy" && pole.wall.is_some_and(|w| w > 0.005) {
-                continue;
-            }
-            let _ = write!(out, "{}|{}", pole.id, case.name);
-            match check(&pole, &case) {
-                Ok(c) => {
-                    for x in [
-                        c.usage,
-                        c.height,
-                        c.moment,
-                        c.capacity,
-                        c.ground_moment,
-                        c.wind_moment,
-                        c.amplification,
-                    ] {
-                        let _ = write!(out, "|{:016x}", x.to_bits());
-                    }
-                    let _ = writeln!(out, "|{}", c.governs);
-                }
+        let cases: Vec<Case> = cases(pole.height(), f)
+            .into_iter()
+            // The heaviest load on some of the poles only (as recorded).
+            .filter(|c| c.name != "heavy" || pole.wall.is_none_or(|w| w <= 0.005))
+            .collect();
+        let checked = check(&pole, &cases, None);
+        for (case, c) in cases.iter().zip(checked) {
+            let at = format!("{}|{}", pole.id, case.name);
+            let line = recorded
+                .next()
+                .unwrap_or_else(|| panic!("{at}: not recorded"));
+            let parts: Vec<&str> = line.splitn(10, '|').collect();
+            assert_eq!(parts.len(), 10, "{line}");
+            assert_eq!(format!("{}|{}", parts[0], parts[1]), at);
+            let c = match c {
+                Ok(c) => c,
                 Err(e) => {
-                    let _ = writeln!(out, "|refused|{e}");
+                    wrong.push(format!("{at}: refused: {e}"));
+                    continue;
+                }
+            };
+            if c.governs != parts[9] {
+                wrong.push(format!(
+                    "{at}: governs \"{}\", recorded \"{}\"",
+                    c.governs, parts[9]
+                ));
+            }
+            let numbers = [
+                ("usage", c.usage),
+                ("height", c.height),
+                ("moment", c.moment),
+                ("capacity", c.capacity),
+                ("ground moment", c.ground_moment),
+                ("wind moment", c.wind_moment),
+                ("amplification", c.amplification),
+            ];
+            for ((what, x), bits) in numbers.into_iter().zip(&parts[2..9]) {
+                let r = f64::from_bits(u64::from_str_radix(bits, 16).unwrap());
+                let of_the_plugin = matches!(what, "usage" | "capacity");
+                if x.to_bits() == r.to_bits() {
+                    exact += 1;
+                } else if of_the_plugin
+                    && !same_trigonometry(pole.sides)
+                    && (x - r).abs() <= 1e-13 * r.abs()
+                {
+                    near += 1;
+                } else {
+                    wrong.push(format!("{at}: {what} {x:?}, recorded {r:?}"));
                 }
             }
         }
     }
-    out
+    assert_eq!(recorded.next(), None, "more recorded than checked");
+    eprintln!("{exact} numbers bit for bit, {near} of polygons to 1e-13");
+    assert!(
+        wrong.is_empty(),
+        "{} difference(s):\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
 }
 
-/// Writes what the core gives into [`FIXTURE`] (or the file named by
-/// `OHL_POLES_RECORD`). To be run on the commit adding this test, whose
-/// core still holds the pole codes; never on a later one.
+/// 5 or 10 kN across and 20 kN down at the top, 10 m above the ground.
+fn top(across: f64) -> Case {
+    Case {
+        name: "top",
+        loads: vec![PoleLoad {
+            point: [0.0, 0.0, 10.0],
+            force: [across, 0.0, -20e3],
+            moment: [0.0; 3],
+        }],
+        wind: [0.0; 2],
+        strength: 1.0,
+        self_weight: 1.0,
+        lean: [0.0; 2],
+        p_delta: false,
+    }
+}
+
+fn one(pole: &Pole, case: Case, dir: Option<&Path>) -> Result<PoleCheck, String> {
+    check(pole, &[case], dir).pop().unwrap()
+}
+
+fn steel(wall: &str, extra: &str) -> Pole {
+    parse(&format!(
+        "format = \"ohl-pole\"\nversion = 1\nid = \"s\"\nmaterial = \"steel\"\n\
+         length = \"12 m\"\nembedment = \"2 m\"\ntop_diameter = \"400 mm\"\n\
+         ground_diameter = \"400 mm\"\nwall = \"{wall}\"\n{extra}"
+    ))
+}
+
+fn wood(class: &str) -> Pole {
+    parse(&format!(
+        "format = \"ohl-pole\"\nversion = 1\nid = \"w\"\nmaterial = \"wood\"\n\
+         length = \"12 m\"\nembedment = \"2 m\"\ntop_diameter = \"300 mm\"\n\
+         ground_diameter = \"300 mm\"\n{class}"
+    ))
+}
+
+/// A hollow steel pole with its yield stress and no capacity given is
+/// checked by ASCE/SEI 48-19 (decided 2026-11-03): a round shaft 400 mm ×
+/// 8 mm (D/t 50: F_a = F_b = F_y, Eqs. 5.2-13, 5.2-15), 10 m above
+/// ground, 10 kN across and 20 kN down at its top: at the ground line P =
+/// 20 kN, M = 100 kN m, V = 10 kN; the compression side's combined stress
+/// √((P/A + Mc/I)² + 3 (2V/A)²) over F_y governs (5.2-21).
 #[test]
-#[ignore = "records the core's results before the pole codes leave it"]
-fn record_the_cores_poles() {
-    let to = std::env::var("OHL_POLES_RECORD").unwrap_or_else(|_| FIXTURE.to_owned());
-    let text = lines();
-    assert!(!text.contains("|refused|"), "{text}");
-    std::fs::write(&to, &text).unwrap_or_else(|e| panic!("{to}: {e}"));
-    eprintln!("{} lines written to {to}", text.lines().count());
+fn a_steel_shaft_by_asce48() {
+    if !built() {
+        return;
+    }
+    let c = one(&steel("8 mm", "yield = \"345 MPa\"\n"), top(10e3), None).unwrap();
+    let (d, t) = (0.4f64, 0.008f64);
+    let a = std::f64::consts::PI / 4.0 * (d * d - (d - 2.0 * t).powi(2));
+    let i = std::f64::consts::PI / 64.0 * (d.powi(4) - (d - 2.0 * t).powi(4));
+    let sigma = 20e3 / a + 100e3 * 0.2 / i;
+    let tau = 2.0 * 10e3 / a;
+    let expected = (sigma * sigma + 3.0 * tau * tau).sqrt() / 345e6;
+    assert!((c.usage - expected).abs() < 1e-9, "{expected} {c:?}");
+    assert!(c.height.abs() < 1e-9);
+    assert!(
+        c.governs
+            .starts_with("ASCE/SEI 48-19 at 0.0 m: compression side"),
+        "{}",
+        c.governs
+    );
+}
+
+/// A solid wood pole with its strength class by SIA 265 (decided
+/// 2026-11-03): η_w 0.6 when no moisture class is given, said; its words;
+/// a class the code does not know refused with those it knows, never a
+/// pass.
+#[test]
+fn a_wood_pole_by_sia265() {
+    if !built() {
+        return;
+    }
+    let of = |class: &str| one(&wood(class), top(5e3), None);
+    let c = of("strength_class = \"C24\"\n").unwrap();
+    assert!(
+        c.governs
+            .starts_with("SIA 265:2012 at 0.0 m, C24 η_w 0.6 (moisture class 3 assumed): "),
+        "{}",
+        c.governs
+    );
+    let third = of("strength_class = \"C24\"\nmoisture_class = 3\n").unwrap();
+    assert_eq!(c.usage.to_bits(), third.usage.to_bits());
+    let e = of("strength_class = \"C99\"\n").unwrap_err();
+    assert!(
+        e.contains("strength_class \"C99\"")
+            && e.contains("C24")
+            && e.contains(ohl_member_check::NOT_CHECKED),
+        "{e}"
+    );
+    let e = of("strength_class = \"C24\"\nmoisture_class = 4\n").unwrap_err();
+    assert!(e.contains("moisture_class 4"), "{e}");
+    let classes = ohl_member_check::pole::wood_classes().unwrap();
+    let names: Vec<&str> = classes.strength.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["C16", "C24", "C30", "D30"]);
+    assert_eq!(classes.moisture, [1, 2, 3]);
+}
+
+/// A steel shaft by SIA 263 where its code says so, its buckling as a
+/// member not checked, named (2026-11-08); and the structure's parameter
+/// file for the plugin (`Plugins/sia263.toml`) is the pole's too: a γ_M1 of
+/// 1.1 instead of 1.05 raises the usage in their ratio, said. A file that
+/// does not read: not checked, never without it.
+#[test]
+fn the_parameter_file_reaches_a_poles_shaft() {
+    if !built() {
+        return;
+    }
+    let pole = steel("10 mm", "yield = \"355 MPa\"\ncode = \"sia263-2013\"\n");
+    let dir = std::env::temp_dir().join(format!("ohl-pole-parameters-{}", std::process::id()));
+    let plugins = dir.join(ohl_member_check::BESIDE);
+    std::fs::create_dir_all(&plugins).unwrap();
+    let plain = one(&pole, top(10e3), Some(&dir)).unwrap();
+    assert!(
+        plain.governs.starts_with("SIA 263:2013 at 0.0 m: ")
+            && plain
+                .governs
+                .contains("the pole's buckling as a member not checked (SIA 263 4.5.1)"),
+        "{}",
+        plain.governs
+    );
+    let file = plugins.join("sia263.toml");
+    std::fs::write(&file, "[resistance]\ngamma_m1 = 1.1\n").unwrap();
+    let c = one(&pole, top(10e3), Some(&dir)).unwrap();
+    assert!(
+        (c.usage / plain.usage - 1.1 / 1.05).abs() < 1e-12,
+        "{c:?} {plain:?}"
+    );
+    assert!(
+        c.governs.starts_with("SIA 263:2013 at 0.0 m, γ_M1 1.1"),
+        "{}",
+        c.governs
+    );
+    std::fs::write(&file, "[resistance\n").unwrap();
+    let e = one(&pole, top(10e3), Some(&dir)).unwrap_err();
+    assert!(e.contains(ohl_member_check::NOT_CHECKED), "{e}");
+    std::fs::remove_dir_all(&dir).ok();
 }

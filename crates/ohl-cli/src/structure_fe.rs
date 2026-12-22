@@ -879,15 +879,29 @@ pub fn pole(args: &PoleArgs) -> Result<(), String> {
         }
         by_case.push((case, loads));
     }
-    for (case, loads) in &by_case {
-        let mut c = ohl_structures_fe::check_pole(
-            &pole,
+    // Its shaft by its design code's plugin where one checks it, with the
+    // structure's parameter file for it: asked once with every load case.
+    let code = ohl_member_check::pole::find(&pole, args.structure_type.parent());
+    let cases: Vec<ohl_structures_fe::PoleLoading> = by_case
+        .iter()
+        .map(|(name, loads)| ohl_structures_fe::PoleLoading {
+            name,
             loads,
             wind,
-            args.strength,
-            !args.no_p_delta,
-            &ohl_structures_fe::default_budget(),
-        )?;
+            strength: args.strength,
+            self_weight: 1.0,
+            lean: [0.0; 2],
+        })
+        .collect();
+    let checked = ohl_structures_fe::check_pole_cases(
+        &pole,
+        &cases,
+        !args.no_p_delta,
+        &code,
+        &ohl_structures_fe::default_budget(),
+    );
+    for ((case, _), c) in by_case.iter().zip(checked) {
+        let mut c = c?;
         ohl_loads::pole::mark_pole(&pole, &mut c.governs);
         println!(
             "{case}: {:.1} %  {}; ground line {:.1} kN m (wind on the pole {:.1})",

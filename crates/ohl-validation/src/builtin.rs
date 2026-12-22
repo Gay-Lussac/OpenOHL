@@ -1719,14 +1719,24 @@ impl Calculation for StructurePole {
             .get("p_delta")
             .and_then(|v| v.as_bool())
             .unwrap_or(false);
-        let c = ohl_structures_fe::check_pole(
+        let loading = ohl_structures_fe::PoleLoading {
+            name: "structures.pole",
+            loads: &[load],
+            wind: [wind, 0.0],
+            strength: 1.0,
+            self_weight: 1.0,
+            lean: [0.0; 2],
+        };
+        // Its shaft by its design code's plugin, where one checks it.
+        let c = ohl_structures_fe::check_pole_cases(
             &pole,
-            &[load],
-            [wind, 0.0],
-            1.0,
+            &[loading],
             p_delta,
+            &ohl_member_check::pole::find(&pole, None),
             &ohl_structures_fe::default_budget(),
-        )?;
+        )
+        .pop()
+        .ok_or("no load case")??;
         let cap = pole.capacity_at(0.0);
         Ok(outputs([
             ("ground_moment_nm", c.ground_moment),

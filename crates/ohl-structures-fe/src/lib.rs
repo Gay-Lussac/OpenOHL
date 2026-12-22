@@ -28,7 +28,6 @@
 //! The theory manual (`docs/theory/structures-fe.md`) gives the
 //! formulation and its references.
 
-pub mod asce48;
 pub mod bolt_groups;
 pub mod bolt_rules;
 pub mod bracing;
@@ -46,8 +45,6 @@ pub mod model;
 pub mod offsets;
 pub mod plates;
 pub mod pole;
-pub mod sia263;
-pub mod sia265;
 mod skyline;
 pub mod solve;
 pub mod stabilise;
@@ -63,7 +60,10 @@ pub use model::{
     PluginMethod, Section, TensionCompression,
 };
 pub use offsets::{EccentricEnd, eccentricity_note};
-pub use pole::{Pole, PoleCheck, PoleLoad, check_pole, check_pole_factored, check_pole_leaning};
+pub use pole::{
+    Pole, PoleCheck, PoleLoad, PoleLoading, ShaftCode, check_pole, check_pole_cases,
+    check_pole_factored, check_pole_leaning,
+};
 pub use solve::{
     FeError, Loads, MemberForces, Options, Prescribed, Reaction, Solution, default_budget, solve,
 };
@@ -541,6 +541,8 @@ mod member_tests;
 mod offset_tests;
 #[cfg(test)]
 mod optional_checks_tests;
+#[cfg(test)]
+mod pole_code_tests;
 #[cfg(test)]
 mod pole_extension_tests;
 #[cfg(test)]

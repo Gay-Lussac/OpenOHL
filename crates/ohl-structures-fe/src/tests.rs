@@ -788,9 +788,8 @@ fn pole_check() {
 /// of forces it is — bending (about x and y) and twisting (about z) every
 /// section below the point, in the P-Delta model too. By hand: 4 kN m
 /// about y at 9 m on the wood pole is the couple of ±4 kN down/up at
-/// x = ∓0.5 m; 4 kN m at the ground line, none above 9 m. A torsion of
-/// 3 kN m on the steel shaft checked by ASCE/SEI 48-19 is the couple of
-/// ±3 kN across at y = ±0.5 m: the same usage.
+/// x = ∓0.5 m; 4 kN m at the ground line, none above 9 m. (A torsion on a
+/// shaft checked by a design code: `pole_code_tests`.)
 #[test]
 fn a_post_insulators_moment_bends_and_twists_the_pole() {
     let text = "id = \"p\"\nmaterial = \"wood\"\nlength = \"12 m\"\nembedment = \"2 m\"\n\
@@ -840,46 +839,6 @@ fn a_post_insulators_moment_bends_and_twists_the_pole() {
             assert!(a.usage > without.usage);
         }
     }
-    // Torsion, by ASCE/SEI 48-19 (shear and torsion taken).
-    let steel = Pole::parse(
-        "format = \"ohl-pole\"\nversion = 1\nid = \"s\"\nmaterial = \"steel\"\n\
-         length = \"12 m\"\nembedment = \"2 m\"\ntop_diameter = \"400 mm\"\n\
-         ground_diameter = \"400 mm\"\nwall = \"8 mm\"\nyield = \"345 MPa\"\n",
-    )
-    .unwrap();
-    assert!(steel.by_code());
-    let top = PoleLoad {
-        point: [0.0, 0.0, 10.0],
-        force: [10e3, 0.0, -20e3],
-        moment: [0.0; 3],
-    };
-    let t = 3e3;
-    let twisted = [
-        top,
-        PoleLoad {
-            point: [0.0, 0.0, 10.0],
-            force: [0.0; 3],
-            moment: [0.0, 0.0, t],
-        },
-    ];
-    let pair = [
-        top,
-        PoleLoad {
-            point: [0.0, 0.5, 10.0],
-            force: [-t, 0.0, 0.0],
-            moment: [0.0; 3],
-        },
-        PoleLoad {
-            point: [0.0, -0.5, 10.0],
-            force: [t, 0.0, 0.0],
-            moment: [0.0; 3],
-        },
-    ];
-    let plain = check_pole(&steel, &[top], [0.0, 0.0], 1.0, false, &default_budget()).unwrap();
-    let a = check_pole(&steel, &twisted, [0.0, 0.0], 1.0, false, &default_budget()).unwrap();
-    let b = check_pole(&steel, &pair, [0.0, 0.0], 1.0, false, &default_budget()).unwrap();
-    assert!(close(a.usage, b.usage, 1e-9), "{a:?} {b:?}");
-    assert!(a.usage > plain.usage, "{a:?} {plain:?}");
     // A moment that is not a finite number is refused, named.
     let bad = [PoleLoad {
         moment: [f64::NAN, 0.0, 0.0],

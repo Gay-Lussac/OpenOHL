@@ -248,14 +248,16 @@ pub mod whole_roll;
 #[cfg(test)]
 mod whole_roll_tests;
 
-/// The wood strength classes a pole may be of (SIA 265), each with its
-/// 5 % modulus E₀,₀₅, Pa: the lower, the pole leaning more (on the safe
-/// side for its P-Delta).
-pub fn wood_classes() -> Vec<(&'static str, f64)> {
-    ohl_structures_fe::sia265::class_names()
-        .into_iter()
-        .filter_map(|n| Some((n, ohl_structures_fe::sia265::class(n)?.e005 * 1e6)))
-        .collect()
+/// The strength and moisture classes a wood pole may be of, as the timber
+/// code's plugin gives them (asked once per run of the program); Err: it
+/// gives none, and why.
+pub fn wood_classes() -> Result<&'static plugin_check::pole::WoodClasses, &'static str> {
+    static CLASSES: std::sync::OnceLock<Result<plugin_check::pole::WoodClasses, String>> =
+        std::sync::OnceLock::new();
+    CLASSES
+        .get_or_init(plugin_check::pole::wood_classes)
+        .as_ref()
+        .map_err(String::as_str)
 }
 
 pub use clash::{BoltPiece, CLASH_TOLERANCE, Clash, ClashPart, clashes};
@@ -1113,9 +1115,18 @@ pub fn section_library(path: &Path) -> Result<SectionLibrary, String> {
 }
 
 /// A pole file's (`.ohlp`) id, read and checked as the pole check reads
-/// it; or why it does not read (the application's Libraries panel).
+/// it — a strength or moisture class its code does not know refused too;
+/// or why it does not read (the application's Libraries panel).
 pub fn pole_file_id(text: &str) -> Result<String, String> {
-    ohl_structures_fe::Pole::parse(text).map(|p| p.id)
+    let p = ohl_structures_fe::Pole::parse(text)?;
+    // Asked only of a pole with a class: the others need no plugin.
+    if (p.strength_class.is_some() || p.moisture_class.is_some())
+        && let Ok(classes) = wood_classes()
+        && let Some(e) = classes.unknown(p.strength_class.as_deref(), p.moisture_class)
+    {
+        return Err(format!("pole {}: {e}", p.id));
+    }
+    Ok(p.id)
 }
 
 /// A structure model file's (`.ohlfe`) name, read with the section library
