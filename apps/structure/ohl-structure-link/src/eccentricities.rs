@@ -703,6 +703,14 @@ pub fn envelope(
 ) -> Result<CaseResult, String> {
     let without = without?;
     let mut out = with.map_err(|e| format!("with the estimated eccentricities: {e}"))?;
+    out.solves = crate::support_solves::solves_of_both(
+        &out,
+        &without,
+        [
+            "with the estimated eccentricities",
+            "without the estimated eccentricities",
+        ],
+    );
     let alternatives: Vec<(&CaseResult, &str)> =
         vec![(&without, "without the estimated eccentricities")];
     for (k, m) in out.members.iter_mut().enumerate() {

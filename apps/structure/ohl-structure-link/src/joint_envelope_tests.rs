@@ -9,7 +9,7 @@
 
 use std::time::Duration;
 
-use crate::joint_envelope::{WITHOUT, envelope};
+use crate::joint_envelope::{WITH, WITHOUT, envelope};
 use crate::{CaseResult, JointResult, MemberResult, ReactionResult};
 
 fn member(id: &str, axial: f64, usage: Option<f64>) -> MemberResult {
@@ -53,6 +53,7 @@ fn case(members: Vec<MemberResult>, d: f64, reaction: [f64; 3], notes: &[&str]) 
             force: reaction,
             moment: [0.0; 3],
         }],
+        solves: Vec::new(),
         load_sum: [0.0; 3],
         reaction_sum: reaction,
         iterations: 1,
@@ -110,6 +111,13 @@ fn each_member_takes_the_solve_where_its_usage_is_larger() {
     assert_eq!(out.reactions[0].force, [-1.5e3, -2e3, 10e3]);
     assert_eq!(out.reaction_sum, [1e3, -2e3, 10e3]);
     assert_eq!((g.reactions_without, g.reactions_flipped), (1, 1));
+    // The two solves' own reactions kept, each whole (for a foundation).
+    let solves = out.reaction_solves();
+    assert_eq!(solves.len(), 2);
+    assert_eq!(solves[0].solve, WITH);
+    assert_eq!(solves[0].reactions[0].force, [1e3, -2e3, 10e3]);
+    assert_eq!(solves[1].solve, WITHOUT);
+    assert_eq!(solves[1].reactions[0].force, [-1.5e3, -1e3, 9e3]);
     let notes = out.notes.join("\n");
     assert!(notes.contains("2 member(s) governed by the solve with them, 1 by the solve without"));
     assert!(

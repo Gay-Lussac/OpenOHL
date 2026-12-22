@@ -62,7 +62,8 @@ use ohl_structures::StructureType;
 use ohl_structures::bolts::BoltLibrary;
 use ohl_structures_fe::{Model, NodalLoad, Pole, PoleLoad};
 
-use crate::{CaseResult, CaseToRun, analyse_one};
+use crate::support_solves::ground_forces;
+use crate::{CaseResult, CaseToRun, GroundForces, analyse_one};
 
 /// What a run solves.
 pub struct RunInput<'a> {
@@ -178,6 +179,10 @@ pub struct PoleResult {
     pub governs: String,
     /// What was left out.
     pub notes: Vec<String>,
+    /// The force and moment at the ground line as vectors, for a
+    /// foundation (none: the pole buckles, or its base is tilted by the
+    /// line's foot movements — not worked out leaning).
+    pub ground: Option<GroundForces>,
 }
 
 /// One case of a run: the finite-element results (none: the structure has
@@ -866,8 +871,9 @@ fn first_order_note(pole: &Pole) -> Option<String> {
 struct PoleCaseIn {
     /// What the case asks of the pole (or why it cannot).
     demand: Result<CaseDemand, String>,
+    /// The case, for the forces at the ground line.
+    on_pole: PoleCase,
     wind: [f64; 2],
-    lean: [f64; 2],
     notes: Vec<String>,
 }
 
@@ -1045,8 +1051,8 @@ fn pole_case(
     }
     PoleCaseIn {
         demand: on_pole.demand(&case.name, pole, budget),
+        on_pole,
         wind,
-        lean: on_pole.lean,
         notes,
     }
 }
@@ -1054,12 +1060,15 @@ fn pole_case(
 /// The result of a case's pole check `checked`, with what it took.
 fn pole_result(
     pole: &Pole,
+    on_pole: &PoleCase,
     wind: [f64; 2],
-    lean: [f64; 2],
     mut notes: Vec<String>,
     checked: CaseCheck,
 ) -> Result<PoleResult, String> {
     let (c, both) = checked?;
+    let lean = on_pole.lean;
+    let ground = (lean == [0.0; 2] && c.amplification.is_finite())
+        .then(|| ground_forces(on_pole, pole, c.amplification));
     if let Some([leaning, upright]) = both {
         notes.push(format!(
             "its base tilted by the line's foot movements ({:.3}° to the right, {:.3}° \
@@ -1079,6 +1088,7 @@ fn pole_result(
         wind,
         governs: format!("pole {}: {}", pole.id, c.governs),
         notes,
+        ground,
     })
 }
 
@@ -1397,12 +1407,12 @@ pub fn analyse_structure_with(
             let code = ohl_member_check::pole::find(p, input.dir);
             let (demands, rest): (Vec<_>, Vec<_>) = taken
                 .into_iter()
-                .map(|t| (t.demand, (t.wind, t.lean, t.notes)))
+                .map(|t| (t.demand, (t.on_pole, t.wind, t.notes)))
                 .unzip();
             check_demands(p, demands, &code)
                 .into_iter()
                 .zip(rest)
-                .map(|(c, (wind, lean, notes))| Some(pole_result(p, wind, lean, notes, c)))
+                .map(|(c, (on, wind, notes))| Some(pole_result(p, &on, wind, notes, c)))
                 .collect()
         }
     };

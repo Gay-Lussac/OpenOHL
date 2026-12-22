@@ -27,6 +27,9 @@ use ohl_core::geometry::vec3::norm;
 /// without the joint options (in its `governs`).
 pub const WITHOUT: &str = "without the joint options";
 
+/// The words of the solve with them ([`CaseResult::solves`]).
+pub const WITH: &str = "with the joint options";
+
 /// What [`envelope`] took from each solve.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Governed {
@@ -101,12 +104,15 @@ fn tagged(what: &str) -> String {
 /// from the solve where its usage is larger ([`governs_without`]; equal:
 /// with them), each joint's displacement the larger of the two, each
 /// support's reaction component by component the larger in magnitude; the
-/// load and reaction sums, the points and the climbing check with them. The
+/// load and reaction sums, the points and the climbing check with them. Both
+/// solves' own reactions are in [`CaseResult::solves`]. The
 /// notes: those with the options, what was taken from each solve
 /// ([`Governed::words`]) and what the solve without them says is not on
 /// the safe side, once.
 pub fn envelope(with: CaseResult, without: &CaseResult) -> (CaseResult, Governed) {
+    let solves = crate::support_solves::solves_of_both(&with, without, [WITH, WITHOUT]);
     let mut out = with;
+    out.solves = solves;
     let mut g = Governed::default();
     for (k, m) in out.members.iter_mut().enumerate() {
         let alt = without.members.get(k).filter(|a| a.id == m.id);

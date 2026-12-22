@@ -233,6 +233,7 @@ mod solve_tests;
 mod stack_tests;
 pub mod stands;
 pub mod state;
+pub mod support_solves;
 #[cfg(test)]
 mod tilted_built_up_tests;
 pub mod two_plates;
@@ -349,6 +350,7 @@ pub use solve::{
     TurnSource, solve_joint, solve_joint_with,
 };
 pub use state::{Finding, Standing, State, case_state, joint_states, part_state, run_state};
+pub use support_solves::{GroundForces, SolveReactions};
 pub use volumes::{VolumeMesh, string_volumes};
 pub use welds::{Flat, PlannedPlate, Weld, check_legs, flat_roll, joint_legs, seam, welded_plan};
 
@@ -1633,6 +1635,9 @@ pub struct CaseResult {
     pub members: Vec<MemberResult>,
     /// The reactions.
     pub reactions: Vec<ReactionResult>,
+    /// Solved in several ways: the reactions of each solve
+    /// ([`CaseResult::reaction_solves`]); empty: one solve.
+    pub solves: Vec<SolveReactions>,
     /// The sum of the loads (the table's and the self-weight), N,
     /// structure axes (z up).
     pub load_sum: [f64; 3],
@@ -2091,6 +2096,17 @@ fn analyse_one(
                 ohl_structures_fe::refusal_text(model, &e)
             )
         })?;
+    // The reactions on the structure, structure axes.
+    let reactions_of = |s: &ohl_structures_fe::Solution| -> Vec<ReactionResult> {
+        s.reactions
+            .iter()
+            .map(|r| ReactionResult {
+                joint: model.nodes[r.node].id.clone(),
+                force: r.force,
+                moment: r.moment,
+            })
+            .collect()
+    };
     let mut plain = None;
     let (solution, usage) = match &moved {
         None => (solution, usage),
@@ -2218,20 +2234,25 @@ fn analyse_one(
         })
         .collect();
     let mut reaction_sum = [0.0; 3];
-    let reactions = solution
-        .reactions
-        .iter()
-        .map(|r| {
-            for (s, f) in reaction_sum.iter_mut().zip(r.force) {
-                *s += f;
-            }
-            ReactionResult {
-                joint: model.nodes[r.node].id.clone(),
-                force: r.force,
-                moment: r.moment,
-            }
-        })
-        .collect();
+    let reactions = reactions_of(&solution);
+    for r in &reactions {
+        for (s, f) in reaction_sum.iter_mut().zip(r.force) {
+            *s += f;
+        }
+    }
+    let solves = match &plain {
+        None => Vec::new(),
+        Some(p) => vec![
+            SolveReactions {
+                solve: "on its moved feet".into(),
+                reactions: reactions.clone(),
+            },
+            SolveReactions {
+                solve: "without the foot movements".into(),
+                reactions: reactions_of(p),
+            },
+        ],
+    };
     // Kept for the plugin's one call with every case.
     let keep = model
         .capacity_plugin
@@ -2242,6 +2263,7 @@ fn analyse_one(
         joints,
         members,
         reactions,
+        solves,
         load_sum,
         reaction_sum,
         iterations: solution.iterations,
