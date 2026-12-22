@@ -158,9 +158,10 @@ active development, not approved yet
 ([crates](foundations-app.md), [guide](../user-guide/foundations.md)).
 
 - `apps/foundations/` holds its crates, apart from the core; one of them
-  meets OpenOHL. No core crate changed.
+  meets OpenOHL. No core crate changed, but for the interface of the norm
+  plugins (below).
 - It calculates and gives no verdict. No value of a standard is in it; norm
-  plugins will give factors and limits and judge (interface not built yet).
+  plugins give factors and limits and judge.
 - Poles first (one foot, one load path), then separate footings of lattice
   towers, frames, piles, 3D finite elements.
 - **Loads by whole load cases**, not by single actions added up: a structure
@@ -204,6 +205,18 @@ active development, not approved yet
   reaches the next footing, and not for a leg that pulls: no source read has a method for
   that. Such a leg's base says *no answer* where nothing presses, never *no resistance*; the
   pull and the structure as a whole govern, and what stays open is said in the summary.
+- **Norm plugins judge a foundation** (interface `foundation-check` in
+  `crates/ohl-plugins`, optional and additive, like the pole's;
+  [how](foundations-app.md#the-check-by-a-norm-plugin)). Built, not approved yet. The
+  plugin names situations with their factors; **OpenOHL puts them on and calculates**,
+  since a factor on a friction angle changes a resistance more than in proportion; then
+  the plugin judges. A plugin never sends back a load or a value. Kept needs every
+  verdict kept and nothing open: a missing load case or value is *not judged*, no pass.
+- **The structure's own weight in the loads** (`of_weight`): one more solve under that
+  weight alone, for norms that put another factor on it. A file without it and a plugin
+  that asks for two factors: that situation is not calculated, in words. The factors are
+  put on the reactions, *not on the safe side* where a structure leans under its load;
+  load cases that hold the factors are better.
 - **Bending stiffness:** the foundation's own by depth, else the structure's at
   its ground line, said. New optional keys, the files stay at version 1: none of
   these formats has been in a release.

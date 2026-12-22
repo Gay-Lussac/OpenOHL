@@ -1265,6 +1265,34 @@ further optional export carries them:
   CHECKED, NOT ON THE SAFE SIDE*, with why, and is an error at start.
   OHL-Structure and `ohl structures pole` call once per pole with every
   load case; the line's structure check once per structure and load case.
+- `foundation-check` (2026-12-22, `foundation-check.wit`, additive: found by
+  its export name, its own records; worlds `foundation-check-export` and
+  `foundation-code-plugin`; built, in active development, not approved yet).
+  **A foundation judged by the plugin's norm.** `foundation-methods()` lists
+  its methods with the kinds of foundation each is for (`embedded`, `block`,
+  `footing`). `basis(method, subject)` gets the ground, the foundation and
+  the load cases as given and names the situations to calculate: load cases
+  with a factor on their loads and one on the structure's own weight,
+  factors on values of the ground (`ground-change`: the value is divided by
+  it), a largest rotation, the calculator's methods wanted; and `needed`,
+  the load cases the norm asks for and does not find. **OpenOHL puts the
+  factors on and calculates**; the plugin sends back no load and no value.
+  `judge(method, subject, basis, results)` gives the verdicts: clause,
+  title, `place` (a foot, every foot, the whole structure), the governing
+  load case, share of what is allowed, demand and limit with their unit,
+  `fulfilled` (none: could not be judged), words, `not-safe`. The text of
+  `Plugins/<plugin>.toml` beside the foundation comes as `parameters`. A
+  factor on the own weight that differs from the other needs `of-weight` in
+  the loads; without it the situation is not calculated, with the reason,
+  and the check does not pass. The host refuses factors that are not
+  numbers or not above 0, two factors on one value, load cases, layers,
+  feet and situations not sent, names used twice, a verdict that says kept
+  above its limit (`ohl_plugins::foundation_check`,
+  `WasmHost::{foundation_methods, foundation_basis, foundation_verdicts}`).
+  Used by `ohl-foundation calculate --norm`
+  ([how it is applied](foundations-app.md#the-check-by-a-norm-plugin)); the
+  example is `plugins/examples/foundation-check-example`, with invented rules
+  that are no norm. No bundled plugin has it.
 - `structure-load-values` (2026-12-22, `code.wit`, additive: found by its
   export name; world `structure-load-values-export`, and
   `structure-code-loads-plugin` for a plugin with the whole structure-code

@@ -58,6 +58,7 @@ leg for every load case, by each published method whose values are given
 | `--foundation FILE`, `--ground FILE`, `--loads FILE` | The three inputs: `.ohlfo`, `.ohlgr`, and the file `loads` writes |
 | `--rotation-limit TAN` | The largest rotation allowed, as a tangent, from your project or norm. There is no default: without it rotations are given without a ratio |
 | `--rotation-limit-source TEXT` | Where that value is from, for the report |
+| `--norm PLUGIN[/METHOD]` | Check it by a norm plugin ([below](#checking-by-a-norm)). More than once: each on its own |
 | `-o FILE` | The results (JSON) |
 | `-r FILE` | The report: one HTML page to print or save as PDF |
 
@@ -116,6 +117,41 @@ test of a block foundation was found to hold these results against.
 
 The report repeats every input with its origin and lists what has to be
 confirmed at the site.
+
+## Checking by a norm
+
+The calculator knows no norm. A plugin brings one: its factors, its limits, and the
+verdict (built 2026-12-22, in active development, not approved yet). None comes with
+OpenOHL yet. The one below has invented rules, to see how it works. **It is no norm.**
+
+```bash
+ohl-foundation calculate --foundation pad.ohlfo --ground gravel.ohlgr \
+  --loads pylon-loads.json --norm foundation-check-example/example-apart -r report.html
+```
+
+The plugin is looked for in the folder `Plugins` beside the foundation file, then in
+your plugin folder. A file `Plugins/<plugin>.toml` holds its settings, if it has any.
+
+**How to read it.** The check comes to one of three:
+
+- **KEPT**: every clause judged is kept and nothing is open;
+- **NOT KEPT**: at least one clause is not, with how far (*usage*, 100 % is the limit);
+- **NOT JUDGED**: nothing is broken, but something could not be judged. **This is no
+  pass.** The lines *NOT JUDGED* say what: a load case without a result or with loads
+  missing, a load case the norm asks for and does not find, a value of the ground nobody
+  gave.
+
+The report shows each **situation** of the norm with its own calculation: the factors on
+the loads, every value of the ground before and after its factor with the clause, and the
+results with them. The results without any factor follow behind.
+
+- **The structure's own weight apart.** Many norms put a smaller factor on a weight that
+  helps. `loads` writes what of the forces is from it (`of_weight`). A file written before
+  2026-12-22, or of a structure solved without its weight, does not say it: the check then
+  tells you so and does not pass. Run `loads` again, with `self_weight = true`.
+- **NOT ON THE SAFE SIDE**: the factors are put on what the structure gives its feet. One
+  that leans under load gives more than in proportion. Better are load cases that hold the
+  factors already, where the norm has them.
 
 ## Checking files
 

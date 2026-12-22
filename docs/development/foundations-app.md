@@ -8,7 +8,7 @@ the core and from the structure application.
 | Crate | What | Depends on |
 |---|---|---|
 | `ohl-foundation-model` | The data: the ground at a site (`.ohlgr`), foundation types (`.ohlfo`), the loads of a structure on its foundations (`ohl-support-loads`, JSON), where each value comes from | `ohl-core` |
-| `ohl-foundation-link` | **The boundary**: the one crate that meets OpenOHL. A structure file with its load cases becomes `SupportLoads` | `ohl-structure-link` and the model and format crates |
+| `ohl-foundation-link` | **The boundary**: the one crate that meets OpenOHL. A structure file with its load cases becomes `SupportLoads`; a norm plugin judges the results (`check`) | `ohl-structure-link`, `ohl-plugins`, the model and format crates, the calculator |
 | `ohl-foundation-calc` | The calculator: the methods ([theory](../theory/foundations.md)), the results (`ohl-foundation-results`, JSON), the report | the model, `ohl-document` |
 | `ohl-foundation-cli` | The command `ohl-foundation` ([user page](../user-guide/foundations.md)) | the three above |
 
@@ -25,7 +25,7 @@ norms plugins that check the values but go ahead with recommendations".
 - A norm plugin gives factors and limits and judges. A factor on a ground
   value acts inside the calculation (a smaller angle of friction changes a
   resistance more than in proportion), so the factors come first, then the
-  calculation, then the verdict. That interface is not built yet.
+  calculation, then the verdict ([below](#the-check-by-a-norm-plugin)).
 
 ## Rules of the data
 
@@ -69,6 +69,13 @@ the foundations.
   shaft, with its wind and weight, is not in the file).
 - **Nothing is dropped:** a case that did not solve stays in the file with
   why, a case with loads missing says which.
+- **What of them is from the structure's own weight** (`CaseLoads::of_weight`,
+  2026-12-22): a norm may put another factor on that weight than on the rest.
+  The same structure is solved under its weight alone, once per factor the load
+  cases have on it, with the same joint options, and the forces of that solve are
+  the part. `CaseLoads::factored` puts two factors on the two parts. Empty where
+  it is not known (a structure solved without its weight, a file written before):
+  two different factors are then refused in words, never guessed.
 - **NOT ON THE SAFE SIDE:** the structure is solved on feet that do not
   move. A foundation that tilts lets the structure lean, and its vertical
   loads then bend it more. Keep a margin where the tilt is not small; the
@@ -116,3 +123,36 @@ optionally a largest rotation, and gives `Results`.
 - **The validation cases** are in the crate (`benchmarks/`, run by
   `tests/benchmarks.rs`), as the structure application's are: `ohl validate`
   runs the core's calculations only.
+
+## The check by a norm plugin
+
+`ohl_foundation_link::check` judges a calculated foundation by a plugin with the
+interface `foundation-check` ([plugins](plugins.md)). Built
+2026-12-22, in active development, not approved yet.
+
+1. `Norm::find("plugin/method", folder)` finds the plugin, in `Plugins/` beside the
+   foundation file first, then in the user's folder. One that is not there is an
+   error; no other is taken in its place.
+2. The plugin's `basis` names **situations**: load cases, a factor on each, on the
+   structure's own weight apart, factors on values of the ground, a largest rotation.
+3. **The calculator's side puts the factors on** and calculates each situation. Every
+   value changed is kept with what it was, by what it was divided and the clause.
+4. The plugin's `judge` gets the results and gives verdicts: clause, place, share of
+   what is allowed, kept or not, or not to be judged.
+
+- **Three outcomes** (`Outcome`): kept, not kept, not judged. *Kept* needs every
+  verdict kept and nothing open. A load case without a result or with loads missing, a
+  case the norm asks for and does not find, a situation that could not be calculated,
+  a way a footing can fail that was not calculated (a value missing), a foot without a
+  verdict: each is listed and none of them passes.
+- **A split that is not there:** a plugin that asks for another factor on the
+  structure's own weight, with a loads file that does not say what is from it, gets that
+  situation not calculated, with the reason, and the outcome is not judged.
+- **Every solve of a load case counts**, also where the plugin names one.
+- **NOT ON THE SAFE SIDE**, said with every such situation: factors are put on what the
+  structure gives its feet. Under larger loads a structure with second-order effects
+  gives more than in proportion. Safe with load cases that hold the factors already.
+- The results of the calculator stay what they were, without a verdict; the check stands
+  beside them (`checks` in the JSON, a part of its own in the report).
+- The example `plugins/examples/foundation-check-example` has invented rules for the tests
+  and to start from. It is no norm.

@@ -77,6 +77,19 @@ stiffness of concrete cast in the hole (Nebraska Department of Transportation,
 [report 80136](https://rosap.ntl.bts.gov/view/dot/80136), table 6.1). Safe when
 cast against the ground, or with the fill's own values.
 
+**The structure's own weight apart** (for a norm that puts another factor on it): the
+structure is solved once more under that weight alone, and with R_w for what it then puts
+on a foot and R for the load case,
+
+\\[ F = \gamma\,(R - R_w) + \gamma_w R_w \\]
+
+- *Neutral*: exact for a structure that answers its loads in proportion.
+- *NOT ON THE SAFE SIDE* where it does not (second-order effects, members that only take
+  tension): under factored loads it leans more and gives more than γ times R. The more it
+  leans, the more is missing. Safe with load cases that hold the factors on the structure's
+  own loads.
+- Without R_w only γ = γ_w is calculated; two different factors are refused.
+
 ## Broms, sand
 
 Source: B. Broms 1964, read in FHWA-HIF-18-031, *Geotechnical Engineering
