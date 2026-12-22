@@ -60,8 +60,8 @@ right away; nothing is created before **Create**.
 which are missing and how to add them, and creates nothing. A weather case
 of another origin is never taken because its name is alike.
 
-**The line's own load cases that are in them** are named and not run a
-second time.
+**The line's own load cases that are in them** are not run a second time:
+their number is shown, the pointer on it lists them.
 
 ## After Create
 

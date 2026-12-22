@@ -168,7 +168,9 @@ impl StructureApp {
         if v.wire_ends.is_empty()
             && let Some(n) = &v.note
         {
-            return Err(format!("No values from the line: {n}"));
+            // (The note often starts with these words itself.)
+            let why = n.strip_prefix("no values from the line: ").unwrap_or(n);
+            return Err(format!("No values from the line: {why}"));
         }
         let dir = self.folder().unwrap_or(Path::new("."));
         let extension = self.results_extension();
@@ -913,13 +915,11 @@ fn options(ui: &mut egui::Ui, e: &mut MadeEntries, offer: &Offer) {
 fn cases_list(ui: &mut egui::Ui, m: &MadeCases) {
     if !m.replaces.is_empty() {
         ui.label(format!(
-            "The line's own load cases {} are in them and are not run a second time.",
-            m.replaces
-                .iter()
-                .map(|r| format!("\u{ab}{r}\u{bb}"))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ));
+            "Not run a second time, since they are in these: {} of the line's own load cases \
+             (hold the pointer here to see which).",
+            m.replaces.len()
+        ))
+        .on_hover_text(m.replaces.join("\n"));
     }
     notes(ui, m);
     let mut by: BTreeMap<(bool, &str), Vec<&made_cases::MadeCase>> = BTreeMap::new();
