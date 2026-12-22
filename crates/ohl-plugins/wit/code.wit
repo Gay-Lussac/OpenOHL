@@ -2635,3 +2635,148 @@ world structure-code-practice-plugin {
     include structure-code-plugin;
     export layout-practice;
 }
+
+/// **The check of a pole's shaft by a design code** (2026-12-22, roadmap
+/// O4, stage 3; added to interface version 0.3 without changing anything
+/// else: a plugin without it gives no pole methods). OpenOHL works out the
+/// forces at every height — the loads above it, the wind on the shaft, its
+/// own weight, a tilted base's lean, the P-Delta amplification — and
+/// finds the pole's buckling under its loads; the plugin gives what its
+/// code allows there. A pole with a capacity of its own (a table by
+/// height, a ground-line moment, a fibre stress) is not sent: that is no
+/// code's check.
+interface pole-check {
+    /// A strength class of a material its code gives (timber), for the
+    /// lists the applications offer.
+    record strength-class {
+        /// Its name as files write it ("C24").
+        name: string,
+        /// In words, with its source.
+        description: string,
+    }
+
+    /// A pole method of this plugin.
+    record pole-method {
+        /// Its name as files write it ("asce48-19", "sia263-2013",
+        /// "sia265-2012").
+        name: string,
+        /// As results name it ("ASCE/SEI 48-19").
+        title: string,
+        /// For steel shafts (hollow, with a yield strength).
+        steel: bool,
+        /// For solid wood shafts (with a strength class).
+        wood: bool,
+        /// The strength classes it knows (empty: it takes none).
+        strength-classes: list<strength-class>,
+        /// The moisture classes it knows (empty: it takes none).
+        moisture-classes: list<u8>,
+    }
+
+    /// The shaft at one height.
+    record section {
+        /// Height above the ground line, m.
+        height: f64,
+        /// Outside diameter there, m (a polygon's: across flats).
+        diameter: f64,
+        /// Wall thickness, m (none: solid).
+        wall: option<f64>,
+    }
+
+    /// A pole to check.
+    record pole {
+        /// Its id, for messages.
+        id: string,
+        /// Height above the ground line, m: a cantilever fixed there,
+        /// free at the top.
+        height: f64,
+        /// Outside diameter at half that height, m.
+        mid-diameter: f64,
+        /// Sides of a polygonal shaft (none: round).
+        sides: option<u32>,
+        /// A polygon's inside bend radius, m (none: not given).
+        bend-radius: option<f64>,
+        /// Yield strength, Pa (steel).
+        yield-strength: option<f64>,
+        /// Strength class as the file writes it (wood).
+        strength-class: option<string>,
+        /// Moisture class (none: not given; the plugin takes the safe one
+        /// and says so).
+        moisture-class: option<u8>,
+        /// The sections checked, from the ground line up.
+        sections: list<section>,
+    }
+
+    /// The forces at one section, factored.
+    record forces {
+        /// Axial force, compression positive, N.
+        axial: f64,
+        /// Bending moment, amplified, N·m.
+        moment: f64,
+        /// Shear, N.
+        shear: f64,
+        /// Torsion, N·m.
+        torsion: f64,
+    }
+
+    /// One load case.
+    record pole-case {
+        /// Its name, for messages.
+        name: string,
+        /// The strength factor the capacities are multiplied by.
+        strength: f64,
+        /// The forces, one entry per section of the pole, in its order.
+        forces: list<forces>,
+    }
+
+    /// What is sent.
+    record pole-input {
+        /// The pole.
+        pole: pole,
+        /// Its load cases.
+        cases: list<pole-case>,
+        /// The text of the structure's parameter file for the plugin (""
+        /// none), as `member-check-full` gets it.
+        parameters: string,
+    }
+
+    /// The governing section of one load case.
+    record pole-result {
+        /// Its index in the pole's sections: the one with the largest
+        /// usage, the lowest of equal ones.
+        section: u32,
+        /// Share of the capacity used (1 = 100 %; infinite: not allowed).
+        usage: f64,
+        /// The bending moment capacity there, before the strength factor,
+        /// N·m.
+        capacity: f64,
+        /// What governs, in words with the clause.
+        check: string,
+        /// What else was taken for the pole, in words, said after the
+        /// height ("C24 η_w 0.6 (moisture class 3 assumed)"; "" nothing).
+        basis: string,
+        /// What the code asks that is not checked, so the usage can be too
+        /// low (none: nothing). Marked NOT ON THE SAFE SIDE.
+        not-safe: option<string>,
+    }
+
+    /// The pole methods.
+    pole-methods: func() -> list<pole-method>;
+
+    /// The result of each load case, in order, by method `method`. The
+    /// error says why (a strength class the code does not know).
+    check-pole: func(method: string, input: pole-input) -> result<list<pole-result>, string>;
+}
+
+/// The `pole-check` export alone: how the host finds it in any plugin
+/// (not a world to build plugins for).
+world pole-check-export {
+    export pole-check;
+}
+
+/// A plugin giving a design code for structures, its detailing practice
+/// and its poles (2026-12-22, O4 stage 3): `structure-code-practice-plugin`
+/// and `pole-check`.
+world structure-code-pole-plugin {
+    include structure-code-practice-plugin;
+    export pole-check;
+}
