@@ -229,6 +229,65 @@ pub struct Results {
     pub to_confirm: Vec<String>,
 }
 
+impl FootResult {
+    /// The methods of one foot under `cases` load cases, with what counts.
+    /// The lowest resistance does: per load case the failure method with the
+    /// largest ratio, then the load case where that is largest.
+    pub(crate) fn new(foot: &str, methods: Vec<MethodResult>, cases: usize) -> Self {
+        let severity = |(m, c): (usize, usize)| methods[m].cases[c].severity();
+        let worse = |a: (usize, usize), b: (usize, usize)| {
+            if severity(b) > severity(a) { b } else { a }
+        };
+        let lowest: Vec<Option<usize>> = (0..cases)
+            .map(|c| {
+                (methods.iter().enumerate())
+                    .filter(|(_, m)| m.kind == Kind::Failure && m.cases.len() > c)
+                    .map(|(m, _)| (m, c))
+                    .reduce(worse)
+                    .map(|(m, _)| m)
+            })
+            .collect();
+        let governing = (lowest.iter().enumerate())
+            .filter_map(|(c, m)| m.map(|m| (m, c)))
+            .reduce(worse);
+        Self {
+            foot: foot.to_owned(),
+            methods,
+            lowest,
+            governing,
+        }
+    }
+}
+
+impl Results {
+    /// Only the methods with the ids `keep` (empty: all), for whoever asks
+    /// for those; the error names one that is not here.
+    pub fn only(mut self, keep: &[String]) -> Result<Self, String> {
+        if keep.is_empty() {
+            return Ok(self);
+        }
+        let all = || (self.feet.iter().flat_map(|f| &f.methods)).chain(&self.whole);
+        if let Some(k) = keep.iter().find(|k| !all().any(|m| m.id == **k)) {
+            let mut ids: Vec<&str> = all().map(|m| m.id).collect();
+            ids.sort_unstable();
+            ids.dedup();
+            return Err(format!(
+                "no method \"{k}\" for this foundation (there are: {})",
+                ids.join(", ")
+            ));
+        }
+        let kept = |m: &MethodResult| keep.iter().any(|k| m.id == *k);
+        self.feet = (self.feet.into_iter())
+            .map(|f| {
+                let cases = f.lowest.len();
+                FootResult::new(&f.foot, f.methods.into_iter().filter(kept).collect(), cases)
+            })
+            .collect();
+        self.whole = self.whole.filter(kept);
+        Ok(self)
+    }
+}
+
 impl MethodResult {
     /// Finds `governing`: without resistance, the largest ratio, or the
     /// largest value of `rank` for a method without ratios.

@@ -3,8 +3,8 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Where OHL-Foundations meets OpenOHL: the one crate of `apps/foundations`
-//! that reads the structure application ([`support_loads`]). In active
-//! development.
+//! that reads the structure application ([`support_loads`]) and asks norm
+//! plugins ([`check`]). In active development.
 //!
 //! A structure file with its load cases becomes the loads on its
 //! foundations ([`SupportLoads`]): whole load cases, every foot of one
@@ -15,6 +15,10 @@
 //! **The sign is turned round here, once** ([`FootLoad::from_reaction`]):
 //! the structure's results give what a support does to the structure, the
 //! file what the structure does to its foundation.
+
+pub mod check;
+mod check_report;
+mod sent;
 
 use std::path::Path;
 use std::time::Duration;

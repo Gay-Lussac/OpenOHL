@@ -1,0 +1,312 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! A foundation judged by the example plugin
+//! (`plugins/examples/foundation-check-example`: invented rules, not a
+//! norm). Without the plugin built these tests are skipped; with
+//! `OHL_REQUIRE_PLUGIN_TESTS` set they fail instead.
+
+use std::path::{Path, PathBuf};
+
+use ohl_foundation_calc::{Input, calculate};
+use ohl_foundation_link::check::{BESIDE, Checked, Norm, Outcome, check, lines, report};
+use ohl_foundation_model::foundation::FoundationType;
+use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::loads::{
+    CaseLoads, FailedCase, Foot, FootLoad, LOADS_FILE_FORMAT, LOADS_FILE_VERSION, SupportLoads,
+};
+
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod test_temp_dirs;
+use test_temp_dirs::removed_at_end;
+
+const NAME: &str = "foundation-check-example";
+
+/// A folder with the example plugin in `Plugins/`; none: it is not built.
+fn folder(test: &str) -> Option<PathBuf> {
+    let from = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../plugins/examples")
+        .join(NAME);
+    let wasm = "target/wasm32-wasip2/release/foundation_check_example.wasm";
+    if !from.join(wasm).is_file() {
+        assert!(
+            std::env::var_os("OHL_REQUIRE_PLUGIN_TESTS").is_none(),
+            "plugins/examples/{NAME} not built"
+        );
+        eprintln!("skipping: plugins/examples/{NAME} not built");
+        return None;
+    }
+    let name = format!("ohl-foundation-check-{test}-{}", std::process::id());
+    let dir = removed_at_end(std::env::temp_dir().join(name));
+    let to = dir.join(BESIDE).join(NAME);
+    std::fs::create_dir_all(to.join(wasm).parent().unwrap()).unwrap();
+    std::fs::copy(from.join("ohl-plugin.toml"), to.join("ohl-plugin.toml")).unwrap();
+    std::fs::copy(from.join(wasm), to.join(wasm)).unwrap();
+    Some(dir)
+}
+
+fn example(name: &str) -> String {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/foundations");
+    std::fs::read_to_string(dir.join(name)).unwrap()
+}
+
+/// Four feet 8 m apart; at the first a pull of 80 kN left over: 100 kN from
+/// wires and wind less 20 kN of the structure's weight. The others press.
+fn loads() -> SupportLoads {
+    let up = |z: f64| FootLoad {
+        force: [5e3, 0.0, z],
+        moment: [0.0; 3],
+    };
+    let weight = FootLoad {
+        force: [0.0, 0.0, -20e3],
+        moment: [0.0; 3],
+    };
+    SupportLoads {
+        format: LOADS_FILE_FORMAT.into(),
+        version: LOADS_FILE_VERSION,
+        software: "test".into(),
+        structure: "T1".into(),
+        feet: [
+            ("a", 0.0, 0.0),
+            ("b", 8.0, 0.0),
+            ("c", 0.0, 8.0),
+            ("d", 8.0, 8.0),
+        ]
+        .map(|(id, x, y)| Foot {
+            id: id.into(),
+            position: [x, y, 0.0],
+            diameter: None,
+            bending_stiffness: None,
+        })
+        .to_vec(),
+        cases: vec![CaseLoads {
+            case: "wind".into(),
+            solve: String::new(),
+            clause: "E 6".into(),
+            feet: vec![up(80e3), up(-120e3), up(-120e3), up(-120e3)],
+            of_weight: vec![weight; 4],
+            incomplete: Vec::new(),
+            notes: Vec::new(),
+        }],
+        failed: Vec::new(),
+        notes: Vec::new(),
+    }
+}
+
+struct Site {
+    foundation: FoundationType,
+    ground: GroundProfile,
+}
+
+impl Site {
+    fn new(foundation: &str, ground: &str) -> Self {
+        Self {
+            foundation: FoundationType::parse(foundation).unwrap(),
+            ground: GroundProfile::parse(ground).unwrap(),
+        }
+    }
+
+    fn input<'a>(&'a self, loads: &'a SupportLoads) -> Input<'a> {
+        Input {
+            foundation: &self.foundation,
+            ground: &self.ground,
+            loads,
+            rotation_limit: None,
+            software: "test",
+        }
+    }
+
+    fn check(&self, norm: &Norm, loads: &SupportLoads) -> Checked {
+        let input = self.input(loads);
+        check(norm, &input, &calculate(&input).unwrap())
+    }
+}
+
+fn apart(dir: &Path) -> Norm {
+    Norm::find(&format!("{NAME}/example-apart"), dir).unwrap()
+}
+
+/// The ratio of a method at foot a of the first situation.
+fn ratio(c: &Checked, id: &str) -> f64 {
+    let r = c.situations[0].results.as_ref().unwrap();
+    let m = r.feet[0].methods.iter().find(|m| m.id == id).unwrap();
+    m.cases[0].ratio.unwrap()
+}
+
+/// With 1.23 on wires and wind and 1 on the weight the first foot is pulled
+/// by 1.23 · 100 − 20 = 103 kN, and the ground has tan φ' / 1.17: the same
+/// as those numbers written into the files by hand.
+#[test]
+fn the_factors_give_what_the_same_numbers_by_hand_give() {
+    let Some(dir) = folder("factors") else { return };
+    let site = Site::new(&example("pad-footing.ohlfo"), &example("gravel.ohlgr"));
+    let loads = loads();
+    let c = site.check(&apart(&dir), &loads);
+    assert!(c.not_judged.is_empty(), "{:?}", c.not_judged);
+    assert_eq!(c.situations.len(), 1, "a footing gets no rotation");
+    let mut by_hand = loads.clone();
+    let case = &mut by_hand.cases[0];
+    case.feet[0].force = [1.23 * 5e3, 0.0, 103e3];
+    for f in &mut case.feet[1..] {
+        // −120 = −100 − 20.
+        f.force = [1.23 * 5e3, 0.0, -143e3];
+    }
+    let less = |deg: f64| (deg.to_radians().tan() / 1.17).atan().to_degrees();
+    let hand = Site::new(
+        &example("pad-footing.ohlfo").replace("30 deg", &format!("{} deg", less(30.0))),
+        &example("gravel.ohlgr").replace("33 deg", &format!("{} deg", less(33.0))),
+    );
+    let input = hand.input(&by_hand);
+    let r = calculate(&input).unwrap();
+    for id in ["uplift", "footing-sliding", "footing-tipping"] {
+        let m = r.feet[0].methods.iter().find(|m| m.id == id).unwrap();
+        let expected = m.cases[0].ratio.unwrap();
+        assert!((ratio(&c, id) / expected - 1.0).abs() < 1e-9, "{id}");
+    }
+    // The verdict on foot a is that of the worst of them.
+    let (m, k) = r.feet[0].governing.unwrap();
+    let worst = r.feet[0].methods[m].cases[k].ratio.unwrap();
+    let v = (c.verdicts.iter()).find(|v| v.place == "foot a").unwrap();
+    assert!((v.usage.unwrap() / worst - 1.0).abs() < 1e-9);
+    assert_eq!(v.kept, Some(worst <= 1.0));
+    assert_eq!(v.case.as_deref(), Some("wind"));
+    // The factors are said: the ground's, the fill's, and that they are on
+    // reactions.
+    let s = &c.situations[0];
+    assert_eq!(s.changes.len(), 2, "{:?}", s.changes);
+    assert_eq!((s.cases[0].factor, s.cases[0].weight_factor), (1.23, 1.0));
+    assert!(s.notes.iter().any(|n| n.contains("in proportion")));
+    // The calculation without factors is not touched.
+    let plain = calculate(&site.input(&loads)).unwrap();
+    assert!(plain.feet[0].methods[0].cases[0].ratio.unwrap() < ratio(&c, "uplift"));
+}
+
+/// A plugin asks for the weight apart and the file does not have it: said,
+/// not taken as one factor; a rule without a calculation is still judged.
+#[test]
+fn the_split_asked_for_and_not_there_is_no_pass() {
+    let Some(dir) = folder("split") else { return };
+    let site = Site::new(&example("pad-footing.ohlfo"), &example("gravel.ohlgr"));
+    let mut loads = loads();
+    loads.cases[0].of_weight.clear();
+    let c = site.check(&apart(&dir), &loads);
+    assert_eq!(c.outcome, Outcome::NotJudged);
+    assert!(c.situations[0].results.is_none());
+    let said = lines(&c).join("\n");
+    assert!(
+        said.contains("own weight") && said.contains("do not say") && said.contains("of_weight"),
+        "{said}"
+    );
+    assert_eq!(c.verdicts.len(), 1, "the depth: {:?}", c.verdicts);
+    assert_eq!(c.verdicts[0].kept, Some(true));
+    // One factor on everything needs no split: 1.23 · 80 kN.
+    let whole = Norm::find(&format!("{NAME}/example-whole"), &dir).unwrap();
+    let c = site.check(&whole, &loads);
+    assert!(c.not_judged.is_empty(), "{:?}", c.not_judged);
+    let pull = &c.situations[0].results.as_ref().unwrap().feet[0].methods[0];
+    assert!((pull.cases[0].demand.vertical + 1.23 * 80e3).abs() < 1e-6);
+}
+
+/// Whatever is open is listed, and the outcome is then no pass.
+#[test]
+fn what_is_open_is_never_a_pass() {
+    let Some(dir) = folder("open") else { return };
+    let norm = apart(&dir);
+    // (A pad large enough for every rule.)
+    let pad = example("pad-footing.ohlfo").replace("2.8 m", "5 m");
+    let site = Site::new(&pad, &example("gravel.ohlgr"));
+    let mut good = loads();
+    for f in &mut good.cases[0].feet {
+        f.force = [0.0, 0.0, -120e3];
+    }
+    let c = site.check(&norm, &good);
+    assert_eq!(c.outcome, Outcome::Kept, "{:#?}", lines(&c));
+    assert!(c.not_safe[0].starts_with("NOT ON THE SAFE SIDE: EXAMPLE RULES"));
+    // The case the rules ask for is not there.
+    let mut l = good.clone();
+    l.cases[0].clause.clear();
+    let c = site.check(&norm, &l);
+    assert_eq!(c.outcome, Outcome::NotJudged);
+    assert!(
+        c.not_judged[0].contains("asked for and not there"),
+        "{:?}",
+        c.not_judged
+    );
+    // One the structure has no result for.
+    let mut l = good.clone();
+    l.failed.push(FailedCase {
+        case: "ice".into(),
+        why: "did not solve".into(),
+    });
+    let c = site.check(&norm, &l);
+    assert_eq!(c.outcome, Outcome::NotJudged);
+    assert!(c.not_judged[0].contains("\"ice\""), "{:?}", c.not_judged);
+    // One with loads missing.
+    let mut l = good.clone();
+    l.cases[0].incomplete.push("the wind has no value".into());
+    let c = site.check(&norm, &l);
+    assert_eq!(c.outcome, Outcome::NotJudged);
+    let v = (c.verdicts.iter()).find(|v| v.place == "foot a").unwrap();
+    assert!(v.kept.is_none() && v.words.contains("the wind has no value"));
+    // A ground value the calculation needs is missing.
+    let bare = example("gravel.ohlgr").replace("friction_angle = \"33 deg\"\n", "");
+    let c = Site::new(&pad, &bare).check(&norm, &good);
+    assert_eq!(c.outcome, Outcome::NotJudged, "{:#?}", lines(&c));
+    // The pull is judged; the ground under the pad stays open, said once.
+    let open = |n: &&String| n.contains("Ground under the pad") && n.contains("friction angle");
+    assert_eq!(
+        c.not_judged.iter().filter(open).count(),
+        1,
+        "{:?}",
+        c.not_judged
+    );
+}
+
+/// A block: failure and rotation, two situations; and the report.
+#[test]
+fn a_block_is_judged_on_failure_and_rotation() {
+    let Some(dir) = folder("block") else { return };
+    let site = Site::new(&example("block.ohlfo"), &example("gravel.ohlgr"));
+    let mut l = loads();
+    l.feet.truncate(1);
+    l.cases[0].feet = vec![FootLoad {
+        force: [30e3, 0.0, -40e3],
+        moment: [0.0, 400e3, 0.0],
+    }];
+    l.cases[0].of_weight.truncate(1);
+    let input = site.input(&l);
+    let results = calculate(&input).unwrap();
+    let c = check(&apart(&dir), &input, &results);
+    assert_eq!(c.outcome, Outcome::NotKept, "{:#?}", lines(&c));
+    assert_eq!(c.situations[1].rotation_limit, Some(0.007));
+    let rotation = c.verdicts.iter().find(|v| v.clause == "E 4").unwrap();
+    assert_eq!(rotation.situation.as_deref(), Some("rotation"));
+    // The factors of the one are not in the other.
+    assert!(c.situations[1].changes.is_empty() && c.situations[1].notes.is_empty());
+    let html = report(&input, &results, std::slice::from_ref(&c), "2026-12-22").html();
+    for text in [
+        "Check by Example rules, the structure&#39;s weight apart",
+        "NOT KEPT",
+        "EXAMPLE RULES, invented",
+        "Situation: failure of the ground",
+        "E 2 (invented)",
+        "no verdict",
+    ] {
+        let plain = text.replace("&#39;", "'");
+        assert!(html.contains(text) || html.contains(&plain), "{text}");
+    }
+    assert!(!html.contains("no norm plugin"));
+    let none = report(&input, &results, &[], "2026-12-22").html();
+    assert!(none.contains("no norm plugin"));
+}
+
+#[test]
+fn a_norm_that_is_not_there_is_named() {
+    let Some(dir) = folder("names") else { return };
+    let e = |asked: &str| Norm::find(asked, &dir).err().unwrap();
+    assert!(e("nothing").contains("\"nothing\" is not installed (looked in: "));
+    assert!(e(NAME).contains("several methods"), "{}", e(NAME));
+    let other = format!("{NAME}/other");
+    assert!(e(&other).contains("no method \"other\" (it gives: example-apart, example-whole)"));
+}

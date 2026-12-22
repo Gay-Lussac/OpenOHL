@@ -4565,6 +4565,7 @@ dependencies = [
  "ohl-foundation-calc",
  "ohl-foundation-link",
  "ohl-foundation-model",
+ "serde",
  "serde_json",
 ]
 
@@ -4573,11 +4574,15 @@ name = "ohl-foundation-link"
 version = "0.0.4"
 dependencies = [
  "ohl-core",
+ "ohl-document",
+ "ohl-foundation-calc",
  "ohl-foundation-model",
+ "ohl-plugins",
  "ohl-sections",
  "ohl-structure-link",
  "ohl-structure-loads",
  "ohl-structures",
+ "serde",
 ]
 
 [[package]]

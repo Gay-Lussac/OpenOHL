@@ -1,0 +1,249 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Checks by norm plugins in words, and in the report before the
+//! calculation. What is not judged and what is not on the safe side stands
+//! before the verdicts, never behind them.
+
+use ohl_document::{Column, Document, Table};
+use ohl_foundation_calc::Input;
+use ohl_foundation_calc::report::{begin, calculation, document, shown, summary};
+use ohl_foundation_calc::result::{Results, Value};
+
+use crate::check::{Calculated, Checked, Judged, Outcome};
+
+/// Said over a calculation with checks beside it.
+const CALCULATOR: &str = "The methods below the checks are the calculator's: their ratios are \
+                          demand over the resistance a published method gives, without a factor \
+                          except those already in the inputs, and no verdict. The verdicts are \
+                          the norm plugins', each on its own calculation with its own factors.";
+
+fn outcome(o: Outcome) -> &'static str {
+    match o {
+        Outcome::Kept => "KEPT, every clause judged",
+        Outcome::NotKept => "NOT KEPT",
+        Outcome::NotJudged => "NOT JUDGED: something is open, no pass",
+    }
+}
+
+fn kept(v: &Judged) -> &'static str {
+    match v.kept {
+        Some(true) => "kept",
+        Some(false) => "NOT KEPT",
+        None => "NOT JUDGED",
+    }
+}
+
+fn usage(v: &Judged) -> String {
+    match (v.no_resistance, v.usage) {
+        (true, _) => "no resistance".into(),
+        (_, Some(u)) => format!("{:.1} %", 100.0 * u),
+        (_, None) => "–".into(),
+    }
+}
+
+/// A value of a plugin in the unit it is read in.
+fn amount(v: Option<f64>, unit: &str) -> String {
+    let Some(value) = v else {
+        return "–".into();
+    };
+    const UNITS: [&str; 8] = ["N", "N·m", "Pa", "N/m", "N/m³", "rad", "m", ""];
+    match UNITS.iter().find(|u| **u == unit) {
+        Some(unit) => shown(&Value {
+            name: String::new(),
+            symbol: String::new(),
+            value,
+            unit,
+        }),
+        None => format!("{value} {unit}"),
+    }
+}
+
+/// Of `s`: "1.23 (own weight × 1)".
+fn factors(s: &Calculated) -> Vec<String> {
+    let mut out: Vec<(String, Vec<&str>)> = Vec::new();
+    for c in &s.cases {
+        let by = if c.factor == c.weight_factor {
+            format!("× {}", c.factor)
+        } else {
+            format!(
+                "× {}, the structure's own weight × {}",
+                c.factor, c.weight_factor
+            )
+        };
+        let by = if c.source.is_empty() {
+            by
+        } else {
+            format!("{by} ({})", c.source)
+        };
+        match out.iter_mut().find(|(b, _)| *b == by) {
+            Some((_, cases)) => cases.push(&c.case),
+            None => out.push((by, vec![&c.case])),
+        }
+    }
+    out.into_iter()
+        .map(|(by, cases)| format!("loads {by}: {}", cases.join(", ")))
+        .collect()
+}
+
+/// The check in lines for the terminal.
+pub fn lines(c: &Checked) -> Vec<String> {
+    let mut out = vec![format!(
+        "{} (plugin {} {}, {}): {}",
+        c.title,
+        c.plugin,
+        c.version,
+        c.method,
+        outcome(c.outcome)
+    )];
+    out.extend(c.not_safe.iter().map(|n| format!("  {n}")));
+    out.extend(c.not_judged.iter().map(|n| format!("  NOT JUDGED: {n}")));
+    for v in &c.verdicts {
+        let of = [&v.situation, &v.case];
+        let of: Vec<&str> = of.into_iter().flatten().map(String::as_str).collect();
+        let limit = match (v.demand, v.limit) {
+            (None, None) => String::new(),
+            (d, l) => format!(" ({} of {})", amount(d, &v.unit), amount(l, &v.unit)),
+        };
+        out.push(format!(
+            "  {} {}, {}: {}{}{limit}{}: {}",
+            v.clause,
+            v.title,
+            v.place,
+            kept(v),
+            if v.usage.is_some() || v.no_resistance {
+                format!(", {}", usage(v))
+            } else {
+                String::new()
+            },
+            if of.is_empty() {
+                String::new()
+            } else {
+                format!(", {}", of.join(", "))
+            },
+            v.words
+        ));
+        out.extend(v.not_safe.iter().map(|n| format!("    {n}")));
+    }
+    for s in &c.situations {
+        for n in &s.notes {
+            let n = format!("  {n}");
+            if !out.contains(&n) {
+                out.push(n);
+            }
+        }
+    }
+    out
+}
+
+fn section(doc: &mut Document, c: &Checked) {
+    doc.h2(format!("Check by {}", c.title));
+    doc.para(format!(
+        "{}. Plugin {} {}, method {}.",
+        outcome(c.outcome),
+        c.plugin,
+        c.version,
+        c.method
+    ));
+    if !c.not_judged.is_empty() {
+        doc.para("Not judged:");
+        doc.list(c.not_judged.clone());
+    }
+    if !c.not_safe.is_empty() {
+        doc.list(c.not_safe.clone());
+    }
+    let mut t = Table::new(vec![
+        Column::text("Clause"),
+        Column::text("What"),
+        Column::text("Of"),
+        Column::text("Situation"),
+        Column::text("Load case"),
+        Column::num("Demand"),
+        Column::num("Limit"),
+        Column::num("Usage"),
+        Column::text("Verdict"),
+        Column::text("How"),
+    ]);
+    for v in &c.verdicts {
+        let mut how = v.words.clone();
+        if let Some(n) = &v.not_safe {
+            how += &format!(". {n}");
+        }
+        t.row_flagged(
+            vec![
+                v.clause.clone(),
+                v.title.clone(),
+                v.place.clone(),
+                v.situation.clone().unwrap_or_default(),
+                v.case.clone().unwrap_or_default(),
+                amount(v.demand, &v.unit),
+                amount(v.limit, &v.unit),
+                usage(v),
+                kept(v).into(),
+                how,
+            ],
+            v.kept != Some(true),
+        );
+    }
+    doc.table(t);
+    for s in &c.situations {
+        doc.h3(format!("Situation: {}", s.name));
+        let mut said = vec![format!("For {}.", s.purpose)];
+        said.extend(factors(s));
+        if let Some(l) = s.rotation_limit {
+            said.push(format!("largest rotation tan α = {l}"));
+        }
+        if s.resistance_divide_by != 1.0 {
+            said.push(format!(
+                "resistances ÷ {}: put on by the plugin when it judges, not in the results below",
+                s.resistance_divide_by
+            ));
+        }
+        said.extend(s.notes.iter().cloned());
+        doc.list(said);
+        if !s.changes.is_empty() {
+            let mut t = Table::new(vec![
+                Column::text("Of"),
+                Column::text("Value"),
+                Column::num("Given"),
+                Column::num("Divided by"),
+                Column::num("Calculated with"),
+                Column::text("Clause"),
+            ]);
+            for x in &s.changes {
+                t.row(vec![
+                    x.of.clone(),
+                    x.what.clone(),
+                    x.given.clone(),
+                    x.divided_by.to_string(),
+                    x.taken.clone(),
+                    x.source.clone(),
+                ]);
+            }
+            doc.table(t);
+        }
+        match (&s.results, &s.not_calculated) {
+            (Some(r), _) => doc.list(summary(r)),
+            (None, why) => doc.para(format!(
+                "Not calculated: {}.",
+                why.as_deref().unwrap_or("no result")
+            )),
+        }
+    }
+}
+
+/// The report of a calculation with the checks before it; without any it
+/// says that nothing is checked.
+pub fn report(input: &Input, r: &Results, checks: &[Checked], date: &str) -> Document {
+    if checks.is_empty() {
+        return document(input, r, date);
+    }
+    let mut doc = begin(r, date);
+    doc.para(CALCULATOR);
+    for c in checks {
+        section(&mut doc, c);
+    }
+    calculation(&mut doc, input, r);
+    doc
+}

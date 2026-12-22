@@ -100,7 +100,9 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         .collect::<Result<_, _>>()?;
     let site = &sites[0];
     let feet = (feet.iter().zip(&sites))
-        .map(|(foot, site)| foot_result(&foot.id, methods::all(site, input), input))
+        .map(|(foot, site)| {
+            FootResult::new(&foot.id, methods::all(site, input), input.loads.cases.len())
+        })
         .collect();
     let whole = if site.pad() {
         footings::as_a_whole(&sites, input)
@@ -169,34 +171,6 @@ fn clear(input: &Input, k: usize) -> Option<f64> {
             x.hypot(y)
         })
         .reduce(f64::min)
-}
-
-/// The methods of one foot, with what counts. The lowest resistance does:
-/// per load case the failure method with the largest ratio, then the load
-/// case where that is largest.
-fn foot_result(foot: &str, methods: Vec<result::MethodResult>, input: &Input) -> FootResult {
-    let severity = |(m, c): (usize, usize)| methods[m].cases[c].severity();
-    let worse = |a: (usize, usize), b: (usize, usize)| {
-        if severity(b) > severity(a) { b } else { a }
-    };
-    let lowest: Vec<Option<usize>> = (0..input.loads.cases.len())
-        .map(|c| {
-            (methods.iter().enumerate())
-                .filter(|(_, m)| m.kind == result::Kind::Failure && m.cases.len() > c)
-                .map(|(m, _)| (m, c))
-                .reduce(worse)
-                .map(|(m, _)| m)
-        })
-        .collect();
-    let governing = (lowest.iter().enumerate())
-        .filter_map(|(c, m)| m.map(|m| (m, c)))
-        .reduce(worse);
-    FootResult {
-        foot: foot.to_owned(),
-        methods,
-        lowest,
-        governing,
-    }
 }
 
 /// A value for the results.

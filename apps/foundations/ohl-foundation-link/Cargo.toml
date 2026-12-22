@@ -10,11 +10,15 @@ authors.workspace = true
 
 [dependencies]
 ohl-core.workspace = true
+ohl-document.workspace = true
+ohl-foundation-calc.workspace = true
 ohl-foundation-model.workspace = true
+ohl-plugins.workspace = true
 ohl-sections.workspace = true
 ohl-structure-link.workspace = true
 ohl-structure-loads.workspace = true
 ohl-structures.workspace = true
+serde.workspace = true
 
 [lints]
 workspace = true

@@ -3,16 +3,18 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! `ohl-foundation calculate`: a foundation in its ground under a
-//! structure's loads.
+//! structure's loads, and what norm plugins say of it.
 
 use std::path::{Path, PathBuf};
 
 use clap::Args;
-use ohl_foundation_calc::report::{NOT_CHECKED, document, summary};
-use ohl_foundation_calc::{Input, RotationLimit, calculate};
+use ohl_foundation_calc::report::{NOT_CHECKED, summary};
+use ohl_foundation_calc::{Input, Results, RotationLimit, calculate};
+use ohl_foundation_link::check::{Checked, Norm, check, lines, report};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::SupportLoads;
+use serde::Serialize;
 
 use crate::files;
 
@@ -34,12 +36,26 @@ pub struct CalculateArgs {
     /// Where that value is from, in words, for the report.
     #[arg(long, requires = "rotation_limit", default_value = "given by the user")]
     rotation_limit_source: String,
+    /// Check it by a norm plugin, `plugin` or `plugin/method`, looked for in
+    /// `Plugins` beside the foundation file, then in the user's plugin
+    /// folder. More than once: each on its own.
+    #[arg(long = "norm")]
+    norms: Vec<String>,
     /// Write the results (.json).
     #[arg(short, long)]
     output: Option<PathBuf>,
     /// Write the report, one printable page (.html).
     #[arg(short, long)]
     report: Option<PathBuf>,
+}
+
+/// The results file: the calculation, and beside it the checks asked for.
+#[derive(Serialize)]
+struct Written<'a> {
+    #[serde(flatten)]
+    results: &'a Results,
+    #[serde(skip_serializing_if = "<[Checked]>::is_empty")]
+    checks: &'a [Checked],
 }
 
 fn write(path: &Path, text: &str) -> Result<(), String> {
@@ -72,6 +88,11 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
         rotation_limit: limit.as_ref(),
         software: &crate::software(),
     };
+    // (A plugin that is not there is said before anything is calculated.)
+    let beside = args.foundation.parent().unwrap_or(Path::new("."));
+    let norms = (args.norms.iter())
+        .map(|n| Norm::find(n, beside))
+        .collect::<Result<Vec<_>, _>>()?;
     let results = calculate(&input)?;
     for line in summary(&results) {
         println!("{line}");
@@ -82,13 +103,23 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
     for line in &results.to_confirm {
         println!("to confirm: {line}");
     }
-    println!("{NOT_CHECKED}");
+    let checks: Vec<Checked> = norms.iter().map(|n| check(n, &input, &results)).collect();
+    if checks.is_empty() {
+        println!("{NOT_CHECKED}");
+    }
+    for line in checks.iter().flat_map(lines) {
+        println!("{line}");
+    }
     if let Some(p) = &args.output {
-        let text = serde_json::to_string_pretty(&results).map_err(|e| e.to_string())?;
+        let text = serde_json::to_string_pretty(&Written {
+            results: &results,
+            checks: &checks,
+        })
+        .map_err(|e| e.to_string())?;
         write(p, &(text + "\n"))?;
     }
     if let Some(p) = &args.report {
-        write(p, &document(&input, &results, &today()).html())?;
+        write(p, &report(&input, &results, &checks, &today()).html())?;
     }
     Ok(())
 }

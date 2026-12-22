@@ -679,9 +679,20 @@ fn lowest_table(f: &FootResult) -> Option<Table> {
 
 /// The report. `date` as it is printed.
 pub fn document(input: &Input, r: &Results, date: &str) -> Document {
-    let title = format!("{} on {}", r.foundation, r.ground);
-    let mut doc = Document::new("Foundation calculation", &title, date);
+    let mut doc = begin(r, date);
     doc.para(NOT_CHECKED);
+    calculation(&mut doc, input, r);
+    doc
+}
+
+/// The report with its title, nothing in it yet.
+pub fn begin(r: &Results, date: &str) -> Document {
+    let title = format!("{} on {}", r.foundation, r.ground);
+    Document::new("Foundation calculation", &title, date)
+}
+
+/// The calculation in the report: summary, inputs, methods.
+pub fn calculation(doc: &mut Document, input: &Input, r: &Results) {
     doc.h2("Summary");
     doc.para(format!(
         "Structure {}, foundation {}, ground {}; loads by {}; calculated by {}.",
@@ -735,12 +746,11 @@ pub fn document(input: &Input, r: &Results, date: &str) -> Document {
             doc.table(t);
         }
         for m in &f.methods {
-            method(&mut doc, m);
+            method(doc, m);
         }
     }
     if let Some(m) = &r.whole {
         doc.h2("The structure with all its feet");
-        method(&mut doc, m);
+        method(doc, m);
     }
-    doc
 }

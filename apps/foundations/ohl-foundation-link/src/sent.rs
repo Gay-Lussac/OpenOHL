@@ -1,0 +1,273 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! What a norm plugin is sent: the ground, the foundation, the loads and
+//! the results in the records of the `foundation-check` interface. Nothing
+//! is judged or changed here.
+
+use ohl_core::units::{Angle, Length, Stress};
+use ohl_foundation_calc::Input;
+use ohl_foundation_calc::result::{self, Kind, Results, Side};
+use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, FoundationType};
+use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::loads::{FootLoad, SupportLoads};
+use ohl_foundation_model::origin::{Given, Origin};
+use ohl_foundation_model::units::ForcePerVolume;
+use ohl_plugins::foundation_check as wit;
+
+/// An origin as files write it.
+fn origin(o: Origin) -> &'static str {
+    match o {
+        Origin::Test => "test",
+        Origin::Report => "report",
+        Origin::Records => "records",
+        Origin::Map => "map",
+        Origin::Typical => "typical",
+        Origin::Assumed => "assumed",
+    }
+}
+
+/// A value with the origin and source of `ground` where it has none.
+fn given<T: Copy>(
+    v: Option<&Given<T>>,
+    si: fn(T) -> f64,
+    ground: &GroundProfile,
+) -> Option<wit::Given> {
+    v.map(|v| wit::Given {
+        value: si(v.value),
+        origin: origin(v.origin.unwrap_or(ground.origin)).to_owned(),
+        source: if v.source.is_empty() {
+            ground.source.clone()
+        } else {
+            v.source.clone()
+        },
+    })
+}
+
+fn site(g: &GroundProfile) -> wit::Site {
+    let mut top = 0.0;
+    let volume = |v: &Option<Given<ForcePerVolume>>| given(v.as_ref(), ForcePerVolume::si, g);
+    let stress = |v: &Option<Given<Stress>>| given(v.as_ref(), Stress::si, g);
+    let angle = |v: &Option<Given<Angle>>| given(v.as_ref(), Angle::si, g);
+    let length = |v: Option<&Given<Length>>| given(v, Length::si, g);
+    let water = g.water.as_ref();
+    wit::Site {
+        id: g.id.clone(),
+        layers: (g.layers.iter())
+            .map(|l| {
+                let bottom = l.to.map(Length::si);
+                let from = std::mem::replace(&mut top, bottom.unwrap_or(f64::INFINITY));
+                wit::LayerValues {
+                    name: l.name.clone(),
+                    top: from,
+                    bottom,
+                    weight: volume(&l.weight),
+                    weight_saturated: volume(&l.weight_saturated),
+                    friction_angle: angle(&l.friction_angle),
+                    cohesion: stress(&l.cohesion),
+                    undrained_strength: stress(&l.undrained_strength),
+                    stiffness: stress(&l.stiffness),
+                    subgrade_at_two_metres: volume(&l.subgrade_at_2m),
+                    subgrade_constant: volume(&l.subgrade_constant),
+                    rock_strength: stress(&l.rock_strength),
+                }
+            })
+            .collect(),
+        slope: angle(&g.slope),
+        slope_direction: angle(&g.slope_direction),
+        water: length(water.and_then(|w| w.depth.as_ref())),
+        no_water_down_to: length(water.and_then(|w| w.none_down_to.as_ref())),
+        floods: water.is_some_and(|w| w.floods),
+        not_counted_to: length(g.not_counted_to.as_ref()),
+        dug_away_to: length(g.dug_away_to.as_ref()),
+        site_checked: g.site_check.is_some(),
+    }
+}
+
+/// The foundation's measures and words, by the names its file gives them.
+fn shape(f: &FoundationType, loads: &SupportLoads) -> wit::Shape {
+    let mut values = Vec::new();
+    let mut put = |name: &str, unit: &str, v: Option<f64>| {
+        if let Some(value) = v {
+            values.push(wit::NamedValue {
+                name: name.into(),
+                symbol: String::new(),
+                value,
+                unit: unit.into(),
+            });
+        }
+    };
+    let mut words: Vec<(String, String)> = Vec::new();
+    let mut say = |name: &str, v: Option<&str>| {
+        if let Some(v) = v.filter(|v| !v.is_empty()) {
+            words.push((name.into(), v.into()));
+        }
+    };
+    let contact = |c: Contact| match c {
+        Contact::CastAgainstGround => "cast_against_ground",
+        Contact::Backfilled => "backfilled",
+    };
+    let m = |l: Length| Some(l.si());
+    let mut kind = "";
+    if let Some(e) = &f.embedded {
+        kind = "embedded";
+        put("depth", "m", m(e.depth));
+        let at_ground = loads.feet.first().and_then(|f| f.diameter);
+        put("diameter", "m", e.diameter.map(Length::si).or(at_ground));
+        put("hole_diameter", "m", e.hole_diameter.map(Length::si));
+        say(
+            "fill",
+            e.fill.map(|f| match f {
+                Fill::Excavated => "excavated",
+                Fill::Gravel => "gravel",
+                Fill::Concrete => "concrete",
+            }),
+        );
+    }
+    if let Some(b) = &f.block {
+        kind = "block";
+        put("length", "m", b.length.map(Length::si));
+        put("width", "m", b.width.map(Length::si));
+        put("diameter", "m", b.diameter.map(Length::si));
+        put("depth", "m", m(b.depth));
+        put("above_ground", "m", m(b.above_ground));
+        put("socket_depth", "m", b.socket.map(|s| s.depth.si()));
+        put("socket_diameter", "m", b.socket.map(|s| s.diameter.si()));
+        say("contact", b.contact.map(contact));
+    }
+    if let Some(p) = &f.footing {
+        kind = "footing";
+        put("length", "m", m(p.length));
+        put("width", "m", m(p.width));
+        put("pad_height", "m", m(p.pad_height));
+        put("chimney_width", "m", p.chimney_width.map(Length::si));
+        put("chimney_diameter", "m", p.chimney_diameter.map(Length::si));
+        put("depth", "m", m(p.depth));
+        put("above_ground", "m", m(p.above_ground));
+        let fill = p.fill.as_ref();
+        put("fill_weight", "N/m³", fill.map(|f| f.weight.value.si()));
+        put(
+            "fill_weight_saturated",
+            "N/m³",
+            fill.and_then(|f| Some(f.weight_saturated.as_ref()?.value.si())),
+        );
+        put(
+            "fill_friction_angle",
+            "rad",
+            fill.map(|f| f.friction_angle.value.si()),
+        );
+        say("contact", p.contact.map(contact));
+        say(
+            "anchorage",
+            p.anchorage.map(|a| match a {
+                Anchorage::Stub => "stub",
+                Anchorage::BasePlate => "base_plate",
+            }),
+        );
+    }
+    if let Some(c) = &f.concrete {
+        put("concrete_density", "kg/m³", c.density.map(|d| d.si()));
+        say("concrete_class", Some(&c.class));
+    }
+    wit::Shape {
+        id: f.id.clone(),
+        kind: kind.into(),
+        values,
+        words,
+    }
+}
+
+fn foot_loads(feet: &[FootLoad]) -> Vec<wit::FootLoad> {
+    feet.iter()
+        .map(|f| wit::FootLoad {
+            force: f.force.into(),
+            moment: f.moment.into(),
+        })
+        .collect()
+}
+
+fn named(v: &result::Value) -> wit::NamedValue {
+    wit::NamedValue {
+        name: v.name.clone(),
+        symbol: v.symbol.clone(),
+        value: v.value,
+        unit: v.unit.to_owned(),
+    }
+}
+
+/// What is checked. `measures` of a calculation of it.
+pub fn subject(input: &Input, measures: &[result::Value], parameters: &str) -> wit::Subject {
+    wit::Subject {
+        structure: input.loads.structure.clone(),
+        feet: input.loads.feet.iter().map(|f| f.id.clone()).collect(),
+        site: site(input.ground),
+        shape: shape(input.foundation, input.loads),
+        cases: (input.loads.cases.iter())
+            .map(|c| wit::FoundationCase {
+                name: c.case.clone(),
+                solve: c.solve.clone(),
+                clause: c.clause.clone(),
+                complete: c.incomplete.is_empty(),
+                feet: foot_loads(&c.feet),
+                of_weight: foot_loads(&c.of_weight),
+            })
+            .collect(),
+        failed: input.loads.failed.iter().map(|f| f.case.clone()).collect(),
+        measures: measures.iter().map(named).collect(),
+        parameters: parameters.to_owned(),
+    }
+}
+
+fn method(m: &result::MethodResult, cases: &[usize]) -> wit::MethodResult {
+    wit::MethodResult {
+        id: m.id.into(),
+        title: m.title.into(),
+        source: m.source.into(),
+        kind: match m.kind {
+            Kind::Failure => wit::MethodKind::Failure,
+            Kind::Comparison => wit::MethodKind::Comparison,
+            Kind::Rotation => wit::MethodKind::Rotation,
+        },
+        missing: m.missing.clone(),
+        assumptions: (m.assumptions.iter())
+            .map(|a| wit::Assumption {
+                text: a.text.clone(),
+                side: match a.side {
+                    Side::Safe => wit::AssumptionSide::Safe,
+                    Side::Neutral => wit::AssumptionSide::Neutral,
+                    Side::NotSafe => wit::AssumptionSide::NotSafe,
+                },
+            })
+            .collect(),
+        cases: (m.cases.iter())
+            .map(|c| wit::CaseResult {
+                load_case: u32::try_from(cases[c.case]).unwrap_or(u32::MAX),
+                demand: (c.demand.horizontal, c.demand.moment, c.demand.vertical),
+                resistance: c.resistance.map(|[h, m]| (h, m)),
+                ratio: c.ratio,
+                ratio_without_beside: c.ratio_without_beside,
+                no_resistance: c.no_resistance,
+                unanswered: c.open.clone(),
+                values: c.values.iter().map(named).collect(),
+                notes: c.notes.clone(),
+            })
+            .collect(),
+    }
+}
+
+/// The results of situation `k`; `cases`: per load case of theirs its index
+/// in the cases sent.
+pub fn results(k: usize, r: &Results, cases: &[usize]) -> wit::SituationResult {
+    wit::SituationResult {
+        situation: u32::try_from(k).unwrap_or(u32::MAX),
+        feet: (r.feet.iter())
+            .map(|f| wit::FootResult {
+                foot: f.foot.clone(),
+                methods: f.methods.iter().map(|m| method(m, cases)).collect(),
+            })
+            .collect(),
+        whole: r.whole.as_ref().map(|m| method(m, cases)),
+        not_calculated: r.not_calculated.clone(),
+    }
+}
