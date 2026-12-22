@@ -35,7 +35,8 @@ not part of the public code.
 
 `asce10` and `sia263` are of another kind: the member, joint and
 bolt-distance checks of lattice structures by ASCE 10-97 (the default)
-and by SIA 263:2013 (`structure-code-plugin` world: `member-check`,
+and by SIA 263:2013, and of poles by ASCE/SEI 48-19, SIA 263:2013 and SIA
+265:2012 (`structure-code-pole-plugin` world: `member-check`,
 `member-check-full`, `member-check-bracing` (buckling lengths from what
 braces each member, 2026-11-19), `joint-check`, `joint-check-full`,
 `joint-check-moments`, `joint-check-groups` (a joint's bolt groups under the
@@ -46,22 +47,24 @@ bolts in tension, with prying, 2026-11-19), `joint-check-groups-prying`
 `joint-check-bends-eccentric` (the lap's eccentricity at it, 2026-11-29),
 `joint-check-welds` (a weld with its sides, 2026-11-25),
 `joint-check-groups-packing` (packings in the bolts' grips, 2026-11-27),
-`bolt-distances`, `bolt-distances-full`), moved out of the core on 2026-11-18 (SIA 263 first,
-then ASCE 10-97, each with the same numbers bit for bit) and **shipped
+`bolt-distances`, `bolt-distances-full`, `pole-check` (a pole's shaft,
+2026-12-22)), moved out of the core on 2026-11-18 (SIA 263 first,
+then ASCE 10-97, each with the same numbers bit for bit; the poles on
+2026-12-22) and **shipped
 with OpenOHL** — found before the user's plugins, an error at start when
 one does not load, given 120 s a call (user plugins 5 s). A structure
 without `[analysis] capacity`, or with `capacity = "asce10-97"`, is
 checked by `asce10`; `capacity = "sia263-2013"` names `sia263`. See their
 READMEs; a plugin's parameter file is `Plugins/<plugin>.toml` beside a
 structure (`sia263`: γ_M1, γ_M2, f_uE, reaching the members, the joints
-and Member details; `asce10` takes none).
+and Member details, γ_M1 the steel pole shafts too; `asce10` takes none).
 
 `common/` is shared by the plugins (parameter files, writing the files,
 clearance presets).
 
 `lattice-common/` (`ohl-lattice-common`, 2026-12-01) holds what `asce10`
 and `sia263` have in common (buckling lengths from bracing, the records
-both codes read the same); used by these two only, AGPL-3.0-or-later as
+both codes read the same, a hollow pole shaft's section); used by these two only, AGPL-3.0-or-later as
 they are (the other plugins and `common/` are MPL-2.0).
 
 Build one (or all) for WebAssembly:

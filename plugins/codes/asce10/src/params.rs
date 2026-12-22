@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The method's parameters: none. ASCE 10-97's design strengths carry no
+//! The methods' parameters: none. ASCE 10-97's design strengths carry no
 //! resistance factor to set (the load factors are the loading's, not the
 //! member check's), and the core had no setting for its ASCE 10-97 check
-//! before the move (2026-11-18). A parameter file for this plugin
+//! before the move (2026-11-18); nor for its pole shafts by ASCE/SEI 48-19
+//! (moved 2026-12-22: its permitted stresses take the load case's strength
+//! factor alone). A parameter file for this plugin
 //! (`Plugins/asce10.toml` beside a structure, the design-code plugins'
 //! mechanism) must therefore be empty: one with a value in it is refused,
 //! so that a value meant for the check is never silently left out.
@@ -22,8 +24,9 @@ pub fn parse(text: &str) -> Result<(), String> {
     }
     let keys: Vec<String> = v.keys().cloned().collect();
     Err(format!(
-        "parameter file: ASCE 10-97 (method asce10-97) takes no parameters ({} given); remove \
-         the file Plugins/asce10.toml or its values",
+        "parameter file: this plugin (ASCE 10-97, method asce10-97; ASCE/SEI 48-19, method \
+         asce48-19) takes no parameters ({} given); remove the file Plugins/asce10.toml or its \
+         values",
         keys.join(", ")
     ))
 }

@@ -2,19 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The plugin interface: the records of `member-check-full`, `joint-check`
-//! and `bolt-distances` read into the check's types and its results back
+//! The plugin interface: the records of `member-check-full`, `joint-check`,
+//! `bolt-distances` and `pole-check` read into the check's types and its results back
 //! (WebAssembly only; the check itself is plain Rust, tested natively).
 
 use std::collections::HashMap;
 
 use crate::bracing::{Bracing, Piece, Point, Restraint};
 use crate::lengths::{self, Lengths};
-use crate::{asce10, bends, check, groups, joints, memo, params};
+use crate::{asce10, asce48, bends, check, groups, joints, memo, params, pole, poles};
 
 wit_bindgen::generate!({
     path: "../../../crates/ohl-plugins/wit",
-    world: "ohl:plugin/structure-code-plugin",
+    world: "ohl:plugin/structure-code-pole-plugin",
     generate_all,
 });
 
@@ -41,7 +41,9 @@ impl Guest for Asce10 {
         PluginInfo {
             name: "asce10".into(),
             version: env!("CARGO_PKG_VERSION").into(),
-            description: "ASCE 10-97 for structures: members, joints, bolt distances".into(),
+            description: "ASCE 10-97 for structures: members, joints, bolt distances; ASCE/SEI \
+                          48-19 for steel pole shafts"
+                .into(),
         }
     }
 }
@@ -1506,6 +1508,86 @@ impl jwe::Guest for Asce10 {
                     notes,
                     not_safe: (!not_safe.is_empty()).then(|| not_safe.join("; ")),
                 }
+            })
+            .collect())
+    }
+}
+
+use exports::ohl::plugin::pole_check as pc;
+
+/// A pole as OpenOHL sends it.
+fn pole_of(p: &pc::Pole) -> pole::Pole {
+    pole::Pole {
+        id: p.id.clone(),
+        height: p.height,
+        mid_diameter: p.mid_diameter,
+        sides: p.sides,
+        bend_radius: p.bend_radius,
+        yield_strength: p.yield_strength,
+        strength_class: p.strength_class.clone(),
+        moisture_class: p.moisture_class,
+        sections: p
+            .sections
+            .iter()
+            .map(|s| pole::Section {
+                height: s.height,
+                diameter: s.diameter,
+                wall: s.wall,
+            })
+            .collect(),
+    }
+}
+
+/// A pole's load case as OpenOHL sends it.
+fn pole_case(c: &pc::PoleCase) -> pole::Case {
+    pole::Case {
+        name: c.name.clone(),
+        strength: c.strength,
+        forces: c
+            .forces
+            .iter()
+            .map(|f| pole::Forces {
+                axial: f.axial,
+                moment: f.moment,
+                shear: f.shear,
+                torsion: f.torsion,
+            })
+            .collect(),
+    }
+}
+
+impl exports::ohl::plugin::layout_practice::Guest for Asce10 {
+    fn layout_practice(_method: String, _parameters: String) -> Result<Option<String>, String> {
+        // None of its own: OpenOHL's default practice (as before the world
+        // with this export, 2026-12-22).
+        Ok(None)
+    }
+}
+
+impl pc::Guest for Asce10 {
+    fn pole_methods() -> Vec<pc::PoleMethod> {
+        vec![pc::PoleMethod {
+            name: asce48::NAME.into(),
+            title: asce48::TITLE.into(),
+            steel: true,
+            wood: false,
+            strength_classes: Vec::new(),
+            moisture_classes: Vec::new(),
+        }]
+    }
+
+    fn check_pole(method: String, input: pc::PoleInput) -> Result<Vec<pc::PoleResult>, String> {
+        let cases: Vec<pole::Case> = input.cases.iter().map(pole_case).collect();
+        let results = poles::check_pole(&method, &pole_of(&input.pole), &cases, &input.parameters)?;
+        Ok(results
+            .into_iter()
+            .map(|r| pc::PoleResult {
+                section: r.section as u32,
+                usage: r.usage,
+                capacity: r.capacity,
+                check: r.check,
+                basis: r.basis,
+                not_safe: r.not_safe,
             })
             .collect())
     }

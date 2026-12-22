@@ -8,7 +8,8 @@
 //! (`Plugins/sia263.toml` beside the structure, the design-code plugins'
 //! mechanism); without a file, or a key not given, the standard's own
 //! values — those the core used before the move (2026-11-18), so a
-//! structure without a parameter file is checked exactly as before.
+//! structure without a parameter file is checked exactly as before. γ_M1 is
+//! the steel pole shafts' too (2026-12-22, [`crate::shaft`]).
 
 use std::cell::Cell;
 
@@ -70,13 +71,16 @@ pub fn set(p: Params) {
 /// The parameter file as a template: the standard's values, with what
 /// each is.
 pub const TEMPLATE: &str = "\
-# Parameters of the SIA 263:2013 member check (plugin sia263), for the
-# structures beside this file's Plugins/ folder: save it there as
-# sia263.toml. Every key may be left out: the standard's own value is then
-# taken (the values below are the standard's).
+# Parameters of the SIA 263:2013 check of members, joints and steel pole
+# shafts (plugin sia263), for the structures beside this file's Plugins/
+# folder: save it there as sia263.toml. Every key may be left out: the
+# standard's own value is then taken (the values below are the standard's).
+# The plugin's check of wood poles (SIA 265:2012) takes none of them: its
+# design values hold their resistance factor (Table 6).
 
 [resistance]
-# γ_M1, resistance factor of members (4.1.3).
+# γ_M1, resistance factor of members (4.1.3), the shaft of a steel pole
+# checked by SIA 263 with them.
 gamma_m1 = 1.05
 # γ_M2, resistance factor of net sections and connections (4.1.3).
 gamma_m2 = 1.25

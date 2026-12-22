@@ -5,7 +5,7 @@
 //! **ASCE 10-97** (*Design of Latticed Steel Transmission Structures*,
 //! American Society of Civil Engineers, 1998) for OpenOHL's structures —
 //! members, joints and the bolt tools' minimum distances — as a plugin
-//! (`structure-code-plugin` world): the code OpenOHL's core had as its
+//! (`structure-code-pole-plugin` world): the code OpenOHL's core had as its
 //! default member check (`ohl_structures_fe::asce10`, its branches of
 //! `check`, `plates` and `bolt_rules`), moved out of the core unchanged
 //! (decided 2026-11-17: "yes go ahead with your recommendations"; moved
@@ -32,7 +32,11 @@
 //!   the part: the smaller of its own design shear capacity (4.3.2,
 //!   [`asce10::bolt_shear`]; third round, 2026-11-18) and its bearing cap
 //!   1.5 f_u d t (4.4, [`asce10::bearing_cap`]; 2026-11-24).
-//! - **Parameters**: none — ASCE 10-97's design strengths have no factors
+//! - `pole-check` (2026-12-22, O4 stage 3): steel pole shafts by
+//!   **ASCE/SEI 48-19**, method `asce48-19` ([`poles`], [`asce48`]), which
+//!   the core had until then; the governing section of each load case.
+//! - `layout-practice`: none (OpenOHL's default practice).
+//! - **Parameters**: none — neither standard's strengths have a factor
 //!   to set ([`params`]); a parameter file `Plugins/asce10.toml` that is not
 //!   empty is refused, so that a value meant for it is never silently left
 //!   out.
@@ -46,6 +50,7 @@
 //! tests with `cargo test` (natively).
 
 pub mod asce10;
+pub mod asce48;
 pub mod bends;
 pub use ohl_lattice_common::bracing;
 pub mod check;
@@ -56,6 +61,8 @@ pub mod limits;
 pub mod memo;
 pub mod model;
 pub mod params;
+pub use ohl_lattice_common::pole;
+pub mod poles;
 #[cfg(test)]
 mod tests;
 #[cfg(target_arch = "wasm32")]

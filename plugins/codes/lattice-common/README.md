@@ -7,7 +7,9 @@ member (`bracing`), the records OpenOHL sends that both codes read the
 same (`model`), the usage record and the marks in what governs (`check`),
 the records of plate, bolt group and bend checks (`joints`, `groups`,
 `bends`), torsional and torsional-flexural buckling by elastic theory
-(`capacity`) and a slenderness limit's record (`limits`).
+(`capacity`), a slenderness limit's record (`limits`) and, from the core
+on 2026-12-22, a pole's records, its hollow shaft's section and the
+governing section of each load case (`pole`).
 
 **Used by these two plugins only** (a path dependency, built with each of
 them, natively for their tests and for `wasm32-wasip2` in them). Each

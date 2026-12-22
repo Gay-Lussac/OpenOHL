@@ -24,6 +24,8 @@
 //! - [`capacity`]: an end's proved shear planes, torsional and
 //!   torsional-flexural buckling by elastic theory.
 //! - [`limits`]: a slenderness limit's record.
+//! - [`pole`]: the records of a pole's check, a hollow shaft's section and
+//!   the governing section of each load case (2026-12-22, from the core).
 
 pub mod bends;
 pub mod bracing;
@@ -33,6 +35,7 @@ pub mod groups;
 pub mod joints;
 pub mod limits;
 pub mod model;
+pub mod pole;
 
 /// Metres in millimetres (for the words of a result).
 pub fn mm(x: f64) -> f64 {

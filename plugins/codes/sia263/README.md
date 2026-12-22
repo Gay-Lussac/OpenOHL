@@ -1,4 +1,4 @@
-# sia263 — SIA 263:2013 for structures (bundled)
+# sia263 — SIA 263:2013 for structures and poles, SIA 265:2012 for wood poles (bundled)
 
 The member, joint and bolt-distance checks of lattice structures by
 **SIA 263:2013** (*Construction en acier*), as OpenOHL's core had them
@@ -11,6 +11,13 @@ load — never another code in its place.
 A structure chooses it as before: `[analysis] capacity = "sia263-2013"`
 (the old name is an alias of this plugin's method `sia263-2013`; no file
 is rewritten). Theory: `docs/theory/sia263.md`.
+
+**Poles** since 2026-12-22, moved out of the core with the same formulas
+and words: a hollow **steel** pole with its yield strength, no capacity
+given and `code = "sia263-2013"`; a solid **wood** pole with its strength
+class and no capacity given, by **SIA 265:2012** (*Construction en bois*).
+Built, in active development (not approved yet). Theory:
+`docs/theory/sia263.md` (Steel pole shafts), `docs/theory/sia265.md`.
 
 | Export | What |
 | --- | --- |
@@ -27,6 +34,8 @@ is rewritten). Theory: `docs/theory/sia263.md`.
 | `joint-check-bends-eccentric` | a bent plate's bend with the lap's eccentricity apart (2026-11-29, roadmap O44 L34, decision 21; `src/bends.rs`, `check_bend_eccentric`): the part of the moment about the bend line that is the eccentricity of the single angles bolted by one leg is taken on the plate only up to the yield of its section at the bend — where the bend would yield under it, the row shows the usage of the equilibrium parts alone, at least 100 % (at yield), and is marked NOT ON THE SAFE SIDE with its three parts. SIA 263 takes that eccentricity in the bar's own check (5.4.1.2, 6.2.4.4; 6.3.5.2: in the angle's section or in the other part); the plate's plastic moment is w t² f_y/(4 γ_M1) (4.3.4.1): the bound is OpenOHL's own rule |
 | `joint-check-groups-packing` | the joint's bolt groups with the packings in each bolt's grip (2026-11-27, roadmap O49 stage 1c; `src/groups.rs`, `shear_reductions`): 6.2.2.5, β_p = 9 d/(8 d + 3 t_p) ≤ 1 for packings above d/3; in every group export also 6.2.2.2, β_Lf for a long joint (L_j per bolt from the group's bolts carrying the same parts) — and in the member check from the end's bolt pattern |
 | `bolt-distances`, `bolt-distances-full` | Table 17 by bolt size; the force per bolt shown with them without an analysis its own design shear resistance by Table 16 (73)/(74) over γ_M2 (third round, 2026-11-18; Table 17 takes no force) |
+| `pole-check` | its methods `sia263-2013` (`src/shaft.rs`: a steel pole's hollow shaft, round or polygonal: the class of Table 5a, the stresses by 3.2.2.5 over γ_M1; the pole's buckling as a member, 4.5.1, is not checked: NOT ON THE SAFE SIDE, a slender pole under a large vertical load can use more than said — P-Delta with the pole's modulus covers its second order, not the imperfections) and `sia265-2012` (`src/sia265.rs`: a solid wood pole of class C16, C24, C30 or D30 by (37) with its k_c, shear and torsion halved for the pith; no moisture class given: 3, on the safe side, said) (2026-12-22, roadmap O4 stage 3; `src/poles.rs`): per load case the governing height with its usage, moment capacity and clause; an unknown strength class, no yield strength, a solid steel or a hollow wood section: an error, never a guess |
+| `layout-practice` | none: OpenOHL's default detailing practice applies (the export comes with the plugin's world) |
 
 ## Parameters
 
@@ -36,7 +45,7 @@ mechanism: a parameter file per method; the template is the plugin's
 
 | Key | Meaning | The standard's |
 | --- | --- | --- |
-| `resistance.gamma_m1` | γ_M1, members (4.1.3) | 1.05 |
+| `resistance.gamma_m1` | γ_M1, members and steel pole shafts (4.1.3) | 1.05 |
 | `resistance.gamma_m2` | γ_M2, net sections and connections (4.1.3) | 1.25 |
 | `welds.filler_ultimate` | f_uE, MPa (6.3.2.2) | 510 |
 
@@ -44,6 +53,10 @@ The member check, the joints' plates and welds (`joint-check-moments`, `joint-ch
 Member details all take the file's values (since 2026-11-18: before, the
 joints and Member details took the standard's); the run's note names the
 file. The bolt tools' minimum distances (Table 17) do not depend on them; the force per bolt shown with them (Table 16 over γ_M2) does.
+
+A steel pole's shaft takes the file's γ_M1 since 2026-12-22 (before, the
+standard's) and says so when it is not the standard's. A wood pole takes
+none of them: SIA 265's design values hold their factor (Table 6).
 
 ## Build and test
 
@@ -54,6 +67,11 @@ cargo test        # natively: the code's own tests, moved with it
 
 The proof that the move kept the numbers: `crates/ohl-member-check/tests/sia263.rs`
 (the shipped examples' 2 256 member results against those the core gave).
+
+A pole's shaft gives the core's numbers of before 2026-12-22 with the
+same formulas in the same order of operations; the tangent of a polygon's
+half angle is WebAssembly's own, which for some numbers of sides (5, 6, 8,
+11, 14 and 16 up to 16) differs in its last bit from some computers' own.
 
 Licence: AGPL-3.0-or-later (OpenOHL's own code, and it uses OpenOHL's
 section library).
