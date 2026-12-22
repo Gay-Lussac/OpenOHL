@@ -183,9 +183,9 @@ impl Places {
                     .entry(square)
                     .or_insert((Bounds { min: a, max: a }, Vec::new()));
                 for p in [a, b] {
-                    for k in 0..3 {
-                        bounds.min[k] = bounds.min[k].min(p[k]);
-                        bounds.max[k] = bounds.max[k].max(p[k]);
+                    for (k, x) in p.into_iter().enumerate() {
+                        bounds.min[k] = bounds.min[k].min(x);
+                        bounds.max[k] = bounds.max[k].max(x);
                     }
                 }
                 // (The wire hangs below its ends.)
