@@ -614,7 +614,10 @@ impl PoleOutline {
                 })
             }
             PoleRef::File(_) => {
-                let pole = crate::pole::structure_pole(t, dir?, sections)?.ok()?;
+                // Drawn only: its drag is not read.
+                let pole =
+                    crate::pole::structure_pole(t, dir?, sections, Err("the pole is only drawn"))?
+                        .ok()?;
                 let foot = t.foot_level();
                 let rings = if pole.profile.is_empty() {
                     vec![

@@ -810,7 +810,11 @@ fn member_wind_replaces_the_bands_in_the_fe_check() {
         nodal.extend(model.point_loads(label, [tr, lo, -ve]).unwrap());
     }
     let q = w.wind_pressure.si() * case.transverse;
-    let member_wind = model.member_wind(q, [-w.wind_from.to_left(), 0.0, 0.0]);
+    let member_wind = model.member_wind(
+        q,
+        [-w.wind_from.to_left(), 0.0, 0.0],
+        ohl_member_check::load_values::wind(),
+    );
     let total: f64 = member_wind.iter().map(|l| l.force[0]).sum();
     assert!(total.abs() > 1000.0, "{total}");
     nodal.extend(member_wind);
@@ -1499,7 +1503,11 @@ fn the_structures_take_the_load_cases_own_wind() {
     for (label, [tr, lo, ve]) in factored_at("T2") {
         nodal.extend(model.point_loads(&label, [tr, lo, -ve]).unwrap());
     }
-    nodal.extend(model.member_wind(1080.0, [-1.0, 0.0, 0.0]));
+    nodal.extend(model.member_wind(
+        1080.0,
+        [-1.0, 0.0, 0.0],
+        ohl_member_check::load_values::wind(),
+    ));
     let (solution, _) = ohl_structures_fe::analyse(
         &model,
         &ohl_structures_fe::Loads {
@@ -1540,10 +1548,14 @@ fn the_structures_take_the_load_cases_own_wind() {
     // The pole by hand: the wires' loads at its points, 1 080 Pa to −x.
     let t5 = types.get("type-05").unwrap();
     let dir = types.path("type-05").unwrap().parent().unwrap();
-    let pole =
-        ohl_structures_fe::pole::structure_pole(t5, dir, &ohl_sections::SectionLibrary::default())
-            .unwrap()
-            .unwrap();
+    let pole = ohl_structures_fe::pole::structure_pole(
+        t5,
+        dir,
+        &ohl_sections::SectionLibrary::default(),
+        ohl_member_check::load_values::wind(),
+    )
+    .unwrap()
+    .unwrap();
     let on_pole: Vec<ohl_structures_fe::PoleLoad> = factored_at("T6")
         .into_iter()
         .map(|(label, [tr, lo, ve])| ohl_structures_fe::PoleLoad {

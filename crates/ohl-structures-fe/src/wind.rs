@@ -16,8 +16,9 @@
 //! shape, a face's drag factor by its solidity ratio, a shielding factor
 //! by the solidity ratio of the face in front (and the spacing ratio).
 //! Without them a profile takes the model's `drag` when given, else its
-//! shape's built-in force coefficient ([`crate::wind_law::code_drag`]), and
-//! nothing is shielded; the notes say which. The force on an inclined
+//! shape's force coefficient of a standard ([`crate::wind_law::WindValues`],
+//! given as data: SIA 261's, of the bundled plugin `sia263`), and nothing
+//! is shielded; the notes say which. The force on an inclined
 //! member follows the inclination law of [`crate::wind_law`].
 
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -25,7 +26,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use ohl_sections::StructureWind;
 
 use crate::model::{Model, NodalLoad, cross, dot, norm, sub};
-use crate::wind_law::{self, CodeDrag, InclinationFrom};
+use crate::wind_law::{self, CodeDrag, InclinationFrom, WindSource, WindValues};
 
 /// Two members at a joint closer to parallel than this (sine of the
 /// angle) do not define a plane.
@@ -537,9 +538,9 @@ pub enum DragFrom {
     Shape,
     /// The data's face drag by the solidity ratio of its face.
     Face,
-    /// No drag given anywhere: its shape's built-in force coefficient
-    /// ([`wind_law::code_drag`], SIA 261:2014 Tableaux 71 and 72), as a
-    /// factor on its projected width.
+    /// No drag given anywhere: its shape's force coefficient of the
+    /// standard ([`WindValues::code_drag`]), as a factor on its projected
+    /// width.
     Code,
 }
 
@@ -628,6 +629,8 @@ impl MemberWind {
 pub struct MemberWindSetup<'a> {
     model: &'a Model,
     factors: Option<&'a StructureWind>,
+    /// The standard's values, taken where the user gives none.
+    values: WindSource<'a>,
     faces: Vec<Face>,
     /// The gusset plates given (none: no joint details, said).
     plates: Option<Vec<WindPlate>>,
@@ -663,11 +666,19 @@ pub struct PlateWindRow {
 
 impl<'a> MemberWindSetup<'a> {
     /// The faces of `model` when `factors` need them (a face drag or
-    /// shielding), else none.
-    pub fn new(model: &'a Model, factors: Option<&'a StructureWind>) -> Self {
+    /// shielding), else none. `values`: the standard's, for what `factors`
+    /// and the model do not give (the bundled plugin's:
+    /// `ohl_member_check::load_values::wind`), or why there are none — then
+    /// said NOT ON THE SAFE SIDE where they are needed.
+    pub fn new(
+        model: &'a Model,
+        factors: Option<&'a StructureWind>,
+        values: WindSource<'a>,
+    ) -> Self {
         Self {
             model,
             factors,
+            values,
             faces: if needs_faces(factors) {
                 faces(model)
             } else {
@@ -682,11 +693,13 @@ impl<'a> MemberWindSetup<'a> {
     pub fn with_faces(
         model: &'a Model,
         factors: Option<&'a StructureWind>,
+        values: WindSource<'a>,
         faces: Vec<Face>,
     ) -> Self {
         Self {
             model,
             factors,
+            values,
             faces,
             plates: None,
         }
@@ -732,7 +745,7 @@ impl<'a> MemberWindSetup<'a> {
     /// k(β) normal to the member in the plane of it and the wind
     /// ([`Model::member_wind`]), c the drag factor (the face's by its
     /// solidity, else the shape's, else the model's `drag`, else the
-    /// shape's built-in force coefficient), η the shielding factor of a
+    /// shape's force coefficient of the standard), η the shielding factor of a
     /// member every face of which facing the wind stands behind another
     /// face (1 otherwise), k the inclination factor
     /// ([`wind_law::inclination`]).
@@ -809,11 +822,12 @@ impl<'a> MemberWindSetup<'a> {
             if drag.is_none() {
                 drag = match self.factors.and_then(|f| f.drag_of(shape)) {
                     Some(c) => Some((c, DragFrom::Shape)),
-                    // No drag given anywhere: the shape's built-in force
-                    // coefficient on its reference width (2026-11-15).
+                    // No drag given anywhere: the shape's force
+                    // coefficient of the standard on its reference width
+                    // (2026-11-15).
                     None => match profile
                         .filter(|_| !model.analysis.drag_given)
-                        .and_then(wind_law::code_drag)
+                        .and_then(|p| self.values.ok()?.code_drag(p))
                     {
                         Some(code) => {
                             tally.code.push((shape, code));
@@ -881,7 +895,7 @@ impl<'a> MemberWindSetup<'a> {
                     }
                 }
             }
-            let inclined = wind_law::inclination(shape, sin, self.factors);
+            let inclined = wind_law::inclination(shape, sin, self.factors, self.values);
             tally.add(shape, inclined);
             let (f, force, scale) = if inclined.from == InclinationFrom::Sin2 {
                 // The comparison law, as before 2026-11-15: q·c·η·d·L·sin²θ
@@ -919,7 +933,7 @@ impl<'a> MemberWindSetup<'a> {
                 continue;
             }
             // The largest drag of the members, and whether one of them
-            // takes a built-in coefficient.
+            // takes a coefficient of the standard.
             let largest = |pick: &dyn Fn(usize) -> bool| {
                 out.members
                     .iter()
@@ -937,12 +951,11 @@ impl<'a> MemberWindSetup<'a> {
                     })
                 })
                 .unwrap_or((model.analysis.drag, false));
-            // A plate among members taking the built-in coefficients takes
-            // at least Tableau 71's flat plate (2026-11-15).
-            let drag = if code {
-                drag.max(wind_law::TAB71_PLATE)
-            } else {
-                drag
+            // A plate among members taking the standard's coefficients takes
+            // at least its flat plate's (2026-11-15).
+            let drag = match self.values {
+                Ok(v) if code => drag.max(v.plate),
+                _ => drag,
             };
             let f = pressure * drag * plate.area * facing;
             out.loads.push(NodalLoad {
@@ -963,11 +976,11 @@ impl<'a> MemberWindSetup<'a> {
         if let Some(n) = self.drag_note(&out) {
             out.notes.push(n);
         }
-        if let Some(n) = tally.code_note() {
+        if let Some(n) = self.values.ok().and_then(|v| tally.code_note(v)) {
             out.notes.push(n);
         }
         if !out.members.is_empty() {
-            out.notes.push(tally.law_note(self.factors));
+            out.notes.push(tally.law_note(self.factors, self.values));
         }
         out
     }
@@ -993,6 +1006,19 @@ impl<'a> MemberWindSetup<'a> {
                 .join(", ");
             if generic.len() > 10 {
                 first.push_str(", …");
+            }
+            // The standard's coefficients missing altogether (its plugin
+            // missing or failing): said, with why.
+            if let Err(why) = self.values {
+                return format!(
+                    "{NOT_SAFE_WIND}: {} member(s) take the drag factor 1 — no drag factor given \
+                     for their shape ([wind] of the cross-section library), no [analysis] drag, \
+                     and the wind standard's force coefficients are missing: {why}. A standard's \
+                     coefficient is larger for most profiles, so their wind can be too low: mend \
+                     what is named here, or give a drag factor in [analysis] drag or the \
+                     library's [wind]: {first}",
+                    generic.len()
+                );
             }
             format!(
                 "{NOT_SAFE_WIND}: {} member(s) take the drag factor 1 — no drag factor given for \
@@ -1133,17 +1159,19 @@ impl<'a> MemberWindSetup<'a> {
 /// What the force law did on the members of one wind, for the notes.
 #[derive(Default)]
 struct LawTally<'a> {
-    /// Members by the built-in sharp-edged factors.
+    /// Members by the standard's sharp-edged profiles.
     sharp: usize,
-    /// Members by the built-in round factor.
+    /// Members by the standard's round bars.
     round: usize,
+    /// Members at the full force: the standard's factors are missing.
+    full: usize,
     /// Members by a curve of the data, with the shapes.
     data: usize,
     data_shapes: BTreeSet<&'a str>,
     /// Members under the comparison law sin²θ.
     sin2: usize,
-    /// The members taking a built-in force coefficient, with it.
-    code: Vec<(&'a str, CodeDrag)>,
+    /// The members taking a force coefficient of the standard, with it.
+    code: Vec<(&'a str, CodeDrag<'a>)>,
 }
 
 impl<'a> LawTally<'a> {
@@ -1156,11 +1184,12 @@ impl<'a> LawTally<'a> {
                 self.data_shapes.insert(shape);
             }
             InclinationFrom::Sin2 => self.sin2 += 1,
+            InclinationFrom::Full => self.full += 1,
         }
     }
 
-    /// The built-in force coefficients taken, per shape (none: none).
-    fn code_note(&self) -> Option<String> {
+    /// The standard's force coefficients taken, per shape (none: none).
+    fn code_note(&self, values: &WindValues) -> Option<String> {
         if self.code.is_empty() {
             return None;
         }
@@ -1185,36 +1214,48 @@ impl<'a> LawTally<'a> {
              effects: c_red 1.0) and, for bars and tubes, the Reynolds number (on the safe side; \
              the table gives nothing between its angles)",
             self.code.len(),
-            wind_law::SIA261
+            values.standard
         ))
     }
 
     /// The inclination law in words.
-    fn law_note(&self, factors: Option<&StructureWind>) -> String {
+    fn law_note(&self, factors: Option<&StructureWind>, values: WindSource) -> String {
         if self.sin2 > 0 {
             return format!(
                 "{NOT_SAFE_WIND}: member wind by the cross-flow law sin²θ ([wind] member_law = \
-                 \"sin2\", for comparison): below {} Tab. 74 (p. 112) on every member inclined \
+                 \"sin2\", for comparison): below {} on every member inclined \
                  to the wind, so their wind is too low; use the default law (member_law = \
                  \"inclination\") for design",
-                wind_law::SIA261
+                match values {
+                    Ok(v) => format!("{} {}", v.standard, v.sharp_edged.table_and_page()),
+                    Err(_) => "a standard's inclination factors".to_owned(),
+                }
             );
         }
         let mut parts = Vec::new();
-        if self.sharp > 0 {
-            parts.push(format!(
-                "{} member(s) not round by {} Tab. 74 (p. 112), sharp-edged profiles: c_red 1.0, \
-                 0.98, 0.93, 0.88, 0.8 at β = 0, 15, 30, 45, 60°, beyond 60° (no value given) \
-                 1.6 sin θ (an assumption: tapered with the projected area)",
-                self.sharp,
-                wind_law::SIA261
-            ));
-        }
-        if self.round > 0 {
-            parts.push(format!(
-                "{} round member(s) by sin θ (raised to Tab. 74's c_β/c_β(0) where larger)",
-                self.round
-            ));
+        match values {
+            Ok(v) => {
+                if self.sharp > 0 {
+                    parts.push(format!(
+                        "{} member(s) not round by {} {}",
+                        self.sharp,
+                        v.standard,
+                        v.sharp_edged.words()
+                    ));
+                }
+                if self.round > 0 {
+                    parts.push(format!(
+                        "{} round member(s) by sin θ (raised to {}'s {} where larger)",
+                        self.round, v.round.table, v.round.name
+                    ));
+                }
+            }
+            Err(why) if self.full > 0 => parts.push(format!(
+                "{} member(s) at the full force, factor 1 (conservative): the wind standard's \
+                 inclination factors are missing: {why}",
+                self.full
+            )),
+            Err(_) => {}
         }
         if self.data > 0 {
             parts.push(format!(

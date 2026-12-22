@@ -390,7 +390,12 @@ pub fn fe(args: &FeArgs) -> Result<(), String> {
             Some(f)
         }
     };
-    let member_wind = model.member_wind_with(args.wind, [a.cos(), a.sin(), 0.0], factors.as_ref());
+    let member_wind = model.member_wind_with(
+        args.wind,
+        [a.cos(), a.sin(), 0.0],
+        factors.as_ref(),
+        ohl_member_check::load_values::wind(),
+    );
     if args.wind != 0.0 {
         if !model.has_profiles() {
             return Err(
@@ -836,7 +841,7 @@ pub fn pole(args: &PoleArgs) -> Result<(), String> {
     let t = ohl_structures::StructureType::parse(&args.structure_type, &text)
         .map_err(|e| e.to_string())?;
     let pole = match &args.pole {
-        Some(p) => Pole::load(p)?,
+        Some(p) => Pole::load(p)?.with_wind_values(ohl_member_check::load_values::wind()),
         None => {
             let sections = match &args.sections {
                 Some(p) => ohl_sections::SectionLibrary::load(p)?,
@@ -847,8 +852,13 @@ pub fn pole(args: &PoleArgs) -> Result<(), String> {
                 .parent()
                 .unwrap_or(Path::new("."))
                 .to_path_buf();
-            ohl_structures_fe::pole::structure_pole(&t, &dir, &sections)
-                .ok_or_else(|| format!("type {} has no pole: give a .ohlp file", t.id))??
+            ohl_structures_fe::pole::structure_pole(
+                &t,
+                &dir,
+                &sections,
+                ohl_member_check::load_values::wind(),
+            )
+            .ok_or_else(|| format!("type {} has no pole: give a .ohlp file", t.id))??
         }
     };
     let side = match args.wind_from.as_str() {

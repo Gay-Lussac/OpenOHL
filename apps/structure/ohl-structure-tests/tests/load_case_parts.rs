@@ -178,7 +178,11 @@ fn a_case_of_two_parts_goes_from_the_line_to_the_solve() {
     let model = ohl_structures_fe::Model::from_structure_type_with(&text, &sections).unwrap();
     let pressure = values.structure_wind(LEFT).unwrap().pressure;
     assert!(pressure > 0.0);
-    let setup = ohl_structures_fe::wind::MemberWindSetup::new(&model, sections.wind.as_ref());
+    let setup = ohl_structures_fe::wind::MemberWindSetup::new(
+        &model,
+        sections.wind.as_ref(),
+        ohl_member_check::load_values::wind(),
+    );
     let iced = setup.wind_iced(
         pressure * 1.5,
         [1.0, 0.0, 0.0],
@@ -196,7 +200,12 @@ fn a_case_of_two_parts_goes_from_the_line_to_the_solve() {
     let mut bare = case.clone();
     bare.structure.as_mut().unwrap().ice.clear();
     let plain = evaluate_with_areas(std::slice::from_ref(&bare), &t, &values, &areas);
-    let checks = model.member_wind_with(pressure * 1.5, [1.0, 0.0, 0.0], sections.wind.as_ref());
+    let checks = model.member_wind_with(
+        pressure * 1.5,
+        [1.0, 0.0, 0.0],
+        sections.wind.as_ref(),
+        ohl_member_check::load_values::wind(),
+    );
     let w = sum(&plain, name, Source::Wind);
     assert!(
         (w[0] - checks.total()[0]).abs() < 1e-6 * w[0],

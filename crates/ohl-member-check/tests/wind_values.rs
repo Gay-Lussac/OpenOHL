@@ -15,27 +15,55 @@ use ohl_sections::{SectionLibrary, StructureWind};
 use ohl_structures_fe::Model;
 use ohl_structures_fe::pole::{Pole, PoleDrag};
 use ohl_structures_fe::wind::{MemberWindSetup, WindPlate};
-use ohl_structures_fe::wind_law::{self, CodeDrag, Inclined};
+use ohl_structures_fe::wind_law::{
+    self, CodeDrag, Curve, ForceCoefficient, Inclined, ReferenceWidth, ShaftCoefficient,
+    WindSource, WindValues,
+};
+
+include!("../../ohl-structures-fe/test-data/wind_values.rs");
 
 /// What the core gave, one line per value (numbers as their bits), recorded
 /// by the ignored test `record_the_cores_wind` of the commit whose core
-/// still held SIA 261; never recorded again from the plugin.
+/// still held SIA 261 (a22fad258); never recorded again from the plugin.
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/wind-core.txt");
 
-fn coefficient(section: &ohl_sections::Section) -> Option<CodeDrag> {
-    wind_law::code_drag(section)
+/// Whether the bundled plugins are built (else skip, or fail when the
+/// plugin tests are required).
+fn built() -> bool {
+    let wasm = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../plugins/codes/sia263/target/wasm32-wasip2/release/sia263.wasm"
+    );
+    if Path::new(wasm).is_file() {
+        return true;
+    }
+    assert!(
+        std::env::var_os("OHL_REQUIRE_PLUGIN_TESTS").is_none(),
+        "{wasm} not built"
+    );
+    eprintln!("skipping: {wasm} not built");
+    false
+}
+
+/// The standard's values, of the bundled plugin.
+fn standard() -> WindSource<'static> {
+    ohl_member_check::load_values::wind()
+}
+
+fn coefficient(section: &ohl_sections::Section) -> Option<CodeDrag<'static>> {
+    standard().unwrap().code_drag(section)
 }
 
 fn inclined(shape: &str, sin: f64, data: Option<&StructureWind>) -> Inclined {
-    wind_law::inclination(shape, sin, data)
+    wind_law::inclination(shape, sin, data, standard())
 }
 
 fn setup<'a>(model: &'a Model, factors: Option<&'a StructureWind>) -> MemberWindSetup<'a> {
-    MemberWindSetup::new(model, factors)
+    MemberWindSetup::new(model, factors, standard())
 }
 
 fn drag(given: Option<f64>, sides: Option<u32>) -> PoleDrag {
-    PoleDrag::new(given, sides)
+    PoleDrag::new(given, sides, standard())
 }
 
 /// The numbers as their bits.
@@ -362,20 +390,12 @@ fn values() -> Vec<String> {
     out
 }
 
-/// Records [`FIXTURE`] from the core that still holds SIA 261 (`OHL_WIND_RECORD`
-/// set to the file).
-#[test]
-#[ignore = "records the fixture from the core before the move"]
-fn record_the_cores_wind() {
-    let Some(path) = std::env::var_os("OHL_WIND_RECORD") else {
-        return;
-    };
-    std::fs::write(Path::new(&path), values().join("\n") + "\n").unwrap();
-}
-
 /// Every value and every word as recorded.
 #[test]
 fn the_wind_gives_the_cores_numbers() {
+    if !built() {
+        return;
+    }
     let recorded = std::fs::read_to_string(FIXTURE).unwrap();
     let recorded: Vec<&str> = recorded.lines().collect();
     let now = values();
@@ -393,4 +413,14 @@ fn the_wind_gives_the_cores_numbers() {
     );
     assert_eq!(recorded.len(), now.len());
     eprintln!("{} values as the core gave them", now.len());
+}
+
+/// The values the tests of `ohl-structures-fe` take (it runs no plugin) are
+/// the plugin's.
+#[test]
+fn the_test_data_is_the_plugins() {
+    if !built() {
+        return;
+    }
+    assert_eq!(standard(), Ok(&wind_values_for_tests()));
 }

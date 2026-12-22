@@ -4,6 +4,7 @@
 
 //! Textbook checks of the solver and the pole check.
 
+use crate::test_values::standard;
 use std::f64::consts::PI;
 
 use ohl_core::budget::Budget;
@@ -652,7 +653,7 @@ fn points_share_joints_and_offsets_make_moments() {
 fn pole_check() {
     let text = "id = \"p\"\nmaterial = \"wood\"\nlength = \"12 m\"\nembedment = \"2 m\"\n\
                 top_diameter = \"200 mm\"\nground_diameter = \"300 mm\"\nfibre_stress = \"50 MPa\"\n";
-    let pole = Pole::parse(text).unwrap();
+    let pole = Pole::parse(text).unwrap().with_wind_values(standard());
     let f = 5e3;
     let loads = [PoleLoad {
         point: [0.0, 0.0, 9.0],
@@ -690,8 +691,8 @@ fn pole_check() {
     // force per metre of the same shape; no NOT ON THE SAFE SIDE note.
     let mut polygon = pole.clone();
     polygon.sides = Some(8);
-    polygon.drag = crate::pole::PoleDrag::new(None, polygon.sides);
-    let drag = crate::wind_law::TAB71_BOX / (PI / 8.0).cos();
+    polygon.drag = crate::pole::PoleDrag::new(None, polygon.sides, standard());
+    let drag = 2.1 / (PI / 8.0).cos();
     assert!(close(polygon.drag_factor(), drag, 1e-12));
     let c = check_pole(&polygon, &[], [p, 0.0], 1.0, false, &default_budget()).unwrap();
     assert!(
@@ -718,12 +719,28 @@ fn pole_check() {
          d = \"300 mm\"\nt = \"5 mm\"\n",
     )
     .unwrap();
-    let code = crate::wind_law::code_drag(lib.section("t").unwrap()).unwrap();
-    assert_eq!(code.coefficient, crate::wind_law::TAB71_BOX);
+    let code = standard()
+        .unwrap()
+        .code_drag(lib.section("t").unwrap())
+        .unwrap();
+    assert_eq!(code.coefficient, 2.1);
     assert!(close(code.coefficient * code.reference, drag * 0.3, 1e-9));
+    // The standard's values missing: 1, said with why.
+    let gone = crate::pole::PoleDrag::new(None, Some(8), Err("the plugin is gone"));
+    assert_eq!(
+        (gone.taken, gone.missing()),
+        (1.0, Some("the plugin is gone"))
+    );
+    polygon.drag = gone;
+    assert!(
+        polygon.drag_text().contains("NOT ON THE SAFE SIDE")
+            && polygon.drag_text().contains("the plugin is gone"),
+        "{}",
+        polygon.drag_text()
+    );
     // Given, a polygon takes it as given (the reference state's
     // fingerprint, the factor written out, unchanged for it).
-    let given_polygon = crate::pole::PoleDrag::new(Some(0.8), Some(8));
+    let given_polygon = crate::pole::PoleDrag::new(Some(0.8), Some(8), standard());
     assert_eq!(given_polygon.taken, 0.8);
     assert_eq!(format!("{given_polygon:?}"), "0.8");
     // Offset vertical load: moment V·x.
@@ -1098,7 +1115,7 @@ fn member_wind_on_a_cantilever() {
     // A tube: 200 mm whatever the direction, 1.2 by default.
     let m = Model::parse_with(&text("T200", ""), &lib).unwrap();
     assert!(m.has_profiles());
-    let wind = m.member_wind(q, [1.0, 0.0, 0.0]);
+    let wind = m.member_wind(q, [1.0, 0.0, 0.0], standard());
     assert_eq!(wind.len(), 2);
     for w in &wind {
         assert!(close(w.force[0], 0.5 * q * 1.2 * 0.2 * l, 1e-12), "{w:?}");
@@ -1111,33 +1128,33 @@ fn member_wind_on_a_cantilever() {
     );
     // Drag factor 1.5.
     let m = Model::parse_with(&text("T200", "drag = 1.5\n"), &lib).unwrap();
-    let r = base(&m, m.member_wind(q, [1.0, 0.0, 0.0]));
+    let r = base(&m, m.member_wind(q, [1.0, 0.0, 0.0], standard()));
     assert!(close(r.force[0], -1.5 * q * 0.2 * l, 1e-9), "{r:?}");
     // The rectangular tube, drag 1 given: a vertical member's local y is
     // the structure's x, so a wind along x sees the 300 mm side, along y
     // the 100 mm one.
     let m = Model::parse_with(&text("R300", "drag = 1.0\n"), &lib).unwrap();
-    let r = base(&m, m.member_wind(q, [1.0, 0.0, 0.0]));
+    let r = base(&m, m.member_wind(q, [1.0, 0.0, 0.0], standard()));
     assert!(close(r.force[0], -q * 0.3 * l, 1e-9), "{r:?}");
-    let r = base(&m, m.member_wind(q, [0.0, -1.0, 0.0]));
+    let r = base(&m, m.member_wind(q, [0.0, -1.0, 0.0], standard()));
     assert!(close(r.force[1], q * 0.1 * l, 1e-9), "{r:?}");
     // No drag given: 2.1 on the 300 mm side from both directions.
     let m = Model::parse_with(&text("R300", ""), &lib).unwrap();
-    let r = base(&m, m.member_wind(q, [0.0, -1.0, 0.0]));
+    let r = base(&m, m.member_wind(q, [0.0, -1.0, 0.0], standard()));
     assert!(close(r.force[1], q * 2.1 * 0.3 * l, 1e-9), "{r:?}");
     // A wind at 45° to the member: the tube's inclination factor 0.85 /
     // 1.2, normal to the member.
     let m = Model::parse_with(&text("T200", ""), &lib).unwrap();
-    let r = base(&m, m.member_wind(q, [1.0, 0.0, 1.0]));
+    let r = base(&m, m.member_wind(q, [1.0, 0.0, 1.0], standard()));
     assert!(close(r.force[0], -0.85 * q * 0.2 * l, 1e-9), "{r:?}");
     assert!(r.force[2].abs() < 1e-9, "{r:?}");
     // Along the member: none. A table section: none.
-    assert!(m.member_wind(q, [0.0, 0.0, 1.0]).is_empty());
+    assert!(m.member_wind(q, [0.0, 0.0, 1.0], standard()).is_empty());
     let table = "[[material]]\nid = \"s\"\nelasticity = \"210 GPa\"\n\
                  [[section]]\nid = \"t\"\nmaterial = \"s\"\narea = \"10 cm2\"\niy = \"100 cm4\"\n\
                  iz = \"100 cm4\"\n";
     let m = Model::parse(&format!("{table}{}", text("t", ""))).unwrap();
-    assert!(!m.has_profiles() && m.member_wind(q, [1.0, 0.0, 0.0]).is_empty());
+    assert!(!m.has_profiles() && m.member_wind(q, [1.0, 0.0, 0.0], standard()).is_empty());
     assert!(Model::parse_with(&text("T200", "drag = 0\n"), &lib).is_err());
 }
 
@@ -1152,7 +1169,7 @@ fn member_wind_on_a_truss_bar() {
         [[node]]\nid = \"B\"\npoint = [0, 8, 5]\nsupport = \"pinned\"\n\
         [[member]]\nid = \"bar\"\nnodes = [\"A\", \"B\"]\nsection = \"T200\"\n";
     let m = Model::from_structure_type_with(text, &lib).unwrap();
-    let wind = m.member_wind(700.0, [-1.0, 0.0, 0.0]);
+    let wind = m.member_wind(700.0, [-1.0, 0.0, 0.0], standard());
     let sol = solve(&m, &nodal(wind), &first_order(), &default_budget()).unwrap();
     for r in &sol.reactions {
         assert!(

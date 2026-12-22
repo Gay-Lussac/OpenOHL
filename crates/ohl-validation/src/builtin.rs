@@ -1613,7 +1613,11 @@ impl Calculation for StructureMemberWind {
         let model = ohl_structures_fe::Model::parse_with(string_input(inputs, "model")?, &library)?;
         let q = quantity_input::<Stress>(inputs, "wind_pressure")?.si();
         let a = float_input(inputs, "wind_direction")?.to_radians();
-        let setup = ohl_structures_fe::wind::MemberWindSetup::new(&model, library.wind.as_ref());
+        let setup = ohl_structures_fe::wind::MemberWindSetup::new(
+            &model,
+            library.wind.as_ref(),
+            ohl_member_check::load_values::wind(),
+        );
         let w = setup.wind(q, [a.cos(), a.sin(), 0.0]);
         let total = w.total();
         Ok(outputs([
@@ -1706,7 +1710,8 @@ impl Calculation for StructurePole {
     }
 
     fn run(&self, inputs: &Inputs) -> Result<Outputs, String> {
-        let pole = ohl_structures_fe::Pole::parse(string_input(inputs, "pole")?)?;
+        let pole = ohl_structures_fe::Pole::parse(string_input(inputs, "pole")?)?
+            .with_wind_values(ohl_member_check::load_values::wind());
         let at = vector_input::<Length>(inputs, "load_point")?;
         let f = vector_input::<Force>(inputs, "load")?;
         let load = ohl_structures_fe::PoleLoad {

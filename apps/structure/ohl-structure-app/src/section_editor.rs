@@ -730,7 +730,7 @@ impl StructureApp {
         let text = match &self.loads.sections.wind {
             None => "Wind factors for structures: none given — the member wind takes the \
                      model's drag, else each shape's SIA 261 force coefficient, the SIA 261 \
-                     inclination factors and no shielding"
+                     inclination factors (both of the bundled plugin sia263) and no shielding"
                 .to_owned(),
             Some(w) => format!(
                 "Wind factors for structures from {}: drag for {} shape(s){}{}{}",

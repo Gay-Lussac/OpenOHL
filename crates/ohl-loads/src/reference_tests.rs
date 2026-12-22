@@ -412,7 +412,12 @@ fn structures_before(
         {
             structures.bytes(&bytes);
         }
-        structures.debug(&ohl_structures_fe::pole::structure_pole(t, &dir, sections));
+        structures.debug(&ohl_structures_fe::pole::structure_pole(
+            t,
+            &dir,
+            sections,
+            ohl_member_check::load_values::wind(),
+        ));
     }
     structures.debug(sections);
     structures.hex()

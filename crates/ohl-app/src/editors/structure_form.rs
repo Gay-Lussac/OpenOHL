@@ -891,7 +891,14 @@ fn support_joints(model: &Model, type_id: Option<&str>, extension: Option<&str>)
                 .filter(|n| n.is_support())
                 .map(|n| n.id.clone()),
         ),
-        None if ohl_structures_fe::pole::structure_pole(t, &dir, &sections).is_some() => {
+        None if ohl_structures_fe::pole::structure_pole(
+            t,
+            &dir,
+            &sections,
+            Err("only looked for"),
+        )
+        .is_some() =>
+        {
             out.push(ohl_line::feet::POLE_BASE.to_owned());
         }
         None => {}

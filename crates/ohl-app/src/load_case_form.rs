@@ -28,9 +28,8 @@ use std::collections::HashMap;
 
 use eframe::egui;
 use ohl_loads::{
-    BrokenSpan, BrokenWire, DEFAULT_SNOW_EXPOSURE, DEFAULT_SNOW_SHAPE, DEFAULT_SNOW_THERMAL,
-    LoadCase, LoadCases, RemovedWire, SpanSide, StructureIce, WindDirection, WireCondition,
-    WireSelect, WireSide,
+    BrokenSpan, BrokenWire, LoadCase, LoadCases, RemovedWire, SpanSide, StructureIce,
+    WindDirection, WireCondition, WireSelect, WireSide,
 };
 use ohl_weather::{WeatherCase, WindSide};
 
@@ -425,6 +424,35 @@ fn inherited_density(case: &LoadCase, weather: &WeatherCase) -> Result<(f64, Str
         .map(|d| (d, "the weather case's".to_owned()))
 }
 
+/// The snow coefficients in words, with the standard's values and clauses.
+fn snow_about(values: Result<&ohl_line::local::SnowValues, &str>) -> String {
+    let given = match values {
+        Ok(v) => {
+            let c = |c: &ohl_line::local::SnowCoefficient| {
+                let space = if c.condition.is_empty() { "" } else { " " };
+                format!("{:?}{space}{} ({})", c.value, c.condition, c.clause)
+            };
+            format!(
+                "{}: μ the shape coefficient, {} — taken for a structure's horizontal surfaces, \
+                 an assumption the engineer is to confirm for a pylon; C_e the exposure \
+                 coefficient, {}; C_T the thermal coefficient, {}.",
+                v.standard,
+                c(&v.shape),
+                c(&v.exposure),
+                c(&v.thermal)
+            )
+        }
+        Err(why) => format!(
+            "The standard's values are missing: {why}. μ the shape coefficient, C_e the exposure \
+             coefficient, C_T the thermal coefficient."
+        ),
+    };
+    format!(
+        "{given} q = μ·C_e·C_T·s_k on each member's plan, s_k each structure's snow on the \
+         ground (Structures table › local conditions)."
+    )
+}
+
 /// The snow case `case` puts on each structure of `line` —
 /// [`LoadCase::structure_snow_at`], the computation's own — in a few
 /// words.
@@ -432,20 +460,21 @@ fn snow_by_structure(case: &LoadCase, line: Option<&ohl_line::Line>) -> String {
     let Some(line) = line else {
         return "s_k per structure (Structures table › local conditions)".into();
     };
-    let snowed: Vec<String> = line
-        .structures
-        .iter()
-        .filter_map(|s| {
-            case.structure_snow_at(Some(s)).map(|o| {
-                format!(
-                    "{} s_k {:.2} kN/m², q {:.2} kN/m²",
-                    s.id,
-                    o.ground / 1000.0,
-                    o.load() / 1000.0
-                )
-            })
-        })
-        .collect();
+    let mut snowed: Vec<String> = Vec::new();
+    for s in &line.structures {
+        match case.structure_snow_at(Some(s)) {
+            Ok(Some(o)) => snowed.push(format!(
+                "{} s_k {:.2} kN/m², q {:.2} kN/m²",
+                s.id,
+                o.ground / 1000.0,
+                o.load() / 1000.0
+            )),
+            Ok(None) => {}
+            // The standard's values missing: the same at every structure
+            // that needs them.
+            Err(e) => return e,
+        }
+    }
     let n = line.structures.len();
     if snowed.is_empty() {
         return "s_k per structure (Structures table › local conditions): none gives snow on the \
@@ -2299,7 +2328,9 @@ fn ice_snow_ui(
     let ice_effect = weather.map(|w| ice_effect(case, w, line));
     let density = weather.map(|w| inherited_density(case, w));
     let snow_text = snow_by_structure(case, line);
-    let snow_factor = case.on_structure.snow_factor();
+    // The standard's values, SIA 261's of the bundled plugin.
+    let snow_values = ohl_loads::snow_values();
+    let snow_factor = case.on_structure.snow_factor(snow_values.ok());
     let o = &mut case.on_structure;
     let mode = match o.ice {
         None => Ice::ByWeather,
@@ -2465,16 +2496,11 @@ fn ice_snow_ui(
             }
         });
     }
-    let sia = "SIA 261:2014: μ the shape coefficient, 0.8 where the snow cannot slide off \
-               (5.3.4) — taken for a structure's horizontal surfaces, an assumption the \
-               engineer is to confirm for a pylon; C_e the exposure coefficient, 1.0 for normal \
-               exposure (5.2.4); C_T the thermal coefficient, 1.0 (5.2.5). q = μ·C_e·C_T·s_k on \
-               each member's plan, s_k each structure's snow on the ground (Structures table › \
-               local conditions).";
+    let about = snow_about(snow_values);
     ui.horizontal_wrapped(|ui| {
         if ui
             .checkbox(&mut o.snow, "Snow on the structures")
-            .on_hover_text(sia)
+            .on_hover_text(&about)
             .changed()
         {
             if !o.snow {
@@ -2485,33 +2511,32 @@ fn ice_snow_ui(
             changed = true;
         }
         if o.snow {
-            for (what, label, default, source, value) in [
-                (
-                    "mu",
-                    "μ",
-                    DEFAULT_SNOW_SHAPE,
-                    "the default, SIA 261:2014 5.3.4",
-                    &mut o.snow_shape,
-                ),
+            for (what, label, standard, value) in [
+                ("mu", "μ", snow_values.map(|v| &v.shape), &mut o.snow_shape),
                 (
                     "ce",
                     "C_e",
-                    DEFAULT_SNOW_EXPOSURE,
-                    "the default, SIA 261:2014 5.2.4",
+                    snow_values.map(|v| &v.exposure),
                     &mut o.snow_exposure,
                 ),
                 (
                     "ct",
                     "C_T",
-                    DEFAULT_SNOW_THERMAL,
-                    "the default, SIA 261:2014 5.2.5",
+                    snow_values.map(|v| &v.thermal),
                     &mut o.snow_thermal,
                 ),
             ] {
                 // Not given: the default, greyed (typing another value
-                // gives it; typing the default back clears it).
+                // gives it; typing the default back clears it). No
+                // standard's value: 0, said, until one is given.
+                let (default, source) = match (standard, snow_values) {
+                    (Ok(c), Ok(v)) => {
+                        (c.value, format!("the default, {} {}", v.standard, c.clause))
+                    }
+                    _ => (0.0, "none: the standard's value is missing".to_owned()),
+                };
                 let now = value.unwrap_or(default);
-                let at = value.is_none().then_some((default, source));
+                let at = value.is_none().then_some((default, source.as_str()));
                 if let Some(v) = number_or_default(ui, buffers, &key(what), label, now, at, 40.0)
                     && v != now
                     && v >= 0.0
@@ -2520,7 +2545,7 @@ fn ice_snow_ui(
                     changed = true;
                 }
             }
-            ui.label("(about)").on_hover_text(sia);
+            ui.label("(about)").on_hover_text(&about);
         }
     });
     if o.snow {
@@ -2529,7 +2554,7 @@ fn ice_snow_ui(
             ui,
             format!(
                 "μ·C_e·C_T = {}{}; {snow_text}",
-                format_number(snow_factor),
+                snow_factor.map_or("not known".to_owned(), format_number),
                 if given { "" } else { " (the defaults)" }
             ),
         );
@@ -2540,6 +2565,37 @@ fn ice_snow_ui(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The help of the snow coefficients: the standard's values with their
+    /// clauses; without them, why, and no value.
+    #[test]
+    fn the_snow_coefficients_say_their_source() {
+        let c = |value, clause: &str, condition: &str| ohl_line::local::SnowCoefficient {
+            value,
+            clause: clause.into(),
+            condition: condition.into(),
+        };
+        let values = ohl_line::local::SnowValues {
+            standard: "Code 1".into(),
+            ground: ohl_line::local::GroundSnow {
+                base: 1.0,
+                altitude: 1.0,
+                least: 0.0,
+                source: "(1)".into(),
+            },
+            shape: c(0.7, "1.1", "on a flat surface"),
+            exposure: c(1.0, "1.2", ""),
+            thermal: c(1.0, "1.3", ""),
+        };
+        let s = snow_about(Ok(&values));
+        assert!(
+            s.starts_with(
+                "Code 1: μ the shape coefficient, 0.7 on a flat surface (1.1) — taken for"
+            ) && s.contains("C_e the exposure coefficient, 1.0 (1.2); C_T"),
+            "{s}"
+        );
+        assert!(snow_about(Err("the plugin is gone")).contains("missing: the plugin is gone"));
+    }
 
     #[test]
     fn numbers_are_written_back_plainly() {

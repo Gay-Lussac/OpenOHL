@@ -63,6 +63,8 @@
 //!   `joint-check-full`, [`joints`]) and
 //!   Member details ([`with_parameters`]) as it reaches the member check,
 //!   and the check of a pole's shaft ([`pole`], 2026-12-22).
+//! - **The wind and snow values** of the standard, for a structure whose
+//!   user gives none ([`load_values`], 2026-12-22).
 //!
 //! This crate is the one place that knows both the finite-element
 //! results and the plugin host: `ohl-structures-fe` runs no plugins, and
@@ -74,6 +76,7 @@ pub mod default_bolts;
 pub mod full;
 pub mod joints;
 pub mod limits;
+pub mod load_values;
 pub mod pole;
 
 use ohl_plugins::member_check as wit;
@@ -195,7 +198,8 @@ pub fn is_bundled(plugin: &str) -> bool {
 
 /// The bundled plugins checked as the applications start: each found,
 /// loading, giving its method through `member-check-full` and its pole
-/// methods through `pole-check` ([`pole::METHODS`]). Err: which does
+/// methods through `pole-check` ([`pole::METHODS`]), and the wind and snow
+/// values of the standard ([`load_values`]). Err: which does
 /// not, and what that means — an error at start (decided 2026-11-17), never a
 /// fallback to another code.
 pub fn check_bundled() -> Result<(), String> {
@@ -238,7 +242,17 @@ pub fn check_bundled() -> Result<(), String> {
         }
     }
     // The pole shafts' methods (2026-12-22).
-    pole::check_methods().map_err(|(plugin, e)| refused(plugin, e))
+    pole::check_methods().map_err(|(plugin, e)| refused(plugin, e))?;
+    // The wind and snow values (2026-12-22, O4 stage 2).
+    load_values::wind().map(drop).map_err(|e| {
+        format!(
+            "{e}. Without them the wind on a structure whose drag factor nobody gave takes the \
+             factor 1, and there is no snow on one without its own values: both too low, NOT ON \
+             THE SAFE SIDE; reinstall OpenOHL (or, in the source tree, build \
+             plugins/codes/{}: cargo build --release --target wasm32-wasip2)",
+            load_values::PLUGIN
+        )
+    })
 }
 
 /// The folders plugins are looked for in: `Plugins/` beside the

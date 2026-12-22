@@ -436,9 +436,9 @@ impl Generated {
                 w.inclination_words()
             ),
             None => format!(
-                "{} gives no wind factors for structures: the member wind takes the built-in \
-                 SIA 261 force coefficients and inclination factors (or the model's drag) and no \
-                 shielding",
+                "{} gives no wind factors for structures: the member wind takes the SIA 261 force \
+                 coefficients and inclination factors of the bundled plugin sia263 (or the \
+                 model's drag) and no shielding",
                 self.plugin
             ),
         }

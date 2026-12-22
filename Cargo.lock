@@ -4951,6 +4951,7 @@ dependencies = [
  "ohl-core",
  "ohl-line",
  "ohl-loads",
+ "ohl-member-check",
  "ohl-sections",
  "ohl-structure-edit",
  "ohl-structure-export",

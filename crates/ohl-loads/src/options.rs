@@ -6,6 +6,7 @@
 //! conductors, the structure wind's direction, ice and snow on the
 //! structures.
 
+use ohl_line::local::{GroundSnow, SnowCoefficient, SnowValues};
 use serde::Deserialize;
 
 /// A load case's **removed conductor** (`[[case.removed]]`, version 4;
@@ -122,21 +123,48 @@ impl<'de> Deserialize<'de> for StructureIce {
     }
 }
 
-/// SIA 261:2014 5.3.4: the shape coefficient μ where the snow cannot
-/// slide off (read from the standard, 2026-11-03),
-/// taken for a structure's horizontal surfaces (an assumption for a
-/// pylon, said in the theory page).
-pub const DEFAULT_SNOW_SHAPE: f64 = 0.8;
+/// The standard's values for the snow on a structure, taken where the user
+/// gives none: SIA 261:2014's, from the bundled plugin `sia263`
+/// ([`ohl_member_check::load_values`]; 2026-12-22, roadmap O4 stage 2) —
+/// the snow on the ground from the reference altitude; μ where the snow
+/// cannot slide off, taken for a structure's horizontal surfaces (an
+/// assumption for a pylon, said in the theory page); C_e for normal
+/// exposure; C_T. Err: why there are none.
+///
+/// Expected cost: the first call in a process compiles the plugin; the
+/// others nothing.
+pub fn snow_values() -> Result<&'static SnowValues, &'static str> {
+    static KNOWN: std::sync::OnceLock<Result<SnowValues, &'static str>> =
+        std::sync::OnceLock::new();
+    KNOWN
+        .get_or_init(|| {
+            let s = ohl_member_check::load_values::snow()?;
+            let coefficient =
+                |c: &ohl_member_check::load_values::SnowCoefficient| SnowCoefficient {
+                    value: c.value,
+                    clause: c.clause.clone(),
+                    condition: c.condition.clone(),
+                };
+            Ok(SnowValues {
+                standard: s.standard.clone(),
+                ground: GroundSnow {
+                    base: s.ground.base,
+                    altitude: s.ground.altitude,
+                    least: s.ground.least,
+                    source: s.ground.source.clone(),
+                },
+                shape: coefficient(&s.shape),
+                exposure: coefficient(&s.exposure),
+                thermal: coefficient(&s.thermal),
+            })
+        })
+        .as_ref()
+        .map_err(|why| *why)
+}
 
-/// SIA 261:2014 5.2.4 and 5.2.5: the exposure coefficient C_e for normal
-/// exposure and the thermal coefficient C_T, both 1.0.
-pub const DEFAULT_SNOW_EXPOSURE: f64 = 1.0;
-
-/// See [`DEFAULT_SNOW_EXPOSURE`].
-pub const DEFAULT_SNOW_THERMAL: f64 = 1.0;
-
-/// The snow load on a horizontal surface by SIA 261:2014 (9),
-/// q_k = μ · C_e · C_T · s_k, N/m² (s_k the snow on the ground, N/m²).
+/// The snow load on a horizontal surface (SIA 261:2014 (9) and other
+/// codes alike), q_k = μ · C_e · C_T · s_k, N/m² (s_k the snow on the
+/// ground, N/m²).
 pub fn snow_load(s_k: f64, shape: f64, exposure: f64, thermal: f64) -> f64 {
     shape * exposure * thermal * s_k
 }
@@ -158,9 +186,9 @@ pub fn snow_load(s_k: f64, shape: f64, exposure: f64, thermal: f64) -> f64 {
 /// ice_factor = 0.5        # on the ice thickness, whichever (version 6)
 /// ice_density = "900 kg/m³"   # default: the weather case's
 /// snow = true             # the structures' snow on the ground
-/// snow_shape = 0.8        # μ (default 0.8, SIA 261 5.3.4)
-/// snow_exposure = 1.0     # C_e (default 1.0, SIA 261 5.2.4)
-/// snow_thermal = 1.0      # C_T (default 1.0, SIA 261 5.2.5)
+/// snow_shape = 0.8        # μ (none: the standard's, 0.8, SIA 261 5.3.4)
+/// snow_exposure = 1.0     # C_e (none: the standard's, 1.0, SIA 261 5.2.4)
+/// snow_thermal = 1.0      # C_T (none: the standard's, 1.0, SIA 261 5.2.5)
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct StructureOptions {
@@ -187,11 +215,11 @@ pub struct StructureOptions {
     /// Snow on the structures' horizontal surfaces, from their snow on
     /// the ground ([`ohl_line::local::LocalConditions::snow`]).
     pub snow: bool,
-    /// μ (none: [`DEFAULT_SNOW_SHAPE`]).
+    /// μ (none: the standard's, [`snow_values`]).
     pub snow_shape: Option<f64>,
-    /// C_e (none: [`DEFAULT_SNOW_EXPOSURE`]).
+    /// C_e (none: the standard's).
     pub snow_exposure: Option<f64>,
-    /// C_T (none: [`DEFAULT_SNOW_THERMAL`]).
+    /// C_T (none: the standard's).
     pub snow_thermal: Option<f64>,
 }
 
@@ -201,11 +229,14 @@ impl StructureOptions {
         *self == Self::default()
     }
 
-    /// μ · C_e · C_T, the defaults where not given.
-    pub fn snow_factor(&self) -> f64 {
-        self.snow_shape.unwrap_or(DEFAULT_SNOW_SHAPE)
-            * self.snow_exposure.unwrap_or(DEFAULT_SNOW_EXPOSURE)
-            * self.snow_thermal.unwrap_or(DEFAULT_SNOW_THERMAL)
+    /// μ · C_e · C_T, the standard's `values` where not given; none where
+    /// one is not given and there are no values.
+    pub fn snow_factor(&self, values: Option<&SnowValues>) -> Option<f64> {
+        Some(
+            self.snow_shape.or(values.map(|v| v.shape.value))?
+                * self.snow_exposure.or(values.map(|v| v.exposure.value))?
+                * self.snow_thermal.or(values.map(|v| v.thermal.value))?,
+        )
     }
 
     /// Checks the values: a direction a number, the ice 0 or more, the

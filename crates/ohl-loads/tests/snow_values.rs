@@ -8,19 +8,37 @@
 //! gave before the move** ([`FIXTURE`]).
 
 use ohl_line::local::LocalConditions;
-use ohl_loads::{LoadCase, StructureOptions, snow_load};
+use ohl_loads::{LoadCase, StructureOptions, snow_load, snow_values};
 
 /// What the core gave, one line per value (numbers as their bits), recorded
 /// by the ignored test `record_the_cores_snow` of the commit whose core
-/// still held SIA 261; never recorded again from the plugin.
+/// still held SIA 261 (a22fad258); never recorded again from the plugin.
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/snow-core.txt");
 
+/// Whether the bundled plugin is built (else skip, or fail when the plugin
+/// tests are required).
+fn built() -> bool {
+    let wasm = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../plugins/codes/sia263/target/wasm32-wasip2/release/sia263.wasm"
+    );
+    if std::path::Path::new(wasm).is_file() {
+        return true;
+    }
+    assert!(
+        std::env::var_os("OHL_REQUIRE_PLUGIN_TESTS").is_none(),
+        "{wasm} not built"
+    );
+    eprintln!("skipping: {wasm} not built");
+    false
+}
+
 fn on_the_ground(l: &LocalConditions) -> Option<f64> {
-    l.snow()
+    l.snow(snow_values().ok())
 }
 
 fn factor(o: &StructureOptions) -> f64 {
-    o.snow_factor()
+    o.snow_factor(snow_values().ok()).unwrap()
 }
 
 /// The snow on a structure with `local` in `case`: s_k, the factor, q.
@@ -28,6 +46,7 @@ fn on_a_structure(case: &LoadCase, local: &LocalConditions) -> Option<[f64; 3]> 
     let mut s = ohl_line::Structure::new("T".to_owned(), [0.0; 3]);
     s.local = *local;
     case.structure_snow_at(Some(&s))
+        .unwrap()
         .map(|o| [o.ground, o.factor, o.load()])
 }
 
@@ -107,20 +126,12 @@ fn values() -> Vec<String> {
     out
 }
 
-/// Records [`FIXTURE`] from the core that still holds SIA 261 (`OHL_SNOW_RECORD`
-/// set to the file).
-#[test]
-#[ignore = "records the fixture from the core before the move"]
-fn record_the_cores_snow() {
-    let Some(path) = std::env::var_os("OHL_SNOW_RECORD") else {
-        return;
-    };
-    std::fs::write(path, values().join("\n") + "\n").unwrap();
-}
-
 /// Every value as recorded.
 #[test]
 fn the_snow_gives_the_cores_numbers() {
+    if !built() {
+        return;
+    }
     let recorded = std::fs::read_to_string(FIXTURE).unwrap();
     let recorded: Vec<&str> = recorded.lines().collect();
     let now = values();

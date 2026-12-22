@@ -714,7 +714,11 @@ fn piece_part_loads(
         out.member.push((k, f));
     };
     if !own.wind.is_empty() {
-        let setup = ohl_structures_fe::wind::MemberWindSetup::new(model, sections.wind.as_ref());
+        let setup = ohl_structures_fe::wind::MemberWindSetup::new(
+            model,
+            sections.wind.as_ref(),
+            ohl_member_check::load_values::wind(),
+        );
         let extra: Vec<f64> = model.members.iter().map(|m| own.widening(&m.id)).collect();
         for (k, w) in own.wind.iter().enumerate() {
             let Some(p) = w.pressure else {
@@ -1163,7 +1167,12 @@ pub fn analyse_structure_with(
         ..StructureRun::default()
     };
     let dir = input.dir.unwrap_or(Path::new("."));
-    let pole = ohl_structures_fe::pole::structure_pole(t, dir, input.sections);
+    let pole = ohl_structures_fe::pole::structure_pole(
+        t,
+        dir,
+        input.sections,
+        ohl_member_check::load_values::wind(),
+    );
     let mut light_ratio = 1.0;
     // The model without the joint options, for their effect and the
     // larger usage of with and without them; with the estimated

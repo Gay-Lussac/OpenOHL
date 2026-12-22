@@ -603,7 +603,7 @@ impl StructureApp {
                 r.plugin
             )),
             None => m.push_str(&format!(
-                "; {} gives no wind factors for structures (built-in SIA 261 coefficients, no shielding)",
+                "; {} gives no wind factors for structures (SIA 261 coefficients of the bundled plugin sia263, no shielding)",
                 r.plugin
             )),
         }

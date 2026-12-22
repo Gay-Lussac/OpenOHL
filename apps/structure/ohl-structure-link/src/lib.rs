@@ -980,14 +980,21 @@ pub fn library_recipes(
                     factor: lc.vertical,
                 });
             }
-            if let Some(snow) = lc.structure_snow_at(placed)
-                && snow.load() > 0.0
-            {
-                own.snow.push(SnowLoad {
+            match lc.structure_snow_at(placed) {
+                Ok(Some(snow)) if snow.load() > 0.0 => own.snow.push(SnowLoad {
                     load: snow.load(),
                     members: Pick::All,
                     factor: lc.vertical,
-                });
+                }),
+                Ok(_) => {}
+                // Said with the case (its notes say it too where the line's
+                // own loads were worked out).
+                Err(e) => {
+                    if !about.contains(&e) {
+                        about.push(e);
+                        r.description = about.join("\n");
+                    }
+                }
             }
             r.self_weight = 1.0;
             r.structure = Some(own);
@@ -1346,6 +1353,7 @@ impl MemberAreas for SectionAreas {
         let setup = ohl_structures_fe::wind::MemberWindSetup::with_faces(
             model,
             self.wind.as_ref(),
+            ohl_member_check::load_values::wind(),
             faces.clone(),
         )
         .with_plates(plates.clone());

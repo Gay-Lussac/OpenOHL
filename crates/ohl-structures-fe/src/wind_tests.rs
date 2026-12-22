@@ -33,8 +33,14 @@
 use ohl_sections::SectionLibrary;
 
 use crate::model::Model;
+use crate::test_values::standard;
 use crate::wind::{DragFrom, MemberWindSetup, faces};
-use crate::wind_law::{beta_degrees, round_factor};
+use crate::wind_law::beta_degrees;
+
+/// The round bars' inclination factor of the tests' standard.
+fn round_factor(beta: f64) -> f64 {
+    standard().unwrap().round.at(beta)
+}
 
 const LIBRARY: &str = r#"
 [[material]]
@@ -191,14 +197,15 @@ fn overlaps_at_the_corners_are_bounded_by_hand() {
         1e-9
     ));
     // Plates given raise the upper bound only.
-    let setup =
-        MemberWindSetup::with_faces(&m, None, f).with_plates(vec![crate::wind::WindPlate {
+    let setup = MemberWindSetup::with_faces(&m, None, standard(), f).with_plates(vec![
+        crate::wind::WindPlate {
             id: "A/p".into(),
             node: 0,
             area: 0.04,
             normal: [0.0, 1.0, 0.0],
             members: vec![0, 3],
-        }]);
+        },
+    ]);
     let face = &setup.faces()[0];
     assert!(close(face.solidity_high(), face.solidity + 0.01, 1e-12));
 }
@@ -209,7 +216,7 @@ fn overlaps_at_the_corners_are_bounded_by_hand() {
 #[test]
 fn a_gusset_plate_takes_wind_at_its_joint() {
     let m = model();
-    let plain = MemberWindSetup::new(&m, None).wind(1000.0, [0.0, 1.0, 0.0]);
+    let plain = MemberWindSetup::new(&m, None, standard()).wind(1000.0, [0.0, 1.0, 0.0]);
     assert!(
         plain
             .notes
@@ -228,7 +235,7 @@ fn a_gusset_plate_takes_wind_at_its_joint() {
         normal: [0.0, 1.0, 0.0],
         members: vec![leg],
     };
-    let w = MemberWindSetup::new(&m, None)
+    let w = MemberWindSetup::new(&m, None, standard())
         .with_plates(vec![plate])
         .wind(1000.0, [0.5, 3f64.sqrt() / 2.0, 0.0]);
     assert_eq!(w.plates.len(), 1);
@@ -280,7 +287,7 @@ fn a_gusset_plate_takes_wind_at_its_joint() {
         normal: [0.0, 1.0, 0.0],
         members: vec![leg],
     };
-    let w = MemberWindSetup::new(&given, None)
+    let w = MemberWindSetup::new(&given, None, standard())
         .with_plates(vec![plate])
         .wind(1000.0, [0.5, 3f64.sqrt() / 2.0, 0.0]);
     assert!(close(w.plates[0].force, 0.5 * f, 1e-12));
@@ -339,11 +346,13 @@ fn the_tower_has_four_side_faces_and_a_top() {
 #[test]
 fn without_factors_the_built_in_coefficient() {
     let m = model();
-    let plain = m.member_wind(1000.0, [0.0, 1.0, 0.0]);
-    let with = m.member_wind_with(1000.0, [0.0, 1.0, 0.0], None);
+    let plain = m.member_wind(1000.0, [0.0, 1.0, 0.0], standard());
+    let with = m.member_wind_with(1000.0, [0.0, 1.0, 0.0], None, standard());
     assert_eq!(plain, with.loads);
     assert!(
-        MemberWindSetup::new(&m, None).faces().is_empty(),
+        MemberWindSetup::new(&m, None, standard())
+            .faces()
+            .is_empty(),
         "no faces needed"
     );
     // 1.2 × (2 × 1894.427 + side + plan) N.
@@ -362,7 +371,7 @@ fn without_factors_the_built_in_coefficient() {
         &lib,
     )
     .unwrap();
-    let w = given.member_wind_with(1000.0, [0.0, 1.0, 0.0], None);
+    let w = given.member_wind_with(1000.0, [0.0, 1.0, 0.0], None, standard());
     assert!(close(total_y(&w), expected / 1.2, 1e-12));
     assert!(w.members.iter().all(|r| r.drag_from == DragFrom::Generic));
     assert!(
@@ -380,7 +389,7 @@ fn the_face_behind_is_shielded_by_the_one_in_front() {
         "[wind]\nsource = \"invented\"\ndrag = { round_bar = 1.2 }\n\
          [wind.shielding]\nsolidity = [0, 0.5]\nfactor = [1, 0.5]\n",
     );
-    let setup = MemberWindSetup::new(&m, Some(&f));
+    let setup = MemberWindSetup::new(&m, Some(&f), standard());
     let w = setup.wind(1000.0, [0.0, 1.0, 0.0]);
     // The front face's solidity is known within bounds (its members'
     // overlaps at the joints at most once less); η falls with it, so the
@@ -418,14 +427,14 @@ fn the_face_behind_is_shielded_by_the_one_in_front() {
         "[wind]\ndrag = { round_bar = 1.2 }\n[wind.shielding]\nsolidity = [0, 0.5]\n\
          spacing = [0.5, 1.5]\nfactor = [[1, 0.4], [1, 0.6]]\n",
     );
-    let w2 = MemberWindSetup::new(&m, Some(&f)).wind(1000.0, [0.0, 1.0, 0.0]);
+    let w2 = MemberWindSetup::new(&m, Some(&f), standard()).wind(1000.0, [0.0, 1.0, 0.0]);
     assert!(close(total_y(&w2), expected, 1e-12));
     // Spacing outside the table: not shielded, and said.
     let f = factors(
         "[wind]\ndrag = { round_bar = 1.2 }\n[wind.shielding]\nsolidity = [0, 0.5]\n\
          spacing = [2, 3]\nfactor = [[0.9, 0.4], [1, 0.6]]\n",
     );
-    let w3 = MemberWindSetup::new(&m, Some(&f)).wind(1000.0, [0.0, 1.0, 0.0]);
+    let w3 = MemberWindSetup::new(&m, Some(&f), standard()).wind(1000.0, [0.0, 1.0, 0.0]);
     let unshielded = 1.2 * (2.0 * face + side() + plan());
     assert!(close(total_y(&w3), unshielded, 1e-12));
     assert!(
@@ -443,7 +452,7 @@ fn a_face_drag_by_solidity_takes_over_on_the_faces() {
         "[wind]\ndrag = { round_bar = 1.2 }\n[wind.face_drag]\nsolidity = [0.1, 0.2]\n\
          factor = [3.0, 2.0]\n",
     );
-    let w = m.member_wind_with(1000.0, [0.0, 1.0, 0.0], Some(&f));
+    let w = m.member_wind_with(1000.0, [0.0, 1.0, 0.0], Some(&f), standard());
     // The face drag falls with the solidity: its lower bound governs.
     let phi = 0.05 * (20.0 + 4.0 * SQRT20) / 16.0;
     let phi = front_low(&faces(&m), phi);
@@ -473,7 +482,7 @@ fn a_face_drag_by_solidity_takes_over_on_the_faces() {
         "[wind]\ndrag = { round_bar = 1.2 }\n[wind.face_drag]\nsolidity = [0.5, 0.6]\n\
          factor = [3.5, 3.0]\n",
     );
-    let w = m.member_wind_with(1000.0, [0.0, 1.0, 0.0], Some(&f));
+    let w = m.member_wind_with(1000.0, [0.0, 1.0, 0.0], Some(&f), standard());
     let on_faces: Vec<f64> = w
         .members
         .iter()
@@ -489,7 +498,7 @@ fn a_face_drag_by_solidity_takes_over_on_the_faces() {
     // A shape without a factor: its built-in coefficient (2026-11-15);
     // with [analysis] drag given, that one, the shape named.
     let f = factors("[wind]\ndrag = { equal_angle = 2.0 }\n");
-    let w = m.member_wind_with(1000.0, [0.0, 1.0, 0.0], Some(&f));
+    let w = m.member_wind_with(1000.0, [0.0, 1.0, 0.0], Some(&f), standard());
     assert!(w.members.iter().all(|r| r.drag_from == DragFrom::Code));
     assert!(
         w.notes[0].contains("29 by their shape's built-in force coefficient"),
@@ -502,7 +511,7 @@ fn a_face_drag_by_solidity_takes_over_on_the_faces() {
         &lib,
     )
     .unwrap();
-    let w = given.member_wind_with(1000.0, [0.0, 1.0, 0.0], Some(&f));
+    let w = given.member_wind_with(1000.0, [0.0, 1.0, 0.0], Some(&f), standard());
     assert!(w.members.iter().all(|r| r.drag_from == DragFrom::Generic));
     assert!(
         w.notes[0].contains("no drag factor given for round_bar"),
@@ -516,7 +525,7 @@ fn at_45_degrees_the_two_back_faces_are_shielded() {
     let m = model();
     let f = factors("[wind.shielding]\nsolidity = [0, 0.5]\nfactor = [1, 0.5]\n");
     let s = std::f64::consts::FRAC_1_SQRT_2;
-    let w = m.member_wind_with(1000.0, [s, s, 0.0], Some(&f));
+    let w = m.member_wind_with(1000.0, [s, s, 0.0], Some(&f), standard());
     let shielded: Vec<&str> = w
         .members
         .iter()
@@ -619,7 +628,7 @@ fn a_tapered_tower_of_960_members() {
     assert_eq!(m.members.len(), 960);
     let f = factors("[wind.shielding]\nsolidity = [0, 0.5]\nfactor = [1, 0.5]\n");
     let started = std::time::Instant::now();
-    let setup = MemberWindSetup::new(&m, Some(&f));
+    let setup = MemberWindSetup::new(&m, Some(&f), standard());
     let w = setup.wind(1000.0, [0.0, 1.0, 0.0]);
     let took = started.elapsed();
     assert!(took.as_secs_f64() < 5.0, "{took:?}");
@@ -650,7 +659,7 @@ fn a_tapered_tower_of_960_members() {
 #[test]
 fn iced_members_are_wider_for_the_wind() {
     let m = model();
-    let setup = MemberWindSetup::new(&m, None);
+    let setup = MemberWindSetup::new(&m, None, standard());
     let plain = setup.wind(1000.0, [0.0, 1.0, 0.0]);
     assert_eq!(setup.wind_iced(1000.0, [0.0, 1.0, 0.0], &[]), plain);
     let zeros = vec![0.0; m.members.len()];

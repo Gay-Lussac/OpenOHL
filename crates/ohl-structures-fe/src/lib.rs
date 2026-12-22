@@ -559,5 +559,21 @@ mod tension_tests;
 mod tests;
 #[cfg(test)]
 mod wind_law_tests;
+/// A wind standard's values for the tests: this crate holds none.
+#[cfg(test)]
+mod test_values {
+    use crate::wind_law::{
+        Curve, ForceCoefficient, ReferenceWidth, ShaftCoefficient, WindSource, WindValues,
+    };
+
+    include!("../test-data/wind_values.rs");
+
+    /// The values as every wind takes them.
+    pub(crate) fn standard() -> WindSource<'static> {
+        static VALUES: std::sync::LazyLock<WindValues> =
+            std::sync::LazyLock::new(wind_values_for_tests);
+        Ok(&VALUES)
+    }
+}
 #[cfg(test)]
 mod wind_tests;

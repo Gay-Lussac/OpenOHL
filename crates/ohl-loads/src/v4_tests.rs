@@ -519,7 +519,7 @@ fn snow_and_ice_on_the_members_by_hand() {
     let mut case = LoadCase::from_weather("ice");
     case.on_structure.snow = true;
     case.on_structure.ice = Some(StructureIce::Local);
-    let snow = case.structure_snow_at(Some(&s)).unwrap();
+    let snow = case.structure_snow_at(Some(&s)).unwrap().unwrap();
     let s_k = (1.0 + (1000.0f64 / 350.0).powi(2)) * 400.0;
     assert!((snow.ground - s_k).abs() < 1e-9);
     assert!((s_k - 3665.3).abs() < 0.1);
@@ -528,7 +528,7 @@ fn snow_and_ice_on_the_members_by_hand() {
     // C_e and C_T given.
     case.on_structure.snow_exposure = Some(1.2);
     case.on_structure.snow_thermal = Some(0.9);
-    let given = case.structure_snow_at(Some(&s)).unwrap();
+    let given = case.structure_snow_at(Some(&s)).unwrap().unwrap();
     assert!((given.load() - 0.8 * 1.2 * 0.9 * s_k).abs() < 1e-9);
     case.on_structure.snow_exposure = None;
     case.on_structure.snow_thermal = None;
@@ -541,7 +541,7 @@ fn snow_and_ice_on_the_members_by_hand() {
     // No local ice: none.
     let bare = ohl_line::Structure::new("U".to_owned(), [0.0; 3]);
     assert_eq!(case.structure_ice_at(w, Some(&bare)), Ok(None));
-    assert!(case.structure_snow_at(Some(&bare)).is_none());
+    assert_eq!(case.structure_snow_at(Some(&bare)), Ok(None));
     // On a model: a horizontal and a vertical bar of 50 mm.
     let lib = ohl_sections::SectionLibrary::parse(
         "[[material]]\nid = \"steel\"\nelasticity = \"210 GPa\"\ndensity = \"7850 kg/m3\"\n\
@@ -1159,4 +1159,41 @@ fn ice_on_the_structures_from_the_weather_case_with_a_factor() {
     // A newer file is refused.
     let newer = text.replace("version = 6", "version = 9");
     assert!(LoadCases::parse(&newer).is_err());
+}
+
+/// Without the standard's snow values (their plugin missing or failing): a
+/// structure with only its reference altitude, or a case without its
+/// coefficients, has no snow load, said NOT ON THE SAFE SIDE with why;
+/// every value given, or no snow asked, needs none.
+#[test]
+fn snow_without_the_standards_values_is_said() {
+    let mut s = ohl_line::Structure::new("T".to_owned(), [0.0; 3]);
+    s.local.snow_altitude = Some(1000.0);
+    let mut case = LoadCase::from_weather("ice");
+    let by = |case: &LoadCase, s: &ohl_line::Structure| {
+        case.structure_snow_by(Some(s), || Err("the plugin is gone"))
+    };
+    assert_eq!(by(&case, &s), Ok(None));
+    case.on_structure.snow = true;
+    let refused = |case: &LoadCase, s: &ohl_line::Structure| {
+        let e = by(case, s).unwrap_err();
+        assert!(
+            e.contains("NOT ON THE SAFE SIDE") && e.contains("the plugin is gone"),
+            "{e}"
+        );
+    };
+    refused(&case, &s);
+    // s_k given: the coefficients still missing.
+    s.local.snow_ground = Some(2000.0);
+    refused(&case, &s);
+    case.on_structure.snow_shape = Some(0.8);
+    case.on_structure.snow_exposure = Some(1.0);
+    case.on_structure.snow_thermal = Some(1.0);
+    assert_eq!(by(&case, &s).unwrap().unwrap().load(), 1600.0);
+    // The altitude alone again.
+    s.local.snow_ground = None;
+    refused(&case, &s);
+    // Nothing given at the structure: no snow there, as with the values.
+    s.local.snow_altitude = None;
+    assert_eq!(by(&case, &s), Ok(None));
 }

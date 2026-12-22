@@ -9,9 +9,10 @@
 //! spacing ratio), and (version 2, 2026-11-15) an inclination factor per
 //! shape: the factor on the force of a member inclined to the wind. They
 //! come from a design-code plugin (its parameter file) or from the user.
-//! Without a drag factor, a member takes the built-in default of its shape
-//! (`ohl_structures_fe::wind_law`), without an inclination factor the
-//! built-in inclination law; nothing is shielded without shielding factors.
+//! Without a drag factor, a member takes the force coefficient of its shape
+//! of the standard OpenOHL takes by default (SIA 261, the bundled plugin
+//! `sia263`; `ohl_structures_fe::wind_law`), without an inclination factor
+//! that standard's; nothing is shielded without shielding factors.
 //!
 //! ```toml
 //! [wind]
@@ -163,7 +164,7 @@ pub enum MemberLaw {
     /// `"inclination"` (the default, 2026-11-15): the force normal to the
     /// member is the force of the member normal to the wind times an
     /// inclination factor k(β) — the shape's curve given in
-    /// [`StructureWind::inclination`], else the built-in one.
+    /// [`StructureWind::inclination`], else the default standard's.
     #[default]
     Inclination,
     /// `"sin2"`: the cross-flow law, the force normal to the member ∝

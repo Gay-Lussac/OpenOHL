@@ -129,14 +129,26 @@ pub(crate) fn pole_body(
 ///
 /// A pole without a density (2026-12-21) has no weight of its own: the
 /// check ran without it and nothing said so.
-pub fn pole_marks(pole: &Pole) -> Vec<&'static str> {
+///
+/// A pole without a drag where the wind standard's coefficient is missing
+/// (its plugin missing or failing, 2026-12-22): the wind on the shaft
+/// takes the factor 1.
+pub fn pole_marks(pole: &Pole) -> Vec<String> {
     let mut out = Vec::new();
     if pole.density == 0.0 {
         out.push(
             "the pole's own weight left out (no density given): its axial force and its \
              P-Delta are too low, so its usage can be higher than shown; give its density \
-             (Pole design, or the pole file)",
+             (Pole design, or the pole file)"
+                .to_owned(),
         );
+    }
+    if let Some(why) = pole.drag.missing() {
+        out.push(format!(
+            "the wind on the shaft takes the drag factor 1: the pole gives none and the wind \
+             standard's coefficient is missing: {why}; a standard's is larger, so its usage can \
+             be higher than shown; mend what is named here, or give the pole's drag"
+        ));
     }
     out
 }

@@ -78,10 +78,19 @@ pub fn add_structure_loads(
                     None
                 }
             };
-            let snow = r.case.structure_snow_at(Some(s));
-            if r.case.on_structure.snow && snow.is_none() {
-                no_snow.push(&s.id);
-            }
+            let snow = match r.case.structure_snow_at(Some(s)) {
+                Ok(None) if r.case.on_structure.snow => {
+                    no_snow.push(&s.id);
+                    None
+                }
+                Ok(snow) => snow,
+                Err(e) => {
+                    if !r.notes.contains(&e) {
+                        r.notes.push(e);
+                    }
+                    None
+                }
+            };
             if ice.is_none() && snow.is_none() {
                 continue;
             }

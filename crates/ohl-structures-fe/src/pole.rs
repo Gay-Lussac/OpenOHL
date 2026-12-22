@@ -34,8 +34,9 @@
 //! elasticity = "11 GPa"          # optional: P-Delta amplification
 //! density = "650 kg/m3"          # optional: the pole's weight (P-Delta)
 //! drag = 1.0                     # shape factor on the wind pressure (none:
-//!                                #   round 1.2, SIA 261 Tab. 72; polygon
-//!                                #   2.1 / cos(π/n), [`polygon_drag`])
+//!                                #   the wind standard's, round 1.2,
+//!                                #   polygon 2.1 / cos(π/n) by SIA 261,
+//!                                #   [`PoleDrag::new`])
 //!
 //! [[capacity]]                   # or: moment capacity by height
 //! height = "0 m"
@@ -77,6 +78,7 @@ use serde::Deserialize;
 use crate::model::{Analysis, Member, MemberKind, Model, NodalLoad, Node, Section};
 use crate::solve::{FeError, Loads, Options, Solution, solve};
 use crate::units::Moment;
+use crate::wind_law::WindSource;
 
 /// `format` of a pole file.
 pub const POLE_FILE_FORMAT: &str = "ohl-pole";
@@ -157,40 +159,80 @@ struct PoleFile {
 }
 
 /// A pole's shape factor on the wind pressure: the value given (none:
-/// not given) and the value the check takes ([`PoleDrag::new`]).
-#[derive(Clone, Copy, PartialEq)]
+/// not given) and the value the check takes ([`PoleDrag::new`]), with
+/// where it comes from.
+#[derive(Clone, PartialEq)]
 pub struct PoleDrag {
     /// As given in the pole's file (none: not given).
     pub given: Option<f64>,
-    /// As taken by the check: the value given; none given, a round shaft
-    /// SIA 261:2014 Tableau 72's 1.2, a polygonal shaft the member wind's
-    /// 2.1 on its width across the corners ([`Pole::drag_factor`]).
+    /// As taken by the check: the value given; none given, the wind
+    /// standard's coefficient of the shaft ([`Pole::drag_factor`]); 1
+    /// without the standard's values ([`PoleDrag::missing`]).
     pub taken: f64,
+    /// The value taken in words for the results ([`Pole::drag_text`]).
+    words: String,
+    /// Why the standard's value is missing where none is given.
+    missing: Option<String>,
 }
 
 impl PoleDrag {
-    /// The drag of a shaft of `sides` (none: round) with `given`.
-    pub fn new(given: Option<f64>, sides: Option<u32>) -> Self {
-        let taken = match (given, sides) {
-            (Some(d), _) => d,
-            (None, None) => crate::wind_law::TAB72_ROUND,
-            (None, Some(n)) => polygon_drag(n),
+    /// The drag of a shaft of `sides` (none: round) with `given`; none
+    /// given, of the wind standard's `values`
+    /// ([`WindValues::shaft_drag`](crate::wind_law::WindValues::shaft_drag)):
+    /// a round shaft's coefficient on its diameter; a polygonal shaft's on
+    /// its width across the corners (help review 2026-12-08, question 37),
+    /// so the same force per metre as the member wind of the same shape.
+    /// Without values: 1, said NOT ON THE SAFE SIDE with why.
+    pub fn new(given: Option<f64>, sides: Option<u32>, values: WindSource) -> Self {
+        let (taken, words, missing) = match (given, values) {
+            (Some(d), _) => (d, format!("{d}"), None),
+            (None, Ok(v)) => {
+                let taken = v.shaft_drag(sides);
+                let words = match sides {
+                    None => format!(
+                        "{} (none given: {} {})",
+                        v.round_shaft.coefficient, v.standard, v.round_shaft.source
+                    ),
+                    Some(n) => {
+                        let c = v.polygonal_shaft.coefficient;
+                        format!(
+                            "{taken:.3} (none given: a polygon of {n} sides takes the member \
+                             wind's {c} — {} {} — on its width across the corners, {c} / \
+                             cos(180°/{n}) on the diameter across flats)",
+                            v.standard, v.polygonal_shaft.source
+                        )
+                    }
+                };
+                (taken, words, None)
+            }
+            (None, Err(why)) => (
+                1.0,
+                format!(
+                    "1 (none given, and the wind standard's coefficient is missing: {why}; NOT ON \
+                     THE SAFE SIDE)"
+                ),
+                Some(why.to_owned()),
+            ),
         };
-        Self { given, taken }
+        Self {
+            given,
+            taken,
+            words,
+            missing,
+        }
+    }
+
+    /// Why the wind standard's coefficient is missing where the pole gives
+    /// none: the factor 1 is then taken, which is not on the safe side
+    /// (none: a value given, or the standard's).
+    pub fn missing(&self) -> Option<&str> {
+        self.missing.as_deref()
     }
 }
 
-/// The drag a polygonal shaft of `sides` without a drag given takes, on its
-/// diameter across flats (help review 2026-12-08, question 37): the member
-/// wind's force coefficient of a polygonal tube — SIA 261:2014 Tableau
-/// 71's boxes, the larger ([`crate::wind_law::TAB71_BOX`], 2.1; a polygon
-/// is not in the table: assumed, conservative) — on the member wind's
-/// reference width, the width across the corners D / cos(π / n)
-/// ([`crate::wind_law::code_drag`]), so the same force per metre as the
-/// member wind of the same shape: 2.1 / cos(π / n).
-pub fn polygon_drag(sides: u32) -> f64 {
-    crate::wind_law::TAB71_BOX / (std::f64::consts::PI / f64::from(sides.max(3))).cos()
-}
+/// Why a pole read alone has no standard's drag yet
+/// ([`Pole::with_wind_values`]).
+const NOT_ASKED: &str = "the pole was read without the wind standard's values";
 
 /// Written as the factor taken alone, as the pole's drag was before the
 /// value given was kept apart: a reference state's fingerprint hashes the
@@ -307,7 +349,17 @@ impl PoleCode {
 }
 
 impl Pole {
-    /// Parses and checks a pole file's text.
+    /// The pole with the wind standard's drag where it gives none
+    /// ([`PoleDrag::new`]).
+    pub fn with_wind_values(mut self, values: WindSource) -> Self {
+        self.drag = PoleDrag::new(self.drag.given, self.sides, values);
+        self
+    }
+
+    /// Parses and checks a pole file's text. Its drag is the one given;
+    /// none given, the wind standard's comes by [`Pole::with_wind_values`]
+    /// ([`structure_pole`] does it) — without it 1, said NOT ON THE SAFE
+    /// SIDE.
     pub fn parse(text: &str) -> Result<Self, String> {
         let f: PoleFile = toml::from_str(text).map_err(|e| e.to_string())?;
         ohl_core::files::check_header(
@@ -350,7 +402,7 @@ impl Pole {
                 .collect(),
             elasticity: f.elasticity.map(|e| e.si()),
             density: f.density.si(),
-            drag: PoleDrag::new(f.drag, None),
+            drag: PoleDrag::new(f.drag, None, Err(NOT_ASKED)),
             sides: None,
             profile: Vec::new(),
         };
@@ -467,7 +519,7 @@ impl Pole {
             capacity,
             elasticity,
             density: density.unwrap_or(0.0),
-            drag: PoleDrag::new(p.drag, p.polygon_sides()),
+            drag: PoleDrag::new(p.drag, p.polygon_sides(), Err(NOT_ASKED)),
             sides: p.polygon_sides(),
             profile,
         };
@@ -579,40 +631,23 @@ impl Pole {
     }
 
     /// The shape factor on the wind pressure the check takes (help review
-    /// 2026-12-06, question 31): the `drag` given; none given, a round
-    /// shaft takes SIA 261:2014 Tableau 72's (p. 110) 1.2 — the largest
-    /// coefficient of smooth and slightly rough bars and tubes, as the
-    /// member wind takes it ([`crate::wind_law::TAB72_ROUND`]; on the safe
-    /// side: the table gives 0.5–0.7 where d·√q > 0.07, but the check's
+    /// 2026-12-06, question 31): the `drag` given; none given, the wind
+    /// standard's (SIA 261:2014 by the bundled plugin `sia263`) — a round
+    /// shaft the largest coefficient of smooth and slightly rough bars and
+    /// tubes, as the member wind takes it (on the safe side: the check's
     /// pressure is factored and the surface's roughness not known, so the
-    /// lower values are not taken) — and a polygonal shaft, which SIA 261
-    /// does not cover, the member wind's 2.1 on its width across the
-    /// corners ([`polygon_drag`]: assumed, conservative; before 2026-12-08,
-    /// 1, said not on the safe side).
+    /// table's lower values are not taken), a polygonal shaft, which the
+    /// standard does not cover, the member wind's polygonal tube on its
+    /// width across the corners (assumed, conservative; before 2026-12-08,
+    /// 1, said not on the safe side). [`PoleDrag::new`].
     pub fn drag_factor(&self) -> f64 {
         self.drag.taken
     }
 
     /// The drag factor taken, in words for the results: the value and,
     /// when none was given, where it comes from.
-    pub fn drag_text(&self) -> String {
-        match (self.drag.given, self.sides) {
-            (Some(d), _) => format!("{d}"),
-            (None, None) => format!(
-                "{} (none given: {} Tab. 72, round bars and tubes, the largest)",
-                crate::wind_law::TAB72_ROUND,
-                crate::wind_law::SIA261
-            ),
-            (None, Some(n)) => format!(
-                "{:.3} (none given: a polygon of {n} sides takes the member wind's {} — {} \
-                 Tab. 71, boxes, the larger; not in the table: assumed, conservative — on its \
-                 width across the corners, {} / cos(180°/{n}) on the diameter across flats)",
-                self.drag.taken,
-                crate::wind_law::TAB71_BOX,
-                crate::wind_law::SIA261,
-                crate::wind_law::TAB71_BOX
-            ),
-        }
+    pub fn drag_text(&self) -> &str {
+        &self.drag.words
     }
 
     /// The shaft's perimeter at height `h` above ground, m: π D round; a
@@ -740,13 +775,16 @@ impl Pole {
 /// The pole of structure `t` for the pole check (none: it has none): its
 /// `[pole]` table ([`Pole::from_inline`]), or the `.ohlp` file it names —
 /// by file name when the name ends in `.ohlp`, else by id among the
-/// `.ohlp` files of `dir` (the structure file's folder).
+/// `.ohlp` files of `dir` (the structure file's folder). A pole without a
+/// drag takes that of the wind standard's `values` ([`PoleDrag::new`]; the
+/// bundled plugin's: `ohl_member_check::load_values::wind`).
 pub fn structure_pole(
     t: &StructureType,
     dir: &Path,
     library: &SectionLibrary,
+    values: WindSource,
 ) -> Option<Result<Pole, String>> {
-    Some(match t.pole.as_ref()? {
+    let pole = match t.pole.as_ref()? {
         PoleRef::Inline(p) => Pole::from_inline(&t.id, &t.name, p, t.foot_level(), library),
         PoleRef::File(name)
             if ohl_core::files::has_extension(Path::new(name), POLE_FILE_EXTENSION) =>
@@ -758,7 +796,8 @@ pub fn structure_pole(
                 format!("pole {id}: no .ohlp file with this id in {}", dir.display())
             })
         }),
-    })
+    };
+    Some(pole.map(|p| p.with_wind_values(values)))
 }
 
 /// Every pole (`*.ohlp`) of a directory, sorted by file name.

@@ -34,14 +34,28 @@ fn the_example_pole_brought_in_checks_the_same() {
     let text = std::fs::read_to_string(dir.join("type-05.ohls")).unwrap();
     let named = StructureType::parse(&dir.join("type-05.ohls"), &text).unwrap();
     let lib = ohl_sections::SectionLibrary::default();
-    let ohlp = structure_pole(&named, &dir, &lib).unwrap().unwrap();
-    assert_eq!(ohlp, Pole::load(&dir.join("steel-pole-30m.ohlp")).unwrap());
+    let ohlp = structure_pole(&named, &dir, &lib, ohl_member_check::load_values::wind())
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        ohlp,
+        Pole::load(&dir.join("steel-pole-30m.ohlp"))
+            .unwrap()
+            .with_wind_values(ohl_member_check::load_values::wind())
+    );
     let mut doc: DocumentMut = text.parse().unwrap();
     let pole_text = std::fs::read_to_string(dir.join("steel-pole-30m.ohlp")).unwrap();
     pole_edit::bring_in(&mut doc, &named, &pole_text).unwrap();
     let t = read(&doc);
     assert_eq!(t.detail(), Detail::Design);
-    let inline = structure_pole(&t, Path::new("."), &lib).unwrap().unwrap();
+    let inline = structure_pole(
+        &t,
+        Path::new("."),
+        &lib,
+        ohl_member_check::load_values::wind(),
+    )
+    .unwrap()
+    .unwrap();
     let loads = [PoleLoad {
         point: t.point_local("A1", None).unwrap(),
         force: [5e3, 1e3, -8e3],

@@ -177,7 +177,9 @@ fn the_pole_check_of_the_line() {
         .unwrap()
         .replace("version = 2", "version = 3");
     let lib = ohl_sections::SectionLibrary::default();
-    let pole = ohl_structures_fe::Pole::load(&dir.join("steel-pole-30m.ohlp")).unwrap();
+    let pole = ohl_structures_fe::Pole::load(&dir.join("steel-pole-30m.ohlp"))
+        .unwrap()
+        .with_wind_values(ohl_member_check::load_values::wind());
     let loads = "\n[[load_case]]\nname = \"c1\"\nstrength = 0.9\n\
         [[load_case.load]]\nvalue = \"5 kN\"\ndirection = \"x\"\npoints = [\"A1\"]\n\
         [[load_case.load]]\nvalue = \"1 kN\"\ndirection = \"y\"\npoints = [\"A1\"]\n\

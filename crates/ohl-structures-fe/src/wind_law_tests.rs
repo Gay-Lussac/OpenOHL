@@ -14,11 +14,29 @@ use ohl_core::units::Angle;
 use ohl_sections::{MemberLaw, SectionLibrary};
 
 use crate::model::{Model, NodalLoad};
+use crate::test_values::standard;
 use crate::wind::{DragFrom, MemberWindSetup};
-use crate::wind_law::{
-    self, InclinationFrom, TAB74_BETA, TAB74_ROUND_HIGH, TAB74_ROUND_LOW, TAB74_SHARP,
-    beta_degrees, code_drag, inclination, round_factor, sharp_factor,
-};
+use crate::wind_law::{CodeDrag, InclinationFrom, WindValues, beta_degrees, inclination};
+
+/// The values of the tests (SIA 261:2014's).
+fn values() -> &'static WindValues {
+    standard().unwrap()
+}
+
+/// Tableau 74's angles.
+const TAB74_BETA: [f64; 5] = [0.0, 15.0, 30.0, 45.0, 60.0];
+
+fn sharp_factor(beta: f64) -> f64 {
+    values().sharp_edged.at(beta)
+}
+
+fn round_factor(beta: f64) -> f64 {
+    values().round.at(beta)
+}
+
+fn code_drag(section: &ohl_sections::Section) -> Option<CodeDrag<'static>> {
+    values().code_drag(section)
+}
 
 fn close(a: f64, b: f64, rel: f64) -> bool {
     (a - b).abs() <= rel * b.abs().max(1e-12)
@@ -79,12 +97,13 @@ fn the_sharp_edged_factor_is_tableau_74() {
     let table = [1.0, 0.98, 0.93, 0.88, 0.8];
     for (b, f) in TAB74_BETA.iter().zip(table) {
         assert!(close(sharp_factor(*b), f, 1e-12), "β {b}");
-        let k = inclination("equal_angle", sin_of(*b), None);
+        let k = inclination("equal_angle", sin_of(*b), None, standard());
         assert!(close(k.k, f, 1e-9), "β {b}: {}", k.k);
         assert_eq!(k.from, InclinationFrom::Sharp);
         assert!(!k.beyond);
     }
-    assert_eq!(TAB74_SHARP, table);
+    assert_eq!(values().sharp_edged.rows, [table]);
+    assert_eq!(values().sharp_edged.angles, TAB74_BETA);
     // Linear between them, at least cos β (near 0° the straight line from
     // 1.0 to 0.98 lies below it).
     assert!(close(sharp_factor(7.5), 7.5f64.to_radians().cos(), 1e-12));
@@ -102,7 +121,7 @@ fn the_sharp_edged_factor_is_tableau_74() {
         "general",
         "double_angle",
     ] {
-        let k = inclination(shape, sin_of(45.0), None);
+        let k = inclination(shape, sin_of(45.0), None, standard());
         assert_eq!(k.from, InclinationFrom::Sharp, "{shape}");
         assert!(close(k.k, 0.88, 1e-9));
     }
@@ -116,33 +135,35 @@ fn the_sharp_edged_factor_is_tableau_74() {
 fn below_30_degrees_the_factor_is_tapered() {
     for beta in [60.5, 70.0, 80.0, 89.0, 90.0] {
         let s = sin_of(beta);
-        let k = inclination("equal_angle", s, None);
+        let k = inclination("equal_angle", s, None, standard());
         assert!(close(k.k, 1.6 * s, 1e-9) && k.beyond, "β {beta}: {k:?}");
         assert!(k.k >= s);
-        let r = inclination("circular_hollow", s, None);
+        let r = inclination("circular_hollow", s, None, standard());
         assert!(close(r.k, s, 1e-9) && r.beyond, "β {beta}: {r:?}");
     }
     // Continuous at 60°.
     for shape in ["equal_angle", "round_bar"] {
-        let below = inclination(shape, sin_of(60.0 - 1e-7), None).k;
-        let above = inclination(shape, sin_of(60.0 + 1e-7), None).k;
+        let below = inclination(shape, sin_of(60.0 - 1e-7), None, standard()).k;
+        let above = inclination(shape, sin_of(60.0 + 1e-7), None, standard()).k;
         assert!((below - above).abs() < 1e-6, "{shape}: {below} {above}");
     }
     assert!(close(sharp_factor(60.0), 0.8, 1e-12));
     assert!(sharp_factor(90.0).abs() < 1e-12 && round_factor(90.0).abs() < 1e-12);
-    assert!(!inclination("equal_angle", sin_of(59.0), None).beyond);
+    assert!(!inclination("equal_angle", sin_of(59.0), None, standard()).beyond);
 }
 
 /// Round bars: sin θ (= cos β), raised to Tableau 74's own ratio c_β /
 /// c_β(0) where that is larger (the rows read from p. 112).
 #[test]
 fn round_bars_take_sin_theta() {
-    assert_eq!(TAB74_ROUND_LOW, [1.2, 1.16, 1.04, 0.85, 0.6]);
-    assert_eq!(TAB74_ROUND_HIGH, [0.6, 0.58, 0.53, 0.42, 0.28]);
+    assert_eq!(
+        values().round.rows,
+        [[1.2, 1.16, 1.04, 0.85, 0.6], [0.6, 0.58, 0.53, 0.42, 0.28]]
+    );
     // At the table's angles: the largest of cos β and the two ratios.
     let expect = [1.0, 1.16 / 1.2, 0.53 / 0.6, 0.85 / 1.2, 0.5];
     for (b, f) in TAB74_BETA.iter().zip(expect) {
-        let k = inclination("round_bar", sin_of(*b), None);
+        let k = inclination("round_bar", sin_of(*b), None, standard());
         assert_eq!(k.from, InclinationFrom::Round);
         assert!(close(k.k, f, 1e-9), "β {b}: {} vs {f}", k.k);
         // Never below sin θ, at most 2 % above (the >0.07 row at 30°).
@@ -157,8 +178,8 @@ fn round_bars_take_sin_theta() {
     }
     // A round member against an angle at 45°: 0.708 against 0.88.
     assert!(
-        inclination("circular_hollow", sin_of(45.0), None).k
-            < inclination("equal_angle", sin_of(45.0), None).k
+        inclination("circular_hollow", sin_of(45.0), None, standard()).k
+            < inclination("equal_angle", sin_of(45.0), None, standard()).k
     );
 }
 
@@ -174,23 +195,23 @@ fn a_curve_given_as_data_and_the_comparison_law() {
     .unwrap();
     let w = lib.wind.as_ref().unwrap();
     assert!(w.needs_version_2());
-    let k = inclination("equal_angle", sin_of(20.0), Some(w));
+    let k = inclination("equal_angle", sin_of(20.0), Some(w), standard());
     assert_eq!(k.from, InclinationFrom::Data);
     assert!(close(k.k, 0.8, 1e-9));
     // Beyond its last angle (40°): 0.6 · cos β / cos 40°, tapered.
-    let beyond = inclination("equal_angle", sin_of(50.0), Some(w));
+    let beyond = inclination("equal_angle", sin_of(50.0), Some(w), standard());
     let taper = 0.6 * 50f64.to_radians().cos() / 40f64.to_radians().cos();
     assert!(close(beyond.k, taper, 1e-9) && beyond.beyond, "{beyond:?}");
     // Other shapes: the built-in law.
     assert_eq!(
-        inclination("round_bar", sin_of(20.0), Some(w)).from,
+        inclination("round_bar", sin_of(20.0), Some(w), standard()).from,
         InclinationFrom::Round
     );
     let sin2 = SectionLibrary::parse("version = 2\n[wind]\nmember_law = \"sin2\"\n").unwrap();
     let w = sin2.wind.as_ref().unwrap();
     assert_eq!(w.member_law, MemberLaw::Sin2);
     let s = sin_of(30.0);
-    let k = inclination("equal_angle", s, Some(w));
+    let k = inclination("equal_angle", s, Some(w), standard());
     assert_eq!(k.from, InclinationFrom::Sin2);
     assert!(close(k.k, s * s, 1e-15));
     // Mistakes refused.
@@ -252,14 +273,7 @@ fn the_built_in_force_coefficients() {
     let z = two.wind_width(Angle::from_degrees(0.0));
     let y = two.wind_width(Angle::from_degrees(90.0));
     let c = get("2L-83x52x6").unwrap();
-    assert_eq!(
-        c.coefficient,
-        if z <= 0.5 * y {
-            wind_law::TAB71_DOUBLE_ANGLE
-        } else {
-            wind_law::TAB71_DOUBLE_ANGLE_LONG
-        }
-    );
+    assert_eq!(c.coefficient, if z <= 0.5 * y { 1.6 } else { 2.4 });
     assert!(close(c.reference, z.max(y), 1e-12));
 }
 
@@ -271,7 +285,7 @@ fn one_member_takes_the_law_and_the_coefficient() {
     let q = 1000.0;
     // Vertical, normal to the wind.
     let m = one("L80", [0.0, 0.0, 3.0], "");
-    let w = MemberWindSetup::new(&m, None).wind(q, [1.0, 0.0, 0.0]);
+    let w = MemberWindSetup::new(&m, None, standard()).wind(q, [1.0, 0.0, 0.0]);
     let r = &w.members[0];
     assert_eq!(r.drag_from, DragFrom::Code);
     assert!(close(r.force, q * 2.1 * 0.08 * 3.0, 1e-12), "{}", r.force);
@@ -287,7 +301,7 @@ fn one_member_takes_the_law_and_the_coefficient() {
     assert!(!w.notes.iter().any(|n| n.contains("take the drag factor 1")));
     // At 45° to the wind: × 0.88 normal to the member, in the x–z plane.
     let m = one("L80", [3.0, 0.0, 3.0], "");
-    let w = MemberWindSetup::new(&m, None).wind(q, [1.0, 0.0, 0.0]);
+    let w = MemberWindSetup::new(&m, None, standard()).wind(q, [1.0, 0.0, 0.0]);
     let r = &w.members[0];
     let len = 18f64.sqrt();
     assert!(close(r.force, q * 2.1 * 0.08 * len * 0.88, 1e-12));
@@ -297,14 +311,14 @@ fn one_member_takes_the_law_and_the_coefficient() {
     assert!(t[1].abs() < 1e-9);
     // With [analysis] drag given: on the projected width, no coefficient.
     let m = one("L80", [3.0, 0.0, 3.0], "drag = 1.8");
-    let w = MemberWindSetup::new(&m, None).wind(q, [1.0, 0.0, 0.0]);
+    let w = MemberWindSetup::new(&m, None, standard()).wind(q, [1.0, 0.0, 0.0]);
     let r = &w.members[0];
     let (_, _, d) = m.across(&m.members[0], [1.0, 0.0, 0.0]).unwrap();
     assert_eq!(r.drag_from, DragFrom::Generic);
     assert!(close(r.force, q * 1.8 * d * len * 0.88, 1e-12));
     // A round bar at 45°: 1.2 (Tableau 72) × 0.85/1.2.
     let m = one("B50", [3.0, 0.0, 3.0], "");
-    let w = MemberWindSetup::new(&m, None).wind(q, [1.0, 0.0, 0.0]);
+    let w = MemberWindSetup::new(&m, None, standard()).wind(q, [1.0, 0.0, 0.0]);
     assert!(close(
         w.members[0].force,
         q * 1.2 * 0.05 * len * 0.85 / 1.2,
@@ -312,7 +326,7 @@ fn one_member_takes_the_law_and_the_coefficient() {
     ));
     // A general section: the generic drag 1, said not on the safe side.
     let m = one("G", [0.0, 0.0, 3.0], "");
-    let w = MemberWindSetup::new(&m, None).wind(q, [1.0, 0.0, 0.0]);
+    let w = MemberWindSetup::new(&m, None, standard()).wind(q, [1.0, 0.0, 0.0]);
     assert_eq!(w.members[0].drag_from, DragFrom::Generic);
     assert!(
         w.notes
@@ -395,7 +409,7 @@ fn the_sin2_law_reproduces_the_old_member_wind() {
     let lib = SectionLibrary::parse("version = 2\n[wind]\nmember_law = \"sin2\"\n").unwrap();
     let m = tower(true);
     for dir in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.6, 0.8, 0.0]] {
-        let w = MemberWindSetup::new(&m, lib.wind.as_ref()).wind(1000.0, dir);
+        let w = MemberWindSetup::new(&m, lib.wind.as_ref(), standard()).wind(1000.0, dir);
         let old = old_law(&m, 1000.0, dir);
         let members = w.members.len() * 2;
         assert_eq!(&w.loads[..members], &old[..], "direction {dir:?}");
@@ -417,8 +431,8 @@ fn the_tower_member_wind_rises() {
     let sin2 = SectionLibrary::parse("version = 2\n[wind]\nmember_law = \"sin2\"\n").unwrap();
     let m = tower(true);
     for dir in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
-        let new = MemberWindSetup::new(&m, None).wind(1000.0, dir);
-        let old = MemberWindSetup::new(&m, sin2.wind.as_ref()).wind(1000.0, dir);
+        let new = MemberWindSetup::new(&m, None, standard()).wind(1000.0, dir);
+        let old = MemberWindSetup::new(&m, sin2.wind.as_ref(), standard()).wind(1000.0, dir);
         assert_eq!(new.members.len(), old.members.len());
         for (a, b) in new.members.iter().zip(&old.members) {
             assert!(
@@ -444,8 +458,8 @@ fn the_tower_member_wind_rises() {
     // No drag given: 2.1 × h in place of 1.8 × d.
     let plain = tower(false);
     let dir = [1.0, 0.0, 0.0];
-    let given = MemberWindSetup::new(&m, None).wind(1000.0, dir);
-    let code = MemberWindSetup::new(&plain, None).wind(1000.0, dir);
+    let given = MemberWindSetup::new(&m, None, standard()).wind(1000.0, dir);
+    let code = MemberWindSetup::new(&plain, None, standard()).wind(1000.0, dir);
     for (a, b) in code.members.iter().zip(&given.members) {
         assert_eq!(a.drag_from, DragFrom::Code);
         let mem = &plain.members[a.member];
@@ -466,4 +480,47 @@ fn the_tower_member_wind_rises() {
         given.total()[0],
         code.total()[0]
     );
+}
+
+/// Without a standard's values (its plugin missing or failing): the generic
+/// drag 1 and the full force on an inclined member, each said, NOT ON THE
+/// SAFE SIDE with why and what makes it safe; what the user gives is taken
+/// as before.
+#[test]
+fn without_the_standards_values_it_is_said() {
+    let gone = Err("the plugin is gone");
+    let end = [3.0, 0.0, 3.0];
+    let len = 18f64.sqrt();
+    let m = one("L80", end, "");
+    let (_, _, d) = m.across(&m.members[0], [1.0, 0.0, 0.0]).unwrap();
+    let w = MemberWindSetup::new(&m, None, gone).wind(1000.0, [1.0, 0.0, 0.0]);
+    let r = &w.members[0];
+    assert_eq!((r.drag, r.drag_from), (1.0, DragFrom::Generic));
+    assert_eq!(r.inclination, 1.0);
+    assert!(close(r.force, 1000.0 * d * len, 1e-12));
+    let says = |w: &crate::wind::MemberWind, what: &str| {
+        w.notes
+            .iter()
+            .any(|n| n.contains(what) && n.contains("the plugin is gone"))
+    };
+    assert!(
+        says(
+            &w,
+            "NOT ON THE SAFE SIDE: 1 member(s) take the drag factor 1"
+        ),
+        "{:?}",
+        w.notes
+    );
+    assert!(says(&w, "mend what is named here"), "{:?}", w.notes);
+    assert!(says(&w, "at the full force"), "{:?}", w.notes);
+    // A drag given: taken, only the inclination's values missing.
+    let m = one("L80", end, "drag = 1.8");
+    let w = MemberWindSetup::new(&m, None, gone).wind(1000.0, [1.0, 0.0, 0.0]);
+    assert!(close(w.members[0].force, 1000.0 * 1.8 * d * len, 1e-12));
+    assert!(
+        !w.notes
+            .iter()
+            .any(|n| n.contains("take the drag factor 1 "))
+    );
+    assert!(says(&w, "at the full force"), "{:?}", w.notes);
 }

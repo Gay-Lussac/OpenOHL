@@ -177,7 +177,10 @@ fn the_ice_and_snow_on_the_structures_show_what_applies() {
     assert_eq!(field(&h, "μ"), [("0.8".to_owned(), false)]);
     assert_eq!(field(&h, "C_e"), [("1".to_owned(), false)]);
     assert_eq!(field(&h, "C_T"), [("1".to_owned(), false)]);
-    assert_eq!(c.on_structure.snow_factor(), 0.8);
+    assert_eq!(
+        c.on_structure.snow_factor(ohl_loads::snow_values().ok()),
+        Some(0.8)
+    );
     h.get_by_label_contains("μ·C_e·C_T = 0.8 (the defaults); s_k per structure");
     // Ticking own density starts from the value shown.
     h.get_by_label("own density").click();

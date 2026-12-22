@@ -36,9 +36,14 @@ fn inline_pole_checks_as_its_ohlp() {
          [[pole.capacity]]\nheight = \"13 m\"\nmoment = \"450 kN m\"\n\
          [[pole.capacity]]\nheight = \"27 m\"\nmoment = \"120 kN m\"\n";
     let t = StructureType::parse(Path::new("type-05.ohls"), text).unwrap();
-    let inline = structure_pole(&t, Path::new("."), &SectionLibrary::default())
-        .unwrap()
-        .unwrap();
+    let inline = structure_pole(
+        &t,
+        Path::new("."),
+        &SectionLibrary::default(),
+        crate::test_values::standard(),
+    )
+    .unwrap()
+    .unwrap();
     let same = Pole {
         id: ohlp.id.clone(),
         name: ohlp.name.clone(),
@@ -66,7 +71,13 @@ fn inline_pole_checks_as_its_ohlp() {
     .unwrap();
     let dir = example("");
     assert_eq!(
-        structure_pole(&named, &dir, &SectionLibrary::default()).unwrap(),
+        structure_pole(
+            &named,
+            &dir,
+            &SectionLibrary::default(),
+            crate::test_values::standard()
+        )
+        .unwrap(),
         Ok(ohlp.clone())
     );
     let by_file = StructureType::parse(
@@ -75,15 +86,26 @@ fn inline_pole_checks_as_its_ohlp() {
     )
     .unwrap();
     assert_eq!(
-        structure_pole(&by_file, &dir, &SectionLibrary::default()).unwrap(),
+        structure_pole(
+            &by_file,
+            &dir,
+            &SectionLibrary::default(),
+            crate::test_values::standard()
+        )
+        .unwrap(),
         Ok(ohlp)
     );
     // Not complete: said why.
     let outline_only = text.replace("material = \"steel\"\n", "");
     let t = StructureType::parse(Path::new("t.ohls"), &outline_only).unwrap();
-    let e = structure_pole(&t, Path::new("."), &SectionLibrary::default())
-        .unwrap()
-        .unwrap_err();
+    let e = structure_pole(
+        &t,
+        Path::new("."),
+        &SectionLibrary::default(),
+        crate::test_values::standard(),
+    )
+    .unwrap()
+    .unwrap_err();
     assert!(e.contains("no material"), "{e}");
 }
 
@@ -100,6 +122,7 @@ fn a_solid_wall_checks_as_no_wall() {
              ground_diameter = \"290 mm\"\nfibre_stress = \"55 MPa\"\n\
              elasticity = \"11 GPa\"\ndensity = \"650 kg/m3\"\n{wall}"
         ))
+        .map(|p| p.with_wind_values(crate::test_values::standard()))
     };
     let none = ohlp("").unwrap();
     let solid = ohlp("wall = \"solid\"\n").unwrap();
@@ -118,9 +141,14 @@ fn a_solid_wall_checks_as_no_wall() {
         )
     };
     let t = StructureType::parse(Path::new("w.ohls"), &structure("")).unwrap();
-    let inline = structure_pole(&t, Path::new("."), &SectionLibrary::default())
-        .unwrap()
-        .unwrap();
+    let inline = structure_pole(
+        &t,
+        Path::new("."),
+        &SectionLibrary::default(),
+        crate::test_values::standard(),
+    )
+    .unwrap()
+    .unwrap();
     assert_eq!(
         Pole {
             name: none.name.clone(),
@@ -188,7 +216,9 @@ fn a_solid_wall_checks_as_no_wall() {
     let text = structure("section = \"C\"\n")
         .replace("elasticity = \"11 GPa\"\ndensity = \"650 kg/m3\"\n", "");
     let t = StructureType::parse(Path::new("w.ohls"), &text).unwrap();
-    let p = structure_pole(&t, Path::new("."), &lib).unwrap().unwrap();
+    let p = structure_pole(&t, Path::new("."), &lib, crate::test_values::standard())
+        .unwrap()
+        .unwrap();
     assert_eq!((p.wall, p.elasticity, p.density), (None, Some(12e9), 700.0));
 }
 
@@ -216,7 +246,9 @@ fn poles_by_height_and_polygonal() {
         )
     };
     let t = StructureType::parse(Path::new("p.ohls"), &text("P12")).unwrap();
-    let p = structure_pole(&t, Path::new("."), &lib).unwrap().unwrap();
+    let p = structure_pole(&t, Path::new("."), &lib, crate::test_values::standard())
+        .unwrap()
+        .unwrap();
     assert_eq!(p.sides, Some(12));
     assert_eq!(
         (p.wall, p.elasticity, p.density),
@@ -241,7 +273,7 @@ fn poles_by_height_and_polygonal() {
     );
     // A section of another shape is refused.
     let t = StructureType::parse(Path::new("p.ohls"), &text("P8")).unwrap();
-    let e = structure_pole(&t, Path::new("."), &lib)
+    let e = structure_pole(&t, Path::new("."), &lib, crate::test_values::standard())
         .unwrap()
         .unwrap_err();
     assert!(
@@ -249,7 +281,11 @@ fn poles_by_height_and_polygonal() {
         "{e}"
     );
     let t = StructureType::parse(Path::new("p.ohls"), &text("P99")).unwrap();
-    assert!(structure_pole(&t, Path::new("."), &lib).unwrap().is_err());
+    assert!(
+        structure_pole(&t, Path::new("."), &lib, crate::test_values::standard())
+            .unwrap()
+            .is_err()
+    );
 }
 
 /// A frame of four legs to an apex (feet fixed at z = 0) and extension

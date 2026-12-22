@@ -148,8 +148,8 @@ pub use flexibility::{
 /// start, never a fallback to another code ([`ohl_member_check::check_bundled`]).
 pub use ohl_member_check::check_bundled as check_bundled_plugins;
 pub use options::{
-    DEFAULT_SNOW_EXPOSURE, DEFAULT_SNOW_SHAPE, DEFAULT_SNOW_THERMAL, IceOn, RemovedWire, SnowOn,
-    StructureIce, StructureOptions, WindDirection, snow_load,
+    IceOn, RemovedWire, SnowOn, StructureIce, StructureOptions, WindDirection, snow_load,
+    snow_values,
 };
 
 use std::collections::BTreeMap;
@@ -1246,17 +1246,48 @@ impl LoadCase {
 
     /// The snow on structure `s` in this case ([`StructureOptions::snow`]):
     /// its snow on the ground ([`ohl_line::local::LocalConditions::snow`])
-    /// and μ C_e C_T; none without snow or without the snow on the ground
-    /// there.
-    pub fn structure_snow_at(&self, s: Option<&ohl_line::Structure>) -> Option<SnowOn> {
-        if !self.on_structure.snow {
-            return None;
+    /// and μ C_e C_T, the standard's values where not given
+    /// ([`snow_values`]); none without snow or without the snow on the
+    /// ground there. Err: the standard's values are needed and missing —
+    /// no snow load, said NOT ON THE SAFE SIDE with why.
+    pub fn structure_snow_at(
+        &self,
+        s: Option<&ohl_line::Structure>,
+    ) -> Result<Option<SnowOn>, String> {
+        self.structure_snow_by(s, snow_values)
+    }
+
+    /// [`Self::structure_snow_at`] with the standard's `values`, asked only
+    /// where the user gives none.
+    fn structure_snow_by<'a>(
+        &self,
+        s: Option<&ohl_line::Structure>,
+        values: impl FnOnce() -> Result<&'a ohl_line::local::SnowValues, &'a str>,
+    ) -> Result<Option<SnowOn>, String> {
+        let Some(s) = s.filter(|_| self.on_structure.snow) else {
+            return Ok(None);
+        };
+        if s.local.snow(None).is_none() && !s.local.snow_needs_values() {
+            return Ok(None);
         }
-        let ground = s?.local.snow()?;
-        Some(SnowOn {
-            ground,
-            factor: self.on_structure.snow_factor(),
-        })
+        let on = |v: Option<&ohl_line::local::SnowValues>| {
+            Some(SnowOn {
+                ground: s.local.snow(v)?,
+                factor: self.on_structure.snow_factor(v)?,
+            })
+        };
+        if let Some(snow) = on(None) {
+            return Ok(Some(snow));
+        }
+        let given = values().map_err(|why| {
+            format!(
+                "snow on the structures: NOT ON THE SAFE SIDE: no snow load counted, so the \
+                 vertical load is too low — the standard's snow values are missing: {why}. Mend \
+                 what is named here, or give the snow on the ground s_k (the structure's local \
+                 snow_ground) and the case's μ, C_e and C_T"
+            )
+        })?;
+        Ok(on(Some(given)))
     }
 
     /// Checks the factors.

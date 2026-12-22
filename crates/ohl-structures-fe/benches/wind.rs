@@ -12,6 +12,11 @@ use criterion::{Criterion, criterion_group, criterion_main};
 use ohl_sections::SectionLibrary;
 use ohl_structures_fe::Model;
 use ohl_structures_fe::wind::MemberWindSetup;
+use ohl_structures_fe::wind_law::{
+    Curve, ForceCoefficient, ReferenceWidth, ShaftCoefficient, WindValues,
+};
+
+include!("../test-data/wind_values.rs");
 
 fn wind(c: &mut Criterion) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -28,10 +33,12 @@ fn wind(c: &mut Criterion) {
          [[section]]\nid = \"arm\"\nshape = \"equal_angle\"\nmaterial = \"s\"\nh = \"90 mm\"\nt = \"8 mm\"\n",
     )
     .unwrap();
+    let values = wind_values_for_tests();
     let model = Model::parse_with(&text, &sections).unwrap();
     c.bench_function("wind/tower_one_case", |b| {
         b.iter(|| {
-            MemberWindSetup::new(black_box(&model), None).wind(black_box(873.0), [0.6, 0.8, 0.0])
+            MemberWindSetup::new(black_box(&model), None, Ok(&values))
+                .wind(black_box(873.0), [0.6, 0.8, 0.0])
         })
     });
 }

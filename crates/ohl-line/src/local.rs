@@ -36,8 +36,9 @@ pub struct LocalConditions {
     /// The snow on the ground, s_k, N/m² (none: from `snow_altitude`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub snow_ground: Option<f64>,
-    /// The reference altitude h_0 for SIA 261's snow (5.2.6), m: its
-    /// altitude with the regional correction of SIA 261 Annex D.
+    /// The reference altitude h_0 for the standard's snow on the ground
+    /// (SIA 261, 5.2.6), m: its altitude with the regional correction of
+    /// SIA 261 Annex D.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub snow_altitude: Option<f64>,
     /// The wind pressure a wind study gives at this structure for the
@@ -82,19 +83,71 @@ impl LocalConditions {
         Ok(())
     }
 
-    /// The snow on the ground s_k, N/m²: given, else by SIA 261 (10) from
-    /// the reference altitude; none without either.
-    pub fn snow(&self) -> Option<f64> {
-        self.snow_ground.or(self.snow_altitude.map(snow_on_ground))
+    /// The snow on the ground s_k, N/m²: given, else from the reference
+    /// altitude by the standard's `values` ([`GroundSnow::at`]); none
+    /// without either, or where only the altitude is given and there are no
+    /// values ([`Self::snow_needs_values`]: the caller says so).
+    pub fn snow(&self, values: Option<&SnowValues>) -> Option<f64> {
+        self.snow_ground
+            .or_else(|| Some(values?.ground.at(self.snow_altitude?)))
+    }
+
+    /// Whether the snow on the ground needs a standard's values: the
+    /// reference altitude given and no s_k.
+    pub fn snow_needs_values(&self) -> bool {
+        self.snow_ground.is_none() && self.snow_altitude.is_some()
     }
 }
 
-/// The characteristic snow load on flat ground by SIA 261:2014 (10),
-/// N/m²: s_k = [1 + (h_0/350)²] · 0.4 kN/m², at least 0.9 kN/m²; h_0 the
-/// reference altitude, m (Annex D: the altitude with the regional
-/// correction). Not for structures above 2000 m (5.1.4: site studies).
-pub fn snow_on_ground(h0: f64) -> f64 {
-    ((1.0 + (h0 / 350.0).powi(2)) * 400.0).max(900.0)
+/// The values a standard gives for the snow on a structure, taken where the
+/// user gives none (2026-12-22, roadmap O4 stage 2). None are held here:
+/// OpenOHL takes SIA 261:2014's from the bundled plugin `sia263`
+/// (`ohl_loads::snow_values`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SnowValues {
+    /// The standard, as results name it ("SIA 261:2014").
+    pub standard: String,
+    /// The snow on the ground from the reference altitude.
+    pub ground: GroundSnow,
+    /// The shape coefficient μ, for a structure's horizontal surfaces.
+    pub shape: SnowCoefficient,
+    /// The exposure coefficient C_e.
+    pub exposure: SnowCoefficient,
+    /// The thermal coefficient C_T.
+    pub thermal: SnowCoefficient,
+}
+
+/// The characteristic snow load on flat ground from the reference altitude
+/// h_0: s_k = [1 + (h_0 / `altitude`)²] · `base`, at least `least`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GroundSnow {
+    /// N/m².
+    pub base: f64,
+    /// m.
+    pub altitude: f64,
+    /// N/m².
+    pub least: f64,
+    /// The formula in the standard ("(10)").
+    pub source: String,
+}
+
+impl GroundSnow {
+    /// s_k at the reference altitude `h0` (m), N/m².
+    pub fn at(&self, h0: f64) -> f64 {
+        ((1.0 + (h0 / self.altitude).powi(2)) * self.base).max(self.least)
+    }
+}
+
+/// A coefficient of the snow load, with where it comes from.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SnowCoefficient {
+    /// Its value.
+    pub value: f64,
+    /// The clause ("5.3.4").
+    pub clause: String,
+    /// What it is for, in words ("where the snow cannot slide off"; may be
+    /// empty).
+    pub condition: String,
 }
 
 /// How a span takes the local factors of its two structures (Project ›
@@ -205,24 +258,46 @@ pub fn has_local(line: &crate::Line) -> bool {
 mod tests {
     use super::*;
 
-    /// SIA 261 (10) by hand: 350 m gives 0.8 kN/m², raised to 0.9; 1000 m
-    /// gives [1 + (1000/350)²] 0.4 = 3.665 kN/m².
+    /// Invented values by hand: at 500 m (1 + (500/400)²) 300 = 768.75
+    /// N/m²; at 100 m 318.75, raised to 500. s_k given comes first; the
+    /// altitude alone without values gives none.
     #[test]
-    fn snow_by_sia261() {
-        assert_eq!(snow_on_ground(350.0), 900.0);
-        let s = snow_on_ground(1000.0);
-        assert!((s - (1.0 + (1000.0f64 / 350.0).powi(2)) * 400.0).abs() < 1e-9);
-        assert!((s - 3665.3).abs() < 0.1, "{s}");
+    fn snow_on_the_ground_by_a_standards_values() {
+        let coefficient = |value| SnowCoefficient {
+            value,
+            clause: "1".into(),
+            condition: String::new(),
+        };
+        let values = SnowValues {
+            standard: "Code 1".into(),
+            ground: GroundSnow {
+                base: 300.0,
+                altitude: 400.0,
+                least: 500.0,
+                source: "(1)".into(),
+            },
+            shape: coefficient(0.9),
+            exposure: coefficient(1.0),
+            thermal: coefficient(1.0),
+        };
+        assert_eq!(values.ground.at(100.0), 500.0);
+        let s = values.ground.at(500.0);
+        assert!((s - 768.75).abs() < 1e-9, "{s}");
+        let values = Some(&values);
         let l = LocalConditions {
-            snow_altitude: Some(1000.0),
+            snow_altitude: Some(500.0),
             ..Default::default()
         };
-        assert_eq!(l.snow(), Some(s));
+        assert_eq!(l.snow(values), Some(s));
+        assert!(l.snow_needs_values() && l.snow(None).is_none());
         let given = LocalConditions {
             snow_ground: Some(2000.0),
             ..l
         };
-        assert_eq!(given.snow(), Some(2000.0));
+        assert_eq!(given.snow(values), Some(2000.0));
+        assert_eq!(given.snow(None), Some(2000.0));
+        assert!(!given.snow_needs_values());
+        assert_eq!(LocalConditions::default().snow(values), None);
     }
 
     /// The local conditions on the spans: from the two structures by the

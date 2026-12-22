@@ -146,7 +146,9 @@ fn cases(h: f64, f: f64) -> Vec<Case> {
 }
 
 fn parse(text: &str) -> Pole {
-    Pole::parse(text).unwrap_or_else(|e| panic!("{e}\n{text}"))
+    Pole::parse(text)
+        .unwrap_or_else(|e| panic!("{e}\n{text}"))
+        .with_wind_values(ohl_member_check::load_values::wind())
 }
 
 /// The invented poles, each with the size of its loads, N.

@@ -13,7 +13,7 @@
 //! [analysis]
 //! nonlinear = true          # P-Delta (default); false: first order
 //! self_weight = true        # members' weight (default)
-//! drag = 1.0                # member wind: drag factor on the profiles (none: the shape's SIA 261 coefficient)
+//! drag = 1.0                # member wind: drag factor on the profiles (none: the shape's coefficient of the wind standard, SIA 261 by the bundled plugin sia263)
 //! stabilise = true          # hold joint directions without stiffness (default)
 //! dead_load_factor = 1.0    # members' self-weight × this (bolts, plates; default 1)
 //! single_angle_moments = false  # true: a single angle's frame end moments in its usage (version 4)
@@ -790,10 +790,10 @@ pub struct Analysis {
     pub self_weight: bool,
     /// Drag factor of the member wind on the profiles (none given: 1, used
     /// only by a section without a shape; the others take their shape's
-    /// built-in coefficient, [`crate::wind_law::code_drag`]).
+    /// coefficient of the standard, [`crate::wind_law::WindValues`]).
     pub drag: f64,
-    /// The drag factor given (none given: the shapes' built-in
-    /// coefficients; 1 on a `general` section, said not on the safe side,
+    /// The drag factor given (none given: the standard's coefficients of
+    /// the shapes; 1 on a `general` section, said not on the safe side,
     /// [`crate::wind`]).
     pub drag_given: bool,
     /// Joint stabilisation ([`crate::stabilise`]) when the model would
@@ -1856,8 +1856,8 @@ impl Model {
 
     /// The wind on the members whose section has a profile, as loads at
     /// their joints. Per member: `pressure` (Pa) × the drag factor (the
-    /// model's `drag` when given, else the shape's built-in force
-    /// coefficient, [`crate::wind_law::code_drag`]) × the profile's width
+    /// model's `drag` when given, else the shape's force coefficient of the
+    /// standard `values`, [`crate::wind_law::WindValues`]) × the profile's width
     /// × its length × the inclination factor k(β) (β between the wind and
     /// the member's normal, [`crate::wind_law::inclination`]; 2026-11-15,
     /// before sin²θ), normal to the member in the plane of the member and
@@ -1865,8 +1865,14 @@ impl Model {
     /// wind's direction in the member's local y–z plane (the section's y
     /// and z). `direction`: where the wind blows to, structure axes. No
     /// member shields another.
-    pub fn member_wind(&self, pressure: f64, direction: [f64; 3]) -> Vec<NodalLoad> {
-        self.member_wind_with(pressure, direction, None).loads
+    pub fn member_wind(
+        &self,
+        pressure: f64,
+        direction: [f64; 3],
+        values: crate::wind_law::WindSource,
+    ) -> Vec<NodalLoad> {
+        self.member_wind_with(pressure, direction, None, values)
+            .loads
     }
 
     /// The member wind with wind factors given as data (`factors`: the
@@ -1881,8 +1887,9 @@ impl Model {
         pressure: f64,
         direction: [f64; 3],
         factors: Option<&ohl_sections::StructureWind>,
+        values: crate::wind_law::WindSource,
     ) -> crate::wind::MemberWind {
-        crate::wind::MemberWindSetup::new(self, factors).wind(pressure, direction)
+        crate::wind::MemberWindSetup::new(self, factors, values).wind(pressure, direction)
     }
 
     /// The area member `member` (its place) shows to a wind blowing in

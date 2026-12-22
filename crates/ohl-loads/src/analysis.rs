@@ -273,7 +273,12 @@ impl Analyses {
                     );
                 }
             }
-            if let Some(pole) = ohl_structures_fe::pole::structure_pole(t, &dir, sections) {
+            if let Some(pole) = ohl_structures_fe::pole::structure_pole(
+                t,
+                &dir,
+                sections,
+                ohl_member_check::load_values::wind(),
+            ) {
                 out.pole_codes
                     .insert(t.id.clone(), (dir.clone(), OnceLock::new()));
                 out.poles.insert(t.id.clone(), pole);
@@ -1021,14 +1026,21 @@ impl Analyses {
                     None
                 }
             };
-            let snow = case.structure_snow_at(placed);
-            if case.on_structure.snow && snow.is_none() {
-                notes.push(
-                    "model: snow: no snow on the ground given at this structure (local \
-                     snow_ground or snow_altitude): none"
-                        .into(),
-                );
-            }
+            let snow = match case.structure_snow_at(placed) {
+                Ok(None) if case.on_structure.snow => {
+                    notes.push(
+                        "model: snow: no snow on the ground given at this structure (local \
+                         snow_ground or snow_altitude): none"
+                            .into(),
+                    );
+                    None
+                }
+                Ok(s) => s,
+                Err(e) => {
+                    notes.push(format!("model: {e}"));
+                    None
+                }
+            };
             let weights = body_weights(model, ice, snow.map(|s| s.load()));
             if let Some(i) = ice {
                 notes.push(format!(
@@ -1118,11 +1130,13 @@ impl Analyses {
             // are the structures' of the load case
             // (LoadCase::structure_wind_at); drag and shielding factors
             // from the section library's [wind] when given (else the
-            // model's drag, else the shapes' built-in SIA 261 coefficients, no shielding).
+            // model's drag, else the shapes' coefficients of the standard, SIA 261 by the
+            // bundled plugin, no shielding).
             let body = case.structure_wind_at(w, placed);
             let setup = ohl_structures_fe::wind::MemberWindSetup::with_faces(
                 model,
                 self.wind.as_ref(),
+                ohl_member_check::load_values::wind(),
                 self.faces.get(key).cloned().unwrap_or_default(),
             );
             let [tx, ty] = body.towards_xy();
