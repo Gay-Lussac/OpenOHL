@@ -120,6 +120,13 @@ fn the_bundled_plugin_loads() {
 fn lines(path: &Path, sections: &ohl_sections::SectionLibrary, plugin: &str, out: &mut String) {
     for variant in ["base", "redundant", "angles", "no-compression"] {
         let mut model = Model::load_with(path, sections).unwrap();
+        // As recorded: the example tower without the buckling lengths its
+        // long members have since 2026-12-22.
+        if path.ends_with("type-02.ohls") {
+            for m in &mut model.members {
+                m.design.length_ratios = None;
+            }
+        }
         match variant {
             "redundant" => model.analysis.redundant_force = Some(0.025),
             "angles" => model.analysis.single_angle_moments = true,
@@ -184,7 +191,7 @@ fn lines(path: &Path, sections: &ohl_sections::SectionLibrary, plugin: &str, out
                 moved: None,
             })
             .collect();
-        let usages = ohl_member_check::check(&model, &list)
+        let usages = ohl_member_check::check_by_force(&model, &list)
             .expect("a plugin")
             .expect("checked")
             .usage;
@@ -404,8 +411,11 @@ fn foot_movements_keep_the_larger_usage() {
     if !built() {
         return;
     }
-    let (_, plain) = run(&portal(), None);
-    let (_, both) = run(&portal(), Some([0.0, 0.0, -0.02]));
+    // 4 m wide: every λ_K within the limit (beyond it a member fails with
+    // and without the movement).
+    let portal = portal().replace("[6, 0", "[4, 0");
+    let (_, plain) = run(&portal, None);
+    let (_, both) = run(&portal, Some([0.0, 0.0, -0.02]));
     let mut larger = 0;
     for (p, b) in plain.usage[0].iter().zip(&both.usage[0]) {
         let (p, b) = (p.usage.unwrap(), b.usage.unwrap());

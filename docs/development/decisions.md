@@ -21,6 +21,19 @@ decision of 2026-10-27 ("said, not refused").
   codes allow none of them.
 - The mark stays in what governs the member: it says which limit, and what
   is exceeded.
+- **Choosing sections** still goes by the force: a member beyond a limit
+  gives the sizer its usage by the force alone
+  (`ohl_member_check::check_by_force`) and the limits are held beside it, as
+  before; without that a group whose bolts govern got no proposal. A result
+  shown is never taken that way.
+- The example tower `type-02` had arms, horizontals and plan members at KL/r
+  up to 336 and would fail. They now have `length_ratios` 0.5: held at their
+  middle by secondary bracing the stick model does not draw (an assumption
+  of the example, said in the file). Its points, spans and loads are the
+  same; only the usages of T2 and T4 differ.
+- Creating members on an extension says so where the body's section, given
+  by hand, does not pass there, instead of *no section of the library
+  passes*; a usage without limit reads `∞`, not `inf %`.
 - Decided the same day: the two changes of the core below for poles, a
   solid pole's own weight and the ground-line capacity falling with the
   taper.

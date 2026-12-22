@@ -180,6 +180,16 @@ fn dir() -> PathBuf {
 
 /// Create the members from the outline `text`.
 fn created(text: &str, lib: &SectionLibrary, d: &Path) -> Result<outline::Creation, String> {
+    created_with(text, lib, d, &outline::Settings::default())
+}
+
+/// [`created`] with the settings `settings`.
+fn created_with(
+    text: &str,
+    lib: &SectionLibrary,
+    d: &Path,
+    settings: &outline::Settings,
+) -> Result<outline::Creation, String> {
     let t = StructureType::parse(Path::new("t.ohls"), text).map_err(|e| e.message)?;
     let (table, recipes) = ohl_structure_export::own_load_table(text, lib)?;
     let cases = ohl_structure_link::cases_to_run(&table, &recipes, None);
@@ -192,7 +202,7 @@ fn created(text: &str, lib: &SectionLibrary, d: &Path) -> Result<outline::Creati
             table: &table,
             recipes: &recipes,
             cases: &cases,
-            settings: &outline::Settings::default(),
+            settings,
         },
         &ohl_core::budget::Budget::new(),
         &|_| {},
@@ -482,6 +492,37 @@ fn an_extension_alone_is_created_on_the_body_given() {
     );
     let bare: usize = c.groups.iter().map(|g| g.bare.len()).sum();
     assert_eq!(bare, 16);
+    // The body's diagonals (3.73 m long here) and horizontals are beyond the
+    // slenderness limit on the extension: said, with what to do, and never
+    // written (2026-12-22: a member beyond a limit fails).
+    assert_eq!(c.takeable().len(), 1, "{:#?}", c.groups);
+    assert_eq!(c.left_bare(), 12);
+    for g in c
+        .groups
+        .iter()
+        .filter(|g| !g.takeable && !g.bare.is_empty())
+    {
+        let said = g.said.as_deref().unwrap();
+        assert!(
+            said.contains("given by hand, does not pass")
+                && said.contains("KL/r")
+                && said.contains("tick Replace"),
+            "{said}"
+        );
+    }
+    assert!(outline::summary(&c).iter().all(|l| !l.contains("inf")));
+    // With Replace the groups are sized with them: every member created.
+    let c = created_with(
+        &text,
+        &lib,
+        &d,
+        &outline::Settings {
+            replace: ["diagonal", "horizontal"].map(str::to_owned).into(),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(c.left_bare(), 0, "{:#?}", c.groups);
     let applied = outline::apply(&text, &c, &c.takeable()).unwrap();
     let t = StructureType::parse(Path::new("t.ohls"), &applied).unwrap();
     assert_eq!(outline::bare_members(&t), 0);

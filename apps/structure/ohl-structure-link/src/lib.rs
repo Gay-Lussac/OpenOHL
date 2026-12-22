@@ -248,6 +248,16 @@ pub mod whole_roll;
 #[cfg(test)]
 mod whole_roll_tests;
 
+/// A usage in percent; without limit (a member beyond a limit of the code,
+/// a pole that buckles): `∞`; none: `–`.
+pub fn percent(u: Option<f64>) -> String {
+    match u {
+        Some(u) if u.is_finite() => format!("{:.0} %", u * 100.0),
+        Some(_) => "∞".into(),
+        None => "–".into(),
+    }
+}
+
 /// The wood strength classes a pole may be of (SIA 265), each with its
 /// 5 % modulus E₀,₀₅, Pa: the lower, the pole leaning more (on the safe
 /// side for its P-Delta).

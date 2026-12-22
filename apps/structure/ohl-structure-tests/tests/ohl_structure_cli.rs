@@ -69,7 +69,25 @@ fn scratch(tag: &str) -> PathBuf {
 #[test]
 fn ohl_asks_the_structure_side_for_a_structures_results() {
     let (ohl, tool) = programs();
-    let file = example();
+    // The example passes: end code 0.
+    let out = Command::new(&ohl)
+        .args(["structure", "analyse"])
+        .arg(example())
+        .args(["--case", "model"])
+        .env_remove("OHL_STRUCTURE_REPORT")
+        .output()
+        .unwrap();
+    let words = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(0), "{words}");
+    assert!(words.contains("The run: passes"), "{words}");
+    // The example with one member's bolts taken out: its connection is not
+    // checked, so no pass.
+    let copy_dir = scratch("no-bolts");
+    let file = copy_dir.join("type-02.ohls");
+    let text = std::fs::read_to_string(example()).unwrap();
+    let from = text.find("bolts = {").unwrap();
+    let to = from + text[from..].find("}, ").unwrap() + 3;
+    std::fs::write(&file, format!("{}{}", &text[..from], &text[to..])).unwrap();
     // The JSON reply, through ohl.
     let out = Command::new(&ohl)
         .args(["structure", "analyse"])
@@ -79,8 +97,8 @@ fn ohl_asks_the_structure_side_for_a_structures_results() {
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
-    // It ran, but no pass: the example's members are not all on the safe
-    // side (no bolts given, …), end code 2 (2026-12-21; before, 0).
+    // It ran, but no pass: a part is not on the safe side (no bolts given),
+    // end code 2 (2026-12-21; before, 0).
     assert_eq!(
         out.status.code(),
         Some(2),
@@ -206,6 +224,7 @@ fn ohl_asks_the_structure_side_for_a_structures_results() {
         err.contains("was not found") && err.contains(&alone.display().to_string()),
         "{err}"
     );
+    let _ = std::fs::remove_dir_all(&copy_dir);
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(alone.parent().unwrap());
 }

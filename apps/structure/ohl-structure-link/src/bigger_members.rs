@@ -95,10 +95,8 @@ impl Bigger {
             self.from,
             self.to,
             self.mass[1] - self.mass[0],
-            self.usage.map_or_else(
-                || "not checked".to_owned(),
-                |u| format!("{:.0} %", u * 100.0)
-            ),
+            self.usage
+                .map_or_else(|| "not checked".to_owned(), |u| crate::percent(Some(u))),
             self.better.join(", ")
         )
     }
@@ -507,10 +505,8 @@ pub fn after_run(
                     b.group,
                     b.from,
                     b.to,
-                    b.usage.map_or_else(
-                        || "not checked".to_owned(),
-                        |u| format!("{:.0} %", u * 100.0)
-                    )
+                    b.usage
+                        .map_or_else(|| "not checked".to_owned(), |u| crate::percent(Some(u)))
                 ));
             }
             if let Some(x) = run.joints.iter_mut().find(|x| x.joint == o.joint) {

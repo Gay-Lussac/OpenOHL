@@ -738,7 +738,7 @@ fn member_wind_replaces_the_bands_in_the_fe_check() {
          [[section]]\nid = \"leg\"\nshape = \"equal_angle\"\nmaterial = \"steel\"\n\
          h = \"110 mm\"\nt = \"12 mm\"\n\
          [[section]]\nid = \"brace\"\nshape = \"equal_angle\"\nmaterial = \"steel\"\n\
-         h = \"70 mm\"\nt = \"7 mm\"\n\
+         h = \"80 mm\"\nt = \"8 mm\"\n\
          [[section]]\nid = \"arm\"\nshape = \"equal_angle\"\nmaterial = \"steel\"\n\
          h = \"90 mm\"\nt = \"9 mm\"\n",
     )
@@ -1090,8 +1090,15 @@ fn structure_analysis_with_an_extension_body() {
     let mut n = 0;
     let mut member = |a: String, b: &str, s: &str| {
         n += 1;
+        // The braces held at their crossing (else beyond the slenderness
+        // limit, where a member fails).
+        let held = if s == "brace" {
+            "design = { class = \"bracing\", length_ratios = [0.5, 0.5, 0.5] }\n"
+        } else {
+            ""
+        };
         format!(
-            "[[extension.member]]\nid = \"PM{n}\"\nnodes = [\"{a}\", \"{b}\"]\nsection = \"{s}\"\n"
+            "[[extension.member]]\nid = \"PM{n}\"\nnodes = [\"{a}\", \"{b}\"]\nsection = \"{s}\"\n{held}"
         )
     };
     for k in 0..4 {
@@ -1371,7 +1378,7 @@ fn the_structures_take_the_load_cases_own_wind() {
          [[section]]\nid = \"leg\"\nshape = \"equal_angle\"\nmaterial = \"steel\"\n\
          h = \"110 mm\"\nt = \"12 mm\"\n\
          [[section]]\nid = \"brace\"\nshape = \"equal_angle\"\nmaterial = \"steel\"\n\
-         h = \"70 mm\"\nt = \"7 mm\"\n\
+         h = \"80 mm\"\nt = \"8 mm\"\n\
          [[section]]\nid = \"arm\"\nshape = \"equal_angle\"\nmaterial = \"steel\"\n\
          h = \"90 mm\"\nt = \"9 mm\"\n",
     )

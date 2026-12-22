@@ -347,7 +347,7 @@ fn edges_and_checks(ui: &mut egui::Ui, p: &PlateDetail, usage: &[UsageRow]) {
                     ui.label(egui::RichText::new(part).small());
                     ui.colored_label(
                         egui::Color32::from_rgb(r, g, b),
-                        u.map_or("—".to_owned(), |u| format!("{:.0} %", u * 100.0)),
+                        ohl_structure_link::percent(*u),
                     );
                     ui.label(egui::RichText::new(case).small());
                     ui.label(egui::RichText::new(governs).small().weak());

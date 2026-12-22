@@ -1284,7 +1284,8 @@ fn trial_usage(model: &Model, forces: &Forces) -> Result<TrialUsage, String> {
                 moved: None,
             })
             .collect();
-        match ohl_member_check::check(model, &solved) {
+        // (By force alone: the limits are held apart, below.)
+        match ohl_member_check::check_by_force(model, &solved) {
             Some(Ok(c)) => {
                 for case in &c.usage {
                     for u in case {
@@ -3350,7 +3351,7 @@ pub fn apply(text: &str, sizing: &Sizing, accepted: &[String]) -> Result<String,
 
 /// The proposal in lines, for the command line and the reports.
 pub fn summary(sizing: &Sizing) -> Vec<String> {
-    let pct = |u: Option<f64>| u.map_or("–".to_owned(), |u| format!("{:.0} %", u * 100.0));
+    let pct = crate::percent;
     let changed = sizing.groups.iter().filter(|c| c.changed()).count();
     let mut out = vec![format!(
         "{changed} of {} group(s) changed; mass {:.0} → {:.0} kg; largest usage {} → {}; \
@@ -3422,9 +3423,9 @@ pub fn summary(sizing: &Sizing) -> Vec<String> {
     }
     for o in &sizing.over_target {
         out.push(format!(
-            "ABOVE THE TARGET: member {} {:.0} % in {} ({})",
+            "ABOVE THE TARGET: member {} {} in {} ({})",
             o.member,
-            o.usage * 100.0,
+            crate::percent(Some(o.usage)),
             o.case,
             o.governs
         ));

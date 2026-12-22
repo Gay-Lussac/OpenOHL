@@ -318,11 +318,15 @@ what was assumed (`ohl structure` is the same command):
 
 ```text
 type-02 — as written (by ohl-structure-report 0.0.4)
-members: 43.0 % in case model (member m177 (compression 9.9 kN of 23.5 kN (KL/r 297) [assumed: …]))
-  wind: NOT ON THE SAFE SIDE
-  wind: members 6.2 % — member m2 (compression 9.4 kN of 183.1 kN (KL/r 130) [assumed: …])
-The run: NOT ON THE SAFE SIDE
-  NOT ON THE SAFE SIDE: 12 parts: … (member m1, member m2, member m3 and 9 more)
+members: 21.0 % in case model (member m2 (compression 38.4 kN of 183.1 kN (KL/r 130) [assumed: …]))
+  wind: not all checked
+  wind: members 6.1 % — member m2 (compression 11.3 kN of 183.1 kN (KL/r 130) [assumed: …])
+      NOT ALL CHECKED: 6 row(s) without a value left out (no line value, no area, …): …
+  …
+  model: passes
+  model: members 21.0 % — member m2 (compression 38.4 kN of 183.1 kN (KL/r 130) [assumed: …])
+The run: not all checked
+  not all checked: 4 parts: … (case wind, case ice, unbalanced, case body wind and 1 more)
 ```
 
 Its **end code** (2026-12-21) is 0 only when the run **passes** — every
