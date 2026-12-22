@@ -1,0 +1,805 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! A footing on micropiles. After FHWA NHI-05-039, *Micropile Design and
+//! Construction* (2005), chapter 5: what the ground holds on the grout, what
+//! steel and grout carry, how much a pile gives, and the group pulled up as
+//! one block. How pad and piles share a load is equilibrium on common
+//! springs ([`crate::group`]).
+
+use ohl_core::units::{Force, Length, Stress};
+use ohl_foundation_model::loads::FootLoad;
+use ohl_foundation_model::origin::Missing;
+use ohl_foundation_model::piles::{PileRow, Section};
+
+use crate::footings::{Held, over};
+use crate::group::{Base, Bed, Group, Load, Pile, Shares};
+use crate::methods::{Method, cases, neutral, not_safe, safe};
+use crate::result::{Assumption, Kind, MethodResult, Value};
+use crate::site::{Below, Site};
+use crate::{Input, value};
+
+/// The part of the grout's strength counted in a push (equation 5-23).
+const GROUT: f64 = 0.85;
+
+/// How far the block of ground lifted opens to each side per metre of
+/// height (figure 5-6).
+const OPENS: f64 = 0.25;
+
+/// A pile of a footing.
+struct Strong {
+    /// "pile 2 of outer row".
+    title: String,
+    /// The most the ground holds on it pulled and pushed, N.
+    bond: [f64; 2],
+    /// The most its steel and grout carry, N.
+    steel: [f64; 2],
+    /// Its head from the pad's middle, m.
+    head: [f64; 2],
+    /// Its toe from the pad's middle, m, and below the underside.
+    toe: [f64; 3],
+    /// The drilled hole, m.
+    diameter: f64,
+}
+
+/// A footing on its piles.
+pub struct Piled {
+    piles: Vec<Strong>,
+    group: Group,
+    /// The value missing to count the ground under the pad.
+    no_bed: Option<Missing>,
+    weight: f64,
+    inputs: Vec<Value>,
+}
+
+/// What the steel and the grout of a section carry, pulled and pushed, N
+/// (equations 5-23 and 5-24, one yield strength for all its steel).
+fn carries(s: &Section, yields: f64, grout: f64) -> [f64; 2] {
+    let steel = yields * (s.bar + s.casing);
+    [steel, steel + GROUT * grout * s.grout]
+}
+
+/// What a pile's steel and grout carry, pulled and pushed, N: the weaker of
+/// its cased and its uncased part.
+fn steel(row: &PileRow) -> Result<[f64; 2], Missing> {
+    let bar = row.bar_yield.map(Stress::si).ok_or_else(|| Missing {
+        what: "yield strength of the bar".into(),
+        of: "the micropiles".into(),
+    })?;
+    let grout = row.grout_strength.map_or(0.0, Stress::si);
+    let (cased, below) = row.sections();
+    let mut out = [f64::INFINITY; 2];
+    let mut weaker = |c: [f64; 2]| out = [0, 1].map(|i| out[i].min(c[i]));
+    if let (Some(s), Some(c)) = (cased, row.casing) {
+        weaker(carries(&s, bar.min(c.yields_at.si()), grout));
+    }
+    if row.casing.is_none_or(|c| c.length < row.length) {
+        weaker(carries(&below, bar, grout));
+    }
+    Ok(out)
+}
+
+/// A pile's stiffness at its head, pulled and pushed, N/m: P / Σ P L / (E A)
+/// (equations 5-19 to 5-22), the force in it whole down to the bond length
+/// and falling evenly to zero over that.
+fn stiffness(row: &PileRow) -> Result<[f64; 2], Missing> {
+    if let Some(k) = row.tested.as_ref().and_then(|t| t.stiffness) {
+        return Ok([k.si(); 2]);
+    }
+    let of_steel = row.elasticity.map(Stress::si).ok_or_else(|| Missing {
+        what: "elasticity of the steel, nor a stiffness from a load test,".into(),
+        of: "the micropiles".into(),
+    })?;
+    let of_grout = row.grout_elasticity.map_or(0.0, Stress::si);
+    let (bond, free) = (row.bond_length.si(), row.length.si() - row.bond_length.si());
+    let casing = row.casing.map_or(0.0, |c| c.length.si());
+    // Of the bond length, what the casing reaches into.
+    let into = (casing - free).max(0.0);
+    let in_casing = casing.min(free) + into - into * into / (2.0 * bond);
+    let below = (free - casing).max(0.0) + (bond - into).powi(2) / (2.0 * bond);
+    let (cased, bare) = row.sections();
+    Ok([0.0, of_grout].map(|grout| {
+        let ea = |s: &Section| of_steel * (s.bar + s.casing) + grout * s.grout;
+        let gives = cased.map_or(0.0, |s| in_casing / ea(&s)) + below / ea(&bare);
+        1.0 / gives
+    }))
+}
+
+impl Piled {
+    /// The piles of a footing that has some.
+    pub fn new(site: &Site, held: &Held) -> Result<Self, Missing> {
+        let (mut piles, mut springs, mut inputs) = (Vec::new(), Vec::new(), Vec::new());
+        for (k, row) in site.piles().iter().enumerate() {
+            let title = row.title(k);
+            let tested = row.tested.as_ref();
+            let bond = [tested.and_then(|t| t.pull), tested.and_then(|t| t.push)].map(|t| {
+                t.map(Force::si)
+                    .map_or_else(|| site.bond(row), Ok::<_, Missing>)
+            });
+            let [pull, push] = bond;
+            let (bond, steel, stiff) = ([pull?, push?], steel(row)?, stiffness(row)?);
+            for (what, symbol, v, unit) in [
+                ("the ground holds, pulled", "R_g,t", bond[0], "N"),
+                ("the ground holds, pushed", "R_g,c", bond[1], "N"),
+                ("steel carries, pulled", "R_s,t", steel[0], "N"),
+                ("steel and grout carry, pushed", "R_s,c", steel[1], "N"),
+                ("stiffness of the head, pulled", "k_t", stiff[0], "N/m"),
+                ("stiffness of the head, pushed", "k_c", stiff[1], "N/m"),
+            ] {
+                inputs.push(value(
+                    &format!("a pile of {title}: {what}"),
+                    symbol,
+                    v,
+                    unit,
+                ));
+            }
+            let [a, b, down] = row.axis();
+            let [a, b] = site.mirrored([a, b]);
+            let long = row.length.si();
+            for (n, at) in row.at.iter().enumerate() {
+                let head = site.mirrored(at.map(Length::si));
+                springs.push(Pile {
+                    head,
+                    axis: [a, b, down],
+                    stiffness: stiff,
+                });
+                piles.push(Strong {
+                    title: format!("pile {} of {title}", n + 1),
+                    bond,
+                    steel,
+                    head,
+                    toe: [head[0] + a * long, head[1] + b * long, down * long],
+                    diameter: row.diameter.si(),
+                });
+            }
+        }
+        let (bed, no_bed) = match site.base_modulus() {
+            _ if !site.pad_carries() => (None, None),
+            Ok(modulus) => (
+                Some(Bed {
+                    outline: site.outline(),
+                    modulus,
+                }),
+                None,
+            ),
+            Err(m) => (None, Some(m)),
+        };
+        if let Some(b) = &bed {
+            inputs.push(value(
+                "subgrade modulus under the pad",
+                "C_b",
+                b.modulus,
+                "N/m³",
+            ));
+        }
+        Ok(Self {
+            piles,
+            group: Group {
+                piles: springs,
+                bed,
+            },
+            no_bed,
+            weight: held.weight(),
+            inputs,
+        })
+    }
+
+    /// Whether the pad's share is known: a value can be missing for it.
+    pub fn bed(&self) -> Result<(), Missing> {
+        self.no_bed.clone().map_or(Ok(()), Err)
+    }
+
+    fn load(&self, site: &Site, load: &FootLoad) -> Load {
+        let [x, y] = site.moment_at(load, site.depth);
+        Load {
+            force: [load.force[0], load.force[1]],
+            down: load.compression() - load.uplift() + self.weight,
+            moment: [x, y, load.moment[2]],
+        }
+    }
+
+    /// How pad and piles share the load of a case.
+    pub fn shares(&self, site: &Site, load: &FootLoad, base: Base) -> Result<Shares, String> {
+        self.group.solve(&self.load(site, load), base)
+    }
+
+    /// The same with a pad that carries nothing.
+    fn alone(&self, site: &Site, load: &FootLoad) -> Result<Shares, String> {
+        let group = Group {
+            bed: None,
+            ..self.group.clone()
+        };
+        group.solve(&self.load(site, load), Base::Slides)
+    }
+
+    /// What holds against an upright pull, N: the weights and the lower of
+    /// all piles together and of the ground they stand in.
+    pub fn uplift(&self, site: &Site) -> Result<(f64, Block), Missing> {
+        let block = Block::new(site, &self.piles)?;
+        let piles: f64 = (self.piles.iter().zip(&self.group.piles))
+            .map(|(p, g)| p.bond[0].min(p.steel[0]) * g.axis[2])
+            .sum();
+        let mut held = piles;
+        if self.piles.len() > 1 {
+            held = held.min(block.holds);
+        }
+        Ok((self.weight + held, Block { piles, ..block }))
+    }
+}
+
+/// The ground a group of piles stands in, lifted as one block.
+#[derive(Debug, Clone)]
+pub struct Block {
+    /// All piles together, N.
+    piles: f64,
+    /// Its sides and height, m.
+    sides: [f64; 2],
+    height: f64,
+    /// Its weight with sides that open upwards, or upright ones, N.
+    weight: f64,
+    /// The undrained strength on its upright sides with the weight between
+    /// them, N (none: no layer has one).
+    undrained: Option<f64>,
+    /// The lower of the two that applies, N.
+    holds: f64,
+    /// What was taken, in words.
+    notes: Vec<Assumption>,
+}
+
+/// The weight, N, of the ground in a block with sides `x` by `y` at its
+/// base, `height` above which each side has grown by `opens` twice a metre.
+fn weight_of(ground: &[Below], [x, y]: [f64; 2], height: f64, opens: f64) -> f64 {
+    let area = |z: f64| {
+        let more = 2.0 * opens * (height - z);
+        (x + more) * (y + more)
+    };
+    // (Simpson's rule is exact for a square of the depth.)
+    ground
+        .iter()
+        .map(|b| {
+            let mid = 0.5 * (b.from + b.to);
+            b.weight * (b.to - b.from) / 6.0 * (area(b.from) + 4.0 * area(mid) + area(b.to))
+        })
+        .sum()
+}
+
+impl Block {
+    fn new(site: &Site, piles: &[Strong]) -> Result<Self, Missing> {
+        // Down to the shortest pile; as wide as the heads or the toes stand,
+        // whichever is less.
+        let height = piles.iter().map(|p| p.toe[2]).fold(f64::INFINITY, f64::min);
+        let wide = |at: &dyn Fn(&Strong) -> f64| {
+            let (a, b) = piles
+                .iter()
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| {
+                    let (at, half) = (at(p), p.diameter / 2.0);
+                    (a.min(at - half), b.max(at + half))
+                });
+            b - a
+        };
+        let sides = [0, 1].map(|i| wide(&|p| p.head[i]).min(wide(&|p| p.toe[i])));
+        let (ground, water) = site.below(height)?;
+        let mut notes: Vec<Assumption> = water.iter().map(|w| neutral(w)).collect();
+        let sand = ground.iter().all(|b| b.friction);
+        let clay = ground.iter().all(|b| b.undrained.is_some());
+        // Past the pad's edge at the top of the block.
+        let past = [0, 1]
+            .map(|i| (sides[i] + 2.0 * OPENS * height - site.plan[i]) / 2.0)
+            .into_iter()
+            .fold(0.0, f64::max);
+        let meets = site.clear.is_some_and(|c| 2.0 * past > c);
+        let opens = if sand && !meets { OPENS } else { 0.0 };
+        let weight = weight_of(&ground, sides, height, opens);
+        let upright = weight_of(&ground, sides, height, 0.0);
+        let friction: f64 = (ground.iter())
+            .map(|b| 2.0 * (sides[0] + sides[1]) * (b.to - b.from) * b.undrained.unwrap_or(0.0))
+            .sum();
+        let undrained = (friction > 0.0).then_some(upright + friction);
+        notes.push(if sand && meets {
+            safe(
+                "the block's sides are upright: opening 1 to 4 they would meet the next footing's, \
+                 and the ground between would count twice",
+            )
+        } else if sand {
+            neutral("the block's sides open 1 to 4 upwards, its strength is not counted")
+        } else if clay {
+            neutral(
+                "clay: the undrained strength on the block's upright sides counts with its weight; \
+                 no drained strength is given for every layer, so there is no second answer",
+            )
+        } else {
+            safe(
+                "layers with and without an undrained strength: it counts on the block's upright \
+                 sides where it is given, and nothing on the others",
+            )
+        });
+        let holds = match (sand, undrained) {
+            (true, Some(u)) if clay => weight.min(u),
+            (true, _) | (_, None) => weight,
+            (false, Some(u)) => u,
+        };
+        Ok(Self {
+            piles: 0.0,
+            sides,
+            height,
+            weight,
+            undrained,
+            holds,
+            notes,
+        })
+    }
+}
+
+/// Taken wherever pad and piles share a load.
+pub fn shared(site: &Site, p: Option<&Piled>) -> Vec<Assumption> {
+    let mut out = vec![
+        neutral(
+            "our own definition, no published source for a footing with micropiles: a stiff pad on \
+             springs, each pile along its axis, the ground under the pad pressed by its subgrade \
+             modulus and never pulling; each takes its share by its stiffness, and each is held \
+             against its own resistance, never the two added",
+        ),
+        safe(
+            "how much of the piles' sideways push the friction under the pad holds is not known: \
+             calculated with a base that slides and with one that holds, the worse counts",
+        ),
+        neutral(
+            "the weight of the footing and of the ground on its pad acts with the load from the \
+             start; the friction on the footing's sides is not counted, it needs centimetres \
+             where the piles need millimetres",
+        ),
+        not_safe(
+            "the piles stay as stiff as their steel and grout until they give way; the slip along \
+             the grout before that is not calculated, and it moves load to the pad and to the \
+             stiffer piles; safe with a stiffness from a load test at that load",
+        ),
+        not_safe(
+            "each pile gives as if it stood alone; close together they move the ground for each \
+             other, and the outer ones take more; safe with a factor, or with a stiffness measured \
+             on the group",
+        ),
+    ];
+    out.push(not_safe(
+        "the pad does not bend; in a thin one the piles nearest to the chimney take more; safe \
+         with a pad stiff enough, which is not checked here",
+    ));
+    match p.map(Piled::bed) {
+        _ if !site.pad_carries() => out.push(safe(
+            "the ground under the pad is not counted on (`pad_carries = false`): the piles take the \
+             whole load, and it does no harm if the ground settles away",
+        )),
+        Some(Err(m)) => out.push(safe(&format!(
+            "for the piles: the ground under the pad is not counted ({m}); they take the whole load",
+        ))),
+        _ => out.push(not_safe(
+            "the ground under the pad takes a share as long as it is as stiff as its subgrade \
+             modulus says; ground that settles away or is washed out leaves it to the piles, \
+             stiffer ground gives the pad more; safe by the ratio with a pad that carries nothing, \
+             given beside, and with the pad calculated for the highest modulus too",
+        )),
+    }
+    out
+}
+
+/// Which of a pile's two resistances.
+#[derive(Clone, Copy, PartialEq)]
+enum Of {
+    Ground,
+    Steel,
+}
+
+/// The methods of the piles.
+pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
+    vec![
+        along(site, input, Of::Ground),
+        along(site, input, Of::Steel),
+        pulled_up(site, input),
+    ]
+}
+
+/// The assumptions of what the ground, or the steel, holds.
+fn of_pile(site: &Site, of: Of) -> Vec<Assumption> {
+    let rows = site.piles();
+    if of == Of::Ground {
+        let mut out = vec![
+            neutral(
+                "the bond of every layer is as given with the ground, whole and at once over the \
+                 bond length; or what a pile held in a load test (`tested`), instead of it",
+            ),
+            safe("the toe and the ground above the bond length hold nothing"),
+            not_safe(
+                "a bond that is not from a load test at this site, with this way of drilling and \
+                 grouting, can be far off; safe once piles are tested there",
+            ),
+            not_safe(
+                "piles close together hold less each: the source asks for 3 diameters between them \
+                 in sand, and lowers the bond of a pushed group in soft clay under 6 diameters \
+                 where the pad has no firm contact; not built; safe with that distance",
+            ),
+            not_safe(
+                "a pushed group can go down as one block, or break through into weaker ground \
+                 below; the source has both, not built; safe in ground that gets stronger with the \
+                 depth",
+            ),
+            not_safe(
+                "the ground creeps under a lasting force, in soft and plastic clay most; safe with \
+                 a load test that holds the load long enough",
+            ),
+        ];
+        if rows.iter().any(|r| r.tested.is_some()) {
+            out.push(not_safe(
+                "what one tested pile held counts for every pile of its row, and one pile says \
+                 little about the spread between them; safe with more tests and a factor",
+            ));
+        }
+        return out;
+    }
+    let mut out = vec![
+        safe(
+            "the steel at its yield strength, in the cased part the lower one of bar and casing \
+             for both, as in the source's example; the weaker of the cased and the uncased part \
+             counts with the whole force",
+        ),
+        not_safe(
+            "bending from the horizontal force is not in it, and it takes a part of the steel; \
+             safe where raked piles take the horizontal force, or once the bending is calculated",
+        ),
+        not_safe(
+            "a thin pile pushed can buckle in very soft ground or in a hole in the rock; the source \
+             has a method, not built; safe in firm ground",
+        ),
+        not_safe(
+            "couplers, the casing's joints and the pile's hold in the pad are not calculated, and \
+             steel rusts; safe once they carry at least the forces given, and with the steel left \
+             after its life (`bar_area`, `casing`)",
+        ),
+    ];
+    if rows.iter().any(|r| r.grout_strength.is_none()) {
+        out.push(safe(
+            "no grout strength is given: only the steel carries a push",
+        ));
+    }
+    out
+}
+
+/// The piles' axial forces against what the ground holds on them, or
+/// against their steel.
+fn along(site: &Site, input: &Input, of: Of) -> MethodResult {
+    let held = Held::of(site);
+    let piled = held.and_then(|h| Piled::new(site, &h));
+    let mut assumptions = shared(site, piled.as_ref().ok());
+    assumptions.extend(of_pile(site, of));
+    if site.piles().iter().any(|r| r.grout_elasticity.is_none()) {
+        assumptions.push(not_safe(
+            "no elasticity of the grout is given: only the steel is stiff, and a pushed pile is \
+             stiffer and takes more from the pad; safe with it given, or by the ratio with a pad \
+             that carries nothing",
+        ));
+    }
+    let (id, title, source) = match of {
+        Of::Ground => (
+            "pile-bond",
+            "Piles: what the ground holds on them",
+            "FHWA NHI-05-039, Micropile Design and Construction (2005), equation 5-9; movement \
+             5-19 to 5-22",
+        ),
+        Of::Steel => (
+            "pile-steel",
+            "Piles: steel and grout",
+            "FHWA NHI-05-039, Micropile Design and Construction (2005), equations 5-23 and 5-24, \
+             sample problem 1; movement 5-19 to 5-22",
+        ),
+    };
+    Method {
+        id,
+        title,
+        source,
+        kind: Kind::Failure,
+        assumptions,
+    }
+    .run(
+        |_| 0.0,
+        || {
+            let p = piled?;
+            // The pile that is nearest to what it holds: the share, which.
+            let worst = |s: &Shares| {
+                (s.piles.iter().zip(&p.piles).enumerate())
+                    .map(|(k, (n, pile))| {
+                        let r = match of {
+                            Of::Ground => pile.bond,
+                            Of::Steel => pile.steel,
+                        }[usize::from(*n > 0.0)];
+                        (n.abs() / r, k, r)
+                    })
+                    .fold(
+                        (0.0, 0, f64::INFINITY),
+                        |a, b| if b.0 > a.0 { b } else { a },
+                    )
+            };
+            let cases = cases(site, input, |r, _, load| {
+                let alone = p.alone(site, load);
+                let slides = match p.shares(site, load, Base::Slides) {
+                    Ok(s) => s,
+                    Err(why) => {
+                        r.open = Some(not_held(&why));
+                        return Ok(());
+                    }
+                };
+                let left = slides.left != [0.0; 2];
+                let holds = (p.shares(site, load, Base::Holds).ok())
+                    .filter(|h| p.group.bed.is_some() && worst(h).0 > worst(&slides).0 * SAME);
+                if holds.is_some() {
+                    r.notes.push(HOLDS.into());
+                }
+                let shares = holds.unwrap_or(slides);
+                let (share, k, most) = worst(&shares);
+                r.factor(over(1.0, share));
+                r.resistance = None;
+                let n = shares.piles[k];
+                let way = if n > 0.0 { "push on" } else { "pull on" };
+                let movement = n / p.group.piles[k].stiffness[usize::from(n > 0.0)];
+                r.values.extend([
+                    value(
+                        &format!("{way} the pile nearest to its limit, {}", p.piles[k].title),
+                        "N",
+                        n.abs(),
+                        "N",
+                    ),
+                    value("what it holds", "R", most, "N"),
+                    value("its head goes in by (out: below 0)", "s", movement, "m"),
+                ]);
+                r.values.extend(shares_of(&shares));
+                match alone {
+                    _ if p.group.bed.is_none() => {}
+                    Ok(a) => {
+                        r.values.push(value(
+                            "ratio with a pad that carries nothing",
+                            "",
+                            worst(&a).0,
+                            "",
+                        ));
+                        let left = a.left[0].hypot(a.left[1]);
+                        if left > 0.0 {
+                            r.notes.push(format!(
+                                "NOT ON THE SAFE SIDE: without the ground under the pad {:.1} kN \
+                                 of the horizontal force are held by nothing along the piles' \
+                                 axes; ground that settles away or is washed out leaves them to \
+                                 the piles' bending; safe with rows raked so that they hold it",
+                                left / 1e3
+                            ));
+                        }
+                    }
+                    Err(why) => r.notes.push(format!(
+                        "NOT ON THE SAFE SIDE: without the ground under the pad {why}; ground that \
+                         settles away or is washed out takes the footing with it; safe with piles \
+                         that hold the load alone"
+                    )),
+                }
+                if of == Of::Steel && left {
+                    r.notes.push(BENDS.into());
+                }
+                Ok(())
+            })?;
+            Ok((p.inputs, cases))
+        },
+    )
+}
+
+/// Differences between the two states that only the arithmetic makes.
+const SAME: f64 = 1.0001;
+
+/// Said where the state with a base that holds is the worse one.
+const HOLDS: &str = "the worse of two: a base that holds the pad sideways (with one that slides \
+                     the piles have less)";
+
+/// Said where the piles leave a horizontal force.
+const BENDS: &str = "NOT ON THE SAFE SIDE: the piles take no more of the horizontal force than \
+     their axes allow; the rest is held against the base under \"Sliding on the base\", and what \
+     the piles take of it by bending is not calculated: they bend, and that takes a part of their \
+     steel; safe with raked piles that take it whole, or once the bending is calculated";
+
+/// Said where neither piles nor pad hold a load.
+pub fn not_held(why: &str) -> String {
+    format!(
+        "NOT ON THE SAFE SIDE: {why}. One pile, or one row, holds no moment about itself: the \
+         piles would have to bend and the ground beside to push back, and that is not calculated; \
+         safe with piles on both sides of the middle, or once it is shown another way"
+    )
+}
+
+/// How a load was shared.
+fn shares_of(s: &Shares) -> Vec<Value> {
+    let most = |f: fn(f64, f64) -> f64| s.piles.iter().copied().fold(0.0, f);
+    let mut out = vec![
+        value("largest push on a pile", "", most(f64::max), "N"),
+        value("largest pull on a pile", "", -most(f64::min), "N"),
+        value("push of the pad on the ground", "N_b", s.pad, "N"),
+        value(
+            "horizontal force the piles do not take",
+            "H_b",
+            s.left[0].hypot(s.left[1]),
+            "N",
+        ),
+    ];
+    if let Some(w) = s.settles {
+        out.push(value(
+            "the pad's middle goes down by (up: below 0)",
+            "w",
+            w,
+            "m",
+        ));
+    }
+    out
+}
+
+fn pulled_up(site: &Site, input: &Input) -> MethodResult {
+    let ran = Held::of(site)
+        .and_then(|h| Piled::new(site, &h).map(|p| (h, p)))
+        .and_then(|(h, p)| p.uplift(site).map(|u| (h, p, u)));
+    let mut assumptions = vec![
+        neutral(
+            "the weights and the lower of two: all piles together, and the ground they stand in \
+             lifted as one block. The sides of the footing are not counted beside them",
+        ),
+        not_safe(
+            "all piles hold with their whole resistance at once; under a moment one of them \
+             gives way first; safe only together with the force on each pile",
+        ),
+        safe(
+            "the block reaches down to the shortest pile, and is as wide as the heads or the toes",
+        ),
+        not_safe(
+            "the pull is what is left after the structure's own weight in the load case: a factor \
+             on what is left looks larger than one with that weight counted as resistance; safe \
+             with load cases in which the weight has the factor a norm asks for where it helps",
+        ),
+    ];
+    if let Ok((_, p, (_, block))) = &ran
+        && p.piles.len() > 1
+    {
+        assumptions.extend(block.notes.iter().cloned());
+    }
+    Method {
+        id: "pile-uplift",
+        title: "Pulled up: weight, and the piles or the ground they stand in",
+        source: "FHWA NHI-05-039, Micropile Design and Construction (2005), 5.9.4, equations 5-16 \
+                 and 5-17",
+        kind: Kind::Failure,
+        assumptions,
+    }
+    .run(
+        |_| 0.0,
+        || {
+            let (held, p, (most, block)) = ran?;
+            let mut inputs = held.values().to_vec();
+            inputs.push(value("all piles hold, upright", "Σ R", block.piles, "N"));
+            if p.piles.len() > 1 {
+                inputs.extend([
+                    value("block of ground across the line", "X", block.sides[0], "m"),
+                    value("block of ground along the line", "Y", block.sides[1], "m"),
+                    value("its height", "Z", block.height, "m"),
+                    value("its weight", "W_b", block.weight, "N"),
+                ]);
+                inputs.extend(block.undrained.map(|u| {
+                    value(
+                        "undrained strength on its upright sides, with the weight between",
+                        "",
+                        u,
+                        "N",
+                    )
+                }));
+                inputs.push(value("the block holds", "Q_ug", block.holds, "N"));
+            }
+            inputs.push(value("resistance to the pull", "Q_u", most, "N"));
+            let cases = cases(site, input, |r, _, load| {
+                r.factor(over(most, load.uplift()));
+                r.resistance = None;
+                r.values.extend([
+                    value("pull", "T", load.uplift(), "N"),
+                    value("resistance to it", "Q_u", most, "N"),
+                ]);
+                Ok(())
+            })?;
+            Ok((inputs, cases))
+        },
+    )
+}
+
+/// What a footing on piles leaves out, beside what every footing does.
+pub const LEAVES_OUT: [&str; 2] = [
+    "NOT ON THE SAFE SIDE: the piles' bending under a horizontal force or a twist is not \
+     calculated; it takes a part of their steel and moves the footing sideways; safe where raked \
+     piles take the horizontal force along their axes",
+    "NOT ON THE SAFE SIDE: no measured footing on micropiles with all its data was found; the \
+     sharing between pad and piles is held against hand calculations only; safe with a load test \
+     at the site",
+];
+
+#[cfg(test)]
+mod tests {
+    use ohl_foundation_model::foundation::FoundationType;
+
+    use super::*;
+
+    fn near(a: f64, b: f64, rel: f64) {
+        assert!((a - b).abs() <= rel * b.abs(), "{a} is not {b}");
+    }
+
+    /// Sample problem 1 of FHWA NHI-05-039, pages D-10 to D-15: the casing
+    /// less what rusts, 3.6 m to the gravel and 1 m into it, 7.5 m bonded.
+    /// Its numbers are allowable ones: 0.55 of the yield strength in
+    /// tension, half of the bond.
+    #[test]
+    fn the_pile_of_the_manuals_sample_problem() {
+        let f = FoundationType::parse(
+            r#"
+            id = "abutment"
+            [footing]
+            length = "2 m"
+            width = "3 m"
+            pad_height = "0.75 m"
+            chimney_width = "1 m"
+            depth = "1 m"
+            [[footing.pile]]
+            at = [["0 m", "0 m"]]
+            length = "12.1 m"
+            bond_length = "7.5 m"
+            diameter = "191 mm"
+            bar_area = "1452 mm2"
+            bar_yield = "520 MPa"
+            elasticity = "200 GPa"
+            grout_strength = "34.5 MPa"
+            grout_elasticity = "31 GPa"
+            casing = { diameter = "137.8 mm", wall = "7.9 mm", length = "4.6 m", yield = "241 MPa" }
+            "#,
+        )
+        .unwrap();
+        let row = &f.footing.as_ref().unwrap().piles[0];
+        let (cased, bare) = row.sections();
+        let cased = cased.unwrap();
+        near(cased.casing, 3224e-6, 1e-3);
+        near(cased.grout, 10_240e-6, 1e-3);
+        near(bare.grout, 27_200e-6, 1e-3);
+        near(0.55 * carries(&cased, 241e6, 34.5e6)[0], 620e3, 1e-3);
+        near(0.55 * carries(&bare, 520e6, 34.5e6)[0], 415e3, 1e-3);
+        // The weaker of both counts, pulled the bar alone: 755 kN.
+        let s = steel(row).unwrap();
+        near(s[0], 520e6 * 1452e-6, 1e-9);
+        near(
+            s[1],
+            0.85 * 34.5e6 * cased.grout + 241e6 * (cased.bar + cased.casing),
+            1e-9,
+        );
+        // 595 kN push it in by 2.2 mm over the casing, 2.0 mm below.
+        let gives = 595e3 / stiffness(row).unwrap()[1];
+        near(
+            gives,
+            595.0 / 1_252_000.0 * 4.6 + 595.0 / 1_133_000.0 * 3.75,
+            2e-3,
+        );
+        near(gives, 4.2e-3, 2e-2);
+    }
+
+    /// 1 m² that opens 1 to 4 over 4 m to 9 m²: (1 + 9 + 3) / 3 × 4 m³
+    /// (equation 5-17), whole or cut in layers.
+    #[test]
+    fn the_block_that_opens_is_the_manuals() {
+        let part = |from, to| Below {
+            from,
+            to,
+            weight: 10e3,
+            friction: true,
+            undrained: None,
+        };
+        let volume = 4.0 / 3.0 * 13.0;
+        near(
+            weight_of(&[part(0.0, 4.0)], [1.0; 2], 4.0, OPENS),
+            10e3 * volume,
+            1e-12,
+        );
+        let two = [part(0.0, 1.5), part(1.5, 4.0)];
+        near(weight_of(&two, [1.0; 2], 4.0, OPENS), 10e3 * volume, 1e-12);
+        near(weight_of(&two, [1.0; 2], 4.0, 0.0), 40e3, 1e-12);
+    }
+}

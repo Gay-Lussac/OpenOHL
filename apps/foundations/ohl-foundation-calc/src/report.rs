@@ -11,6 +11,7 @@ use ohl_document::{Column, Document, Table};
 use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, PitFill};
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::origin::{Given, Origin};
+use ohl_foundation_model::piles::PileRow;
 
 use crate::Input;
 use crate::footings::PULLS;
@@ -66,6 +67,33 @@ pub fn ratio(c: &CaseResult) -> String {
     }
 }
 
+/// A given value in the unit it is read in: files are kept in SI, and
+/// nobody reads an angle in rad or a steel's strength in Pa.
+fn read(v: &impl std::fmt::Display) -> String {
+    let text = v.to_string();
+    let Some((x, unit)) =
+        (text.split_once(' ')).and_then(|(n, u)| Some((n.parse::<f64>().ok()?, u)))
+    else {
+        return text;
+    };
+    let (x, unit) = match unit {
+        "rad" => (x.to_degrees(), "°"),
+        "Pa" if x.abs() >= 1e9 => (x / 1e9, "GPa"),
+        "Pa" if x.abs() >= 1e6 => (x / 1e6, "MPa"),
+        "Pa" => (x / 1e3, "kPa"),
+        "N" => (x / 1e3, "kN"),
+        "N/m" => (x / 1e3, "kN/m"),
+        "m" if x != 0.0 && x.abs() < 0.3 => (x * 1e3, "mm"),
+        "m²" if x.abs() < 0.01 => (x * 1e6, "mm²"),
+        u => (x, u),
+    };
+    let short = format!("{x:.4}");
+    format!(
+        "{} {unit}",
+        short.trim_end_matches('0').trim_end_matches('.')
+    )
+}
+
 fn given_row<T: std::fmt::Display>(
     table: &mut Table,
     at: &str,
@@ -83,7 +111,7 @@ fn given_row<T: std::fmt::Display>(
             vec![
                 at.to_owned(),
                 what.to_owned(),
-                v.value.to_string(),
+                read(&v.value),
                 v.origin.unwrap_or(ground.origin).words().to_owned(),
                 own.clone(),
             ]
@@ -174,6 +202,10 @@ fn ground_table(g: &GroundProfile) -> Table {
             None => ("subgrade modulus at 2 m", l.subgrade_at_2m.as_ref()),
         };
         given_row(&mut t, &at, what, modulus, g);
+        if l.bond_strength.is_some() {
+            let bond = l.bond_strength.as_ref();
+            given_row(&mut t, &at, "bond strength on a micropile", bond, g);
+        }
     }
     t
 }
@@ -291,26 +323,105 @@ fn foundation_table(input: &Input) -> Table {
             "fill of the pit, saturated weight",
             fill.and_then(|f| {
                 let v = f.weight_saturated.as_ref()?;
-                Some(given(v.value.to_string(), v.origin, f))
+                Some(given(read(&v.value), v.origin, f))
             }),
         );
         row(
             "fill of the pit, friction angle φ'",
             Some(fill.map_or("not given".into(), |f| {
                 let v = &f.friction_angle;
-                given(v.value.to_string(), v.origin, f)
+                given(read(&v.value), v.origin, f)
             })),
         );
         row(
             "source of the fill's values",
             fill.and_then(|f| text(&f.source)),
         );
+        if p.pad_carries == Some(false) {
+            row("ground under the pad", Some("not counted on".into()));
+        }
+        for (k, r) in p.piles.iter().enumerate() {
+            row(&format!("micropiles, {}", r.title(k)), Some(piles(r)));
+        }
     }
     if let Some(c) = &f.concrete {
         row("density of the concrete", c.density.map(|d| d.to_string()));
         row("class of the concrete", text(&c.class));
     }
     t
+}
+
+/// A row of micropiles in words.
+fn piles(r: &PileRow) -> String {
+    let mut out = vec![
+        format!(
+            "{} at {} (across, along the line, under the leg ahead on the right)",
+            r.at.len(),
+            (r.at.iter())
+                .map(|p| format!("{}, {}", read(&p[0]), read(&p[1])))
+                .collect::<Vec<_>>()
+                .join("; ")
+        ),
+        match r.towards {
+            Some(t) => format!(
+                "raked {} towards {} from the line ahead",
+                read(&r.rake),
+                read(&t)
+            ),
+            None => "upright".into(),
+        },
+        format!(
+            "{} long, the lowest {} bonded, hole {}",
+            read(&r.length),
+            read(&r.bond_length),
+            read(&r.diameter)
+        ),
+        match (r.bar_diameter, r.bar_area) {
+            (Some(d), _) => format!("bar {}", read(&d)),
+            (_, a) => format!("bar {}", a.map_or(String::new(), |a| read(&a))),
+        },
+    ];
+    let mut say = |what: &str, v: Option<String>| out.extend(v.map(|v| format!("{what} {v}")));
+    say("its yield strength", r.bar_yield.map(|v| read(&v)));
+    say(
+        "casing",
+        r.casing.map(|c| {
+            format!(
+                "{} × {}, {} long, yield strength {}",
+                read(&c.diameter),
+                read(&c.wall),
+                read(&c.length),
+                read(&c.yields_at)
+            )
+        }),
+    );
+    say("elasticity of the steel", r.elasticity.map(|v| read(&v)));
+    say("strength of the grout", r.grout_strength.map(|v| read(&v)));
+    say(
+        "elasticity of the grout",
+        r.grout_elasticity.map(|v| read(&v)),
+    );
+    if let Some(t) = &r.tested {
+        let held: Vec<String> = [
+            t.pull.map(|v| format!("held {} pulled", read(&v))),
+            t.push.map(|v| format!("held {} pushed", read(&v))),
+            t.stiffness.map(|v| format!("stiffness {}", read(&v))),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        let source = if t.source.is_empty() {
+            String::new()
+        } else {
+            format!(", {}", t.source)
+        };
+        out.push(format!(
+            "load test: {} ({}{source})",
+            held.join(", "),
+            t.origin.words()
+        ));
+    }
+    out.join("; ")
 }
 
 fn loads_table(input: &Input) -> Table {
@@ -752,5 +863,23 @@ pub fn calculation(doc: &mut Document, input: &Input, r: &Results) {
     if let Some(m) = &r.whole {
         doc.h2("The structure with all its feet");
         method(doc, m);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ohl_core::units::{Angle, Area, Length, Stress};
+
+    use super::*;
+
+    #[test]
+    fn given_values_are_read_in_their_units() {
+        assert_eq!(read(&"28 deg".parse::<Angle>().unwrap()), "28 °");
+        assert_eq!(read(&"500 MPa".parse::<Stress>().unwrap()), "500 MPa");
+        assert_eq!(read(&"170 kPa".parse::<Stress>().unwrap()), "170 kPa");
+        assert_eq!(read(&"40 mm".parse::<Length>().unwrap()), "40 mm");
+        assert_eq!(read(&"11 m".parse::<Length>().unwrap()), "11 m");
+        assert_eq!(read(&"800 mm2".parse::<Area>().unwrap()), "800 mm²");
+        assert_eq!(read(&"60.0 MN/m³"), "60 MN/m³");
     }
 }

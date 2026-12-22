@@ -1,0 +1,27 @@
+# Soft clay over gravel, for a footing on micropiles (invented).
+format = "ohl-ground"
+version = 1
+id = "clay-over-gravel"
+name = "Soft clay over gravel (invented)"
+origin = "report"
+source = "Ground report (invented)"
+slope = "0 deg"
+
+[water]
+depth = "1.2 m"
+
+[[layer]]
+name = "Soft clay"
+to = "6 m"
+weight = "16 kN/m3"
+weight_saturated = "17 kN/m3"
+undrained_strength = "30 kPa"
+subgrade_constant = "5 MN/m3"
+
+[[layer]]                         # the piles are bonded here only
+name = "Gravel"
+weight = "20 kN/m3"
+weight_saturated = "21 kN/m3"
+friction_angle = "36 deg"
+subgrade_constant = "60 MN/m3"
+bond_strength = { value = "170 kPa", origin = "assumed", source = "invented" }

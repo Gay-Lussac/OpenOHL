@@ -187,6 +187,48 @@ fn a_tower_on_four_footings() {
 }
 
 #[test]
+fn a_tower_on_raked_micropiles() {
+    let dir = folder("piles");
+    let (loads, json) = (dir.join("loads.json"), dir.join("results.json"));
+    let tower = example("tutorial-structures/tutorial-pylon.ohls");
+    let o = run(&[
+        "loads".as_ref(),
+        tower.as_ref(),
+        "-o".as_ref(),
+        loads.as_ref(),
+    ]);
+    assert!(o.status.success(), "{}", text(&o));
+    let (f, g) = (
+        example("foundations/pad-on-micropiles.ohlfo"),
+        example("foundations/clay-over-gravel.ohlgr"),
+    );
+    let o = run(&[
+        "calculate".as_ref(),
+        "--foundation".as_ref(),
+        f.as_ref(),
+        "--ground".as_ref(),
+        g.as_ref(),
+        "--loads".as_ref(),
+        loads.as_ref(),
+        "-o".as_ref(),
+        json.as_ref(),
+    ]);
+    let said = text(&o);
+    assert!(o.status.success(), "{said}");
+    let r: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&json).unwrap()).unwrap();
+    for f in r["feet"].as_array().unwrap() {
+        for m in f["methods"].as_array().unwrap() {
+            assert!(m["missing"].as_array().is_none_or(Vec::is_empty), "{m}");
+            for c in m["cases"].as_array().unwrap() {
+                assert!(c["ratio"].is_number() || c["no_resistance"] == true, "{c}");
+            }
+        }
+    }
+    assert!(said.contains("Piles: steel and grout"), "{said}");
+}
+
+#[test]
 fn a_typo_and_a_strange_file_are_refused() {
     let dir = folder("typo");
     let bad = dir.join("bad.ohlgr");

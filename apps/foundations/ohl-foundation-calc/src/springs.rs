@@ -85,7 +85,7 @@ pub struct State {
 }
 
 /// The part of a polygon where `s(p) = a + b·p` is above 0.
-fn pressed(outline: &[[f64; 2]], a: f64, b: [f64; 2]) -> Vec<[f64; 2]> {
+pub(crate) fn pressed(outline: &[[f64; 2]], a: f64, b: [f64; 2]) -> Vec<[f64; 2]> {
     let s = |p: [f64; 2]| a + b[0] * p[0] + b[1] * p[1];
     let mut out = Vec::with_capacity(outline.len() + 2);
     for (k, &p) in outline.iter().enumerate() {
@@ -103,7 +103,7 @@ fn pressed(outline: &[[f64; 2]], a: f64, b: [f64; 2]) -> Vec<[f64; 2]> {
 }
 
 /// ∫ (1, x, y)ᵀ(1, x, y) over a polygon.
-fn moments(polygon: &[[f64; 2]]) -> [[f64; 3]; 3] {
+pub(crate) fn moments(polygon: &[[f64; 2]]) -> [[f64; 3]; 3] {
     let mut m = [[0.0; 3]; 3];
     let n = polygon.len();
     for k in 0..n {

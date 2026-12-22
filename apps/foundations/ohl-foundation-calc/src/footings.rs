@@ -11,7 +11,9 @@ use ohl_foundation_model::loads::{FootLoad, SupportLoads};
 use ohl_foundation_model::origin::Missing;
 
 use crate::bearing::{Ground, effective};
+use crate::group::Base;
 use crate::methods::{Method, SHORT_LOADS, cases, neutral, not_safe, safe};
+use crate::piled::{self, Piled};
 use crate::result::{Assumption, CaseResult, Demand, Kind, MethodResult, Value};
 use crate::site::{Beside, Site, Under};
 use crate::uplift::{self, Part};
@@ -19,6 +21,11 @@ use crate::{Input, root, value};
 
 /// The methods of one footing.
 pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
+    if !site.piles().is_empty() {
+        let mut out = piled::all(site, input);
+        out.extend([bearing(site, input), sliding(site, input)]);
+        return out;
+    }
     vec![
         pulled_up(site, input),
         bearing(site, input),
@@ -30,7 +37,7 @@ pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
 /// What holds a footing down, N: its concrete, less the water it displaces;
 /// the ground on its pad; the friction on the sides of the block lifted,
 /// with the earth pressure at rest and with the active one.
-struct Held {
+pub(crate) struct Held {
     concrete: f64,
     ground: f64,
     friction: f64,
@@ -40,7 +47,7 @@ struct Held {
 }
 
 impl Held {
-    fn weight(&self) -> f64 {
+    pub(crate) fn weight(&self) -> f64 {
         self.concrete + self.ground
     }
 
@@ -48,7 +55,7 @@ impl Held {
         self.weight() + self.friction
     }
 
-    fn values(&self) -> [Value; 2] {
+    pub(crate) fn values(&self) -> [Value; 2] {
         [
             value(
                 "weight of the concrete, less the water it displaces",
@@ -60,7 +67,7 @@ impl Held {
         ]
     }
 
-    fn of(site: &Site) -> Result<Self, Missing> {
+    pub(crate) fn of(site: &Site) -> Result<Self, Missing> {
         let perimeter = 2.0 * (site.plan[0] + site.plan[1]);
         let rest = site.friction_beside(uplift::at_rest)?;
         let active = site.friction_beside(uplift::active)?;
@@ -115,6 +122,64 @@ impl AtBase {
     /// How far off the middle the push down acts, m.
     fn off(&self) -> [f64; 2] {
         self.moment.map(|m| m / self.down)
+    }
+}
+
+/// What presses on the ground under a pad.
+enum Pressing {
+    /// The load and these weights, N.
+    All(f64),
+    /// The share the piles leave it.
+    Share(Box<Piled>),
+}
+
+impl Pressing {
+    fn of(site: &Site, held: &Held) -> Result<Self, Missing> {
+        if site.piles().is_empty() {
+            return Ok(Self::All(held.weight()));
+        }
+        let p = Piled::new(site, held)?;
+        p.bed()?;
+        Ok(Self::Share(Box::new(p)))
+    }
+
+    /// The loads on the ground under the pad, which `base` holds sideways or
+    /// not; the error says why there is no answer.
+    fn at_base(&self, site: &Site, load: &FootLoad, base: Base) -> Result<AtBase, String> {
+        match self {
+            Self::All(weight) => Ok(AtBase::new(site, load, *weight)),
+            Self::Share(p) => {
+                let s = (p.shares(site, load, base)).map_err(|why| piled::not_held(&why))?;
+                Ok(AtBase {
+                    down: s.pad,
+                    push: s.left,
+                    moment: s.pad_off.map(|off| off * s.pad),
+                })
+            }
+        }
+    }
+
+    /// The same for the pressure on `ground`: with piles the worse of a base
+    /// that slides and of one that holds, as far as its friction does.
+    fn pressing(&self, site: &Site, load: &FootLoad, ground: &Carries) -> Result<AtBase, String> {
+        let slides = self.at_base(site, load, Base::Slides)?;
+        let Self::Share(_) = self else {
+            return Ok(slides);
+        };
+        let share = |b: &AtBase| {
+            if b.down > 0.0 {
+                b.down / ground.most(site.plan, b)
+            } else {
+                0.0
+            }
+        };
+        Ok(self
+            .at_base(site, load, Base::Holds)
+            .ok()
+            .filter(|h| h.down > 0.0)
+            .filter(|h| h.push[0].hypot(h.push[1]) <= ground.along(site.plan, h))
+            .filter(|h| share(h) > share(&slides))
+            .unwrap_or(slides))
     }
 }
 
@@ -293,6 +358,12 @@ fn nothing_presses(why: &str) -> String {
     )
 }
 
+/// Said where a pad on piles does not press and a horizontal force is left.
+const PILES_ONLY: &str = "NOT ON THE SAFE SIDE: the pad does not press on the ground, and the \
+     piles do not take the whole horizontal force along their axes. The rest has to bend the piles \
+     and push the ground beside, and neither is calculated; safe with raked piles that take it \
+     whole, or once the bending is calculated";
+
 /// Said where a footing leaves its base.
 const PULLED_OFF: &str = "the leg pulls the footing off its base, nothing presses there";
 
@@ -301,10 +372,24 @@ const PULLED_ASIDE: &str = "the leg pulls, and what little presses lies outside 
 
 /// Taken by every method of a footing pressed on the ground.
 fn pressed(site: &Site) -> Vec<Assumption> {
-    let mut out = vec![neutral(
-        "the weight of the footing and of the ground on its pad press with the load; the water \
+    let mut out = if site.piles().is_empty() {
+        vec![neutral(
+            "the weight of the footing and of the ground on its pad press with the load; the water \
              is at its highest level",
-    )];
+        )]
+    } else {
+        let mut out = piled::shared(site, None);
+        out.extend([
+            neutral(
+                "only the pad's share presses on the ground; the water is at its highest level",
+            ),
+            safe(
+                "the horizontal force the piles do not take along their axes is all on the base: \
+                 what they take by bending is not counted",
+            ),
+        ]);
+        out
+    };
     if site.under_base().is_ok_and(|u| u.undrained.is_none()) {
         out.push(neutral(
             "drained strengths only: no undrained strength is given for every layer under the base",
@@ -398,7 +483,7 @@ fn pulled_up(site: &Site, input: &Input) -> MethodResult {
 }
 
 /// How many times `load` fits into `most`: infinite without load.
-fn over(most: f64, load: f64) -> f64 {
+pub(crate) fn over(most: f64, load: f64) -> f64 {
     if load > 0.0 {
         most / load
     } else {
@@ -443,11 +528,22 @@ fn bearing(site: &Site, input: &Input) -> MethodResult {
             let mut inputs = size(site).to_vec();
             inputs.extend(held.values());
             inputs.extend(ground.values(&under));
+            let pressing = Pressing::of(site, &held)?;
             let cases = cases(site, input, |r, _, load| {
-                let b = AtBase::new(site, load, held.weight());
+                let b = match pressing.pressing(site, load, &ground) {
+                    Ok(b) => b,
+                    Err(why) => {
+                        r.open = Some(why);
+                        return Ok(());
+                    }
+                };
                 if b.down <= 0.0 {
                     r.ratio = Some(0.0);
-                    r.notes.push(PULLED_OFF.into());
+                    r.notes.push(if site.piles().is_empty() {
+                        PULLED_OFF.into()
+                    } else {
+                        "the pad does not press on the ground: the piles hold it all".into()
+                    });
                     return Ok(());
                 }
                 let off = b.off();
@@ -522,17 +618,29 @@ fn sliding(site: &Site, input: &Input) -> MethodResult {
             let mut inputs = size(site).to_vec();
             inputs.extend(held.values());
             inputs.extend(ground.values(&under));
-            let cases = cases(site, input, |r, d, load| {
-                let b = AtBase::new(site, load, held.weight());
+            let pressing = Pressing::of(site, &held)?;
+            let cases = cases(site, input, |r, _, load| {
+                let b = match pressing.at_base(site, load, Base::Slides) {
+                    Ok(b) => b,
+                    Err(why) => {
+                        r.open = Some(why);
+                        return Ok(());
+                    }
+                };
+                let along = b.push[0].hypot(b.push[1]);
                 r.values
                     .push(value("push down on the base", "N", b.down.max(0.0), "N"));
-                if d.horizontal <= 0.0 {
+                if along <= 0.0 {
                     r.ratio = Some(0.0);
                     return Ok(());
                 }
                 let pulled = load.uplift() > 0.0;
                 if b.down <= 0.0 {
-                    r.open = Some(nothing_presses(PULLED_OFF));
+                    r.open = Some(if site.piles().is_empty() {
+                        nothing_presses(PULLED_OFF)
+                    } else {
+                        PILES_ONLY.into()
+                    });
                     return Ok(());
                 }
                 let most = ground.along(site.plan, &b);
@@ -542,14 +650,14 @@ fn sliding(site: &Site, input: &Input) -> MethodResult {
                     r.open = Some(nothing_presses(PULLED_ASIDE));
                     return Ok(());
                 }
-                r.factor(over(most, d.horizontal));
+                r.factor(over(most, along));
                 if pulled {
                     r.notes.push(PULLS.into());
                 } else if let Ok(e) = &by_side
                     && r.ratio.is_some()
                 {
                     r.ratio_without_beside = r.ratio;
-                    r.factor(over(most + HALF * e.whole, d.horizontal));
+                    r.factor(over(most + HALF * e.whole, along));
                     r.values.extend(beside_values(e));
                 }
                 r.resistance = None;
@@ -649,6 +757,15 @@ fn tipping(site: &Site, input: &Input) -> MethodResult {
     )
 }
 
+/// What a footing holds against an upright pull, N.
+fn pull_held(site: &Site) -> Result<f64, Missing> {
+    let held = Held::of(site)?;
+    if site.piles().is_empty() {
+        return Ok(held.uplift());
+    }
+    Ok(Piled::new(site, &held)?.uplift(site)?.0)
+}
+
 /// The structure with all its footings, tipping over about the line through
 /// two of them: a stiff body, each other footing holding with its
 /// resistance to a pull. `sites`: per foot.
@@ -688,9 +805,7 @@ pub fn as_a_whole(sites: &[Site], input: &Input) -> Option<MethodResult> {
     Some(method.run(
         |_| 0.0,
         || {
-            let held: Vec<f64> = (sites.iter())
-                .map(|s| Held::of(s).map(|h| h.uplift()))
-                .collect::<Result<_, _>>()?;
+            let held: Vec<f64> = (sites.iter()).map(pull_held).collect::<Result<_, _>>()?;
             // The middle of each underside, structure axes.
             let feet: Vec<[f64; 3]> = (loads.feet.iter().zip(sites))
                 .map(|(f, s)| {

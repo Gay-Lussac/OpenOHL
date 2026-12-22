@@ -18,7 +18,8 @@
 //! - [`springs`]: the rotation in full equilibrium, on the same springs;
 //! - [`beam`]: a pole that bends in the ground, on the same springs;
 //! - [`bearing`]: what the ground under a base can carry;
-//! - [`uplift`]: a footing pulled up.
+//! - [`uplift`]: a footing pulled up;
+//! - [`group`]: a footing's pad and its micropiles on common springs.
 //!
 //! Theory: `docs/theory/foundations.md`.
 
@@ -26,9 +27,11 @@ pub mod beam;
 pub mod bearing;
 pub mod broms;
 mod footings;
+pub mod group;
 pub mod hays;
 pub mod ivey;
 mod methods;
+mod piled;
 pub mod report;
 pub mod result;
 mod root;
@@ -241,7 +244,10 @@ const BODY: &str = "NOT ON THE SAFE SIDE: the strength of the pole in the ground
 
 fn not_calculated(site: &Site, input: &Input) -> Vec<String> {
     let mut out: Vec<String> = if site.pad() {
-        FOOTINGS_LEAVE_OUT.map(str::to_owned).to_vec()
+        let piles = (!site.piles().is_empty()).then_some(piled::LEAVES_OUT);
+        (FOOTINGS_LEAVE_OUT.iter().chain(piles.iter().flatten()))
+            .map(|t| (*t).to_owned())
+            .collect()
     } else {
         vec![BODY.to_owned()]
     };

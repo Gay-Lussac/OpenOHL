@@ -1,0 +1,355 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Footings on micropiles, against calculations by hand (invented numbers).
+
+use ohl_foundation_calc::report::document;
+use ohl_foundation_calc::result::{CaseResult, MethodResult};
+use ohl_foundation_calc::{Input, Results, calculate};
+use ohl_foundation_model::foundation::FoundationType;
+use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::loads::{CaseLoads, Foot, FootLoad, SupportLoads};
+
+/// Four upright piles 0.7 m off the middle.
+const PILED: &str = r#"
+    id = "piled"
+    [footing]
+    length = "2 m"
+    width = "2 m"
+    pad_height = "0.6 m"
+    chimney_width = "0.6 m"
+    depth = "1.6 m"
+    above_ground = "0.3 m"
+    contact = "cast_against_ground"
+    [[footing.pile]]
+    at = [["0.7 m", "0.7 m"], ["-0.7 m", "0.7 m"], ["-0.7 m", "-0.7 m"], ["0.7 m", "-0.7 m"]]
+    length = "8 m"
+    bond_length = "6 m"
+    diameter = "150 mm"
+    bar_area = "800 mm2"
+    bar_yield = "500 MPa"
+    elasticity = "200 GPa"
+    [concrete]
+    density = "2400 kg/m3"
+"#;
+
+const SAND: &str = r#"
+    id = "sand"
+    origin = "test"
+    slope = "0 deg"
+    [site_check]
+    by = "A geologist (invented)"
+    date = "2026-12-22"
+    [water]
+    none_down_to = "20 m"
+    [[layer]]
+    name = "Sand"
+    weight = "20 kN/m3"
+    friction_angle = "35 deg"
+    subgrade_constant = "25 MN/m3"
+    bond_strength = "100 kPa"
+"#;
+
+/// The feet at ± 3 m; per foot of each case the force on it, N.
+fn run(pad: &str, ground: &str, cases: &[[[f64; 3]; 4]]) -> Results {
+    let at = [[-3.0, -3.0], [3.0, -3.0], [3.0, 3.0], [-3.0, 3.0]];
+    let loads = SupportLoads {
+        format: "ohl-support-loads".into(),
+        version: 1,
+        software: "test".into(),
+        structure: "T1".into(),
+        feet: (at.iter().enumerate())
+            .map(|(k, [x, y])| Foot {
+                id: format!("F{k}"),
+                position: [*x, *y, 0.3],
+                diameter: None,
+                bending_stiffness: None,
+            })
+            .collect(),
+        cases: (cases.iter().enumerate())
+            .map(|(k, feet)| CaseLoads {
+                case: format!("case {k}"),
+                solve: String::new(),
+                clause: String::new(),
+                feet: feet
+                    .iter()
+                    .map(|force| FootLoad {
+                        force: *force,
+                        moment: [0.0; 3],
+                    })
+                    .collect(),
+                of_weight: Vec::new(),
+                incomplete: Vec::new(),
+                notes: Vec::new(),
+            })
+            .collect(),
+        failed: Vec::new(),
+        notes: Vec::new(),
+    };
+    let (foundation, ground) = (
+        FoundationType::parse(pad).unwrap(),
+        GroundProfile::parse(ground).unwrap(),
+    );
+    let input = Input {
+        foundation: &foundation,
+        ground: &ground,
+        loads: &loads,
+        rotation_limit: None,
+        software: "test",
+    };
+    let r = calculate(&input).unwrap();
+    let html = document(&input, &r, "2026-12-22").html();
+    assert!(html.contains("foot F0") && !html.contains("NaN") && !html.contains(" inf "));
+    for verdict in ["passed", "failed", "fulfilled", "adequate", "OK"] {
+        assert!(!html.contains(verdict), "{verdict}");
+    }
+    r
+}
+
+fn method<'a>(r: &'a Results, foot: usize, id: &str) -> &'a MethodResult {
+    r.feet[foot].methods.iter().find(|m| m.id == id).unwrap()
+}
+
+fn of<'a>(r: &'a Results, foot: usize, id: &str) -> &'a CaseResult {
+    &method(r, foot, id).cases[0]
+}
+
+fn near(a: f64, b: f64, rel: f64) {
+    assert!((a - b).abs() <= rel * b.abs(), "{a} is not {b}");
+}
+
+/// The same force on every foot.
+fn all(force: [f64; 3]) -> [[f64; 3]; 4] {
+    [force; 4]
+}
+
+// 2.868 m³ of concrete and 3.64 m² × 1 m of ground on the pad.
+const WEIGHT: f64 = 2.868 * 2400.0 * 9.80665 + 72_800.0;
+// 100 kPa on 6 m of a hole 150 mm wide.
+const BOND: f64 = 100e3 * std::f64::consts::PI * 0.15 * 6.0;
+
+#[test]
+fn a_pull_hangs_on_the_piles() {
+    let r = run(PILED, SAND, &[all([0.0, 0.0, 600e3])]);
+    let ids: Vec<&str> = r.feet[0].methods.iter().map(|m| m.id).collect();
+    assert_eq!(
+        ids,
+        [
+            "pile-bond",
+            "pile-steel",
+            "pile-uplift",
+            "footing-bearing",
+            "footing-sliding"
+        ]
+    );
+    let each = (600e3 - WEIGHT) / 4.0;
+    let c = of(&r, 0, "pile-bond");
+    near(c.value("N").unwrap(), each, 1e-5);
+    near(c.ratio.unwrap(), each / BOND, 1e-5);
+    // 2 m of free bar and half of 6 m: 160 MN over 5 m.
+    near(c.value("s").unwrap(), -each / 32e6, 1e-5);
+    near(of(&r, 0, "pile-steel").ratio.unwrap(), each / 400e3, 1e-5);
+    // The block of ground is far heavier than the piles hold: 1.55 m wide,
+    // 5.55 m at its top.
+    let up = method(&r, 0, "pile-uplift");
+    let block = up.inputs.iter().find(|v| v.symbol == "W_b").unwrap().value;
+    let (a, b) = (1.55f64.powi(2), 5.55f64.powi(2));
+    near(block, 20e3 * 8.0 / 3.0 * (a + b + 1.55 * 5.55), 1e-9);
+    near(up.cases[0].value("Q_u").unwrap(), WEIGHT + 4.0 * BOND, 1e-9);
+    near(
+        up.cases[0].ratio.unwrap(),
+        600e3 / (WEIGHT + 4.0 * BOND),
+        1e-9,
+    );
+    // Nothing presses on the ground.
+    assert_eq!(of(&r, 0, "footing-bearing").ratio, Some(0.0));
+    assert_eq!(of(&r, 0, "footing-sliding").ratio, Some(0.0));
+}
+
+#[test]
+fn a_push_is_shared_by_stiffness_and_each_held_alone() {
+    let r = run(PILED, SAND, &[all([0.0, 40e3, -800e3])]);
+    let down = 800e3 + WEIGHT;
+    // The pad 25 MN/m³ × 4 m², the piles 4 × 32 MN/m; 40 kN 1.9 m up.
+    let (pad, piles) = (100e6, 128e6);
+    let turn = 40e3 * 1.9 / (25e6 * 2.0 * 8.0 / 12.0 + piles * 0.49);
+    let settles = down / (pad + piles);
+    let most = 32e6 * (settles + 0.7 * turn);
+    let c = of(&r, 0, "pile-bond");
+    near(c.value("N").unwrap(), most, 1e-5);
+    near(c.value("N_b").unwrap(), pad * settles, 1e-5);
+    near(c.value("w").unwrap(), settles, 1e-5);
+    near(c.ratio.unwrap(), most / BOND, 1e-5);
+    let alone = down / 4.0 + 40e3 * 1.9 / 2.8;
+    let beside = c.values.iter().find(|v| v.name.contains("carries nothing"));
+    near(beside.unwrap().value, alone / BOND, 1e-5);
+    assert!(
+        c.notes
+            .iter()
+            .any(|n| n.contains("40.0 kN of the horizontal force are held by nothing")),
+        "{:?}",
+        c.notes
+    );
+    // Upright piles leave the horizontal force to the base, which has only
+    // the pad's share to hold it.
+    near(c.value("H_b").unwrap(), 40e3, 1e-5);
+    let steel = of(&r, 0, "pile-steel");
+    assert!(
+        (steel.notes.iter()).any(|n| n.contains("what the piles take of it by bending")),
+        "{:?}",
+        steel.notes
+    );
+    let slides = of(&r, 0, "footing-sliding");
+    near(slides.value("N").unwrap(), pad * settles, 1e-5);
+    near(
+        slides.ratio.unwrap(),
+        40e3 / (pad * settles * 35f64.to_radians().tan()),
+        1e-5,
+    );
+    let bears = of(&r, 0, "footing-bearing");
+    near(bears.value("N").unwrap(), pad * settles, 1e-5);
+    let off = 25e6 * 2.0 * 8.0 / 12.0 * turn / (pad * settles);
+    near(bears.value("e_y/l").unwrap(), off / 2.0, 1e-5);
+}
+
+/// Piles raked outwards are mirrored from leg to leg: loads mirrored give
+/// the same forces; the same way round they do not. Leaning one way, they
+/// have the most on a base that holds.
+#[test]
+fn raked_piles_point_away_from_the_structure_under_every_leg() {
+    let raked = PILED.replace(
+        "    length = \"8 m\"",
+        "    rake = \"15 deg\"\n    towards = \"45 deg\"\n    length = \"8 m\"",
+    );
+    let out = |x: f64, y: f64| [30e3 * x, 20e3 * y, -500e3];
+    let r = run(
+        &raked,
+        SAND,
+        &[
+            [
+                out(-1.0, -1.0),
+                out(1.0, -1.0),
+                out(1.0, 1.0),
+                out(-1.0, 1.0),
+            ],
+            all([30e3, 20e3, -500e3]),
+        ],
+    );
+    let ratio = |foot: usize, case: usize| method(&r, foot, "pile-bond").cases[case].ratio.unwrap();
+    for k in 1..4 {
+        near(ratio(k, 0), ratio(0, 0), 1e-6);
+    }
+    near(ratio(2, 1), ratio(2, 0), 1e-6);
+    let value = |foot: usize, symbol: &str| {
+        let c = &method(&r, foot, "footing-sliding").cases[1];
+        c.value(symbol).unwrap()
+    };
+    // Inwards the piles pull the pad onto the ground, outwards they carry.
+    assert!(value(0, "N") > value(2, "N") + 50e3);
+}
+
+#[test]
+fn the_ground_the_piles_stand_in_can_be_the_weaker() {
+    let short = PILED
+        .replace("length = \"8 m\"", "length = \"3 m\"")
+        .replace("bond_length = \"6 m\"", "bond_length = \"2.5 m\"");
+    let strong = SAND.replace("100 kPa", "300 kPa");
+    let holds = |ground: &str| {
+        let r = run(&short, ground, &[all([0.0, 0.0, 300e3])]);
+        let c = of(&r, 0, "pile-uplift").clone();
+        (c.value("Q_u").unwrap() - WEIGHT, r)
+    };
+    // 1.55 m wide, 3.05 m at the top, 3 m high.
+    let (sand, r) = holds(&strong);
+    let opens = 1.55f64.powi(2) + 3.05f64.powi(2) + 1.55 * 3.05;
+    near(sand, 20e3 * opens, 1e-6);
+    // The structure as a whole takes the same per foot: 1.2 MN of pull with
+    // no push anywhere cannot tip it.
+    let whole = r.whole.unwrap();
+    near(whole.inputs[0].value, sand + WEIGHT, 1e-9);
+    // Clay: 60 kPa on 4 × 1.55 m × 3 m of upright sides, and the weight
+    // between them (equation 5-16).
+    let clay = strong.replace(
+        "friction_angle = \"35 deg\"",
+        "undrained_strength = \"60 kPa\"",
+    );
+    let (clay, _) = holds(&clay);
+    near(
+        clay,
+        60e3 * 4.0 * 1.55 * 3.0 + 20e3 * 1.55f64.powi(2) * 3.0,
+        1e-6,
+    );
+    // Next to other footings the block does not open.
+    let wide = PILED.replace("length = \"8 m\"", "length = \"12 m\"");
+    let r = run(&wide, SAND, &[all([0.0, 0.0, 300e3])]);
+    let up = method(&r, 0, "pile-uplift");
+    let block = up.inputs.iter().find(|v| v.symbol == "W_b").unwrap().value;
+    near(block, 20e3 * 1.55f64.powi(2) * 12.0, 1e-9);
+    assert!(
+        up.assumptions
+            .iter()
+            .any(|a| a.text.contains("count twice"))
+    );
+}
+
+#[test]
+fn what_is_missing_or_not_held_is_said() {
+    let load = [all([0.0, 40e3, -800e3])];
+    // No bond given: no answer; a load test instead of it.
+    let without = SAND.replace("    bond_strength = \"100 kPa\"\n", "");
+    let r = run(PILED, &without, &load);
+    let m = method(&r, 0, "pile-bond");
+    assert!(
+        m.cases.is_empty() && m.missing[0].contains("no bond strength"),
+        "{:?}",
+        m.missing
+    );
+    let tested = PILED.replace(
+        "    [concrete]",
+        "    tested = { pull = \"250 kN\", push = \"300 kN\", stiffness = \"32000 kN/m\", \
+         origin = \"test\" }\n    [concrete]",
+    );
+    let r = run(&tested, &without, &load);
+    let given = run(PILED, SAND, &load);
+    near(
+        of(&r, 0, "pile-bond").ratio.unwrap() * 300e3,
+        of(&given, 0, "pile-bond").ratio.unwrap() * BOND,
+        1e-5,
+    );
+    // No subgrade modulus: the piles take it all, the pad's part is not
+    // known.
+    let soft = SAND.replace("    subgrade_constant = \"25 MN/m3\"\n", "");
+    let r = run(PILED, &soft, &load);
+    let c = of(&r, 0, "pile-bond");
+    near(
+        c.ratio.unwrap(),
+        ((800e3 + WEIGHT) / 4.0 + 76e3 / 2.8) / BOND,
+        1e-5,
+    );
+    assert!(method(&r, 0, "footing-bearing").missing[0].contains("subgrade modulus"));
+    // A pad that is not counted on: the piles hold the same, nothing of the
+    // pad's is missing, and its horizontal force is not held by upright ones.
+    let not_counted = PILED.replace(
+        "    [[footing.pile]]",
+        "    pad_carries = false\n    [[footing.pile]]",
+    );
+    let r = run(&not_counted, SAND, &load);
+    near(
+        of(&r, 0, "pile-bond").ratio.unwrap(),
+        c.ratio.unwrap(),
+        1e-6,
+    );
+    assert_eq!(of(&r, 0, "footing-bearing").ratio, Some(0.0));
+    let slides = of(&r, 0, "footing-sliding");
+    assert!(slides.ratio.is_none() && slides.open.as_ref().unwrap().contains("does not press"));
+    // One pile in the middle holds no moment when the leg pulls.
+    let one = PILED.replace(
+        "at = [[\"0.7 m\", \"0.7 m\"], [\"-0.7 m\", \"0.7 m\"], [\"-0.7 m\", \"-0.7 m\"], \
+         [\"0.7 m\", \"-0.7 m\"]]",
+        "at = [[\"0 m\", \"0 m\"]]",
+    );
+    let r = run(&one, &soft, &[all([0.0, 40e3, 200e3])]);
+    let c = of(&r, 0, "pile-bond");
+    assert!(c.ratio.is_none() && c.open.as_ref().unwrap().contains("holds no moment"));
+}

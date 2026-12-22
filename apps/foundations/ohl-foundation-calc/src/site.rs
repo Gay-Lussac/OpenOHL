@@ -13,6 +13,7 @@ use ohl_foundation_model::foundation::{Contact, Fill, FoundationType};
 use ohl_foundation_model::ground::{GroundProfile, Layer};
 use ohl_foundation_model::loads::{Foot, FootLoad};
 use ohl_foundation_model::origin::Missing;
+use ohl_foundation_model::piles::PileRow;
 
 use crate::beam::{Beam, Stretch};
 use crate::broms;
@@ -47,6 +48,9 @@ pub struct Site<'a> {
     /// The smallest distance in plan from its pad to another foot's, m
     /// (none: there is no other).
     pub clear: Option<f64>,
+    /// The way out from the middle of the structure, right of the line and
+    /// along it: ± 1 (a foot on an axis: 1).
+    outwards: [f64; 2],
     /// The foot above the real surface, m.
     pub foot: f64,
     /// The groundwater below the real surface, m.
@@ -87,6 +91,22 @@ pub struct Beside {
     pub height: f64,
     /// That depth, below the real surface, m.
     pub gone: f64,
+}
+
+/// A part of the ground under a pad, one layer, either above or below the
+/// water.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Below {
+    /// Its top and underside below the pad's underside, m.
+    pub from: f64,
+    /// Its underside.
+    pub to: f64,
+    /// Effective weight per volume, N/m³.
+    pub weight: f64,
+    /// Whether the layer has a friction angle.
+    pub friction: bool,
+    /// Its undrained shear strength, Pa.
+    pub undrained: Option<f64>,
 }
 
 /// The value at `z` of the line through `points` that holds at `mid`: the
@@ -240,6 +260,7 @@ impl<'a> Site<'a> {
             embedded,
             index: 0,
             clear: None,
+            outwards: [0, 1].map(|i| if foot.position[i] < -1e-6 { -1.0 } else { 1.0 }),
             foot: above,
             contact,
             head_stiffness: foot.bending_stiffness,
@@ -302,6 +323,65 @@ impl<'a> Site<'a> {
                 .unwrap_or(0.0),
             undrained: lowest(|l| l.undrained_strength.as_ref().map(|v| v.value.si())),
         })
+    }
+
+    /// The rows of micropiles under its pad.
+    pub fn piles(&self) -> &[PileRow] {
+        (self.foundation.footing.as_ref()).map_or(&[], |f| &f.piles)
+    }
+
+    /// Whether the ground under its pad is counted on.
+    pub fn pad_carries(&self) -> bool {
+        (self.foundation.footing.as_ref()).is_none_or(|f| f.pad_carries != Some(false))
+    }
+
+    /// `v` as given for the leg ahead on the right, for this one: right of
+    /// the line and along it.
+    pub fn mirrored(&self, v: [f64; 2]) -> [f64; 2] {
+        [0, 1].map(|i| v[i] * self.outwards[i])
+    }
+
+    /// The most the ground holds on the bond length of a pile, N: over the
+    /// layers it goes through, their bond strength times the side of the
+    /// drilled hole (FHWA NHI-05-039, equation 5-9).
+    pub fn bond(&self, row: &PileRow) -> Result<f64, Missing> {
+        let down = row.axis()[2];
+        let end = self.depth + row.length.si() * down;
+        let start = end - row.bond_length.si() * down;
+        let around = PI * row.diameter.si();
+        (self.layers_between(start, end).into_iter()).try_fold(0.0, |sum, (k, from, to)| {
+            let of = self.ground.layers[k].bond_strength.as_ref();
+            let bond = of.ok_or_else(|| Missing {
+                what: "bond strength on a micropile".into(),
+                of: self.ground.layer_name(k),
+            })?;
+            Ok(sum + bond.value.si() * around * (to - from) / down)
+        })
+    }
+
+    /// The ground from the underside down to `reach` m below it, cut at the
+    /// layers and at the water; with it what was taken for the water, in
+    /// words.
+    pub fn below(&self, reach: f64) -> Result<(Vec<Below>, Option<String>), Missing> {
+        let water = self.ground.water_taken(self.top + self.depth + reach);
+        let level = water.depth.map_or(f64::INFINITY, |w| w - self.top);
+        let mut out = Vec::new();
+        for (k, from, to) in self.layers_between(self.depth, self.depth + reach) {
+            let layer = &self.ground.layers[k];
+            let split = level.clamp(from, to);
+            for (a, b, wet) in [(from, split, false), (split, to, true)] {
+                if b - a > 1e-9 {
+                    out.push(Below {
+                        from: a - self.depth,
+                        to: b - self.depth,
+                        weight: self.ground.weight(k, wet)?,
+                        friction: layer.friction_angle.is_some(),
+                        undrained: layer.undrained_strength.as_ref().map(|v| v.value.si()),
+                    });
+                }
+            }
+        }
+        Ok((out, water.note))
     }
 
     /// The lowest value of the layers it stands in, and in which.

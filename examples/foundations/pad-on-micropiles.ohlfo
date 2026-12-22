@@ -1,0 +1,96 @@
+# A small footing on eight micropiles under each leg (invented): raked ones at
+# the corners take the horizontal force, upright ones between them the moment.
+format = "ohl-foundation"
+version = 1
+id = "pad-2.0-piles"
+name = "Pad 2.0 × 2.0 m on eight micropiles, under each leg (invented)"
+
+[footing]
+length = "2 m"
+width = "2 m"
+pad_height = "0.6 m"
+chimney_width = "0.6 m"
+depth = "1.6 m"
+above_ground = "0.3 m"
+contact = "backfilled"
+anchorage = "stub"
+pad_carries = false               # soft clay under it: the piles hold it all
+
+[footing.fill]
+origin = "assumed"
+source = "invented"
+weight = "17 kN/m3"
+weight_saturated = "19 kN/m3"
+friction_angle = "28 deg"
+
+# Under the leg ahead on the right; mirrored under the others.
+[[footing.pile]]
+name = "upright"
+at = [["0.7 m", "0 m"], ["0 m", "0.7 m"], ["-0.7 m", "0 m"], ["0 m", "-0.7 m"]]
+length = "11 m"
+bond_length = "5 m"
+diameter = "180 mm"
+bar_diameter = "40 mm"
+bar_yield = "500 MPa"
+elasticity = "200 GPa"
+grout_strength = "25 MPa"
+grout_elasticity = "20 GPa"
+
+[[footing.pile]]                  # each leans away from the middle of the pad
+name = "ahead, outside"
+at = [["0.7 m", "0.7 m"]]
+rake = "12 deg"
+towards = "45 deg"
+length = "11 m"
+bond_length = "5 m"
+diameter = "180 mm"
+bar_diameter = "40 mm"
+bar_yield = "500 MPa"
+elasticity = "200 GPa"
+grout_strength = "25 MPa"
+grout_elasticity = "20 GPa"
+
+[[footing.pile]]
+name = "behind, outside"
+at = [["0.7 m", "-0.7 m"]]
+rake = "12 deg"
+towards = "135 deg"
+length = "11 m"
+bond_length = "5 m"
+diameter = "180 mm"
+bar_diameter = "40 mm"
+bar_yield = "500 MPa"
+elasticity = "200 GPa"
+grout_strength = "25 MPa"
+grout_elasticity = "20 GPa"
+
+[[footing.pile]]
+name = "behind, inside"
+at = [["-0.7 m", "-0.7 m"]]
+rake = "12 deg"
+towards = "225 deg"
+length = "11 m"
+bond_length = "5 m"
+diameter = "180 mm"
+bar_diameter = "40 mm"
+bar_yield = "500 MPa"
+elasticity = "200 GPa"
+grout_strength = "25 MPa"
+grout_elasticity = "20 GPa"
+
+[[footing.pile]]
+name = "ahead, inside"
+at = [["-0.7 m", "0.7 m"]]
+rake = "12 deg"
+towards = "315 deg"
+length = "11 m"
+bond_length = "5 m"
+diameter = "180 mm"
+bar_diameter = "40 mm"
+bar_yield = "500 MPa"
+elasticity = "200 GPa"
+grout_strength = "25 MPa"
+grout_elasticity = "20 GPa"
+
+[concrete]
+density = "2400 kg/m3"
