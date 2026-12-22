@@ -91,9 +91,10 @@ result accuracy once it's computed."
   Before, a section solved only because another jumper led to it, or
   because a check of the routes ticked read it as a neighbour, could miss
   such a jumper's load, which was **not on the safe side**: on an invented
-  line with two jumpers in a row, a clamp came out some 35 mm off. The
-  sections of the routes ticked themselves were always exact, and so was
-  everything solved on the whole line. No engine crate changed.
+  line with two jumpers in a row, a clamp came out some 35 mm off. By the
+  code the sections of the routes ticked themselves were not affected, as
+  all their jumpers are in the part (read, not measured); what is solved on
+  the whole line was not. No engine crate changed.
 
 ## 2026-12-22 (built: SIA 261's wind and snow values are a plugin's)
 
