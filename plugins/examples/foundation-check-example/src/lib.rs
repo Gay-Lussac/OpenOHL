@@ -9,14 +9,16 @@
 //! odd on purpose, and is no design code's:
 //!
 //! - E 1: every load on the structure × 1.23, its own weight × 1
-//!   (method `example-apart`) or × 1.23 too (`example-whole`);
+//!   (method `example-apart`) or × 1.23 too (`example-whole`); a factor the
+//!   load cases' own design code had on them stays off. `example-back-on`
+//!   puts it on again, × 1.23, and asks for it where it is not known;
 //! - E 2: the tangent of the friction angle ÷ 1.17, both strengths ÷ 1.29;
 //! - E 3: by every failure method the calculator has for the foundation,
 //!   demand over resistance at most 1, at each foot and for the structure
 //!   on all its feet;
 //! - E 4: a rotation of at most 0.007, under the loads as they are;
 //! - E 5: the underside at least 1.13 m below the surface;
-//! - E 6: a load case made for it (its clause is "E 6") must be there.
+//! - E 6: a load case made for it (its clause ends with "E 6") must be there.
 //!
 //! Build with `cargo build --release --target wasm32-wasip2`.
 
@@ -27,14 +29,16 @@ wit_bindgen::generate!({
 });
 
 use exports::ohl::plugin::foundation_check::{
-    BasisGiven, CaseUse, FoundationMethod, GroundChange, Guest as Check, MethodKind, MethodResult,
-    Place, Quantity, Situation, SituationResult, Subject, Verdict,
+    BasisGiven, CaseUse, FoundationCase, FoundationMethod, GroundChange, Guest as Check,
+    MethodKind, MethodResult, Place, Quantity, Situation, SituationResult, Subject, Verdict,
 };
 
 /// The method with the structure's own weight apart.
 const APART: &str = "example-apart";
 /// The method with one factor on everything.
 const WHOLE: &str = "example-whole";
+/// The same, on loads with their own code's factor on again.
+const BACK_ON: &str = "example-back-on";
 
 const LOADS: f64 = 1.23;
 const FRICTION: f64 = 1.17;
@@ -63,6 +67,10 @@ impl Check for Example {
         [
             (APART, "Example rules, the structure's weight apart"),
             (WHOLE, "Example rules, one factor on every load"),
+            (
+                BACK_ON,
+                "Example rules, the load cases' own factor on again",
+            ),
         ]
         .map(|(name, title)| FoundationMethod {
             name: name.into(),
@@ -75,16 +83,30 @@ impl Check for Example {
     fn basis(method: String, subject: Subject) -> Result<BasisGiven, String> {
         let weight = match method.as_str() {
             APART => 1.0,
-            WHOLE => LOADS,
-            m => return Err(format!("no method {m} (it gives: {APART}, {WHOLE})")),
+            WHOLE | BACK_ON => LOADS,
+            m => {
+                return Err(format!(
+                    "no method {m} (it gives: {APART}, {WHOLE}, {BACK_ON})"
+                ));
+            }
+        };
+        // The factor that was on the case, on again where the method wants
+        // it (not known: asked for below).
+        let own = |c: &FoundationCase| match method.as_str() {
+            BACK_ON => c.own_factor.unwrap_or(1.0),
+            _ => 1.0,
         };
         let cases = |factor: f64, weight_factor: f64, source: &str| {
-            (0..subject.cases.len() as u32)
-                .map(|load_case| CaseUse {
+            (0u32..)
+                .zip(&subject.cases)
+                .map(|(load_case, c)| CaseUse {
                     load_case,
-                    factor,
-                    weight_factor,
-                    source: source.into(),
+                    factor: factor * own(c),
+                    weight_factor: weight_factor * own(c),
+                    source: match own(c) {
+                        1.0 => source.into(),
+                        own => format!("{source}, × {own} of its own code"),
+                    },
                 })
                 .collect::<Vec<_>>()
         };
@@ -122,13 +144,16 @@ impl Check for Example {
                 });
             }
         }
-        let tagged = subject.cases.iter().any(|c| c.clause == "E 6");
+        let mut needed = Vec::new();
+        if !subject.cases.iter().any(|c| c.clause.ends_with("E 6")) {
+            needed.push("a load case with the clause \"E 6\" (E 6, invented)".to_owned());
+        }
+        if method == BACK_ON && subject.cases.iter().any(|c| c.own_factor.is_none()) {
+            needed.push("the factor of their own code for every load case (E 1, invented)".into());
+        }
         Ok(BasisGiven {
             situations,
-            needed: (!tagged)
-                .then(|| "a load case with the clause \"E 6\" (E 6, invented)".to_owned())
-                .into_iter()
-                .collect(),
+            needed,
             not_safe: vec![EXAMPLE.into()],
         })
     }

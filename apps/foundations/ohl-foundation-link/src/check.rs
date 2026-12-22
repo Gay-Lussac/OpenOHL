@@ -36,7 +36,7 @@ use ohl_plugins::{PluginError, WasmHost};
 use serde::Serialize;
 
 pub use crate::check_report::{lines, report};
-use crate::sent;
+use crate::{Structure, made, sent};
 
 /// The folder beside a foundation file where its plugins and their
 /// parameter files (`<plugin>.toml`) are looked for.
@@ -261,11 +261,21 @@ pub struct Checked {
 }
 
 /// Judges the foundation of `input` by `norm`. `results`: its calculation
-/// without a factor.
+/// without a factor. `structure`: the one its loads are of, where it is at
+/// hand; its made load cases are solved again under every factor above 1
+/// the norm puts on them, because a structure that bends gives more than in
+/// proportion. Without it the factors are put on what the feet got, and
+/// that is said.
 ///
-/// Expected cost: one calculation per situation, and two calls of the
-/// plugin, each within its limits ([`ohl_plugins::Limits`]).
-pub fn check(norm: &Norm, input: &Input, results: &Results) -> Checked {
+/// Expected cost: one calculation per situation, two calls of the plugin,
+/// each within its limits ([`ohl_plugins::Limits`]), and the structure's
+/// run once per different factor ([`crate::support_loads`]).
+pub fn check(
+    norm: &Norm,
+    input: &Input,
+    results: &Results,
+    structure: Option<&Structure>,
+) -> Checked {
     let mut out = Checked {
         plugin: norm.plugin.clone(),
         version: norm.version.clone(),
@@ -277,7 +287,7 @@ pub fn check(norm: &Norm, input: &Input, results: &Results) -> Checked {
         not_safe: Vec::new(),
         situations: Vec::new(),
     };
-    if let Err(why) = judge(norm, input, results, &mut out) {
+    if let Err(why) = judge(norm, input, results, structure, &mut out) {
         out.not_judged.push(why);
     }
     let kept = |k| out.verdicts.iter().any(|v| v.kept == k);
@@ -292,8 +302,14 @@ pub fn check(norm: &Norm, input: &Input, results: &Results) -> Checked {
 }
 
 /// Fills `out`; the error is why nothing more could be judged.
-fn judge(norm: &Norm, input: &Input, results: &Results, out: &mut Checked) -> Result<(), String> {
-    let subject = sent::subject(input, &results.measures, &norm.parameters);
+fn judge(
+    norm: &Norm,
+    input: &Input,
+    results: &Results,
+    structure: Option<&Structure>,
+    out: &mut Checked,
+) -> Result<(), String> {
+    let mut subject = sent::subject(input, &results.measures, &norm.parameters);
     if !norm.method.shapes.contains(&subject.shape.kind) {
         return Err(format!(
             "{} is not for this kind of foundation ({}); it is for: {}",
@@ -309,6 +325,31 @@ fn judge(norm: &Norm, input: &Input, results: &Results, out: &mut Checked) -> Re
         .ok_or_else(gone)?;
     out.not_safe
         .extend(basis.not_safe.iter().map(|n| marked(n)));
+    // The structure under the factors asked for, behind the cases sent.
+    let mut loads = input.loads.clone();
+    let mut said = Vec::new();
+    if let Some(structure) = structure.filter(|s| s.ask.made.is_some()) {
+        for (times, cases) in made::asked(&basis, input.loads) {
+            match made::under(structure, &mut loads, times, &cases) {
+                Ok(note) => said.push((times, note)),
+                Err(why) => out.not_judged.push(format!(
+                    "the structure is not solved under {times} times its loads: {why}"
+                )),
+            }
+        }
+        subject = sent::subject(
+            &Input {
+                loads: &loads,
+                ..*input
+            },
+            &results.measures,
+            &norm.parameters,
+        );
+    }
+    let input = &Input {
+        loads: &loads,
+        ..*input
+    };
     for f in &input.loads.failed {
         out.not_judged.push(format!(
             "load case \"{}\": the structure has no result for it ({})",
@@ -323,7 +364,9 @@ fn judge(norm: &Norm, input: &Input, results: &Results, out: &mut Checked) -> Re
     );
     let mut calculated = Vec::new();
     for (k, s) in basis.situations.iter().enumerate() {
-        let (done, cases) = situation(s, input);
+        let (mut done, cases) = situation(s, input);
+        let of = |times: f64| (s.cases.iter()).any(|c| made::times(c) == times);
+        (done.notes).extend(said.iter().filter(|(t, _)| of(*t)).map(|(_, n)| n.clone()));
         match (&done.results, &done.not_calculated) {
             (Some(r), _) => calculated.push(sent::results(k, r, &cases)),
             (None, why) => out.not_judged.push(format!(
@@ -597,10 +640,12 @@ fn situation(s: &wit::Situation, input: &Input) -> (Calculated, Vec<usize>) {
         notes: Vec::new(),
         results: None,
     };
-    if cases
-        .iter()
-        .any(|(_, c)| (c.factor, c.weight_factor) != (1.0, 1.0))
-    {
+    // (A case solved under as many times its loads, or more, has a solve that
+    // holds.)
+    if cases.iter().any(|(k, c)| {
+        (c.factor, c.weight_factor) != (1.0, 1.0)
+            && !made::solved_at(input.loads, &input.loads.cases[*k].case, made::times(c))
+    }) {
         out.notes.push(IN_PROPORTION.to_owned());
     }
     let done = (|| {
@@ -631,7 +676,9 @@ fn situation(s: &wit::Situation, input: &Input) -> (Calculated, Vec<usize>) {
 }
 
 /// The load cases of a situation with every solve of each: a plugin does not
-/// choose between them. A solve it names itself keeps its own factors.
+/// choose between them. A solve it names itself keeps its own factors. Of
+/// those under more than the case's loads the one that belongs to the factor
+/// ([`made::belongs`]).
 fn every_solve(s: &wit::Situation, loads: &SupportLoads) -> Vec<(usize, wit::CaseUse)> {
     let mut out: Vec<(usize, wit::CaseUse)> = (s.cases.iter())
         .map(|c| (c.load_case as usize, c.clone()))
@@ -639,7 +686,10 @@ fn every_solve(s: &wit::Situation, loads: &SupportLoads) -> Vec<(usize, wit::Cas
     for c in &s.cases {
         let name = &loads.cases[c.load_case as usize].case;
         for (k, d) in loads.cases.iter().enumerate() {
-            if d.case == *name && !out.iter().any(|(o, _)| *o == k) {
+            if d.case == *name
+                && !out.iter().any(|(o, _)| *o == k)
+                && made::belongs(loads, name, &d.solve, made::times(c))
+            {
                 out.push((k, c.clone()));
             }
         }
@@ -1046,12 +1096,13 @@ density = "2420 kg/m3"
             case: name.into(),
             solve: solve.into(),
             clause: String::new(),
+            own_factor: None,
             feet: vec![FootLoad::default()],
             of_weight: Vec::new(),
             incomplete: Vec::new(),
             notes: Vec::new(),
         };
-        let loads = SupportLoads {
+        let mut loads = SupportLoads {
             format: String::new(),
             version: 1,
             software: String::new(),
@@ -1076,7 +1127,7 @@ density = "2420 kg/m3"
             weight_factor: factor,
             source: "invented".into(),
         };
-        let of = |cases: Vec<wit::CaseUse>| -> Vec<(usize, f64)> {
+        let of = |loads: &SupportLoads, cases: Vec<wit::CaseUse>| -> Vec<(usize, f64)> {
             let s = wit::Situation {
                 name: "s".into(),
                 purpose: "p".into(),
@@ -1086,11 +1137,26 @@ density = "2420 kg/m3"
                 resistance_divide_by: 1.0,
                 methods: Vec::new(),
             };
-            let taken = every_solve(&s, &loads);
+            let taken = every_solve(&s, loads);
             taken.iter().map(|(k, c)| (*k, c.factor)).collect()
         };
-        assert_eq!(of(vec![uses(2, 1.5)]), [(0, 1.5), (2, 1.5)]);
-        assert_eq!(of(vec![uses(1, 1.5)]), [(1, 1.5)]);
-        assert_eq!(of(vec![uses(2, 1.5), uses(0, 1.2)]), [(0, 1.2), (2, 1.5)]);
+        assert_eq!(of(&loads, vec![uses(2, 1.5)]), [(0, 1.5), (2, 1.5)]);
+        assert_eq!(of(&loads, vec![uses(1, 1.5)]), [(1, 1.5)]);
+        assert_eq!(
+            of(&loads, vec![uses(2, 1.5), uses(0, 1.2)]),
+            [(0, 1.2), (2, 1.5)]
+        );
+        // Solved under 1.5 and 1.95 times its loads too: the first that
+        // reaches the factor, none for the loads once.
+        let more = |n: f64| format!("under {n} times its loads, divided by {n}");
+        loads.cases = vec![case("w", ""), case("w", &more(1.5)), case("w", &more(1.95))];
+        for (factor, with) in [(1.0, None), (1.3, Some(1)), (1.5, Some(1)), (1.95, Some(2))] {
+            let want: Vec<_> = (std::iter::once(0).chain(with))
+                .map(|k| (k, factor))
+                .collect();
+            assert_eq!(of(&loads, vec![uses(0, factor)]), want);
+        }
+        // None reaches it: the nearest.
+        assert_eq!(of(&loads, vec![uses(0, 3.0)]), [(0, 3.0), (2, 3.0)]);
     }
 }

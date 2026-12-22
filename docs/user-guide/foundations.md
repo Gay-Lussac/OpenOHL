@@ -18,6 +18,8 @@ output.
 |---|---|
 | `--sections FILES…` | Cross-section libraries (`.ohlsec`) or folders. Default: the folder `Sections` beside the file |
 | `--table FILE` | A load table (CSV) as OHL-Structure writes it, for loads that come from a line. Default: the file's own load cases, without values from a line |
+| `--made-cases FILE`, `--line-values FILE` | The load cases a design code's plugin [made for the placed structure](structure-made-cases.md), and the line's values they were made from ([below](#load-cases-made-by-a-design-code)) |
+| `--loads-at N…` | Each made load case solved under `N` times its loads too, for structures that bend; a norm plugin needs no such entry |
 | `--extension NAME` | The height extension the structure stands on |
 | `--case NAME` | This load case only |
 | `--end-releases`, `--bolt-slip` | The joint options of level 4. Each load case is then given twice, with and without them: use both |
@@ -38,8 +40,36 @@ extension, and a structure with both members and a pole, are refused with
 the reason.
 
 A load case may carry a `clause`: the clause of an ordinance or standard it
-stands for, in the words of whoever made it. `loads` leaves it out; it can be
-written into the file, and comes back in the results and the report.
+stands for, in the words of whoever made it. Load cases made by a design code
+have one; for others it can be written into the file. It comes back in the
+results and the report.
+
+### Load cases made by a design code
+
+```bash
+ohl-foundation calculate --foundation S12.ohlfo --ground S12.ohlgr \
+  --structure S12.ohls --made-cases S12.ohls.S12.made-cases.toml \
+  --line-values S12.line-values.json --norm my-norm -r report.html
+```
+
+`--structure` takes the structure itself in place of a loads file, with the options of
+`loads`. `ohl-foundation loads` with the same options writes the loads only.
+
+- **The code's factor is taken off, and said.** A design code puts one factor on every
+  load of a case. The loads come without it, and the number stands beside them
+  (`own_factor` in the file). **They are then loads without a margin.** Whether the
+  factor belongs on a foundation is for the norm to say: a plugin can put it on again.
+- **Structures that bend.** Under larger loads a slender pole gives its foundation more
+  than in proportion. So the structure is solved again under every factor the norm puts
+  on its loads, and the larger counts. The report shows that solve as a load case of its
+  own: *wind (under 1.2 times its loads, divided by 1.2)*. The notes say how much more
+  than in proportion it is.
+- **Without a norm** nobody knows the factor: give one or more with `--loads-at`.
+- **From a loads file** (`--loads`) the structure cannot be solved again. The factors are
+  then put on what the feet got: **NOT ON THE SAFE SIDE** for a structure that bends.
+- The extension, the legs and the moved feet are those of the line values. Load cases
+  made from another state of the line are refused: make them again in OHL-Structure.
+  So is a place with links of its own at its points; those are not built in here yet.
 
 ## Calculating a foundation
 
@@ -181,8 +211,10 @@ results with them. The results without any factor follow behind.
   2026-12-22, or of a structure solved without its weight, does not say it: the check then
   tells you so and does not pass. Run `loads` again, with `self_weight = true`.
 - **NOT ON THE SAFE SIDE**: the factors are put on what the structure gives its feet. One
-  that leans under load gives more than in proportion. Better are load cases that hold the
-  factors already, where the norm has them.
+  that leans under load gives more than in proportion. Not so for [load cases made by a
+  design code](#load-cases-made-by-a-design-code) with `--structure`: they are solved
+  again under each factor. Else load cases that hold the factors already are better, where
+  the norm has them.
 
 ## Checking files
 

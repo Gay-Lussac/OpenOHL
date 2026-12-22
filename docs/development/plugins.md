@@ -1277,6 +1277,12 @@ further optional export carries them:
   it), a largest rotation, the calculator's methods wanted; and `needed`,
   the load cases the norm asks for and does not find. **OpenOHL puts the
   factors on and calculates**; the plugin sends back no load and no value.
+  A case made by a design code comes without the one factor that code put on
+  its loads, and with that number (`own-factor`, added 2026-12-23, before any
+  release: a plugin built the day before has to be built again); whether it
+  belongs on a foundation is the plugin's to say, by its own factor. Where
+  the structure is at hand it is solved again under every factor above 1 of
+  the basis, and `judge` gets those solves too.
   `judge(method, subject, basis, results)` gives the verdicts: clause,
   title, `place` (a foot, every foot, the whole structure), the governing
   load case, share of what is allowed, demand and limit with their unit,

@@ -400,6 +400,11 @@ active development, not approved yet
   that asks for two factors: that situation is not calculated, in words. The factors are
   put on the reactions, *not on the safe side* where a structure leans under its load;
   load cases that hold the factors are better.
+- **Load cases made by a design code** reach the foundations without the one factor that code
+  puts on them, with the number beside them. Decision (2026-12-23), on which loads a safety is
+  put: "plugins should define it". So the application only says that the factor is off; the
+  norm's plugin puts it on again or not. It also names the factors under which a structure is
+  solved again, because one that bends gives more than in proportion: nobody types them.
 - **Micropiles under footings** ([theory](../theory/foundations.md#footings-on-micropiles)),
   after FHWA NHI-05-039: bond per layer or a load test, steel and grout, the head's movement,
   the group lifted as one block. Built, not approved yet. *Pad and piles on common springs*,

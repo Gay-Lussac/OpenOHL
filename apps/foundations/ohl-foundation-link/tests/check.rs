@@ -4,47 +4,20 @@
 
 //! A foundation judged by the example plugin
 //! (`plugins/examples/foundation-check-example`: invented rules, not a
-//! norm). Without the plugin built these tests are skipped; with
-//! `OHL_REQUIRE_PLUGIN_TESTS` set they fail instead.
+//! norm).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use ohl_foundation_calc::{Input, calculate};
-use ohl_foundation_link::check::{BESIDE, Checked, Norm, Outcome, check, lines, report};
+use ohl_foundation_link::check::{Checked, Norm, Outcome, check, lines, report};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::{
     CaseLoads, FailedCase, Foot, FootLoad, LOADS_FILE_FORMAT, LOADS_FILE_VERSION, SupportLoads,
 };
 
-#[path = "../../../../tools/test_temp_dirs.rs"]
-mod test_temp_dirs;
-use test_temp_dirs::removed_at_end;
-
-const NAME: &str = "foundation-check-example";
-
-/// A folder with the example plugin in `Plugins/`; none: it is not built.
-fn folder(test: &str) -> Option<PathBuf> {
-    let from = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../plugins/examples")
-        .join(NAME);
-    let wasm = "target/wasm32-wasip2/release/foundation_check_example.wasm";
-    if !from.join(wasm).is_file() {
-        assert!(
-            std::env::var_os("OHL_REQUIRE_PLUGIN_TESTS").is_none(),
-            "plugins/examples/{NAME} not built"
-        );
-        eprintln!("skipping: plugins/examples/{NAME} not built");
-        return None;
-    }
-    let name = format!("ohl-foundation-check-{test}-{}", std::process::id());
-    let dir = removed_at_end(std::env::temp_dir().join(name));
-    let to = dir.join(BESIDE).join(NAME);
-    std::fs::create_dir_all(to.join(wasm).parent().unwrap()).unwrap();
-    std::fs::copy(from.join("ohl-plugin.toml"), to.join("ohl-plugin.toml")).unwrap();
-    std::fs::copy(from.join(wasm), to.join(wasm)).unwrap();
-    Some(dir)
-}
+mod example_plugin;
+use example_plugin::{NAME, folder};
 
 fn example(name: &str) -> String {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/foundations");
@@ -84,6 +57,7 @@ fn loads() -> SupportLoads {
             case: "wind".into(),
             solve: String::new(),
             clause: "E 6".into(),
+            own_factor: None,
             feet: vec![up(80e3), up(-120e3), up(-120e3), up(-120e3)],
             of_weight: vec![weight; 4],
             incomplete: Vec::new(),
@@ -119,7 +93,7 @@ impl Site {
 
     fn check(&self, norm: &Norm, loads: &SupportLoads) -> Checked {
         let input = self.input(loads);
-        check(norm, &input, &calculate(&input).unwrap())
+        check(norm, &input, &calculate(&input).unwrap(), None)
     }
 }
 
@@ -277,7 +251,7 @@ fn a_block_is_judged_on_failure_and_rotation() {
     l.cases[0].of_weight.truncate(1);
     let input = site.input(&l);
     let results = calculate(&input).unwrap();
-    let c = check(&apart(&dir), &input, &results);
+    let c = check(&apart(&dir), &input, &results, None);
     assert_eq!(c.outcome, Outcome::NotKept, "{:#?}", lines(&c));
     assert_eq!(c.situations[1].rotation_limit, Some(0.007));
     let rotation = c.verdicts.iter().find(|v| v.clause == "E 4").unwrap();
@@ -308,5 +282,8 @@ fn a_norm_that_is_not_there_is_named() {
     assert!(e("nothing").contains("\"nothing\" is not installed (looked in: "));
     assert!(e(NAME).contains("several methods"), "{}", e(NAME));
     let other = format!("{NAME}/other");
-    assert!(e(&other).contains("no method \"other\" (it gives: example-apart, example-whole)"));
+    assert!(e(&other).contains(
+        "no method \"other\" (it gives: example-apart, example-whole, \
+                                example-back-on)"
+    ));
 }

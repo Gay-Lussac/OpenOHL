@@ -331,6 +331,7 @@ mod tests {
             name: name.into(),
             solve: String::new(),
             clause: String::new(),
+            own_factor: None,
             complete: true,
             feet: Vec::new(),
             of_weight: Vec::new(),

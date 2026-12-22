@@ -63,6 +63,7 @@ fn loads(cases: &[(f64, f64, f64)]) -> SupportLoads {
                 case: format!("case {k}"),
                 solve: String::new(),
                 clause: String::new(),
+                own_factor: None,
                 feet: vec![FootLoad {
                     force: [*h, 0.0, -down],
                     moment: [0.0, *m, 0.0],

@@ -93,7 +93,11 @@ on a foot and R for the load case,
 - *NOT ON THE SAFE SIDE* where it does not (second-order effects, members that only take
   tension): under factored loads it leans more and gives more than γ times R. The more it
   leans, the more is missing. Safe with load cases that hold the factors on the structure's
-  own loads.
+  own loads, or with the structure solved again: under γ times all its loads (the larger of
+  γ and γ_w), R(γ) for what a foot gets then, R(γ) / γ takes the place of R in a second
+  solve of the case, and the larger counts. Done for [load cases made by a design
+  code](../user-guide/foundations.md#load-cases-made-by-a-design-code) where the structure
+  is at hand.
 - Without R_w only γ = γ_w is calculated; two different factors are refused.
 
 ## Broms, sand

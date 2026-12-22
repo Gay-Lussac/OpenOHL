@@ -140,7 +140,12 @@ interface foundation-check {
 
     /// A load case the structure was solved for. A case solved in several
     /// ways is several here, told apart by `solve`: a situation that uses
-    /// one of them gets all.
+    /// one of them gets all. Where the structure is at hand, OpenOHL solves
+    /// it under every factor above 1 that `basis` puts on a case too (what
+    /// the feet get, divided by that factor): `judge` gets such solves behind
+    /// the cases sent to `basis`, named "under 1.2 times its loads, divided
+    /// by 1.2". Of those a situation gets the one that belongs to its
+    /// factor.
     record foundation-case {
         /// Its name.
         name: string,
@@ -149,6 +154,12 @@ interface foundation-check {
         /// The clause it stands for, in the words of whoever made it (""
         /// none).
         clause: string,
+        /// The one factor a design code put on every load when it made the
+        /// case. It is **not in the loads sent**: whether it belongs on a
+        /// foundation is for the plugin to say, by its own factor in
+        /// `case-use`, with the reason in `source`. None: not known which
+        /// factor is in the loads, or whether one is.
+        own-factor: option<f64>,
         /// Every load has its value. False: the forces are too low.
         complete: bool,
         /// Per foot, in the order of `subject.feet`.

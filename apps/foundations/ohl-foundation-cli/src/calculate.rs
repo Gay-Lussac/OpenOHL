@@ -17,6 +17,7 @@ use ohl_foundation_model::loads::SupportLoads;
 use serde::Serialize;
 
 use crate::files;
+use crate::loads::{Read, SolveArgs};
 
 #[derive(Args)]
 pub struct CalculateArgs {
@@ -27,8 +28,16 @@ pub struct CalculateArgs {
     #[arg(short, long)]
     ground: PathBuf,
     /// Loads (.json, as `ohl-foundation loads` writes them).
-    #[arg(short, long)]
-    loads: PathBuf,
+    #[arg(short, long, required_unless_present = "structure")]
+    loads: Option<PathBuf>,
+    /// The structure itself (.ohls) in place of its loads, solved as `loads`
+    /// does. With made load cases it is solved again under every factor a
+    /// norm puts on them, because one that bends gives its foundation more
+    /// than in proportion.
+    #[arg(long, conflicts_with = "loads")]
+    structure: Option<PathBuf>,
+    #[command(flatten)]
+    how: SolveArgs,
     /// The largest rotation (its tangent) the project or its norm allows:
     /// rotations get a ratio to it. There is no default.
     #[arg(long)]
@@ -76,7 +85,15 @@ fn today() -> String {
 pub fn run(args: &CalculateArgs) -> Result<(), String> {
     let foundation = files::read(&args.foundation, FoundationType::parse)?;
     let ground = files::read(&args.ground, GroundProfile::parse)?;
-    let loads = files::read(&args.loads, SupportLoads::parse)?;
+    let read = (args.structure.as_ref())
+        .map(|file| args.how.read(file))
+        .transpose()?;
+    let structure = read.as_ref().map(Read::structure);
+    let loads = match (&args.loads, &read, &structure) {
+        (Some(file), ..) => files::read(file, SupportLoads::parse)?,
+        (None, Some(read), Some(structure)) => read.solve(structure)?,
+        _ => return Err("give --loads or --structure".into()),
+    };
     let limit = args.rotation_limit.map(|tan| RotationLimit {
         tan,
         source: args.rotation_limit_source.clone(),
@@ -103,7 +120,9 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
     for line in &results.to_confirm {
         println!("to confirm: {line}");
     }
-    let checks: Vec<Checked> = norms.iter().map(|n| check(n, &input, &results)).collect();
+    let checks: Vec<Checked> = (norms.iter())
+        .map(|n| check(n, &input, &results, structure.as_ref()))
+        .collect();
     if checks.is_empty() {
         println!("{NOT_CHECKED}");
     }

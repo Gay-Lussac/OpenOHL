@@ -138,6 +138,10 @@ optionally a largest rotation, and gives `Results`.
 
 ## The check by a norm plugin
 
+**The application calculates and states facts. Every factor, what it is put on, every
+limit and every reading of a clause is the plugin's.** So no text or comment here says
+what a code means by a number; it says where the number was and where it is now.
+
 `ohl_foundation_link::check` judges a calculated foundation by a plugin with the
 interface `foundation-check` ([plugins](plugins.md)). Built
 2026-12-22, in active development, not approved yet.
@@ -147,7 +151,10 @@ interface `foundation-check` ([plugins](plugins.md)). Built
    error; no other is taken in its place.
 2. The plugin's `basis` names **situations**: load cases, a factor on each, on the
    structure's own weight apart, factors on values of the ground, a largest rotation.
-3. **The calculator's side puts the factors on** and calculates each situation. Every
+3. Where the structure is at hand (`check::check`, `Structure`), its made load cases are
+   solved again under every factor above 1 the basis puts on them (`made::asked`, once per
+   factor). `judge` gets these solves behind the cases sent.
+   **The calculator's side puts the factors on** and calculates each situation. Every
    value changed is kept with what it was, by what it was divided and the clause.
 4. The plugin's `judge` gets the results and gives verdicts: clause, place, share of
    what is allowed, kept or not, or not to be judged.
@@ -167,10 +174,17 @@ interface `foundation-check` ([plugins](plugins.md)). Built
 - **A split that is not there:** a plugin that asks for another factor on the
   structure's own weight, with a loads file that does not say what is from it, gets that
   situation not calculated, with the reason, and the outcome is not judged.
-- **Every solve of a load case counts**, also where the plugin names one.
+- **Every solve of a load case counts**, also where the plugin names one. Of solves under
+  more than the case's loads (what the feet get, divided by the same number) the one that
+  belongs to the factor: the first that reaches it (`made::belongs`).
+- **A design code's own factor** on the load cases it made (`made::Made`) is taken off the
+  loads and handed over as a number (`CaseLoads::own_factor`, `own-factor` in the
+  interface). That is a form, no reading: a plugin that wants it on a foundation puts it
+  into its `factor` and says why. None: not known, for the plugin to judge.
 - **NOT ON THE SAFE SIDE**, said with every such situation: factors are put on what the
   structure gives its feet. Under larger loads a structure with second-order effects
-  gives more than in proportion. Safe with load cases that hold the factors already.
+  gives more than in proportion. Safe with load cases that hold the factors already, or
+  solved under them too as above; it is then not said.
 - The results of the calculator stay what they were, without a verdict; the check stands
   beside them (`checks` in the JSON, a part of its own in the report).
 - The example `plugins/examples/foundation-check-example` has invented rules for the tests

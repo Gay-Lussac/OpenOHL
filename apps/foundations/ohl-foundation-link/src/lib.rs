@@ -18,6 +18,7 @@
 
 pub mod check;
 mod check_report;
+mod made;
 mod sent;
 
 use std::path::Path;
@@ -34,9 +35,11 @@ use ohl_structure_link::{
 use ohl_structure_loads::{LineValues, LoadCaseRecipe, StructureLoadCases};
 use ohl_structures::{LibraryItem as _, StructureType};
 
+pub use made::Made;
 pub use ohl_sections::SectionLibrary;
 pub use ohl_structure_link::JointOptions;
-pub use ohl_structure_loads::LoadTable;
+pub use ohl_structure_link::made_cases::MadeCases;
+pub use ohl_structure_loads::{LoadTable, PlacedValues};
 
 /// The name of a pole's one foot.
 pub const POLE_FOOT: &str = "pole";
@@ -54,7 +57,10 @@ pub struct Ask<'a> {
     pub sections: &'a SectionLibrary,
     /// A load table in place of the file's own load cases.
     pub table: Option<&'a LoadTable>,
-    /// The extension it stands on (none: as written).
+    /// The load cases a design code's plugin made for the placed structure,
+    /// in place of the file's own ([`Made`]); not with a table.
+    pub made: Option<Made<'a>>,
+    /// The extension it stands on (none: as written, or the line's).
     pub extension: Option<&'a str>,
     /// This load case only (none: every one).
     pub case: Option<&'a str>,
@@ -63,6 +69,15 @@ pub struct Ask<'a> {
     pub options: JointOptions,
     /// The program asking, for the file.
     pub software: &'a str,
+}
+
+/// The structure behind loads, to be solved again under the factors a norm
+/// puts on them ([`check::check`]). Only made load cases ([`Ask::made`]) are.
+pub struct Structure<'a> {
+    /// What its loads were asked with.
+    pub ask: Ask<'a>,
+    /// Bounds each case, as for [`support_loads`].
+    pub budget: Budget,
 }
 
 /// The exit clauses of a case's solve: those the structure application
@@ -85,18 +100,52 @@ pub fn default_budget() -> Budget {
 ///
 /// Err: the file does not read or has no load case, it has neither members
 /// nor a pole, or it has both (which loads reach which foot is not known).
+///
+/// Made load cases ([`Ask::made`]) are solved once more per
+/// [`Made::loads_at`].
 pub fn support_loads(ask: &Ask, budget: &Budget) -> Result<SupportLoads, String> {
+    let mut out = solved(ask, budget, 1.0, None)?;
+    for &times in ask.made.iter().flat_map(|m| m.loads_at) {
+        let more = solved(ask, budget, times, None)
+            .map_err(|e| format!("under {times} times the loads: {e}"))?;
+        let note = made::beside(&mut out, more, times);
+        out.notes.push(note);
+    }
+    out.check()?;
+    Ok(out)
+}
+
+/// [`support_loads`], the loads of made cases `times` as large. `only`:
+/// these cases (none: every one asked for).
+fn solved(
+    ask: &Ask,
+    budget: &Budget,
+    times: f64,
+    only: Option<&[String]>,
+) -> Result<SupportLoads, String> {
     let t = StructureType::parse(Path::new("structure.ohls"), ask.text).map_err(|e| e.message)?;
-    let recipes = StructureLoadCases::from_structure(&t)?;
     let own;
-    let table = match ask.table {
-        Some(table) => table,
-        None => {
+    let (recipes, table) = match (&ask.made, ask.table) {
+        (Some(_), Some(_)) => {
+            return Err(
+                "a load table and made load cases: which of the two loads the foundations".into(),
+            );
+        }
+        (Some(made), None) => {
+            let (recipes, of_made) = made.table(&t, ask, times)?;
+            own = of_made;
+            (recipes, &own)
+        }
+        (None, Some(table)) => (StructureLoadCases::from_structure(&t)?, table),
+        (None, None) => {
+            let recipes = StructureLoadCases::from_structure(&t)?;
             own = own_table(&t, ask, &recipes);
-            &own
+            (recipes, &own)
         }
     };
+    let placed = ask.made.as_ref().map(|m| m.line);
     let mut cases = cases_to_run(table, &recipes, ask.case);
+    cases.retain(|c| only.is_none_or(|o| o.contains(&c.name)));
     if cases.is_empty() {
         return Err(match ask.case {
             Some(c) => format!("structure {}: no load case \"{c}\"", t.id),
@@ -120,10 +169,13 @@ pub fn support_loads(ask: &Ask, budget: &Budget) -> Result<SupportLoads, String>
             table,
             recipes: &recipes,
             cases: &cases,
-            extension: ask.extension,
+            extension: match &ask.made {
+                Some(m) => m.extension(ask.extension),
+                None => ask.extension,
+            },
             bolts: None,
-            feet: None,
-            legs: None,
+            feet: placed.and_then(|v| v.feet.as_ref()),
+            legs: placed.map(|v| &v.legs),
         },
         budget,
         ask.options,
@@ -156,6 +208,9 @@ pub fn support_loads(ask: &Ask, budget: &Budget) -> Result<SupportLoads, String>
         notes: run.notes.clone(),
     };
     out.notes.push(RIGID.to_owned());
+    if let Some(m) = &ask.made {
+        out.notes.extend(m.of_all());
+    }
     if run.pole.is_some() {
         // A pole's points and its ground line are counted from its feet.
         out.feet.push(Foot {
@@ -198,14 +253,19 @@ pub fn support_loads(ask: &Ask, budget: &Budget) -> Result<SupportLoads, String>
             Ok(list) => out
                 .cases
                 .extend(list.into_iter().map(|(solve, feet, notes)| {
-                    let (missing, notes): (Vec<String>, Vec<String>) =
+                    let (missing, mut notes): (Vec<String>, Vec<String>) =
                         notes.into_iter().partition(|n| left_out(n));
+                    let (mut clause, mut own_factor) = (String::new(), None);
+                    if let Some(m) = &ask.made {
+                        (clause, own_factor) = m.clause(&c.name);
+                        notes.extend(m.notes(&c.name));
+                    }
                     let mut incomplete = incomplete.clone();
                     incomplete.extend(missing);
                     CaseLoads {
                         case: c.name.clone(),
-                        // (A structure's load case has no such words.)
-                        clause: String::new(),
+                        clause,
+                        own_factor,
                         of_weight: {
                             let of = of_weight(&alone, asked.self_weight, &solve, feet.len());
                             unknown |= of.is_empty();

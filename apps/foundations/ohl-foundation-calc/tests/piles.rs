@@ -72,6 +72,7 @@ fn run(pad: &str, ground: &str, cases: &[[[f64; 3]; 4]]) -> Results {
                 case: format!("case {k}"),
                 solve: String::new(),
                 clause: String::new(),
+                own_factor: None,
                 feet: feet
                     .iter()
                     .map(|force| FootLoad {

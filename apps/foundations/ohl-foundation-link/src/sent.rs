@@ -252,6 +252,7 @@ pub fn subject(input: &Input, measures: &[result::Value], parameters: &str) -> w
                 name: c.case.clone(),
                 solve: c.solve.clone(),
                 clause: c.clause.clone(),
+                own_factor: c.own_factor,
                 complete: c.incomplete.is_empty(),
                 feet: foot_loads(&c.feet),
                 of_weight: foot_loads(&c.of_weight),

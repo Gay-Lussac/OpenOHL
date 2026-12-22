@@ -94,6 +94,12 @@ pub struct CaseLoads {
     /// it here: it goes to the results and to a norm plugin.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub clause: String,
+    /// The one factor a design code put on every load when it made the case,
+    /// **taken off here**: `feet` and `of_weight` are without it. None: not
+    /// known which factor is in the loads, or whether one is. Whether it
+    /// belongs on a foundation is for a norm to say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_factor: Option<f64>,
     /// Per foot, in the order of [`SupportLoads::feet`].
     pub feet: Vec<FootLoad>,
     /// What of `feet` is from the structure's own weight, per foot in the
@@ -265,6 +271,12 @@ impl SupportLoads {
             {
                 return Err(format!("load case \"{}\" is given twice", c.case));
             }
+            if c.own_factor.is_some_and(|f| !(f.is_finite() && f > 0.0)) {
+                return Err(format!(
+                    "load case \"{}\": own_factor is not above 0",
+                    c.case
+                ));
+            }
             if c.feet.len() != self.feet.len() {
                 return Err(format!(
                     "load case \"{}\": {} feet of {}",
@@ -318,6 +330,7 @@ mod tests {
                 case: "wind".into(),
                 solve: String::new(),
                 clause: "clause of the single-wire case (invented)".into(),
+                own_factor: Some(1.3),
                 feet: vec![FootLoad::from_reaction(
                     [-10e3, 0.0, 50e3],
                     [0.0, -100e3, 0.0],
@@ -408,6 +421,9 @@ mod tests {
         let mut none = l.clone();
         none.cases.clear();
         assert!(none.check().unwrap_err().contains("no load case"));
+        let mut zero = l.clone();
+        zero.cases[0].own_factor = Some(0.0);
+        assert!(zero.check().unwrap_err().contains("own_factor"));
         let mut gap = l.clone();
         gap.cases[0].feet.clear();
         assert!(gap.check().unwrap_err().contains("0 feet of 1"));

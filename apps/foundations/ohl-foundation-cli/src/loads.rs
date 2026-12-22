@@ -4,10 +4,13 @@
 
 //! `ohl-foundation loads`: what a structure puts on its foundations.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use clap::Args;
-use ohl_foundation_link::{Ask, JointOptions, LoadTable, SectionLibrary, support_loads};
+use ohl_foundation_link::{
+    Ask, JointOptions, LoadTable, Made, MadeCases, PlacedValues, SectionLibrary, Structure,
+    default_budget, support_loads,
+};
 use ohl_foundation_model::loads::SupportLoads;
 
 use crate::files;
@@ -15,49 +18,74 @@ use crate::files;
 /// The structure and how it is solved.
 #[derive(Args)]
 pub struct LoadsArgs {
+    /// Structure file (.ohls).
+    structure: PathBuf,
     #[command(flatten)]
-    structure: StructureArgs,
+    how: SolveArgs,
     /// The file written (.json); none: on the output.
     #[arg(short, long)]
     output: Option<PathBuf>,
 }
 
-/// A structure file and how its load cases are solved.
+/// How a structure's load cases are solved.
 #[derive(Args)]
-pub struct StructureArgs {
-    /// Structure file (.ohls).
-    file: PathBuf,
+pub struct SolveArgs {
     /// Section library files (.ohlsec) or folders; the first one giving an
     /// id wins (default: the `Sections` folder beside the file).
-    #[arg(long, num_args = 1..)]
+    #[arg(long, requires = "structure", num_args = 1..)]
     sections: Vec<PathBuf>,
     /// A load table (CSV, as the structure application writes it) instead
     /// of the file's own load cases evaluated without line values.
-    #[arg(long)]
+    #[arg(long, requires = "structure")]
     table: Option<PathBuf>,
+    /// The load cases a design code's plugin made for the placed structure
+    /// (`<structure file>.<placed>.made-cases.toml`), each with its clause
+    /// and the code's one factor beside it, not on it; needs
+    /// `--line-values`.
+    #[arg(long, requires_all = ["structure", "line_values"], conflicts_with = "table")]
+    made_cases: Option<PathBuf>,
+    /// The line's values at the placed structure (line-values file), which
+    /// the made load cases were made from.
+    #[arg(long, requires = "made_cases")]
+    line_values: Option<PathBuf>,
+    /// Solve each made load case under so many times its loads too, and
+    /// divide what the feet get by it: a structure that bends gives more
+    /// than in proportion. One factor or several. A norm plugin's factors
+    /// need no such entry (`calculate --structure`).
+    #[arg(long, requires = "made_cases", num_args = 1..)]
+    loads_at: Vec<f64>,
     /// The height extension the structure stands on.
-    #[arg(long)]
+    #[arg(long, requires = "structure")]
     extension: Option<String>,
     /// This load case only.
-    #[arg(long)]
+    #[arg(long, requires = "structure")]
     case: Option<String>,
     /// End releases from the joints' bolts (level 4): each load case
     /// solved with and without, both given.
-    #[arg(long)]
+    #[arg(long, requires = "structure")]
     end_releases: bool,
     /// Bolt slip at the joints (level 4): likewise.
-    #[arg(long)]
+    #[arg(long, requires = "structure")]
     bolt_slip: bool,
 }
 
-impl StructureArgs {
-    /// Solves the structure.
-    pub fn solve(&self) -> Result<SupportLoads, String> {
-        let text = files::text(&self.file)?;
-        let dir = self.file.parent().filter(|d| !d.as_os_str().is_empty());
-        let dir = dir.unwrap_or(std::path::Path::new("."));
+/// A structure and what its load cases need, read.
+pub struct Read<'a> {
+    how: &'a SolveArgs,
+    file: &'a Path,
+    text: String,
+    sections: SectionLibrary,
+    table: Option<LoadTable>,
+    made: Option<(MadeCases, PlacedValues)>,
+    software: String,
+}
+
+impl SolveArgs {
+    /// Reads the structure `file` and the files named beside it.
+    pub fn read<'a>(&'a self, file: &'a Path) -> Result<Read<'a>, String> {
+        let text = files::text(file)?;
         let paths = if self.sections.is_empty() {
-            Some(dir.join("Sections"))
+            Some(folder(file).join("Sections"))
                 .filter(|p| p.exists())
                 .into_iter()
                 .collect()
@@ -77,23 +105,60 @@ impl StructureArgs {
             ),
             None => None,
         };
-        support_loads(
-            &Ask {
-                text: &text,
-                dir: Some(dir),
-                sections: &sections,
-                table: table.as_ref(),
-                extension: self.extension.as_deref(),
-                case: self.case.as_deref(),
+        let made = match (&self.made_cases, &self.line_values) {
+            (Some(m), Some(v)) => Some((
+                files::read(m, MadeCases::parse)?,
+                files::read(v, PlacedValues::parse)?,
+            )),
+            _ => None,
+        };
+        Ok(Read {
+            how: self,
+            file,
+            text,
+            sections,
+            table,
+            made,
+            software: crate::software(),
+        })
+    }
+}
+
+/// The folder of `file`.
+fn folder(file: &Path) -> &Path {
+    (file.parent().filter(|d| !d.as_os_str().is_empty())).unwrap_or(Path::new("."))
+}
+
+impl Read<'_> {
+    /// The structure to be solved, now or again.
+    pub fn structure(&self) -> Structure<'_> {
+        Structure {
+            ask: Ask {
+                text: &self.text,
+                dir: Some(folder(self.file)),
+                sections: &self.sections,
+                table: self.table.as_ref(),
+                made: self.made.as_ref().map(|(cases, line)| Made {
+                    cases,
+                    line,
+                    loads_at: &self.how.loads_at,
+                }),
+                extension: self.how.extension.as_deref(),
+                case: self.how.case.as_deref(),
                 options: JointOptions {
-                    end_releases: self.end_releases,
-                    bolt_slip: self.bolt_slip,
+                    end_releases: self.how.end_releases,
+                    bolt_slip: self.how.bolt_slip,
                 },
-                software: &crate::software(),
+                software: &self.software,
             },
-            &ohl_foundation_link::default_budget(),
-        )
-        .map_err(|e| format!("{}: {e}", self.file.display()))
+            budget: default_budget(),
+        }
+    }
+
+    /// What `structure` puts on its foundations.
+    pub fn solve(&self, structure: &Structure) -> Result<SupportLoads, String> {
+        support_loads(&structure.ask, &structure.budget)
+            .map_err(|e| format!("{}: {e}", self.file.display()))
     }
 }
 
@@ -123,7 +188,8 @@ fn table(l: &SupportLoads) -> Vec<String> {
 
 /// Writes the loads, and with a file says them.
 pub fn run(args: &LoadsArgs) -> Result<(), String> {
-    let loads = args.structure.solve()?;
+    let read = args.how.read(&args.structure)?;
+    let loads = read.solve(&read.structure())?;
     let text = loads.to_json()?;
     let Some(output) = &args.output else {
         println!("{text}");
