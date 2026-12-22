@@ -370,6 +370,9 @@ solution **to the bit**. The part is made in two steps:
      may be taut) — its sections together; and once such a jumper is
      reached and any jumper may be taut, every section a pulling jumper
      ends on, because the passes that settle the pulls stop together.
+   - a jumper between two towers (since 2026-12-22): its load on a clamp
+     depends on where its other end is, and what a section reads (2) does
+     not hold the tower of that end.
 2. **What solving them reads**: the structures, the other sections and
    jumpers at them, the alignments near
    (`ohl_line::part::solve_reads`, the rule of the
@@ -402,6 +405,30 @@ between two routes, jumpers that pull and one cut short, parameters per
 route, structures moved by a reference state, each route of a synthetic
 country, edits of a route's own, another's and a shared tower, their undo,
 and changes of the routes ticked.
+
+### What the views calculate on a large line
+
+*Decided and built 2026-12-22, in active development, not approved yet
+(`crates/ohl-app/src/view_solves.rs`;
+[user guide](../user-guide/working-on.md#on-a-large-line-where-you-look)).*
+With more than 2 000 sections worked on, the sections answered for are not
+every section of the routes ticked but those the views show, with every
+section at an end of their jumpers, closed by the same rule (1 above). What
+solving them reads is the same (2 above), so **a section solved for a view is
+the whole line's, to the bit**; where the closure reaches the whole network
+(the option *the jumpers' own pull*, on a network joined by jumpers), the
+whole network is solved. The sections solved before are taken over as they
+are, only the new ones are solved (with jumpers that pull, from the start:
+[above](#what-the-views-calculate-with-routes-ticked)).
+
+The weather cases displayed take the structures as rigid at every
+calculation level (the levels 3 and 4 act in *Each section's own case*, the
+reference state and the structure loads, which solve the whole line), so the
+level does not enlarge the closure; a reference state in use moves the
+attachments, which the part holds.
+
+Such a case is never the line's: it is not marked solved, and the rules above
+for a partial solution hold for it word for word.
 
 ### What the checks read
 

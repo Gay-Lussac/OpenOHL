@@ -57,6 +57,44 @@ active development, not approved yet
   full equilibrium, because the published form leaves the horizontal force
   out. The largest rotation has no default.
 
+## 2026-12-22 (built: on a large line the display solves where you look)
+
+**Decision (2026-12-22):** "on the 'display weather case' if all the lines of
+a country are selected... for the calculations it should take the full solve
+time and solve every line selected in the check but purely on a display
+situation wouldn't it make more sense to only resolve routes and sections
+that are in the LOD or influencing them (if level 3/4 is picked or the
+jumpers forces being transmitted)"; and: "limit based on the selection and a
+second step to what's in view. This would keep the app responsive and keep
+result accuracy once it's computed."
+([user guide](../user-guide/working-on.md#on-a-large-line-where-you-look),
+[theory](../theory/scoped-checks.md#what-the-views-calculate-on-a-large-line),
+[measured](performance.md#a-weather-case-solved-for-the-view-on-a-country-2026-12-22))
+
+- **Two steps.** Versions › Working on… limits what may be solved for the
+  display at all, as before; within it, with more than 2 000 sections
+  worked on, the display solves what the views show (wires drawn as wires),
+  what is selected and what a profile, a cut, a measurement or Properties
+  shows, the nearest first, when the view rests. Smaller lines: as before.
+- **No computed number changes.** A section shown is solved with everything
+  that acts on it and equals the whole line's to the bit; nothing is solved
+  coarser because it is far away or the camera moves. Where the jumpers'
+  own pull couples the whole network, the whole network is solved.
+- **Never taken for the whole line.** Checks, tables, reports, sheets,
+  exports and the command line solve every section they cover. A section no
+  view has shown is drawn thin from its stringing data and says *not solved
+  yet*.
+- Kept: up to 4 000 sections a weather case (some 0.4 GB), 12 000 over the
+  cases not displayed; the longest unseen go first.
+- **Corrected with it:** a jumper between two towers now takes the sections
+  at both its ends into the part of the line solved for the routes worked on.
+  Before, a section solved only because another jumper led to it, or
+  because a check of the routes ticked read it as a neighbour, could miss
+  such a jumper's load, which was **not on the safe side**: on an invented
+  line with two jumpers in a row, a clamp came out some 35 mm off. The
+  sections of the routes ticked themselves were always exact, and so was
+  everything solved on the whole line. No engine crate changed.
+
 ## 2026-12-22 (built: SIA 261's wind and snow values are a plugin's)
 
 **Decision (2026-12-22):** "go ahead with both, buckling fix first". Stage 2
@@ -10069,7 +10107,6 @@ report only".
 - Validation `structsize-006` (the first choice by hand, the final
   choice by brute force over 216 combinations). Measured on the eight
   private towers stripped to outlines (kept privately).
-
 
 ## 2026-11-28 (joint layout: lap first's worse joints traced and fixed, a lapped end edited by hand, the plates' rules built — off until measured, L34)
 

@@ -5993,6 +5993,14 @@ couples them, in a line of its own with what solving them reads.
 part a case is solved on otherwise, and its shapes, jumpers and failures
 hold that part's sections and jumpers only. A section not worked on is
 drawn from `worked_part::NotCalculated`, a type of its own.
+On a large line (more than `view_solves::ABOVE` = 2 000 sections worked on,
+since 2026-12-22) that part is the one of the sections the views show
+(`Model::view`, a `view_solves::ViewSolves`: what they show, what is asked
+for, when each section was last seen; none of it stored in the project or
+sent to a server); `Solved::asked` names the sections it was solved for
+(`covers` holds those solved together with them too), at most
+`view_solves::KEPT` a case. `NotCalculated::why` says which of the two a
+section is: `Why::NotWorkedOn` or `Why::NotYet` (no view has shown it).
 
 The structure application reads a structure's libraries beside its file
 (`Sections/`, `Insulators/`, poles `.ohlp`, models `.ohlfe`, recipes

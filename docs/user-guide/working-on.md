@@ -215,6 +215,42 @@ preview says *the weather case … is being solved* until then. Once a check
 has calculated a whole case, the other routes are drawn from it, until the
 next edit.
 
+### On a large line: where you look
+
+*Built 2026-12-22, in active development, not approved yet.* With **more
+than 2 000 sections** worked on — every route of a country, or many — a
+weather case displayed is solved in two steps:
+
+1. **Working on…** says what may be solved at all, as above.
+2. Of that, the display solves **what the views show**, the nearest first:
+   the sections whose wires are drawn as wires in the 3D view (nearer than
+   20 km, or the distances of [the level of detail](desktop-app.md#level-of-detail) when they are
+   shorter) or in the plan (closer than about 12 m a point); what is
+   selected; what the profile, a cross-section, a measurement or Properties
+   shows. A list of every section (the Sections and the Strings table) solves
+   every section worked on while it is open.
+
+What is solved is **the same as on the whole line, to the bit**: with every
+section comes everything that acts on it, and nothing is solved coarser
+because it is far away or the camera moves. It starts when the view rests
+(0.2 s; every second while it keeps moving), in the background, and stays:
+coming back solves nothing. A weather case keeps up to 4 000 sections (about
+0.4 GB; 600 near jumpers cut to a length, which may be taut: those are
+solved together); beyond, the longest unseen are let go. A view showing more
+solves its nearest 4 000.
+
+A wire **not solved yet** is drawn thin, in its own colour, from its
+stringing data as above, and says **not solved yet**; it is solved when a view
+gets there or when you click it. From far away, where the wires are drawn as
+straight lines from tower to tower, nothing is solved. The status bar, View ›
+Display weather cases and the Check menu say how much is: *Solved: 412
+sections in view; the checks solve all 31 887*.
+
+**Checks, tables, reports, sheets, exports and `ohl` are not changed**: each
+solves every section it covers, whatever the view shows. With the option
+*the jumpers' own pull* the jumpers couple nearly every section of a network:
+then the first look solves the whole network, as before.
+
 What still calculates every route, said where you choose it:
 
 - the case **Each section's own case** (View › Display weather cases) and

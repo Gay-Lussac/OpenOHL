@@ -5794,6 +5794,76 @@ them anew; its times of the ground are left out.)
 The 15 °C state of every section by the command line on the same file
 (31 029 sections) is the same to the byte, spans and points.
 
+## A weather case solved for the view on a country (2026-12-22)
+
+A country network of 154 routes, 12 327 structures, 31 887 sections and
+30 600 jumpers with **every route worked on**: a weather case ticked in View ›
+Display weather cases
+([what the views calculate on a large line](../user-guide/working-on.md#on-a-large-line-where-you-look),
+[decision log](decisions.md#2026-12-22-built-on-a-large-line-the-display-solves-where-you-look)).
+OHL-Design's window, 3 000 × 1 900 pixels, the profile of the longest route
+beside; `bench-fast`, both runs with other work on the machine (load
+average 7–25 on 10 cores), a frame each 16.6 ms at most.
+
+| | Before: every section | Now: where the view looks |
+|---|---|---|
+| Opening the project | 88.8 s | 5.8 s |
+| Memory, opened | 5.8 GB | 2.6 GB |
+| A case ticked at 600 m: first shapes / view complete | 42.9 / 43.0 s | 0.18 / 1.0 s (101 sections in view) |
+| At 3 km | 43.7 / 43.9 s | 0.26 / 1.1 s (215) |
+| At 12 km | 40.3 / 40.5 s | 0.30 / 1.6 s (678) |
+| The whole country (400 km) | 31.3 / 31.8 s | nothing for the 3D view; the profile's own sections 0.9 / 2.0 s |
+| Frames while solving: median / slowest | 2.0–4.4 / 79 ms | 3.0–5.0 / 71 ms |
+| Memory more for each case shown | some 2.9 GB | 0.1–0.35 GB |
+| Moved to another place at 3 km | nothing to solve | within the 0.6 s the view takes to rest and settle (169) |
+| Back | nothing to solve | the same; nothing solved again |
+| Flown along at 3 km, 8 s: median / slowest frame | 2.7 / 11 ms | 1.8 / 16 ms, 4 batches solved on the way |
+| Flown along at 12 km, 8 s | 2.9 / 9 ms | 2.2 / 18 ms, 6 batches |
+| Stopped there, near jumpers that may be taut | nothing to solve | 6.7 s until the view is complete (315) |
+
+Edits with every route worked on, one weather case shown, the camera 1.5 km
+from the tower edited (load 6–20, one run after the other); the edit solves
+again what it moves of the sections solved, so it no longer grows with the
+network:
+
+| The window's thread, one | Before | Now |
+|---|---|---|
+| Step of dragging a tower | 12.5–14.5 s | 0.2–0.3 s |
+| Tower moved | 15.0–15.5 s | 1.1 s |
+| Section's tension changed | 14.8–15.3 s | 1.1 s |
+| The same undone | 13.8 s | 1.0 s |
+
+The view complete counts the profile's sections too: its route has some
+1 000, solved after those in view.
+
+**What is solved together.** As the network is, and the same with its
+structures at calculation level 3 or 4 (the displayed cases take the
+structures as rigid): 31 718 sections alone, and one group of 169 — the
+sections at the 86 jumpers cut to a length, which may be taut and whose
+passes end together. With the option *the jumpers' own pull* one group of
+31 821 of the 31 887: the first look then solves the whole network, as
+before. Finding the groups takes 0.1 s, once for each version of the line,
+off the window's thread.
+
+| Sections within … of the middle of the network | Exact | In the part solved | Making the part | Solving it (processor time) |
+|---|---|---|---|---|
+| 1 km: 28 | 28 | 42 | 6 ms | 0.07 s (0.3 s) |
+| 3 km: 85 | 85 | 99 | 8 ms | 0.10 s (0.5 s) |
+| 6 km: 134 | 134 | 148 | 9 ms | 0.14 s (0.8 s) |
+| 12 km: 476 | 476 | 504 | 17 ms | 0.58 s (3.1 s) |
+| 25 km: 1 370 | 1 527 | 2 766 | 51 ms | 4.5 s (19 s) |
+| 50 km: 6 655 | 6 790 | 7 882 | 170 ms | 11.4 s (46 s) |
+| Every section: 31 887 | 31 887 | 31 887 | – | 46 s (177 s) |
+
+A view that meets the group of 169 solves it, and what is held with it, from
+the start at each batch that adds sections (the pulls settle from the last
+ones, so the result would not be the whole line's otherwise): some seconds
+in place of tenths. It then keeps 600 sections rather than 4 000.
+
+Measured with `country_solve_view` (`OHL_BENCH_WHOLE=1`: before) and
+`country_solve_closures` (`crates/ohl-app/src/country_solve_bench.rs`), the
+edits with `country_work_benchmark` (`OHL_BENCH_ROUTES=all`).
+
 ## Going up over a country (2026-12-21)
 
 The country network with its LiDAR and its ground made in pieces (154

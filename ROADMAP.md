@@ -15579,6 +15579,13 @@ Five steps, one after the other:
    [User guide](docs/user-guide/working-on.md),
    [theory](docs/theory/scoped-checks.md#what-the-views-calculate-with-routes-ticked),
    [times](docs/development/performance.md#only-the-routes-worked-on-calculated-2026-12-16).
+   **On a large line, where you look** — built 2026-12-22, in active
+   development (not approved yet): with more than 2 000 sections worked on
+   the weather cases displayed are solved for what the views show, the
+   nearest first, exact to the bit; checks, tables, reports and exports as
+   before.
+   [User guide](docs/user-guide/working-on.md#on-a-large-line-where-you-look),
+   [times](docs/development/performance.md#a-weather-case-solved-for-the-view-on-a-country-2026-12-22).
 2. **One window, Versions › Working on…** — built 2026-12-17, in active
    development (not approved yet); [user guide](docs/user-guide/working-on.md#the-window).
    In place of View › Working on,
