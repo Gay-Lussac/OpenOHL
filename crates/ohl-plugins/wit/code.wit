@@ -2784,3 +2784,149 @@ world structure-code-pole-plugin {
     include structure-code-practice-plugin;
     export pole-check;
 }
+
+/// **The values a standard gives for the wind and the snow on a
+/// structure** (2026-12-22, roadmap O4, stage 2; added to interface
+/// version 0.3 without changing anything else: a plugin without it gives
+/// none). **Data, not a calculation**: OpenOHL asks once and applies the
+/// values itself, member by member — the pressure, the profile's extents,
+/// the angle to the wind, the shielding, the projected-area taper beyond
+/// the tables and the product μ · C_e · C_T · s_k are OpenOHL's. A value
+/// the user gives (a drag factor in the structure or in the section
+/// library's `[wind]`, s_k, μ, C_e, C_T) always comes first.
+interface structure-load-values {
+    /// The width of a profile a force coefficient is on.
+    enum reference-width {
+        /// The larger of its extents along the section's y and z.
+        larger-extent,
+        /// The outside diameter of a round bar or tube.
+        diameter,
+        /// The width across the corners of a polygonal tube.
+        across-corners,
+    }
+
+    /// The force coefficient of a profile normal to the wind: the force
+    /// per metre is q × coefficient × reference width, whatever the wind's
+    /// angle to the profile (so: the largest over it).
+    record force-coefficient {
+        /// The shape, as section libraries name it ("equal_angle").
+        shape: string,
+        /// Two angles back to back: for back legs up to this share of the
+        /// width (none: any). The first entry of a shape that applies is
+        /// taken.
+        back-legs-up-to: option<f64>,
+        /// The coefficient.
+        coefficient: f64,
+        /// The width it is on.
+        reference: reference-width,
+        /// The table, the page and what was taken of it, in words.
+        source: string,
+    }
+
+    /// The factor on the force normal to a member inclined to the wind, by
+    /// β, the angle between the wind and the member's normal: linear
+    /// between the angles, at least cos β (the projected area); beyond the
+    /// last angle tapered with the projected area by OpenOHL.
+    record inclination {
+        /// β, degrees, rising from 0, below 90.
+        angles: list<f64>,
+        /// Rows of a value per angle, each taken as its ratio to its value
+        /// at β = 0; the largest of the rows counts.
+        rows: list<list<f64>>,
+        /// The table ("Tab. 74").
+        table: string,
+        /// Its page ("p. 112").
+        page: string,
+        /// The profiles it is for, in the table's words.
+        profiles: string,
+        /// The factor's name ("c_red").
+        name: string,
+    }
+
+    /// The force coefficient of a pole's shaft without a drag factor.
+    record shaft-coefficient {
+        /// The coefficient.
+        coefficient: f64,
+        /// The table and what was taken of it, in words.
+        source: string,
+    }
+
+    /// The wind on a structure's members.
+    record wind-values {
+        /// The standard, as results name it ("SIA 261:2014").
+        standard: string,
+        /// The force coefficients by shape (a shape without one takes the
+        /// drag factor 1, said NOT ON THE SAFE SIDE).
+        coefficients: list<force-coefficient>,
+        /// The least coefficient of a gusset plate among members taking
+        /// these coefficients, on its area.
+        plate: f64,
+        /// The inclination factor of sharp-edged profiles (every shape that
+        /// is not round).
+        sharp-edged: inclination,
+        /// The inclination factor of round bars and tubes.
+        round: inclination,
+        /// A round pole shaft's coefficient, on its diameter.
+        round-shaft: shaft-coefficient,
+        /// A polygonal pole shaft's, on its width across the corners.
+        polygonal-shaft: shaft-coefficient,
+    }
+
+    /// The snow on the ground from the reference altitude h_0:
+    /// s_k = (1 + (h_0 / altitude)²) × base, at least `least`.
+    record ground-snow {
+        /// N/m².
+        base: f64,
+        /// m.
+        altitude: f64,
+        /// N/m².
+        least: f64,
+        /// The formula's number ("(10)").
+        source: string,
+    }
+
+    /// A coefficient of the snow load, taken where none is given.
+    record snow-coefficient {
+        /// Its value.
+        value: f64,
+        /// The clause ("5.3.4").
+        clause: string,
+        /// What it is for, in words ("where the snow cannot slide off").
+        condition: string,
+    }
+
+    /// The snow on a structure's horizontal surfaces.
+    record snow-values {
+        /// The standard, as results name it ("SIA 261:2014").
+        standard: string,
+        /// The snow on the ground.
+        ground: ground-snow,
+        /// The shape coefficient μ.
+        shape: snow-coefficient,
+        /// The exposure coefficient C_e.
+        exposure: snow-coefficient,
+        /// The thermal coefficient C_T.
+        thermal: snow-coefficient,
+    }
+
+    /// The wind values (none: the standard gives none).
+    wind: func() -> option<wind-values>;
+
+    /// The snow values (none: the standard gives none).
+    snow: func() -> option<snow-values>;
+}
+
+/// The `structure-load-values` export alone: how the host finds it in any
+/// plugin (not a world to build plugins for).
+world structure-load-values-export {
+    export structure-load-values;
+}
+
+/// A plugin giving a design code for structures, its detailing practice,
+/// its poles and the wind and snow values of its loading standard
+/// (2026-12-22, O4 stage 2): `structure-code-pole-plugin` and
+/// `structure-load-values`.
+world structure-code-loads-plugin {
+    include structure-code-pole-plugin;
+    export structure-load-values;
+}

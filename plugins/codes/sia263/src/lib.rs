@@ -4,7 +4,7 @@
 
 //! **SIA 263:2013** (*Construction en acier / Stahlbau*) for OpenOHL's
 //! structures — members, joints and the bolt tools' minimum distances —
-//! as a plugin (`structure-code-pole-plugin` world): the code OpenOHL's core
+//! as a plugin (`structure-code-loads-plugin` world): the code OpenOHL's core
 //! had (`ohl_structures_fe::sia263`, its branches of `check`, `plates`
 //! and `bolt_rules`), moved out of the core unchanged (decided 2026-11-17:
 //! "yes go ahead with your recommendations"; moved 2026-11-18). Built, in
@@ -32,6 +32,11 @@
 //!   method `sia263-2013` ([`shaft`]), and solid wood poles by **SIA
 //!   265:2012**, method `sia265-2012` ([`sia265`]), which the core had
 //!   until then; the governing section of each load case ([`poles`]).
+//! - `structure-load-values` (2026-12-22, O4 stage 2): the wind and snow
+//!   values of **SIA 261:2014** ([`sia261`]) — the force coefficients of
+//!   Tableaux 71 and 72, the inclination factors of Tableau 74, the snow on
+//!   the ground by (10), μ, C_e and C_T —, which the core had until then:
+//!   data, applied by OpenOHL where the user gives no value.
 //! - `layout-practice`: none (OpenOHL's default practice).
 //! - **Parameters** (`Plugins/sia263.toml` beside a structure): γ_M1 (the
 //!   steel pole shafts' too), γ_M2, f_uE ([`params`]); without a file, the
@@ -59,6 +64,7 @@ pub use ohl_lattice_common::pole;
 pub mod poles;
 pub mod shaft;
 pub mod shared;
+pub mod sia261;
 pub mod sia263;
 pub mod sia265;
 #[cfg(test)]

@@ -3,18 +3,21 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The plugin interface: the records of `member-check-full`, `joint-check`,
-//! `bolt-distances` and `pole-check` read into the check's types and its results back
+//! `bolt-distances` and `pole-check` read into the check's types and its results back,
+//! and the wind and snow values given (`structure-load-values`)
 //! (WebAssembly only; the check itself is plain Rust, tested natively).
 
 use std::collections::HashMap;
 
 use crate::bracing::{Bracing, Piece, Point, Restraint};
 use crate::lengths::{self, Lengths};
-use crate::{bends, check, groups, joints, memo, params, pole, poles, shared, sia263, sia265};
+use crate::{
+    bends, check, groups, joints, memo, params, pole, poles, shared, sia261, sia263, sia265,
+};
 
 wit_bindgen::generate!({
     path: "../../../crates/ohl-plugins/wit",
-    world: "ohl:plugin/structure-code-pole-plugin",
+    world: "ohl:plugin/structure-code-loads-plugin",
     generate_all,
 });
 
@@ -1594,6 +1597,76 @@ impl pc::Guest for Sia263 {
                 not_safe: r.not_safe,
             })
             .collect())
+    }
+}
+
+use exports::ohl::plugin::structure_load_values as lv;
+
+/// An inclination factor of SIA 261 as OpenOHL takes it.
+fn inclination(i: &sia261::Inclination) -> lv::Inclination {
+    lv::Inclination {
+        angles: sia261::BETA.to_vec(),
+        rows: i.rows.iter().map(|r| r.to_vec()).collect(),
+        table: sia261::TAB74.0.into(),
+        page: sia261::TAB74.1.into(),
+        profiles: i.profiles.into(),
+        name: i.name.into(),
+    }
+}
+
+/// A coefficient of the snow load as OpenOHL takes it.
+fn snow_coefficient((value, clause, condition): sia261::SnowCoefficient) -> lv::SnowCoefficient {
+    lv::SnowCoefficient {
+        value,
+        clause: clause.into(),
+        condition: condition.into(),
+    }
+}
+
+impl lv::Guest for Sia263 {
+    fn wind() -> Option<lv::WindValues> {
+        let shaft = |(coefficient, source): (f64, &str)| lv::ShaftCoefficient {
+            coefficient,
+            source: source.into(),
+        };
+        Some(lv::WindValues {
+            standard: sia261::TITLE.into(),
+            coefficients: sia261::COEFFICIENTS
+                .iter()
+                .map(|c| lv::ForceCoefficient {
+                    shape: c.shape.into(),
+                    back_legs_up_to: c.back_legs_up_to,
+                    coefficient: c.coefficient,
+                    reference: match c.reference {
+                        sia261::Reference::LargerExtent => lv::ReferenceWidth::LargerExtent,
+                        sia261::Reference::Diameter => lv::ReferenceWidth::Diameter,
+                        sia261::Reference::AcrossCorners => lv::ReferenceWidth::AcrossCorners,
+                    },
+                    source: c.source.into(),
+                })
+                .collect(),
+            plate: sia261::PLATE,
+            sharp_edged: inclination(&sia261::SHARP_EDGED),
+            round: inclination(&sia261::ROUND_BARS),
+            round_shaft: shaft(sia261::ROUND_SHAFT),
+            polygonal_shaft: shaft(sia261::POLYGONAL_SHAFT),
+        })
+    }
+
+    fn snow() -> Option<lv::SnowValues> {
+        let g = sia261::GROUND_SNOW;
+        Some(lv::SnowValues {
+            standard: sia261::TITLE.into(),
+            ground: lv::GroundSnow {
+                base: g.base,
+                altitude: g.altitude,
+                least: g.least,
+                source: g.source.into(),
+            },
+            shape: snow_coefficient(sia261::SHAPE),
+            exposure: snow_coefficient(sia261::EXPOSURE),
+            thermal: snow_coefficient(sia261::THERMAL),
+        })
     }
 }
 

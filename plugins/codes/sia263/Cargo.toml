@@ -1,6 +1,6 @@
 [package]
 name = "sia263"
-description = "OpenOHL structure-code plugin: SIA 263:2013 member, joint and bolt-distance checks of lattice structures and steel pole shafts, SIA 265:2012 for solid wood poles (moved from the core, 2026-11-18 and 2026-12-22)"
+description = "OpenOHL structure-code plugin: SIA 263:2013 member, joint and bolt-distance checks of lattice structures and steel pole shafts, SIA 265:2012 for solid wood poles, SIA 261:2014 wind and snow values for structures (moved from the core, 2026-11-18 and 2026-12-22)"
 version = "0.1.0"
 edition = "2024"
 # The code was OpenOHL's (AGPL-3.0-or-later) before it moved into this

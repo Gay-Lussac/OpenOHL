@@ -1,4 +1,4 @@
-# sia263 — SIA 263:2013 for structures and poles, SIA 265:2012 for wood poles (bundled)
+# sia263 — SIA 263:2013 for structures and poles, SIA 265:2012 for wood poles, SIA 261:2014 wind and snow values (bundled)
 
 The member, joint and bolt-distance checks of lattice structures by
 **SIA 263:2013** (*Construction en acier*), as OpenOHL's core had them
@@ -19,6 +19,12 @@ class and no capacity given, by **SIA 265:2012** (*Construction en bois*).
 Built, in active development (not approved yet). Theory:
 `docs/theory/sia263.md` (Steel pole shafts), `docs/theory/sia265.md`.
 
+**The wind and snow values of SIA 261:2014** for structures since
+2026-12-22, moved out of the core with the same numbers and words (built, in
+active development, not approved yet); the plugin's parameter file has no key
+for them: the user's own values are in the structure, the section library's
+`[wind]` and the load case.
+
 | Export | What |
 | --- | --- |
 | `member-check` | its method `sia263-2013` (`check-members` refused: the check needs the full records) |
@@ -35,6 +41,7 @@ Built, in active development (not approved yet). Theory:
 | `joint-check-groups-packing` | the joint's bolt groups with the packings in each bolt's grip (2026-11-27, roadmap O49 stage 1c; `src/groups.rs`, `shear_reductions`): 6.2.2.5, β_p = 9 d/(8 d + 3 t_p) ≤ 1 for packings above d/3; in every group export also 6.2.2.2, β_Lf for a long joint (L_j per bolt from the group's bolts carrying the same parts) — and in the member check from the end's bolt pattern |
 | `bolt-distances`, `bolt-distances-full` | Table 17 by bolt size; the force per bolt shown with them without an analysis its own design shear resistance by Table 16 (73)/(74) over γ_M2 (third round, 2026-11-18; Table 17 takes no force) |
 | `pole-check` | its methods `sia263-2013` (`src/shaft.rs`: a steel pole's hollow shaft, round or polygonal: the class of Table 5a, the stresses by 3.2.2.5 over γ_M1; the pole's buckling as a member, 4.5.1, is not checked: NOT ON THE SAFE SIDE, a slender pole under a large vertical load can use more than said — P-Delta with the pole's modulus covers its second order, not the imperfections) and `sia265-2012` (`src/sia265.rs`: a solid wood pole of class C16, C24, C30 or D30 by (37) with its k_c, shear and torsion halved for the pith; no moisture class given: 3, on the safe side, said) (2026-12-22, roadmap O4 stage 3; `src/poles.rs`): per load case the governing height with its usage, moment capacity and clause; an unknown strength class, no yield strength, a solid steel or a hollow wood section: an error, never a guess |
+| `structure-load-values` | **SIA 261:2014** (*Actions sur les structures porteuses*; `src/sia261.rs`, 2026-12-22, roadmap O4 stage 2), data OpenOHL takes for every structure whose user gives none, whatever code checks it: the wind's force coefficients per profile shape (Tableaux 71 and 72, the largest over the wind's angle), a gusset plate's, the inclination factors (Tableau 74), a pole shaft's coefficient; the snow on the ground (10) and μ, C_e, C_T (5.3.4, 5.2.4, 5.2.5). Theory: `docs/theory/structure-wind.md` |
 | `layout-practice` | none: OpenOHL's default detailing practice applies (the export comes with the plugin's world) |
 
 ## Parameters

@@ -48,7 +48,8 @@ bolts in tension, with prying, 2026-11-19), `joint-check-groups-prying`
 `joint-check-welds` (a weld with its sides, 2026-11-25),
 `joint-check-groups-packing` (packings in the bolts' grips, 2026-11-27),
 `bolt-distances`, `bolt-distances-full`, `pole-check` (a pole's shaft,
-2026-12-22)), moved out of the core on 2026-11-18 (SIA 263 first,
+2026-12-22) and, in `sia263`, `structure-load-values` (SIA 261's wind and
+snow values, 2026-12-22)), moved out of the core on 2026-11-18 (SIA 263 first,
 then ASCE 10-97, each with the same numbers bit for bit; the poles on
 2026-12-22) and **shipped
 with OpenOHL** — found before the user's plugins, an error at start when
