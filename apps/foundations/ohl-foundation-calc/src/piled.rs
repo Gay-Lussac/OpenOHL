@@ -421,14 +421,19 @@ pub fn sideways() -> Assumption {
     )
 }
 
-/// Two piles of a footing where they come nearest to each other.
+/// Two piles of a footing where they come nearest to each other, from their
+/// heads down to their toes.
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Nearest {
+struct Pair {
     /// Axis to axis, m, and over the larger diameter.
     apart: f64,
     diameters: f64,
     /// Below the pad's underside, m.
     deep: f64,
+    /// Their heads, over the larger diameter.
+    heads: f64,
+    /// One leans towards the other: nearer below than at the heads.
+    nearer: bool,
 }
 
 /// Below this many diameters the source's values for piles beside each
@@ -439,9 +444,8 @@ const CLOSE: f64 = 3.0;
 /// (5.19.1).
 pub const FAR: f64 = 7.0;
 
-/// The two piles that come nearest to each other, in diameters, from their
-/// heads down to their toes (none: one pile alone).
-fn nearest(rows: &[PileRow]) -> Option<Nearest> {
+/// Every two piles.
+fn pairs(rows: &[PileRow]) -> Vec<Pair> {
     let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let at = |a: [f64; 3], s: f64, d: [f64; 3]| [0, 1, 2].map(|c| a[c] + s * d[c]);
     let piles: Vec<([f64; 3], [f64; 3], f64)> = (rows.iter())
@@ -453,7 +457,7 @@ fn nearest(rows: &[PileRow]) -> Option<Nearest> {
             })
         })
         .collect();
-    let mut out: Option<Nearest> = None;
+    let mut out = Vec::new();
     for (k, (p, d, one)) in piles.iter().enumerate() {
         for (q, e, other) in &piles[k + 1..] {
             // Two lengths p + s d and q + t e, s and t from 0 to 1.
@@ -461,7 +465,8 @@ fn nearest(rows: &[PileRow]) -> Option<Nearest> {
             let (dd, ee, de) = (dot(*d, *d), dot(*e, *e), dot(*d, *e));
             let (pd, pe) = (dot(*d, between), dot(*e, between));
             let det = dd * ee - de * de;
-            let s = if det > 1e-9 * dd * ee {
+            let parallel = det <= 1e-9 * dd * ee;
+            let s = if !parallel {
                 ((de * pe - pd * ee) / det).clamp(0.0, 1.0)
             } else {
                 0.0
@@ -473,22 +478,36 @@ fn nearest(rows: &[PileRow]) -> Option<Nearest> {
             let off = [0, 1, 2].map(|c| a[c] - b[c]);
             let apart = dot(off, off).sqrt();
             let diameters = apart / one.max(*other);
-            if out.is_none_or(|o| diameters < o.diameters) {
-                out = Some(Nearest {
-                    apart,
-                    diameters,
-                    deep: 0.5 * (a[2] + b[2]),
-                });
-            }
+            let heads = dot(between, between).sqrt() / one.max(*other);
+            out.push(Pair {
+                apart,
+                diameters,
+                deep: 0.5 * (a[2] + b[2]),
+                heads,
+                // (Two that lean alike are as far apart at every depth.)
+                nearer: !parallel && diameters < heads - 1e-6,
+            });
         }
     }
     out
 }
 
+/// The pair nearest to each other, in diameters.
+fn nearest(pairs: impl IntoIterator<Item = Pair>) -> Option<Pair> {
+    (pairs.into_iter()).min_by(|a, b| a.diameters.total_cmp(&b.diameters))
+}
+
+/// The nearest of the pairs in each other's shadow that come nearer below
+/// than at their heads, by which the shares are counted.
+fn nearer(rows: &[PileRow]) -> Option<Pair> {
+    let below = |p: &Pair| p.nearer && p.diameters < FAR - 1e-9;
+    nearest(pairs(rows).into_iter().filter(below))
+}
+
 /// Said where two piles stand closer than the source's values are for;
 /// `what` they are.
 pub fn close(site: &Site, what: &str) -> Option<Assumption> {
-    let n = nearest(site.piles()).filter(|n| n.diameters < CLOSE - 1e-9)?;
+    let n = nearest(pairs(site.piles())).filter(|n| n.diameters < CLOSE - 1e-9)?;
     let place = if n.deep < 0.01 {
         "at their heads".to_owned()
     } else {
@@ -597,19 +616,23 @@ const SHADOW: &str = "the shares of the ground left to piles in each other's sha
                           nothing more is taken off";
 
 /// [`close`] for the shares left to piles in each other's shadow; and where
-/// raked piles come within each other's shadow only below their heads, by
-/// which the shares are counted.
-pub fn shadowed(site: &Site) -> Option<Assumption> {
-    close(site, SHADOW).or_else(|| {
-        let n = nearest(site.piles()).filter(|n| n.deep >= 0.01 && n.diameters < FAR)?;
-        Some(not_safe(&format!(
-            "piles raked towards each other are counted in each other's shadow by the distance of \
-             their heads; {:.1} m below the pad's underside two are only {:.1} diameters apart, \
-             and less of the ground can be left there; safe with every pile at least {FAR:.0} \
-             diameters from the next all the way down",
-            n.deep, n.diameters
-        )))
-    })
+/// a pair comes nearer below its heads than the shares are counted with,
+/// also beside another pair that is nearer still.
+pub fn shadowed(site: &Site) -> Vec<Assumption> {
+    let mut out: Vec<Assumption> = close(site, SHADOW).into_iter().collect();
+    // (The pair said to be too close already is not said twice.)
+    let least = nearest(pairs(site.piles())).filter(|_| !out.is_empty());
+    if let Some(n) = nearer(site.piles()).filter(|n| Some(*n) != least) {
+        out.push(not_safe(&format!(
+            "the shares of the ground left to piles in each other's shadow are counted by the \
+             distance of their heads; two that lean come nearer below: {:.1} diameters at their \
+             heads, {:.1} at {:.1} m below the pad's underside, and less of the ground can be left \
+             there; safe with every pile at least {FAR:.0} diameters from the next all the way \
+             down",
+            n.heads, n.diameters, n.deep
+        )));
+    }
+    out
 }
 
 /// The assumptions of a pile that buckles in the ground.
@@ -1043,14 +1066,17 @@ mod tests {
             )
         };
         let (left, right) = (r#"["-0.5 m", "0 m"]"#, r#"["0.5 m", "0 m"]"#);
-        assert_eq!(nearest(&rows(&row(left, ""))), None);
-        let n = nearest(&rows(&row(&format!("{left}, {right}"), ""))).unwrap();
+        assert_eq!(nearest(pairs(&rows(&row(left, "")))), None);
+        let n = nearest(pairs(&rows(&row(&format!("{left}, {right}"), "")))).unwrap();
         near(n.apart, 1.0, 1e-12);
         near(n.diameters, 5.0, 1e-12);
         assert_eq!(n.deep, 0.0);
         let raked = |one: &str, other: &str| {
             let way = |w: &str| format!("rake = \"10 deg\"\ntowards = \"{w} deg\"");
-            nearest(&rows(&(row(left, &way(one)) + &row(right, &way(other))))).unwrap()
+            nearest(pairs(&rows(
+                &(row(left, &way(one)) + &row(right, &way(other))),
+            )))
+            .unwrap()
         };
         // Towards each other they meet 0.5 / tan 10° down.
         let n = raked("90", "270");
@@ -1064,10 +1090,34 @@ mod tests {
         near(raked("0", "180").apart, 1.0, 1e-12);
         let three = format!(r#"{left}, {right}, ["0.5 m", "0.5 m"]"#);
         near(
-            nearest(&rows(&row(&three, ""))).unwrap().diameters,
+            nearest(pairs(&rows(&row(&three, "")))).unwrap().diameters,
             2.5,
             1e-12,
         );
+        // Upright ones 0.7 m apart (3.5 diameters: nothing to say), and two
+        // 1.6 m apart (8) that lean towards each other by 1 to 12.5 and are
+        // 0.8 m (4) apart at 5 m, their length: those are said.
+        let short = |s: String| {
+            s.replace("\"10 m\"", "\"5.016 m\"")
+                .replace("\"5 m\"", "\"3 m\"")
+        };
+        let upright = row(r#"["-0.35 m", "-0.6 m"], ["0.35 m", "-0.6 m"]"#, "");
+        let lean = |x: &str, to: &str| {
+            let rake = (0.08f64).atan().to_degrees();
+            let more = format!("rake = \"{rake} deg\"\ntowards = \"{to} deg\"");
+            short(row(&format!(r#"["{x} m", "0.9 m"]"#), &more))
+        };
+        let both = rows(&(upright.clone() + &lean("-0.8", "90") + &lean("0.8", "270")));
+        near(nearest(pairs(&both)).unwrap().diameters, 3.5, 1e-9);
+        let n = nearer(&both).unwrap();
+        near(n.heads, 8.0, 1e-9);
+        near(n.diameters, 4.0, 1e-3);
+        near(n.deep, 5.0, 1e-3);
+        // Leaning alike, or apart: no nearer than at the heads.
+        let alike = lean("-0.8", "90") + &lean("0.4", "90");
+        assert_eq!(nearer(&rows(&(upright + &alike))), None);
+        let apart = lean("-0.5", "270") + &lean("0.5", "90");
+        assert_eq!(nearer(&rows(&apart)), None);
     }
 
     /// 1 m² that opens 1 to 4 over 4 m to 9 m²: (1 + 9 + 3) / 3 × 4 m³

@@ -715,17 +715,18 @@ stresses.
 - *Conservative:* piles close together. In the direction of the force the first row keeps 0.8 of
   the ground's push, the second 0.4, all others 0.3 (5.19.2, step 2 b, meant for 3 diameters). It is
   whole where no other pile is within 7 diameters that way and 3 across (5.19.1).
-- **NOT ON THE SAFE SIDE:** across a raked pile the ground is taken as beside an upright one. No
-  source for the difference was read. Safe with a factor, or with upright rows.
-- **A push bends the pile further** as it moves aside. It is whole down to the bond length and falls
 - **NOT ON THE SAFE SIDE:** piles closer than 3 diameters have less left than that. The program
   looks for the place where two piles come nearest to each other, from the heads down to the toes,
   and says the distance where it is less. Safe with 3 diameters all the way down, which the source
   asks for in all cases (5.5.1), or with a load test on the group. The same is said with what the
   ground holds on the piles, and with their buckling.
-- **NOT ON THE SAFE SIDE:** the shadow is counted by the distance of the heads. Where piles raked
-  towards each other come within 7 diameters only lower down, that is said with the place. Safe
-  with 7 diameters all the way down.
+- **NOT ON THE SAFE SIDE:** the shadow is counted by the distance of the heads. Two piles that lean
+  can come nearer to each other below. Every pair is looked at; where one comes nearer than at its
+  heads and within 7 diameters, the nearest of those is said with the place. Safe with 7 diameters
+  all the way down.
+- **NOT ON THE SAFE SIDE:** across a raked pile the ground is taken as beside an upright one. No
+  source for the difference was read. Safe with a factor, or with upright rows.
+- **A push bends the pile further** as it moves aside. It is whole down to the bond length and falls
   evenly to nothing over it (as for [the movement](#how-much-a-pile-gives)); in the ratio it counts
   whole at every depth. *Conservative:* what a pull would straighten is left out.
 - **A screwed casing** (`threaded = true`) counts in bending with half its wall (equation 5-26)
