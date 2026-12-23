@@ -11,7 +11,7 @@
 //! id = "block-2x2x2.5"
 //! name = "Block 2 × 2 × 2.5 m (invented)"
 //!
-//! [block]                      # exactly one of: embedded, block, footing
+//! [block]                      # exactly one of: embedded, block, footing, slab
 //! length = "2 m"               # along the line; or diameter
 //! width = "2 m"                # across
 //! depth = "2.5 m"              # its underside below the surface
@@ -32,11 +32,15 @@
 //!   above the pad is filled again, with `[footing.fill]` where the fill's
 //!   own values are known, and micropiles under the pad as `[[footing.pile]]`
 //!   ([`crate::piles`]).
+//! - `[frame]` beside it: beams that tie the four footings of a pylon to a
+//!   closed frame ([`Frame`]).
+//! - `[slab]`: one pad under all four legs, with the fields of a footing;
+//!   its chimneys are the four plinths.
 //!
 //! How deep a pole must stand, how long it may stand in concrete, the
 //! classes a concrete needs are a norm plugin's; it reads these fields.
 
-use ohl_core::units::{Angle, Density, Length, STANDARD_GRAVITY};
+use ohl_core::units::{Angle, Density, Length, STANDARD_GRAVITY, Stress};
 use serde::{Deserialize, Serialize};
 
 use crate::origin::{Given, Missing, Origin};
@@ -77,7 +81,13 @@ pub struct FoundationType {
     /// A pad with a chimney under each leg.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub footing: Option<Footing>,
-    /// The concrete of a block or footing.
+    /// Beams between the four footings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<Frame>,
+    /// One pad under all four legs, a chimney under each.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slab: Option<Footing>,
+    /// The concrete of a block, footing or slab, and of a frame's beams.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub concrete: Option<Concrete>,
 }
@@ -227,6 +237,80 @@ impl Footing {
     }
 }
 
+/// Beams that tie the four footings of a structure to a closed frame, one
+/// along each side, all alike; the footings may be as small as the beams are
+/// wide, a frame that bears by its beams alone.
+///
+/// ```toml
+/// [frame]
+/// width = "0.6 m"
+/// height = "0.8 m"
+/// underside = "2.0 m"          # below the surface
+/// on_ground = true             # false: a gap or soft fill below, it bears nothing
+/// origin = "records"
+/// elasticity = "30 GPa"        # of the concrete, uncracked
+/// cracked_share = "0.4"        # of the bending stiffness left once cracked
+/// ```
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Frame {
+    /// Width of a beam.
+    pub width: Length,
+    /// Its height.
+    pub height: Length,
+    /// Its underside below the surface.
+    pub underside: Length,
+    /// Whether it lies on ground that carries. `false`: a gap or soft fill
+    /// below it, or ground that shrinks or settles away.
+    pub on_ground: bool,
+    /// Where its values come from, unless one says otherwise.
+    pub origin: Origin,
+    /// The document they are in.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
+    /// The concrete's modulus of elasticity, uncracked; none: not known, the
+    /// frame is not calculated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elasticity: Option<Given<Stress>>,
+    /// What is left of the stiffness once the concrete has cracked, above 0
+    /// to 1; none: not known, calculated uncracked only and said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cracked_share: Option<Given<f64>>,
+}
+
+impl Frame {
+    fn check(&self, footing: &Footing) -> Result<(), String> {
+        for (what, v) in [
+            ("the frame's width", self.width),
+            ("the frame's height", self.height),
+            ("the frame's underside", self.underside),
+        ] {
+            positive(what, v)?;
+        }
+        if self.width > footing.width || self.width > footing.length {
+            return Err("the frame's beams are wider than the pads".into());
+        }
+        if self.underside > footing.depth {
+            return Err("the frame's beams lie deeper than the pads".into());
+        }
+        let top = self.underside.si() - self.height.si();
+        if top < -footing.above_ground.si() {
+            return Err("the frame's beams reach above the chimneys".into());
+        }
+        if let Some(e) = &self.elasticity
+            && !(e.value.si().is_finite() && e.value.si() > 0.0)
+        {
+            return Err("the frame's elasticity is not above 0".into());
+        }
+        if let Some(s) = &self.cracked_share
+            && !(s.value > 0.0 && s.value <= 1.0)
+        {
+            return Err("the frame's cracked_share from above 0 to 1".into());
+        }
+        Ok(())
+    }
+}
+
 /// The ground filled back into a footing's pit, all of it above the pad.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -338,9 +422,10 @@ impl FoundationType {
             self.embedded.is_some(),
             self.block.is_some(),
             self.footing.is_some(),
+            self.slab.is_some(),
         ];
         if shapes.iter().filter(|s| **s).count() != 1 {
-            return Err("exactly one of [embedded], [block] and [footing]".into());
+            return Err("exactly one of [embedded], [block], [footing] and [slab]".into());
         }
         if let Some(e) = &self.embedded {
             positive("depth", e.depth)?;
@@ -398,7 +483,15 @@ impl FoundationType {
                 }
             }
         }
-        if let Some(f) = &self.footing {
+        if let Some(f) = &self.frame {
+            let footing =
+                (self.footing.as_ref()).ok_or("a [frame] ties footings: it needs a [footing]")?;
+            f.check(footing)?;
+        }
+        if self.slab.as_ref().is_some_and(|s| !s.piles.is_empty()) {
+            return Err("micropiles under a [slab] are not calculated yet".into());
+        }
+        if let Some(f) = self.footing.as_ref().or(self.slab.as_ref()) {
             for (what, v) in [
                 ("length", f.length),
                 ("width", f.width),
@@ -436,7 +529,19 @@ impl FoundationType {
     /// What has still to be confirmed at the site, in words.
     pub fn to_confirm(&self) -> Vec<String> {
         let mut out = Vec::new();
-        let Some(f) = &self.footing else {
+        if let Some(f) = &self.frame {
+            for (what, given) in [
+                ("elasticity", f.elasticity.as_ref().map(|v| v.origin)),
+                ("cracked_share", f.cracked_share.as_ref().map(|v| v.origin)),
+            ] {
+                let origin = given.map(|o| o.unwrap_or(f.origin));
+                if let Some(o) = origin.filter(|o| o.to_confirm()) {
+                    let words = o.words();
+                    out.push(format!("frame of foundation {}: {what} ({words})", self.id));
+                }
+            }
+        }
+        let Some(f) = self.footing.as_ref().or(self.slab.as_ref()) else {
             return out;
         };
         if let Some(fill) = &f.fill {
@@ -478,10 +583,29 @@ impl FoundationType {
             .map(|e| e.depth)
             .or(self.block.as_ref().map(|b| b.depth))
             .or(self.footing.as_ref().map(|f| f.depth))
+            .or(self.slab.as_ref().map(|f| f.depth))
             .map_or(0.0, Length::si)
     }
 
-    /// The volume of its concrete, m³: all of it, and what of it lies more
+    /// A slab as one footing under the middle of its four legs: the same pad,
+    /// and one chimney as large in plan as the four together (twice their
+    /// width). None: it is no slab.
+    #[must_use]
+    pub fn slab_as_footing(&self) -> Option<Self> {
+        let slab = self.slab.as_ref()?;
+        let twice = |v: Option<Length>| v.map(|v| Length::from_si(2.0 * v.si()));
+        Some(Self {
+            footing: Some(Footing {
+                chimney_width: twice(slab.chimney_width),
+                chimney_diameter: twice(slab.chimney_diameter),
+                ..slab.clone()
+            }),
+            slab: None,
+            ..self.clone()
+        })
+    }
+
+    /// The volume of its concrete, m³, without a frame's beams: all of it, and what of it lies more
     /// than `below` m under the surface (the part in the groundwater).
     pub fn concrete_volume(&self, below: f64) -> (f64, f64) {
         // Upright prisms: area, top and underside (depths; above the
@@ -555,6 +679,26 @@ mod tests {
         density = "2400 kg/m3"
     "#;
 
+    const FRAMED: &str = r#"
+        id = "t"
+        [footing]
+        length = "2 m"
+        width = "2 m"
+        pad_height = "0.5 m"
+        chimney_width = "0.8 m"
+        depth = "2.5 m"
+        [frame]
+        width = "0.6 m"
+        height = "0.8 m"
+        underside = "2.5 m"
+        on_ground = false
+        origin = "assumed"
+        elasticity = { value = "30 GPa", origin = "test" }
+        cracked_share = 0.4
+        [concrete]
+        density = "2400 kg/m3"
+    "#;
+
     const POLE: &str = r#"
         id = "p"
         [embedded]
@@ -618,6 +762,26 @@ mod tests {
     }
 
     #[test]
+    fn a_slab_is_one_footing_with_four_chimneys_in_one() {
+        let f = FoundationType::parse(&FOOTING.replace("[footing]", "[slab]")).unwrap();
+        assert!(f.footing.is_none() && f.depth() == 2.5);
+        let one = f.slab_as_footing().unwrap();
+        one.check().unwrap();
+        // The pad once, the chimney four times.
+        assert!((one.concrete_volume(f64::INFINITY).0 - (4.5 + 4.0 * 1.472)).abs() < 1e-12);
+        assert!(one.slab_as_footing().is_none());
+    }
+
+    #[test]
+    fn a_frames_values_are_confirmed_by_their_origin() {
+        let f = FoundationType::parse(FRAMED).unwrap();
+        assert_eq!(
+            f.to_confirm(),
+            ["frame of foundation t: cracked_share (assumed, to be confirmed)"]
+        );
+    }
+
+    #[test]
     fn a_footings_fill_has_its_own_values() {
         let text = FOOTING.replace(
             "[concrete]",
@@ -663,6 +827,22 @@ mod tests {
             (FOOTING, "0.8 m", "3.5 m", "wider than its pad"),
             (FOOTING, "\"0.5 m\"", "\"2.6 m\"", "higher than"),
             (FOOTING, "chimney_width = \"0.8 m\"", "", "chimney_width or"),
+            (FRAMED, "\"0.6 m\"", "\"2.1 m\"", "wider than the pads"),
+            (
+                FRAMED,
+                "underside = \"2.5",
+                "underside = \"2.6",
+                "deeper than",
+            ),
+            (
+                FRAMED,
+                "underside = \"2.5",
+                "underside = \"0.7",
+                "above the",
+            ),
+            (FRAMED, "= 0.4", "= 0", "cracked_share from"),
+            (FRAMED, "30 GPa", "0 GPa", "elasticity is not"),
+            (FRAMED, "[footing]", "[slab]", "needs a [footing]"),
             (
                 BLOCK,
                 "[concrete]",
@@ -674,7 +854,7 @@ mod tests {
             let e = FoundationType::parse(&text.replacen(from, to, 1)).unwrap_err();
             assert!(e.contains(says), "{from} → {to}: {e}");
         }
-        for text in [POLE, BLOCK, FOOTING] {
+        for text in [POLE, BLOCK, FOOTING, FRAMED] {
             let f = FoundationType::parse(text).unwrap();
             let again = FoundationType::parse(&toml::to_string(&f).unwrap()).unwrap();
             assert_eq!(again, f);

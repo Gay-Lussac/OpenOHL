@@ -164,6 +164,11 @@ pub struct Layer {
     /// Stiffness in one-dimensional compression (oedometer modulus).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stiffness: Option<Given<Stress>>,
+    /// The highest stiffness to be expected there, `stiffness` being the
+    /// lowest: beams between footings can bend more on stiffer ground. Asked
+    /// for by a frame only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stiffness_upper: Option<Given<Stress>>,
     /// Poisson's ratio of the drained ground, from 0 to below 0.5: with
     /// `stiffness` how far a footing settles and tilts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -268,6 +273,14 @@ impl GroundProfile {
                 if v.is_some_and(|v| !(v.value.si().is_finite() && v.value.si() >= 0.0)) {
                     return Err(format!("{at}: {what} is below 0"));
                 }
+            }
+            if let Some(up) = &l.stiffness_upper
+                && !(up.value.si().is_finite()
+                    && (l.stiffness.as_ref()).is_some_and(|low| up.value >= low.value))
+            {
+                return Err(format!(
+                    "{at}: stiffness_upper goes with stiffness and is not below it"
+                ));
             }
             if (l.poisson_ratio.as_ref()).is_some_and(|v| !(0.0..0.5).contains(&v.value)) {
                 return Err(format!("{at}: poisson_ratio from 0 to below 0.5"));
@@ -478,6 +491,7 @@ impl GroundProfile {
                 ("cohesion", s(&l.cohesion)),
                 ("undrained shear strength", s(&l.undrained_strength)),
                 ("stiffness", s(&l.stiffness)),
+                ("stiffness_upper", s(&l.stiffness_upper)),
                 (
                     "Poisson's ratio",
                     l.poisson_ratio.as_ref().map(|v| v.origin),
