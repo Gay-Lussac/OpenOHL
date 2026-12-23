@@ -259,11 +259,14 @@ fn permanent_set(
     let invalid = |m: String| LineError::Invalid(format!("section {}: {m}", section.id));
     let st = |e: ohl_sagtension::SagTensionError| invalid(e.to_string());
     let cases = &line.condition_cases;
-    // The section's local winds (roadmap O15): its largest factor, the
-    // permanent stretch being one for the whole section (on the safe side:
-    // more stretch, more sag).
-    let local = section.largest_wind_factor();
-    let state_of = |c: &WeatherCase| load_state(&c.with_wind_factor(local), cable);
+    // The section's local ice and local winds (roadmap O15): the largest
+    // factor of each, the permanent stretch being one for the whole section
+    // (on the safe side: more stretch, more sag). The ice first, as in the
+    // solve: the wind meets the iced diameter. (The ice since 2026-12-23;
+    // before, left out: not on the safe side for the final sags.)
+    let (ice, wind) = (section.largest_ice_factor(), section.largest_wind_factor());
+    let state_of =
+        |c: &WeatherCase| load_state(&c.with_ice_factor(ice).with_wind_factor(wind), cable);
     // The permanent stretch is measured at the stringing tension: at zero
     // tension, outer strands that take no compression are slack and only
     // the core's set would count.

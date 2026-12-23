@@ -405,6 +405,125 @@ fn local_ice_loads_its_span() {
     );
 }
 
+/// [`two_spans`] with the non-linear test cable, its creep and its load
+/// case the iced `criteria`, `ice` and `wind` the local factors of the
+/// spans.
+fn stretched(criteria: &WeatherCase, ice: &[f64], wind: &[f64]) -> (Line, Cable) {
+    let (mut line, _) = two_spans();
+    let cable = super::tests::with_nonlinear(library())
+        .get("synthetic")
+        .unwrap()
+        .clone();
+    let given = |factors: &[f64]| {
+        let spans = factors.iter().enumerate();
+        spans
+            .map(|(span, &factor)| SpanWind { span, factor })
+            .collect()
+    };
+    let s = &mut line.sections[0];
+    s.cable = cable.id.clone();
+    s.stringing = Stringing::tension(20_000.0, 15.0);
+    s.ice_factors = given(ice);
+    s.wind_factors = given(wind);
+    line.creep_stretch.creep_case = Some(criteria.name.clone());
+    line.creep_stretch.load_cases = vec![criteria.name.clone()];
+    line.set_weather_cases(std::slice::from_ref(criteria));
+    (line, cable)
+}
+
+/// The sag of the first span in still air at 80 °C, in calculation `c`.
+fn hot_sag(line: &mut Line, cable: &Cable, c: Calculation) -> f64 {
+    line.sections[0].calculation = c;
+    let hot = windy(80.0, 0.0, 0.0);
+    solve_section(line, &line.sections[0], cable, &hot, &default_fe_budget())
+        .unwrap()
+        .spans[0]
+        .sag
+}
+
+const FINALS: [Calculation; 6] = [
+    Calculation::CREEP_FE,
+    Calculation::LOAD_FE,
+    Calculation::MAX_SAG_FE,
+    Calculation::CREEP_RS,
+    Calculation::LOAD_RS,
+    Calculation::MAX_SAG_RS,
+];
+
+/// Local ice of factor 3 on every span: the final sags of the criteria
+/// case with three times the ice, after creep and after load, by finite
+/// elements and by the ruling span (before 2026-12-23 those of the case as
+/// written: too small, not on the safe side). With wind too: the iced
+/// diameter's.
+#[test]
+fn local_ice_stretches_as_the_heavier_criteria_case() {
+    for wind in [0.0, 300.0] {
+        let case = windy(-5.0, 8.0, wind);
+        let heavy = case.with_ice_factor(3.0);
+        for c in FINALS {
+            let sag = |criteria: &WeatherCase, ice: &[f64]| {
+                let (mut line, cable) = stretched(criteria, ice, &[]);
+                hot_sag(&mut line, &cable, c)
+            };
+            let (written, local) = (sag(&case, &[]), sag(&case, &[3.0, 3.0]));
+            let expected = sag(&heavy, &[]);
+            assert!((local - expected).abs() < 1e-9, "{c:?} {local} {expected}");
+            assert!(local > written + 0.05, "{c:?} {local} {written}");
+            println!("{c:?}, {wind} Pa: {written:.4} m as written, {local:.4} m");
+        }
+    }
+}
+
+/// One permanent stretch per section: that of its largest local factor, of
+/// the ice and of the wind each; a factor below 1 on one span leaves the
+/// other's (1).
+#[test]
+fn the_largest_local_ice_gives_the_stretch() {
+    let case = windy(-5.0, 8.0, 300.0);
+    for c in FINALS {
+        let sag = |criteria: &WeatherCase, ice: &[f64], wind: &[f64]| {
+            let (mut line, cable) = stretched(criteria, ice, wind);
+            hot_sag(&mut line, &cable, c)
+        };
+        let mixed = sag(&case, &[1.5, 3.0], &[1.4, 0.5]);
+        let expected = sag(&case.with_ice_factor(3.0).with_wind_factor(1.4), &[], &[]);
+        assert!((mixed - expected).abs() < 1e-9, "{c:?} {mixed} {expected}");
+        let less = sag(&case, &[0.5], &[]);
+        assert!((less - sag(&case, &[], &[])).abs() < 1e-9, "{c:?}");
+    }
+}
+
+/// Without local ice (none given, or a factor of 1) the permanent state is
+/// that of before, bit for bit; another factor is not served the stretch
+/// kept for the first.
+#[test]
+fn the_permanent_state_follows_the_local_ice() {
+    use crate::condition::Condition;
+    let case = windy(-5.0, 8.0, 300.0);
+    let budget = default_fe_budget();
+    let state = |ice: &[f64], condition| {
+        let (line, cable) = stretched(&case, ice, &[]);
+        let s = &line.sections[0];
+        // Twice: the second from the memo.
+        let first = memo::final_state(&line, s, &cable, condition, &budget).unwrap();
+        let kept = memo::final_state(&line, s, &cable, condition, &budget).unwrap();
+        assert_eq!(format!("{first:?}"), format!("{kept:?}"));
+        first
+    };
+    for condition in [Condition::Creep, Condition::Load] {
+        let none = state(&[], condition);
+        let one = state(&[1.0, 1.0], condition);
+        assert_eq!(format!("{none:?}"), format!("{one:?}"));
+        let (two, three) = (state(&[2.0], condition), state(&[3.0], condition));
+        assert!(none.stretch < two.stretch && two.stretch < three.stretch);
+        assert_eq!(
+            format!("{none:?}"),
+            format!("{:?}", state(&[], condition)),
+            "the factor taken back"
+        );
+    }
+}
+
 /// The sum of a section point's two end pulls (the span before it at its
 /// ahead end, the span after it at its back end).
 fn end_pulls_at(s: &SectionShape, k: usize) -> Vector3<f64> {

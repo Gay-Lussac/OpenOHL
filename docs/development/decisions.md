@@ -8,6 +8,29 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-23 (corrected: the permanent stretch takes the local ice)
+
+**Decision (2026-12-23):** the permanent stretch of a wire after creep and
+after the heaviest load is worked out with the section's largest local ice
+factor, as it already was with its largest local wind factor.
+
+- Before, the criteria cases' ice was taken as written. With a factor above
+  1 the wire was stretched too little and its final sags came out too
+  small: **not on the safe side** for every clearance taken after creep,
+  after load or at the maximum sag. In the test (two level spans of 300 m,
+  8 mm of ice, a factor of 3) the sag at 80 °C was 0.13 m too small after
+  creep and 0.10 m after load.
+- The largest factor for the whole section, as there is one permanent
+  stretch per section: conservative for the spans with less ice.
+- The same for the finite elements and the ruling span, for creep and
+  load, for a stringing given in a final condition and for the wire's
+  curves shown: they all take it from one place. Nothing changes without
+  local ice.
+- What is kept between solves was looked at: every key holds the section
+  with its factors. A **reference state** stored in a line file by an
+  earlier version, of a line with local ice and wires in a final
+  condition, still counts as current: solve it again.
+
 ## 2026-12-23 (corrected: weight and wind spans with local conditions)
 
 - The structure check against **allowable spans** took the weight span over

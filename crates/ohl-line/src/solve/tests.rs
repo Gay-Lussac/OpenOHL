@@ -1063,7 +1063,7 @@ fn weightless_strain_strings_stay_put_at_stringing_and_move_with_the_weather() {
 }
 
 /// The synthetic non-linear test cable (invented curves, with creep).
-fn with_nonlinear(mut lib: ohl_cables::Library) -> ohl_cables::Library {
+pub(super) fn with_nonlinear(mut lib: ohl_cables::Library) -> ohl_cables::Library {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../ohl-sagtension/tests/data/synthetic-cable.ohlw");
     lib.add_toml(&path, &std::fs::read_to_string(&path).unwrap())

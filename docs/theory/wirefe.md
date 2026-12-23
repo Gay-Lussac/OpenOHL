@@ -234,6 +234,20 @@ ruling span takes the largest of the section's (on the safe side for the
 tension). With a factor of 1 everywhere the section is solved as before,
 bit for bit.
 
+The **permanent stretch** after creep and after the heaviest load takes
+the largest ice factor of the section too, beside its largest wind factor:
+the wire is stretched by the ice that hangs on it. **Conservative:** there
+is one permanent stretch per section, that of its most heavily loaded
+span; the spans with less ice sag less than shown in the final conditions.
+Exact would be a stretch per span, which the wire shares out again over
+its suspension strings (not modelled). Until 2026-12-23 the criteria
+case's ice was taken without the factor, **not on the safe side** above 1:
+in the test, two level spans of 300 m, 8 mm of ice and a factor of 3, the
+sag at 80 °C after creep was 10.95 m instead of 11.08 m, after load
+10.94 m instead of 11.04 m. A check that does not take the structures'
+local conditions has their stretch neither: only a span's own factor
+always counts.
+
 A **jumper** takes the largest ice factor of the spans next to the towers of
 its ends, as it does for the wind (**Conservative:** a jumper beside one
 exposed span carries that span's ice). Until 2026-12-22 it carried the
