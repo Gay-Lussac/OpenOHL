@@ -4607,6 +4607,7 @@ dependencies = [
  "ohl-foundation-model",
  "ohl-plugins",
  "ohl-render",
+ "ohl-structure-edit",
  "ohl-structure-link",
  "ohl-structure-loads",
  "ohl-structures",

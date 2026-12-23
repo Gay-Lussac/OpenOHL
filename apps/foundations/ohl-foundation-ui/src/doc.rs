@@ -266,7 +266,7 @@ impl Doc {
                 }
             }
         }
-        std::fs::write(&path, &self.text)
+        ohl_structure_edit::write_whole(&path, self.text.as_bytes())
             .map_err(|e| NotSaved::Failed(format!("{}: {e}", path.display())))?;
         self.end();
         self.base.clone_from(&self.text);
@@ -406,6 +406,24 @@ mod tests {
         assert!(d.undo().is_none());
         assert_eq!(d.redo().as_deref(), Some("depth"));
         assert_eq!(d.text(), text.replace("1 m", "3 m"));
+    }
+
+    /// Saved, the file is another one than before (written beside, renamed):
+    /// no change by another program. A later one still is.
+    #[test]
+    fn its_own_save_is_no_change_from_outside() {
+        let path = file("own", "a = 1\n");
+        let mut d = Doc::read(path.clone());
+        for v in 2..5 {
+            d.edit("a", None, |doc| tree::set(doc, "a", v.into()))
+                .unwrap();
+            d.save(None, false).unwrap();
+            assert!(!d.look() && d.disk == Disk::Same && !d.unsaved());
+        }
+        write_later(&path, "a = 9\n");
+        assert!(d.look());
+        assert_eq!(d.text(), "a = 9\n");
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]
