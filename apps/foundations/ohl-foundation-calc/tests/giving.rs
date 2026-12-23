@@ -6,7 +6,7 @@
 //! against the source's worked numbers, by hand, and against the results of
 //! the calculator itself. The ground and the footings are invented.
 
-use ohl_foundation_calc::giving::{Law, Sideways, carried_up_to, states, with_law};
+use ohl_foundation_calc::giving::{Law, Sideways, State, carried_up_to, states, with_law};
 use ohl_foundation_calc::movement::HalfSpace;
 use ohl_foundation_calc::{Input, calculate};
 use ohl_foundation_model::foundation::FoundationType;
@@ -100,7 +100,7 @@ fn law<T>(ground: &str, feet: &[Foot], f: impl FnOnce(&Law) -> T) -> T {
 fn a_pressed_footing_by_hand() {
     let on = load([20e3, -10e3, -400e3], [0.0; 3]);
     let (soft, stiff) = law(GROUND, &feet(1), |l| {
-        let of = |soft| l.moves(&[soft], &[on], None).unwrap();
+        let of = |soft| l.moves(&State::of(&[soft]), &[on], None).unwrap();
         (of(true), of(false))
     });
     assert_eq!(soft.beyond, None);
@@ -173,7 +173,9 @@ fn the_calculator_s_own_movements() {
             .iter()
             .find(|m| m.id == "footing-movement");
         let c = &m.unwrap().cases[0];
-        let moved = law(GROUND, &feet(1), |l| l.moves(&[true], &[on], None).unwrap());
+        let moved = law(GROUND, &feet(1), |l| {
+            l.moves(&State::of(&[true]), &[on], None).unwrap()
+        });
         let f = moved.feet[0];
         near(-f[2], c.value("s").unwrap(), 1e-6);
         // (Where the ground beside holds a gaping footing nearer, its tilt.)
@@ -193,7 +195,7 @@ fn beyond_what_the_ground_holds() {
         let at = |up: f64| {
             let mut on = vec![load([0.0, 0.0, -100e3], [0.0; 3]); 4];
             on[2].force[2] = up;
-            l.moves(&[true; 4], &on, None).unwrap()
+            l.moves(&State::of(&[true; 4]), &on, None).unwrap()
         };
         assert_eq!(at(200e3).beyond, None);
         let (pulled, more) = (at(1.5e6), at(2.0e6));
@@ -254,7 +256,7 @@ fn a_foot_takes_what_the_calculator_says() {
             let at = |up: f64| {
                 let mut on = on;
                 on[2].force[2] = up;
-                l.moves(&soft, &on, None).unwrap().beyond
+                l.moves(&State::of(&soft), &on, None).unwrap().beyond
             };
             for limit in [pressed, pulled] {
                 assert_eq!(at(0.999 * limit), None);
@@ -343,7 +345,9 @@ fn what_is_not_given_is_said() {
     };
     let on = load([20e3, -10e3, -400e3], [0.0; 3]);
     law(&without("stiffness_upper"), &feet(2), |l| {
-        let moved = l.moves(&[false, true], &[on, on], None).unwrap();
+        let moved = l
+            .moves(&State::of(&[false, true]), &[on, on], None)
+            .unwrap();
         assert_eq!(moved.feet[0], [0.0; 6]);
         assert_ne!(moved.feet[1], [0.0; 6]);
         assert!(l.taken().iter().any(|t| t.contains("does not move at all")));
@@ -357,8 +361,12 @@ fn what_is_not_given_is_said() {
     });
     // Pulled with nothing said of the ground beside: no movement known.
     let e = law(&without("subgrade_constant"), &feet(1), |l| {
-        l.moves(&[true], &[load([10e3, 0.0, 700e3], [0.0; 3])], None)
-            .err()
+        l.moves(
+            &State::of(&[true]),
+            &[load([10e3, 0.0, 700e3], [0.0; 3])],
+            None,
+        )
+        .err()
     });
     assert!(e.unwrap().contains("subgrade modulus"));
 }

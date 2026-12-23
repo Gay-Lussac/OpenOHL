@@ -25,8 +25,8 @@ use std::time::{Duration, Instant};
 
 use ohl_core::budget::Budget;
 use ohl_foundation_calc::giving::{
-    self as calc, BEYOND, EVERY_STATE, Law, NOT_EVERY_STATE, ON_GIVING, Sideways, carried_up_to,
-    states,
+    self as calc, BEYOND, EVERY_STATE, Law, NOT_EVERY_STATE, ON_GIVING, Sideways, State,
+    carried_up_to,
 };
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -841,7 +841,7 @@ struct Slip {
 /// The ground as the structure's calculation asks it.
 struct Ground<'l, 'a> {
     law: &'l Law<'a>,
-    soft: Vec<bool>,
+    state: State,
     slip: Vec<[f64; 6]>,
     /// Feet at their resistance go on moving, the bases so.
     at_limits: Option<Sideways>,
@@ -858,7 +858,7 @@ fn on_feet(loads: &[[f64; 6]]) -> Vec<FootLoad> {
 
 impl Ground<'_, '_> {
     fn gives(&self, loads: &[FootLoad]) -> Result<calc::Moved, String> {
-        self.law.moves(&self.soft, loads, self.at_limits)
+        self.law.moves(&self.state, loads, self.at_limits)
     }
 }
 
@@ -877,11 +877,11 @@ impl GivingGround for Ground<'_, '_> {
     }
 
     fn holds(&self, loads: &[[f64; 6]]) -> Result<Option<Vec<Limits>>, String> {
-        Ok((self.at_limits).and_then(|how| self.law.holds(&self.soft, &on_feet(loads), how)))
+        Ok((self.at_limits).and_then(|how| self.law.holds(&self.state.soft, &on_feet(loads), how)))
     }
 
     fn apart(&self) -> bool {
-        true
+        !self.law.tied()
     }
 }
 
@@ -933,11 +933,7 @@ fn states_of(
 ) -> Result<OnGiving, String> {
     let started = Instant::now();
     let slips = slips(x, feet, out)?;
-    let mut all = states(feet.len());
-    // (Stiff feet that do not move at all are those calculated already.)
-    if !law.stiffest_given() {
-        all.retain(|s| s.contains(&true));
-    }
+    let all = law.states();
     out.notes.push(GIVES.to_owned());
     out.notes
         .push(if feet.len() > 1 { EVERY_END } else { ONE_END }.to_owned());
@@ -955,14 +951,14 @@ fn states_of(
     usage.take(&x.rigid.cases[..x.asked], None);
     // The loads on feet that do not give, to compare with.
     let rigid = out.cases.clone();
-    for soft in &all {
+    for of in &all {
         for slip in &slips {
             if let Some(tell) = g.progress {
                 tell(done.states.len(), runs);
             }
             let mut ground = Ground {
                 law,
-                soft: soft.clone(),
+                state: of.clone(),
                 slip: slip.feet.clone(),
                 at_limits: None,
             };
@@ -975,7 +971,12 @@ fn states_of(
                     }
                 }
             }
-            let state = joined(&[ON_GIVING, &words(soft, feet), slip.words]);
+            let beams = match of.cracked {
+                _ if !law.tied() => "",
+                true => "beams cracked",
+                false => "beams uncracked",
+            };
+            let state = joined(&[ON_GIVING, &words(&of.soft, feet), beams, slip.words]);
             let under: Vec<Option<&dyn GivingGround>> = vec![Some(&ground); x.input.cases.len()];
             let run = analyse_structure_on(
                 x.input,
@@ -1284,7 +1285,12 @@ impl Stood<'_, '_, '_> {
         else {
             return Carried::NotAsked;
         };
-        let Some(limits) = ground.law.upright(&ground.soft) else {
+        // (What the beams between the footings can hand over, statics of the
+        // legs alone does not say.)
+        if ground.law.tied() {
+            return Carried::NotAsked;
+        }
+        let Some(limits) = ground.law.upright(&ground.state.soft) else {
             // One foot: what its ground does not hold, nothing holds.
             if !why.contains(NOT_HELD) && !why.contains("no equilibrium") {
                 return Carried::NotAsked;

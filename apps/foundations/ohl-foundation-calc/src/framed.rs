@@ -33,7 +33,7 @@ pub const BEARING: &str = "frame-bearing";
 
 /// The corners of a frame in plan by x and y, and its beams between them.
 const CORNERS: [[bool; 2]; 4] = [[false, false], [true, false], [true, true], [false, true]];
-const BEAMS: [([usize; 2], bool); 4] = [
+pub(crate) const BEAMS: [([usize; 2], bool); 4] = [
     ([0, 1], false),
     ([1, 2], true),
     ([3, 2], false),
@@ -64,6 +64,7 @@ impl State {
             match self.base {
                 Base::Slides => "the frame sliding on its base",
                 Base::Holds => "each base holding by its friction",
+                Base::Gives(_) => "each base giving with its ground",
             },
             if self.low {
                 "down at the underside"
@@ -112,7 +113,7 @@ pub(crate) struct Results {
 
 /// The feet by corner, where they stand on those of a rectangle along and
 /// across the line, all at one height.
-fn on_corners(loads: &SupportLoads) -> Result<[usize; 4], String> {
+pub(crate) fn on_corners(loads: &SupportLoads) -> Result<[usize; 4], String> {
     let feet = &loads.feet;
     let refuse = |why: &str| {
         Err(format!(
@@ -213,7 +214,7 @@ fn axis(site: &Site) -> f64 {
 /// The parts of a beam from face to face as if the ground at `site` were
 /// under all of it ([`between`]), its springs by the ground's stiffness in one dimension (`upper`: the highest; none: 1 N/m² for any,
 /// only to tell what lies from what hangs). A weight missing: an error inside.
-fn beds_of(
+pub(crate) fn beds_of(
     site: &Site,
     input: &Input,
     ahead: bool,
@@ -294,7 +295,7 @@ fn beds_of(
 /// A beam between two footings from what it would be with the ground of the
 /// one and of the other: up to its middle on the one's, from there on the
 /// other's. And whether they differ.
-fn between(one: Vec<Bed>, other: Vec<Bed>) -> (Vec<Bed>, bool) {
+pub(crate) fn between(one: Vec<Bed>, other: Vec<Bed>) -> (Vec<Bed>, bool) {
     if one == other {
         return (one, false);
     }
@@ -325,9 +326,18 @@ fn torsion(one: f64, other: f64) -> f64 {
     a * b.powi(3) / 3.0 * (1.0 - 192.0 * b / (PI.powi(5) * a) * sum)
 }
 
-impl<'s, 'a> Tied<'s, 'a> {
-    fn new(sites: &'s [Site<'a>], input: &Input) -> Result<Self, Missing> {
-        let loads = input.loads;
+/// What the beams of a frame have over their section, uncracked.
+pub(crate) struct Sections {
+    /// Their bending stiffness upright and level, N·m².
+    bends: [f64; 2],
+    /// Along the axis, N.
+    axial: f64,
+    /// Against twist, N·m².
+    twist: f64,
+}
+
+impl Sections {
+    pub fn of(input: &Input) -> Result<Self, Missing> {
         let missing = |what: &str| Missing {
             what: what.into(),
             of: format!("frame of foundation {}", input.foundation.id),
@@ -337,18 +347,58 @@ impl<'s, 'a> Tied<'s, 'a> {
             .ok_or_else(|| missing("elasticity of its concrete"))?
             .value
             .si();
+        let (width, height) = (f.width.si(), f.height.si());
+        Ok(Self {
+            bends: [
+                elasticity * width * height.powi(3) / 12.0,
+                elasticity * height * width.powi(3) / 12.0,
+            ],
+            axial: elasticity * (width * height),
+            twist: elasticity / 2.0 * torsion(width, height),
+        })
+    }
+
+    /// The beam of `BEAMS` that leaves the footing at `site`, over `beds`
+    /// ([`between`]), with the share `cracked` left of its stiffness (none:
+    /// uncracked).
+    pub fn beam(
+        &self,
+        (ends, ahead): ([usize; 2], bool),
+        site: &Site,
+        (beds, differ): &(Vec<Bed>, bool),
+        cracked: Option<f64>,
+    ) -> Beam {
+        let left = cracked.unwrap_or(1.0);
+        Beam {
+            ends,
+            ahead,
+            stiff: leaves(site, ahead).0,
+            height: axis(site),
+            beds: beds.clone(),
+            differ: *differ,
+            bending: self.bends.map(|b| b * left),
+            axial: self.axial * left,
+            // (A cracked beam gives way to a twist.)
+            twist: if cracked.is_none() { self.twist } else { 0.0 },
+        }
+    }
+}
+
+impl<'s, 'a> Tied<'s, 'a> {
+    fn new(sites: &'s [Site<'a>], input: &Input) -> Result<Self, Missing> {
+        let loads = input.loads;
+        let missing = |what: &str| Missing {
+            what: what.into(),
+            of: format!("frame of foundation {}", input.foundation.id),
+        };
+        let f = (input.foundation.frame.as_ref()).ok_or_else(|| missing("beams"))?;
+        let sections = Sections::of(input)?;
         let feet = on_corners(loads).map_err(|_| missing("rectangle of feet"))?;
         let mut waters: Vec<Vec<&Site>> = vec![sites.iter().collect()];
         if sites.iter().all(|s| s.low.is_some()) {
             waters.push(sites.iter().filter_map(|s| s.low.as_deref()).collect());
         }
         let (width, height) = (f.width.si(), f.height.si());
-        let area = width * height;
-        let bends = [
-            elasticity * width * height.powi(3) / 12.0,
-            elasticity * height * width.powi(3) / 12.0,
-        ];
-        let twist = elasticity / 2.0 * torsion(width, height);
         let mut without = Vec::new();
         let stiffest: Result<Vec<_>, _> = sites.iter().map(|s| s.stiffest(s.depth)).collect();
         if let Err(m) = &stiffest {
@@ -387,7 +437,6 @@ impl<'s, 'a> Tied<'s, 'a> {
                     .into_iter()
                     .take(1 + usize::from(cracked.is_some()))
                 {
-                    let left = share.unwrap_or(1.0);
                     let frame = Frame {
                         corners: feet.map(|k| {
                             let (site, ground) = (at[k], ground[k]);
@@ -405,20 +454,12 @@ impl<'s, 'a> Tied<'s, 'a> {
                                     Pulled::Measured
                                 },
                                 rough: friction(site),
+                                along: ground.along(site.plan),
                             }
                         }),
-                        beams: (BEAMS.iter().zip(&beds))
-                            .map(|((ends, ahead), (beds, differ))| Beam {
-                                ends: *ends,
-                                ahead: *ahead,
-                                stiff: leaves(at[feet[ends[0]]], *ahead).0,
-                                height: axis(at[feet[ends[0]]]),
-                                beds: beds.clone(),
-                                differ: *differ,
-                                bending: bends.map(|b| b * left),
-                                axial: elasticity * area * left,
-                                // (A cracked beam gives way to a twist.)
-                                twist: if share.is_none() { twist } else { 0.0 },
+                        beams: (BEAMS.into_iter().zip(&beds))
+                            .map(|((ends, ahead), beds)| {
+                                sections.beam((ends, ahead), at[feet[ends[0]]], beds, share)
                             })
                             .collect(),
                     };
@@ -440,7 +481,7 @@ impl<'s, 'a> Tied<'s, 'a> {
             value(
                 "bending stiffness of a beam upright, uncracked",
                 "E I",
-                bends[0],
+                sections.bends[0],
                 "N·m²",
             ),
         ];
@@ -565,14 +606,14 @@ const SLIPS: f64 = 0.999;
 /// The friction under a pad over what presses there: by the lowest friction
 /// angle; none given: all of it, more than any ground holds, so that the two
 /// ends lie farther apart.
-fn friction(site: &Site) -> f64 {
+pub(crate) fn friction(site: &Site) -> f64 {
     (site.under_base().ok())
         .and_then(|u| u.friction_angle)
         .map_or(1.0, f64::tan)
 }
 
 /// The load of a leg at the middle of its footing's underside.
-fn at_underside(site: &Site, l: &FootLoad) -> Load {
+pub(crate) fn at_underside(site: &Site, l: &FootLoad) -> Load {
     let [x, y] = site.moment_at(l, site.depth);
     Load {
         force: [l.force[0], l.force[1]],
@@ -582,7 +623,7 @@ fn at_underside(site: &Site, l: &FootLoad) -> Load {
 }
 
 /// The other way round: a load at the underside as one at the foot.
-fn at_foot(site: &Site, l: &Load) -> FootLoad {
+pub(crate) fn at_foot(site: &Site, l: &Load) -> FootLoad {
     let force = FootLoad {
         force: [l.force[0], l.force[1], -l.down],
         moment: [0.0; 3],

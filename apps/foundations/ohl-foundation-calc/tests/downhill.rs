@@ -5,7 +5,7 @@
 //! Ground that falls away beside the foundation: what it carries and holds
 //! less (invented numbers).
 
-use ohl_foundation_calc::giving::{Sideways, with_law};
+use ohl_foundation_calc::giving::{Sideways, State, with_law};
 use ohl_foundation_calc::report::document;
 use ohl_foundation_calc::result::{MethodResult, Side};
 use ohl_foundation_calc::{Input, Results, calculate, calculate_with};
@@ -493,7 +493,7 @@ fn a_law_with_the_push() {
         let ground = GroundProfile::parse(&ground).unwrap();
         with_law(&foundation, &ground, &feet, |law| {
             let holds = law.holds(&[true], &[on], Sideways::Slides).unwrap()[0];
-            (law.moves(&[true], &[on], None).unwrap(), holds)
+            (law.moves(&State::of(&[true]), &[on], None).unwrap(), holds)
         })
         .unwrap()
     };

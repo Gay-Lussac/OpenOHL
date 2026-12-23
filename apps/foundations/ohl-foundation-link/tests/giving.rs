@@ -8,6 +8,8 @@
 
 use std::path::Path;
 
+use ohl_core::units::{Length, Stress};
+use ohl_foundation_calc::giving::with_law;
 use ohl_foundation_calc::sections::CHIMNEY;
 use ohl_foundation_calc::{Input, calculate, within};
 use ohl_foundation_link::check::{Norm, Outcome};
@@ -279,6 +281,124 @@ fn legs_and_ground_fit_together_in_every_state() {
     assert!(firm.notes.join("\n").contains("feet that do not move"));
 }
 
+/// The tutorial's pylon on its footings tied by beams, with the wind that
+/// nearly lifts two of them: at rest in every state, within few rounds. Its
+/// loads but a few newtons beside it move the feet by next to nothing more:
+/// one equilibrium, not one of several that lie close.
+#[test]
+fn a_pylon_whose_tied_feet_nearly_lift() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/tutorial-structures");
+    let text = std::fs::read_to_string(dir.join("tutorial-pylon.ohls")).unwrap();
+    let sections = SectionLibrary::load(&dir.join("Sections")).unwrap();
+    let foundation = FoundationType::parse(&example("pad-with-tie-beams.ohlfo")).unwrap();
+    let ground = GroundProfile::parse(&example("gravel.ohlgr")).unwrap();
+    let ask = Ask {
+        text: &text,
+        dir: Some(&dir),
+        sections: &sections,
+        table: None,
+        behind: None,
+        made: None,
+        extension: None,
+        case: Some("Wind, from the right"),
+        options: JointOptions::default(),
+        stands: Stands {
+            moved: None,
+            giving: Some(Giving {
+                foundation: &foundation,
+                ground: &ground,
+                progress: None,
+            }),
+        },
+        software: "test",
+    };
+    let (l, on) = loads_and_giving(&ask, &default_budget()).unwrap();
+    let on = on.unwrap();
+    assert!(l.failed.is_empty(), "{:?}", l.failed);
+    assert_eq!(l.cases.len(), 33);
+    assert!(on.most_rounds < 40, "{}", on.most_rounds);
+    let feet = |more: f64| {
+        let mut on = l.cases[0].feet.clone();
+        on[0].force[0] += more;
+        with_law(&foundation, &ground, &l.feet, |law| {
+            (law.states().iter())
+                .map(|s| law.moves(s, &on, None).unwrap().feet)
+                .collect::<Vec<_>>()
+        })
+        .unwrap()
+    };
+    for (a, b) in feet(0.0).iter().flatten().zip(feet(3.0).iter().flatten()) {
+        for k in 0..3 {
+            assert!((a[k] - b[k]).abs() < 1e-6, "{a:?} {b:?}");
+        }
+    }
+}
+
+/// Footings tied by beams: in all 32 states the legs, on feet that move each
+/// other, meet at one top again, and the feet share the loads less
+/// differently than separate footings do. With beams as good as not there it
+/// is what comes of separate footings.
+#[test]
+fn a_structure_on_footings_tied_by_beams() {
+    let tied = Site::new(
+        &example("pad-with-tie-beams.ohlfo"),
+        &example("gravel.ohlgr"),
+    );
+    let beamless = |thin: bool| {
+        let mut s = Site::new(
+            &example("pad-with-tie-beams.ohlfo"),
+            &example("gravel.ohlgr"),
+        );
+        if thin {
+            let f = s.foundation.frame.as_mut().unwrap();
+            (f.width, f.height) = (Length::from_si(1e-7), Length::from_si(1e-4));
+            (f.elasticity.as_mut().unwrap()).value = Stress::from_si(1.0);
+        } else {
+            s.foundation.frame = None;
+        }
+        s
+    };
+    let firm = solve(PYRAMID, Some(wind()), None, None).unwrap().0;
+    let far = |l: &SupportLoads| {
+        (l.cases.iter())
+            .map(|c| (c.feet[0].force[2] - firm.cases[0].feet[0].force[2]).abs())
+            .fold(0.0, f64::max)
+    };
+    let (l, on) = solve(PYRAMID, Some(wind()), None, Some(&tied)).unwrap();
+    let on = on.unwrap();
+    assert_eq!((l.cases.len(), l.failed.len()), (33, 0), "{:?}", l.failed);
+    assert_eq!(l.cases[0], firm.cases[0]);
+    for (c, m) in l.cases[1..].iter().zip(&on.moved) {
+        assert!(c.solve.contains(", beams cracked") || c.solve.contains(", beams uncracked"));
+        let sum = [0, 1, 2].map(|k| c.feet.iter().map(|f| f.force[k]).sum::<f64>());
+        for (s, of) in sum.into_iter().zip([60e3, 10e3, -200e3]) {
+            assert!((s - of).abs() < 1.0, "{}: {sum:?}", c.solve);
+        }
+        let g = gap(&l, c, &first3(&m.feet));
+        assert!(g.abs() < 3e-5, "{}: {g}", c.solve);
+    }
+    assert!(on.most_rounds < 40, "{}", on.most_rounds);
+    let [apart, thin] = [false, true].map(|thin| {
+        let (l, on) = solve(PYRAMID, Some(wind()), None, Some(&beamless(thin))).unwrap();
+        (far(&l), l, on.unwrap())
+    });
+    assert!(far(&l) < apart.0 && far(&l) > 0.02 * apart.0, "{}", far(&l));
+    // (A stiff separate footing is taken not to gape, one of a frame gapes.)
+    for a in &apart.1.cases[1..] {
+        let named = format!("{}, beams uncracked", a.solve);
+        let b = (thin.1.cases.iter()).find(|b| b.solve == named).unwrap();
+        let hair = if named.contains("all soft") { 1.0 } else { 1e3 };
+        for (a, b) in a.feet.iter().zip(&b.feet) {
+            assert!(
+                (a.force[2] - b.force[2]).abs() < hair,
+                "{named}: {a:?} {b:?}"
+            );
+        }
+    }
+    let said = l.notes.join("\n");
+    assert!(said.contains("solved together") && said.contains("cracked beams"));
+}
+
 /// One foot settled by 20 mm: the legs strained as they have to be; both
 /// solves stay, and what has to be said is.
 #[test]
@@ -396,7 +516,13 @@ fn a_pole_and_its_ground_settle() {
     );
     let again =
         ohl_foundation_calc::giving::with_law(&site.foundation, &site.ground, &l.feet, |law| {
-            law.moves(&[true], &l.cases[1].feet, None).unwrap().feet[0][4]
+            law.moves(
+                &ohl_foundation_calc::giving::State::of(&[true]),
+                &l.cases[1].feet,
+                None,
+            )
+            .unwrap()
+            .feet[0][4]
         });
     assert!((again.unwrap() - lean).abs() < 2e-3 * lean);
     assert!(l.notes.iter().any(|n| n.contains("largest tilt")));

@@ -477,6 +477,7 @@ fn the_structures_program_gives_the_same() {
                 depth: 2.5,
                 pulled: Pulled::AsPressed,
                 rough: 1.0,
+                along: [upright; 2],
             }),
             beams: vec![
                 beam([0, 1], false),
@@ -670,6 +671,7 @@ fn tilts_of_the_full_scale_frame(rises: f64, settles: f64) -> [f64; 2] {
                     depth: 1.0,
                     pulled: Pulled::AsPressed,
                     rough: 1.0,
+                    along: [upright; 2],
                 }
             }),
             beams: vec![

@@ -983,8 +983,8 @@ give](#the-structure-on-feet-that-give) only.
 truth the ground gives under them: the structure sinks, leans and is strained, and its members and
 its other feet are loaded otherwise. With *The feet give*
 ([guide](../user-guide/foundations-app.md#feet-that-give)) every load case is solved on the foundation
-in its ground too. For a pole or a block, and for a footing under each leg; a slab, footings tied by
-beams and footings on micropiles are refused and said.
+in its ground too. For a pole or a block, and for a footing under each leg, by itself or
+[tied by beams](#tied-feet); a slab and footings on micropiles are refused and said.
 
 **What is judged.** The loads on feet that do not move always stay, and those on giving feet come
 beside them. A norm's plugin gets both. So a foundation that fails on feet that do not move can never
@@ -1044,7 +1044,8 @@ three, 4 for two.
 foot held as they are, every force in it is \\((a + bc)/(1 + dc)\\) in the compliance \\(c\\) of that
 one, \\(d \ge 0\\). That only ever grows or only ever falls, so its largest value is at one end; and so for
 each foot in turn. The proof is for one compliance per foot, the vertical one. Shift and tilt are taken
-to the same end with it, no proof covers them apart.
+to the same end with it, no proof covers them apart. Beams between the footings change nothing in it: they
+answer in proportion as the structure does, and count as a part of it.
 
 - **One foot:** the soft end. The stiff one stands upright, which is calculated anyway.
 - **More than four feet:** all soft, all stiff, each foot soft among stiff ones and each stiff among soft
@@ -1055,6 +1056,41 @@ to the same end with it, no proof covers them apart.
 curve. **The stiff end** has the highest (`stiffness_upper` in the ground's file), and rises, pulled, as
 little as it would settle. Where no highest is given a stiff foot does not move at all: *conservative*,
 as the differences come out too large.
+
+### Tied feet
+
+*Built 2026-12-23, in active development, not approved.* Where [beams tie the
+footings](#footings-tied-by-beams) a load on one foot moves all four. The structure hands its four legs' loads
+to the frame, the frame says how the four feet move, and so on until both agree, as for separate footings.
+
+- **The frame** is that of the calculation, but each corner is soft or stiff by itself: 16 combinations. Each
+  half of a beam lies on the ground of the footing beside it, soft or stiff with it.
+- **The beams** are uncracked in one run and cracked in another (`cracked_share`): 32 states. Without
+  `cracked_share` 16 with uncracked beams, **NOT ON THE SAFE SIDE**, and said.
+- **Sideways** a base gives by \\(K_{long}\\), \\(K_{short}\\) above, over the part still pressed, up to the friction of
+  what presses there; what it no longer holds the beams hand on. *Conservative:* the ground beside is left out.
+  With friction the frame can stand at several places close together (2 to 4 µm apart in an example that moves by
+  1.8 mm). The one taken is found from more friction down to what the pressure allows, so that the same loads
+  always give the same.
+  Against a turn about the upright it holds as if it rubbed at a third of its shorter side.
+- **Water** *(conservative)*: each footing has the least weight and the least resistance of the highest and the lowest.
+- **The beams' own weight** bends them before the structure stands. How the feet moved under it is taken off.
+- **What the 32 states prove:** the worst over how each footing settles and rises, for the beams uncracked and for
+  the beams cracked. *Not proven:* beams in between or cracked on one side alone; and tilt, shift and the ground
+  under the beams at another end than the settlement: **NOT ON THE SAFE SIDE**, and said. For a stiff structure on
+  four pads of 2.4 m tied by beams, 6 m apart, with a stiff end three times the soft one, tilt and shift were
+  put to either end by themselves: the force that strains the structure stayed the same under its weight and
+  under overturning over a side, and grew by 4.6 % over a corner. Safe with 5 % margin where these states govern.
+- **A stiff corner without `stiffness_upper`** counts 1 000 times as stiff as the soft one. *Conservative:* it draws
+  more load and moment than ground does, up to where the ground does not carry it and the case has no result,
+  though it might with the value given.
+- **A stiff corner gapes** where too little presses on it; a stiff separate footing is taken not to.
+- **Pulled with all it holds** a footing takes no more, and the beams hand the rest to the others inside the
+  frame. It is no failure and is not listed among the feet at their resistance; the check of the footings
+  shows it with a ratio of 1. The beams are taken to hold what that asks of them.
+- **No result, and said:** a footing pressed beyond what its ground carries, all bases sliding at once, a frame
+  that lifts off or tips over. Whether the structure stands then is not known; for separate footings
+  [statics](#a-foundation-at-its-resistance) says it, here it cannot, as beams hand moments on too.
 
 ### A foundation at its resistance
 

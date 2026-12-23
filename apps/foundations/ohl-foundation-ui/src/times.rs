@@ -42,6 +42,8 @@ const APART: f64 = 2e-4;
 /// state of the feet: the ground asked round by round. (The structure's own
 /// time stays that of one solve: only its springs change.)
 const LAW: f64 = 1e-4;
+/// The same of footings tied by beams, the frame solved in every round.
+const LAW_TIED: f64 = 2.5e-3;
 /// Seconds the first run of the program takes longer: the plugins' code is
 /// compiled then.
 const FIRST: f64 = 0.5;
@@ -70,11 +72,15 @@ fn measured(size: Size, frame: bool, norm: bool) -> f64 {
     let solves = if size.twice { 2.0 * solves } else { solves };
     let members = size.members as f64;
     let each = POLE_CASE.max(PER_CASE * members * members);
-    let foundation = if frame { FRAME } else { APART };
+    let (foundation, law) = if frame {
+        (FRAME, LAW_TIED)
+    } else {
+        (APART, LAW)
+    };
     // Every state is solved round by round, and its loads go through the
     // foundation as the others do.
     let states = size.states as f64;
-    let solved = solves * (each * (1.0 + states) + states * LAW);
+    let solved = solves * (each * (1.0 + states) + states * law);
     PER_MEMBER * members * (1.0 + solves * states)
         + size.cases as f64 * (solved + situations * foundation * (1.0 + states))
 }
@@ -170,6 +176,15 @@ mod tests {
             (312, 100, 16, false, false, 5.7),
             (312, 100, 16, false, true, 5.8),
             (0, 75, 1, false, false, 0.024),
+            // Tied by beams, in 32.
+            (178, 21, 32, true, false, 1.8),
+            (178, 101, 32, true, false, 7.7),
+            (178, 101, 32, true, true, 12.6),
+            (312, 4, 32, true, false, 2.6),
+            (312, 20, 32, true, false, 4.9),
+            (312, 20, 32, true, true, 5.3),
+            (312, 100, 32, true, false, 17.0),
+            (312, 100, 32, true, true, 19.6),
         ] {
             let size = Size {
                 members,

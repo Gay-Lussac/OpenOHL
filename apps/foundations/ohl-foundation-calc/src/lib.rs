@@ -57,6 +57,7 @@ pub mod sections;
 pub mod site;
 pub mod springs;
 pub mod sulzberger;
+mod tied;
 pub mod uphill;
 pub mod uplift;
 pub mod within;

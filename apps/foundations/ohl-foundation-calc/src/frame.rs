@@ -22,7 +22,8 @@
 //! **Sideways** two ends, the truth between: the whole frame slides, and its
 //! beams share the horizontal forces out by what presses on each base; or no
 //! base moves, and each holds its own, as far as the friction of what presses
-//! there does.
+//! there does. For the structure standing on it ([`crate::giving`]) each
+//! gives as the ground under it does, up to that friction.
 //!
 //! Newton's steps on the 24 movements, shortened while the unbalance
 //! grows. Each beam is condensed to its two ends; which of its springs
@@ -103,6 +104,9 @@ pub struct Corner {
     /// The friction under it, over what presses there: the most a base that
     /// does not move holds sideways.
     pub rough: f64,
+    /// Its horizontal force per shift right of the line and along it, N/m
+    /// ([`Base::Gives`] alone asks).
+    pub along: [f64; 2],
 }
 
 /// A part of a beam's length.
@@ -179,7 +183,18 @@ pub struct Load {
 }
 
 /// How the base holds the frame sideways.
-pub use crate::group::Base;
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Base {
+    /// It slides: the beams share the horizontal forces out by what presses
+    /// on each base.
+    Slides,
+    /// No base moves, as far as its friction holds it.
+    Holds,
+    /// Each gives as its ground does ([`Corner::along`]), up to so much
+    /// friction, N per corner. (Given, not from what presses in the same
+    /// solve: friction that does has more than one equilibrium.)
+    Gives([f64; 4]),
+}
 
 /// What a corner has got.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -233,6 +248,7 @@ pub struct Solved {
 }
 
 /// An element of a beam and what the ground does under it.
+#[derive(Clone)]
 struct Part {
     h: f64,
     springs: f64,
@@ -276,6 +292,7 @@ impl Part {
 }
 
 /// A beam upright, condensed to its ends for the springs that press.
+#[derive(Clone)]
 struct Upright {
     parts: Vec<Part>,
     /// The nodes per movement of the ends, and with the ends held.
@@ -600,6 +617,40 @@ fn rubs(own: [f64; 3], firm: f64, most: f64, third: f64) -> ([f64; 3], [f64; 4])
     (force, more)
 }
 
+/// What a base that has slid holds of what it would beyond its friction: so
+/// that a frame that slides as a whole still has a movement.
+const SLID: f64 = 1e-3;
+
+/// The same of a base that gives by `along` before it slides, and what the
+/// two forces grow by with the two shifts, and the twist with the turn.
+fn gives(own: [f64; 3], along: [f64; 2], most: f64, third: f64) -> ([f64; 3], [[f64; 2]; 2], f64) {
+    let on = [along[0] * own[0], along[1] * own[1]];
+    let all = on[0].hypot(on[1]);
+    let (force, more) = if all <= most {
+        (on, [[along[0], 0.0], [0.0, along[1]]])
+    } else {
+        let way = on.map(|v| v / all);
+        let turns = (1.0 - SLID) * most / all;
+        let of = |i: usize, j: usize| {
+            let one = if i == j { 1.0 } else { 0.0 };
+            (SLID * one + turns * (one - way[i] * way[j])) * along[j]
+        };
+        (
+            [0, 1].map(|i| most * way[i] + SLID * (on[i] - most * way[i])),
+            [[of(0, 0), of(0, 1)], [of(1, 0), of(1, 1)]],
+        )
+    };
+    let firm = along[0].min(along[1]) * third * third;
+    let (twist, most) = (firm * own[2], most * third);
+    if twist.abs() <= most {
+        ([force[0], force[1], twist], more, firm)
+    } else {
+        let most = most.copysign(twist);
+        let twist = most + SLID * (twist - most);
+        ([force[0], force[1], twist], more, SLID * firm)
+    }
+}
+
 /// The four corners and the beams between them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Frame {
@@ -611,6 +662,7 @@ pub struct Frame {
 
 /// A beam between its corners' twelve movements: how its ends go down, and
 /// the stiffness of all the rest.
+#[derive(Clone)]
 struct Between {
     upright: Upright,
     /// Down and slope of its first and its last end per movement.
@@ -864,12 +916,38 @@ fn by_turns(
     ))
 }
 
+/// A frame's beams made ready, and the movements of its corners to begin
+/// with: what several solves of the same beams have in common.
+#[derive(Clone)]
+pub(crate) struct Warm {
+    beams: Vec<Between>,
+    from: V,
+}
+
 impl Frame {
+    /// Its beams made ready, the corners where they stand without a load.
+    pub(crate) fn warm(&self) -> Result<Warm, String> {
+        Ok(Warm {
+            beams: (self.beams.iter().map(Between::new)).collect::<Result<_, _>>()?,
+            from: V::zeros(),
+        })
+    }
+
     /// The frame under `loads`, one per corner, its base held sideways as
     /// `base` says; the error says why there is no equilibrium.
     pub fn solve(&self, loads: &[Load; 4], base: Base) -> Result<Solved, String> {
-        let mut beams: Vec<Between> =
-            (self.beams.iter().map(Between::new)).collect::<Result<_, _>>()?;
+        self.solve_from(&mut self.warm()?, loads, base)
+    }
+
+    /// The same from where its corners stood last, `warm`, which is left
+    /// where they stand now.
+    pub(crate) fn solve_from(
+        &self,
+        warm: &mut Warm,
+        loads: &[Load; 4],
+        base: Base,
+    ) -> Result<Solved, String> {
+        let Warm { beams, from } = warm;
         let mut f = V::zeros();
         for (k, l) in loads.iter().enumerate() {
             let all = [
@@ -911,15 +989,16 @@ impl Frame {
             WEAK * upright * of
         });
         let mut look = |q: &V, taken: Option<&[f64; 4]>| -> Result<At, String> {
-            let mut a = self.at(q, &f, &weak, (upright, base), taken, &mut beams)?;
+            let mut a = self.at(q, &f, &weak, (upright, base), taken, beams)?;
             a.size = a.left.component_mul(&scale).norm();
             Ok(a)
         };
-        let (q, now) = match comes_to_rest(V::zeros(), whole, |q| look(q, None)) {
+        let (q, now) = match comes_to_rest(*from, whole, |q| look(q, None)) {
             Ok(done) => done,
             Err(_) => by_turns(&self.corners, whole, &mut look)?,
         };
-        self.solved(&q, &now, &weak, &scale, whole, &beams)
+        *from = q;
+        self.solved(&q, &now, &weak, &scale, whole, beams)
     }
 
     fn at(
@@ -968,28 +1047,28 @@ impl Frame {
             }
             let own = [q[at], q[at + 1], q[at + 5]];
             let third = self.corners[k].sides[0].min(self.corners[k].sides[1]) / 3.0;
-            let (force, more) = match base {
+            let most = self.corners[k].rough * presses[k];
+            let alike =
+                |(force, m): ([f64; 3], [f64; 4])| (force, [[m[0], m[1]], [m[1], m[2]]], m[3]);
+            let (force, more, turns) = match base {
                 Base::Slides if all > 0.0 => {
                     let side = SLIDES * upright * presses[k] / all;
-                    ([side * own[0], side * own[1], 0.0], [side, 0.0, side, 0.0])
+                    alike(([side * own[0], side * own[1], 0.0], [side, 0.0, side, 0.0]))
                 }
-                Base::Slides => ([0.0; 3], [0.0; 4]),
-                Base::Holds => rubs(
-                    own,
-                    HOLDS * upright,
-                    self.corners[k].rough * presses[k],
-                    third,
-                ),
+                Base::Slides => alike(([0.0; 3], [0.0; 4])),
+                Base::Holds => alike(rubs(own, HOLDS * upright, most, third)),
+                Base::Gives(most) => gives(own, self.corners[k].along, most[k], third),
             };
             sideways[k] = force;
             for (i, r) in [(0, at), (1, at + 1), (2, at + 5)] {
                 left[r] -= force[i];
             }
-            grows[(at, at)] += more[0];
-            grows[(at, at + 1)] += more[1];
-            grows[(at + 1, at)] += more[1];
-            grows[(at + 1, at + 1)] += more[2];
-            grows[(at + 5, at + 5)] += more[3];
+            for i in 0..2 {
+                for j in 0..2 {
+                    grows[(at + i, at + j)] += more[i][j];
+                }
+            }
+            grows[(at + 5, at + 5)] += turns;
         }
         Ok(At {
             left,
@@ -1066,6 +1145,7 @@ mod tests {
             depth: 2.5,
             pulled: Pulled::AsPressed,
             rough: 0.7,
+            along: [1.6e8; 2],
         }
     }
 
@@ -1478,7 +1558,7 @@ mod tests {
             moment: [-300e3, 250e3, 0.0],
             ..Default::default()
         };
-        let s = g.solve(&load, Base::Holds).unwrap();
+        let s = g.solve(&load, crate::group::Base::Holds).unwrap();
         let tips = [s.movement[4], -s.movement[3]];
         let a = c.answer(500e3 / c.upright, tips, None);
         near(a.down, 500e3, 1e-3);

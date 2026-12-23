@@ -18,6 +18,12 @@
 //! a load case at all is asked apart from how they move, by statics alone
 //! ([`carried_up_to`]).
 //!
+//! **Footings tied by beams** move each other: every load goes through the
+//! frame of [`crate::frame`], its corners soft and stiff as the state says and
+//! its beams once uncracked and once cracked ([`State`]). One pulled with all
+//! it holds hands the rest to the others inside the frame, so that
+//! [`Law::holds`] has no limit to give.
+//!
 //! **Ground that has slipped** (`strength_left`): a soft foot stands on what
 //! is left of its strength, a stiff one on all of it, so that one foot
 //! slipped among sound ones is among the states.
@@ -29,14 +35,16 @@ use ohl_foundation_model::ground::GroundProfile;
 pub use ohl_foundation_model::loads::ON_GIVING;
 use ohl_foundation_model::loads::{CaseLoads, Foot, FootLoad, SupportLoads};
 
+use crate::column::Column;
 use crate::footings::{AtBase, Carries, Held};
 use crate::methods;
 use crate::movement::{HalfSpace, gaping, rise, sides};
 use crate::result::Kind;
 use crate::site::Site;
 use crate::springs::{Body, Load};
+use crate::tied::Ties;
 use crate::uphill::{self, Push};
-use crate::{Input, apart, column, sites, slipped};
+use crate::{Input, apart, column, framed, sites, slipped};
 
 /// How a foot moves: shifted, m, and turned, rad, along x, y, z (x right of
 /// the line, y ahead, z up).
@@ -65,6 +73,50 @@ pub fn states(feet: usize) -> Vec<Vec<bool>> {
         .into_iter()
         .chain((0..feet).map(|k| but(k, false)))
         .chain((0..feet).map(|k| but(k, true)))
+        .collect()
+}
+
+/// One of the ways the ground under the feet and what ties them can be.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct State {
+    /// Per foot whether its ground gives as much as it can, not as little.
+    pub soft: Vec<bool>,
+    /// The beams between the footings are cracked.
+    pub cracked: bool,
+}
+
+impl State {
+    /// Without beams, or with uncracked ones.
+    pub fn of(soft: &[bool]) -> Self {
+        Self {
+            soft: soft.to_vec(),
+            cracked: false,
+        }
+    }
+}
+
+/// How many states a structure on `feet` feet is solved in on `foundation`;
+/// `stiffest`: a highest stiffness of the ground is given.
+pub fn states_to_solve(foundation: &FoundationType, feet: usize, stiffest: bool) -> usize {
+    solved_in(feet, stiffest, cracks(foundation)).len()
+}
+
+fn cracks(foundation: &FoundationType) -> bool {
+    (foundation.frame.as_ref()).is_some_and(|f| f.cracked_share.is_some())
+}
+
+fn solved_in(feet: usize, stiffest: bool, cracks: bool) -> Vec<State> {
+    (states(feet).into_iter())
+        // (Stiff feet that do not move at all are those calculated already.)
+        .filter(|s| stiffest || s.contains(&true))
+        .flat_map(|soft| {
+            let whole = State::of(&soft);
+            let cracked = cracks.then_some(State {
+                soft,
+                cracked: true,
+            });
+            [Some(whole), cracked].into_iter().flatten()
+        })
         .collect()
 }
 
@@ -101,6 +153,8 @@ enum Of<'a> {
     /// The footings, and after a slip the same in ground that has not
     /// slipped.
     Pads(Vec<Pad<'a>>, Option<Vec<Pad<'a>>>),
+    /// The same, tied by beams.
+    Tied(Vec<Pad<'a>>, Option<Vec<Pad<'a>>>, Box<Ties<'a>>),
 }
 
 /// How the bases of a structure's footings hold them sideways once one is at
@@ -173,9 +227,6 @@ pub fn with_law<T>(
     if foundation.slab.is_some() {
         return later("a slab under all legs");
     }
-    if foundation.frame.is_some() {
-        return later("a frame of beams between the footings");
-    }
     let loads = SupportLoads {
         format: String::new(),
         version: 0,
@@ -214,11 +265,17 @@ pub fn with_law<T>(
         .as_ref()
         .map(|_| column::columns(&after))
         .transpose()?;
-    let whole = match weaker {
-        Some(_) => Some(sites(&input, &columns)?),
-        None => None,
-    };
-    let mut sites = sites(&after, columns_after.as_ref().unwrap_or(&columns))?;
+    fn under<'a>(input: &Input<'a>, columns: &'a [Column]) -> Result<Vec<Site<'a>>, String> {
+        let mut all = sites(input, columns)?;
+        if input.foundation.frame.is_some() {
+            framed::prepare(&mut all, input)?;
+        }
+        Ok(all)
+    }
+    let whole = (weaker.as_ref())
+        .map(|_| under(&input, &columns))
+        .transpose()?;
+    let mut sites = under(&after, columns_after.as_ref().unwrap_or(&columns))?;
     if sites.iter().any(|s| !s.piles().is_empty()) {
         return later("a footing on micropiles");
     }
@@ -236,7 +293,14 @@ pub fn with_law<T>(
         fn pads(s: Vec<Site<'_>>) -> Result<Vec<Pad<'_>>, String> {
             s.into_iter().map(Pad::new).collect()
         }
-        Of::Pads(pads(sites)?, whole.map(pads).transpose()?)
+        let ties = (foundation.frame.as_ref())
+            .map(|_| Ties::new(&sites, whole.as_deref(), &after))
+            .transpose()?;
+        let (pads, whole) = (pads(sites)?, whole.map(pads).transpose()?);
+        match ties {
+            Some(t) => Of::Tied(pads, whole, Box::new(t)),
+            None => Of::Pads(pads, whole),
+        }
     } else {
         let site = sites.pop().filter(|_| sites.is_empty()).ok_or_else(|| {
             format!(
@@ -264,15 +328,29 @@ impl Law<'_> {
             Of::Leans(..) => true,
             // (After a slip a stiff foot differs from one that does not give
             // in what it holds, too.)
-            Of::Pads(p, _) => p.iter().all(|p| p.stiff.is_some()),
+            Of::Pads(p, _) | Of::Tied(p, ..) => p.iter().all(|p| p.stiff.is_some()),
         }
+    }
+
+    /// The states to solve the structure in.
+    pub fn states(&self) -> Vec<State> {
+        let cracks = matches!(&self.of, Of::Tied(_, _, t) if t.cracks());
+        solved_in(self.names.len(), self.stiffest_given(), cracks)
+    }
+
+    /// Whether beams tie the feet, so that a load on one moves the others
+    /// and one that holds no more hands the rest to them.
+    pub fn tied(&self) -> bool {
+        matches!(self.of, Of::Tied(..))
     }
 
     /// The footing under foot `k`, soft or stiff.
     fn pad(&self, k: usize, soft: bool) -> Option<&Pad<'_>> {
         match &self.of {
             Of::Leans(..) => None,
-            Of::Pads(p, whole) => (whole.as_ref().filter(|_| !soft)).unwrap_or(p).get(k),
+            Of::Pads(p, whole) | Of::Tied(p, whole, _) => {
+                (whole.as_ref().filter(|_| !soft)).unwrap_or(p).get(k)
+            }
         }
     }
 
@@ -286,19 +364,24 @@ impl Law<'_> {
             .collect()
     }
 
-    /// How the feet move under `loads`, those `soft` on ground that gives as
-    /// much as it can, the others on ground that gives as little.
+    /// How the feet move under `loads` in `state`: the soft ones on ground
+    /// that gives as much as it can, the others on ground that gives as little.
     ///
     /// `at_limits`: how the bases hold sideways where a foot is at its
     /// resistance, the loads being within [`Law::holds`]; none: a foot
-    /// loaded beyond what it holds is no answer ([`Moved::beyond`]).
+    /// loaded beyond what it holds is no answer ([`Moved::beyond`]). Not
+    /// asked of feet that beams tie.
     pub fn moves(
         &self,
-        soft: &[bool],
+        state: &State,
         loads: &[FootLoad],
         at_limits: Option<Sideways>,
     ) -> Result<Moved, String> {
         let loads: &[FootLoad] = &self.pushed(loads);
+        let soft = &state.soft;
+        if let Of::Tied(_, _, ties) = &self.of {
+            return self.tied_move(ties, state, loads);
+        }
         if let Of::Leans(site, file) = &self.of {
             let mut file = file.clone();
             file.cases[0].feet = loads.to_vec();
@@ -338,15 +421,47 @@ impl Law<'_> {
         })
     }
 
+    /// The same of footings that beams tie.
+    fn tied_move(&self, ties: &Ties, state: &State, loads: &[FootLoad]) -> Result<Moved, String> {
+        let rests = ties.rests(&state.soft, state.cracked, loads)?;
+        let mut beyond: Vec<String> = (rests.shares.iter().zip(&state.soft).enumerate())
+            .filter_map(|(k, (share, soft))| {
+                // (Pulled with all it holds, the beams have the rest.)
+                let why = (self.pad(k, *soft)?)
+                    .beyond(share)
+                    .filter(|_| share.uplift() <= 0.0)?;
+                let rigid = if *soft || self.stiffest_given() {
+                    ""
+                } else {
+                    RIGID
+                };
+                Some(format!("foot {}: {why}{rigid}. {BEYOND}", self.names[k]))
+            })
+            .collect();
+        if rests.slides {
+            beyond.push(format!(
+                "every base of the frame slides, and only the ground beside would hold it. {BEYOND}"
+            ));
+        }
+        Ok(Moved {
+            feet: rests.feet,
+            beyond: (!beyond.is_empty()).then(|| beyond.join("; ")),
+        })
+    }
+
     /// The least and the most each foot takes per direction with `loads` on
     /// the feet, on the ground, x right of the line, y ahead, z up; none: a
-    /// foundation without other feet to take over (a pole, one block).
+    /// foundation without other feet to take over (a pole, one block), or
+    /// whose beams do that ([`Law::tied`]).
     pub fn holds(
         &self,
         soft: &[bool],
         loads: &[FootLoad],
         how: Sideways,
     ) -> Option<Vec<[[f64; 2]; 6]>> {
+        if self.tied() {
+            return None;
+        }
         let pushed = self.pushed(loads);
         (pushed.iter().zip(soft).enumerate())
             .map(|(k, (load, soft))| {
@@ -364,8 +479,12 @@ impl Law<'_> {
     }
 
     /// The most each foot can be pressed (below 0) and pulled, N, whatever
-    /// else acts on it: pressed in its middle and not pushed sideways.
+    /// else acts on it: pressed in its middle and not pushed sideways. None:
+    /// as for [`Law::holds`].
     pub fn upright(&self, soft: &[bool]) -> Option<Vec<[f64; 2]>> {
+        if self.tied() {
+            return None;
+        }
         (soft.iter().enumerate())
             .map(|(k, soft)| {
                 let pad = self.pad(k, *soft)?;
@@ -379,8 +498,14 @@ impl Law<'_> {
         let uphill = (self.pushes.iter().any(Option::is_some)).then_some(UPHILL);
         let of = match &self.of {
             Of::Leans(..) => vec![LEANS],
-            Of::Pads(p, whole) => {
-                let mut out = vec![PADS, NEIGHBOURS, AT_LIMITS];
+            Of::Pads(p, whole) | Of::Tied(p, whole, _) => {
+                let mut out = match &self.of {
+                    Of::Tied(_, _, ties) => {
+                        let beams = if ties.cracks() { CRACKED } else { WHOLE };
+                        vec![TIED, NEIGHBOURS, beams, TIED_LIMITS, TOGETHER]
+                    }
+                    _ => vec![PADS, NEIGHBOURS, AT_LIMITS],
+                };
                 if whole.is_some() {
                     out.push(SLIPPED);
                 }
@@ -408,6 +533,31 @@ const PADS: &str = "each footing settles, rises, tilts and shifts as a stiff bod
      no moment, or presses too much at its edge while the leg pulls, moves between the springs of \
      the ground beside it";
 
+const TIED: &str = "the footings and the beams between them are solved together: each footing \
+     settles, rises, tilts and shifts as a stiff body under what the beams leave it, each half of a \
+     beam on the ground of the footing beside it. Shift: Pais and Kausel 1988 in NIST GCR 12-917-21 \
+     (2012), table 2-2a, for a pad on the surface, over the part of the base still pressed, up to the \
+     friction of what presses there; the ground beside is left out (safe side). What the beams' own \
+     weight bends them is there before the structure and strains it no more";
+
+const CRACKED: &str = "every state of the feet is calculated with uncracked and with cracked beams; no \
+     proof covers beams in between, or cracked on one side alone";
+
+const WHOLE: &str = "NOT ON THE SAFE SIDE: the beams are calculated uncracked only, as no share of \
+     their stiffness left once cracked is given (`cracked_share`); cracked ones let the feet move \
+     more against each other; safe once it is given";
+
+const TOGETHER: &str = "NOT ON THE SAFE SIDE: that nothing between soft and stiff is worse is proven for \
+     how a footing settles and rises; how it tilts and shifts and the ground under the beams are taken \
+     to the same end with it. Apart from it they put up to 5 % more on a structure in an example \
+     calculated in every combination; safe with that much margin where the feet's giving governs";
+
+const TIED_LIMITS: &str = "a footing pulled with all it holds takes no more, and the beams hand the \
+     rest to the others; the beams are taken to hold what that asks of them. NOT ON THE SAFE SIDE there: \
+     left out are strength lost after the peak, creep, loads that come and go; each of them lets the \
+     footing hold less; safe with every footing under its resistance. One pressed beyond what the \
+     ground carries has no result: how the beams take over from it is not calculated";
+
 const NEIGHBOURS: &str = "what the feet settle each other by is left out: it evens them out, and a \
      structure on a square base leans less by it (safe side); one whose feet stand much closer in \
      one direction than in the other can lean up to about a tenth more in the other";
@@ -431,6 +581,11 @@ const UPHILL: &str = "the ground uphill pushes the foundations downhill all the 
 
 const UPHILL_MISSING: &str = "NOT ON THE SAFE SIDE: the ground uphill pushes the foundation downhill all \
      the time, and that is left out here, as the ground's weight is not given; safe once it is";
+
+/// Said of a stiff foot that takes too much where no highest stiffness is
+/// given.
+const RIGID: &str = " (its ground is taken as good as rigid, as no highest stiffness is given: safe side, it \
+     draws more to it than ground does; `stiffness_upper` says how much)";
 
 /// Said with a foot loaded beyond what holds it.
 pub const BEYOND: &str = "Settled so there is no result";

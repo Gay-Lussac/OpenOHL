@@ -154,11 +154,11 @@ fn level_frame(f: &FoundationType, lower: f64, of: &str) -> Result<FoundationTyp
                 p.pad_height.si() - left
             ));
         }
-        p.depth = p.depth - by;
-        p.above_ground = p.above_ground + by;
+        p.depth -= by;
+        p.above_ground += by;
     }
     if let Some(b) = &mut out.frame {
-        b.underside = b.underside - by;
+        b.underside -= by;
     }
     Ok(out)
 }

@@ -151,7 +151,10 @@ give**, then **Run**.
 - **What it needs:** for footings the ground's **Stiffness** and **Poisson's ratio**. With
   **Stiffness, highest** the stiff end is that; without it a stiff foot does not move at all, on the
   safe side. For a pole the subgrade modulus. What is missing is named.
-- **Not yet:** a slab, footings tied by beams or on micropiles. The panel says so before Run.
+- **Footings tied by beams** move each other. Every combination is solved with uncracked and, where
+  `cracked_share` is given, with cracked beams: 32 for a pylon ([how](../theory/foundations.md#tied-feet)). A
+  footing pulled with all it holds hands the rest to the others through the beams.
+- **Not yet:** a slab, or footings on micropiles. The panel says so before Run.
 - **A foot at its resistance** takes no more and goes on moving, and the others take the rest
   ([below](#a-foot-at-its-resistance)).
 - **Creeping ground:** only the measured movement is in. It can go on after the survey.
@@ -159,7 +162,7 @@ give**, then **Run**.
   the clearances change too, on one side of a suspension structure for the worse.
 
 **How long it takes:** about as much again for each combination, so some 17 times the structure's own
-time for four feet; a pole is a matter of hundredths of a second. The panel says it beside the tick, from this computer's own
+time for four feet, and more for feet tied by beams, which move each other; a pole is a matter of hundredths of a second. The panel says it beside the tick, from this computer's own
 runs. Measured (2026-12-23):
 
 | Structure | Load cases | Feet that do not move | The feet give |
@@ -168,6 +171,11 @@ runs. Measured (2026-12-23):
 | | 101 | 0.1 s | 1.7 s |
 | Pylon, 312 members | 20 | 0.1 s | 1.8 s |
 | | 100 | 0.3 s | 5.7 s |
+| Pylon, 178 members, feet tied by beams | 21 | 0.05 s | 1.8 s |
+| | 101 | 0.2 s | 7.7 s |
+| Pylon, 312 members, feet tied by beams | 4 | 0.06 s | 2.6 s |
+| | 20 | 0.1 s | 4.9 s |
+| | 100 | 0.4 s | 17 s |
 | Pole on a block | 75 | 0.01 s | 0.02 s |
 
 A load case with a foot at its resistance is solved up to three times more in that state, and again to find

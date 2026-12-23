@@ -5,7 +5,7 @@
 //! Layers, water and a surface that slope by themselves: every foot in its
 //! own column of the ground (invented numbers).
 
-use ohl_foundation_calc::giving::with_law;
+use ohl_foundation_calc::giving::{State, with_law};
 use ohl_foundation_calc::report::document;
 use ohl_foundation_calc::{FootResult, Input, Results, calculate};
 use ohl_foundation_model::foundation::FoundationType;
@@ -244,7 +244,7 @@ fn a_giving_foot_gives_as_its_own_ground() {
     let f = FoundationType::parse(PAD).unwrap();
     let loads = loads();
     let moved = with_law(&f, &g, &loads.feet, |law| {
-        law.moves(&[true, true], &loads.cases[0].feet, None)
+        law.moves(&State::of(&[true, true]), &loads.cases[0].feet, None)
     });
     let feet = moved.unwrap().unwrap().feet;
     assert!(

@@ -127,7 +127,8 @@ Nothing goes back into the structure's file or the line.
 |---|---|
 | `ohl-structure-link::giving` | The trait `GivingGround` (loads on all feet in, their movements out) and the rounds until both agree. It knows no foundation. |
 | `analyse_structure_on` | The structure's run with a `GivingGround` per load case. Without one: `analyse_structure_with`, bit for bit (tested) |
-| `ohl-foundation-calc::giving` | `Law`: how a foundation moves, soft or stiff per foot; `states(n)`: which combinations |
+| `ohl-foundation-calc::giving` | `Law`: how a foundation moves in a `State` (soft or stiff per foot, beams cracked or not); `Law::states`: which to solve |
+| `ohl-foundation-calc::tied` | `Ties`: footings tied by beams for that, each corner of the frame with its own ground |
 | `ohl-foundation-link::stands` | Runs the states, puts their loads beside those on firm feet (`solve` begins with `on giving feet`), and what changed (`OnGiving`) |
 
 - **A verdict can only get worse:** the loads on firm feet stay in the file, and a giving case that
@@ -141,10 +142,14 @@ Nothing goes back into the structure's file or the line.
   `Sideways::ALL`; before that `carried_up_to` asks statics. They are in `OnGiving::limits` and `fails` and
   one line per load case in `failed`, never in `cases`. *Wish for the plugin interface:* tell the
   plugin that a foot is at its resistance; today it reads the case as failed.
+- **Feet tied by beams** move each other (`GivingGround::apart` is false). Their springs alone come to rest slowly;
+  `Ahead` begins each round where the ones before say it ends. A footing at its resistance is flat inside the
+  frame, so `Law::holds` and `Law::upright` give nothing, and a case without a result is said and not solved
+  further. `tied::Ties` keeps each state's beams made ready.
 - **Ground that has slipped** (`GroundProfile::strength_left`): `ohl_foundation_calc::slipped` gives the
   foundation and ground with what is left; `calculate`, `with_law` and what a plugin is sent all take
   it from there, once (`taken_times`).
-- Not built: footings tied by beams, slabs, micropiles on giving ground, the line solved on the
+- Not built: slabs, micropiles on giving ground, the line solved on the
   leaning structure.
 
 ## Rules of the data

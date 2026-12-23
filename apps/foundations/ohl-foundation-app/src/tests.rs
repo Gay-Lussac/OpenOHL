@@ -603,10 +603,12 @@ fn the_feet_give() {
     screen_shot(&mut h, "foundation-limits");
     h.set_size(egui::vec2(1500.0, 900.0));
     h.run_steps(4);
-    // Kept with the structure; beams between the footings are refused before
-    // Run.
+    // Kept with the structure; tied by beams they give too, those on
+    // micropiles are refused before Run.
     pick(&mut h, "pad-footing", "pad-with-tie-beams");
-    assert!(has(&h, "a frame of beams between the footings"));
+    until(&mut h, "taken", |h| !is_disabled(h, "Run"));
+    pick(&mut h, "pad-with-tie-beams", "pad-on-micropiles");
+    assert!(has(&h, "a footing on micropiles"));
     assert!(is_disabled(&h, "Run"));
     click(&mut h, GIVE);
     until(&mut h, "taken", |h| !is_disabled(h, "Run"));

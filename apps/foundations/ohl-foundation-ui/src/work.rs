@@ -489,10 +489,8 @@ mod tests {
             };
             for times in [1, 5, 25] {
                 for foundation in all {
-                    // (Beams do not give yet.)
-                    let gives = if foundation.contains("beams") { 1 } else { 2 };
-                    for (norm, feet_give) in (norms.iter())
-                        .flat_map(|n| [false, true].map(|g| (n, g)).into_iter().take(gives))
+                    for (norm, feet_give) in
+                        (norms.iter()).flat_map(|n| [false, true].map(|g| (n, g)))
                     {
                         let q = Question {
                             feet_give,

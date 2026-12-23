@@ -30,6 +30,11 @@
 //! load case is put on once, and what a foot keeps of loads that come and go
 //! is not in it.
 //!
+//! **Feet that move each other** ([`GivingGround::apart`] is false) take one
+//! spring per direction only slowly to rest: the loads of the rounds before
+//! say where they end (`Ahead`), and the next round begins there. Where that
+//! finds no rest the plain rounds are gone through as well.
+//!
 //! Without a law every result is what it was, bit for bit.
 
 /// The name of every foot alike in measured movements.
@@ -241,6 +246,66 @@ fn compliance(
     Ok((own, all))
 }
 
+/// So many rounds are looked back on.
+const BACK: usize = 8;
+
+/// Where rounds of loads on the feet end, from what the last ones made of
+/// the loads they began with (the mixing that goes by the name of Anderson).
+/// Only how fast the rounds end hangs on it: whether structure and ground
+/// agree is looked at in every round as without it.
+#[derive(Default)]
+struct Ahead {
+    /// Per round, the last one last: how much it changed its loads by, and
+    /// the loads it gave.
+    rounds: Vec<[Vec<f64>; 2]>,
+}
+
+impl Ahead {
+    /// The loads to go on with after a round from `began` to `gave`.
+    fn next(&mut self, began: &[f64], gave: &[f64]) -> Vec<f64> {
+        let change: Vec<f64> = gave.iter().zip(began).map(|(g, b)| g - b).collect();
+        self.rounds.push([change, gave.to_vec()]);
+        if self.rounds.len() > BACK {
+            self.rounds.remove(0);
+        }
+        let less =
+            |a: &[f64], b: &[f64]| -> Vec<f64> { a.iter().zip(b).map(|(a, b)| a - b).collect() };
+        let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
+        let take = |from: &mut Vec<f64>, share: f64, of: &[f64]| {
+            for (f, o) in from.iter_mut().zip(of) {
+                *f -= share * o;
+            }
+        };
+        // The mean of the rounds whose changes cancel best: from the last
+        // one, less what the differences between them can take away (made
+        // square to each other one by one).
+        let [mut left, mut out] = [
+            &self.rounds[self.rounds.len() - 1][0],
+            &self.rounds[self.rounds.len() - 1][1],
+        ]
+        .map(Clone::clone);
+        let mut square: Vec<[Vec<f64>; 2]> = Vec::new();
+        for w in self.rounds.windows(2).rev() {
+            let [mut change, mut loads] = [0, 1].map(|i| less(&w[1][i], &w[0][i]));
+            let size = dot(&change, &change);
+            for [c, l] in &square {
+                let share = dot(&change, c) / dot(c, c);
+                take(&mut change, share, c);
+                take(&mut loads, share, l);
+            }
+            // (One that says nothing new.)
+            if dot(&change, &change) <= 1e-8 * size || size == 0.0 {
+                continue;
+            }
+            let share = dot(&left, &change) / dot(&change, &change);
+            take(&mut left, share, &change);
+            take(&mut out, share, &loads);
+            square.push([change, loads]);
+        }
+        out
+    }
+}
+
 /// A direction at its limit: which of the two, the load there, and where the
 /// structure's foot stands.
 #[derive(Debug, Clone, Copy)]
@@ -392,8 +457,20 @@ impl<'a> Settling<'a> {
         Ok((moved, changed))
     }
 
-    /// The structure at rest under `loads`.
+    /// The structure at rest under `loads`. Feet that move each other are
+    /// first tried with [`Ahead`]; where that finds no rest the plain rounds
+    /// have the last word, so that looking ahead never costs a result.
     fn rest(&self, loads: &Loads) -> Result<Rest, String> {
+        if !self.ground.apart()
+            && let Ok(rest) = self.rounds(loads, true)
+        {
+            return Ok(rest);
+        }
+        self.rounds(loads, false)
+    }
+
+    /// The rounds of [`Self::rest`], looking ahead or not.
+    fn rounds(&self, loads: &Loads, looks: bool) -> Result<Rest, String> {
         let (nodes, held) = (&self.nodes, &self.held);
         let mut flat: Vec<Option<Flat>> = vec![None; held.len()];
         // Once on feet that do not move.
@@ -409,6 +486,9 @@ impl<'a> Settling<'a> {
         let mut softer = 1.0;
         let mut before = f64::INFINITY;
         let mut misfit = [f64::INFINITY; 2];
+        let mut ahead = Ahead::default();
+        // What the round before gave, where the loads now are looked ahead to.
+        let mut behind: Option<(Vec<[f64; 6]>, Moved)> = None;
         for round in 1..=ROUNDS {
             run.step().map_err(|e| e.to_string())?;
             let (own, all) = compliance(self.ground, held, &on, &moved.feet, &flat)?;
@@ -441,7 +521,16 @@ impl<'a> Settling<'a> {
                     displacement: *displacement,
                 })
                 .collect();
-            let s = self.solved(&on_springs, &with).map_err(|e| tips(&e))?;
+            let s = match self.solved(&on_springs, &with) {
+                Ok(s) => s,
+                // (Looked ahead too far: on from what the round before gave.)
+                Err(_) if behind.is_some() => {
+                    (on, moved) = behind.take().unwrap_or_default();
+                    ahead = Ahead::default();
+                    continue;
+                }
+                Err(e) => return Err(tips(&e)),
+            };
             let now = on_ground(&s, nodes);
             let feet: Vec<f64> = (held.iter().zip(&gives))
                 .map(|(h, c)| {
@@ -517,8 +606,9 @@ impl<'a> Settling<'a> {
                 });
             }
             // (Another foot at its limit is another ground: no measure of
-            // how the rounds go.)
-            if more || fewer {
+            // how the rounds go; nor are the loads looked ahead to, whose
+            // rounds go to and fro on their way.)
+            if more || fewer || looks {
                 before = f64::INFINITY;
             } else {
                 softer = if worst > before {
@@ -528,9 +618,34 @@ impl<'a> Settling<'a> {
                 };
                 before = worst;
             }
-            (on, moved) = (taken, then);
+            let next = (looks && flat.iter().all(Option::is_none))
+                .then(|| self.ahead(&mut ahead, &on, &taken))
+                .flatten();
+            behind = next.is_some().then(|| (taken.clone(), then.clone()));
+            (on, moved) = next.unwrap_or((taken, then));
         }
         Err(not_settled(misfit, ROUNDS))
+    }
+
+    /// The loads after a round from `began` to `gave` where the rounds before
+    /// say they end, and how the ground moves there; none: it gives no
+    /// movement under those.
+    fn ahead(
+        &self,
+        ahead: &mut Ahead,
+        began: &[[f64; 6]],
+        gave: &[[f64; 6]],
+    ) -> Option<(Vec<[f64; 6]>, Moved)> {
+        let of = |loads: &[[f64; 6]]| -> Vec<f64> {
+            self.held.iter().map(|h| loads[h.foot][h.dof]).collect()
+        };
+        let next = ahead.next(&of(began), &of(gave));
+        let mut on = gave.to_vec();
+        for (h, v) in self.held.iter().zip(next) {
+            on[h.foot][h.dof] = v;
+        }
+        let moved = self.ground.moves(&on).ok()?;
+        Some((on, moved))
     }
 
     /// Marks the directions whose load on the ground is beyond its limit now;
@@ -809,4 +924,39 @@ pub fn measured_at(
 /// by `moved` and both belong to one stiff body.
 pub fn one_body(moved: [f64; 6], r: [f64; 3]) -> [f64; 3] {
     ohl_structures_fe::feet::rigid_at(moved, r)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Rounds that come 5, 8 and 95 % of the way short each time, tied to
+    /// each other: by themselves they need 270 for a millionth.
+    #[test]
+    fn looking_ahead_ends_where_the_rounds_do() {
+        let round = |x: &[f64]| {
+            let [a, b, c] = [x[0] - 1.0, x[1] - 2.0, x[2] + 3.0];
+            vec![
+                1.0 + 0.95 * a + 0.3 * b,
+                2.0 - 0.08 * b + 0.1 * c,
+                -3.0 + 0.05 * c,
+            ]
+        };
+        let off = |x: &[f64]| (x[0] - 1.0).abs() + (x[1] - 2.0).abs() + (x[2] + 3.0).abs();
+        let mut ahead = Ahead::default();
+        let mut x = vec![0.0; 3];
+        for _ in 0..5 {
+            let gave = round(&x);
+            x = ahead.next(&x, &gave);
+        }
+        assert!(off(&x) < 1e-6, "{x:?}");
+        // One that has arrived stays.
+        let gave = round(&x);
+        assert!(off(&ahead.next(&x, &gave)) < 1e-6);
+        let mut plain = vec![0.0; 3];
+        for _ in 0..100 {
+            plain = round(&plain);
+        }
+        assert!(off(&plain) > 1e-3);
+    }
 }
