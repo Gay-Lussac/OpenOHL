@@ -285,17 +285,35 @@ above the underside.
 - Where it helps, in a load case that pushes uphill, every method is calculated with it and without, and the worse counts. A part of
   it can still take from such a case: load cases that push both ways cover that.
 - With beams between the footings each foot has half of the beams that meet in it too.
-- `level_beside` of twice the depth and more: no push. Nearer than that all of it, *conservative*: our own choice.
-- In a method for a pole or block, force and moment at the surface are taken as acting the same way
+- **Level ground** takes something off the push only where it is given on both sides: `level_beside` downhill and
+  `level_uphill` uphill. On a terrace the ground rises right behind the foundation, and with `level_beside` alone **all of the
+  push stays**. With both, the share that is left is that of an elastic half-space, on which the ground beyond the
+  distance l rises on one side and is missing on the other, without end (A. Flamant's line loads, summed, our own):
+  \\(s = \tfrac{2}{\pi}\arctan(D/l)\\), with the nearer side for both. *Conservative:* the exact sum for a block of some
+  length is less.
+
+  | l | 0 | D | 2 D | 4 D | 13 D |
+  |---|---|---|---|---|---|
+  | left of the push | 100 % | 50 % | 30 % | 16 % | 5 % |
+
+  A sliding wedge would reach no farther than about D and find nothing beyond it, but ground at rest does not slide. Below 5 % the push is
+  left out. *Not on the safe side* by that much at the most, and the result says how much is left.
+- On a terrace both faces are as deep, and one is pressed with \\(K_\theta\\), the other with \\(1 - \sin\varphi'\\). That
+  leaves \\((K_\theta - K_0)\int_0^D \sigma'_v\,dz\\) per metre across the slope, more than H where a
+  foundation is much deeper than long. With level ground given on a side the larger of the two counts.
+- In a method for a block, force and moment at the surface are taken as acting the same way
   (*conservative*), though this push acts below it.
 - Under a norm plugin's factors it is taken with the larger of the load case's two factors, at least 1.
 - It acts on the pad and the chimney below the steel, so it is **not** in how the leg is held in the concrete.
 - **NOT ON THE SAFE SIDE,** and said: ground that once carried more (ice, or ground since worn away) or was
-  rammed presses more, twice as much or above that, and so does a slope that creeps. Safe with level ground
-  round the foundation, or a push measured.
-- **NOT ON THE SAFE SIDE** without `slope_direction`, and said: the push is then taken the way each load case pushes the foot. Safe
-  once the direction is given.
-- **NOT ON THE SAFE SIDE** for a pole set in the ground, and said: its push is little and left out. Safe in ground that does not move.
+  rammed presses more, twice as much or above that, and so does a slope that creeps. Safe with a push
+  measured, or level ground far on both sides.
+- Without `slope_direction` the push is taken the way each load case pushes the foot. For one round pole that is the worst there
+  is: *conservative*. **NOT ON THE SAFE SIDE** for all others, and said: a base with corners can tip or give way sooner with a
+  smaller load across it or towards a corner, and under a structure on several feet the ground pushes all of
+  them the same way, which each load case for itself does not. Safe once the direction is given.
+- *A pole set in the ground* is pushed too, by little: 0.5 kN on a pole 0.5 m wide and 2.5 m deep on 1 in 10. The methods for poles take their
+  loads at the surface, so the push is put there. *Conservative:* spread over the depth it turns and bends the pole less.
 - *Neutral:* the small upright part of the push, \\(H\tan\theta\\), is left out.
 
 A structure on [feet that give](#the-structure-on-feet-that-give) feels it too: the footings move by it, and what a

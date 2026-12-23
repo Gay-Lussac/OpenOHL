@@ -322,14 +322,6 @@ pub(crate) fn not_calculated(sites: &[Site], given: &GroundProfile) -> Vec<Strin
                 .to_owned(),
         );
     }
-    if site.embedded {
-        out.push(
-            "NOT ON THE SAFE SIDE: the ground uphill pushes a pole downhill a little all the time, \
-             and that is not in the loads: little beside a slim pole, more where the ground creeps; \
-             safe in ground that does not move"
-                .to_owned(),
-        );
-    }
     out
 }
 

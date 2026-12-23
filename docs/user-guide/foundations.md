@@ -295,7 +295,8 @@ position = [2600120.0, 1200040.0, 512.0]   # east, north, height of the surface,
 crs = "EPSG:2056"                 # its coordinate system; none: the line's
 slope = "0 deg"                   # of the surface
 slope_direction = "90 deg"        # it falls to: from the line ahead, clockwise (90: to the right)
-level_beside = "3 m"              # level round the foundation before it falls away; none: at once
+level_beside = "3 m"              # level downhill of the foundation before it falls away; none: at once
+level_uphill = "3 m"              # level uphill of it before the ground rises; none: at once
 not_counted_to = "0.4 m"          # frost, ploughing: the surface taken there
 dug_away_to = "0.8 m"             # beside a footing: may be dug away one day
 strength_left = 0.6               # only of ground that has slipped: the share left
@@ -370,7 +371,8 @@ geotechnical engineer has to show that it stands with the foundation's loads on 
 **The ground uphill pushes the foundation downhill,** in every load case. The calculator adds that push itself
 ([how](../theory/foundations.md#ground-that-falls-away)) and shows it on its own line beside the structure's loads:
 `every one: the ground uphill`. Do not put it into a loads file too. It needs `slope_direction`; without it the push
-is taken the way each load case pushes, and the result says so.
+is taken the way each load case pushes, and the result says so. Level ground lessens it only when it is given on both
+sides, `level_beside` and `level_uphill`: on a terrace the ground can rise right behind the foundation.
 
 `dug_away_to` is for footings: the ground beside a pad helps against sliding and
 tipping only below that depth. `"0 m"` says that all of it stays. Without the line

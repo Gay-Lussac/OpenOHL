@@ -433,6 +433,11 @@ impl<'a> Site<'a> {
         self.ground
     }
 
+    /// The way its surface falls to, right of the line and along it.
+    pub(crate) fn way(&self) -> Option<[f64; 2]> {
+        (self.ground.slope_direction.as_ref()).map(|a| a.value.si().sin_cos().into())
+    }
+
     /// The slope where it starts near enough to count beside the foundation.
     pub fn falls_beside(&self) -> Option<Falls> {
         self.falls().filter(|f| !f.far(self.width))

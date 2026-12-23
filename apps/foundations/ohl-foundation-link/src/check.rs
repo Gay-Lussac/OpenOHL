@@ -788,7 +788,7 @@ const UPHILL: &str = "NOT ON THE SAFE SIDE: the ground uphill pushes the foundat
                       time. The results the plugin judges have it, named beside each load, but the \
                       loads sent to it are the structure's alone: a rule of the plugin that \
                       calculates with those itself leaves it out; safe where its rules use the \
-                      results, or with level ground round the foundation";
+                      results, or with level ground far on both sides";
 
 /// What the calculator found against a foundation that a plugin may not get
 /// to see, or may not choose another method over.

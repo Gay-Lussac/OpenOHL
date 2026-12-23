@@ -944,11 +944,19 @@ pub(crate) const GROUND: &[Part] = &[
     ))),
     Part::One(given(open(
         "level_beside",
-        "Level round the foundation",
+        "Level downhill",
         Kind::Quantity(&M),
         "none",
         "How far from the foundation's edge the ground is level before it falls away. None: the \
-         slope starts under it. Far enough, and the ground counts as level",
+         slope starts under it. Far enough, and the ground carries and holds as level ground does",
+    ))),
+    Part::One(given(open(
+        "level_uphill",
+        "Level uphill",
+        Kind::Quantity(&M),
+        "none",
+        "How far from the foundation's edge the ground is level before it rises. None: it rises at \
+         once. With the one downhill given too, the ground uphill pushes the foundation less",
     ))),
     Part::One(given(open(
         "not_counted_to",

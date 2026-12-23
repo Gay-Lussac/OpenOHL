@@ -148,6 +148,20 @@ fn run_with(foundation: &FoundationType, ground: &str, forces: &[[f64; 3]], arm:
     r
 }
 
+/// The same without the push of the ground uphill.
+fn without_push(foundation: &str, ground: &str, forces: &[[f64; 3]]) -> Results {
+    let foundation = FoundationType::parse(foundation).unwrap();
+    let ground = GroundProfile::parse(ground).unwrap();
+    let input = Input {
+        foundation: &foundation,
+        ground: &ground,
+        loads: &loads(forces, 4.0),
+        rotation_limit: None,
+        software: "test",
+    };
+    calculate_with(&input, &vec![0.0; forces.len()]).unwrap()
+}
+
 fn method<'r>(r: &'r Results, id: &str) -> &'r MethodResult {
     (r.feet[0].methods.iter())
         .find(|m| m.id == id)
@@ -176,7 +190,8 @@ fn a_pole_on_the_slope_that_was_measured() {
         (CLAY, ["broms-clay", "hays-clay"], 0.5),
     ] {
         let level = run(POLE, &ground("slope = \"0 deg\"", strength), &[PUSH]);
-        let slope = run(POLE, &ground(&falls(0.5), strength), &[PUSH]);
+        // (Nothing uphill pushed those piles.)
+        let slope = without_push(POLE, &ground(&falls(0.5), strength), &[PUSH]);
         for id in methods {
             near(ratio(&slope, id), ratio(&level, id) / left, 1e-6);
             let said = &method(&slope, id).assumptions;
@@ -267,6 +282,7 @@ fn hardly_a_slope() {
 #[test]
 fn far_from_the_edge_it_is_level() {
     let far = format!("{}\nlevel_beside = \"60 m\"", falls(1.2));
+    let far = format!("{far}\nlevel_uphill = \"60 m\"");
     let cases = [PUSH, [5e3, 0.0, -200e3], [2e3, 0.0, 30e3]];
     for foundation in [POLE, BLOCK, PAD] {
         for strength in [SAND, CLAY] {
@@ -366,6 +382,78 @@ fn the_push_from_uphill_with_water() {
     let r = run(PAD, &wet, &[PUSH]);
     let hand = 0.1 * 4.0 * (0.549_752 * (20.0 + 11.0 * 1.5) + 9.80665 * 1.5);
     near(r.from_uphill[0].force, hand * 1e3, 1e-4);
+}
+
+/// A terrace: level as far as you like downhill, and the ground rises right
+/// behind. The push is all there; level on both sides it gets less, by hand
+/// 2/π · atan(2.5 / 10) = 0.1560 of it at 10 m, and is left out far away.
+#[test]
+fn level_ground_downhill_takes_nothing_off_the_push() {
+    let strength = "friction_angle = \"30 deg\"";
+    let of = |foundation: &str, more: &str| {
+        let surface = format!("{}\n{more}", falls(0.1));
+        run(foundation, &ground(&surface, strength), &[PUSH])
+    };
+    let said = |r: &Results, what: &str| r.notes.iter().any(|n| n.contains(what));
+    let (beside, uphill) = ("level_beside = \"10 m\"", "level_uphill = \"10 m\"");
+    let all = of(PAD, "").from_uphill;
+    near(all[0].force, 10_995.0, 1e-5);
+    for one in [beside, uphill] {
+        let r = of(PAD, one);
+        assert_eq!(r.from_uphill, all);
+        assert!(said(&r, "takes nothing off that push"));
+    }
+    let both = of(PAD, &format!("{beside}\n{uphill}"));
+    near(both.from_uphill[0].force, 0.155_958 * 10_995.0, 1e-4);
+    // The nearer side counts for both.
+    let near_one = of(PAD, &format!("{beside}\nlevel_uphill = \"0 m\""));
+    near(near_one.from_uphill[0].force, 10_995.0, 1e-5);
+    let far = of(PAD, "level_beside = \"40 m\"\nlevel_uphill = \"40 m\"");
+    assert!(far.from_uphill.is_empty() && said(&far, "4 % of it is left"));
+}
+
+/// The pole, 0.5 m wide and 2.5 m deep: 0.549752 · 0.1 · 0.19635 m² · 50 kPa
+/// = 0.5397 kN on the slope, at the surface. On a terrace both sides are as
+/// deep, and the difference of the pressures, 0.5 · 0.099504 · 0.5 m · ½ ·
+/// 20 · 2.5², 1.5547 kN, is the larger. It counts in every method.
+#[test]
+fn a_pole_is_pushed_too() {
+    let strength = "friction_angle = \"30 deg\"";
+    let of = |more: &str| {
+        let surface = format!("{}\n{more}", falls(0.1));
+        run(POLE, &ground(&surface, strength), &[PUSH])
+    };
+    let (slope, terrace) = (of(""), of("level_beside = \"10 m\""));
+    let p = &slope.from_uphill[0];
+    near(p.force, 539.7, 1e-4);
+    near(p.above, 2.5, 1e-9);
+    near(terrace.from_uphill[0].force, 1554.7, 1e-4);
+    let plain = without_push(POLE, &ground(&falls(0.1), strength), &[PUSH]);
+    for id in ["broms-sand", "equilibrium"] {
+        assert!(ratio(&slope, id) > ratio(&plain, id), "{id}");
+        let d = method(&slope, id).cases[0].demand;
+        near(d.horizontal, 6539.7, 1e-4);
+        near(d.moment, 24e3, 1e-9);
+    }
+    // The way not given: for one round pole the worst, and no mark.
+    let degrees = 0.1_f64.atan().to_degrees();
+    let open = run(
+        POLE,
+        &ground(&format!("slope = \"{degrees} deg\""), strength),
+        &[PUSH],
+    );
+    assert!(
+        open.notes
+            .iter()
+            .any(|n| n.contains("the worst for a round one"))
+    );
+    let marked = |n: &String| n.contains("the way the ground falls to is not given, and its");
+    assert!(!open.not_calculated.iter().any(marked));
+    near(
+        ratio(&open, "broms-sand"),
+        ratio(&slope, "broms-sand"),
+        1e-9,
+    );
 }
 
 /// Loads times a factor, the ground's push with its own.

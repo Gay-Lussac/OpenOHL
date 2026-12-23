@@ -139,7 +139,11 @@ pub fn calculate_with(input: &Input, times: &[f64]) -> Result<Results, String> {
         framed::prepare(&mut sites, input)?;
     }
     match uphill::pushes(&sites, input) {
-        Ok(all) if all.is_empty() => Ok(by_every_method(input, &columns, &sites)),
+        Ok(all) if all.is_empty() => {
+            let mut out = by_every_method(input, &columns, &sites);
+            out.notes.extend(uphill::left_out(&sites, input.ground));
+            Ok(out)
+        }
         Ok(all) => {
             let without = by_every_method(input, &columns, &sites);
             let loads = uphill::added(input.loads, &all, times);
@@ -149,7 +153,7 @@ pub fn calculate_with(input: &Input, times: &[f64]) -> Result<Results, String> {
             };
             let with = by_every_method(&pushed, &columns, &sites);
             let mut out = uphill::worse(with, &without);
-            uphill::say(&mut out, all, times);
+            uphill::say(&mut out, all, times, &sites);
             Ok(out)
         }
         Err(missing) => {
@@ -406,8 +410,14 @@ fn measures(site: &Site, input: &Input, columns: &[Column]) -> Vec<Value> {
     if let Some(a) = slopes.reduce(f64::max) {
         out.push(value("slope of the surface", "", a, "rad"));
     }
-    if let Some(l) = &input.ground.level_beside {
-        out.push(value("level round the foundation", "", l.value.si(), "m"));
+    for (what, l) in [
+        (
+            "level downhill before it falls away",
+            &input.ground.level_beside,
+        ),
+        ("level uphill before it rises", &input.ground.level_uphill),
+    ] {
+        out.extend((l.as_ref()).map(|l| value(what, "", l.value.si(), "m")));
     }
     if let Some(a) = &input.ground.slope_direction {
         out.push(value(

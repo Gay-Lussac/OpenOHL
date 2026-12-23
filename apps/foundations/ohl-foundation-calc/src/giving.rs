@@ -139,6 +139,8 @@ pub struct Law<'a> {
     names: Vec<&'a str>,
     /// The push of the ground uphill per foot (none: level ground).
     pushes: Vec<Option<Push>>,
+    /// A pole's is not known: a value of the ground is missing.
+    push_missing: bool,
     of: Of<'a>,
 }
 
@@ -220,7 +222,12 @@ pub fn with_law<T>(
     if sites.iter().any(|s| !s.piles().is_empty()) {
         return later("a footing on micropiles");
     }
-    let pushes = uphill::pushes(&sites, &after).map_err(|m| uphill::not_known(&m))?;
+    // (A pole in clay needs no weight of the ground but for this.)
+    let (pushes, push_missing) = match uphill::pushes(&sites, &after) {
+        Ok(all) => (all, false),
+        Err(_) if foundation.footing.is_none() => (Vec::new(), true),
+        Err(m) => return Err(uphill::not_known(&m)),
+    };
     let pushes = (feet.iter())
         .map(|f| pushes.iter().find(|p| p.foot == f.id).cloned())
         .collect();
@@ -244,6 +251,7 @@ pub fn with_law<T>(
         ground: after.ground,
         names: feet.iter().map(|f| f.id.as_str()).collect(),
         pushes,
+        push_missing,
         of,
     }))
 }
@@ -383,7 +391,8 @@ impl Law<'_> {
                 out
             }
         };
-        of.into_iter().chain(uphill).collect()
+        let missing = self.push_missing.then_some(UPHILL_MISSING);
+        of.into_iter().chain(uphill).chain(missing).collect()
     }
 }
 
@@ -414,11 +423,14 @@ const NO_STRENGTH: &str = "NOT ON THE SAFE SIDE: the ground's strength is not gi
      still holds a foot at the load found is not looked at here, and its movement would be larger \
      beyond that; safe once a friction angle or an undrained shear strength is given";
 
-const UPHILL: &str = "the ground uphill pushes the footings downhill all the time, and that is among \
+const UPHILL: &str = "the ground uphill pushes the foundations downhill all the time, and that is among \
      the loads that move them, not among what the structure gives them. NOT ON THE SAFE SIDE where a \
      load case pushes uphill: it takes a part of that; safe with load cases that push both ways. NOT ON \
      THE SAFE SIDE where the ground alone pushes a footing away: the legs then hold it back, and that \
      is not among their forces; safe with every footing held by its base against the ground's push";
+
+const UPHILL_MISSING: &str = "NOT ON THE SAFE SIDE: the ground uphill pushes the foundation downhill all \
+     the time, and that is left out here, as the ground's weight is not given; safe once it is";
 
 /// Said with a foot loaded beyond what holds it.
 pub const BEYOND: &str = "Settled so there is no result";

@@ -22,10 +22,19 @@
 //! still stands (Rankine), and never less than its active pressure between.
 //! Water that falls as the surface does pushes in the same way with its whole
 //! weight.
+//!
+//! On a terrace, level on one side and rising or falling right at the other,
+//! both faces are as deep, and one presses with \\( K_\theta \\), the other
+//! with \\( K_0 \\): \\( (K_\theta - K_0) \int_0^D \sigma'_v \, dz \\) per
+//! metre of its width. The larger of the two counts there.
+//!
+//! Level ground on both sides takes of the push what [`left`] says; on one
+//! side it takes nothing.
 
 use std::f64::consts::PI;
 
 use ohl_core::units::Length;
+use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::{FootLoad, SupportLoads};
 use ohl_foundation_model::origin::Missing;
 use ohl_foundation_model::units::WATER;
@@ -60,25 +69,78 @@ fn at_rest(friction_angle: Option<f64>, slope: f64) -> f64 {
     (1.0 - friction_angle.map_or(0.0, f64::sin)) * (1.0 + slope.sin())
 }
 
-/// On a column 1 m² in plan down to `depth` m below the real surface, the
-/// force, N, and its moment about that depth, N·m.
-fn on_column(site: &Site, input: &Input, slope: f64, depth: f64) -> Result<[f64; 2], Missing> {
+/// What level ground as far as `level` m on both sides leaves of the push on a
+/// foundation `depth` m deep, a share: in an elastic half-space, whose surface
+/// carries the ground that rises beyond that on one side and lacks what falls
+/// away on the other, without end. A. Flamant's line load q at the distance x
+/// presses level on an upright line down to the depth D with
+/// \\( q D^2 / \pi(x^2 + D^2) \\); the difference between the two faces of a
+/// block, summed over both sides, over the same with the slope at its edge:
+///
+/// \\[ s = \frac{2}{\pi} \arctan\frac{D}{l} \\]
+///
+/// at the most, for a narrow block.
+fn left(level: f64, depth: f64) -> f64 {
+    2.0 / PI * depth.atan2(level)
+}
+
+/// A push of which less is left is left out.
+const LITTLE: f64 = 0.05;
+
+/// The share of the push that counts: all of it, unless the ground is level
+/// on both sides.
+fn counts(ground: &GroundProfile, depth: f64) -> f64 {
+    match (&ground.level_beside, &ground.level_uphill) {
+        (Some(a), Some(b)) => left(a.value.si().min(b.value.si()), depth),
+        _ => 1.0,
+    }
+}
+
+/// The push on a part of the foundation, N, and its moment about the depth it
+/// ends at, N·m.
+#[derive(Default)]
+struct Pressed {
+    /// Per m² in plan, the slope going on.
+    column: [f64; 2],
+    /// Per metre of width, on a terrace.
+    face: [f64; 2],
+}
+
+impl Pressed {
+    /// Of a part `area` m² in plan and `wide` m across the slope: the larger.
+    fn on(&self, area: f64, wide: f64) -> [f64; 2] {
+        [0, 1].map(|i| (area * self.column[i]).max(wide * self.face[i]))
+    }
+}
+
+/// The push down to `depth` m below the real surface.
+fn pressed(site: &Site, input: &Input, slope: f64, depth: f64) -> Result<Pressed, Missing> {
     let ground = site.profile();
+    let terrace = ground.level_beside.is_some() || ground.level_uphill.is_some();
     let water = site.water.unwrap_or(f64::INFINITY).min(depth);
     let mut cuts = vec![0.0, water, depth];
     cuts.extend((ground.layers.iter()).filter_map(|l| l.to.map(Length::si)));
     cuts.retain(|z| (0.0..=depth).contains(z));
     cuts.sort_by(f64::total_cmp);
-    let mut out = [0.0; 2];
+    let mut out = Pressed::default();
     for w in cuts.windows(2) {
         let mid = 0.5 * (w[0] + w[1]);
         let layer = &ground.layers[ground.layer_at(mid)];
-        let more = ground.effective_stress(w[1], site.water)?
-            - ground.effective_stress(w[0], site.water)?;
-        let k = at_rest(layer.friction_angle.as_ref().map(|a| a.value.si()), slope);
-        let force = k * more * slope.tan();
-        out[0] += force;
-        out[1] += force * (depth - mid);
+        let [a, b] = [
+            ground.effective_stress(w[0], site.water)?,
+            ground.effective_stress(w[1], site.water)?,
+        ];
+        let angle = layer.friction_angle.as_ref().map(|a| a.value.si());
+        let k = at_rest(angle, slope);
+        let force = k * (b - a) * slope.tan();
+        out.column[0] += force;
+        out.column[1] += force * (depth - mid);
+        if terrace {
+            let (more, h) = (k - at_rest(angle, 0.0), w[1] - w[0]);
+            out.face[0] += more * h * (a + b) / 2.0;
+            out.face[1] +=
+                more * h * ((depth - w[0]) * (2.0 * a + b) + (depth - w[1]) * (a + 2.0 * b)) / 6.0;
+        }
     }
     // (Its own slope, else along with the surface.)
     let own = (input.ground.water.as_ref())
@@ -86,8 +148,8 @@ fn on_column(site: &Site, input: &Input, slope: f64, depth: f64) -> Result<[f64;
         .and_then(|w| w.slope.as_ref());
     let falls = own.map_or(slope, |a| a.value.si());
     let force = WATER.si() * (depth - water) * falls.tan();
-    out[0] += force;
-    out[1] += force * (depth - water) / 2.0;
+    out.column[0] += force;
+    out.column[1] += force * (depth - water) / 2.0;
     Ok(out)
 }
 
@@ -95,12 +157,16 @@ fn on_column(site: &Site, input: &Input, slope: f64, depth: f64) -> Result<[f64;
 /// moment about the underside, N·m.
 fn on(site: &Site, input: &Input, slope: f64) -> Result<[f64; 2], Missing> {
     let depth = site.top + site.depth;
-    let area = if site.round {
-        PI / 4.0 * site.width.powi(2)
+    let (area, wide) = if site.round {
+        (PI / 4.0 * site.width.powi(2), site.width)
     } else {
-        site.plan[0] * site.plan[1]
+        // (Across the way it falls; not given: the diagonal.)
+        let across = (site.way()).map_or(site.plan[0].hypot(site.plan[1]), |[x, y]| {
+            site.plan[1] * x.abs() + site.plan[0] * y.abs()
+        });
+        (site.plan[0] * site.plan[1], across)
     };
-    let mut out = on_column(site, input, slope, depth)?.map(|v| v * area);
+    let mut out = pressed(site, input, slope, depth)?.on(area, wide);
     // (Half of each beam that meets in the footing.)
     if let Some(f) = &input.foundation.frame {
         let under = f.underside.si();
@@ -112,8 +178,8 @@ fn on(site: &Site, input: &Input, slope: f64) -> Result<[f64; 2], Missing> {
             })
             .iter()
             .sum();
-        let [force, moment] =
-            on_column(site, input, slope, under)?.map(|v| v * f.width.si() * long / 2.0);
+        let half = long / 2.0;
+        let [force, moment] = pressed(site, input, slope, under)?.on(f.width.si() * half, half);
         out[0] += force;
         out[1] += moment + force * (depth - under);
     }
@@ -121,36 +187,54 @@ fn on(site: &Site, input: &Input, slope: f64) -> Result<[f64; 2], Missing> {
 }
 
 /// The push on every foot of `input`; none where the ground is level, or
-/// level round the foundation as far out as it is deep twice over. The error
-/// is what is missing.
+/// level so far on both sides that hardly any of it is left ([`left_out`]).
+/// The error is what is missing.
 pub(crate) fn pushes(sites: &[Site], input: &Input) -> Result<Vec<Push>, Missing> {
     let mut out = Vec::new();
     for (site, foot) in sites.iter().zip(&input.loads.feet) {
-        let Some(falls) = site.falls().filter(|_| !site.embedded) else {
+        let Some(falls) = site.falls() else {
             continue;
         };
         let depth = site.top + site.depth;
-        if falls.level.is_some_and(|l| l >= 2.0 * depth) {
+        let share = counts(input.ground, depth);
+        if share < LITTLE {
             continue;
         }
         // (The larger of both states of the water, force and moment each.)
         let mut most = [0.0_f64; 2];
         for s in site.waters() {
             let of = on(s, input, falls.angle)?;
-            most = [0, 1].map(|i| most[i].max(of[i]));
+            most = [0, 1].map(|i| most[i].max(share * of[i]));
         }
         if most[0] > 0.0 {
             out.push(Push {
                 foot: foot.id.clone(),
                 force: most[0],
-                above: most[1] / most[0],
-                way: (site.profile().slope_direction.as_ref())
-                    .map(|a| a.value.si().sin_cos().into()),
+                // (A pole takes it at the surface: over the depth it bends
+                // it more than one force at half of it.)
+                above: if site.embedded {
+                    depth
+                } else {
+                    most[1] / most[0]
+                },
+                way: site.way(),
                 height: site.foot + depth,
             });
         }
     }
     Ok(out)
+}
+
+/// Said where the ground slopes and level ground on both sides takes the push
+/// away.
+pub(crate) fn left_out(sites: &[Site], ground: &GroundProfile) -> Option<String> {
+    let far = |s: &Site| counts(ground, s.top + s.depth);
+    let share = (sites.iter().filter(|s| s.falls().is_some()).map(far)).reduce(f64::max)?;
+    Some(format!(
+        "the push of the ground uphill is left out: with level ground as far as given on both \
+         sides {:.0} % of it is left at the most, by the elastic half-space",
+        (share * 100.0).ceil()
+    ))
 }
 
 impl Push {
@@ -288,7 +372,7 @@ pub(crate) fn worse(mut with: Results, without: &Results) -> Results {
 
 /// Puts the pushes into `r`: their own place in it, a value beside every
 /// load of a foot, and what is said.
-pub(crate) fn say(r: &mut Results, all: Vec<Push>, times: &[f64]) {
+pub(crate) fn say(r: &mut Results, all: Vec<Push>, times: &[f64], sites: &[Site]) {
     for f in &mut r.feet {
         let Some(p) = all.iter().find(|p| p.foot == f.foot) else {
             continue;
@@ -321,19 +405,53 @@ pub(crate) fn say(r: &mut Results, all: Vec<Push>, times: &[f64]) {
             .collect::<Vec<_>>()
             .join("; ")
     ));
-    if all.iter().any(|p| p.way.is_none()) {
-        r.not_calculated.push(
-            "NOT ON THE SAFE SIDE: the way the ground falls to is not given, and its push downhill \
-             is taken as each load case pushes the foot; a foot that tips another way than it is \
-             pushed can have it worse; safe once `slope_direction` is given"
+    let ground = sites[0].profile();
+    match (&ground.level_beside, &ground.level_uphill) {
+        (Some(_), Some(_)) => {
+            let share = |s: &Site| counts(ground, s.top + s.depth);
+            let most = sites.iter().map(share).fold(0.0, f64::max);
+            r.notes.push(format!(
+                "of that push {:.0} % counts, with the level ground given on both sides, the \
+                 nearer side taken for both (elastic half-space, safe side)",
+                (most * 100.0).ceil()
+            ));
+        }
+        (Some(_), None) => r.notes.push(
+            "level ground downhill takes nothing off that push: the ground can rise right behind the \
+             foundation; `level_uphill`, the level ground on that side, would"
                 .into(),
-        );
+        ),
+        (None, Some(_)) => r.notes.push(
+            "level ground uphill alone takes nothing off that push: the ground falls away right at \
+             the foundation; `level_beside`, the level ground on that side, would"
+                .into(),
+        ),
+        (None, None) => {}
+    }
+    if all.iter().any(|p| p.way.is_none()) {
+        // (One round pole: the same any way, and its push at the surface
+        // with the case's own force is the most there can be.)
+        if sites.len() == 1 && sites[0].embedded && sites[0].round {
+            r.notes.push(
+                "the way the ground falls to is not given: its push is taken as each load case \
+                 pushes the pole, the worst for a round one (safe side)"
+                    .into(),
+            );
+        } else {
+            r.not_calculated.push(
+                "NOT ON THE SAFE SIDE: the way the ground falls to is not given, and its push \
+                 downhill is taken as each load case pushes each foot. A base with corners can tip or \
+                 give way sooner with a smaller load across it, and under a structure as a whole the \
+                 ground pushes every foot the same way; safe once `slope_direction` is given"
+                    .into(),
+            );
+        }
     }
     r.not_calculated.push(
         "NOT ON THE SAFE SIDE: the push of the ground uphill is that of ground at rest which never \
          carried more than now; ground that did (under ice, or under ground since worn away) or was \
-         rammed presses more, twice as much or above that; so does a slope that creeps; safe with level \
-         ground round the foundation as wide as it is deep twice over, or a push measured"
+         rammed presses more, twice as much or above that; so does a slope that creeps; safe with a \
+         push measured, or level ground far on both sides"
             .into(),
     );
     r.from_uphill = all;
@@ -373,5 +491,31 @@ mod tests {
                 assert!(at_rest(Some(phi), slope) >= active - 1e-9, "{k}");
             }
         }
+    }
+    /// Line loads on both sides, summed: ground rising from 0 at `l` m
+    /// uphill, lacking the same downhill; the level force on a block `b` m
+    /// long over that of the slope without end is never above the share.
+    #[test]
+    fn what_level_ground_leaves_by_line_loads() {
+        for (depth, b) in [(2.5, 2.0), (3.0, 0.1)] {
+            for l in [0.0, 1.0, 5.0, 30.0] {
+                let on = |x: f64| depth * depth / (PI * (x * x + depth * depth));
+                let (mut sum, mut before) = (0.0, 0.0);
+                for k in 1..=20_000 {
+                    let to = 1.0006_f64.powi(k) - 1.0;
+                    let at = 0.5 * (to + before);
+                    sum += 2.0 * at * (to - before) * (on(l + at) - on(l + b + at));
+                    before = to;
+                }
+                let exact = sum / (b * depth);
+                let share = left(l, depth);
+                assert!(exact <= share * 1.001, "{exact} {share}");
+                // (Nearly it for a narrow one.)
+                assert!(b > 1.0 || exact > 0.97 * share, "{exact} {share}");
+            }
+        }
+        // Twice as far as it is deep: 30 % is left. Below 5 % from 12.7.
+        assert!((left(2.0, 1.0) - 0.2952).abs() < 1e-4);
+        assert!(left(12.6, 1.0) > LITTLE && left(12.8, 1.0) < LITTLE);
     }
 }

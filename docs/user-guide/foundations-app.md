@@ -408,7 +408,8 @@ opens the page **Ground layers** for a ground picked.
 | **Groundwater** | **found**: the depth of its highest level. **none found**: how deep it was looked for. Without it the water is taken at the surface, on the safe side. |
 | **It slopes by**, **Underside slopes by**, **… falls towards** | For water or a layer that does not go along with the surface. Not given: as deep everywhere. `0 deg`: level. [Layers that slope](foundations.md#the-ground-ohlgr). |
 | **Slope of the surface**, **It falls towards** | The steepest at the site. Ground falling away carries and holds less, and every method takes it off, whichever way the loads act. Not given: taken as level, and the result says so. |
-| **Level round the foundation** | How far from its edge the ground is level before it falls away. Empty: the slope starts under it. [What it changes](foundations.md#the-ground-ohlgr). |
+| **Level downhill** | How far from the foundation's edge the ground is level before it falls away. Empty: the slope starts under it. [What it changes](foundations.md#the-ground-ohlgr). |
+| **Level uphill** | How far from its edge the ground is level before it rises. Empty: it rises at once, as on a terrace cut into the slope. With **Level downhill** given too, the ground uphill pushes the foundation less. |
 | **Layers** | The table shows every value with its origin; a click on a layer opens it below. **Add a layer** puts an empty one below it. |
 
 ### Boreholes, one a column
