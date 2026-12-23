@@ -27,7 +27,7 @@
 //! A-45). The shares hold at every depth, on the safe side: the sources
 //! have the slope matter down to 9 or 10 widths only.
 //!
-//! *Under a base*: [`under_a_base`]. *Pulled up in clay*: [`clay_pulled`].
+//! *Under a base*: [`under_a_base`]. *Pulled up in clay*: [`Falls::clay_pulled`].
 
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
