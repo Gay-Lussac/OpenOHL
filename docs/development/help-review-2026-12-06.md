@@ -423,11 +423,7 @@ What a reader needs, in the order they need it:
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | FE results | Results menu | [structure-results#fe-results](../user-guide/structure-results.md#fe-results) | same | ~15 | 9 of 9 | yes | no | 7 link(s) | ~7 | — | done (S2): section to the pattern: picture, every control named, theory linked | done (S2) |
-| Foundation | Foundation menu | [structure-foundation#foundation](../user-guide/structure-foundation.md#foundation) | same | ~9 | — | yes | no | none | ~0 | — | done (2026-12-23): page of its own, help entry, screenshots | done (2026-12-23) |
-| Foundation, Measures | Foundation › Edit, New… | [structure-foundation#make-or-edit-a-foundation](../user-guide/structure-foundation.md#make-or-edit-a-foundation) | same | ~45 | — | yes | no | none | ~0 | — | done (2026-12-23): section, (?) per field, screenshot | done (2026-12-23) |
-| Foundation, Ground layers | Foundation › Edit, New… | [structure-foundation#make-or-edit-a-ground](../user-guide/structure-foundation.md#make-or-edit-a-ground) | same | ~35 | — | yes | no | none | ~0 | — | done (2026-12-23): section, (?) per field, screenshot | done (2026-12-23) |
-| Foundation section | Foundation › Section | [structure-foundation#the-section](../user-guide/structure-foundation.md#the-section) | same | ~4 | — | yes | no | none | ~0 | — | done (2026-12-23): section, screenshot | done (2026-12-23) |
-| Foundation, questions on saving | Save, another file picked | [structure-foundation#saving](../user-guide/structure-foundation.md#saving) | same | ~6 | — | no | no | none | ~0 | — | done (2026-12-23): section | done (2026-12-23) |
+| Foundation | Foundation menu | [structure-foundation#foundation](../user-guide/structure-foundation.md#foundation) | same | ~1 | — | yes | no | none | ~0 | — | done (2026-12-23): what is seen here, screenshot; the rest moved to OHL-Foundations | done (2026-12-23) |
 
 ### Files, libraries, plugins
 
@@ -437,6 +433,20 @@ What a reader needs, in the order they need it:
 | Plugin manager | File › Plugins | [structure-app#plugin-manager](../user-guide/structure-app.md#plugin-manager) | same | ~1 | — | yes | no | none | ~0 | — | done (S2): own section, help entry, screenshot, controls (batch S2) | done (S2) |
 | Export options | File › Export › Export options… | [structure-app#export-options](../user-guide/structure-app.md#export-options) | same | ~0 | — | yes | no | none | ~0 | — | done (S2): own section, help entry, screenshot (batch S2) | done (S2) |
 | About / Delete / Unsaved changes | Help › About; Delete; closing | [structure-app#about-ohl-structure](../user-guide/structure-app.md#about-ohl-structure) | same | ~0 | — | no | no | none | ~0 | — | M1: About and Unsaved changes got their section and a user guide ↗ each (test `every_panel_opens_its_section`); Delete opens the Delete tool's section; no picture (M1-a) | S |
+
+## OHL-Foundations
+
+A program of its own since 2026-12-23 (before, a panel of OHL-Structure).
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| OHL-Foundations | `ohl-foundations`; Open in OHL-Foundations… in OHL-Design and OHL-Structure | [foundations-app#ohl-foundations](../user-guide/foundations-app.md#ohl-foundations) | same | ~8 | — | yes | no | none | ~0 | — | done (2026-12-23): section | done (2026-12-23) |
+| Foundation | its window's left side | [foundations-app#foundation](../user-guide/foundations-app.md#foundation) | same | ~9 | — | yes | no | none | ~0 | — | done (2026-12-23): section | done (2026-12-23) |
+| Use for (the structure) | Foundation, under the ground | [foundations-app#use-it-for-the-structure](../user-guide/foundations-app.md#use-it-for-the-structure) | same | ~3 | — | no | no | none | ~0 | — | done (2026-12-23): section | done (2026-12-23) |
+| Measures | Foundation › Edit, New… | [foundations-app#make-or-edit-a-foundation](../user-guide/foundations-app.md#make-or-edit-a-foundation) | same | ~45 | — | yes | no | none | ~0 | — | done (2026-12-23): section, (?) per field, screenshot | done (2026-12-23) |
+| Ground layers | Foundation › Edit, New… | [foundations-app#make-or-edit-a-ground](../user-guide/foundations-app.md#make-or-edit-a-ground) | same | ~35 | — | yes | no | none | ~0 | — | done (2026-12-23): section, (?) per field, screenshot | done (2026-12-23) |
+| Section | Foundation › Section; View | [foundations-app#the-section](../user-guide/foundations-app.md#the-section) | same | ~4 | — | yes | no | none | ~0 | — | done (2026-12-23): section, screenshot | done (2026-12-23) |
+| Questions on saving, Changes not saved | Save, another file picked, closing | [foundations-app#saving](../user-guide/foundations-app.md#saving) | same | ~6 | — | no | no | none | ~0 | — | done (2026-12-23): section | done (2026-12-23) |
 
 ## OHL-Server
 

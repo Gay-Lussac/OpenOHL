@@ -1,7 +1,7 @@
 # Windows by title
 
 *Built, in active development (not approved yet).* Every window, table and
-dialog of the three applications by its title as shown, with where it is
+dialog of the applications by its title as shown, with where it is
 opened from and its section of this manual (each window's **user guide ↗**
 button opens the same section). Made from the help review's coverage
 tables by `tools/windows_index.py`; do not edit by hand.
@@ -62,13 +62,11 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | FE results | OHL-Structure | Results menu | [structure-results#fe-results](structure-results.md#fe-results) |
 | Follow and snap | OHL-Design | tool Follow and snap | [tools-measure#follow-and-snap](tools-measure.md#follow-and-snap) |
 | Foundation | OHL-Structure | Foundation menu | [structure-foundation#foundation](structure-foundation.md#foundation) |
-| Foundation section | OHL-Structure | Foundation › Section | [structure-foundation#the-section](structure-foundation.md#the-section) |
-| Foundation, Ground layers | OHL-Structure | Foundation › Edit, New… | [structure-foundation#make-or-edit-a-ground](structure-foundation.md#make-or-edit-a-ground) |
-| Foundation, Measures | OHL-Structure | Foundation › Edit, New… | [structure-foundation#make-or-edit-a-foundation](structure-foundation.md#make-or-edit-a-foundation) |
-| Foundation, questions on saving | OHL-Structure | Save, another file picked | [structure-foundation#saving](structure-foundation.md#saving) |
+| Foundation | OHL-Foundations | its window's left side | [foundations-app#foundation](foundations-app.md#foundation) |
 | Galloping ellipses | OHL-Design | Checks › Galloping ellipses… | [galloping](galloping.md) |
 | Generators | OHL-Structure | Body menu | [structure-body#generators](structure-body.md#generators) |
 | Go to structure | OHL-Design | G | [tools-general#go-to-structure](tools-general.md#go-to-structure) |
+| Ground layers | OHL-Foundations | Foundation › Edit, New… | [foundations-app#make-or-edit-a-ground](foundations-app.md#make-or-edit-a-ground) |
 | Host this project | OHL-Design | File › Host… | [server#the-host-this-project-window](server.md#the-host-this-project-window) (new) |
 | Ice shedding | OHL-Design | Checks › Ice shedding… | [ice-shedding](ice-shedding.md) |
 | Import another project into this one | OHL-Design | File › Import › Another project into this one… | [import-export#into-an-existing-project](import-export.md#into-an-existing-project) |
@@ -109,6 +107,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Make the load cases | OHL-Structure | Loads › Make the load cases… | [structure-made-cases#make-the-load-cases](structure-made-cases.md#make-the-load-cases) |
 | Measurement / note (edit window) | OHL-Design | tool Edit on a kept measurement or note | [tools-general#edit-on-a-kept-measurement-or-a-note](tools-general.md#edit-on-a-kept-measurement-or-a-note) |
 | Measurements panel | OHL-Design | Edit › Tools › Measurements panel | [tools-measure#the-measurements-panel](tools-measure.md#the-measurements-panel) |
+| Measures | OHL-Foundations | Foundation › Edit, New… | [foundations-app#make-or-edit-a-foundation](foundations-app.md#make-or-edit-a-foundation) |
 | Measuring tools (Distance … Angle between points) | OHL-Design | tools of the Measure theme (no window) | [tools-measure#how-the-measuring-tools-work](tools-measure.md#how-the-measuring-tools-work) |
 | Member details | OHL-Structure | Design menu | [structure-joints#member-details](structure-joints.md#member-details) |
 | Members / Groups | OHL-Structure | Body menu | [structure-body#members](structure-body.md#members) |
@@ -126,6 +125,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Next steps page | OHL-Design | Help › Next steps; View › Next steps | [project-windows#next-steps](project-windows.md#next-steps) |
 | Note | OHL-Design | tool Note | [tools-measure#note](tools-measure.md#note) |
 | Offline working set | OHL-Design | File › Working set… › Offline | [offline-working-set#the-offline-working-set-window](offline-working-set.md#the-offline-working-set-window) |
+| OHL-Foundations | OHL-Foundations | `ohl-foundations`; Open in OHL-Foundations… in OHL-Design and OHL-Structure | [foundations-app#ohl-foundations](foundations-app.md#ohl-foundations) |
 | Operation log | OHL-Design | Versions › History › Operation log… | [versions#the-operation-log-window](versions.md#the-operation-log-window) |
 | Orient angles | OHL-Structure | Design › Orient angles… | [joint-layout#orient-angles](joint-layout.md#orient-angles) |
 | Pages (overview, users and groups, roles, sessions, log, audit…) | OHL-Server | left list of pages | [ohl-server](ohl-server.md) |
@@ -147,6 +147,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Properties page | OHL-Design | View › Properties | [project-windows#properties](project-windows.md#properties) |
 | Put the project's strings in a library | OHL-Design | Project › Structures › Put the project's strings in a library… | [structure-library#put-the-projects-strings-in-a-library](structure-library.md#put-the-projects-strings-in-a-library) |
 | Python console | OHL-Design | File › Plugins › Python console | [desktop-app#python-console](desktop-app.md#python-console) |
+| Questions on saving, Changes not saved | OHL-Foundations | Save, another file picked, closing | [foundations-app#saving](foundations-app.md#saving) |
 | Radial clearances | OHL-Design | Checks › Ground clearances › Radial clearances… | [radial-clearances](radial-clearances.md) |
 | Remove backgrounds | OHL-Design | Project › Terrain › Backgrounds | [backgrounds#remove-backgrounds](backgrounds.md#remove-backgrounds) |
 | Replace structure | OHL-Design | tool Replace structure | [tools-structures#replace-structure](tools-structures.md#replace-structure) |
@@ -158,6 +159,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Routes table | OHL-Design | Tables menu / quick bar | [tables#the-routes-table](tables.md#the-routes-table) |
 | Safety volumes | OHL-Design | Checks › Safety volumes… | [safety-volumes](safety-volumes.md) |
 | Sagging (Properties of a section) | OHL-Design | select a section › Properties | [sagging#the-sagging-panel](sagging.md#the-sagging-panel) |
+| Section | OHL-Foundations | Foundation › Section; View | [foundations-app#the-section](foundations-app.md#the-section) |
 | Sections table | OHL-Design | Tables menu / quick bar | [tables#the-sections-table](tables.md#the-sections-table) |
 | Sheet preview (window; View › Sheet preview menu) | OHL-Design | Profile sheets › Preview sheet; View › Sheet preview | [profile-sheets#the-sheet-preview-window](profile-sheets.md#the-sheet-preview-window); the menu: [drawings#sheet-preview](drawings.md#sheet-preview) |
 | Sign in to a network | OHL-Design | File › Join a network… › Sign in | [sign-in#sign-in-to-a-network](sign-in.md#sign-in-to-a-network) |
@@ -187,6 +189,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Terrain surfaces (TIN) | OHL-Design | Project › Terrain › Terrain surfaces (TIN)…; File › Import | [terrain-surfaces#terrain-surfaces-tin](terrain-surfaces.md#terrain-surfaces-tin) |
 | Thermal rating | OHL-Design | Checks › Thermal rating… | [thermal-rating](thermal-rating.md) |
 | Under unequal wind | OHL-Design | Checks › (check plugin) › …under unequal wind… | [distance-between-conductors](distance-between-conductors.md) |
+| Use for (the structure) | OHL-Foundations | Foundation, under the ground | [foundations-app#use-it-for-the-structure](foundations-app.md#use-it-for-the-structure) |
 | Use joint …'s detail at other joints (until 2026-12-21: Apply this joint's detail to similar joints) | OHL-Structure | Joint details › Use this detail at other joints… | [joint-layout#use-this-detail-at-other-joints](joint-layout.md#use-this-detail-at-other-joints) |
 | Vegetation and danger trees | OHL-Design | Checks › Vegetation… | [vegetation](vegetation.md) |
 | Vertical clearances | OHL-Design | Checks › Ground clearances › Vertical clearances… | [vertical-clearances](vertical-clearances.md) |

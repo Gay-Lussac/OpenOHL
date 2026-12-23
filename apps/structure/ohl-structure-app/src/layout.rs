@@ -129,11 +129,11 @@ pub enum Panel {
     LoadTable,
     /// The finite-element results.
     Results,
-    /// The foundation picked, calculated and checked
-    /// ([`crate::foundation_tab`]).
+    /// What it stands on, seen ([`crate::foundation_tab`]). An arrangement
+    /// kept from when the foundation was calculated here names the cut
+    /// through it too ([`settle_foundation`]).
+    #[serde(alias = "FoundationSection")]
     Foundation,
-    /// The cut through it, a tab on top of the 3D view.
-    FoundationSection,
     /// The line's values at the placed structure.
     InTheLine,
     /// The libraries read and where from, what the structure names but
@@ -159,7 +159,7 @@ pub enum Panel {
 
 impl Panel {
     /// Every panel, in the order of the View menu.
-    pub const ALL: [Panel; 27] = [
+    pub const ALL: [Panel; 26] = [
         Panel::Level,
         Panel::View3d,
         Panel::JointView,
@@ -185,7 +185,6 @@ impl Panel {
         Panel::LoadTable,
         Panel::Results,
         Panel::Foundation,
-        Panel::FoundationSection,
         Panel::InTheLine,
     ];
 
@@ -211,7 +210,6 @@ impl Panel {
             Panel::LoadTable => "Load table",
             Panel::Results => "FE results",
             Panel::Foundation => ohl_foundation_ui::TITLE,
-            Panel::FoundationSection => "Foundation section",
             Panel::InTheLine => "Line loads",
             Panel::Libraries => "Libraries",
             Panel::Inspector => "Inspector",
@@ -267,12 +265,8 @@ impl Panel {
             }
             Panel::Results => "The cases of the load table solved by the finite-element model",
             Panel::Foundation => {
-                "The foundation the structure stands on: picked, seen in 3D, calculated under the \
-                 structure's load cases and checked by a design code"
-            }
-            Panel::FoundationSection => {
-                "A cut through the foundation with the layers of the ground and the water, drawn \
-                 to scale: a tab of the 3D view's pane"
+                "Which foundation the structure stands on and which ground is there, as drawn in \
+                 the 3D view; made and calculated in OHL-Foundations"
             }
             Panel::JointView => {
                 "On top of the 3D view (a tab of its pane): the joint of Joint details (a \
@@ -324,7 +318,7 @@ impl Panel {
             | Panel::Quantities => Area::Design,
             Panel::LoadRecipes | Panel::LoadTable | Panel::InTheLine => Area::LoadCases,
             Panel::Results => Area::Results,
-            Panel::Foundation | Panel::FoundationSection => Area::Foundation,
+            Panel::Foundation => Area::Foundation,
         })
     }
 
@@ -499,14 +493,10 @@ impl Panel {
 /// panels) takes by default; the views have the rest.
 pub const LEFT_SHARE: f32 = 0.44;
 
-/// Whether `panel` is a view (the 3D view, the Detail view, the foundation's
-/// section): on the right
+/// Whether `panel` is a view (the 3D view, the Detail view): on the right
 /// by default, the text and edit panels on the left.
 pub fn is_view(panel: Panel) -> bool {
-    matches!(
-        panel,
-        Panel::View3d | Panel::JointView | Panel::FoundationSection
-    )
+    matches!(panel, Panel::View3d | Panel::JointView)
 }
 
 /// The default arrangement (decided 2026-11-04: "the text and edit
@@ -608,6 +598,28 @@ pub fn is_old_default(dock: &DockState<Panel>) -> bool {
     windows && OLD_DEFAULTS.contains(&shape(dock).as_str())
 }
 
+/// Foundation once: in an arrangement kept from when the cut through the
+/// foundation was a page here, that page (with the views) reads as it too.
+pub fn settle_foundation(dock: &mut DockState<Panel>) {
+    let mut at = Vec::new();
+    for (path, leaf) in dock.iter_leaves() {
+        let with_view = leaf.tabs().iter().any(|p| is_view(*p));
+        for (k, p) in leaf.tabs().iter().enumerate() {
+            if *p == Panel::Foundation {
+                let tab = egui_dock::TabPath::from((path, egui_dock::TabIndex(k)));
+                at.push((with_view, tab));
+            }
+        }
+    }
+    let keep = at.iter().position(|(view, _)| !view).unwrap_or(0);
+    // (The last ones first: the places before them stay.)
+    for (k, (_, tab)) in at.into_iter().enumerate().rev() {
+        if k != keep {
+            dock.remove_tab(tab);
+        }
+    }
+}
+
 /// The leaf a text or edit panel opened again goes to: one without a
 /// view (the left), the main window's first — one with the other of its
 /// pair (the Inspector and the Design steps; Joint and Member details), else
@@ -644,7 +656,6 @@ fn home(dock: &DockState<Panel>, panel: Panel) -> Option<NodePath> {
 fn views(dock: &DockState<Panel>) -> Option<NodePath> {
     dock.find_tab(&Panel::View3d)
         .or_else(|| dock.find_tab(&Panel::JointView))
-        .or_else(|| dock.find_tab(&Panel::FoundationSection))
         .map(|t| t.node_path())
 }
 

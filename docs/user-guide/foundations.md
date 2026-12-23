@@ -3,8 +3,8 @@
 `ohl-foundation` is the command line of OHL-Foundations. It is in active
 development and not approved yet. It is a calculator: it gives forces and
 other values, never a verdict, and it holds no value of any standard.
-OHL-Structure shows the same in a panel, with the foundation in 3D
-([Foundation](structure-foundation.md)).
+The program [OHL-Foundations](foundations-app.md) does the same in a window, with the
+foundation in 3D.
 
 ## The loads on the foundations
 
@@ -260,8 +260,8 @@ what has still to be confirmed at the site.
 ## The ground (.ohlgr)
 
 (Both files can be written in OHL-Structure too, field by field:
-[a ground](structure-foundation.md#make-or-edit-a-ground),
-[a foundation](structure-foundation.md#make-or-edit-a-foundation).)
+[a ground](foundations-app.md#make-or-edit-a-ground),
+[a foundation](foundations-app.md#make-or-edit-a-foundation).)
 
 One profile per file, its layers from the surface down. Every value may say
 where it comes from: `test`, `report`, `records`, `map`, `typical` or

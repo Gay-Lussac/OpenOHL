@@ -804,15 +804,15 @@ fn not_looked_at(t: &StructureType) -> Vec<&'static str> {
         out.push("the arms, how they are fixed to the shaft, and the wind on arms and equipment");
         out.push("slip joints, flange joints, holes and door openings");
         out.push(
-            "the foundation or embedment (its own menu: Foundation), the base plate and its \
+            "the foundation or embedment (calculated in OHL-Foundations), the base plate and its \
              anchors (the reactions are given)",
         );
         out.push("how far the top moves, against a limit");
         out.push("vibration in steady wind, and fatigue");
     } else {
         out.push(
-            "the foundation (its own menu: Foundation), the stubs, base plates and anchors (the \
-             reactions are given)",
+            "the foundation (calculated in OHL-Foundations), the stubs, base plates and anchors \
+             (the reactions are given)",
         );
         out.push("how far the structure moves, against a limit");
         out.push("a structure or a member that does not stand quite straight");

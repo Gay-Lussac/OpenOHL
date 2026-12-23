@@ -316,7 +316,7 @@ click opens the panel where the next thing is done:
 
 The usage is rounded up. *Passes* is about what a run checks: the members
 (and at level 4 the joints) or the pole's shaft, for the load cases there
-are. A run does not check the foundation ([its own menu](structure-foundation.md)), the base plate and anchors, nor
+are. A run does not check the foundation ([OHL-Foundations](foundations-app.md) does), the base plate and anchors, nor
 whether the load cases are all that a design needs; the hover says so.
 
 Under the header, the **panels**, docked as in the line application:
@@ -570,7 +570,7 @@ A lattice (or portal) structure:
 | **Not on the safe side** (after a run) | every such note of the run, the parts checked in part only or not at all | Results |
 | **Every height** (with height extensions) | a run is of one height: which, and how many there are; what an extension still lacks | Results, Extensions |
 | **Joints** (optional) | member ends without a connection: until every end has one the members are checked in the simple form and no joint is (level 4) | Lay out joints…, Joint details |
-| **Not looked at by the program** | foundation ([its own menu](structure-foundation.md)), stubs, base plates and anchors; how far it moves; a structure not quite straight; vibration and fatigue; whether the load cases are all a design needs | — |
+| **Not looked at by the program** | foundation (calculated in [OHL-Foundations](foundations-app.md)), stubs, base plates and anchors; how far it moves; a structure not quite straight; vibration and fatigue; whether the load cases are all a design needs | — |
 | **Weight and report** (optional) | the report carries what fails and what is not on the safe side | Structure report…, Weight & quantities |
 | **Into the line** (optional) | saved or not; the line application reads a saved file again | Save |
 
@@ -649,9 +649,6 @@ section:
 
 ## Undo, saving, closing
 
-(On the pages of a foundation and a ground Undo, Redo and Save are
-[theirs](structure-foundation.md#saving).)
-
 Every change is one edit of the file, undone with **⌘Z** (Ctrl+Z) or
 **Undo** and made again with **Shift+⌘Z** (Shift+Ctrl+Z) or **Redo**; the Edit
 menu names the edit. A value dragged in a table or the Inspector, or a
@@ -666,13 +663,12 @@ asks first ([Unsaved changes](#unsaved-changes)). **File › Close** closes the 
 ### Unsaved changes
 
 **What it does**: asks before the window closes (its close button,
-File › Quit, ⌘Q) while the structure, or a foundation or a ground edited in
-[Foundation](structure-foundation.md#saving), has changes not saved; it names them.
+File › Quit, ⌘Q) while the structure has changes not saved.
 **Unsaved changes: user guide ↗** opens this section.
 
 | Control | What it does |
 |---|---|
-| **Save and close** | saves them as **Save** does, then closes; where a foundation's Save asks something the window stays open on it; a file that does not save (the error shown in red in the window) stays open |
+| **Save and close** | saves them as **Save** does, then closes; a file that does not save (the error shown in red in the window) stays open |
 | **Close without saving** | closes; the changes since the last save are lost |
 | **Cancel** (or the window's ×) | keeps the window open, nothing changed |
 

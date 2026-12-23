@@ -4969,8 +4969,6 @@ dependencies = [
  "log",
  "ohl-bom",
  "ohl-core",
- "ohl-foundation-calc",
- "ohl-foundation-link",
  "ohl-foundation-model",
  "ohl-foundation-ui",
  "ohl-plugins",

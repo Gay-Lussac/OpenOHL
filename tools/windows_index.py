@@ -12,7 +12,8 @@ Standard library only; run from the repository root:
                                                 (the full check runs this)
 
 Reads docs/development/help-review-2026-12-06.md: under each application's
-heading (`## OHL-Design`, `## OHL-Structure`, `## OHL-Server`), every row of
+heading (`## OHL-Design`, `## OHL-Structure`, `## OHL-Foundations`,
+`## OHL-Server`), every row of
 its tables — the window's title as shown, where it is opened from and the
 section its help opens — and writes docs/user-guide/windows-by-title.md:
 one row per window, sorted by title, with its application, menu path and a
@@ -27,13 +28,13 @@ import sys
 
 REVIEW = os.path.join("docs", "development", "help-review-2026-12-06.md")
 PAGE = os.path.join("docs", "user-guide", "windows-by-title.md")
-APPS = ("OHL-Design", "OHL-Structure", "OHL-Server")
+APPS = ("OHL-Design", "OHL-Structure", "OHL-Foundations", "OHL-Server")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 HEAD = """# Windows by title
 
 *Built, in active development (not approved yet).* Every window, table and
-dialog of the three applications by its title as shown, with where it is
+dialog of the applications by its title as shown, with where it is
 opened from and its section of this manual (each window's **user guide ↗**
 button opens the same section). Made from the help review's coverage
 tables by `tools/windows_index.py`; do not edit by hand.

@@ -229,12 +229,13 @@ pub struct StructureApp {
     pub layout_window: Option<crate::layout_window::LayoutWindow>,
     /// How long its runs took on this computer: the estimate beside Run.
     pub layout_times: crate::layout_estimate::LayoutTimes,
-    /// The Foundation panel ([`crate::foundation_tab`]; what was picked
-    /// kept).
-    pub foundation: ohl_foundation_ui::FoundationPanel,
-    /// The page of a foundation or a ground is the one worked in: undo, redo
-    /// and save are its.
-    pub(crate) foundation_front: bool,
+    /// What it stands on, as seen here ([`crate::foundation_tab`]).
+    pub foundation: ohl_foundation_ui::Seen,
+    /// The foundation drawn in the 3D view (View › Display options ›
+    /// Foundation).
+    pub foundation_shown: bool,
+    /// OHL-Foundations, as started from here.
+    pub started: ohl_ui::programs::Started,
     /// Joint details' Solve the clashes window ([`crate::solve_window`]).
     pub solve_window: Option<crate::solve_window::SolveWindow>,
     /// Review the joints left ([`crate::review_window`], O44 L31).
@@ -366,7 +367,8 @@ impl StructureApp {
             layout_window: None,
             layout_times: Default::default(),
             foundation: Default::default(),
-            foundation_front: false,
+            foundation_shown: true,
+            started: Default::default(),
             solve_window: None,
             review_window: None,
             review_cache: None,
@@ -608,45 +610,8 @@ impl StructureApp {
         }
     }
 
-    /// Whether Save has something to do ([`Self::save_front`]).
-    pub(crate) fn can_save(&self) -> bool {
-        self.page_first() || self.dirty()
-    }
-
-    /// Whether the page of a foundation or a ground is the one worked in and
-    /// has changes.
-    fn page_first(&self) -> bool {
-        self.foundation_front && self.foundation.page_unsaved()
-    }
-
-    /// Save (⌘S, File › Save, its icon): of what is worked in, the page of a
-    /// foundation or a ground with changes, else the structure.
-    pub(crate) fn save_front(&mut self) {
-        if self.page_first() {
-            self.foundation.save_page();
-        } else {
-            self.save(None);
-        }
-    }
-
-    /// What has to be saved before another structure is opened (none:
-    /// nothing).
-    pub(crate) fn save_first(&self) -> Option<&'static str> {
-        if self.dirty() {
-            Some("Save or undo the changes first")
-        } else if !self.foundation.unsaved().is_empty() {
-            Some("Save or undo the changes of the foundation or the ground first (Foundation)")
-        } else {
-            None
-        }
-    }
-
-    /// Save as: a file chosen, for what is worked in.
+    /// Save as: a file chosen.
     pub(crate) fn save_as(&mut self) {
-        if self.foundation_front {
-            self.foundation.save_page_elsewhere();
-            return;
-        }
         let name = self
             .file
             .as_ref()
@@ -667,13 +632,6 @@ impl StructureApp {
     /// Undo: the last edit, of the structure file or of the section
     /// library (in the order they were made).
     pub fn undo(&mut self) {
-        if self.foundation_front {
-            self.message = Some(match self.foundation.undo() {
-                Some(w) => (format!("undone: {w}"), false),
-                None => ("nothing to undo".into(), true),
-            });
-            return;
-        }
         let steps = self.file.as_ref().map(|f| f.undo_steps());
         if self.section_editor.undo_first(steps) {
             self.message = Some(match self.undo_library() {
@@ -693,9 +651,6 @@ impl StructureApp {
 
     /// What undo would take back.
     pub fn undo_name(&self) -> Option<String> {
-        if self.foundation_front {
-            return self.foundation.undo_name();
-        }
         let steps = self.file.as_ref().map(|f| f.undo_steps());
         if self.section_editor.undo_first(steps) {
             return self.section_editor.undo_name();
@@ -708,9 +663,6 @@ impl StructureApp {
 
     /// What redo would make again.
     pub fn redo_name(&mut self) -> Option<String> {
-        if self.foundation_front {
-            return self.foundation.redo_name();
-        }
         let (steps, redo) = self
             .file
             .as_ref()
@@ -727,13 +679,6 @@ impl StructureApp {
     /// Redo: what was undone last, of the structure file or the section
     /// library.
     pub fn redo(&mut self) {
-        if self.foundation_front {
-            self.message = Some(match self.foundation.redo() {
-                Some(w) => (format!("made again: {w}"), false),
-                None => ("nothing to redo".into(), true),
-            });
-            return;
-        }
         let (steps, redo) = self
             .file
             .as_ref()
@@ -762,10 +707,6 @@ impl StructureApp {
     /// done. Review the joints left only when no other is open (the windows
     /// it opens close first). False: none was open.
     fn close_tool_window(&mut self) -> bool {
-        if self.foundation.asking() {
-            self.foundation.cancel_question();
-            return true;
-        }
         // The link question, or the Move attachment point chooser: closed
         // first, the tool still held.
         if self.link_ask.is_some() || self.link.as_ref().is_some_and(|l| l.choose.is_some()) {
@@ -831,13 +772,6 @@ impl StructureApp {
 
     fn keys(&mut self, ctx: &egui::Context) {
         use egui::{Key, Modifiers};
-        // (Save from within a field of a foundation too: it is written as it
-        // is typed.)
-        if self.page_first()
-            && ctx.input_mut(|i| !i.modifiers.shift && i.consume_key(Modifiers::COMMAND, Key::S))
-        {
-            self.save_front();
-        }
         if ctx.egui_wants_keyboard_input() {
             return;
         }
@@ -924,16 +858,14 @@ impl StructureApp {
         }
         if save_as {
             self.save_as();
-        } else if save && self.can_save() {
-            self.save_front();
+        } else if save && self.dirty() {
+            self.save(None);
         }
     }
 
     /// The window closing with unsaved changes: asked first.
     fn close_question(&mut self, ctx: &egui::Context) {
-        let others = self.foundation.unsaved();
-        let unsaved = self.dirty() || !others.is_empty();
-        if ctx.input(|i| i.viewport().close_requested()) && unsaved && !self.close_now {
+        if ctx.input(|i| i.viewport().close_requested()) && self.dirty() && !self.close_now {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.closing = true;
         }
@@ -948,26 +880,13 @@ impl StructureApp {
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
                 crate::help::guide_button(ui, "Unsaved changes", UNSAVED_GUIDE);
-                let mut what: Vec<String> = others;
-                if self.dirty() {
-                    what.insert(0, "the structure".into());
-                }
-                ui.label(format!(
-                    "Changes not saved: {}. Save them before closing?",
-                    what.join(", ")
-                ));
+                ui.label("The structure has changes not saved. Save them before closing?");
                 if let Some((m, true)) = &self.message {
                     error_label(ui, m.as_str());
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("Save and close").clicked() && (!self.dirty() || self.save(None)) {
-                        if self.foundation.save_all() {
-                            self.close_now = true;
-                        } else {
-                            // (Its question or why not is in its panel.)
-                            self.closing = false;
-                            self.focus_request = Some(Panel::Foundation);
-                        }
+                    if ui.button("Save and close").clicked() && self.save(None) {
+                        self.close_now = true;
                     }
                     if ui.button("Close without saving").clicked() {
                         self.close_now = true;
@@ -1235,6 +1154,7 @@ impl StructureApp {
             && (version >= crate::layout::DOCK_VERSION || !crate::layout::is_old_default(&dock))
         {
             self.dock = dock;
+            crate::layout::settle_foundation(&mut self.dock);
         }
         self.recent = crate::start::Recent::load(storage);
         self.ui_scale = crate::style::load_scale(storage);
@@ -1245,11 +1165,6 @@ impl StructureApp {
         self.hotbar = crate::tools::Hotbar::load(storage);
         self.joints.steps = crate::detail_tools::ToolSteps::load(storage);
         self.layout_times = crate::layout_estimate::LayoutTimes::load(storage);
-        self.foundation = ohl_foundation_ui::FoundationPanel::new(
-            storage
-                .and_then(|s| eframe::get_value(s, crate::foundation_tab::SETTINGS_KEY))
-                .unwrap_or_default(),
-        );
         self.held = self.hotbar.tool();
         if self.held == crate::tools::Tool::Link {
             // The Link tool is not taken up at the start.
@@ -1341,11 +1256,6 @@ impl eframe::App for StructureApp {
         self.hotbar.save(storage);
         self.joints.steps.save(storage);
         self.layout_times.save(storage);
-        eframe::set_value(
-            storage,
-            crate::foundation_tab::SETTINGS_KEY,
-            &self.foundation.settings,
-        );
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -1457,12 +1367,6 @@ impl eframe::App for StructureApp {
         } else if let Some(a) = self.focused().and_then(Panel::area) {
             self.area = a;
         }
-        self.foundation_front = self.foundation.editing()
-            && self.is_open(Panel::Foundation)
-            && matches!(
-                self.focused(),
-                Some(Panel::Foundation | Panel::FoundationSection)
-            );
         // The view drew before a panel changed what it shows: again.
         if before != (self.body.preview_stamp(), self.area) {
             ctx.request_repaint();
@@ -1501,7 +1405,6 @@ impl StructureApp {
             Panel::LoadTable => self.load_table_ui(ui),
             Panel::Results => self.results_ui(ui),
             Panel::Foundation => self.foundation_ui(ui),
-            Panel::FoundationSection => self.foundation_section_ui(ui),
             Panel::InTheLine => self.in_the_line_ui(ui),
             Panel::Libraries => self.libraries_ui(ui),
             Panel::Inspector => self.inspector_ui(ui),
@@ -1668,15 +1571,11 @@ impl StructureApp {
                 self.view.zoom_on(min, max);
             }
         }
+        let foundation = self.foundation_layer(ui.ctx(), &t, &g, self.view.foundation_key());
         let drawn = self.view.overlay_key();
-        let foundation = match self.area {
-            Area::Foundation => self.foundation_overlay(ui.ctx(), drawn),
-            _ => None,
-        };
         let overlay = match self.area {
             Area::LoadCases => self.loads.overlay(&g, drawn),
             Area::Results => self.results.overlay(drawn),
-            Area::Foundation => foundation,
             _ => None,
         };
         let g = if self.rigid_links || g.links.is_empty() {
@@ -1738,6 +1637,7 @@ impl StructureApp {
                 ahead: self.ahead,
                 message: &mut self.message,
                 overlay,
+                foundation,
                 preview: &preview,
                 link: self.link.as_mut(),
                 linkable: &linkable,

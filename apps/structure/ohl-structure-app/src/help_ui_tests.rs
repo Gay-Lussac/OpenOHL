@@ -68,11 +68,7 @@ fn every_panel_opens_its_section() {
     for (page, anchor) in [
         crate::start::NEW_STRUCTURE_PAGE,
         crate::quantities_panel::QUANTITIES_PAGE,
-        ohl_foundation_ui::GUIDE,
-        ohl_foundation_ui::EDIT_GUIDE,
-        ohl_foundation_ui::GROUND_GUIDE,
-        ohl_foundation_ui::SAVE_GUIDE,
-        ohl_foundation_ui::SECTION_GUIDE,
+        ohl_foundation_ui::SEEN_GUIDE,
         crate::joint_tools::CONTINUOUS_PAGE,
         crate::menus::ABOUT_GUIDE,
         crate::app::UNSAVED_GUIDE,

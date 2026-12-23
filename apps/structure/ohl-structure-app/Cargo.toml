@@ -47,9 +47,7 @@ log = "0.4"
 env_logger = "0.11"
 
 [dev-dependencies]
-# What the Foundation panel shows against the functions behind it.
-ohl-foundation-calc.workspace = true
-ohl-foundation-link.workspace = true
+# What was chosen in OHL-Foundations, as it is written there.
 ohl-foundation-model.workspace = true
 egui_kittest = { version = "0.36", features = ["wgpu", "eframe"] }
 # Screenshots of the window (OHL_RENDER_PNG).

@@ -156,20 +156,20 @@ impl StructureApp {
             self.redo();
         }
         let save_tip = format!("Save the file ({})", shortcut("Ctrl+S"));
-        if icon_button(ui, "💾", "Save", self.can_save())
+        if icon_button(ui, "💾", "Save", self.dirty())
             .on_hover_text(&save_tip)
             .on_disabled_hover_text("Save: no changes to save")
             .clicked()
         {
-            self.save_front();
+            self.save(None);
         }
     }
 
     /// File › New structure… (and ⌘N): the New structure window, unless
     /// there are changes to save first.
     pub(crate) fn new_structure_asked(&mut self) {
-        if let Some(why) = self.save_first() {
-            self.message = Some((why.into(), true));
+        if self.dirty() {
+            self.message = Some(("Save or undo the changes first".into(), true));
             return;
         }
         self.new_structure = Some(crate::start::NewStructure::default());
@@ -177,8 +177,8 @@ impl StructureApp {
 
     /// File › Open… (and ⌘O): a structure file chosen and opened.
     pub(crate) fn open_asked(&mut self) {
-        if let Some(why) = self.save_first() {
-            self.message = Some((why.into(), true));
+        if self.dirty() {
+            self.message = Some(("Save or undo the changes first".into(), true));
             return;
         }
         if let Some(p) = rfd::FileDialog::new()
@@ -192,8 +192,8 @@ impl StructureApp {
     /// File › Close: the structure closed (the start page again); the
     /// window stays.
     pub fn close_file(&mut self) {
-        if let Some(why) = self.save_first() {
-            self.message = Some((why.into(), true));
+        if self.dirty() {
+            self.message = Some(("Save or undo the changes first".into(), true));
             return;
         }
         let name = self
@@ -222,9 +222,9 @@ impl StructureApp {
     }
 
     fn file_menu(&mut self, ui: &mut egui::Ui) {
-        let first = self.save_first();
-        let (dirty, save_first) = (first.is_some(), first.unwrap_or_default());
+        let dirty = self.dirty();
         let has = self.file.is_some();
+        let save_first = "Save or undo the changes first";
         if entry(
             ui,
             None,
@@ -279,11 +279,11 @@ impl StructureApp {
             None,
             "Save",
             Some(shortcut("Ctrl+S")),
-            self.can_save(),
+            dirty,
             "",
             "No changes to save",
         ) {
-            self.save_front();
+            self.save(None);
         }
         if entry(
             ui,
@@ -624,6 +624,11 @@ impl StructureApp {
                  the strings as they hang in still air: grounded grey, electrified orange, \
                  insulated pale",
             );
+        ui.checkbox(&mut self.foundation_shown, "Foundation")
+            .on_hover_text(
+                "What it stands on (Foundation): its concrete, the surface of the ground and the \
+                 water in it",
+            );
         ui.separator();
         heading(ui, "Loads (a Loads panel in front)");
         ui.checkbox(&mut self.loads.arrows, "Load arrows")
@@ -672,17 +677,25 @@ impl StructureApp {
         {
             return;
         }
-        if area != Area::Foundation {
-            ui.separator();
-        }
+        ui.separator();
         match area {
             Area::Geometry => self.geometry_actions(ui),
             Area::Body => self.body_actions(ui),
             Area::Design => {}
             Area::LoadCases => self.load_actions(ui),
             Area::Results => self.results_actions(ui),
-            // (Its actions are in the panel.)
-            Area::Foundation => {}
+            Area::Foundation => {
+                let why = self.why_not_foundations();
+                if item(
+                    ui,
+                    crate::foundation_tab::OPEN_IN_FOUNDATIONS,
+                    why.is_none(),
+                    crate::foundation_tab::OPEN_TIP,
+                    why.unwrap_or_default(),
+                ) {
+                    self.open_in_foundations();
+                }
+            }
         }
     }
 

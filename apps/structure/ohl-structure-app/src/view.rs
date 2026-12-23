@@ -110,6 +110,8 @@ pub struct View {
     boxed: Option<egui::Pos2>,
     /// A panel's drawing over the structure (loads, results), by its key.
     overlay: Option<(u64, GpuScene)>,
+    /// The foundation under it, by its key.
+    foundation: Option<(u64, GpuScene)>,
     /// What the right-click menu is of (the last right-click).
     pub menu_on: Option<MenuOn>,
     /// Where it was drawn last and its camera (the hotbar's place;
@@ -155,6 +157,8 @@ pub struct ViewInput<'a> {
     /// the scene only when the key is not the one drawn
     /// ([`View::overlay_key`]; none: keep it).
     pub overlay: Option<(u64, Option<Scene>)>,
+    /// The foundation it stands on, as `overlay` ([`View::foundation_key`]).
+    pub foundation: Option<(u64, Option<Scene>)>,
     /// What a generator would build: lines drawn over the structure.
     pub preview: &'a [[[f64; 3]; 2]],
     /// The Link tool, when held.
@@ -199,6 +203,11 @@ impl View {
     /// while the key stays).
     pub fn overlay_key(&self) -> Option<u64> {
         self.overlay.as_ref().map(|o| o.0)
+    }
+
+    /// The key of the foundation drawn now.
+    pub fn foundation_key(&self) -> Option<u64> {
+        self.foundation.as_ref().map(|o| o.0)
     }
 
     /// Draws the scene again on the next frame.
@@ -637,12 +646,17 @@ impl View {
                 .as_ref()
                 .is_some_and(|b| b.2 / mpp >= BOLT_PIXELS);
         self.last = Some((rect, camera));
-        match v.overlay {
-            Some((key, Some(scene))) if self.overlay.as_ref().is_none_or(|o| o.0 != key) => {
-                self.overlay = Some((key, GpuScene::new(device, &scene)));
+        for (now, drawn) in [
+            (v.overlay, &mut self.overlay),
+            (v.foundation, &mut self.foundation),
+        ] {
+            match now {
+                Some((key, Some(scene))) if drawn.as_ref().is_none_or(|o| o.0 != key) => {
+                    *drawn = Some((key, GpuScene::new(device, &scene)));
+                }
+                Some(_) => {}
+                None => *drawn = None,
             }
-            Some(_) => {}
-            None => self.overlay = None,
         }
         let layers: Vec<&GpuScene> = self
             .gpu
@@ -653,6 +667,7 @@ impl View {
                     .map(|l| if near == Some(true) { &l.0 } else { &l.1 }),
             )
             .chain(self.bolts.as_ref().filter(|_| bolts_seen).map(|b| &b.1))
+            .chain(self.foundation.as_ref().map(|o| &o.1))
             .chain(self.overlay.as_ref().map(|o| &o.1))
             .collect();
         self.canvas.paint(ui, rs, rect, &layers, &camera);

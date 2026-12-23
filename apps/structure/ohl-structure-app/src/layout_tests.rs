@@ -247,7 +247,7 @@ fn a_header_link_opens_a_closed_panel() {
 
 /// A storage in memory.
 #[derive(Default)]
-struct Memory(HashMap<String, String>);
+pub struct Memory(HashMap<String, String>);
 
 impl eframe::Storage for Memory {
     fn get_string(&self, key: &str) -> Option<String> {

@@ -2,23 +2,38 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! OHL-Foundations' panel (`ohl_foundation_ui`) in this window: what it is
-//! handed of the structure open, and its scene for the 3D view. The panel's
-//! work and state are its own; here is nothing of foundations.
+//! What the structure stands on, seen here ([`ohl_foundation_ui::Seen`]):
+//! its foundation in the 3D view, which one it is and which ground, and the
+//! way to OHL-Foundations, where it is made and calculated (decided
+//! 2026-12-23).
 
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
 use eframe::egui;
-use ohl_foundation_ui::{Asked, Host, Loads, OfLine, Size, Structure};
+use ohl_foundation_ui::{OfLine, SEEN_GUIDE, SeenAt};
 use ohl_render::Scene;
 use ohl_structures::{PoleRef, StructureType};
+use ohl_ui::programs::{FOUNDATIONS, Handed};
+use ohl_ui::tool_window;
 
 use crate::app::StructureApp;
-use crate::layout::Panel;
 
-/// The key its settings are kept under.
-pub const SETTINGS_KEY: &str = "foundation-panel";
+/// The button that leads there.
+pub const OPEN_IN_FOUNDATIONS: &str = "Open in OHL-Foundations\u{2026}";
+
+/// Its hover text.
+pub const OPEN_TIP: &str = "The foundation and the ground are made, calculated and checked there, \
+     with this structure's loads as they are saved here; what is chosen there is seen here again \
+     by itself";
+
+const INTRO: &str = "What this structure stands on. It is drawn in the 3D view, and made, \
+     calculated and checked in OHL-Foundations.";
+
+const MORE: &str = "Of a structure of a line this is what the line says; it is changed in \
+     OHL-Foundations or in the structure's window in OHL-Design. Of a structure on its own it is \
+     what was chosen for it in OHL-Foundations. View \u{203a} Display options \u{203a} Foundation \
+     draws it or not. OHL-Foundations reads the files: changes not saved here are not seen there. \
+     In active development.";
 
 /// The diameter of the structure's pole where it leaves the ground, m.
 fn pole_diameter(t: &StructureType) -> Option<f64> {
@@ -29,181 +44,92 @@ fn pole_diameter(t: &StructureType) -> Option<f64> {
 }
 
 impl StructureApp {
-    /// What the panel is handed, in `with` (none: no structure open).
-    fn with_foundation_host<R>(
-        &mut self,
-        with: impl FnOnce(&mut ohl_foundation_ui::FoundationPanel, &Host) -> R,
-    ) -> Option<R> {
-        let f = self.file.as_ref()?;
-        self.loads.refresh(f);
-        let (t, revision) = (f.structure_arc(), f.revision());
-        let legs = self.placed_legs();
-        let extension = self.results_extension();
-        let g = self.geometry_of(&t, revision, extension.clone(), legs);
-        // (Out of `self`, so that the panel can ask for the rest of it.)
-        let mut panel = std::mem::take(&mut self.foundation);
-        let out = with(&mut panel, &self.foundation_host(&t, &g, extension));
-        self.foundation = panel;
-        Some(out)
-    }
-
-    fn foundation_host<'a>(
-        &'a self,
-        t: &StructureType,
-        g: &ohl_structure_edit::Geometry,
-        extension: Option<String>,
-    ) -> Host<'a> {
+    /// What it stands on, looked at again.
+    fn look_at_foundation(&mut self, ctx: &egui::Context) {
         let path = self.file.as_ref().and_then(|f| f.path());
-        let dir = path.and_then(Path::parent);
-        let loads = &self.loads;
-        let made = loads.made.as_ref();
-        let all = loads.table().cases().len();
-        let options = self.results.joint_options;
-        let mut h = DefaultHasher::new();
-        (loads.key(), &extension, self.libs_stamp).hash(&mut h);
-        format!("{options:?}").hash(&mut h);
-        let cases = made.map_or(all, |m| m.cases.len());
-        let others = all.saturating_sub(cases);
-        Host {
-            title: match &loads.placed {
-                Some(p) => format!("{} at {p}", t.id),
-                None => t.id.clone(),
-            },
-            place: format!(
-                "{} {}",
-                path.map_or_else(|| t.id.clone(), |p| p.display().to_string()),
-                loads.placed.as_deref().unwrap_or_default()
-            ),
-            dir,
-            feet: if crate::pole_panel::has_pole(t) {
-                vec![[0.0, 0.0, t.foot_level()]]
-            } else {
-                (g.joints.iter()).filter(|j| j.2).map(|j| j.1).collect()
-            },
-            pole: pole_diameter(t),
-            key: h.finish(),
-            size: Size {
-                members: g.members.len(),
-                cases,
-                twice: options != ohl_structure_link::JointOptions::default(),
-                again: made.is_some(),
-            },
-            loads: match made {
-                Some(m) => format!("{cases} load cases by {}", m.made_by.code),
-                None => format!("{cases} load cases of its load table"),
-            },
-            moved: (loads.info.as_ref())
-                .and_then(|i| i.feet.as_ref())
-                .map(|f| f.words())
-                .unwrap_or_default(),
-            loads_warning: match made {
-                Some(_) if others > 0 || !loads.overrides.is_empty() => format!(
-                    "Only the made load cases load the foundation: {others} other load cases of \
-                     the load table and values typed by hand do not"
-                ),
-                _ => String::new(),
-            },
-            of_line: (loads.info.as_ref())
-                .and_then(|i| i.foundation.as_ref())
-                .map(|f| OfLine {
-                    foundation: f.foundation_type.clone(),
-                    ground: f.ground.clone(),
-                    confirmed: f.confirmed,
-                    at: f.at,
-                    crs: f.crs.clone(),
-                }),
-            choice: None,
-            not_ready: if !t.detail().is_design() {
-                Some(
-                    "The structure needs level 3: a cross-section on every member, supports".into(),
-                )
-            } else if let Some(why) = loads.made_problem.as_ref().filter(|_| made.is_some()) {
-                Some(format!("Make the load cases again: {why}"))
-            } else if made.is_some() && loads.info.is_none() {
-                Some("The made load cases need the line's values at this place".into())
-            } else {
-                (cases == 0).then(|| "The structure has no load case".into())
-            },
-            take: Box::new(move || self.structure_taken(extension.clone())),
-            guide: &|(page, anchor)| crate::help::open_section(page, anchor),
-            open: &|file| crate::help::open(file),
-        }
-    }
-
-    /// The structure as it is now, to be solved on a thread.
-    fn structure_taken(&self, extension: Option<String>) -> Structure {
-        let loads = &self.loads;
-        let line = loads.info.clone().map(Box::new);
-        let file = self.file.as_ref();
-        Structure {
-            text: file.map(|f| f.text()).unwrap_or_default(),
-            dir: file
-                .and_then(|f| f.path())
-                .and_then(Path::parent)
-                .map(Path::to_path_buf),
-            sections: loads.sections.clone(),
-            loads: match (&loads.made, line) {
-                (Some(cases), Some(mut line)) => {
-                    // (On the extension shown, as Results solves it.)
-                    line.extension.clone_from(&extension);
-                    Loads::Made {
-                        cases: Box::new(cases.clone()),
-                        line,
-                    }
-                }
-                (_, line) => Loads::Table {
-                    table: loads.table().clone(),
-                    recipes: loads.run_recipes().to_vec(),
-                    line,
-                },
-            },
-            extension,
-            options: self.results.joint_options,
-        }
-    }
-
-    /// The Foundation section, a tab of the 3D view's pane.
-    pub(crate) fn foundation_section_ui(&mut self, ui: &mut egui::Ui) {
-        self.with_foundation_host(|panel, host| panel.section(ui, host));
+        let placed = self.loads.placed.clone();
+        let of_line = (self.loads.info.as_ref())
+            .and_then(|i| i.foundation.as_ref())
+            .map(|f| OfLine {
+                foundation: f.foundation_type.clone(),
+                ground: f.ground.clone(),
+                confirmed: f.confirmed,
+                at: f.at,
+                crs: f.crs.clone(),
+            });
+        let at = SeenAt {
+            dir: path.and_then(Path::parent).map(Path::to_path_buf),
+            choice: path.map(|p| ohl_structure_loads::foundation_choice_path(p, placed.as_deref())),
+            placed,
+            of_line,
+        };
+        self.foundation.look(at, ctx);
     }
 
     /// The Foundation panel.
     pub(crate) fn foundation_ui(&mut self, ui: &mut egui::Ui) {
-        let asked = self.with_foundation_host(|panel, host| panel.ui(ui, host));
-        if asked == Some(Some(Asked::Section)) {
-            self.focus_request = Some(Panel::FoundationSection);
+        self.look_at_foundation(ui.ctx());
+        tool_window::intro(ui, INTRO, MORE, "foundation", || {
+            crate::help::open_section(SEEN_GUIDE.0, SEEN_GUIDE.1)
+        });
+        self.foundation.ui(ui);
+        ui.add_space(6.0);
+        let why = self.why_not_foundations();
+        let open = ui
+            .add_enabled(why.is_none(), egui::Button::new(OPEN_IN_FOUNDATIONS))
+            .on_hover_text(OPEN_TIP)
+            .on_disabled_hover_text(why.unwrap_or_default());
+        if open.clicked() {
+            self.open_in_foundations();
         }
-        if asked == Some(Some(Asked::LoadCases)) {
-            // (A structure on its own has no line a code could take its
-            // loads from: its own load cases.)
-            if self.loads.info.is_some() {
-                self.open_made_window();
-            } else {
-                self.focus_request = Some(Panel::LoadRecipes);
-            }
+        if why.is_none() && self.dirty() {
+            ui.weak("Changes not saved here are not seen there: save first");
         }
     }
 
-    /// The foundation in the 3D view, as [`ohl_foundation_ui::FoundationPanel::scene`].
-    pub(crate) fn foundation_overlay(
+    /// Why it cannot be opened in OHL-Foundations (none: it can).
+    pub(crate) fn why_not_foundations(&self) -> Option<&'static str> {
+        let path = self.file.as_ref().and_then(|f| f.path());
+        path.is_none()
+            .then_some("Save the structure to a file first")
+    }
+
+    /// Opens the structure in OHL-Foundations, at its place in the line.
+    pub(crate) fn open_in_foundations(&mut self) {
+        let Some(file) = self.file.as_ref().and_then(|f| f.path()) else {
+            return;
+        };
+        let handed = Handed {
+            file,
+            insulators: self.insulators_dir.as_deref(),
+            ahead: self.ahead,
+            sections: self.sections_path.as_deref(),
+            placed: (self.loads.placed.as_deref()).zip(self.line_values.as_deref()),
+        };
+        self.message = Some(match self.started.open(&FOUNDATIONS, &handed) {
+            Ok(m) => (m, false),
+            Err(e) => (e, true),
+        });
+    }
+
+    /// The foundation in the 3D view, as [`ohl_foundation_ui::Seen::scene`]
+    /// (none: not shown, or none there), under the feet of `g`.
+    pub(crate) fn foundation_layer(
         &mut self,
         ctx: &egui::Context,
+        t: &StructureType,
+        g: &ohl_structure_edit::Geometry,
         drawn: Option<u64>,
     ) -> Option<(u64, Option<Scene>)> {
-        self.with_foundation_host(|panel, host| panel.scene(host, ctx, drawn))?
-    }
-
-    /// What the 3D view draws of the foundation, as a number (tests).
-    #[cfg(test)]
-    pub fn foundation_drawn(&mut self) -> Option<u64> {
-        self.foundation_overlay(&egui::Context::default(), None)
-            .map(|o| o.0)
-    }
-
-    /// The feet drawn before a run (tests).
-    #[cfg(test)]
-    pub fn foundation_feet(&mut self) -> Vec<[f64; 3]> {
-        self.with_foundation_host(|_, host| host.feet.clone())
-            .unwrap_or_default()
+        if !self.foundation_shown {
+            return None;
+        }
+        self.look_at_foundation(ctx);
+        let feet: Vec<[f64; 3]> = if crate::pole_panel::has_pole(t) {
+            vec![[0.0, 0.0, t.foot_level()]]
+        } else {
+            (g.joints.iter()).filter(|j| j.2).map(|j| j.1).collect()
+        };
+        self.foundation.scene(&feet, pole_diameter(t), drawn)
     }
 }
