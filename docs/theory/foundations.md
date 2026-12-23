@@ -1033,7 +1033,8 @@ moves would slide; there the sliding state counts for it.
 hand to the others. *Pulled up* then stands at a ratio of 1 however large the pull, and the result says so,
 **NOT ON THE SAFE SIDE**. Look at the structure as a whole for the margin that is left. A check by a
 norm plugin lists such a footing as not judged, so a rule content with 1 gives no pass. A load case for
-which one state finds no equilibrium has no answer, unless another state is over its limit already. Where
+which one state finds no equilibrium has no answer, unless another state is over its limit already; nor has
+one whose rounds end before it settles, and the result says which of the two it is. Where
 the first ground and beams find none, neither sliding nor holding, the other states are not calculated.
 
 **Ground under the beams.** The largest pressure anywhere under a beam over what the ground carries

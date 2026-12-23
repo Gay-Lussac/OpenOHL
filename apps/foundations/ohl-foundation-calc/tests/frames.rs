@@ -352,6 +352,36 @@ fn a_closed_frame_bears_on_its_beams() {
     );
 }
 
+/// Two legs almost off the ground on stiff gravel: what presses there creeps
+/// to its value by a seventh of what is left in each turn. Every state has an
+/// answer all the same (2026-12-23: one was given up as "no equilibrium").
+#[test]
+fn a_frame_that_settles_slowly_has_its_answer() {
+    let read = |name: &str| {
+        let at = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../examples/foundations/"
+        );
+        std::fs::read_to_string(format!("{at}{name}")).unwrap()
+    };
+    let mut l = loads(&[[
+        [-16578.5, -31678.2, 193_679.7],
+        [-24665.8, 39753.5, -248_418.7],
+        [-24559.3, -39713.4, -247_795.6],
+        [-16676.5, 31732.1, 194_313.8],
+    ]]);
+    let at = [[1.75, 1.75], [-1.75, 1.75], [-1.75, -1.75], [1.75, -1.75]];
+    for (f, [x, y]) in l.feet.iter_mut().zip(at) {
+        f.position = [x, y, 0.0];
+    }
+    let r = result(&read("closed-frame.ohlfo"), &read("gravel.ohlgr"), &l).unwrap();
+    for m in &r.frame {
+        assert!(m.missing.is_empty() && m.cases[0].open.is_none(), "{m:?}");
+    }
+    // (Its rest is one: what is left over is a billionth of the loads.)
+    assert_eq!(whole(&r, FORCES).beams.len(), 4);
+}
+
 #[test]
 fn what_no_frame_can_stand_on_is_refused() {
     let tied = format!("{PAD}{TIED}");

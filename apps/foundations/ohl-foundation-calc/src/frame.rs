@@ -67,6 +67,8 @@ const FEWEST: f64 = 24.0;
 const MOST: f64 = 400.0;
 /// Rounds of finding which part of a beam presses.
 const LIFTS: usize = 60;
+/// How many times a change that creeps on is taken over at most.
+const FURTHEST: f64 = 16.0;
 
 /// How a corner answers a pull.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -765,8 +767,9 @@ fn by_turns(
 ) -> Result<(V, At), String> {
     let mut q = V::zeros();
     let mut taken = corners.map(|c| c.weight.max(0.0));
-    // How much of a change is taken over: less where it goes to and fro.
-    let (mut share, mut was) = (1.0, f64::INFINITY);
+    // How much of a change is taken over: less where it goes to and fro, more
+    // where it creeps on one way.
+    let (mut share, mut was) = (1.0, [0.0; 4]);
     // The smallest change so far, and for how many turns.
     let mut least = (f64::INFINITY, 0);
     for _ in 0..TURNS {
@@ -797,13 +800,21 @@ fn by_turns(
         }
         let presses: [f64; 4] =
             std::array::from_fn(|k| (corners[k].weight + now.answers[k].down).max(0.0));
-        let change = (presses.iter().zip(&taken))
-            .map(|(p, t)| (p - t).abs())
-            .fold(0.0, f64::max);
-        if change > 0.7 * was {
-            share = f64::max(0.5 * share, 1.0 / 16.0);
+        let moves: [f64; 4] = std::array::from_fn(|k| presses[k] - taken[k]);
+        let largest = |of: &[f64; 4]| of.iter().fold(0.0, |a: f64, v| a.max(v.abs()));
+        let change = largest(&moves);
+        if largest(&was) > 0.0 && change > 0.7 * largest(&was) {
+            let dot = |a: &[f64; 4], b: &[f64; 4]| (0..4).map(|k| a[k] * b[k]).sum::<f64>();
+            // What of the change before is left, the same way or the other.
+            let left = dot(&moves, &was) / dot(&was, &was);
+            share = if left > 0.0 {
+                // (Straight on to where it would end: Aitken's step.)
+                (share / (1.0 - left).max(0.1)).min(FURTHEST)
+            } else {
+                f64::max(0.5 * share.min(1.0), 1.0 / 16.0)
+            };
         }
-        was = change;
+        was = moves;
         least = if change < 0.8 * least.0 {
             (change, 0)
         } else {
@@ -813,7 +824,7 @@ fn by_turns(
             break;
         }
         for (t, p) in taken.iter_mut().zip(presses) {
-            *t += share * (p - *t);
+            *t = (*t + share * (p - *t)).max(0.0);
         }
         // Near the answer Newton's own steps find the rest at once.
         if change <= 1e-3 * whole
@@ -831,6 +842,10 @@ fn by_turns(
     let free = (corners.iter().zip(&taken))
         .filter(|(c, t)| **t <= 0.01 * c.weight)
         .count();
+    if free == 0 {
+        // (Every base presses: nothing of the frame's own is at its end.)
+        return Err(NOT_SETTLED.into());
+    }
     Err(format!(
         "{NOT_FOUND}: {free} of its bases hardly press, as where it lifts off or tips over (whether \
          it does is said by \"The structure as a whole\")"
@@ -1013,6 +1028,9 @@ impl Frame {
 }
 
 const NOT_FOUND: &str = "no equilibrium found for the frame";
+/// The turns ended before the answer.
+const NOT_SETTLED: &str = "the calculation of the frame did not settle within its rounds, though \
+     every base presses: no answer, which says nothing of whether the ground holds it";
 
 #[cfg(test)]
 mod tests {
