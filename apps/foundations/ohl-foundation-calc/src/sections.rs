@@ -7,9 +7,9 @@
 //! these make in the bars as they are drawn
 //! ([`ohl_foundation_model::inside`]) and in the concrete.
 //!
-//! - a chimney or a block, with its uprights and links: [`upright`];
-//! - a pad, with what presses below and on it: [`pad`];
-//! - the beams of a frame: [`beams`].
+//! - a chimney or a block, with its uprights and links: `sections/upright.rs`;
+//! - a pad, with what presses below and on it: `sections/pad.rs`;
+//! - the beams of a frame: `sections/beams.rs`.
 //!
 //! A section stays plane and its concrete takes no pull ([`crate::plane`]).
 //! What presses on a pad comes from the ground's own results

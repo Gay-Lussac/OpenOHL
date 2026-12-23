@@ -8,8 +8,8 @@
 //! ([`ohl_foundation_model::inside`]); what each is compared with, a design
 //! code says.
 //!
-//! - a stub with cleats, an end plate, or by the bond on its sides: [`stub`];
-//! - a base plate on anchor bolts, with a shear key or without: [`bolts`].
+//! - a stub with cleats, an end plate, or by the bond on its sides: `hold/stub.rs`;
+//! - a base plate on anchor bolts, with a shear key or without: `hold/bolts.rs`.
 //!
 //! Every method here gives forces ([`Kind::Forces`]): no resistance, no
 //! ratio. The first of the values of a load case is the one it governs by.

@@ -1056,7 +1056,7 @@ impl CleatShape {
 }
 
 impl Piece {
-    /// The shape of a [`What::Cleat`], as [`cleat`] draws it.
+    /// The shape of a [`What::Cleat`], as `cleat` draws it.
     pub fn as_cleat(&self) -> Option<CleatShape> {
         let (
             What::Cleat,
