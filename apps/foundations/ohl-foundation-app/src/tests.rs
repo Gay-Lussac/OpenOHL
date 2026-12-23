@@ -311,6 +311,7 @@ fn judged_by_a_plugin_as_the_command_line_judges() {
             extension: None,
             case: None,
             options: Default::default(),
+            stands: Default::default(),
             software: "test",
         },
         budget: ohl_foundation_link::default_budget(),
@@ -510,6 +511,59 @@ fn measured_foot_movements_are_said_and_taken() {
     let largest = |of: &[[f64; 3]]| of.iter().map(|f| f[2].abs()).fold(0.0, f64::max);
     let (built, moved) = (largest(&before), largest(&after));
     assert!(moved > built + 100.0, "{built} N, {moved} N");
+}
+
+/// Of a structure in no line the measured movements are a file of its own,
+/// made and saved here.
+#[test]
+fn feet_that_have_moved() {
+    let dir = folder("slip");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-footing");
+    pick(&mut h, PICK, "gravel");
+    run(&mut h);
+    let firm = h.state().panel.loads().unwrap().cases.len();
+    let foot = h.state().panel.loads().unwrap().feet[0].id.clone();
+    new(&mut h, 2);
+    assert!(has(&h, "Still needed: Foot"));
+    typed(&mut h, "Structure", 0, "Invented pylon 12");
+    typed(&mut h, "Measured by", 0, "levelling");
+    typed(&mut h, "On", 0, "2026-05-04");
+    typed(&mut h, "Foot", 0, &foot);
+    typed(&mut h, "Shift, m", 0, "0, 0");
+    assert!(has(&h, "three numbers in m"));
+    typed(&mut h, "Shift, m", 0, "0, 0, -0.025");
+    assert!(!has(&h, "Still needed: "));
+    screen_shot(&mut h, "foundation-moved");
+    let to = dir.join("pylon-12.ohlfm");
+    h.state_mut().panel.save_page_as(to.clone());
+    h.run_steps(4);
+    let read = ohl_foundation_link::FootMovements::parse(&std::fs::read_to_string(&to).unwrap());
+    assert_eq!(
+        read.unwrap().movements.feet[0].translation,
+        [0.0, 0.0, -0.025]
+    );
+    click(&mut h, "Calculation");
+    assert!(has(&h, "It can go on after the survey"));
+    run(&mut h);
+    let loads = h.state().panel.loads().unwrap();
+    assert_eq!(loads.cases.len(), 2 * firm);
+    assert!(has(&h, "NOT ON THE SAFE SIDE: "));
+    let report = h.state().panel.report().unwrap();
+    assert!(report.contains("a slip took of it"));
+    // Another structure has none of it; back again it is picked.
+    go_to(&mut h, &dir.join("tutorial-pole.ohls"));
+    assert!(!has(&h, "pylon-12"));
+    go_to(&mut h, &dir.join("tutorial-pylon.ohls"));
+    h.run_steps(4);
+    assert_eq!(boxes(&h).iter().filter(|v| *v == "pylon-12").count(), 1);
+}
+
+/// What the boxes to pick from show.
+fn boxes(h: &Harness<'static, FoundationsApp>) -> Vec<String> {
+    h.query_all_by_role(egui::accesskit::Role::ComboBox)
+        .filter_map(|n| n.value())
+        .collect()
 }
 
 /// The example structure type-02 at T2 of an invented line.
@@ -1312,13 +1366,14 @@ fn the_window_is_kept_between_runs() {
 /// Every page of the manual the window opens has its heading.
 #[test]
 fn the_guides_have_their_headings() {
-    use ohl_foundation_ui::{EDIT_GUIDE, GROUND_GUIDE, SAVE_GUIDE, SECTION_GUIDE};
+    use ohl_foundation_ui::{EDIT_GUIDE, GROUND_GUIDE, MEASURED_GUIDE, SAVE_GUIDE, SECTION_GUIDE};
     for (page, anchor) in [
         crate::app::GUIDE,
         crate::app::OPEN_GUIDE,
         ohl_foundation_ui::GUIDE,
         EDIT_GUIDE,
         GROUND_GUIDE,
+        MEASURED_GUIDE,
         SAVE_GUIDE,
         SECTION_GUIDE,
     ] {

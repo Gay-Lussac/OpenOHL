@@ -111,6 +111,7 @@ impl FoundationPanel {
         let values = match which {
             Which::Foundation => self.foundation.as_ref()?.values.as_ref()?,
             Which::Ground => self.ground.as_ref()?.values.as_ref()?,
+            Which::Feet => return None,
         };
         let id = values.get("id")?.as_str()?.trim();
         (!id.is_empty()).then(|| id.to_owned())

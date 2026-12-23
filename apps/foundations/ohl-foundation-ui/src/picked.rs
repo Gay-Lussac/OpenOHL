@@ -9,13 +9,14 @@ use std::collections::BTreeSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 
+use ohl_foundation_link::FootMovements;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::problem::Problem;
 
 use crate::doc::Doc;
 use crate::edit::Editing;
-use crate::files::{FOUNDATIONS, GROUNDS, name};
+use crate::files::{FOUNDATIONS, GROUNDS, MOVEMENTS, name};
 use crate::forms::{self, Either, Field, Kind, Part, UNSHOWN};
 
 /// What the files of the panel hold.
@@ -49,6 +50,20 @@ impl Kept for GroundProfile {
     const EXTENSION: &'static str = GROUNDS;
     const FORM: &'static [Part] = forms::GROUND;
     const WHAT: &'static str = "ground";
+
+    fn parse_text(text: &str) -> Result<Self, String> {
+        Self::parse(text)
+    }
+
+    fn found(&self) -> Vec<Problem> {
+        self.problems()
+    }
+}
+
+impl Kept for FootMovements {
+    const EXTENSION: &'static str = MOVEMENTS;
+    const FORM: &'static [Part] = forms::MEASURED;
+    const WHAT: &'static str = "measured movements";
 
     fn parse_text(text: &str) -> Result<Self, String> {
         Self::parse(text)

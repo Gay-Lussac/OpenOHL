@@ -30,9 +30,8 @@ cases saved in OHL-Structure, the line's values written by OHL-Design, a library
 answer is then [out of date](#the-answer), and the line at the bottom says what changed.
 Changes *not saved* in OHL-Structure are not seen here.
 
-**A structure on its moved feet.** Where the line has
-[measured movements of its feet](tools-structures.md), the structure is solved with them,
-and so are the loads on the foundation. A line under **Loads** says which.
+**A structure on its moved feet** is solved with
+[their measured movements](#feet-that-have-moved), and so are the loads on the foundation.
 
 ## Foundation
 
@@ -48,14 +47,15 @@ and so are the loads on the foundation. A line under **Loads** says which.
 5. Press **Run**. It never starts by itself.
 6. **Use for** the structure: the line takes them ([below](#use-it-for-the-structure)).
 
-The panel has three pages, **Calculation**, **Measures** (of the foundation)
-and **Ground layers**, and a button for the [**Section**](#the-section). A star
+The panel has the pages **Calculation**, **Measures** (of the foundation), **Ground layers**
+and, for a structure in no line, **Moved feet**, and a button for the [**Section**](#the-section). A star
 before a page's name: changes not saved.
 
 | Control | What it does |
 |---|---|
 | **Foundation**, **Ground** | The files to pick from: beside the structure, in `Foundations` or `Grounds` there or one folder up, and in the last folders picked from. **Other file…** takes one from anywhere. A file saved again is read again by itself. **New…** makes one without a value, **Edit** opens its page. |
 | **Loads** | How many load cases load the foundation, and whose. **Load cases…** opens the structure in OHL-Structure, where they are made. |
+| **Moved feet** | How far its feet [were measured to have moved](#feet-that-have-moved). |
 | **Check by** | The design code: every plugin with a foundation check. It is looked for in `Plugins` beside the foundation, then beside the structure, then among the plugins installed. *None: calculate only* gives the calculation without a verdict. |
 | **Run** | Solves the structure, calculates the foundation and has the plugin judge it. Greyed: the reason stands beside it. With changes not saved it runs on what stands in the panel, and [says so](#saving). |
 | The time beside Run | An estimate from the members and load cases, set right by the last longer runs on this computer. The first run after the program starts takes about half a second more: the plugins' code is made ready. Measured: 0.3 s for a pylon of 312 members under 100 load cases, 0.4 s with its footings tied by beams and checked. |
@@ -125,6 +125,31 @@ governs it: *demand / resistance* without any factor, which is no verdict.
 **Out of date.** When the structure, its loads, a file picked, the design code
 or its parameters change, the answer turns grey: its outcome and verdicts are
 gone and no report is written until you press **Run** again.
+
+## Feet that have moved
+
+For an existing foundation that has slipped or settled. Every load case is solved with the movement
+and without it, and the worse counts.
+
+- **A structure in a line** has its movements there: in OHL-Design,
+  [Foot movements…](tools-structures.md). Here they are shown, not changed.
+- **A structure in no line** has them in a file of its own (`.ohlfm`): **New…** beside **Moved
+  feet**, or pick one. It belongs to one structure at its place, not to a foundation type.
+
+![The page Moved feet: what the movements are counted from, the load case of that day, and one foot with its shift](../images/foundations-app-moved.png)
+
+| Field | What it says |
+|---|---|
+| **Counted from** | *its erection*: the movements strain the structure. *its place, before it was bolted*: the feet stood off already then, and the structure was fitted to them; nothing is strained. *a first survey*: what moved before it is not known, NOT ON THE SAFE SIDE. |
+| **Load case that day** | What the structure stood under when it was measured; empty: its own weight alone. Kept with the movement. |
+| **Foot** | Its support joint; `base`: a pole's; `all`: every foot alike. |
+| **Shift, m** | To the right of the line, ahead, up: `0, 0, -0.025` has settled by 25 mm. |
+| **Tilt, °** | To the right and ahead. It counts at a foot held against turning, as a pole's. |
+| **Measured on the concrete** | Where, from the foot's joint, if not on the steel. With the tilt the steel moves otherwise than that point. |
+
+- **Creeping ground:** only the measured movement is in. It can go on after the survey.
+- **The ground's strength** is taken as if nothing had moved: NOT ON THE SAFE SIDE, a slip may have
+  taken a part of it, and every result says so.
 
 ## Make or edit a foundation
 

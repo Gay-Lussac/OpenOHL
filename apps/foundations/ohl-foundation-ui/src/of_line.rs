@@ -16,7 +16,7 @@ use std::time::SystemTime;
 use eframe::egui;
 use ohl_foundation_model::library::{Named, NotTaken, the_one};
 
-use crate::files::{BESIDE, FOUNDATIONS, GROUNDS, beside, name, written};
+use crate::files::{BESIDE, FOUNDATIONS, GROUNDS, MOVEMENTS, beside, name, written};
 use crate::pages::{Then, Which};
 use crate::panel::{FoundationPanel, Host, wrapped_row};
 use crate::picked::Picked;
@@ -95,6 +95,7 @@ fn extension(which: Which) -> &'static str {
     match which {
         Which::Foundation => FOUNDATIONS,
         Which::Ground => GROUNDS,
+        Which::Feet => MOVEMENTS,
     }
 }
 
@@ -103,9 +104,11 @@ pub(crate) fn word(which: Which) -> &'static str {
     match which {
         Which::Foundation => "foundation",
         Which::Ground => "ground",
+        Which::Feet => "measured movements",
     }
 }
 
+/// The two a line says something of.
 const BOTH: [Which; 2] = [Which::Foundation, Which::Ground];
 
 impl FoundationPanel {
@@ -113,6 +116,7 @@ impl FoundationPanel {
         match which {
             Which::Foundation => self.foundation.as_ref().and_then(|p| p.doc.path()),
             Which::Ground => self.ground.as_ref().and_then(|p| p.doc.path()),
+            Which::Feet => self.feet.as_ref().and_then(|p| p.doc.path()),
         }
     }
 
@@ -122,6 +126,7 @@ impl FoundationPanel {
         let unsaved = match which {
             Which::Foundation => self.foundation.as_ref().is_some_and(Picked::unsaved),
             Which::Ground => self.ground.as_ref().is_some_and(Picked::unsaved),
+            Which::Feet => self.feet.as_ref().is_some_and(Picked::unsaved),
         };
         let picked = self.picked_path(which);
         !unsaved && (!self.line.by_hand[which as usize] || (picked.is_some() && picked == before))
@@ -131,6 +136,7 @@ impl FoundationPanel {
         match which {
             Which::Foundation => self.foundation = file.map(Picked::open),
             Which::Ground => self.ground = file.map(Picked::open),
+            Which::Feet => self.feet = file.map(Picked::open),
         }
     }
 

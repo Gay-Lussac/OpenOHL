@@ -64,8 +64,8 @@ pub(crate) enum Kind {
     YesNo([&'static str; 2]),
     /// The heads of piles: "0.7 m, 0.7 m; 0.7 m, -0.7 m".
     Heads,
-    /// Three numbers: east, north, height.
-    Position,
+    /// So many numbers, and what they are, in words.
+    Numbers(usize, &'static str),
 }
 
 /// One key.
@@ -832,7 +832,7 @@ pub(crate) const GROUND: &[Part] = &[
     Part::One(open(
         "position",
         "Position",
-        Kind::Position,
+        Kind::Numbers(3, "three numbers: east, north, height"),
         NOT_GIVEN,
         "Where it was taken: east, north and height of the surface in m, with commas between",
     )),
@@ -932,6 +932,124 @@ pub(crate) const GROUND: &[Part] = &[
         help: "From the surface down. A value not given is missing, not zero: a method that needs \
                it is not calculated and names it",
         parts: LAYER,
+    }),
+];
+
+/// What the measured movements are counted from.
+const SINCE: &[Choice] = &[
+    ("erection", "its erection"),
+    ("bolting", "its place, before it was bolted"),
+    ("first_survey", "a first survey"),
+];
+
+const MOVED: Kind = Kind::Numbers(
+    3,
+    "three numbers in m: to the right of the line, ahead, up: 0, 0, -0.025",
+);
+
+/// The measured movements of a structure's feet.
+pub(crate) const MEASURED: &[Part] = &[
+    Part::One(FORMAT),
+    Part::One(VERSION),
+    Part::One(open(
+        "structure",
+        "Structure",
+        Kind::Text,
+        NOT_GIVEN,
+        "Whose feet they are, in words: they belong to one structure at its place, not to a type",
+    )),
+    Part::One(open(
+        "since",
+        "Counted from",
+        Kind::Choice(SINCE),
+        "its erection",
+        "From its erection: they strain the structure. From its place, before it was bolted: feet \
+         that stood off already then; the structure was fitted to them and nothing is strained. \
+         From a first survey: what moved before that is not known, NOT ON THE SAFE SIDE",
+    )),
+    Part::One(open(
+        "surveyed_under",
+        "Load case that day",
+        Kind::Text,
+        "its own weight",
+        "The load case the structure stood under when it was measured, by its name; empty: its own \
+         weight alone. Counts where the feet give as well: a part of what was measured is then \
+         what the ground gave under those loads",
+    )),
+    Part::Sub(Sub {
+        key: "movements",
+        title: "Movements",
+        help: "As a line keeps them: how far each foot stands off where it was designed to be",
+        inline: false,
+        parts: &[
+            Part::One(open(
+                "source",
+                "Measured by",
+                Kind::Text,
+                NOT_GIVEN,
+                "Where they come from: a levelling, a scan, \u{2026}",
+            )),
+            Part::One(open(
+                "date",
+                "On",
+                Kind::Text,
+                NOT_GIVEN,
+                "The day, 2026-05-04. Only the movement up to that day is in it",
+            )),
+            Part::Rows(Rows {
+                key: "feet",
+                title: "Feet",
+                one: "foot",
+                help: "A foot not here has not moved",
+                parts: &[
+                    Part::One(needed(
+                        "joint",
+                        "Foot",
+                        Kind::Text,
+                        "Its support joint; base: a pole's; all: every foot alike, the structure \
+                         moved as one body",
+                    )),
+                    Part::One(open(
+                        "translation",
+                        "Shift, m",
+                        MOVED,
+                        "none",
+                        "To the right of the line, ahead, up, in m: 0, 0, -0.025 has settled by \
+                         25 mm",
+                    )),
+                    Part::One(open(
+                        "tilt_deg",
+                        "Tilt, \u{b0}",
+                        Kind::Numbers(2, "two numbers in degrees: to the right, ahead: 0.3, 0"),
+                        "none",
+                        "To the right of the line and ahead, in degrees. It counts at a foot held \
+                         against turning, as a pole's",
+                    )),
+                ],
+            }),
+        ],
+    }),
+    Part::Rows(Rows {
+        key: "measured_at",
+        title: "Measured on the concrete",
+        one: "point",
+        help: "A foot measured on its concrete and not on the steel: where. With the foot's tilt \
+               the steel moves otherwise than that point. A foot not here was measured on the \
+               steel",
+        parts: &[
+            Part::One(needed(
+                "joint",
+                "Foot",
+                Kind::Text,
+                "One of the feet above, by its name there",
+            )),
+            Part::One(needed(
+                "point",
+                "Point, m",
+                MOVED,
+                "From the foot's joint: to the right of the line, ahead, up, in m",
+            )),
+        ],
     }),
 ];
 
@@ -1051,7 +1169,7 @@ pub(crate) fn shown(kind: Kind, value: &toml::Value) -> String {
             &|head| list(head, &|v| shown(Kind::Quantity(&M), v), ", "),
             "; ",
         ),
-        (Kind::Position, _) => list(value, &plain, ", "),
+        (Kind::Numbers(..), _) => list(value, &plain, ", "),
         _ => plain(value),
     }
 }
@@ -1092,11 +1210,11 @@ pub(crate) fn read(kind: Kind, text: &str, before: &str) -> Result<Value, String
             }
             Ok(heads.into())
         }
-        Kind::Position => {
+        Kind::Numbers(n, what) => {
             let all: Result<Vec<Value>, String> = text.split(',').map(number).collect();
             let all = all?;
-            if all.len() != 3 {
-                return Err("three numbers: east, north, height".into());
+            if all.len() != n {
+                return Err(what.into());
             }
             Ok(Array::from_iter(all).into())
         }
@@ -1141,7 +1259,7 @@ pub(crate) fn stand_in(kind: Kind) -> toml::Value {
         Kind::Choice(all) => all[0].0.into(),
         Kind::YesNo(_) => true.into(),
         Kind::Heads => toml::Value::Array(vec![vec![0.0; 2].into()]),
-        Kind::Position => vec![0.0; 3].into(),
+        Kind::Numbers(n, _) => vec![0.0; n].into(),
     }
 }
 
@@ -1159,6 +1277,10 @@ pub(crate) fn new_foundation(shape: &str, more: &[&str]) -> String {
 
 /// A new ground's text: one layer, without a value.
 pub(crate) const NEW_GROUND: &str = "format = \"ohl-ground\"\nversion = 1\n\n[[layer]]\n";
+
+/// New measured movements' text: one foot, without a value.
+pub(crate) const NEW_MEASURED: &str =
+    "format = \"ohl-foot-movements\"\nversion = 1\n\n[movements]\n\n[[movements.feet]]\n";
 
 /// The new foundations to choose from: name, shape and what comes with it.
 pub(crate) const NEW: [(&str, &str, &[&str]); 7] = [
@@ -1236,7 +1358,7 @@ mod tests {
             }
             format!("{head}zz = 1\n")
         };
-        let rows = ["pile", "layer", "bending_stiffness"];
+        let rows = ["pile", "layer", "bending_stiffness", "feet", "measured_at"];
         let mut theirs = known(&parse(&text(way, &rows)));
         let mut ours: Vec<String> = keys(parts).into_iter().map(str::to_owned).collect();
         theirs.sort();
@@ -1264,6 +1386,11 @@ mod tests {
         });
         held_against(GROUND, "", &|t| {
             toml::from_str::<GroundProfile>(t).unwrap_err().to_string()
+        });
+        held_against(MEASURED, "", &|t| {
+            toml::from_str::<ohl_foundation_link::FootMovements>(t)
+                .unwrap_err()
+                .to_string()
         });
     }
 

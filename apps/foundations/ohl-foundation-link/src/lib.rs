@@ -20,6 +20,7 @@ pub mod check;
 pub mod check_report;
 mod made;
 mod sent;
+pub mod stands;
 
 use std::path::Path;
 use std::time::Duration;
@@ -29,8 +30,8 @@ use ohl_foundation_model::loads::{
     CaseLoads, FailedCase, Foot, FootLoad, LOADS_FILE_FORMAT, LOADS_FILE_VERSION, SupportLoads,
 };
 use ohl_structure_link::{
-    CaseResult, CaseToRun, RunInput, SectionAreas, StructureCase, analyse_structure_with,
-    cases_to_run,
+    CaseResult, CaseToRun, GroundForces, RunInput, SectionAreas, StructureCase,
+    analyse_structure_with, cases_to_run,
 };
 use ohl_structure_loads::{LineValues, StructureLoadCases};
 use ohl_structures::{LibraryItem as _, StructureType};
@@ -40,6 +41,8 @@ pub use ohl_sections::SectionLibrary;
 pub use ohl_structure_link::JointOptions;
 pub use ohl_structure_link::made_cases::MadeCases;
 pub use ohl_structure_loads::{LoadCaseRecipe, LoadTable, PlacedValues};
+
+pub use stands::{FootMovements, Stands};
 
 /// The name of a pole's one foot.
 pub const POLE_FOOT: &str = "pole";
@@ -70,6 +73,8 @@ pub struct Ask<'a> {
     /// The joint options (level 4): with either, every case is solved with
     /// and without them, and both are given.
     pub options: JointOptions,
+    /// What it stands on, beside feet that do not move.
+    pub stands: Stands<'a>,
     /// The program asking, for the file.
     pub software: &'a str,
 }
@@ -191,26 +196,32 @@ fn solved(
     // row in the table and no recipe.
     let weights = under_weight(&cases, table);
     cases.extend(weights.iter().cloned());
-    let run = analyse_structure_with(
-        &RunInput {
-            structure: t,
-            text,
-            dir: ask.dir,
-            sections: ask.sections,
-            table,
-            recipes: &recipes,
-            cases: &cases,
-            extension: match &ask.made {
-                Some(m) => m.extension(ask.extension),
-                None => ask.extension,
-            },
-            bolts: None,
-            feet: placed.and_then(|v| v.feet.as_ref()),
-            legs: placed.map(|v| &v.legs),
+    if ask.stands.moved.is_some() && placed.is_some() {
+        return Err(
+            "the structure stands in a line: how its feet moved is written there (OHL-Design), \
+             not in a file of its own"
+                .into(),
+        );
+    }
+    let of_file = ask.stands.moved.and_then(FootMovements::of_the_steel);
+    let measured = (placed.and_then(|v| v.feet.as_ref())).or(of_file.as_ref());
+    let input = RunInput {
+        structure: t,
+        text,
+        dir: ask.dir,
+        sections: ask.sections,
+        table,
+        recipes: &recipes,
+        cases: &cases,
+        extension: match &ask.made {
+            Some(m) => m.extension(ask.extension),
+            None => ask.extension,
         },
-        budget,
-        ask.options,
-    )?;
+        bolts: None,
+        feet: measured,
+        legs: placed.map(|v| &v.legs),
+    };
+    let run = analyse_structure_with(&input, budget, ask.options)?;
     let has_model = ohl_structure_link::has_model(t);
     if has_model && run.pole.is_some() {
         return Err(format!(
@@ -239,6 +250,12 @@ fn solved(
         notes: run.notes.clone(),
     };
     out.notes.push(RIGID.to_owned());
+    out.notes
+        .extend(ask.stands.moved.iter().flat_map(|m| m.notes()));
+    if measured.is_some() {
+        out.notes
+            .extend([stands::RESISTANCE_LEFT, stands::CREEP, stands::WIRES].map(str::to_owned));
+    }
     if let Some(m) = &ask.made {
         out.notes.extend(m.of_all());
     }
@@ -263,6 +280,13 @@ fn solved(
             .iter()
             .find_map(|c| Some(feet_of(c.fe.as_ref()?.as_ref().ok()?)))
             .unwrap_or_default();
+    }
+    // (A file of its own is made for this structure: a foot it does not have
+    // is a mistake to put right, not a movement to leave out.)
+    if let Some(m) = of_file.as_ref().filter(|_| !out.feet.is_empty()) {
+        let (names, at): (Vec<String>, Vec<[f64; 3]>) =
+            (out.feet.iter().map(|f| (f.id.clone(), f.position))).unzip();
+        ohl_structure_link::giving::measured_at(m, &names, &at, run.pole.is_some())?;
     }
     let (own, alone) = run.cases.split_at(asked.min(run.cases.len()));
     // What each solve under the weight alone puts on the feet.
@@ -447,28 +471,38 @@ fn solves(c: &StructureCase, feet: &[Foot]) -> Result<Vec<Solve>, String> {
         }
         (None, Some(p)) => {
             let p = p.as_ref().map_err(Clone::clone)?;
-            let g = p
-                .ground
-                .ok_or("the pole buckles under its vertical loads: no force at its foot")?;
-            let mut notes = p.notes.clone();
-            if g.amplification > 1.0 {
-                notes.push(format!(
-                    "the bending moment at the ground line times {:.3} for the pole's lean under \
-                     its loads (P-Delta)",
-                    g.amplification
-                ));
-            }
-            // The marks of the check that bear on the forces, not on the
-            // pole's strength: no weight, no P-Delta, no drag.
-            notes.extend(marks(&p.governs));
-            Ok(vec![(
-                String::new(),
-                vec![FootLoad {
-                    force: g.force,
-                    moment: g.amplified_moment(),
-                }],
-                notes,
-            )])
+            // On a base measured to lean: with the lean and without it.
+            let of: Vec<(&str, GroundForces)> = match (p.ground, p.tilted) {
+                (Some(g), _) => vec![("", g)],
+                (None, Some([leaning, upright])) => {
+                    vec![(stands::ON_MOVED, leaning), (stands::NOT_MOVED, upright)]
+                }
+                (None, None) => {
+                    return Err(
+                        "the pole buckles under its vertical loads: no force at its foot".into(),
+                    );
+                }
+            };
+            Ok((of.into_iter())
+                .map(|(solve, g)| {
+                    let mut notes = p.notes.clone();
+                    if g.amplification > 1.0 {
+                        notes.push(format!(
+                            "the bending moment at the ground line times {:.3} for the pole's \
+                             lean under its loads (P-Delta)",
+                            g.amplification
+                        ));
+                    }
+                    // The marks of the check that bear on the forces, not on
+                    // the pole's strength: no weight, no P-Delta, no drag.
+                    notes.extend(marks(&p.governs));
+                    let load = FootLoad {
+                        force: g.force,
+                        moment: g.amplified_moment(),
+                    };
+                    (solve.to_owned(), vec![load], notes)
+                })
+                .collect())
         }
         (None, None) => Err("not solved".into()),
     }

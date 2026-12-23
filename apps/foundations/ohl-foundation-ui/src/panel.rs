@@ -10,8 +10,10 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
+use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
 use ohl_foundation_link::check_report::today;
+use ohl_foundation_link::stands::CREEP;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::SupportLoads;
@@ -21,7 +23,7 @@ use ohl_ui::rows::Table;
 use ohl_ui::tool_window;
 
 use crate::choose::ChoiceAt;
-use crate::files::{Chosen, FOUNDATIONS, GROUNDS, Settings, name, written};
+use crate::files::{Chosen, FOUNDATIONS, GROUNDS, MOVEMENTS, Settings, name, written};
 use crate::forms::NEW;
 use crate::of_line::{Followed, OfLine};
 use crate::pages::{Aside, Ask, Page, Then, Which};
@@ -133,15 +135,16 @@ pub struct FoundationPanel {
     pub(crate) place: String,
     pub(crate) foundation: Option<Picked<FoundationType>>,
     pub(crate) ground: Option<Picked<GroundProfile>>,
+    /// How far its feet were measured to have moved (a structure in no line).
+    pub(crate) feet: Option<Picked<FootMovements>>,
     /// What is shown of it.
     pub(crate) page: Page,
     /// A question that waits for its answer.
     pub(crate) ask: Option<Ask>,
     /// Changes not saved of structures not shown now.
     pub(crate) aside: Vec<Aside>,
-    /// How many other structures each of the two files was picked for, and
-    /// which.
-    pub(crate) others: [Vec<String>; 2],
+    /// How many other structures each of the files was picked for, and which.
+    pub(crate) others: [Vec<String>; 3],
     /// What the line says of the two.
     pub(crate) line: Followed,
     /// What was chosen here for the structure to stand on.
@@ -155,7 +158,7 @@ pub struct FoundationPanel {
     pub(crate) cut: crate::section::Cut,
     norm: Option<String>,
     /// The files offered, and the checks found, with what went wrong.
-    files: [Vec<PathBuf>; 2],
+    files: [Vec<PathBuf>; 3],
     norms: Vec<Offered>,
     norm_problems: Vec<String>,
     looking: Option<Receiver<(Vec<Offered>, Vec<String>)>>,
@@ -247,6 +250,13 @@ impl FoundationPanel {
         self.keep();
     }
 
+    /// Picks the file of its feet's measured movements; changes of the last
+    /// one that are not saved are lost.
+    pub fn pick_feet(&mut self, file: Option<PathBuf>) {
+        self.feet = file.map(Picked::open);
+        self.keep();
+    }
+
     /// Picks the check, `plugin/method` (none: calculate only).
     pub fn pick_norm(&mut self, norm: Option<String>) {
         self.norm = norm;
@@ -262,6 +272,7 @@ impl FoundationPanel {
                 .and_then(|p| path(p.doc.path(), before.foundation)),
             ground: (self.ground.as_ref()).and_then(|p| path(p.doc.path(), before.ground)),
             norm: self.norm.clone(),
+            feet: (self.feet.as_ref()).and_then(|p| path(p.doc.path(), before.feet)),
         };
         self.settings.keep(&self.place, &chosen);
         // (Another folder, another plugin beside it.)
@@ -310,6 +321,7 @@ impl FoundationPanel {
         // (What they say, not where they are: saved, a result stays.)
         self.foundation.as_ref().map(Picked::says).hash(&mut h);
         self.ground.as_ref().map(Picked::says).hash(&mut h);
+        self.feet.as_ref().map(Picked::says).hash(&mut h);
         self.norm.hash(&mut h);
         self.norm.as_ref().map(|_| self.folders(host)).hash(&mut h);
         self.norm_files.hash(&mut h);
@@ -329,6 +341,11 @@ impl FoundationPanel {
             self.foundation = chosen.foundation.map(Picked::open);
             self.ground = chosen.ground.map(Picked::open);
             self.norm = chosen.norm;
+            // (One in a line has its movements there.)
+            self.feet = (chosen.feet.filter(|_| !host.in_line())).map(Picked::open);
+            if self.page == Page::Feet {
+                self.page = Page::Calculation;
+            }
             self.ask = None;
             self.chosen = Default::default();
             self.follow_line(host, true);
@@ -356,12 +373,16 @@ impl FoundationPanel {
         if let Some(p) = &mut self.ground {
             p.look();
         }
+        if let Some(p) = &mut self.feet {
+            p.look();
+        }
         self.others = [
             self.foundation.as_ref().and_then(|p| p.doc.path()),
             self.ground.as_ref().and_then(|p| p.doc.path()),
+            self.feet.as_ref().and_then(|p| p.doc.path()),
         ]
         .map(|f| f.map_or(Vec::new(), |f| self.settings.others(f, &self.place)));
-        self.files = [FOUNDATIONS, GROUNDS].map(|e| self.settings.offered(host.dir, e));
+        self.files = [FOUNDATIONS, GROUNDS, MOVEMENTS].map(|e| self.settings.offered(host.dir, e));
         let folders = self.folders(host);
         if self.looking.is_none() && self.norms_of.as_ref() != Some(&folders) {
             self.ask_for_norms(folders, ctx);
@@ -425,6 +446,7 @@ impl FoundationPanel {
         }
         if let Some(why) = (self.foundation.as_ref().and_then(crate::pages::not_ready))
             .or_else(|| self.ground.as_ref().and_then(crate::pages::not_ready))
+            .or_else(|| self.feet.as_ref().and_then(crate::pages::not_ready))
         {
             return Some(why);
         }
@@ -473,7 +495,7 @@ impl FoundationPanel {
     pub fn ui(&mut self, ui: &mut egui::Ui, host: &Host) -> Option<Asked> {
         self.refresh(host, ui.ctx());
         let mut asked = None;
-        self.tabs(ui, &mut asked);
+        self.tabs(ui, host, &mut asked);
         match self.page {
             Page::Calculation => {
                 tool_window::intro(ui, INTRO, MORE, "foundation", || (host.guide)(GUIDE));
@@ -485,6 +507,7 @@ impl FoundationPanel {
             }
             Page::Foundation => self.file_page(ui, host, Which::Foundation),
             Page::Ground => self.file_page(ui, host, Which::Ground),
+            Page::Feet => self.file_page(ui, host, Which::Feet),
         }
         self.question(ui.ctx(), host);
         asked
@@ -568,19 +591,13 @@ impl FoundationPanel {
                     }
                 });
                 ui.end_row();
-                if !host.moved.is_empty() {
-                    wrapped_row(ui, |ui| {
-                        ui.label(&host.moved).on_hover_text(
-                            "The line says how far its feet have moved: every load case is \
-                             solved with that, and so are the loads on the foundation",
-                        );
-                    });
-                }
                 if !host.loads_warning.is_empty() {
                     ui.label("");
                     ui.colored_label(ui.visuals().warn_fg_color, &host.loads_warning);
                     ui.end_row();
                 }
+
+                self.feet_rows(ui, host);
 
                 tool_window::label(
                     ui,
@@ -595,6 +612,54 @@ impl FoundationPanel {
                 let problems = self.norm_problems.join("\n");
                 error_row(ui, (!problems.is_empty()).then_some(&problems));
             });
+    }
+
+    /// How far the feet have moved.
+    fn feet_rows(&mut self, ui: &mut egui::Ui, host: &Host) {
+        tool_window::label(
+            ui,
+            "Moved feet",
+            "How far its feet were measured to have moved (.ohlfm): every load case is solved with \
+             and without it, and so are the loads on the foundation. A structure in a line has its \
+             movements there",
+        );
+        if host.in_line() {
+            let moved = if host.moved.is_empty() {
+                "The line says of none"
+            } else {
+                &host.moved
+            };
+            ui.horizontal(|ui| {
+                ui.add(egui::Label::new(moved).truncate())
+                    .on_hover_text(format!(
+                        "{moved}\nChanged in OHL-Design, Foot movements\u{2026}"
+                    ));
+            });
+            ui.end_row();
+        } else {
+            let now = self.feet.as_ref().map(shown_name);
+            ui.horizontal(|ui| {
+                let some = now.or_else(|| Some("None measured".to_owned()));
+                if let Some(f) = file_box(ui, "Foot movements", some, &self.files[2], MOVEMENTS) {
+                    self.leave(Which::Feet, Then::Pick(f));
+                }
+                if ui
+                    .button("New\u{2026}")
+                    .on_hover_text("One foot, without a value")
+                    .clicked()
+                {
+                    self.leave(Which::Feet, Then::New(0));
+                }
+                self.edit_button(ui, Which::Feet);
+            });
+            ui.end_row();
+            error_row(ui, self.unread(Which::Feet).as_ref());
+        }
+        if self.feet.is_some() || !host.moved.is_empty() {
+            wrapped_row(ui, |ui| {
+                ui.weak(CREEP);
+            });
+        }
     }
 
     /// Why the check picked is not there.
@@ -645,6 +710,7 @@ impl FoundationPanel {
         match which {
             Which::Foundation => self.foundation.as_ref().and_then(crate::pages::unread),
             Which::Ground => self.ground.as_ref().and_then(crate::pages::unread),
+            Which::Feet => self.feet.as_ref().and_then(crate::pages::unread),
         }
     }
 
@@ -727,6 +793,8 @@ impl FoundationPanel {
             structure: (host.take)(),
             foundation: foundation.clone(),
             ground: ground.clone(),
+            // (One that does not read keeps Run closed.)
+            feet: (self.feet.as_ref()).and_then(|p| p.read.as_ref().ok().cloned()),
             norm: self.norm.clone(),
             folders: self.folders(host),
         };
@@ -814,6 +882,7 @@ impl FoundationPanel {
             }
             ui.add_space(4.0);
             let picked = self.picked.filter(|_| current);
+            let wide = ui.available_width();
             egui::ScrollArea::both()
                 .id_salt("foundation-answer")
                 .auto_shrink([false, false])
@@ -822,19 +891,19 @@ impl FoundationPanel {
                     if let Some(row) = picked.and_then(|k| s.rows.get(k)) {
                         ui.add_space(4.0);
                         ui.strong(format!("{}, {}", row.what, row.place));
-                        ui.add(egui::Label::new(&row.words).wrap());
+                        whole(ui, wide, &row.words);
                     }
                     ui.add_space(6.0);
                     egui::CollapsingHeader::new("The calculation in short")
                         .default_open(s.came_to.is_none())
                         .show(ui, |ui| {
                             for l in &s.lines {
-                                ui.add(egui::Label::new(l).wrap());
+                                whole(ui, wide, l);
                             }
                         });
-                    everything(ui, open, &s.open);
-                    everything(ui, "NOT ON THE SAFE SIDE", &s.not_safe);
-                    everything(ui, CONFIRM, &s.confirm);
+                    everything(ui, wide, open, &s.open);
+                    everything(ui, wide, "NOT ON THE SAFE SIDE", &s.not_safe);
+                    everything(ui, wide, CONFIRM, &s.confirm);
                 });
         });
         if let Some(k) = clicked {
@@ -990,8 +1059,18 @@ fn points(ui: &mut egui::Ui, title: &str, all: &[String], beside: usize) {
     }
 }
 
+/// A text wrapped at what is seen of the results (`wide`): a table wider than
+/// that would have it run on beyond.
+fn whole(ui: &mut egui::Ui, wide: f32, text: &str) {
+    ui.vertical(|ui| {
+        // (Less the indent and the scroll bar.)
+        ui.set_max_width((wide - 36.0).max(BOX));
+        ui.add(egui::Label::new(text).wrap());
+    });
+}
+
 /// All of them, whole.
-fn everything(ui: &mut egui::Ui, title: &str, all: &[String]) {
+fn everything(ui: &mut egui::Ui, wide: f32, title: &str, all: &[String]) {
     if all.is_empty() {
         return;
     }
@@ -1000,7 +1079,7 @@ fn everything(ui: &mut egui::Ui, title: &str, all: &[String]) {
         .default_open(all.len() > BESIDE)
         .show(ui, |ui| {
             for t in all {
-                ui.add(egui::Label::new(format!("\u{2022} {t}")).wrap());
+                whole(ui, wide, &format!("\u{2022} {t}"));
             }
         });
 }

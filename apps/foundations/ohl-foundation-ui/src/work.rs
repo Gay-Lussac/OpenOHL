@@ -17,8 +17,8 @@ use ohl_foundation_calc::{Input, Results, calculate};
 use ohl_foundation_link::check::{Checked, Norm, check, parameters_file};
 use ohl_foundation_link::check_report::report_headed;
 use ohl_foundation_link::{
-    Ask, Behind, JointOptions, LoadCaseRecipe, LoadTable, Made, MadeCases, PlacedValues,
-    SectionLibrary, Structure as Solvable, default_budget, support_loads,
+    Ask, Behind, FootMovements, JointOptions, LoadCaseRecipe, LoadTable, Made, MadeCases,
+    PlacedValues, SectionLibrary, Stands, Structure as Solvable, default_budget, support_loads,
 };
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -67,7 +67,7 @@ pub enum Loads {
 }
 
 impl Structure {
-    fn solvable(&self, cancel: &CancelToken) -> Solvable<'_> {
+    fn solvable<'a>(&'a self, stands: Stands<'a>, cancel: &CancelToken) -> Solvable<'a> {
         let (made, table, behind) = match &self.loads {
             Loads::Made { cases, line } => (
                 Some(Made {
@@ -102,6 +102,7 @@ impl Structure {
                 extension: self.extension.as_deref(),
                 case: None,
                 options: self.options,
+                stands,
                 software: SOFTWARE,
             },
             budget: default_budget().cancel_token(cancel.clone()),
@@ -114,6 +115,9 @@ pub(crate) struct Question {
     pub structure: Structure,
     pub foundation: FoundationType,
     pub ground: GroundProfile,
+    /// How far its feet were measured to have moved (a structure in no
+    /// line).
+    pub feet: Option<FootMovements>,
     /// The norm, as [`Norm::find_in`] takes it.
     pub norm: Option<String>,
     /// Where its plugin and its parameter file are looked for.
@@ -213,7 +217,10 @@ fn answer(q: Question, cancel: &CancelToken, at: &AtomicUsize) -> Option<Result<
             .map(|n| Norm::find_in(n, &folders))
             .transpose()?;
         let plugin = q.norm.as_deref().map(|n| n.split('/').next().unwrap_or(n));
-        let structure = q.structure.solvable(cancel);
+        let stands = Stands {
+            moved: q.feet.as_ref(),
+        };
+        let structure = q.structure.solvable(stands, cancel);
         let loads = support_loads(&structure.ask, &structure.budget)?;
         if !going() {
             return Err(String::new());
@@ -368,6 +375,7 @@ mod tests {
             structure,
             foundation: FoundationType::parse(&read(foundation).unwrap()).unwrap(),
             ground: GroundProfile::parse(&read("gravel.ohlgr").unwrap()).unwrap(),
+            feet: None,
             norm: None,
             folders: Vec::new(),
         }

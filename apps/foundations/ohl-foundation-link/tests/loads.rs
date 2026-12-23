@@ -27,6 +27,7 @@ fn ask<'a>(text: &'a str, sections: &'a SectionLibrary, table: Option<&'a LoadTa
         extension: None,
         case: None,
         options: JointOptions::default(),
+        stands: Default::default(),
         software: "test",
     }
 }

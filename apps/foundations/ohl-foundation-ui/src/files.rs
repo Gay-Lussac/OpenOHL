@@ -16,6 +16,8 @@ use crate::times::Times;
 /// The extension of a foundation's file and of a ground's.
 pub(crate) const FOUNDATIONS: &str = "ohlfo";
 pub(crate) const GROUNDS: &str = "ohlgr";
+/// And of measured foot movements.
+pub(crate) const MOVEMENTS: &str = "ohlfm";
 
 /// Folders beside a structure looked in, too.
 pub(crate) const BESIDE: [&str; 2] = ["Foundations", "Grounds"];
@@ -26,11 +28,14 @@ const FOLDERS: usize = 4;
 
 /// What was picked for one structure.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub(crate) struct Chosen {
     pub foundation: Option<PathBuf>,
     pub ground: Option<PathBuf>,
     /// The norm (none: calculated, not checked).
     pub norm: Option<String>,
+    /// How far its feet were measured to have moved.
+    pub feet: Option<PathBuf>,
 }
 
 /// What the panel keeps between two starts of its program.
@@ -60,7 +65,8 @@ impl Settings {
         }
         let more = self.places.len().saturating_sub(PLACES);
         self.places.drain(..more);
-        for file in [&chosen.foundation, &chosen.ground].into_iter().flatten() {
+        let files = [&chosen.foundation, &chosen.ground, &chosen.feet];
+        for file in files.into_iter().flatten() {
             if let Some(folder) = file.parent() {
                 self.folders.retain(|f| f != folder);
                 self.folders.push(folder.to_owned());
@@ -82,7 +88,7 @@ impl Settings {
         (self.places.iter())
             .filter(|(p, c)| {
                 p != place
-                    && [&c.foundation, &c.ground]
+                    && [&c.foundation, &c.ground, &c.feet]
                         .into_iter()
                         .flatten()
                         .any(|f| same(f))

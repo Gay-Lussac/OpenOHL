@@ -692,7 +692,8 @@ fn offered(way: &str, key: &str, t: &toml::Table) -> bool {
 /// A row's name: its own, or its depth.
 fn row_name(r: &Rows, row: &toml::Value) -> String {
     let text = |k: &str| row.get(k).map(|v| forms::shown(Kind::Text, v));
-    (text("name").or_else(|| text("at").filter(|_| r.key == "bending_stiffness")))
+    let own = text("name").or_else(|| text("joint"));
+    (own.or_else(|| text("at").filter(|_| r.key == "bending_stiffness")))
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| r.one.to_owned())
 }

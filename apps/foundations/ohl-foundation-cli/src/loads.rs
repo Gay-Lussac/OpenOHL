@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 
 use clap::Args;
 use ohl_foundation_link::{
-    Ask, JointOptions, LoadTable, Made, MadeCases, PlacedValues, SectionLibrary, Structure,
-    default_budget, support_loads,
+    Ask, FootMovements, JointOptions, LoadTable, Made, MadeCases, PlacedValues, SectionLibrary,
+    Stands, Structure, default_budget, support_loads,
 };
 use ohl_foundation_model::loads::SupportLoads;
 
@@ -54,6 +54,10 @@ pub struct SolveArgs {
     /// need no such entry (`calculate --structure`).
     #[arg(long, requires = "made_cases", num_args = 1..)]
     loads_at: Vec<f64>,
+    /// How far the structure's feet were measured to have moved (.ohlfm), for
+    /// a structure in no line: each load case is solved with and without.
+    #[arg(long, requires = "structure", conflicts_with = "made_cases")]
+    feet: Option<PathBuf>,
     /// The height extension the structure stands on.
     #[arg(long, requires = "structure")]
     extension: Option<String>,
@@ -77,6 +81,7 @@ pub struct Read<'a> {
     sections: SectionLibrary,
     table: Option<LoadTable>,
     made: Option<(MadeCases, PlacedValues)>,
+    feet: Option<FootMovements>,
     software: String,
 }
 
@@ -119,6 +124,9 @@ impl SolveArgs {
             sections,
             table,
             made,
+            feet: (self.feet.as_ref())
+                .map(|p| files::read(p, FootMovements::parse))
+                .transpose()?,
             software: crate::software(),
         })
     }
@@ -149,6 +157,9 @@ impl Read<'_> {
                 options: JointOptions {
                     end_releases: self.how.end_releases,
                     bolt_slip: self.how.bolt_slip,
+                },
+                stands: Stands {
+                    moved: self.feet.as_ref(),
                 },
                 software: &self.software,
             },

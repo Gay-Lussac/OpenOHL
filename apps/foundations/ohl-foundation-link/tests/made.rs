@@ -142,6 +142,7 @@ fn asked<'a>(text: &'a str, sections: &'a SectionLibrary, made: Option<Made<'a>>
         extension: None,
         case: None,
         options: JointOptions::default(),
+        stands: Default::default(),
         software: "test",
     }
 }

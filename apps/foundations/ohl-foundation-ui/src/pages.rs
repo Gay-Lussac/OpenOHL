@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
+use ohl_foundation_link::FootMovements;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_ui::messages::{error_label, message};
@@ -16,8 +17,8 @@ use ohl_ui::tool_window::{self, Keys, Pressed};
 
 use crate::doc::{Disk, NotSaved};
 use crate::edit::form;
-use crate::files::{FOUNDATIONS, GROUNDS};
-use crate::forms::{NEW, NEW_GROUND, new_foundation};
+use crate::files::{FOUNDATIONS, GROUNDS, MOVEMENTS};
+use crate::forms::{NEW, NEW_GROUND, NEW_MEASURED, new_foundation};
 use crate::panel::{Asked, FoundationPanel, Host, TITLE};
 use crate::picked::{Kept, Picked};
 
@@ -25,6 +26,8 @@ use crate::picked::{Kept, Picked};
 pub const EDIT_GUIDE: (&str, &str) = ("user-guide/foundations-app", "make-or-edit-a-foundation");
 /// On a ground's.
 pub const GROUND_GUIDE: (&str, &str) = ("user-guide/foundations-app", "make-or-edit-a-ground");
+/// On measured foot movements.
+pub const MEASURED_GUIDE: (&str, &str) = ("user-guide/foundations-app", "feet-that-have-moved");
 /// On saving.
 pub const SAVE_GUIDE: (&str, &str) = ("user-guide/foundations-app", "saving");
 
@@ -43,6 +46,14 @@ const GROUND_MORE: &str = "Values from a map, typical ones and assumed ones have
      stood in the field, else the one named in its (?). Comments and keys the program does not \
      know stay in the file. Nothing is written before Save.";
 
+const MEASURED_INTRO: &str = "How far this structure's feet were measured to have moved. Every load case is solved with and \
+     without it, and the worse of the two counts.";
+const MEASURED_MORE: &str = "For a structure in no line; one in a line has its movements there (OHL-Design, Foot \
+     movements\u{2026}). They are of this structure at its place, not of a foundation type. The \
+     foundation is calculated with the full strength of its ground though it has moved: NOT ON THE \
+     SAFE SIDE, a slip may have taken a part of it; the results say so. Creeping ground: only the \
+     measured movement is in; it can go on after the survey. Nothing is written before Save.";
+
 /// What the panel shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Page {
@@ -51,13 +62,28 @@ pub(crate) enum Page {
     Calculation,
     Foundation,
     Ground,
+    Feet,
 }
 
-/// One of the two files.
+/// One of the files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Which {
     Foundation,
     Ground,
+    /// The measured movements of the feet, of a structure in no line.
+    Feet,
+}
+
+impl Which {
+    pub const ALL: [Self; 3] = [Self::Foundation, Self::Ground, Self::Feet];
+
+    fn page(self) -> Page {
+        match self {
+            Self::Foundation => Page::Foundation,
+            Self::Ground => Page::Ground,
+            Self::Feet => Page::Feet,
+        }
+    }
 }
 
 /// What is done once a question is answered.
@@ -86,6 +112,7 @@ pub(crate) struct Aside {
     place: String,
     foundation: Option<Picked<FoundationType>>,
     ground: Option<Picked<GroundProfile>>,
+    feet: Option<Picked<FootMovements>>,
 }
 
 /// What a page asks for.
@@ -164,6 +191,7 @@ impl FoundationPanel {
         match which {
             Which::Foundation => self.foundation.as_ref().map(|p| f(p)),
             Which::Ground => self.ground.as_ref().map(|p| f(p)),
+            Which::Feet => self.feet.as_ref().map(|p| f(p)),
         }
     }
 
@@ -171,17 +199,23 @@ impl FoundationPanel {
         match which {
             Which::Foundation => self.foundation.as_mut().map(|p| p as &mut dyn Anyfile),
             Which::Ground => self.ground.as_mut().map(|p| p as &mut dyn Anyfile),
+            Which::Feet => self.feet.as_mut().map(|p| p as &mut dyn Anyfile),
         }
     }
 
     /// The pages.
-    pub(crate) fn tabs(&mut self, ui: &mut egui::Ui, asked: &mut Option<Asked>) {
+    pub(crate) fn tabs(&mut self, ui: &mut egui::Ui, host: &Host, asked: &mut Option<Asked>) {
         ui.horizontal(|ui| {
             for (page, name, which) in [
                 (Page::Calculation, "Calculation", None),
                 (Page::Foundation, "Measures", Some(Which::Foundation)),
                 (Page::Ground, "Ground layers", Some(Which::Ground)),
+                (Page::Feet, "Moved feet", Some(Which::Feet)),
             ] {
+                // (One in a line has them there.)
+                if page == Page::Feet && host.in_line() {
+                    continue;
+                }
                 let unsaved = which.and_then(|w| self.on(w, &|f| f.unsaved()));
                 let star = if unsaved == Some(true) { "* " } else { "" };
                 let r = ui.selectable_label(self.page == page, format!("{star}{name}"));
@@ -207,9 +241,10 @@ impl FoundationPanel {
     /// Leads to the page of `which`.
     pub(crate) fn edit_button(&mut self, ui: &mut egui::Ui, which: Which) {
         let there = self.on(which, &|_| ()).is_some();
-        let (tip, page) = match which {
-            Which::Foundation => ("Its measures and concrete", Page::Foundation),
-            Which::Ground => ("Its layers and the water", Page::Ground),
+        let tip = match which {
+            Which::Foundation => "Its measures and concrete",
+            Which::Ground => "Its layers and the water",
+            Which::Feet => "How far each foot has moved",
         };
         if ui
             .add_enabled(there, egui::Button::new("Edit"))
@@ -217,7 +252,7 @@ impl FoundationPanel {
             .on_disabled_hover_text("Pick one first, or New\u{2026}")
             .clicked()
         {
-            self.page = page;
+            self.page = which.page();
         }
     }
 
@@ -226,12 +261,14 @@ impl FoundationPanel {
         let (what, more, guide) = match which {
             Which::Foundation => (FOUNDATION_INTRO, FOUNDATION_MORE, EDIT_GUIDE),
             Which::Ground => (GROUND_INTRO, GROUND_MORE, GROUND_GUIDE),
+            Which::Feet => (MEASURED_INTRO, MEASURED_MORE, MEASURED_GUIDE),
         };
         tool_window::intro(ui, what, more, "foundation-file", || (host.guide)(guide));
         let others = &self.others[which as usize];
         let wish = match which {
             Which::Foundation => self.foundation.as_mut().map(|p| page(ui, p, others)),
             Which::Ground => self.ground.as_mut().map(|p| page(ui, p, others)),
+            Which::Feet => self.feet.as_mut().map(|p| page(ui, p, others)),
         };
         let Some(wish) = wish else {
             ui.weak("Nothing picked: pick one on Calculation, or New\u{2026} there.");
@@ -256,6 +293,7 @@ impl FoundationPanel {
                 let changed = match which {
                     Which::Foundation => self.foundation.as_mut().map(|p| form(ui, p)),
                     Which::Ground => self.ground.as_mut().map(|p| form(ui, p)),
+                    Which::Feet => self.feet.as_mut().map(|p| form(ui, p)),
                 };
                 if changed == Some(true) {
                     self.said = None;
@@ -295,13 +333,19 @@ impl FoundationPanel {
     }
 
     fn go_on(&mut self, which: Which, then: Then) {
-        if then != Then::Nothing {
+        if then != Then::Nothing && which != Which::Feet {
             self.line.by_hand[which as usize] = true;
         }
         match (which, then) {
             (_, Then::Nothing) => return,
             (Which::Foundation, Then::Pick(f)) => self.pick_foundation(f),
             (Which::Ground, Then::Pick(f)) => self.pick_ground(f),
+            (Which::Feet, Then::Pick(f)) => self.pick_feet(f),
+            (Which::Feet, Then::New(_)) => {
+                self.feet = Some(Picked::new(NEW_MEASURED.to_owned()));
+                self.page = Page::Feet;
+                self.keep();
+            }
             (Which::Foundation, Then::New(k)) => {
                 let (_, shape, more) = NEW[k.min(NEW.len() - 1)];
                 self.foundation = Some(Picked::new(new_foundation(shape, more)));
@@ -322,6 +366,8 @@ impl FoundationPanel {
         let (what, extension, folder) = match which {
             Which::Foundation => (TITLE, FOUNDATIONS, "Foundations"),
             Which::Ground => ("Ground", GROUNDS, "Grounds"),
+            // (Beside its structure.)
+            Which::Feet => ("Foot movements", MOVEMENTS, ""),
         };
         let Some((path, name)) = self.on(which, &|f| (f.path().map(Path::to_path_buf), f.title()))
         else {
@@ -510,16 +556,17 @@ impl FoundationPanel {
     /// now too.
     pub fn unsaved(&self) -> Vec<String> {
         let of = |f: Option<&dyn Anyfile>| f.filter(|f| f.unsaved()).map(|f| f.title());
-        let mut out: Vec<String> = [Which::Foundation, Which::Ground]
+        let mut out: Vec<String> = Which::ALL
             .into_iter()
             .filter_map(|w| self.on(w, &|f| f.unsaved().then(|| f.title())).flatten())
             .collect();
         for a in &self.aside {
-            let both = [
+            let all = [
                 of(a.foundation.as_ref().map(|f| f as &dyn Anyfile)),
                 of(a.ground.as_ref().map(|f| f as &dyn Anyfile)),
+                of(a.feet.as_ref().map(|f| f as &dyn Anyfile)),
             ];
-            out.extend(both.into_iter().flatten());
+            out.extend(all.into_iter().flatten());
         }
         out
     }
@@ -527,21 +574,18 @@ impl FoundationPanel {
     /// Drops every change that is not saved, and what is picked with it: for
     /// the structure shown next.
     pub fn drop_changes(&mut self) {
-        (self.foundation, self.ground, self.ask) = (None, None, None);
+        (self.foundation, self.ground, self.feet, self.ask) = (None, None, None, None);
         self.aside.clear();
     }
 
     /// Saves all of them: false where one was not, with the question that
     /// waits or why.
     pub fn save_all(&mut self) -> bool {
-        for which in [Which::Foundation, Which::Ground] {
+        for which in Which::ALL {
             if self.on(which, &|f| f.unsaved()) != Some(true) {
                 continue;
             }
-            self.page = match which {
-                Which::Foundation => Page::Foundation,
-                Which::Ground => Page::Ground,
-            };
+            self.page = which.page();
             self.save_file(which, None, Then::Nothing, Sure::default());
             if self.on(which, &|f| f.unsaved()) == Some(true) {
                 return false;
@@ -550,6 +594,7 @@ impl FoundationPanel {
         for a in &self.aside {
             if a.foundation.as_ref().is_some_and(Picked::unsaved)
                 || a.ground.as_ref().is_some_and(Picked::unsaved)
+                || a.feet.as_ref().is_some_and(Picked::unsaved)
             {
                 let place = a.place.rsplit(['/', '\\']).next().unwrap_or(&a.place);
                 self.said = Some((
@@ -565,13 +610,16 @@ impl FoundationPanel {
     /// Changes not saved are kept while another structure is shown.
     pub(crate) fn put_aside(&mut self) {
         let (foundation, ground) = (self.foundation.take(), self.ground.take());
+        let feet = self.feet.take();
         if foundation.as_ref().is_some_and(Picked::unsaved)
             || ground.as_ref().is_some_and(Picked::unsaved)
+            || feet.as_ref().is_some_and(Picked::unsaved)
         {
             self.aside.push(Aside {
                 place: self.place.clone(),
                 foundation,
                 ground,
+                feet,
             });
         }
     }
@@ -580,7 +628,7 @@ impl FoundationPanel {
     pub(crate) fn take_back(&mut self) {
         if let Some(k) = self.aside.iter().position(|a| a.place == self.place) {
             let a = self.aside.remove(k);
-            (self.foundation, self.ground) = (a.foundation, a.ground);
+            (self.foundation, self.ground, self.feet) = (a.foundation, a.ground, a.feet);
         }
     }
 
@@ -590,6 +638,7 @@ impl FoundationPanel {
             Page::Calculation => return None,
             Page::Foundation => Which::Foundation,
             Page::Ground => Which::Ground,
+            Page::Feet => Which::Feet,
         };
         self.on(which, &|_| which)
     }
@@ -653,14 +702,11 @@ impl FoundationPanel {
 
     /// What a run now is of that no file says, a line each.
     pub(crate) fn not_saved(&self) -> Vec<String> {
-        [Which::Foundation, Which::Ground]
+        Which::ALL
             .into_iter()
             .filter_map(|w| {
                 self.on(w, &|f| {
-                    let what = match w {
-                        Which::Foundation => "foundation",
-                        Which::Ground => "ground",
-                    };
+                    let what = crate::of_line::word(w);
                     match f.path() {
                         None => Some(format!(
                             "The {what} {} is in no file yet: this is of what stands in the panel",

@@ -678,6 +678,39 @@ of its strength is used; ground creeps under a lasting load, and loads that come
 little more each time. Safe with a stiffness for the pressure these loads bring, lowered for the
 rest. How far a footing moves sideways is not calculated.
 
+## The structure on feet that give
+
+*Built, in active development (not approved yet).* A structure is calculated on feet that do not move,
+or moved as far as was measured.
+
+### Feet that have moved already
+
+An existing foundation may have slipped or settled. How far each foot was measured to have moved is in
+the line ([OHL-Design](../user-guide/calculation-level.md#foot-movements)), or for a structure in no line in a file of its own
+([guide](../user-guide/foundations-app.md#feet-that-have-moved)), by the same axes and signs. Every load
+case is solved with the movement and without, and the worse counts.
+
+- A foot measured on its concrete: the steel moves with it as one stiff body, \\(t + \theta \times r\\).
+  **NOT ON THE SAFE SIDE:** a leg that slips in its concrete. Safe when measured on the steel.
+- **NOT ON THE SAFE SIDE:** the foundation is calculated with the full strength of its ground though it
+  has moved. A slip may have taken a part of it. Safe with a strength found after the movement.
+- **Creeping ground:** only the measured movement is in. It can go on after the survey.
+- Counted from a first survey: **NOT ON THE SAFE SIDE**, what moved before it is not known. Counted from
+  the feet's places before the structure was bolted together: it was fitted to them, nothing is strained.
+
+### What it does to the wires
+
+**NOT ON THE SAFE SIDE:** the wires' loads are those on a structure that has not moved.
+
+- A dead end that leans the way its wires pull slackens them: its own load gets smaller, but the wires
+  sag more.
+- A structure between two spans slackens the wires on one side and tightens them on the other.
+- One that leans or settles against the pull tightens them.
+- In every case clearances to the ground and to the sides can get worse, and the structures beside it
+  take over what this one gives up.
+
+Safe with the line solved again with the structure on its moved feet (*Foot movements…* in OHL-Design).
+
 ## Footings tied by beams
 
 *Built 2026-12-23, in active development, not approved.* Beams between the four footings of a
