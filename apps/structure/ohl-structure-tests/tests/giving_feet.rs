@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use ohl_structure_link::giving::{Giving, GivingGround, Moved};
+use ohl_structure_link::giving::{Giving, GivingGround, Limits, Moved, NO_LIMITS};
 use ohl_structure_link::{
     CaseResult, JointOptions, RunInput, StructureRun, analyse_structure, analyse_structure_on,
     cases_to_run,
@@ -261,6 +261,135 @@ fn a_stiff_table_on_soft_feet() {
             up(&r, foot)
         );
     }
+}
+
+/// The same springs under every foot of the table, each foot holding no more
+/// than `most` pressed and `pull` pulled.
+struct Flat {
+    springs: Springs,
+    /// Per foot the least and the most up on the ground, N.
+    limits: [[f64; 2]; 4],
+}
+
+impl Flat {
+    fn new(limits: [[f64; 2]; 4]) -> Self {
+        let mut springs = Springs::new(4);
+        springs.apart = true;
+        for foot in 0..4 {
+            for dof in 0..3 {
+                springs = springs.with((foot, dof), (foot, dof), 1e-6);
+            }
+        }
+        Self { springs, limits }
+    }
+}
+
+impl GivingGround for Flat {
+    fn moves(&self, loads: &[[f64; 6]]) -> Result<Moved, String> {
+        self.springs.moves(loads)
+    }
+
+    fn holds(&self, _: &[[f64; 6]]) -> Result<Option<Vec<Limits>>, String> {
+        let of = |z: &[f64; 2]| {
+            let mut l = NO_LIMITS;
+            l[2] = *z;
+            l
+        };
+        Ok(Some(self.limits.iter().map(of).collect()))
+    }
+
+    fn apart(&self) -> bool {
+        true
+    }
+}
+
+const WIDE: [f64; 2] = [-1e9, 1e9];
+
+fn table_on(ground: &Flat, rows: Vec<LoadRow>) -> Result<CaseResult, String> {
+    members(
+        on(
+            &table_on_four_feet(),
+            rows,
+            &["a", "b", "c", "d"],
+            Some(ground),
+        )
+        .unwrap(),
+    )
+}
+
+/// The table loaded with P = 100 kN over its corner a, foot a holding 60 kN
+/// pressed. It gets there at 60 / (3/4 · 100) = 0.80 of the load. Then the
+/// sums over the four feet leave b = d = P − a, c = −(P − a): 60, 40, −40
+/// and 40 kN, whatever the springs.
+#[test]
+fn a_pressed_foot_at_its_limit() {
+    let mut limits = [WIDE; 4];
+    limits[0][0] = -60e3;
+    let load = |p: f64| vec![row("ta", [0.0, 0.0, p])];
+    let r = table_on(&Flat::new(limits), load(100e3)).unwrap();
+    for (foot, by_hand) in [("a", 60e3), ("b", 40e3), ("c", -40e3), ("d", 40e3)] {
+        assert!(
+            (up(&r, foot) - by_hand).abs() < 200.0,
+            "{foot}: {}",
+            up(&r, foot)
+        );
+    }
+    let s = r.settled.expect("settled");
+    assert_eq!(s.full.len(), 1);
+    let (full, first) = (s.full[0], s.first.expect("found"));
+    assert_eq!((full.foot, full.dof, first.foot, first.dof), (0, 2, 0, 2));
+    assert!((full.load + 60e3).abs() < 1.0);
+    assert!(
+        first.share <= 0.8 + 1e-3 && first.share > 0.785,
+        "{}",
+        first.share
+    );
+    // The stiff body stays one: a stands where b, c and d put it, and has
+    // gone on by what that is more than its spring gives, 1 mm/kN:
+    // (40 + 40 + 40) − 60.
+    assert!((s.feet[0][2] + 0.120).abs() < 2e-3, "{}", s.feet[0][2]);
+    assert!((full.on - 0.060).abs() < 2e-3, "{}", full.on);
+    // Settled below its limit nothing is changed by having one (on feet that
+    // do not move the corner takes all 70 kN, so the rounds begin there).
+    let (with, without) = (Flat::new(limits), Flat::new([WIDE; 4]));
+    let [with, without] = [with, without].map(|g| table_on(&g, load(70e3)).unwrap());
+    assert!(with.settled.as_ref().unwrap().full.is_empty());
+    assert!((up(&with, "a") - up(&without, "a")).abs() < 1.0);
+}
+
+/// Pushed at its top, 2 m up, by 200 kN: M = 400 kN·m presses a and d with
+/// M / 8 = 50 kN each and pulls b and c with as much. With b holding 20 kN
+/// (at 0.40 of the load) the sums leave a = 20, c = −(M/4 − 20) = −80 and
+/// d = 80 kN. With c holding 60 kN too nothing is left to hold the rest:
+/// by statics up to 0.80 of the load.
+#[test]
+fn a_pulled_foot_at_its_limit() {
+    let push = || {
+        (["ta", "tb", "tc", "td"].iter())
+            .map(|j| row(j, [50e3, 0.0, 0.0]))
+            .collect::<Vec<_>>()
+    };
+    let mut limits = [WIDE; 4];
+    limits[1][1] = 20e3;
+    let r = table_on(&Flat::new(limits), push()).unwrap();
+    for (foot, by_hand) in [("a", 20e3), ("b", -20e3), ("c", -80e3), ("d", 80e3)] {
+        assert!(
+            (up(&r, foot) - by_hand).abs() < 400.0,
+            "{foot}: {}",
+            up(&r, foot)
+        );
+    }
+    let s = r.settled.unwrap();
+    let first = s.first.unwrap();
+    assert_eq!((first.foot, s.full.len()), (1, 1));
+    assert!(
+        first.share <= 0.4 + 2e-3 && first.share > 0.385,
+        "{}",
+        first.share
+    );
+    limits[2][1] = 60e3;
+    let e = table_on(&Flat::new(limits), push()).unwrap_err();
+    assert!(e.contains("no equilibrium found on giving feet"), "{e}");
 }
 
 fn table_on_four_feet() -> String {
