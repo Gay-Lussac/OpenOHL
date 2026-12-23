@@ -93,6 +93,13 @@ Rules:
   undo and redo steps; a library step no longer reachable is dropped);
   a file changed outside since is not undone. Members' cross-section lists
   (`section_choices`) hold the library's ids, then the file's.
+- **Files a user edits are written whole** (`ohl_structure_edit::write_whole`):
+  beside the file, flushed, renamed over it, so a crash leaves the old one or the new
+  one. A link stays a link, permissions stay, a read-only file is refused; where nothing
+  can be put beside it the file is written directly. Used for the structure file, the
+  typed loads, the cross-section library, presets, kept details, a design code's files
+  and, in OHL-Foundations, the foundation and the ground. Exports, reports and the
+  files made anew from the line are written directly: they can be made again.
 - **Started from a project**: the line application passes the working
   copy's folders (`--insulators`, `--sections`, the structure file in
   `structures/`), and its `StructureApps` watch hashes the library files

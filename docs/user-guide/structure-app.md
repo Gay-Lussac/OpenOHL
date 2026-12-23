@@ -659,7 +659,8 @@ point dragged in the view with the Move tool, is one step. Comments and the orde
 
 **Save** (⌘S, Ctrl+S) writes the file (and the typed loads beside it); **Save as…** (Shift+⌘S, Shift+Ctrl+S) another
 one, which is then the file edited. A file that does not read (the error
-is shown in red) is not saved. Closing the window with unsaved changes
+is shown in red) is not saved. A crash or a power cut while saving leaves the
+file of before or the new one, never half of one. Closing the window with unsaved changes
 asks first ([Unsaved changes](#unsaved-changes)). **File › Close** closes the structure and shows the start page again; with unsaved changes it is greyed out (save or undo them first).
 
 ### Unsaved changes

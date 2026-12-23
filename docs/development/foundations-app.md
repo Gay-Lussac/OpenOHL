@@ -52,7 +52,8 @@ of the two it becomes is open.
   concrete that is weighed.
 - **The text of a file is the truth** (`doc.rs`). An edit goes into it through `toml_edit`
   (`tree.rs`), and every line it did not change is taken from the text of before, byte for
-  byte. The model reads the text; what it does not know stays there.
+  byte. The model reads the text; what it does not know stays there. Saved, it is written
+  whole or not at all (`ohl_structure_edit::write_whole`).
 - **One table of fields** (`forms.rs`) says for each key its name, unit, help and what is
   taken without it. A test compares it with the keys the model reads, so a new key cannot
   be left without its field. `edit.rs` draws it, `pages.rs` has saving, leaving and their

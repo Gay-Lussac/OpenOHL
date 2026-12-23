@@ -144,6 +144,9 @@ Nothing is written into a file before you save.
 - **All else in the file stays** as it was, byte for byte: comments, line ends,
   the order. A key the program does not know stays too, but the calculation does
   not take a file with one, and the page says which.
+- **A crash or a power cut while saving** leaves the file of before or the new one,
+  never half of one. (Where its folder takes no new file it is written directly,
+  without this.)
 - **An incomplete file can be saved** and finished later. The calculation does
   not take it before.
 - **Others use this file**: where the same file was picked for other structures
