@@ -69,12 +69,13 @@ Opened from the line, the structure brings along
 [what it stands on](tools-structures.md#foundation-and-ground). Both files are then picked
 by themselves, and it is said under each box.
 
-![An invented structure opened from its line: the foundation and the ground as the line says, the ground taken 50 m away and not confirmed for this structure](../images/foundations-app-of-line.png)
+![An invented structure opened from its line: the foundation and the ground as the line says, the ground taken 50 m away, level in its file where the terrain falls, and not confirmed for this structure](../images/foundations-app-of-line.png)
 
 | Under the box | What it means |
 |---|---|
 | *As the line says* | It is the line's. Under the ground also how far from the structure it was taken. |
 | *Not the line's: there it is …* | You picked another one here. It stays, on this computer, until you [use it for the structure](#use-it-for-the-structure). **Take the line's** goes back. |
+| *The line's terrain falls by …* | The ground's file does not say how its surface slopes: the slope and direction of the terrain round the structure are taken, to be confirmed at the site. In orange: the file says otherwise, and that counts. |
 | *The line: no file …*, *The line: 2 files …* | No file beside the structure says that id, or more than one does. None is picked. |
 
 ## Use it for the structure
@@ -272,6 +273,7 @@ opens the page **Ground layers** for a ground picked.
 | **Values from**, **Document** | Where the values come from: a test, a ground report, records, a map or another place, a typical value, assumed. It holds for every value without an origin of its own. |
 | The two boxes beside a value | An origin and a document of its own. |
 | **Groundwater** | **found**: the depth of its highest level. **none found**: how deep it was looked for. Without it the water is taken at the surface, on the safe side. |
+| **It slopes by**, **Underside slopes by**, **… falls towards** | For water or a layer that does not go along with the surface. Not given: as deep everywhere. `0 deg`: level. [Layers that slope](foundations.md#the-ground-ohlgr). |
 | **Layers** | The table shows every value with its origin; a click on a layer opens it below. **Add a layer** puts an empty one below it. |
 
 A value from a map, a typical one or an assumed one is **to be confirmed** at
@@ -299,7 +301,14 @@ drawn to scale from the two files alone; nothing is calculated for it.
 - **Concrete** is grey, its width and height written in it where there is room.
   Piles that stand before or behind the cut, as raked ones do, have a broken
   outline.
-- The ground is drawn level even where the file gives it a slope; a line says so.
+- **What slopes** is drawn as it lies in the cut: the surface, each layer's underside, the water. The
+  depths on the left, and those written with the layers, are below the surface at the foot; a layer that
+  ends before it says *not under this foot*. The 3D view has the undersides as thin lines round the
+  foundation. Not said where the surface falls to: it is drawn level, and a line says so.
+![An invented hillside in the Section: the loam goes along with the surface, the clay under it ends on the left and gets thicker to the right, the water stands level, and the footing down the slope lies lower and has the longer chimney](../images/foundations-app-hillside.png)
+
+- **A foot that stands higher** above a sloping surface than the others is drawn with a longer chimney;
+  that is how it is calculated ([why](../theory/foundations.md#what-is-calculated)).
 
 ## Saving
 

@@ -456,6 +456,9 @@ fn judge(
             .iter()
             .map(|n| format!("asked for and not there: {n}")),
     );
+    if input.ground.lies_uneven() {
+        out.not_safe.push(UNEVEN.into());
+    }
     let mut calculated = Vec::new();
     let mut beside = Vec::new();
     for (k, s) in basis.situations.iter().enumerate() {
@@ -718,6 +721,13 @@ fn several_answers(
     }
     out
 }
+
+/// Said where the layers do not lie alike under every foot.
+const UNEVEN: &str = "NOT ON THE SAFE SIDE: the plugin is told the layers and the water as deep as \
+                      they lie in the structure's middle, and the most they lie off that under a \
+                      foot; every foot is calculated in its own, but a rule of the plugin that \
+                      reads the layers itself can take a foot to stand in another one; safe where \
+                      its rules use the results, or with the weakest foot's ground given as level";
 
 /// What the calculator found against a foundation that a plugin may not get
 /// to see, or may not choose another method over.
@@ -1254,6 +1264,7 @@ density = "2420 kg/m3"
             cases: vec![c],
         };
         let results = |methods: Vec<MethodResult>, whole: Option<f64>| Results {
+            under: Vec::new(),
             format: "",
             version: 1,
             software: String::new(),

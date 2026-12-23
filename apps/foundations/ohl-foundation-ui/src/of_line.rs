@@ -9,12 +9,17 @@
 //! goes into the line only when the user says so ([`crate::choose`]). A
 //! structure on its own has the same words from the choice file beside it.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use eframe::egui;
+use ohl_core::units::Angle;
+use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::library::{Named, NotTaken, the_one};
+use ohl_structure_loads::PlacedSurface;
 
 use crate::files::{BESIDE, FOUNDATIONS, GROUNDS, MOVEMENTS, beside, name, written};
 use crate::pages::{Then, Which};
@@ -34,6 +39,71 @@ pub struct OfLine {
     pub at: [f64; 3],
     /// The line's coordinate system (none: not said).
     pub crs: Option<String>,
+    /// How the line's terrain falls there (none: not said).
+    pub surface: Option<PlacedSurface>,
+}
+
+/// Where a slope is from that the line's terrain gives.
+pub const BY_TERRAIN: &str = "the line's terrain";
+
+/// Slopes, or what lies between two planes, up to that count as one, rad.
+const SAME: f64 = 0.035;
+
+impl OfLine {
+    /// `ground` with the surface of the line's terrain where it says none
+    /// itself.
+    pub fn on_terrain<'g>(
+        line: Option<&Self>,
+        ground: &'g GroundProfile,
+    ) -> Cow<'g, GroundProfile> {
+        let surface = line.and_then(|l| l.surface.as_ref());
+        let of = |s: &PlacedSurface| {
+            let [slope, way] =
+                [s.slope_deg, s.falls_to_deg].map(|d| Angle::from_si(d.to_radians()));
+            ground.on_surface(slope, way, BY_TERRAIN)
+        };
+        (surface.and_then(of)).map_or(Cow::Borrowed(ground), Cow::Owned)
+    }
+
+    /// What the terrain says of the surface against `ground`'s file, and
+    /// whether they differ.
+    fn surface_words(&self, ground: &GroundProfile) -> Option<(String, bool)> {
+        let s = self.surface.as_ref()?;
+        let mut text = if s.slope_deg < 0.5 {
+            "The line's terrain is level there".to_owned()
+        } else {
+            format!(
+                "The line's terrain falls by {:.0}\u{b0} there, towards {:.0}\u{b0} from the line \
+                 ahead",
+                s.slope_deg, s.falls_to_deg
+            )
+        };
+        if s.off >= 0.3 {
+            let _ = write!(text, ", {:.1} m off that plane at the most", s.off);
+        }
+        let Some(own) = &ground.slope else {
+            return Some((
+                format!("{text}: taken, as the ground's file gives no slope"),
+                false,
+            ));
+        };
+        let falls = |slope: f64, way: f64| [slope.tan() * way.sin(), slope.tan() * way.cos()];
+        let there = falls(s.slope_deg.to_radians(), s.falls_to_deg.to_radians());
+        let apart = match &ground.slope_direction {
+            Some(way) => {
+                let given = falls(own.value.si(), way.value.si());
+                (there[0] - given[0]).hypot(there[1] - given[1])
+            }
+            // (Not said where to: only how much.)
+            None => (there[0].hypot(there[1]) - own.value.si().tan()).abs(),
+        } > SAME;
+        apart.then(|| {
+            (
+                format!("{text}: the ground's file says otherwise, and that counts"),
+                true,
+            )
+        })
+    }
 }
 
 /// The line's word on one of the two files.
@@ -226,6 +296,12 @@ impl FoundationPanel {
         });
         wrapped_row(ui, |ui| {
             ui.weak(format!("{as_said}{}", away.unwrap_or_default()));
+            if let Some((text, differs)) = ground.and_then(|g| line.surface_words(g)) {
+                match differs {
+                    true => ui.colored_label(warn, text),
+                    false => ui.weak(text),
+                };
+            }
             // (Else a tick says it, and changes it.)
             if host.choice.is_some() {
                 return;
@@ -240,5 +316,45 @@ impl FoundationPanel {
                     );
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_terrain_gives_the_surface_the_file_does_not() {
+        let text = |slope: &str| {
+            format!("id = \"G\"\norigin = \"report\"\n{slope}\n[[layer]]\nname = \"a\"\n")
+        };
+        let of = |slope: &str| GroundProfile::parse(&text(slope)).unwrap();
+        let line = OfLine {
+            surface: Some(PlacedSurface {
+                slope_deg: 10.0,
+                falls_to_deg: 90.0,
+                within: 5.0,
+                off: 0.4,
+            }),
+            ..OfLine::default()
+        };
+        let bare = of("");
+        let taken = OfLine::on_terrain(Some(&line), &bare);
+        let slope = taken.slope.as_ref().unwrap();
+        assert!((slope.value.si().to_degrees() - 10.0).abs() < 1e-9);
+        assert_eq!(slope.source, BY_TERRAIN);
+        assert!(taken.to_confirm().iter().any(|c| c.contains("slope")));
+        assert!((taken.surface_at([5.0, 0.0]).unwrap() + 0.8816).abs() < 1e-4);
+        let (words, differs) = line.surface_words(&bare).unwrap();
+        assert!(!differs && words.contains("0.4 m off") && words.contains("taken"));
+        // The file's own counts; said where it differs.
+        let own = of("slope = \"0 deg\"");
+        assert_eq!(*OfLine::on_terrain(Some(&line), &own), own);
+        assert!(line.surface_words(&own).unwrap().1);
+        let same = of("slope = \"9.5 deg\"\nslope_direction = \"95 deg\"");
+        assert_eq!(line.surface_words(&same), None);
+        assert_eq!(line.surface_words(&of("slope = \"11 deg\"")), None);
+        assert_eq!(*OfLine::on_terrain(None, &bare), bare);
+        assert_eq!(OfLine::default().surface_words(&bare), None);
     }
 }

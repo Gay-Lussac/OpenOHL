@@ -31,6 +31,7 @@ pub mod beam;
 pub mod bearing;
 mod bending;
 pub mod broms;
+pub mod column;
 mod footings;
 pub mod frame;
 pub mod framed;
@@ -49,7 +50,7 @@ pub mod springs;
 pub mod sulzberger;
 pub mod uplift;
 
-use ohl_core::units::Length;
+use column::Column;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::{GroundProfile, less_steep};
 use ohl_foundation_model::loads::SupportLoads;
@@ -115,10 +116,8 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         ));
     }
     apart(input)?;
-    // A footing or a block weighs less in the water: what presses is
-    // calculated with it at its highest and down at the underside.
-    let low = water_down(input);
-    let mut sites = sites(input, low.as_ref())?;
+    let columns = column::columns(input)?;
+    let mut sites = sites(input, &columns)?;
     let framed = if input.foundation.frame.is_some() {
         framed::prepare(&mut sites, input)?;
         Some(framed::all(&sites, input))
@@ -147,7 +146,13 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         None
     };
     let mut notes = input.loads.notes.clone();
-    notes.extend(site.notes.iter().cloned());
+    // (Where the ground differs, so can what is taken for it.)
+    for note in sites.iter().flat_map(|s| &s.notes) {
+        if !notes.contains(note) {
+            notes.push(note.clone());
+        }
+    }
+    notes.extend(column::notes(&columns, input));
     for f in &input.loads.failed {
         // (On giving feet the reason is what came of it, not that it was
         // not solved.)
@@ -174,7 +179,8 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         structure: input.loads.structure.clone(),
         foundation: input.foundation.id.clone(),
         ground: input.ground.id.clone(),
-        measures: measures(site, input),
+        measures: measures(site, input, &columns),
+        under: column::said(&columns, input),
         feet,
         whole,
         movement,
@@ -185,15 +191,6 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
             .chain(input.foundation.to_confirm())
             .collect(),
     })
-}
-
-/// The ground with its water down at the foundation's underside (none: it
-/// never stands higher, or a pole stands in it).
-fn water_down(input: &Input) -> Option<GroundProfile> {
-    let depth = Length::from_si(input.foundation.depth());
-    (input.foundation.embedded.is_none())
-        .then(|| input.ground.water_lowered(depth))
-        .flatten()
 }
 
 /// The ground and a pit's fill with the strengths left after a slip; none:
@@ -234,18 +231,19 @@ pub fn strength_left(ground: &GroundProfile) -> String {
     )
 }
 
-/// The foundation under every foot; `low`: [`water_down`].
-fn sites<'a>(input: &Input<'a>, low: Option<&'a GroundProfile>) -> Result<Vec<Site<'a>>, String> {
-    (input.loads.feet.iter().enumerate())
-        .map(|(index, foot)| {
+/// The foundation under every foot, each in its own of `columns`.
+fn sites<'a>(input: &Input<'a>, columns: &'a [Column]) -> Result<Vec<Site<'a>>, String> {
+    (input.loads.feet.iter().zip(columns).enumerate())
+        .map(|(index, (foot, column))| {
             let site = |ground| {
                 let mut site = Site::new(input.foundation, ground, foot)?;
                 site.index = index;
                 site.clear = clear(input, index);
+                site.foot += column.higher;
                 Ok::<_, String>(site)
             };
-            let mut at = site(input.ground)?;
-            at.low = low.map(site).transpose()?.map(Box::new);
+            let mut at = site(&column.ground)?;
+            at.low = column.low.as_ref().map(site).transpose()?.map(Box::new);
             Ok(at)
         })
         .collect()
@@ -335,7 +333,7 @@ pub(crate) fn value(name: &str, symbol: &str, value: f64, unit: &'static str) ->
     }
 }
 
-fn measures(site: &Site, input: &Input) -> Vec<Value> {
+fn measures(site: &Site, input: &Input, columns: &[Column]) -> Vec<Value> {
     let mut out = vec![
         value(
             "depth below the surface",
@@ -369,6 +367,15 @@ fn measures(site: &Site, input: &Input) -> Vec<Value> {
             "rad",
         ));
     }
+    if input.ground.lies_uneven() {
+        out.push(value(
+            "how much deeper or higher a layer or the water lies under a foot than given, at the \
+             most",
+            "",
+            column::off_given(columns, input.ground),
+            "m",
+        ));
+    }
     out
 }
 
@@ -383,8 +390,7 @@ const FOOTINGS_LEAVE_OUT: [&str; 3] = [
      leg's hold in the concrete is not calculated; each can fail before the ground does; safe \
      once they are checked for the forces given",
     ON_FIRM_FEET,
-    "Every foot stands on the same footing in the same ground: where they differ, calculate each \
-     kind",
+    "Every foot stands on the same footing: where they differ, calculate each kind",
 ];
 
 /// The same of a pole or a block.

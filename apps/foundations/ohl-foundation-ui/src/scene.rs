@@ -6,8 +6,11 @@
 //! ground and the water in it, and the forces of one load case on it.
 
 use ohl_foundation_model::bodies::{Body, Part, Shape};
+use ohl_foundation_model::ground::Plane;
 use ohl_foundation_model::loads::FootLoad;
 use ohl_render::Scene;
+
+use crate::lie::Lie;
 
 const CONCRETE: [u8; 4] = [178, 172, 160, 255];
 const BEAM: [u8; 4] = [160, 154, 146, 255];
@@ -19,6 +22,8 @@ const PILE: [u8; 4] = [110, 130, 150, 255];
 /// The place of the row clicked.
 const PICKED: [u8; 4] = [255, 215, 80, 255];
 const SURFACE: [u8; 4] = [165, 130, 85, 255];
+/// The underside of a layer.
+const LAYER: [u8; 4] = [165, 130, 85, 150];
 const WATER: [u8; 4] = [80, 150, 235, 255];
 const FORCE: [u8; 4] = [255, 120, 90, 255];
 
@@ -32,9 +37,8 @@ const SIDES: usize = 20;
 pub(crate) struct Drawn<'a> {
     pub bodies: &'a [Body],
     pub feet: &'a [[f64; 3]],
-    /// The surface below the feet, and the water below that, m.
-    pub above_ground: f64,
-    pub water: Option<f64>,
+    /// How the ground lies.
+    pub lie: &'a Lie<'a>,
     /// The feet of the row clicked.
     pub picked: &'a [usize],
     /// The loads drawn, per foot.
@@ -167,8 +171,8 @@ fn arrow(s: &mut Scene, p: [f64; 3], v: [f64; 3]) {
     }
 }
 
-/// The rectangle round every body and foot in plan, `more` m wider, at `z`.
-fn round_all(d: &Drawn, more: f64, z: f64) -> Option<[[f64; 3]; 5]> {
+/// The rectangle round every body and foot in plan, `more` m wider.
+fn round_all(d: &Drawn, more: f64) -> Option<[[f64; 2]; 5]> {
     let mut points: Vec<[f64; 3]> = d.feet.to_vec();
     for b in d.bodies {
         match b.shape {
@@ -179,13 +183,60 @@ fn round_all(d: &Drawn, more: f64, z: f64) -> Option<[[f64; 3]; 5]> {
     let of = |i: usize, f: fn(f64, f64) -> f64| (points.iter().map(|p| p[i])).reduce(f);
     let (x0, x1) = (of(0, f64::min)? - more, of(0, f64::max)? + more);
     let (y0, y1) = (of(1, f64::min)? - more, of(1, f64::max)? + more);
-    Some([
-        [x0, y0, z],
-        [x1, y0, z],
-        [x1, y1, z],
-        [x0, y1, z],
-        [x0, y0, z],
-    ])
+    Some([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]])
+}
+
+/// The surface, the water and the undersides of the layers round the
+/// foundation, down to twice its depth; an underside only where its layer is.
+fn ground(s: &mut Scene, d: &Drawn) {
+    /// Parts of an edge: an underside can end on it.
+    const PARTS: usize = 24;
+    let Some(round) = round_all(d, 1.0) else {
+        return;
+    };
+    let mut edges = Vec::with_capacity(4 * PARTS + 1);
+    for w in round.windows(2) {
+        #[allow(clippy::cast_precision_loss)]
+        edges.extend((0..PARTS).map(|k| {
+            let t = k as f64 / PARTS as f64;
+            [0, 1].map(|i| w[0][i] + t * (w[1][i] - w[0][i]))
+        }));
+    }
+    edges.push(round[0]);
+    let plane = |p: Plane| -> Option<Vec<[f64; 3]>> {
+        (round.iter())
+            .map(|[x, y]| Some([*x, *y, d.lie.height_of(p, [*x, *y])?]))
+            .collect()
+    };
+    for (p, colour) in [(Plane::Water, WATER), (Plane::Surface, SURFACE)] {
+        if let Some(line) = plane(p) {
+            s.polyline(&line, colour, 2.0);
+        }
+    }
+    let base = |b: &Body| match b.shape {
+        Shape::Box { min, .. } => min[2],
+        Shape::Round { from, to, .. } => from[2].min(to[2]),
+    };
+    let deepest = d.bodies.iter().map(base).fold(f64::INFINITY, f64::min);
+    let columns: Vec<_> = (edges.iter())
+        .filter_map(|at| Some((*at, d.lie.surface(*at), d.lie.under(*at)?)))
+        .collect();
+    let count = columns.first().map_or(0, |c| c.2.layers.len());
+    for k in 0..count {
+        let mut line = Vec::new();
+        for ([x, y], surface, g) in &columns {
+            let to = |k: usize| g.layers[k].to.map(|t| t.si());
+            let above = k.checked_sub(1).map_or(Some(0.0), to).unwrap_or(0.0);
+            let there =
+                to(k).filter(|t| *t > above + 1e-9 && surface - t > 2.0 * deepest - surface);
+            if let Some(t) = there {
+                line.push([*x, *y, surface - t]);
+            } else {
+                s.polyline(&std::mem::take(&mut line), LAYER, 1.2);
+            }
+        }
+        s.polyline(&line, LAYER, 1.2);
+    }
 }
 
 /// The scene.
@@ -204,16 +255,8 @@ pub(crate) fn scene(d: &Drawn) -> Scene {
             Shape::Round { from, to, diameter } => round(&mut s, from, to, diameter, c),
         }
     }
-    if let Some(low) = d.feet.iter().map(|f| f[2]).reduce(f64::min)
-        && !d.bodies.is_empty()
-    {
-        let surface = low - d.above_ground;
-        let lines = [(Some(0.0), SURFACE), (d.water, WATER)];
-        for (deep, c) in lines {
-            if let Some(line) = deep.and_then(|z| round_all(d, 1.0, surface - z)) {
-                s.polyline(&line, c, 2.0);
-            }
-        }
+    if !d.feet.is_empty() && !d.bodies.is_empty() {
+        ground(&mut s, d);
     }
     let size = |f: &FootLoad| f.force.iter().map(|v| v * v).sum::<f64>().sqrt();
     let largest = d.loads.iter().map(size).fold(0.0, f64::max);
@@ -253,8 +296,7 @@ mod tests {
         let s = scene(&Drawn {
             bodies: &[],
             feet: &feet,
-            above_ground: 0.0,
-            water: None,
+            lie: &Lie::new(None, None, &feet, 0),
             picked: &[],
             loads: &[load(-200.0), load(100.0)],
         });

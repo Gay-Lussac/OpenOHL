@@ -1,0 +1,44 @@
+# A hillside: loam and clay over gravel, each layer falling by itself
+# (invented). Every foot is calculated in the layers straight below it.
+format = "ohl-ground"
+version = 1
+id = "hillside"
+name = "Hillside, layers that slope (invented)"
+origin = "report"
+source = "Ground report (invented)"
+slope = "6 deg"                   # the surface falls to the right of the line
+slope_direction = "90 deg"
+dug_away_to = "0.4 m"
+
+[water]
+depth = "3.5 m"                   # in the structure's middle
+slope = "0 deg"                   # it stands level
+
+[[layer]]
+name = "Loam"
+to = "1.2 m"                      # no slope given: along with the surface
+weight = "18 kN/m3"
+weight_saturated = "19 kN/m3"
+friction_angle = "26 deg"
+stiffness = "8 MPa"
+poisson_ratio = 0.3
+
+[[layer]]                         # ends on the left, thicker on the right
+name = "Clay"
+to = "2.2 m"
+slope = "14 deg"
+slope_direction = "90 deg"
+weight = "18 kN/m3"
+weight_saturated = "19 kN/m3"
+friction_angle = "22 deg"
+undrained_strength = "60 kPa"
+stiffness = "6 MPa"
+poisson_ratio = 0.35
+
+[[layer]]
+name = "Gravel"
+weight = "20 kN/m3"
+weight_saturated = "21 kN/m3"
+friction_angle = "35 deg"
+stiffness = "60 MPa"
+poisson_ratio = 0.3

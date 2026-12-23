@@ -63,6 +63,30 @@ fn project(name: &str) -> Model {
     m
 }
 
+/// A terrain falling 1 in 10 to the east: seen in each structure's own
+/// directions, and none where it does not go all round it.
+#[test]
+fn how_the_terrain_falls_at_a_structure() {
+    let m = project("falls");
+    let mut s = m.line.structure("T3").unwrap().clone();
+    let [x, y, z] = s.position;
+    let corner = |a: f64, b: f64| [x + a, y + b, z - 0.1 * a];
+    let corners = [(-50.0, -50.0), (50.0, -50.0), (50.0, 50.0), (-50.0, 50.0)];
+    let terrain =
+        ohl_terrain::Terrain::from_xyz(&corners.map(|(a, b)| corner(a, b)), None).unwrap();
+    let degrees = 0.1_f64.atan().to_degrees();
+    // (Its right turned to the east, to the north, to the south.)
+    for (turned, falls) in [(0.0, 90.0), (90.0, 180.0), (-90.0, 0.0)] {
+        s.orientation_deg = turned;
+        let p = crate::stands_on::surface(&terrain, &s).unwrap();
+        assert!((p.slope_deg - degrees).abs() < 1e-3, "{p:?}");
+        let off = (p.falls_to_deg - falls + 180.0).rem_euclid(360.0) - 180.0;
+        assert!(off.abs() < 1e-2 && p.off < 1e-3, "{turned}: {p:?}");
+    }
+    s.position[0] += 47.0;
+    assert_eq!(crate::stands_on::surface(&terrain, &s), None);
+}
+
 /// Structure `id` standing on `f`, through its window's form.
 fn stand(m: &mut Model, id: &str, f: StructureFoundation) {
     let mut form = StructureForm::of(m, id).unwrap();

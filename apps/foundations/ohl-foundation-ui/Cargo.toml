@@ -16,6 +16,7 @@ ohl-foundation-link.workspace = true
 ohl-foundation-model.workspace = true
 ohl-render.workspace = true
 ohl-structure-edit.workspace = true
+ohl-structure-loads.workspace = true
 ohl-ui.workspace = true
 serde.workspace = true
 toml.workspace = true
@@ -26,7 +27,6 @@ rfd = "0.17"
 [dev-dependencies]
 ohl-plugins.workspace = true
 ohl-structure-link.workspace = true
-ohl-structure-loads.workspace = true
 ohl-structures.workspace = true
 
 [lints]

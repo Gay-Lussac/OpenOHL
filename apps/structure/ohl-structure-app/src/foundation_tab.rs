@@ -59,6 +59,7 @@ impl StructureApp {
                 confirmed: f.confirmed,
                 at: f.at,
                 crs: f.crs.clone(),
+                surface: f.surface,
             });
         let at = SeenAt {
             dir: path.and_then(Path::parent).map(Path::to_path_buf),

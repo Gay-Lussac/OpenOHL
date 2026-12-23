@@ -86,6 +86,7 @@ fn seen_as_the_line_says() {
             confirmed,
             at: [2_600_030.0, 1_200_040.0, 480.0],
             crs: Some("EPSG:2056".into()),
+            surface: None,
         });
         v.at_needed_version().save(&values).unwrap();
     };

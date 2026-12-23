@@ -26,11 +26,15 @@
 //!
 //! [water]                          # not given: taken at the surface, said
 //! depth = "2.1 m"                  # highest level; or none_down_to = "6 m"
+//! slope = "3 deg"                  # optional, of its level, as a layer's
+//! slope_direction = "90 deg"
 //! floods = false                   # frequent floods
 //!
 //! [[layer]]
 //! name = "Topsoil"
 //! to = "0.4 m"                     # depth of its underside; the last: none
+//! slope = "3 deg"                  # optional, of its underside, see below
+//! slope_direction = "120 deg"      # it falls to, as the surface's
 //! weight = "17 kN/m3"
 //!
 //! [[layer]]
@@ -42,7 +46,14 @@
 //! bond_strength = { value = "150 kPa", origin = "test" }   # on a micropile's grout
 //! ```
 //!
-//! Depths are below the surface, straight down. `dug_away_to`: as deep as the
+//! Depths are below the surface, straight down, in the middle of the
+//! structure. An underside, or the water, without a `slope` of its own goes
+//! along with the surface: as deep under every foot. One with its own is a
+//! plane, and lies otherwise under each foot; `0 deg` is level. Where two
+//! undersides cross, the upper one goes on and the layer between ends
+//! ([`GroundProfile::under`]).
+//!
+//! `dug_away_to`: as deep as the
 //! ground beside a footing may be dug away or washed out one day; what lies
 //! above does not help against sliding and tipping. Not given:
 //! `not_counted_to`; neither: the ground beside is not counted at all.
@@ -152,6 +163,13 @@ pub struct Water {
     /// None found down to this depth.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub none_down_to: Option<Given<Length>>,
+    /// The slope of its level (0: level); none: it goes along with the
+    /// surface.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope: Option<Given<Angle>>,
+    /// The way that falls to, as [`GroundProfile::slope_direction`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_direction: Option<Given<Angle>>,
     /// The site is flooded frequently: the water then at the surface.
     #[serde(default)]
     pub floods: bool,
@@ -166,6 +184,13 @@ pub struct Layer {
     /// Depth of its underside; the last layer: none, it goes on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<Length>,
+    /// The slope of its underside (0: level); none: it goes along with the
+    /// surface, as deep everywhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope: Option<Given<Angle>>,
+    /// The way that falls to, as [`GroundProfile::slope_direction`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_direction: Option<Given<Angle>>,
     /// Weight per volume above the groundwater.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weight: Option<Given<ForcePerVolume>>,
@@ -276,6 +301,60 @@ impl Layer {
     }
 }
 
+/// How much higher a plane falling by `slope` towards `direction`
+/// (clockwise from the line ahead) lies at `at` (right of the line and
+/// ahead, m) than in the middle, m. None: it falls, and not said where to.
+fn rises(
+    slope: Option<&Given<Angle>>,
+    direction: Option<&Given<Angle>>,
+    at: [f64; 2],
+) -> Option<f64> {
+    let steep = slope.map_or(0.0, |s| s.value.si().tan());
+    if steep == 0.0 {
+        return Some(0.0);
+    }
+    let (right, ahead) = direction?.value.si().sin_cos();
+    Some(-steep * (at[0] * right + at[1] * ahead))
+}
+
+/// A plane of the ground.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Plane {
+    /// The surface.
+    Surface,
+    /// The underside of a layer, by its index.
+    Underside(usize),
+    /// The groundwater, where its depth is given.
+    Water,
+}
+
+/// Whether a plane's own slope can be: from level to below upright, and
+/// said where to.
+fn own_slope(out: &mut Problems, base: &str, of: [&Option<Given<Angle>>; 2]) {
+    let [slope, direction] = of;
+    let key = |k: &str| format!("{base}{k}");
+    if (slope.as_ref()).is_some_and(|v| !(0.0..std::f64::consts::FRAC_PI_2).contains(&v.value.si()))
+    {
+        out.say(&key("slope"), "slope from 0 to below 90 deg");
+    }
+    if direction
+        .as_ref()
+        .is_some_and(|v| !v.value.si().is_finite())
+    {
+        out.say(&key("slope_direction"), "slope_direction is not a number");
+    }
+    let falls = slope.as_ref().is_some_and(|v| v.value.si() != 0.0);
+    if falls && direction.is_none() {
+        out.say(
+            &key("slope_direction"),
+            "slope_direction, the way it falls to, goes with a slope",
+        );
+    }
+    if slope.is_none() && direction.is_some() {
+        out.say(&key("slope"), "slope goes with slope_direction");
+    }
+}
+
 /// The angle whose tangent is `times` as large.
 pub fn less_steep(angle: Angle, times: f64) -> Angle {
     Angle::from_si((times * angle.si().tan()).atan())
@@ -317,6 +396,117 @@ impl GroundProfile {
         d.is_finite()
             .then_some(d)
             .ok_or_else(|| "not known: a place is not a number".into())
+    }
+
+    /// It with the surface falling by `slope` towards `falls_to` by `source`,
+    /// a map's value; none: it says a slope itself, and that counts.
+    pub fn on_surface(&self, slope: Angle, falls_to: Angle, source: &str) -> Option<Self> {
+        if self.slope.is_some() {
+            return None;
+        }
+        let given = |value: Angle| {
+            Some(Given {
+                value,
+                origin: Some(Origin::Map),
+                source: source.to_owned(),
+            })
+        };
+        Some(Self {
+            slope: given(slope),
+            slope_direction: given(falls_to),
+            ..self.clone()
+        })
+    }
+
+    /// Whether an underside or the water has a slope of its own, so that
+    /// it lies otherwise under each foot.
+    pub fn lies_uneven(&self) -> bool {
+        self.layers
+            .iter()
+            .any(|l| l.to.is_some() && l.slope.is_some())
+            || (self.water.as_ref()).is_some_and(|w| w.depth.is_some() && w.slope.is_some())
+    }
+
+    /// How much higher the surface lies at `at` (right of the line and
+    /// ahead of the structure's middle, m) than in the middle, m; none: it
+    /// slopes, or may, and the way it falls to is not given.
+    pub fn surface_at(&self, at: [f64; 2]) -> Option<f64> {
+        rises(
+            Some(self.slope.as_ref()?),
+            self.slope_direction.as_ref(),
+            at,
+        )
+    }
+
+    /// How high `plane` lies at `at` above the surface in the structure's
+    /// middle, m, as if it went on through the others; none: there is no
+    /// such plane, or as [`Self::surface_at`]. A slope not given is taken
+    /// as level where nothing slopes by itself.
+    pub fn height_of(&self, plane: Plane, at: [f64; 2]) -> Option<f64> {
+        let surface = || match self.slope {
+            None if !self.lies_uneven() => Some(0.0),
+            _ => self.surface_at(at),
+        };
+        let own = |depth: f64, slope: Option<&Given<Angle>>, way: Option<&Given<Angle>>| {
+            let up = slope.map_or_else(surface, |s| rises(Some(s), way, at))?;
+            Some(up - depth)
+        };
+        match plane {
+            Plane::Surface => surface(),
+            Plane::Underside(k) => {
+                let l = self.layers.get(k)?;
+                own(l.to?.si(), l.slope.as_ref(), l.slope_direction.as_ref())
+            }
+            Plane::Water => {
+                let w = self.water.as_ref()?;
+                let depth = w.depth.as_ref()?.value.si();
+                own(depth, w.slope.as_ref(), w.slope_direction.as_ref())
+            }
+        }
+    }
+
+    /// The ground straight down at `at` (right of the line and ahead of the
+    /// structure's middle, m), as one whose undersides and water all go
+    /// along with the surface:
+    ///
+    /// \\( d_k(x, y) = d_k + z_s(x, y) - z_k(x, y) \\), with the heights
+    /// \\( z = -\tan\beta\,(x \sin\alpha + y \cos\alpha) \\) of a plane that
+    /// falls by β towards α.
+    ///
+    /// Its layers keep their numbers: one that is not there is 0 m thick.
+    /// The error says what is missing for it.
+    pub fn under(&self, at: [f64; 2]) -> Result<Self, String> {
+        if !self.lies_uneven() {
+            return Ok(self.clone());
+        }
+        let surface = self.surface_at(at).ok_or_else(|| {
+            format!(
+                "ground {}: a layer or the water slopes by itself, and how deep it lies under \
+                 each foot asks for the surface's `slope` and `slope_direction` too (0 deg: level)",
+                self.id
+            )
+        })?;
+        // (None: said by the check, a slope without its direction.)
+        let depth = |plane: Plane| {
+            (self.height_of(plane, at).map(|z| (surface - z).max(0.0)))
+                .ok_or_else(|| format!("ground {}: a slope without its direction", self.id))
+        };
+        let mut out = self.clone();
+        let mut above = 0.0;
+        for (k, l) in out.layers.iter_mut().enumerate() {
+            (l.slope, l.slope_direction) = (None, None);
+            if l.to.is_some() {
+                above = depth(Plane::Underside(k))?.max(above);
+                l.to = Some(Length::from_si(above));
+            }
+        }
+        if let Some(w) = &mut out.water {
+            (w.slope, w.slope_direction) = (None, None);
+            if let Some(d) = &mut w.depth {
+                d.value = Length::from_si(depth(Plane::Water)?);
+            }
+        }
+        Ok(out)
     }
 
     /// The ground with the strengths that are left after it slipped; none:
@@ -398,6 +588,14 @@ impl GroundProfile {
                 None if k + 1 == self.layers.len() => {}
                 None => out.say("to", "`to`, the depth of its underside, is missing"),
             }
+            if l.to.is_none() && (l.slope.is_some() || l.slope_direction.is_some()) {
+                out.say_with(
+                    "slope",
+                    &["slope_direction"],
+                    "the last layer has no underside that could slope",
+                );
+            }
+            own_slope(&mut out, "", [&l.slope, &l.slope_direction]);
             l.check(&mut out);
         }
         out.base.clear();
@@ -436,6 +634,14 @@ impl GroundProfile {
                     out.say(at, "the water's depth is below 0");
                 }
             }
+            if w.depth.is_none() && (w.slope.is_some() || w.slope_direction.is_some()) {
+                out.say_with(
+                    "water.slope",
+                    &["water.slope_direction"],
+                    "a slope of the water goes with its depth",
+                );
+            }
+            own_slope(&mut out, "water.", [&w.slope, &w.slope_direction]);
         }
         out
     }
@@ -509,6 +715,8 @@ impl GroundProfile {
             water: Some(Water {
                 depth: Some(Given::plain(depth)),
                 none_down_to: None,
+                slope: None,
+                slope_direction: None,
                 floods: false,
             }),
             ..self.clone()
@@ -606,6 +814,11 @@ impl GroundProfile {
                 ("subgrade modulus", o(&l.subgrade_constant)),
                 ("rock strength", s(&l.rock_strength)),
                 ("bond strength on a micropile", s(&l.bond_strength)),
+                ("slope of its underside", l.slope.as_ref().map(|v| v.origin)),
+                (
+                    "the way its underside falls to",
+                    l.slope_direction.as_ref().map(|v| v.origin),
+                ),
             ] {
                 if let Some(origin) = v {
                     say(what, &at, origin);
@@ -616,6 +829,14 @@ impl GroundProfile {
             && let Some(d) = w.depth.as_ref().or(w.none_down_to.as_ref())
         {
             say("groundwater", &format!("ground {}", self.id), d.origin);
+            for (what, a) in [
+                ("slope of the groundwater", &w.slope),
+                ("the way the groundwater falls to", &w.slope_direction),
+            ] {
+                if let Some(a) = a {
+                    say(what, &format!("ground {}", self.id), a.origin);
+                }
+            }
         }
         for (what, d) in [
             ("depth not counted on", &self.not_counted_to),
@@ -751,6 +972,83 @@ mod tests {
         assert!((ends.effective_stress(3.0, Some(2.0)).unwrap() - s(3.0)).abs() < 1e-6);
     }
 
+    /// The surface falls 1 in 10 to the right, the topsoil's underside
+    /// lies level 3 m below the middle, clay under it 5 m deep falls 2 in
+    /// 10 ahead, the water goes along with the surface.
+    #[test]
+    fn what_lies_under_a_foot_by_hand() {
+        let deg = |v: f64| v.atan().to_degrees();
+        let text = format!(
+            r#"
+            id = "S"
+            origin = "report"
+            slope = "{} deg"
+            slope_direction = "90 deg"
+            [water]
+            depth = "2 m"
+            [[layer]]
+            name = "Topsoil"
+            to = "3 m"
+            slope = "0 deg"
+            [[layer]]
+            name = "Clay"
+            to = "5 m"
+            slope = "{} deg"
+            slope_direction = "0 deg"
+            [[layer]]
+            name = "Gravel"
+            "#,
+            deg(0.1),
+            deg(0.2)
+        );
+        let g = GroundProfile::parse(&text).unwrap();
+        assert!(g.lies_uneven());
+        let at = |x: f64, y: f64| {
+            let c = g.under([x, y]).unwrap();
+            assert!(!c.lies_uneven() && c.under([9.0, 9.0]).unwrap() == c);
+            let to = |k: usize| c.layers[k].to.unwrap().si();
+            [to(0), to(1), c.water_taken(9.0).depth.unwrap()]
+        };
+        let near = |a: [f64; 3], b: [f64; 3]| {
+            let same = a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-9);
+            assert!(same, "{a:?} {b:?}");
+        };
+        near(at(0.0, 0.0), [3.0, 5.0, 2.0]);
+        // 4 m right the surface lies 0.4 m lower, on the left higher.
+        near(at(4.0, 0.0), [2.6, 4.6, 2.0]);
+        near(at(-4.0, 0.0), [3.4, 5.4, 2.0]);
+        // 4 m ahead the clay's underside lies 0.8 m lower; 20 m behind it
+        // lies above the topsoil's, and there is no clay.
+        near(at(0.0, 4.0), [3.0, 5.8, 2.0]);
+        near(at(0.0, -20.0), [3.0, 3.0, 2.0]);
+        let none = g.under([0.0, -20.0]).unwrap();
+        assert_eq!((none.layer_at(2.9), none.layer_at(3.1)), (0, 2));
+        // Where the surface has fallen below the underside: no topsoil.
+        near(at(40.0, 0.0), [0.0, 1.0, 2.0]);
+        // The surface's own slope is asked for, and a direction.
+        let e = GroundProfile::parse(&text.replace("slope_direction = \"90 deg\"", ""));
+        let e = e.unwrap().under([1.0, 0.0]).unwrap_err();
+        assert!(e.contains("slope_direction"), "{e}");
+        for (from, to, at) in [
+            ("slope_direction = \"0 deg\"", "", "layer.1.slope_direction"),
+            ("slope = \"0 deg\"", "slope = \"-1 deg\"", "layer.0.slope"),
+            (
+                "depth = \"2 m\"",
+                "depth = \"2 m\"\nslope = \"3 deg\"",
+                "water.slope_direction",
+            ),
+            (
+                "depth = \"2 m\"",
+                "none_down_to = \"2 m\"\nslope = \"0 deg\"",
+                "water.slope",
+            ),
+        ] {
+            assert!(text.contains(from));
+            let g: GroundProfile = toml::from_str(&text.replace(from, to)).unwrap();
+            assert_eq!(g.problems()[0].at, at);
+        }
+    }
+
     #[test]
     fn a_value_nobody_gave_is_missing_with_its_place() {
         let mut g = GroundProfile::parse(TEXT).unwrap();
@@ -775,6 +1073,8 @@ mod tests {
             Some(Water {
                 depth: None,
                 none_down_to: Some(Given::plain(Length::from_si(m))),
+                slope: None,
+                slope_direction: None,
                 floods: false,
             })
         };

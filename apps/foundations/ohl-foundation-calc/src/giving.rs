@@ -33,7 +33,7 @@ use crate::movement::{HalfSpace, gaping, rise, sides};
 use crate::result::Kind;
 use crate::site::Site;
 use crate::springs::{Body, Load as Push};
-use crate::{Input, apart, sites, slipped, water_down};
+use crate::{Input, apart, column, sites, slipped};
 
 /// How a foot moves: shifted, m, and turned, rad, along x, y, z (x right of
 /// the line, y ahead, z up).
@@ -195,7 +195,7 @@ pub fn with_law<T>(
         rotation_limit: None,
         software: "",
     };
-    let low = water_down(&input);
+    let columns = column::columns(&input)?;
     // (Ground that has slipped, and beside it the same before that.)
     let weaker = slipped(foundation, ground);
     let after = Input {
@@ -203,13 +203,15 @@ pub fn with_law<T>(
         ground: weaker.as_ref().map_or(ground, |w| &w.1),
         ..input
     };
-    let low_after = weaker.as_ref().and_then(|_| water_down(&after));
+    let columns_after = weaker
+        .as_ref()
+        .map(|_| column::columns(&after))
+        .transpose()?;
     let whole = match weaker {
-        Some(_) => Some(sites(&input, low.as_ref())?),
+        Some(_) => Some(sites(&input, &columns)?),
         None => None,
     };
-    let of_low = if weaker.is_some() { &low_after } else { &low };
-    let mut sites = sites(&after, of_low.as_ref())?;
+    let mut sites = sites(&after, columns_after.as_ref().unwrap_or(&columns))?;
     if sites.iter().any(|s| !s.piles().is_empty()) {
         return later("a footing on micropiles");
     }

@@ -12,6 +12,7 @@ use ohl_foundation_model::loads::CaseLoads;
 use serde::Serialize;
 
 use crate::beam::HeadStiffness;
+use crate::column::Under;
 use crate::frame;
 
 /// `format` of a results file.
@@ -241,6 +242,10 @@ pub struct Results {
     /// What the limits of use of rules are put on (the longest edge, the
     /// slope, the depth over the width): data, not compared with any.
     pub measures: Vec<Value>,
+    /// The ground under each foot, where it is not the same under all or a
+    /// foot stands higher above it than given; empty: it is as given.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub under: Vec<Under>,
     /// Per foot.
     pub feet: Vec<FootResult>,
     /// The structure with all its feet together (separate footings only):

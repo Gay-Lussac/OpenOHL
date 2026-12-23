@@ -594,6 +594,11 @@ active development, not approved yet
   reaches the next footing, and not for a leg that pulls: no source read has a method for
   that. Such a leg's base says *no answer* where nothing presses, never *no resistance*; the
   pull and the structure as a whole govern, and what stays open is said in the summary.
+- **Ground that is not level** ([theory](../theory/foundations.md#what-is-calculated)): the surface, each
+  layer's underside and the water are planes with their own slope and direction; none given: along with
+  the surface, as before. Every foot is calculated in the column straight below it. A foundation goes as
+  deep below its own surface at each foot, and a foot stands as high above it as given or higher. The
+  surface of a structure in a line comes from its terrain where the ground's file gives none.
 - **Norm plugins judge a foundation** (interface `foundation-check` in
   `crates/ohl-plugins`, optional and additive, like the pole's;
   [how](foundations-app.md#the-check-by-a-norm-plugin)). Built, not approved yet. The

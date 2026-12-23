@@ -545,6 +545,7 @@ impl Opened {
             confirmed: f.confirmed,
             at: f.at,
             crs: f.crs.clone(),
+            surface: f.surface,
         })
     }
 

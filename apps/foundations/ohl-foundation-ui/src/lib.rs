@@ -29,6 +29,8 @@ mod doc;
 mod edit;
 mod files;
 mod forms;
+mod ground_drawing;
+mod lie;
 mod of_line;
 mod pages;
 mod panel;

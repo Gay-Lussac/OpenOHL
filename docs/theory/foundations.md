@@ -80,8 +80,36 @@ groundwater; groundwater not known is taken at the surface.
 
 **Level ground.** NOT ON THE SAFE SIDE on a slope: ground falling away
 resists less, and a slope can slide as a whole. Said in the result when the
-slope is not zero or not given. The slope and the way it falls to
-(`slope_direction`) are kept as data and enter no equation.
+slope is not zero or not given. The slope says how the layers lie under each
+foot (below); it enters no equation of a resistance.
+
+**Layers, water and a surface that slope.** Depths are given in the middle of the
+structure. The surface, a layer's underside and the water are each a plane that
+falls by β towards α, clockwise from the line ahead. At a foot \\(x\\) m right of the
+middle and \\(y\\) m ahead
+
+\\[ z = -\tan\beta\,(x\sin\alpha + y\cos\alpha), \qquad d_k(x, y) = d_k + z_s(x, y) - z_k(x, y) \\]
+
+with \\(z_s\\) of the surface and \\(z_k\\) of the plane. An underside or a water
+without a slope of its own goes along with the surface: as deep everywhere. Where two
+undersides cross, the upper one goes on and the layer between ends. **Each foot is
+then calculated by every method in the column straight below it**, as in level ground
+with those depths; feet that give settle in it too. The result and the report have a
+table of what lies under each foot.
+
+- *Neutral* below the foot's middle. **NOT ON THE SAFE SIDE** at the foundation's edge,
+  where a layer lies higher or lower by half its width times the slope between the planes;
+  the result says how much. Safe with that much added to the undersides of the weaker layers.
+- *Conservative:* the foundation goes as deep below the surface at every foot, and its height
+  above it is that given at the foot where the surface comes nearest. The other feet stand
+  higher above theirs, never lower: the longer arm for the horizontal force. What a longer
+  chimney weighs is not in it: NOT ON THE SAFE SIDE for the pressure under a pad, by the
+  weight of that length; safe with the height given for the foot that stands highest.
+- A frame of beams in layers that slope by themselves is not calculated yet, and says so.
+- **The surface from the line's terrain:** at a structure placed in a line whose ground's
+  file gives no slope, the plane nearest to 17 heights of the terrain within 5 m is taken (least
+  squares), as a value to be confirmed at the site. A slope in the file counts before it; where the
+  two differ by more than 2° that is said.
 
 **Cast or filled.** The sides of a block are calculated with the values of the
 ground. NOT ON THE SAFE SIDE where the pit is filled again beside it

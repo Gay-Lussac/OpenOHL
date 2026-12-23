@@ -19,7 +19,7 @@ use ohl_foundation_model::foundation::FOUNDATION_FILE_EXTENSION;
 use ohl_foundation_model::ground::{GROUND_FILE_EXTENSION, GroundProfile};
 use ohl_foundation_model::library::{Named, the_one};
 use ohl_line::{GroundConfirmed, Structure, StructureFoundation};
-use ohl_structure_loads::PlacedFoundation;
+use ohl_structure_loads::{PlacedFoundation, PlacedSurface};
 
 use crate::editors::StructureForm;
 use crate::model::{FOUNDATIONS, GROUNDS, Model};
@@ -171,10 +171,38 @@ pub fn placed(model: &Model) -> HashMap<String, PlacedFoundation> {
                 confirmed: f.confirmed,
                 at: s.position,
                 crs: crs_of(line).map(str::to_owned),
+                // (Of the structures handed over only: [`surface`].)
+                surface: None,
             };
             (s.id.clone(), p)
         })
         .collect()
+}
+
+/// How far round a structure's middle the terrain is looked at, m: about
+/// where the feet of a lattice tower stand.
+const ROUND: [f64; 2] = [2.5, 5.0];
+
+/// How `terrain` falls where `s` stands, in the structure's own directions;
+/// none: it does not go all round it. (In a ground made in pieces those there
+/// are made: for a structure handed over, on its thread.)
+pub fn surface(terrain: &ohl_terrain::Terrain, s: &Structure) -> Option<PlacedSurface> {
+    let mut points = Vec::with_capacity(17);
+    let mut look = |right: f64, ahead: f64| {
+        let [x, y, _] =
+            ohl_line::links::from_structure_axes(s.orientation_deg, [right, ahead, 0.0]);
+        let z = terrain.height(s.position[0] + x, s.position[1] + y)?;
+        points.push([right, ahead, z - s.position[2]]);
+        Some(())
+    };
+    look(0.0, 0.0)?;
+    for r in ROUND {
+        for k in 0..8 {
+            let (sin, cos) = (f64::from(k) * std::f64::consts::FRAC_PI_4).sin_cos();
+            look(r * sin, r * cos)?;
+        }
+    }
+    PlacedSurface::through(&points)
 }
 
 /// What `s` stands on, as OHL-Foundations and OHL-Structure are told.

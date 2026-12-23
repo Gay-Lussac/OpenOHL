@@ -200,7 +200,8 @@ ohl-foundation calculate --foundation examples/foundations/pad-footing.ohlfo \
   --ground examples/foundations/gravel.ohlgr --loads pylon-loads.json -r report.html
 ```
 
-On micropiles through soft clay: `pad-on-micropiles.ohlfo` on `clay-over-gravel.ohlgr`.
+On micropiles through soft clay: `pad-on-micropiles.ohlfo` on `clay-over-gravel.ohlgr`. On a hillside with
+layers that slope: `pad-footing.ohlfo` on `hillside.ohlgr`.
 
 **Footings tied by beams:** `pad-with-tie-beams.ohlfo`, or `closed-frame.ohlfo` on the ground, on the
 same gravel.
@@ -290,7 +291,7 @@ source = "Ground report (invented)"
 position = [2600120.0, 1200040.0, 512.0]   # east, north, height of the surface, m
 crs = "EPSG:2056"                 # its coordinate system; none: the line's
 slope = "0 deg"                   # of the surface
-slope_direction = "90 deg"        # it falls to: from the line ahead, clockwise
+slope_direction = "90 deg"        # it falls to: from the line ahead, clockwise (90: to the right)
 not_counted_to = "0.4 m"          # frost, ploughing: the surface taken there
 dug_away_to = "0.8 m"             # beside a footing: may be dug away one day
 strength_left = 0.6               # only of ground that has slipped: the share left
@@ -316,6 +317,31 @@ weight_saturated = "21 kN/m3"
 friction_angle = { value = "34 deg", origin = "test", source = "sample 4" }
 cohesion = "5 kPa"
 ```
+
+**Layers and water that slope.** `to` and the water's `depth` are depths in the middle of the
+structure. Without more they are the same under every foot, also where the surface slopes. With a
+`slope` of its own (and `slope_direction`, as the surface's) a layer's underside or the water
+is a plane; `"0 deg"` is level:
+
+```toml
+slope = "6 deg"                   # the surface falls to the right
+slope_direction = "90 deg"
+
+[water]
+depth = "2.5 m"
+slope = "0 deg"                   # the water stands level
+
+[[layer]]
+name = "Loam"
+to = "1.5 m"
+slope = "10 deg"                  # its underside falls more than the surface
+slope_direction = "90 deg"
+weight = "18 kN/m3"
+```
+
+Each foot is then calculated in the layers and the water straight below it, and the result lists them
+per foot. A layer ends where its underside meets the one above. The surface needs its own `slope` for
+that (0 deg: level). [How it is calculated](../theory/foundations.md#what-is-calculated).
 
 A layer may also give `undrained_strength`, `stiffness` (in one-dimensional
 compression) and `poisson_ratio` (a plain number, drained ground): both in every layer under

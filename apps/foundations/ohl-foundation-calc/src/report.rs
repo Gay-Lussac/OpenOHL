@@ -14,6 +14,7 @@ use ohl_foundation_model::origin::{Given, Origin};
 use ohl_foundation_model::piles::PileRow;
 
 use crate::Input;
+use crate::column::Under;
 use crate::footings::PULLS;
 use crate::movement;
 use crate::result::{BeamForces, CaseResult, FootResult, Kind, MethodResult, Results, Side, Value};
@@ -171,6 +172,20 @@ fn ground_table(g: &GroundProfile) -> Table {
         let depth = water.and_then(|w| w.depth.as_ref());
         given_row(&mut t, site, "groundwater at", depth, g);
     }
+    for (what, v) in [
+        (
+            "slope of the groundwater",
+            water.and_then(|w| w.slope.as_ref()),
+        ),
+        (
+            "it falls to, from the line ahead",
+            water.and_then(|w| w.slope_direction.as_ref()),
+        ),
+    ] {
+        if v.is_some() {
+            given_row(&mut t, site, what, v, g);
+        }
+    }
     if water.is_some_and(|w| w.floods) {
         t.row(vec![
             site.into(),
@@ -190,6 +205,14 @@ fn ground_table(g: &GroundProfile) -> Table {
             }
             None => format!("{}, from {top:.2} m", l.name),
         };
+        for (what, v) in [
+            ("slope of its underside", &l.slope),
+            ("it falls to, from the line ahead", &l.slope_direction),
+        ] {
+            if v.is_some() {
+                given_row(&mut t, &at, what, v.as_ref(), g);
+            }
+        }
         given_row(&mut t, &at, "weight per volume", l.weight.as_ref(), g);
         given_row(
             &mut t,
@@ -230,6 +253,35 @@ fn ground_table(g: &GroundProfile) -> Table {
         }
     }
     t
+}
+
+/// The ground under each foot, where it is not the same under all; none: it
+/// is.
+fn columns_table(g: &GroundProfile, under: &[Under]) -> Option<Table> {
+    if under.is_empty() {
+        return None;
+    }
+    let mut head = vec![Column::text("Foot")];
+    head.extend(
+        (g.layers.iter().enumerate())
+            .map(|(k, l)| Column::text(format!("{} {} [m]", k + 1, l.name))),
+    );
+    head.push(Column::text("Groundwater at [m]"));
+    head.push(Column::text("Stands higher than given by [m]"));
+    let mut t = Table::new(head);
+    for u in under {
+        let mut row = vec![u.foot.clone()];
+        let mut top = 0.0;
+        row.extend(u.to.iter().map(|to| match to {
+            Some(to) if to - top < 1e-9 => "not there".into(),
+            Some(to) => format!("{:.2} to {to:.2}", std::mem::replace(&mut top, *to)),
+            None => format!("from {top:.2}"),
+        }));
+        row.push(u.water.map_or("\u{2013}".into(), |w| format!("{w:.2}")));
+        row.push(format!("{:.2}", u.higher));
+        t.row(row);
+    }
+    Some(t)
 }
 
 fn stands_against(c: Option<Contact>) -> &'static str {
@@ -1140,6 +1192,14 @@ pub fn calculation(doc: &mut Document, input: &Input, r: &Results) {
     doc.h2("Inputs");
     doc.table(foundation_table(input));
     doc.table(ground_table(input.ground));
+    if let Some(t) = columns_table(input.ground, &r.under) {
+        doc.table(t);
+        doc.note(
+            "The ground straight below each foot, from its own surface: the layers from one depth \
+             to the other, the water, and how much more the foot stands above its surface than \
+             given for the foundation.",
+        );
+    }
     if let Some(c) = &input.ground.site_check {
         doc.para(format!("Checked on site by {}, {}.", c.by, c.date));
     }

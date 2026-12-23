@@ -895,7 +895,7 @@ pub(crate) const GROUND: &[Part] = &[
         "It falls towards",
         Kind::Quantity(&DEG),
         NOT_GIVEN,
-        "From the line ahead, clockwise seen from above",
+        FALLS,
     ))),
     Part::One(given(open(
         "not_counted_to",
@@ -966,6 +966,21 @@ pub(crate) const GROUND: &[Part] = &[
                     ),
                 ],
             }),
+            Part::One(given(open(
+                "slope",
+                "It slopes by",
+                Kind::Quantity(&DEG),
+                ALONG,
+                "By itself, where it was found: 0 deg is level. It then stands at its own depth \
+                 under each foot",
+            ))),
+            Part::One(given(open(
+                "slope_direction",
+                "It falls towards",
+                Kind::Quantity(&DEG),
+                NOT_GIVEN,
+                FALLS,
+            ))),
             Part::One(open(
                 "floods",
                 "The site is flooded",
@@ -1109,6 +1124,10 @@ pub(crate) const MEASURED: &[Part] = &[
     }),
 ];
 
+/// Said for a plane of the ground without a slope of its own.
+const ALONG: &str = "along with the surface";
+const FALLS: &str = "From the line ahead, clockwise seen from above: 90 deg is to the right of it";
+
 const LAYER: &[Part] = &[
     Part::One(needed("name", "Name", Kind::Text, "Of the ground in it")),
     Part::One(open(
@@ -1116,8 +1135,24 @@ const LAYER: &[Part] = &[
         "Down to",
         Kind::Quantity(&M),
         "goes on",
-        "The depth of its underside below the surface. The last layer goes on without one",
+        "The depth of its underside below the surface, in the middle of the structure. The last \
+         layer goes on without one",
     )),
+    Part::One(given(open(
+        "slope",
+        "Underside slopes by",
+        Kind::Quantity(&DEG),
+        ALONG,
+        "By itself: 0 deg is level. The layer then lies otherwise under each foot, and each is \
+         calculated in its own. Where it crosses the underside above, the layer ends",
+    ))),
+    Part::One(given(open(
+        "slope_direction",
+        "Underside falls towards",
+        Kind::Quantity(&DEG),
+        NOT_GIVEN,
+        FALLS,
+    ))),
     Part::One(given(open(
         "weight",
         "Weight",

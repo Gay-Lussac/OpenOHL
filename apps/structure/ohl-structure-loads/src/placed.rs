@@ -108,7 +108,8 @@
 //!
 //! `foundation` ([`PlacedFoundation`], version 14): what the line says the
 //! structure stands on — ids of a foundation's and a ground's file, no value
-//! of the structure's loads.
+//! of the structure's loads. Its `surface` ([`PlacedSurface`], version 15):
+//! how the line's terrain falls there.
 //!
 //! Since 2026-11-15 (decided: Line › Criteria › Loads for structures is
 //! gone) the line sends the placed structure's library cases only, each
@@ -133,10 +134,14 @@ pub const LINE_VALUES_FILE_FORMAT: &str = "ohl-structure-line-values";
 /// case, 2026-11-16; 11: the placed structure's foot movements,
 /// 2026-11-16; 12: the placed structure's legs chosen one by one,
 /// 2026-12-13; 13: the wire ends, 2026-12-22; 14: what the placed
-/// structure stands on, 2026-12-23; older files are read too).
+/// structure stands on, 2026-12-23; 15: how the terrain falls there,
+/// 2026-12-23; older files are read too).
 /// The newest version read; a file is written at the lowest its values
 /// need ([`PlacedValues::needed_version`]).
-pub const LINE_VALUES_FILE_VERSION: u32 = 14;
+pub const LINE_VALUES_FILE_VERSION: u32 = 15;
+/// The version before how the terrain falls (what a file without it is
+/// written as at most).
+pub const LINE_VALUES_FILE_VERSION_WITHOUT_SURFACE: u32 = 14;
 /// The version before what the structure stands on (what a file without it
 /// is written as at most).
 pub const LINE_VALUES_FILE_VERSION_WITHOUT_FOUNDATION: u32 = 13;
@@ -321,6 +326,62 @@ pub struct PlacedFoundation {
     /// The line's coordinate system (none: not said).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crs: Option<String>,
+    /// How the line's terrain falls there (version 15; none: no terrain
+    /// there, or an older file).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<PlacedSurface>,
+}
+
+/// The plane nearest to the line's terrain round a placed structure.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlacedSurface {
+    /// Its slope, degrees (0: level).
+    pub slope_deg: f64,
+    /// The way it falls to, degrees from the line ahead, clockwise seen from
+    /// above.
+    pub falls_to_deg: f64,
+    /// How far from the structure's middle the terrain was looked at, m.
+    pub within: f64,
+    /// How far the terrain lies off the plane there at the most, m.
+    pub off: f64,
+}
+
+impl PlacedSurface {
+    /// The plane nearest to `points`: right of the line, ahead, up, m, from
+    /// the structure's middle. None: they say no plane.
+    pub fn through(points: &[[f64; 3]]) -> Option<Self> {
+        #[allow(clippy::cast_precision_loss)]
+        let n = points.len() as f64;
+        let mean = |i: usize| points.iter().map(|p| p[i]).sum::<f64>() / n;
+        let middle = [mean(0), mean(1), mean(2)];
+        let sum = |i: usize, j: usize| {
+            (points.iter())
+                .map(|p| (p[i] - middle[i]) * (p[j] - middle[j]))
+                .sum::<f64>()
+        };
+        let (xx, xy, yy) = (sum(0, 0), sum(0, 1), sum(1, 1));
+        let (xz, yz) = (sum(0, 2), sum(1, 2));
+        let of = xx * yy - xy * xy;
+        // (On one line, or one point.)
+        if of.is_nan() || of <= 1e-9 * (xx + yy).powi(2) {
+            return None;
+        }
+        let right = (xz * yy - yz * xy) / of;
+        let ahead = (yz * xx - xz * xy) / of;
+        let off = |p: &[f64; 3]| {
+            let on = right * (p[0] - middle[0]) + ahead * (p[1] - middle[1]);
+            (p[2] - middle[2] - on).abs()
+        };
+        let falls = (-right).atan2(-ahead).to_degrees().rem_euclid(360.0);
+        let steep = right.hypot(ahead);
+        steep.is_finite().then(|| Self {
+            slope_deg: steep.atan().to_degrees(),
+            falls_to_deg: if steep > 0.0 { falls } else { 0.0 },
+            within: (points.iter().map(|p| p[0].hypot(p[1]))).fold(0.0, f64::max),
+            off: points.iter().map(off).fold(0.0, f64::max),
+        })
+    }
 }
 
 /// A placed structure's measured foot movements (version 11; made in
@@ -739,8 +800,10 @@ impl PlacedValues {
             self.values.has_set_parts() || self.others.iter().any(|o| o.values.has_set_parts());
         let moments = !self.values.moments.is_empty()
             || self.others.iter().any(|o| !o.values.moments.is_empty());
-        if self.foundation.is_some() {
+        if (self.foundation.as_ref()).is_some_and(|f| f.surface.is_some()) {
             LINE_VALUES_FILE_VERSION
+        } else if self.foundation.is_some() {
+            LINE_VALUES_FILE_VERSION_WITHOUT_SURFACE
         } else if !self.wire_ends.is_empty()
             || !self.string_areas.is_empty()
             || self.local_wind.is_some()
@@ -945,4 +1008,34 @@ pub fn line_values_path(structure_file: &Path, placed: &str) -> PathBuf {
         structure_file,
         &format!(".{}.line-values.json", file_part(placed)),
     )
+}
+
+#[cfg(test)]
+mod surface_tests {
+    use super::PlacedSurface;
+
+    /// 3 in 100 down to the right and 4 in 100 up ahead: 5 in 100 towards
+    /// the right and behind, 143.13° from ahead.
+    #[test]
+    fn a_plane_through_points_by_hand() {
+        let z = |x: f64, y: f64| 2.0 - 0.03 * x + 0.04 * y;
+        let mut points: Vec<[f64; 3]> =
+            [[0.0, 0.0], [5.0, 0.0], [0.0, 5.0], [-5.0, 0.0], [0.0, -5.0]]
+                .map(|[x, y]| [x, y, z(x, y)])
+                .to_vec();
+        let s = PlacedSurface::through(&points).unwrap();
+        assert!((s.slope_deg - 0.05_f64.atan().to_degrees()).abs() < 1e-9);
+        assert!((s.falls_to_deg - 143.130_102).abs() < 1e-5, "{s:?}");
+        assert!(s.off < 1e-9 && (s.within - 5.0).abs() < 1e-12);
+        // A knoll in the middle, 0.5 m: a fifth of it lifts the plane.
+        points[0][2] += 0.5;
+        let k = PlacedSurface::through(&points).unwrap();
+        assert!((k.slope_deg - s.slope_deg).abs() < 1e-9 && (k.off - 0.4).abs() < 1e-9);
+        // On one line there is no plane; level ground falls nowhere.
+        assert_eq!(PlacedSurface::through(&points[..2]), None);
+        assert_eq!(PlacedSurface::through(&[]), None);
+        let level = points.iter().map(|p| [p[0], p[1], 7.0]);
+        let l = PlacedSurface::through(&level.collect::<Vec<_>>()).unwrap();
+        assert_eq!((l.slope_deg, l.falls_to_deg), (0.0, 0.0));
+    }
 }

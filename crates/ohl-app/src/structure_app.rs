@@ -969,9 +969,17 @@ impl StructureApps {
         self.values_version = Some(version);
         self.values_local = local;
         self.values_level = level.number();
-        let inputs = inputs_of(model, local, level);
+        let mut inputs = inputs_of(model, local, level);
+        let terrain = model.ground.clone();
         let (tx, rx) = channel();
         std::thread::spawn(move || {
+            for p in placed.iter().filter(|_| terrain.is_some()) {
+                let of = (inputs.line.structure(&p.structure)).zip(terrain.as_deref());
+                let surface = of.and_then(|(s, t)| crate::stands_on::surface(t, s));
+                if let Some(f) = inputs.foundations.get_mut(&p.structure) {
+                    f.surface = surface;
+                }
+            }
             let _ = tx.send(write_all(&inputs, &placed));
         });
         self.computing = Some(rx);

@@ -1237,6 +1237,27 @@ fn sections_of_other_shapes() {
     screen_shot(&mut h, "foundation-section-beams");
 }
 
+/// Layers, water and a surface that slope, in the cut and round the
+/// foundation in 3D; each foot in its own layers, those said in the cut.
+#[test]
+fn a_hillside() {
+    let dir = folder("hillside");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-footing");
+    pick(&mut h, PICK, "hillside");
+    look_at_the_feet(&mut h, 9.0);
+    screen_shot(&mut h, "foundation-hillside-3d");
+    click(&mut h, "Section");
+    h.get_by_label("All feet in the cut").click();
+    screen_shot(&mut h, "foundation-hillside");
+    h.get_by_label("Along the line").click();
+    h.run_steps(3);
+    assert!(!has(&h, "drawn level"));
+    // Calculated: the table of what lies under each foot is in the report.
+    run(&mut h);
+    until(&mut h, "calculated", |h| has(h, "The calculation in short"));
+}
+
 /// The window closed with changes not saved: asked, and saved together.
 #[test]
 fn closing_asks_for_them_too() {
@@ -1269,6 +1290,12 @@ fn line_says_it(place: &Place, [foundation, ground]: [&str; 2], confirmed: bool)
         confirmed,
         at: [2_600_030.0, 1_200_040.0, 480.0],
         crs: Some("EPSG:2056".into()),
+        surface: Some(ohl_structure_loads::PlacedSurface {
+            slope_deg: 7.0,
+            falls_to_deg: 200.0,
+            within: 5.0,
+            off: 0.1,
+        }),
     });
     write(&v, place.line_values.as_ref().unwrap());
 }
@@ -1293,6 +1320,9 @@ fn what_the_line_says_is_picked() {
     assert!(!has(&h, "Pick a foundation first") && !has(&h, "Pick a ground first"));
     assert!(has(&h, "As the line says, taken 50.0 m from the structure"));
     assert!(!is_ticked(&h, "Confirmed for this structure"));
+    // (Its file says level ground.)
+    assert!(has(&h, "falls by 7\u{b0} there, towards 200\u{b0}"));
+    assert!(has(&h, "the ground's file says otherwise, and that counts"));
     screen_shot(&mut h, "foundation-of-line");
     // The line says another: followed.
     line_says(&place, ["block-1.6", "clay"]);

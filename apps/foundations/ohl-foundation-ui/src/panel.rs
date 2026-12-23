@@ -26,6 +26,7 @@ use ohl_ui::tool_window;
 use crate::choose::ChoiceAt;
 use crate::files::{Chosen, FOUNDATIONS, GROUNDS, MOVEMENTS, Settings, name, written};
 use crate::forms::NEW;
+use crate::lie::{Lie, lowest};
 use crate::of_line::{Followed, OfLine};
 use crate::pages::{Aside, Ask, Page, Then, Which};
 use crate::picked::Picked;
@@ -357,6 +358,8 @@ impl FoundationPanel {
         self.foundation.as_ref().map(Picked::says).hash(&mut h);
         self.ground.as_ref().map(Picked::says).hash(&mut h);
         self.feet.as_ref().map(Picked::says).hash(&mut h);
+        let surface = host.of_line.as_ref().and_then(|l| l.surface);
+        (surface.map(|s| [s.slope_deg, s.falls_to_deg].map(f64::to_bits))).hash(&mut h);
         self.feet_give.hash(&mut h);
         self.norm.hash(&mut h);
         self.norm.as_ref().map(|_| self.folders(host)).hash(&mut h);
@@ -519,8 +522,9 @@ impl FoundationPanel {
         let read = |p: Option<&Picked<_>>| p?.read.as_ref().ok().cloned();
         let foundation: Option<FoundationType> = read(self.foundation.as_ref());
         let ground = (self.ground.as_ref()).and_then(|p| p.read.as_ref().ok());
+        let ground = ground.map(|g| OfLine::on_terrain(host.of_line.as_ref(), g));
         let why = (foundation.as_ref().zip(ground))
-            .and_then(|(f, g)| refused(f, g, &host.feet, host.pole, self.feet_give));
+            .and_then(|(f, g)| refused(f, &g, &host.feet, host.pole, self.feet_give));
         self.refused = (self.now, why);
     }
 
@@ -884,7 +888,7 @@ impl FoundationPanel {
         let q = Question {
             structure: (host.take)(),
             foundation: foundation.clone(),
-            ground: ground.clone(),
+            ground: OfLine::on_terrain(host.of_line.as_ref(), ground).into_owned(),
             // (One that does not read keeps Run closed.)
             feet: (self.feet.as_ref()).and_then(|p| p.read.as_ref().ok().cloned()),
             feet_give: self.feet_give,
@@ -1052,7 +1056,8 @@ impl FoundationPanel {
         let now = self.refresh(host, ctx);
         // (While a field does not read, as it was before.)
         let of = self.foundation.as_ref()?.shown()?;
-        let ground = self.ground.as_ref().and_then(Picked::shown);
+        let ground = (self.ground.as_ref().and_then(Picked::shown))
+            .map(|g| OfLine::on_terrain(host.of_line.as_ref(), g));
         // (The row clicked of a result out of date marks nothing.)
         let shown = self.current();
         let row = shown.and_then(|s| s.rows.get(self.picked?));
@@ -1068,13 +1073,11 @@ impl FoundationPanel {
             (Some(s), Some(r)) => s.loads(&r.case),
             _ => &[],
         };
+        let lie = Lie::new(ground.as_deref(), Some(of), &feet, lowest(&feet));
         let s = scene(&Drawn {
-            bodies: &of.bodies(&feet, host.pole),
+            bodies: &lie.bodies(of, &feet, host.pole),
             feet: &feet,
-            above_ground: of.above_ground(),
-            water: ground
-                .and_then(|g| g.water.as_ref()?.depth.as_ref())
-                .map(|d| d.value.si()),
+            lie: &lie,
             picked: row.map_or(&[], |r| &r.feet),
             loads,
         });

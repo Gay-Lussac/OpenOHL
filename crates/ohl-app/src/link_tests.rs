@@ -1009,7 +1009,10 @@ fn the_two_applications_tell_each_other_of_moved_points() {
     let v = ohl_structure_loads::PlacedValues::load(&placed.values)
         .unwrap_or_else(|e| panic!("{e} ({errors:?})"));
     // (Its place, for the ground it stands on: said of every structure.)
-    assert_eq!(v.version, ohl_structure_loads::LINE_VALUES_FILE_VERSION);
+    assert_eq!(
+        v.version,
+        ohl_structure_loads::LINE_VALUES_FILE_VERSION_WITHOUT_SURFACE
+    );
     let stands_on = v.foundation.as_ref().unwrap();
     assert!(stands_on.foundation_type.is_none() && stands_on.ground.is_none());
     assert_eq!(

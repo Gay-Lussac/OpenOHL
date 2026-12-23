@@ -1,0 +1,220 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! What stands under each foot where the ground is not level: its own column
+//! of layers, its own water, and how far the foot stands above its surface.
+//!
+//! The foundation goes as deep below the surface at every foot. How high the
+//! surface lies is not in the ground's file: it meets the height given for
+//! the foundation where it comes nearest to its foot, and the others stand
+//! higher above theirs, never lower. That is the longer arm for the loads.
+
+use ohl_core::units::Length;
+use ohl_foundation_model::ground::GroundProfile;
+use serde::Serialize;
+
+use crate::Input;
+
+/// A foot standing higher than that above its surface is said, m.
+const SAID: f64 = 0.05;
+
+/// The ground under one foot.
+#[derive(Debug, Clone)]
+pub(crate) struct Column {
+    pub ground: GroundProfile,
+    /// With its water down at the foundation's underside; none: it stands
+    /// higher under no foot, or a pole stands in it.
+    pub low: Option<GroundProfile>,
+    /// How much more the foot stands above its surface than the foundation
+    /// gives, m.
+    pub higher: f64,
+}
+
+/// The ground under one foot, for the results: where the ground is not the
+/// same under all.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Under {
+    /// The foot's name.
+    pub foot: String,
+    /// The depth of each layer's underside below the surface there, m: as
+    /// that of the layer above where the layer is not there; the last one
+    /// none, it goes on.
+    pub to: Vec<Option<f64>>,
+    /// The water's depth there, m (none: none found, or not known).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub water: Option<f64>,
+    /// How much more the foot stands above its surface than the foundation
+    /// gives, m.
+    pub higher: f64,
+}
+
+/// How much more each foot stands above its surface than the one that
+/// stands lowest above it, m. Level ground, or its slope or direction not
+/// given: 0, every foot stands as given. `feet`: where they are, m.
+pub fn stand_higher(ground: &GroundProfile, feet: &[[f64; 3]]) -> Vec<f64> {
+    let slopes = ground.slope.as_ref().is_some_and(|s| s.value.si() > 0.0);
+    let over: Option<Vec<f64>> = (feet.iter())
+        .filter(|_| slopes)
+        .map(|[x, y, z]| Some(z - ground.surface_at([*x, *y])?))
+        .collect();
+    let over = over.unwrap_or_default();
+    let least = over.iter().copied().fold(f64::INFINITY, f64::min);
+    (0..feet.len())
+        .map(|k| over.get(k).map_or(0.0, |v| v - least))
+        .collect()
+}
+
+fn positions(input: &Input) -> Vec<[f64; 3]> {
+    input.loads.feet.iter().map(|f| f.position).collect()
+}
+
+/// The ground under every foot of `input`.
+pub(crate) fn columns(input: &Input) -> Result<Vec<Column>, String> {
+    let (f, g) = (input.foundation, input.ground);
+    if f.frame.is_some() && g.lies_uneven() {
+        return Err(format!(
+            "foundation {}: a frame of beams between footings, where a layer or the water of \
+             ground {} slopes by itself, is not calculated yet",
+            f.id, g.id
+        ));
+    }
+    let depth = Length::from_si(f.depth());
+    let feet = &input.loads.feet;
+    let higher = if f.frame.is_some() {
+        vec![0.0; feet.len()]
+    } else {
+        stand_higher(g, &positions(input))
+    };
+    let mut out = (feet.iter().zip(higher))
+        .map(|(foot, higher)| {
+            let ground = g.under([foot.position[0], foot.position[1]])?;
+            // A footing or a block weighs less in the water: what presses is
+            // calculated with it at its highest and down at the underside.
+            let low = (f.embedded.is_none())
+                .then(|| ground.water_lowered(depth))
+                .flatten();
+            Ok(Column {
+                ground,
+                low,
+                higher,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    // (Down under one foot: down under all.)
+    if out.iter().any(|c| c.low.is_some()) {
+        for c in &mut out {
+            c.low.get_or_insert_with(|| c.ground.clone());
+        }
+    }
+    Ok(out)
+}
+
+/// `columns` for the results; empty: the ground is the same under every
+/// foot, and all stand as high above it as given.
+pub(crate) fn said(columns: &[Column], input: &Input) -> Vec<Under> {
+    if !input.ground.lies_uneven() && columns.iter().all(|c| c.higher < SAID) {
+        return Vec::new();
+    }
+    (columns.iter().zip(&input.loads.feet))
+        .map(|(c, foot)| Under {
+            foot: foot.id.clone(),
+            to: (c.ground.layers.iter())
+                .map(|l| l.to.map(Length::si))
+                .collect(),
+            water: (c.ground.water.as_ref()).and_then(|w| w.depth.as_ref().map(|d| d.value.si())),
+            higher: c.higher,
+        })
+        .collect()
+}
+
+/// What is said of ground that is not the same everywhere.
+pub(crate) fn notes(columns: &[Column], input: &Input) -> Vec<String> {
+    let mut out = Vec::new();
+    let most = columns.iter().map(|c| c.higher).fold(0.0, f64::max);
+    if most >= SAID {
+        out.push(format!(
+            "the surface slopes under the feet: the foundation goes as deep below it at each, and \
+             a foot stands up to {most:.2} m more above it than given (the longer arm, safe \
+             side); where legs or the ground are made to fit, give the slope that is left"
+        ));
+    }
+    if (columns.first()).is_some_and(|_| input.foundation.frame.is_some())
+        && stand_higher(input.ground, &positions(input))
+            .iter()
+            .any(|h| *h >= SAID)
+    {
+        out.push(
+            "NOT ON THE SAFE SIDE: the surface slopes under the feet, and the frame is calculated \
+             with each foot as high above it as given; one that stands higher has the longer \
+             arm; safe where the ground is made level between the footings"
+                .into(),
+        );
+    }
+    if input.ground.lies_uneven() {
+        let across = across(input);
+        out.push(format!(
+            "each foot has the layers and the water straight below its middle; at the \
+             foundation's edge a layer or the water lies up to {across:.2} m higher or lower. NOT \
+             ON THE SAFE SIDE where that brings weaker ground nearer; safe with that much added \
+             to the undersides of the weaker layers"
+        ));
+    }
+    out
+}
+
+/// How much deeper or higher a layer or the water lies under a foot than the
+/// file gives it, at the most, m.
+pub(crate) fn off_given(columns: &[Column], given: &GroundProfile) -> f64 {
+    let depths = |g: &GroundProfile| -> Vec<Option<f64>> {
+        let water = g.water.as_ref().and_then(|w| w.depth.as_ref());
+        (g.layers.iter().map(|l| l.to.map(Length::si)))
+            .chain([water.map(|d| d.value.si())])
+            .collect()
+    };
+    let given = depths(given);
+    (columns.iter())
+        .flat_map(|c| depths(&c.ground).into_iter().zip(&given))
+        .filter_map(|(a, b)| Some((a? - (*b)?).abs()))
+        .fold(0.0, f64::max)
+}
+
+/// How much higher or lower a layer or the water can lie at the
+/// foundation's edge than below its middle, against the surface, m.
+fn across(input: &Input) -> f64 {
+    let g = input.ground;
+    let plan = |f: &ohl_foundation_model::foundation::Footing| f.length.si().max(f.width.si());
+    let half = 0.5
+        * (input.foundation.footing.as_ref().map(plan))
+            .or(input.foundation.block.as_ref().map(|b| {
+                [b.length, b.width, b.diameter]
+                    .into_iter()
+                    .flatten()
+                    .map(Length::si)
+                    .fold(0.0, f64::max)
+            }))
+            .or(input
+                .foundation
+                .embedded
+                .as_ref()
+                .map(|e| (e.hole_diameter.or(e.diameter)).map_or(0.0, Length::si)))
+            .unwrap_or(0.0);
+    let falls = |slope: Option<f64>, way: Option<f64>| {
+        let (right, ahead) = way.unwrap_or(0.0).sin_cos();
+        let steep = slope.unwrap_or(0.0).tan();
+        [steep * right, steep * ahead]
+    };
+    let si = |v: &Option<ohl_foundation_model::origin::Given<ohl_core::units::Angle>>| {
+        v.as_ref().map(|v| v.value.si())
+    };
+    let surface = falls(si(&g.slope), si(&g.slope_direction));
+    let water = g.water.iter().map(|w| (&w.slope, &w.slope_direction));
+    (g.layers.iter().map(|l| (&l.slope, &l.slope_direction)))
+        .chain(water)
+        .filter(|(slope, _)| slope.is_some())
+        .map(|(slope, way)| {
+            let own = falls(si(slope), si(way));
+            half * (own[0] - surface[0]).hypot(own[1] - surface[1])
+        })
+        .fold(0.0, f64::max)
+}

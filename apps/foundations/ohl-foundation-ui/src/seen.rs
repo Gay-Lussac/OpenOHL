@@ -19,6 +19,7 @@ use ohl_foundation_model::ground::GroundProfile;
 use ohl_render::Scene;
 
 use crate::files::written;
+use crate::lie::{Lie, lowest};
 use crate::of_line::{Followed, OfLine, word};
 use crate::pages::Which;
 use crate::picked::{Kept, Picked};
@@ -235,21 +236,23 @@ impl Seen {
         stamp((self.foundation.as_ref()).and_then(|s| Some(s.file.as_ref().ok()?.stamp)))
             .hash(&mut h);
         stamp((self.ground.as_ref()).and_then(|s| Some(s.file.as_ref().ok()?.stamp))).hash(&mut h);
-        (feet.iter().flatten().map(|v| v.to_bits()))
+        let surface = self.at.of_line.as_ref().and_then(|l| l.surface);
+        let falls = surface.map_or([0.0; 2], |s| [s.slope_deg, s.falls_to_deg]);
+        (feet.iter().flatten().chain(&falls).map(|v| v.to_bits()))
             .chain(pole.map(f64::to_bits))
             .for_each(|v| v.hash(&mut h));
         let key = h.finish();
         if drawn == Some(key) {
             return Some((key, None));
         }
-        let ground = self.ground.as_ref().and_then(Shown::values);
+        let line = self.at.of_line.as_ref();
+        let ground =
+            (self.ground.as_ref().and_then(Shown::values)).map(|g| OfLine::on_terrain(line, g));
+        let lie = Lie::new(ground.as_deref(), Some(of), feet, lowest(feet));
         let s = scene(&Drawn {
-            bodies: &of.bodies(feet, pole),
+            bodies: &lie.bodies(of, feet, pole),
             feet,
-            above_ground: of.above_ground(),
-            water: ground
-                .and_then(|g| g.water.as_ref()?.depth.as_ref())
-                .map(|d| d.value.si()),
+            lie: &lie,
             picked: &[],
             loads: &[],
         });

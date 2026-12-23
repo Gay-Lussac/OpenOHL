@@ -421,6 +421,7 @@ mod tests {
             unit: "",
         };
         let r = Results {
+            under: Vec::new(),
             format: "",
             version: 1,
             software: String::new(),

@@ -216,6 +216,11 @@ optionally a largest rotation, and gives `Results`.
   (`MethodResult::gives_way`). `FootResult::disagree` has the load cases a pole or a
   block holds by one method and not by another, `open_beside` the failure methods without
   an answer.
+- **Ground that is not level** (`column`): `GroundProfile::under` gives the ground straight below a
+  foot as one whose planes all go along with the surface, its layers keeping their numbers (0 m thick:
+  not there); `columns` has one per foot, and every `Site` stands in its own. So no method knows of
+  slopes. `stand_higher` says how much more a foot stands above its surface. The drawings take the
+  heights from `ui::lie`; the Section's ground is in `ui::ground_drawing`.
 - **A pole that bends** (`beam`): `Beam::solve` answers for a force and a moment
   of 1 at the head under a fixed push down; every load and both directions are
   then sums of the two (`Solved::at`). `Beam::solve_yielding` takes the loads
