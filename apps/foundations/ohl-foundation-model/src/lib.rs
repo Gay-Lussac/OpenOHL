@@ -19,6 +19,7 @@
 pub mod bodies;
 pub mod foundation;
 pub mod ground;
+pub mod library;
 pub mod loads;
 pub mod origin;
 pub mod piles;

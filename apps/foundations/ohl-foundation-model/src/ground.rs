@@ -13,6 +13,7 @@
 //! origin = "report"                # of every value without its own
 //! source = "Ground report 2026-04"
 //! position = [2600000.0, 1200000.0, 455.2]   # optional
+//! crs = "EPSG:2056"                # optional: the system of `position`
 //! slope = "8 deg"                  # of the surface; not given is said
 //! slope_direction = "90 deg"       # it falls to, clockwise from the line ahead
 //! not_counted_to = "0.4 m"         # optional: frost, ploughing, a trench
@@ -80,9 +81,13 @@ pub struct GroundProfile {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub source: String,
     /// Where it was taken: east, north, height of the surface, m, in the
-    /// line's coordinate system.
+    /// coordinate system `crs`; without one, the line's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<[f64; 3]>,
+    /// The coordinate system of `position`, as the line names its own
+    /// (`"EPSG:2056"`). None: taken as the line's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crs: Option<String>,
     /// The steepest slope of the surface at the site (0: level); none: not
     /// given, said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -267,6 +272,34 @@ pub struct WaterTaken {
 }
 
 impl GroundProfile {
+    /// How far from `at` (east, north, height, m, in the system `crs`) it was
+    /// taken, m, measured level: a ground is known where it was looked at,
+    /// and how high the surface is there says nothing of how far that is.
+    /// The error says why the distance is not known.
+    pub fn distance_to(&self, at: [f64; 3], crs: Option<&str>) -> Result<f64, String> {
+        let Some(p) = self.position else {
+            return Err("not known: the ground does not say where it was taken".into());
+        };
+        let same = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
+        match (self.crs.as_deref(), crs) {
+            (Some(own), Some(line)) if !same(own, line) => {
+                return Err(format!(
+                    "not known: the ground's place is in {own}, the line in {line}"
+                ));
+            }
+            (Some(own), None) => {
+                return Err(format!(
+                    "not known: the ground's place is in {own}, the line does not say its system"
+                ));
+            }
+            _ => {}
+        }
+        let d = (p[0] - at[0]).hypot(p[1] - at[1]);
+        d.is_finite()
+            .then_some(d)
+            .ok_or_else(|| "not known: a place is not a number".into())
+    }
+
     /// Parses and checks a file.
     pub fn parse(text: &str) -> Result<Self, String> {
         let g: Self = toml::from_str(text).map_err(|e| e.to_string())?;
