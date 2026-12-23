@@ -326,6 +326,15 @@ the review of the menus aligned with OHL-Design's):
   `many_placed::measure_a_full_lattice`): one structure 0.38 s, 78 four at
   a time 9.7 s and 0.75 GB; eight at a time is no faster, as a structure's
   cases already share the cores.
+- **The table of a line** (2026-12-23, `ohl_structure_link::line_cases`, no
+  drawing in it; its window `ohl-app/src/line_cases_window.rs`): a `LineRow`
+  per structure, what is open in it (`LineRow::open`), the head line
+  (`LineSummary`), the estimate. A confirmation is never set there: a row
+  starts confirmed only from a file that says so and still holds
+  (`made_cases::Confirmation::lapsed`: the kind proposed, the counts of the
+  wires). OHL-Structure looks at the made-cases file every half second and
+  takes over what the table wrote (`made_window::follow_made_file`), before
+  it makes cases again of its own.
 - **The line's forces** come first in the load table
   (`ohl-structure-link` `placed_loads::line_rows`): every case of the line-values file with
   values × every point, the factored transverse, longitudinal and

@@ -297,6 +297,26 @@ fn the_cases_are_proposed_created_followed_and_deleted() {
     let again = MadeCases::load(&kept).unwrap().unwrap();
     assert_eq!(again.entries, m.entries);
 
+    // Written by OHL-Design's table: taken over, not written over with
+    // what was here; taken away there (an undo): gone here too.
+    let mut theirs = again.clone();
+    theirs.entries.groups_off.clear();
+    theirs.cases.truncate(9);
+    theirs.save(&kept).unwrap();
+    until(&mut h, "the file of the table", |h| {
+        h.state()
+            .message
+            .as_ref()
+            .is_some_and(|(t, _)| t.contains("(from OHL-Design)"))
+    });
+    std::fs::remove_file(&kept).unwrap();
+    until(&mut h, "taken away", |h| h.state().loads.made.is_none());
+    assert!(!kept.exists());
+    again.save(&kept).unwrap();
+    until(&mut h, "there again", |h| {
+        h.state().loads.made.as_ref() == Some(&again)
+    });
+
     // Another parameter file beside the structure (OHL-Design hands it
     // over): the plugin is asked again with it.
     let handed = path.parent().unwrap().join("Plugins");
@@ -445,9 +465,15 @@ fn many_structures_at_once_give_what_the_application_gives_for_one() {
     let (offers, problems) = made_cases::offers(host, &plugins);
     assert!(problems.is_empty(), "{problems:?}");
     let many = ManyPlaced::new(places, &sections, host, &offers[0]);
-    let made: Vec<MadeCases> = (0..4)
-        .map(|k| many.ask(k, None).unwrap().made.unwrap())
-        .collect();
+    // OHL-Design's table: read at once, each kind confirmed.
+    let made: Vec<MadeCases> =
+        ohl_structure_link::line_cases::read_rows(&many, &Default::default())
+            .into_iter()
+            .map(|mut r| {
+                r.confirm(true);
+                r.made.unwrap()
+            })
+            .collect();
     for (m, a) in made.iter().zip(&alone) {
         assert_eq!(m.to_toml().unwrap(), a.0);
     }

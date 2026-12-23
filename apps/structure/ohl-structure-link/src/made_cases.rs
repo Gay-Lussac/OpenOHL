@@ -31,8 +31,9 @@ use crate::{SectionLibrary, StructureRun};
 /// `format` of the file.
 pub const MADE_CASES_FILE_FORMAT: &str = "ohl-made-load-cases";
 
-/// Its version.
-pub const MADE_CASES_FILE_VERSION: u32 = 1;
+/// Its version. 2 (2026-12-23): what the user confirmed
+/// ([`MadeCases::confirmed`]). 1 is read: nothing said of it.
+pub const MADE_CASES_FILE_VERSION: u32 = 2;
 
 /// What the user entered ([`plugin::Entries`], as the file keeps it).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,6 +104,119 @@ impl MadeBy {
     /// "lattice-code 0.3.1".
     pub fn words(&self) -> String {
         format!("{} {}", self.plugin, self.version)
+    }
+}
+
+/// The wires a structure's load cases rest on, counted: with other ones a
+/// confirmation of its kind is no longer of this structure.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WireCounts {
+    /// Structures the wires go to.
+    pub sides: usize,
+    /// Systems.
+    pub systems: usize,
+    /// Conductors leaving, counted per side.
+    pub conductors: usize,
+    /// Their subconductors.
+    pub subconductors: u32,
+    /// Earth wires leaving at the top, as the plugin proposes it.
+    pub top_earth_wires: usize,
+    /// Those leaving lower down.
+    pub other_earth_wires: usize,
+}
+
+impl WireCounts {
+    /// Of `s`, the earth wires of the sets `top` at its top.
+    pub fn of(s: &plugin::PlacedStructure, top: &[u32]) -> Self {
+        let distinct = |mut names: Vec<&str>| {
+            names.sort_unstable();
+            names.dedup();
+            names.len()
+        };
+        let conductors = || s.ends.iter().filter(|e| !e.earth);
+        let earth = |at_top: bool| {
+            (s.ends.iter())
+                .filter(|e| e.earth && top.contains(&e.set) == at_top)
+                .count()
+        };
+        Self {
+            sides: distinct(s.ends.iter().map(|e| e.to.as_str()).collect()),
+            systems: distinct(conductors().filter_map(|e| e.system.as_deref()).collect()),
+            conductors: conductors().count(),
+            subconductors: conductors().map(|e| e.subconductors).sum(),
+            top_earth_wires: earth(true),
+            other_earth_wires: earth(false),
+        }
+    }
+
+    /// What of it is another one in `now`, in words.
+    fn changed(&self, now: &Self) -> Vec<String> {
+        [
+            ("structures the wires go to", self.sides, now.sides),
+            ("systems", self.systems, now.systems),
+            ("conductors", self.conductors, now.conductors),
+            (
+                "subconductors",
+                self.subconductors as usize,
+                now.subconductors as usize,
+            ),
+            (
+                "earth wires at the top",
+                self.top_earth_wires,
+                now.top_earth_wires,
+            ),
+            (
+                "earth wires lower down",
+                self.other_earth_wires,
+                now.other_earth_wires,
+            ),
+        ]
+        .into_iter()
+        .filter(|(_, was, is)| was != is)
+        .map(|(what, was, is)| format!("{what}: {was}, now {is}"))
+        .collect()
+    }
+}
+
+/// What the user confirmed the kind ([`MadeEntries::kind`]) against: it
+/// holds while the plugin proposes the same over the same wires. Not who
+/// confirmed it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Confirmation {
+    /// The kind the plugin proposed (empty: none), which the user may have
+    /// changed on purpose.
+    pub proposed: String,
+    /// The wires it was proposed for.
+    pub wires: WireCounts,
+}
+
+impl Confirmation {
+    /// Given now: the plugin's `proposal` for `s`.
+    pub fn of(proposal: &Result<plugin::Proposal, String>, s: &plugin::PlacedStructure) -> Self {
+        let (proposed, top) = proposal.as_ref().map_or(("", &[][..]), |p| {
+            (p.kind.as_str(), p.top_earth_sets.as_slice())
+        });
+        Self {
+            proposed: proposed.to_owned(),
+            wires: WireCounts::of(s, top),
+        }
+    }
+
+    /// Why it no longer holds when the plugin proposes `now` (none: it
+    /// does); `name`: a kind in the plugin's words.
+    pub fn lapsed(&self, now: &Self, name: impl Fn(&str) -> String) -> Option<String> {
+        let mut out = Vec::new();
+        if self.proposed != now.proposed {
+            out.push(format!(
+                "confirmed when the plugin proposed {}, it proposes {} now",
+                name(&self.proposed),
+                name(&now.proposed)
+            ));
+        }
+        out.extend(self.wires.changed(&now.wires));
+        (!out.is_empty()).then(|| out.join("; "))
     }
 }
 
@@ -180,6 +294,10 @@ pub struct MadeCases {
     pub made_by: MadeBy,
     /// What the user entered.
     pub entries: MadeEntries,
+    /// What the user confirmed the kind against (version 2; none: made
+    /// before that was kept).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirmed: Option<Confirmation>,
     /// The cases.
     #[serde(rename = "case", default)]
     pub cases: Vec<MadeCase>,
@@ -235,7 +353,7 @@ impl MadeCases {
     pub fn to_toml(&self) -> Result<String, String> {
         let text = toml::to_string(self).map_err(|e| e.to_string())?;
         Ok(format!(
-            "# Load cases of the placed structure {} by {} ({}), made by OHL-Structure:\n\
+            "# Load cases of the placed structure {} by {} ({}), made by OpenOHL:\n\
              # made again as a whole when the line changes. Do not write in them.\n{text}",
             self.structure,
             self.made_by.words(),
@@ -538,6 +656,7 @@ pub fn made(
             .collect(),
         made_by: by,
         entries,
+        confirmed: None,
     }
 }
 
@@ -709,20 +828,47 @@ pub struct Answer {
     pub made: Result<MadeCases, String>,
 }
 
-/// Asks `offer`'s plugin for its proposal for `s` and for the cases with
-/// `entries` (none: the proposal's, for the user to see before anything is
-/// created).
+/// What `offer`'s plugin proposes for `s`.
+pub fn propose(
+    host: &ohl_plugins::WasmHost,
+    offer: &Offer,
+    s: &plugin::PlacedStructure,
+) -> Result<plugin::Proposal, String> {
+    match host.propose_structure(&offer.dir, s) {
+        Ok(p) => p.ok_or_else(|| gone(offer)),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// The cases `offer`'s plugin makes for `s` with `entries`.
+pub fn make(
+    host: &ohl_plugins::WasmHost,
+    offer: &Offer,
+    s: &plugin::PlacedStructure,
+    entries: &MadeEntries,
+) -> Result<MadeCases, String> {
+    match host.make_structure_load_cases(&offer.dir, s, &entries.for_plugin()) {
+        Ok(m) => m
+            .ok_or_else(|| gone(offer))
+            .map(|m| made(offer.by.clone(), entries.clone(), s, &m)),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+fn gone(offer: &Offer) -> String {
+    format!("{} makes no load cases of structures any more", offer.name)
+}
+
+/// Asks `offer`'s plugin for its proposal for `s` ([`propose`]) and for the
+/// cases ([`make`]) with `entries` (none: the proposal's, for the user to
+/// see before anything is created).
 pub fn ask(
     host: &ohl_plugins::WasmHost,
     offer: &Offer,
     s: &plugin::PlacedStructure,
     entries: Option<&MadeEntries>,
 ) -> Answer {
-    let gone = || format!("{} makes no load cases of structures any more", offer.name);
-    let proposal = match host.propose_structure(&offer.dir, s) {
-        Ok(p) => p.ok_or_else(gone),
-        Err(e) => Err(e.to_string()),
-    };
+    let proposal = propose(host, offer, s);
     let entries = match (entries, &proposal) {
         (Some(e), _) => e.clone(),
         (None, Ok(p)) => MadeEntries {
@@ -738,12 +884,7 @@ pub fn ask(
             };
         }
     };
-    let made = match host.make_structure_load_cases(&offer.dir, s, &entries.for_plugin()) {
-        Ok(m) => m
-            .ok_or_else(gone)
-            .map(|m| made(offer.by.clone(), entries.clone(), s, &m)),
-        Err(e) => Err(e.to_string()),
-    };
+    let made = make(host, offer, s, &entries);
     Answer {
         proposal,
         entries,

@@ -142,6 +142,7 @@ mod level_near_tests;
 #[cfg(test)]
 mod level_plate_tests;
 mod level_weighed;
+pub mod line_cases;
 pub mod made_cases;
 pub mod make_room;
 pub mod many_placed;

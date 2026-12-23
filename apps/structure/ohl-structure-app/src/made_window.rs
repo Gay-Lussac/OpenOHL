@@ -25,7 +25,9 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use ohl_plugins::structure_load_cases::PlacedStructure;
-use ohl_structure_link::made_cases::{self, Answer, MadeCases, MadeEntries, MadeStage, Offer};
+use ohl_structure_link::made_cases::{
+    self, Answer, Confirmation, MadeCases, MadeEntries, MadeStage, Offer,
+};
 use ohl_structure_link::plugin_check;
 use ohl_structure_loads::made_cases_path;
 
@@ -95,11 +97,17 @@ pub struct Remake {
     key: Key,
 }
 
+/// How often the file of the made cases is looked at.
+const MADE_POLL: std::time::Duration = std::time::Duration::from_millis(500);
+
 /// What the made cases were last compared with.
 #[derive(Default)]
 pub struct Followed {
     key: Option<Key>,
     remake: Option<Remake>,
+    /// When the file of the made cases was written, as last looked at, and
+    /// when that was.
+    seen: Option<(Option<std::time::SystemTime>, Instant)>,
 }
 
 /// What a plugin is sent depends on: the file, the loads, the extension,
@@ -247,10 +255,44 @@ impl StructureApp {
         Ok(())
     }
 
+    /// The file of the made cases read again when another program wrote it
+    /// (OHL-Design's table of every structure, an undo there): what is here
+    /// follows, so that it is not written over with what was here before.
+    fn follow_made_file(&mut self) {
+        let Some(at) = self.made_path() else {
+            return;
+        };
+        if (self.followed.seen).is_some_and(|(_, when)| when.elapsed() < MADE_POLL) {
+            return;
+        }
+        let written = std::fs::metadata(&at).and_then(|m| m.modified()).ok();
+        let before = self.followed.seen.replace((written, Instant::now()));
+        if before.is_some_and(|(w, _)| w == written) {
+            return;
+        }
+        match MadeCases::load(&at) {
+            Ok(now) if now == self.loads.made => {}
+            Ok(now) => {
+                let words = match &now {
+                    Some(m) => format!(
+                        "the {} load cases by the design code are another version now: taken over",
+                        m.cases.len()
+                    ),
+                    None => "the load cases by the design code were taken away".to_owned(),
+                };
+                self.loads.set_made(now, None);
+                (self.followed.key, self.followed.remake) = (None, None);
+                self.say_from_line(format!("{words} (from OHL-Design)"));
+            }
+            Err(e) => self.message = Some((e, true)),
+        }
+    }
+
     /// Each frame: whether the made cases are those of the line and the
     /// structure as they are; if not, made again with the same plugin and
     /// entries, on a thread of its own.
     pub(crate) fn follow_made(&mut self, ctx: &egui::Context) {
+        self.follow_made_file();
         if let Some(r) = self.followed.remake.take() {
             match taken(&r.rx) {
                 Ok(None) => {
@@ -297,6 +339,9 @@ impl StructureApp {
             return;
         }
         let (by, entries) = (old.made_by.clone(), old.entries.clone());
+        // (Of what was confirmed, not of what is now: OHL-Design's table
+        // sees when it no longer holds.)
+        let confirmed = old.confirmed.clone();
         let Some(plugin) = self.plugins.codes().into_iter().find(|p| p.0 == by.plugin) else {
             self.loads.made_not_current(format!(
                 "the plugin {} is not in use here (File \u{203a} Plugins)",
@@ -318,7 +363,9 @@ impl StructureApp {
                     o.by.words()
                 ));
             }
-            made_cases::ask(host, o, &s, Some(&entries)).made
+            let mut new = made_cases::make(host, o, &s, &entries)?;
+            new.confirmed = confirmed;
+            Ok(new)
         });
         self.followed.remake = Some(Remake { rx, key });
     }
@@ -454,8 +501,10 @@ impl StructureApp {
         }
         if pressed == Some(Pressed::Action)
             && let Some((_, a, _)) = w.answer.take()
-            && let Ok(m) = a.made
+            && let Ok(mut m) = a.made
         {
+            // Creating them confirms the kind they are made for.
+            m.confirmed = (sent.as_ref().ok()).map(|s| Confirmation::of(&a.proposal, s));
             let words = format!(
                 "{} load cases by {} for {}; Results \u{203a} Run solves them",
                 m.cases.len(),

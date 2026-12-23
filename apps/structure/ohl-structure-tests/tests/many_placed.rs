@@ -9,16 +9,18 @@
 //! done, a case takes the time measured. (That the results are the
 //! application's own is tested there: `made_ui_tests`.)
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use ohl_structure_link::SectionLibrary;
-use ohl_structure_link::made_cases::{self, MadeCases, Offer};
+use ohl_structure_link::line_cases::{Chosen, LineRow, LineSummary, Ran, read_rows, run_rows};
+use ohl_structure_link::made_cases::{self, Confirmation, MadeCases, Offer};
 use ohl_structure_link::many_placed::{ManyPlaced, ManyProgress, NO_DESIGN, Outcome, Place};
 use ohl_structure_link::plugin_check::host;
 use ohl_structure_loads::{
     EndPull, LinePoint, LineQuantity, LineValue, PlacedLink, PlacedValues, SpanSide,
-    WireAttachment, WireEnd,
+    WireAttachment, WireEnd, made_cases_path,
 };
 use ohl_structures::StructureType;
 
@@ -249,6 +251,252 @@ fn stop_keeps_what_is_done() {
     let none = ManyProgress::new(Vec::new());
     assert!(many.run(&[], 4, &none, |k, _| k).is_empty());
     assert_eq!((none.now().done, none.now().of), (0, 0));
+}
+
+/// The table of a line in a folder of its own: `n` copies of type-02 (the
+/// cases are written beside it).
+struct Table {
+    dir: PathBuf,
+    sections: SectionLibrary,
+    offer: Offer,
+}
+
+impl Table {
+    fn new(name: &str) -> Option<Self> {
+        let offer = offer()?;
+        let dir =
+            std::env::temp_dir().join(format!("ohl-line-cases-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::copy(type_02(), dir.join("type-02.ohls")).unwrap();
+        Some(Self {
+            dir,
+            sections: SectionLibrary::default(),
+            offer,
+        })
+    }
+
+    fn many(&self, n: usize, change: impl Fn(&mut PlacedValues)) -> ManyPlaced<'_> {
+        let file = self.dir.join("type-02.ohls");
+        let places = (1..=n)
+            .map(|k| {
+                let mut v = values(&file, &format!("T{k}"), &["A1", "A11"], 2, 20_000.0);
+                change(&mut v);
+                Place::new(&file, v).unwrap()
+            })
+            .collect();
+        ManyPlaced::new(places, &self.sections, host().unwrap(), &self.offer)
+    }
+
+    /// Writes the cases of every row that Create writes.
+    fn create(rows: &[LineRow]) -> usize {
+        let mut n = 0;
+        for r in rows.iter().filter(|r| r.to_create()) {
+            let to = ohl_structure_loads::made_cases_path(&r.file, &r.structure);
+            r.made.as_ref().unwrap().save(&to).unwrap();
+            n += 1;
+        }
+        n
+    }
+}
+
+impl Drop for Table {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn at<'a>(rows: &'a [LineRow], id: &str) -> &'a LineRow {
+    rows.iter().find(|r| r.structure == id).unwrap()
+}
+
+/// Nothing is confirmed by the program; a confirmation stays while the
+/// plugin proposes the same over the same wires, a kind changed by hand too;
+/// it lapses with the words of what was and what is now.
+#[test]
+fn a_confirmation_is_the_users_and_lapses() {
+    let Some(t) = Table::new("confirm") else {
+        return;
+    };
+    let many = t.many(3, |_| {});
+    let mut rows = read_rows(&many, &BTreeMap::new());
+    assert!(rows.iter().all(|r| !r.confirmed && r.lapsed.is_none()));
+    assert!(rows.iter().all(|r| r.made.is_ok() && !r.to_create()));
+    assert_eq!(
+        LineSummary::of(&rows, false).words(),
+        "Of 3 structures: 3 not confirmed: NOT ALL CHECKED"
+    );
+    // T1 as proposed; T2 made a strain structure by hand; T3 left.
+    rows[0].confirm(true);
+    let chosen = Chosen {
+        kind: "strain".into(),
+        confirmed: true,
+        now: rows[1].now.clone(),
+    };
+    rows[1] = LineRow::read(&many, 1, Some(&chosen));
+    assert!(rows[1].confirmed && rows[1].entries.kind == "strain");
+    assert_eq!(Table::create(&rows), 2);
+
+    // Opened again: as the files say, and they are the single way's.
+    let rows = read_rows(&many, &BTreeMap::new());
+    assert!(at(&rows, "T1").confirmed && at(&rows, "T1").is_current());
+    assert!(at(&rows, "T2").confirmed && at(&rows, "T2").entries.kind == "strain");
+    assert!(!at(&rows, "T3").confirmed && at(&rows, "T3").kept.is_none());
+    assert!(rows.iter().all(|r| !r.to_create()));
+    for (k, id, kind) in [(0, "T1", "suspension"), (1, "T2", "strain")] {
+        let entries = made_cases::MadeEntries {
+            kind: kind.into(),
+            ..Default::default()
+        };
+        let mut single = many.ask(k, Some(&entries)).unwrap();
+        let sent = many.sent(k).unwrap();
+        let m = single.made.as_mut().unwrap();
+        m.confirmed = Some(Confirmation::of(&single.proposal, &sent));
+        let file = made_cases_path(&t.dir.join("type-02.ohls"), id);
+        assert_eq!(std::fs::read_to_string(file).unwrap(), m.to_toml().unwrap());
+    }
+
+    // Other pulls only: still confirmed, but the cases are of an older line.
+    let more = t.many(3, |v| {
+        for e in &mut v.wire_ends {
+            for p in &mut e.pulls {
+                p.pull[1] *= 1.1;
+            }
+        }
+    });
+    let rows = read_rows(&more, &BTreeMap::new());
+    let r = at(&rows, "T1");
+    assert!(r.confirmed && r.to_create());
+    assert_eq!(r.older().as_deref(), Some("made for an older line"));
+    assert!(r.not_runnable().unwrap().contains("older line"));
+    assert_eq!(LineSummary::of(&rows, false).not_current, 2);
+
+    // Bundles of two now: the counts changed, not confirmed any more.
+    let twins = t.many(3, |v| {
+        v.wire_ends.iter_mut().for_each(|e| e.subconductors = 2);
+    });
+    let rows = read_rows(&twins, &BTreeMap::new());
+    let r = at(&rows, "T1");
+    assert!(!r.confirmed && !r.to_create());
+    assert_eq!(r.lapsed.as_deref(), Some("subconductors: 4, now 8"));
+    // (T2's kind by hand was for the old wires: the proposal again.)
+    assert_eq!(at(&rows, "T2").entries.kind, "suspension");
+
+    // Dead-ended now: another kind proposed; the same in the table when it
+    // is read again with what was set in it.
+    let ending = t.many(3, |v| {
+        for e in &mut v.wire_ends {
+            e.attachment = WireAttachment::DeadEnded;
+        }
+    });
+    let set: BTreeMap<String, Chosen> = (rows.iter())
+        .map(|r| (r.structure.clone(), r.chosen()))
+        .collect();
+    assert!(!set["T1"].confirmed);
+    let was = Chosen {
+        confirmed: true,
+        now: read_rows(&many, &BTreeMap::new())[0].now.clone(),
+        ..set["T1"].clone()
+    };
+    for chosen in [BTreeMap::new(), BTreeMap::from([("T1".to_owned(), was)])] {
+        let rows = read_rows(&ending, &chosen);
+        let r = at(&rows, "T1");
+        assert!(!r.confirmed && r.entries.kind == "strain");
+        let why = r.lapsed.as_deref().unwrap();
+        assert_eq!(
+            why,
+            "confirmed when the plugin proposed Suspension, it proposes Strain now"
+        );
+        assert!(r.open().iter().any(|o| o.contains(why)));
+    }
+}
+
+/// A file from before confirmations were kept is confirmed while its kind is
+/// the one proposed, and rewritten with the confirmation by Create.
+#[test]
+fn a_file_of_version_1_counts_while_its_kind_is_proposed() {
+    let Some(t) = Table::new("version-1") else {
+        return;
+    };
+    let many = t.many(2, |_| {});
+    let file = t.dir.join("type-02.ohls");
+    for (k, kind) in [(0, "suspension"), (1, "strain")] {
+        let entries = made_cases::MadeEntries {
+            kind: kind.into(),
+            ..Default::default()
+        };
+        let mut m = many.ask(k, Some(&entries)).unwrap().made.unwrap();
+        (m.version, m.confirmed) = (1, None);
+        let to = made_cases_path(&file, many.places()[k].structure());
+        m.save(&to).unwrap();
+        assert!(!std::fs::read_to_string(&to).unwrap().contains("confirmed"));
+    }
+    let rows = read_rows(&many, &BTreeMap::new());
+    assert!(rows[0].confirmed && rows[0].is_current() && rows[0].to_create());
+    assert!(!rows[1].confirmed && rows[1].entries.kind == "suspension");
+    assert_eq!(
+        rows[1].lapsed.as_deref(),
+        Some("made as Strain, the plugin proposes Suspension now")
+    );
+}
+
+/// Only confirmed rows with their cases are run; one that fails is a row
+/// with its words and no result; what the line left out is said.
+#[test]
+fn the_table_counts_what_is_not_checked() {
+    let Some(t) = Table::new("count") else { return };
+    let many = t.many(5, |v| match v.structure.as_str() {
+        "T2" => v.missing.push(ohl_structure_loads::MissingWire {
+            case: "line case 2".into(),
+            kind: "section".into(),
+            id: "S9".into(),
+            reason: String::new(),
+        }),
+        "T3" => v.links.push(PlacedLink {
+            label: "A1".into(),
+            joint: Some("no such joint".into()),
+            offset: [0.0; 3],
+            unlinked: false,
+        }),
+        "T4" => v.wire_ends.clear(),
+        _ => {}
+    });
+    let mut rows = read_rows(&many, &BTreeMap::new());
+    // (T4 has nothing to confirm: no cases.)
+    rows.iter_mut().take(4).for_each(|r| r.confirm(true));
+    assert!(!rows[3].confirmed && rows[3].made.is_err());
+    assert_eq!(Table::create(&rows), 3);
+    let mut rows = read_rows(&many, &BTreeMap::new());
+    let all: Vec<usize> = (0..rows.len()).collect();
+    let progress = ManyProgress::new(vec![1.0; 5]);
+    run_rows(&many, &mut rows, &all, &progress);
+    let r = rows[0].result().unwrap();
+    assert!(r.usage.is_some() && !r.case.is_empty() && !r.governs.is_empty());
+    assert!(rows[1].result().is_some());
+    assert!(
+        rows[1].open()[0].starts_with(
+            "NOT ON THE SAFE SIDE: the line did not solve section S9 (in line case 2)"
+        )
+    );
+    assert!(matches!(&rows[2].ran, Ran::Failed(e) if e.contains("no such joint")));
+    assert!(rows[3].ran == Ran::No && rows[4].ran == Ran::No);
+    let s = LineSummary::of(&rows, false);
+    assert_eq!((s.of, s.failed, s.no_cases, s.not_confirmed), (5, 1, 1, 1));
+    assert_eq!(s.run(), 2, "{s:?}");
+    assert!(s.words().ends_with(": NOT ALL CHECKED"), "{}", s.words());
+    assert!(
+        s.largest_words()
+            .unwrap()
+            .ends_with("of the 2 structures run")
+    );
+    // The line changed since: no usage of it counts.
+    let old = LineSummary::of(&rows, true);
+    assert!(old.run() == 0 && old.largest.is_none(), "{old:?}");
+    // Run again and stopped at once: no earlier usage stays.
+    let stopped = ManyProgress::new(vec![1.0; 5]);
+    stopped.stop();
+    run_rows(&many, &mut rows, &all, &stopped);
+    assert!(rows.iter().all(|r| r.result().is_none()));
 }
 
 /// The time and memory of a lattice at full design with some 70 cases

@@ -27,12 +27,13 @@ use std::time::{Duration, Instant};
 
 use ohl_core::budget::{Budget, CancelToken};
 use ohl_plugins::WasmHost;
-use ohl_plugins::structure_load_cases::PlacedStructure;
+use ohl_plugins::structure_load_cases::{PlacedStructure, Proposal};
 use ohl_structure_edit::StructureFile;
 use ohl_structure_loads::{LoadCaseRecipe, LoadTable, Override, PlacedValues};
 use ohl_structures::StructureType;
 use ohl_structures::bolts::BoltLibrary;
 
+use crate::line_cases::BodyKind;
 use crate::made_cases::{self, Answer, MadeCases, MadeEntries, Offer};
 use crate::placed_loads::{LoadsFrom, PlacedLoads, typed_values};
 use crate::placed_run;
@@ -267,6 +268,35 @@ impl<'a> ManyPlaced<'a> {
     /// The places.
     pub fn places(&self) -> &[Place] {
         &self.places
+    }
+
+    /// The plugin they are asked of.
+    pub fn offer(&self) -> &Offer {
+        self.offer
+    }
+
+    /// What there is to check at place `k` (none: no design) and how many
+    /// members its body has.
+    pub fn design(&self, k: usize) -> Result<(Option<BodyKind>, usize), String> {
+        let t = &self.file(k)?.structure;
+        let kind = t.detail().is_design().then(|| {
+            if crate::run::has_model(t) {
+                BodyKind::Lattice
+            } else {
+                BodyKind::Pole
+            }
+        });
+        Ok((kind, t.members.len()))
+    }
+
+    /// What the plugin proposes for `s`, what it is [`sent`](Self::sent).
+    pub fn propose(&self, s: &PlacedStructure) -> Result<Proposal, String> {
+        made_cases::propose(self.host, self.offer, s)
+    }
+
+    /// The cases the plugin makes for `s` with `entries`.
+    pub fn make(&self, s: &PlacedStructure, entries: &MadeEntries) -> Result<MadeCases, String> {
+        made_cases::make(self.host, self.offer, s, entries)
     }
 
     /// Why some bolt libraries beside place `k`'s file were not read (its

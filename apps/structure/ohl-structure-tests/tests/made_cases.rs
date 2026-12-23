@@ -270,7 +270,7 @@ fn the_factor_is_on_every_load_and_comes_off() {
     // is seen.
     let text = m.to_toml().unwrap();
     assert_eq!(MadeCases::parse(&text).unwrap(), m, "{text}");
-    let newer = text.replacen("version = 1", "version = 2", 1);
+    let newer = text.replacen("version = 2", "version = 3", 1);
     assert!(MadeCases::parse(&newer).unwrap_err().contains("newer"));
     assert!(m.is_of(&s));
     let mut other = s.clone();
