@@ -169,6 +169,20 @@ fn display_names_the_wind_by_its_angle() {
     assert_eq!(mirrored.wind_direction, Some(WindDirection::Angle(315.0)));
     assert_eq!(wind_words(&mirrored), "from 315°");
     assert_eq!(side_shown(mirrored, WindSide::Right), ahead_right);
+    // The headless tool takes the cases as they are drawn here.
+    for direction in [None, Some(0.0), Some(45.0), Some(90.0), Some(270.0)] {
+        for side in [WindSide::Left, WindSide::Right] {
+            let case = ohl_weather::WeatherCase {
+                wind_from: side,
+                wind_direction: direction.map(WindDirection::Angle),
+                ..across.clone()
+            };
+            assert_eq!(
+                ohl_structure_link::line_inputs::from_the_right(case.clone()),
+                crate::model::as_shown(case)
+            );
+        }
+    }
     // The display's wind side kept in this user's view until 2026-11-16:
     // read and ignored, not written again.
     for old in ["left", "right", "both"] {

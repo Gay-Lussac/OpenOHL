@@ -78,7 +78,8 @@ fn software() -> String {
     format!("ohl-structure-report {}", env!("CARGO_PKG_VERSION"))
 }
 
-/// `--request`: the reply on the output; success when it went through.
+/// `--request` (`ohl-structure-request`, or `ohl-structure-line-request`,
+/// how far it is then on the error output): the reply on the output; success when it went through.
 fn answer(from: &std::path::Path) -> ExitCode {
     use std::io::Read as _;
     let text = if from.as_os_str() == "-" {
@@ -90,6 +91,18 @@ fn answer(from: &std::path::Path) -> ExitCode {
     } else {
         std::fs::read_to_string(from).map_err(|e| format!("{}: {e}", from.display()))
     };
+    // The load cases by a design code of every structure of a line.
+    if let Ok(t) = &text
+        && ohl_structure_link::line_run::is_line_request(t)
+    {
+        let reply = ohl_structure_link::line_run::answer(t, &software(), &|s| eprintln!("{s}"));
+        println!("{}", serde_json::to_string(&reply).expect("plain data"));
+        return if reply.ok {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
     let reply = match text {
         Ok(t) => ohl_structure_export::request::answer(&t, &software()),
         Err(e) => ohl_structure_export::request::Reply::failed(&software(), e),

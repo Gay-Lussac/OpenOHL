@@ -28,6 +28,7 @@ mod io_run;
 mod lightning_run;
 mod links_run;
 mod local;
+mod made_cases_run;
 mod network_bench;
 mod network_bench_library;
 mod network_bench_model;
@@ -1172,6 +1173,11 @@ enum StructuresCommand {
     /// The same, and OHL-Structure's structure report (HTML) with the
     /// members' results (CSV) beside it.
     Report(structure_app_run::StructureReportArgs),
+    /// The load cases a design-code plugin makes for every structure of a
+    /// line: the kinds proposed, to confirm in a file; the cases made for
+    /// those confirmed, their run, a table (CSV) and a report. By
+    /// OHL-Structure's headless tool, as `analyse`.
+    MadeCases(made_cases_run::MadeCasesArgs),
 }
 
 #[derive(Subcommand)]
@@ -1531,6 +1537,9 @@ fn command() -> ExitCode {
         Some(Command::Structures {
             command: StructuresCommand::Report(args),
         }) => structure_app_run::report(&args),
+        Some(Command::Structures {
+            command: StructuresCommand::MadeCases(args),
+        }) => made_cases_run::made_cases(&args),
         Some(Command::Plugin { command }) => match command {
             PluginCommand::Info { dir } => plugin_info(&dir),
             PluginCommand::Check { dirs } => plugin_check(&dirs),

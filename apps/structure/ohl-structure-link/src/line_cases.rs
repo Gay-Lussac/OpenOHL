@@ -27,8 +27,10 @@ use ohl_plugins::structure_load_cases as plugin;
 use ohl_structure_loads::{PlacedValues, made_cases_path};
 use ohl_structures_fe::check::usage_order;
 
+use crate::StructureCaseLoads;
+use crate::line_inputs::LineInputs;
 use crate::made_cases::{Confirmation, MadeCases, MadeEntries, kind_name};
-use crate::many_placed::{CaseTime, ManyPlaced, ManyProgress, NO_DESIGN, Outcome};
+use crate::many_placed::{CaseTime, ManyPlaced, ManyProgress, NO_DESIGN, Outcome, Place};
 use crate::run::StructureRun;
 use crate::state::{Standing, run_state};
 
@@ -297,6 +299,38 @@ impl LineRow {
         self.proposal.is_ok() || self.made.is_ok() || self.now != Confirmation::default()
     }
 
+    /// Why it has its kind: the confirmation gone, else the plugin's words.
+    pub fn why(&self) -> String {
+        match (&self.lapsed, &self.proposal) {
+            (Some(l), _) => format!("Not confirmed any more: {l}"),
+            (None, Ok(p)) => p.reason.clone(),
+            (None, Err(e)) => e.clone(),
+        }
+    }
+
+    /// Where its load cases stand, in words.
+    pub fn cases_state(&self) -> String {
+        match (&self.made, &self.kept, self.older()) {
+            (Err(e), ..) => format!("none: {e}"),
+            (Ok(_), None, _) => "not created".into(),
+            (Ok(_), Some(_), Some(why)) => why,
+            (Ok(_), Some(_), None) => "created".into(),
+        }
+    }
+
+    /// What its run came to, in words.
+    pub fn result_words(&self) -> &str {
+        match &self.ran {
+            Ran::No => "not run",
+            Ran::Failed(_) => "failed",
+            // (Something of the cases themselves left open.)
+            Ran::Done(r) if r.standing == Standing::Passes && !self.open().is_empty() => {
+                Standing::NotSafe.as_str()
+            }
+            Ran::Done(r) => r.standing.as_str(),
+        }
+    }
+
     /// What the user set in it.
     pub fn chosen(&self) -> Chosen {
         Chosen {
@@ -431,6 +465,24 @@ impl LineRow {
     pub fn passes(&self) -> bool {
         self.confirmed && self.result().is_some() && self.open().is_empty()
     }
+}
+
+/// The places of `structures` (id, type, structure file or why there is
+/// none) with the values `loads` gives them, and a row for each without one.
+pub fn places_of(
+    line: &LineInputs,
+    loads: &StructureCaseLoads,
+    line_name: &str,
+    structures: Vec<(String, String, Result<PathBuf, String>)>,
+) -> (Vec<Place>, Vec<LineRow>) {
+    let (mut places, mut without) = (Vec::new(), Vec::new());
+    for (id, structure_type, file) in structures {
+        match file.and_then(|f| Place::new(&f, line.placed_values(loads, &id, line_name))) {
+            Ok(p) => places.push(p),
+            Err(why) => without.push(LineRow::without_file(&id, &structure_type, why)),
+        }
+    }
+    (places, without)
 }
 
 /// The rows of every place of `many` ([`LineRow::read`]), in their order;

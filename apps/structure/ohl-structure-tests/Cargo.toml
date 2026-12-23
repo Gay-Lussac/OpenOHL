@@ -26,6 +26,8 @@ ohl-structures-fe.workspace = true
 ohl-sections.workspace = true
 ohl-weather.workspace = true
 ohl-wirefe.workspace = true
+# `ohl structure made-cases` on a project.
+ohl-session.workspace = true
 toml.workspace = true
 toml_edit = "0.25"
 # `ohl structure …` end to end: the reply read as JSON.

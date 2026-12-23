@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use ohl_structure_link::SectionLibrary;
 use ohl_structure_link::line_cases::{Chosen, LineRow, LineSummary, Ran, read_rows, run_rows};
+use ohl_structure_link::line_report::LineReport;
 use ohl_structure_link::made_cases::{self, Confirmation, MadeCases, Offer};
 use ohl_structure_link::many_placed::{ManyPlaced, ManyProgress, NO_DESIGN, Outcome, Place};
 use ohl_structure_link::plugin_check::host;
@@ -489,6 +490,22 @@ fn the_table_counts_what_is_not_checked() {
             .unwrap()
             .ends_with("of the 2 structures run")
     );
+    // The report: a row each, the failed one flagged, what is not on the
+    // safe side first; no pass.
+    let report = LineReport {
+        rows: &rows,
+        offer: &t.offer,
+        outdated: None,
+        notes: &[],
+    };
+    assert!(!report.passes());
+    assert!(report.open()[0].starts_with("NOT ON THE SAFE SIDE"));
+    let table = report.table();
+    assert_eq!(table.rows.len(), 5);
+    let csv = table.csv();
+    let of = |id: &str| csv.lines().find(|l| l.starts_with(id)).unwrap();
+    assert!(of("T3,").contains("failed") && of("T3,").contains("no such joint"));
+    assert!(of("T5,").contains("not run"));
     // The line changed since: no usage of it counts.
     let old = LineSummary::of(&rows, true);
     assert!(old.run() == 0 && old.largest.is_none(), "{old:?}");

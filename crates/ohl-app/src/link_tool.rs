@@ -561,45 +561,11 @@ pub fn type_links_changed(
 pub fn placed_links(
     model: &Model,
 ) -> std::collections::HashMap<String, Vec<ohl_structure_loads::PlacedLink>> {
-    let mut out = std::collections::HashMap::new();
     let Some((types, _)) = &model.types else {
-        return out;
+        return std::collections::HashMap::new();
     };
     let stored = model.stored_line().unwrap_or(&model.line);
-    for s in stored.structures.iter().filter(|s| !s.points.is_empty()) {
-        let Some(t) = s.structure_type.as_deref().and_then(|t| types.get(t)) else {
-            continue;
-        };
-        let resolved = model.line.structure(&s.id);
-        let mut links = Vec::new();
-        for own in &s.points {
-            if !t.points.iter().any(|p| p.label == own.label) {
-                continue;
-            }
-            // As resolved (its joint found, unlinked when its joint went).
-            let p = resolved.and_then(|r| r.point(&own.label)).unwrap_or(own);
-            let link = ohl_structure_loads::PlacedLink {
-                label: p.label.clone(),
-                joint: (!p.unlinked).then(|| p.joint.clone()).flatten(),
-                offset: if p.unlinked { [0.0; 3] } else { p.offset },
-                unlinked: p.unlinked || p.joint.is_none(),
-            };
-            let same = match (t.point_link(&p.label), &link.joint) {
-                (Some((j, o)), Some(lj)) => {
-                    j == lj && (0..3).all(|k| (o[k] - link.offset[k]).abs() <= 1e-9)
-                }
-                (None, None) => true,
-                _ => false,
-            };
-            if !same {
-                links.push(link);
-            }
-        }
-        if !links.is_empty() {
-            out.insert(s.id.clone(), links);
-        }
-    }
-    out
+    ohl_structure_link::line_inputs::placed_links(stored, &model.line, types)
 }
 
 /// The command unlinking attachment point `label` of structure `id`: it

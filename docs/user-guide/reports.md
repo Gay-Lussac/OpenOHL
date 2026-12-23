@@ -1,8 +1,8 @@
 # Reports
 
 *Built 2026-12-12, in active development (not approved yet); roadmap
-O34, parts 1 to 3.* One window, **Plans & sheets › Reports…**, makes
-six reports of the line as documents:
+O34, parts 1 to 3; the seventh report 2026-12-23.* One window, **Plans & sheets › Reports…**, makes
+seven reports of the line as documents:
 
 - **Line summary** — statistics, circuits, structures; for every span
   the attachment points, the mid-span point and the low point in one
@@ -34,6 +34,10 @@ six reports of the line as documents:
   to scale at the worst**: the structure's members round the part, the
   wires and strings in the row's case, the required distance
   ([below](#internal-clearance-report)).
+- **Load cases by a design code** — the table of Project › Structures ›
+  [Load cases of every structure by a design code](line-made-cases.md):
+  each structure's kind, load cases, usage and what is not checked
+  ([below](#load-cases-by-a-design-code)).
 
 Each report is **one printable page** (HTML, no external resources:
 open it in any web browser and print it, or print it to PDF; headings
@@ -71,7 +75,7 @@ changed since the last run; **Run** again then.
 
 | Control | What it does | Default |
 |---|---|---|
-| Line summary, Criteria report, Structure heights, Clearance report, Wire clearance report, Internal clearance report | The report made; under them what it holds. | Line summary |
+| Line summary, Criteria report, Structure heights, Clearance report, Wire clearance report, Internal clearance report, Load cases by a design code | The report made; under them what it holds. | Line summary |
 
 ### 2 What it covers
 
@@ -81,6 +85,7 @@ changed since the last run; **Run** again then.
 | Weather case (line summary) | The weather case of the spans' attachment, mid and low points. Each section is in its own state (initial, after creep, after load, max sag; Sections table). For the lowest points take the case of the largest sag (the hottest or the iced one). A case not solved yet is solved in the run. | The case shown |
 | Weather case (structure heights, with the wires) | The weather case of the wires' heights above the ground. For the highest wires take the coldest case without wind and ice (the least sag). A case not solved yet is solved in the run. | The coldest case without wind and ice |
 | Wire clearance report, Internal clearance report | No choice: the **last run** of Checks › Wire clearances (its rule file, cases, wind, circuits and routes as its window has them) or of Checks › Internal clearances (its rules, cases and scope). The line under it says how that run stands — not run yet, how many clearances (parts) were below a rule and how many cross-sections (views) it holds, or, in orange, that it is out of date. | — |
+| Load cases by a design code | No choice: the table as its window has it, whole. The line under it is the table's head line, in orange unless every structure is checked and within its capacity. Greyed until the table was read once. | — |
 | Vertical clearances, Radial clearances (clearance report) | Which check's **last run** the report takes (Checks › Ground clearances › Vertical clearances… or Radial clearances…): its rules, wind, circuits and routes as its window has them. Under the choice: how that run stands — not run yet, how many spans were below a rule and how many cross-sections it holds, or, in orange, what changed since (the line, the LiDAR points, the ground, the window's rules or settings: run the check again). | Vertical clearances |
 
 The criteria report is always the whole line's. The clearance report
@@ -417,6 +422,26 @@ and margin.
 check read changed since it ran, the Setup tab says so in orange and
 the report opens with *NOT ON THE SAFE SIDE — the check is out of date*
 (what changed, why, and to run the check again).
+
+### Load cases by a design code
+
+1. **The head line** of the table: how many structures are confirmed,
+   checked and over, and the largest usage with how many it covers.
+2. **Not checked, or not on the safe side**: each reason once, with its
+   structures; **NOT ON THE SAFE SIDE** first.
+3. **Results**: per structure its kind, the number of load cases, the
+   result, the usage and the load case, clause and part governing.
+   Structures over 100 % and failed runs red.
+4. **Kinds of the structures**: the kind, the one proposed, your
+   confirmation and why.
+5. **How it was made**: the plugin and its code, how the wires' forces were
+   solved, what the usage is.
+
+When the line changed since the table was read, the report says **OUT OF
+DATE** and gives no usage: press **Read again** and **Run** in the table's
+window. The CSV has all of it, a row per structure. No points or lines, so
+no KML and shapefiles. On the command line: `ohl structure made-cases
+--report` ([there](line-made-cases.md#on-the-command-line)).
 
 ## Not on the safe side
 

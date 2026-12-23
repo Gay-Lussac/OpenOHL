@@ -335,6 +335,13 @@ the review of the menus aligned with OHL-Design's):
   wires). OHL-Structure looks at the made-cases file every half second and
   takes over what the table wrote (`made_window::follow_made_file`), before
   it makes cases again of its own.
+- **The same table without a window** (2026-12-23): `line_run::answer`
+  answers the command line's request in `ohl-structure-report`
+  ([format](data-model.md#load-cases-by-a-design-code-kinds-request-and-reply)):
+  `line_inputs::LineInputs::load` reads the line's files into what the window
+  takes from its model, `line_kinds::KindsFile` is the list the user confirms
+  in, `line_report::LineReport` the CSV and the report (OHL-Design's Reports
+  window uses it too). The made cases are handed back, not written.
 - **The line's forces** come first in the load table
   (`ohl-structure-link` `placed_loads::line_rows`): every case of the line-values file with
   values × every point, the factored transverse, longitudinal and

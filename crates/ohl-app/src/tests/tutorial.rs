@@ -1279,9 +1279,7 @@ fn the_tutorial_builds_a_first_line() {
         let sets = r.model.line.case_sets();
         assert!(sets.takes("T2", "wind") && !sets.takes("T2", "ice"));
         assert!(sets.takes("T1", "ice"), "a tension structure: every case");
-        let loads = crate::structure_app::LineInputs::of(&r.model)
-            .compute()
-            .unwrap();
+        let loads = crate::structure_app::inputs(&r.model).compute().unwrap();
         let t2 = ohl_structure_link::placed_values_with(&loads, &r.model.line, "T2", "tutorial");
         assert_eq!(t2.cases, ["everyday", "wind"]);
         r.structure_groups.open = false;

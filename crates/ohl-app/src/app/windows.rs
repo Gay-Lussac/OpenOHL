@@ -1100,8 +1100,10 @@ pub(super) fn tool_windows(
         let vertical = r.vertical_clearances.out_of_date(&r.model);
         let radial = r.radial_clearances.out_of_date(&r.model);
         let internal = r.internal_clearances.out_of_date(&r.model);
+        let cases_stale = r.line_cases.out_of_date(&r.model);
         let wires_stale = r.clearances.stale.then_some("the model or the case shown");
         let checks = crate::reports::Checks {
+            design_code: r.line_cases.report(cases_stale.as_deref()),
             wires: r.clearances.report.as_ref().map(|x| (x, wires_stale)),
             internal: r
                 .internal_clearances

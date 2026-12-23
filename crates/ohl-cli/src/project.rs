@@ -1274,6 +1274,11 @@ impl Libraries {
         (given.to_path_buf(), false)
     }
 
+    /// Whether `p` is a working copy of one of the project's files.
+    pub fn is_working_copy(&self, p: &Path) -> bool {
+        self.work.as_ref().is_some_and(|w| p.starts_with(w))
+    }
+
     /// A file for the summary: "NAME (the project's)" for a working copy
     /// of one of the project's files, else its path.
     pub fn describe(&self, p: &Path) -> String {

@@ -4240,6 +4240,36 @@ pass, 1 for one that did not go through (2026-12-21). Each side has its own type
 | `state` | of the run (and of each check and case, 2026-12-21; same version, a reader of before does not see it): `state` — `passes`, `not all checked`, `NOT ON THE SAFE SIDE` or `fails`, the worst of its parts (`ohl_structure_link::state`) —, `no_limit` (a usage without limit), `why` (a line for each reason, empty for a pass) |
 | `files` | `report`: `report`, `members_csv` (paths); else null |
 
+### Load cases by a design code: kinds, request and reply
+
+The table of every structure without a window (`ohl structure made-cases`,
+`crates/ohl-cli/src/made_cases_run.rs`; 2026-12-23), over the same tool and in
+the same way as the [structure request](#structure-request-and-reply-json);
+the tool knows it by its `format`. Tested in the same file.
+
+| Kinds of the structures (TOML, written for the user to confirm) | |
+|---|---|
+| `format`, `version`, `plugin` | `"ohl-structure-kinds"`, 1; the plugin it is of (another one is an error) |
+| `[[structure]]` | `id`; `structure_type`, `why` (for the reader only); `kind` (a kind of the plugin; an unknown one is an error); `confirmed` (only the user sets it; written `true` where a confirmation still holds); `[structure.proposed_for]` (what it was written for, as `[confirmed]` of the made cases: the kind proposed and the counts of the wires; either different now, and the entry confirms nothing) |
+
+| Request (`ohl-structure-line-request`, version 1) | |
+|---|---|
+| `line` | the files: `line` (`.ohl.json`), `name`, `cables`, `structures`, `insulators`, `sections` (or null), `weather`, `load_cases`; `local` (with the local conditions) |
+| `plugin` | the design code's plugin (its folder) |
+| `structures` | those asked for (empty: all; an unknown one is an error) |
+| `kinds`, `create` | the kinds file read; make the load cases of those confirmed |
+| `run` | run those confirmed |
+| `propose`, `csv`, `report`, `date` | files to write (or null); the day written into the report |
+
+| Reply (`ohl-structure-line-reply`, version 1) | |
+|---|---|
+| `ok`, `error`, `software`, `plugin` | as above; the plugin with its version and code |
+| `verdict`, `passes` | the table in one line; every structure checked, none over, nothing marked |
+| `rows` | per structure: `structure`, `structure_type`, `kind`, `why`, `confirmed`, `cases` (number, null: none), `cases_state`, `result`, `usage` (share; null: none or `no_limit`), `governing` ([load case, clause, part]), `open` (not checked, not on the safe side) |
+| `files` | the made cases to write: `structure`, `path`, `text`. The tool does not write them: into a project they go as one command |
+| `written`, `notes` | the files written; what applies to all |
+| `time` | of a run: `structures`, `cases`, `estimated`, `took` (s), `bytes` (memory estimated) |
+
 ### Foundations (`apps/foundations`, `ohl-foundation-model`, in active development)
 
 [Crates](foundations-app.md), [fields](../user-guide/foundations.md). Not a

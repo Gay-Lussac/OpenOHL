@@ -16,7 +16,7 @@
 //! stopped after them; its error output is shown when it fails.
 
 use std::ffi::OsString;
-use std::io::{Read as _, Write as _};
+use std::io::{BufRead as _, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::time::{Duration, Instant};
@@ -133,7 +133,7 @@ struct StateReply {
 
 /// The end code of a run that went through but does not pass: a part fails,
 /// is not on the safe side or is not checked.
-const NOT_PASSING: u8 = 2;
+pub const NOT_PASSING: u8 = 2;
 
 impl StateReply {
     /// Every part checked, none over, none marked.
@@ -264,8 +264,14 @@ pub fn not_found(places: &[PathBuf]) -> String {
 
 /// Runs `program --request -` with `request` on its input, `timeout` at
 /// most: its output (the reply's text) and its status, or why it did not
-/// run (its error output when it stopped without a reply).
-fn ask(program: &Path, request: &str, timeout: Duration) -> Result<(String, bool), String> {
+/// run (its error output when it stopped without a reply). `live`: what it
+/// says on its error output shown as it comes (how far a long run is).
+pub fn ask(
+    program: &Path,
+    request: &str,
+    timeout: Duration,
+    live: bool,
+) -> Result<(String, bool), String> {
     let mut child = Command::new(program)
         .args(["--request", "-"])
         .stdin(Stdio::piped())
@@ -279,17 +285,24 @@ fn ask(program: &Path, request: &str, timeout: Duration) -> Result<(String, bool
             .map_err(|e| format!("{}: {e}", program.display()))?;
     }
     // Both pipes read on threads of their own: neither fills.
-    let read = |pipe: Option<Box<dyn std::io::Read + Send>>| {
+    let read = |pipe: Option<Box<dyn std::io::Read + Send>>, live: bool| {
         std::thread::spawn(move || {
             let mut s = String::new();
-            if let Some(mut p) = pipe {
+            let Some(mut p) = pipe else { return s };
+            if !live {
                 let _ = p.read_to_string(&mut s);
+                return s;
+            }
+            for line in std::io::BufReader::new(p).lines().map_while(Result::ok) {
+                eprintln!("{line}");
+                s.push_str(&line);
+                s.push('\n');
             }
             s
         })
     };
-    let out = read(child.stdout.take().map(|p| Box::new(p) as _));
-    let err = read(child.stderr.take().map(|p| Box::new(p) as _));
+    let out = read(child.stdout.take().map(|p| Box::new(p) as _), false);
+    let err = read(child.stderr.take().map(|p| Box::new(p) as _), live);
     let deadline = Instant::now() + timeout;
     let status = loop {
         match child.try_wait() {
@@ -351,7 +364,7 @@ fn run(args: &StructureRunArgs, action: &str, report: Option<(&Path, bool)>) -> 
         date: report.is_some_and(|r| r.1),
     };
     let text = serde_json::to_string(&request).expect("plain data");
-    let (out, success) = match ask(&program, &text, Duration::from_secs(args.timeout)) {
+    let (out, success) = match ask(&program, &text, Duration::from_secs(args.timeout), false) {
         Ok(r) => r,
         Err(e) => {
             eprintln!("error: {e}");

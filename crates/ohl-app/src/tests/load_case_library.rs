@@ -759,14 +759,13 @@ fn the_local_switch_is_kept_and_reaches_the_placed_structures() {
     let key = format!("{}.{}", crate::loads::SETTING, session.current_line());
     let kept = session.setting(&key).unwrap().unwrap();
     assert!(kept.contains("\"local\":true"), "{kept}");
-    let loads = crate::structure_app::LineInputs::of_with_local(&r.model, true)
-        .compute()
-        .unwrap();
+    let loads =
+        crate::structure_app::inputs_of(&r.model, true, r.model.line.solver.structures.level())
+            .compute()
+            .unwrap();
     assert!(loads.local);
     assert!(loads.library.iter().all(|c| c.case.use_local));
-    let plain = crate::structure_app::LineInputs::of(&r.model)
-        .compute()
-        .unwrap();
+    let plain = crate::structure_app::inputs(&r.model).compute().unwrap();
     assert!(!plain.local);
     assert!(plain.library.iter().all(|c| !c.case.use_local));
 }

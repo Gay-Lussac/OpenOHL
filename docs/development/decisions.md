@@ -46,6 +46,18 @@ and why:
   step of the undo.
 - **Checks › Structure loads does not take these cases**; it says how many
   structures have some.
+- **The command line confirms only from a list the user went through**
+  (`ohl structure made-cases --propose`, then `--confirm`): the program writes
+  `confirmed = false`, except where the user confirmed before and it still
+  holds. There is no option for all. An entry of the list lapses like a
+  confirmation when the plugin proposes another kind, or the wires' counts
+  are others, by then.
+- **The command line does not depend on the structure application**: it asks
+  the headless tool, which reads the line, asks the plugin and runs with the
+  window's functions, and hands the files back. `ohl` writes them, because
+  only it can put them into a project as one step.
+- **The report of a table out of date gives no usage**, and lists what is not
+  checked before the results.
 
 ## 2026-12-23 (corrected: a placed structure opened again stands on its extension)
 

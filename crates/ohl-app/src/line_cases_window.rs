@@ -30,8 +30,10 @@ use eframe::egui;
 use ohl_line::solve::flexible::CalculationLevel;
 use ohl_structure_link::SectionLibrary;
 use ohl_structure_link::line_cases::{
-    Chosen, Estimate, LineRow, LineSummary, Ran, read_rows, run_rows,
+    Chosen, Estimate, LineRow, LineSummary, Ran, places_of, read_rows, run_rows,
 };
+use ohl_structure_link::line_inputs::{solved_words, structure_file};
+use ohl_structure_link::line_report::LineReport;
 use ohl_structure_link::made_cases::{self, MadeCases, Offer, kind_name};
 use ohl_structure_link::many_placed::{ManyPlaced, ManyProgress, Place};
 use ohl_structure_link::state::Standing;
@@ -90,6 +92,8 @@ pub struct Table {
     /// A row per structure; after those of `places`, the ones without.
     pub rows: Vec<LineRow>,
     sections: Arc<SectionLibrary>,
+    /// How the line's forces were solved, for the report.
+    notes: Vec<String>,
     estimate: Estimate,
     /// The files of each of `places` as read.
     files: Vec<Files>,
@@ -147,6 +151,7 @@ struct Inputs {
     structures: Vec<(String, String, Result<PathBuf, String>)>,
     /// What the user set in the table before.
     chosen: BTreeMap<String, Chosen>,
+    notes: Vec<String>,
 }
 
 /// Reads the table of `i`.
@@ -168,21 +173,14 @@ fn read(i: Inputs) -> Result<Table, String> {
     let sections = ohl_structure_link::section_library(&i.sections)
         .map_err(|e| format!("the cross-section library: {e}"))?;
     let loads = i.line.compute()?;
-    let (mut places, mut without) = (Vec::new(), Vec::new());
-    for (id, structure_type, file) in i.structures {
-        let place =
-            file.and_then(|f| Place::new(&f, i.line.placed_values(&loads, &id, &i.line_name)));
-        match place {
-            Ok(p) => places.push(p),
-            Err(why) => without.push(LineRow::without_file(&id, &structure_type, why)),
-        }
-    }
+    let (places, without) = places_of(&i.line, &loads, &i.line_name, i.structures);
     let mut table = Table {
         offer,
         files: places.iter().map(Files::of).collect(),
         places,
         rows: Vec::new(),
         sections: Arc::new(sections),
+        notes: i.notes,
         estimate: Estimate::default(),
     };
     let (mut rows, estimate) = {
@@ -364,6 +362,7 @@ enum Ask {
     Edit(String, String),
     Create,
     DesignCode,
+    Report,
 }
 
 impl LineCasesWindow {
@@ -378,6 +377,26 @@ impl LineCasesWindow {
     /// Whether something runs in the background.
     pub fn busy(&self) -> bool {
         self.table.running() || self.remaking.is_some() || self.running.is_some()
+    }
+
+    /// What changed since the table was read (none: it holds, or there is
+    /// none), for its report.
+    pub fn out_of_date(&self, model: &Model) -> Option<String> {
+        self.outdated(model, self.asked.as_ref())
+    }
+
+    /// The table as a report (none: not read yet); `stale`:
+    /// [`LineCasesWindow::out_of_date`].
+    pub fn report<'a>(&'a self, stale: Option<&'a str>) -> Option<LineReport<'a>> {
+        match &self.table.result {
+            Some(Ok(t)) => Some(LineReport {
+                rows: &t.rows,
+                offer: &t.offer,
+                outdated: stale,
+                notes: &t.notes,
+            }),
+            _ => None,
+        }
     }
 
     fn changed(&mut self) {
@@ -400,32 +419,24 @@ impl LineCasesWindow {
             Some(t) => t.clone(),
             None => worked_ids(model),
         };
-        let structures =
-            ids.into_iter()
-                .filter_map(|id| {
-                    let s = model.line.structure(&id)?;
-                    let (t, file) = match &s.structure_type {
-                    None => (
-                        String::new(),
-                        Err("it has no structure type, so no structure file (Properties \u{203a} \
-                             Strings and points\u{2026})"
-                            .to_owned()),
-                    ),
-                    Some(t) => (
-                        t.clone(),
-                        crate::structure_app::prepare_edit(model, t, None).map(|(p, _)| p),
-                    ),
-                };
-                    Some((id, t, file))
-                })
-                .collect();
+        let types = model.types.as_ref().map(|(t, _)| t);
+        let structures = (ids.into_iter())
+            .filter(|id| model.line.structure(id).is_some())
+            .map(|id| {
+                let (t, file) = structure_file(&model.line, types, &id);
+                (id, t, file)
+            })
+            .collect();
         let inputs = Inputs {
             plugin: asked.plugin.clone(),
-            line: LineInputs::of_with(model, asked.local, asked.level),
+            line: crate::structure_app::inputs_of(model, asked.local, asked.level),
             line_name: crate::structure_app::line_name(model),
             sections: model.sections_folder(),
             structures,
             chosen: self.chosen.clone(),
+            notes: (model.line.reference_note().into_iter())
+                .chain([solved_words(asked.level, asked.local)])
+                .collect(),
         };
         self.asked = Some(asked);
         self.touched = false;
@@ -799,7 +810,7 @@ pub fn create(r: &mut Ready) -> Result<String, String> {
 /// The window, when open; what is under way goes on when it is closed.
 pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plugins) {
     r.line_cases.poll();
-    if r.line_cases.open {
+    if r.line_cases.open || r.reports.open {
         r.line_cases.look_at_files();
     }
     if !r.line_cases.open {
@@ -853,6 +864,11 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
                 if r.design_code.plugin.is_none() {
                     r.design_code.plugin.clone_from(&r.line_cases.plugin);
                 }
+            }
+            Ask::Report => {
+                r.reports.show(&r.model, r.case);
+                r.reports.kind = crate::reports::Kind::DesignCode;
+                r.reports.start_when_shown = true;
             }
             Ask::Create => {
                 r.line_cases.status = Some(match create(r) {
@@ -1073,7 +1089,7 @@ impl LineCasesWindow {
                 Column::Structure => rows[k].structure.clone(),
                 Column::Type => rows[k].structure_type.clone(),
                 Column::Kind => rows[k].entries.kind.clone(),
-                Column::Why => why_of(&rows[k]),
+                Column::Why => rows[k].why(),
                 Column::Governing => rows[k].result().map_or(String::new(), |r| r.case.clone()),
                 Column::Open => said[k].open.first().cloned().unwrap_or_default(),
                 _ => String::new(),
@@ -1323,7 +1339,7 @@ impl LineCasesWindow {
                                 });
                         });
                     });
-                    let why = why_of(r);
+                    let why = r.why();
                     let short = clipped(&why, 40);
                     text(
                         c,
@@ -1438,7 +1454,7 @@ impl LineCasesWindow {
             .show(ui, |ui| {
                 let kind = kind_name(&t.offer.offered, &r.entries.kind);
                 ui.strong(format!("{id}: {kind}"));
-                ui.label(why_of(r));
+                ui.label(r.why());
                 let e = &r.entries;
                 let name = |list: &[ohl_plugins::structure_load_cases::Choice], id: &str| {
                     (list.iter().find(|c| c.id == id)).map_or(id.to_owned(), |c| c.name.clone())
@@ -1574,6 +1590,18 @@ impl LineCasesWindow {
                  of body, solved when the table was read",
             );
         }
+        if ui
+            .add_enabled(
+                !said.is_empty() && !self.busy(),
+                egui::Button::new("Report\u{2026}"),
+            )
+            .on_hover_text(
+                "The table as a printable page or CSV (Plans & sheets \u{203a} Reports\u{2026})",
+            )
+            .clicked()
+        {
+            self.asks.push(Ask::Report);
+        }
         if let Some((m, error)) = &self.status {
             if *error {
                 error_label(ui, m.as_str());
@@ -1590,15 +1618,6 @@ impl LineCasesWindow {
 /// What a click on a row does.
 const CLICK: &str = "Click: selects the structure in every view. Double-click: opens it in \
      OHL-Structure";
-
-/// Why a row has its kind: the confirmation gone, else the plugin's words.
-fn why_of(r: &LineRow) -> String {
-    match (&r.lapsed, &r.proposal) {
-        (Some(l), _) => format!("Not confirmed any more: {l}"),
-        (None, Ok(p)) => p.reason.clone(),
-        (None, Err(e)) => e.clone(),
-    }
-}
 
 /// Where a row's largest usage is: the load case, its clause, what governs
 /// (empty: not run).

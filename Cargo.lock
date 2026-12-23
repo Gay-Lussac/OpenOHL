@@ -4969,6 +4969,7 @@ dependencies = [
  "ohl-cables",
  "ohl-clearance",
  "ohl-core",
+ "ohl-document",
  "ohl-drawing",
  "ohl-line",
  "ohl-loads",
@@ -4981,6 +4982,7 @@ dependencies = [
  "ohl-structures-fe",
  "ohl-weather",
  "serde",
+ "serde_json",
  "toml 0.9.12+spec-1.1.0",
  "toml_edit",
 ]
@@ -5008,6 +5010,7 @@ dependencies = [
  "ohl-member-check",
  "ohl-plugins",
  "ohl-sections",
+ "ohl-session",
  "ohl-structure-edit",
  "ohl-structure-export",
  "ohl-structure-link",

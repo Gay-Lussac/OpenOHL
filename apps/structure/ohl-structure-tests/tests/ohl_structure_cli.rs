@@ -270,3 +270,157 @@ fn a_pole_that_buckles_fails() {
     assert!(words.contains("The run: fails"), "{words}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The example plugin (invented rules), when built.
+fn plugin() -> Option<PathBuf> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../plugins/examples/structure-load-cases-example");
+    if (ohl_plugins::Manifest::load(&dir).unwrap().entry_path()).is_file() {
+        return Some(dir);
+    }
+    assert!(
+        ohl_core::env::var_os("OHL_REQUIRE_PLUGIN_TESTS").is_none(),
+        "plugin not built"
+    );
+    None
+}
+
+/// The files of a folder with one ending, by name.
+fn files(dir: &Path, ending: &str) -> std::collections::BTreeMap<String, String> {
+    let mut out = std::collections::BTreeMap::new();
+    for f in std::fs::read_dir(dir).unwrap().flatten() {
+        let name = f.file_name().to_string_lossy().into_owned();
+        if name.ends_with(ending) {
+            out.insert(name, std::fs::read_to_string(f.path()).unwrap());
+        }
+    }
+    out
+}
+
+/// The load cases by a design code of every structure of a line, from the
+/// command line: nothing is confirmed by the program; the cases go beside
+/// the structure files, or into a project as one command; no pass while a
+/// structure is not checked.
+#[test]
+fn made_cases_of_a_line_are_proposed_confirmed_and_run() {
+    let Some(plugin) = plugin() else { return };
+    let (ohl, _) = programs();
+    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/synthetic-line");
+    let dir = scratch("made-cases");
+    std::fs::create_dir_all(dir.join("Structures")).unwrap();
+    for f in std::fs::read_dir(from.join("Structures"))
+        .unwrap()
+        .flatten()
+    {
+        std::fs::copy(f.path(), dir.join("Structures").join(f.file_name())).unwrap();
+    }
+    let line = dir.join("a.ohl.json");
+    for (f, to) in [
+        ("synthetic-line-typed.ohl.json", "a.ohl.json"),
+        ("load-cases.ohllc", "load-cases.ohllc"),
+        ("weather-cases.ohlwc", "weather-cases.ohlwc"),
+    ] {
+        std::fs::copy(from.join(f), dir.join(to)).unwrap();
+    }
+    let run = |file: &Path, args: &[&str]| {
+        let out = Command::new(&ohl)
+            .args(["structure", "made-cases"])
+            .arg(file)
+            .arg("--plugin")
+            .arg(&plugin)
+            .args(args)
+            .env_remove("OHL_STRUCTURE_REPORT")
+            .output()
+            .unwrap();
+        (
+            out.status.code().unwrap(),
+            String::from_utf8_lossy(&out.stdout).into_owned(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    };
+    let kinds = dir.join("kinds.toml");
+    let k = kinds.to_str().unwrap();
+    let (code, out, err) = run(&line, &["--propose", k]);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(out.contains("Of 7 structures: 7 not confirmed: NOT ALL CHECKED"));
+    let text = std::fs::read_to_string(&kinds).unwrap();
+    assert_eq!(text.matches("confirmed = false").count(), 7, "{text}");
+    assert!(!text.lines().any(|l| l == "confirmed = true"));
+    // Handed back as it is: nothing is created; asked to run: no pass.
+    let made = |d: &Path| files(d, ".made-cases.toml");
+    let (code, out, _) = run(&line, &["--confirm", k, "--run"]);
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("nothing to create") && made(&dir.join("Structures")).is_empty());
+
+    // The user confirms all but the last.
+    let last = text.rfind("confirmed = false").unwrap();
+    let confirmed = text[..last].replace("confirmed = false", "confirmed = true") + &text[last..];
+    std::fs::write(&kinds, &confirmed).unwrap();
+    let (csv, html) = (dir.join("t.csv"), dir.join("t.html"));
+    let write = [
+        "--csv",
+        csv.to_str().unwrap(),
+        "--report",
+        html.to_str().unwrap(),
+    ];
+    let (code, out, err) = run(&line, &[&["--confirm", k, "--run"][..], &write].concat());
+    assert_eq!(code, 2, "{out}{err}");
+    assert!(err.contains("3 structures"), "{err}");
+    let beside = made(&dir.join("Structures"));
+    assert_eq!(beside.len(), 6, "{out}");
+    for text in beside.values() {
+        let m = ohl_structure_link::made_cases::MadeCases::parse(text).unwrap();
+        assert!(m.kind_words().is_none());
+    }
+    let table = std::fs::read_to_string(&csv).unwrap();
+    assert!(table.starts_with("Structure,Structure type,Kind,Kind proposed,Why,Confirmed,"));
+    assert_eq!(table.lines().count(), 8, "{table}");
+    let page = std::fs::read_to_string(&html).unwrap();
+    assert!(page.contains("Not checked, or not on the safe side") && page.contains("not run"));
+    // Read again without a word: what was confirmed still is, and the
+    // table says the same.
+    let (_, _, err) = run(&line, &["--run", "--csv", csv.to_str().unwrap()]);
+    assert!(err.contains("3 structures"), "{err}");
+    assert_eq!(std::fs::read_to_string(&csv).unwrap(), table);
+
+    // A project keeping its libraries: the same files, one command.
+    let project = dir.join("p.ohl");
+    let mut s = ohl_session::Session::open(&project).unwrap();
+    s.import(&ohl_line::Line::load(&line).unwrap(), "tester")
+        .unwrap();
+    for (kind, d, end) in [
+        ("structures", from.join("Structures"), ".ohls"),
+        ("poles", from.join("Structures"), ".ohlp"),
+        ("femodels", from.join("Structures"), ".ohlfe"),
+        ("weather", from.clone(), ".ohlwc"),
+        ("loadcases", from.clone(), ".ohllc"),
+    ] {
+        for (name, text) in files(&d, end) {
+            s.put_library_file("tester", kind, &name, &text).unwrap();
+        }
+    }
+    drop(s);
+    let (code, _, err) = run(&project, &["--confirm", k]);
+    assert!(code == 1 && err.contains("--user"), "{err}");
+    let (code, out, err) = run(&project, &["--confirm", k, "--user", "tester"]);
+    assert_eq!(code, 0, "{out}{err}");
+    let mut s = ohl_session::Session::open(&project).unwrap();
+    let kept: std::collections::BTreeMap<_, _> =
+        s.library_files("loads").unwrap().into_iter().collect();
+    assert_eq!(kept, beside);
+    s.undo("tester").unwrap();
+    assert!(s.library_files("loads").unwrap().is_empty());
+
+    // What cannot be: a kind the plugin does not have, a structure that is
+    // not there, a plugin without load cases.
+    std::fs::write(
+        &kinds,
+        text.replacen("kind = \"strain\"", "kind = \"other\"", 1),
+    )
+    .unwrap();
+    let (code, _, err) = run(&line, &["--confirm", k]);
+    assert!(code == 1 && err.contains("no kind \"other\""), "{err}");
+    let (code, _, err) = run(&line, &["--structure", "T99"]);
+    assert!(code == 1 && err.contains("T99"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

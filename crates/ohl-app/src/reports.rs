@@ -49,6 +49,10 @@ pub mod anchors {
     pub const RESULTS: &str = "the-report";
 }
 
+/// Where the table of the load cases by a design code is.
+const DESIGN_CODE_MENU: &str =
+    "Project › Structures › Load cases of every structure by a design code";
+
 /// The window's id (its tabs, its lists).
 const WINDOW: &str = "reports";
 
@@ -80,22 +84,28 @@ pub enum Kind {
     Wires,
     /// The internal clearance report.
     Internal,
+    /// The load cases by a design code at every structure.
+    DesignCode,
 }
 
 impl Kind {
     /// Every report, in the window's order.
-    pub const ALL: [Kind; 6] = [
+    pub const ALL: [Kind; 7] = [
         Kind::Summary,
         Kind::Criteria,
         Kind::Heights,
         Kind::Clearances,
         Kind::Wires,
         Kind::Internal,
+        Kind::DesignCode,
     ];
 
     /// Made from a check window's last run (not from the line as it is).
     pub fn takes_a_check(self) -> bool {
-        matches!(self, Kind::Clearances | Kind::Wires | Kind::Internal)
+        matches!(
+            self,
+            Kind::Clearances | Kind::Wires | Kind::Internal | Kind::DesignCode
+        )
     }
 
     /// Its name.
@@ -107,6 +117,7 @@ impl Kind {
             Kind::Clearances => "Clearance report",
             Kind::Wires => "Wire clearance report",
             Kind::Internal => "Internal clearance report",
+            Kind::DesignCode => ohl_structure_link::line_report::REPORT,
         }
     }
 
@@ -142,6 +153,11 @@ impl Kind {
                 "The parts measured by the last internal clearance check (Checks › Internal \
                  clearances) with a view to scale at the worst: the structure's members round \
                  the part, the wires and strings in the row's case, the required distance"
+            }
+            Kind::DesignCode => {
+                "The table of Project › Structures › Load cases of every structure by a design \
+                 code as it is: what is not checked first, each structure's kind with its \
+                 reason, its load cases, its usage and the load case governing"
             }
         }
     }
@@ -204,6 +220,8 @@ pub struct Checks<'a> {
         &'a Result<crate::internal_clearances::Report, String>,
         Option<&'a str>,
     )>,
+    /// The table of the load cases by a design code.
+    pub design_code: Option<ohl_structure_link::line_report::LineReport<'a>>,
 }
 
 impl<'a> Checks<'a> {
@@ -291,6 +309,8 @@ pub struct ReportsWindow {
     rows: check_ui::CachedRows<u64>,
     /// What a guide button or a file did.
     status: Option<(String, bool)>,
+    /// Opened by another window for its report: made at once.
+    pub start_when_shown: bool,
 }
 
 /// The rule files of the project (those that exist): the clearance rules,
@@ -418,6 +438,10 @@ impl ReportsWindow {
                 "Checks › Wire clearances",
             );
         }
+        if self.kind == Kind::DesignCode {
+            return (checks.design_code.is_none())
+                .then(|| format!("the table is not read yet ({DESIGN_CODE_MENU})"));
+        }
         if self.kind == Kind::Internal {
             return last(
                 checks.internal.map(|(r, _)| r.as_ref().map(|_| ())),
@@ -450,6 +474,7 @@ impl ReportsWindow {
             Kind::Clearances => return self.start_clearances(model, ctx, checks),
             Kind::Wires => return self.start_wires(model, ctx, checks),
             Kind::Internal => return self.start_internal(model, ctx, checks),
+            Kind::DesignCode => return self.start_design_code(model, ctx, checks),
             _ => {}
         }
         let kind = self.kind;
@@ -598,7 +623,7 @@ impl ReportsWindow {
                         crs,
                     })
                 }
-                Kind::Clearances | Kind::Wires | Kind::Internal => {
+                Kind::Clearances | Kind::Wires | Kind::Internal | Kind::DesignCode => {
                     Err("made by the clearance reports' own start".into())
                 }
                 Kind::Summary => {
@@ -847,9 +872,39 @@ impl ReportsWindow {
         });
     }
 
+    /// The report of the table of the load cases by a design code.
+    ///
+    /// Expected cost: milliseconds (its rows written out).
+    fn start_design_code(&mut self, model: &Model, ctx: &egui::Context, checks: &Checks<'_>) {
+        let Some(r) = checks.design_code else {
+            return;
+        };
+        let made = Made {
+            kind: Kind::DesignCode,
+            document: r.document(
+                &ohl_reports::title_of(&model.line, "Line"),
+                &ohl_drawing::today(),
+            ),
+            table: r.table(),
+            layers: None,
+            crs: model.line.crs.clone(),
+            verdict: r.verdict(),
+            flagged: !r.passes(),
+            not_safe: r.open(),
+            notes: r.definitions(),
+        };
+        self.done = Arc::new(AtomicUsize::new(0));
+        self.total = 1;
+        self.job.run_units = 1;
+        self.job.start_at(ctx, model.revision(), move || Ok(made));
+    }
+
     /// The footer's words before Run: what a run computes and about how
     /// long (from the last run, else from the measured times).
     fn plan_words(&self, model: &Model, sections: usize, checks: &Checks<'_>) -> String {
+        if self.kind == Kind::DesignCode {
+            return format!("{} — under a second (estimated)", self.kind.name());
+        }
         if self.kind.takes_a_check() {
             let n = drawings(self.kind, self.radial, checks);
             let what = check_ui::count(n, "cross-section");
@@ -1062,6 +1117,7 @@ impl ReportsWindow {
                 Err(e) => Some((format!("The user guide did not open: {e}"), true)),
             };
         }
+        run |= std::mem::take(&mut self.start_when_shown);
         if run && why.is_none() {
             self.start(model, ctx, checks);
         }
@@ -1140,6 +1196,13 @@ impl ReportsWindow {
                     )
                     .small()
                     .weak(),
+                );
+            }
+            Kind::DesignCode => {
+                ui.label(
+                    egui::RichText::new("No options: the table as its window has it.")
+                        .small()
+                        .weak(),
                 );
             }
             Kind::Internal => {
@@ -1242,7 +1305,7 @@ impl ReportsWindow {
                 self.status = save(m, Export::Html);
             }
             let gis = m.layers.is_some();
-            let none = "The criteria have no points or lines";
+            let none = "This report has no points or lines";
             if ui
                 .add_enabled(gis, egui::Button::new("KML…"))
                 .on_hover_text("Its points and lines for Google Earth and GIS (WGS84)")
@@ -1300,11 +1363,12 @@ fn export_bytes(m: &Made, what: Export) -> Result<(String, Vec<u8>), String> {
         Kind::Clearances => "clearances",
         Kind::Wires => "wire-clearances",
         Kind::Internal => "internal-clearances",
+        Kind::DesignCode => "design-code-load-cases",
     };
     let layers = || {
         m.layers
             .as_deref()
-            .ok_or("the criteria have no points or lines")
+            .ok_or("this report has no points or lines")
     };
     Ok(match what {
         Export::Html => (format!("{stem}.html"), m.document.html().into_bytes()),
@@ -1456,6 +1520,15 @@ fn drawings(kind: Kind, radial: bool, checks: &Checks<'_>) -> usize {
 /// *2 What it covers* of the wire and internal clearance reports: the
 /// last run, how it stands (and whether it is out of date).
 fn last_run_words(kind: Kind, checks: &Checks<'_>) -> (String, bool) {
+    if kind == Kind::DesignCode {
+        return match checks.design_code {
+            None => (
+                format!("Not read yet: open {DESIGN_CODE_MENU}… first."),
+                true,
+            ),
+            Some(r) => (r.verdict(), !r.passes()),
+        };
+    }
     let (menu, run, stale) = match kind {
         Kind::Wires => (
             "Checks › Wire clearances",

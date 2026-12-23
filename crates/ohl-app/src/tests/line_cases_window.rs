@@ -215,6 +215,49 @@ fn every_structure_is_confirmed_created_and_run() {
         let at = ohl_structure_loads::made_cases_path(&r.file, id);
         assert_eq!(MadeCases::load(&at).unwrap(), r.made.ok(), "{id}");
     }
+    // The headless tool's way, from the line's files: the same bytes.
+    {
+        let model = &h.state_mut().ready().unwrap().model;
+        let work = model.library_dir.clone().unwrap();
+        let line = work.with_extension("handed.ohl.json");
+        std::fs::write(&line, model.stored_line().unwrap().to_json()).unwrap();
+        let read = ohl_structure_link::line_inputs::LineInputs::load(
+            &ohl_structure_link::line_inputs::LineFiles {
+                line: line.clone(),
+                name: crate::structure_app::line_name(model),
+                cables: model.sources.library.clone().unwrap(),
+                structures: model.sources.structures.clone().unwrap(),
+                insulators: model.sources.insulators.clone().unwrap(),
+                sections: Some(model.sections_folder()),
+                weather: model.sources.weather.clone().unwrap(),
+                load_cases: model.sources.load_cases.clone().unwrap(),
+                local: false,
+            },
+        );
+        std::fs::remove_file(&line).unwrap();
+        let read = read.unwrap();
+        let loads = read.inputs.compute().unwrap();
+        let ids = ["T1", "T2", "T3", "T4", "T5", "T6", "T7"];
+        let structures = (ids.iter())
+            .map(|id| {
+                let (t, f) = structure_file(&read.inputs.line, Some(&read.types), id);
+                ((*id).to_owned(), t, f)
+            })
+            .collect();
+        let name = crate::structure_app::line_name(model);
+        let (places, without) = places_of(&read.inputs, &loads, &name, structures);
+        assert!(without.is_empty());
+        let host = ohl_structure_link::plugin_check::host().unwrap();
+        let folder = (PLUGIN.to_owned(), example().unwrap());
+        let offer = made_cases::offers(host, &[folder]).0.remove(0);
+        let many = ManyPlaced::new(places, &read.sections, host, &offer);
+        for r in read_rows(&many, &Default::default()) {
+            let at = ohl_structure_loads::made_cases_path(&r.file, &r.structure);
+            let kept = std::fs::read_to_string(at).unwrap();
+            assert!(r.confirmed && r.is_current(), "{}", r.structure);
+            assert_eq!(r.made.unwrap().to_toml().unwrap(), kept);
+        }
+    }
     // Checks › Structure loads says that they are not in its results.
     let r = h.state_mut().ready().unwrap();
     let ids = ["T1".to_owned(), "T2".to_owned(), "T8".to_owned()];
@@ -244,6 +287,31 @@ fn every_structure_is_confirmed_created_and_run() {
     h.state_mut().ready().unwrap().go_to_structure("T2");
     h.run_steps(3);
     shot(&mut h, "line-made-cases");
+
+    // Its report, made at once: every structure, what is not checked first.
+    click(&mut h, "Report…");
+    h.run_steps(3);
+    while h.state_mut().ready().unwrap().reports.job.running() {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        h.step();
+    }
+    h.run_steps(3);
+    let r = h.state_mut().ready().unwrap();
+    let m = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
+    assert_eq!(m.kind, crate::reports::Kind::DesignCode);
+    assert_eq!(m.table.rows.len(), 8);
+    assert!(m.flagged && m.verdict.contains("NOT ALL CHECKED"));
+    let csv = m.table.csv();
+    let t2 = csv.lines().find(|l| l.starts_with("T2,")).unwrap();
+    assert!(t2.contains("Suspension") && t2.contains(",yes,"), "{t2}");
+    let page = m.document.html();
+    assert!(page.contains("Not checked, or not on the safe side"));
+    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG") {
+        let to = PathBuf::from(dir).join("design-code-load-cases.html");
+        std::fs::write(to, page).unwrap();
+    }
+    r.reports.open = false;
+    h.run_steps(2);
 
     // One undo takes the seven files away: the table follows, no old usage
     // beside it.
@@ -298,6 +366,18 @@ fn a_change_leaves_nothing_old_counting() {
     h.run_steps(3);
     assert!(has(&h, "Out of date: the line changed since"));
     assert!(!has(&h, "Largest usage"));
+    {
+        let r = h.state_mut().ready().unwrap();
+        let stale = r.line_cases.out_of_date(&r.model);
+        let report = r.line_cases.report(stale.as_deref()).unwrap();
+        assert!(report.verdict().starts_with("OUT OF DATE: the line"));
+        assert!(!report.passes());
+        let page = report.document("a line", "").html();
+        assert!(!page.contains("Largest usage") && page.contains("out of date"));
+        let csv = report.table().csv();
+        let t2 = csv.lines().find(|l| l.starts_with("T2,")).unwrap();
+        assert!(t2.contains(",out of date,,,,"), "{t2}");
+    }
     click(&mut h, "Run (1)");
     assert!(!w(&mut h).busy(), "greyed");
     click(&mut h, "Read again");

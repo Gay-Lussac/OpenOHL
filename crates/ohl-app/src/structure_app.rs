@@ -50,7 +50,6 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
-use ohl_structure_link::StructureCaseLoads;
 use ohl_structure_loads::PlacedValues;
 
 use crate::model::Model;
@@ -177,39 +176,7 @@ pub fn arguments(
     a
 }
 
-/// Why a line without load cases sends no values. It begins with
-/// [`ohl_structure_loads::NO_LOAD_CASE_FILE`]: OHL-Structure then says
-/// plainly that the project has no load cases.
-pub const NO_CASES: &str = "no load case file: add load cases in Project › Structures › Load \
-    cases… (or from a design-code plugin: Project › Criteria › Design code…); each structure takes \
-    those of its groups (Project › Structures › Load cases per group…)";
-
-/// What the line's structure loads are computed from: a copy of the
-/// line, its cables, weather and load cases (taken on the main thread,
-/// computed on another).
-pub struct LineInputs {
-    line: ohl_line::Line,
-    library: ohl_cables::Library,
-    weather: Vec<ohl_weather::WeatherCase>,
-    /// The line's load case library: its cases go to the placed
-    /// structures (each those of its groups).
-    load_cases: Vec<ohl_loads::LoadCase>,
-    /// Every case with the structures' local conditions, as the line's
-    /// check with **Use local conditions** ticked (decision 3 of
-    /// 2026-11-14; [`ohl_structure_link::StructureCases::with_local`]).
-    pub local: bool,
-    /// The placed structures' own links that differ from their types'
-    /// ([`crate::link_tool::placed_links`]), by structure id.
-    pub links: std::collections::HashMap<String, Vec<ohl_structure_loads::PlacedLink>>,
-    /// Solved at calculation level 3 or 4 (the line's setting, or the
-    /// Structure loads window's): the level, the structure types and the
-    /// models' sections. None: rigid.
-    pub level: Option<(
-        ohl_line::solve::flexible::CalculationLevel,
-        ohl_structures::StructureLibrary,
-        ohl_sections::SectionLibrary,
-    )>,
-}
+pub use ohl_structure_link::line_inputs::LineInputs;
 
 /// The line's load cases (its `.ohllc` file; none when there is none or
 /// it does not read: the Load cases library says why).
@@ -223,118 +190,71 @@ pub fn line_load_cases(model: &Model) -> Vec<ohl_loads::LoadCase> {
         .unwrap_or_default()
 }
 
-impl LineInputs {
-    /// The model as it is now, at the line's calculation level (Project ›
-    /// Criteria › Calculation options). (Tests; the app passes the
-    /// Structure loads window's choices, [`LineInputs::of_with`].)
-    #[cfg(test)]
-    pub fn of(model: &Model) -> Self {
-        Self::of_with(model, false, model.line.solver.structures.level())
-    }
+/// The model as it is now, at the line's calculation level (Project ›
+/// Criteria › Calculation options). (Tests; the app passes the Structure
+/// loads window's choices, [`inputs_of`].)
+#[cfg(test)]
+pub fn inputs(model: &Model) -> LineInputs {
+    inputs_of(model, false, model.line.solver.structures.level())
+}
 
-    /// [`LineInputs::of`] with the line's check's **Use local conditions**
-    /// (`local`): OHL-Structure then gets the cases as that check takes
-    /// them.
-    #[cfg(test)]
-    pub fn of_with_local(model: &Model, local: bool) -> Self {
-        Self {
-            local,
-            ..Self::of(model)
-        }
+/// The model as it is now with the Structure loads window's **Use local
+/// conditions** (`local`) and its calculation level (`level`;
+/// [`crate::loads::LoadsPage::level_for`]): OHL-Structure gets the cases as
+/// that window computes them.
+pub fn inputs_of(
+    model: &Model,
+    local: bool,
+    level: ohl_line::solve::flexible::CalculationLevel,
+) -> LineInputs {
+    LineInputs {
+        line: ohl_line::Line::clone(&model.line),
+        library: model.library.clone(),
+        weather: model.cases.iter().map(|c| c.case.clone()).collect(),
+        load_cases: line_load_cases(model),
+        local,
+        links: crate::link_tool::placed_links(model),
+        level: level.flexible().then(|| {
+            (
+                level,
+                model
+                    .types
+                    .as_ref()
+                    .map(|(t, _)| t.clone())
+                    .unwrap_or_default(),
+                model.section_library().unwrap_or_default(),
+            )
+        }),
     }
+}
 
-    /// The model as it is now with the Structure loads window's **Use
-    /// local conditions** (`local`) and its calculation level (`level`;
-    /// [`crate::loads::LoadsPage::level_for`]): OHL-Structure gets the
-    /// cases as that window computes them.
-    pub fn of_with(
-        model: &Model,
-        local: bool,
-        level: ohl_line::solve::flexible::CalculationLevel,
-    ) -> Self {
-        Self {
-            line: ohl_line::Line::clone(&model.line),
-            library: model.library.clone(),
-            weather: model.cases.iter().map(|c| c.case.clone()).collect(),
-            load_cases: line_load_cases(model),
-            local,
-            links: crate::link_tool::placed_links(model),
-            level: level.flexible().then(|| {
-                (
-                    level,
-                    model
-                        .types
-                        .as_ref()
-                        .map(|(t, _)| t.clone())
-                        .unwrap_or_default(),
-                    model.section_library().unwrap_or_default(),
-                )
-            }),
-        }
-    }
-
-    /// The structures' loads in the cases the line sends to them: the
-    /// load case library's cases (each structure takes those of its
-    /// groups in [`LineInputs::placed_values`]) — as Checks › Structure loads computes
-    /// them (seconds for a long line: one solve per case and section).
-    /// Err: no case to send (no load case library).
-    pub fn compute(&self) -> Result<StructureCaseLoads, String> {
-        let mut cases = ohl_structure_link::structure_cases(&self.weather, &self.load_cases)
-            .with_local(self.local);
-        if let Some((level, types, sections)) = &self.level {
-            cases = cases.at_level(*level, types.clone(), sections.clone());
-        }
-        if cases.is_empty() {
-            return Err(NO_CASES.into());
-        }
-        ohl_structure_link::structure_case_loads(
-            &self.line,
-            &self.library,
-            cases,
-            &ohl_loads::default_budget(),
-        )
-    }
-
-    /// The values of structure `structure` from the line's `loads`: what
-    /// its line-values file says, not written.
-    pub fn placed_values(
-        &self,
-        loads: &StructureCaseLoads,
-        structure: &str,
-        line_name: &str,
-    ) -> PlacedValues {
-        let mut v = ohl_structure_link::placed_values_with(loads, &self.line, structure, line_name);
-        if let Some(l) = self.links.get(structure) {
-            v.links.clone_from(l);
-        }
-        v
-    }
-
-    /// Computes and writes the line-values file of each of `placed` (or
-    /// one saying why there are none); what went wrong.
-    pub fn write_all(&self, placed: &[Placed]) -> Vec<String> {
-        let loads = self.compute();
-        placed
-            .iter()
-            .filter_map(|p| {
-                let links = self.links.get(&p.structure).map_or(&[][..], Vec::as_slice);
-                let r = match &loads {
-                    Ok(l) => (self.placed_values(l, &p.structure, &p.line))
-                        .at_needed_version()
-                        .save(&p.values),
-                    Err(e) => p
-                        .pending_with(
-                            &format!("no values from the line: {e}"),
-                            links,
-                            ohl_structure_link::placed_feet(&self.line, &p.structure),
-                        )
-                        .and(Err(e.clone())),
-                };
-                r.err()
-                    .map(|e| format!("loads of {} for OHL-Structure: {e}", p.structure))
-            })
-            .collect()
-    }
+/// Computes and writes the line-values file of each of `placed` (or one
+/// saying why there are none); what went wrong.
+pub fn write_all(inputs: &LineInputs, placed: &[Placed]) -> Vec<String> {
+    let loads = inputs.compute();
+    placed
+        .iter()
+        .filter_map(|p| {
+            let links = inputs
+                .links
+                .get(&p.structure)
+                .map_or(&[][..], Vec::as_slice);
+            let r = match &loads {
+                Ok(l) => (inputs.placed_values(l, &p.structure, &p.line))
+                    .at_needed_version()
+                    .save(&p.values),
+                Err(e) => p
+                    .pending_with(
+                        &format!("no values from the line: {e}"),
+                        links,
+                        ohl_structure_link::placed_feet(&inputs.line, &p.structure),
+                    )
+                    .and(Err(e.clone())),
+            };
+            r.err()
+                .map(|e| format!("loads of {} for OHL-Structure: {e}", p.structure))
+        })
+        .collect()
 }
 
 /// The line's name for the header: the project line, else the line
@@ -1083,10 +1003,10 @@ impl StructureApps {
         self.values_version = Some(version);
         self.values_local = local;
         self.values_level = level.number();
-        let inputs = LineInputs::of_with(model, local, level);
+        let inputs = inputs_of(model, local, level);
         let (tx, rx) = channel();
         std::thread::spawn(move || {
-            let _ = tx.send(inputs.write_all(&placed));
+            let _ = tx.send(write_all(&inputs, &placed));
         });
         self.computing = Some(rx);
         out
@@ -1485,15 +1405,13 @@ mod tests {
         model.line.creep_stretch.creep_case = Some("everyday".into());
         let library = model.sources.load_cases.take();
         assert_eq!(
-            LineInputs::of(&model)
-                .write_all(std::slice::from_ref(&placed))
-                .len(),
+            write_all(&inputs(&model), std::slice::from_ref(&placed)).len(),
             1
         );
         let v = PlacedValues::load(&placed.values).unwrap();
         let note = v.note.unwrap();
         assert!(
-            note.contains(NO_CASES),
+            note.contains(ohl_structure_link::line_inputs::NO_CASES),
             "nothing sent without a load case library"
         );
         // OHL-Structure knows it by its beginning: "the project has no
@@ -1507,11 +1425,7 @@ mod tests {
         // cases"): T2's set of it — every case, it gives none — as its
         // load cases, factored as the library says.
         model.sources.load_cases = library;
-        assert!(
-            LineInputs::of(&model)
-                .write_all(std::slice::from_ref(&placed))
-                .is_empty()
-        );
+        assert!(write_all(&inputs(&model), std::slice::from_ref(&placed)).is_empty());
         let v = PlacedValues::load(&placed.values).unwrap();
         assert_eq!(v.cases, ["everyday", "wind", "ice"]);
         let names: Vec<&str> = v.library_cases.iter().map(|c| c.name.as_str()).collect();
@@ -1523,11 +1437,7 @@ mod tests {
         g.structures = vec!["T2".into()];
         g.load_cases = vec!["wind".into()];
         model.line.structure_groups = vec![g];
-        assert!(
-            LineInputs::of(&model)
-                .write_all(std::slice::from_ref(&placed))
-                .is_empty()
-        );
+        assert!(write_all(&inputs(&model), std::slice::from_ref(&placed)).is_empty());
         let v = PlacedValues::load(&placed.values).unwrap();
         assert_eq!(v.cases, ["wind"]);
         assert_eq!(v.library_cases.len(), 1);
@@ -1542,11 +1452,7 @@ mod tests {
         // The weather cases once sent unfactored (Loads for structures,
         // before 2026-11-15): kept as read, no longer sent.
         model.line.structure_loads.weather_cases = vec!["everyday".into(), "high wind".into()];
-        assert!(
-            LineInputs::of(&model)
-                .write_all(std::slice::from_ref(&placed))
-                .is_empty()
-        );
+        assert!(write_all(&inputs(&model), std::slice::from_ref(&placed)).is_empty());
         let v = PlacedValues::load(&placed.values).unwrap();
         assert_eq!(v.cases, ["wind"]);
         assert!(

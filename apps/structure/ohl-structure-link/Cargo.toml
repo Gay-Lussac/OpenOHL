@@ -30,7 +30,11 @@ ohl-sections.workspace = true
 ohl-clearance.workspace = true
 # The joints' face views as SVG and PDF sheets.
 ohl-drawing.workspace = true
+# The report of the load cases of every structure of a line.
+ohl-document.workspace = true
 serde.workspace = true
+# The request and answer of the headless table of a line.
+serde_json.workspace = true
 toml.workspace = true
 
 [lints]

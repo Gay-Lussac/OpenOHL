@@ -40,6 +40,7 @@ Status: built, in active development (not approved yet).
 | **Create (n)** | Writes the load cases of the n confirmed structures that do not have them, or have older ones. In a project one **Undo** takes them all back. |
 | **Run (n)** | Checks the n confirmed structures with their load cases. The time and memory beside it are measured on the first load cases of one structure of each kind of body. |
 | **Stop** | Ends the run: what is done stays, the others are not run. |
+| **Report…** | The whole table (not only the rows shown) as a printable page or CSV, in the window [Reports](reports.md#load-cases-by-a-design-code). |
 
 ## The columns
 
@@ -89,6 +90,39 @@ it covers.
   others go on, and no older usage stays.
 - A wire the line did not solve is named in the row: its forces are left out,
   **NOT ON THE SAFE SIDE**.
+
+## On the command line
+
+The same table without a window, for a line file or a project; the program
+`ohl-structure-report` must be beside `ohl`:
+
+```
+ohl structure made-cases LINE --plugin PLUGIN_FOLDER --propose kinds.toml
+#   look at kinds.toml, change the wrong kinds, set confirmed = true
+ohl structure made-cases LINE --plugin PLUGIN_FOLDER --confirm kinds.toml --user NAME \
+    --run --csv table.csv --report report.html
+```
+
+| Option | What it does |
+|---|---|
+| (none) | Prints the table: nothing is written, nothing run. |
+| `--plugin DIR` | The design code's plugin (its folder). |
+| `--propose FILE` | Writes the list of kinds to confirm: each structure with the kind proposed and why. `confirmed = true` stands only where you confirmed before and it still holds. |
+| `--confirm FILE` | Reads that list back and creates the load cases of the structures with `confirmed = true`: in a project as one step (one **Undo**; needs `--user`), for a line file beside the structure files. No option confirms without a list. |
+| `--run` | Checks the confirmed structures. The time and memory estimated are said first. |
+| `--csv FILE`, `--report FILE` | Write the table and the printable page. |
+| `--structure ID` | Only this structure (may be given several times). |
+| `--weather FILE`, `--load-cases FILE` | The weather cases and load cases; without them the project's own, or the only such file beside the line. |
+| `--local` | With the structures' local conditions, as ticked in Checks › Structure loads. Without it they are left out; the output says which. |
+| `--json` | The answer as JSON ([format](../development/data-model.md#load-cases-by-a-design-code-kinds-request-and-reply)). |
+
+The list keeps what the plugin had proposed and which wires hung there when it
+was written. When either is different at `--confirm`, that structure is not
+confirmed, [as in the window](#when-a-confirmation-is-gone).
+
+The exit status is 0 when it went through, 1 when it did not, and with
+`--run` 2 unless every structure is confirmed, checked in full and within its
+capacity.
 
 ## One set of files for both applications
 
