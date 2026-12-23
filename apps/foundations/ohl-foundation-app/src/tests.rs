@@ -514,12 +514,12 @@ fn measured_foot_movements_are_said_and_taken() {
 }
 
 /// The tick is off to begin with; with it the answer is another one, asked
-/// for again. A footing under each leg does not give yet: said before Run.
+/// for again, with what came of the structure and how far its feet move.
 #[test]
 fn the_feet_give() {
     let dir = folder("giving");
-    let mut h = open(&dir.join("tutorial-pole.ohls"));
-    pick(&mut h, PICK, "block");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-footing");
     pick(&mut h, PICK, "gravel");
     assert!(!is_ticked(&h, GIVE));
     run(&mut h);
@@ -528,13 +528,33 @@ fn the_feet_give() {
     click(&mut h, GIVE);
     assert!(is_ticked(&h, GIVE) && has(&h, "Out of date"));
     assert!(has(&h, "the check can only get worse, never better"));
+    assert!(has(&h, "It can go on after the survey"));
     run(&mut h);
-    let p = &h.state().panel;
-    let (on, loads) = (p.on_giving().unwrap(), p.loads().unwrap());
-    assert_eq!(on.states.len(), 1);
-    assert_eq!(loads.cases[..firm.cases.len()], firm.cases[..]);
-    assert!((p.report().unwrap()).contains("The structure on giving feet"));
-    pick(&mut h, "block", "pole-in-ground");
+    {
+        let p = &h.state().panel;
+        let (on, loads) = (p.on_giving().unwrap(), p.loads().unwrap());
+        assert_eq!(on.states.len(), 16);
+        assert_eq!(loads.cases[..firm.cases.len()], firm.cases[..]);
+        assert_eq!(on.reach().len(), 4 * firm.cases.len());
+        let report = p.report().unwrap();
+        assert!(report.contains("The structure on giving feet"));
+        assert!(report.contains("no prediction") || loads.failed.is_empty());
+    }
+    assert!(has(&h, "16 states of the feet") && has(&h, "Not moving"));
+    look_at_the_feet(&mut h, 4.0);
+    h.set_size(egui::vec2(1500.0, 1300.0));
+    h.run_steps(4);
+    let title = "The structure on giving feet";
+    h.get_by_label(title).scroll_to_me();
+    screen_shot(&mut h, "foundation-giving");
+    h.set_size(egui::vec2(1500.0, 900.0));
+    h.run_steps(4);
+    // Kept with the structure; beams between the footings are refused before
+    // Run.
+    pick(&mut h, "pad-footing", "pad-with-tie-beams");
+    assert!(has(&h, "a frame of beams between the footings"));
+    assert!(is_disabled(&h, "Run"));
+    click(&mut h, GIVE);
     until(&mut h, "taken", |h| !is_disabled(h, "Run"));
 }
 

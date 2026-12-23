@@ -313,13 +313,17 @@ fn measures(site: &Site, input: &Input) -> Vec<Value> {
     out
 }
 
+/// Of loads on feet that do not move (left out with those on giving feet).
+const ON_FIRM_FEET: &str = "NOT ON THE SAFE SIDE: the loads are those of a structure on feet that \
+                            do not move; feet that give put more load on its members and on the \
+                            other feet; safe once the structure is solved on feet that give";
+
+/// What is not calculated for separate footings.
 const FOOTINGS_LEAVE_OUT: [&str; 3] = [
     "NOT ON THE SAFE SIDE: the strength of the pad, the chimney, their reinforcement and the \
      leg's hold in the concrete is not calculated; each can fail before the ground does; safe \
      once they are checked for the forces given",
-    "NOT ON THE SAFE SIDE: how far a footing moves sideways is not calculated, and none of its \
-     movements is given back to the structure: feet that move apart put more load on its members; \
-     safe once the structure is calculated with the movements given",
+    ON_FIRM_FEET,
     "Every foot stands on the same footing in the same ground: where they differ, calculate each \
      kind",
 ];
@@ -333,7 +337,9 @@ const BODY: &str = "NOT ON THE SAFE SIDE: the strength of the pole in the ground
 fn not_calculated(site: &Site, input: &Input) -> Vec<String> {
     let mut out: Vec<String> = if site.pad() {
         let piles = (!site.piles().is_empty()).then_some(piled::LEAVES_OUT);
+        let gives = (input.loads.cases.iter()).any(|c| c.solve.starts_with(giving::ON_GIVING));
         (FOOTINGS_LEAVE_OUT.iter().chain(piles.iter().flatten()))
+            .filter(|t| !(gives && **t == ON_FIRM_FEET))
             .map(|t| (*t).to_owned())
             .collect()
     } else {

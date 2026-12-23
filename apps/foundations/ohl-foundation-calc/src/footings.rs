@@ -143,17 +143,17 @@ pub(crate) fn worse<S>(states: &[S], r: &mut CaseResult, f: impl Fn(&S, &mut Cas
 }
 
 /// The loads at the middle of a footing's underside.
-struct AtBase {
+pub(crate) struct AtBase {
     /// The push down, N, the weights with it (a pull: below 0).
-    down: f64,
+    pub down: f64,
     /// Horizontal, right of the line and along it, N.
-    push: [f64; 2],
+    pub push: [f64; 2],
     /// The moment that tips it right of the line and along it, N·m.
-    moment: [f64; 2],
+    pub moment: [f64; 2],
 }
 
 impl AtBase {
-    fn new(site: &Site, load: &FootLoad, weight: f64) -> Self {
+    pub(crate) fn new(site: &Site, load: &FootLoad, weight: f64) -> Self {
         let m = site.moment_at(load, site.depth);
         Self {
             down: load.compression() - load.uplift() + weight,
@@ -181,7 +181,7 @@ impl AtBase {
     }
 
     /// How far off the middle the push down acts, m.
-    fn off(&self) -> [f64; 2] {
+    pub(crate) fn off(&self) -> [f64; 2] {
         self.moment.map(|m| m / self.down)
     }
 }
@@ -246,7 +246,7 @@ impl Pressing {
 
 /// What the ground under a footing carries: the drained and the undrained
 /// strength, each where it is given.
-struct Carries {
+pub(crate) struct Carries {
     drained: Option<Ground>,
     undrained: Option<Ground>,
 }
@@ -277,7 +277,7 @@ pub(crate) fn strip(u: Under, sides: [f64; 2]) -> Result<(f64, Vec<Value>), Miss
 }
 
 impl Carries {
-    fn of(site: &Site) -> Result<(Self, Under), Missing> {
+    pub(crate) fn of(site: &Site) -> Result<(Self, Under), Missing> {
         Self::under(site.under_base()?)
     }
 
@@ -302,7 +302,7 @@ impl Carries {
     }
 
     /// The vertical load carried, N, the lower of the two.
-    fn most(&self, sides: [f64; 2], b: &AtBase) -> f64 {
+    pub(crate) fn most(&self, sides: [f64; 2], b: &AtBase) -> f64 {
         (self.drained.iter())
             .chain(&self.undrained)
             .map(|g| g.carries_pushed(sides, b.off(), b.push, b.down))
@@ -312,7 +312,7 @@ impl Carries {
     /// The horizontal force the underside carries, N, the lower of the two:
     /// N tan φ', and the undrained strength over the effective area
     /// (equation 7-39).
-    fn along(&self, sides: [f64; 2], b: &AtBase) -> f64 {
+    pub(crate) fn along(&self, sides: [f64; 2], b: &AtBase) -> f64 {
         let area = effective(sides, b.off()).iter().product();
         (self.drained.iter())
             .chain(&self.undrained)

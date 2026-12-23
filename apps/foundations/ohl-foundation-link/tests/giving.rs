@@ -8,6 +8,8 @@
 
 use std::path::Path;
 
+use ohl_foundation_calc::{Input, calculate};
+use ohl_foundation_link::check::{Norm, Outcome, check};
 use ohl_foundation_link::stands::{CREEP, RESISTANCE_LEFT, WIRES};
 use ohl_foundation_link::{
     Ask, FootMovements, Giving, JointOptions, LoadTable, OnGiving, SectionLibrary, Stands,
@@ -17,6 +19,9 @@ use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::{CaseLoads, SupportLoads};
 use ohl_structure_loads::{At, LoadRow, Source};
+
+mod example_plugin;
+use example_plugin::{NAME, folder};
 
 fn example(name: &str) -> String {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/foundations");
@@ -147,6 +152,10 @@ impl Site {
             ground: GroundProfile::parse(ground).unwrap(),
         }
     }
+
+    fn pads() -> Self {
+        Self::new(&example("pad-footing.ohlfo"), &example("gravel.ohlgr"))
+    }
 }
 
 type Solved = (SupportLoads, Option<OnGiving>);
@@ -215,6 +224,46 @@ fn gap(l: &SupportLoads, c: &CaseLoads, d: &[[f64; 3]]) -> f64 {
     (rows.iter().zip([1.0, -1.0, 1.0, -1.0]))
         .map(|(r, s)| s * r.1)
         .sum()
+}
+
+fn first3(d: &[[f64; 6]]) -> Vec<[f64; 3]> {
+    d.iter().map(|d| [d[0], d[1], d[2]]).collect()
+}
+
+#[test]
+fn legs_and_ground_fit_together_in_every_state() {
+    let site = Site::pads();
+    let (firm, none) = solve(PYRAMID, Some(wind()), None, None).unwrap();
+    assert!(none.is_none() && firm.cases.len() == 1);
+    let (l, on) = solve(PYRAMID, Some(wind()), None, Some(&site)).unwrap();
+    let on = on.unwrap();
+    assert_eq!(on.states.len(), 16);
+    assert_eq!((l.cases.len(), l.failed.len()), (17, 0), "{:?}", l.failed);
+    // On feet that do not move: to the last bit as without.
+    assert_eq!(l.cases[0], firm.cases[0]);
+    assert!(gap(&l, &l.cases[0], &[[0.0; 3]; 4]).abs() < 1e-9);
+    let mut far = 0.0_f64;
+    for (c, m) in l.cases[1..].iter().zip(&on.moved) {
+        assert_eq!((c.solve.as_str(), &c.case), (m.state.as_str(), &m.case));
+        let sum = [0, 1, 2].map(|k| c.feet.iter().map(|f| f.force[k]).sum::<f64>());
+        for (s, of) in sum.into_iter().zip([60e3, 10e3, -200e3]) {
+            assert!((s - of).abs() < 1.0, "{}: {sum:?}", c.solve);
+        }
+        // Within what the rounds settle to.
+        let g = gap(&l, c, &first3(&m.feet));
+        assert!(g.abs() < 3e-5, "{}: {g}", c.solve);
+        far = far.max(c.feet[0].force[2] - firm.cases[0].feet[0].force[2]);
+    }
+    // Not all states say the same: the feet share the loads otherwise.
+    assert!(far > 5e3, "{far}");
+    // The members and the feet that changed most are said, once each.
+    assert!(!on.members.is_empty() && on.feet.len() == 4);
+    assert!(on.members.iter().all(|m| m.giving > m.rigid));
+    assert_eq!(on.reach().len(), 4);
+    let said = l.notes.join("\n");
+    assert!(said.contains(WIRES) && said.contains("Pais and Kausel"));
+    assert!(!said.contains("was solved on feet that do not move"));
+    assert!(firm.notes.join("\n").contains("feet that do not move"));
 }
 
 /// One foot settled by 20 mm: the legs strained as they have to be; both
@@ -294,8 +343,10 @@ fn what_cannot_be_measured_is_refused_at_its_key() {
     // A foot the structure does not have is no foot that did not move.
     let slip =
         moved("[movements]\n[[movements.feet]]\njoint = \"x\"\ntranslation = [0, 0, -0.02]\n");
-    let e = solve(PYRAMID, Some(wind()), Some(&slip), None).unwrap_err();
-    assert!(e.contains("foot x, which is not there"), "{e}");
+    for on in [None, Some(&Site::pads())] {
+        let e = solve(PYRAMID, Some(wind()), Some(&slip), on).unwrap_err();
+        assert!(e.contains("foot x, which is not there"), "{e}");
+    }
 }
 
 /// A pole leaning as measured gets the loads leaning and upright (its load
@@ -336,4 +387,154 @@ fn a_pole_and_its_ground_settle() {
         });
     assert!((again.unwrap() - lean).abs() < 2e-3 * lean);
     assert!(l.notes.iter().any(|n| n.contains("largest tilt")));
+}
+
+/// A slip and giving feet: the whole of it added, less what the ground gave
+/// on the day of the survey, and without; the first two strain the legs by
+/// what lies between them.
+#[test]
+fn moved_feet_that_give_besides() {
+    let site = Site::pads();
+    let feet = "[movements]\n[[movements.feet]]\njoint = \"br\"\ntranslation = [0, 0, -0.02]\n";
+    let named = moved(&format!("surveyed_under = \"calm\"\n{feet}"));
+    let mut rows = wind();
+    rows.push(row("calm", "top", [0.0, 0.0, 200e3]));
+    let (l, on) = solve(PYRAMID, Some(rows.clone()), Some(&named), Some(&site)).unwrap();
+    let on = on.unwrap();
+    assert_eq!(on.states.len(), 3 * 16);
+    assert_eq!(
+        (l.cases.len(), l.failed.len()),
+        (2 * (2 + 3 * 16), 0),
+        "{:?}",
+        l.failed
+    );
+    // The survey: all feet pressed alike by 50 kN, so its movement is one
+    // body's where the ground is one, and only a mixed state strains.
+    let of = |solve: &str| {
+        (l.cases.iter())
+            .find(|c| c.case == "wind" && c.solve == solve)
+            .unwrap()
+    };
+    let all = of("on giving feet, every foot soft, moved as measured and giving besides");
+    let less =
+        of("on giving feet, every foot soft, moved as measured, less what they gave on that day");
+    let none = of("on giving feet, every foot soft, without the measured movements");
+    let diff = |a: &CaseLoads, b: &CaseLoads| {
+        (a.feet.iter().zip(&b.feet))
+            .map(|(a, b)| (a.force[2] - b.force[2]).abs())
+            .fold(0.0, f64::max)
+    };
+    assert!(
+        diff(all, less) < 0.02 * diff(all, none),
+        "{} {}",
+        diff(all, less),
+        diff(all, none)
+    );
+    let mixed = |s: &str| of(&format!("on giving feet, soft under br, {s}"));
+    let (a, b) = (
+        mixed("moved as measured and giving besides"),
+        mixed("moved as measured, less what they gave on that day"),
+    );
+    assert!(diff(a, b) > 1e3, "{}", diff(a, b));
+    // Without its own weight and without a case named nobody knows.
+    let (l, on) = solve(PYRAMID, Some(rows.clone()), Some(&moved(feet)), Some(&site)).unwrap();
+    assert_eq!(on.unwrap().states.len(), 2 * 16);
+    assert!(l.notes.iter().any(|n| n.contains("those are not known")));
+    let wrong = moved(&format!("surveyed_under = \"storm\"\n{feet}"));
+    let e = solve(PYRAMID, Some(rows), Some(&wrong), Some(&site)).unwrap_err();
+    assert!(e.contains("\"storm\""), "{e}");
+}
+
+/// Where no load case has a result on giving feet, no word that nothing
+/// changes: nothing is known.
+#[test]
+fn without_a_result_nothing_is_said_to_change() {
+    let gives = |h: f64| {
+        let rows = vec![row("wind", "top", [h, 0.0, 100e3])];
+        let (l, on) = solve(PYRAMID, Some(rows), None, Some(&Site::pads())).unwrap();
+        let on = on.unwrap();
+        assert_eq!((on.asked, on.without), (16, l.failed.len()));
+        on
+    };
+    let none = gives(5e6);
+    assert_eq!(none.without, 16);
+    let said = none.lines().join("\n");
+    assert!(said.contains("no load case has a result on giving feet"));
+    assert!(!said.contains("used more") && !said.contains("largest change"));
+    assert!(gives(10e3).lines().iter().all(|l| !l.contains("NOT ON")));
+}
+
+/// The pyramid with the weight of its legs.
+fn heavy() -> String {
+    (PYRAMID.replace("self_weight = false", "self_weight = true"))
+        .replace("yield = ", "density = \"7850 kg/m3\"\nyield = ")
+}
+
+/// Pulled out on feet that do not move, or only on giving ones: neither can
+/// pass because the feet give.
+#[test]
+fn a_foundation_that_fails_never_passes_by_giving() {
+    let Some(dir) = folder("giving") else { return };
+    let norm = Norm::find(&format!("{NAME}/example-apart"), &dir).unwrap();
+    let site = Site::pads();
+    let judged = |rows: &[LoadRow], give: bool| {
+        let on = give.then_some(&site);
+        let (mut loads, _) = solve(&heavy(), Some(rows.to_vec()), None, on).unwrap();
+        // (What the invented rules ask for: a load case of theirs.)
+        for c in &mut loads.cases {
+            c.clause = "E 6".into();
+        }
+        let input = Input {
+            foundation: &site.foundation,
+            ground: &site.ground,
+            loads: &loads,
+            rotation_limit: None,
+            software: "test",
+        };
+        let c = check(&norm, &input, &calculate(&input).unwrap(), None);
+        (c, loads)
+    };
+    // Far beyond: every state fails or has no answer.
+    let strong = [row("storm", "top", [900e3, 0.0, 0.0])];
+    let ((firm, _), (give, l)) = (judged(&strong, false), judged(&strong, true));
+    assert_eq!(
+        (firm.outcome, give.outcome),
+        (Outcome::NotKept, Outcome::NotKept)
+    );
+    assert!(!l.failed.is_empty() && l.cases[0].solve.is_empty());
+    let kept = |c: &ohl_foundation_link::check::Checked| -> Vec<(String, String)> {
+        (c.verdicts.iter())
+            .filter(|v| v.kept == Some(false))
+            .map(|v| (v.clause.clone(), v.place.clone()))
+            .collect()
+    };
+    for v in kept(&firm) {
+        assert!(kept(&give).contains(&v), "{v:?} is kept on giving feet");
+    }
+    // Every load from a little to too much: with the feet giving the outcome
+    // is never better, and no usage smaller.
+    let rank = |o: Outcome| match o {
+        Outcome::Kept => 0,
+        Outcome::NotJudged => 1,
+        Outcome::NotKept => 2,
+    };
+    for h in [50e3, 150e3, 250e3, 350e3] {
+        let rows = [row("wind", "top", [h, 0.0, 100e3])];
+        let ((firm, _), (give, l)) = (judged(&rows, false), judged(&rows, true));
+        assert!(rank(give.outcome) >= rank(firm.outcome), "{h}");
+        assert!(give.outcome != Outcome::Kept || l.failed.is_empty(), "{h}");
+        for v in &firm.verdicts {
+            let same = |w: &&ohl_foundation_link::check::Judged| {
+                (&w.clause, &w.place, &w.title) == (&v.clause, &v.place, &v.title)
+            };
+            let worst = (give.verdicts.iter().filter(same))
+                .filter_map(|w| w.usage)
+                .fold(f64::NEG_INFINITY, f64::max);
+            assert!(
+                v.usage.is_none_or(|u| worst >= u - 1e-9),
+                "{h}: {} {worst}",
+                v.clause
+            );
+        }
+    }
 }

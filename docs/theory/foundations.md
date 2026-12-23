@@ -36,7 +36,7 @@ structure with several legs, a [footing under each](#separate-footings).
 | [Pulled up, with piles](#pulled-up-with-piles) | failure | footing on micropiles | yes |
 | [The structure as a whole](#the-structure-as-a-whole) | failure | all footings together | beside the feet |
 | [How footings settle, rise and tilt](#how-footings-settle-rise-and-tilt) | settlement, rise, tilt; how the structure leans | footing, stiffness and Poisson's ratio; on micropiles their springs | no, movement |
-| [The structure on feet that give](#the-structure-on-feet-that-give) | the pole and the ground settled together: another moment at its foot | a pole or a block, the values of its rotation methods | no, loads |
+| [The structure on feet that give](#the-structure-on-feet-that-give) | the structure and the ground settled together: other loads on feet and members | a structure, the values of the movements above; on a footing the ground's stiffness | no, loads |
 | [Footings tied by beams](#footings-tied-by-beams) | each footing's share of the loads; moments and forces in the beams; the ground under them | four footings with `[frame]`; stiffness and Poisson's ratio of the ground, elasticity of the concrete | the footings' methods with their shares; the ground under the beams |
 | [A pole that bends](#a-pole-that-bends) | shift, rotation, moment and force by depth, stiffness at the surface | pole, subgrade modulus, bending stiffness | no, rotation |
 
@@ -669,15 +669,17 @@ others is the one of EPRI EL-2870, section 15.
 - *Conservative:* what the feet settle each other by evens them out. It is calculated with it and
   without, and the larger value counts.
 - *Conservative:* that the structure holds its feet together is not counted.
-- **NOT ON THE SAFE SIDE:** the movements are not in the structure's own calculation; one foot out
-  of the plane of the others puts load on its members. Safe once it is calculated with them.
+- **NOT ON THE SAFE SIDE:** one foot out of the plane of the others puts load on the structure's members
+  and on its other feet. Safe with [the structure solved on feet that
+  give](#the-structure-on-feet-that-give).
 - **NOT ON THE SAFE SIDE:** the same ground under every foot. Safe with the softest ground found
   under one and the stiffest under the others calculated too.
 
 **NOT ON THE SAFE SIDE** in all of it: the stiffness is one number, and ground gets softer the more
 of its strength is used; ground creeps under a lasting load, and loads that come back settle it a
 little more each time. Safe with a stiffness for the pressure these loads bring, lowered for the
-rest. How far a footing moves sideways is not calculated.
+rest. How far a footing shifts is calculated where [the structure stands on feet that
+give](#the-structure-on-feet-that-give) only.
 
 ## The structure on feet that give
 
@@ -685,7 +687,8 @@ rest. How far a footing moves sideways is not calculated.
 truth the ground gives under them: the structure sinks, leans and is strained, and its members and
 its other feet are loaded otherwise. With *The feet give*
 ([guide](../user-guide/foundations-app.md#feet-that-give)) every load case is solved on the foundation
-in its ground too. For a pole or a block; a slab and footings under each leg are not built yet, and said.
+in its ground too. For a pole or a block, and for a footing under each leg; a slab, footings tied by
+beams and footings on micropiles are refused and said.
 
 **What is judged.** The loads on feet that do not move always stay, and those on giving feet come
 beside them. A norm's plugin gets both. So a foundation that fails on feet that do not move can never
@@ -703,12 +706,74 @@ weight and the wires' to the side, which adds to the moment. Where that never co
 equilibrium on this ground, and it is said. For a stiff pole of the weight \\(P\\) at the height \\(H\\)
 on ground with the stiffness \\(K\\) against turning: \\(M = M_0/(1 - PH/K)\\).
 
+**How a footing moves:** it [settles, rises and tilts](#how-footings-settle-rise-and-tilt) as above, and
+shifts on the ground under it. A stiff rectangle with half sides \\(B \le L\\), along its long and its
+short side (Pais and Kausel 1988, in NIST GCR 12-917-21, 2012, table 2-2a):
+
+\\[ K_{long} = \frac{GB}{2-\nu}\left(6.8\left(\frac{L}{B}\right)^{0.65} + 2.4\right), \qquad
+K_{short} = \frac{GB}{2-\nu}\left(6.8\left(\frac{L}{B}\right)^{0.65} + 0.8\,\frac{L}{B} + 1.6\right) \\]
+
+- *Conservative:* the factors for a pad that lies deep are left out, and only the part of the base still
+  pressed counts.
+- Where the base slides, nothing presses on it, or the little that presses under a leg that pulls is too
+  much for its edge, the footing moves between the [springs](#springs-in-full-equilibrium) of the ground
+  beside it instead.
+- The foot of the steel moves by the shift of the underside and by the tilt times its height above it.
+- What the feet settle each other by is left out. On a square base that is *conservative*: the structure
+  leans less by it. **NOT ON THE SAFE SIDE** where the feet stand much closer in one direction than in
+  the other: it can lean up to about a tenth more in the other. Safe with that much on the lean.
+
+### Soft under one foot, stiff under another
+
+The ground is not the same under every foot, and the difference strains the structure. A stiff body on
+four feet is strained by one thing alone, by how far one foot lies off the plane of the other three. With
+\\(w\\) the settlements, numbered round the base, each foot giving in proportion to its load,
+\\(w_k = c_k P_k\\):
+
+\\[ \Delta = w_1 - w_2 + w_3 - w_4 = c_1P_1 - c_2P_2 + c_3P_3 - c_4P_4 \\]
+
+With stiff feet at 0 and soft ones at \\(c\\), \\(\Delta/c\\) is:
+
+| Loads on the feet, round the base | all soft | one soft | a diagonal soft | two beside each other |
+|---|---|---|---|---|
+| Own weight, ice: P, P, P, P | 0 | P | **2P** | 0 |
+| Overturning over a side: P, P, −P, −P | 0 | P | 0 | **2P** (one pressed, one pulled) |
+| Overturning over a corner: √2 P, 0, −√2 P, 0 | 0 | **√2 P** | 0 | **√2 P** |
+
+So neither each foot alone nor each diagonal is enough: overturning is worst with two soft feet beside
+each other, one pressed and one pulled. **All combinations are calculated**, 16 for four feet, 8 for
+three, 4 for two.
+
+*Nothing between them is worse*, for a structure that answers its loads in proportion: with all but one
+foot held as they are, every force in it is \\((a + bc)/(1 + dc)\\) in the compliance \\(c\\) of that
+one, \\(d \ge 0\\). That only ever grows or only ever falls, so its largest value is at one end; and so for
+each foot in turn. The proof is for one compliance per foot, the vertical one. Shift and tilt are taken
+to the same end with it, no proof covers them apart.
+
+- **One foot:** the soft end. The stiff one stands upright, which is calculated anyway.
+- **More than four feet:** all soft, all stiff, each foot soft among stiff ones and each stiff among soft
+  ones. **NOT ON THE SAFE SIDE**, and said: two or more soft feet between can strain more. Safe with the
+  same ground under every foot.
+
+**The soft end** has the lowest stiffness of the layers under the base, gapes, and rises by the measured
+curve. **The stiff end** has the highest (`stiffness_upper` in the ground's file), and rises, pulled, as
+little as it would settle. Where no highest is given a stiff foot does not move at all: *conservative*,
+as the differences come out too large.
+
+### A foundation at its resistance
+
+A foot pulled by more than it [holds](#pulled-up) or pressed by more than its [ground
+carries](#ground-under-the-pad) has no movement to give. How it goes on moving, and what the other feet
+then take, is not calculated yet: the load case has no result on giving feet, is said with the loads,
+and is no pass. **Which foot gets there first depends on the ground values assumed.** It is no prediction
+of which one gives way.
+
 ### Feet that have moved already
 
 An existing foundation may have slipped or settled. How far each foot was measured to have moved is in
-the line ([OHL-Design](../user-guide/calculation-level.md#foot-movements)), or for a structure in no line in a file of its own
-([guide](../user-guide/foundations-app.md#feet-that-have-moved)), by the same axes and signs. Every load
-case is solved with the movement and without, and the worse counts.
+the line ([OHL-Design](../user-guide/calculation-level.md#foot-movements)), or for a structure in no
+line in a file of its own ([guide](../user-guide/foundations-app.md#feet-that-have-moved)), by the same
+axes and signs. Every load case is solved with the movement and without, and the worse counts.
 
 - A foot measured on its concrete: the steel moves with it as one stiff body, \\(t + \theta \times r\\).
   **NOT ON THE SAFE SIDE:** a leg that slips in its concrete. Safe when measured on the steel.
@@ -1106,8 +1171,8 @@ the ground carries under a pole pushed down, pulling out a pole or block, twist 
 vertical axis, sloping ground, the strength of the pole or the concrete. For
 the last, the largest moment and its depth are given: it lies below the
 surface and is larger than the moment there. For separate footings: the strength of
-pad, chimney, reinforcement and the leg's hold in the concrete; how far it moves sideways, and
-the structure on feet that moved. For beams between footings: their strength. For a slab: how it
+pad, chimney, reinforcement and the leg's hold in the concrete; how it moves beyond what its ground
+holds. For a structure on feet that do not move: what the movements do to it. For beams between footings: their strength. For a slab: how it
 bends, and its strength. For micropiles: buckling through a hole in the rock, the group pushed down as one block, creep.
 
 ## Validation
@@ -1231,11 +1296,15 @@ with its feet's movements, its loads and the ground's stiffness was found.
 
 | | Closed form or published | Calculated |
 |---|---|---|
+| Mat 22 × 57.6 m (NIST GCR 12-917-21, table 7-4), force per shift, long and short side | 8.81 and 9.56 GN/m | within 1 % |
+| Mat 11.6 × 25.6 m (the same, table 7-13) | 22.4 and 24.0 GN/m | within 1 % |
 | Beam on three feet, the middle one on a spring, from 1/1000 to 100 times the beam's own give | \\(R/(1 + 6EIc/a^3)\\) on the middle foot | within 0.1 % of the load |
 | The same, each foot sinking the others too | by hand | within 0.2 % of the load |
 | Stiff table on four equal springs, loaded over a corner | 3/4, 1/4, −1/4, 1/4 of the load | within 1 % of the load |
 | Stiff pole on ground that turns | \\(M_0/(1 - PH/K)\\) | within 0.3 %; none once \\(PH \ge K\\) |
 | Ground a million times stiffer than the structure | the structure on feet that do not move | within 10⁻⁵ of the load |
+| Four bars on four pads: do they still meet at one top, in each of the 16 states? | they do | within 0.03 mm |
+| What strains a stiff body on four feet, in all 16 states | the table [above](#soft-under-one-foot-stiff-under-another) | the same |
 
 ### Beams between footings against another program and a measured frame
 

@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-23 (the structure on feet that give)
+
+Built, in active development. [How it is calculated](../theory/foundations.md#the-structure-on-feet-that-give).
+
+- **The verdict can only get worse.** The loads on feet that do not move are always judged, those
+  on giving feet beside them. So the movements need no factors, and a foundation that fails cannot
+  pass because it gives.
+- **Every combination of soft and stiff feet**, 16 for four feet. Each foot alone and the two
+  diagonals (8 with all soft and all stiff) are not enough: overturning over a side strains the
+  structure most with two soft feet beside each other, one pressed and one pulled, twice as much as
+  with one. Costs about 17 times the structure's own time (100 load cases, 312 members: 5.7 s
+  instead of 0.3 s).
+- **Without a highest stiffness of the ground** a stiff foot does not move at all: safe side.
+- **A measured slip together with giving feet** three ways, the worst counts: added whole, less what
+  the ground gave on the day of the survey, and without it.
+- **A foot at its resistance has no result yet**: said, no pass. The order in which feet get there
+  is no prediction.
+- **The movements measured of a structure in no line** are in a file of their own (`.ohlfm`), not in
+  the foundation type: they belong to one place.
+
 ## 2026-12-23 (foundations: designed in a program of their own, seen in OHL-Structure)
 
 **Decision (2026-12-23):** "I would like to be able to see the foundations in the

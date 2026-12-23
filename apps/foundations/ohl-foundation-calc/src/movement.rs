@@ -112,6 +112,25 @@ impl HalfSpace {
         }
     }
 
+    /// The horizontal force per shift of a stiff rectangle pushed along its
+    /// first and along its second side, N/m (NIST GCR 12-917-21, table 2-2a,
+    /// after Pais and Kausel 1988).
+    pub fn along(&self, sides: [f64; 2]) -> [f64; 2] {
+        let short = sides[0].min(sides[1]) / 2.0;
+        let r = sides[0].max(sides[1]) / 2.0 / short;
+        // G / (2 − ν), with ν = (3K − 2G) / (6K + 2G).
+        let (g, k) = (self.shear, 3.0 * self.bulk);
+        let by = short * g * 2.0 * (k + g) / (3.0 * k + 6.0 * g);
+        let both = 6.8 * r.powf(0.65);
+        let along_long = by * (both + 2.4);
+        let along_short = by * (both + 0.8 * r + 1.6);
+        if sides[0] <= sides[1] {
+            [along_short, along_long]
+        } else {
+            [along_long, along_short]
+        }
+    }
+
     /// How far the surface goes down `away` m from a load, m (Boussinesq).
     pub fn beside(&self, load: f64, away: f64) -> f64 {
         load / (PI * self.plane() * away)
@@ -322,7 +341,7 @@ fn narrower(site: &Site, z: f64) -> f64 {
 /// The chimney and the pad between the springs of the ground beside them,
 /// without a base: none down to the depth `gone`, and the modulus beside
 /// the chimney less by its width over the pad's.
-fn sides(site: &Site, gone: f64) -> Result<Body, Missing> {
+pub(crate) fn sides(site: &Site, gone: f64) -> Result<Body, Missing> {
     let (top, _) = site.chimney();
     let mut sides = Vec::new();
     for s in site.springs()? {

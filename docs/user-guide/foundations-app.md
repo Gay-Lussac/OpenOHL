@@ -129,26 +129,46 @@ gone and no report is written until you press **Run** again.
 
 ## Feet that give
 
-Under its loads the ground gives, and a pole leans. Tick **The feet give**, then **Run**.
+Under its loads the ground gives: the structure sinks, leans and is strained. Tick **The feet
+give**, then **Run**.
 
 | | |
 |---|---|
-| **Off** | The foot does not move, whatever the loads. NOT ON THE SAFE SIDE, and said. |
-| **On** | Every load case is solved on this foundation in this ground *too*, until structure and ground agree. |
+| **Off** | The feet do not move, whatever the loads. NOT ON THE SAFE SIDE, and said. |
+| **On** | Every load case is solved on this foundation in this ground *too*, with each foot on the soft and on the stiff end of its ground, in every combination: 16 for four feet, 8 for three, 1 for a pole. |
 
-- **It can only make a check worse, never better.** The loads on a foot that does not move stay and
+- **It can only make a check worse, never better.** The loads on feet that do not move stay and
   are judged beside the others.
-- **What changes:** the moment at the foot, as the pole's weight and the wires' act at a lever once it
-  leans.
-- **What it needs:** the ground's subgrade modulus. What is missing is named.
-- **Not yet:** a slab, a footing under each leg. The panel says so before Run.
-- **Beyond what the ground holds** there is no result: such a load case is listed as open, and is no pass.
+- **What changes most:** in a pylon the members near the ground, when one foot sinks more than the
+  others; in a pole the moment at its foot, as its weight acts at a lever once it leans.
+- **What it needs:** for footings the ground's **Stiffness** and **Poisson's ratio**. With
+  **Stiffness, highest** the stiff end is that; without it a stiff foot does not move at all, on the
+  safe side. For a pole the subgrade modulus. What is missing is named.
+- **Not yet:** a slab, footings tied by beams or on micropiles. The panel says so before Run.
+- **Beyond what the ground holds** there is no result on giving feet yet: such a load case is
+  listed as open, and is no pass. Which foot gets there first depends on the ground values assumed:
+  it is no prediction of which one gives way.
+- **Creeping ground:** only the measured movement is in. It can go on after the survey.
 - **The wires** still pull as on a structure that has not moved: NOT ON THE SAFE SIDE. Their sag and
-  the clearances change too.
+  the clearances change too, on one side of a suspension structure for the worse.
 
-**How long it takes:** hundredths of a second: 75 load cases of a pole on a block 0.02 s instead of
-0.01 s (measured 2026-12-23). The panel says it beside the tick.
+**How long it takes:** about as much again for each combination, so some 17 times the structure's own
+time for four feet; a pole is a matter of hundredths of a second. The panel says it beside the tick, from this computer's own
+runs. Measured (2026-12-23):
 
+| Structure | Load cases | Feet that do not move | The feet give |
+|---|---|---|---|
+| Pylon, 178 members, light loads | 21 | 0.03 s | 0.5 s |
+| | 101 | 0.1 s | 1.7 s |
+| Pylon, 312 members | 20 | 0.1 s | 1.8 s |
+| | 100 | 0.3 s | 5.7 s |
+| Pole on a block | 75 | 0.01 s | 0.02 s |
+
+![The answer on giving feet: how many states and rounds, the largest change of a foot's load and of a member, the ten members changed most with their usage on feet that do not move and on giving ones, and how far each foot moves](../images/foundations-app-giving.png)
+
+**The structure on giving feet**, below the table, says what came of it: the largest change of a
+foot's load and of a member, the ten members changed most, and how far each foot sinks, rises, shifts and
+tilts in each load case. The same stands in the report.
 [How it is calculated](../theory/foundations.md#the-structure-on-feet-that-give).
 
 ## Feet that have moved

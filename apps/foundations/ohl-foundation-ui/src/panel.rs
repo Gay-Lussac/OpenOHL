@@ -60,11 +60,16 @@ const GIVE: &str = "The feet give";
 const GIVE_EFFECT: &str = "Every load case is solved on this foundation giving in this ground \
      too: the check can only get worse, never better.";
 
-const GIVE_MORE: &str = "Off: the foot does not move, whatever the loads. On: the ground gives under \
-     a pole or a block, it leans, and its own weight and the wires' then act at a lever. The loads \
-     on a foot that does not move stay and are judged beside the others. Not for footings under \
-     each leg or a slab yet. Beyond what the ground holds there is no result: it is said, and is no \
-     pass.";
+const GIVE_MORE: &str = "Off: the feet do not move, whatever the loads. On: the ground gives under \
+     each foot, so the structure sinks, leans and strains, and its members and its other feet are \
+     loaded otherwise. Every foot stands on the soft and on the stiff end of its ground, in every \
+     combination, until structure and ground agree. The loads on feet that do not move stay and \
+     are judged beside the others. For a pylon the members near the ground change most; for a pole \
+     the lean brings its own weight to act at a lever. Not for a slab, for footings tied by beams \
+     or on micropiles yet. Beyond what the ground holds there is no result on giving feet yet: it is \
+     said, and is no pass. Which foot gets there first depends on the ground values assumed: it is \
+     no prediction of which one gives way. Measured: 100 load cases of a pylon of 312 members \
+     take 5.7 s instead of 0.3 s.";
 
 const NO_NORM: &str = "None: calculate only";
 

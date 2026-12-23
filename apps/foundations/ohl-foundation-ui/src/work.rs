@@ -471,8 +471,8 @@ mod tests {
             };
             for times in [1, 5, 25] {
                 for foundation in all {
-                    // (Footings do not give yet.)
-                    let gives = if foundation.contains("pad") { 1 } else { 2 };
+                    // (Beams do not give yet.)
+                    let gives = if foundation.contains("beams") { 1 } else { 2 };
                     for (norm, feet_give) in (norms.iter())
                         .flat_map(|n| [false, true].map(|g| (n, g)).into_iter().take(gives))
                     {

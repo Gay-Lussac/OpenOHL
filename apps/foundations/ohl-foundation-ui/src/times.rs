@@ -161,7 +161,14 @@ mod tests {
             (312, 100, 0, true, true, 0.436),
             (0, 75, 0, false, false, 0.020),
             (0, 75, 0, false, true, 0.039),
-            // On giving feet.
+            // On giving feet, in 16 states.
+            (178, 21, 16, false, false, 0.470),
+            (178, 101, 16, false, false, 1.7),
+            (178, 101, 16, false, true, 2.1),
+            (312, 4, 16, false, false, 0.989),
+            (312, 20, 16, false, false, 1.8),
+            (312, 100, 16, false, false, 5.7),
+            (312, 100, 16, false, true, 5.8),
             (0, 75, 1, false, false, 0.024),
         ] {
             let size = Size {
