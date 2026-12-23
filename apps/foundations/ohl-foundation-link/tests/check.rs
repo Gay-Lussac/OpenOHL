@@ -360,6 +360,32 @@ fn a_block_is_judged_on_failure_and_rotation() {
     assert!(none.contains("no norm plugin"));
 }
 
+/// A pole that holds by Broms' formula and by nothing that is in
+/// equilibrium: the plugin's failure methods have it, so it is not kept.
+#[test]
+fn a_pole_without_equilibrium_is_no_pass() {
+    let Some(dir) = folder("pole") else { return };
+    let site = Site::new(&example("pole-in-ground.ohlfo"), &example("gravel.ohlgr"));
+    let mut l = loads();
+    l.feet.truncate(1);
+    l.feet[0].diameter = Some(0.43);
+    l.cases[0].feet = vec![FootLoad {
+        force: [0.0, 0.0, -20e3],
+        moment: [0.0, 130e3, 0.0],
+    }];
+    l.cases[0].of_weight.truncate(1);
+    let c = site.check(&apart(&dir), &l);
+    let r = c.situations[0].results.as_ref().unwrap();
+    let of = |id: &str| {
+        let m = r.feet[0].methods.iter().find(|m| m.id == id).unwrap();
+        m.cases[0].ratio.unwrap()
+    };
+    assert!(of("broms-sand") < 1.0 && of("equilibrium") > 1.0);
+    assert_eq!(c.outcome, Outcome::NotKept, "{:#?}", lines(&c));
+    let v = c.verdicts.iter().find(|v| v.clause == "E 3").unwrap();
+    assert!(v.words.contains("in equilibrium"), "{}", v.words);
+}
+
 #[test]
 fn a_norm_that_is_not_there_is_named() {
     let Some(dir) = folder("names") else { return };

@@ -5,7 +5,7 @@
 //! An answer as the panel shows it: what is open and what is NOT ON THE SAFE
 //! SIDE, gathered from every place it is said, and the rows of the table.
 
-use ohl_foundation_calc::report::{ratio, summary};
+use ohl_foundation_calc::report::{disagree, ratio, summary};
 use ohl_foundation_calc::result::{MethodResult, Results, Side};
 use ohl_foundation_link::check::{Judged, Outcome};
 use ohl_foundation_link::check_report::{amount, kept, outcome, usage};
@@ -48,6 +48,8 @@ pub(crate) struct Shown {
     /// The values the site has still to confirm.
     pub confirm: Vec<String>,
     pub rows: Vec<Row>,
+    /// Where the methods do not agree on whether the ground holds, per foot.
+    pub disagree: Vec<String>,
     /// The calculation in lines.
     pub lines: Vec<String>,
 }
@@ -188,6 +190,9 @@ impl Shown {
             },
             came_to: answer.checked.as_ref().map(|c| c.outcome),
             rows: rows(&answer),
+            disagree: (r.feet.iter())
+                .filter_map(|f| Some(format!("foot {}: {}", f.foot, disagree(f)?)))
+                .collect(),
             lines: summary(r),
             // (Those not on the safe side have their own list.)
             notes: (r.notes.iter())
@@ -226,14 +231,21 @@ fn rows(a: &Answer) -> Vec<Row> {
             .filter_map(|f| {
                 let (m, c) = f.governing?;
                 let (m, c) = (&f.methods[m], &f.methods[m].cases[c]);
+                let open = f.open_beside(c.case);
+                let mut words = vec![m.source.to_owned()];
+                words.extend(c.notes.iter().cloned());
+                words.extend(open.iter().map(|t| format!("no answer: {t}")));
                 Some(Row {
                     place: format!("foot {}", f.foot),
                     what: m.title.to_owned(),
                     case: c.title.clone(),
-                    usage: ratio(c),
+                    usage: match open.len() {
+                        0 => ratio(c),
+                        n => format!("{}, {n} open", ratio(c)),
+                    },
                     verdict: "",
                     kept: None,
-                    words: format!("{}\n{}", m.source, c.notes.join("\n")),
+                    words: words.join("\n"),
                     feet: (feet.iter().position(|p| p.id == f.foot))
                         .into_iter()
                         .collect(),

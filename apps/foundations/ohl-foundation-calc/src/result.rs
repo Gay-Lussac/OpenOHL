@@ -214,11 +214,12 @@ pub struct FootResult {
     pub foot: String,
     /// The methods.
     pub methods: Vec<MethodResult>,
-    /// Per load case of the loads: the failure method (index in `methods`)
-    /// with the lowest resistance, the one that counts; none: none could be
-    /// calculated.
+    /// Per load case of the loads: the method (index in `methods`) with the
+    /// lowest resistance, the one that counts: a failure method, or one of
+    /// the rotation that finds no equilibrium ([`MethodResult::gives_way`]).
+    /// None: none could be calculated.
     pub lowest: Vec<Option<usize>>,
-    /// The method and case (indices) that govern among the failure methods.
+    /// The method and case (indices) that govern among these.
     pub governing: Option<(usize, usize)>,
 }
 
@@ -264,8 +265,9 @@ pub struct Results {
 
 impl FootResult {
     /// The methods of one foot under `cases` load cases, with what counts.
-    /// The lowest resistance does: per load case the failure method with the
-    /// largest ratio, then the load case where that is largest.
+    /// The lowest resistance does: per load case the method that finds no
+    /// equilibrium at all, else the failure method with the largest ratio;
+    /// then the load case where that is worst.
     pub(crate) fn new(foot: &str, methods: Vec<MethodResult>, cases: usize) -> Self {
         let severity = |(m, c): (usize, usize)| methods[m].cases[c].severity();
         let worse = |a: (usize, usize), b: (usize, usize)| {
@@ -274,7 +276,9 @@ impl FootResult {
         let lowest: Vec<Option<usize>> = (0..cases)
             .map(|c| {
                 (methods.iter().enumerate())
-                    .filter(|(_, m)| m.kind == Kind::Failure && m.cases.len() > c)
+                    .filter(|(_, m)| {
+                        (m.cases.get(c)).is_some_and(|c| m.kind == Kind::Failure || m.gives_way(c))
+                    })
                     .map(|(m, _)| (m, c))
                     .reduce(worse)
                     .map(|(m, _)| m)
@@ -290,7 +294,51 @@ impl FootResult {
             governing,
         }
     }
+
+    /// The failure methods without an answer for load case `c`: what is open
+    /// beside the one that governs there.
+    pub fn open_beside(&self, c: usize) -> Vec<&'static str> {
+        (self.methods.iter())
+            .filter(|m| m.kind == Kind::Failure)
+            .filter(|m| m.cases.get(c).is_some_and(|c| c.open.is_some()))
+            .map(|m| m.title)
+            .collect()
+    }
+
+    /// The load cases (indices) in which one method finds that the ground
+    /// holds a pole or a block and another that it does not, that which
+    /// governs first; the methods (indices) that hold it and those that do
+    /// not. A footing's methods are other ways to fail: they do not answer
+    /// the same question.
+    pub fn disagree(&self) -> Vec<(usize, Vec<usize>, Vec<usize>)> {
+        let first = self.governing.map(|g| g.1);
+        let mut out: Vec<_> = (0..self.lowest.len())
+            .filter_map(|c| {
+                let (mut holds, mut not) = (Vec::new(), Vec::new());
+                for (k, m) in self.methods.iter().enumerate() {
+                    let Some(case) = m.cases.get(c) else { continue };
+                    if m.gives_way(case) {
+                        not.push(k);
+                    } else if let Some(ratio) = case.ratio.filter(|_| ONE_QUESTION.contains(&m.id))
+                    {
+                        if ratio > 1.0 { &mut not } else { &mut holds }.push(k);
+                    }
+                }
+                (!holds.is_empty() && !not.is_empty()).then_some((c, holds, not))
+            })
+            .collect();
+        out.sort_by_key(|(c, ..)| Some(*c) != first);
+        out
+    }
 }
+
+/// The id of the method that asks whether the ground, pushing with all it
+/// carries, holds a pole at all.
+pub const EQUILIBRIUM: &str = "equilibrium";
+
+/// The failure methods that all ask whether the ground holds a pole or a
+/// block, by their ids.
+const ONE_QUESTION: [&str; 4] = ["broms-sand", "broms-clay", "hays-clay", EQUILIBRIUM];
 
 impl Results {
     /// The methods of the structure with all its feet.
@@ -329,6 +377,18 @@ impl Results {
 }
 
 impl MethodResult {
+    /// Whether it finds that nothing holds the load of its case `c`: the
+    /// foundation gives no resistance, or there is no equilibrium to take a
+    /// rotation from. (One turned farther than a limit given is held.)
+    pub fn gives_way(&self, c: &CaseResult) -> bool {
+        c.no_resistance
+            && match self.kind {
+                Kind::Failure => true,
+                Kind::Rotation => c.tilt().is_none(),
+                Kind::Comparison | Kind::Forces => false,
+            }
+    }
+
     /// Finds `governing`: without resistance, the largest ratio, or the
     /// largest value of `rank` for a method without ratios.
     pub(crate) fn govern(&mut self, rank: impl Fn(&CaseResult) -> f64) {

@@ -10,14 +10,14 @@ use ohl_foundation_model::ground::Layer;
 use ohl_foundation_model::loads::{CaseLoads, FootLoad};
 use ohl_foundation_model::origin::Missing;
 
-use crate::beam::{At, Beam, Head as Push, Solved};
+use crate::beam::{At, Beam, Head as Push, Solved, Stop};
 use crate::bearing::Ground;
 use crate::broms::{self, Clay, Sand};
 use crate::footings;
 use crate::hays;
 use crate::ivey::{self, Strength};
 use crate::result::{
-    Assumption, CaseResult, Demand, Head, Kind, MethodResult, Side, Station, Value,
+    Assumption, CaseResult, Demand, EQUILIBRIUM, Head, Kind, MethodResult, Side, Station, Value,
 };
 use crate::root;
 use crate::site::Site;
@@ -39,6 +39,10 @@ pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
         broms_clay(site, input),
         hays_clay(site, input),
     ];
+    let own = out.len();
+    if site.embedded {
+        out.push(ground_in_equilibrium(site, input));
+    }
     if site.round {
         out.push(ivey_pier(site, input));
     }
@@ -47,9 +51,28 @@ pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
     }
     out.push(in_equilibrium(site, input));
     if site.embedded {
-        out.push(pole_that_bends(site, input));
+        let bends = pole_that_bends(site, input);
+        tips(&mut out[own], &bends);
+        out.push(bends);
     }
     out
+}
+
+/// Where the pole that bends finds no equilibrium though the ground would
+/// hold its loads without the push down: no resistance by the failure method
+/// either, for whoever reads those only.
+fn tips(failure: &mut MethodResult, bends: &MethodResult) {
+    for (r, b) in failure.cases.iter_mut().zip(&bends.cases) {
+        if bends.gives_way(b) && r.ratio.is_some_and(|r| r <= 1.0) {
+            (r.no_resistance, r.ratio, r.resistance) = (true, None, None);
+            let why = (b.notes.last()).map_or("", |n| n.trim_start_matches("NOT CALCULATED: "));
+            r.notes.push(format!(
+                "without the push down and with a pole that does not bend the ground would hold \
+                 this load; with both it does not: {why}"
+            ));
+        }
+    }
+    failure.govern(|_| 0.0);
 }
 
 /// Those of a pole or a block that give its tilt.
@@ -283,6 +306,79 @@ fn broms_sand(site: &Site, input: &Input) -> MethodResult {
             Ok((inputs, cases))
         },
     )
+}
+
+/// The ground giving way over the whole depth of a pole, the force behind the
+/// toe with the depth it needs.
+fn ground_in_equilibrium(site: &Site, input: &Input) -> MethodResult {
+    let mut out = Method {
+        id: EQUILIBRIUM,
+        title: "Ground giving way over the whole depth, in equilibrium",
+        source: "the pressures of Broms 1964 (FHWA-HIF-18-031, GEC 9, 2018, sections 6.5.1 and \
+                 6.5.2) in the equilibrium of force and moment; own derivation",
+        kind: Kind::Failure,
+        assumptions: vec![
+            safe(
+                "the ground pushes with the most it carries at each depth, one way above a point \
+                 and the other way below it, in each layer its own: three times Rankine's passive \
+                 pressure in sand, nothing down to 1.5 widths and 9 c_u below in clay; the four \
+                 piles measured in sand held 1.9 to 4.1 times what the method gives",
+            ),
+            safe(
+                "the force behind the toe has the depth it needs, which Broms' formula for sand \
+                 leaves out: in one layer of sand this gives 59 to 78 % of that",
+            ),
+            safe("friction on the sides, and what the toe takes, are left out"),
+            not_safe(
+                "the pole is taken as rigid and strong enough for its largest moment, and what \
+                 the push down adds as it leans is only in the pole that bends; where that one \
+                 finds no equilibrium, this one gives no resistance either; safe for a pole \
+                 checked for the largest moment",
+            ),
+            not_safe(
+                "in clay alone it is not enough, as Broms' method: against eight measured piers it \
+                 gives 25 to 71 % too much in three; read it beside Hays' method and take the \
+                 lower; safe with a resistance factor or a load test",
+            ),
+        ],
+    }
+    .run(
+        |_| 0.0,
+        || {
+            let ground = site.ground_beside()?;
+            let inputs = size(site).to_vec();
+            let cases = cases(site, input, |r, d, _| {
+                r.factor(ground.holds(Push {
+                    force: d.horizontal,
+                    moment: d.moment,
+                }));
+                Ok(())
+            })?;
+            Ok((inputs, cases))
+        },
+    );
+    if let Some(why) = nothing_counted(site) {
+        out.missing.push(why);
+        out.cases.clear();
+        out.governing = None;
+    }
+    out
+}
+
+/// Said where Broms' pressures count nothing over the whole depth: they end
+/// there, which says nothing of the ground.
+fn nothing_counted(site: &Site) -> Option<String> {
+    let ground = site.ground_beside().ok()?;
+    (ground.stretches.iter())
+        .all(|s| s.limits == Some([0.0; 2]))
+        .then(|| {
+            format!(
+                "outside the method's range: in clay it leaves out the top 1.5 B = {:.2} m, and \
+                 the depth counted on is {:.2} m",
+                broms::LEFT_OUT * site.width,
+                site.depth
+            )
+        })
 }
 
 /// What an undrained strength is good for.
@@ -1068,6 +1164,7 @@ fn pole_that_bends(site: &Site, input: &Input) -> MethodResult {
             base_modulus: 0.0,
         };
         let without = site.beam(0.0)?;
+        let outside = nothing_counted(site);
         let mut inputs = vec![
             value(
                 "width the springs push against",
@@ -1097,10 +1194,19 @@ fn pole_that_bends(site: &Site, input: &Input) -> MethodResult {
             inputs.push(value("largest rotation given", "tan α_max", l.tan, ""));
         }
         let cases = cases(site, input, |r, d, load| {
+            if outside.is_some() {
+                r.open.clone_from(&outside);
+                return Ok(());
+            }
             let beam = site.beam(d.vertical.max(0.0))?;
             let heads = pushes(load);
             match beam.solve_yielding(heads) {
                 Ok(pole) => bent(site, r, load, (&beam, &pole), &without, &rigid),
+                // (No finding about the ground.)
+                Err(e @ Stop::Rough(_)) => {
+                    r.open = Some(e.to_string());
+                    return Ok(());
+                }
                 Err(e) => {
                     r.no_resistance = true;
                     r.notes.push(format!("NOT CALCULATED: {e}"));

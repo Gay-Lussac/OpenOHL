@@ -158,8 +158,29 @@ fn sand(i: &Inputs) -> Result<Outputs, String> {
         weight: n(i, "weight_kn_m3")? * 1e3,
         friction_angle: n(i, "friction_deg")?.to_radians(),
     };
-    let f = force(n(i, "height_m")?, |h, m| s.factor(h, m));
-    Ok([("broms_force_kn".to_owned(), f)].into())
+    let up = n(i, "height_m")?;
+    let ground = Beam {
+        stretches: vec![Stretch {
+            from: 0.0,
+            to: s.depth,
+            bending: [1.0; 2],
+            springs: [1.0; 2],
+            limits: Some([
+                0.0,
+                sand_carries(s.friction_angle, s.weight * s.depth, s.width),
+            ]),
+        }],
+        down: 0.0,
+    };
+    let whole = |force, moment| ground.holds(Head { force, moment });
+    Ok([
+        (
+            "broms_force_kn".to_owned(),
+            force(up, |h, m| s.factor(h, m)),
+        ),
+        ("equilibrium_force_kn".to_owned(), force(up, whole)),
+    ]
+    .into())
 }
 
 fn ivey_pier(i: &Inputs) -> Result<Outputs, String> {

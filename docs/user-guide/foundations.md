@@ -113,6 +113,15 @@ gives way; *rotation* methods how far the foundation turns while it does not;
 *for comparison* governs nothing. In clay read Broms and Hays together: the
 lower resistance counts.
 
+**No resistance** is worse than every ratio: the method finds no equilibrium for
+that load. For a pole it then governs, whatever ratio another method gives. Where
+the methods do not agree on whether the ground holds, a line says which holds it
+and which does not, with both numbers. In sand that is mostly Broms' formula
+against [the ground in equilibrium](../theory/foundations.md#the-ground-in-equilibrium):
+the first leaves out the depth the force behind the toe needs, and holds up to 1.7
+times as much. **What can be done:** set the pole deeper or wider, or have a load
+test; a design code that asks for Broms' formula alone leaves such a pole *not judged*.
+
 **A pole in the ground is calculated twice on springs**, rigid and bending. The
 bending one needs its bending stiffness, from the foundation's file or from a
 structure whose pole has an `elasticity`. It gives the shift, the rotation, the

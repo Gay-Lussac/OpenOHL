@@ -211,7 +211,11 @@ optionally a largest rotation, and gives `Results`.
   says (`methods`).
 - **`Results` has a list of feet, each a list of methods, each a list of
   cases**, so that footings, frames and piles add entries and change nothing.
-  `Kind` says what a method finds; only `Failure` governs.
+  `Kind` says what a method finds; only `Failure` governs, and above every ratio a
+  method that finds no equilibrium at all, one of the rotation too
+  (`MethodResult::gives_way`). `FootResult::disagree` has the load cases a pole or a
+  block holds by one method and not by another, `open_beside` the failure methods without
+  an answer.
 - **A pole that bends** (`beam`): `Beam::solve` answers for a force and a moment
   of 1 at the head under a fixed push down; every load and both directions are
   then sums of the two (`Solved::at`). `Beam::solve_yielding` takes the loads
@@ -306,6 +310,13 @@ interface `foundation-check` ([plugins](plugins.md)). Built
   a block, whose methods are several answers to one question: a demand above every one of
   them. One above the lowest only is the plugin's choice, and its verdict has to say why
   in words.
+- **What a plugin does not ask for is looked at too** (`check::beside_what_is_asked`): a
+  situation can name its methods, and gets those only. A pole or a block without
+  equilibrium, or with the demand above the ground in equilibrium, stays open whatever
+  the plugin says of another method: that is no choice between answers. Of a footing a
+  failure method no situation asks for, where it has no answer or the demand is above it.
+  No interface change: the plugin is not told, its "kept" is no pass. *Wish:* a mark on
+  the case that no method's ratio stands against.
 - **Beams between footings:** a plugin written before there were frames finds the footings it
   knows. Unless a situation names `frame-forces` in its `methods` (on the ground `frame-bearing`
   too), the beams are listed as not judged, and the outcome is no pass. Taking every method is not

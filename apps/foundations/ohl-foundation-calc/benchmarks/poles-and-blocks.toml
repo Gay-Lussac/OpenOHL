@@ -77,13 +77,14 @@ id = "foundation-006"
 title = "Measured pier in sand under a high force (Navasota): Broms against the load"
 calculation = "foundation.sand"
 reference = "Ivey, Dunlap: Design Procedure Compared to Full-Scale Tests of Drilled Shaft Footings, Texas Transportation Institute, report 105-3, 1970, figures 10 and 16"
-notes = "Hole 26 in wide, 6 ft deep, force 12 ft up. Measured 9200 lb at 5 degrees of rotation; Broms' method 5523 lb, 60 % of it: on the safe side (friction angle 35.65 degrees, the mean of 34.4 above and 36.9 below the rotation point; the small cohesion of the moist sand not counted). The tolerance is the distance of the method."
+notes = "Hole 26 in wide, 6 ft deep, force 12 ft up. Measured 9200 lb at 5 degrees of rotation; Broms' method 5523 lb, 60 % of it: on the safe side (friction angle 35.65 degrees, the mean of 34.4 above and 36.9 below the rotation point; the small cohesion of the moist sand not counted). In equilibrium 3569 lb, 39 %. The tolerances are the distances of the methods."
 inputs.width_m = 0.660197
 inputs.depth_m = 1.8288
 inputs.friction_deg = 35.65
 inputs.weight_kn_m3 = 17.5938
 inputs.height_m = 3.6576
 expected.broms_force_kn = { value = 40.9236, rel_tol = 0.41 }
+expected.equilibrium_force_kn = { value = 40.9236, rel_tol = 0.62 }
 
 [[case]]
 id = "foundation-007"
@@ -214,26 +215,28 @@ id = "foundation-015"
 title = "Measured pile in dense sand, Dunkirk DM7: Broms far below the load"
 calculation = "foundation.sand"
 reference = "R. McAdam et al.: Monotonic laterally loaded pile testing in a dense marine sand at Dunkirk, Geotechnique 70 (11), 2020, 986-998, tables 1 and 3"
-notes = "Force 10 m up; measured 49.6 kN at a shift of a tenth of the diameter. Broms with the critical-state friction angle of the paper, 32 degrees: 19.5 kN, 39 % of it. The paper names suction in the sand above the water as a help the method does not know. An extra comparison only: with a peak angle of 40 degrees, which is an assumption and not in the paper, 27.5 kN. The expected value is the measured load, the tolerance the distance of the method."
+notes = "Force 10 m up; measured 49.6 kN at a shift of a tenth of the diameter. Broms with the critical-state friction angle of the paper, 32 degrees: 19.5 kN, 39 % of it; in equilibrium 12.0 kN, 24 %. The paper names suction in the sand above the water as a help the method does not know. An extra comparison only: with a peak angle of 40 degrees, which is an assumption and not in the paper, 27.5 kN. The expected value is the measured load, the tolerance the distance of the method."
 inputs.width_m = 0.762
 inputs.depth_m = 2.24
 inputs.friction_deg = 32.0
 inputs.weight_kn_m3 = 17.1
 inputs.height_m = 10.0
 expected.broms_force_kn = { value = 49.6, rel_tol = 0.62 }
+expected.equilibrium_force_kn = { value = 49.6, rel_tol = 0.76 }
 
 [[case]]
 id = "foundation-016"
 title = "Measured pile in dense sand, Dunkirk DM4: Broms far below the load"
 calculation = "foundation.sand"
 reference = "R. McAdam et al.: Monotonic laterally loaded pile testing in a dense marine sand at Dunkirk, Geotechnique 70 (11), 2020, 986-998, tables 1 and 3"
-notes = "Force 10 m up; measured 226.0 kN at a shift of a tenth of the diameter. Broms with the critical-state friction angle of the paper, 32 degrees: 95.6 kN, 42 % of it. The paper names suction in the sand above the water as a help the method does not know. An extra comparison only: with a peak angle of 40 degrees, which is an assumption and not in the paper, 135.1 kN. The expected value is the measured load, the tolerance the distance of the method."
+notes = "Force 10 m up; measured 226.0 kN at a shift of a tenth of the diameter. Broms with the critical-state friction angle of the paper, 32 degrees: 95.6 kN, 42 % of it; in equilibrium 60.9 kN, 27 %. The paper names suction in the sand above the water as a help the method does not know. An extra comparison only: with a peak angle of 40 degrees, which is an assumption and not in the paper, 135.1 kN. The expected value is the measured load, the tolerance the distance of the method."
 inputs.width_m = 0.762
 inputs.depth_m = 3.98
 inputs.friction_deg = 32.0
 inputs.weight_kn_m3 = 17.1
 inputs.height_m = 10.0
 expected.broms_force_kn = { value = 226.0, rel_tol = 0.59 }
+expected.equilibrium_force_kn = { value = 226.0, rel_tol = 0.74 }
 
 [[case]]
 id = "foundation-017"

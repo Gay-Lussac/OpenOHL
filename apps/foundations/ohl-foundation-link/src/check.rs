@@ -19,12 +19,14 @@
 //! find: each is listed ([`Checked::not_judged`]), and the outcome is then
 //! not [`Outcome::Kept`]. So is what the calculator found and a plugin that
 //! says "kept" passes over (`passed_over`): a method without an answer, a
-//! load above what a method gives. A plugin that fails gives a [`Checked`] with why.
+//! load above what a method gives. And, whatever it says and whichever
+//! methods it asks for, a load the ground finds no equilibrium for
+//! (`beside_what_is_asked`). A plugin that fails gives a [`Checked`] with why.
 
 use std::path::{Path, PathBuf};
 
 use ohl_core::units::{Angle, Density, Stress};
-use ohl_foundation_calc::result::{CaseResult, Kind, MethodResult, Results};
+use ohl_foundation_calc::result::{CaseResult, EQUILIBRIUM, Kind, MethodResult, Results};
 use ohl_foundation_calc::{Input, RotationLimit, calculate, framed};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -455,8 +457,10 @@ fn judge(
             .map(|n| format!("asked for and not there: {n}")),
     );
     let mut calculated = Vec::new();
+    let mut beside = Vec::new();
     for (k, s) in basis.situations.iter().enumerate() {
-        let (mut done, cases) = situation(s, input);
+        let (mut done, cases, found) = situation(s, input);
+        beside.push(found);
         let of = |times: f64| (s.cases.iter()).any(|c| made::times(c) == times);
         (done.notes).extend(said.iter().filter(|(t, _)| of(*t)).map(|(_, n)| n.clone()));
         match (&done.results, &done.not_calculated) {
@@ -485,6 +489,16 @@ fn judge(
                 }
             }
             out.not_judged.extend(at_their_most(&s.name, r));
+            for b in &beside[k] {
+                // (One not kept, or open, by the verdict is no pass already.)
+                let kept =
+                    (on.iter().filter(|v| b.on(&v.place))).all(|v| v.fulfilled == Some(true));
+                let asked = b.asked_elsewhere(&basis.situations);
+                let said = format!("situation \"{}\", {}", s.name, b.words);
+                if kept && !asked && !out.not_judged.contains(&said) {
+                    out.not_judged.push(said);
+                }
+            }
         }
     }
     if let Some(frame) = &input.foundation.frame {
@@ -678,6 +692,10 @@ fn several_answers(
                 continue;
             };
             let c = &worst.cases[k];
+            // (Said of all methods, those not asked for too.)
+            if worst.gives_way(c) {
+                continue;
+            }
             let Some(found) = above(worst, c, s.resistance_divide_by) else {
                 continue;
             };
@@ -695,6 +713,88 @@ fn several_answers(
                      why",
                     worst.title, c.title
                 ));
+            }
+        }
+    }
+    out
+}
+
+/// What the calculator found against a foundation that a plugin may not get
+/// to see, or may not choose another method over.
+struct Beside {
+    /// The foot (none: the whole structure).
+    foot: Option<String>,
+    /// The method that found it, where another situation that asks for it
+    /// can answer it; none: nothing answers it.
+    method: Option<&'static str>,
+    /// In words, with where.
+    words: String,
+}
+
+impl Beside {
+    fn on(&self, place: &Place) -> bool {
+        match (place, &self.foot) {
+            (Place::Foot(name), Some(f)) => name == f,
+            (Place::EveryFoot, Some(_)) | (Place::WholeStructure, None) => true,
+            _ => false,
+        }
+    }
+
+    fn asked_elsewhere(&self, all: &[wit::Situation]) -> bool {
+        self.method.is_some_and(|id| {
+            (all.iter()).any(|s| s.methods.is_empty() || s.methods.iter().any(|m| m == id))
+        })
+    }
+}
+
+/// What `r`, all methods of the situation `s`, finds:
+///
+/// - of a pole or a block that the ground does not hold a load by the
+///   equilibrium of what it carries at most: no other method's ratio stands
+///   against that, so a plugin that counts another one leaves it open;
+/// - of a footing a way to fail the plugin does not ask for in `s`, with the
+///   load above its resistance or without an answer.
+fn beside_what_is_asked(s: &wit::Situation, r: &Results, pad: bool) -> Vec<Beside> {
+    let mut out = Vec::new();
+    let feet = r
+        .feet
+        .iter()
+        .map(|f| (Some(&f.foot), f.methods.iter().collect()));
+    let whole = (None, r.whole.iter().collect::<Vec<&MethodResult>>());
+    for (foot, methods) in feet.chain([whole]) {
+        let place = foot.map_or("the whole structure".into(), |f| format!("foot {f}"));
+        for m in methods {
+            let asked = s.methods.is_empty() || s.methods.iter().any(|id| id == m.id);
+            for c in &m.cases {
+                let found = above(m, c, s.resistance_divide_by);
+                let at = format!("{place}, {}, {}", m.title, c.title);
+                let (method, words) = if pad {
+                    if asked || m.kind != Kind::Failure {
+                        continue;
+                    }
+                    let found = (c.open.as_ref())
+                        .map(|w| format!("no answer: {w}"))
+                        .or(found);
+                    let Some(found) = found else { continue };
+                    let words = format!("{at}: {found}; the plugin does not ask for this method");
+                    (Some(m.id), words)
+                } else {
+                    let statics = m.id == EQUILIBRIUM && found.is_some();
+                    if !m.gives_way(c) && !statics {
+                        continue;
+                    }
+                    let found = found.unwrap_or_default();
+                    let words = format!(
+                        "{at}: {found}: with all it carries the ground does not hold this load, \
+                         whatever ratio another method gives"
+                    );
+                    (None, words)
+                };
+                out.push(Beside {
+                    foot: foot.cloned(),
+                    method,
+                    words,
+                });
             }
         }
     }
@@ -753,9 +853,9 @@ fn judged(v: wit::Verdict, basis: &wit::BasisGiven, loads: &SupportLoads) -> Jud
     }
 }
 
-/// A situation calculated, and per load case of its results the index in
-/// `input`'s.
-fn situation(s: &wit::Situation, input: &Input) -> (Calculated, Vec<usize>) {
+/// A situation calculated, per load case of its results the index in
+/// `input`'s, and what was found beside what it asks for.
+fn situation(s: &wit::Situation, input: &Input) -> (Calculated, Vec<usize>, Vec<Beside>) {
     let cases = every_solve(s, input.loads);
     let mut out = Calculated {
         name: s.name.clone(),
@@ -783,6 +883,7 @@ fn situation(s: &wit::Situation, input: &Input) -> (Calculated, Vec<usize>) {
     }) {
         out.notes.push(IN_PROPORTION.to_owned());
     }
+    let mut beside = Vec::new();
     let done = (|| {
         let loads = factored(input.loads, &cases)?;
         let mut ground = input.ground.clone();
@@ -794,20 +895,22 @@ fn situation(s: &wit::Situation, input: &Input) -> (Calculated, Vec<usize>) {
             tan,
             source: s.purpose.clone(),
         });
-        calculate(&Input {
+        let all = calculate(&Input {
             foundation: &foundation,
             ground: &ground,
             loads: &loads,
             rotation_limit: limit.as_ref(),
             software: input.software,
-        })?
-        .only(&s.methods)
+        })?;
+        let pad = foundation.footing.is_some() || foundation.slab.is_some();
+        beside = beside_what_is_asked(s, &all, pad);
+        all.only(&s.methods)
     })();
     match done {
         Ok(r) => out.results = Some(r),
         Err(why) => out.not_calculated = Some(why),
     }
-    (out, cases.into_iter().map(|(k, _)| k).collect())
+    (out, cases.into_iter().map(|(k, _)| k).collect(), beside)
 }
 
 /// The load cases of a situation with every solve of each: a plugin does not
@@ -1272,6 +1375,111 @@ density = "2420 kg/m3"
             said.len() == 1 && said[0].contains("no failure method"),
             "{said:?}"
         );
+    }
+
+    /// What the plugin did not ask for is looked at too: a pole that the
+    /// ground does not hold, whatever the one ratio asked for says; a
+    /// footing's other ways to fail.
+    #[test]
+    fn what_was_not_asked_for_is_found() {
+        let ground = GroundProfile::parse(
+            r#"
+            id = "G"
+            origin = "report"
+            [water]
+            none_down_to = "9 m"
+            [[layer]]
+            name = "Sand"
+            weight = "20 kN/m3"
+            friction_angle = "30 deg"
+            "#,
+        )
+        .unwrap();
+        let of = |foundation: &str, load: FootLoad, methods: &[&str], by: f64| {
+            let foundation = FoundationType::parse(foundation).unwrap();
+            let loads = SupportLoads {
+                format: String::new(),
+                version: 1,
+                software: String::new(),
+                structure: "T".into(),
+                feet: vec![Foot {
+                    id: "a".into(),
+                    position: [0.0; 3],
+                    diameter: None,
+                    bending_stiffness: None,
+                }],
+                cases: vec![CaseLoads {
+                    case: "wind".into(),
+                    solve: String::new(),
+                    clause: String::new(),
+                    own_factor: None,
+                    feet: vec![load],
+                    of_weight: Vec::new(),
+                    incomplete: Vec::new(),
+                    notes: Vec::new(),
+                }],
+                failed: Vec::new(),
+                notes: Vec::new(),
+            };
+            let s = wit::Situation {
+                name: "s".into(),
+                purpose: "p".into(),
+                cases: vec![wit::CaseUse {
+                    load_case: 0,
+                    factor: 1.0,
+                    weight_factor: 1.0,
+                    source: "invented".into(),
+                }],
+                ground: Vec::new(),
+                rotation_limit: None,
+                resistance_divide_by: by,
+                methods: methods.iter().map(|m| (*m).to_owned()).collect(),
+            };
+            let input = Input {
+                foundation: &foundation,
+                ground: &ground,
+                loads: &loads,
+                rotation_limit: None,
+                software: "test",
+            };
+            let (done, _, beside) = situation(&s, &input);
+            (done.results.unwrap(), beside)
+        };
+        // 100 kN·m: 0.83 by Broms' formula, 1.42 in equilibrium.
+        let pole = "id = \"p\"\n[embedded]\ndepth = \"2 m\"\ndiameter = \"0.5 m\"";
+        let tips = |m: f64| FootLoad {
+            force: [0.0, 0.0, -10e3],
+            moment: [0.0, m, 0.0],
+        };
+        for asked in [&["broms-sand"][..], &[]] {
+            let (r, beside) = of(pole, tips(100e3), asked, 1.0);
+            let broms = r.feet[0].methods[0].cases[0].ratio.unwrap();
+            assert!((broms - 100.0 / 120.0).abs() < 1e-9);
+            assert_eq!(beside.len(), 1);
+            let b = &beside[0];
+            assert!(b.words.contains("demand / resistance 1.42"), "{}", b.words);
+            assert!(b.words.contains("whatever ratio another method gives"));
+            assert!(b.on(&Place::Foot("a".into())) && b.on(&Place::EveryFoot));
+            assert!(!b.on(&Place::WholeStructure) && !b.asked_elsewhere(&[]));
+        }
+        // Held by both, and not with the plugin's own factor.
+        assert!(of(pole, tips(60e3), &["broms-sand"], 1.0).1.is_empty());
+        assert_eq!(of(pole, tips(60e3), &["broms-sand"], 1.3).1.len(), 1);
+        // A footing pulled out, asked only how its ground is pressed.
+        let pull = FootLoad {
+            force: [0.0, 0.0, 900e3],
+            moment: [0.0; 3],
+        };
+        let (_, beside) = of(PAD, pull, &["footing-bearing"], 1.0);
+        let up = (beside.iter())
+            .find(|b| b.method == Some("uplift"))
+            .unwrap();
+        assert!(
+            up.words.contains("does not ask for this method"),
+            "{}",
+            up.words
+        );
+        assert!(of(PAD, pull, &[], 1.0).1.is_empty());
     }
 
     /// A plugin that names one solve of a case gets the other too.

@@ -1011,6 +1011,10 @@ impl FoundationPanel {
                         ui.strong(format!("{}, {}", row.what, row.place));
                         whole(ui, wide, &row.words);
                     }
+                    let colour = ui.visuals().warn_fg_color;
+                    for d in &s.disagree {
+                        coloured(ui, wide, egui::RichText::new(d).color(colour));
+                    }
                     ui.add_space(6.0);
                     if let Some(g) = &s.answer.giving {
                         on_giving(ui, wide, g);

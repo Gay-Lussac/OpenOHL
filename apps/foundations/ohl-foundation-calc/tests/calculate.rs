@@ -131,7 +131,9 @@ fn a_pole_in_sand_by_hand() {
     near(moment, 100e3, 1e-9);
     assert_eq!(m.cases[0].ratio, Some(0.0));
     assert_eq!(m.governing, Some(1));
-    assert_eq!(r.feet[0].governing, Some((0, 1)));
+    // The toe's force with the depth it needs holds less, and governs.
+    let (at, c) = r.feet[0].governing.unwrap();
+    assert_eq!((r.feet[0].methods[at].id, c), ("equilibrium", 1));
     near(m.cases[1].value("z_M").unwrap(), 1.0 / 3.0, 1e-9);
     // No clay: said for each method it is missing for, nothing filled in.
     for id in ["broms-clay", "hays-clay"] {
@@ -350,6 +352,78 @@ fn what_is_not_known_or_not_solved_is_said() {
     assert!(e.contains("2 feet"), "{e}");
 }
 
+/// The ground's 3 K_p γ' z B = 90 z kN/m, turned round at a depth x: for a
+/// moment alone x = L/√2 and M = 90 L³/3 (1 − 1/√2) = 70.29 kN·m, Broms 120;
+/// for a force alone x = L/∛2 and H = 90 L²/2 (∛2 − 1) = 46.79 kN, Broms 60.
+/// In clay Broms' own formula has that depth: the same.
+#[test]
+fn the_ground_in_equilibrium_by_hand() {
+    let cases = [(0.0, 10e3, 50e3), (30e3, 10e3, 0.0)];
+    let r = Setup::new(POLE, SAND, &cases).run();
+    let of = |id: &str, c: usize| method(&r, id).cases[c].ratio.unwrap();
+    near(
+        of("equilibrium", 0),
+        50.0 / (240.0 * (1.0 - 0.5f64.sqrt())),
+        1e-6,
+    );
+    near(
+        of("equilibrium", 1),
+        30.0 / (180.0 * (2f64.cbrt() - 1.0)),
+        1e-6,
+    );
+    near(of("broms-sand", 0), 50.0 / 120.0, 1e-9);
+    near(of("broms-sand", 1), 0.5, 1e-9);
+    let clay = SAND.replace(
+        "friction_angle = \"30 deg\"",
+        "undrained_strength = \"60 kPa\"",
+    );
+    let r = Setup::new(POLE, &clay, &[(8e3, 10e3, 60e3), (30e3, 0.0, 0.0)]).run();
+    for c in [0, 1] {
+        let of = |id: &str| method(&r, id).cases[c].ratio.unwrap();
+        near(of("equilibrium"), of("broms-clay"), 1e-6);
+    }
+    // A block has none: its base takes a part of the toe's force.
+    let r = Setup::new(BLOCK, SAND, &cases).run();
+    assert!(r.feet[0].methods.iter().all(|m| m.id != "equilibrium"));
+}
+
+/// A pole that Broms' formula holds and the equilibrium does not: the worst
+/// governs, and that they do not agree is said with both numbers.
+#[test]
+fn no_equilibrium_governs_over_a_ratio() {
+    let r = Setup::new(&slender(), SAND, &[(1e3, 60e3, 10e3), (0.0, 60e3, 100e3)]).run();
+    let foot = &r.feet[0];
+    let broms = method(&r, "broms-sand").cases[1].ratio.unwrap();
+    let whole = method(&r, "equilibrium").cases[1].ratio.unwrap();
+    assert!(broms < 1.0 && whole > 1.0, "{broms} {whole}");
+    let (m, c) = foot.governing.unwrap();
+    assert_eq!((foot.methods[m].id, c), ("bending-pole", 1));
+    assert_eq!(foot.lowest, [Some(3), Some(m)]);
+    assert_eq!(foot.methods[3].id, "equilibrium");
+    let said = summary(&r).join("\n");
+    let line = format!(
+        "the methods do not agree on whether the ground holds \"case 1\": it does by Broms 1964, \
+         short pile in sand ({broms:.2}); it does not by Ground giving way over the whole depth, \
+         in equilibrium ({whole:.2}), Pole that bends, on springs that yield (no resistance). The \
+         worst counts"
+    );
+    assert!(said.contains(&line), "{said}");
+    assert!(said.contains(
+        "governs: Pole that bends, on springs that yield, case 1, demand / resistance no \
+         resistance"
+    ));
+    // The ground alone would hold it, not with the push down as it leans:
+    // no resistance for whoever reads the failure methods only.
+    let near_it = 0.98 * 100e3 / whole;
+    let r = Setup::new(&slender(), SAND, &[(0.0, 2e6, near_it)]).run();
+    let c = &method(&r, "equilibrium").cases[0];
+    assert!(c.no_resistance && c.ratio.is_none(), "{c:?}");
+    assert!(c.notes.last().unwrap().contains("without the push down"));
+    // Both hold: nothing to say.
+    let r = Setup::new(&slender(), SAND, &[(1e3, 60e3, 10e3)]).run();
+    assert!(r.feet[0].disagree().is_empty());
+}
+
 #[test]
 fn clay_gives_two_methods_and_the_lower_governs() {
     let clay = SAND.replace(
@@ -361,7 +435,7 @@ fn clay_gives_two_methods_and_the_lower_governs() {
     let (broms, hays) = (ratio("broms-clay"), ratio("hays-clay"));
     let (m, c) = r.feet[0].governing.unwrap();
     let governs = r.feet[0].methods[m].cases[c].ratio.unwrap();
-    assert_eq!(governs, broms.max(hays));
+    near(governs, broms.max(hays), 1e-6);
     assert_eq!(r.feet[0].lowest, [Some(m)]);
     for id in ["broms-clay", "hays-clay"] {
         let not_safe = |a: &ohl_foundation_calc::result::Assumption| {
@@ -385,6 +459,8 @@ fn clay_gives_two_methods_and_the_lower_governs() {
     let r = Setup::new(&short, &clay, &[(8e3, 10e3, 60e3)]).run();
     let broms = method(&r, "broms-clay");
     assert!(broms.cases.is_empty() && broms.missing[0].contains("outside the method's range"));
+    let beside = method(&r, "equilibrium");
+    assert!(beside.cases.is_empty() && beside.missing[0].contains("outside the method's range"));
     let (m, _) = r.feet[0].governing.unwrap();
     assert_eq!(r.feet[0].methods[m].id, "hays-clay");
     assert!(tested(&r));

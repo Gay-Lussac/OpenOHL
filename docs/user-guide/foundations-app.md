@@ -120,7 +120,10 @@ below the results.
 **Every clause** under it has all the verdicts. A click marks the place in the 3D view, draws the loads of the
 row's load case there (the largest 3 m long; a pull points up) and shows how it was worked out
 below the table. Without a design code a row is a foot with the method that
-governs it: *demand / resistance* without any factor, which is no verdict.
+governs it: *demand / resistance* without any factor, which is no verdict. *No resistance* stands above
+every ratio. *0.62, 1 open*: a way to fail has no answer for that load case; a click on the row names it.
+Where the methods do not agree on whether the ground holds a pole or a block, a line under the table says
+so with what each finds ([why](../theory/foundations.md#the-ground-in-equilibrium)); the worst counts.
 
 **The calculation in short** lists every method, as the command line prints it.
 

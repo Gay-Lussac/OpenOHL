@@ -873,6 +873,46 @@ impl<'a> Site<'a> {
         lower(sand, clay)
     }
 
+    /// The most the ground beside a pole carries, by depth below the surface
+    /// counted on, as a beam of no meaning besides (its stiffness and springs
+    /// are 1); the error names the strength or the weight missing.
+    pub fn ground_beside(&self) -> Result<Beam, Missing> {
+        let mut cuts: Vec<f64> = (self.layers().iter().map(|l| l.1))
+            .chain(self.water.map(|w| w - self.top))
+            .chain([0.0, broms::LEFT_OUT * self.width, self.depth])
+            .filter(|z| (0.0..=self.depth).contains(z))
+            .collect();
+        in_order(&mut cuts);
+        let stretches = (cuts.windows(2))
+            .map(|w| {
+                let ends = [w[0], w[1]].map(|z| self.top + z);
+                let mid = 0.5 * (ends[0] + ends[1]);
+                let limits = match self.carries_beside(mid, ends) {
+                    Some(l) => l,
+                    None => {
+                        // (Which of the two is missing.)
+                        self.weight()?;
+                        return Err(Missing {
+                            what: "friction angle or undrained shear strength".into(),
+                            of: (self.ground).layer_name(self.ground.layer_at(mid)),
+                        });
+                    }
+                };
+                Ok(Stretch {
+                    from: w[0],
+                    to: w[1],
+                    bending: [1.0; 2],
+                    springs: [1.0; 2],
+                    limits: Some(limits),
+                })
+            })
+            .collect::<Result<Vec<_>, Missing>>()?;
+        Ok(Beam {
+            stretches,
+            down: 0.0,
+        })
+    }
+
     /// The pole's bending stiffness by depth below the real surface, N·m².
     pub fn bending_stiffness(&self) -> Result<Vec<(f64, f64)>, Missing> {
         let given = (self.foundation.embedded.iter()).flat_map(|e| &e.bending_stiffness);

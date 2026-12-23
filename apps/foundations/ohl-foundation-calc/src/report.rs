@@ -940,8 +940,9 @@ pub fn summary(r: &Results) -> Vec<String> {
                 "{at}governs: {}, {}, demand / resistance {}",
                 m.title,
                 c.title,
-                ratio(c)
+                with_open(f, c)
             ));
+            out.extend(disagree(f).map(|d| format!("{at}{d}")));
             // A ratio above 1 there does not mean what it does elsewhere.
             if c.notes.iter().any(|n| n == PULLS) {
                 say(&f.foot, &c.title, PULLS);
@@ -1036,10 +1037,48 @@ fn leans(r: &Results, m: &MethodResult) -> Vec<String> {
     out
 }
 
-/// Per load case the resistance of every failure method, the lowest named.
+/// The ratio of `c`, the case that governs the foot, and the failure methods
+/// without an answer for it: they are not hidden by the one that has.
+pub fn with_open(f: &FootResult, c: &CaseResult) -> String {
+    match f.open_beside(c.case).as_slice() {
+        [] => ratio(c),
+        open => format!("{}; no answer: {}", ratio(c), open.join(", ")),
+    }
+}
+
+/// Where the methods do not agree on whether the ground holds a load case,
+/// with what each finds; none: they do.
+pub fn disagree(f: &FootResult) -> Option<String> {
+    let all = f.disagree();
+    let (c, holds, not) = all.first()?;
+    let of = |which: &[usize]| {
+        (which.iter().map(|k| &f.methods[*k]))
+            .map(|m| format!("{} ({})", m.title, ratio(&m.cases[*c])))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let more = match all.len() - 1 {
+        0 => String::new(),
+        1 => "; so in 1 more load case".into(),
+        n => format!("; so in {n} more load cases"),
+    };
+    Some(format!(
+        "the methods do not agree on whether the ground holds \"{}\": it does by {}; it does not \
+         by {}. The worst counts{more}",
+        f.methods[holds[0]].cases[*c].title,
+        of(holds),
+        of(not)
+    ))
+}
+
+/// Per load case the resistance of every failure method, and of a method of
+/// the rotation that finds no equilibrium; the lowest named.
 fn lowest_table(f: &FootResult) -> Option<Table> {
     let failure: Vec<&MethodResult> = (f.methods.iter())
-        .filter(|m| m.kind == Kind::Failure && !m.cases.is_empty())
+        .filter(|m| {
+            !m.cases.is_empty()
+                && (m.kind == Kind::Failure || m.cases.iter().any(|c| m.gives_way(c)))
+        })
         .collect();
     let first = failure.first()?;
     let mut columns = vec![Column::text("Load case")];
@@ -1048,7 +1087,14 @@ fn lowest_table(f: &FootResult) -> Option<Table> {
     let mut t = Table::new(columns);
     for (k, c) in first.cases.iter().enumerate() {
         let mut row = vec![c.title.clone()];
-        row.extend(failure.iter().map(|m| ratio(&m.cases[k])));
+        row.extend(failure.iter().map(|m| {
+            let c = &m.cases[k];
+            if m.kind == Kind::Failure || m.gives_way(c) {
+                ratio(c)
+            } else {
+                "\u{2013}".into()
+            }
+        }));
         row.push(f.lowest[k].map_or(String::new(), |m| f.methods[m].title.to_owned()));
         t.row(row);
     }

@@ -22,6 +22,7 @@ structure with several legs, a [footing under each](#separate-footings).
 | [Broms, sand](#broms-sand) | failure | friction angle φ′ | yes |
 | [Broms, clay](#broms-clay) | failure | undrained strength c_u | yes |
 | [Hays, clay](#hays-clay) | failure | undrained strength c_u | yes |
+| [The ground in equilibrium](#the-ground-in-equilibrium) | failure | pole, φ′ or c_u of every layer | yes |
 | [Ivey](#ivey-for-comparison) | load at 5° rotation | round, c and φ | no, comparison |
 | [Sulzberger](#sulzberger-as-published) | rotation | block, subgrade modulus | no, rotation |
 | [Springs in full equilibrium](#springs-in-full-equilibrium) | rotation | both, subgrade modulus | no, rotation |
@@ -38,12 +39,16 @@ structure with several legs, a [footing under each](#separate-footings).
 | [How footings settle, rise and tilt](#how-footings-settle-rise-and-tilt) | settlement, rise, tilt; how the structure leans | footing, stiffness and Poisson's ratio; on micropiles their springs | no, movement |
 | [The structure on feet that give](#the-structure-on-feet-that-give) | the structure and the ground settled together: other loads on feet and members | a structure, the values of the movements above; on a footing the ground's stiffness | no, loads |
 | [Footings tied by beams](#footings-tied-by-beams) | each footing's share of the loads; moments and forces in the beams; the ground under them | four footings with `[frame]`; stiffness and Poisson's ratio of the ground, elasticity of the concrete | the footings' methods with their shares; the ground under the beams |
-| [A pole that bends](#a-pole-that-bends) | shift, rotation, moment and force by depth, stiffness at the surface | pole, subgrade modulus, bending stiffness | no, rotation |
+| [A pole that bends](#a-pole-that-bends) | shift, rotation, moment and force by depth, stiffness at the surface | pole, subgrade modulus, bending stiffness | no, rotation; yes where it finds no equilibrium |
 
 Every method runs when its values are given. One without a value it needs is
 listed with the value missing; nothing is filled in. Of the failure methods
 the **lowest resistance counts**, per load case. In clay that is the lower of
-Broms and Hays, with both shown.
+Broms and Hays, with both shown. For a pole or a block a method that finds **no
+equilibrium** counts above every ratio of another, a method of the rotation too.
+Where the methods do not agree on whether the ground holds a load case, the
+result says so with what each finds. Of a footing each method is another way to
+fail; one without an answer for the load case that governs is named beside it.
 
 ## The loads and the ground
 
@@ -126,8 +131,9 @@ M_{max} = M + H f - \tfrac12 B \gamma' f^3 K_p \\]
 - **NOT ON THE SAFE SIDE:** the force behind the toe has no depth of its own.
   In truth it needs some, which shortens the arm. With the same pressure
   turned round at a depth of rotation, a moment alone would find 59 % of the
-  resistance. The factor 3 covers it in the test; that is no proof for every
-  shape. Safe with a resistance factor or a load test.
+  resistance. The factor 3 covers it in the four tests; that is no proof for every
+  shape. Safe with [the ground in equilibrium](#the-ground-in-equilibrium), which
+  is calculated beside it for a pole, a resistance factor or a load test.
 
 ## Broms, clay
 
@@ -145,6 +151,54 @@ method's range: it is then not calculated, and the result says why.
 71 % too much in three (report 211-3F, table 3), because it does not count that
 the ground resists less near the surface. Read it beside Hays. Safe with a
 resistance factor or a load test.
+
+## The ground in equilibrium
+
+For a pole in the ground, own derivation: the pressures of Broms with nothing
+left out of the equilibrium. The ground pushes with the most it carries at each
+depth, \\(p_u(z)\\) as [below](#ground-that-yields), one way above a point
+\\(x\\) and the other way below it; force and moment give \\(x\\) and
+\\(\lambda\\). Each layer counts with its own strength and weight.
+
+In clay Broms' own formula has the depth \\(g\\) for that: one layer gives the
+same number. In sand his formula puts the force behind the toe at the toe. One
+layer of sand, \\(L\\) deep:
+
+| Loads | \\(x\\) | Holds, over Broms' formula |
+|---|---|---|
+| a moment alone | \\(L/\sqrt2\\) | \\(2 - \sqrt2\\) = 0.59 |
+| a force at the surface alone | \\(L/\sqrt[3]{2}\\) | \\(3(\sqrt[3]{2} - 1)\\) = 0.78 |
+
+**That is the whole difference** between the two in one layer of sand: pressure,
+width, ground not counted near the surface and loads are the same. The push down
+and the pole's own bending are in neither, the springs and their stiffness do not
+matter once the ground gives way everywhere. Example: a pole 2.1 m deep in gravel
+of 33°, 0.8 m wide, held 1.30 times its load by Broms and 0.80 times in
+equilibrium.
+
+**Which is nearer to a test?** Broms. **Which is on the safe side?** Both, in all
+four tests in sand found:
+
+| Pile in sand | Measured | Broms | In equilibrium |
+|---|---|---|---|
+| Pier, 1.8 m deep, force 3.7 m up | 40.9 kN | 24.6, 60 % | 15.9, 39 % |
+| Dunkirk DM7, 2.2 m deep, force 10 m up | 49.6 kN | 19.5, 39 % | 12.0, 24 % |
+| Dunkirk DM4, 4.0 m deep, force 10 m up | 226 kN | 95.6, 42 % | 60.9, 27 % |
+| Drilled pier, 5.5 m deep, force at the surface | more than 890 kN | less than 65 % | less than 51 % |
+
+- Neither is wrong. Sand held far more than \\(3K_p\sigma'_v\\) in these tests,
+  and that covers what Broms leaves out at the toe. His formula holds where the
+  sand does that; where it carries no more than \\(3K_p\sigma'_v\\), there is no
+  equilibrium at his limit, and only this method holds.
+- *Conservative:* the lower counts. A pole in one layer of sand has to be 9 to 20 %
+  deeper for it than by Broms' formula alone.
+- **NOT ON THE SAFE SIDE:** the pole is rigid here and not pushed down. Where the
+  [pole that bends](#a-pole-that-bends) finds no equilibrium, this method gives no
+  resistance either, and says why.
+- **NOT ON THE SAFE SIDE** alone in clay, as Broms: read it beside Hays.
+- **A block** does not get it: its base, pressed by its weight, takes a part of the
+  force at the toe, and no open test shows how much. Broms' formula governs there
+  with what it says of the toe above.
 
 ## Hays, clay
 
@@ -313,7 +367,9 @@ p_u = 0 \ (z < 1.5B), \quad 9 c_u B \ (z \ge 1.5B) \ \text{(clay)} \\]
 
   This is less than Broms' own formula for sand, which puts the ground's force
   behind the toe at the toe itself: for a moment alone 59 % of it. So a pole can
-  hold by Broms and have no equilibrium here.
+  hold by Broms and have no equilibrium here: then [this counts](#the-ground-in-equilibrium).
+  In clay not deeper than 1.5 widths nothing is counted at all: outside the range, no
+  answer.
 - **NOT ON THE SAFE SIDE:** real ground softens long before it gives way, these
   springs only then. Against measured piles the largest moment came out up to
   9 % too small in dense sand and up to 20 % in clay, the shift up to 26 % and
@@ -1233,8 +1289,9 @@ bends, and its strength. For micropiles: buckling through a hole in the rock, th
 | Pier in clay, test of 1979 | measured 92 kips | Hays 92.8, Broms 128.8 |
 | Pier in clay, test of 1977 (the pier broke) | measured 172 kips | Hays 186.1, Broms 266.9 |
 | Hays, the same two equations solved apart from the program | 48.658 and 92.211 | the same |
-| Pier in sand, force high up | measured 9200 lb | Broms 5523 |
-| Driven piles in dense sand, Dunkirk DM7 and DM4 | measured 49.6 and 226 kN | Broms 19.5 and 95.6 |
+| Pier in sand, force high up | measured 9200 lb | Broms 5523, in equilibrium 3569 |
+| Driven piles in dense sand, Dunkirk DM7 and DM4 | measured 49.6 and 226 kN | Broms 19.5 and 95.6, in equilibrium 12.0 and 60.9 |
+| The ground in equilibrium: sand under a moment and a force alone, by hand; one layer of clay | exact; Broms' formula | the same |
 | Bearing capacity, worked example (FHWA-SA-02-054, appendix B) | 2553 + 254 B kPa | the same |
 | A stiff body on springs growing with depth, force at the surface | exact | the same |
 | A pole that bends: endless beam, long pole under a force, a moment, a push down; a rigid one | exact | the same |

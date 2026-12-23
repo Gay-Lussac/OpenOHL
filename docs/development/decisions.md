@@ -563,6 +563,11 @@ active development, not approved yet
   built: his equations were not found.
 - **Two answers in clay:** Broms alone is above the measured load in three of
   eight tests, so Hays runs beside it and the lower resistance counts.
+- **Broms' formula for sand has no equilibrium at its limit:** the force behind the toe has no
+  depth of its own. So the same pressures in equilibrium (`equilibrium`) run beside it for a pole,
+  59 to 78 % of it in one layer, and the lower counts. No equilibrium in any method counts above
+  every ratio, and no design code's plugin passes a pole over it. Both are on the safe side of the
+  four piles measured in sand, Broms nearer.
 - **Rotation on two paths:** Sulzberger as published, and the same springs in
   full equilibrium, because the published form leaves the horizontal force
   out. The largest rotation has no default.
