@@ -16,7 +16,7 @@ use ohl_line::reference::{ReferenceStatus, StructureReference};
 use ohl_line::solve::SectionShape;
 use ohl_line::solve::flexible::CalculationLevel;
 
-use super::reference::{check_reference, reference_bodies, solve_reference};
+use super::reference::{check_reference, fingerprint, reference_bodies, solve_reference};
 use super::*;
 
 fn ex() -> PathBuf {
@@ -522,3 +522,92 @@ fn the_reference_bodies_from_the_setups_models_are_those_of_before() {
 /// lengths of its long members (with the file of before, the part of before
 /// came out, checked).
 const PINNED_BEFORE: &str = "480dbc449a5b5ed0249473b184cfd891";
+
+/// A state solved with a wire after creep is out of date when the weather of
+/// the creep case changes, and says so (2026-12-23: before, it stayed in use);
+/// a line whose wires are all as strung keeps no such part, whatever its
+/// criteria name, and its state stays current.
+#[test]
+fn a_changed_creep_or_load_case_makes_the_state_out_of_date() {
+    let (mut line, library, types, sections, weather) = example();
+    let w = case(&weather, "high wind");
+    line.creep_stretch.creep_case = Some("everyday".into());
+    line.creep_stretch.load_cases = vec!["high wind".into()];
+    line.set_weather_cases(&weather);
+    assert!(!line.has_final_wires());
+    let of = |l: &Line| fingerprint(l, &library, &types, &sections, w);
+    assert_eq!(of(&line).stretch, "");
+
+    line.sections[0].calculation = ohl_line::condition::Calculation::CREEP_FE;
+    let solved = of(&line);
+    assert!(!solved.stretch.is_empty());
+    // As a state solved now, without solving it: only its fingerprint counts.
+    let state = ohl_line::reference::ReferenceState {
+        case: "high wind".into(),
+        level: 3,
+        fingerprint: solved.clone(),
+        points: Vec::new(),
+        rigid: Vec::new(),
+        notes: Vec::new(),
+        passes: 1,
+        seconds: 0.0,
+        sections: Default::default(),
+        structure_cases: Default::default(),
+    };
+    let mut kept = line.clone();
+    kept.reference = Some(StructureReference::new("high wind"));
+    kept.reference.as_mut().unwrap().state = Some(state);
+    let status = |l: &Line, weather: &[WeatherCase]| {
+        let mut l = l.clone();
+        l.set_weather_cases(weather);
+        check_reference(&mut l, &library, &types, &sections, weather).unwrap()
+    };
+    assert_eq!(status(&kept, &weather), ReferenceStatus::Current);
+
+    // The creep case 5 °C warmer: the reference case itself is unchanged.
+    let mut warmer = weather.clone();
+    let c = warmer.iter_mut().find(|w| w.name == "everyday").unwrap();
+    c.temperature = ohl_core::units::Temperature::from_celsius(c.temperature.celsius() + 5.0);
+    let ReferenceStatus::Stale(why) = status(&kept, &warmer) else {
+        panic!("still in use")
+    };
+    assert!(
+        why.starts_with("the weather of the creep and load cases"),
+        "{why}"
+    );
+    // A case gone counts, too; one no criterion names does not.
+    let gone: Vec<WeatherCase> = (weather.iter().filter(|w| w.name != "everyday"))
+        .cloned()
+        .collect();
+    assert_ne!(status(&kept, &gone), ReferenceStatus::Current);
+    let mut other = weather.clone();
+    other.push(WeatherCase {
+        name: "another".into(),
+        ..w.clone()
+    });
+    assert_eq!(status(&kept, &other), ReferenceStatus::Current);
+
+    // A state solved before there was this part: out of date once.
+    let mut old = kept.clone();
+    let part = |l: &mut Line, to: &str| {
+        let r = l.reference.as_mut().unwrap();
+        r.state.as_mut().unwrap().fingerprint.stretch = to.into();
+    };
+    part(&mut old, "");
+    assert_ne!(status(&old, &weather), ReferenceStatus::Current);
+    // Written as version 30 only with it, and read back.
+    let text = kept.to_json();
+    assert!(text.contains("\"version\": 30,") && text.contains("\"stretch\""));
+    assert_eq!(Line::from_json(&text).unwrap().reference, kept.reference);
+    let text = old.to_json();
+    assert!(text.contains("\"version\": 22,") && !text.contains("\"stretch\""));
+
+    // Every wire as strung: the state of before stays current.
+    let mut plain = old;
+    plain.sections[0].calculation = Default::default();
+    let now = of(&plain);
+    let r = plain.reference.as_mut().unwrap();
+    r.state.as_mut().unwrap().fingerprint = now;
+    assert_eq!(status(&plain, &weather), ReferenceStatus::Current);
+    assert_eq!(status(&plain, &warmer), ReferenceStatus::Current);
+}

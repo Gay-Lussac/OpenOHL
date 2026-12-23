@@ -272,6 +272,13 @@ pub struct ReferenceFingerprint {
     /// takes).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub cases: BTreeMap<String, String>,
+    /// The weather of the cases the permanent stretch by creep and by load
+    /// is taken from ([`crate::condition::ConditionCases`]), where a wire is
+    /// solved or strung after one ([`Line::has_final_wires`]); empty: none is
+    /// (line file version 30, 2026-12-23: a state solved before it reads
+    /// empty, and is out of date once for a line with such a wire).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub stretch: String,
 }
 
 impl ReferenceFingerprint {
@@ -295,6 +302,9 @@ impl ReferenceFingerprint {
         }
         if self.cases != now.cases {
             out.push("the weather of the sections' cases");
+        }
+        if self.stretch != now.stretch {
+            out.push("the weather of the creep and load cases (Criteria › Creep-Stretch)");
         }
         out
     }
@@ -738,6 +748,7 @@ mod tests {
             case: "4".into(),
             feet: String::new(),
             cases: BTreeMap::new(),
+            stretch: String::new(),
         };
         assert!(a.changed(&a).is_empty());
         let b = ReferenceFingerprint {

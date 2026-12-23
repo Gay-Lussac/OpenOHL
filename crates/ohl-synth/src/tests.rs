@@ -25,17 +25,18 @@ fn small(seed: u64) -> Country {
 /// those of before, checked) and version 28 (2026-12-10, the routes' own
 /// parameters; set back to 27: those of before, checked) and version 29
 /// (2026-12-13, each leg's own leg extension; set back to 28: those of
-/// before, checked).
+/// before, checked) and version 30 (2026-12-23, the creep and load cases'
+/// weather in a reference state; set back to 29: those of before, checked).
 #[test]
 fn hash_per_seed() {
     for (seed, hash) in [
         (
             1,
-            "f5a2265ef7aa2a8b6048e201c39f622b54fd6c89b246dca8a4db34f02de4c3d9",
+            "907aa5e2839cefe140d0c272cf8921e08371c9fb4da367d31089a88f41e9205e",
         ),
         (
             2,
-            "a175740ed2d5b39fe303a94c8c3acd0c61c3b75a9adc7713732889c8c34972d0",
+            "75ec12990590bda97848b3139353a534ed5636d8a1bdf4a019d24cd5f09639ab",
         ),
     ] {
         let c = small(seed);

@@ -288,6 +288,15 @@ impl crate::Line {
         };
     }
 
+    /// Whether a wire is solved or strung after creep or after load: its
+    /// shape then depends on the weather of the cases of
+    /// [`Self::condition_cases`].
+    pub fn has_final_wires(&self) -> bool {
+        self.sections.iter().any(|s| {
+            s.calculation.condition() != Condition::Initial || !s.stringing.condition().is_initial()
+        })
+    }
+
     /// Names of the criteria not among the cases given.
     pub fn missing_condition_cases(&self) -> Vec<String> {
         let c = &self.condition_cases;

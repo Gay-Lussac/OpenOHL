@@ -205,8 +205,17 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// (`legs`: [`Structure::legs`]; roadmap O30.4 (a), decided 2026-12-13),
 /// written only by a line with a structure choosing one (else 28 or
 /// older: an older program refuses the file rather than model the legs
-/// equal).
-pub const LINE_FILE_VERSION: u32 = 29;
+/// equal). 30 adds to the reference state what the weather of the creep
+/// and load cases was (its fingerprint's `stretch`:
+/// [`reference::ReferenceFingerprint::stretch`]; decided 2026-12-23),
+/// written only by a line with such a state (else 29 or older: an older
+/// program refuses the unknown field).
+pub const LINE_FILE_VERSION: u32 = 30;
+
+/// The version before the weather of the creep and load cases in a
+/// reference state (decided 2026-12-23): what a line without it is written
+/// as (when a structure chooses its legs).
+const BEFORE_STRETCH_VERSION: u32 = 29;
 
 /// The version before each leg's own leg extension (`legs` on a
 /// structure; decided 2026-12-13): what a line without them is written as
@@ -4395,7 +4404,12 @@ impl Line {
             .iter()
             .any(|a| a.start_station != 0.0 || !a.station_equations.is_empty());
         let written = match (sheaves, winds, shapes) {
-            _ if self.structures.iter().any(|s| !s.legs.is_empty()) => LINE_FILE_VERSION,
+            _ if (self.reference.as_ref().and_then(|r| r.state.as_ref()))
+                .is_some_and(|s| !s.fingerprint.stretch.is_empty()) =>
+            {
+                LINE_FILE_VERSION
+            }
+            _ if self.structures.iter().any(|s| !s.legs.is_empty()) => BEFORE_STRETCH_VERSION,
             _ if self.routes_carry_parameters() => BEFORE_LEGS_VERSION,
             _ if self
                 .structures
@@ -5176,7 +5190,7 @@ mod tests {
         let text = line.to_json();
         assert!(text.contains("\"version\": 26,"));
         assert!(text.contains("\"display_temperature_c\": 26.5"));
-        assert_eq!(LINE_FILE_VERSION, 29);
+        assert_eq!(LINE_FILE_VERSION, 30);
         let again = Line::from_json(&text).unwrap();
         assert_eq!(again.sections[0].display_cases, ["hot", "cold"]);
         assert_eq!(again.sections[1].display_temperature_c, Some(26.5));

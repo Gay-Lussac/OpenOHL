@@ -784,7 +784,11 @@ the structures as strung (on their moved feet, below).
 what it was solved from — the line (geometry, structures as resolved,
 sections, jumpers, settings), the wires' library entries, the structure
 types with their models' files, poles and the cross-sections, and R's
-weather. A program checks it against its inputs before solving; any
+weather; for a line with a wire solved or strung after creep or after load
+also the weather of the cases the permanent stretch is taken from (Criteria
+› Creep-Stretch, 2026-12-23: before, only their names, and a state stayed in
+use after their weather had changed; a state of such a line solved before
+is out of date once). A program checks it against its inputs before solving; any
 difference, another case named, another level: **out of date, not used**
 (the structures as drawn, bit for bit) and said, until solved again.
 The check is not stored: a line read again is unchecked, and not used,

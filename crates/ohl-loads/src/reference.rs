@@ -199,7 +199,23 @@ fn common_fingerprint(
         case: String::new(),
         feet: feet_fingerprint(line),
         cases: BTreeMap::new(),
+        stretch: stretch_fingerprint(line),
     }
+}
+
+/// The fingerprint of the weather the permanent stretch by creep and by
+/// load is taken from, each case as shown ([`as_shown`]: OHL-Design holds
+/// them so, the command line as the file has them); empty where no wire is
+/// solved or strung after one ([`Line::has_final_wires`]).
+fn stretch_fingerprint(line: &Line) -> String {
+    if !line.has_final_wires() {
+        return String::new();
+    }
+    let cases = &line.condition_cases;
+    let loads: Vec<WeatherCase> = cases.loads.iter().map(as_shown).collect();
+    let mut h = StableHash::default();
+    h.debug(&(cases.creep.as_ref().map(as_shown), loads));
+    h.hex()
 }
 
 /// The fingerprint of a reference state of `line` with each section in

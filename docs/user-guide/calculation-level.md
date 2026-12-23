@@ -202,7 +202,9 @@ every other case when it is needed:
 **Out of date.** The state keeps a fingerprint of what it was solved
 from: the line (its structures, sections, jumpers, settings), the wires'
 library entries, the structure types with their models and poles and the
-cross-sections, and the case's weather. Any edit of one of them — a
+cross-sections, and the case's weather; where a wire is solved or strung
+after creep or load, also the weather of the creep and load cases. Any edit
+of one of them — a
 structure moved or turned, a wire changed, a model edited, the case's
 wind changed, another reference case chosen — makes it **out of date**:
 it is then **not used** (the structures as drawn, bit for bit), the 3D
@@ -220,6 +222,10 @@ of every edit took 0.65 s on the window's thread, nearly all of it
 reading the models again). A model file changed outside the program — a
 structure saved in OHL-Structure, say — is noticed at the next edit, as
 before.
+
+A line with a wire after creep or load asks once to be solved again after the
+change of 2026-12-23: a state kept before does not say which weather those
+cases had.
 
 **What the results say:** *structures as deflected in case "…"
 (calculation level 3): each flexible structure's attachment points moved

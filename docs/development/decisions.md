@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-23 (two corrections in the core: buckling without bending, the weather of the creep and load cases)
+
+**Decision (2026-12-23):** "go ahead with corrections".
+
+- **A structure whose loads bend nothing can buckle.** The second-order solve
+  of every structure refuses a load above the elastic buckling load where one
+  iteration is enough too: the tangent with the axial forces is tested before
+  the result counts
+  ([theory](../theory/structures-fe.md#second-order-p-delta)). Before, a
+  straight column under a centred load stood at ten times its buckling load,
+  not on the safe side. The pole check had its own test of this since
+  2026-12-22; it goes, the solve has it. Real towers have wind, weight or
+  pulls that bend them, take a second iteration and give the same results,
+  bit for bit.
+- **A reference state is out of date when the weather of a creep or load case
+  changes** ([theory](../theory/structure-flexibility.md)). Only the names of
+  those cases were compared before. The weather is compared only for a line
+  with a wire solved or strung after creep or load, so no other line's state
+  is touched; a state of such a line kept before is out of date once, because
+  nobody can say which weather it was solved with. Line file version 30,
+  written only with such a state.
+
 ## 2026-12-23 (the load cases of a design code for every structure of a line)
 
 One structure at a time in OHL-Structure is right for a new structure; a
