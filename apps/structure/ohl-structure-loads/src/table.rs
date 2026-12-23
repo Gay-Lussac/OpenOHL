@@ -1165,6 +1165,32 @@ fn line_force_rows(
             rows.push(r);
         }
     }
+    // A wire of the placed structure's own that its type does not have: the
+    // line loads it, nothing here takes the load.
+    for p in &line.points {
+        if targets.iter().any(|t| t.label == p.label)
+            || !(l.sets.is_empty() || p.sets.iter().any(|s| l.sets.contains(s)))
+        {
+            continue;
+        }
+        let loaded = [
+            LineQuantity::Transverse,
+            LineQuantity::Longitudinal,
+            LineQuantity::Vertical,
+        ]
+        .into_iter()
+        .any(|q| (line.get(&l.result, &p.label, &p.sets, q)).is_some_and(|v| v != 0.0));
+        if loaded {
+            let mut r = LoadRow::new(&case.name, number, At::Point, &p.label).missing(format!(
+                "the line has a wire at {} (set {}), the structure file no such point: its \
+                 forces are left out; give the structure type the point",
+                p.label,
+                set_list(p.sets.iter().copied())
+            ));
+            r.source = Source::Line;
+            rows.push(r);
+        }
+    }
     if chosen.is_empty() {
         let mut r =
             LoadRow::new(&case.name, number, At::Point, "").missing("selects no point".into());

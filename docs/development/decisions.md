@@ -59,6 +59,18 @@ and why:
 - **The report of a table out of date gives no usage**, and lists what is not
   checked before the results.
 
+## 2026-12-23 (corrected: a wire the structure file has no point for)
+
+A placed structure can hold a wire of its own, for example an earth wire
+clamped to its top, which its type does not have. A load case taking the
+line's forces took those of the points the structure file has; this wire's
+were left out without a word in every case that does not change its pull:
+**not on the safe side**. Now such a case has a row at that point without a
+value, *the line has a wire at …, the structure file no such point*, so the
+result says NOT ALL CHECKED and that the loads are too low. The values
+themselves are as before. Giving the structure type the point puts the load
+on. Found on a line whose types were made without their earth wires.
+
 ## 2026-12-23 (corrected: a placed structure opened again stands on its extension)
 
 OHL-Structure, started for a placed structure on a height extension, takes

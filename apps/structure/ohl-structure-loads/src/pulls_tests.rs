@@ -222,6 +222,44 @@ fn a_wire_that_is_not_there_is_said() {
     assert!(r.missing.as_ref().unwrap().contains("version 7"), "{r:?}");
 }
 
+/// The line hangs a wire where the structure file has no point (a wire of
+/// the placed structure's own): every case taking the line's forces there
+/// says that they are left out, also without a pull of that wire; one taking
+/// other sets only, or a result without a load there, does not.
+#[test]
+fn a_wire_the_structure_file_has_no_point_for_is_said() {
+    let mut line = line();
+    line.points.push(LinePoint {
+        label: "W9".into(),
+        sets: vec![9],
+        phases: Vec::new(),
+    });
+    line.values.push(LineValue {
+        case: "wind".into(),
+        point: Some("W9".into()),
+        set: None,
+        quantity: LineQuantity::Vertical,
+        value: 700.0,
+    });
+    let said = |c: LoadCaseRecipe, line: &LineValues| {
+        let t = evaluate(&[c], &structure(), line);
+        let m: Vec<String> = (t.missing())
+            .map(|r| format!("{}: {}", r.label, r.missing.clone().unwrap()))
+            .collect();
+        m
+    };
+    let m = said(case(Vec::new()), &line);
+    assert_eq!(m.len(), 1, "{m:?}");
+    assert!(m[0].starts_with("W9: the line has a wire at W9 (set 9)"));
+    let mut of = case(Vec::new());
+    of.line[0].sets = vec![1, 9];
+    assert_eq!(said(of.clone(), &line).len(), 1);
+    of.line[0].sets = vec![1, 2];
+    assert!(said(of, &line).is_empty());
+    line.values.last_mut().unwrap().value = 0.0;
+    assert!(said(case(Vec::new()), &line).is_empty());
+}
+
 /// A strain type at the end of a line: its point A2 has the sets 2 and 102,
 /// the line only a wire of set 102, whose pull is then the point's. Without
 /// that pull the wire's weight and the wind on it stay: sent (6000, 8000,

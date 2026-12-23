@@ -394,7 +394,7 @@ One row per case, load and point (or member, or joint):
 | `transverse`, `longitudinal`, `vertical` | N; vertical down |
 | `source` | The part the row comes from: `line` (line forces, or an older load taking a line value), `wind`, `ice`, `point`, `recipe` (an older load's own value or pressure), `typed` |
 | `evaluated_…` | A value typed over an evaluated one: the evaluated value, kept |
-| `missing` | Why there is no value: "no line value: …", "no area: …", "no outline: …", "no member wind: …", "no point …", "selects no point", "off: …" |
+| `missing` | Why there is no value: "no line value: …", "no area: …", "no outline: …", "no member wind: …", "no point …", "selects no point", "the line has a wire at … the structure file no such point" (a wire of the placed structure's own: its forces are left out until the structure type has the point), "off: …" |
 | `note` | |
 | `area` | A surface load: the member's area it acts on, m² (may be left out when read) |
 
