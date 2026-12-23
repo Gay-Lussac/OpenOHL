@@ -10,7 +10,7 @@ the core and from the structure application.
 | `ohl-foundation-model` | The data: the ground at a site (`.ohlgr`), foundation types (`.ohlfo`), the loads of a structure on its foundations (`ohl-support-loads`, JSON), where each value comes from | `ohl-core` |
 | `ohl-foundation-link` | **The boundary**: the one crate that meets OpenOHL. A structure file with its load cases becomes `SupportLoads`; a norm plugin judges the results (`check`) | `ohl-structure-link`, `ohl-plugins`, the model and format crates, the calculator |
 | `ohl-foundation-calc` | The calculator: the methods ([theory](../theory/foundations.md)), the results (`ohl-foundation-results`, JSON), the report | the model, `ohl-document` |
-| `ohl-foundation-ui` | The panel ([user page](../user-guide/structure-foundation.md), [below](#the-panel)): files picked, bodies in 3D, a run on a thread, the answer | the three above, `ohl-render`, `ohl-ui`; no application |
+| `ohl-foundation-ui` | The panel ([user page](../user-guide/structure-foundation.md), [below](#the-panel)): files picked, made and edited, bodies in 3D and in a cut, a run on a thread, the answer | the three above, `ohl-render`, `ohl-ui`; no application |
 | `ohl-foundation-cli` | The command `ohl-foundation` ([user page](../user-guide/foundations.md)) | the three above |
 
 ## A calculator; the norms are plugins
@@ -35,7 +35,8 @@ that has the structure open only shows it: each frame it hands over a `Host` (th
 structure in words, its feet to draw, how large it is, why it cannot be run, a number
 that changes whenever a run would find something else, `take`: a copy of the structure
 and its loads) and draws the `Scene` the panel gives. OHL-Structure does it in
-`foundation_tab.rs`, some 200 lines. A window of its own would be another `Host`; which
+`foundation_tab.rs`, some 200 lines, and has the keys for undo, redo and save go to the page of a file while
+that is the one worked in. A window of its own would be another `Host`; which
 of the two it becomes is open.
 
 - **The same numbers as the command line:** a run calls `support_loads`, `calculate` and
@@ -49,6 +50,22 @@ of the two it becomes is open.
   table.
 - **The bodies** are the model's (`FoundationType::bodies`), tested against the volume of
   concrete that is weighed.
+- **The text of a file is the truth** (`doc.rs`). An edit goes into it through `toml_edit`
+  (`tree.rs`), and every line it did not change is taken from the text of before, byte for
+  byte. The model reads the text; what it does not know stays there.
+- **One table of fields** (`forms.rs`) says for each key its name, unit, help and what is
+  taken without it. A test compares it with the keys the model reads, so a new key cannot
+  be left without its field. `edit.rs` draws it, `pages.rs` has saving, leaving and their
+  questions.
+- **Nothing assumed looks like the user's own:** a new file has headers and no value, a test
+  holds that.
+- **What cannot be is said by the model** (`FoundationType::problems`,
+  `GroundProfile::problems`, each with the way to its value), once for the command line and
+  the panel. A value missing hides no other problem: `picked.rs` puts a stand-in for it,
+  drops the problems that depend on the stand-in, and shows none of it.
+- **A run on changes not saved** is allowed and said in the answer and the report. Refused,
+  a try would have to be written over a file that other structures use.
+- **The Section** (`section.rs`) cuts the same bodies as the 3D view draws.
 - **The time** is measured on the parts of a run (`times.rs`) and corrected by the last
   runs on the computer.
 - What was picked is kept in the settings of the program around it: a foundation at a

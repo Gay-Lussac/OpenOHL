@@ -4277,7 +4277,9 @@ library kind of a project yet: files on their own, read by `ohl-foundation`
 and by the Foundation panel of OHL-Structure (`ohl-foundation-ui`), which
 keeps the paths picked per structure and place in that program's settings
 (`foundation-panel`, `Settings`: also the last folders and the times of the
-last runs), in no file of the line. A `Given<T>` is a value with a unit, or `{ value, origin?,
+last runs), in no file of the line. The panel writes both files too (2026-12-23): only
+what was changed, comments and unknown keys kept, a file without all it needs as well
+(it does not read then). A `Given<T>` is a value with a unit, or `{ value, origin?,
 source? }` (`origin`: `test`, `report`, `records`, `map`, `typical`,
 `assumed`; none: its file's).
 

@@ -649,6 +649,9 @@ section:
 
 ## Undo, saving, closing
 
+(On the pages of a foundation and a ground Undo, Redo and Save are
+[theirs](structure-foundation.md#saving).)
+
 Every change is one edit of the file, undone with **⌘Z** (Ctrl+Z) or
 **Undo** and made again with **Shift+⌘Z** (Shift+Ctrl+Z) or **Redo**; the Edit
 menu names the edit. A value dragged in a table or the Inspector, or a
@@ -662,12 +665,13 @@ asks first ([Unsaved changes](#unsaved-changes)). **File › Close** closes the 
 ### Unsaved changes
 
 **What it does**: asks before the window closes (its close button,
-File › Quit, ⌘Q) while the structure has changes not saved.
+File › Quit, ⌘Q) while the structure, or a foundation or a ground edited in
+[Foundation](structure-foundation.md#saving), has changes not saved; it names them.
 **Unsaved changes: user guide ↗** opens this section.
 
 | Control | What it does |
 |---|---|
-| **Save and close** | saves the file as **Save** does, then closes; a file that does not save (the error shown in red in the window) stays open |
+| **Save and close** | saves them as **Save** does, then closes; where a foundation's Save asks something the window stays open on it; a file that does not save (the error shown in red in the window) stays open |
 | **Close without saving** | closes; the changes since the last save are lost |
 | **Cancel** (or the window's ×) | keeps the window open, nothing changed |
 

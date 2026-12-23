@@ -15805,7 +15805,7 @@ view: the same check with another camera gives the same numbers.
    7. First sizes, optimising by cost or concrete volume, existing foundations
    8. 3D finite elements of foundation and layered ground, with uplift and a gaping base
    9. Settlement, tilt and springs given back to the structure and the line
-   10. A panel in OHL-Structure: files picked, the bodies in 3D, a run, the answer, the report ([guide](docs/user-guide/structure-foundation.md)). *Built.* Open: the foundation entered by its measures, the ground by its layers, kept with the structure in the line, all structures of the line in one table, an application of its own or not
+   10. A panel in OHL-Structure: files picked, the bodies in 3D, a run, the answer, the report ([guide](docs/user-guide/structure-foundation.md)); the foundation entered by its measures, the ground by its layers with the origin of each value, a cut through both, saving that keeps all it did not change. *Built.* Open: kept with the structure in the line, all structures of the line in one table, an application of its own or not
 2. [ ] **OHL-Substations** — substations, where lines end: gantries, busbars and equipment
 
 > **Comment:**

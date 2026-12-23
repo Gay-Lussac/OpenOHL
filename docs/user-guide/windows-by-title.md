@@ -62,6 +62,10 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | FE results | OHL-Structure | Results menu | [structure-results#fe-results](structure-results.md#fe-results) |
 | Follow and snap | OHL-Design | tool Follow and snap | [tools-measure#follow-and-snap](tools-measure.md#follow-and-snap) |
 | Foundation | OHL-Structure | Foundation menu | [structure-foundation#foundation](structure-foundation.md#foundation) |
+| Foundation section | OHL-Structure | Foundation › Section | [structure-foundation#the-section](structure-foundation.md#the-section) |
+| Foundation, Ground layers | OHL-Structure | Foundation › Edit, New… | [structure-foundation#make-or-edit-a-ground](structure-foundation.md#make-or-edit-a-ground) |
+| Foundation, Measures | OHL-Structure | Foundation › Edit, New… | [structure-foundation#make-or-edit-a-foundation](structure-foundation.md#make-or-edit-a-foundation) |
+| Foundation, questions on saving | OHL-Structure | Save, another file picked | [structure-foundation#saving](structure-foundation.md#saving) |
 | Galloping ellipses | OHL-Design | Checks › Galloping ellipses… | [galloping](galloping.md) |
 | Generators | OHL-Structure | Body menu | [structure-body#generators](structure-body.md#generators) |
 | Go to structure | OHL-Design | G | [tools-general#go-to-structure](tools-general.md#go-to-structure) |

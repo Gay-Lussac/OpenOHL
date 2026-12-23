@@ -14,20 +14,25 @@ Status: built, in active development (not approved yet).
    OHL-Design (**Edit…**) and make its load cases with **Load cases…**
    ([Load cases by a design code](structure-made-cases.md)).
 2. Pick the **Foundation** (`.ohlfo`). It appears in the 3D view under the feet.
-3. Pick the **Ground** (`.ohlgr`). Both are text files, written by hand for now
-   ([their fields](foundations.md)); examples are in `examples/foundations`.
+3. Pick the **Ground** (`.ohlgr`). Examples of both are in
+   `examples/foundations`; **New…** makes one of your own
+   ([below](#make-or-edit-a-foundation)).
 4. Choose the design code under **Check by**.
 5. Press **Run**. It never starts by itself.
+
+The panel has three pages, **Calculation**, **Measures** (of the foundation)
+and **Ground layers**, and a button for the [**Section**](#the-section). A star
+before a page's name: changes not saved.
 
 ## The controls
 
 | Control | What it does |
 |---|---|
 | **Structure** | The structure open and, from the line, its place. |
-| **Foundation**, **Ground** | The files to pick from: beside the structure, in `Foundations` or `Grounds` there or one folder up, and in the last folders picked from. **Other file…** takes one from anywhere. A file saved again is read again by itself. |
+| **Foundation**, **Ground** | The files to pick from: beside the structure, in `Foundations` or `Grounds` there or one folder up, and in the last folders picked from. **Other file…** takes one from anywhere. A file saved again is read again by itself. **New…** makes one without a value, **Edit** opens its page. |
 | **Loads** | How many load cases load the foundation, and whose. **Load cases…** opens the place where they are made. |
 | **Check by** | The design code: every plugin with a foundation check. It is looked for in `Plugins` beside the foundation, then beside the structure, then among the plugins installed. *None: calculate only* gives the calculation without a verdict. |
-| **Run** | Solves the structure, calculates the foundation and has the plugin judge it. Greyed: the reason stands beside it. |
+| **Run** | Solves the structure, calculates the foundation and has the plugin judge it. Greyed: the reason stands beside it. With changes not saved it runs on what stands in the panel, and [says so](#saving). |
 | The time beside Run | An estimate from the members and load cases, set right by the last longer runs on this computer. The first run after the program starts takes about half a second more: the plugins' code is made ready. Measured: 0.3 s for a pylon of 312 members under 100 load cases, 0.4 s with its footings tied by beams and checked. |
 | **Stop** | Ends the run. Nothing of it is kept. |
 | **Report…** | The calculation and the check with every value, as a page to print: the one `ohl-foundation calculate -r` writes. |
@@ -42,6 +47,7 @@ is not in the project and not in the structure file yet.
 | **The outcome** | The design code's: **KEPT, every clause judged**, **NOT KEPT**, or **NOT JUDGED: something is open, no pass**. Without a design code: **Calculated, not checked**. |
 | **Not judged: n** | What the design code asks for and nobody has answered, one line each; the whole text on hover and below the table. Each one makes the outcome *NOT JUDGED*. |
 | **NOT ON THE SAFE SIDE: n** | What makes the answer too favourable, and what makes it safe. |
+| **Typical, assumed or not given, to be confirmed on site: n** | The values of the ground and the fill the site has still to confirm, and those nobody gave. |
 | **Its parameters** | The parameter file the plugin read (`Plugins/<plugin>.toml`). |
 
 These stand above the table and never scroll away.
@@ -57,6 +63,101 @@ governs it: *demand / resistance* without any factor, which is no verdict.
 **Out of date.** When the structure, its loads, a file picked, the design code
 or its parameters change, the answer turns grey: its outcome and verdicts are
 gone and no report is written until you press **Run** again.
+
+## Make or edit a foundation
+
+**New…** beside **Foundation** asks for the shape: a pole in the ground, a block,
+a pad under each leg, pads tied by beams, pads on micropiles, a slab under all
+legs, a closed frame of beams on the ground. Its page **Measures** opens. **Edit**
+opens it for a foundation picked.
+
+![A new foundation of invented measures being typed in: the measures with their units on the left, the values of the fill marked as assumed and to be confirmed, the four pads in the 3D view](../images/structure-foundation-edit.png)
+
+A new foundation is **empty**. No measure is proposed: what is needed says
+*needed* in its field and is listed at the top, and a field that can stay empty
+says what is taken then (*0 m*, *not given*, *the structure's*).
+
+| Control | What it does |
+|---|---|
+| A field | Its (?) says what it is. A number alone takes the unit that stood there, else the usual one: `2.4`, `2.4 m` and `2400 mm` all read. |
+| **square / round**, **rectangular / round** | Which measures are asked for. The other one's go; Undo brings them back. |
+| **Add: …**, **Remove** | A part that can be left out: beams between the footings, the hole for a pole, the fill of the pit, a casing, a load test, the concrete. |
+| **Add a row**, **Copy the row**, **Remove the row**, **Up**, **Down** | The rows of micropiles, and the depths of a pole's stiffness. |
+
+The 3D view and the Section follow while you type. **What cannot be is said at
+its field** as it is typed, in red, and at the top: a pad higher than it lies
+deep, a bond longer than its pile. The 3D view then shows the foundation as it
+was before. What only shows under this structure (beams between four feet under a pole) is
+said too, before Run.
+
+## Make or edit a ground
+
+**New…** beside **Ground** starts one with a single layer and no value; **Edit**
+opens the page **Ground layers** for a ground picked.
+
+![An invented ground of soft clay over gravel: its fields, the water and the table of layers on the left, the Section with both layers, the water and a footing on micropiles on the right](../images/structure-foundation-section.png)
+
+| Control | What it does |
+|---|---|
+| **Values from**, **Document** | Where the values come from: a test, a ground report, records, a map or another place, a typical value, assumed. It holds for every value without an origin of its own. |
+| The two boxes beside a value | An origin and a document of its own. |
+| **Groundwater** | **found**: the depth of its highest level. **none found**: how deep it was looked for. Without it the water is taken at the surface, on the safe side. |
+| **Layers** | The table shows every value with its origin; a click on a layer opens it below. **Add a layer** puts an empty one below it. |
+
+A value from a map, a typical one or an assumed one is **to be confirmed** at
+the site: it is orange with these words here, in the Section and in every
+result. A value not given is missing, not zero: a method that needs it is not
+calculated and names it. [Every field](foundations.md#the-ground-ohlgr).
+
+## The Section
+
+**Section** opens a cut through the foundation as a tab beside the 3D view,
+drawn to scale from the two files alone; nothing is calculated for it.
+
+| Control | What it does |
+|---|---|
+| **Across the line**, **Along the line** | The direction of the cut. |
+| **Foot** | The foot it goes through. |
+| **All feet in the cut** | The whole width, not that one foot. |
+
+- **The layers** have a number and a pattern each, so they are told apart
+  without colour. The pattern says nothing of the kind of ground. Their values
+  with the origins stand on the right; in a narrow tab only the numbers are drawn.
+- **The water** is a line with a triangle. A broken line: none was found down
+  to there. Not given: it says that the surface is taken.
+- **Not counted** and **may be dug away** are broken lines at their depths.
+- **Concrete** is grey, its width and height written in it where there is room.
+  Piles that stand before or behind the cut, as raked ones do, have a broken
+  outline.
+- The ground is drawn level even where the file gives it a slope; a line says so.
+
+## Saving
+
+Nothing is written into a file before you save.
+
+| Control | What it does |
+|---|---|
+| **Save** (⌘S, Ctrl+S on the page) | Writes the changes into the file. A new one asks for its file. Greyed while a field does not read. |
+| **Save as…** (Shift+⌘S on the page) | Writes another file, which is picked from then on. |
+| **Undo**, **Redo** (⌘Z, Shift+⌘Z on the page) | One step per field typed in, also after saving. |
+
+- **All else in the file stays** as it was, byte for byte: comments, line ends,
+  the order. A key the program does not know stays too, but the calculation does
+  not take a file with one, and the page says which.
+- **An incomplete file can be saved** and finished later. The calculation does
+  not take it before.
+- **Others use this file**: where the same file was picked for other structures
+  on this computer, the page names them and Save asks: **Save for all** or
+  **Save as…**. Picks made on other computers are not known.
+- **The file changed**: where another program wrote the file meanwhile, it is
+  never overwritten unasked. **Take the file's** reads it (Undo brings yours
+  back), **Overwrite** writes yours over it, **Save as…** keeps both.
+- **Changes not saved** are asked about when another file is picked, and when
+  the window closes. The structure is not closed over them.
+- **Run on changes not saved** is allowed, so that a foundation can be tried
+  before it is written over one that others use. It is said beside Run, under
+  the outcome and at the head of the report. Saved, the answer still holds and
+  says it no more.
 
 ## In the 3D view
 
@@ -79,5 +180,4 @@ they are left out here and the run says why it refuses them.
   built.
 - **The structure is solved on feet that do not move**: NOT ON THE SAFE SIDE for
   a structure that leans on soft ground, said in every answer.
-- Nothing here changes the structure or the files picked, so there is nothing to
-  undo.
+- A run changes neither the structure nor the files picked.

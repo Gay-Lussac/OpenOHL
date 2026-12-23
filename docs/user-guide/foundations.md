@@ -259,6 +259,10 @@ what has still to be confirmed at the site.
 
 ## The ground (.ohlgr)
 
+(Both files can be written in OHL-Structure too, field by field:
+[a ground](structure-foundation.md#make-or-edit-a-ground),
+[a foundation](structure-foundation.md#make-or-edit-a-foundation).)
+
 One profile per file, its layers from the surface down. Every value may say
 where it comes from: `test`, `report`, `records`, `map`, `typical` or
 `assumed`. The last three have to be confirmed at the site.

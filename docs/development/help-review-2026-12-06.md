@@ -424,6 +424,10 @@ What a reader needs, in the order they need it:
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | FE results | Results menu | [structure-results#fe-results](../user-guide/structure-results.md#fe-results) | same | ~15 | 9 of 9 | yes | no | 7 link(s) | ~7 | — | done (S2): section to the pattern: picture, every control named, theory linked | done (S2) |
 | Foundation | Foundation menu | [structure-foundation#foundation](../user-guide/structure-foundation.md#foundation) | same | ~9 | — | yes | no | none | ~0 | — | done (2026-12-23): page of its own, help entry, screenshots | done (2026-12-23) |
+| Foundation, Measures | Foundation › Edit, New… | [structure-foundation#make-or-edit-a-foundation](../user-guide/structure-foundation.md#make-or-edit-a-foundation) | same | ~45 | — | yes | no | none | ~0 | — | done (2026-12-23): section, (?) per field, screenshot | done (2026-12-23) |
+| Foundation, Ground layers | Foundation › Edit, New… | [structure-foundation#make-or-edit-a-ground](../user-guide/structure-foundation.md#make-or-edit-a-ground) | same | ~35 | — | yes | no | none | ~0 | — | done (2026-12-23): section, (?) per field, screenshot | done (2026-12-23) |
+| Foundation section | Foundation › Section | [structure-foundation#the-section](../user-guide/structure-foundation.md#the-section) | same | ~4 | — | yes | no | none | ~0 | — | done (2026-12-23): section, screenshot | done (2026-12-23) |
+| Foundation, questions on saving | Save, another file picked | [structure-foundation#saving](../user-guide/structure-foundation.md#saving) | same | ~6 | — | no | no | none | ~0 | — | done (2026-12-23): section | done (2026-12-23) |
 
 ### Files, libraries, plugins
 
