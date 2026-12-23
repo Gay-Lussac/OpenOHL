@@ -22,4 +22,5 @@ pub mod ground;
 pub mod loads;
 pub mod origin;
 pub mod piles;
+pub mod problem;
 pub mod units;

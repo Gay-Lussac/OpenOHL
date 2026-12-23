@@ -45,6 +45,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::origin::{Given, Missing, Origin};
 use crate::piles::{self, PileRow};
+use crate::problem::{Problem, Problems};
 use crate::units::{BendingStiffness, ForcePerVolume};
 
 /// `format` of a foundation file.
@@ -279,35 +280,51 @@ pub struct Frame {
 }
 
 impl Frame {
-    fn check(&self, footing: &Footing) -> Result<(), String> {
-        for (what, v) in [
-            ("the frame's width", self.width),
-            ("the frame's height", self.height),
-            ("the frame's underside", self.underside),
+    fn check(&self, footing: &Footing, out: &mut Problems) {
+        out.base = "frame".into();
+        for (at, what, v) in [
+            ("width", "the frame's width", self.width),
+            ("height", "the frame's height", self.height),
+            ("underside", "the frame's underside", self.underside),
         ] {
-            positive(what, v)?;
+            out.positive(at, what, v.si());
         }
+        out.base.clear();
         if self.width > footing.width || self.width > footing.length {
-            return Err("the frame's beams are wider than the pads".into());
+            out.say_with(
+                "frame.width",
+                &["footing.width", "footing.length"],
+                "the frame's beams are wider than the pads",
+            );
         }
         if self.underside > footing.depth {
-            return Err("the frame's beams lie deeper than the pads".into());
+            out.say_with(
+                "frame.underside",
+                &["footing.depth"],
+                "the frame's beams lie deeper than the pads",
+            );
         }
         let top = self.underside.si() - self.height.si();
         if top < -footing.above_ground.si() {
-            return Err("the frame's beams reach above the chimneys".into());
+            out.say_with(
+                "frame.height",
+                &["frame.underside", "footing.above_ground"],
+                "the frame's beams reach above the chimneys",
+            );
         }
         if let Some(e) = &self.elasticity
             && !(e.value.si().is_finite() && e.value.si() > 0.0)
         {
-            return Err("the frame's elasticity is not above 0".into());
+            out.say("frame.elasticity", "the frame's elasticity is not above 0");
         }
         if let Some(s) = &self.cracked_share
             && !(s.value > 0.0 && s.value <= 1.0)
         {
-            return Err("the frame's cracked_share from above 0 to 1".into());
+            out.say(
+                "frame.cracked_share",
+                "the frame's cracked_share from above 0 to 1",
+            );
         }
-        Ok(())
     }
 }
 
@@ -342,19 +359,28 @@ impl PitFill {
         }
     }
 
-    fn check(&self) -> Result<(), String> {
+    /// Its base in `out` is the fill's.
+    fn check(&self, out: &mut Problems) {
         let (dry, full) = (&self.weight, &self.weight_saturated);
         let good = |v: &Given<ForcePerVolume>| v.value.si().is_finite() && v.value.si() > 0.0;
-        if !good(dry) || full.as_ref().is_some_and(|v| !good(v)) {
-            return Err("the fill's weight is not above 0".into());
+        for (at, v) in [("weight", Some(dry)), ("weight_saturated", full.as_ref())] {
+            if v.is_some_and(|v| !good(v)) {
+                out.say(at, "the fill's weight is not above 0");
+            }
         }
         if full.as_ref().is_some_and(|v| v.value < dry.value) {
-            return Err("the fill's weight_saturated is less than its weight".into());
+            out.say_with(
+                "weight_saturated",
+                &["weight"],
+                "the fill's weight_saturated is less than its weight",
+            );
         }
         if !(0.0..std::f64::consts::FRAC_PI_2).contains(&self.friction_angle.value.si()) {
-            return Err("the fill's friction_angle from 0 to below 90 deg".into());
+            out.say(
+                "friction_angle",
+                "the fill's friction_angle from 0 to below 90 deg",
+            );
         }
-        Ok(())
     }
 }
 
@@ -389,15 +415,6 @@ fn plan(length: Option<Length>, width: Option<Length>, diameter: Option<Length>)
     }
 }
 
-/// `v` finite and above 0.
-fn positive(what: &str, v: Length) -> Result<(), String> {
-    if v.si().is_finite() && v.si() > 0.0 {
-        Ok(())
-    } else {
-        Err(format!("{what} is not above 0"))
-    }
-}
-
 impl FoundationType {
     /// Parses and checks a file.
     pub fn parse(text: &str) -> Result<Self, String> {
@@ -413,10 +430,21 @@ impl FoundationType {
         Ok(f)
     }
 
-    /// Whether it can be built: one shape, its parts fitting each other.
+    /// Whether it can be built: one shape, its parts fitting each other. The
+    /// error is the first of [`Self::problems`].
     pub fn check(&self) -> Result<(), String> {
+        self.found().first()
+    }
+
+    /// All that keeps it from being built, each with the value it is said of.
+    pub fn problems(&self) -> Vec<Problem> {
+        self.found().all
+    }
+
+    fn found(&self) -> Problems {
+        let mut out = Problems::default();
         if self.id.trim().is_empty() {
-            return Err("no id".into());
+            out.say("id", "no id");
         }
         let shapes = [
             self.embedded.is_some(),
@@ -425,105 +453,41 @@ impl FoundationType {
             self.slab.is_some(),
         ];
         if shapes.iter().filter(|s| **s).count() != 1 {
-            return Err("exactly one of [embedded], [block], [footing] and [slab]".into());
+            out.say(
+                "",
+                "exactly one of [embedded], [block], [footing] and [slab]",
+            );
         }
         if let Some(e) = &self.embedded {
-            positive("depth", e.depth)?;
-            if let Some(d) = e.diameter {
-                positive("diameter", d)?;
-            }
-            if let Some(d) = e.hole_diameter {
-                positive("hole_diameter", d)?;
-                if e.diameter.is_some_and(|p| p > d) {
-                    return Err("the hole is narrower than the pole".into());
-                }
-            }
-            let mut last = 0.0;
-            for s in &e.bending_stiffness {
-                let (at, v) = (s.at.si(), s.value.si());
-                if !(at.is_finite() && at >= last) {
-                    return Err("the depths of bending_stiffness go down from the surface".into());
-                }
-                if !(v.is_finite() && v > 0.0) {
-                    return Err("bending_stiffness is not above 0".into());
-                }
-                last = at;
-            }
+            e.check(&mut out);
             if self.concrete.is_some() {
-                return Err("[concrete] belongs to a block or a footing".into());
+                out.say("concrete", "[concrete] belongs to a block or a footing");
             }
         }
         if let Some(b) = &self.block {
-            positive("depth", b.depth)?;
-            for (what, v) in [
-                ("length", b.length),
-                ("width", b.width),
-                ("diameter", b.diameter),
-            ] {
-                if let Some(v) = v {
-                    positive(what, v)?;
-                }
-            }
-            let Some(area) = plan(b.length, b.width, b.diameter) else {
-                return Err("a block takes length and width, or diameter".into());
-            };
-            above(b.above_ground)?;
-            if let Some(s) = b.socket {
-                positive("socket depth", s.depth)?;
-                positive("socket diameter", s.diameter)?;
-                let least = b.diameter.or(b
-                    .length
-                    .zip(b.width)
-                    .map(|(l, w)| if l < w { l } else { w }));
-                if s.depth.si() >= b.depth.si() + b.above_ground.si()
-                    || least.is_some_and(|l| s.diameter >= l)
-                    || plan(None, None, Some(s.diameter)).is_some_and(|a| a >= area)
-                {
-                    return Err("the socket does not fit into the block".into());
-                }
-            }
+            b.check(&mut out);
         }
+        out.base.clear();
         if let Some(f) = &self.frame {
-            let footing =
-                (self.footing.as_ref()).ok_or("a [frame] ties footings: it needs a [footing]")?;
-            f.check(footing)?;
+            match &self.footing {
+                Some(footing) => f.check(footing, &mut out),
+                None => out.say("frame", "a [frame] ties footings: it needs a [footing]"),
+            }
         }
         if self.slab.as_ref().is_some_and(|s| !s.piles.is_empty()) {
-            return Err("micropiles under a [slab] are not calculated yet".into());
+            out.say(
+                "slab.pile",
+                "micropiles under a [slab] are not calculated yet",
+            );
         }
-        if let Some(f) = self.footing.as_ref().or(self.slab.as_ref()) {
-            for (what, v) in [
-                ("length", f.length),
-                ("width", f.width),
-                ("pad_height", f.pad_height),
-                ("depth", f.depth),
-            ] {
-                positive(what, v)?;
-            }
-            above(f.above_ground)?;
-            let side = match (f.chimney_width, f.chimney_diameter) {
-                (Some(s), None) | (None, Some(s)) => s,
-                _ => return Err("a chimney takes chimney_width or chimney_diameter".into()),
-            };
-            positive("the chimney's width", side)?;
-            if side > f.length || side > f.width {
-                return Err("the chimney is wider than its pad".into());
-            }
-            if f.pad_height > f.depth {
-                return Err("the pad is higher than it lies deep".into());
-            }
-            if let Some(fill) = &f.fill {
-                fill.check()?;
-            }
-            piles::check(&f.piles, [f.width.si(), f.length.si()])?;
-            if f.pad_carries == Some(false) && f.piles.is_empty() {
-                return Err(
-                    "pad_carries = false: without micropiles nothing else carries the footing"
-                        .into(),
-                );
+        for (base, f) in [("footing", &self.footing), ("slab", &self.slab)] {
+            if let Some(f) = f {
+                base.clone_into(&mut out.base);
+                f.check(&mut out);
             }
         }
-        Ok(())
+        out.base.clear();
+        out
     }
 
     /// What has still to be confirmed at the site, in words.
@@ -654,12 +618,142 @@ impl FoundationType {
     }
 }
 
-/// `above_ground` finite and not below 0.
-fn above(v: Length) -> Result<(), String> {
-    if v.si().is_finite() && v.si() >= 0.0 {
-        Ok(())
-    } else {
-        Err("above_ground is below 0".into())
+/// Said where `above_ground` is not finite or below 0.
+fn above(out: &mut Problems, v: Length) {
+    if !(v.si().is_finite() && v.si() >= 0.0) {
+        out.say("above_ground", "above_ground is below 0");
+    }
+}
+
+impl Embedded {
+    fn check(&self, out: &mut Problems) {
+        "embedded".clone_into(&mut out.base);
+        out.positive("depth", "depth", self.depth.si());
+        if let Some(d) = self.diameter {
+            out.positive("diameter", "diameter", d.si());
+        }
+        if let Some(d) = self.hole_diameter {
+            out.positive("hole_diameter", "hole_diameter", d.si());
+            if self.diameter.is_some_and(|p| p > d) {
+                out.say_with(
+                    "hole_diameter",
+                    &["diameter"],
+                    "the hole is narrower than the pole",
+                );
+            }
+        }
+        let mut last = 0.0;
+        for (k, s) in self.bending_stiffness.iter().enumerate() {
+            let (at, v) = (s.at.si(), s.value.si());
+            if !(at.is_finite() && at >= last) {
+                out.say(
+                    &format!("bending_stiffness.{k}.at"),
+                    "the depths of bending_stiffness go down from the surface",
+                );
+            }
+            if !(v.is_finite() && v > 0.0) {
+                out.say(
+                    &format!("bending_stiffness.{k}.value"),
+                    "bending_stiffness is not above 0",
+                );
+            }
+            last = at;
+        }
+        out.base.clear();
+    }
+}
+
+impl Block {
+    fn check(&self, out: &mut Problems) {
+        "block".clone_into(&mut out.base);
+        out.positive("depth", "depth", self.depth.si());
+        for (what, v) in [
+            ("length", self.length),
+            ("width", self.width),
+            ("diameter", self.diameter),
+        ] {
+            if let Some(v) = v {
+                out.positive(what, what, v.si());
+            }
+        }
+        let area = plan(self.length, self.width, self.diameter);
+        if area.is_none() {
+            out.say("", "a block takes length and width, or diameter");
+        }
+        above(out, self.above_ground);
+        if let Some(s) = self.socket {
+            out.positive("socket.depth", "socket depth", s.depth.si());
+            out.positive("socket.diameter", "socket diameter", s.diameter.si());
+            let least = self.diameter.or(self
+                .length
+                .zip(self.width)
+                .map(|(l, w)| if l < w { l } else { w }));
+            const NOT: &str = "the socket does not fit into the block";
+            if s.depth.si() >= self.depth.si() + self.above_ground.si() {
+                out.say_with("socket.depth", &["depth", "above_ground"], NOT);
+            }
+            let hole = plan(None, None, Some(s.diameter));
+            if least.is_some_and(|l| s.diameter >= l)
+                || hole.zip(area).is_some_and(|(hole, all)| hole >= all)
+            {
+                out.say_with("socket.diameter", &["length", "width", "diameter"], NOT);
+            }
+        }
+        out.base.clear();
+    }
+}
+
+impl Footing {
+    /// Its base in `out` is `footing` or `slab`.
+    fn check(&self, out: &mut Problems) {
+        for (what, v) in [
+            ("length", self.length),
+            ("width", self.width),
+            ("pad_height", self.pad_height),
+            ("depth", self.depth),
+        ] {
+            out.positive(what, what, v.si());
+        }
+        above(out, self.above_ground);
+        match (self.chimney_width, self.chimney_diameter) {
+            (Some(s), None) | (None, Some(s)) => {
+                let at = if self.chimney_width.is_some() {
+                    "chimney_width"
+                } else {
+                    "chimney_diameter"
+                };
+                out.positive(at, "the chimney's width", s.si());
+                if s > self.length || s > self.width {
+                    out.say_with(
+                        at,
+                        &["length", "width"],
+                        "the chimney is wider than its pad",
+                    );
+                }
+            }
+            _ => out.say("", "a chimney takes chimney_width or chimney_diameter"),
+        }
+        if self.pad_height > self.depth {
+            out.say_with(
+                "pad_height",
+                &["depth"],
+                "the pad is higher than it lies deep",
+            );
+        }
+        let base = out.base.clone();
+        if let Some(fill) = &self.fill {
+            out.base = format!("{base}.fill");
+            fill.check(out);
+        }
+        out.base.clone_from(&base);
+        piles::check(&self.piles, [self.width.si(), self.length.si()], out);
+        out.base = base;
+        if self.pad_carries == Some(false) && self.piles.is_empty() {
+            out.say(
+                "pad_carries",
+                "pad_carries = false: without micropiles nothing else carries the footing",
+            );
+        }
     }
 }
 

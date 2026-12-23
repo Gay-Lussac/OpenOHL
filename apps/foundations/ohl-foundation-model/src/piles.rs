@@ -38,6 +38,7 @@ use ohl_core::units::{Angle, Area, Force, ForcePerLength, Length, Stress};
 use serde::{Deserialize, Serialize};
 
 use crate::origin::Origin;
+use crate::problem::Problems;
 
 /// A row of the same micropiles.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -201,25 +202,18 @@ impl PileRow {
         [sin * right, sin * ahead, cos]
     }
 
-    /// Whether it can be drilled under a pad `pad` m across and along.
-    pub(crate) fn check(&self, k: usize, pad: [f64; 2]) -> Result<(), String> {
-        let row = format!("pile {}", self.title(k));
-        let positive = |what: &str, v: f64| {
-            if v.is_finite() && v > 0.0 {
-                Ok(())
-            } else {
-                Err(format!("{row}: {what} is not above 0"))
-            }
-        };
+    /// Whether it can be drilled under a pad `pad` m across and along, that
+    /// of `footing`. Its base in `out` is the row's.
+    fn check(&self, pad: [f64; 2], footing: &str, out: &mut Problems) {
         if self.at.is_empty() {
-            return Err(format!("{row}: no pile in it (`at`)"));
+            out.say("at", "no pile in it (`at`)");
         }
         for (what, v) in [
             ("length", self.length.si()),
             ("bond_length", self.bond_length.si()),
             ("diameter", self.diameter.si()),
         ] {
-            positive(what, v)?;
+            out.positive(what, what, v);
         }
         for (what, v) in [
             ("bar_yield", self.bar_yield),
@@ -227,94 +221,119 @@ impl PileRow {
             ("grout_strength", self.grout_strength),
             ("grout_elasticity", self.grout_elasticity),
         ] {
-            v.map_or(Ok(()), |v| positive(what, v.si()))?;
+            if let Some(v) = v {
+                out.positive(what, what, v.si());
+            }
         }
-        if self.bar_area.is_some() == self.bar_diameter.is_some() {
-            return Err(format!("{row}: a bar takes bar_area or bar_diameter"));
+        match (self.bar_area, self.bar_diameter) {
+            (Some(v), None) => out.positive("bar_area", "the bar", v.si()),
+            (None, Some(v)) => out.positive("bar_diameter", "the bar", v.si()),
+            _ => out.say("", "a bar takes bar_area or bar_diameter"),
         }
-        let bar = (self.bar_area.map(Area::si)).or(self.bar_diameter.map(Length::si));
-        positive("the bar", bar.unwrap_or(0.0))?;
         if self.bond_length > self.length {
-            return Err(format!("{row}: bond_length is longer than the pile"));
+            out.say_with(
+                "bond_length",
+                &["length"],
+                "bond_length is longer than the pile",
+            );
         }
         if !(0.0..std::f64::consts::FRAC_PI_2).contains(&self.rake.si()) {
-            return Err(format!("{row}: rake from 0 to below 90 deg"));
+            out.say("rake", "rake from 0 to below 90 deg");
         }
         if (self.rake.si() > 0.0) != self.towards.is_some() {
-            return Err(format!("{row}: rake and towards belong together"));
+            out.say_with("towards", &["rake"], "rake and towards belong together");
         }
         if self.towards.is_some_and(|a| !a.si().is_finite()) {
-            return Err(format!("{row}: towards is not a number"));
+            out.say("towards", "towards is not a number");
         }
         if let Some(c) = &self.casing {
-            for (what, v) in [
-                ("the casing's diameter", c.diameter.si()),
-                ("the casing's wall", c.wall.si()),
-                ("the casing's length", c.length.si()),
-                ("the casing's yield", c.yields_at.si()),
+            for (at, what, v) in [
+                ("casing.diameter", "the casing's diameter", c.diameter.si()),
+                ("casing.wall", "the casing's wall", c.wall.si()),
+                ("casing.length", "the casing's length", c.length.si()),
+                ("casing.yield", "the casing's yield", c.yields_at.si()),
             ] {
-                positive(what, v)?;
+                out.positive(at, what, v);
             }
-            if c.length > self.length || c.diameter > self.diameter {
-                return Err(format!("{row}: the casing does not fit into the hole"));
+            const NOT: &str = "the casing does not fit into the hole";
+            if c.length > self.length {
+                out.say_with("casing.length", &["length"], NOT);
+            }
+            if c.diameter > self.diameter {
+                out.say_with("casing.diameter", &["diameter"], NOT);
             }
         }
+        let bar = if self.bar_area.is_some() {
+            "bar_area"
+        } else {
+            "bar_diameter"
+        };
+        const NOT: &str = "the bar does not fit into it";
         let (cased, below) = self.sections();
-        if [cased, Some(below)]
-            .into_iter()
-            .flatten()
-            .any(|s| s.grout < 0.0)
-            || self
-                .casing
-                .is_some_and(|c| c.wall.si() * 2.0 >= c.diameter.si())
-        {
-            return Err(format!("{row}: the bar does not fit into it"));
+        if (self.casing).is_some_and(|c| c.wall.si() * 2.0 >= c.diameter.si()) {
+            out.say_with("casing.wall", &["casing.diameter"], NOT);
+        } else if cased.is_some_and(|s| s.grout < 0.0) {
+            out.say_with(bar, &["casing.diameter", "casing.wall"], NOT);
+        } else if below.grout < 0.0 {
+            out.say_with(bar, &["diameter"], NOT);
         }
         if let Some(t) = &self.tested {
-            for (what, v) in [
-                ("the tested pull", t.pull.map(Force::si)),
-                ("the tested push", t.push.map(Force::si)),
-                ("the tested stiffness", t.stiffness.map(ForcePerLength::si)),
+            for (at, what, v) in [
+                ("tested.pull", "the tested pull", t.pull.map(Force::si)),
+                ("tested.push", "the tested push", t.push.map(Force::si)),
+                (
+                    "tested.stiffness",
+                    "the tested stiffness",
+                    t.stiffness.map(ForcePerLength::si),
+                ),
             ] {
-                v.map_or(Ok(()), |v| positive(what, v))?;
+                if let Some(v) = v {
+                    out.positive(at, what, v);
+                }
             }
         }
         let half = self.diameter.si() / 2.0;
         for p in &self.at {
-            let out = |i: usize| p[i].si().abs() + half > pad[i] / 2.0 + 1e-9;
-            if !(p[0].si().is_finite() && p[1].si().is_finite()) || out(0) || out(1) {
-                return Err(format!(
-                    "{row}: a head at {}, {} is not under the pad",
-                    p[0], p[1]
-                ));
+            let over = |i: usize| p[i].si().abs() + half > pad[i] / 2.0 + 1e-9;
+            if !(p[0].si().is_finite() && p[1].si().is_finite()) || over(0) || over(1) {
+                out.say_with(
+                    "at",
+                    &["diameter"],
+                    format!("a head at {}, {} is not under the pad", p[0], p[1]),
+                );
+                out.also_with(["width", "length"].map(|m| format!("{footing}.{m}")));
             }
         }
-        Ok(())
     }
 }
 
 /// Whether the rows can stand together under a pad `pad` m across and along.
-pub(crate) fn check(rows: &[PileRow], pad: [f64; 2]) -> Result<(), String> {
-    let mut heads: Vec<([f64; 2], f64)> = Vec::new();
+/// The base in `out` is the footing's.
+pub(crate) fn check(rows: &[PileRow], pad: [f64; 2], out: &mut Problems) {
+    let base = std::mem::take(&mut out.base);
+    let mut heads: Vec<(usize, [f64; 2], f64)> = Vec::new();
     for (k, row) in rows.iter().enumerate() {
-        row.check(k, pad)?;
+        out.base = format!("{base}.pile.{k}");
+        out.of = format!("pile {}", row.title(k));
+        row.check(pad, &base, out);
         for p in &row.at {
             let at = p.map(Length::si);
             let d = row.diameter.si();
-            if (heads.iter())
-                .any(|(q, e)| (at[0] - q[0]).hypot(at[1] - q[1]) < (d + e) / 2.0 - 1e-9)
-            {
-                return Err(format!(
-                    "pile {}: a head at {}, {} is in another pile",
-                    row.title(k),
-                    p[0],
-                    p[1]
-                ));
+            let near = (heads.iter())
+                .find(|(_, q, e)| (at[0] - q[0]).hypot(at[1] - q[1]) < (d + e) / 2.0 - 1e-9);
+            if let Some((j, ..)) = near {
+                out.say_with(
+                    "at",
+                    &["diameter"],
+                    format!("a head at {}, {} is in another pile", p[0], p[1]),
+                );
+                out.also_with(["at", "diameter"].map(|m| format!("{base}.pile.{j}.{m}")));
             }
-            heads.push((at, d));
+            heads.push((k, at, d));
         }
     }
-    Ok(())
+    out.of.clear();
+    out.base = base;
 }
 
 #[cfg(test)]

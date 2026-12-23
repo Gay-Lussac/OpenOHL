@@ -49,6 +49,7 @@ use ohl_core::units::{Angle, Length, Stress};
 use serde::{Deserialize, Serialize};
 
 use crate::origin::{Given, Missing, Origin};
+use crate::problem::{Problem, Problems};
 use crate::units::{ForcePerVolume, WATER};
 
 /// `format` of a ground file.
@@ -190,6 +191,72 @@ pub struct Layer {
     pub bond_strength: Option<Given<Stress>>,
 }
 
+impl Layer {
+    /// Its base in `out` is the layer's.
+    fn check(&self, out: &mut Problems) {
+        let volume = |v: &Option<Given<ForcePerVolume>>| v.as_ref().map(|v| v.value.si());
+        let stress = |v: &Option<Given<Stress>>| v.as_ref().map(|v| v.value.si());
+        for (what, v) in [
+            ("weight", volume(&self.weight)),
+            ("weight_saturated", volume(&self.weight_saturated)),
+            ("subgrade_at_2m", volume(&self.subgrade_at_2m)),
+            ("subgrade_constant", volume(&self.subgrade_constant)),
+            ("stiffness", stress(&self.stiffness)),
+            ("rock_strength", stress(&self.rock_strength)),
+            ("bond_strength", stress(&self.bond_strength)),
+        ] {
+            if let Some(v) = v {
+                out.positive(what, what, v);
+            }
+        }
+        for (what, v) in [
+            ("cohesion", stress(&self.cohesion)),
+            ("undrained_strength", stress(&self.undrained_strength)),
+        ] {
+            if v.is_some_and(|v| !(v.is_finite() && v >= 0.0)) {
+                out.say(what, format!("{what} is below 0"));
+            }
+        }
+        if let Some(up) = &self.stiffness_upper
+            && !(up.value.si().is_finite()
+                && (self.stiffness.as_ref()).is_some_and(|low| up.value >= low.value))
+        {
+            out.say_with(
+                "stiffness_upper",
+                &["stiffness"],
+                "stiffness_upper goes with stiffness and is not below it",
+            );
+        }
+        if (self.poisson_ratio.as_ref()).is_some_and(|v| !(0.0..0.5).contains(&v.value)) {
+            out.say("poisson_ratio", "poisson_ratio from 0 to below 0.5");
+        }
+        if (self.friction_angle.as_ref())
+            .is_some_and(|v| !(0.0..std::f64::consts::FRAC_PI_2).contains(&v.value.si()))
+        {
+            out.say("friction_angle", "friction_angle from 0 to below 90 deg");
+        }
+        if self.subgrade_at_2m.is_some() && self.subgrade_constant.is_some() {
+            out.say_with(
+                "subgrade_constant",
+                &["subgrade_at_2m"],
+                "either subgrade_at_2m, growing with the depth, or subgrade_constant",
+            );
+        }
+        if let (Some(w), Some(s)) = (&self.weight, &self.weight_saturated)
+            && s.value < w.value
+        {
+            out.say_with(
+                "weight_saturated",
+                &["weight"],
+                format!(
+                    "weight_saturated {} is less than weight {}",
+                    s.value, w.value
+                ),
+            );
+        }
+    }
+}
+
 /// The groundwater a calculation takes, with why.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WaterTaken {
@@ -215,123 +282,76 @@ impl GroundProfile {
     }
 
     /// Whether its values can be: depths going down, weights above 0, an
-    /// angle of friction below a right angle.
+    /// angle of friction below a right angle. The error is the first of
+    /// [`Self::problems`].
     pub fn check(&self) -> Result<(), String> {
-        let id = &self.id;
-        if id.trim().is_empty() {
-            return Err("ground without an id".into());
+        self.found().first()
+    }
+
+    /// All its values that cannot be, each with the value it is said of.
+    pub fn problems(&self) -> Vec<Problem> {
+        self.found().all
+    }
+
+    fn found(&self) -> Problems {
+        let mut out = Problems::default();
+        if self.id.trim().is_empty() {
+            out.say("id", "ground without an id");
         }
+        let ground = format!("ground {}", self.id);
+        out.of.clone_from(&ground);
         if self.layers.is_empty() {
-            return Err(format!("ground {id}: no layer"));
+            out.say("layer", "no layer");
         }
         let mut top = 0.0;
         for (k, l) in self.layers.iter().enumerate() {
-            let at = self.layer_name(k);
-            let last = k + 1 == self.layers.len();
+            out.of = self.layer_name(k);
+            out.base = format!("layer.{k}");
             match l.to.map(Length::si) {
                 Some(to) if to.is_finite() && to > top => top = to,
-                Some(to) => return Err(format!("{at}: to {to} m is not below its top, {top} m")),
-                None if last => {}
-                None => {
-                    return Err(format!(
-                        "{at}: `to`, the depth of its underside, is missing"
-                    ));
+                Some(to) => {
+                    out.say("to", format!("to {to} m is not below its top, {top} m"));
+                    if k > 0 {
+                        out.also_with([format!("layer.{}.to", k - 1)]);
+                    }
                 }
+                None if k + 1 == self.layers.len() => {}
+                None => out.say("to", "`to`, the depth of its underside, is missing"),
             }
-            for (what, v) in [
-                ("weight", l.weight.as_ref().map(|v| v.value.si())),
-                (
-                    "weight_saturated",
-                    l.weight_saturated.as_ref().map(|v| v.value.si()),
-                ),
-                (
-                    "subgrade_at_2m",
-                    l.subgrade_at_2m.as_ref().map(|v| v.value.si()),
-                ),
-                (
-                    "subgrade_constant",
-                    l.subgrade_constant.as_ref().map(|v| v.value.si()),
-                ),
-                ("stiffness", l.stiffness.as_ref().map(|v| v.value.si())),
-                (
-                    "rock_strength",
-                    l.rock_strength.as_ref().map(|v| v.value.si()),
-                ),
-                (
-                    "bond_strength",
-                    l.bond_strength.as_ref().map(|v| v.value.si()),
-                ),
-            ] {
-                if v.is_some_and(|v| !(v.is_finite() && v > 0.0)) {
-                    return Err(format!("{at}: {what} is not above 0"));
-                }
-            }
-            for (what, v) in [
-                ("cohesion", l.cohesion.as_ref()),
-                ("undrained_strength", l.undrained_strength.as_ref()),
-            ] {
-                if v.is_some_and(|v| !(v.value.si().is_finite() && v.value.si() >= 0.0)) {
-                    return Err(format!("{at}: {what} is below 0"));
-                }
-            }
-            if let Some(up) = &l.stiffness_upper
-                && !(up.value.si().is_finite()
-                    && (l.stiffness.as_ref()).is_some_and(|low| up.value >= low.value))
-            {
-                return Err(format!(
-                    "{at}: stiffness_upper goes with stiffness and is not below it"
-                ));
-            }
-            if (l.poisson_ratio.as_ref()).is_some_and(|v| !(0.0..0.5).contains(&v.value)) {
-                return Err(format!("{at}: poisson_ratio from 0 to below 0.5"));
-            }
-            if let Some(a) = l.friction_angle.as_ref().map(|v| v.value.si())
-                && !(0.0..std::f64::consts::FRAC_PI_2).contains(&a)
-            {
-                return Err(format!("{at}: friction_angle from 0 to below 90 deg"));
-            }
-            if l.subgrade_at_2m.is_some() && l.subgrade_constant.is_some() {
-                return Err(format!(
-                    "{at}: either subgrade_at_2m, growing with the depth, or subgrade_constant"
-                ));
-            }
-            if let (Some(w), Some(s)) = (&l.weight, &l.weight_saturated)
-                && s.value < w.value
-            {
-                return Err(format!(
-                    "{at}: weight_saturated {} is less than weight {}",
-                    s.value, w.value
-                ));
-            }
+            l.check(&mut out);
         }
-        if let Some(a) = self.slope.as_ref().map(|v| v.value.si())
-            && !(0.0..std::f64::consts::FRAC_PI_2).contains(&a)
-        {
-            return Err(format!("ground {id}: slope from 0 to below 90 deg"));
+        out.base.clear();
+        out.of = ground;
+        let angle = |v: &Given<Angle>| (0.0..std::f64::consts::FRAC_PI_2).contains(&v.value.si());
+        if self.slope.as_ref().is_some_and(|v| !angle(v)) {
+            out.say("slope", "slope from 0 to below 90 deg");
         }
         if (self.slope_direction.as_ref()).is_some_and(|v| !v.value.si().is_finite()) {
-            return Err(format!("ground {id}: slope_direction is not a number"));
+            out.say("slope_direction", "slope_direction is not a number");
         }
+        let depth = |d: &Given<Length>| d.value.si().is_finite() && d.value.si() >= 0.0;
         for (what, d) in [
             ("not_counted_to", &self.not_counted_to),
             ("dug_away_to", &self.dug_away_to),
         ] {
-            if (d.as_ref()).is_some_and(|d| !(d.value.si().is_finite() && d.value.si() >= 0.0)) {
-                return Err(format!("ground {id}: {what} is below 0"));
+            if d.as_ref().is_some_and(|d| !depth(d)) {
+                out.say(what, format!("{what} is below 0"));
             }
         }
         if let Some(w) = &self.water {
             if w.depth.is_some() == w.none_down_to.is_some() {
-                return Err(format!(
-                    "ground {id}: water takes either depth or none_down_to"
-                ));
+                out.say("water", "water takes either depth or none_down_to");
             }
-            let d = w.depth.as_ref().or(w.none_down_to.as_ref());
-            if d.is_some_and(|d| !(d.value.si().is_finite() && d.value.si() >= 0.0)) {
-                return Err(format!("ground {id}: the water's depth is below 0"));
+            for (at, d) in [
+                ("water.depth", &w.depth),
+                ("water.none_down_to", &w.none_down_to),
+            ] {
+                if d.as_ref().is_some_and(|d| !depth(d)) {
+                    out.say(at, "the water's depth is below 0");
+                }
             }
         }
-        Ok(())
+        out
     }
 
     /// "layer 2 (Moraine) of ground BH-3".
