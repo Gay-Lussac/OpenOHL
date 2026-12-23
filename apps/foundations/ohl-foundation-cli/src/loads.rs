@@ -138,6 +138,7 @@ impl Read<'_> {
                 dir: Some(folder(self.file)),
                 sections: &self.sections,
                 table: self.table.as_ref(),
+                behind: None,
                 made: self.made.as_ref().map(|(cases, line)| Made {
                     cases,
                     line,

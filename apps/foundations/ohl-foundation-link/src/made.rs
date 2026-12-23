@@ -56,9 +56,7 @@ impl<'a> Made<'a> {
     /// `times` as large.
     ///
     /// Err: the two files are of two places, or the cases were made from
-    /// another state of the line, the structure or the plugin's parameters;
-    /// or the place has links of its own, which only the structure
-    /// application puts in.
+    /// another state of the line, the structure or the plugin's parameters.
     pub(crate) fn table(&self, t: &StructureType, ask: &Ask, times: f64) -> Result<Table, String> {
         let (m, v) = (self.cases, self.line);
         if !(times.is_finite() && times > 0.0) {
@@ -68,12 +66,6 @@ impl<'a> Made<'a> {
             return Err(format!(
                 "the load cases were made for {}, the line's values are those at {}",
                 m.structure, v.structure
-            ));
-        }
-        if !v.links.is_empty() {
-            return Err(format!(
-                "{} has links of its own at its points, which are not built in here yet",
-                v.structure
             ));
         }
         let now = made_cases::sent(
@@ -98,7 +90,10 @@ impl<'a> Made<'a> {
             })
             .collect();
         let areas = SectionAreas::new(t, ask.text, ask.dir, ask.sections);
-        let table = ohl_structure_loads::evaluate_with_areas(&recipes, t, &v.values, &areas);
+        let mut table = ohl_structure_loads::evaluate_with_areas(&recipes, t, &v.values, &areas);
+        // (Loads written into the structure's file are a case of their own,
+        // none of the code's.)
+        (table.rows).retain(|r| recipes.iter().any(|c| c.name == r.case));
         Ok((resolve_line_pressures(&recipes, &v.values), table))
     }
 

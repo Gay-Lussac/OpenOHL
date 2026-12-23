@@ -33,6 +33,7 @@ use ohl_foundation_model::origin::Given;
 use ohl_foundation_model::units::ForcePerVolume;
 use ohl_plugins::foundation_check::{self as wit, Place, Quantity};
 use ohl_plugins::{PluginError, WasmHost};
+use ohl_structure_link::plugin_check;
 use serde::Serialize;
 
 pub use crate::check_report::{lines, report};
@@ -54,7 +55,7 @@ const IN_PROPORTION: &str = "NOT ON THE SAFE SIDE where the structure does not a
 
 /// A method of a norm plugin, found and ready.
 pub struct Norm {
-    host: WasmHost,
+    host: &'static WasmHost,
     dir: PathBuf,
     /// The plugin and its version.
     plugin: String,
@@ -64,6 +65,69 @@ pub struct Norm {
     parameters: String,
 }
 
+/// Where the plugins of a foundation are looked for: `Plugins` in each of
+/// `folders`, then the user's plugin folder.
+fn roots(folders: &[&Path]) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    for f in folders {
+        let root = f.join(BESIDE);
+        if !out.contains(&root) {
+            out.push(root);
+        }
+    }
+    out.extend(ohl_plugins::shared_storage_dir().map(|s| ohl_plugins::user_dir(&s)));
+    out
+}
+
+/// A method a plugin found offers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Offered {
+    /// As [`Norm::find_in`] takes it.
+    pub asked: String,
+    /// What it is, for people.
+    pub title: String,
+    /// The plugin's name.
+    pub plugin: String,
+    /// The plugin's folder.
+    pub dir: PathBuf,
+}
+
+/// Every foundation check of the plugins found for a foundation in
+/// `folders`, and why a plugin that should have one could not be asked.
+///
+/// Expected cost: each plugin's code is compiled once per program (up to a
+/// second each), so not on a window's own thread.
+pub fn offered(folders: &[&Path]) -> (Vec<Offered>, Vec<String>) {
+    let (mut out, mut problems) = (Vec::<Offered>::new(), Vec::new());
+    let host = match plugin_check::host() {
+        Ok(h) => h,
+        Err(e) => return (out, vec![e]),
+    };
+    let mut seen: Vec<String> = Vec::new();
+    for f in (roots(folders).iter()).flat_map(|r| ohl_plugins::discover(r)) {
+        // (A manifest that does not read belongs to no plugin known here:
+        // the program's list of plugins says so.)
+        let Some(name) = f.manifest.as_ref().ok().map(|m| m.plugin.name.clone()) else {
+            continue;
+        };
+        if seen.contains(&name) {
+            continue;
+        }
+        seen.push(name.clone());
+        match host.foundation_methods(&f.dir) {
+            Ok(None) => {}
+            Ok(Some(methods)) => out.extend(methods.into_iter().map(|m| Offered {
+                asked: format!("{name}/{}", m.name),
+                title: m.title,
+                plugin: name.clone(),
+                dir: f.dir.clone(),
+            })),
+            Err(e) => problems.push(format!("plugin \"{name}\": {e}")),
+        }
+    }
+    (out, problems)
+}
+
 impl Norm {
     /// The norm `asked` for, `plugin` or `plugin/method` (a plugin with one
     /// method needs no name): the plugin looked for by its name in
@@ -71,14 +135,17 @@ impl Norm {
     /// The error names it and where it was looked for: nothing else is
     /// taken in its place.
     pub fn find(asked: &str, beside: &Path) -> Result<Self, String> {
+        Self::find_in(asked, &[beside])
+    }
+
+    /// [`Norm::find`] with several folders to look in, in this order; its
+    /// parameter file is the first one there.
+    pub fn find_in(asked: &str, folders: &[&Path]) -> Result<Self, String> {
         let (plugin, method) = match asked.split_once('/') {
             Some((p, m)) => (p, Some(m)),
             None => (asked, None),
         };
-        let mut roots = vec![beside.join(BESIDE)];
-        if let Some(s) = ohl_plugins::shared_storage_dir() {
-            roots.push(ohl_plugins::user_dir(&s));
-        }
+        let roots = roots(folders);
         let found = (roots.iter().flat_map(|r| ohl_plugins::discover(r)))
             .find(|f| f.manifest.as_ref().is_ok_and(|m| m.plugin.name == plugin))
             .ok_or_else(|| {
@@ -90,7 +157,7 @@ impl Norm {
                 )
             })?;
         let why = |e: PluginError| format!("plugin \"{plugin}\": {e}");
-        let host = WasmHost::new().map_err(why)?;
+        let host = plugin_check::host()?;
         let methods = (host.foundation_methods(&found.dir).map_err(why)?)
             .filter(|m| !m.is_empty())
             .ok_or_else(|| {
@@ -113,11 +180,9 @@ impl Norm {
                 ));
             }
         };
-        let file = roots[0].join(format!("{plugin}.toml"));
-        let parameters = if file.is_file() {
-            std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?
-        } else {
-            String::new()
+        let parameters = match parameters_file(plugin, folders) {
+            Some(f) => std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?,
+            None => String::new(),
         };
         Ok(Self {
             host,
@@ -128,6 +193,22 @@ impl Norm {
             parameters,
         })
     }
+}
+
+/// The parameter file of `plugin` for a foundation in `folders`: the first
+/// `Plugins/<plugin>.toml` (none: there is none).
+pub fn parameters_file(plugin: &str, folders: &[&Path]) -> Option<PathBuf> {
+    (folders.iter())
+        .map(|f| f.join(BESIDE).join(format!("{plugin}.toml")))
+        .find(|f| f.is_file())
+}
+
+/// The file with the code of the plugin in the folder `dir`: written anew,
+/// the plugin is another one.
+pub fn code(dir: &Path) -> Option<PathBuf> {
+    ohl_plugins::Manifest::load(dir)
+        .ok()
+        .map(|m| m.entry_path())
 }
 
 /// What a check came to.
@@ -258,6 +339,11 @@ pub struct Checked {
     pub not_safe: Vec<String>,
     /// The situations calculated for it.
     pub situations: Vec<Calculated>,
+    /// The loads its verdicts name their cases of: those given, and the
+    /// structure's under the factors it was solved with again. Without the
+    /// situations' factors; not in files.
+    #[serde(skip)]
+    pub loads: SupportLoads,
 }
 
 /// Judges the foundation of `input` by `norm`. `results`: its calculation
@@ -286,6 +372,7 @@ pub fn check(
         not_judged: Vec::new(),
         not_safe: Vec::new(),
         situations: Vec::new(),
+        loads: input.loads.clone(),
     };
     if let Err(why) = judge(norm, input, results, structure, &mut out) {
         out.not_judged.push(why);
@@ -409,6 +496,7 @@ fn judge(
     out.verdicts = (verdicts.into_iter())
         .map(|v| judged(v, &basis, input.loads))
         .collect();
+    out.loads = loads.clone();
     Ok(())
 }
 

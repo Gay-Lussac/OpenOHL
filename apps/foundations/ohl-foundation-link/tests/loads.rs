@@ -10,10 +10,11 @@
 use std::path::Path;
 
 use ohl_foundation_link::{
-    Ask, JointOptions, LoadTable, SectionLibrary, default_budget, support_loads,
+    Ask, Behind, JointOptions, LoadTable, PlacedValues, SectionLibrary, default_budget,
+    support_loads,
 };
 use ohl_foundation_model::loads::{CaseLoads, SupportLoads};
-use ohl_structure_loads::{At, LoadRow, Source};
+use ohl_structure_loads::{At, LoadRow, PlacedLink, Source};
 
 fn ask<'a>(text: &'a str, sections: &'a SectionLibrary, table: Option<&'a LoadTable>) -> Ask<'a> {
     Ask {
@@ -21,6 +22,7 @@ fn ask<'a>(text: &'a str, sections: &'a SectionLibrary, table: Option<&'a LoadTa
         dir: None,
         sections,
         table,
+        behind: None,
         made: None,
         extension: None,
         case: None,
@@ -169,6 +171,66 @@ fn four_feet_in_equilibrium_by_hand() {
     assert!(wind.incomplete.is_empty() && l.failed.is_empty());
     // Read again as written.
     assert_eq!(SupportLoads::parse(&l.to_json().unwrap()).unwrap(), l);
+}
+
+/// The place's own links of its points count, not the type's: 4 kN down at
+/// A1, linked to the top 1 kN on each foot, linked by the place to the foot
+/// bl all of it there.
+#[test]
+fn the_links_of_the_place_count() {
+    // Upright over the foot bl a post held by two others: what hangs on it
+    // goes into bl alone.
+    let member = |to: &str| {
+        format!(
+            "[[member]]\nid = \"p{to}\"\nnodes = [\"{to}\", \"post\"]\nsection = \"s\"\nkind = \"truss\"\n"
+        )
+    };
+    let text = format!(
+        "{PYRAMID}\n[[node]]\nid = \"post\"\npoint = [-2, -2, 4]\nkind = \"attach\"\n{}{}{}\n\
+         [[point]]\nlabel = \"A1\"\nnode = \"top\"\n",
+        member("bl"),
+        member("br"),
+        member("al")
+    );
+    let table = LoadTable {
+        rows: vec![LoadRow {
+            at: At::Point,
+            ..row("weight", "A1", [0.0, 0.0, 4e3])
+        }],
+    };
+    let mut line = PlacedValues::pending("P1", "invented line", "py", "");
+    let sections = SectionLibrary::default();
+    let of = |line: &PlacedValues| {
+        let behind = Behind {
+            recipes: &[],
+            line: Some(line),
+        };
+        let ask = Ask {
+            behind: Some(behind),
+            ..ask(&text, &sections, Some(&table))
+        };
+        let l = support_loads(&ask, &default_budget())?;
+        let feet = l.feet.iter().zip(&l.cases[0].feet);
+        Ok::<_, String>(
+            feet.map(|(f, load)| (f.id.clone(), load.compression().round()))
+                .collect::<std::collections::BTreeMap<_, _>>(),
+        )
+    };
+    let by_type = of(&line).unwrap();
+    assert_eq!(by_type.values().collect::<Vec<_>>(), [&1e3; 4]);
+    line.links.push(PlacedLink {
+        label: "A1".into(),
+        joint: Some("post".into()),
+        offset: [0.0; 3],
+        unlinked: false,
+    });
+    let by_place = of(&line).unwrap();
+    assert_eq!(by_place["bl"], 4e3);
+    assert_eq!(by_place.values().sum::<f64>(), 4e3);
+    // One that cannot be put in is refused, not left at the type's joint.
+    line.links[0].joint = Some("gone".into());
+    let why = of(&line).unwrap_err();
+    assert!(why.contains("refused"), "{why}");
 }
 
 /// What is missing or did not solve stays in the file.

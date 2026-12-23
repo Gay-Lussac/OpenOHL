@@ -17,7 +17,7 @@
 //! file what the structure does to its foundation.
 
 pub mod check;
-mod check_report;
+pub mod check_report;
 mod made;
 mod sent;
 
@@ -32,14 +32,14 @@ use ohl_structure_link::{
     CaseResult, CaseToRun, RunInput, SectionAreas, StructureCase, analyse_structure_with,
     cases_to_run,
 };
-use ohl_structure_loads::{LineValues, LoadCaseRecipe, StructureLoadCases};
+use ohl_structure_loads::{LineValues, StructureLoadCases};
 use ohl_structures::{LibraryItem as _, StructureType};
 
 pub use made::Made;
 pub use ohl_sections::SectionLibrary;
 pub use ohl_structure_link::JointOptions;
 pub use ohl_structure_link::made_cases::MadeCases;
-pub use ohl_structure_loads::{LoadTable, PlacedValues};
+pub use ohl_structure_loads::{LoadCaseRecipe, LoadTable, PlacedValues};
 
 /// The name of a pole's one foot.
 pub const POLE_FOOT: &str = "pole";
@@ -57,6 +57,9 @@ pub struct Ask<'a> {
     pub sections: &'a SectionLibrary,
     /// A load table in place of the file's own load cases.
     pub table: Option<&'a LoadTable>,
+    /// What stands behind that table, where a program has the structure open
+    /// and its load cases are not only the file's own (none: they are).
+    pub behind: Option<Behind<'a>>,
     /// The load cases a design code's plugin made for the placed structure,
     /// in place of the file's own ([`Made`]); not with a table.
     pub made: Option<Made<'a>>,
@@ -69,6 +72,18 @@ pub struct Ask<'a> {
     pub options: JointOptions,
     /// The program asking, for the file.
     pub software: &'a str,
+}
+
+/// What stands behind a load table: what the program that made it solves the
+/// structure with.
+#[derive(Clone, Copy)]
+pub struct Behind<'a> {
+    /// The recipes of its cases (the factor on the own weight, the loads on
+    /// the members), the line's cases among them.
+    pub recipes: &'a [LoadCaseRecipe],
+    /// The line's values at the placed structure: its feet as measured, its
+    /// legs, its own links (none: the structure on its own).
+    pub line: Option<&'a PlacedValues>,
 }
 
 /// The structure behind loads, to be solved again under the factors a norm
@@ -136,14 +151,30 @@ fn solved(
             own = of_made;
             (recipes, &own)
         }
-        (None, Some(table)) => (StructureLoadCases::from_structure(&t)?, table),
+        (None, Some(table)) => {
+            let recipes = match &ask.behind {
+                Some(b) => b.recipes.to_vec(),
+                None => StructureLoadCases::from_structure(&t)?,
+            };
+            (recipes, table)
+        }
         (None, None) => {
             let recipes = StructureLoadCases::from_structure(&t)?;
             own = own_table(&t, ask, &recipes);
             (recipes, &own)
         }
     };
-    let placed = ask.made.as_ref().map(|m| m.line);
+    let placed = match (&ask.made, &ask.behind) {
+        (Some(m), _) => Some(m.line),
+        (None, b) => b.and_then(|b| b.line),
+    };
+    // The place's own links of its points, over the type's.
+    let links = placed.map_or(&[][..], |v| &v.links);
+    let linked = ohl_structure_link::placed_run::with_placed_links(&t, ask.text, links)?;
+    let (t, text) = match &linked {
+        Some((t, text)) => (t, text.as_str()),
+        None => (&t, ask.text),
+    };
     let mut cases = cases_to_run(table, &recipes, ask.case);
     cases.retain(|c| only.is_none_or(|o| o.contains(&c.name)));
     if cases.is_empty() {
@@ -162,8 +193,8 @@ fn solved(
     cases.extend(weights.iter().cloned());
     let run = analyse_structure_with(
         &RunInput {
-            structure: &t,
-            text: ask.text,
+            structure: t,
+            text,
             dir: ask.dir,
             sections: ask.sections,
             table,
@@ -180,7 +211,7 @@ fn solved(
         budget,
         ask.options,
     )?;
-    let has_model = ohl_structure_link::has_model(&t);
+    let has_model = ohl_structure_link::has_model(t);
     if has_model && run.pole.is_some() {
         return Err(format!(
             "structure {}: it has members and a pole: its loads would reach both the members' \

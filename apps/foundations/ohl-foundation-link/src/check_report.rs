@@ -19,7 +19,8 @@ const CALCULATOR: &str = "The methods below the checks are the calculator's: the
                           except those already in the inputs, and no verdict. The verdicts are \
                           the norm plugins', each on its own calculation with its own factors.";
 
-fn outcome(o: Outcome) -> &'static str {
+/// What a check came to, in words.
+pub fn outcome(o: Outcome) -> &'static str {
     match o {
         Outcome::Kept => "KEPT, every clause judged",
         Outcome::NotKept => "NOT KEPT",
@@ -27,7 +28,8 @@ fn outcome(o: Outcome) -> &'static str {
     }
 }
 
-fn kept(v: &Judged) -> &'static str {
+/// Whether a verdict's clause is kept, in words.
+pub fn kept(v: &Judged) -> &'static str {
     match v.kept {
         Some(true) => "kept",
         Some(false) => "NOT KEPT",
@@ -35,7 +37,8 @@ fn kept(v: &Judged) -> &'static str {
     }
 }
 
-fn usage(v: &Judged) -> String {
+/// How much of what is allowed a verdict's clause uses, in words.
+pub fn usage(v: &Judged) -> String {
     match (v.no_resistance, v.usage) {
         (true, _) => "no resistance".into(),
         (_, Some(u)) => format!("{:.1} %", 100.0 * u),
@@ -44,7 +47,7 @@ fn usage(v: &Judged) -> String {
 }
 
 /// A value of a plugin in the unit it is read in.
-fn amount(v: Option<f64>, unit: &str) -> String {
+pub fn amount(v: Option<f64>, unit: &str) -> String {
     let Some(value) = v else {
         return "–".into();
     };
@@ -231,6 +234,15 @@ fn section(doc: &mut Document, c: &Checked) {
             )),
         }
     }
+}
+
+/// The date of a report: today (UTC), as 2026-12-22.
+pub fn today() -> String {
+    let days = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() / 86400);
+    let (y, m, d) = ohl_core::time::civil_from_days(i64::try_from(days).unwrap_or(0));
+    format!("{y}-{m:02}-{d:02}")
 }
 
 /// The report of a calculation with the checks before it; without any it

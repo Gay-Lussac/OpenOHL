@@ -11,6 +11,7 @@ use clap::Args;
 use ohl_foundation_calc::report::{NOT_CHECKED, summary};
 use ohl_foundation_calc::{Input, Results, RotationLimit, calculate};
 use ohl_foundation_link::check::{Checked, Norm, check, lines, report};
+use ohl_foundation_link::check_report::today;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::SupportLoads;
@@ -71,15 +72,6 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
     std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
     println!("→ {}", path.display());
     Ok(())
-}
-
-/// Today (UTC), as 2026-12-22.
-fn today() -> String {
-    let days = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() / 86400);
-    let (y, m, d) = ohl_core::time::civil_from_days(i64::try_from(days).unwrap_or(0));
-    format!("{y}-{m:02}-{d:02}")
 }
 
 pub fn run(args: &CalculateArgs) -> Result<(), String> {

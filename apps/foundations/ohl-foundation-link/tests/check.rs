@@ -9,7 +9,9 @@
 use std::path::Path;
 
 use ohl_foundation_calc::{Input, calculate};
-use ohl_foundation_link::check::{Checked, Norm, Outcome, check, lines, report};
+use ohl_foundation_link::check::{
+    Checked, Norm, Outcome, check, code, lines, offered, parameters_file, report,
+};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::{
@@ -94,6 +96,29 @@ impl Site {
     fn check(&self, norm: &Norm, loads: &SupportLoads) -> Checked {
         let input = self.input(loads);
         check(norm, &input, &calculate(&input).unwrap(), None)
+    }
+}
+
+/// Every method of the plugins beside is offered by name, and what is
+/// offered is found; the first folder's parameter file is the one read.
+#[test]
+fn what_is_offered_is_found() {
+    let Some(dir) = folder("offered") else { return };
+    let other = dir.join("structure");
+    std::fs::create_dir_all(other.join("Plugins")).unwrap();
+    let folders = [other.as_path(), dir.as_path()];
+    let (offered, _) = offered(&folders);
+    let ours: Vec<_> = offered.iter().filter(|o| o.plugin == NAME).collect();
+    assert!(ours.len() >= 3, "{ours:?}");
+    for o in ours {
+        assert!(code(&o.dir).unwrap().is_file());
+        Norm::find_in(&o.asked, &folders).unwrap();
+    }
+    assert_eq!(parameters_file(NAME, &folders), None);
+    let file = format!("Plugins/{NAME}.toml");
+    for f in folders.iter().rev() {
+        std::fs::write(f.join(&file), "").unwrap();
+        assert_eq!(parameters_file(NAME, &folders), Some(f.join(&file)));
     }
 }
 
