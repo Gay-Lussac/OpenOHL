@@ -172,7 +172,7 @@ fn on(site: &Site, input: &Input, slope: f64, depth: f64) -> Result<[f64; 2], Mi
     };
     let mut out = pressed(site, input, slope, depth)?.on(area, wide);
     // (Half of each beam that meets in the footing.)
-    if let Some(f) = &input.foundation.frame {
+    if let Some(f) = &site.foundation().frame {
         let under = f.underside.si().min(depth);
         let long: f64 = [0, 1]
             .map(|i| {

@@ -19,7 +19,7 @@ use ohl_foundation_model::units::WATER;
 use crate::footings::{self, Held};
 use crate::frame::{Base, Beam, Bed, Corner, Forces, Frame, Load, Pulled, Solved, Station};
 use crate::methods::{Method, neutral, not_safe, safe};
-use crate::movement::{self, Moves};
+use crate::movement::{self, HalfSpace, Moves};
 use crate::result::{
     Assumption, BeamBent, BeamForces, CaseResult, Demand, FootResult, Kind, MethodResult, Value,
 };
@@ -172,7 +172,7 @@ fn weights(site: &mut Site, input: &Input) -> Result<(), String> {
     // (A weight missing is said by the methods.)
     let (mut hangs, mut lies) = (0.0, 0.0);
     for ahead in [false, true] {
-        for b in beds(site, input, ahead, None)?.unwrap_or_default() {
+        for b in beds_of(site, input, ahead, None)?.unwrap_or_default() {
             let half = b.weight * (b.to - b.from) / 2.0;
             *if b.springs > 0.0 {
                 &mut lies
@@ -183,14 +183,14 @@ fn weights(site: &mut Site, input: &Input) -> Result<(), String> {
     }
     (site.hangs, site.lies) = (hangs, lies);
     // (One beam each way.)
-    site.tied = (input.foundation.frame.as_ref()).map_or(0.0, |f| 2.0 * f.width.si());
+    site.tied = (site.foundation().frame.as_ref()).map_or(0.0, |f| 2.0 * f.width.si());
     Ok(())
 }
 
 /// Where a beam leaves a footing, from its middle, m; and whether that is at
 /// the pad's face or, above the pad, at the chimney's.
-fn leaves(site: &Site, input: &Input, ahead: bool) -> (f64, bool) {
-    let Some(f) = &input.foundation.frame else {
+fn leaves(site: &Site, ahead: bool) -> (f64, bool) {
+    let Some(f) = &site.foundation().frame else {
         return (0.0, true);
     };
     let (top, chimney) = site.chimney();
@@ -203,16 +203,23 @@ fn leaves(site: &Site, input: &Input, ahead: bool) -> (f64, bool) {
     (side / 2.0, at_pad)
 }
 
-/// The parts of a beam from face to face, its springs by the ground's
-/// stiffness in one dimension (`upper`: the highest; none: 1 N/m² for any,
+/// The axis of a beam above the underside of the footing at `site`, m.
+fn axis(site: &Site) -> f64 {
+    (site.foundation().frame.as_ref()).map_or(0.0, |f| {
+        site.top + site.depth - f.underside.si() + f.height.si() / 2.0
+    })
+}
+
+/// The parts of a beam from face to face as if the ground at `site` were
+/// under all of it ([`between`]), its springs by the ground's stiffness in one dimension (`upper`: the highest; none: 1 N/m² for any,
 /// only to tell what lies from what hangs). A weight missing: an error inside.
-fn beds(
+fn beds_of(
     site: &Site,
     input: &Input,
     ahead: bool,
     upper: Option<bool>,
 ) -> Result<Result<Vec<Bed>, Missing>, String> {
-    let Some(f) = &input.foundation.frame else {
+    let Some(f) = &site.foundation().frame else {
         return Ok(Ok(Vec::new()));
     };
     let of = |k: fn(f64, f64) -> f64, start: f64| {
@@ -221,7 +228,7 @@ fn beds(
             .fold(start, k)
     };
     let apart = of(f64::max, f64::NEG_INFINITY) - of(f64::min, f64::INFINITY);
-    let (stiff, at_pad) = leaves(site, input, ahead);
+    let (stiff, at_pad) = leaves(site, ahead);
     let long = apart - 2.0 * stiff;
     let over = site.plan[usize::from(ahead)] / 2.0 - stiff;
     if long - 2.0 * over <= 1e-6 {
@@ -246,7 +253,8 @@ fn beds(
         // (Over a pad the ground is in the footing's weight, and the beam
         // takes the place of some.)
         let instead = width * (site.over(below(under))? - site.over(below(top))?);
-        let springs = if !f.on_ground {
+        // (On falling ground it can stand free.)
+        let springs = if !f.on_ground || under <= 0.0 {
             0.0
         } else if let Some(upper) = upper {
             let ground = if upper {
@@ -281,6 +289,25 @@ fn beds(
             vec![on_pad(0.0, over), free, on_pad(long - over, long)]
         })
     })())
+}
+
+/// A beam between two footings from what it would be with the ground of the
+/// one and of the other: up to its middle on the one's, from there on the
+/// other's. And whether they differ.
+fn between(one: Vec<Bed>, other: Vec<Bed>) -> (Vec<Bed>, bool) {
+    if one == other {
+        return (one, false);
+    }
+    let half = one.last().map_or(0.0, |b| b.to) / 2.0;
+    let first = (one.into_iter().filter(|b| b.from < half)).map(|b| Bed {
+        to: b.to.min(half),
+        ..b
+    });
+    let second = (other.into_iter().filter(|b| b.to > half)).map(|b| Bed {
+        from: b.from.max(half),
+        ..b
+    });
+    (first.chain(second).collect(), true)
 }
 
 /// The torsion constant of a rectangle, m⁴: the exact series for a prism
@@ -323,7 +350,7 @@ impl<'s, 'a> Tied<'s, 'a> {
         ];
         let twist = elasticity / 2.0 * torsion(width, height);
         let mut without = Vec::new();
-        let stiffest = sites[0].stiffest(sites[0].depth);
+        let stiffest: Result<Vec<_>, _> = sites.iter().map(|s| s.stiffest(s.depth)).collect();
         if let Err(m) = &stiffest {
             without.push(format!("{m}: calculated with the soft ground only"));
         }
@@ -338,48 +365,56 @@ impl<'s, 'a> Tied<'s, 'a> {
         let cracked = f.cracked_share.as_ref().map(|s| s.value);
         let mut frames = Vec::new();
         for (low, at) in waters.iter().enumerate() {
-            let site = at[feet[0]];
-            let held = Held::of(site)?;
+            let held = (at.iter().map(|s| Held::of(s))).collect::<Result<Vec<_>, _>>()?;
             for stiff in [false, true] {
-                let ground = match (stiff, &stiffest) {
-                    (false, _) => site.half_space()?.0,
-                    (true, Ok(g)) => *g,
+                let ground: Vec<HalfSpace> = match (stiff, &stiffest) {
+                    (false, _) => (at.iter())
+                        .map(|s| Ok(s.half_space()?.0))
+                        .collect::<Result<_, _>>()?,
+                    (true, Ok(all)) => all.clone(),
                     (true, Err(_)) => continue,
                 };
-                let beds = [false, true].map(|ahead| {
-                    // (That beams fit was looked at first.)
-                    beds(site, input, ahead, Some(stiff)).unwrap_or_else(|_| Ok(Vec::new()))
-                });
-                let [across, along] = beds;
-                let beds = [across?, along?];
+                let mut beds = Vec::new();
+                for (ends, ahead) in BEAMS {
+                    let [one, other] = ends.map(|c| {
+                        // (That beams fit was looked at first.)
+                        beds_of(at[feet[c]], input, ahead, Some(stiff))
+                            .unwrap_or_else(|_| Ok(Vec::new()))
+                    });
+                    beds.push(between(one?, other?));
+                }
                 for share in [None, cracked]
                     .into_iter()
                     .take(1 + usize::from(cracked.is_some()))
                 {
                     let left = share.unwrap_or(1.0);
                     let frame = Frame {
-                        corners: feet.map(|k| Corner {
-                            at: [loads.feet[k].position[0], loads.feet[k].position[1]],
-                            sides: site.plan,
-                            upright: ground.upright(site.plan),
-                            turning: ground.turning(site.plan),
-                            weight: held.weight(),
-                            holds: held.uplift(),
-                            depth: site.top + site.depth,
-                            pulled: if stiff {
-                                Pulled::AsPressed
-                            } else {
-                                Pulled::Measured
-                            },
-                            rough: friction(site),
+                        corners: feet.map(|k| {
+                            let (site, ground) = (at[k], ground[k]);
+                            Corner {
+                                at: [loads.feet[k].position[0], loads.feet[k].position[1]],
+                                sides: site.plan,
+                                upright: ground.upright(site.plan),
+                                turning: ground.turning(site.plan),
+                                weight: held[k].weight(),
+                                holds: held[k].uplift(),
+                                depth: site.top + site.depth,
+                                pulled: if stiff {
+                                    Pulled::AsPressed
+                                } else {
+                                    Pulled::Measured
+                                },
+                                rough: friction(site),
+                            }
                         }),
-                        beams: (BEAMS.iter())
-                            .map(|(ends, ahead)| Beam {
+                        beams: (BEAMS.iter().zip(&beds))
+                            .map(|((ends, ahead), (beds, differ))| Beam {
                                 ends: *ends,
                                 ahead: *ahead,
-                                stiff: leaves(site, input, *ahead).0,
-                                height: site.top + site.depth - f.underside.si() + height / 2.0,
-                                beds: beds[usize::from(*ahead)].clone(),
+                                stiff: leaves(at[feet[ends[0]]], *ahead).0,
+                                height: axis(at[feet[ends[0]]]),
+                                beds: beds.clone(),
+                                differ: *differ,
                                 bending: bends.map(|b| b * left),
                                 axial: elasticity * area * left,
                                 // (A cracked beam gives way to a twist.)
@@ -414,7 +449,8 @@ impl<'s, 'a> Tied<'s, 'a> {
         }
         if let Some((_, frame)) = frames.first() {
             let b = &frame.beams[0];
-            let c = &frame.corners[0];
+            let softest = (frame.corners.iter()).map(|c| c.upright);
+            let softest = softest.fold(f64::INFINITY, f64::min);
             inputs.extend([
                 value(
                     "beam across the line between the footings",
@@ -431,19 +467,25 @@ impl<'s, 'a> Tied<'s, 'a> {
                 value(
                     "load per settlement of a footing, soft ground",
                     "K_z",
-                    c.upright,
+                    softest,
                     "N/m",
                 ),
             ]);
             if f.on_ground {
-                let springs = b.beds.iter().map(|b| b.springs).fold(0.0, f64::max);
+                let springs = (frame.beams.iter())
+                    .take(if b.differ { 4 } else { 1 })
+                    .flat_map(|b| &b.beds)
+                    .map(|b| b.springs)
+                    .filter(|k| *k > 0.0);
+                let springs = springs.reduce(f64::min).unwrap_or(0.0);
                 let what = "springs below a beam per metre, soft ground";
                 inputs.push(value(what, "", springs, "N/m²"));
             }
         }
         if let Some((_, frame)) = frames.iter().find(|(s, _)| s.stiff) {
             let what = "load per settlement of a footing, stiff ground";
-            inputs.push(value(what, "", frame.corners[0].upright, "N/m"));
+            let stiffest = frame.corners.iter().map(|c| c.upright);
+            inputs.push(value(what, "", stiffest.fold(0.0, f64::max), "N/m"));
         }
         let mut out = Self {
             waters,
@@ -962,7 +1004,7 @@ fn forces_method() -> Method {
                  them stiffer; safe with a highest stiffness (`stiffness_upper`) that covers it",
             ),
             not_safe(
-                "the same ground under every footing: one that stands softer or stiffer than the \
+                "the ground is soft under all footings or stiff under all: one that stands softer or stiffer than the \
                  others bends the beams without any load from the structure; safe once the \
                  settlement expected between two footings is put on the beams too",
             ),
@@ -1169,23 +1211,33 @@ fn bearing(tied: &Tied, input: &Input) -> MethodResult {
             let mut inputs = Vec::new();
             let mut carries = Vec::new();
             for sites in &tied.waters {
-                let site = sites[tied.feet[0]];
-                let under = input
-                    .foundation
-                    .frame
-                    .as_ref()
-                    .map_or(0.0, |f| f.underside.si());
-                let depth = (under - site.top).max(0.0);
-                let mut of = [0.0; 2];
-                for (of, b) in of.iter_mut().zip([0, 1]) {
-                    let long = tied.frames[0].1.beams[b].beds.iter();
-                    let long: f64 = (long.filter(|b| b.springs > 0.0))
-                        .map(|b| b.to - b.from)
-                        .sum();
-                    let (most, values) = footings::strip(site.under(depth, width)?, [width, long])?;
-                    *of = most;
-                    if inputs.is_empty() {
-                        inputs = values;
+                // Per beam under its first and its second half.
+                let mut of = [[f64::INFINITY; 2]; 4];
+                for (of, beam) in of.iter_mut().zip(&tied.frames[0].1.beams) {
+                    let pressed = |from: f64, to: f64| -> f64 {
+                        (beam.beds.iter())
+                            .filter(|b| b.springs > 0.0 && b.from >= from && b.to <= to)
+                            .map(|b| b.to - b.from)
+                            .sum()
+                    };
+                    let long = beam.length();
+                    let whole = pressed(0.0, long);
+                    let halves = [pressed(0.0, long / 2.0), pressed(long / 2.0, long)];
+                    for ((of, c), half) in of.iter_mut().zip(beam.ends).zip(halves) {
+                        // (Out of the ground nothing presses.)
+                        if beam.differ && half == 0.0 {
+                            continue;
+                        }
+                        let site = sites[tied.feet[c]];
+                        let under =
+                            (site.foundation().frame.as_ref()).map_or(0.0, |f| f.underside.si());
+                        let depth = (under - site.top).max(0.0);
+                        let (most, values) =
+                            footings::strip(site.under(depth, width)?, [width, whole])?;
+                        *of = most;
+                        if inputs.is_empty() {
+                            inputs = values;
+                        }
                     }
                 }
                 carries.push(of);
@@ -1196,11 +1248,23 @@ fn bearing(tied: &Tied, input: &Input) -> MethodResult {
                     let mut worst: Option<(f64, f64, f64, usize, State)> = None;
                     for d in done {
                         for (b, of) in d.solved.beams.iter().enumerate() {
-                            let presses = of.stations.iter().map(|s| s.presses);
-                            let p = presses.fold(0.0, f64::max) / width;
-                            let most = carries[usize::from(d.state.low)][usize::from(BEAMS[b].1)];
-                            if worst.is_none_or(|w| p / most > w.0 * footings::SAME) {
-                                worst = Some((p / most, p, most, b, d.state));
+                            let beam = &tied.frames[0].1.beams[b];
+                            let carries = carries[usize::from(d.state.low)][b];
+                            let mut look = |most: f64, from: f64, to: f64| {
+                                let presses = (of.stations.iter())
+                                    .filter(|s| s.at >= from && s.at <= to)
+                                    .map(|s| s.presses);
+                                let p = presses.fold(0.0, f64::max) / width;
+                                if worst.is_none_or(|w| p / most > w.0 * footings::SAME) {
+                                    worst = Some((p / most, p, most, b, d.state));
+                                }
+                            };
+                            if beam.differ {
+                                let half = beam.length() / 2.0;
+                                look(carries[0], 0.0, half);
+                                look(carries[1], half, f64::INFINITY);
+                            } else {
+                                look(carries[0], 0.0, f64::INFINITY);
                             }
                         }
                     }

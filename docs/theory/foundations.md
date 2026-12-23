@@ -105,8 +105,12 @@ table of what lies under each foot.
   higher above theirs, never lower: the longer arm for the horizontal force. What a longer
   chimney weighs is not in it: NOT ON THE SAFE SIDE for the pressure under a pad, by the
   weight of that length; safe with the height given for the foot that stands highest.
-- A frame of beams in layers that slope by themselves, or between boreholes, is not calculated yet, and
-  says so.
+- **Footings tied by beams** stand at one level, however the surface falls. The frame has the depth given
+  where the surface is highest under a foot; at the others footings and beams lie less deep by what the
+  surface is lower, and stand as much more out of the ground. *Conservative:* so no foot is deeper than
+  given. A pad that would stand out of the ground is refused. Each corner answers by its own column, and
+  each half of a beam lies on the ground of the footing beside it. *Neutral:* it changes at the beam's middle.
+  **NOT ON THE SAFE SIDE** without `slope_direction`, and said: every footing is then as deep as given.
 - **The surface from the line's terrain:** at a structure placed in a line whose ground's
   file gives no slope, the plane nearest to 17 heights of the terrain within 5 m is taken (least
   squares), as a value to be confirmed at the site. A slope in the file counts before it; where the
@@ -1231,12 +1235,14 @@ ground that gives way in one place hands its load on.
   `on_ground = false` is calculated too.
 - **NOT ON THE SAFE SIDE:** pads and beams stand on springs that do not know of each other. Safe with a
   soft and a stiff value far enough apart.
-- **NOT ON THE SAFE SIDE:** the same ground under every footing. One that settles more than the others
+- **NOT ON THE SAFE SIDE:** the ground under all four is soft in one state and stiff in the other, never soft
+  under one alone, though boreholes may give each its own layers. One that settles more than the others
   bends the beams with no load on the structure. Safe once that settlement is put on the beams too.
 - **NOT ON THE SAFE SIDE:** shrinkage and creep of the beams.
 - The ground beside the footings, which beams partly take the place of, is not counted. *Conservative:*
   against a pull no friction on the pad's sides over the width of the beams, at any depth.
-- Four feet at the corners of a rectangle, at one height, the same footing under each. Frames on
+- Four feet at the corners of a rectangle, at one height, the same footing under each, all at one level
+  [where the ground is not](#the-loads-and-the-ground). Frames on
   micropiles are not calculated yet.
 
 **A slab under all legs** (`[slab]`) is one stiff footing: the loads of the legs summed at its

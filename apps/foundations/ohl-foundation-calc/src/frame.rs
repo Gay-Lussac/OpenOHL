@@ -132,6 +132,9 @@ pub struct Beam {
     pub height: f64,
     /// Its parts, one after the other from face to face.
     pub beds: Vec<Bed>,
+    /// The ground under its two halves is not the same, and its parts end at
+    /// its middle.
+    pub differ: bool,
     /// Its bending stiffness upright and level, N·m².
     pub bending: [f64; 2],
     /// Its stiffness along its axis, N.
@@ -146,12 +149,21 @@ impl Beam {
         self.beds.last().map_or(0.0, |b| b.to)
     }
 
-    /// The weight that hangs on it, N, half of it on either corner.
-    pub fn hangs(&self) -> f64 {
-        (self.beds.iter())
-            .filter(|b| b.springs == 0.0)
-            .map(|b| b.weight * (b.to - b.from))
-            .sum()
+    /// The weight that hangs on it, N, by the corner that has it: half of it
+    /// either, or that of the half beside it.
+    pub fn hangs(&self) -> [f64; 2] {
+        let of = |from: f64, to: f64| -> f64 {
+            (self.beds.iter())
+                .filter(|b| b.springs == 0.0 && b.from >= from && b.to <= to)
+                .map(|b| b.weight * (b.to - b.from))
+                .sum()
+        };
+        let long = self.length();
+        if self.differ {
+            [of(0.0, long / 2.0), of(long / 2.0, long)]
+        } else {
+            [of(0.0, long) / 2.0; 2]
+        }
     }
 }
 
@@ -875,8 +887,8 @@ impl Frame {
         // (What hangs on the beams is in the corners' weight already.)
         let mut hangs = [0.0; 4];
         for b in &self.beams {
-            for c in b.ends {
-                hangs[c] += b.hangs() / 2.0;
+            for (c, w) in b.ends.into_iter().zip(b.hangs()) {
+                hangs[c] += w;
             }
         }
         for (k, w) in hangs.iter().enumerate() {
@@ -1066,6 +1078,7 @@ mod tests {
             stiff: SIDE / 2.0,
             height: 0.4,
             beds: vec![bed],
+            differ: false,
             bending,
             axial,
             twist,
@@ -1116,8 +1129,9 @@ mod tests {
         }
         for (b, k) in f.beams.iter().zip(&s.beams) {
             let from = f.corners[b.ends[0]].at;
-            let bed = b.beds[0];
             for w in k.stations.windows(2) {
+                let mid = 0.5 * (w[0].at + w[1].at);
+                let bed = b.beds.iter().find(|b| b.to > mid).unwrap();
                 // The shear falls by what the ground presses, less the
                 // weight.
                 let h = w[1].at - w[0].at;
@@ -1286,6 +1300,78 @@ mod tests {
         assert!(held > 390 && lifted > 0, "{held} held, {lifted} not");
     }
 
+    /// Beams whose one half lies on ground and whose other hangs, another
+    /// ground under every corner: all of it in equilibrium. Two halves alike
+    /// are the beam in one piece.
+    #[test]
+    fn two_halves_on_their_own_ground() {
+        let half = (L - SIDE) / 2.0;
+        let bed = |from: f64, springs: f64, weight: f64| Bed {
+            from,
+            to: from + half,
+            springs,
+            weight,
+        };
+        let loads: [Load; 4] = std::array::from_fn(|k| Load {
+            force: [[40e3, -5e3, 12e3, 0.0][k], [3e3, 25e3, 0.0, -9e3][k]],
+            down: [-300e3, 500e3, 900e3, 100e3][k],
+            moment: [[60e3, 0.0, -20e3, 5e3][k], [0.0, 80e3, 30e3, 0.0][k], 0.0],
+        });
+        let whole = frame([3e8, 2e8], 5e7, 1.4e10, free(3e7, 25e3));
+        let mut cut = whole.clone();
+        for b in &mut cut.beams {
+            b.beds = vec![bed(0.0, 3e7, 25e3), bed(half, 3e7, 25e3)];
+            b.differ = true;
+        }
+        let mut other = whole.clone();
+        for (k, c) in other.corners.iter_mut().enumerate() {
+            c.upright *= [1.0, 0.3, 0.6, 1.5][k];
+            c.turning = c.turning.map(|t| t * [1.0, 0.3, 0.6, 1.5][k]);
+        }
+        for b in &mut other.beams {
+            b.beds = vec![bed(0.0, 3e7, 25e3), bed(half, 0.0, 18e3)];
+            b.differ = true;
+        }
+        for base in [Base::Slides, Base::Holds] {
+            let [a, b] = [&whole, &cut].map(|f| f.solve(&loads, base).unwrap());
+            for (a, b) in a.corners.iter().zip(&b.corners) {
+                near(a.load.down, b.load.down, 1e-3);
+                near(a.movement[4], b.movement[4], 1e-11);
+            }
+            let s = other.solve(&loads, base).unwrap();
+            let mut on = [0.0; 6];
+            let mut add = |at: [f64; 2], down: f64| {
+                on[2] += down;
+                on[3] -= at[1] * down;
+                on[4] += at[0] * down;
+            };
+            for (c, l) in other.corners.iter().zip(&loads) {
+                add(c.at, l.down);
+            }
+            for b in &other.beams {
+                let from = other.corners[b.ends[0]].at;
+                for part in &b.beds {
+                    let weight = part.weight * (part.to - part.from);
+                    let mut at = from;
+                    at[usize::from(b.ahead)] += b.stiff + 0.5 * (part.from + part.to);
+                    add(at, weight);
+                }
+                // (What hangs is in the corners' weights already.)
+                for (c, w) in b.ends.into_iter().zip(b.hangs()) {
+                    add(other.corners[c].at, -w);
+                }
+            }
+            for l in &loads {
+                on[3] += l.moment[0];
+                on[4] += l.moment[1];
+            }
+            let from = from_the_ground(&other, &s);
+            for i in 2..5 {
+                near(from[i], on[i], 5.0);
+            }
+        }
+    }
+
     /// Turned by a quarter, everything turns with it.
     #[test]
     fn a_quarter_turn_changes_nothing() {
@@ -1347,6 +1433,7 @@ mod tests {
                 springs: 1e12,
                 weight: w,
             }],
+            differ: false,
             bending: [ei; 2],
             axial: 1.0,
             twist: 1.0,

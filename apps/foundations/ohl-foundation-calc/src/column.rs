@@ -34,6 +34,10 @@ pub(crate) struct Column {
     pub higher: f64,
     /// How the foot lies between the boreholes (none: the ground has none).
     pub between: Option<Between>,
+    /// Beams tie the footings at one level: where the surface lies lower than
+    /// under the highest foot, the footing with its beams is that much less
+    /// deep and stands that much more out of the ground (none: as given).
+    pub foundation: Option<FoundationType>,
 }
 
 /// The ground under one foot, for the results: where the ground is not the
@@ -53,7 +57,7 @@ pub struct Under {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub between: String,
     /// How much more the foot stands above its surface than the foundation
-    /// gives, m.
+    /// gives, m; where beams tie the footings each is that much less deep.
     pub higher: f64,
 }
 
@@ -97,23 +101,15 @@ fn positions(input: &Input) -> Vec<[f64; 3]> {
 /// The ground under every foot of `input`.
 pub(crate) fn columns(input: &Input) -> Result<Vec<Column>, String> {
     let (f, g) = (input.foundation, input.ground);
-    if f.frame.is_some() && g.lies_uneven() {
-        return Err(format!(
-            "foundation {}: a frame of beams between footings, where a layer or the water of \
-             ground {} slopes by itself or it has boreholes, is not calculated yet",
-            f.id, g.id
-        ));
-    }
-    let depth = Length::from_si(f.depth());
     let feet = &input.loads.feet;
-    let higher = if f.frame.is_some() {
-        vec![0.0; feet.len()]
-    } else {
-        stand_higher(g, &positions(input))
-    };
+    let higher = stand_higher(g, &positions(input));
     let mut out = (feet.iter().zip(higher))
         .map(|(foot, higher)| {
             let at = [foot.position[0], foot.position[1]];
+            let less_deep = (f.frame.is_some() && higher > 0.0)
+                .then(|| level_frame(f, higher, &foot.id))
+                .transpose()?;
+            let depth = Length::from_si(less_deep.as_ref().unwrap_or(f).depth());
             let (mut ground, between) = g.under_of(at)?;
             if ground.slope.is_none() {
                 ground.slope = between_boreholes(g, at, half(input));
@@ -128,6 +124,7 @@ pub(crate) fn columns(input: &Input) -> Result<Vec<Column>, String> {
                 low,
                 higher,
                 between,
+                foundation: less_deep,
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
@@ -136,6 +133,32 @@ pub(crate) fn columns(input: &Input) -> Result<Vec<Column>, String> {
         for c in &mut out {
             c.low.get_or_insert_with(|| c.ground.clone());
         }
+    }
+    Ok(out)
+}
+
+/// `f` under the foot `of`, whose surface lies `lower` m lower than where the
+/// frame has the depth given: the frame is level.
+fn level_frame(f: &FoundationType, lower: f64, of: &str) -> Result<FoundationType, String> {
+    let mut out = f.clone();
+    let by = Length::from_si(lower);
+    if let Some(p) = &mut out.footing {
+        let left = p.depth.si() - lower;
+        if left < p.pad_height.si() {
+            return Err(format!(
+                "foundation {}: its frame is level, and the surface at foot {of} lies {lower:.2} m \
+                 lower than at the highest foot: the pad there would stand {:.2} m out of the \
+                 ground; set it deeper, or give the slope that is left where the ground is made \
+                 level",
+                f.id,
+                p.pad_height.si() - left
+            ));
+        }
+        p.depth = p.depth - by;
+        p.above_ground = p.above_ground + by;
+    }
+    if let Some(b) = &mut out.frame {
+        b.underside = b.underside - by;
     }
     Ok(out)
 }
@@ -184,22 +207,27 @@ pub(crate) fn said(columns: &[Column], input: &Input) -> Vec<Under> {
 pub(crate) fn notes(columns: &[Column], input: &Input) -> Vec<String> {
     let mut out = Vec::new();
     let most = columns.iter().map(|c| c.higher).fold(0.0, f64::max);
-    if most >= SAID {
+    let framed = input.foundation.frame.is_some();
+    if most >= SAID && framed {
+        out.push(format!(
+            "the surface slopes under the feet, and the frame is level: where the surface is \
+             highest it has the depth given, and at the other feet the footings and the beams lie \
+             up to {most:.2} m less deep and stand as much more out of the ground (safe side); \
+             where the ground is made level, give the slope that is left"
+        ));
+    } else if most >= SAID {
         out.push(format!(
             "the surface slopes under the feet: the foundation goes as deep below it at each, and \
              a foot stands up to {most:.2} m more above it than given (the longer arm, safe \
              side); where legs or the ground are made to fit, give the slope that is left"
         ));
     }
-    if (columns.first()).is_some_and(|_| input.foundation.frame.is_some())
-        && stand_higher(input.ground, &positions(input))
-            .iter()
-            .any(|h| *h >= SAID)
-    {
+    let falls = (input.ground.slope.as_ref()).is_some_and(|s| s.value.si() > 0.0);
+    if framed && falls && input.ground.slope_direction.is_none() {
         out.push(
-            "NOT ON THE SAFE SIDE: the surface slopes under the feet, and the frame is calculated \
-             with each foot as high above it as given; one that stands higher has the longer \
-             arm; safe where the ground is made level between the footings"
+            "NOT ON THE SAFE SIDE: the way the surface falls to is not given (`slope_direction`), \
+             and every footing of the frame is taken as deep as given; those downhill lie less \
+             deep and hold less; safe once it is given, or with the depth of the lowest"
                 .into(),
         );
     }

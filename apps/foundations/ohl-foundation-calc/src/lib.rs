@@ -301,10 +301,13 @@ fn sites<'a>(input: &Input<'a>, columns: &'a [Column]) -> Result<Vec<Site<'a>>, 
     (input.loads.feet.iter().zip(columns).enumerate())
         .map(|(index, (foot, column))| {
             let site = |ground| {
-                let mut site = Site::new(input.foundation, ground, foot)?;
+                let foundation = column.foundation.as_ref().unwrap_or(input.foundation);
+                let mut site = Site::new(foundation, ground, foot)?;
                 site.index = index;
                 site.clear = clear(input, index);
-                site.foot += column.higher;
+                if column.foundation.is_none() {
+                    site.foot += column.higher;
+                }
                 Ok::<_, String>(site)
             };
             let mut at = site(&column.ground)?;

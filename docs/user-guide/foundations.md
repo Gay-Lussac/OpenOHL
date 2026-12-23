@@ -516,6 +516,8 @@ cracked_share = 0.4               # what is left of the stiffness once cracked
 
 - **A closed frame on the ground** is the same with footings as wide as the beams and
   `on_ground = true`: `closed-frame.ohlfo`.
+- **On ground that falls** the frame stays level: `depth` and `underside` count where the surface is highest under
+  a foot, and the footings downhill lie less deep. One that would stand out of the ground is refused.
 - `elasticity` is needed. Without `cracked_share`, or without `stiffness_upper` in the ground, it is
   calculated with the one end that is there and said NOT ON THE SAFE SIDE.
 - `on_ground = true` counts on the ground staying there. Calculate with `false` too.

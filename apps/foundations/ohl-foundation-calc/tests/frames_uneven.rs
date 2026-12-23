@@ -1,0 +1,219 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Footings tied by beams where the ground is not the same under each: a
+//! surface that falls, water that slopes, boreholes. The frame is level.
+
+use ohl_foundation_calc::framed::{BEARING, FORCES};
+use ohl_foundation_calc::result::FootResult;
+use ohl_foundation_calc::{Input, Results, calculate};
+use ohl_foundation_model::foundation::FoundationType;
+use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::loads::{CaseLoads, Foot, FootLoad, SupportLoads};
+
+const PAD: &str = r#"
+    id = "pad"
+    [footing]
+    length = "2.4 m"
+    width = "2.4 m"
+    pad_height = "0.6 m"
+    chimney_width = "0.7 m"
+    depth = "2.5 m"
+    above_ground = "0.3 m"
+    contact = "backfilled"
+    [concrete]
+    density = "2400 kg/m3"
+"#;
+
+const TIED: &str = r#"
+    [frame]
+    width = "0.5 m"
+    height = "0.8 m"
+    underside = "1.6 m"
+    on_ground = true
+    origin = "test"
+    elasticity = "30 GPa"
+    cracked_share = 0.4
+"#;
+
+const SAND: &str = r#"
+    id = "sand"
+    origin = "test"
+    slope = "0 deg"
+    [water]
+    depth = "2 m"
+    [[layer]]
+    name = "Sand"
+    weight = "19 kN/m3"
+    weight_saturated = "21 kN/m3"
+    friction_angle = "33 deg"
+    stiffness = "50 MPa"
+    stiffness_upper = "150 MPa"
+    poisson_ratio = 0.3
+"#;
+
+/// Over the line: F0, F3 on the left, F1, F2 on the right.
+const AT: [[f64; 2]; 4] = [[-3.0, -3.0], [3.0, -3.0], [3.0, 3.0], [-3.0, 3.0]];
+const TIP: [[f64; 3]; 4] = [
+    [30e3, 4e3, 150e3],
+    [40e3, -6e3, -420e3],
+    [35e3, 5e3, -400e3],
+    [25e3, 3e3, 120e3],
+];
+
+/// Beams as good as not there.
+fn thin() -> String {
+    TIED.replace("0.5 m", "0.0000001 m")
+        .replace("0.8 m", "0.0001 m")
+        .replace("30 GPa", "1 Pa")
+}
+
+/// `falls` 1 in 10 to the right of the line.
+fn falling() -> String {
+    let angle = 0.1_f64.atan().to_degrees();
+    SAND.replace(
+        "slope = \"0 deg\"",
+        &format!("slope = \"{angle} deg\"\nslope_direction = \"90 deg\""),
+    )
+}
+
+/// Under the feet `of` alone.
+fn run(foundation: &str, ground: &str, of: &[usize]) -> Result<Results, String> {
+    let foundation = FoundationType::parse(foundation).unwrap();
+    let ground = GroundProfile::parse(ground).unwrap();
+    let loads = SupportLoads {
+        format: "ohl-support-loads".into(),
+        version: 1,
+        software: "test".into(),
+        structure: "T1".into(),
+        feet: (of.iter())
+            .map(|k| Foot {
+                id: format!("F{k}"),
+                position: [AT[*k][0], AT[*k][1], 0.3],
+                diameter: None,
+                bending_stiffness: None,
+            })
+            .collect(),
+        cases: vec![CaseLoads {
+            case: "wind".into(),
+            solve: String::new(),
+            clause: String::new(),
+            own_factor: None,
+            feet: (of.iter())
+                .map(|k| FootLoad {
+                    force: TIP[*k],
+                    moment: [0.0; 3],
+                })
+                .collect(),
+            of_weight: Vec::new(),
+            incomplete: Vec::new(),
+            notes: Vec::new(),
+        }],
+        failed: Vec::new(),
+        notes: Vec::new(),
+    };
+    calculate(&Input {
+        foundation: &foundation,
+        ground: &ground,
+        loads: &loads,
+        rotation_limit: None,
+        software: "test",
+    })
+}
+
+#[track_caller]
+fn same(a: &FootResult, b: &FootResult) {
+    assert_eq!((&a.foot, a.methods.len()), (&b.foot, b.methods.len()));
+    for (a, b) in a.methods.iter().zip(&b.methods) {
+        assert_eq!((a.id, &a.missing), (b.id, &b.missing));
+        for (x, y) in a.cases.iter().zip(&b.cases) {
+            assert_eq!(x.open, y.open, "{}", a.id);
+            for (x, y) in [(x.ratio, y.ratio), (x.value("s"), y.value("s"))] {
+                match (x, y) {
+                    (Some(x), Some(y)) => {
+                        assert!((x - y).abs() <= 1e-5 * y.abs(), "{}: {x} {y}", a.id);
+                    }
+                    (x, y) => assert_eq!(x, y, "{}", a.id),
+                }
+            }
+        }
+    }
+}
+
+/// On a surface falling 0.1 to the right the right feet lie 0.6 m lower: with
+/// beams as good as not there each footing is a separate one, those on the
+/// left as given, those on the right 0.6 m less deep and out of the ground.
+#[test]
+fn a_level_frame_lies_less_deep_downhill() {
+    let tied = run(&format!("{PAD}{}", thin()), &falling(), &[0, 1, 2, 3]).unwrap();
+    let left = run(PAD, &falling(), &[0, 3]).unwrap();
+    let less = (PAD.replace("depth = \"2.5 m\"", "depth = \"1.9 m\""))
+        .replace("above_ground = \"0.3 m\"", "above_ground = \"0.9 m\"");
+    let right = run(&less, &falling(), &[1, 2]).unwrap();
+    same(&tied.feet[0], &left.feet[0]);
+    same(&tied.feet[3], &left.feet[1]);
+    same(&tied.feet[1], &right.feet[0]);
+    same(&tied.feet[2], &right.feet[1]);
+    assert!((tied.under[1].higher - 0.6).abs() < 1e-9);
+    assert!(tied.notes.iter().any(|n| n.contains("up to 0.60 m less")));
+}
+
+/// A frame deep enough for level ground and not for the slope.
+#[test]
+fn a_pad_that_would_stand_out_is_refused() {
+    let shallow = format!("{PAD}{TIED}")
+        .replace("depth = \"2.5 m\"", "depth = \"1.1 m\"")
+        .replace("underside = \"1.6 m\"", "underside = \"0.9 m\"");
+    let e = run(&shallow, &falling(), &[0, 1, 2, 3]).unwrap_err();
+    assert!(
+        e.contains("foot F1 lies 0.60 m") && e.contains("0.10 m out"),
+        "{e}"
+    );
+}
+
+/// Water that slopes, a borehole at each foot, both with beams as good as not
+/// there: as separate footings, each in its own ground.
+#[test]
+fn every_corner_stands_in_its_own_ground() {
+    let sloping = SAND.replace(
+        "depth = \"2 m\"",
+        "depth = \"2 m\"\nslope = \"6 deg\"\nslope_direction = \"90 deg\"",
+    );
+    let mut drilled = SAND
+        .replace("[water]\n", "")
+        .replace("    depth = \"2 m\"\n", "");
+    for (name, [x, y], water) in [("A", AT[0], 2.4), ("B", AT[1], 1.2), ("C", AT[2], 1.9)] {
+        drilled += &format!(
+            "\n[[borehole]]\nname = \"{name}\"\nat = [{x:?}, {y:?}]\nwater = \"{water} m\"\nlayer = \
+             [{{ name = \"Sand\", to = \"9 m\" }}]\n"
+        );
+    }
+    for ground in [sloping, drilled] {
+        let tied = run(&format!("{PAD}{}", thin()), &ground, &[0, 1, 2, 3]).unwrap();
+        let apart = run(PAD, &ground, &[0, 1, 2, 3]).unwrap();
+        for (a, b) in tied.feet.iter().zip(&apart.feet) {
+            same(a, b);
+        }
+        // (Not alike by chance.)
+        let pulled = |k: usize| tied.feet[k].methods[0].cases[0].ratio;
+        assert_ne!(pulled(0), pulled(3));
+    }
+}
+
+/// With real beams on the slope: a result for everything, and no better than
+/// on level ground.
+#[test]
+fn a_frame_on_a_slope_is_never_better() {
+    let of = |ground: &str| run(&format!("{PAD}{TIED}"), ground, &[0, 1, 2, 3]).unwrap();
+    let (level, slope) = (of(SAND), of(&falling()));
+    let ratio = |r: &Results, k: usize, m: usize| r.feet[k].methods[m].cases[0].ratio;
+    for m in 0..4 {
+        let worst = |r: &Results| (0..4).filter_map(|k| ratio(r, k, m)).fold(0.0, f64::max);
+        assert!(worst(&slope) > worst(&level), "{m}");
+    }
+    for id in [FORCES, BEARING] {
+        let m = slope.frame.iter().find(|m| m.id == id).unwrap();
+        assert!(m.missing.is_empty() && m.cases[0].open.is_none(), "{id}");
+    }
+}

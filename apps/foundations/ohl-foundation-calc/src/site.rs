@@ -329,6 +329,11 @@ impl<'a> Site<'a> {
         })
     }
 
+    /// The foundation as it stands under this foot.
+    pub(crate) fn foundation(&self) -> &'a FoundationType {
+        self.foundation
+    }
+
     /// It with the groundwater at its highest, and down at its underside.
     pub fn waters(&self) -> impl Iterator<Item = &Self> {
         std::iter::once(self).chain(self.low.as_deref())
