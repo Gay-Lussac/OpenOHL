@@ -78,7 +78,7 @@ mod survey_points;
 mod table_follow_ups;
 mod tables_help;
 mod thermal_pages;
-mod tool_shots;
+pub(crate) mod tool_shots;
 mod tutorial;
 mod types_drawings;
 mod types_light;

@@ -147,24 +147,6 @@ impl Placed {
         v.feet = feet;
         v.at_needed_version().save(&self.values)
     }
-
-    /// The line-values file from the line's structure loads `loads` in
-    /// the cases it sends to its structures: this structure's cases of the
-    /// load case library, those of its groups (decided 2026-11-03: "The
-    /// library's cases"; 2026-11-15: those only), with the placed
-    /// structure's own links of its attachment points `links` (where they
-    /// differ from its type's: version 9).
-    pub fn write_with(
-        &self,
-        loads: &StructureCaseLoads,
-        line: &ohl_line::Line,
-        links: &[ohl_structure_loads::PlacedLink],
-    ) -> Result<(), String> {
-        let mut v =
-            ohl_structure_link::placed_values_with(loads, line, &self.structure, &self.line);
-        v.links = links.to_vec();
-        v.at_needed_version().save(&self.values)
-    }
 }
 
 /// The arguments of the structure application on structure file `path`:
@@ -293,7 +275,7 @@ impl LineInputs {
 
     /// The structures' loads in the cases the line sends to them: the
     /// load case library's cases (each structure takes those of its
-    /// groups in [`Placed::write_with`]) — as Checks › Structure loads computes
+    /// groups in [`LineInputs::placed_values`]) — as Checks › Structure loads computes
     /// them (seconds for a long line: one solve per case and section).
     /// Err: no case to send (no load case library).
     pub fn compute(&self) -> Result<StructureCaseLoads, String> {
@@ -313,6 +295,21 @@ impl LineInputs {
         )
     }
 
+    /// The values of structure `structure` from the line's `loads`: what
+    /// its line-values file says, not written.
+    pub fn placed_values(
+        &self,
+        loads: &StructureCaseLoads,
+        structure: &str,
+        line_name: &str,
+    ) -> PlacedValues {
+        let mut v = ohl_structure_link::placed_values_with(loads, &self.line, structure, line_name);
+        if let Some(l) = self.links.get(structure) {
+            v.links.clone_from(l);
+        }
+        v
+    }
+
     /// Computes and writes the line-values file of each of `placed` (or
     /// one saying why there are none); what went wrong.
     pub fn write_all(&self, placed: &[Placed]) -> Vec<String> {
@@ -322,7 +319,9 @@ impl LineInputs {
             .filter_map(|p| {
                 let links = self.links.get(&p.structure).map_or(&[][..], Vec::as_slice);
                 let r = match &loads {
-                    Ok(l) => p.write_with(l, &self.line, links),
+                    Ok(l) => (self.placed_values(l, &p.structure, &p.line))
+                        .at_needed_version()
+                        .save(&p.values),
                     Err(e) => p
                         .pending_with(
                             &format!("no values from the line: {e}"),

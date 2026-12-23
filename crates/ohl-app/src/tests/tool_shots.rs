@@ -426,14 +426,14 @@ fn attachment(structure: &str, label: &str) -> Selection {
 
 /// The window whose title holds `title`: of the nodes so named,
 /// the largest (the window, not its title bar).
-pub(super) fn window_rect(h: &Harness<'_, App>, title: &str) -> Option<egui::Rect> {
+pub(crate) fn window_rect(h: &Harness<'_, App>, title: &str) -> Option<egui::Rect> {
     h.query_all_by_label_contains(title)
         .map(|n| n.rect())
         .max_by(|a, b| a.area().total_cmp(&b.area()))
 }
 
 /// `image` (RGBA, `ppp` pixels per point) cut to `rect` and a margin.
-pub(super) fn crop(image: &image::RgbaImage, rect: egui::Rect, ppp: f32) -> image::RgbaImage {
+pub(crate) fn crop(image: &image::RgbaImage, rect: egui::Rect, ppp: f32) -> image::RgbaImage {
     let m = 6.0;
     let x0 = ((rect.left() - m) * ppp).max(0.0) as u32;
     let y0 = ((rect.top() - m) * ppp).max(0.0) as u32;

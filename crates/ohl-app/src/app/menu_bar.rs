@@ -557,6 +557,18 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
             r.structure_groups.open = true;
             ui.close();
         }
+        if ui
+            .button("Load cases of every structure by a design code…")
+            .on_hover_text(
+                "The load cases a design code asks for at each structure, from the wires there: \
+                 confirm what each structure is, create its cases, check them all. One table for \
+                 the structures worked on",
+            )
+            .clicked()
+        {
+            r.line_cases.open_on(None);
+            ui.close();
+        }
         ui.separator();
         // Under the structures (decided 2026-11-14), not Plans & sheets.
         if ui

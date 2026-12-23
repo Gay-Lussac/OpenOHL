@@ -97,6 +97,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Load case editor | OHL-Structure | Loads menu | [structure-loads#load-case-editor](structure-loads.md#load-case-editor) |
 | Load cases from a design code | OHL-Structure | Plugins › … | [structure-loads#load-cases-from-a-design-code](structure-loads.md#load-cases-from-a-design-code) |
 | Load cases library (load case form) | OHL-Design | Project › Structures › Load cases… | [load-case-library](load-case-library.md) |
+| Load cases of every structure by a design code | OHL-Design | Project › Structures › Load cases of every structure by a design code… | [line-made-cases#load-cases-of-every-structure-by-a-design-code](line-made-cases.md#load-cases-of-every-structure-by-a-design-code) |
 | Load cases per group | OHL-Design | Project › Structures › Load cases per group… | [load-cases-per-group](load-cases-per-group.md) |
 | Load table | OHL-Structure | Loads menu | [structure-loads#load-table](structure-loads.md#load-table) |
 | Magnetic field | OHL-Design | Checks › Electrical › Magnetic field… | [magnetic-field](magnetic-field.md) |

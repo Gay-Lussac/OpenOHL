@@ -86,6 +86,7 @@ mod lidar_clean;
 mod lidar_edit;
 mod lidar_window;
 mod lightning;
+mod line_cases_window;
 mod line_parameters;
 mod line_status;
 mod link_tool;

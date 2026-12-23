@@ -91,8 +91,10 @@ nothing of the wires here.
 
 ## What it does not do
 
-- One structure at a time. All structures of a line in one go is not
-  there yet.
+- One structure at a time. For every structure of a line in one table:
+  [Load cases of every structure by a design code](line-made-cases.md) in
+  OHL-Design. It writes the same files; one written there while the
+  structure is open here is taken over, and the message says so.
 - The wires' pulls are the line's, solved case by case: a share of a pull
   is the code's assumption, not a new solve.
 - A plugin's own limits are in its notes, in the window and in the results.

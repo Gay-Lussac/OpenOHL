@@ -107,6 +107,7 @@
   - [The Load cases library](user-guide/load-case-library.md)
   - [How load cases reach a structure](user-guide/load-cases-to-structures.md)
   - [Load cases per group](user-guide/load-cases-per-group.md)
+  - [Load cases of every structure by a design code](user-guide/line-made-cases.md)
   - [The Structure loads window](user-guide/structure-loads-window.md)
 - [Structure analysis (.ohlfe, .ohlp)](user-guide/structure-analysis.md)
 

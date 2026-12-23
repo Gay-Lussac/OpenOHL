@@ -1379,10 +1379,12 @@ impl LoadsPage {
         };
         // Parameters per route (O17, C3): said with the results.
         let parameters_note = crate::route_parameters::loads_note(&model.line);
-        self.worked_note = match (worked_note, parameters_note) {
-            (Some(a), Some(b)) => Some(format!("{a}\n{b}")),
-            (a, b) => a.or(b),
-        };
+        let made_note = crate::line_cases_window::not_in_structure_loads(model, &plan.order);
+        let notes: Vec<String> = [worked_note, parameters_note, made_note]
+            .into_iter()
+            .flatten()
+            .collect();
+        self.worked_note = (!notes.is_empty()).then(|| notes.join("\n"));
         let inputs = Inputs {
             line: part.unwrap_or_else(|| ohl_line::Line::clone(&model.line)),
             library: model.library.clone(),

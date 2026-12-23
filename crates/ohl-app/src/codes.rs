@@ -445,6 +445,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
     let in_project = r.model.library_dir.is_some() && r.model.editing.is_ok();
     let kept: Vec<Option<PathBuf>> = list.iter().map(|c| kept_parameters(r, &c.name)).collect();
     let mut forget = None;
+    let mut every = false;
     let w = &mut r.design_code;
     let mut open = true;
     let mut said = None;
@@ -597,6 +598,16 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
                 {
                     w.generate(kept);
                 }
+                if ui
+                    .add_enabled(w.plugin.is_some(), egui::Button::new("Load cases of every structure…"))
+                    .on_hover_text(
+                        "The load cases this code asks for at each structure, once the line has \
+                         its weather cases (Generate): confirm, create and run them in one table",
+                    )
+                    .clicked()
+                {
+                    every = true;
+                }
                 if w.busy() {
                     ui.spinner();
                 }
@@ -619,6 +630,9 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
                     });
             }
         });
+    if every {
+        r.line_cases.open_on(r.design_code.plugin.clone());
+    }
     if let Some(plugin) = forget {
         r.design_code.status = Some(match forget_parameters(r, &plugin) {
             Ok(m) => (m, false),

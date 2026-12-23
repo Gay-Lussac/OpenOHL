@@ -8,6 +8,37 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-23 (the load cases of a design code for every structure of a line)
+
+One structure at a time in OHL-Structure is right for a new structure; a
+line of seventy needs them in one table. OHL-Design has it now: Project ›
+Structures › Load cases of every structure by a design code…
+([guide](../user-guide/line-made-cases.md)). What was decided in building it,
+and why:
+
+- **The program never confirms a kind.** The kind decides which load cases
+  the code asks for; a wrong one leaves cases out without any sign in the
+  results. So a structure not confirmed gets no cases, is not run and is
+  counted as not checked. Several rows are confirmed at once only when the
+  user picked them.
+- **A confirmation is gone when its ground is.** The file of the cases
+  (version 2) keeps what the plugin proposed at the confirmation and the
+  counts of the wires the cases rest on. Either different now, and the row
+  is not confirmed, with what was and what is. A file of version 1 has
+  neither: it counts while its kind is the one proposed now.
+- **The usages come on Run only and are not kept in the project**: a kept
+  usage would stand beside a changed line. A changed line, structure file or
+  typed load makes the whole table out of date: no usage counts, nothing is
+  created or run before it is read again.
+- **A structure that cannot be read, asked or solved is a row** with its
+  reason and counts as not checked; it stops none of the others and leaves no
+  earlier usage.
+- **The same files and results as one at a time**, in any order and however
+  many side by side: both applications call the same functions. Create is one
+  step of the undo.
+- **Checks › Structure loads does not take these cases**; it says how many
+  structures have some.
+
 ## 2026-12-23 (corrected: a placed structure opened again stands on its extension)
 
 OHL-Structure, started for a placed structure on a height extension, takes

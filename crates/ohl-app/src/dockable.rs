@@ -96,6 +96,9 @@ pub enum Panel {
     StringBuilder,
     /// Project › Structures › Load cases per group (2026-11-15).
     StructureGroups,
+    /// Project › Structures › Load cases of every structure by a design
+    /// code (2026-12-23).
+    LineCases,
     /// Project › Sections › Stringing chart (roadmap O30.1).
     StringingChart,
     /// Project › Sections › Clipping offsets of a pull (roadmap O30.2).
@@ -106,7 +109,7 @@ pub enum Panel {
 
 impl Panel {
     /// Every one.
-    pub const ALL: [Panel; 36] = [
+    pub const ALL: [Panel; 37] = [
         Panel::Editor,
         Panel::PylonBuilder,
         Panel::Replace,
@@ -140,6 +143,7 @@ impl Panel {
         Panel::Spot,
         Panel::StringBuilder,
         Panel::StructureGroups,
+        Panel::LineCases,
         Panel::StringingChart,
         Panel::ClippingOffsets,
         Panel::Reports,
@@ -181,6 +185,7 @@ impl Panel {
             Panel::Spot => "Spot structures",
             Panel::StringBuilder => "String builder",
             Panel::StructureGroups => "Load cases per group",
+            Panel::LineCases => "Load cases of every structure by a design code",
             Panel::StringingChart => "Stringing chart",
             Panel::ClippingOffsets => "Clipping offsets of a pull",
             Panel::Reports => "Reports",

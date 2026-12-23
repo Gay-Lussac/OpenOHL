@@ -11,7 +11,9 @@ clearances windows ([below](#clearance-presets)) and **rule presets** for
 any clearance rule set ([below](#rule-presets)).
 
 A plugin may also make the **load cases of one structure** from the wires
-at it ([Load cases by a design code](structure-made-cases.md)). The same
+at it ([Load cases by a design code](structure-made-cases.md)), for one
+structure in OHL-Structure or [for every one of the line](line-made-cases.md)
+in OHL-Design. The same
 plugin folder serves OHL-Design and OHL-Structure, and so does the parameter
 file chosen here ([below](#the-parameter-file-in-both-applications)).
 
@@ -297,6 +299,7 @@ picked (invented values).*
 | **Save the plugin's template…** | `.toml` | *<files>-parameters.toml* | | A parameter file to start from: its schema in comments, **every value an invented placeholder** — replace them all. |
 | **Files** | name | the plugin's name | a file name | The names of the weather case (`.ohlwc`) and load case (`.ohllc`) files written — in the project's libraries, or next to a line file. **A file of that name is replaced.** |
 | **Generate** | | | greyed without a code and a parameter file | Runs the code on the parameter file: the weather cases (matched to yours by weather first: one with the same weather is yours, the others added), the load cases, the clearance presets, the wind factors for structures. The model then uses them (the weather cases solved, Structure loads taking the load cases). A spinner while it runs; the window then says what was written and how many cases were already yours. |
+| **Load cases of every structure…** | button | — | greyed without a code | Opens [the table of every structure](line-made-cases.md) with this code: confirm what each is, create its load cases, run them. |
 | **Notes of the code** | | | | What the plugin computed, assumed or left out — read them: a case it leaves out is not checked. |
 
 **What changes in the results:** the project's weather and load cases
