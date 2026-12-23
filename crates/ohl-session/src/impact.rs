@@ -8,7 +8,8 @@
 //! compared.
 //!
 //! Touched sections: those changed, and those through changed structures
-//! (on either side); when a library file changed, every section. Each side
+//! (on either side); when a library file changed, every section (but for a
+//! foundation's or a ground's file, which no wire reads). Each side
 //! is solved with its own libraries (wires, structure types, insulators;
 //! wires missing in a state are taken from a fallback library).
 //!
@@ -150,8 +151,11 @@ pub fn engineering_impact(
     };
     let (la, lb) = (prepare(before), prepare(after));
     let changed: Vec<(Kind, String)> = diff.keys();
+    let solved_with = |l: &crate::versions::LibraryChange| {
+        !crate::country::FOUNDATION_KINDS.contains(&l.kind.as_str())
+    };
     let mut touched: Vec<String> = match (&la, &lb) {
-        _ if !diff.libraries.is_empty() => {
+        _ if diff.libraries.iter().any(solved_with) => {
             let mut all: Vec<String> = [&la, &lb]
                 .into_iter()
                 .flatten()

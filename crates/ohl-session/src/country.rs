@@ -26,7 +26,8 @@
 //! **The entries an object uses** ([`uses_of`]): a section's and a
 //! jumper's wire (`cables`), a structure's type (`structures`), a string's
 //! and a spacer's insulator assembly (`insulators`), a span point's body
-//! and a spread object's type (`objects`). The other kinds (weather and
+//! and a spread object's type (`objects`), a structure's foundation type
+//! and ground (`foundations`, `grounds`). The other kinds (weather and
 //! load cases, rules, costs, …) are picked by the line as a whole: a line
 //! holding such a file is counted as using every entry of it (the safe
 //! side).
@@ -47,7 +48,20 @@ use crate::Kind;
 /// The library kinds whose entries an object names by id: an entry's id
 /// is unique across the kind's files (the engine reads them as one
 /// library).
-pub const REFERENCED_KINDS: [&str; 4] = ["cables", "structures", "insulators", "objects"];
+pub const REFERENCED_KINDS: [&str; 6] = [
+    "cables",
+    "structures",
+    "insulators",
+    "objects",
+    "foundations",
+    "grounds",
+];
+
+/// The kinds of what the structures stand on
+/// ([`ohl_line::Structure::foundation`]; decided 2026-12-23): no wire,
+/// structure or clearance calculation reads their files, so a change of one
+/// makes nothing of the line out of date.
+pub const FOUNDATION_KINDS: [&str; 2] = ["foundations", "grounds"];
 
 /// The library kinds a computation reads, enforced for a network by
 /// default (O17, C3's question 6; question 12, decided 2026-12-10): locked
@@ -280,6 +294,10 @@ pub fn uses_of(kind: Kind, v: &Value) -> Vec<(&'static str, String)> {
                 .flatten()
             {
                 add("insulators", text(s, "insulator").as_deref());
+            }
+            if let Some(f) = v.get("foundation") {
+                add("foundations", text(f, "type").as_deref());
+                add("grounds", text(f, "ground").as_deref());
             }
         }
         Kind::Spacer => add("insulators", text(v, "insulator").as_deref()),
@@ -723,12 +741,15 @@ diameter = "12 mm"
             ]
         );
         let t = serde_json::json!({"id": "T1", "type": "type-01",
-            "strings": [{"insulator": "i1"}, {"insulator": "i1"}, {}]});
+            "strings": [{"insulator": "i1"}, {"insulator": "i1"}, {}],
+            "foundation": {"type": "pad-2.8", "ground": "BH-3"}});
         assert_eq!(
             uses_of(Kind::Structure, &t),
             [
                 ("structures", "type-01".to_owned()),
-                ("insulators", "i1".to_owned())
+                ("insulators", "i1".to_owned()),
+                ("foundations", "pad-2.8".to_owned()),
+                ("grounds", "BH-3".to_owned())
             ]
         );
         assert!(uses_of(Kind::Route, &t).is_empty());

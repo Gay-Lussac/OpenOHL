@@ -125,7 +125,8 @@ impl Session {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Replacement {
     /// The new structure as stored: id, position, orientation, height
-    /// adjustment, description, routes and fields of the old one.
+    /// adjustment, description, routes and fields of the old one, and its
+    /// foundation and ground where the new one says none.
     pub structure: Structure,
     /// Every old set something ends at, and the new set it goes to (none:
     /// removed), in set order.
@@ -177,6 +178,10 @@ impl Session {
         new.description = old.description.clone();
         new.routes = old.routes.clone();
         new.fields = old.fields.clone();
+        // What it stands on stays, unless the new one says another.
+        if !new.has_foundation() {
+            new.foundation = old.foundation.clone();
+        }
         // The new structure's wire points: the type's as placed (less
         // those left out), with its own over them.
         let mut placed: BTreeMap<String, Option<u32>> = BTreeMap::new();

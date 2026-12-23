@@ -82,7 +82,7 @@ impl ImportedProject {
 /// The library files that may be added to an import (decided 2026-10-27):
 /// kind in the project and file extension. The structure loads
 /// (`*.loads.csv`) are not among them.
-pub const LIBRARY_EXTENSIONS: [(&str, &str); 15] = [
+pub const LIBRARY_EXTENSIONS: [(&str, &str); 17] = [
     ("cables", ohl_cables::WIRE_FILE_EXTENSION),
     (
         "structures",
@@ -107,6 +107,8 @@ pub const LIBRARY_EXTENSIONS: [(&str, &str); 15] = [
     ("bolts", ohl_structures::bolts::BOLT_FILE_EXTENSION),
     ("field-plans", "ohlfp"),
     ("parts", "ohlparts"),
+    ("foundations", "ohlfo"),
+    ("grounds", "ohlgr"),
 ];
 
 /// The library kind of a file, from its extension (`None`: not a library
