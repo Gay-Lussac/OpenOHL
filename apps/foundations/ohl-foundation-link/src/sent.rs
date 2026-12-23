@@ -8,8 +8,8 @@
 
 use ohl_core::units::{Angle, Area, Force, ForcePerLength, Length, Stress};
 use ohl_foundation_calc::Input;
-use ohl_foundation_calc::movement;
 use ohl_foundation_calc::result::{self, Kind, Results, Side};
+use ohl_foundation_calc::{framed, movement};
 use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, FoundationType};
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::{FootLoad, SupportLoads};
@@ -138,8 +138,8 @@ fn shape(f: &FoundationType, loads: &SupportLoads) -> wit::Shape {
         put("socket_diameter", "m", b.socket.map(|s| s.diameter.si()));
         say("contact", b.contact.map(contact));
     }
-    if let Some(p) = &f.footing {
-        kind = "footing";
+    if let Some(p) = f.footing.as_ref().or(f.slab.as_ref()) {
+        kind = if f.slab.is_some() { "slab" } else { "footing" };
         put("length", "m", m(p.length));
         put("width", "m", m(p.width));
         put("pad_height", "m", m(p.pad_height));
@@ -211,6 +211,20 @@ fn shape(f: &FoundationType, loads: &SupportLoads) -> wit::Shape {
             }
         }
     }
+    if let Some(r) = &f.frame {
+        // (A plugin that does not know the frame still finds a footing: what
+        // it must not say then is the check's to see to.)
+        put("frame.width", "m", m(r.width));
+        put("frame.height", "m", m(r.height));
+        put("frame.underside", "m", m(r.underside));
+        let elasticity = r.elasticity.as_ref().map(|v| v.value.si());
+        put("frame.elasticity", "Pa", elasticity);
+        let cracked = r.cracked_share.as_ref().map(|v| v.value);
+        put("frame.cracked_share", "", cracked);
+        say("frame", Some("beams between the four footings"));
+        let on_ground = if r.on_ground { "true" } else { "false" };
+        say("frame.on_ground", Some(on_ground));
+    }
     if let Some(c) = &f.concrete {
         put("concrete_density", "kg/m³", c.density.map(|d| d.si()));
         say("concrete_class", Some(&c.class));
@@ -243,12 +257,15 @@ fn named(v: &result::Value) -> wit::NamedValue {
 
 /// What is checked. `measures` of a calculation of it.
 pub fn subject(input: &Input, measures: &[result::Value], parameters: &str) -> wit::Subject {
+    // (A slab has one foot in the results: here too.)
+    let one = (input.foundation.slab.as_ref()).and_then(|_| framed::on_one(input.loads).ok());
+    let loads = one.as_ref().unwrap_or(input.loads);
     wit::Subject {
-        structure: input.loads.structure.clone(),
-        feet: input.loads.feet.iter().map(|f| f.id.clone()).collect(),
+        structure: loads.structure.clone(),
+        feet: loads.feet.iter().map(|f| f.id.clone()).collect(),
         site: site(input.ground),
         shape: shape(input.foundation, input.loads),
-        cases: (input.loads.cases.iter())
+        cases: (loads.cases.iter())
             .map(|c| wit::FoundationCase {
                 name: c.case.clone(),
                 solve: c.solve.clone(),
@@ -259,7 +276,7 @@ pub fn subject(input: &Input, measures: &[result::Value], parameters: &str) -> w
                 of_weight: foot_loads(&c.of_weight),
             })
             .collect(),
-        failed: input.loads.failed.iter().map(|f| f.case.clone()).collect(),
+        failed: loads.failed.iter().map(|f| f.case.clone()).collect(),
         measures: measures.iter().map(named).collect(),
         parameters: parameters.to_owned(),
     }
@@ -280,7 +297,8 @@ fn method(m: &result::MethodResult, cases: &[usize]) -> wit::MethodResult {
         source: m.source.into(),
         kind: match m.kind {
             Kind::Failure => wit::MethodKind::Failure,
-            Kind::Comparison => wit::MethodKind::Comparison,
+            // (Forces have no ratio: nothing in them says that they are held.)
+            Kind::Comparison | Kind::Forces => wit::MethodKind::Comparison,
             Kind::Rotation => wit::MethodKind::Rotation,
         },
         missing: m.missing.clone(),
@@ -343,6 +361,8 @@ pub fn results(k: usize, r: &Results, cases: &[usize]) -> wit::SituationResult {
                         }
                         out
                     })
+                    // The frame's, with every foot: the same room is missing.
+                    .chain(r.frame.iter().map(|m| method(m, cases)))
                     .collect(),
             })
             .collect(),
@@ -377,6 +397,7 @@ mod tests {
             notes: Vec::new(),
             head: None,
             profile: Vec::new(),
+            beams: Vec::new(),
         };
         let method = |id: &'static str, case: result::CaseResult| result::MethodResult {
             id,
@@ -413,6 +434,7 @@ mod tests {
                 governing: None,
             }],
             whole: None,
+            frame: Vec::new(),
             movement: Some(method(
                 movement::STRUCTURE,
                 case(vec![lean], Some("foot b: comes out")),

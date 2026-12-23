@@ -16,7 +16,7 @@ use ohl_foundation_model::piles::PileRow;
 use crate::Input;
 use crate::footings::PULLS;
 use crate::movement;
-use crate::result::{CaseResult, FootResult, Kind, MethodResult, Results, Side, Value};
+use crate::result::{BeamForces, CaseResult, FootResult, Kind, MethodResult, Results, Side, Value};
 
 /// Said at the top of every report and result.
 pub const NOT_CHECKED: &str = "Calculated, not checked: no norm plugin. The ratios are demand \
@@ -202,6 +202,10 @@ fn ground_table(g: &GroundProfile) -> Table {
             let what = "stiffness in one-dimensional compression";
             given_row(&mut t, &at, what, l.stiffness.as_ref(), g);
         }
+        if l.stiffness_upper.is_some() {
+            let what = "the highest stiffness to be expected, for the frame";
+            given_row(&mut t, &at, what, l.stiffness_upper.as_ref(), g);
+        }
         if l.poisson_ratio.is_some() {
             given_row(&mut t, &at, "Poisson's ratio", l.poisson_ratio.as_ref(), g);
         }
@@ -291,11 +295,15 @@ fn foundation_table(input: &Input) -> Table {
                 .map(|s| format!("{} deep, {} wide", s.depth, s.diameter)),
         );
     }
-    if let Some(p) = &f.footing {
-        row(
-            "kind",
-            Some("footing under each leg: a pad with a chimney".into()),
-        );
+    if let Some(p) = f.footing.as_ref().or(f.slab.as_ref()) {
+        let kind = match (&f.slab, &f.frame) {
+            (Some(_), _) => "one slab under all legs, a chimney under each",
+            (None, Some(_)) => {
+                "footing under each leg, a pad with a chimney, tied to a frame by beams"
+            }
+            (None, None) => "footing under each leg: a pad with a chimney",
+        };
+        row("kind", Some(kind.into()));
         row("pad along the line", Some(p.length.to_string()));
         row("pad across the line", Some(p.width.to_string()));
         row("pad's height", Some(p.pad_height.to_string()));
@@ -351,6 +359,36 @@ fn foundation_table(input: &Input) -> Table {
         for (k, r) in p.piles.iter().enumerate() {
             row(&format!("micropiles, {}", r.title(k)), Some(piles(r)));
         }
+    }
+    if let Some(r) = &f.frame {
+        row(
+            "beams, width and height",
+            Some(format!("{} × {}", r.width, r.height)),
+        );
+        row("underside of the beams", Some(r.underside.to_string()));
+        let on = if r.on_ground {
+            "ground that carries"
+        } else {
+            "nothing that carries: a gap or soft fill"
+        };
+        row("below the beams", Some(on.into()));
+        let given =
+            |v: String, o: Option<Origin>| format!("{v} ({})", o.unwrap_or(r.origin).words());
+        row(
+            "elasticity of the beams' concrete",
+            Some(
+                (r.elasticity.as_ref())
+                    .map_or("not given".into(), |v| given(read(&v.value), v.origin)),
+            ),
+        );
+        row(
+            "share of their stiffness left once cracked",
+            Some(
+                (r.cracked_share.as_ref())
+                    .map_or("not given".into(), |v| given(v.value.to_string(), v.origin)),
+            ),
+        );
+        row("source of the frame's values", text(&r.source));
     }
     if let Some(c) = &f.concrete {
         row("density of the concrete", c.density.map(|d| d.to_string()));
@@ -524,6 +562,11 @@ fn method(doc: &mut Document, m: &MethodResult) {
     {
         profile(doc, c);
     }
+    if let Some(c) = m.governing.map(|k| &m.cases[k])
+        && !c.beams.is_empty()
+    {
+        frame(doc, c);
+    }
     let notes: Vec<String> = m
         .cases
         .iter()
@@ -618,6 +661,138 @@ fn profile(doc: &mut Document, c: &CaseResult) {
         ));
     }
 }
+
+/// The beams of a frame under one case: their moments drawn, and by place.
+fn frame(doc: &mut Document, c: &CaseResult) {
+    doc.figure(
+        around(&c.beams),
+        "Bending moments of the frame's beams under the case named governing, on the side that is \
+         stretched (kN·m): the four beams one after the other round the frame, between their \
+         footings (grey).",
+    );
+    let mut t = Table::new(vec![
+        Column::text("Beam"),
+        Column::num("Axial force, pulled above 0 (kN)"),
+        Column::num("Twisting moment (kN·m)"),
+        Column::num("Level shear force (kN)"),
+        Column::num("Place from the first footing (m)"),
+        Column::num("Bending moment, underside stretched above 0 (kN·m)"),
+        Column::num("Shear force (kN)"),
+        Column::num("Level bending moment (kN·m)"),
+        Column::num("Pressure of the ground per metre (kN/m)"),
+    ]);
+    // ("-0.00" is 0.)
+    let kn = |v: f64| format!("{:.2}", (v / 10.0).round() / 100.0 + 0.0);
+    for b in &c.beams {
+        for (k, s) in b.stations.iter().enumerate() {
+            let once = |text: String| if k == 0 { text } else { String::new() };
+            t.row(vec![
+                once(b.feet.join("–")),
+                once(kn(b.axial)),
+                once(kn(b.twist)),
+                once(kn(b.level_shear)),
+                format!("{:.2}", s.at),
+                kn(s.moment),
+                kn(s.shear),
+                kn(s.level),
+                kn(s.presses),
+            ]);
+        }
+    }
+    doc.table(t);
+}
+
+/// The moments of a frame's beams, the frame laid out in one line.
+fn around(beams: &[BeamForces]) -> String {
+    const WIDE: f64 = 170.0;
+    const PAD: f64 = 18.0;
+    const HIGH: f64 = 90.0;
+    const AXIS: f64 = 118.0;
+    let most = (beams.iter().flat_map(|b| &b.stations))
+        .map(|s| s.moment.abs())
+        .fold(1e-9, f64::max);
+    let mut out = "<svg viewBox=\"0 0 850 232\" width=\"100%\" style=\"max-width:850px\" \
+                   font-family=\"sans-serif\" font-size=\"11\">"
+        .to_owned();
+    // Round the frame: the third and the fourth beam run back.
+    for (k, b) in beams.iter().enumerate() {
+        let back = k >= 2;
+        #[allow(clippy::cast_precision_loss)]
+        let left = 40.0 + k as f64 * (WIDE + PAD);
+        let x = |at: f64| {
+            let share = at / b.length.max(1e-9);
+            left + PAD + (if back { 1.0 - share } else { share }) * WIDE
+        };
+        // (On the side that is stretched: below the axis for an underside.)
+        let y = |m: f64| AXIS + m / most * HIGH;
+        let mut points: Vec<(f64, f64)> = (b.stations.iter())
+            .map(|s| (x(s.at), y(s.moment)))
+            .collect();
+        points.insert(0, (x(0.0), AXIS));
+        points.push((x(b.length), AXIS));
+        let points: Vec<String> = (points.iter())
+            .map(|(x, y)| format!("{x:.1},{y:.1}"))
+            .collect();
+        out += &format!(
+            "<polygon points=\"{}\" fill=\"#1f5fa8\" fill-opacity=\"0.18\" stroke=\"#1f5fa8\" \
+             stroke-width=\"1.5\"/>",
+            points.join(" ")
+        );
+        out += &format!(
+            "<line x1=\"{:.1}\" y1=\"{AXIS}\" x2=\"{:.1}\" y2=\"{AXIS}\" stroke=\"#333\" \
+             stroke-width=\"2\"/>",
+            left + PAD,
+            left + PAD + WIDE
+        );
+        let feet = if back { [1, 0] } else { [0, 1] };
+        for (at, foot) in [(left, feet[0]), (left + PAD + WIDE, feet[1])] {
+            out += &format!(
+                "<rect x=\"{at:.1}\" y=\"{:.1}\" width=\"{PAD}\" height=\"12\" fill=\"#bbb\"/>",
+                AXIS - 6.0
+            );
+            if at == left || k == 3 {
+                out += &format!(
+                    "<text x=\"{:.1}\" y=\"228\" text-anchor=\"middle\">{}</text>",
+                    at + PAD / 2.0,
+                    escaped(&b.feet[foot])
+                );
+            }
+        }
+        for s in [b.stations.first(), b.stations.last()]
+            .into_iter()
+            .flatten()
+        {
+            let below = s.moment > 0.0;
+            let inside = (s.at > 0.0) == back;
+            out += &format!(
+                "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{}\">{:.0}</text>",
+                x(s.at) + if inside { 2.0 } else { -2.0 },
+                y(s.moment) + if below { 11.0 } else { -4.0 },
+                if inside { "start" } else { "end" },
+                s.moment.abs() / 1e3
+            );
+        }
+    }
+    out + "</svg>"
+}
+
+/// A foot's name inside a drawing.
+fn escaped(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;")
+}
+
+/// Which loads each part of a foundation with a frame is held against.
+const LOADS_OF_A_FRAME: [&str; 4] = [
+    "The loads of the legs, as the structure gives them, all four of a load case together: the \
+     calculation of the frame and the forces in its beams; the structure as a whole, tipping over \
+     its feet (what the beams carry from one footing to another cancels there).",
+    "Each footing's share, what the frame leaves it: pulled up, the ground under the pad, sliding, \
+     tipping over of the single footing. Their \"Demand\" is that share, taken at the surface.",
+    "The movements of the frame calculated as one: settlement, rise and tilt of each footing, and \
+     the tilt of the structure on them.",
+    "The load of its own leg: the chimney and how the leg is held in it, which are not calculated \
+     here.",
+];
 
 /// Four drawings side by side over the same depth.
 fn curves(rows: &[(f64, [f64; 5], Option<f64>)]) -> String {
@@ -716,6 +891,7 @@ pub fn summary(r: &Results) -> Vec<String> {
                 Kind::Failure => "failure",
                 Kind::Comparison => "for comparison",
                 Kind::Rotation => "rotation",
+                Kind::Forces => "forces",
             };
             let Some(c) = m.governing.map(|k| &m.cases[k]) else {
                 out.push(format!(
@@ -782,6 +958,20 @@ pub fn summary(r: &Results) -> Vec<String> {
     }
     if let Some(m) = &r.movement {
         out.extend(leans(r, m));
+    }
+    for m in &r.frame {
+        out.push(match m.governing.map(|k| &m.cases[k]) {
+            Some(c) if m.kind == Kind::Forces => {
+                let of = |symbol: &str| (c.values.iter()).find(|v| v.symbol == symbol);
+                let said = ["M+", "M−", "V", "N+", "N−"].into_iter().filter_map(of);
+                let said: Vec<String> = said.map(|v| format!("{} {}", v.name, shown(v))).collect();
+                let none = c.open.as_ref().map(|w| format!("no answer: {w}"));
+                let said = none.unwrap_or_else(|| said.join("; "));
+                format!("{}: {}: {said}", m.title, c.title)
+            }
+            Some(c) => format!("{}: {}: demand / limit {}", m.title, c.title, ratio(c)),
+            None => format!("{}: not calculated: {}", m.title, m.missing.join("; ")),
+        });
     }
     out
 }
@@ -915,6 +1105,10 @@ pub fn calculation(doc: &mut Document, input: &Input, r: &Results) {
         "Loads on the foundation at the foot, factored as the structure was solved for them; x \
          right of the line, y ahead, z up.",
     );
+    if !r.frame.is_empty() {
+        doc.h2("Which loads are used where");
+        doc.list(LOADS_OF_A_FRAME.map(str::to_owned).to_vec());
+    }
     for f in &r.feet {
         doc.h2(format!("Methods, foot {}", f.foot));
         if let Some(t) = lowest_table(f) {

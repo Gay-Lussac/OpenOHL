@@ -4550,6 +4550,7 @@ dependencies = [
  "ohl-core",
  "ohl-document",
  "ohl-foundation-model",
+ "ohl-structures-fe",
  "ohl-validation",
  "serde",
  "serde_json",

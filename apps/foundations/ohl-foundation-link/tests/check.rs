@@ -237,6 +237,66 @@ fn what_is_open_is_never_a_pass() {
     );
 }
 
+/// A plugin written before there were frames finds a footing it knows and
+/// every rule of its own kept: still no pass, the beams stand open.
+#[test]
+fn a_plugin_that_does_not_know_frames_gives_no_pass() {
+    let Some(dir) = folder("frame") else { return };
+    let mut good = loads();
+    for f in &mut good.cases[0].feet {
+        f.force = [0.0, 0.0, -120e3];
+    }
+    let pad = example("pad-with-tie-beams.ohlfo").replace("2.4 m", "5 m");
+    let ground = example("gravel.ohlgr");
+    let on_ground = pad.replace("on_ground = false", "on_ground = true");
+    for (pad, open) in [(&pad, 1), (&on_ground, 2)] {
+        let c = Site::new(pad, &ground).check(&apart(&dir), &good);
+        assert!(
+            c.verdicts.iter().all(|v| v.kept == Some(true)),
+            "{:#?}",
+            lines(&c)
+        );
+        assert_eq!(c.outcome, Outcome::NotJudged);
+        let said: Vec<_> = (c.not_judged.iter())
+            .filter(|n| n.contains("does not ask for"))
+            .collect();
+        assert_eq!(said.len(), open, "{:?}", c.not_judged);
+        assert!(said[0].contains("frame-forces"));
+    }
+    // A slab is a kind of its own, which it does not take.
+    let slab = example("pad-footing.ohlfo")
+        .replace("[footing]", "[slab]")
+        .replace("[footing.fill]", "[slab.fill]")
+        .replace("2.8 m", "10 m");
+    let c = Site::new(&slab, &ground).check(&apart(&dir), &good);
+    assert_eq!(c.outcome, Outcome::NotJudged);
+    assert!(c.not_judged[0].contains("(slab)"), "{:?}", c.not_judged);
+}
+
+/// A footing of a frame that holds all it can stands at a ratio of 1 however
+/// large the pull: a rule that is content with 1 is no pass.
+#[test]
+fn a_footing_of_a_frame_at_its_resistance_is_no_pass() {
+    let Some(dir) = folder("most") else { return };
+    let site = Site::new(
+        &example("pad-with-tie-beams.ohlfo"),
+        &example("gravel.ohlgr"),
+    );
+    let at = |up: f64| {
+        let mut l = loads();
+        l.cases[0].feet[0].force = [0.0, 0.0, up];
+        l.cases[0].feet[2].force = [0.0, 0.0, -400e3];
+        let c = site.check(&apart(&dir), &l);
+        let said = (c.not_judged.iter()).any(|n| n.contains("foot a, \"wind\": the footing holds"));
+        (ratio(&c, "uplift"), said, c.outcome)
+    };
+    let (r, said, _) = at(80e3);
+    assert!(r < 0.9 && !said, "{r}");
+    let (r, said, outcome) = at(550e3);
+    assert!((r - 1.0).abs() < 1e-3 && said, "{r}");
+    assert_ne!(outcome, Outcome::Kept);
+}
+
 /// A block: failure and rotation, two situations; and the report.
 #[test]
 fn a_block_is_judged_on_failure_and_rotation() {

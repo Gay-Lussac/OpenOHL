@@ -1,0 +1,28 @@
+# A footing under each leg of a lattice tower, the four tied by beams (invented).
+format = "ohl-foundation"
+version = 1
+id = "pad-2.4-tied"
+name = "Pad 2.4 × 2.4 m, 2.5 m deep, under each leg, with tie beams (invented)"
+
+[footing]
+length = "2.4 m"
+width = "2.4 m"
+pad_height = "0.6 m"
+chimney_width = "0.7 m"
+depth = "2.5 m"
+above_ground = "0.3 m"
+contact = "backfilled"
+anchorage = "stub"
+
+[frame]                           # a beam along each side, all four alike
+width = "0.5 m"
+height = "0.8 m"
+underside = "1.6 m"               # below the surface
+on_ground = false                 # on the pit's fill: counted as a gap
+origin = "records"
+source = "invented"
+elasticity = { value = "30 GPa", origin = "typical", source = "invented" }
+cracked_share = { value = 0.4, origin = "assumed", source = "invented" }
+
+[concrete]
+density = "2400 kg/m3"

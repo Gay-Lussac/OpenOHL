@@ -12,10 +12,11 @@ use ohl_foundation_model::loads::{FootLoad, SupportLoads};
 use ohl_foundation_model::origin::Missing;
 
 use crate::footings::{Held, LOW_WATER, SAME};
+use crate::framed::demand_of;
 use crate::group::{Base, Bed, Group, Load};
 use crate::methods::{Method, against_ground, cases, neutral, not_safe, safe};
 use crate::piled::{self, Piled};
-use crate::result::{Assumption, CaseResult, Demand, FootResult, Kind, MethodResult, Value};
+use crate::result::{Assumption, CaseResult, FootResult, Kind, MethodResult, Value};
 use crate::site::Site;
 use crate::springs::{Body, Load as Push, Side};
 use crate::{Input, value};
@@ -62,6 +63,15 @@ impl HalfSpace {
         Self {
             shear: self.shear.min(other.shear),
             bulk: self.bulk.min(other.bulk),
+        }
+    }
+
+    /// The higher of both moduli.
+    #[must_use]
+    pub fn stiffer(self, other: Self) -> Self {
+        Self {
+            shear: self.shear.max(other.shear),
+            bulk: self.bulk.max(other.bulk),
         }
     }
 
@@ -150,9 +160,24 @@ pub fn gaping(sides: [f64; 2], off: [f64; 2]) -> Option<[f64; 2]> {
 /// equation 6-4, with the constants of its table 6-11, "revised design
 /// recommendation"). None: more than it holds.
 pub fn rise(share: f64) -> Option<f64> {
-    const A: f64 = 0.012;
-    const B: f64 = 0.8;
-    (share <= 1.0).then(|| A * share / (1.0 - B * share))
+    let [a, b] = RISES_BY;
+    (share <= 1.0).then(|| a * share / (1.0 - b * share))
+}
+
+/// The constants a and b of [`rise`].
+const RISES_BY: [f64; 2] = [0.012, 0.8];
+
+/// The other way round: the share of its resistance a footing takes that has
+/// risen by `z` of its depth, never more than all of it, and what that grows
+/// by.
+pub(crate) fn pull_at(z: f64) -> (f64, f64) {
+    let [a, b] = RISES_BY;
+    let share = z / (a + b * z);
+    if share < 1.0 {
+        (share, a / (a + b * z).powi(2))
+    } else {
+        (1.0, 0.0)
+    }
 }
 
 /// The symbol of the part of a settlement the other feet's loads make.
@@ -163,15 +188,21 @@ const RISES_TO: f64 = 3.0;
 
 /// How a footing moves in one load case.
 #[derive(Default)]
-struct Moves {
+pub(crate) struct Moves {
     /// How far its middle settles, m (a rise: below 0).
-    settles: Option<f64>,
+    pub settles: Option<f64>,
     /// The tangent of its tilt.
-    tilts: Option<f64>,
+    pub tilts: Option<f64>,
     /// Why one of them has no answer.
-    open: Option<String>,
-    values: Vec<Value>,
-    notes: Vec<String>,
+    pub open: Option<String>,
+    pub values: Vec<Value>,
+    pub notes: Vec<String>,
+}
+
+/// That the other pressed feet settle a footing by `more`, m, of what it
+/// settles.
+pub(crate) fn by_others(more: f64) -> Value {
+    value("of it by the other pressed feet", BY_OTHERS, more, "m")
 }
 
 /// A footing without piles, with one state of the groundwater.
@@ -197,12 +228,7 @@ impl Pad<'_, '_> {
         } else {
             out.settles = Some(load.compression() / self.ground.upright(sides) + more);
             if more > 0.0 {
-                out.values.push(value(
-                    "of it by the other pressed feet",
-                    BY_OTHERS,
-                    more,
-                    "m",
-                ));
+                out.values.push(by_others(more));
             }
         }
         // The moment that tips it right of the line and along it.
@@ -360,21 +386,26 @@ fn on_piles(site: &Site, p: &Piled, holds: f64, load: &FootLoad) -> Moves {
 }
 
 /// The worse of the states of the groundwater, into `r`.
-fn worst(states: Vec<Moves>, input: &Input, r: &mut CaseResult) {
+fn worst(mut states: Vec<Moves>, input: &Input, r: &mut CaseResult) {
+    for m in states.iter_mut().skip(1) {
+        m.notes.push(LOW_WATER.into());
+    }
+    largest(states, input, r);
+}
+
+/// The largest settlement and the largest tilt of several states, into `r`.
+pub(crate) fn largest(states: Vec<Moves>, input: &Input, r: &mut CaseResult) {
     // One without an answer leaves it without one, whatever the other says.
     let settles = states.iter().all(|m| m.settles.is_some());
     let tilts = states.iter().all(|m| m.tilts.is_some());
     let mut out = Moves::default();
-    for (k, m) in states.into_iter().enumerate() {
+    for m in states {
         out.open = out.open.or(m.open);
         if m.settles.map(f64::abs) > out.settles.map(|s| s.abs() * SAME) {
             out.settles = m.settles;
         }
         if m.tilts > out.tilts.map(|t| t * SAME) {
             (out.tilts, out.values, out.notes) = (m.tilts, m.values, m.notes);
-            if k > 0 {
-                out.notes.push(LOW_WATER.into());
-            }
         }
     }
     r.resistance = None;
@@ -401,12 +432,12 @@ fn worst(states: Vec<Moves>, input: &Input, r: &mut CaseResult) {
 }
 
 /// The tilt, for ranking load cases without a ratio.
-fn tilt(c: &CaseResult) -> f64 {
+pub(crate) fn tilt(c: &CaseResult) -> f64 {
     c.tilt().unwrap_or(0.0)
 }
 
 /// How a ratio is meant, for both methods.
-fn limit(input: &Input) -> Assumption {
+pub(crate) fn limit(input: &Input) -> Assumption {
     neutral(&input.rotation_limit.map_or(
         "no largest tilt given: the movements are said, no ratio".to_owned(),
         |l| {
@@ -428,7 +459,11 @@ pub(crate) fn of_footing(site: &Site, input: &Input) -> MethodResult {
     }
 }
 
-const TITLE: &str = "Settlement, rise and tilt of the footing";
+pub(crate) const TITLE: &str = "Settlement, rise and tilt of the footing";
+
+const LEG_HOLDS: &str = "that the leg holds the footing against turning is not counted";
+/// How the assumption on the springs beside a footing begins.
+const SIDE_SPRINGS: &str = "where the base holds no moment, chimney and pad tilt between springs";
 
 /// What the movement of a pad takes for granted; `pulls`: a load case pulls
 /// it.
@@ -472,7 +507,7 @@ fn assumed(site: &Site, input: &Input, pulls: bool) -> Vec<Assumption> {
              the pad's edge it grows without limit, though the ground beside would hold it \
              before",
         ),
-        safe("that the leg holds the footing against turning is not counted"),
+        safe(LEG_HOLDS),
         limit(input),
     ];
     if !pulls {
@@ -506,16 +541,31 @@ fn assumed(site: &Site, input: &Input, pulls: bool) -> Vec<Assumption> {
     out
 }
 
+/// The same for a footing tied to a frame: its beams, not the ground beside,
+/// hold it where its base holds no moment.
+pub(crate) fn assumed_in_frame(site: &Site, input: &Input) -> Vec<Assumption> {
+    let mut out = assumed(site, input, true);
+    out.retain(|a| !a.text.contains(SIDE_SPRINGS) && !a.text.contains(LEG_HOLDS));
+    out.push(safe(
+        "where nothing presses on the base, the frame's beams alone hold the footing upright: the \
+         ground beside is not counted",
+    ));
+    out
+}
+
+pub(crate) const SOURCE: &str = "settlement: EPRI EL-2870 (1983), equation 10-2 and table 10-1; \
+                                 tilt: Pais and Kausel 1988 in NIST GCR 12-917-21 (2012), table \
+                                 2-2a; beside the other feet: Boussinesq in J. Pistrol (TU Wien, \
+                                 2012), equation 2.56; rise: EPRI EL-6965 (1990), equation 6-4 \
+                                 and table 6-11";
+
 fn of_pad(site: &Site, input: &Input) -> MethodResult {
     let loads = input.loads;
     let pulls = (loads.cases.iter()).any(|c| c.feet[site.index].uplift() > 0.0);
     Method {
         id: FOOTING,
         title: TITLE,
-        source: "settlement: EPRI EL-2870 (1983), equation 10-2 and table 10-1; tilt: Pais and \
-                 Kausel 1988 in NIST GCR 12-917-21 (2012), table 2-2a; beside the other feet: \
-                 Boussinesq in J. Pistrol (TU Wien, 2012), equation 2.56; rise: EPRI EL-6965 \
-                 (1990), equation 6-4 and table 6-11",
+        source: SOURCE,
         kind: Kind::Rotation,
         assumptions: assumed(site, input, pulls),
     }
@@ -659,16 +709,9 @@ fn out_of_plane(at: &[[f64; 2]], down: &[f64]) -> f64 {
         .fold(0.0, f64::max)
 }
 
-/// The structure on its feet, from how each of them settles or rises;
-/// `feet`: the results of [`of_footing`] among the others.
-pub(crate) fn of_structure(input: &Input, feet: &[FootResult]) -> Option<MethodResult> {
-    if feet.len() < 2 {
-        return None;
-    }
-    let of: Vec<&MethodResult> = (feet.iter())
-        .map(|f| f.methods.iter().find(|m| m.id == FOOTING))
-        .collect::<Option<_>>()?;
-    let method = Method {
+/// The method of the structure on its feet.
+pub(crate) fn structure_method(input: &Input) -> Method {
+    Method {
         id: STRUCTURE,
         title: "Tilt of the structure, and its feet against each other",
         source: "the movements of the feet as a rotation of the whole structure and the movement \
@@ -701,7 +744,19 @@ pub(crate) fn of_structure(input: &Input, feet: &[FootResult]) -> Option<MethodR
             ),
             limit(input),
         ],
-    };
+    }
+}
+
+/// The structure on its feet, from how each of them settles or rises;
+/// `feet`: the results of [`of_footing`] among the others.
+pub(crate) fn of_structure(input: &Input, feet: &[FootResult]) -> Option<MethodResult> {
+    if feet.len() < 2 {
+        return None;
+    }
+    let of: Vec<&MethodResult> = (feet.iter())
+        .map(|f| f.methods.iter().find(|m| m.id == FOOTING))
+        .collect::<Option<_>>()?;
+    let method = structure_method(input);
     let missing = of.iter().find(|m| !m.missing.is_empty());
     let mut out = method.run(tilt, || {
         let cases = if missing.is_some() {
@@ -719,29 +774,15 @@ pub(crate) fn of_structure(input: &Input, feet: &[FootResult]) -> Option<MethodR
     Some(out)
 }
 
+/// Load case `k` of the structure with the loads on all its feet, no result
+/// yet.
+pub(crate) fn of_all(loads: &SupportLoads, k: usize) -> CaseResult {
+    CaseResult::new(k, &loads.cases[k], demand_of(loads, k))
+}
+
 /// One load case of the structure.
 fn leans(loads: &SupportLoads, k: usize, of: &[&MethodResult], input: &Input) -> CaseResult {
-    let c = &loads.cases[k];
-    let sum = c.sum();
-    // About the middle of the feet, at their height.
-    #[allow(clippy::cast_precision_loss)]
-    let n = loads.feet.len() as f64;
-    let middle = [0, 1, 2].map(|i| loads.feet.iter().map(|f| f.position[i]).sum::<f64>() / n);
-    let mut about = [0.0; 2];
-    for (foot, f) in loads.feet.iter().zip(&c.feet) {
-        let [x, y, z] = [0, 1, 2].map(|i| foot.position[i] - middle[i]);
-        about[0] += y * f.force[2] - z * f.force[1] + f.moment[0];
-        about[1] += z * f.force[0] - x * f.force[2] + f.moment[1];
-    }
-    let mut r = CaseResult::new(
-        k,
-        c,
-        Demand {
-            horizontal: sum[0].hypot(sum[1]),
-            moment: about[0].hypot(about[1]),
-            vertical: -sum[2],
-        },
-    );
+    let mut r = of_all(loads, k);
     // How far each foot settles by its own load, and with the others'.
     let (mut own, mut all) = (Vec::new(), Vec::new());
     for (m, foot) in of.iter().zip(&loads.feet) {
@@ -754,11 +795,18 @@ fn leans(loads: &SupportLoads, k: usize, of: &[&MethodResult], input: &Input) ->
         all.push(s);
         own.push(s - c.value(BY_OTHERS).unwrap_or(0.0));
     }
+    leans_by(input, &[own, all], &mut r);
+    r
+}
+
+/// How the structure leans and its feet move against each other, for each
+/// value the largest of several ways its feet go `down`, into `r`.
+pub(crate) fn leans_by(input: &Input, down: &[Vec<f64>], r: &mut CaseResult) {
+    let loads = input.loads;
     let at: Vec<[f64; 2]> = (loads.feet.iter())
         .map(|f| [f.position[0], f.position[1]])
         .collect();
-    // The larger of both, each value for itself.
-    let most = |f: &dyn Fn(&[f64]) -> f64| f(&own).max(f(&all));
+    let most = |f: &dyn Fn(&[f64]) -> f64| down.iter().map(|d| f(d)).fold(0.0, f64::max);
     let lean = most(&|down| {
         let [x, y] = plane(&at, down);
         x.hypot(y)
@@ -788,5 +836,4 @@ fn leans(loads: &SupportLoads, k: usize, of: &[&MethodResult], input: &Input) ->
         r.values.push(value(what, "Δt", out, "m"));
     }
     r.ratio = input.rotation_limit.map(|l| lean / l.tan);
-    r
 }

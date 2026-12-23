@@ -66,6 +66,13 @@ pub struct Site<'a> {
     /// The same footing or block with the groundwater down at its underside
     /// (none: it never stands higher, or this is a pole).
     pub low: Option<Box<Self>>,
+    /// Half the weight of the beams that meet in it, with the ground on
+    /// them, N: of what hangs free, and of what lies on the ground.
+    pub hangs: f64,
+    /// The second.
+    pub lies: f64,
+    /// What of the pad's perimeter those beams take, m.
+    pub tied: f64,
 }
 
 /// The ground under a base.
@@ -281,6 +288,9 @@ impl<'a> Site<'a> {
             water: water.depth.filter(|w| *w < foundation.depth()),
             notes,
             low: None,
+            hangs: 0.0,
+            lies: 0.0,
+            tied: 0.0,
         })
     }
 
@@ -321,7 +331,13 @@ impl<'a> Site<'a> {
     /// lowest weight and strengths there; a strength is none where a layer
     /// has none. The effective stress beside the base.
     pub fn under_base(&self) -> Result<Under, Missing> {
-        let layers = self.layers_between(self.depth, self.depth + self.width);
+        self.under(self.depth, self.width)
+    }
+
+    /// The same under a base `width` wide `depth` m below the surface
+    /// counted on.
+    pub fn under(&self, depth: f64, width: f64) -> Result<Under, Missing> {
+        let layers = self.layers_between(depth, depth + width);
         let lowest = |of: fn(&Layer) -> Option<f64>| {
             layers
                 .iter()
@@ -329,7 +345,7 @@ impl<'a> Site<'a> {
                 .try_fold(f64::INFINITY, |a, v| v.map(|v| a.min(v)))
         };
         // The water anywhere in that depth: the ground weighs as under it.
-        let end = self.top + self.depth + self.width;
+        let end = self.top + depth + width;
         let wet = self.ground.water_taken(end).depth.is_some_and(|w| w < end);
         let mut weight = f64::INFINITY;
         for (k, _, _) in &layers {
@@ -337,7 +353,7 @@ impl<'a> Site<'a> {
         }
         Ok(Under {
             weight,
-            stress: self.stress(self.depth)?,
+            stress: self.stress(depth)?,
             friction_angle: lowest(|l| l.friction_angle.as_ref().map(|v| v.value.si())),
             cohesion: lowest(|l| Some(l.cohesion.as_ref().map_or(0.0, |v| v.value.si())))
                 .unwrap_or(0.0),
@@ -361,8 +377,37 @@ impl<'a> Site<'a> {
     /// The ground under the base as one elastic body: the lowest moduli of
     /// all layers there, and in which it is softest.
     pub fn half_space(&self) -> Result<(HalfSpace, String), Missing> {
+        self.half_space_below(self.depth)
+    }
+
+    /// The same by the highest moduli of all layers, from the highest
+    /// stiffness to be expected.
+    pub fn stiffest(&self, depth: f64) -> Result<HalfSpace, Missing> {
+        let mut out: Option<HalfSpace> = None;
+        for (k, _, _) in self.layers_between(depth, f64::INFINITY) {
+            let layer = &self.ground.layers[k];
+            let missing = |what: &str| Missing {
+                what: what.into(),
+                of: self.ground.layer_name(k),
+            };
+            let upper = (layer.stiffness_upper.as_ref())
+                .ok_or_else(|| missing("highest stiffness to be expected (`stiffness_upper`)"))?;
+            let poisson =
+                (layer.poisson_ratio.as_ref()).ok_or_else(|| missing("Poisson's ratio"))?;
+            let own = HalfSpace::new(upper.value.si(), poisson.value);
+            out = Some(out.map_or(own, |all| all.stiffer(own)));
+        }
+        out.ok_or_else(|| Missing {
+            what: "layer".into(),
+            of: "the ground under the base".into(),
+        })
+    }
+
+    /// The same as [`Self::half_space`] from `depth` m below the surface
+    /// counted on.
+    pub fn half_space_below(&self, depth: f64) -> Result<(HalfSpace, String), Missing> {
         let mut out: Option<(HalfSpace, HalfSpace, usize)> = None;
-        for (k, _, _) in self.layers_between(self.depth, f64::INFINITY) {
+        for (k, _, _) in self.layers_between(depth, f64::INFINITY) {
             let layer = &self.ground.layers[k];
             let missing = |what: &str| Missing {
                 what: what.into(),
@@ -518,6 +563,15 @@ impl<'a> Site<'a> {
         Some((stress, fill.friction_angle.value.si()))
     }
 
+    /// The effective weight of the ground, or of the pit's fill where its
+    /// values are given, down to `z` m below the surface counted on, Pa.
+    pub fn over(&self, z: f64) -> Result<f64, Missing> {
+        match self.fill_stress(z) {
+            Some((s, _)) => Ok(s),
+            None => self.stress(z),
+        }
+    }
+
     /// The weight of the ground on a footing's pad beside its chimney, N,
     /// the water it displaces taken off: the fill's where it is given.
     pub fn ground_on_pad(&self) -> Result<f64, Missing> {
@@ -525,11 +579,7 @@ impl<'a> Site<'a> {
             return Ok(0.0);
         };
         let z = (self.depth - f.pad_height.si()).max(0.0);
-        let stress = match self.fill_stress(z) {
-            Some((s, _)) => s,
-            None => self.stress(z)?,
-        };
-        Ok(stress * (self.plan[0] * self.plan[1] - f.chimney_area()))
+        Ok(self.over(z)? * (self.plan[0] * self.plan[1] - f.chimney_area()))
     }
 
     /// `of` a friction angle times the effective vertical stress beside the
@@ -607,6 +657,13 @@ impl<'a> Site<'a> {
         let Some(f) = &self.foundation.footing else {
             return Err("it is no footing".into());
         };
+        if self.foundation.frame.is_some() {
+            return Err(
+                "beams tie the footing to the others, and how much of that ground they \
+                        leave free is not looked at"
+                    .into(),
+            );
+        }
         let ground = self.ground;
         let gone = self.dug_away()?;
         if f.contact != Some(Contact::CastAgainstGround) && f.fill.is_none() {

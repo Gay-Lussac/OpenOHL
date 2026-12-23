@@ -46,6 +46,8 @@ pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
 pub(crate) struct Held {
     concrete: f64,
     ground: f64,
+    /// What hangs on it of a frame's beams.
+    beams: f64,
     friction: f64,
     friction_active: f64,
     /// Layers without a friction angle: none counted there.
@@ -54,15 +56,15 @@ pub(crate) struct Held {
 
 impl Held {
     pub(crate) fn weight(&self) -> f64 {
-        self.concrete + self.ground
+        self.concrete + self.ground + self.beams
     }
 
     pub(crate) fn uplift(&self) -> f64 {
         self.weight() + self.friction
     }
 
-    pub(crate) fn values(&self) -> [Value; 2] {
-        [
+    pub(crate) fn values(&self) -> Vec<Value> {
+        let mut out = vec![
             value(
                 "weight of the concrete, less the water it displaces",
                 "W_c",
@@ -70,16 +72,22 @@ impl Held {
                 "N",
             ),
             value("weight of the ground on the pad", "W_g", self.ground, "N"),
-        ]
+        ];
+        if self.beams > 0.0 {
+            let what = "weight of the frame's beams that hangs on it, the ground on them with it";
+            out.push(value(what, "W_b", self.beams, "N"));
+        }
+        out
     }
 
     pub(crate) fn of(site: &Site) -> Result<Self, Missing> {
-        let perimeter = 2.0 * (site.plan[0] + site.plan[1]);
+        let perimeter = 2.0 * (site.plan[0] + site.plan[1]) - site.tied;
         let rest = site.friction_beside(uplift::at_rest)?;
         let active = site.friction_beside(uplift::active)?;
         Ok(Self {
             concrete: site.own_weight()?,
             ground: site.ground_on_pad()?,
+            beams: site.hangs,
             friction: uplift::side_friction(perimeter, &rest),
             friction_active: uplift::side_friction(perimeter, &active),
             without: site.without_friction(),
@@ -94,15 +102,20 @@ pub(crate) const SAME: f64 = 1.0001;
 pub(crate) const LOW_WATER: &str = "the worse of two: the groundwater down at the underside, the \
                                     footing with its full weight";
 
+/// Which of two answers for the same load counts: a load above the
+/// resistance before one without an answer, that before one that is held.
+pub(crate) fn rank(c: &CaseResult) -> (u8, f64) {
+    match c.severity() {
+        s if s > 1.0 => (2, s),
+        _ if c.open.is_some() => (1, 0.0),
+        s => (0, s),
+    }
+}
+
 /// Fills `r` for each state of the groundwater ([`Site::waters`]) and keeps
 /// the worse: a load above the resistance, else one without an answer, else
 /// the larger ratio.
 pub(crate) fn worse<S>(states: &[S], r: &mut CaseResult, f: impl Fn(&S, &mut CaseResult)) {
-    let rank = |c: &CaseResult| match c.severity() {
-        s if s > 1.0 => (2, s),
-        _ if c.open.is_some() => (1, 0.0),
-        s => (0, s),
-    };
     let mut without: Option<f64> = None;
     let mut out: Option<CaseResult> = None;
     for (k, s) in states.iter().enumerate() {
@@ -238,9 +251,37 @@ struct Carries {
     undrained: Option<Ground>,
 }
 
+/// Whether the ground under a pad takes the horizontal force of `load` with
+/// this share of its friction (its strength not given: taken as if, the methods that need it
+/// say so).
+pub(crate) fn holds_sideways(site: &Site, load: &FootLoad, share: f64) -> Result<bool, Missing> {
+    let b = AtBase::new(site, load, Held::of(site)?.weight());
+    let along = b.push[0].hypot(b.push[1]);
+    Ok(along == 0.0
+        || Carries::of(site).map_or(true, |(ground, _)| {
+            b.down > 0.0 && share * ground.along(site.plan, &b) >= along
+        }))
+}
+
+/// The pressure the ground carries under a strip of `sides` pressed evenly,
+/// Pa, and the values taken for it.
+pub(crate) fn strip(u: Under, sides: [f64; 2]) -> Result<(f64, Vec<Value>), Missing> {
+    let (ground, u) = Carries::under(u)?;
+    let even = AtBase {
+        down: 1.0,
+        push: [0.0; 2],
+        moment: [0.0; 2],
+    };
+    let most = ground.most(sides, &even) / (sides[0] * sides[1]);
+    Ok((most, ground.values(&u)))
+}
+
 impl Carries {
     fn of(site: &Site) -> Result<(Self, Under), Missing> {
-        let u = site.under_base()?;
+        Self::under(site.under_base()?)
+    }
+
+    fn under(u: Under) -> Result<(Self, Under), Missing> {
         let ground = |cohesion, friction_angle| Ground {
             weight: u.weight,
             stress: u.stress,
@@ -513,7 +554,7 @@ fn pressed(site: &Site) -> Vec<Assumption> {
     out
 }
 
-fn pulled_up(site: &Site, input: &Input) -> MethodResult {
+pub(crate) fn pulled_up(site: &Site, input: &Input) -> MethodResult {
     let mut assumptions = vec![
         safe(
             "the earth pressure on the sides is the one at rest, 1 − sin φ'; the pads and \
@@ -544,6 +585,12 @@ fn pulled_up(site: &Site, input: &Input) -> MethodResult {
             "a wide pit filled loosely presses on the block lifted with the active pressure only, \
              which is less; the resistance with it is given beside; safe with a fill tamped in \
              layers, or by that lower value",
+        ));
+    }
+    if site.tied > 0.0 {
+        assumptions.push(safe(
+            "no friction on the pad's sides over the width of the frame's beams, at any depth, and \
+             none on the beams",
         ));
     }
     Method {
@@ -606,7 +653,7 @@ pub(crate) fn over(most: f64, load: f64) -> f64 {
     }
 }
 
-fn bearing(site: &Site, input: &Input) -> MethodResult {
+pub(crate) fn bearing(site: &Site, input: &Input) -> MethodResult {
     let mut assumptions = pressed(site);
     assumptions.extend([
         safe(
@@ -704,7 +751,7 @@ fn eccentricities(site: &Site, off: [f64; 2]) -> [Value; 2] {
     ]
 }
 
-fn sliding(site: &Site, input: &Input) -> MethodResult {
+pub(crate) fn sliding(site: &Site, input: &Input) -> MethodResult {
     let by_side = site.beside_pad();
     let mut assumptions = pressed(site);
     assumptions.extend(beside(&by_side));
@@ -798,7 +845,7 @@ fn sliding(site: &Site, input: &Input) -> MethodResult {
 /// this share of it.
 const FOUND: f64 = 1e-9;
 
-fn tipping(site: &Site, input: &Input) -> MethodResult {
+pub(crate) fn tipping(site: &Site, input: &Input) -> MethodResult {
     let by_side = site.beside_pad();
     let mut assumptions = pressed(site);
     assumptions.extend(beside(&by_side));
@@ -889,7 +936,8 @@ fn tipping(site: &Site, input: &Input) -> MethodResult {
 fn pull_held(site: &Site) -> Result<f64, Missing> {
     let held = Held::of(site)?;
     if site.piles().is_empty() {
-        return Ok(held.uplift());
+        // (A beam that lies on the ground comes up with the structure too.)
+        return Ok(held.uplift() + site.lies);
     }
     Ok(Piled::new(site, &held)?.uplift(site)?.0)
 }

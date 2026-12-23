@@ -21,7 +21,8 @@
 //! - [`uplift`]: a footing pulled up;
 //! - [`movement`]: how far a footing settles, rises and tilts, and what that
 //!   does to the structure on it;
-//! - [`group`]: a footing's pad and its micropiles on common springs.
+//! - [`group`]: a footing's pad and its micropiles on common springs;
+//! - [`frame`]: footings tied to a frame by beams, with the ground.
 //!
 //! Theory: `docs/theory/foundations.md`.
 
@@ -30,6 +31,8 @@ pub mod bearing;
 mod bending;
 pub mod broms;
 mod footings;
+pub mod frame;
+pub mod framed;
 pub mod group;
 pub mod hays;
 pub mod ivey;
@@ -88,6 +91,9 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
     {
         return Err("the largest rotation is not above 0".into());
     }
+    if let Some(foundation) = input.foundation.slab_as_footing() {
+        return on_a_slab(input, &foundation);
+    }
     let feet = &input.loads.feet;
     if input.foundation.footing.is_none() && feet.len() != 1 {
         return Err(format!(
@@ -104,7 +110,7 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
     let low = (input.foundation.embedded.is_none())
         .then(|| input.ground.water_lowered(depth))
         .flatten();
-    let sites: Vec<Site> = (feet.iter().enumerate())
+    let mut sites: Vec<Site> = (feet.iter().enumerate())
         .map(|(index, foot)| {
             let site = |ground| {
                 let mut site = Site::new(input.foundation, ground, foot)?;
@@ -117,20 +123,33 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
             Ok::<_, String>(at)
         })
         .collect::<Result<_, _>>()?;
+    let framed = if input.foundation.frame.is_some() {
+        framed::prepare(&mut sites, input)?;
+        Some(framed::all(&sites, input))
+    } else {
+        None
+    };
     let site = &sites[0];
-    let feet: Vec<FootResult> = (feet.iter().zip(&sites))
-        .map(|(foot, site)| {
-            FootResult::new(&foot.id, methods::all(site, input), input.loads.cases.len())
-        })
-        .collect();
+    let mut left_out = not_calculated(site, input);
+    let (feet, movement, frame) = if let Some(f) = framed {
+        left_out.splice(0..0, f.not_calculated);
+        (f.feet, Some(f.movement), f.frame)
+    } else {
+        let feet: Vec<FootResult> = (feet.iter().zip(&sites))
+            .map(|(foot, site)| {
+                FootResult::new(&foot.id, methods::all(site, input), input.loads.cases.len())
+            })
+            .collect();
+        let movement = (site.pad())
+            .then(|| movement::of_structure(input, &feet))
+            .flatten();
+        (feet, movement, Vec::new())
+    };
     let whole = if site.pad() {
         footings::as_a_whole(&sites, input)
     } else {
         None
     };
-    let movement = (site.pad())
-        .then(|| movement::of_structure(input, &feet))
-        .flatten();
     let mut notes = input.loads.notes.clone();
     notes.extend(site.notes.iter().cloned());
     for f in &input.loads.failed {
@@ -151,13 +170,51 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         feet,
         whole,
         movement,
+        frame,
         notes,
-        not_calculated: not_calculated(site, input),
+        not_calculated: left_out,
         to_confirm: (input.ground.to_confirm().into_iter())
             .chain(input.foundation.to_confirm())
             .collect(),
     })
 }
+
+/// A slab under all four legs, as one stiff footing.
+fn on_a_slab(input: &Input, foundation: &FoundationType) -> Result<Results, String> {
+    let loads = framed::on_one(input.loads)?;
+    if let Some(f) = &foundation.footing
+        && !framed::stand_on(input.loads, [f.width, f.length])
+    {
+        return Err(format!(
+            "foundation {}: the slab does not reach under all legs of structure {}",
+            foundation.id, input.loads.structure
+        ));
+    }
+    let mut out = calculate(&Input {
+        foundation,
+        loads: &loads,
+        ..*input
+    })?;
+    out.notes.insert(0, SLAB.to_owned());
+    let of_separate = &FOOTINGS_LEAVE_OUT[1..];
+    (out.not_calculated).retain(|t| !of_separate.contains(&t.as_str()));
+    out.not_calculated
+        .splice(0..0, SLAB_LEAVES_OUT.map(str::to_owned));
+    Ok(out)
+}
+
+const SLAB: &str = "the slab is taken as one stiff body under all legs: their loads are summed at \
+                    its middle, its tilt is the structure's, and its four chimneys count as one of \
+                    twice their width";
+
+const SLAB_LEAVES_OUT: [&str; 2] = [
+    "NOT ON THE SAFE SIDE: how the slab bends is not calculated, nor its \
+                          strength or how the legs punch through it: a slab that bends presses more \
+                          under the legs than a stiff one, and its middle can rise; safe once it is \
+                          designed as a plate on the ground",
+    "NOT ON THE SAFE SIDE: the slab's tilt is not given back to the structure, which leans with it \
+     and gets a little more moment; safe once the structure is calculated with the tilt given",
+];
 
 /// Whether the pads of a structure's footings lie apart; the error names
 /// two that do not.

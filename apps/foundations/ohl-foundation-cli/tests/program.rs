@@ -233,6 +233,61 @@ fn a_tower_on_raked_micropiles() {
     assert!(said.contains("Piles: steel and grout"), "{said}");
 }
 
+/// The examples with beams under the tutorial pylon: pads tied above their
+/// undersides, and a closed frame on the ground.
+#[test]
+fn a_tower_on_a_frame_of_beams() {
+    let dir = folder("frame");
+    let (loads, json, html) = (
+        dir.join("loads.json"),
+        dir.join("results.json"),
+        dir.join("report.html"),
+    );
+    let tower = example("tutorial-structures/tutorial-pylon.ohls");
+    let o = run(&[
+        "loads".as_ref(),
+        tower.as_ref(),
+        "-o".as_ref(),
+        loads.as_ref(),
+    ]);
+    assert!(o.status.success(), "{}", text(&o));
+    let g = example("foundations/gravel.ohlgr");
+    for (name, on_ground) in [("pad-with-tie-beams", false), ("closed-frame", true)] {
+        let f = example(&format!("foundations/{name}.ohlfo"));
+        let o = run(&[
+            "calculate".as_ref(),
+            "--foundation".as_ref(),
+            f.as_ref(),
+            "--ground".as_ref(),
+            g.as_ref(),
+            "--loads".as_ref(),
+            loads.as_ref(),
+            "-o".as_ref(),
+            json.as_ref(),
+            "-r".as_ref(),
+            html.as_ref(),
+        ]);
+        let said = text(&o);
+        assert!(o.status.success(), "{said}");
+        assert!(said.contains("Forces in the frame's beams"), "{said}");
+        assert!(said.contains("strength of the frame's beams"), "{said}");
+        let r: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&json).unwrap()).unwrap();
+        let frame = r["frame"].as_array().unwrap();
+        assert_eq!(frame.len(), 1 + usize::from(on_ground));
+        for m in frame {
+            assert!(m["missing"].as_array().is_none_or(Vec::is_empty), "{m}");
+            for c in m["cases"].as_array().unwrap() {
+                assert!(c["open"].is_null(), "{c}");
+            }
+        }
+        assert_eq!(frame[0]["kind"], "forces");
+        assert_eq!(frame[0]["cases"][0]["beams"].as_array().unwrap().len(), 4);
+        let html = std::fs::read_to_string(&html).unwrap();
+        assert!(html.contains("Which loads are used where"));
+    }
+}
+
 #[test]
 fn a_typo_and_a_strange_file_are_refused() {
     let dir = folder("typo");

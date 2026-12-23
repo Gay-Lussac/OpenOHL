@@ -1,0 +1,28 @@
+# A closed frame of beams on the ground, a leg on each corner (invented).
+format = "ohl-foundation"
+version = 1
+id = "frame-1.6"
+name = "Closed frame of beams 1.6 × 1.0 m, 3 m deep (invented)"
+
+[footing]                         # the corners: as wide as the beams
+length = "1.6 m"
+width = "1.6 m"
+pad_height = "1.0 m"
+chimney_width = "0.7 m"
+depth = "3 m"
+above_ground = "0.3 m"
+contact = "cast_against_ground"
+anchorage = "stub"
+
+[frame]
+width = "1.6 m"
+height = "1.0 m"
+underside = "3 m"
+on_ground = true                  # cast on ground that carries
+origin = "records"
+source = "invented"
+elasticity = { value = "30 GPa", origin = "typical", source = "invented" }
+cracked_share = { value = 0.4, origin = "assumed", source = "invented" }
+
+[concrete]
+density = "2400 kg/m3"

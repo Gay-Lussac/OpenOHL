@@ -16,6 +16,7 @@ ohl-foundation-model.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
+ohl-structures-fe.workspace = true
 ohl-validation.workspace = true
 serde_json.workspace = true
 toml.workspace = true

@@ -38,7 +38,7 @@ const FEWEST: f64 = 10.0;
 const FEWEST_YIELDING: f64 = 60.0;
 /// Elements over the length on which springs and beam share the work,
 /// (EI/k)^¼.
-const PER_LENGTH: f64 = 8.0;
+pub(crate) const PER_LENGTH: f64 = 8.0;
 /// The most elements of a stretch.
 const MOST: f64 = 4000.0;
 /// What of the loads may be left at the toe, where nothing holds the pole.
@@ -50,7 +50,7 @@ const ROUNDS: usize = 3000;
 const SETTLED: f64 = 1e-6;
 /// Gauss points on 0 to 1 and their weights: exact to the seventh power, the
 /// springs times two shapes.
-const GAUSS: [(f64, f64); 4] = [
+pub(crate) const GAUSS: [(f64, f64); 4] = [
     (0.069_431_844_202_973_71, 0.173_927_422_568_726_93),
     (0.330_009_478_207_571_9, 0.326_072_577_431_273_1),
     (0.669_990_521_792_428_1, 0.326_072_577_431_273_1),
@@ -215,14 +215,14 @@ pub struct Solved {
     down: Vec<f64>,
 }
 
-type M4 = [[f64; 4]; 4];
+pub(crate) type M4 = [[f64; 4]; 4];
 /// Per node shift and slope for a force of 1 N and for a moment of 1 N·m at
 /// the head, and each element's stiffness.
 type Answer = (Vec<[f64; 2]>, Vec<M4>);
 
 /// The shapes of an element of length `h`, for the shift and its slope
 /// (du/dz) at its top and underside, at `s` from 0 to 1.
-fn shapes(h: f64, s: f64) -> [f64; 4] {
+pub(crate) fn shapes(h: f64, s: f64) -> [f64; 4] {
     let (s2, s3) = (s * s, s * s * s);
     [
         1.0 - 3.0 * s2 + 2.0 * s3,
@@ -278,7 +278,7 @@ fn left_at(springs: [f64; 2], limits: Option<[f64; 2]>, s: f64, shift: f64) -> f
 }
 
 /// The pole's own stiffness with the push down, over an element.
-fn element(h: f64, bending: [f64; 2], down: f64) -> M4 {
+pub(crate) fn element(h: f64, bending: [f64; 2], down: f64) -> M4 {
     let mut k = [[0.0; 4]; 4];
     for (s, w) in GAUSS {
         let s2 = s * s;
@@ -305,9 +305,12 @@ fn element(h: f64, bending: [f64; 2], down: f64) -> M4 {
 }
 
 /// Solves K x = f for a symmetric matrix of half band width 3 (`k[i][j]` is
-/// the entry of row i, column i − 3 + j), by Cholesky's method; none: it is
-/// not positive definite, the pole does not stand.
-fn solve_band(mut k: Vec<[f64; 4]>, mut f: Vec<[f64; 2]>) -> Option<Vec<[f64; 2]>> {
+/// the entry of row i, column i − 3 + j) and `N` right sides, by Cholesky's
+/// method; none: it is not positive definite, the pole does not stand.
+pub(crate) fn solve_band<const N: usize>(
+    mut k: Vec<[f64; 4]>,
+    mut f: Vec<[f64; N]>,
+) -> Option<Vec<[f64; N]>> {
     let n = k.len();
     for i in 0..n {
         for j in i.saturating_sub(3)..=i {
@@ -325,14 +328,14 @@ fn solve_band(mut k: Vec<[f64; 4]>, mut f: Vec<[f64; 2]>) -> Option<Vec<[f64; 2]
         }
         let mut x = f[i];
         for m in i.saturating_sub(3)..i {
-            x = [0, 1].map(|c| x[c] - k[i][3 + m - i] * f[m][c]);
+            x = std::array::from_fn(|c| x[c] - k[i][3 + m - i] * f[m][c]);
         }
         f[i] = x.map(|v| v / k[i][3]);
     }
     for i in (0..n).rev() {
         let mut x = f[i];
         for m in i + 1..n.min(i + 4) {
-            x = [0, 1].map(|c| x[c] - k[m][3 + i - m] * f[m][c]);
+            x = std::array::from_fn(|c| x[c] - k[m][3 + i - m] * f[m][c]);
         }
         f[i] = x.map(|v| v / k[i][3]);
     }

@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 
 use ohl_core::units::{Angle, Density, Stress};
 use ohl_foundation_calc::result::{CaseResult, Kind, MethodResult, Results};
-use ohl_foundation_calc::{Input, RotationLimit, calculate};
+use ohl_foundation_calc::{Input, RotationLimit, calculate, framed};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::SupportLoads;
@@ -381,7 +381,7 @@ fn judge(
         .foundation_verdicts(&norm.dir, name, &subject, &basis, &calculated)
         .map_err(|e| e.to_string())?
         .ok_or_else(gone)?;
-    let pad = input.foundation.footing.is_some();
+    let pad = input.foundation.footing.is_some() || input.foundation.slab.is_some();
     for (k, (s, done)) in basis.situations.iter().zip(&out.situations).enumerate() {
         if let Some(r) = &done.results {
             let on: Vec<&wit::Verdict> = (verdicts.iter())
@@ -392,6 +392,18 @@ fn judge(
                     out.not_judged.push(said);
                 }
             }
+            out.not_judged.extend(at_their_most(&s.name, r));
+        }
+    }
+    if let Some(frame) = &input.foundation.frame {
+        // (By name: a plugin that takes every method may not know what it
+        // got.)
+        let asks = |id: &str| (basis.situations.iter()).any(|s| s.methods.iter().any(|m| m == id));
+        if !asks(framed::FORCES) {
+            out.not_judged.push(BEAMS.into());
+        }
+        if frame.on_ground && !asks(framed::BEARING) {
+            out.not_judged.push(GROUND_BELOW.into());
         }
     }
     out.verdicts = (verdicts.into_iter())
@@ -399,6 +411,29 @@ fn judge(
         .collect();
     Ok(())
 }
+
+/// The footings of a frame whose pull has no meaningful ratio: a rule that
+/// asks for no more than 1 would find each of them kept.
+fn at_their_most(situation: &str, r: &Results) -> Vec<String> {
+    (framed::at_their_most(r).into_iter())
+        .map(|(foot, case)| {
+            format!(
+                "situation \"{situation}\", foot {foot}, \"{case}\": the footing holds all it can \
+                 against the pull and the frame's beams hand the rest to the others; its ratio \
+                 stays at 1 however large the pull"
+            )
+        })
+        .collect()
+}
+
+/// Said where a plugin judges the footings of a frame and does not know its
+/// beams.
+const BEAMS: &str = "the beams that tie the footings to a frame: the plugin does not ask for the \
+                     forces in them (`frame-forces`), so nothing judges whether they hold, and \
+                     the footings' shares of the loads are only right with beams that do";
+/// The same of what they lie on.
+const GROUND_BELOW: &str = "the ground under the frame's beams: the plugin does not ask for it \
+                            (`frame-bearing`)";
 
 /// What `verdicts`, those on the situation `s`, leave out of its results
 /// `r`: every foot, and the structure as a whole where it was calculated,
@@ -806,6 +841,8 @@ fn change(
         let v = match g.quantity {
             Quantity::Cohesion => &mut l.cohesion,
             Quantity::UndrainedStrength => &mut l.undrained_strength,
+            // (The highest to be expected stays: a factor makes the ground
+            // softer, and beams have to do with stiff ground too.)
             Quantity::Stiffness => &mut l.stiffness,
             Quantity::BondStrength => &mut l.bond_strength,
             _ => &mut l.rock_strength,
@@ -815,6 +852,11 @@ fn change(
             let given = kpa(v.value);
             v.value = Stress::from_si(v.value.si() / by);
             said(&of, what, given, kpa(v.value));
+        }
+        if let (Some(low), Some(up)) = (&l.stiffness, &mut l.stiffness_upper)
+            && up.value < low.value
+        {
+            up.value = low.value;
         }
     }
 }
@@ -960,6 +1002,26 @@ density = "2420 kg/m3"
         assert!((c - 10e3).abs() < 1e-9, "{c}");
     }
 
+    /// A factor on the ground's stiffness widens its range: the highest to
+    /// be expected stays, and is never below the lowest.
+    #[test]
+    fn a_factor_on_the_stiffness_leaves_the_highest() {
+        let ground = GROUND.replace(
+            "cohesion",
+            "stiffness = \"50 MPa\"\nstiffness_upper = \"60 MPa\"\ncohesion",
+        );
+        for (by, highest) in [(1.25, 60e6), (0.5, 100e6)] {
+            let mut g = GroundProfile::parse(&ground).unwrap();
+            let mut f = FoundationType::parse(PAD).unwrap();
+            let factor = change_of(Quantity::Stiffness, by, &[]);
+            change(&mut g, &mut f, &factor, &mut Vec::new());
+            let of = |v: &Option<Given<Stress>>| v.as_ref().unwrap().value.si();
+            assert!((of(&g.layers[0].stiffness) - 50e6 / by).abs() < 1.0);
+            assert!((of(&g.layers[0].stiffness_upper) - highest).abs() < 1.0);
+            g.check().unwrap();
+        }
+    }
+
     /// Results of one situation for two feet, one method each and the whole
     /// structure, and what verdicts leave out of them.
     #[test]
@@ -982,6 +1044,7 @@ density = "2420 kg/m3"
             notes: Vec::new(),
             head: None,
             profile: Vec::new(),
+            beams: Vec::new(),
         };
         let method = |title: &'static str, c: CaseResult| MethodResult {
             id: title,
@@ -1010,6 +1073,7 @@ density = "2420 kg/m3"
             }],
             whole: whole.map(|r| method("Whole", case(Some(r), None))),
             movement: None,
+            frame: Vec::new(),
             notes: Vec::new(),
             not_calculated: Vec::new(),
             to_confirm: Vec::new(),

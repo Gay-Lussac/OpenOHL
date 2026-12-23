@@ -12,6 +12,7 @@ use ohl_foundation_model::loads::CaseLoads;
 use serde::Serialize;
 
 use crate::beam::HeadStiffness;
+use crate::frame;
 
 /// `format` of a results file.
 pub const RESULTS_FORMAT: &str = "ohl-foundation-results";
@@ -64,6 +65,9 @@ pub enum Kind {
     /// The rotation under the loads; a ratio only where a largest rotation
     /// was given.
     Rotation,
+    /// Forces for whoever designs a part whose strength is not calculated
+    /// here: no resistance, no ratio.
+    Forces,
 }
 
 /// The loads at the surface the method calculates with.
@@ -118,6 +122,27 @@ pub struct CaseResult {
     /// The pole from its head to its toe (only by a method that bends it).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub profile: Vec<Station>,
+    /// The beams of a frame with their forces, in the one of its states with
+    /// the largest bending moment (only by the method of the frame).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub beams: Vec<BeamForces>,
+}
+
+/// A beam of a frame, all forces of one load case and one state.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct BeamForces {
+    /// The feet it ties, from the first to the second.
+    pub feet: [String; 2],
+    /// Its length between where it leaves both footings, m.
+    pub length: f64,
+    /// Axial force, N, pulled above 0.
+    pub axial: f64,
+    /// Twisting moment, N·m.
+    pub twist: f64,
+    /// Level shear force, N.
+    pub level_shear: f64,
+    /// Along it.
+    pub stations: Vec<frame::Station>,
 }
 
 /// The stiffness of the foundation at the real surface, both horizontal
@@ -225,6 +250,10 @@ pub struct Results {
     /// (separate footings only).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub movement: Option<MethodResult>,
+    /// The frame that ties the footings: the forces in its beams, and the
+    /// ground below them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub frame: Vec<MethodResult>,
     /// What applies to all of it.
     pub notes: Vec<String>,
     /// What is not calculated and can matter.
@@ -266,7 +295,7 @@ impl FootResult {
 impl Results {
     /// The methods of the structure with all its feet.
     pub fn together(&self) -> impl Iterator<Item = &MethodResult> {
-        self.whole.iter().chain(&self.movement)
+        self.whole.iter().chain(&self.movement).chain(&self.frame)
     }
 
     /// Only the methods with the ids `keep` (empty: all), for whoever asks
@@ -294,6 +323,7 @@ impl Results {
             .collect();
         self.whole = self.whole.filter(kept);
         self.movement = self.movement.filter(kept);
+        self.frame.retain(kept);
         Ok(self)
     }
 }
@@ -340,6 +370,7 @@ impl CaseResult {
             notes: c.incomplete.iter().map(said).collect(),
             head: None,
             profile: Vec::new(),
+            beams: Vec::new(),
         }
     }
 
