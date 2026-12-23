@@ -13,7 +13,7 @@
 //! under the legs of a structure.
 //! - [`broms`]: failure in sand, and in clay;
 //! - [`hays`]: failure in clay;
-//! - `in_a_block`: what a block has in it along its depth;
+//! - `along`: what a pole or block has in it along its depth;
 //! - [`ivey`]: ground with cohesion and friction, for comparison;
 //! - [`sulzberger`]: the rotation of a block, as published;
 //! - [`springs`]: the rotation in full equilibrium, on the same springs;
@@ -31,6 +31,7 @@
 //!
 //! Theory: `docs/theory/foundations.md`.
 
+mod along;
 pub mod beam;
 pub mod bearing;
 mod bending;
@@ -44,7 +45,6 @@ pub mod giving;
 pub mod group;
 pub mod hays;
 pub mod hold;
-mod in_a_block;
 pub mod ivey;
 mod methods;
 pub mod movement;
@@ -156,7 +156,7 @@ pub fn calculate_with(input: &Input, times: &[f64]) -> Result<Results, String> {
             };
             let mut with = by_every_method(&pushed, &columns, &sites);
             uphill::on_chimneys(&mut with, input.loads, &all, times);
-            if input.foundation.block.is_some() && input.foundation.inside_parts().cage.is_some() {
+            if input.foundation.block.is_some() {
                 let above = uphill::at_the_surface(&all, &sites);
                 let loads = uphill::added(input.loads, &above, times);
                 let pushed = Input {
@@ -164,9 +164,12 @@ pub fn calculate_with(input: &Input, times: &[f64]) -> Result<Results, String> {
                     ..*input
                 };
                 let mut there = by_every_method(&pushed, &columns, &sites);
-                uphill::turned(&mut there, &loads);
-                uphill::turned_as_in(&mut with, there);
-                uphill::turned(&mut without, input.loads);
+                uphill::largest_as_in(&mut with, &there);
+                if input.foundation.inside_parts().cage.is_some() {
+                    uphill::turned(&mut there, &loads);
+                    uphill::turned_as_in(&mut with, there);
+                    uphill::turned(&mut without, input.loads);
+                }
             }
             let mut out = uphill::worse(with, &without);
             uphill::say(&mut out, all, times, &sites);
@@ -195,7 +198,7 @@ fn by_every_method(input: &Input, columns: &[Column], sites: &[Site]) -> Results
         let feet: Vec<FootResult> = (feet.iter().zip(sites))
             .map(|(foot, site)| {
                 let mut all = methods::all(site, input);
-                in_a_block::note(site, input, &mut all);
+                along::note(site, input, &mut all);
                 FootResult::new(&foot.id, all, input.loads.cases.len())
             })
             .collect();

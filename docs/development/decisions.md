@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (corrected: the largest moment of a pole or block in the ground)
+
+The largest moment below the surface that OHL-Foundations gives for a rigid pole or
+block came from the published formulas at the load as it is. They hold when the ground
+gives way. Under a load the ground holds easily they put its resistance too near the
+top, and the moment came out **too small: not on the safe side**. Built, in active
+development (not approved yet).
+[Theory](../theory/foundations.md#the-largest-moment-in-the-pole).
+
+- **How much.** For a pole loaded 15 m above the ground, in the examples there, 2 % in
+  sand and 0.1 % in clay; with the force 2 m above the ground 30 % and 3 %; with a force
+  at the ground alone several times. A block's bars were corrected on 2026-12-23, the
+  value shown and sent to the plugins was not.
+- **Now** the ground presses in the proportion of the load; each layer as it is and the
+  springs that never yield are looked at too, and the largest counts. At the resistance
+  nothing changes. A block's bars take the same value, up to 4 % more than the day before
+  in the test.
+- **Not changed:** the resistances and ratios, the pole that bends and the micropiles,
+  whose moments come from a beam on springs.
+- **Open:** OHL-Structure checks a pole from its ground line up and says nothing of the
+  larger moment below it.
+
 ## 2026-12-23 (the steel inside a foundation)
 
 **Decision (2026-12-23):** "Is there as well the internal details ? Like steel bars and parts that
@@ -643,6 +665,10 @@ active development, not approved yet
 - **A pole that bends in the ground** is a beam on the same springs, beside the
   rigid one, not instead of it: their ratio per load case says whether the rigid
   one was good. No limit of slenderness is used.
+- **The largest moment in a rigid pole or block** ([theory](../theory/foundations.md#the-largest-moment-in-the-pole)),
+  corrected on 2026-12-24: it was the source's formula at the load as it is, which puts all the ground can carry near
+  the top and is too small under a load the ground holds easily. Now the ground presses in the proportion of the
+  load, and each layer and the springs that never yield are looked at too; the largest counts.
 - **Its ground gives way** at Broms' pressures (sand 3 K_p σ'v, clay 9 c_u below
   1.5 widths). Springs that never yield gave a largest moment 26 % too small for a
   pile measured in dense sand; with the limit it is 3 % too large at that load, but

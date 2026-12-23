@@ -365,6 +365,9 @@ The largest moment in the pole lies where the shear is zero:
 \\[ f = \sqrt{\frac{H}{1.5\,B\gamma'K_p}}, \qquad
 M_{max} = M + H f - \tfrac12 B \gamma' f^3 K_p \\]
 
+These are the source's equations. What is given is taken from them [in the proportion of the
+load](#the-largest-moment-in-the-pole).
+
 - *Conservative:* the factor 3 against the one full-scale test in sand
   (below): the method gives 60 % of the measured load. Cohesion is not
   counted.
@@ -391,6 +394,47 @@ method's range: it is then not calculated, and the result says why.
 71 % too much in three (report 211-3F, table 3), because it does not count that
 the ground resists less near the surface. Read it beside Hays. Safe with a
 resistance factor or a load test.
+
+## The largest moment in the pole
+
+The formulas for \\(M_{max}\\) of [Broms](#broms-sand) and [Hays](#hays-clay) let the ground push with all it can
+carry from the top down, until it has taken up the horizontal force. That is so when it gives way. Under a load it
+holds easily, the ground near the top does less, more is left for the ground below, and the moment lies
+**deeper and is larger**. Until 24 December 2026 the formula's value was given as it is: **not on the safe side**.
+
+Now the ground presses everywhere in the proportion of the load to the one at which it gives way,
+\\(p = p_u(z)/\lambda\\). That is the source's own formula for \\(\lambda\\) times the load, over
+\\(\lambda\\):
+
+\\[ M_{max}(H, M) = \tfrac{1}{\lambda}\,M_{max}^{source}(\lambda H, \lambda M), \qquad
+z_M = z_M^{source}(\lambda H, \lambda M) \\]
+
+At the resistance, \\(\lambda = 1\\), both are the same. In sand \\(z_M\\) grows with \\(\sqrt\lambda\\), and for a force
+alone the moment is \\(\tfrac{2}{3}\,H z_M\\) with \\(z_M = L/\sqrt3\\) under any load: \\(0.38\,H L\\). The source's
+goes to nothing with \\(H\\). By how much it was too small, 3 m deep and 0.8 m wide, 10 kN:
+
+| | Sand, 35° | Clay, 50 kPa, Broms |
+|---|---|---|
+| force 15 m above the ground (a pole) | 1.6 % | 0.1 % |
+| 5 m | 9 % | 0.7 % |
+| 2 m | 30 % | 2.6 % |
+| at the ground | 5.2 times as much | 14 % |
+
+The moment is then compared with two others, and the largest is given:
+
+- **each layer as it is**, at its limits in the proportion of the load, with the depth the force behind the toe needs
+  ([the ground in equilibrium](#the-ground-in-equilibrium)). The methods take one layer, the weakest: with firm
+  ground below soft ground the moment lies deeper;
+- **on springs that never yield**, the [rigid body](#springs-in-full-equilibrium), where the modulus of subgrade reaction is
+  given. A pole that bends has [no more](#when-a-pole-is-rigid) in it on the same springs.
+
+A line in the load case says when one of these is the largest.
+
+- *Conservative:* the force behind the toe at the toe itself, as Broms puts it, gives the longest arm and the
+  largest moment of the three in one layer.
+- **NOT ON THE SAFE SIDE:** that no real ground gives more is not proved. Ground that does nothing over the
+  top, or is far stiffer at the toe than given, gives more. Safe with `not_counted_to` down to there, a
+  modulus of the toe's layer at its highest, or a factor that covers it.
 
 ## The ground in equilibrium
 
@@ -1744,9 +1788,9 @@ they go down to the lower bars and are bent there.
 ### A block
 
 The ground holds it along its sides. Its largest moment and where it lies are those of
-[the ground's methods](#the-ground-in-equilibrium), and of the two pressures below, the largest of them. Broms'
-\\(M_{max}\\) puts all that the ground carries near the top; under a smaller load the ground there does less and
-the moment goes deeper and is larger, by 12 % for a block 3 m deep in sand at less than a fifth of what it holds. A hole
+[the ground's methods](#the-largest-moment-in-the-pole), the largest of them: with the ground pressing in the proportion
+of the load, or on springs. For a block 1 m wide and 3 m deep in sand, 20 kN and 60 kN·m at its top, 76.3 kN·m
+instead of the 65.7 of the source's formula. A hole
 for a pole counts as concrete, which is said there.
 
 **Its shear.** Where the moment is largest the shear is 0. Below it the ground pushes the block back, and the
@@ -1858,7 +1902,7 @@ answer, none is given for the pad.
   up that would be too small. So the chimney's foot, and the shear round the chimney, are looked at with the real moment too: all
   that is pushed above that depth, the ground on the pad with it. *Conservative:* the pad takes part of that
   itself. At the chimney's top the moment is then too large, *conservative* as well.
-- **A block.** Taken lower down the push makes its largest moment smaller. For its bars it is put at the
+- **A block.** Taken lower down the push makes its largest moment smaller. For that moment and its bars it is put at the
   surface, as for a pole. *Conservative.*
 - **NOT ON THE SAFE SIDE,** and said: the push on a beam is put half on each of its footings. How it bends the beam sideways
   between them is not in it. Safe with that push times the beam's length over 8 added to the level moment.
@@ -1913,8 +1957,9 @@ calculated is said too.
 Each is said in every result where it applies, NOT ON THE SAFE SIDE: what
 the ground carries under a pole pushed down, pulling out a pole or block, twist about the
 vertical axis, the slope sliding as a whole and the push of the ground uphill ([a slope](#ground-that-falls-away)), the strength of the pole or the concrete. For
-the last, the largest moment and its depth are given: it lies below the
-surface and is larger than the moment there. For separate footings: the strength of
+the last, [the largest moment](#the-largest-moment-in-the-pole) and its depth are given: it lies below the
+surface and is larger than the moment there. OHL-Structure's check of a pole ends at the
+ground line and does not know it. For separate footings: the strength of
 pad, chimney and reinforcement, and of the leg's hold in the concrete. Where the steel is
 [defined](#the-steel-inside-laid-out-and-counted) the forces and stresses are given
 ([the leg's hold](#how-the-leg-is-held-in-the-concrete),

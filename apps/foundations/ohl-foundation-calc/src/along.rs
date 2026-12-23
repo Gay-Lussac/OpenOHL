@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The shear force and the bending moment in a block along its depth, for its
-//! bars and links ([`crate::sections`]).
+//! The shear force and the bending moment in a pole or a block along its
+//! depth: for its largest moment, and for a block's bars and links
+//! ([`crate::sections`]).
 //!
-//! The published methods give the largest moment, where the shear is 0. Below
-//! it the ground pushes the block back, and the shear there can be several
-//! times the force at the top. How much depends on where the ground presses,
-//! so it is found for both ends of what can be:
+//! The published methods give the largest moment, where the shear is 0, in
+//! ground that is one layer. Below it the ground pushes the foundation back,
+//! and the shear there can be several times the force at the top. How much
+//! depends on where the ground presses, so it is found for both ends of what
+//! can be:
 //!
 //! - **on springs that never yield**: the ground presses by the shift at each
 //!   depth ([`crate::springs`]);
@@ -26,8 +28,12 @@ use crate::result::{Kind, MethodResult, Turned};
 use crate::site::Site;
 use crate::springs::{Body, Load, State};
 
-/// A block is cut into so many parts at least.
+/// A block is cut into so many parts at least for its bars.
 const PARTS: usize = 24;
+
+/// And a pole or a block for its largest moment: what is missed between two
+/// depths is below a ten-thousandth of it.
+const FINE: usize = 240;
 
 /// The forces in one depth below the surface counted on, both ways together.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -37,10 +43,10 @@ struct Slice {
     moment: f64,
 }
 
-/// The depths from 0 to `depth`, `more` among them.
-fn depths(depth: f64, more: impl Iterator<Item = f64>) -> Vec<f64> {
-    let mut out: Vec<f64> = (0..=PARTS)
-        .map(|k| depth * k as f64 / PARTS as f64)
+/// The depths from 0 to `depth` in `parts`, `more` among them.
+fn depths(depth: f64, parts: usize, more: impl Iterator<Item = f64>) -> Vec<f64> {
+    let mut out: Vec<f64> = (0..=parts)
+        .map(|k| depth * k as f64 / parts as f64)
         .chain(more.filter(|z| (0.0..=depth).contains(z)))
         .collect();
     out.sort_by(f64::total_cmp);
@@ -50,13 +56,13 @@ fn depths(depth: f64, more: impl Iterator<Item = f64>) -> Vec<f64> {
 
 /// On springs that never yield, `state` theirs under the force `h` and the
 /// moment `m` about x and y at the surface counted on.
-fn on_springs(body: &Body, state: &State, h: [f64; 2], m: [f64; 2]) -> Vec<Slice> {
+fn on_springs(body: &Body, state: &State, [h, m]: [[f64; 2]; 2], parts: usize) -> Vec<Slice> {
     let presses = |k: usize, z: f64| -> [f64; 2] {
         let shift = state.shift(z);
         [0, 1].map(|i| body.sides[k].modulus(z) * shift[i] * body.push_width[i])
     };
     let borders = body.sides.iter().map(|s| s.to);
-    let all = depths(body.depth, borders);
+    let all = depths(body.depth, parts, borders);
     // The way the moment overturns: (my, −mx).
     let (mut v, mut turns) = (h, [m[1], -m[0]]);
     let mut out = vec![Slice {
@@ -86,7 +92,7 @@ fn on_springs(body: &Body, state: &State, h: [f64; 2], m: [f64; 2]) -> Vec<Slice
 }
 
 /// With the ground at its limits; none where it does not hold the load.
-fn at_its_limits(ground: &Beam, head: Push) -> Option<Vec<Slice>> {
+fn at_its_limits(ground: &Beam, head: Push, parts: usize) -> Option<Vec<Slice>> {
     let (factor, about) = ground.gives_way(head)?;
     if factor < 1.0 {
         return None;
@@ -108,66 +114,107 @@ fn at_its_limits(ground: &Beam, head: Push) -> Option<Vec<Slice>> {
     };
     let depth = ground.length();
     Some(
-        depths(depth, borders.chain([about]))
+        depths(depth, parts, borders.chain([about]))
             .into_iter()
             .map(of)
             .collect(),
     )
 }
 
-/// Notes in the first of the ground's methods `all` that has an answer for a
-/// load case what a block with bars has in it along its depth under that.
-/// Nothing for another foundation, and where the ground does not hold the
-/// load.
+/// The most a method's own ground has in the pole or block, by its formula
+/// `largest` (depth, moment) for the force and the moment `h` and `m`, which
+/// it holds `factor` times. The formula puts all the ground can carry near the
+/// top. Under a load it holds easily the ground there does less, and the
+/// moment lies deeper and is larger: here the ground presses everywhere in the
+/// proportion of the load, which is the formula's moment for `factor` times
+/// the load, over `factor`.
+pub(crate) fn in_proportion(
+    factor: f64,
+    [h, m]: [f64; 2],
+    largest: impl Fn(f64, f64) -> (f64, f64),
+) -> (f64, f64) {
+    if !factor.is_finite() || factor <= 1.0 {
+        return largest(h, m);
+    }
+    let (depth, moment) = largest(factor * h, factor * m);
+    (depth, moment / factor)
+}
+
+/// Raises the largest moment the ground's methods `all` found in a pole or
+/// block to the one it has with each layer as it is, by both ways the ground
+/// can press; and notes in the first of them that has an answer for a load
+/// case what a block with bars has in it along its depth under that. Nothing
+/// for another foundation, nor where the ground does not hold the load.
 pub(crate) fn note(site: &Site, input: &Input, all: &mut [MethodResult]) {
-    if input.foundation.block.is_none() || input.foundation.inside_parts().cage.is_none() {
+    if !site.embedded && input.foundation.block.is_none() {
         return;
     }
+    let bars = input.foundation.block.is_some() && input.foundation.inside_parts().cage.is_some();
     let body = body(site).ok();
     let ground = site.ground_beside().ok();
     for (k, c) in input.loads.cases.iter().enumerate() {
-        let gone = (all.iter().filter(|m| m.kind == Kind::Failure))
-            .filter_map(|m| m.cases.get(k))
-            .any(|c| c.no_resistance || c.ratio.is_some_and(|r| r > 1.0));
-        if gone {
-            continue;
-        }
         let load = c.feet[site.index];
         let (demand, _) = site.demand(&load);
-        let springs = body.as_ref().and_then(|b| {
+        let top = [[load.force[0], load.force[1]], site.moment_at(&load, 0.0)];
+        let state = body.as_ref().and_then(|b| {
             let base = Load {
-                force: [load.force[0], load.force[1]],
+                force: top[0],
                 down: demand.vertical + site.own_weight().ok()?,
                 moment: site.moment_at(&load, site.depth),
             };
-            let state = b.solve(&base).ok()?;
-            Some(on_springs(
-                b,
-                &state,
-                base.force,
-                site.moment_at(&load, 0.0),
-            ))
+            b.solve(&base).ok()
         });
-        let limits = ground.as_ref().and_then(|g| {
+        let springs = |parts| Some(on_springs(body.as_ref()?, state.as_ref()?, top, parts));
+        let limits = |parts| {
             let head = Push {
                 force: demand.horizontal,
                 moment: demand.moment,
             };
-            at_its_limits(g, head)
-        });
+            at_its_limits(ground.as_ref()?, head, parts)
+        };
+        let given = |m: &MethodResult| m.cases.get(k).is_some_and(|c| c.value("M_max").is_some());
+        if all.iter().any(given) {
+            let most = [(springs(FINE), ON_SPRINGS), (limits(FINE), AT_LIMITS)]
+                .into_iter()
+                .flat_map(|(s, how)| s.into_iter().flatten().map(move |s| (s, how)))
+                .max_by(|a, b| a.0.moment.total_cmp(&b.0.moment));
+            if let Some((s, how)) = most {
+                for c in all.iter_mut().filter_map(|m| m.cases.get_mut(k)) {
+                    if c.raise_moment((s.z, s.moment)) {
+                        c.notes.push(how.to_owned());
+                    }
+                }
+            }
+        }
+        let gone = (all.iter().filter(|m| m.kind == Kind::Failure))
+            .filter_map(|m| m.cases.get(k))
+            .any(|c| c.no_resistance || c.ratio.is_some_and(|r| r > 1.0));
+        if gone || !bars {
+            continue;
+        }
         let first = (all.iter_mut())
             .filter(|m| m.kind != Kind::Comparison)
             .find_map(|m| m.cases.get_mut(k));
         let Some(to) = first else { continue };
-        to.turned
-            .extend(springs.into_iter().chain(limits).flatten().map(|s| Turned {
-                load,
-                moment: s.moment,
-                z: s.z,
-                shear: s.shear,
-            }));
+        to.turned.extend(
+            (springs(PARTS).into_iter())
+                .chain(limits(PARTS))
+                .flatten()
+                .map(|s| Turned {
+                    load,
+                    moment: s.moment,
+                    z: s.z,
+                    shear: s.shear,
+                }),
+        );
     }
 }
+
+/// Which way the ground presses where the moment is largest.
+const ON_SPRINGS: &str = "the largest moment is the one on springs that never yield, each layer \
+                          with its own";
+const AT_LIMITS: &str = "the largest moment is the one with each layer pressing in the \
+                         proportion of the load to the one it gives way at";
 
 #[cfg(test)]
 mod tests {
@@ -199,7 +246,7 @@ mod tests {
             force: 60e3,
             moment: 0.0,
         };
-        let all = at_its_limits(&ground, head).unwrap();
+        let all = at_its_limits(&ground, head, PARTS).unwrap();
         let root = 2f64.sqrt();
         let factor = 90e3 * (2.0 * root - 2.0) / 60e3;
         let at = all.iter().find(|s| (s.z - root).abs() < 1e-6).unwrap();
@@ -213,7 +260,8 @@ mod tests {
                 Push {
                     force: 80e3,
                     ..head
-                }
+                },
+                PARTS
             )
             .is_none()
         );
@@ -251,7 +299,7 @@ mod tests {
                 moment: [0.0, 120e3],
             })
             .unwrap();
-        let all = on_springs(&body, &state, [60e3, 0.0], [0.0; 2]);
+        let all = on_springs(&body, &state, [[60e3, 0.0], [0.0; 2]], PARTS);
         for s in &all {
             let (z, v) = (s.z, 60.0 - 120.0 * s.z + 45.0 * s.z * s.z);
             near(s.shear, v.abs() * 1e3, 1e-9);

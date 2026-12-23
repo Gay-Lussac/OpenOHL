@@ -354,33 +354,22 @@ fn a_pad_pulled_up() {
     );
 }
 
-/// The largest moment in a block, no less than by any of the ground's methods:
-/// those of a failure put all the ground carries near its top. Shared out
-/// over the depth in the proportion of the load, q·z one way down to z₀ and the
-/// other way below: q·(z₀² − 9/2) = λ·20 and q·(27 − 2·z₀³)/3 = λ·60. Its four
-/// bars lie 60 mm inside.
+/// The largest moment in a block: the ground presses in the proportion of the
+/// load. At its limit the sand pushes with q·z² down to z and holds 9·q about the
+/// toe, against 20·3 + 60 = 120 kN·m: λ = 9·q/120. There is no shear where
+/// q·z²/λ = 20, at z² = 3/2 whatever its strength, with two thirds of 20·z there. (With the force behind the
+/// toe at the depth it needs it would be 73.44 kN·m, by the source's formula 65.67.)
+/// Its four bars lie 60 mm inside.
 #[test]
 fn a_block_is_bent_where_the_ground_says() {
     let r = run(BLOCK_OF_4, &[load([20e3, 0.0, 0.0], [0.0, 60e3, 0.0])]);
+    let largest = 60e3 + 20e3 * 1.5f64.sqrt() * 2.0 / 3.0;
     let most = (r.feet[0].methods.iter())
         .filter_map(|m| m.cases.first()?.value("M_max"))
         .fold(0.0, f64::max);
-    assert!(most > 60e3);
-    // 2·z₀³ + 9·z₀² = 67.5; there is no shear where q·z²/2 = λ·20.
-    let (mut low, mut high) = (0.0, 3.0);
-    for _ in 0..100 {
-        let z: f64 = f64::midpoint(low, high);
-        if 2.0 * z.powi(3) + 9.0 * z * z < 67.5 {
-            low = z;
-        } else {
-            high = z;
-        }
-    }
-    let z = (2.0 * low * low - 9.0_f64).sqrt();
+    near(most, largest, 1e-9);
     let c = &method(&r, BLOCK).cases[0];
-    assert!(of(c, "M") > most);
-    // (Looked at in 24 depths and the middle ones between.)
-    near(of(c, "M"), 60e3 + 20e3 * z * 2.0 / 3.0, 1e-3);
+    near(of(c, "M"), largest, 1e-9);
     let most = of(c, "M");
     // Two bars at 0.94 m, two at 0.06 m.
     let a = 20.0 * D20;

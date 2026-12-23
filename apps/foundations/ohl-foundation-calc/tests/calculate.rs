@@ -134,7 +134,15 @@ fn a_pole_in_sand_by_hand() {
     // The toe's force with the depth it needs holds less, and governs.
     let (at, c) = r.feet[0].governing.unwrap();
     assert_eq!((r.feet[0].methods[at].id, c), ("equilibrium", 1));
-    near(m.cases[1].value("z_M").unwrap(), 1.0 / 3.0, 1e-9);
+    // Half of what the ground holds: it presses half as much as at its limit,
+    // 45·z²/2 kN down to z. No shear at z² = 2·5/45, two thirds of 5·z there.
+    let z = 2f64.sqrt() / 3.0;
+    near(m.cases[1].value("z_M").unwrap(), z, 1e-9);
+    near(
+        m.cases[1].value("M_max").unwrap(),
+        50e3 + 5e3 * z * 2.0 / 3.0,
+        1e-9,
+    );
     // No clay: said for each method it is missing for, nothing filled in.
     for id in ["broms-clay", "hays-clay"] {
         let m = method(&r, id);
@@ -499,6 +507,89 @@ fn the_report_has_every_input_and_no_verdict() {
 /// 0.5 m wide, 2 m deep, E·I 10 MN·m².
 fn slender() -> String {
     format!("{POLE}\nbending_stiffness = [{{ value = \"10 MN m2\" }}]")
+}
+
+/// The formula of the source puts all the ground can carry near the top. For
+/// 5 kN alone, a twelfth of what the sand holds, that is 45·z²/2 with no shear at
+/// 1/3 m and 5·1/3·2/3 = 1.11 kN·m; pressing a twelfth as much at z = 2/√3, and
+/// 3.85 kN·m. The pole on springs has more than the first.
+#[test]
+fn a_small_load_bends_a_pole_deeper_down() {
+    let r = Setup::new(&slender(), SAND, &[(5e3, 0.0, 0.0)]).run();
+    let c = &method(&r, "broms-sand").cases[0];
+    near(c.ratio.unwrap(), 1.0 / 12.0, 1e-9);
+    let z = 2.0 / 3f64.sqrt();
+    near(c.value("z_M").unwrap(), z, 1e-9);
+    let most = c.value("M_max").unwrap();
+    near(most, 5e3 * z * 2.0 / 3.0, 1e-9);
+    let bends = method(&r, "bending-pole").cases[0].value("M_max").unwrap();
+    assert!(
+        bends > 2.0 * 5e3 / 3.0 * 2.0 / 3.0 && bends < most,
+        "{bends}"
+    );
+}
+
+/// In clay of any strength, 0.5 m wide and 2 m deep, nothing to 0.75 m: the
+/// ground holds the load with no shear f below that and g more, f + g = 1.25
+/// and g² = 3·f + 2·f², so f² + 5.5·f = 1.5625. The moment is H·(0.75 + f/2).
+#[test]
+fn a_small_load_bends_a_pole_deeper_down_in_clay() {
+    let clay = SAND.replace(
+        "friction_angle = \"30 deg\"",
+        "undrained_strength = \"50 kPa\"",
+    );
+    let r = Setup::new(POLE, &clay, &[(1e3, 0.0, 0.0)]).run();
+    let c = &method(&r, "broms-clay").cases[0];
+    let f = (36.5f64.sqrt() - 5.5) / 2.0;
+    near(c.value("z_M").unwrap(), 0.75 + f, 1e-6);
+    near(c.value("M_max").unwrap(), 1e3 * (0.75 + f / 2.0), 1e-6);
+}
+
+/// Springs of next to nothing to 1 m and even ones below: the pole is loaded at
+/// 1 m by H and H·1 m, the springs press H·(10 − 18·ζ), V = H·(1 − 10·ζ + 9·ζ²)
+/// is 0 at ζ = 1/9 and M = H·(1 + ζ − 5·ζ² + 3·ζ³) there. More than the sand's own
+/// method gives as one layer, so it takes the springs' and says so.
+#[test]
+fn the_largest_moment_knows_a_soft_layer() {
+    let layers = SAND.replace(
+        "subgrade_at_2m = \"60 MN/m3\"",
+        r#"subgrade_constant = "1 kN/m3"
+    to = "1 m"
+    [[layer]]
+    name = "Sand, stiff"
+    weight = "20 kN/m3"
+    weight_saturated = "21 kN/m3"
+    friction_angle = "30 deg"
+    subgrade_constant = "60 MN/m3""#,
+    );
+    let r = Setup::new(POLE, &layers, &[(5e3, 0.0, 0.0)]).run();
+    let c = &method(&r, "broms-sand").cases[0];
+    let z: f64 = 1.0 / 9.0;
+    let most = 5e3 * (1.0 + z - 5.0 * z * z + 3.0 * z.powi(3));
+    near(c.value("M_max").unwrap(), most, 1e-3);
+    near(c.value("z_M").unwrap(), 1.0 + z, 1e-2);
+    assert!(
+        c.notes
+            .iter()
+            .any(|n| n.contains("springs that never yield"))
+    );
+}
+
+/// On a slope the push of the ground uphill counts at the surface for the
+/// largest moment of a block, not lower down where it would make it smaller.
+/// In sand no shear is at z² = L³·H/(3·(H·L + M)), whatever the slope leaves, and
+/// the moment there M + 2/3·H·z, with 0.5 m from the block's top to the ground.
+#[test]
+fn a_block_on_a_slope_has_the_push_at_the_surface() {
+    let slope = SAND.replace("slope = \"0 deg\"", "slope = \"10 deg\"");
+    let r = Setup::new(BLOCK, &slope, &[(20e3, 100e3, 60e3)]).run();
+    let c = &method(&r, "broms-sand").cases[0];
+    let push = c.value("H_g").unwrap();
+    assert!(push > 1e3, "{push}");
+    let (h, m, l) = (20e3 + push, 70e3, 2.5_f64);
+    let z = (l.powi(3) * h / (3.0 * (h * l + m))).sqrt();
+    near(c.value("z_M").unwrap(), z, 1e-6);
+    near(c.value("M_max").unwrap(), m + 2.0 / 3.0 * h * z, 1e-6);
 }
 
 #[test]

@@ -312,7 +312,7 @@ pub(crate) fn on_chimneys(r: &mut Results, loads: &SupportLoads, all: &[Push], t
     }
 }
 
-/// The same pushes at the surface, for the bars of a block: a force lower down
+/// The same pushes at the surface, for what a block has in it: a force lower down
 /// is a load at the surface that turns the block back, and would make the
 /// largest moment in it smaller. As for a pole that is the safe side.
 pub(crate) fn at_the_surface(all: &[Push], sites: &[Site]) -> Vec<Push> {
@@ -323,6 +323,18 @@ pub(crate) fn at_the_surface(all: &[Push], sites: &[Site]) -> Vec<Push> {
             ..p.clone()
         })
         .collect()
+}
+
+/// Raises the largest moments in `to` to those in `from`, its loads the same
+/// but for where the push acts.
+pub(crate) fn largest_as_in(to: &mut Results, from: &Results) {
+    for (a, b) in to.feet.iter_mut().zip(&from.feet) {
+        for (a, b) in a.methods.iter_mut().zip(&b.methods) {
+            for (a, b) in a.cases.iter_mut().zip(&b.cases) {
+                a.raise_moment_to(b);
+            }
+        }
+    }
 }
 
 /// Notes in `r` where a block is turned most by its loads `loads`.
@@ -427,8 +439,10 @@ fn worse_of(with: &mut MethodResult, without: &MethodResult) {
             continue;
         }
         let beside = [a.ratio_without_beside, b.ratio_without_beside];
+        a.raise_moment_to(b);
         if rank(kind, b) > rank(kind, a) {
-            *a = b.clone();
+            let with = std::mem::replace(a, b.clone());
+            a.raise_moment_to(&with);
             a.notes.push(HELPS.to_owned());
         }
         if a.ratio_without_beside.is_some() {

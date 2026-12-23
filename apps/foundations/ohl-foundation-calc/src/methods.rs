@@ -10,6 +10,7 @@ use ohl_foundation_model::ground::Layer;
 use ohl_foundation_model::loads::{CaseLoads, FootLoad};
 use ohl_foundation_model::origin::Missing;
 
+use crate::along::in_proportion;
 use crate::beam::{At, Beam, Head as Push, Solved, Stop};
 use crate::broms::{self, Clay, Sand};
 use crate::downhill;
@@ -213,6 +214,18 @@ fn shared(site: &Site) -> Vec<Assumption> {
              the layers over the depth are taken",
         ),
         safe("the push down and the foundation's weight do not help"),
+        safe(
+            "the largest moment is the one with the ground pressing in the proportion of the load \
+             to the one it gives way at, or on springs that never yield where that is more; the \
+             source's formula puts all the ground can carry near the top, which gives a smaller \
+             one under a load the ground holds easily",
+        ),
+        not_safe(
+            "that no real ground bends it more is not proved: ground that does nothing over the \
+             top, or is far stiffer at the toe than given, gives a larger moment; safe with \
+             `not_counted_to` down to there, the toe's modulus at its highest, or a factor that \
+             covers it",
+        ),
     ];
     if !site.round {
         out.push(safe(
@@ -277,6 +290,32 @@ impl CaseResult {
                 ),
                 value("its depth below the surface counted on", "z_M", depth, "m"),
             ]);
+        }
+    }
+
+    /// Takes the largest moment (its depth, itself) where it is above the one
+    /// given; whether it is. Nothing where none is given.
+    pub(crate) fn raise_moment(&mut self, (depth, moment): (f64, f64)) -> bool {
+        // (More than rounding, or the depth would jump for nothing.)
+        let less = |m: f64| m < moment * (1.0 - 1e-9);
+        // (Only of a pole or block: a pole that bends has its own springs.)
+        if self.value("V_max").is_some() || !self.value("M_max").is_some_and(less) {
+            return false;
+        }
+        for v in &mut self.values {
+            match v.symbol.as_str() {
+                "M_max" => v.value = moment,
+                "z_M" => v.value = depth,
+                _ => {}
+            }
+        }
+        true
+    }
+
+    /// The same with the one of `other`.
+    pub(crate) fn raise_moment_to(&mut self, other: &CaseResult) {
+        if let (Some(m), Some(z)) = (other.value("M_max"), other.value("z_M")) {
+            self.raise_moment((z, m));
         }
     }
 }
@@ -416,8 +455,10 @@ fn broms_sand(site: &Site, input: &Input) -> MethodResult {
             ]);
             let cases = cases(site, input, |r, d, _| {
                 let (h, m) = (d.horizontal / left, d.moment / left);
-                r.factor(sand.factor(h, m));
-                r.largest_moment(times(sand.largest_moment(h, m), left));
+                let factor = sand.factor(h, m);
+                r.factor(factor);
+                let most = in_proportion(factor, [h, m], |h, m| sand.largest_moment(h, m));
+                r.largest_moment(times(most, left));
                 Ok(())
             })?;
             Ok((inputs, cases))
@@ -541,7 +582,8 @@ fn broms_clay(site: &Site, input: &Input) -> MethodResult {
             ));
             let cases = cases(site, input, |r, d, _| {
                 let (h, m) = (d.horizontal / left, d.moment / left);
-                r.factor(clay.factor(h, m));
+                let factor = clay.factor(h, m);
+                r.factor(factor);
                 if clay.strength > 0.0 {
                     r.values.push(value(
                         "depth needed",
@@ -550,7 +592,8 @@ fn broms_clay(site: &Site, input: &Input) -> MethodResult {
                         "m",
                     ));
                 }
-                r.largest_moment(times(clay.largest_moment(h, m), left));
+                let most = in_proportion(factor, [h, m], |h, m| clay.largest_moment(h, m));
+                r.largest_moment(times(most, left));
                 Ok(())
             })?;
             Ok((inputs, cases))
@@ -662,7 +705,8 @@ fn hays_clay(site: &Site, input: &Input) -> MethodResult {
                         .notes
                         .push("no rotation given: beyond the 2° the curve goes to".into()),
                 }
-                r.largest_moment(times(pier.largest_moment(h, m), left));
+                let most = in_proportion(f.factor, [h, m], |h, m| pier.largest_moment(h, m));
+                r.largest_moment(times(most, left));
                 Ok(())
             })?;
             Ok((inputs, cases))

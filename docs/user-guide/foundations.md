@@ -218,7 +218,8 @@ same gravel.
 **Not calculated** names the value a method misses. Lines starting with **NOT
 ON THE SAFE SIDE** say what is left out, why it can matter and what makes it
 safe. Among them always: the strength of the pole or concrete, for which the
-report gives the largest moment below the surface. For a block the rotation comes
+report gives [the largest moment](../theory/foundations.md#the-largest-moment-in-the-pole) below the surface. A
+check of the pole that ends at the ground line does not know it: compare it with what the pole takes at that depth. For a block the rotation comes
 with the ground pressures at it, beside what the ground can carry. No open load
 test of a block foundation was found to hold these results against.
 
