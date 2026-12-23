@@ -2,7 +2,7 @@
 
 Implemented in `apps/foundations/ohl-foundation-calc` (`broms.rs`,
 `hays.rs`, `ivey.rs`, `sulzberger.rs`, `springs.rs`, `beam.rs`, `bearing.rs`, `uplift.rs`, `footings.rs`,
-`group.rs`, `piled.rs`; what each takes from
+`group.rs`, `piled.rs`, `movement.rs`; what each takes from
 the ground: `site.rs`, `methods.rs`). In active development, not approved
 yet; pre-alpha: results must be verified by a qualified engineer.
 
@@ -35,6 +35,7 @@ structure with several legs, a [footing under each](#separate-footings).
 | [Piles: buckling in the ground](#buckling-in-the-ground) | failure | footing on micropiles, yield strength, subgrade modulus | yes |
 | [Pulled up, with piles](#pulled-up-with-piles) | failure | footing on micropiles | yes |
 | [The structure as a whole](#the-structure-as-a-whole) | failure | all footings together | beside the feet |
+| [How footings settle, rise and tilt](#how-footings-settle-rise-and-tilt) | settlement, rise, tilt; how the structure leans | footing, stiffness and Poisson's ratio; on micropiles their springs | no, movement |
 | [A pole that bends](#a-pole-that-bends) | shift, rotation, moment and force by depth, stiffness at the surface | pole, subgrade modulus, bending stiffness | no, rotation |
 
 Every method runs when its values are given. One without a value it needs is
@@ -574,6 +575,108 @@ them held with their whole resistance at once. The leg pulled most gives way fir
 pull on each leg and this number are both given, and neither replaces the other. What is said
 above about the structure's own weight holds here too.
 
+### How footings settle, rise and tilt
+
+Per load case and foot how far the pad's middle settles or rises and how much it tilts, and how
+the structure standing on them leans. **No limit is in the program**: which tilt is allowed is a
+norm's. With one given (`rotation-limit`) the ratio is the tilt over it; a settlement has none.
+
+**The ground** is an elastic body that goes on for ever, with \\(M\\) its stiffness in
+one-dimensional compression and \\(\nu\\) Poisson's ratio, both of the drained ground and both given:
+
+\\[ G = \frac{M(1-2\nu)}{2(1-\nu)}, \qquad K = \frac{M(1+\nu)}{3(1-\nu)}, \qquad
+E^* = \frac{E}{1-\nu^2} = \frac{4G(3K+G)}{3K+4G} \\]
+
+- *Conservative:* the lowest \\(G\\) and the lowest \\(K\\) of all layers under the base count for all of
+  it: a body that is softer anywhere gives more under the same load. One soft layer far down makes
+  the result far too large.
+- A layer without one of the two values: not calculated, and the layer is named. Nothing is taken in
+  its place.
+- The settlement is the last one, with the water pressed out. How long that takes is not said. The
+  height of the groundwater does not change the stiffness given.
+
+**Pressed.** \\(P\\) is the push of the structure, \\(A\\) the pad's area, \\(r_j\\) the distance of the other
+pressed feet:
+
+\\[ s = \frac{P}{\beta_z E^* \sqrt{A}} + \sum_j \frac{P_j}{\pi E^* r_j} \\]
+
+EPRI EL-2870 (1983), equation 10-2, with \\(\beta_z\\) of a stiff rectangle from its table 10-1 (1.08 for a
+square, 1.10, 1.15, 1.24 and 1.41 for sides of 1 : 2, 3, 5 and 10), straight between; the second
+part is Boussinesq's, in J. Pistrol (TU Wien, 2012), equation 2.56. The source calls it an upper
+bound. *Conservative:* that the pad lies deep, and the ground beside it, are left out.
+
+It is counted **from where the footing stands under its own weight** and the ground on it. What these
+settle it by is given too, not added. **NOT ON THE SAFE SIDE** in clay, where a part of that comes
+when the structure stands already; safe where it is added.
+
+**Tilt.** The moment at the underside over the stiffness of a stiff rectangle with half sides
+\\(B \le L\\), across the short and along the long side (Pais and Kausel 1988, in NIST GCR 12-917-21,
+2012, table 2-2a; the factors above 1 for a pad that lies deep left out, *conservative*):
+
+\\[ K_{short} = \frac{E^* B^3}{2}\left(3.2\frac{L}{B} + 0.8\right), \qquad
+K_{long} = \frac{E^* B^3}{2}\left(3.73\left(\frac{L}{B}\right)^{2.4} + 0.27\right) \\]
+
+Where the push is outside the kern the base gapes, and the tilt is multiplied by what a bed of
+springs that cannot pull gives over the same without a gap; pushed off one way
+\\(1/(54\,e(\tfrac12 - e)^2)\\) with \\(e\\) over the side. *Conservative*, by our own calculation of the
+elastic body itself (24 × 24 pieces that cannot pull, no published source):
+
+| Push off the middle, over the side | Springs (used) | Elastic body |
+|---|---|---|
+| 0.2 | 1.03 | 1.00 |
+| 0.25 | 1.19 | 1.01 |
+| 0.3 | 1.54 | 1.11 |
+| 0.4 | 4.63 | 1.85 |
+| 0.25 both ways | 2.00 | 1.42 |
+
+Near the pad's edge this grows without limit, though the ground beside, not counted here, would hold
+the footing before: far too large there.
+
+**Pulled.** The rise by the share \\(q = T/Q_u\\) the pull takes of what the footing holds
+([Pulled up](#pulled-up)), over the depth \\(D\\) of its underside (EPRI EL-6965, 1990, equation 6-4, with
+the constants of table 6-11, "revised design recommendation"):
+
+\\[ z = D\,\frac{0.012\,q}{1 - 0.8\,q} \\]
+
+1 % of the depth at half the resistance, 6 % at all of it: a footing needs centimetres for its whole
+resistance. It is a limit from 27 load tests on grillages in granular ground, 95 % confidence.
+**NOT ON THE SAFE SIDE** in clay, under a lasting pull or one that comes back, and for a footing
+deeper than three times its width (said where it applies): safe with a test at the site. Above the
+resistance there is no rise to give, and the case has no answer.
+
+Where nothing presses on the base, or the push is outside the pad, the base holds no moment. The
+tilt is then the one of chimney and pad between [springs](#springs-in-full-equilibrium) beside them,
+below the depth the ground may be dug away to (`dug_away_to`), each by its own width. This needs
+the subgrade modulus; without it the case has no answer. **NOT ON THE SAFE SIDE:** that the pull
+loosens that ground is not in it; safe with the modulus of loosened ground, or with a footing heavy
+enough to press.
+
+**On micropiles** the movement of the pad on its [springs](#who-takes-what), under the loads less
+the one under the footing's own weight. **NOT ON THE SAFE SIDE:** the ground the group stands in
+settles too, and creeps; safe with that added, or on rock.
+
+**The groundwater** at its highest and down at the underside: the larger movement counts, each for
+itself.
+
+**The structure.** The plane nearest to its feet (least squares) leans by \\(\tan\omega\\), and the
+structure with it. What is left bends it: of four feet the distance of one from the plane through
+the other three, \\(\Delta t\\). Given too: the largest difference between two feet \\(\Delta s\\), and over
+their distance. The split into a rotation of the whole and the movement of one leg against the
+others is the one of EPRI EL-2870, section 15.
+
+- *Conservative:* what the feet settle each other by evens them out. It is calculated with it and
+  without, and the larger value counts.
+- *Conservative:* that the structure holds its feet together is not counted.
+- **NOT ON THE SAFE SIDE:** the movements are not in the structure's own calculation; one foot out
+  of the plane of the others puts load on its members. Safe once it is calculated with them.
+- **NOT ON THE SAFE SIDE:** the same ground under every foot. Safe with the softest ground found
+  under one and the stiffest under the others calculated too.
+
+**NOT ON THE SAFE SIDE** in all of it: the stiffness is one number, and ground gets softer the more
+of its strength is used; ground creeps under a lasting load, and loads that come back settle it a
+little more each time. Safe with a stiffness for the pressure these loads bring, lowered for the
+rest. How far a footing moves sideways is not calculated.
+
 ## Footings on micropiles
 
 A pad with rows of micropiles under it: a drilled hole, a steel bar, grout, a casing round
@@ -841,8 +944,8 @@ the ground carries under a pole pushed down, pulling out a pole or block, twist 
 vertical axis, sloping ground, the strength of the pole or the concrete. For
 the last, the largest moment and its depth are given: it lies below the
 surface and is larger than the moment there. For separate footings: the strength of
-pad, chimney, reinforcement and the leg's hold in the concrete; settlement, lift and
-tilt. For micropiles: buckling through a hole in the rock, the group pushed down as one block, creep.
+pad, chimney, reinforcement and the leg's hold in the concrete; how far it moves sideways, and
+the structure on feet that moved. For micropiles: buckling through a hole in the rock, the group pushed down as one block, creep.
 
 ## Validation
 
@@ -924,6 +1027,39 @@ Otto-Graf-Journal 10, 1999) the source's own formula gives 467, 776 and 928 kN; 
 The model tests (C. Atalar et al., ICSMGE Paris 2013) compare the reductions only: a small
 model carries about twice the calculated pressure. **No open full-scale test of a footing under
 an eccentric or inclined load was found**, and none of a tower tipping on its four footings.
+
+### Settlement and tilt against published and measured ones
+
+Benchmarks foundation-070 to 076.
+
+| | Published | Calculated |
+|---|---|---|
+| Mat 22 × 57.6 m (NIST GCR 12-917-21, table 7-4): load per settlement | 8.55 GN/m | 7.84, −8 % |
+| the same: moment per tilt, short and long side | 1050 and 5550 GN·m | 1058 and 5556 |
+| Mat 11.6 × 25.6 m (table 7-13): load per settlement | 23.5 GN/m | 21.5, −9 % |
+| the same: moment per tilt | 849 and 2780 GN·m | 851 and 2784 |
+
+For the settlement the program takes the softer of two published formulas: *conservative*.
+
+| Square footings on sand, load that settled them 25 mm in 30 minutes | Load | Calculated |
+|---|---|---|
+| 3 m, two of them | 5200 and 4500 kN | 62 and 53 mm |
+| 2.5 m | 3600 kN | 51 mm |
+| 1.5 m | 1500 kN | 36 mm |
+| 1 m | 850 kN | 30 mm |
+
+Measured by J. L. Briaud and R. M. Gibbens,
+[FHWA-RD-97-068](https://vulcanhammer.net/wp-content/uploads/2017/01/fhwa-rd-97-068.pdf) (1997),
+table 5.5. Calculated with the lowest \\(E^*\\) of the dilatometer under the footings, about 26 MPa read
+off figure 4.10: 1.2 to 2.5 times the measured settlement, as it is more the larger the footing and
+the deeper the stiffer ground it reaches. With the modulus of the pressuremeter at the same site,
+about a third, it would be three times as much: which test gives the stiffness matters more than
+the method. At 150 mm the footings had carried only about twice these loads: a straight line stops
+there.
+
+**No open measured tilt of a tower's footing with the ground's stiffness was found.** The tilt
+stands on the two worked examples, on hand calculations and on our own calculation of the elastic
+body.
 
 ### Micropiles against the manual's worked problem
 

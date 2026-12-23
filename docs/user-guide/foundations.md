@@ -118,8 +118,8 @@ The summary and each load case say by how much, and what makes it safe.
 The **stiffness at the surface** (in the results `head`: force and moment per
 shift and lean) is for a structure standing on the pole; nothing takes it yet.
 
-**A footing under each leg** (`[footing]`) goes through four methods per foot and load
-case: pulled up, ground under the pad, sliding, tipping. *Demand / limit* is then the pull
+**A footing under each leg** (`[footing]`) goes through four failure methods per foot and
+load case: pulled up, ground under the pad, sliding, tipping. *Demand / limit* is then the pull
 over the resistance, the push down over what the ground carries, and so on, with the values
 between beside it. *The structure as a whole* comes last: how near all footings together are
 to letting it tip over. Read it beside the pull on each leg, never instead of it.
@@ -135,8 +135,19 @@ to letting it tip over. Read it beside the pull on each leg, never instead of it
   and show separately that the ground beside takes the horizontal force
   ([why](../theory/foundations.md#a-leg-that-pulls-and-hardly-presses)).
 
+- ***Settlement, rise and tilt of the footing*** needs the ground's `stiffness` and
+  `poisson_ratio` in every layer under the base. *s* is how far the pad's middle goes down under
+  the structure's loads (below 0: up), *tan α* its tilt. *Tilt of the structure* says how the
+  plane through the feet leans (*tan ω*), the largest difference between two feet (*Δs*), and how
+  far one foot is out of the plane of the others (*Δt*): that one bends the structure. No limit
+  is in OpenOHL: `--rotation-limit` sets one for the tilts. The numbers are as good as the
+  stiffness: give one for the pressure the loads bring, and calculate the softest ground too. A
+  pulled footing needs centimetres of rise before it holds all it can ([how](../theory/foundations.md#how-footings-settle-rise-and-tilt)).
+  *No answer* for a foot that is lifted off its base: give the `subgrade_constant` (or
+  `subgrade_at_2m`) and `dug_away_to`, and its tilt between the ground beside is calculated.
+
 **A footing on micropiles** (`[[footing.pile]]`, [below](#micropiles)) goes through seven
-methods: what the ground holds on the piles, their steel and grout, their buckling, axial force
+failure methods: what the ground holds on the piles, their steel and grout, their buckling, axial force
 and bending together, the pull with the piles, and the ground under the pad and sliding with the pad's
 share. Pad and piles share the load by their stiffness; the resistances are never added
 ([theory](../theory/foundations.md#footings-on-micropiles)).
@@ -269,10 +280,11 @@ cohesion = "5 kPa"
 ```
 
 A layer may also give `undrained_strength`, `stiffness` (in one-dimensional
-compression), `subgrade_at_2m` (modulus of subgrade reaction at 2 m depth,
-growing with the depth in proportion) or instead `subgrade_constant` (the same at
-every depth of the layer), `rock_strength`, and `bond_strength`: the most it holds on the grout
-of a micropile, per area of the drilled hole's side. Only layers the bond length goes through
+compression) and `poisson_ratio` (a plain number, drained ground): both in every layer under
+the base give how far a footing settles and tilts; `subgrade_at_2m` (modulus of subgrade
+reaction at 2 m depth, growing with the depth in proportion) or instead `subgrade_constant`
+(the same at every depth of the layer), `rock_strength`, and `bond_strength`: the most it holds
+on the grout of a micropile, per area of the drilled hole's side. Only layers the bond length goes through
 need one. It depends on the drilling and grouting as much as on the ground: best from a load
 test at the site. Every number here is invented.
 

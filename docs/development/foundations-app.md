@@ -115,6 +115,14 @@ optionally a largest rotation, and gives `Results`.
   holds), `piled` the piles' strengths and the
   methods. *Ground under the pad* and *Sliding* are the footing's own methods with the pad's
   share as their load (`footings::Pressing`).
+- **How footings move** (`movement`, 2026-12-23): `footing-movement` per foot and
+  `Results::movement` (`structure-movement`) from the feet's `s`, both `Kind::Rotation`, with a
+  ratio only where a rotation limit is given. A pad: the elastic body of `Site::half_space`; its
+  gap by `Group::solve` without piles; on piles `Piled::shares` with the load less without it. A
+  norm plugin gets the structure's values among those of every foot's `footing-movement`, named
+  *the structure: …* (`tan ω`, `Δs`, `Δs/l`, `Δt`): the interface has room for one method of the
+  whole structure. In the check these methods count only in a situation with a rotation limit or
+  one that names them (`check::passed_over`), so a missing Poisson's ratio opens no other clause.
 - **Piles that bend** (`bending`): each pile gets its head's stiffness across the axis
   (`Pile::across`) from the bending pole's beam. `bend` goes round: `beam::Yielding::answer`
   (stiffness with the springs as they are), `Group::solve`, `Yielding::soften` (springs as soft
