@@ -4107,7 +4107,7 @@ points of a typed structure (`ohl-app` `link_tool::placed_links`),
 written only when there are some (`LINE_VALUES_FILE_VERSION_WITHOUT_LINKS`
 8); OHL-Structure says what changed between two readings
 (`links_changed`) and solves the placed structure with them over the
-type's (`ohl-structure-app` `link_tool::with_placed_links`, through
+type's (`ohl-structure-link` `placed_run::with_placed_links`, through
 `ohl_structure_edit::links::link_point` / `unlink_point` on a copy of the
 file; one that cannot be applied refuses the run); 8 (2026-11-14, the
 post insulators in OHL-Structure) adds

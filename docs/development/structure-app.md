@@ -311,14 +311,29 @@ the review of the menus aligned with OHL-Design's):
 
 ## Load cases and Results panels
 
+- **One placed structure or many** (2026-12-23): the loads
+  (`placed_loads::PlacedLoads`), the links (`placed_run::with_placed_links`)
+  and the run (`placed_run::run`) are functions of `ohl-structure-link`; the
+  panels call them for the structure open, `many_placed::ManyPlaced` for the
+  structures of a line (what a design-code plugin is sent, its answer, the
+  run), several side by side, each `Done`, `Failed` with its reason or
+  `Stopped`. So the made-cases files and the results are the same bytes
+  whichever way, order and number at a time
+  (`made_ui_tests::many_structures_at_once_give_what_the_application_gives_for_one`,
+  which drives the application; only the time each case took differs).
+  A case's 30 s are multiplied by the number at a time. Measured on 10
+  cores with the tutorial pylon (312 members, 103 cases;
+  `many_placed::measure_a_full_lattice`): one structure 0.38 s, 78 four at
+  a time 9.7 s and 0.75 GB; eight at a time is no faster, as a structure's
+  cases already share the cores.
 - **The line's forces** come first in the load table
-  (`load_cases_tab::line_rows`): every case of the line-values file with
+  (`ohl-structure-link` `placed_loads::line_rows`): every case of the line-values file with
   values × every point, the factored transverse, longitudinal and
   vertical forces where the line factors the case (else the unfactored
   ones), source `line`, no recipe needed; a line case with the name of a
   recipe is called "NAME (line)". The recipes evaluated follow. The
   results and the exports take them like any case.
-- **The line's wind on the body** (`load_cases_tab::line_wind_recipes`):
+- **The line's wind on the body** (`placed_loads::line_wind_recipes`):
   per line case whose `LineValues::structure_wind` has a pressure, a
   recipe of the case's table name taking `structure_wind_factored` on
   every member (evaluated with the recipes on a structure with members,

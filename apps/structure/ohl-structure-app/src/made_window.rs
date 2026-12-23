@@ -33,7 +33,7 @@ use crate::app::{StructureApp, error_label};
 use crate::layout::Panel;
 
 /// The window's title.
-pub const TITLE: &str = "Make the load cases";
+pub const TITLE: &str = ohl_structure_link::placed_run::MADE_WINDOW;
 
 /// The manual's page of the window (page, anchor).
 pub const PAGE: (&str, &str) = ("user-guide/structure-made-cases", "make-the-load-cases");
@@ -597,17 +597,10 @@ impl StructureApp {
 
 /// The marks of made cases that are not those of the line of now.
 pub(crate) fn not_current_label(ui: &mut egui::Ui, problem: &str) {
-    ui.colored_label(ui.visuals().warn_fg_color, not_current_words(problem));
-}
-
-/// The same in words, for the results too.
-pub(crate) fn not_current_words(problem: &str) -> String {
-    format!(
-        "NOT ON THE SAFE SIDE: the load cases by the design code were made before the line or the \
-         structure changed and could not be made again ({problem}). A wire or a direction added \
-         since has no case of its own, so the results can be too low. Loads \u{203a} \
-         {TITLE}\u{2026} makes them again"
-    )
+    ui.colored_label(
+        ui.visuals().warn_fg_color,
+        ohl_structure_link::placed_run::not_current_words(problem),
+    );
 }
 
 /// The window between its first sentence and its buttons.

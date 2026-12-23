@@ -34,9 +34,9 @@ use crate::app::{StructureApp, error_label};
 use crate::load_cases_tab::arrow;
 
 /// Most iterations of one case.
-const ITERATIONS: u64 = 200;
+const ITERATIONS: u64 = ohl_structure_link::placed_run::ITERATIONS;
 /// Longest time one case may take (a solve takes milliseconds).
-const CASE_TIME: Duration = Duration::from_secs(30);
+const CASE_TIME: Duration = ohl_structure_link::placed_run::CASE_TIME;
 /// Usage from which a member is near full (the line application's, one
 /// constant).
 pub use ohl_structure_link::NEAR_FULL;
@@ -479,16 +479,18 @@ impl StructureApp {
         // A placed structure: the line's links of its points (sent by
         // OHL-Design) over the type's (decided 2026-11-15); one that cannot
         // be applied refuses the run, said.
-        let (structure, text) =
-            match crate::link_tool::with_placed_links(f.structure(), &f.text(), &self.placed_links)
-            {
-                Ok(Some(p)) => p,
-                Ok(None) => (f.structure().clone(), f.text()),
-                Err(e) => {
-                    self.message = Some((e, true));
-                    return false;
-                }
-            };
+        let (structure, text) = match ohl_structure_link::placed_run::with_placed_links(
+            f.structure(),
+            &f.text(),
+            &self.placed_links,
+        ) {
+            Ok(Some(p)) => p,
+            Ok(None) => (f.structure().clone(), f.text()),
+            Err(e) => {
+                self.message = Some((e, true));
+                return false;
+            }
+        };
         let table = self.loads.table().clone();
         // The recipes and the line cases' wind on the body, the line's
         // pressures written in (surface loads on the extension's piece, the
@@ -510,13 +512,9 @@ impl StructureApp {
         // What the design code's plugin says is left out of its cases; that
         // they are not the line's of now.
         let made = self.loads.made.clone();
-        let old = self
-            .loads
-            .made_problem
-            .as_deref()
-            .map(crate::made_window::not_current_words);
+        let problem = self.loads.made_problem.clone();
         self.results.start(ctx, key, extension, move |budget| {
-            ohl_structure_link::analyse_structure_with(
+            ohl_structure_link::placed_run::run(
                 &RunInput {
                     structure: &structure,
                     text: &text,
@@ -532,14 +530,9 @@ impl StructureApp {
                 },
                 budget,
                 joint_options,
+                made.as_ref(),
+                problem.as_deref(),
             )
-            .map(|mut run| {
-                if let Some(m) = &made {
-                    m.say_in(&mut run);
-                    run.notes.extend(old);
-                }
-                run
-            })
         });
         true
     }

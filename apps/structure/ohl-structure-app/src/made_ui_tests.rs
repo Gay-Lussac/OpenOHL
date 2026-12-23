@@ -8,7 +8,9 @@
 //! at structure T2: the proposal with its reason, the number of cases
 //! before Create, the file beside the structure file, the line's own load
 //! case they replace, a change of the line, a line without load cases, the
-//! deletion. Without a plugin or without a line: what to do is said.
+//! deletion. Without a plugin or without a line: what to do is said. The
+//! same for many structures at once ([`ohl_structure_link::many_placed`]):
+//! the same files and results.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -16,7 +18,8 @@ use std::time::{Duration, Instant};
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use ohl_structure_link::made_cases::MadeCases;
+use ohl_structure_link::made_cases::{self, MadeCases};
+use ohl_structure_link::many_placed::{ManyPlaced, ManyProgress, Place};
 use ohl_structure_loads::{
     EndPull, LinePoint, LineQuantity, LineValue, PlacedValues, SpanSide, WireAttachment, WireEnd,
     line_values_path, made_cases_path,
@@ -70,6 +73,11 @@ fn folder(tag: &str, plugin: Option<&Path>) -> (PathBuf, PathBuf) {
 /// to T1 and one to T3 at each, each pulling `pull` N in every case of
 /// `cases`.
 fn write(path: &Path, pull: f64, cases: &[&str]) {
+    values(pull, cases).at_needed_version().save(path).unwrap();
+}
+
+/// The values [`write`] writes.
+fn values(pull: f64, cases: &[&str]) -> PlacedValues {
     let mut v = PlacedValues::pending("T2", "test line", "type-02", "");
     v.note = None;
     v.cases = cases.iter().map(|c| (*c).to_owned()).collect();
@@ -132,7 +140,7 @@ fn write(path: &Path, pull: f64, cases: &[&str]) {
             });
         }
     }
-    v.at_needed_version().save(path).unwrap();
+    v
 }
 
 fn open(path: &Path, user: &Path, values: Option<PathBuf>) -> Harness<'static, StructureApp> {
@@ -369,3 +377,129 @@ fn without_a_plugin_the_window_says_what_to_do_and_closes() {
     h.run_steps(2);
     assert!(h.state().made_window.is_none());
 }
+
+/// [`many_placed`] makes and solves the cases of four places at once: the
+/// files and the results are those of this application, each structure
+/// opened, its cases created and run on its own, bit for bit; whatever the
+/// order and however many at a time. The places differ in the pulls, a
+/// point the line unlinks, a value typed over the load table, an extension.
+#[test]
+fn many_structures_at_once_give_what_the_application_gives_for_one() {
+    let Some(plugin) = example() else { return };
+    let cases = ["calm", "storm"];
+    let mut places = Vec::new();
+    let mut alone: Vec<(String, ohl_structure_link::StructureRun)> = Vec::new();
+    let mut shared = None;
+    for (n, tag) in ["same-a", "same-b", "same-c", "same-d"].iter().enumerate() {
+        let (path, user) = folder(tag, Some(&plugin));
+        let mut v = values(20_000.0 + 3_000.0 * n as f64, &cases);
+        match n {
+            1 => v.links.push(ohl_structure_loads::PlacedLink {
+                label: "A1".into(),
+                joint: None,
+                offset: [0.0; 3],
+                unlinked: true,
+            }),
+            3 => {
+                let text = std::fs::read_to_string(&path).unwrap() + LEGS_LONGER;
+                std::fs::write(&path, text).unwrap();
+                v.extension = Some("+2".into());
+            }
+            _ => {}
+        }
+        let at = line_values_path(&path, "T2");
+        v.clone().at_needed_version().save(&at).unwrap();
+        let mut h = open(&path, &user, Some(at));
+        menu(&mut h, "Loads", "Make the load cases…");
+        until(&mut h, "the plugin's answer", |h| {
+            has(h, "Create 12 load cases")
+        });
+        h.get_by_label("Create 12 load cases").click();
+        h.run_steps(3);
+        if n == 2 {
+            let s = h.state_mut();
+            s.loads.refresh(s.file.as_ref().unwrap());
+            let row = s.loads.table().rows[0].clone();
+            s.loads.type_value(&row, [1234.5, -67.25, 8901.125]);
+            s.loads.saved(&path).unwrap();
+        }
+        let ctx = h.ctx.clone();
+        assert!(h.state_mut().run_results(&ctx), "{:?}", h.state().message);
+        until(&mut h, "the results", |h| !h.state().results.running());
+        let run = h.state().results.run().unwrap().clone();
+        assert!(run.cases.len() > 12 && run.cases.iter().all(|c| c.usage().is_some()));
+        assert_eq!(run.extension.is_some(), n == 3);
+        let kept = std::fs::read_to_string(made_cases_path(&path, "T2")).unwrap();
+        alone.push((kept, timeless(run)));
+        shared.get_or_insert_with(|| {
+            let s = h.state();
+            (s.loads.sections.clone(), s.plugins.codes())
+        });
+        places.push(Place::new(&path, v).unwrap());
+    }
+    // (They differ: the comparison says something.)
+    assert!((1..4).all(|k| alone[k].1 != alone[0].1 && alone[k].0 != alone[0].0));
+
+    let (sections, plugins) = shared.unwrap();
+    let host = ohl_structure_link::plugin_check::host().unwrap();
+    let (offers, problems) = made_cases::offers(host, &plugins);
+    assert!(problems.is_empty(), "{problems:?}");
+    let many = ManyPlaced::new(places, &sections, host, &offers[0]);
+    let made: Vec<MadeCases> = (0..4)
+        .map(|k| many.ask(k, None).unwrap().made.unwrap())
+        .collect();
+    for (m, a) in made.iter().zip(&alone) {
+        assert_eq!(m.to_toml().unwrap(), a.0);
+    }
+    for (order, side) in [([0, 1, 2, 3], 1), ([3, 1, 0, 2], 4), ([2, 3, 1, 0], 2)] {
+        let rows: Vec<(usize, &MadeCases)> = order.iter().map(|k| (*k, &made[*k])).collect();
+        let p = ManyProgress::new(vec![1.0; 4]);
+        let out = many.run(&rows, side, &p, |k, run| (k, timeless(run)));
+        for (k, o) in order.iter().zip(&out) {
+            let (of, run) = o.done().unwrap_or_else(|| panic!("{k}: not done"));
+            assert_eq!(of, k);
+            assert!(run == &alone[*k].1, "place {k}, {side} at a time");
+            assert_eq!(format!("{run:?}"), format!("{:?}", alone[*k].1));
+        }
+        let now = p.now();
+        assert_eq!((now.done, now.of, now.share), (4, 4, 1.0));
+    }
+}
+
+/// `run` without the time each case took.
+fn timeless(mut run: ohl_structure_link::StructureRun) -> ohl_structure_link::StructureRun {
+    for c in &mut run.cases {
+        if let Some(Ok(r)) = &mut c.fe {
+            r.took = Duration::ZERO;
+        }
+    }
+    run
+}
+
+/// An extension of type-02, INVENTED: 2 m longer legs, a brace each way in
+/// every face.
+const LEGS_LONGER: &str = r#"
+[[extension]]
+name = "+2"
+dz = "2 m"
+node = [
+  { id = "E0A", point = ["-2.8 m", "-2.8 m", "-2 m"], support = "pinned" },
+  { id = "E0B", point = ["2.8 m", "-2.8 m", "-2 m"], support = "pinned" },
+  { id = "E0C", point = ["2.8 m", "2.8 m", "-2 m"], support = "pinned" },
+  { id = "E0D", point = ["-2.8 m", "2.8 m", "-2 m"], support = "pinned" },
+]
+member = [
+  { id = "x1", nodes = ["E0A", "L0A"], section = "leg" },
+  { id = "x2", nodes = ["E0B", "L0B"], section = "leg" },
+  { id = "x3", nodes = ["E0C", "L0C"], section = "leg" },
+  { id = "x4", nodes = ["E0D", "L0D"], section = "leg" },
+  { id = "x5", nodes = ["E0A", "L0B"], section = "leg" },
+  { id = "x6", nodes = ["E0B", "L0A"], section = "leg" },
+  { id = "x7", nodes = ["E0B", "L0C"], section = "leg" },
+  { id = "x8", nodes = ["E0C", "L0B"], section = "leg" },
+  { id = "x9", nodes = ["E0C", "L0D"], section = "leg" },
+  { id = "x10", nodes = ["E0D", "L0C"], section = "leg" },
+  { id = "x11", nodes = ["E0D", "L0A"], section = "leg" },
+  { id = "x12", nodes = ["E0A", "L0D"], section = "leg" },
+]
+"#;

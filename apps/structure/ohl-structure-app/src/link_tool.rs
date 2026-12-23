@@ -637,67 +637,6 @@ impl StructureApp {
     }
 }
 
-/// Structure `t` (its file's text `text`) as placed structure links its
-/// points: the line's links (`links`, sent by OHL-Design in the
-/// line-values file) written over the type's, for the placed structure's
-/// solve — the line's link wins over the type's, as in the line's
-/// structure check. None: no link differs (solved as written). Err: a
-/// link that cannot be applied (the point or joint gone from the type,
-/// a joint that takes no link): the run is refused rather than leaving
-/// the point's loads on the type's joint (decided 2026-11-15: a moved point
-/// never leaves loads silently on its old joint).
-pub fn with_placed_links(
-    t: &StructureType,
-    text: &str,
-    links: &[ohl_structure_loads::PlacedLink],
-) -> Result<Option<(StructureType, String)>, String> {
-    let differs = |l: &ohl_structure_loads::PlacedLink| {
-        let now = t.points.iter().find(|p| p.label == l.label);
-        match (now, &l.joint, l.unlinked) {
-            (None, _, _) => true,
-            (Some(p), _, true) => !p.unlinked,
-            (Some(_), Some(j), false) => t
-                .point_link(&l.label)
-                .is_none_or(|(tj, o)| tj != j || (0..3).any(|k| (o[k] - l.offset[k]).abs() > 1e-9)),
-            (Some(_), None, false) => false,
-        }
-    };
-    let wanted: Vec<&ohl_structure_loads::PlacedLink> =
-        links.iter().filter(|l| differs(l)).collect();
-    if wanted.is_empty() {
-        return Ok(None);
-    }
-    let mut doc: toml_edit::DocumentMut = text
-        .parse()
-        .map_err(|e: toml_edit::TomlError| e.to_string())?;
-    for l in wanted {
-        let refused = |why: String| {
-            format!(
-                "the line links {} differently from this structure ({why}): the run is refused \
-                 until the type and the line agree (relink it in OHL-Design, or here)",
-                l.describe()
-            )
-        };
-        if !t.points.iter().any(|p| p.label == l.label) {
-            return Err(refused(format!("no attachment point {} here", l.label)));
-        }
-        let r = match (&l.joint, l.unlinked) {
-            (Some(j), false) => {
-                ohl_structure_edit::links::link_point(&mut doc, t, &l.label, j, l.offset)
-            }
-            _ => ohl_structure_edit::links::unlink_point(&mut doc, t, &l.label),
-        };
-        r.map_err(refused)?;
-    }
-    let text = doc.to_string();
-    let placed = <StructureType as ohl_structures::LibraryItem>::parse(
-        std::path::Path::new("placed.ohls"),
-        &text,
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(Some((placed, text)))
-}
-
 impl StructureApp {
     /// The line-values file read (again): the placed structure's links
     /// that changed since it was last read, said in the message line

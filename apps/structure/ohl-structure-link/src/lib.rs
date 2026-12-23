@@ -144,6 +144,7 @@ mod level_plate_tests;
 mod level_weighed;
 pub mod made_cases;
 pub mod make_room;
+pub mod many_placed;
 mod memo;
 #[cfg(test)]
 mod memo_tests;
@@ -185,6 +186,8 @@ mod outline_members_tests;
 pub mod own_turns;
 #[cfg(test)]
 mod own_turns_tests;
+pub mod placed_loads;
+pub mod placed_run;
 #[cfg(test)]
 mod plane_hosts_tests;
 pub mod plane_rolls;

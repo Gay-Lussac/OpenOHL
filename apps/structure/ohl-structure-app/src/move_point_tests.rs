@@ -245,10 +245,13 @@ fn the_lines_links_are_said_and_used() {
     assert!(h.state().placed_link_of("A1").unwrap().contains("joint A2"));
     // Over the type's for the solve.
     let t = structure(&h);
-    let (placed, text) =
-        crate::link_tool::with_placed_links(&t, &h.state().file.as_ref().unwrap().text(), &[link])
-            .unwrap()
-            .expect("differs");
+    let (placed, text) = ohl_structure_link::placed_run::with_placed_links(
+        &t,
+        &h.state().file.as_ref().unwrap().text(),
+        &[link],
+    )
+    .unwrap()
+    .expect("differs");
     assert_eq!(placed.point_link("A1"), Some(("A2", [0.0, 0.5, 0.0])));
     assert!(text.contains("node = \"A2\""));
     // The same as the type: nothing to change.
@@ -259,7 +262,7 @@ fn the_lines_links_are_said_and_used() {
         unlinked: false,
     };
     assert!(
-        crate::link_tool::with_placed_links(&t, "", &[same])
+        ohl_structure_link::placed_run::with_placed_links(&t, "", &[same])
             .unwrap()
             .is_none()
     );
@@ -270,9 +273,12 @@ fn the_lines_links_are_said_and_used() {
         offset: [0.0; 3],
         unlinked: false,
     };
-    let e =
-        crate::link_tool::with_placed_links(&t, &h.state().file.as_ref().unwrap().text(), &[bad])
-            .unwrap_err();
+    let e = ohl_structure_link::placed_run::with_placed_links(
+        &t,
+        &h.state().file.as_ref().unwrap().text(),
+        &[bad],
+    )
+    .unwrap_err();
     assert!(e.contains("refused") && e.contains("A1"), "{e}");
 }
 
@@ -394,9 +400,10 @@ fn a_joint_left_by_its_last_point_is_no_attach_joint() {
         offset: [0.0; 3],
         unlinked: false,
     };
-    let (placed, written) = crate::link_tool::with_placed_links(&structure(&h), &attach, &[link])
-        .unwrap()
-        .expect("differs");
+    let (placed, written) =
+        ohl_structure_link::placed_run::with_placed_links(&structure(&h), &attach, &[link])
+            .unwrap()
+            .expect("differs");
     assert_eq!(placed.point_link("A1"), Some(("A2", [0.0; 3])));
     assert_eq!(placed.joint("A1").unwrap().kind, None, "joint A1 plain");
     assert_eq!(placed.joint("A2").unwrap().kind, Some(JointKind::Attach));

@@ -29,11 +29,11 @@
 //! **The line's cases**: since 2026-11-15 the line sends the placed
 //! structure's library cases only (decided: Loads for structures is gone),
 //! each rebuilt here as a load case with the member wind
-//! ([`library_cases`]). An **older line-values file** may still hold line
+//! ([`ohl_structure_link::placed_loads::library_cases`]). An **older line-values file** may still hold line
 //! cases of its own (unfactored weather cases, or cases from before the
 //! library cases were rebuilt): they run as before, their wind on the
 //! structure body as pressure × factor on every member's area as surface
-//! rows of the case ([`line_wind_recipes`]) — no drag coefficient and no
+//! rows of the case ([`ohl_structure_link::placed_loads::line_wind_recipes`]) — no drag coefficient and no
 //! shielding, NOT ON THE SAFE SIDE for a lattice body; said in the status
 //! block, with Open in OHL-Structure… again to get the library cases.
 
@@ -44,11 +44,11 @@ use std::path::Path;
 use eframe::egui;
 use ohl_render::Scene;
 use ohl_structure_edit::{self as edit, Geometry, StructureFile};
-use ohl_structure_link::{SectionAreas, SectionLibrary};
+use ohl_structure_link::SectionLibrary;
+use ohl_structure_link::placed_loads::{LINE_WIND_NOTE, LoadsFrom, PlacedLoads};
 use ohl_structure_loads::{
-    At, LineQuantity, LineValues, LoadCaseRecipe, LoadRecipe, LoadRow, LoadTable, MissingWire,
-    Override, Pick, PlacedValues, Source, StructureLoadCases, evaluate_with_areas, incomplete_text,
-    resolve_line_pressures,
+    At, LineQuantity, LineValues, LoadCaseRecipe, LoadRow, LoadTable, Override, PlacedValues,
+    Source, StructureLoadCases,
 };
 
 use crate::app::{StructureApp, error_label};
@@ -59,26 +59,11 @@ const ARROW: [u8; 4] = [235, 100, 235, 255];
 /// Colour of what is incomplete (a line case with wires not solved).
 pub(crate) const INCOMPLETE: egui::Color32 = egui::Color32::from_rgb(255, 120, 100);
 
-/// The recipes as read, the table as evaluated and with the overrides.
+/// The loads as worked out and what they were worked out from.
 #[derive(Debug, Clone)]
 struct Evaluated {
     key: u64,
-    recipes: Result<Vec<LoadCaseRecipe>, String>,
-    evaluated: LoadTable,
-    table: LoadTable,
-    /// The line's cases in the table: (its name in the table, the line's
-    /// case).
-    line_cases: Vec<(String, String)>,
-    /// What a run solves with: the recipes, then the line cases' wind on
-    /// the body, every pressure of the line written in
-    /// ([`resolve_line_pressures`]).
-    run_recipes: Vec<LoadCaseRecipe>,
-    /// The placed structure's cases of the line's load case library
-    /// ([`library_cases`]).
-    library: Vec<LoadCaseRecipe>,
-    /// Typed values that land on no row (2026-11-14): not applied, shown
-    /// apart to be moved ([`LoadTable::apply_landing`]).
-    stray: Vec<Override>,
+    loads: PlacedLoads,
 }
 
 /// The state of the Load cases and Load table panels.
@@ -168,13 +153,8 @@ impl LoadCasesTab {
             let at = ohl_structure_loads::made_cases_path(path, &id);
             self.made = ohl_structure_link::made_cases::MadeCases::load(&at)?;
         }
-        let at = ohl_structure_loads::overrides_path(path, self.placed.as_deref());
-        if !at.exists() {
-            return Ok(());
-        }
-        let text = std::fs::read_to_string(&at).map_err(|e| format!("{}: {e}", at.display()))?;
-        let table = LoadTable::from_csv(&text).map_err(|e| format!("{}: {e}", at.display()))?;
-        self.overrides = table.rows.iter().map(Override::of).collect();
+        self.overrides =
+            ohl_structure_link::placed_loads::typed_values(path, self.placed.as_deref())?;
         Ok(())
     }
 
@@ -199,95 +179,26 @@ impl LoadCasesTab {
         if self.cache.as_ref().is_some_and(|c| c.key == key) {
             return;
         }
-        let t = f.structure();
-        let recipes = StructureLoadCases::from_structure(t);
-        let cases = recipes.as_deref().unwrap_or(&[]);
-        let names: Vec<String> = cases.iter().map(|c| c.name.clone()).collect();
-        let order = self.info.as_ref().map_or(&[][..], |i| &i.cases[..]);
-        let missing = self.info.as_ref().map_or(&[][..], |i| &i.missing[..]);
-        // The placed structure's cases of the line's load case library
-        // (decided 2026-11-03: "The library's cases"): its load cases, the
-        // structure's own recipes extra; their line cases are taken by
-        // them (no rows or body wind of their own).
-        let mut library = library_cases(self.info.as_ref(), &names);
-        let mut covered: Vec<String> = library
-            .iter()
-            .flat_map(|c| c.line.iter().map(|l| l.result.clone()))
-            .collect();
-        // Those the made cases take the place of are not run beside them,
-        // unless the made ones are not the line's of now.
-        if let Some(m) = self.made.as_ref().filter(|_| self.made_problem.is_none()) {
-            library.retain(|c| !takes_place_of(m, c));
-            covered.extend(m.replaces.iter().cloned());
-        }
-        let taken: Vec<String> = names
-            .iter()
-            .cloned()
-            .chain(library.iter().map(|c| c.name.clone()))
-            .chain(self.line.values.iter().map(|v| v.case.clone()))
-            .collect();
-        let made = self
-            .made
-            .as_ref()
-            .map_or_else(Vec::new, |m| m.recipes(&taken));
-        let (mut evaluated, mut line_cases) = line_rows(&self.line, order, &names, missing);
-        evaluated.rows.retain(|r| !covered.contains(&r.case));
-        line_cases.retain(|(_, c)| !covered.contains(c));
-        // The line cases' wind on the body: on the members (rows) when
-        // there are some, on a pole (the run) in any case.
-        let line_wind = line_wind_recipes(&line_cases, &self.line);
-        let mut all: Vec<LoadCaseRecipe> = library.clone();
-        all.extend(made.iter().cloned());
-        all.extend(cases.iter().cloned());
-        if !t.members.is_empty() {
-            all.extend(line_wind.iter().cloned());
-        }
-        // Member areas only when a load needs them (the model is built).
-        let surface = all.iter().any(ohl_structure_loads::needs_members);
-        let of_recipes = if surface {
-            let dir = f.path().and_then(Path::parent);
-            let areas = SectionAreas::new(t, &f.text(), dir, &self.sections);
-            evaluate_with_areas(&all, t, &self.line, &areas)
-        } else {
-            evaluate_with_areas(&all, t, &self.line, &ohl_structure_loads::NoAreas)
-        };
-        let run_recipes = resolve_line_pressures(
-            &library
-                .iter()
-                .chain(&made)
-                .cloned()
-                .chain(cases.iter().cloned())
-                .chain(line_wind)
-                .collect::<Vec<_>>(),
-            &self.line,
-        );
-        evaluated.rows.extend(of_recipes.rows);
-        // The structure's own cases without any load: made to hold typed
-        // values (Make it a load case); typed values of another case land
-        // on its rows only.
-        let typed_cases: Vec<&str> = cases
-            .iter()
-            .map(|c| c.name.as_str())
-            .filter(|n| !evaluated.rows.iter().any(|r| r.case == *n))
-            .collect();
-        let mut table = evaluated.clone();
-        let stray = table.apply_landing(&self.overrides, &typed_cases);
         self.cache = Some(Evaluated {
             key,
-            recipes,
-            evaluated,
-            table,
-            line_cases,
-            run_recipes,
-            library,
-            stray,
+            loads: PlacedLoads::of(&LoadsFrom {
+                structure: f.structure(),
+                text: f.text_ref(),
+                dir: f.path().and_then(Path::parent),
+                sections: &self.sections,
+                line: &self.line,
+                info: self.info.as_ref(),
+                made: self.made.as_ref(),
+                made_is_current: self.made_problem.is_none(),
+                typed: &self.overrides,
+            }),
         });
     }
 
     /// The load cases of the table, and how many of them take loads from
     /// a line (as of the last [`LoadCasesTab::refresh`]).
     pub fn case_counts(&self) -> (usize, usize) {
-        let Some(c) = &self.cache else {
+        let Some(c) = self.cache.as_ref().map(|c| &c.loads) else {
             return (0, 0);
         };
         let cases: std::collections::BTreeSet<&str> = c.table.cases().into_iter().collect();
@@ -308,7 +219,7 @@ impl LoadCasesTab {
     /// [`LoadCasesTab::refresh`]): a case renamed or gone since they were
     /// typed. Not run; shown apart, to be moved (2026-11-14).
     pub fn stray(&self) -> &[Override] {
-        self.cache.as_ref().map_or(&[], |c| &c.stray)
+        self.cache.as_ref().map_or(&[], |c| &c.loads.stray)
     }
 
     /// The stray typed values of case `from` ([`LoadCasesTab::stray`])
@@ -350,26 +261,26 @@ impl LoadCasesTab {
     /// library (as of the last [`LoadCasesTab::refresh`]; none: opened
     /// alone, an older line-values file, or a line without a library).
     pub fn library_recipes(&self) -> &[LoadCaseRecipe] {
-        self.cache.as_ref().map_or(&[], |c| &c.library)
+        self.cache.as_ref().map_or(&[], |c| &c.loads.library)
     }
 
     /// What a run solves with (as of the last [`LoadCasesTab::refresh`]):
     /// the recipes and the line cases' wind on the body, the line's
     /// pressures written in.
     pub fn run_recipes(&self) -> &[LoadCaseRecipe] {
-        self.cache.as_ref().map_or(&[], |c| &c.run_recipes)
+        self.cache.as_ref().map_or(&[], |c| &c.loads.run_recipes)
     }
 
     /// The load table (evaluated, the overrides applied), as of the last
     /// [`LoadCasesTab::refresh`].
     pub fn table(&self) -> &LoadTable {
         static EMPTY: LoadTable = LoadTable { rows: Vec::new() };
-        self.cache.as_ref().map_or(&EMPTY, |c| &c.table)
+        self.cache.as_ref().map_or(&EMPTY, |c| &c.loads.table)
     }
 
     /// The recipes as read (or why they do not read).
     pub fn recipes(&self) -> Result<&[LoadCaseRecipe], &str> {
-        match self.cache.as_ref().map(|c| &c.recipes) {
+        match self.cache.as_ref().map(|c| &c.loads.recipes) {
             Some(Ok(r)) => Ok(r),
             Some(Err(e)) => Err(e),
             None => Ok(&[]),
@@ -513,7 +424,7 @@ impl LoadCasesTab {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let table = LoadTable::from_csv(&text).map_err(|e| format!("{}: {e}", path.display()))?;
         self.refresh(f);
-        let evaluated = &self.cache.as_ref().expect("refreshed").evaluated;
+        let evaluated = &self.cache.as_ref().expect("refreshed").loads.evaluated;
         self.overrides = table.overrides_over(evaluated);
         self.changed();
         self.refresh(f);
@@ -1180,167 +1091,6 @@ pub fn export_recipes(f: &StructureFile, path: &Path) -> Result<(), String> {
 
 pub use ohl_structure_loads::STORED_FROM_LINE;
 
-/// The line's forces as rows of the load table: per line case (in the
-/// line's order, then any other) and attachment point, the transverse,
-/// longitudinal and vertical forces as the line computed them — factored
-/// where the line factors the case. A line case with the name of a
-/// recipe (`recipes`) is called "NAME (line)". A case with wires at the
-/// structure not solved (`missing`) has its rows' note start with
-/// `incomplete: S12 not solved` (its forces lack theirs). The rows and
-/// the line's cases as (name in the table, line case).
-pub fn line_rows(
-    line: &LineValues,
-    order: &[String],
-    recipes: &[String],
-    missing: &[MissingWire],
-) -> (LoadTable, Vec<(String, String)>) {
-    let mut cases: Vec<String> = order
-        .iter()
-        .filter(|c| line.values.iter().any(|v| &v.case == *c))
-        .cloned()
-        .collect();
-    for v in &line.values {
-        if !cases.contains(&v.case) {
-            cases.push(v.case.clone());
-        }
-    }
-    let mut table = LoadTable::default();
-    let mut names = Vec::new();
-    for c in cases {
-        let name = if recipes.contains(&c) {
-            format!("{c} (line)")
-        } else {
-            c.clone()
-        };
-        for p in &line.points {
-            let get = |q| line.get(&c, &p.label, &p.sets, q);
-            let factored = [
-                LineQuantity::TransverseFactored,
-                LineQuantity::LongitudinalFactored,
-                LineQuantity::VerticalFactored,
-            ]
-            .map(get);
-            let plain = [
-                LineQuantity::Transverse,
-                LineQuantity::Longitudinal,
-                LineQuantity::Vertical,
-            ]
-            .map(get);
-            let is_factored = factored.iter().any(Option::is_some);
-            let force = if is_factored { factored } else { plain };
-            if force.iter().all(Option::is_none) {
-                continue;
-            }
-            let mut note = Vec::new();
-            if let Some(i) = incomplete_text(missing, &c) {
-                note.push(i);
-            }
-            if !p.sets.is_empty() {
-                note.push(format!(
-                    "sets {}",
-                    p.sets
-                        .iter()
-                        .map(u32::to_string)
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ));
-            }
-            if !p.phases.is_empty() {
-                note.push(format!("phases {}", p.phases.join(", ")));
-            }
-            if is_factored {
-                if plain.iter().any(Option::is_some) {
-                    note.push(format!(
-                        "factored (unfactored {} kN)",
-                        plain
-                            .map(|v| v.map_or("—".into(), |v| format!("{:.3}", v / 1000.0)))
-                            .join("; ")
-                    ));
-                } else {
-                    note.push("factored".into());
-                }
-            } else {
-                note.push("unfactored".into());
-            }
-            table.rows.push(LoadRow {
-                case: name.clone(),
-                load: None,
-                at: At::Point,
-                label: p.label.clone(),
-                force: force.map(|v| v.unwrap_or(0.0)),
-                source: Source::Line,
-                evaluated: None,
-                missing: None,
-                note: note.join("; "),
-                area: None,
-                moment: [0.0; 3],
-            });
-        }
-        names.push((name, c));
-    }
-    (table, names)
-}
-
-/// The placed structure's load cases from the line's load case library
-/// ([`PlacedValues::library_cases`], decided 2026-11-03: "The library's
-/// cases"), each renamed `<name> (library)` when one of the structure's
-/// own recipes (`own`, its extra cases) has its name.
-pub fn library_cases(info: Option<&PlacedValues>, own: &[String]) -> Vec<LoadCaseRecipe> {
-    info.map_or_else(Vec::new, |i| {
-        i.library_cases
-            .iter()
-            .map(|c| {
-                let mut c = c.clone();
-                if own.contains(&c.name) {
-                    c.name = format!("{} (library)", c.name);
-                }
-                c
-            })
-            .collect()
-    })
-}
-
-/// Whether library case `c` is one the made cases `m` take the place of: it
-/// is the line's case of that name, or only takes that one's forces.
-fn takes_place_of(m: &ohl_structure_link::made_cases::MadeCases, c: &LoadCaseRecipe) -> bool {
-    !c.line.is_empty() && c.line.iter().all(|l| m.replaces.contains(&l.result))
-}
-
-/// The note of the line cases' wind rows.
-pub const LINE_WIND_NOTE: &str = "the line case's wind on the structure body";
-
-/// The line cases' wind on the structure body as recipes of their own:
-/// per line case in the table (`line_cases`: its name there, the line's
-/// case) whose wind on the body ([`LineValues::structure_wind`]) has a
-/// pressure, a case of that name taking `structure_wind_factored` on
-/// every member (strength and self-weight factors 1, as the line's cases
-/// in the table). Evaluated, its rows join the line's forces of the case;
-/// in a run, its pressure is also the wind on a pole.
-pub fn line_wind_recipes(
-    line_cases: &[(String, String)],
-    line: &LineValues,
-) -> Vec<LoadCaseRecipe> {
-    line_cases
-        .iter()
-        .filter(|(_, case)| {
-            line.structure_wind(case)
-                .is_some_and(|w| w.pressure * w.factor != 0.0)
-        })
-        .map(|(name, case)| {
-            let mut r = LoadCaseRecipe::new(name);
-            r.description = LINE_WIND_NOTE.to_owned();
-            r.line_case = Some(case.clone());
-            r.loads.push(LoadRecipe {
-                what: Some(LineQuantity::StructureWindFactored),
-                members: Some(Pick::All),
-                note: LINE_WIND_NOTE.to_owned(),
-                ..LoadRecipe::default()
-            });
-            r
-        })
-        .collect()
-}
-
 /// The status line of a placed structure `id` whose legs `legs` (in
 /// words) are chosen one by one in the line (decided 2026-12-13): the
 /// Results model them as the line's checks do.
@@ -1401,7 +1151,7 @@ impl LoadCasesTab {
     pub fn line_cases(&self) -> Vec<(String, String)> {
         self.cache
             .as_ref()
-            .map(|c| c.line_cases.clone())
+            .map(|c| c.loads.line_cases.clone())
             .unwrap_or_default()
     }
 
@@ -2234,67 +1984,13 @@ impl StructureApp {
 }
 
 #[cfg(test)]
-mod line_rows_tests {
+mod tests {
     use ohl_structure_loads::{LinePoint, LineValue};
 
     use super::*;
 
-    /// Two line cases at two points: a row each, factored where the line
-    /// factors; a line case named as a recipe is called "(line)"; a case
-    /// with a wire not solved is marked incomplete on its rows.
     #[test]
-    fn the_line_forces_are_rows() {
-        let mut line = LineValues::default();
-        for (label, set) in [("A1", 1), ("A11", 11)] {
-            line.points.push(LinePoint {
-                label: label.into(),
-                sets: vec![set],
-                phases: vec!["L1".into()],
-            });
-            for (case, q, v) in [
-                ("wind", LineQuantity::TransverseFactored, 1500.0),
-                ("wind", LineQuantity::Transverse, 1000.0),
-                ("ice", LineQuantity::Vertical, 8000.0),
-            ] {
-                line.values.push(LineValue {
-                    case: case.into(),
-                    point: Some(label.into()),
-                    set: None,
-                    quantity: q,
-                    value: v,
-                });
-            }
-        }
-        let order = ["ice".to_owned(), "wind".to_owned(), "none".to_owned()];
-        let missing = [MissingWire {
-            case: "ice".into(),
-            kind: "section".into(),
-            id: "S12".into(),
-            reason: "did not converge".into(),
-        }];
-        let (t, names) = line_rows(&line, &order, &["wind".to_owned()], &missing);
-        assert_eq!(
-            names,
-            [
-                ("ice".to_owned(), "ice".to_owned()),
-                ("wind (line)".to_owned(), "wind".to_owned())
-            ]
-        );
-        assert_eq!(t.rows.len(), 4);
-        assert_eq!(t.rows[0].force, [0.0, 0.0, 8000.0]);
-        assert_eq!(t.rows[0].source, Source::Line);
-        assert!(t.rows[0].note.contains("unfactored"), "{}", t.rows[0].note);
-        // The ice case lacks S12: its rows say so first; wind's not.
-        assert!(
-            t.rows[0].note.starts_with("incomplete: S12 not solved; "),
-            "{}",
-            t.rows[0].note
-        );
-        assert!(!t.rows[3].note.contains("incomplete"));
-        assert_eq!(t.rows[3].case, "wind (line)");
-        assert_eq!(t.rows[3].label, "A11");
-        assert_eq!(t.rows[3].force, [1500.0, 0.0, 0.0]);
-        assert!(t.rows[3].note.contains("sets 11; phases L1; factored"));
+    fn dates_are_written_as_days() {
         assert_eq!(date(0), "1970-01-01");
         assert_eq!(date(1_792_195_200), "2026-10-17");
     }
@@ -2357,37 +2053,5 @@ mod line_rows_tests {
                 && four.contains("1 case(s) from the level-4 solve"),
             "{four}"
         );
-    }
-
-    #[test]
-    fn the_line_cases_wind_on_the_body_is_a_case_of_its_own() {
-        use ohl_structure_loads::{CaseWind, Direction};
-        let mut line = LineValues::default();
-        for (case, pressure) in [("wind", 600.0), ("everyday", 0.0)] {
-            line.structure_wind.push(CaseWind {
-                case: case.into(),
-                pressure,
-                factor: 1.4,
-                towards: Direction::Left,
-                origin: String::new(),
-                from_deg: None,
-            });
-        }
-        let cases = [
-            ("wind (line)".to_owned(), "wind".to_owned()),
-            ("everyday".to_owned(), "everyday".to_owned()),
-        ];
-        let r = line_wind_recipes(&cases, &line);
-        assert_eq!(r.len(), 1);
-        assert_eq!(r[0].name, "wind (line)");
-        assert_eq!(r[0].line_case.as_deref(), Some("wind"));
-        assert_eq!((r[0].strength, r[0].self_weight), (1.0, 1.0));
-        let l = &r[0].loads[0];
-        assert_eq!(l.what, Some(LineQuantity::StructureWindFactored));
-        assert_eq!(l.members, Some(Pick::All));
-        let resolved = resolve_line_pressures(&r, &line);
-        let l = &resolved[0].loads[0];
-        assert!((l.pressure.unwrap() - 840.0).abs() < 1e-9);
-        assert_eq!(l.direction, Some(Direction::Left));
     }
 }
