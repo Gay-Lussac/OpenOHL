@@ -558,6 +558,10 @@ grade = "B500B"
 number = 12                       # round a square 4, 8, 12, …
 diameter = "20 mm"
 foot = "300 mm"                   # bent outwards at the bottom; into_pad = … else
+head = "150 mm"                   # bent inwards at the top, from the last corner
+head_as = "hook"                  # turned back beside itself, or a "bend" (also without it)
+bend_radius = "40 mm"             # inside the bends of these bars; none: sharp corners, no hooks
+lap = "800 mm"                    # starter bars out of the pad, so far up beside the uprights
 links = { diameter = "10 mm", spacing = "200 mm", lap = "200 mm" }
 
 [footing.pad_bars]                # [slab.pad_bars]
@@ -566,7 +570,7 @@ grade = "B500B"
 outside = "along"                 # which layer lies next to the face
 below_along = { diameter = "14 mm", spacing = "150 mm", bent = "250 mm" }
 below_across = { diameter = "14 mm", number = 19 }
-above_along = { diameter = "14 mm", number = 15 }
+above_along = { diameter = "14 mm", number = 15 }   # bent_as = "hook": as head_as; bend_radius of all four in [footing.pad_bars]
 
 [footing.pile_head_bars]          # rings round each micropile
 number = 3
@@ -579,6 +583,7 @@ spacing = "60 mm"
 cover = "50 mm"
 higher = "along"                  # where beams meet, these beams' bars lie over the others' ("along", "across")
 into = "600 mm"
+bent = "200 mm"                   # their ends there; bent_as and bend_radius as above
 above = { number = 4, diameter = "20 mm" }
 below = { number = 4, diameter = "20 mm" }
 links = { diameter = "10 mm", spacing = "200 mm" }
@@ -615,7 +620,7 @@ end_thickness = "20 mm"
 
 - `links.lap` (and `pile_head_bars.lap`) is what closes a link: hooks or a lap. Not given, it is not
   counted, and said.
-- `bent` is the length of both ends bent into the pad.
+- `bent` is the length of both ends bent into the pad, or in a beam towards the middle of its height, from the last corner.
 - `anchorage` as a word goes on working; with `stub` or `base_plate` given it is not needed.
 - `elasticity` and `strength` have no values filled in. The stresses in the bars need `elasticity` of
   both `[steel]` and `[concrete]`; without them the forces are given. A base plate pressed or lifted all

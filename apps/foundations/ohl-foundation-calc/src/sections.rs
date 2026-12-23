@@ -9,7 +9,8 @@
 //!
 //! - a chimney or a block, with its uprights and links: `sections/upright.rs`;
 //! - a pad, with what presses below and on it: `sections/pad.rs`;
-//! - the beams of a frame: `sections/beams.rs`.
+//! - the beams of a frame: `sections/beams.rs`;
+//! - how the bars of all of them are held at their ends: `sections/ends.rs`.
 //!
 //! A section stays plane and its concrete takes no pull ([`crate::plane`]).
 //! What presses on a pad comes from the ground's own results
@@ -18,6 +19,7 @@
 //! the values of a load case is the one it governs by.
 
 mod beams;
+mod ends;
 mod pad;
 mod upright;
 
@@ -41,20 +43,34 @@ pub const CHIMNEY: &str = "section-chimney";
 pub const CHIMNEY_PRESSED: &str = "section-chimney-pressed";
 /// Its shear.
 pub const CHIMNEY_SHEAR: &str = "section-chimney-shear";
+/// How its bars are held in the pad.
+pub const CHIMNEY_ENDS: &str = "section-chimney-ends";
+/// How they are held beside the leg's stub or its anchor bolts.
+pub const CHIMNEY_HEADS: &str = "section-chimney-heads";
+/// How they are held beside starter bars.
+pub const CHIMNEY_LAP: &str = "section-chimney-lap";
 /// The pull of a block's uprights.
 pub const BLOCK: &str = "section-block";
 /// How its concrete is pressed.
 pub const BLOCK_PRESSED: &str = "section-block-pressed";
+/// How its bars are held beside what holds the pole.
+pub const BLOCK_HEADS: &str = "section-block-heads";
 /// The pad's lower bars.
 pub const PAD_BELOW: &str = "section-pad-below";
 /// Its upper bars.
 pub const PAD_ABOVE: &str = "section-pad-above";
+/// How its lower bars are held beyond the chimney's face.
+pub const PAD_BELOW_ENDS: &str = "section-pad-below-ends";
+/// How its upper bars are.
+pub const PAD_ABOVE_ENDS: &str = "section-pad-above-ends";
 /// The shear in it beside the chimney.
 pub const PAD_SHEAR: &str = "section-pad-shear";
 /// The chimney pushed or pulled through it.
 pub const PAD_AROUND: &str = "section-pad-around";
 /// What the methods of a frame's beams start with.
 pub const BEAM: &str = "section-beam";
+/// How their bars are held in the footings.
+pub const BEAM_ENDS: &str = "section-beam-ends";
 
 /// What the titles of the methods here start with, for a list that says it
 /// already.
@@ -62,8 +78,8 @@ pub const TITLE: &str = "Inside the concrete, ";
 
 /// Said where the forces are given: what is left to show.
 const NOT_COMPARED: &str = "NOT ON THE SAFE SIDE: the forces and stresses in the concrete and its \
-     bars are given and compared with nothing, and how the bars are held at their ends and where \
-     they lap, cracks, and loads that come and go are not looked at: steel or concrete can fail; \
+     bars, and the bond the bars need at their ends, are given and compared with nothing, and \
+     cracks and loads that come and go are not looked at: steel or concrete can fail; \
      safe once a design code's strengths and rules are held against them";
 /// What it stands instead of.
 const INSTEAD_OF: [&str; 2] = [

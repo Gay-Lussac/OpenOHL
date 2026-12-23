@@ -15,8 +15,8 @@ use ohl_foundation_model::steel::{BasePlate, BoltEnd, ShearKey};
 
 use super::stub::shank;
 use super::{
-    About, CONE, Cone, FACE, NO_CONCRETE, NO_CONE, Of, PULL, PUSH, REACHES, SHEAR, found, mark,
-    of_cones,
+    About, CONE, Cone, FACE, Lifts, NO_CONCRETE, NO_CONE, Of, PULL, PUSH, REACHES, SHEAR, found,
+    mark, of_cones,
 };
 use crate::methods::{neutral, not_safe, safe};
 use crate::plane::{Bar, Load, Section, Stresses};
@@ -186,6 +186,25 @@ impl End {
         })
         .filter(|e| e.area > 0.0)
     }
+}
+
+/// What pulls the concrete up: the bolts' ends, or where bolts end that have
+/// none.
+pub(super) fn lifts(of: &Of, p: &BasePlate) -> Vec<Lifts> {
+    let Ok(h) = Held::new(of, p) else {
+        return Vec::new();
+    };
+    let at = |b: &Bolt| match (&b.end, &b.piece.shape) {
+        (Some(e), _) => (e.depth, e.plan.clone()),
+        (None, Solid::Rod { to, .. }) => (of.foot[2] - to[2], circle([to[0], to[1]], b.d / 2.0)),
+        (None, Solid::Prism { .. }) => (0.0, Vec::new()),
+    };
+    let all: Vec<(f64, Vec<P>)> = h.bolts.iter().map(at).collect();
+    vec![Lifts {
+        depth: all.iter().map(|a| a.0).fold(f64::INFINITY, f64::min),
+        plan: hull(all.into_iter().flat_map(|a| a.1).collect()),
+        share: 1.0,
+    }]
 }
 
 /// The largest of `v` with where it is.

@@ -377,3 +377,101 @@ fn bars_of_beams_that_meet_lie_over_each_other() {
     assert!(across.clashes().is_empty());
     near(heights(&across, What::BeamAbove)[0], was[0][0] - 0.02);
 }
+
+/// The uprights' feet bent round 40 mm (48 to the middle of a 16 mm bar) and
+/// hooks at their heads, starter bars 0.8 m out of the pad; hooks of 15 mm +
+/// 7 on the lower bars along the line.
+#[test]
+fn bends_hooks_and_starter_bars_by_hand() {
+    const Q: f64 = 2.0 - std::f64::consts::FRAC_PI_2;
+    let more = BARS
+        .replace(
+            "foot = \"300 mm\"",
+            "foot = \"300 mm\"\nhead = \"150 mm\"\nhead_as = \"hook\"\nbend_radius = \"40 mm\"\n\
+             lap = \"800 mm\"",
+        )
+        .replace(
+            "[footing.pad_bars]",
+            "[footing.pad_bars]\nbend_radius = \"15 mm\"",
+        )
+        .replacen(
+            "bent = \"250 mm\"",
+            "bent = \"200 mm\", bent_as = \"hook\"",
+            1,
+        );
+    let i = read(&more).inside(&feet(), &Profiles::default());
+    // From the pad, 2.3 m under the top, to 0.05 m under it, turned back 96 mm
+    // further in (the corner one both ways) and 150 mm down.
+    let up = all(&i, What::Upright);
+    assert_eq!(up.len(), 32);
+    let r = 0.048;
+    near(
+        up[0].length,
+        (2.3 - 0.05 - 0.008) + 2.0 * r + 0.15 - 2.0 * Q * r,
+    );
+    assert_eq!(up[0].bends, 2);
+    let (end, tip) = (up[0].line[0], up[0].line.last().unwrap());
+    near(
+        end[0],
+        2.0 - 0.282 + 0.096 * std::f64::consts::FRAC_1_SQRT_2,
+    );
+    near(end[2], -0.05 - 0.008 - 0.15);
+    near(tip[2], -2.3);
+    // The starters 16 mm inside them, up to 0.8 m over the pad, their feet on
+    // its lower bars: 0.422 m into it.
+    let s = all(&i, What::Starter);
+    assert_eq!(s.len(), 32);
+    near(s[0].length, 0.8 + 0.422 - 0.008 + 0.3 - Q * r);
+    near(s[0].line[0][2], -1.5);
+    near(s[0].line[0][0], 2.0 - 0.282 + 0.016);
+    // Hooks of 22 mm to the middle: twice 44 mm up and 200 mm back.
+    let b = all(&i, What::BelowAlong);
+    near(b[0].length, 2.0 * (1.343 + 0.044 + 0.2 - 2.0 * Q * 0.022));
+    assert_eq!(b[0].bends, 4);
+    near(b[0].line[0][2], b[0].line[b[0].line.len() / 2][2] + 0.044);
+    // They touch the uprights and do not run into them.
+    let clash = i.clashes();
+    let of = |a: What, b: What| {
+        clash
+            .iter()
+            .filter(|c| c.parts.map(|p| p.0) == [a, b])
+            .count()
+    };
+    assert_eq!(of(What::Upright, What::Starter), 0, "{clash:?}");
+    // The list has them apart.
+    let q = read(&more).quantities(&feet(), &Profiles::default());
+    let starters = q.bars.iter().find(|b| b.what == What::Starter).unwrap();
+    assert_eq!((starters.number, starters.bends), (32, 1));
+}
+
+/// What cannot be bent so is said; a hook without its radius is not drawn.
+#[test]
+fn bends_that_do_not_fit_are_said() {
+    let bad = |from: &str, to: &str| {
+        let text = format!("{PAD}{}", BARS.replacen(from, to, 1));
+        FoundationType::parse(&text).unwrap_err().to_string()
+    };
+    let foot = "foot = \"300 mm\"";
+    for (to, says) in [
+        ("foot = \"60 mm\"\nbend_radius = \"60 mm\"", "shorter than"),
+        ("bend_radius = \"0 mm\"", "radius of the bends"),
+        ("lap = \"2.3 m\"", "out of the top of the chimney"),
+    ] {
+        let e = bad(foot, to);
+        assert!(e.contains(says), "{e}");
+    }
+    let e = bad(
+        "cover = \"50 mm\"\nbelow_along = { ",
+        "cover = \"50 mm\"\nbend_radius = \"200 mm\"\nbelow_along = { bent_as = \"hook\", ",
+    );
+    assert!(e.contains("a hook so round is 428 mm high"), "{e}");
+    let block = "format = \"ohl-foundation\"\nversion = 2\nid = \"b\"\n[block]\nlength = \"1 m\"\n\
+                 width = \"1 m\"\ndepth = \"3 m\"\n[block.bars]\nlap = \"1 m\"\n";
+    let e = FoundationType::parse(block).unwrap_err().to_string();
+    assert!(e.contains("a block has no pad that starter bars"), "{e}");
+    // Without the radius: said, and drawn straight.
+    let i = read(&BARS.replacen("bent = ", "bent_as = \"hook\", bent = ", 1))
+        .inside(&feet(), &Profiles::default());
+    assert_eq!(all(&i, What::BelowAlong)[0].bends, 0);
+    assert!((i.open.iter()).any(|o| o.text.contains("bend_radius not given")));
+}

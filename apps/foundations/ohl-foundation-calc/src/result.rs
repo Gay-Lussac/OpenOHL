@@ -206,6 +206,8 @@ pub struct BeamBent {
     pub feet: [usize; 2],
     /// From the face of its first footing, m.
     pub at: f64,
+    /// It is where it meets the first of them, or the second.
+    pub meets: Option<usize>,
     /// Axial force, N, pulled above 0.
     pub axial: f64,
     /// Shear force up and down, and level, N.

@@ -277,9 +277,9 @@ On **Measures**, each part is added with **Add: …** and can be left out:
 |---|---|
 | **Stub of the leg** | The leg's own profile, read from the structure, or a name of the section library. Its length in the concrete, on with the leg's slope or straight down, a plate at its end. **Cleats**: profile, length, on which flange, depth, how many below each other, bolts. **Bond counted on**: empty, the cleats and the plate carry all, which is the safe side. |
 | **Base plate** | Rectangular or round, thickness, grout. **Anchor bolts** in rows, on a circle or one by one; length in the concrete; held at the end by a plate, a nut or a hook. **Shear key**. |
-| **Bars of the chimney**, **of the block** | Cover, grade, upright bars by number (8: one in each corner of a square and one on each side), a bent end at the bottom, links by spacing. |
-| **Bars of the pad** | Four layers: below and above, along and across the line, by spacing or number, with bent ends. |
-| **Bars of the beams** | Upper and lower bars, links, how far they go on into the footings, which beams' bars lie over the others' where they meet. |
+| **Bars of the chimney**, **of the block** | Cover, grade, upright bars by number (8: one in each corner of a square and one on each side), a bent end at the bottom, a bend or a hook at the top, starter bars out of the pad, the radius of the bends, links by spacing. |
+| **Bars of the pad** | Four layers: below and above, along and across the line, by spacing or number, with bends or hooks at the ends and their radius. |
+| **Bars of the beams** | Upper and lower bars, links, how far they go on into the footings, bends or hooks there, which beams' bars lie over the others' where they meet. |
 | **Rings round the heads of the micropiles** | Number, diameter, height, spacing. |
 | **Steel** | Its density, for the weights. A new foundation starts with 7850 kg/m³, the usual density of steel, written into its file: change it where yours differs. An older file without one stays as it is; **Add: Steel** starts with the same value. Its **modulus of elasticity**, with the one under **Concrete**: for the stresses in [concrete and bars](#what-the-concrete-and-its-bars-take), and for a base plate that opens on one side. |
 
@@ -288,6 +288,11 @@ On **Measures**, each part is added with **Add: …** and can be left out:
 - **Lengths are in mm** when a number is typed alone.
 - **Empty means not given.** Nothing but that density is filled in: what lacks a measure is not drawn, not counted,
   and named below the form. A foundation with half its steel can be saved and calculated.
+- **Bent ends.** Their length is from the last corner. **Turned** says *a bend*, square to the bar, or *a hook*,
+  back beside itself. The **radius of the bends** is that inside them: with it the bars are drawn round and counted
+  as long as they are; without it they are sharp in their corners, a little too long, and a hook is not drawn.
+- **Starter bars** stand out of the pad inside the upright bars, which then start on the pad: give how far up
+  they go beside them.
 - **What cannot be is refused at its field**: a stub longer than the concrete is deep, a cleat
   below the stub's end or wider than its flange, bars that do not fit side by side, 6 bars round a
   square, bolts outside their plate.
@@ -369,8 +374,11 @@ forces are given, and the stresses are said to be missing.
 | **Chimney: its upright bars**, **Chimney: pressed**, **Chimney: shear** | The pull of an upright bar; the pressure on the concrete; the pull of a link that takes all the shear |
 | **Pad: its lower bars**, **Pad: its upper bars** | The pull of a bar under the bending beside the chimney. The upper ones are pulled where the leg pulls the footing up |
 | **Pad: shear beside the chimney**, **Pad: the chimney through it** | The shear over the depth to the bars, at the chimney's face and round it |
+| **Chimney: its bars held in the pad**, **… beside the starter bars**, **… beside what holds the leg** | The bond the bars need there: [the ends of the bars](#the-ends-of-the-bars) |
+| **Pad: its lower bars held beyond the chimney**, **… its upper bars …** | The same of the pad's bars |
 | **Block: its upright bars**, **Block: pressed** | The same as a chimney, at its largest moment in the ground |
 | **Beams: their bars**, **Beams: shear, twist and links** | One row for all four beams; which one and where in it stands below the table |
+| **Beams: their bars held in the footings** | The bond of a beam's bars over **Into the footings** |
 
 - **A click** marks the bar pulled most in magenta, or all that take as much. Below the table are the
   bending moment, the force and the shear with it.
@@ -378,8 +386,7 @@ forces are given, and the stresses are said to be missing.
 - **No bars in a part**: the pull of the concrete itself is given, which can crack at once.
 - *No equilibrium found*: the bars given cannot hold that load at all.
 - **These are stresses, no verdict** (that is [a design code's](#judged-by-a-design-code)), and too
-  favourable in what they leave out: how the bars are held at their ends, laps, cracks, loads that come
-  and go.
+  favourable in what they leave out: cracks, loads that come and go.
 
 ![The Section along the line with the same upper bars in magenta](../images/foundations-app-sections-section.png)
 
@@ -387,6 +394,21 @@ The report has a table of the forces along chimney and pad for the governing loa
 [How it is calculated and what it leaves
 out](../theory/foundations.md#what-the-concrete-and-its-bars-take). To try it with beams:
 `examples/foundations/tie-beams-with-bars.ohlfo`, invented.
+
+#### The ends of the bars
+
+A bar holds only where it has length enough behind the place that needs it. Each of these rows says **how much
+bond the concrete has to give**, in MPa, over the length the bar has there. The program knows no limit for it: that
+is [a design code's](#judged-by-a-design-code).
+
+![The row of the chimney's bars held in the pad clicked: the pull of the bar, the bond it needs along its straight part and with its bent end, and the bar in magenta](../images/foundations-app-ends.png)
+
+- **Below the table** stand the bar's pull, how much of it is without the shear, the straight length beyond the
+  section and the bent one, and the bond needed over both. The first counts the straight part alone, the safe side.
+- **More length, more bars or thicker ones need less bond.** A bend or a hook lowers the second value only.
+- *No answer*: the bars end at the section itself, or the cone over the stub or the bolts goes out above their
+  ends. What would help stands with it.
+- [How it is calculated](../theory/foundations.md#how-the-bars-are-held-at-their-ends).
 
 **Where two beams meet**, the bars of one go over those of the other. **Lie over the others** under **Bars of
 the beams** says which: those along the line or those across it. The other beams' upper bars then lie one

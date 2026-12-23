@@ -1306,9 +1306,14 @@ further optional export carries them:
   approved yet). The word `inside_methods` of the `shape` has the ids of the
   methods this foundation has there, separated by spaces: `hold-pull`,
   `hold-cone`, `hold-push`, `hold-shear`, `hold-face` (a comparison with
-  tests); `section-chimney`, `-pressed`, `-shear`; `section-pad-below`,
-  `-above`, `-shear`, `-around`; `section-block`, `-pressed`; and of the
-  whole structure `section-beam`, `section-beam-shear`. A situation gets
+  tests); `section-chimney`, `-pressed`, `-shear`, `-ends`, `-heads`,
+  `-lap`; `section-pad-below`, `-above`, `-shear`, `-around`,
+  `-below-ends`, `-above-ends`; `section-block`, `-pressed`, `-heads`; and
+  of the whole structure `section-beam`, `section-beam-shear`,
+  `section-beam-ends`. Those of the bars' ends give the bond stress needed
+  (`τ_b` along the straight part, `τ_b,all` with the bent end), the pull
+  `F`, the lengths `l` and `l_e` and the diameter: what a code needs for its
+  own length. A situation gets
   them **only where its `methods` name them**; empty means every method of
   the ground. They come as `comparison`, without a ratio: forces and
   stresses under the situation's factors. The first value of a case is the

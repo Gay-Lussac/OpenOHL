@@ -12,10 +12,12 @@
 
 use std::f64::consts::FRAC_PI_4;
 
+use ohl_foundation_model::bends::beyond;
 use ohl_foundation_model::bodies::Part;
 use ohl_foundation_model::inside::{What, plan_of};
 
-use super::{BEAM, Cross, NOT_HELD, Of, PLANE, Stress, rectangle, si};
+use super::ends::{Needed, SOURCE, assumed, sheared, worse};
+use super::{BEAM, BEAM_ENDS, Cross, NOT_HELD, Of, PLANE, Stress, rectangle, si};
 use crate::framed::FORCES;
 use crate::hold::{About, by_first, found, mark};
 use crate::methods::{not_safe, safe};
@@ -27,8 +29,8 @@ const SHEAR: &str = "section-beam-shear";
 
 /// Said of the beams in place of their strength.
 const NOT_COMPARED: &str = "NOT ON THE SAFE SIDE: the stresses in the frame's beams are given and \
-     compared with nothing, and their joints with the footings, how their bars are held at their \
-     ends and where they lap are not looked at: they can fail before the ground does, and the \
+     compared with nothing, and so is the bond their bars need in the footings; how those hand it \
+     on is not looked at: they can fail before the ground does, and the \
      calculation hands them all they are stiff enough for; safe once a design code's strengths and \
      rules are held against them";
 const INSTEAD_OF: &str = "NOT ON THE SAFE SIDE: the strength of the frame's beams";
@@ -39,6 +41,10 @@ struct Beams<'a> {
     half: [f64; 2],
     /// The bars along those that run along x and along y, below and above.
     bars: [Vec<Cross<'a>>; 2],
+    /// The middle of the beam each of them is of along it, and half its
+    /// length, m.
+    middle: [f64; 2],
+    long: [f64; 2],
     /// The links' diameter and spacing, m.
     links: Option<[f64; 2]>,
     /// Half the width and the height within the links' middle, m.
@@ -145,6 +151,7 @@ pub(super) fn add(of: &Of, r: &mut Results) {
     // long side: the bars of those that cross can lie at another height.)
     let run_of = |half: [f64; 2]| usize::from(half[1] > half[0]);
     let beside = 1 - run_of(half);
+    let (mut middle, mut long) = ([0.0; 2], [0.0; 2]);
     let bars = [0, 1].map(|run| {
         let beside = 1 - run;
         let all = of.bodies.iter().filter(|b| b.part == Part::Beam);
@@ -154,6 +161,7 @@ pub(super) fn add(of: &Of, r: &mut Results) {
             return Vec::new();
         };
         let level = f64::midpoint(bottom, top);
+        (middle[run], long[run]) = (at[run], half[run]);
         of.through(
             None,
             &[What::BeamBelow, What::BeamAbove],
@@ -173,6 +181,8 @@ pub(super) fn add(of: &Of, r: &mut Results) {
         of,
         half: [half[beside], (top - bottom) / 2.0],
         bars,
+        middle,
+        long,
         links,
         within: [half[beside] - inset, (top - bottom) / 2.0 - inset],
     };
@@ -221,9 +231,7 @@ pub(super) fn add(of: &Of, r: &mut Results) {
         c.values.extend(s.most_value());
         c.notes.push(format!("largest in {}", beams.place(b)));
         // (The bars are looked at in one beam: here those of this one.)
-        let mut its = beams.bars[beams.run_of(b)].clone();
-        its.iter_mut().for_each(|x| x.bar = beams.its(b, x));
-        c.parts = s.parts(&its);
+        c.parts = s.parts(&beams.bars_of(b));
         mark(c, |p| p.pull);
     });
     let mut assumptions = vec![every()];
@@ -268,7 +276,8 @@ pub(super) fn add(of: &Of, r: &mut Results) {
         ]);
         c.notes.push(format!("largest in {}", beams.place(x)));
     });
-    r.frame.extend(bent.into_iter().chain(shear));
+    let ends = beams.ends(r);
+    r.frame.extend(bent.into_iter().chain(shear).chain(ends));
     for t in &mut r.not_calculated {
         if t.starts_with(INSTEAD_OF) {
             NOT_COMPARED.clone_into(t);
@@ -276,7 +285,90 @@ pub(super) fn add(of: &Of, r: &mut Results) {
     }
 }
 
+impl Beams<'_> {
+    /// How the bars are held where the beam meets its footings.
+    fn ends(&self, r: &Results) -> Option<MethodResult> {
+        if self.bars[0].is_empty() {
+            return None;
+        }
+        let mut said = assumed(self.links.is_some(), "where the beam meets its footing");
+        said.push(safe(
+            "every state of the frame, at both ends of every beam, the twist's pull along the beam \
+             in it; the worst counts",
+        ));
+        said.push(not_safe(
+            "how the footing takes over from the bars, and whether they lie in its pad or its \
+             chimney over all that length, is not looked at; safe once the joint is designed",
+        ));
+        let about = About {
+            id: BEAM_ENDS,
+            title: "Inside the concrete, beams: their bars held in the footings",
+            source: SOURCE,
+            assumptions: said,
+        };
+        let concrete = rectangle(self.half);
+        self.run(r, about, |c, all| {
+            let mut worst = None;
+            for b in all {
+                let Some(end) = b.meets else { continue };
+                let run = self.run_of(b);
+                let positions = b.feet.map(|k| self.of.input.loads.feet[k].position[run]);
+                // (Out of the beam, as its bars run.)
+                let sign = (positions[end] - positions[1 - end]).signum();
+                let bars = &self.bars[run];
+                let lengths: Vec<_> = (bars.iter())
+                    .map(|x| {
+                        beyond(
+                            &x.bar.line,
+                            run,
+                            self.middle[run] + sign * self.long[run],
+                            sign,
+                        )
+                    })
+                    .map(|l| Some(l.unwrap_or([0.0; 2])))
+                    .collect();
+                let load = Load {
+                    push: -(b.axial + self.by_twist(b)),
+                    first: [-b.moment[1], b.moment[0]],
+                };
+                let shear = b.shear[0].abs() + b.shear[1].abs();
+                let needed = Needed {
+                    concrete: &concrete,
+                    bars,
+                    beyond: &lengths,
+                    load,
+                    sheared: sheared(load, shear, self.links.is_some()),
+                };
+                match self.of.needs(&needed) {
+                    Ok(h) => worse(&mut worst, h, b),
+                    Err(why) => return c.open = Some(why),
+                }
+            }
+            let Some((h, b)) = worst else { return };
+            h.into(
+                c,
+                &self.bars_of(b),
+                "the bars end where the beam meets its footing: how far they go on into it \
+                 ([frame.bars] into) is not given",
+            );
+            if c.open.is_none() {
+                c.values.extend(Beams::forces(b));
+                c.values
+                    .push(value("level shear force", "V_h", b.shear[1].abs(), "N"));
+            }
+            c.notes.push(format!("largest in {}", self.place(b)));
+        })
+    }
+}
+
 impl<'a> Beams<'a> {
+    /// The bars looked at as those of the beam `b`.
+    fn bars_of(&self, b: &BeamBent) -> Vec<Cross<'a>> {
+        let mut its = self.bars[self.run_of(b)].clone();
+        its.iter_mut().for_each(|x| x.bar = self.its(b, x));
+        its
+    }
+
     /// The bar of the beam `b` that lies as `x` does in the beam looked at.
     fn its(&self, b: &BeamBent, x: &Cross<'a>) -> &'a ohl_foundation_model::inside::Bar {
         let [from, to] = b.feet.map(|k| self.of.input.loads.feet[k].position);

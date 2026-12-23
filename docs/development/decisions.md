@@ -49,6 +49,10 @@ these things to be able to define them". Built, in active development (not appro
   judge the concrete is an open question; only an example with invented rules does.
 - **No interface was changed for it**: what a verdict is of goes by the method's name in its text. A field
   for it would be cleaner.
+- **The ends of the bars: the bond they would need, and no limit** ([how](../theory/foundations.md#how-the-bars-are-held-at-their-ends)).
+  How much bond a concrete gives and what a hook counts for differ from code to code; the pull in the bar, the
+  length it has and the shear's part in it do not. The straight part alone governs, the safe side; the value
+  with the bent end stands beside it.
 - **Nothing is filled in** but the steel's density (below). No cover, spacing, length or grade is proposed, and none comes from a
   standard. Every value may stay empty; what lacks one is not drawn, not counted, and named. So a
   foundation half defined can still be calculated and saved.
@@ -61,7 +65,8 @@ these things to be able to define them". Built, in active development (not appro
   A new one is version 2 from the start: it says the steel's density.
 - **The leg's profile and slope come from the structure**, so a foundation type fits several
   structures; a stub of its own profile can be named instead.
-- **Bends are taken sharp**: a bar comes out a little too long, never too short.
+- **Bends are taken sharp until their radius is given**: a bar comes out a little too long, never too short,
+  and no file changes its lengths. A hook without a radius has no width: it is not drawn, and that is said.
 - **A new foundation starts with the usual density of steel, 7850 kg/m3**, written into the file and
   seen in the form, so that the weights are there at once. It is a physical value, not a standard's
   limit, and it can be changed. A file without it stays as it is: lengths and no weights, and that is

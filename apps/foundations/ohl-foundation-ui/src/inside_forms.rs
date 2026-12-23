@@ -351,6 +351,28 @@ const BOLTS: &[Part] = &[
     ),
 ];
 
+const BEND_RADIUS: Part = Part::One(open(
+    "bend_radius",
+    "Radius of the bends",
+    Kind::Quantity(&MM),
+    "sharp corners",
+    "Inside every bend and hook of these bars. Not given: drawn and counted sharp in their corners, \
+     a little too long, and no hooks",
+));
+
+const fn turn(key: &'static str) -> Part {
+    Part::One(open(
+        key,
+        "Turned",
+        Kind::Choice(&[
+            ("bend", "square to the bar: a bend"),
+            ("hook", "back beside itself: a hook"),
+        ]),
+        "a bend",
+        "What the bent end is. A hook goes round half a circle: it needs the radius of the bends",
+    ))
+}
+
 const LINKS: Part = table(
     "links",
     "Links",
@@ -392,6 +414,24 @@ const CAGE: &[Part] = &[
         "none",
         "The length of the end bent level, pointing outwards",
     )),
+    Part::One(open(
+        "head",
+        "Bent end at the top",
+        Kind::Quantity(&MM),
+        "none",
+        "Its length from the last corner, pointing inwards. It holds the bars where they take over \
+         from the stub or the anchor bolts",
+    )),
+    turn("head_as"),
+    Part::One(open(
+        "lap",
+        "Starter bars, up beside them",
+        Kind::Quantity(&MM),
+        "none: the bars go into the pad",
+        "Bars as thick are cast into the pad and stand out of it so far, inside the upright bars, \
+         which start on the pad",
+    )),
+    BEND_RADIUS,
     LINKS,
 ];
 
@@ -440,8 +480,9 @@ const MAT: &[Part] = &[
         Kind::Quantity(&MM),
         "none",
         "The length of both ends bent into the pad: up from the lower bars, down from the upper \
-         ones",
+         ones; from the last corner",
     )),
+    turn("bent_as"),
 ];
 
 /// The bars of a pad or a slab.
@@ -468,6 +509,7 @@ pub(crate) const PAD_BARS: Part = table(
             "the bars along the line",
             "Which of two layers has only the cover over it; the other lies inside it",
         )),
+        BEND_RADIUS,
         table(
             "below_along",
             "Below, along the line",
@@ -541,6 +583,16 @@ pub(crate) const BEAM_BARS: Part = table(
             "How far the bars go on at each end into the pad or the chimney",
         ),
         Part::One(open(
+            "bent",
+            "Bent ends there",
+            Kind::Quantity(&MM),
+            "none",
+            "The length of both ends of the bars, from the last corner: the upper ones bent down, \
+             the lower ones up",
+        )),
+        turn("bent_as"),
+        BEND_RADIUS,
+        Part::One(open(
             "higher",
             "Lie over the others",
             Kind::Choice(&[
@@ -598,7 +650,7 @@ pub(crate) fn offered(way: &str, key: &str, t: &toml::Table) -> Option<bool> {
         ("footing" | "slab", "pile_head_bars") => has("pile"),
         ("block", "base_plate") => !has("socket"),
         ("block", "socket") => !has("base_plate"),
-        ("block.bars", "into_pad") => has(key),
+        ("block.bars", "into_pad" | "lap") => has(key),
         _ => return None,
     })
 }

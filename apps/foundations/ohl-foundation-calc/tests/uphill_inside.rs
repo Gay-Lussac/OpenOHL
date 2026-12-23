@@ -7,7 +7,10 @@
 //! with its own load.
 
 use ohl_foundation_calc::result::MethodResult;
-use ohl_foundation_calc::sections::{BLOCK, CHIMNEY, PAD_ABOVE, PAD_AROUND, PAD_BELOW, PAD_SHEAR};
+use ohl_foundation_calc::sections::{
+    BLOCK, CHIMNEY, CHIMNEY_ENDS, PAD_ABOVE, PAD_ABOVE_ENDS, PAD_AROUND, PAD_BELOW, PAD_BELOW_ENDS,
+    PAD_SHEAR,
+};
 use ohl_foundation_calc::{Input, Results, calculate, calculate_with, within};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -95,7 +98,16 @@ fn load(force: [f64; 3], moment: [f64; 3]) -> FootLoad {
     FootLoad { force, moment }
 }
 
-const INSIDE: [&str; 5] = [PAD_BELOW, PAD_ABOVE, PAD_SHEAR, PAD_AROUND, CHIMNEY];
+const INSIDE: [&str; 8] = [
+    PAD_BELOW,
+    PAD_ABOVE,
+    PAD_SHEAR,
+    PAD_AROUND,
+    PAD_BELOW_ENDS,
+    PAD_ABOVE_ENDS,
+    CHIMNEY,
+    CHIMNEY_ENDS,
+];
 
 /// Pushed downhill, uphill, across and pulled: nothing inside takes less than
 /// in the run without the push.

@@ -1076,7 +1076,7 @@ fn forces(tied: &Tied, input: &Input) -> MethodResult {
 }
 
 /// Where the beam between `feet` is bent most, up and down and level, and
-/// sheared most.
+/// sheared most; and both its ends.
 fn bent(feet: [usize; 2], of: &Forces) -> Vec<BeamBent> {
     let by: [fn(&Station) -> f64; 5] = [
         |s| s.moment,
@@ -1091,12 +1091,17 @@ fn bent(feet: [usize; 2], of: &Forces) -> Vec<BeamBent> {
                 .max_by(|a, b| f(&of.stations[*a]).total_cmp(&f(&of.stations[*b])))
         })
         .collect();
+    let last = of.stations.len().saturating_sub(1);
+    if !at.is_empty() {
+        at.extend([0, last]);
+    }
     at.sort_unstable();
     at.dedup();
-    (at.into_iter().map(|k| of.stations[k]))
-        .map(|s| BeamBent {
+    (at.into_iter().map(|k| (k, of.stations[k])))
+        .map(|(k, s)| BeamBent {
             feet,
             at: s.at,
+            meets: [0, last].iter().position(|end| *end == k),
             axial: of.axial,
             shear: [s.shear, of.level_shear],
             moment: [s.moment, s.level],

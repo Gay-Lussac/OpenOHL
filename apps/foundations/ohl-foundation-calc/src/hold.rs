@@ -18,7 +18,7 @@ mod bolts;
 pub mod report;
 mod stub;
 
-use ohl_foundation_model::bodies::Part;
+use ohl_foundation_model::bodies::{Body, Part};
 use ohl_foundation_model::inside::{Inside, Piece, Profiles, What};
 use ohl_foundation_model::loads::FootLoad;
 use ohl_foundation_model::plan::{P, area, common, grown, outline, together};
@@ -62,17 +62,8 @@ pub fn add(r: &mut Results, input: &Input, profiles: &Profiles) {
     let bodies = input.foundation.bodies_higher(&feet, &higher, None);
     let inside = (input.foundation).inside_of(&feet, &bodies, profiles);
     for (k, foot) in input.loads.feet.iter().enumerate() {
-        let concrete = (bodies.iter())
-            .find(|b| b.foot == Some(k) && matches!(b.part, Part::Chimney | Part::Block));
-        let Some(concrete) = concrete else { continue };
-        let of = Of {
-            input,
-            index: k,
-            foot: foot.position,
-            plan: outline(&concrete.shape),
-            pieces: inside.pieces.iter().filter(|p| p.foot == k).collect(),
-            inside: &inside,
-            base: parts.base,
+        let Some(of) = Of::new(input, &bodies, &inside, k) else {
+            continue;
         };
         let methods = match (parts.stub, parts.base_plate) {
             (Some(s), _) => stub::methods(&of, s),
@@ -119,6 +110,48 @@ pub(crate) struct About {
 
 /// The values taken and one result per load case, or what is missing.
 pub(crate) type Found = Result<(Vec<Value>, Vec<CaseResult>), Vec<String>>;
+
+/// What pulls a chimney or a block up from inside it, and what of the leg's
+/// pull it and all above it have.
+pub(crate) struct Lifts {
+    /// The face that bears below the concrete's top, or the end of what holds
+    /// by bond, m.
+    pub depth: f64,
+    /// Its outline in plan, convex.
+    pub plan: Vec<P>,
+    /// A part of 1.
+    pub share: f64,
+}
+
+/// What pulls the concrete of the foot `k` up, the uppermost first; empty
+/// where nothing of the leg's hold is known.
+pub(crate) fn lifts(input: &Input, bodies: &[Body], inside: &Inside, k: usize) -> Vec<Lifts> {
+    let parts = input.foundation.inside_parts();
+    let Some(of) = Of::new(input, bodies, inside, k) else {
+        return Vec::new();
+    };
+    match (parts.stub, parts.base_plate) {
+        (Some(s), _) => stub::lifts(&of, s),
+        (None, Some(p)) => bolts::lifts(&of, p),
+        (None, None) => Vec::new(),
+    }
+}
+
+impl<'a> Of<'a> {
+    fn new(input: &'a Input<'a>, bodies: &[Body], inside: &'a Inside, k: usize) -> Option<Self> {
+        let concrete = (bodies.iter())
+            .find(|b| b.foot == Some(k) && matches!(b.part, Part::Chimney | Part::Block))?;
+        Some(Self {
+            input,
+            index: k,
+            foot: input.loads.feet.get(k)?.position,
+            plan: outline(&concrete.shape),
+            pieces: inside.pieces.iter().filter(|p| p.foot == k).collect(),
+            inside,
+            base: input.foundation.inside_parts().base,
+        })
+    }
+}
 
 impl Of<'_> {
     /// Its pieces of a kind.

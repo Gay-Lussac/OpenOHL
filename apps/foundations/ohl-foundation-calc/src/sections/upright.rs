@@ -9,6 +9,8 @@
 //! ground along its sides: its largest moment is the one the ground's methods
 //! found.
 
+mod ends;
+
 use std::f64::consts::FRAC_PI_4;
 
 use ohl_foundation_model::bodies::Part;
@@ -37,9 +39,15 @@ struct Upright<'a> {
     outline: Vec<P>,
     half: [f64; 2],
     round: bool,
+    /// Its middle in plan and its underside.
+    at: P,
+    bottom: f64,
     /// Its height, m.
     high: f64,
+    /// Its bars at its foot: the starter bars where they lap.
     bars: Vec<Cross<'a>>,
+    /// Its uprights, halfway up.
+    uprights: Vec<Cross<'a>>,
 }
 
 pub(super) fn methods(
@@ -55,7 +63,11 @@ pub(super) fn methods(
     let to = |p: [f64; 3]| [p[0] - x, p[1] - y];
     // (Through its foot, or halfway down a block, whose bars end above it.)
     let block = body.part == Part::Block;
-    let cut = if block { (bottom + top) / 2.0 } else { bottom };
+    let half_way = f64::midpoint(bottom, top);
+    let cut = if block { half_way } else { bottom };
+    let starts = (of.inside.bars.iter()).any(|b| b.foot == Some(foot) && b.what == What::Starter);
+    let lowest = if starts { What::Starter } else { What::Upright };
+    let through = |what: What, z: f64| of.through(Some(foot), &[what], (2, z), to);
     let u = Upright {
         of,
         foot,
@@ -66,8 +78,11 @@ pub(super) fn methods(
             .collect(),
         half,
         round,
+        at: [x, y],
+        bottom,
         high: top - bottom,
-        bars: of.through(Some(foot), &[What::Upright], (2, cut), to),
+        bars: through(lowest, cut),
+        uprights: through(What::Upright, half_way),
     };
     if block {
         // (The depth counted on starts below the surface.)
@@ -82,6 +97,8 @@ pub(super) fn methods(
         &u.of_chimney(),
     );
     out.push(u.shear());
+    out.extend(u.foot());
+    out.extend(u.head(false));
     out
 }
 
@@ -286,17 +303,25 @@ impl Upright<'_> {
         out
     }
 
-    /// The chimney's shear, and what its links take of it.
-    fn shear(&self) -> MethodResult {
-        let links = (self.of.input.foundation.inside_parts().cage)
-            .and_then(|c| c.links.as_ref())
-            .and_then(|l| Some((si(l.diameter)?, si(l.spacing)?)));
-        // From the outermost uprights on one side to those on the other.
-        let arm = [0, 1].map(|i| {
+    /// From the outermost of its bars on one side to those on the other, m.
+    fn arm(&self) -> [f64; 2] {
+        [0, 1].map(|i| {
             let of = self.bars.iter().map(|b| b.at[i]);
             of.clone().fold(f64::MIN, f64::max) - of.fold(f64::MAX, f64::min)
-        });
-        let links = links.filter(|_| arm.iter().all(|a| *a > 0.0));
+        })
+    }
+
+    /// The diameter and the spacing of links that go round bars, m.
+    fn links(&self) -> Option<(f64, f64)> {
+        (self.of.input.foundation.inside_parts().cage)
+            .and_then(|c| c.links.as_ref())
+            .and_then(|l| Some((si(l.diameter)?, si(l.spacing)?)))
+            .filter(|_| self.arm().iter().all(|a| *a > 0.0))
+    }
+
+    /// The chimney's shear, and what its links take of it.
+    fn shear(&self) -> MethodResult {
+        let (links, arm) = (self.links(), self.arm());
         let whole = area(&self.outline);
         let mut twisted = false;
         let cases = self.of.cases(self.foot, |r, k, leg| {
@@ -437,6 +462,7 @@ impl Upright<'_> {
         }
         let mut out = self.bent([BLOCK, BLOCK_PRESSED], &there, &assumed);
         out.iter_mut().for_each(by_first);
+        out.extend(self.head(true));
         out
     }
 }

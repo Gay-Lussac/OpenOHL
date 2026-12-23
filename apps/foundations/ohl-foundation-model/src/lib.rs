@@ -16,6 +16,7 @@
 //! test, a report, a typical value, an assumption. A value nobody gave is
 //! missing ([`origin::Missing`]), never filled in silently.
 
+pub mod bends;
 pub mod bodies;
 pub mod boreholes;
 pub mod choice;

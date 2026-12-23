@@ -106,7 +106,8 @@ pub(crate) fn of(
         // cut else.)
         if b.foot.is_none_or(|k| k == cut.foot) {
             // (At the top of what stands, at the right end of what lies.)
-            let far = |p: &[f64; 2]| p[if b.what == What::Upright { 1 } else { 0 }];
+            let stands = matches!(b.what, What::Upright | What::Starter);
+            let far = |p: &[f64; 2]| p[usize::from(stands)];
             let right = (line.iter().copied()).max_by(|a, b| far(a).total_cmp(&far(b)));
             let words = format!("\u{d8} {}", mm(b.diameter));
             count(b.what, words, right.unwrap_or_default());

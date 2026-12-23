@@ -160,6 +160,21 @@ pub fn to_the_edge(p: &[P], within: &[P]) -> f64 {
     p.iter().map(beside).fold(f64::INFINITY, f64::min)
 }
 
+/// How far `p` lies outside the convex shape `from`, m; 0 in it.
+pub fn away(p: P, from: &[P]) -> f64 {
+    if to_the_edge(&[p], from) >= 0.0 {
+        return 0.0;
+    }
+    edges(from)
+        .map(|(a, b)| {
+            let [ex, ey] = [b[0] - a[0], b[1] - a[1]];
+            let [x, y] = [p[0] - a[0], p[1] - a[1]];
+            let t = ((x * ex + y * ey) / (ex * ex + ey * ey).max(1e-24)).clamp(0.0, 1.0);
+            (x - t * ex).hypot(y - t * ey)
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
 /// The outline of a body in plan.
 pub fn outline(s: &Shape) -> Vec<P> {
     match s {

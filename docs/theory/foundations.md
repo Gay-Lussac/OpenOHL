@@ -1486,6 +1486,8 @@ Stubs, cleats, plates, bolts and bars (2026-12-23, in active development, not ap
 - **A spacing is a most**: over a length \\(l\\) between the outermost bars there are
   \\(n = \lceil l/s \rceil + 1\\) bars, evenly.
 - The bars of a pad reach to one cover from its sides; those across bent ends lie inside them.
+- **Starter bars** lie inside the uprights and touch them, go into the pad in their place, and the
+  uprights start on the pad.
 - Uprights end one cover below the top and stand on the pad's lower bars unless a depth is given.
   Where a foot stands higher above its surface than given ([the ground under
   each foot](#the-loads-and-the-ground)), its chimney is longer, and its uprights with it.
@@ -1504,8 +1506,9 @@ looked for every 50 mm along it and at each bend.
 
 **Counted:**
 
-- A bar is as long as the line of its middle with sharp bends. *Conservative* for the quantity: bent with
-  a radius \\(r\\) it is \\((2 - \pi/2)\,r\\) shorter at each right angle.
+- A bar is as long as the line of its middle. With the radius of its bends given that is a quarter of a
+  circle at each right angle, for a hook half a circle. Without it the corners are sharp, *conservative* for
+  the quantity: bent with a radius \\(r\\) to its middle the bar is \\((2 - \pi/2)\,r\\) shorter at each.
 - What closes a link is counted where it is given; else it is missing and said.
 - Weight is \\(\rho\,\pi d^2/4 \cdot l\\) with the density given; a profile's from its area and its
   library's density.
@@ -1596,8 +1599,8 @@ where they cross: the largest mean counts, so that bolts that take little do not
 much.
 
 **NOT ON THE SAFE SIDE:** where the concrete cracks along the cone, or the cone reaches a face, the
-upright bars carry the pull down. [What they take](#what-the-concrete-and-its-bars-take) is given; that
-they need length enough above and below the crack is not looked at. Safe once it is shown.
+upright bars carry the pull down. [What they take](#what-the-concrete-and-its-bars-take) is given, and
+[the bond they need above the cone](#how-the-bars-are-held-at-their-ends). Safe once a design code allows both.
 
 ### Anchor bolts against published tests
 
@@ -1712,6 +1715,64 @@ Bemerkungen zur Drehungselastizität*, Zeitschrift des Vereines deutscher Ingeni
 at 45° it pulls each leg of a link by \\(T s/(2A)\\), and the bars along the beam by \\(T u/(2A)\\)
 together, \\(u\\) the way round.
 
+### How the bars are held at their ends
+
+A bar that pulls with \\(F\\) where a crack crosses it has to be held by the length \\(l\\) it has beyond that.
+Given is the bond on its surface that would do it, the same all along,
+
+\\[ \tau_b = \frac{F}{\pi\,\varnothing\,l} \\]
+
+and no limit for it: how much bond a concrete gives, what of a bend or a hook counts and how long a lap has
+to be are a design code's. The largest bond over the bars, the load cases and the states of the ground is
+the result.
+
+| Bars | The section | The length beyond |
+|---|---|---|
+| uprights of a chimney, or its starter bars | the chimney's foot | into the pad |
+| the lap of uprights and starter bars | the chimney's foot | the lap |
+| uprights beside a stub or anchor bolts | the cone over what lifts the concrete | up to the bar's end |
+| lower and upper bars of a pad | the chimney's face, and further out | to the bar's end |
+| bars of a beam | where it meets its footing | into the footing |
+
+**The straight part and the bent end.** The first value counts the straight part alone: *conservative*.
+Beside it stands the bond with the bent end in the length. How the concrete is crushed inside a bend is not
+looked at.
+
+**The shear pulls the bars too.** In the truss with struts at 45° (Ritter 1899, Mörsch 1908) the struts
+push along the member with as much as the shear force \\(V\\), and the bars on its two sides hold them apart,
+half each. So the section is calculated with \\(V\\) as a pull beside its bending moment and axial force:
+
+\\[ F \approx \frac{M}{z} + \frac{V}{2} \quad\text{with links}, \qquad
+F \approx \frac{M}{z} + V \quad\text{without} \\]
+
+Without links nothing hands the shear from one strut to the next: a crack at 45° turns about its upper end,
+one arm \\(z\\) further in, where the moment is larger by \\(V z\\). That is \\(2V\\) as a pull with bars on both
+sides, and in a pad the moment \\(V d\\) more, \\(d\\) the depth to its bars.
+*Conservative* at a chimney's foot, a pad's section at the chimney and a beam's end: the struts fan out
+there and add less.
+
+**In a pad** the bars further out pull less and have less length left. Five sections are looked at, from the
+chimney's face to where the pad sticks out by its own height. **NOT ON THE SAFE SIDE:** nearer to the edge none
+is. A crack from there at 45° comes out above within the pad's height. Safe with bent ends or hooks, or with a
+code's length.
+
+**Beside the stub or the bolts** the leg's pull goes over into the uprights. What bears lifts the concrete, which
+breaks along [a cone at 45°](#the-concretes-cone) from the edge of what bears. A bar \\(e\\) outside that
+edge meets it \\(z_c = z_h - e\\) below the top, \\(z_h\\) the depth of what bears, and is held by what it has
+above. It takes the leg's whole pull there, bent as at the depth \\(z_h\\).
+
+- *Conservative:* a push of the leg is not counted where it would hold the bars.
+- Of rows of cleats the bars above one take the pull of that row and those above it. **NOT ON THE SAFE
+  SIDE:** the rows share it by their areas, and the uppermost can take more. Safe where the bars above it hold
+  all of the pull.
+- **No answer** where the cone goes out above the bars' ends: they do not hold the concrete. Safe with a
+  longer stub or longer bolts.
+
+**NOT ON THE SAFE SIDE**, said with each: the bond is a mean, and right beside the crack it is larger, the
+more so the longer the bar is; the concrete can split along bars with little cover or room between them; all
+uprights lap in the same place. Safe with a code's lengths and rules, which have these in them. Bars that are
+pushed are not looked at.
+
 ### On a slope
 
 [The push of the ground uphill](#ground-that-falls-away) goes into chimney, pad, block and beams, not into the
@@ -1734,9 +1795,9 @@ On 6° the worst values in the bars of a pad 2.8 m wide and 2.5 m deep rise by u
 ### What is left
 
 **NOT ON THE SAFE SIDE**, said in every result: the calculation compares these stresses with no strength;
-a design code's plugin can, with its factors on the loads. How bars
-are held at their ends and where they lap, cracks, and loads that come and go are not looked at, nor
-the joints of beams with footings, nor a pad under several legs. Any of them can fail before the ground
+a design code's plugin can, with its factors on the loads. Nor is
+[the bond the bars need](#how-the-bars-are-held-at-their-ends). Cracks and loads that come and go are not
+looked at, nor how a footing takes over from the bars of its beams, nor a pad under several legs. Any of them can fail before the ground
 does. Safe once a design code's strengths and rules are held against them.
 
 ## Pressures against the ground

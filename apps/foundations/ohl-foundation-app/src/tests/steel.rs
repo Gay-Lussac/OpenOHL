@@ -168,14 +168,14 @@ fn click_row(h: &mut Harness<'static, FoundationsApp>, what: &str) {
         of.scroll_to_me();
         of.rect().center().y
     };
-    // (Rows out of sight are not drawn: the end of the table first.)
-    let end = if h.query_all_by_label(what).next().is_none() {
-        "Every foot: 28"
-    } else {
-        what
-    };
-    h.query_all_by_label(end).next().unwrap().scroll_to_me();
-    h.run_steps(4);
+    // (Rows out of sight are not drawn: the head of the table first, then its
+    // end.)
+    for by in ["What the concrete and its bars take", "Every foot: "] {
+        if h.query_all_by_label(what).next().is_none() {
+            (h.query_all_by_label_contains(by).last().unwrap()).scroll_to_me();
+            h.run_steps(4);
+        }
+    }
     find(h);
     h.run_steps(4);
     let y = find(h);
@@ -228,7 +228,7 @@ fn what_the_concrete_and_its_bars_take_is_said_and_marked() {
     look_at_the_feet(&mut h, 0.5);
     run(&mut h);
     assert!(has(&h, "What the concrete and its bars take"));
-    assert!(has(&h, "Every foot: 28"));
+    assert!(has(&h, "Every foot: 44"));
     click_row(&mut h, "Chimney: its upright bars");
     assert!(has(&h, "largest pull of an upright bar"));
     click_row(&mut h, "Pad: its upper bars");
@@ -236,6 +236,16 @@ fn what_the_concrete_and_its_bars_take_is_said_and_marked() {
     click(&mut h, "Section");
     click(&mut h, "Along the line");
     screen_shot(&mut h, "foundation-sections-section");
+    // The bond its bars need at their ends, the bar that needs the most marked.
+    h.state_mut().show(Panel::View3d);
+    h.state_mut().show(Panel::Foundation);
+    h.run_steps(3);
+    click_row(&mut h, "Chimney: its bars held in the pad");
+    assert!(has(&h, "bond needed along the straight part beyond"));
+    h.get_by_label_contains("diameter of the bar")
+        .scroll_to_me();
+    h.run_steps(4);
+    screen_shot(&mut h, "foundation-ends");
     let report = h.state().panel.report().unwrap();
     for said in ["The forces along it", "compared with nothing"] {
         assert!(report.contains(said), "{said}");
@@ -367,4 +377,30 @@ fn a_design_code_judges_what_is_inside() {
             .iter()
             .any(|p| p == "the beams between the footings")
     );
+}
+
+/// A hook, the radius of the bends and starter bars, typed and written; a hook
+/// without its radius is said and not drawn.
+#[test]
+fn the_ends_of_bars_are_typed() {
+    let dir = folder("ends");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-with-stub");
+    edit(&mut h, 0);
+    typed(&mut h, "Bent end at the top", 0, "150");
+    typed(&mut h, "Radius of the bends", 0, "50");
+    typed(&mut h, "Starter bars, up beside them", 0, "900");
+    let text = written(&mut h, &dir);
+    for said in [
+        "head = \"150 mm\"",
+        "bend_radius = \"50 mm\"",
+        "lap = \"900 mm\"",
+    ] {
+        assert!(text.contains(said), "{said} in {text}");
+    }
+    assert!(problems(&text).is_empty());
+    h.get_by_label_contains("Quantities, all 4 feet together")
+        .scroll_to_me();
+    h.run_steps(4);
+    assert!(has(&h, "starter bar"));
 }

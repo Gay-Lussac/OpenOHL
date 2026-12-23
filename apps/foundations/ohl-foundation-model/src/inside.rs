@@ -13,10 +13,14 @@
 //!   chimney, over the layer next to the face of a pad.
 //! - **A spacing is a most**: as many bars as keep it, spread evenly between
 //!   the outermost ones.
-//! - **Bends are sharp corners.** The radius a bar is bent with is not asked
-//!   for; the real bar is shorter by a little at each bend.
+//! - **Bends are sharp corners** where the radius of a bar's bends is not
+//!   given; the real bar is shorter by a little at each ([`crate::bends`]). The
+//!   corners of links and stirrups are always drawn so.
 //! - **Uprights** stand on the lower bars of the pad, or go into it as far as
-//!   `into_pad` says; their upper end is one cover below the top.
+//!   `into_pad` says; their upper end is one cover below the top, its bend or
+//!   hook pointing inwards.
+//! - **Starter bars** (`lap`) go into the pad in their place, inside them and
+//!   touching them, and the uprights start on the pad.
 //! - **Links** go from one cover below the top down to the pad.
 //! - **Bent ends** of a pad's bars: the bars across them lie inside them, and
 //!   the upper bars' ends inside the lower bars'.
@@ -33,12 +37,13 @@ use ohl_core::geometry::cross;
 use ohl_core::geometry::vec3::{add, dot, norm, scale, sub};
 use ohl_core::units::Length;
 
+use crate::bends::{rounded, turned};
 use crate::bodies::{Body, Part, Shape, outwards};
 use crate::foundation::FoundationType;
 use crate::problem::Problem;
 use crate::steel::{
     AnchorBolts, BasePlate, BeamBars, BoltEnd, Cage, Cleat, Flange, Follows, HeadBars, InsideParts,
-    Links, PadBars, Row, Stub, Way, mm,
+    Links, PadBars, Row, Stub, Turn, Way, bend_radius, mm,
 };
 
 /// Sides a round link or ring is drawn with.
@@ -157,6 +162,8 @@ pub enum What {
     ShearKey,
     /// An upright of a chimney or a block.
     Upright,
+    /// A starter bar out of the pad beside an upright.
+    Starter,
     /// A link round them.
     Link,
     /// A lower bar of a pad, along the line.
@@ -191,6 +198,7 @@ impl What {
             Self::BoltEnd => "end of an anchor bolt",
             Self::ShearKey => "shear key",
             Self::Upright => "upright bar",
+            Self::Starter => "starter bar",
             Self::Link => "link",
             Self::BelowAlong => "lower bar along the line",
             Self::BelowAcross => "lower bar across the line",
@@ -311,6 +319,18 @@ impl Inside {
         }
     }
 
+    /// Whether bars can be turned so at their ends: a hook needs its radius.
+    fn can_be(&mut self, at: &str, turn: Option<Turn>, radius: Option<f64>, called: &str) -> bool {
+        let can = turn != Some(Turn::Hook) || radius.is_some();
+        if !can {
+            self.lacks(
+                at,
+                format!("not drawn and not counted, the hooks of {called}: bend_radius not given"),
+            );
+        }
+        can
+    }
+
     /// Whether all of `measures` are there; says which are not.
     fn whole(&mut self, at: &str, called: &str, measures: &[(&str, bool)]) -> bool {
         let not: Vec<&str> = (measures.iter().filter(|m| !m.1)).map(|m| m.0).collect();
@@ -326,22 +346,24 @@ impl Inside {
         not.is_empty()
     }
 
+    /// An open bar by its corners, `radius` that of its middle in them.
     #[allow(clippy::too_many_arguments)]
     fn bar(
         &mut self,
         foot: Option<usize>,
         what: What,
         nr: usize,
-        line: Vec<[f64; 3]>,
+        (line, radius): (Vec<[f64; 3]>, Option<f64>),
         diameter: f64,
         grade: &str,
     ) {
-        let length = line.windows(2).map(|w| norm(sub(w[1], w[0]))).sum();
+        let bends = line.len().saturating_sub(2);
+        let (line, length) = rounded(line, radius);
         self.bars.push(Bar {
             foot,
             what,
             nr,
-            bends: line.len().saturating_sub(2),
+            bends,
             line,
             diameter,
             length,
@@ -448,6 +470,7 @@ fn block(at: [f64; 3], u: [f64; 3], v: [f64; 3], half: [f64; 2], through: [f64; 
     }
 }
 
+const UP: [f64; 3] = [0.0, 0.0, 1.0];
 const X: [f64; 3] = [1.0, 0.0, 0.0];
 const Y: [f64; 3] = [0.0, 1.0, 0.0];
 
@@ -469,6 +492,26 @@ fn spread(n: usize, half: f64) -> impl Iterator<Item = f64> {
             half * (2.0 * k as f64 / (n - 1) as f64 - 1.0)
         }
     })
+}
+
+/// The corners of a bar between two `ends`, both turned towards `to`: how
+/// long and how, where it is `bent`; `radius` that of its middle.
+fn both_ends(
+    ends: [[f64; 3]; 2],
+    to: [f64; 3],
+    bent: Option<(f64, Option<Turn>)>,
+    radius: Option<f64>,
+) -> Vec<[f64; 3]> {
+    let Some((length, turn)) = bent else {
+        return ends.to_vec();
+    };
+    let turn = turn.unwrap_or(Turn::Bend);
+    let way = sub(ends[1], ends[0]);
+    let way = scale(way, 1.0 / norm(way).max(1e-12));
+    let mut line = turned(ends[0], scale(way, -1.0), to, turn, length, radius);
+    line.reverse();
+    line.extend(turned(ends[1], way, to, turn, length, radius));
+    line
 }
 
 /// How many between two places `room` m apart with `spacing` at most.
@@ -559,27 +602,55 @@ impl FoundationType {
                 ("diameter", c.diameter.is_some()),
             ],
         );
-        if let (true, Some(n), Some(d), Some(inset)) =
-            (whole, c.number, c.diameter, c.upright_inset())
-        {
+        if let (true, Some(n), Some(d)) = (whole, c.number, c.diameter) {
+            let radius = bend_radius(c.bend_radius, d);
             let d = d.si();
-            let r = half.map(|h| h - inset);
-            for (k, (p, away)) in round_it(n, r, round).into_iter().enumerate() {
-                let head = [x + p[0], y + p[1], top - si(c.cover)];
-                let mut line = vec![head];
-                match c.foot {
-                    Some(foot) => {
-                        let z = low + d / 2.0;
-                        line.push([head[0], head[1], z]);
-                        line.push([
-                            head[0] + away[0] * foot.si(),
-                            head[1] + away[1] * foot.si(),
-                            z,
-                        ]);
-                    }
-                    None => line.push([head[0], head[1], low]),
+            let lap = c.lap.filter(|_| !block);
+            let head = c.head.map(Length::si);
+            let head = head.filter(|_| out.can_be(&at, c.head_as, radius, "the uprights"));
+            // Each kind of them: how far inside the face, from where to where.
+            let mut row = |what: What, inset: Option<f64>, from: f64, to: f64, ends: [bool; 2]| {
+                let Some(inset) = inset else { return };
+                let r = half.map(|h| h - inset);
+                for (k, (p, away)) in round_it(n, r, round).into_iter().enumerate() {
+                    let on = |z: f64| [x + p[0], y + p[1], z];
+                    let way = |sign: f64| [sign * away[0], sign * away[1], 0.0];
+                    let mut line = match head.filter(|_| ends[0]) {
+                        Some(length) => {
+                            let turn = c.head_as.unwrap_or(Turn::Bend);
+                            turned(on(to - d / 2.0), UP, way(-1.0), turn, length, radius)
+                        }
+                        None => vec![on(to)],
+                    };
+                    line.reverse();
+                    line.extend(match c.foot.filter(|_| ends[1]) {
+                        Some(foot) => turned(
+                            on(from + d / 2.0),
+                            scale(UP, -1.0),
+                            way(1.0),
+                            Turn::Bend,
+                            foot.si(),
+                            radius,
+                        ),
+                        None => vec![on(from)],
+                    });
+                    out.bar(b.foot, what, k + 1, (line, radius), d, &c.grade);
                 }
-                out.bar(b.foot, What::Upright, k + 1, line, d, &c.grade);
+            };
+            let highest = top - si(c.cover);
+            match lap {
+                Some(lap) => {
+                    let above = bottom + lap.si();
+                    row(What::Starter, c.starter_inset(), low, above, [false, true]);
+                    row(
+                        What::Upright,
+                        c.upright_inset(),
+                        bottom,
+                        highest,
+                        [true, false],
+                    );
+                }
+                None => row(What::Upright, c.upright_inset(), low, highest, [true; 2]),
             }
         }
         let Some(l) = &c.links else {
@@ -729,6 +800,7 @@ fn pad(out: &mut Inside, b: &Body, p: &PadBars, base: &str) {
         let (true, Some(d)) = (whole, m.diameter) else {
             continue;
         };
+        let radius = bend_radius(p.bend_radius, d);
         let d = d.si();
         let other = match way {
             Way::Along => Way::Across,
@@ -747,7 +819,10 @@ fn pad(out: &mut Inside, b: &Body, p: &PadBars, base: &str) {
             }
             + d / 2.0;
         let z = if above { top - lies } else { bottom + lies };
-        let bent = m.bent.map(Length::si);
+        let bent = m.bent.map(Length::si).filter(|_| {
+            let at = format!("{at}.{key}");
+            out.can_be(&at, m.bent_as, radius, "the bars")
+        });
         let end = half[run] - cover - bent.map_or(0.0, |_| d / 2.0 + extra(above, way));
         // Inside the bent ends of the bars across them.
         let ends = ([false, true].into_iter())
@@ -765,13 +840,13 @@ fn pad(out: &mut Inside, b: &Body, p: &PadBars, base: &str) {
                 p[beside] += off;
                 p
             };
-            let mut line = vec![point(-end, z), point(end, z)];
-            if let Some(b) = bent {
-                let tip = if above { z - b } else { z + b };
-                line.insert(0, point(-end, tip));
-                line.push(point(end, tip));
-            }
-            out.bar(b.foot, what, k + 1, line, d, &p.grade);
+            let line = both_ends(
+                [point(-end, z), point(end, z)],
+                scale(UP, if above { -1.0 } else { 1.0 }),
+                bent.map(|b| (b, m.bent_as)),
+                radius,
+            );
+            out.bar(b.foot, what, k + 1, (line, radius), d, &p.grade);
         }
     }
 }
@@ -817,6 +892,7 @@ fn beam(out: &mut Inside, b: &Body, bars: &BeamBars, feet: &[[f64; 3]]) {
         let (true, Some(n), Some(d)) = (whole, r.number, r.diameter) else {
             return;
         };
+        let radius = bend_radius(bars.bend_radius, d);
         let d = d.si();
         let lies = cover + link + d / 2.0;
         // (Where they cross, the other beams' bars, as thick, lie next to the
@@ -831,7 +907,9 @@ fn beam(out: &mut Inside, b: &Body, bars: &BeamBars, feet: &[[f64; 3]]) {
         } else {
             bottom + lies + inside
         };
-        let end = half[run] + si(bars.into);
+        let bent = (bars.bent.map(Length::si))
+            .filter(|_| out.can_be("frame.bars", bars.bent_as, radius, "the bars"));
+        let end = half[run] + si(bars.into) - bent.map_or(0.0, |_| d / 2.0);
         for off in spread(n.min(200) as usize, half[beside] - lies) {
             let line = [-end, end].map(|v| {
                 let mut p = [at[0], at[1], z];
@@ -839,8 +917,14 @@ fn beam(out: &mut Inside, b: &Body, bars: &BeamBars, feet: &[[f64; 3]]) {
                 p[beside] += off;
                 p
             });
+            let line = both_ends(
+                line,
+                scale(UP, if above { -1.0 } else { 1.0 }),
+                bent.map(|b| (b, bars.bent_as)),
+                radius,
+            );
             let nr = nr(out, what);
-            out.bar(None, what, nr, line.to_vec(), d, &bars.grade);
+            out.bar(None, what, nr, (line, radius), d, &bars.grade);
         }
     };
     row(out, &bars.above, true);

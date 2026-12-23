@@ -238,9 +238,10 @@ fn every_part_is_kept_or_not_by_itself() {
     assert!(c.beside.is_empty(), "{:?}", c.beside);
     assert_eq!(c.inside.len(), 3, "{:?}", c.inside);
     assert_eq!(outcome(&c), "KEPT, every clause judged");
-    // Four ways the leg is held, seven ways in chimney and pad, at four feet.
+    // Four ways the leg is held, eleven ways in chimney and pad, the ends of
+    // their bars in it, at four feet.
     let of = |clause: &str| c.verdicts.iter().filter(|v| v.clause == clause).count();
-    assert_eq!((of("E 7"), of("E 8"), of("E 10")), (4 * 4, 7 * 4, 1));
+    assert_eq!((of("E 7"), of("E 8"), of("E 10")), (4 * 4, 11 * 4, 1));
 
     let mut more = loads(PULLED);
     more.cases[0].feet[0].force[2] = 330e3;
@@ -423,7 +424,8 @@ fn the_beams_of_a_frame_are_judged_like_the_rest() {
     );
     assert!(!c.not_safe.iter().any(|n| n.contains("shares of the loads")));
     let of: Vec<_> = c.verdicts.iter().filter(|v| v.clause == "E 9").collect();
-    assert_eq!(of.len(), 2);
+    // Its bars, its links, the bars' ends.
+    assert_eq!(of.len(), 3);
     assert!(
         of.iter()
             .all(|v| v.place == "the whole structure" && v.usage.is_some())

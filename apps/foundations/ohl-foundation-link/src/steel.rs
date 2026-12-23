@@ -44,11 +44,11 @@ pub struct SteelInside {
 
 /// The cover given for `what`, and the way to it.
 fn cover_given(p: &InsideParts, what: What) -> Option<(f64, String)> {
-    use What::{AboveAcross, AboveAlong, BelowAcross, BelowAlong, Link, Upright};
+    use What::{AboveAcross, AboveAlong, BelowAcross, BelowAlong, Link, Starter, Upright};
     let base = p.base;
     let (given, table) = match what {
         Upright | Link if base == "block" => (p.cage?.cover, "bars"),
-        Upright | Link => (p.cage?.cover, "chimney_bars"),
+        Upright | Starter | Link => (p.cage?.cover, "chimney_bars"),
         BelowAlong | BelowAcross | AboveAlong | AboveAcross => (p.pad?.cover, "pad_bars"),
         _ => return None,
     };
@@ -66,7 +66,7 @@ fn table_of(p: &InsideParts, what: What) -> String {
         What::AnchorBolt | What::BoltEnd => "base_plate.bolts",
         What::ShearKey => "base_plate.shear_key",
         What::Upright | What::Link if base == "block" => "bars",
-        What::Upright | What::Link => "chimney_bars",
+        What::Upright | What::Starter | What::Link => "chimney_bars",
         What::BelowAlong => "pad_bars.below_along",
         What::BelowAcross => "pad_bars.below_across",
         What::AboveAlong => "pad_bars.above_along",

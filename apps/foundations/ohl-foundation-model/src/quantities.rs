@@ -6,9 +6,10 @@
 //! concrete and its formwork ([`FoundationType::quantities`]), of all feet
 //! together.
 //!
-//! - **A bar's length** is that of the line of its middle, sharp at every
-//!   bend: the bar bent with a radius is a little shorter. What closes a link
-//!   (`lap`) is added; not given, it is not counted, and said.
+//! - **A bar's length** is that of the line of its middle: round where the
+//!   radius of its bends is given, sharp at every bend where it is not (the
+//!   real bar is a little shorter). What closes a link (`lap`) is added; not
+//!   given, it is not counted, and said.
 //! - **Bends** are the corners of that line: a link round a rectangle has
 //!   four, a bar with two bent ends two, a round ring none.
 //! - **Weights** are volumes times the density given; none is assumed.

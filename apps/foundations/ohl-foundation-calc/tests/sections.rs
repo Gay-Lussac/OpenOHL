@@ -5,13 +5,14 @@
 //! What chimney, pad, block and beams take, against calculations by hand
 //! (invented numbers).
 
-use std::f64::consts::{FRAC_PI_4, FRAC_PI_8};
+use std::f64::consts::{FRAC_PI_4, FRAC_PI_8, PI};
 
 use ohl_foundation_calc::report::{document, summary};
 use ohl_foundation_calc::result::{CaseResult, Kind, MethodResult};
 use ohl_foundation_calc::sections::{
-    BEAM, BLOCK, CHIMNEY, CHIMNEY_PRESSED, CHIMNEY_SHEAR, PAD_ABOVE, PAD_AROUND, PAD_BELOW,
-    PAD_SHEAR,
+    BEAM, BEAM_ENDS, BLOCK, BLOCK_HEADS, CHIMNEY, CHIMNEY_ENDS, CHIMNEY_HEADS, CHIMNEY_LAP,
+    CHIMNEY_PRESSED, CHIMNEY_SHEAR, PAD_ABOVE, PAD_ABOVE_ENDS, PAD_AROUND, PAD_BELOW,
+    PAD_BELOW_ENDS, PAD_SHEAR,
 };
 use ohl_foundation_calc::{Input, Results, calculate, within};
 use ohl_foundation_model::foundation::FoundationType;
@@ -446,7 +447,7 @@ fn a_foot_at_its_resistance_is_in_it() {
     assert!(
         r.not_calculated
             .iter()
-            .any(|n| n.contains("held at their ends"))
+            .any(|n| n.contains("the bond the bars need at their ends"))
     );
 }
 
@@ -526,6 +527,26 @@ fn the_beams_of_a_frame() {
             .iter()
             .any(|n| n.contains("stresses in the frame's beams"))
     );
+    // Its bars end where it does; 0.5 m into the footings they need the bond
+    // of their pull there over that.
+    let c = &m(BEAM_ENDS).cases[0];
+    assert!(c.open.as_deref().unwrap().contains("[frame.bars] into"));
+    let into = framed.replace(
+        "above = { number = 3",
+        "into = \"0.5 m\"\n    above = { number = 3",
+    );
+    let r = run(&into, &[load([20e3, 5e3, -300e3], [0.0; 3])]);
+    let c = &r.frame.iter().find(|m| m.id == BEAM_ENDS).unwrap().cases[0];
+    near(of(c, "l"), 0.5, 1e-9);
+    near(of(c, "τ_b"), of(c, "F") / (PI * 0.02 * 0.5), 1e-9);
+    // The shear up and down and the level one pull on six bars, more on those
+    // that are pulled already.
+    let shear = of(c, "V") + of(c, "V_h");
+    let more = of(c, "F") - of(c, "F_0");
+    assert!(
+        more > 0.95 * shear / 6.0 && more <= shear / 2.0,
+        "{more} {shear}"
+    );
     // One pair's bars over the other's: the same forces, and in each beam
     // three bars 20 mm further in, so more of a pull.
     let over = framed.replace(
@@ -537,4 +558,145 @@ fn the_beams_of_a_frame() {
     near(of(c, "M").abs(), bending.abs(), 1e-9);
     let more = of(c, "σ_s") / stress;
     assert!((1.0..1.1).contains(&more), "{more}");
+}
+
+/// 200 kN pull eight bars by 25 kN. They go 0.5 − 0.05 − 0.04 − 0.01 m
+/// straight into the pad onto its lower bars, then 0.3 m out.
+#[test]
+fn the_bond_of_a_chimneys_bars_in_the_pad() {
+    let r = run(
+        PAD,
+        &[
+            load([0.0, 0.0, 200e3], [0.0; 3]),
+            load([20e3, 0.0, 800e3], [0.0; 3]),
+            load([0.0, 0.0, -900e3], [0.0; 3]),
+        ],
+    );
+    let m = method(&r, CHIMNEY_ENDS);
+    let c = &m.cases[0];
+    near(of(c, "F"), 25e3, 1e-9);
+    near(of(c, "l"), 0.4, 1e-9);
+    near(of(c, "l_e"), 0.3, 1e-9);
+    near(of(c, "τ_b"), 25e3 / (PI * 0.02 * 0.4), 1e-9);
+    near(of(c, "τ_b,all"), 25e3 / (PI * 0.02 * 0.7), 1e-9);
+    // Pulled all over, bent by 20 · 2.3 kN·m: six bars 0.27 m off the middle.
+    // The shear adds 20/8 kN to each with links, twice that without.
+    let c = &m.cases[1];
+    let by_hand = 100e3 + 46e3 * 0.27 / (6.0 * 0.27 * 0.27);
+    near(of(c, "F_0"), by_hand, 1e-6);
+    near(of(c, "F"), by_hand + 20e3 / 8.0, 1e-6);
+    // Pushed only: nothing pulls.
+    assert!(m.cases[2].values.is_empty() && m.cases[2].open.is_none());
+    assert_eq!(m.governing, Some(1));
+    let links = "links = { diameter = \"10 mm\", spacing = \"200 mm\" }";
+    let r = run(
+        // (As far in as with links.)
+        &PAD.replace(links, "")
+            .replacen("cover = \"60 mm\"", "cover = \"70 mm\"", 1),
+        &[load([20e3, 0.0, 800e3], [0.0; 3])],
+    );
+    near(
+        of(&method(&r, CHIMNEY_ENDS).cases[0], "F"),
+        by_hand + 2.0 * 20e3 / 8.0,
+        1e-6,
+    );
+    assert!(r.inside[0].methods.iter().all(|m| m.id != CHIMNEY_LAP));
+}
+
+/// The same with starter bars 20 mm further in, 0.8 m out of the pad: their
+/// lap is held by 0.8 m, their other end by the 0.4 m in the pad.
+#[test]
+fn the_bond_of_starter_bars() {
+    let lapped = PAD.replace(
+        "foot = \"300 mm\"",
+        "foot = \"300 mm\"\n    lap = \"800 mm\"",
+    );
+    let r = run(&lapped, &[load([20e3, 0.0, 800e3], [0.0; 3])]);
+    let by_hand = 100e3 + 46e3 * 0.25 / (6.0 * 0.25 * 0.25) + 2.5e3;
+    for (id, long) in [(CHIMNEY_ENDS, 0.4), (CHIMNEY_LAP, 0.8)] {
+        let c = &method(&r, id).cases[0];
+        near(of(c, "F"), by_hand, 1e-6);
+        near(of(c, "l"), long, 1e-9);
+        assert!(c.parts.iter().all(|p| p.what == What::Starter));
+    }
+    // The chimney's bars at its foot are the starters.
+    let c = &method(&r, CHIMNEY).cases[0];
+    near(of(c, "σ_s"), (by_hand - 2.5e3) / D20, 1e-6);
+}
+
+/// Four anchor bolts at ± 0.1 m, their plates 100 mm wide: a corner bar at
+/// ± 0.27 m lies 0.12·√2 m outside their edge, so much further up the cone
+/// meets it; from there it has what is left up to 60 mm under the top.
+#[test]
+fn the_bond_of_uprights_beside_anchor_bolts() {
+    let bolts = r#"
+    [footing.base_plate]
+    length = "400 mm"
+    width = "400 mm"
+    thickness = "30 mm"
+    [footing.base_plate.bolts]
+    along = 2
+    across = 2
+    spacing_along = "200 mm"
+    spacing_across = "200 mm"
+    diameter = "30 mm"
+    length = "900 mm"
+    end = "plate"
+    end_size = "100 mm"
+    end_thickness = "20 mm"
+"#;
+    let pulled = [load([0.0, 0.0, 200e3], [0.0; 3])];
+    let r = run(&(PAD.to_owned() + bolts), &pulled);
+    let deep = of(&method(&r, "hold-cone").cases[0], "d");
+    assert!((0.85..=0.9).contains(&deep), "{deep}");
+    let c = &method(&r, CHIMNEY_HEADS).cases[0];
+    near(of(c, "F"), 25e3, 1e-9);
+    near(of(c, "l"), deep - 0.12 * 2f64.sqrt() - 0.06, 1e-9);
+    // Short ones: the cone goes out over the bars.
+    let short = bolts.replace("900 mm", "230 mm");
+    let r = run(&(PAD.to_owned() + &short), &pulled);
+    let c = &method(&r, CHIMNEY_HEADS).cases[0];
+    assert!(c.open.as_deref().unwrap().contains("above the upper ends"));
+    // A block's bars, 60 mm inside a metre: 0.44 − 0.15 m outside both ways.
+    let r = run(
+        &(BLOCK_OF_4.to_owned() + &bolts.replace("[footing.", "[block.")),
+        &pulled,
+    );
+    let c = &method(&r, BLOCK_HEADS).cases[0];
+    near(of(c, "F"), 50e3, 1e-9);
+    near(of(c, "l"), deep - 0.29 * 2f64.sqrt() - 0.05, 1e-9);
+}
+
+/// Under an even pressure: at s beyond the chimney's face p·3·c²/2 and p·3·c
+/// with c = 1.15 − s, the shear's V·d more as a moment; the bars have c − 0.05 m
+/// left. x from the bars' and the concrete's areas about the axis.
+#[test]
+fn the_bond_of_a_pads_bars() {
+    let r = run(PAD, &[load([0.0, 0.0, -900e3], [0.0; 3])]);
+    let (over, all) = weights();
+    let up = ((900e3 + all) / 9.0 - over) * 3.0;
+    let (a, b) = (12.0 * D20, 1.7);
+    let needs = |s: f64, d: f64| {
+        let c = 1.15 - s;
+        let m = up * c * c / 2.0 + up * c * d;
+        // b·x²/2 = 10·A·(d − x).
+        let x = (-10.0 * a + (100.0 * a * a + 20.0 * a * b * d).sqrt()) / b;
+        let f = m / (d - x / 3.0) / 12.0;
+        [f / (PI * 0.02 * (c - 0.05)), f, s]
+    };
+    let mut worst = [0.0; 3];
+    for k in 0..5 {
+        for d in [0.42, 0.44] {
+            let n = needs(0.65 * f64::from(k) / 4.0, d);
+            if n[0] > worst[0] {
+                worst = n;
+            }
+        }
+    }
+    let c = &method(&r, PAD_BELOW_ENDS).cases[0];
+    near(of(c, "τ_b"), worst[0], 1e-6);
+    near(of(c, "F"), worst[1], 1e-6);
+    assert!((of(c, "s") - worst[2]).abs() < 1e-9);
+    // No upper bars, no such method.
+    assert!(r.inside[0].methods.iter().all(|m| m.id != PAD_ABOVE_ENDS));
 }

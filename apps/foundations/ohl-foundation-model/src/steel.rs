@@ -39,6 +39,10 @@
 //! number = 8
 //! diameter = "16 mm"
 //! foot = "300 mm"              # bent end on the pad's lower bars
+//! head = "200 mm"              # bent end at the top, inwards
+//! head_as = "hook"             # turned back over itself; or "bend"
+//! bend_radius = "40 mm"        # inside every bend of these bars
+//! lap = "800 mm"               # starter bars out of the pad beside them
 //! links = { diameter = "10 mm", spacing = "200 mm" }
 //!
 //! [footing.pad_bars]
@@ -157,6 +161,16 @@ table! {
     }
 }
 
+/// How a bar is turned at its end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Turn {
+    /// Square to the bar.
+    Bend,
+    /// Back beside itself, round half a circle.
+    Hook,
+}
+
 /// The flanges of a stub a cleat is on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -261,6 +275,16 @@ table! {
         [skip_serializing_if = "Option::is_none"] into_pad: Option<Length>,
         /// Their bent end at the bottom, pointing outwards.
         [skip_serializing_if = "Option::is_none"] foot: Option<Length>,
+        /// Their bent end at the top, pointing inwards, from its last corner.
+        [skip_serializing_if = "Option::is_none"] head: Option<Length>,
+        /// How it is turned; none: a bend.
+        [skip_serializing_if = "Option::is_none"] head_as: Option<Turn>,
+        /// The radius inside their bends; none: not known, sharp corners.
+        [skip_serializing_if = "Option::is_none"] bend_radius: Option<Length>,
+        /// Starter bars as thick come out of the pad beside them, so far up
+        /// from its top, and the uprights start there; none: they go into the
+        /// pad themselves.
+        [skip_serializing_if = "Option::is_none"] lap: Option<Length>,
         /// The links round them.
         [skip_serializing_if = "Option::is_none"] links: Option<Links>,
     }
@@ -289,6 +313,9 @@ table! {
         /// Which bars lie next to the concrete's face; none: those along the
         /// line.
         [skip_serializing_if = "Option::is_none"] outside: Option<Way>,
+        /// The radius inside the bends of all four; none: not known, sharp
+        /// corners.
+        [skip_serializing_if = "Option::is_none"] bend_radius: Option<Length>,
         /// Below, running along the line.
         [skip_serializing_if = "Option::is_none"] below_along: Option<Mat>,
         /// Below, running across it.
@@ -319,8 +346,10 @@ table! {
         [skip_serializing_if = "Option::is_none"] spacing: Option<Length>,
         /// How many.
         [skip_serializing_if = "Option::is_none"] number: Option<u32>,
-        /// Bent at both ends into the pad, so long.
+        /// Bent at both ends into the pad, so long from its last corner.
         [skip_serializing_if = "Option::is_none"] bent: Option<Length>,
+        /// How the ends are turned; none: a bend.
+        [skip_serializing_if = "Option::is_none"] bent_as: Option<Turn>,
     }
 }
 
@@ -341,6 +370,13 @@ table! {
         [skip_serializing_if = "Option::is_none"] below: Option<Row>,
         /// How far they go on into the pad or chimney at each end.
         [skip_serializing_if = "Option::is_none"] into: Option<Length>,
+        /// Their ends there bent towards the middle of the beam's height, so
+        /// long from the last corner.
+        [skip_serializing_if = "Option::is_none"] bent: Option<Length>,
+        /// How they are turned; none: a bend.
+        [skip_serializing_if = "Option::is_none"] bent_as: Option<Turn>,
+        /// The radius inside the bends; none: not known, sharp corners.
+        [skip_serializing_if = "Option::is_none"] bend_radius: Option<Length>,
         /// The links round them.
         [skip_serializing_if = "Option::is_none"] links: Option<Links>,
     }
@@ -613,6 +649,9 @@ impl Block {
             if c.into_pad.is_some() {
                 out.say("into_pad", "a block has no pad below it");
             }
+            if c.lap.is_some() {
+                out.say("lap", "a block has no pad that starter bars come out of");
+            }
             // (What of the block its hole leaves for them.)
             if let (Some(s), Some(least)) = (self.socket, c.least_inset()) {
                 let side = body.size[0].min(body.size[1]);
@@ -636,7 +675,12 @@ impl Frame {
         "frame.bars".clone_into(&mut out.base);
         given(
             out,
-            &[("cover", "the cover", b.cover), ("into", "into", b.into)],
+            &[
+                ("cover", "the cover", b.cover),
+                ("into", "into", b.into),
+                ("bent", "the bent end", b.bent),
+                ("bend_radius", "the radius of the bends", b.bend_radius),
+            ],
         );
         b.links.iter().for_each(|l| l.check("links", out));
         let link = (b.links.as_ref())
@@ -659,6 +703,15 @@ impl Frame {
                 continue;
             };
             high += d.si();
+            let bent = b.bent.map(|l| Bent {
+                length: l,
+                turn: b.bent_as,
+                keys: ["bent", "bend_radius"],
+            });
+            if let Some(bent) = bent {
+                let room = self.height.si() - 2.0 * (c.si() + link);
+                bent.check(b.bend_radius, d, Some((room, "the beam")), out);
+            }
             let room = self.width.si() - 2.0 * (c.si() + link);
             let need = f64::from(n) * d.si();
             if need > room + 1e-9 {
@@ -746,6 +799,57 @@ fn given(out: &mut Problems, values: &[(&str, &str, Option<Length>)]) {
     for (at, what, v) in values {
         if let Some(v) = v {
             out.positive(at, what, v.si());
+        }
+    }
+}
+
+/// The radius of the middle of a bar of `d` whose bends have `inside`, m.
+pub(crate) fn bend_radius(inside: Option<Length>, d: Length) -> Option<f64> {
+    Some(inside?.si() + d.si() / 2.0)
+}
+
+/// A bent end as it is given.
+struct Bent<'a> {
+    length: Length,
+    turn: Option<Turn>,
+    /// The keys of its length and its radius.
+    keys: [&'a str; 2],
+}
+
+impl Bent<'_> {
+    /// Whether a bar of `d` can be bent so, its bend or hook in the height
+    /// `room` of what it is in.
+    fn check(
+        &self,
+        radius: Option<Length>,
+        d: Length,
+        room: Option<(f64, &str)>,
+        out: &mut Problems,
+    ) {
+        let [length, inside] = self.keys;
+        let Some(r) = bend_radius(radius, d) else {
+            return;
+        };
+        if self.length.si() < r - 1e-9 {
+            out.say_with(
+                length,
+                &[inside],
+                format!("shorter than its bend, {} from the corner", mm(r)),
+            );
+        }
+        if let Some((room, called)) = room
+            && self.turn == Some(Turn::Hook)
+            && 2.0 * r + d.si() > room + 1e-9
+        {
+            out.say_with(
+                inside,
+                &[length],
+                format!(
+                    "a hook so round is {} high: {} is there in {called}",
+                    mm(2.0 * r + d.si()),
+                    mm(room.max(0.0))
+                ),
+            );
         }
     }
 }
@@ -1067,6 +1171,11 @@ impl Cage {
         Some(self.cover?.si() + link + self.diameter?.si() / 2.0)
     }
 
+    /// The same of the starter bars, inside the uprights.
+    pub fn starter_inset(&self) -> Option<f64> {
+        Some(self.upright_inset()? + self.diameter?.si())
+    }
+
     fn check(&self, body: &Body, base: &str, out: &mut Problems) {
         given(
             out,
@@ -1075,8 +1184,27 @@ impl Cage {
                 ("diameter", "the diameter", self.diameter),
                 ("into_pad", "into_pad", self.into_pad),
                 ("foot", "the bent end", self.foot),
+                ("head", "the bent end", self.head),
+                ("bend_radius", "the radius of the bends", self.bend_radius),
+                ("lap", "the lap", self.lap),
             ],
         );
+        for (length, turn, key) in [(self.foot, None, "foot"), (self.head, self.head_as, "head")] {
+            if let (Some(length), Some(d)) = (length, self.diameter) {
+                let keys = [key, "bend_radius"];
+                Bent { length, turn, keys }.check(self.bend_radius, d, None, out);
+            }
+        }
+        if let (Some(lap), Some(pad)) = (self.lap, body.pad)
+            && lap.si() > body.high - pad - self.cover.map_or(0.0, Length::si) + 1e-9
+        {
+            out.say_with(
+                "lap",
+                &["cover"],
+                "the starter bars come out of the top of the chimney",
+            );
+            out.also_with(body.ways(base));
+        }
         some(out, "number", "the number", self.number);
         if let Some(l) = &self.links {
             l.check("links", out);
@@ -1101,7 +1229,13 @@ impl Cage {
             );
             out.also_with([format!("{base}.pad_height")]);
         }
-        let (Some(inset), Some(d)) = (self.upright_inset(), self.diameter) else {
+        // (Starter bars lie inside them.)
+        let inset = if self.lap.is_some() {
+            self.starter_inset()
+        } else {
+            self.upright_inset()
+        };
+        let (Some(inset), Some(d)) = (inset, self.diameter) else {
             return;
         };
         let wide = body.size[0].min(body.size[1]);
@@ -1163,7 +1297,13 @@ impl PadBars {
 
     /// `size`: across, along, high.
     fn check(&self, size: [f64; 3], base: &str, out: &mut Problems) {
-        given(out, &[("cover", "the cover", self.cover)]);
+        given(
+            out,
+            &[
+                ("cover", "the cover", self.cover),
+                ("bend_radius", "the radius of the bends", self.bend_radius),
+            ],
+        );
         let mut high = 0.0;
         for (key, _, way, mat) in self.mats() {
             let Some(m) = mat else { continue };
@@ -1203,7 +1343,17 @@ impl PadBars {
                 out.say_with(&at(key), &[&at("diameter"), "cover"], what);
                 out.also_with([format!("{base}.{measure}")]);
             }
-            if let Some(b) = m.bent
+            if let Some(length) = m.bent {
+                let keys = [&*at("bent"), "bend_radius"];
+                let room = size[2] - 2.0 * c.si();
+                Bent {
+                    length,
+                    turn: m.bent_as,
+                    keys,
+                }
+                .check(self.bend_radius, d, Some((room, "the pad")), out);
+            }
+            if let Some(b) = m.bent.filter(|_| m.bent_as != Some(Turn::Hook))
                 && b.si() > size[2] - 2.0 * c.si() + 1e-9
             {
                 out.say_with(

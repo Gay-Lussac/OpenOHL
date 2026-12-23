@@ -349,10 +349,11 @@ friction_angle = "33 deg"
         }
     }
 
-    const CHIMNEY: [&str; 3] = [
+    const CHIMNEY: [&str; 4] = [
         "section-chimney",
         "section-chimney-pressed",
         "section-chimney-shear",
+        "section-chimney-ends",
     ];
 
     /// Asked for and not named by a verdict, or named at some feet only, is
@@ -379,7 +380,7 @@ friction_angle = "33 deg"
         );
         assert_eq!(
             left(&[one])[0],
-            "the bars of the chimney (its upright bars; pressed)"
+            "the bars of the chimney (its upright bars; pressed; its bars held in the pad)"
         );
         // A situation without results judges nothing.
         let v = [says(Place::EveryFoot, &all)];

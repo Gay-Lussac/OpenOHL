@@ -14,7 +14,7 @@ use ohl_foundation_model::plan::{P, area, hull, round, to_the_edge};
 use ohl_foundation_model::steel::Stub;
 
 use super::{
-    About, CONE, NO_CONCRETE, NO_CONE, Of, PULL, PUSH, REACHES, SHEAR, found, mark, of_cones,
+    About, CONE, Lifts, NO_CONCRETE, NO_CONE, Of, PULL, PUSH, REACHES, SHEAR, found, mark, of_cones,
 };
 use crate::methods::{neutral, not_safe, safe};
 use crate::result::{Assumption, CaseResult, MethodResult, PartForces};
@@ -554,6 +554,42 @@ fn inputs(h: &Held) -> Vec<crate::result::Value> {
         ]);
     }
     out
+}
+
+/// What pulls the concrete up: each row of cleats and the plate, or the
+/// stub's end where bond holds it.
+pub(super) fn lifts(of: &Of, s: &Stub) -> Vec<Lifts> {
+    let Ok(h) = Held::new(of, s) else {
+        return Vec::new();
+    };
+    if !h.bears.is_empty() {
+        return (h.rows().into_iter())
+            .map(|(row, share)| Lifts {
+                depth: row[0].depth,
+                plan: hull(row.iter().flat_map(|b| b.plan.iter().copied()).collect()),
+                // (Bond hands its part over further up.)
+                share: if h.bond > 0.0 { 1.0 } else { share },
+            })
+            .collect();
+    }
+    let end = of.all(What::Stub).next().map(|p| match &p.shape {
+        Solid::Prism {
+            outlines, through, ..
+        } => (outlines.iter().flatten())
+            .map(|q| add(*q, *through))
+            .collect::<Vec<_>>(),
+        Solid::Rod { .. } => Vec::new(),
+    });
+    let end = end.unwrap_or_default();
+    let depth = (end.iter().map(|p| of.foot[2] - p[2])).fold(f64::INFINITY, f64::min);
+    if !depth.is_finite() {
+        return Vec::new();
+    }
+    vec![Lifts {
+        depth,
+        plan: hull(end.into_iter().map(flat).collect()),
+        share: 1.0,
+    }]
 }
 
 fn cones(h: &Held) -> Vec<CaseResult> {
