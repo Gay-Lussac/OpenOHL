@@ -316,7 +316,7 @@ click opens the panel where the next thing is done:
 
 The usage is rounded up. *Passes* is about what a run checks: the members
 (and at level 4 the joints) or the pole's shaft, for the load cases there
-are. A run does not check the foundation, the base plate and anchors, nor
+are. A run does not check the foundation ([its own menu](structure-foundation.md)), the base plate and anchors, nor
 whether the load cases are all that a design needs; the hover says so.
 
 Under the header, the **panels**, docked as in the line application:
@@ -570,7 +570,7 @@ A lattice (or portal) structure:
 | **Not on the safe side** (after a run) | every such note of the run, the parts checked in part only or not at all | Results |
 | **Every height** (with height extensions) | a run is of one height: which, and how many there are; what an extension still lacks | Results, Extensions |
 | **Joints** (optional) | member ends without a connection: until every end has one the members are checked in the simple form and no joint is (level 4) | Lay out joints…, Joint details |
-| **Not looked at by the program** | foundation, stubs, base plates and anchors; how far it moves; a structure not quite straight; vibration and fatigue; whether the load cases are all a design needs | — |
+| **Not looked at by the program** | foundation ([its own menu](structure-foundation.md)), stubs, base plates and anchors; how far it moves; a structure not quite straight; vibration and fatigue; whether the load cases are all a design needs | — |
 | **Weight and report** (optional) | the report carries what fails and what is not on the safe side | Structure report…, Weight & quantities |
 | **Into the line** (optional) | saved or not; the line application reads a saved file again | Save |
 

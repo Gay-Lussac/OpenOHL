@@ -4273,8 +4273,11 @@ the tool knows it by its `format`. Tested in the same file.
 ### Foundations (`apps/foundations`, `ohl-foundation-model`, in active development)
 
 [Crates](foundations-app.md), [fields](../user-guide/foundations.md). Not a
-library kind of a project yet: files on their own, read and written by
-`ohl-foundation`. A `Given<T>` is a value with a unit, or `{ value, origin?,
+library kind of a project yet: files on their own, read by `ohl-foundation`
+and by the Foundation panel of OHL-Structure (`ohl-foundation-ui`), which
+keeps the paths picked per structure and place in that program's settings
+(`foundation-panel`, `Settings`: also the last folders and the times of the
+last runs), in no file of the line. A `Given<T>` is a value with a unit, or `{ value, origin?,
 source? }` (`origin`: `test`, `report`, `records`, `map`, `typical`,
 `assumed`; none: its file's).
 

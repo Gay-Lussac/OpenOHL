@@ -3,6 +3,8 @@
 `ohl-foundation` is the command line of OHL-Foundations. It is in active
 development and not approved yet. It is a calculator: it gives forces and
 other values, never a verdict, and it holds no value of any standard.
+OHL-Structure shows the same in a panel, with the foundation in 3D
+([Foundation](structure-foundation.md)).
 
 ## The loads on the foundations
 
@@ -72,7 +74,6 @@ ohl-foundation calculate --foundation S12.ohlfo --ground S12.ohlgr \
   then put on what the feet got: **NOT ON THE SAFE SIDE** for a structure that bends.
 - The extension, the legs and the moved feet are those of the line values. Load cases
   made from another state of the line are refused: make them again in OHL-Structure.
-  So is a place with links of its own at its points; those are not built in here yet.
 - **A type of structure to be looked at again.** Where the wires are others than those
   the type was confirmed for, the cases are checked and the notes say **NOT ON THE SAFE
   SIDE**, with the reason ([After Create](structure-made-cases.md#after-create)). So too

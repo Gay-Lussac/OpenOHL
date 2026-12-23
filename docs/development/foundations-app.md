@@ -10,6 +10,7 @@ the core and from the structure application.
 | `ohl-foundation-model` | The data: the ground at a site (`.ohlgr`), foundation types (`.ohlfo`), the loads of a structure on its foundations (`ohl-support-loads`, JSON), where each value comes from | `ohl-core` |
 | `ohl-foundation-link` | **The boundary**: the one crate that meets OpenOHL. A structure file with its load cases becomes `SupportLoads`; a norm plugin judges the results (`check`) | `ohl-structure-link`, `ohl-plugins`, the model and format crates, the calculator |
 | `ohl-foundation-calc` | The calculator: the methods ([theory](../theory/foundations.md)), the results (`ohl-foundation-results`, JSON), the report | the model, `ohl-document` |
+| `ohl-foundation-ui` | The panel ([user page](../user-guide/structure-foundation.md), [below](#the-panel)): files picked, bodies in 3D, a run on a thread, the answer | the three above, `ohl-render`, `ohl-ui`; no application |
 | `ohl-foundation-cli` | The command `ohl-foundation` ([user page](../user-guide/foundations.md)) | the three above |
 
 ## A calculator; the norms are plugins
@@ -26,6 +27,32 @@ norms plugins that check the values but go ahead with recommendations".
   value acts inside the calculation (a smaller angle of friction changes a
   resistance more than in proportion), so the factors come first, then the
   calculation, then the verdict ([below](#the-check-by-a-norm-plugin)).
+
+## The panel
+
+`FoundationPanel` (`ohl-foundation-ui`) is the whole of it with its state. The program
+that has the structure open only shows it: each frame it hands over a `Host` (the
+structure in words, its feet to draw, how large it is, why it cannot be run, a number
+that changes whenever a run would find something else, `take`: a copy of the structure
+and its loads) and draws the `Scene` the panel gives. OHL-Structure does it in
+`foundation_tab.rs`, some 200 lines. A window of its own would be another `Host`; which
+of the two it becomes is open.
+
+- **The same numbers as the command line:** a run calls `support_loads`, `calculate` and
+  `check`, a test holds the panel's verdicts against theirs.
+- **An answer belongs to a question.** The number of the `Host`, the text of both files,
+  the design code, its parameter file and its code make one key. Another key, and the
+  answer is out of date; the same again, and it holds again. A run stopped leaves
+  nothing.
+- **What is said is gathered from everywhere** (`results.rs`): the marks NOT ON THE SAFE
+  SIDE of the loads, the methods, the situations and the plugin, each once, above the
+  table.
+- **The bodies** are the model's (`FoundationType::bodies`), tested against the volume of
+  concrete that is weighed.
+- **The time** is measured on the parts of a run (`times.rs`) and corrected by the last
+  runs on the computer.
+- What was picked is kept in the settings of the program around it: a foundation at a
+  structure of the line has no place in the line's file yet.
 
 ## Rules of the data
 
