@@ -716,14 +716,18 @@ pub fn summary(r: &Results) -> Vec<String> {
                 continue;
             };
             let mut line = format!("{at}{} ({what}): {}: ", m.title, c.title);
-            if m.kind == Kind::Rotation {
-                let tan = c.value("tan α").unwrap_or(f64::NAN);
+            let tan = (m.kind == Kind::Rotation)
+                .then(|| c.value("tan α"))
+                .flatten();
+            if let Some(tan) = tan {
                 line += &format!("tan α = {tan:.5} ({:.2}°), ", tan.atan().to_degrees());
             }
-            line += &if m.kind == Kind::Rotation && c.ratio.is_none() && !c.no_resistance {
-                "no largest rotation given".to_owned()
-            } else {
-                format!("demand / limit {}", ratio(c))
+            line += &match (m.kind, tan) {
+                (Kind::Rotation, Some(_)) if c.ratio.is_none() && !c.no_resistance => {
+                    "no largest rotation given".to_owned()
+                }
+                (Kind::Rotation, None) => format!("no rotation found, {}", ratio(c)),
+                _ => format!("demand / limit {}", ratio(c)),
             };
             out.push(line);
             // What makes these numbers too small belongs beside them.

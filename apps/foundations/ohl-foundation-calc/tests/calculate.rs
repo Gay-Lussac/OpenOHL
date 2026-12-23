@@ -534,6 +534,14 @@ fn a_pole_in_ground_that_gives_way() {
         why.contains("NOT CALCULATED: the ground cannot carry this load"),
         "{why}"
     );
+    // Nor in words is there one.
+    let r = Setup::new(&slender(), SAND, &[(20e3, 60e3, 200e3)]).run();
+    let lines = summary(&r).join("\n");
+    assert!(
+        lines.contains("no rotation found, no resistance"),
+        "{lines}"
+    );
+    assert!(!lines.contains("NaN"), "{lines}");
     // Without a strength it never gives way, and that is said.
     let text: String = (SAND
         .lines()
