@@ -143,9 +143,15 @@ fn run(h: &mut Harness<'static, StructureApp>) {
     });
 }
 
+/// The one named `label` drawn last: the panel's own, below the buttons of
+/// the window's head.
+fn last<'t>(h: &'t Harness<'static, StructureApp>, label: &'t str) -> egui_kittest::Node<'t> {
+    (h.query_all_by_label(label).last()).unwrap_or_else(|| panic!("no {label:?}"))
+}
+
 fn is_disabled(h: &Harness<'static, StructureApp>, label: &str) -> bool {
     use egui_kittest::kittest::NodeT;
-    h.get_by_label(label).accesskit_node().is_disabled()
+    last(h, label).accesskit_node().is_disabled()
 }
 
 const PICK: &str = "Pick one\u{2026}";
@@ -405,4 +411,474 @@ fn the_made_load_cases_load_it() {
 fn a_feet(h: &Harness<'static, StructureApp>) -> impl Iterator<Item = [f64; 3]> {
     let loads = h.state().foundation.loads().unwrap();
     loads.feet.iter().map(|f| f.position)
+}
+
+/// The `nth` box named `label`.
+fn typed(h: &mut Harness<'static, StructureApp>, label: &str, nth: usize, text: &str) {
+    use egui::accesskit::Role;
+    let all = |h: &Harness<'static, StructureApp>| {
+        h.query_all_by_role_and_label(Role::TextInput, label)
+            .count()
+    };
+    assert!(all(h) > nth, "no field {label:?} ({nth})");
+    let find = |h: &Harness<'static, StructureApp>, f: &dyn Fn(egui_kittest::Node)| {
+        f(h.query_all_by_role_and_label(Role::TextInput, label)
+            .nth(nth)
+            .unwrap());
+    };
+    find(h, &|n| n.scroll_to_me());
+    h.run_steps(3);
+    find(h, &|n| n.focus());
+    h.run_steps(2);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.run_steps(1);
+    if text.is_empty() {
+        h.key_press(egui::Key::Backspace);
+    } else {
+        find(h, &|n| n.type_text(text));
+    }
+    h.run_steps(3);
+}
+
+/// What the `nth` box named `label` says.
+fn says(h: &Harness<'static, StructureApp>, label: &str, nth: usize) -> String {
+    use egui::accesskit::Role;
+    h.query_all_by_role_and_label(Role::TextInput, label)
+        .nth(nth)
+        .and_then(|n| n.value())
+        .unwrap_or_else(|| panic!("no field {label:?} ({nth})"))
+}
+
+/// Takes `entry` in the box named `label`.
+fn choose(h: &mut Harness<'static, StructureApp>, label: &str, entry: &str) {
+    use egui::accesskit::Role;
+    h.get_by_role_and_label(Role::ComboBox, label)
+        .scroll_to_me();
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::ComboBox, label).click();
+    h.run_steps(3);
+    // (The one opened last is drawn last.)
+    h.query_all_by_label(entry).last().unwrap().click();
+    h.run_steps(3);
+}
+
+fn click(h: &mut Harness<'static, StructureApp>, label: &str) {
+    last(h, label).click();
+    h.run_steps(4);
+}
+
+/// The button "New…" of the foundation (0) or the ground (1).
+fn new(h: &mut Harness<'static, StructureApp>, nth: usize) {
+    h.query_all_by_label("New\u{2026}")
+        .nth(nth)
+        .unwrap()
+        .click();
+    h.run_steps(4);
+}
+
+/// The button "Edit" of the foundation (0) or the ground (1).
+fn edit(h: &mut Harness<'static, StructureApp>, nth: usize) {
+    use egui::accesskit::Role;
+    // (The menu Edit stands above.)
+    h.query_all_by_role_and_label(Role::Button, "Edit")
+        .nth(nth + 1)
+        .unwrap()
+        .click();
+    h.run_steps(4);
+}
+
+/// Both made from nothing: what is needed is named, nothing is assumed, and
+/// a run before saving says so in its answer and its report.
+#[test]
+fn made_from_nothing_and_run_before_it_is_saved() {
+    let dir = folder("new");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    new(&mut h, 0);
+    click(&mut h, "Pad under each leg");
+    assert!(has(&h, "in no file yet"));
+    assert!(has(&h, "Still needed: Id, "));
+    for f in ["Pad along the line", "Depth", "Its side", "Density"] {
+        assert_eq!(says(&h, f, 0), "", "{f}: nothing assumed");
+    }
+    assert!(
+        h.state_mut().foundation_drawn().is_none(),
+        "nothing to draw"
+    );
+    screen_shot(&mut h, "foundation-new");
+    for (label, nth, text) in [
+        ("Id", 0, "my-pad"),
+        ("Pad along the line", 0, "2.4"),
+        ("Pad across the line", 0, "2400 mm"),
+        ("Height of the pad", 0, "0.5"),
+        ("Its side", 0, "0.6"),
+        ("Depth", 0, "2.2"),
+        ("Above ground", 0, "0.3"),
+        ("Weight", 0, "18"),
+        ("Angle of friction", 0, "30"),
+        ("Density", 0, "2400"),
+    ] {
+        typed(&mut h, label, nth, text);
+    }
+    assert!(has(&h, "Still needed: Values from"));
+    choose(&mut h, "Values from", "assumed");
+    assert!(!has(&h, "Still needed: "));
+    assert!(has(&h, "to be confirmed"));
+    assert!(h.state_mut().foundation_drawn().is_some(), "drawn as typed");
+    look_at_the_feet(&mut h, 2.5);
+    screen_shot(&mut h, "foundation-edit");
+
+    click(&mut h, "Calculation");
+    new(&mut h, 1);
+    typed(&mut h, "Id", 0, "my-ground");
+    choose(&mut h, "Values from", "ground report");
+    typed(&mut h, "Slope of the surface", 0, "0");
+    typed(&mut h, "Name", 1, "Silt");
+    typed(&mut h, "Weight", 0, "18");
+    typed(&mut h, "Angle of friction", 0, "28");
+    choose(&mut h, "Angle of friction, origin", "typical value");
+    assert!(!has(&h, "Still needed: "));
+    assert!(has(&h, "28 deg (typical value)"));
+    click(&mut h, "Calculation");
+    assert!(has(&h, "is in no file yet"), "said beside Run");
+    run(&mut h);
+    assert!(has(&h, "The foundation my-pad is in no file yet"));
+    assert!(has(&h, "The ground my-ground is in no file yet"));
+    assert!(has(&h, "Typical, assumed or not given"));
+    screen_shot(&mut h, "foundation-not-saved");
+    let report = h.state().foundation.report().unwrap();
+    assert!(report.contains("The foundation my-pad is in no file yet"));
+
+    // Saved, the answer stays and says it no more.
+    click(&mut h, "* Measures");
+    let to = dir.join("Foundations/my-pad.ohlfo");
+    h.state_mut().foundation.save_page_as(to.clone());
+    h.run_steps(4);
+    assert!(has(&h, "Saved: "));
+    let text = std::fs::read_to_string(&to).unwrap();
+    assert!(
+        text.contains("length = \"2.4 m\"\nwidth = \"2400 mm\""),
+        "{text}"
+    );
+    ohl_foundation_model::foundation::FoundationType::parse(&text).unwrap();
+    assert!(h.state().foundation.outcome().is_some());
+    let report = h.state().foundation.report().unwrap();
+    assert!(!report.contains("my-pad is in no file yet"));
+}
+
+const PAD: &str = "Foundations/pad-footing.ohlfo";
+const CLAY: &str = "Foundations/clay-over-gravel.ohlgr";
+
+fn save_key(h: &mut Harness<'static, StructureApp>) {
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::S);
+    h.run_steps(4);
+}
+
+/// Read and saved unchanged: the same byte for byte. One value changed: one
+/// line of the file changed, its comment kept. Undo, redo and save by the
+/// keys, on the page worked on.
+#[test]
+fn saved_it_keeps_all_that_was_not_changed() {
+    let dir = folder("bytes");
+    // Windows line ends, a comment and a key of a newer program.
+    let clay = std::fs::read_to_string(dir.join(CLAY)).unwrap();
+    let clay = format!("\u{feff}{clay}\n# the end").replace('\n', "\r\n");
+    std::fs::write(dir.join(CLAY), &clay).unwrap();
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-footing");
+    pick(&mut h, PICK, "clay-over-gravel");
+    edit(&mut h, 1);
+    let copy = dir.join("Grounds/copy.ohlgr");
+    std::fs::create_dir_all(dir.join("Grounds")).unwrap();
+    h.state_mut().foundation.save_page_as(copy.clone());
+    h.run_steps(4);
+    assert_eq!(std::fs::read(&copy).unwrap(), clay.as_bytes());
+
+    click(&mut h, "Calculation");
+    edit(&mut h, 0);
+    let before = std::fs::read_to_string(dir.join(PAD)).unwrap();
+    assert!(is_disabled(&h, "Save") && is_disabled(&h, "Undo"));
+    typed(&mut h, "Depth", 0, "2.7");
+    typed(&mut h, "Weight", 0, "19");
+    assert!(has(&h, "* not saved") && has(&h, "* Measures"));
+    // Undo by the keys, one step a field.
+    h.state_mut().undo();
+    h.run_steps(3);
+    assert_eq!(says(&h, "Weight", 0), "18 kN/m3");
+    assert_eq!(says(&h, "Depth", 0), "2.7 m");
+    h.state_mut().redo();
+    h.run_steps(3);
+    assert_eq!(says(&h, "Weight", 0), "19 kN/m3");
+    click(&mut h, "Undo");
+    save_key(&mut h);
+    let after = std::fs::read_to_string(dir.join(PAD)).unwrap();
+    assert_eq!(
+        after,
+        before.replace("depth = \"2.5 m\"", "depth = \"2.7 m\"")
+    );
+    assert!(!h.state().dirty() && h.state().foundation.unsaved().is_empty());
+    // Undone after saving: the file's own text again, to be saved.
+    click(&mut h, "Undo");
+    assert!(has(&h, "* not saved"));
+    click(&mut h, "Save");
+    assert_eq!(std::fs::read_to_string(dir.join(PAD)).unwrap(), before);
+}
+
+/// What cannot be is said at its field, not only at Run; what does not read
+/// is never saved, and the last that did is drawn on.
+#[test]
+fn what_cannot_be_is_said_at_its_field() {
+    let dir = folder("wrong");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-footing");
+    pick(&mut h, PICK, "clay-over-gravel");
+    edit(&mut h, 0);
+    typed(&mut h, "Depth", 0, "2.5 kN");
+    assert!(is_disabled(&h, "Save"));
+    assert!(h.state_mut().foundation_drawn().is_some());
+    save_key(&mut h);
+    assert!(has(&h, "Not saved: \"2.5 kN\" does not read"));
+    click(&mut h, "Undo");
+    assert_eq!(says(&h, "Depth", 0), "2.5 m");
+    // Not as deep as the pad is high.
+    typed(&mut h, "Depth", 0, "0.2");
+    let words = h.query_all_by_label_contains("pad").count();
+    assert!(has(&h, "Cannot be: ") && words > 1);
+    screen_shot(&mut h, "foundation-wrong");
+    click(&mut h, "Calculation");
+    assert!(is_disabled(&h, "Run"));
+    h.get_by_label("* Measures").click();
+    h.run_steps(3);
+    click(&mut h, "Undo");
+    click(&mut h, "Ground layers");
+    typed(&mut h, "Down to", 0, "-1");
+    assert!(has(&h, "Cannot be: "));
+    screen_shot(&mut h, "foundation-wrong-ground");
+}
+
+/// Left with changes not saved: asked, for another file, another structure,
+/// at the end; another structure keeps them.
+#[test]
+fn changes_are_never_lost_unasked() {
+    let dir = folder("leave");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-footing");
+    pick(&mut h, PICK, "clay-over-gravel");
+    edit(&mut h, 0);
+    typed(&mut h, "Depth", 0, "2.7");
+    click(&mut h, "Calculation");
+    let now = "* pad-2.8";
+    let now = if has(&h, now) { now } else { "* pad-footing" };
+    pick(&mut h, now, "pad-with-tie-beams");
+    assert!(has(&h, "changes that are not saved. Save them first?"));
+    screen_shot(&mut h, "foundation-leave");
+    // Escape: nothing is done.
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    assert!(!h.state().foundation.asking());
+    assert_eq!(h.state().foundation.unsaved(), ["pad-footing.ohlfo"]);
+    pick(&mut h, now, "pad-with-tie-beams");
+    click(&mut h, "Don't save");
+    assert!(h.state().foundation.unsaved().is_empty());
+    let text = std::fs::read_to_string(dir.join(PAD)).unwrap();
+    assert!(text.contains("2.5 m"));
+
+    // The structure is not closed over them.
+    edit(&mut h, 1);
+    typed(&mut h, "Down to", 0, "5");
+    h.state_mut().close_file();
+    assert!(
+        h.state()
+            .message
+            .as_ref()
+            .unwrap()
+            .0
+            .contains("the foundation")
+    );
+    // One put before it all the same keeps them for its place.
+    h.state_mut().open(&dir.join("tutorial-pole.ohls"));
+    h.state_mut().focus(Panel::Foundation);
+    h.run_steps(4);
+    assert_eq!(h.state().foundation.unsaved(), ["clay-over-gravel.ohlgr"]);
+    h.state_mut().open(&dir.join("tutorial-pylon.ohls"));
+    h.state_mut().focus(Panel::Foundation);
+    h.run_steps(4);
+    click(&mut h, "* Ground layers");
+    assert_eq!(says(&h, "Down to", 0), "5 m");
+}
+
+/// Written by another program meanwhile: never over it unasked. Used by
+/// other structures: said before it is saved.
+#[test]
+fn another_ones_file_is_not_written_over_unasked() {
+    let dir = folder("shared");
+    let mut h = open(&dir.join("tutorial-pole.ohls"));
+    pick(&mut h, PICK, "pole-in-ground");
+    pick(&mut h, PICK, "clay-over-gravel");
+    h.state_mut().open(&dir.join("tutorial-pylon.ohls"));
+    h.state_mut().focus(Panel::Foundation);
+    h.run_steps(4);
+    pick(&mut h, PICK, "pad-footing");
+    pick(&mut h, PICK, "clay-over-gravel");
+    edit(&mut h, 1);
+    until(&mut h, "said", |h| {
+        has(h, "Also picked for another structure")
+    });
+    assert!(has(&h, "tutorial-pole.ohls"));
+    typed(&mut h, "Down to", 0, "5");
+    click(&mut h, "Save");
+    assert!(has(&h, "is picked for tutorial-pole.ohls too"));
+    screen_shot(&mut h, "foundation-shared");
+    let read = || std::fs::read_to_string(dir.join(CLAY)).unwrap();
+    assert!(read().contains("to = \"6 m\""), "not before the answer");
+    click(&mut h, "Save for all");
+    assert!(read().contains("to = \"5 m\""));
+
+    // Someone else writes it while it is edited here.
+    typed(&mut h, "Down to", 0, "4");
+    let theirs = read().replace("1.2 m", "0.9 m");
+    std::fs::write(dir.join(CLAY), &theirs).unwrap();
+    until(&mut h, "seen", |h| has(h, "written by another program"));
+    screen_shot(&mut h, "foundation-changed");
+    click(&mut h, "Save");
+    click(&mut h, "Save for all");
+    assert!(has(&h, "Overwriting it loses what was written there"));
+    assert_eq!(read(), theirs);
+    // Theirs taken, mine back by undo, then written over theirs.
+    click(&mut h, "Take the file's");
+    assert_eq!(says(&h, "Its depth", 0), "0.9 m");
+    assert_eq!(says(&h, "Down to", 0), "5 m");
+    click(&mut h, "Undo");
+    assert_eq!(says(&h, "Down to", 0), "4 m");
+    let theirs = read().replace("0.9 m", "1.1 m");
+    std::fs::write(dir.join(CLAY), &theirs).unwrap();
+    until(&mut h, "seen", |h| has(h, "written by another program"));
+    click(&mut h, "Save");
+    click(&mut h, "Save for all");
+    assert_eq!(read(), theirs);
+    click(&mut h, "Overwrite");
+    assert!(read().contains("to = \"4 m\"") && read().contains("1.2 m"));
+    // Gone: said, and written anew only when asked.
+    typed(&mut h, "Down to", 0, "3");
+    std::fs::remove_file(dir.join(CLAY)).unwrap();
+    until(&mut h, "seen", |h| has(h, "is not there any more"));
+    click(&mut h, "Save");
+    click(&mut h, "Save for all");
+    assert!(!dir.join(CLAY).exists());
+    click(&mut h, "Write it anew");
+    assert!(read().contains("to = \"3 m\""));
+}
+
+/// Layers added, moved and removed, each one step to undo; a layer without
+/// a value lacks it, and nothing is put in its place.
+#[test]
+fn layers_come_and_go() {
+    let dir = folder("layers");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-footing");
+    pick(&mut h, PICK, "clay-over-gravel");
+    edit(&mut h, 1);
+    let ground = |h: &mut Harness<'static, StructureApp>| {
+        let to = dir.join("copy.ohlgr");
+        h.state_mut().foundation.save_page_as(to.clone());
+        h.run_steps(3);
+        std::fs::read_to_string(to).unwrap()
+    };
+    let before = ground(&mut h);
+    click(&mut h, "Add a layer");
+    assert!(has(&h, "Layer 2 of 3") && has(&h, "Still needed: "));
+    assert_eq!(says(&h, "Weight", 0), "");
+    typed(&mut h, "Name", 1, "Peat");
+    typed(&mut h, "Down to", 0, "7");
+    assert!(!has(&h, "Still needed: "));
+    click(&mut h, "Up");
+    assert!(has(&h, "Layer 1 of 3") && has(&h, "Cannot be: "));
+    click(&mut h, "Remove the layer");
+    assert!(has(&h, "Layer 1 of 2"));
+    assert_eq!(ground(&mut h), before);
+    for _ in 0..5 {
+        click(&mut h, "Undo");
+    }
+    assert!(is_disabled(&h, "Undo") && is_disabled(&h, "Save"));
+}
+
+/// Beams between four feet under a pole: said before Run.
+#[test]
+fn what_does_not_go_under_it_is_said_before_run() {
+    let dir = folder("refused");
+    let mut h = open(&dir.join("tutorial-pole.ohls"));
+    pick(&mut h, PICK, "pad-with-tie-beams");
+    pick(&mut h, PICK, "gravel");
+    assert!(is_disabled(&h, "Run"));
+    assert!(has(&h, "cannot take the two as they are"));
+    assert!(has(&h, "a frame ties four feet") && !has(&h, "open here"));
+    screen_shot(&mut h, "foundation-refused");
+}
+
+/// The cut follows what is typed, and its tab opens with the 3D view.
+#[test]
+fn the_section_follows() {
+    let dir = folder("section");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-on-micropiles");
+    pick(&mut h, PICK, "clay-over-gravel");
+    click(&mut h, "Section");
+    assert!(has(&h, "Across the line") && h.state().is_open(Panel::FoundationSection));
+    h.state_mut().focus(Panel::Foundation);
+    h.run_steps(3);
+    edit(&mut h, 1);
+    typed(&mut h, "Not counted down to", 0, "0.8");
+    for said in [
+        "not counted down to 0.8 m (ground report)",
+        "water at 1.2 m (ground report)",
+        "Bond on a micropile 170 kPa (assumed, to be confirmed)",
+    ] {
+        assert!(has(&h, said), "{said}");
+    }
+    screen_shot(&mut h, "foundation-section");
+    h.get_by_label("Along the line").click();
+    h.get_by_label("All feet in the cut").click();
+    screen_shot(&mut h, "foundation-section-all");
+    h.set_size(egui::vec2(1000.0, 700.0));
+    screen_shot(&mut h, "foundation-section-small");
+}
+
+/// A pole in the ground, and beams from foot to foot, in the cut; one of the
+/// two files alone is drawn too.
+#[test]
+fn sections_of_other_shapes() {
+    let dir = folder("sections");
+    let mut h = open(&dir.join("tutorial-pole.ohls"));
+    click(&mut h, "Section");
+    assert!(has(&h, "Nothing to draw"));
+    h.state_mut().focus(Panel::Foundation);
+    h.run_steps(3);
+    pick(&mut h, PICK, "pole-in-ground");
+    assert!(has(&h, "No ground that reads is picked"));
+    screen_shot(&mut h, "foundation-section-no-ground");
+    pick(&mut h, PICK, "clay");
+    screen_shot(&mut h, "foundation-section-pole");
+    h.state_mut().open(&dir.join("tutorial-pylon.ohls"));
+    h.state_mut().focus(Panel::Foundation);
+    h.run_steps(4);
+    pick(&mut h, PICK, "pad-with-tie-beams");
+    pick(&mut h, PICK, "gravel");
+    screen_shot(&mut h, "foundation-section-beams");
+}
+
+/// The window closed with changes not saved: asked, and saved together.
+#[test]
+fn closing_asks_for_them_too() {
+    let dir = folder("closing");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-footing");
+    edit(&mut h, 0);
+    typed(&mut h, "Depth", 0, "2.7");
+    let close = egui::ViewportEvent::Close;
+    let root = egui::ViewportId::ROOT;
+    (h.input_mut().viewports.entry(root).or_default().events).push(close);
+    h.run_steps(3);
+    assert!(has(&h, "Changes not saved: pad-footing.ohlfo"));
+    click(&mut h, "Save and close");
+    let text = std::fs::read_to_string(dir.join(PAD)).unwrap();
+    assert!(text.contains("depth = \"2.7 m\""));
 }
