@@ -360,6 +360,7 @@ impl Model {
         // use (another one, or none any more): every section.
         let reference_changed = self.line.reference_in_use() != reference_before.as_ref();
         let dirty: Vec<String> = if self.line.creep_stretch != creep_stretch
+            || self.line.condition_cases != condition_cases
             || self.line.bimetallic != bimetallic
             || reference_changed
         {
@@ -386,7 +387,6 @@ impl Model {
                 )
             })
             || self.line.solver != solver
-            || self.line.condition_cases != condition_cases
             || reference_changed;
         // The cases the views asked for lately, shown or picked: at once;
         // the others not solved any more, solved again from the new line

@@ -398,16 +398,19 @@ pub fn clearance_limits_of(
         .collect();
     let n = sections.len();
     let mut out = Vec::with_capacity(n);
-    for (k, section) in sections.into_iter().enumerate() {
-        progress(k, n);
-        let limit = search.section(section, options, &mut run);
-        if !search.checked_any && limit.result.is_ok() {
-            return Err(NOTHING_CHECKED.into());
+    // (The line's lookups made once, not once per solve.)
+    ohl_line::lookups::indexed(line, Some(library), || {
+        for (k, section) in sections.into_iter().enumerate() {
+            progress(k, n);
+            let limit = search.section(section, options, &mut run);
+            if !search.checked_any && limit.result.is_ok() {
+                return Err(NOTHING_CHECKED.into());
+            }
+            out.push(limit);
         }
-        out.push(limit);
-    }
-    progress(n, n);
-    Ok(out)
+        progress(n, n);
+        Ok(out)
+    })
 }
 
 /// Why a search or check found nothing to check.
@@ -475,29 +478,31 @@ pub fn clearance_at(
     let mut run = budget.start();
     let n = temperatures.len();
     let mut out = Vec::with_capacity(n);
-    for (k, (id, t)) in temperatures.iter().enumerate() {
-        progress(k, n);
-        let Some(section) = line.sections.iter().find(|s| &s.id == id) else {
-            return Err(format!("no section {id}"));
-        };
-        let mut solves = 0;
-        let result = if t.is_finite() {
-            search.least(section, *t, &mut run, &mut solves)
-        } else {
-            Err(format!("conductor temperature {t} °C"))
-        };
-        if !search.checked_any && result.is_ok() {
-            return Err(NOTHING_CHECKED.into());
+    ohl_line::lookups::indexed(line, Some(library), || {
+        for (k, (id, t)) in temperatures.iter().enumerate() {
+            progress(k, n);
+            let Some(section) = line.sections.iter().find(|s| &s.id == id) else {
+                return Err(format!("no section {id}"));
+            };
+            let mut solves = 0;
+            let result = if t.is_finite() {
+                search.least(section, *t, &mut run, &mut solves)
+            } else {
+                Err(format!("conductor temperature {t} °C"))
+            };
+            if !search.checked_any && result.is_ok() {
+                return Err(NOTHING_CHECKED.into());
+            }
+            out.push(SectionCheck {
+                section: id.clone(),
+                cable: section.cable.clone(),
+                temperature: *t,
+                result,
+            });
         }
-        out.push(SectionCheck {
-            section: id.clone(),
-            cable: section.cable.clone(),
-            temperature: *t,
-            result,
-        });
-    }
-    progress(n, n);
-    Ok(out)
+        progress(n, n);
+        Ok(out)
+    })
 }
 
 impl<'s, 'a> Search<'s, 'a> {

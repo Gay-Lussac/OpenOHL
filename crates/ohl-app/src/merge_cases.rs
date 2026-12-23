@@ -312,16 +312,30 @@ pub fn command(model: &Model, map: &BTreeMap<String, String>) -> Result<Merge, S
     // The line's settings naming cases.
     let before = session.line();
     let mut after = before.clone();
-    let cs = &mut after.creep_stretch;
-    cs.creep_case = cs
-        .creep_case
-        .as_ref()
-        .map(|c| map.get(c).unwrap_or(c).clone());
-    cs.load_cases = renamed_list(&cs.load_cases, map);
+    let rename = |cs: &mut ohl_line::condition::CreepStretch| {
+        cs.creep_case = (cs.creep_case.as_ref()).map(|c| map.get(c).unwrap_or(c).clone());
+        cs.load_cases = renamed_list(&cs.load_cases, map);
+    };
+    rename(&mut after.creep_stretch);
     // (The weather cases once sent to the structures, kept as read since
     // 2026-11-15, are no longer used: left as they are.)
     if after.creep_stretch != before.creep_stretch {
         commands.push(ohl_session::line_settings_change(before, &after));
+    }
+    // Those of the routes with criteria of their own.
+    for r in &before.routes {
+        let Some(mut p) = r.parameters.clone() else {
+            continue;
+        };
+        let old = p.creep_stretch.clone();
+        rename(&mut p.creep_stretch);
+        if p.creep_stretch != old {
+            commands.push(
+                session
+                    .route_parameters_command(&r.id, Some(p))
+                    .map_err(|e| e.to_string())?,
+            );
+        }
     }
     // The sections' display cases (saved with the line by name since
     // 2026-12-06) follow the merge, each name once.
@@ -705,6 +719,9 @@ mod project_tests {
     fn a_duplicate_is_merged_and_undone_as_one() {
         let mut m = crate::tests::synthetic_project_with("merge-cases", |l| {
             l.creep_stretch.creep_case = Some("10 °C".into());
+            let mut own = l.parameters();
+            own.creep_stretch.load_cases = vec!["10 °C".into()];
+            l.routes[0].parameters = Some(own);
         });
         let weather = m.sources.weather.clone().unwrap();
         let loads = m.sources.load_cases.clone().unwrap();
@@ -733,6 +750,15 @@ mod project_tests {
             r.model.line.creep_stretch.creep_case.as_deref(),
             Some("everyday")
         );
+        let own = |r: &Ready| {
+            r.model.line.routes[0]
+                .parameters
+                .clone()
+                .unwrap()
+                .creep_stretch
+        };
+        assert_eq!(own(&r).creep_case.as_deref(), Some("everyday"));
+        assert_eq!(own(&r).load_cases, ["everyday"]);
         let lc = std::fs::read_to_string(r.model.sources.load_cases.clone().unwrap()).unwrap();
         assert!(!lc.contains("\"10 °C\""), "{lc}");
         // One undo: all of it back.
@@ -742,6 +768,7 @@ mod project_tests {
             r.model.line.creep_stretch.creep_case.as_deref(),
             Some("10 °C")
         );
+        assert_eq!(own(&r).load_cases, ["10 °C"]);
         let lc = std::fs::read_to_string(r.model.sources.load_cases.clone().unwrap()).unwrap();
         assert!(lc.contains("weather = \"10 °C\""), "{lc}");
     }

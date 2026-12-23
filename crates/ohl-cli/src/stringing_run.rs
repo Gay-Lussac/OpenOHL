@@ -136,7 +136,7 @@ pub fn run(a: &StringingArgs) -> Result<(), String> {
     let mut l = load_with_structures(&a.model)?;
     if let Some(w) = &a.weather {
         let set = ohl_weather::WeatherCases::load(w)?;
-        l.line.set_weather_cases(&set.cases);
+        crate::reference_run::give_weather(&mut l.line, &set.cases);
     }
     let (line, library) = (&l.line, &l.library);
     let title = if line.name.is_empty() {

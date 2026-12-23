@@ -215,6 +215,12 @@ fn stretch_fingerprint(line: &Line) -> String {
     let loads: Vec<WeatherCase> = cases.loads.iter().map(as_shown).collect();
     let mut h = StableHash::default();
     h.debug(&(cases.creep.as_ref().map(as_shown), loads));
+    // (The routes' own, for whose criteria part of the line is solved. A
+    // state of such a line kept before 2026-12-23 took the line's: out of
+    // date.)
+    if !cases.of_routes.is_empty() {
+        h.debug(&(cases.of_routes.iter().map(as_shown)).collect::<Vec<_>>());
+    }
     h.hex()
 }
 

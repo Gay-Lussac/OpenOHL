@@ -410,7 +410,20 @@ pub fn bill_of_materials_ordered(
     // C3's question 24: each section's and jumper's wire as its route's
     // library set reads it (a route's release its own line in the bill).
     let read = line.reading_wires();
-    let line = &*read;
+    // (The line's lookups made once, not once per section.)
+    ohl_line::lookups::indexed(&read, Some(library), || {
+        bill_read(&read, library, hardware, order)
+    })
+}
+
+/// [`bill_of_materials_ordered`] of a line whose wires are read
+/// ([`Line::reading_wires`]).
+fn bill_read(
+    line: &Line,
+    library: &ohl_cables::Library,
+    hardware: &cost::Hardware,
+    order: &cost::Order,
+) -> Bom {
     let mut notes = Vec::new();
 
     let mut structures: BTreeMap<(Option<String>, Option<String>), Vec<String>> = BTreeMap::new();

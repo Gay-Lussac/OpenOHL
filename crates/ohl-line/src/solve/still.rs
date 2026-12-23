@@ -260,7 +260,7 @@ pub(crate) struct Options<'a> {
     solver: &'a crate::SolverOptions,
     bimetallic: &'a ohl_cables::BimetallicModel,
     creep_stretch: &'a crate::condition::CreepStretch,
-    condition_cases: &'a crate::condition::ConditionCases,
+    condition_cases: (&'a Option<WeatherCase>, &'a Vec<WeatherCase>),
     iterations: Option<u64>,
 }
 
@@ -271,7 +271,7 @@ impl<'a> Options<'a> {
             solver: &line.solver,
             bimetallic: &line.bimetallic,
             creep_stretch: &line.creep_stretch,
-            condition_cases: &line.condition_cases,
+            condition_cases: line.condition_cases.solved(),
             iterations: budget.iteration_limit(),
         }
     }

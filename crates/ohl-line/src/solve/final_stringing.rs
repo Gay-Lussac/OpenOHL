@@ -325,6 +325,9 @@ pub fn worked_back(
     cable: &Cable,
     budget: &Budget,
 ) -> Result<Option<WorkedBack>, LineError> {
+    if let Some(line) = line.for_section_alone(section) {
+        return worked_back(&line, section, cable, budget);
+    }
     if section.stringing.clipped() {
         return Ok(None);
     }
@@ -361,6 +364,14 @@ pub fn final_stringing_notes(
     library: &ohl_cables::Library,
     budget: &Budget,
 ) -> Vec<String> {
+    // (The line's lookups made once, not once per section.)
+    let line = &*line.reading_wires();
+    crate::lookups::indexed(line, Some(library), || notes_of(line, library, budget))
+}
+
+/// [`final_stringing_notes`] of a line whose wires are read
+/// ([`Line::reading_wires`]).
+fn notes_of(line: &Line, library: &ohl_cables::Library, budget: &Budget) -> Vec<String> {
     line.sections
         .iter()
         .filter(|s| s.stringing.since_version_15() && !s.stringing.clipped())

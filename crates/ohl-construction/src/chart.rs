@@ -357,7 +357,7 @@ pub fn chart(
     let sections: Vec<SectionChart> = made.into_iter().flatten().collect();
     Chart {
         options: options.clone(),
-        blocks: line.solver.blocks,
+        blocks: crate::blocks_of(line, ids),
         stopped: sections.len() < all || stopped(),
         sections,
     }
@@ -393,6 +393,9 @@ pub fn section_chart(
         out.error = Some(format!("wire type {} not in the wire library", out.wire));
         return out;
     };
+    // Under the section's own routes' parameters, as it is drawn.
+    let own = line.for_section_alone(section);
+    let line = own.as_deref().unwrap_or(line);
     // The weight per metre as strung (the catenary constant's w).
     match ohl_line::solve::strung_cable(section, &line.bimetallic.apply(cable)) {
         Ok(c) => out.weight = c.weight().si(),

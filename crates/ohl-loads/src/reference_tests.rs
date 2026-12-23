@@ -610,4 +610,25 @@ fn a_changed_creep_or_load_case_makes_the_state_out_of_date() {
     r.state.as_mut().unwrap().fingerprint = now;
     assert_eq!(status(&plain, &weather), ReferenceStatus::Current);
     assert_eq!(status(&plain, &warmer), ReferenceStatus::Current);
+
+    // A route's own case, which the line does not name.
+    let mut own = kept.clone();
+    let mut p = own.parameters();
+    p.creep_stretch.creep_case = Some("cold".into());
+    own.routes[0].parameters = Some(p);
+    let mut with_cold = weather.clone();
+    with_cold.push(WeatherCase::still(
+        "cold",
+        ohl_core::units::Temperature::from_celsius(-20.0),
+    ));
+    own.set_weather_cases(&with_cold);
+    let fresh = of(&own);
+    let state = own.reference.as_mut().unwrap().state.as_mut().unwrap();
+    state.fingerprint = fresh;
+    assert_eq!(status(&own, &with_cold), ReferenceStatus::Current);
+    with_cold.last_mut().unwrap().temperature = ohl_core::units::Temperature::from_celsius(-25.0);
+    assert!(matches!(
+        status(&own, &with_cold),
+        ReferenceStatus::Stale(_)
+    ));
 }

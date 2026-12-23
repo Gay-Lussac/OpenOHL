@@ -262,3 +262,61 @@ fn random_assignments_solve_as_the_line_with_each_set() {
         }
     }
 }
+
+/// A section solved by itself (a stringing chart, a search, a clipping in)
+/// is solved under its own routes' parameters, on the part of the line it
+/// reads: to the bit what the whole line with that set gives, with and
+/// without the line's lookups; without a set of its route's own, on the line
+/// itself.
+#[test]
+fn a_section_solved_alone_takes_its_routes_set() {
+    let lib = library();
+    let mut line = example();
+    let budget = ohl_wirefe::default_fe_budget();
+    let hot = &cases()[1];
+    let alone = |l: &Line, k: usize| {
+        let s = &l.sections[k];
+        let cable = lib.get(&s.cable).unwrap();
+        let options = crate::sagging::SaggingOptions::default();
+        format!(
+            "{:?} {:?} {:?} {:?}",
+            crate::solve::solve_one(l, s, &lib, hot),
+            crate::solve::clip_lengths(l, s, cable),
+            crate::solve::worked_back(l, s, cable, &budget),
+            crate::sagging::sagging_table(l, s, cable, &options, &budget),
+        )
+    };
+    assert!(line.for_section_alone(&line.sections[2]).is_none());
+    let mut p = other(&line);
+    p.solver.blocks = match p.solver.blocks {
+        crate::InTheBlocks::EqualH => crate::InTheBlocks::default(),
+        _ => crate::InTheBlocks::EqualH,
+    };
+    line.routes[1].parameters = Some(p.clone());
+    let theirs = line.with_parameters(&p);
+    let own = line.with_parameters(&line.parameters());
+    let sets = line.parameter_sets();
+    let mut differs = 0;
+    for k in 0..line.sections.len() {
+        let want = if sets.governing(k) == 0 {
+            &own
+        } else {
+            &theirs
+        };
+        let want = alone(want, k);
+        assert_eq!(alone(&line, k), want, "section {k}");
+        let indexed = crate::lookups::indexed(&line, Some(&lib), || alone(&line, k));
+        assert_eq!(indexed, want, "section {k} with the lookups");
+        differs += usize::from(want != alone(&own, k));
+    }
+    assert!(differs > 0, "the two sets give the same");
+    // A section being edited, with a point fewer: on the whole line.
+    let mut cut = line.sections[2].clone();
+    cut.points.pop();
+    if cut.points.len() > 1 {
+        assert_eq!(
+            format!("{:?}", crate::solve::solve_one(&line, &cut, &lib, hot)),
+            format!("{:?}", crate::solve::solve_one(&theirs, &cut, &lib, hot)),
+        );
+    }
+}

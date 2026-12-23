@@ -3431,7 +3431,7 @@ fn weather_cases(
         Some(path) => {
             let set = WeatherCases::load(path)?;
             // The creep-stretch cases from the whole file.
-            line.set_weather_cases(&set.cases);
+            crate::reference_run::give_weather(line, &set.cases);
             let chosen = set.select(case, tag)?;
             println!(
                 "weather: {} — {} of {} cases",
@@ -4015,7 +4015,7 @@ fn other_versions(
             given
         };
         let weather: Vec<WeatherCase> = solved_cases.iter().map(|(c, _, _)| c.clone()).collect();
-        vline.set_weather_cases(&weather);
+        crate::reference_run::give_weather(&mut vline, &weather);
         let solved: Vec<_> = solved_cases
             .iter()
             .map(|(case, _, _)| {

@@ -570,7 +570,7 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
 
     // The weather cases and the wind positions.
     let (weather, weather_from) = weather_cases(args, session.as_ref(), &libs)?;
-    line.set_weather_cases(&weather.cases);
+    crate::reference_run::give_weather(&mut line, &weather.cases);
     let cases = weather.select(&args.case, &[])?;
     let (line, local) = crate::local::conditions(
         line,

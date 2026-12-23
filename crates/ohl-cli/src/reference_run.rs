@@ -58,6 +58,23 @@ pub(crate) fn keep(inputs: Inputs) {
         .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(inputs);
 }
 
+/// Gives `line` the weather of its creep and load cases, and of its routes'
+/// own, from `weather` (all the file's); those named and not there are said:
+/// without them the wires after creep or load sag less than they should, or
+/// do not solve.
+pub(crate) fn give_weather(line: &mut Line, weather: &[WeatherCase]) {
+    line.set_weather_cases(weather);
+    let missing = line.missing_condition_cases();
+    if !missing.is_empty() && line.has_final_wires() {
+        println!(
+            "note: NOT ON THE SAFE SIDE for the wires after creep or load: creep-stretch weather \
+             cases not in the weather case file: {}. Left out, the sag can be too small; to be \
+             safe, add them to the file or change Criteria \u{203a} Creep-Stretch",
+            missing.join(", ")
+        );
+    }
+}
+
 /// `line`'s reference state checked against the inputs kept when it was
 /// read ([`keep`]) and the weather cases `weather` (all the file's), the
 /// note printed; nothing without a reference case or foot movements.

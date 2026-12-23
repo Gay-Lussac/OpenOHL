@@ -386,7 +386,7 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
     let base = match &a.weather {
         Some(path) => {
             let set = ohl_weather::WeatherCases::load(path)?;
-            line.set_weather_cases(&set.cases);
+            crate::reference_run::give_weather(&mut line, &set.cases);
             let name = a
                 .case
                 .clone()

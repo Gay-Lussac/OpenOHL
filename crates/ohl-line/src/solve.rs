@@ -3297,6 +3297,9 @@ pub fn clip_lengths(
     section: &Section,
     cable: &Cable,
 ) -> Result<(Vec<f64>, f64), LineError> {
+    if let Some(line) = line.for_section_alone(section) {
+        return clip_lengths(&line, section, cable);
+    }
     let budget = default_fe_budget();
     let cable = &*line.bimetallic.apply(cable);
     let cable = &*strung_cable(section, cable)?;
@@ -3401,6 +3404,9 @@ pub fn solve_section_coupled(
     budget: &Budget,
     coupling: &Coupling,
 ) -> Result<SectionShape, LineError> {
+    if let Some(line) = line.for_section_alone(section) {
+        return solve_section_coupled(&line, section, cable, case, budget, coupling);
+    }
     let against = against_the_line(line, section);
     solve_section_coupled_side(line, section, cable, case, budget, coupling, against)
 }
@@ -3463,6 +3469,9 @@ pub fn solve_section_span_cases_coupled(
     budget: &Budget,
     coupling: &Coupling,
 ) -> Result<SectionShape, LineError> {
+    if let Some(line) = line.for_section_alone(section) {
+        return solve_section_span_cases_coupled(&line, section, cable, cases, budget, coupling);
+    }
     if section.calculation.method() == crate::condition::Method::Rs && !cases.is_uniform() {
         return Err(LineError::Invalid(format!(
             "section {}: spans in different weather cases need the finite-element method \
@@ -3650,6 +3659,9 @@ pub fn solve_section_breaks(
     budget: &Budget,
     coupling: &Coupling,
 ) -> Result<SectionShape, LineError> {
+    if let Some(line) = line.for_section_alone(section) {
+        return solve_section_breaks(&line, section, cable, case, breaks, budget, coupling);
+    }
     let invalid = |m: String| LineError::Invalid(format!("section {}: {m}", section.id));
     let count = section.points.len().saturating_sub(1);
     let bundle = section.bundle.max(1);

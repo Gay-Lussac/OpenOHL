@@ -18,6 +18,27 @@ route without them takes the line's. The structures' reference case, the
 weather cases, the libraries and the plugin set stay the line's (the
 network's).
 
+A route's creep and load cases are named in its set and their weather is
+taken from the network's weather cases by that name
+(`Line::set_weather_cases`, `Line::set_parameters`). A name not found there
+is said, and nothing is taken in its place. **Until 2026-12-23** the names
+were the route's and the weather the line's: the wires after creep or after
+load of a route with cases of its own were solved with the permanent stretch
+of the line's cases, without a word (measured on an example: 22 590 N instead
+of 20 378 N, the route's own case being the heavier ice). Where the route's
+cases stretch the wires more than the line's, the sags were too small, not on
+the safe side. Results of such lines from before have to be made again; a
+reference state kept with one is out of date.
+
+**A section calculated by itself** — a stringing chart or the Sagging panel,
+a pull, sagging to limits, the thermal limit of a section, clipping in, the
+initial tension worked back, the temperature of a surveyed span, unbalanced
+ice — takes its own routes' set in the same way
+(`Line::for_section_alone`): the one it is drawn with, on the part of the
+line its solve reads, to the bit what the whole line under that set gives
+(tested). **Until 2026-12-23** these took the line's parameters, all five,
+while the drawn line and its checks took the route's.
+
 ## Which set a section takes
 
 A section is on the routes **all its structures share** (structures on no

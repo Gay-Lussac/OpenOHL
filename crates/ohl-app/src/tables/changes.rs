@@ -1155,11 +1155,12 @@ pub(super) fn reach_target(
     // Result for a condition value; increasing in it when `rising`.
     // With its loads (marker balls…), as it will be solved.
     let old = model.line.sections.iter().find(|s| s.id == form.id);
+    let own = old.and_then(|s| model.line.for_section_alone(s));
+    let line = own.as_deref().unwrap_or(&model.line);
     let mut eval = |v: f64| -> Result<f64, String> {
         set(form, v);
-        let shape =
-            ohl_line::solve::solve_one(&model.line, &form.section(old)?, &model.library, weather)
-                .map_err(|e| e.to_string())?;
+        let shape = ohl_line::solve::solve_one(line, &form.section(old)?, &model.library, weather)
+            .map_err(|e| e.to_string())?;
         Ok(match measure {
             Measure::Tension => shape.spans.first().map_or(0.0, |s| s.horizontal_tension) / 1000.0,
             Measure::Sag => shape.spans.iter().map(|s| s.sag).fold(0.0, f64::max),

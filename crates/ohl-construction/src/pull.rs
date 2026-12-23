@@ -130,7 +130,7 @@ fn pull_in(
         sections: sections.to_vec(),
         wire: String::new(),
         options: *options,
-        blocks: line.solver.blocks,
+        blocks: crate::blocks_of(line, sections),
         rows: Vec::new(),
         total: 0.0,
         largest: None,

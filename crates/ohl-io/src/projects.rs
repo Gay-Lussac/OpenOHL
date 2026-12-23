@@ -49,29 +49,32 @@ impl ImportedProject {
         // C3's question 24: each section clipped in with its wire as its
         // route's library set reads it.
         let wires = line.route_wires();
-        for (s, wire) in self.line.sections.iter_mut().zip(&wires.sections) {
-            if s.stringing.clipped() {
-                continue;
-            }
-            let Some(cable) = library.get(wire) else {
-                failed.push(format!(
-                    "{}: wire type {wire} not in the wire library",
-                    s.id
-                ));
-                continue;
-            };
-            match ohl_line::solve::clip_lengths(&line, s, cable) {
-                Ok((lengths, temperature)) => {
-                    s.stringing = ohl_line::Stringing::UnstressedLengths {
-                        lengths,
-                        temperature,
-                        sagged: Some(Box::new(s.stringing.clone())),
-                    };
-                    done += 1;
+        // (The line's lookups made once, not once per section.)
+        ohl_line::lookups::indexed(&line, Some(&library), || {
+            for (s, wire) in self.line.sections.iter_mut().zip(&wires.sections) {
+                if s.stringing.clipped() {
+                    continue;
                 }
-                Err(e) => failed.push(format!("{}: {e}", s.id)),
+                let Some(cable) = library.get(wire) else {
+                    failed.push(format!(
+                        "{}: wire type {wire} not in the wire library",
+                        s.id
+                    ));
+                    continue;
+                };
+                match ohl_line::solve::clip_lengths(&line, s, cable) {
+                    Ok((lengths, temperature)) => {
+                        s.stringing = ohl_line::Stringing::UnstressedLengths {
+                            lengths,
+                            temperature,
+                            sagged: Some(Box::new(s.stringing.clone())),
+                        };
+                        done += 1;
+                    }
+                    Err(e) => failed.push(format!("{}: {e}", s.id)),
+                }
             }
-        }
+        });
         (done, failed)
     }
 }

@@ -130,6 +130,8 @@ pub fn of_span(
         .library
         .get(&id)
         .ok_or_else(|| format!("wire type {id} not in the library"))?;
+    let under = line.for_section_alone(sec);
+    let line = under.as_deref().unwrap_or(line);
     let own = line.bimetallic.apply(raw);
     let cable = ohl_line::solve::strung_cable(sec, &own).map_err(|e| e.to_string())?;
     let solved = model.cases.get(case).ok_or("no weather case")?;

@@ -162,7 +162,7 @@ impl JumperMemo {
                 &line.solver,
                 &line.creep_stretch,
                 &line.bimetallic,
-                &line.condition_cases,
+                line.condition_cases.solved(),
                 case
             )
         )

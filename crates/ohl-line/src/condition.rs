@@ -269,23 +269,73 @@ pub struct ConditionCases {
     pub creep: Option<ohl_weather::WeatherCase>,
     /// For the final after load.
     pub loads: Vec<ohl_weather::WeatherCase>,
+    /// Every case the line's criteria or a route's own name, each once:
+    /// what the line under a route's criteria takes its cases from
+    /// ([`crate::Line::set_parameters`]). No solve reads them here. Empty
+    /// where no route has creep-stretch criteria of its own.
+    pub of_routes: Vec<ohl_weather::WeatherCase>,
+}
+
+impl ConditionCases {
+    /// The two a solve reads.
+    pub(crate) fn solved(
+        &self,
+    ) -> (
+        &Option<ohl_weather::WeatherCase>,
+        &Vec<ohl_weather::WeatherCase>,
+    ) {
+        (&self.creep, &self.loads)
+    }
+
+    /// Takes the cases `criteria` name from `cases`; names not found are
+    /// left out.
+    fn take(&mut self, criteria: &CreepStretch, cases: &[ohl_weather::WeatherCase]) {
+        let find = |name: &String| cases.iter().find(|c| c.name == *name).cloned();
+        self.creep = criteria.creep_case.as_ref().and_then(find);
+        self.loads = criteria.load_cases.iter().filter_map(find).collect();
+    }
+
+    /// Takes the cases of other criteria from those known here.
+    pub(crate) fn change_to(&mut self, criteria: &CreepStretch) {
+        let known: Vec<_> = (self.of_routes.iter())
+            .chain(&self.creep)
+            .chain(&self.loads)
+            .cloned()
+            .collect();
+        self.take(criteria, &known);
+    }
+}
+
+impl CreepStretch {
+    /// The names of its cases.
+    fn names(&self) -> impl Iterator<Item = &String> {
+        self.creep_case.iter().chain(&self.load_cases)
+    }
 }
 
 impl crate::Line {
     /// Gives the line the weather cases its creep-stretch criteria name
-    /// (from `cases`); names not found are left out (said by
-    /// [`crate::Line::missing_condition_cases`]).
+    /// (from `cases`), and those its routes' own name; names not found are
+    /// left out (said by [`crate::Line::missing_condition_cases`]).
     pub fn set_weather_cases(&mut self, cases: &[ohl_weather::WeatherCase]) {
-        let find = |name: &str| cases.iter().find(|c| c.name == name).cloned();
-        self.condition_cases = ConditionCases {
-            creep: self.creep_stretch.creep_case.as_deref().and_then(find),
-            loads: self
-                .creep_stretch
-                .load_cases
-                .iter()
-                .filter_map(|n| find(n))
-                .collect(),
-        };
+        let mut out = ConditionCases::default();
+        out.take(&self.creep_stretch, cases);
+        if self.routes_own_stretch().next().is_some() {
+            let mut seen = std::collections::BTreeSet::new();
+            out.of_routes = (self.creep_stretch.names())
+                .chain(self.routes_own_stretch().flat_map(CreepStretch::names))
+                .filter(|n| seen.insert(*n))
+                .filter_map(|n| cases.iter().find(|c| c.name == *n).cloned())
+                .collect();
+        }
+        self.condition_cases = out;
+    }
+
+    /// The creep-stretch criteria of the routes that differ from the line's.
+    fn routes_own_stretch(&self) -> impl Iterator<Item = &CreepStretch> {
+        (self.routes.iter())
+            .filter_map(|r| Some(&r.parameters.as_ref()?.creep_stretch))
+            .filter(|c| **c != self.creep_stretch)
     }
 
     /// Whether a wire is solved or strung after creep or after load: its
@@ -297,7 +347,8 @@ impl crate::Line {
         })
     }
 
-    /// Names of the criteria not among the cases given.
+    /// Names of the criteria, the line's and its routes' own, not among the
+    /// cases given.
     pub fn missing_condition_cases(&self) -> Vec<String> {
         let c = &self.condition_cases;
         let mut out = Vec::new();
@@ -308,6 +359,11 @@ impl crate::Line {
         }
         for n in &self.creep_stretch.load_cases {
             if !c.loads.iter().any(|w| &w.name == n) {
+                out.push(n.clone());
+            }
+        }
+        for n in self.routes_own_stretch().flat_map(CreepStretch::names) {
+            if !out.contains(n) && !c.of_routes.iter().any(|w| &w.name == n) {
                 out.push(n.clone());
             }
         }

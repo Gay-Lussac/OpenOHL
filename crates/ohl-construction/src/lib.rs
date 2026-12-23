@@ -31,6 +31,14 @@ pub mod report;
 pub mod stakes;
 pub mod staking_report;
 
+/// How the sections `ids` lie in the blocks, as said with their tables: the
+/// option of the first one's own routes' parameters, else the line's.
+pub(crate) fn blocks_of(line: &ohl_line::Line, ids: &[String]) -> ohl_line::InTheBlocks {
+    let first = (ids.first()).and_then(|id| line.sections.iter().find(|s| s.id == *id));
+    let own = first.and_then(|s| line.for_section_alone(s));
+    own.as_deref().unwrap_or(line).solver.blocks
+}
+
 /// The threads a long run uses by default: half the computer's (at least
 /// one), the other half left to the user's work.
 pub fn default_threads() -> usize {

@@ -322,3 +322,67 @@ fn the_condition_is_written_only_when_used() {
     assert_eq!(StrungAt::parse("max_sag"), None);
     assert_eq!(StrungAt::Load.as_condition(), Condition::Load);
 }
+
+/// A route's own creep and load cases are solved in their own weather (since
+/// 2026-12-23; before, in the line's): as the line that has them, bit for
+/// bit, in a whole solve, a live one and with the route's set preferred.
+#[test]
+fn a_routes_own_cases_are_solved_in_their_own_weather() {
+    let (mut line, lib) = strung_line();
+    let weather = |name: &str, mm: f64| {
+        let mut w = WeatherCase::still(name, Temperature::from_celsius(-5.0));
+        w.ice_thickness = ohl_core::units::Length::from_millimeters(mm);
+        w
+    };
+    let everyday = WeatherCase::still("everyday", Temperature::from_celsius(15.0));
+    let all = [
+        everyday.clone(),
+        weather("heavy ice", 15.0),
+        weather("heavier ice", 45.0),
+    ];
+    for s in &mut line.sections {
+        s.calculation = Calculation::of(Condition::Load, Method::Fe);
+        s.cable = "synthetic".into();
+    }
+    let hot = WeatherCase::still("hot", Temperature::from_celsius(80.0));
+    let solved = |l: &Line| format!("{:?}", solve_line(l, &lib, &hot));
+
+    // What the line gives with those cases as its own.
+    let mut theirs = line.clone();
+    theirs.creep_stretch.load_cases = vec!["heavier ice".into()];
+    theirs.set_weather_cases(&all);
+    let mut own = line.parameters();
+    own.creep_stretch.load_cases = vec!["heavier ice".into()];
+
+    line.set_weather_cases(&all);
+    assert!(line.condition_cases.of_routes.is_empty());
+    let before = solved(&line);
+    for r in &mut line.routes {
+        r.parameters = Some(own.clone());
+    }
+    line.set_weather_cases(&all);
+    assert_eq!(line.condition_cases.of_routes, all);
+    assert!(line.missing_condition_cases().is_empty());
+    assert_eq!(line.with_parameters(&own).condition_cases.loads, all[2..]);
+    let mean = |l: &Line| mean_h(solve_line(l, &lib, &hot)[0].as_ref().unwrap());
+    assert!(mean(&line) < mean(&theirs) + 1e-9, "sags as much");
+    assert_ne!(solved(&line), before);
+    assert_eq!(solved(&line), solved(&theirs));
+    let live = |l: &Line| {
+        let s = crate::incremental::SolvedLine::solve(l, &lib, &hot);
+        format!("{:?}", s.results(l))
+    };
+    assert_eq!(live(&line), live(&theirs));
+    // Its set preferred, and the line's own taken back from there.
+    let sets = line.parameter_sets();
+    let theirs_first = line.preferring(&sets, 1);
+    assert_eq!(theirs_first.condition_cases.loads, all[2..]);
+    let back = theirs_first.with_parameters(&line.parameters());
+    assert_eq!(back.condition_cases.loads, all[1..2]);
+    assert_eq!(back.condition_cases.creep, Some(everyday));
+
+    // Not in the file: said, and nobody else's taken in its place.
+    line.set_weather_cases(&all[..2]);
+    assert_eq!(line.missing_condition_cases(), ["heavier ice"]);
+    assert!(solve_line(&line, &lib, &hot)[0].is_err());
+}

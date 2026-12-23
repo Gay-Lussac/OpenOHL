@@ -38,6 +38,19 @@ parameters' settings edit **that route's** set; their first line says so
 route taking the line's, they edit the line's ("For the line: every route
 without parameters of its own").
 
+**Creep-Stretch of a route** names cases of the project's weather cases. Its
+wires after creep or load are solved in the weather of **those** cases (since
+2026-12-23; before, in that of the line's, which could make their sags too
+small: compute the results of such routes again). A case the project does not
+have is said when the project is opened, and by the command line. Merging
+weather cases that are the same renames them in the routes' sets too.
+
+**Stringing charts, the Sagging panel, sagging to limits, the thermal rating,
+clipping in and the wire fit** take the route's parameters too (since
+2026-12-23; before, the line's). For a line with parameters per route, make
+charts from before again; a section clipped in before keeps the lengths it was
+given then: put it back in the blocks and clip it in again.
+
 ## Which parameters a section takes
 
 A section takes the parameters of the **routes all its structures share**

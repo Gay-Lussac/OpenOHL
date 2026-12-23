@@ -479,6 +479,9 @@ pub fn estimate_temperature(
     range: (f64, f64),
     budget: &Budget,
 ) -> Result<Option<f64>, String> {
+    // Under the section's own routes' parameters, once for every step.
+    let own = line.for_section_alone(section);
+    let line = own.as_deref().unwrap_or(line);
     let mut run = budget.start();
     let mut sag_at = |t: f64| -> Result<f64, String> {
         run.step()

@@ -117,6 +117,9 @@ pub fn sagging_table(
     options: &SaggingOptions,
     budget: &Budget,
 ) -> Result<SaggingTable, LineError> {
+    if let Some(line) = line.for_section_alone(section) {
+        return sagging_table(&line, section, cable, options, budget);
+    }
     let invalid = |m: String| LineError::Invalid(format!("section {}: {m}", section.id));
     let st = |e: ohl_sagtension::SagTensionError| invalid(e.to_string());
     let cable = &*line.bimetallic.apply(cable);

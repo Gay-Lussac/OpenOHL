@@ -8,6 +8,27 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-23 (a route's own creep and load cases in their own weather)
+
+**Decision (2026-12-23):** "Go ahead".
+
+A route can carry creep-stretch criteria of its own since 2026-12-10. Its
+sections were solved under its case *names* with the *weather* of the line's
+cases: too little permanent stretch where its cases are the heavier ones, so
+sags too small, not on the safe side, and nothing said so. Now the line keeps
+the weather of every case it or a route names, and the line under a route's
+set takes that set's
+([theory](../theory/route-parameters.md#the-parameters)). A case that is not
+in the weather case file is said for routes too, by the command line as well.
+The same day, found while testing it: a section calculated by itself
+(stringing chart, Sagging panel, pull, sagging to limits, thermal limit,
+clipping in, wire fit, unbalanced ice) took the line's parameters, all five,
+not its route's. It takes its route's now, in the engine's single-section
+solves, so that no caller can forget it
+([theory](../theory/route-parameters.md#the-parameters)).
+Lines without such a route solve as before, bit for bit. The file format is
+unchanged; a reference state kept with such a route is out of date once.
+
 ## 2026-12-23 (two corrections in the core: buckling without bending, the weather of the creep and load cases)
 
 **Decision (2026-12-23):** "go ahead with corrections".

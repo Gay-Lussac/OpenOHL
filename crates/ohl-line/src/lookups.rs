@@ -58,6 +58,7 @@ pub(crate) struct Lookups {
     end_loads: Mutex<Vec<(String, Arc<JumperLoadMap>)>>,
     end_loads_on: Mutex<Vec<(String, Arc<JumperLoadMap>)>>,
     jumper_reach: OnceLock<crate::jumper::JumperReach>,
+    alone: OnceLock<crate::parameters::AloneSets>,
 }
 
 /// Where the line's objects are, by id and by wire point (indices in the
@@ -125,6 +126,13 @@ impl Ids {
 }
 
 impl Lookups {
+    /// What the sections solved by themselves take of their routes'
+    /// parameters ([`Line::for_section_alone`]).
+    pub(crate) fn alone(&self, line: &Line) -> &crate::parameters::AloneSets {
+        self.alone
+            .get_or_init(|| crate::parameters::AloneSets::of(line))
+    }
+
     /// Where the line's objects are.
     pub(crate) fn ids(&self, line: &Line) -> &Ids {
         self.ids.get_or_init(|| Ids::of(line))
@@ -286,6 +294,7 @@ impl Lookups {
             end_loads: Mutex::new(Vec::new()),
             end_loads_on: Mutex::new(Vec::new()),
             jumper_reach: OnceLock::new(),
+            alone: OnceLock::new(),
         }
     }
 }

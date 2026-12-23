@@ -889,6 +889,9 @@ fn sag_section(
             .push("clipped in: only a section in the blocks is sagged".into());
         return result;
     }
+    // Under its own routes' parameters, once for every trial.
+    let own = line.for_section_alone(section);
+    let line = own.as_deref().unwrap_or(line);
     let wire = WireLimits::of(line, library, section);
     // The rules taking it whose limit its wire can give, and what to
     // solve for them.

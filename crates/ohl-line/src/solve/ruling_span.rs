@@ -215,6 +215,9 @@ pub fn final_state(
     condition: crate::condition::Condition,
     budget: &Budget,
 ) -> Result<FinalState, LineError> {
+    if let Some(line) = line.for_section_alone(section) {
+        return final_state(&line, section, cable, condition, budget);
+    }
     use crate::condition::Condition;
     let cable = &*line.bimetallic.apply(cable);
     let cable = &*strung_cable(section, cable)?;

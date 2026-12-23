@@ -520,7 +520,7 @@ fn gradient(a: &GradientArgs) -> Result<(), String> {
     let case = match &a.weather {
         Some(path) => {
             let set = ohl_weather::WeatherCases::load(path)?;
-            line.set_weather_cases(&set.cases);
+            crate::reference_run::give_weather(&mut line, &set.cases);
             let name = a
                 .case
                 .as_ref()
@@ -671,7 +671,7 @@ fn parameters(a: &ParametersArgs) -> Result<(), String> {
     let case = match (&a.weather, &a.case) {
         (Some(path), Some(name)) => {
             let set = ohl_weather::WeatherCases::load(path)?;
-            line.set_weather_cases(&set.cases);
+            crate::reference_run::give_weather(&mut line, &set.cases);
             set.select(std::slice::from_ref(name), &[])?
                 .into_iter()
                 .next()
@@ -1119,7 +1119,7 @@ fn load_case(
     let set = match &c.weather {
         Some(path) => {
             let set = ohl_weather::WeatherCases::load(path)?;
-            line.set_weather_cases(&set.cases);
+            crate::reference_run::give_weather(&mut line, &set.cases);
             Some(set)
         }
         None => None,

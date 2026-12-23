@@ -209,22 +209,7 @@ impl ParameterSets {
     /// structure routes once ([`Line::structure_routes`]) and one pass over
     /// the sections, their jumpers and spacers.
     pub fn of(line: &Line) -> Self {
-        let own = line.parameters();
-        let mut sets: Vec<(Parameters, Vec<String>)> = vec![(own.clone(), Vec::new())];
-        let mut set_of_route: BTreeMap<&str, usize> = BTreeMap::new();
-        for r in &line.routes {
-            let mut p = r.parameters.clone().unwrap_or_else(|| own.clone());
-            p.library = line.route_libraries.of_route(&r.id);
-            let i = match sets.iter().position(|(q, _)| *q == p) {
-                Some(i) => i,
-                None => {
-                    sets.push((p, Vec::new()));
-                    sets.len() - 1
-                }
-            };
-            sets[i].1.push(r.id.clone());
-            set_of_route.insert(&r.id, i);
-        }
+        let NumberedSets { sets, of_route } = NumberedSets::of(line);
         if sets.len() == 1 {
             return Self {
                 sets,
@@ -234,16 +219,8 @@ impl ParameterSets {
             };
         }
         let routes = line.section_parameter_routes();
-        let mut of_section: Vec<BTreeSet<usize>> = routes
-            .iter()
-            .map(|rs| {
-                let s: BTreeSet<usize> = rs
-                    .iter()
-                    .filter_map(|r| set_of_route.get(r.as_str()).copied())
-                    .collect();
-                if s.is_empty() { BTreeSet::from([0]) } else { s }
-            })
-            .collect();
+        let mut of_section: Vec<BTreeSet<usize>> =
+            routes.iter().map(|rs| own_sets_of(rs, &of_route)).collect();
         // The sections solved together with each other: a neighbour of
         // another set solved under both sets (one step, not chained).
         let own_sets = of_section.clone();
@@ -273,6 +250,158 @@ impl ParameterSets {
                 .collect(),
         }
     }
+}
+
+/// The distinct sets of a line, numbered ([`ParameterSets::sets`]).
+#[derive(Debug)]
+pub(crate) struct NumberedSets {
+    sets: Vec<(Parameters, Vec<String>)>,
+    /// Each route's set.
+    of_route: BTreeMap<String, usize>,
+}
+
+impl NumberedSets {
+    fn of(line: &Line) -> Self {
+        let own = line.parameters();
+        let mut sets: Vec<(Parameters, Vec<String>)> = vec![(own.clone(), Vec::new())];
+        let mut of_route = BTreeMap::new();
+        for r in &line.routes {
+            let mut p = r.parameters.clone().unwrap_or_else(|| own.clone());
+            p.library = line.route_libraries.of_route(&r.id);
+            let i = match sets.iter().position(|(q, _)| *q == p) {
+                Some(i) => i,
+                None => {
+                    sets.push((p, Vec::new()));
+                    sets.len() - 1
+                }
+            };
+            sets[i].1.push(r.id.clone());
+            of_route.insert(r.id.clone(), i);
+        }
+        Self { sets, of_route }
+    }
+}
+
+/// The sets of a section's own routes `routes` (never empty: the line's).
+fn own_sets_of(routes: &[String], of_route: &BTreeMap<String, usize>) -> BTreeSet<usize> {
+    let s: BTreeSet<usize> = (routes.iter())
+        .filter_map(|r| of_route.get(r).copied())
+        .collect();
+    if s.is_empty() { BTreeSet::from([0]) } else { s }
+}
+
+/// What finding a section's own set, and the line under it, reads of a line
+/// whose routes carry parameters: made once per scope of lookups
+/// ([`crate::lookups::indexed`]).
+#[derive(Debug)]
+pub(crate) struct AloneSets {
+    numbered: NumberedSets,
+    routes: BTreeMap<String, Vec<String>>,
+    index: crate::index::LineIndex,
+    /// The last section asked for (its id and points) and its line: a
+    /// search solves one section again and again.
+    last: std::sync::Mutex<Option<LastAlone>>,
+}
+
+/// A section's id and points, and the line it is solved on.
+type LastAlone = (String, Vec<crate::SectionPoint>, std::sync::Arc<Line>);
+
+impl AloneSets {
+    pub(crate) fn of(line: &Line) -> Self {
+        Self {
+            numbered: NumberedSets::of(line),
+            routes: line.structure_routes(),
+            index: crate::index::LineIndex::of(line),
+            last: std::sync::Mutex::default(),
+        }
+    }
+
+    /// The line under `section`'s governing set (as
+    /// [`ParameterSets::governing`]): the part of it that solving the
+    /// section reads ([`crate::part::part_of`]), the whole of it where the
+    /// part would not be exact (points the line's section does not have, no
+    /// alignment of the part holding a span). None: the line as it is.
+    pub(crate) fn line_for(
+        &self,
+        line: &Line,
+        section: &crate::Section,
+    ) -> Option<std::sync::Arc<Line>> {
+        let routes = parameter_routes_of(section, &self.routes);
+        let i = (own_sets_of(&routes, &self.numbered.of_route).first()).map_or(0, |&i| i);
+        if i == 0 {
+            return None;
+        }
+        let mut last = (self.last.lock()).unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((id, points, under)) = &*last
+            && *id == section.id
+            && *points == section.points
+        {
+            return Some(under.clone());
+        }
+        let p = &self.numbered.sets[i].0;
+        let part = (self.index.section(line, &section.id))
+            .filter(|s| s.points == section.points)
+            .and_then(|s| {
+                let ids = std::slice::from_ref(&s.id);
+                let near = crate::part::SOLVE_NEAR;
+                let part = crate::part::part_of(line, &self.index, &[], ids, &[], near);
+                measured_in(line, &part, std::slice::from_ref(s)).then_some(part)
+            });
+        let under = std::sync::Arc::new(match part {
+            Some(part) => part.with_parameters(p),
+            None => line.with_parameters(p),
+        });
+        *last = Some((section.id.clone(), section.points.clone(), under.clone()));
+        Some(under)
+    }
+}
+
+/// Every section of `sections` with a span is measured on an alignment of
+/// `part`, a part of `line` (else its direction would be the nearest of
+/// every alignment, which the part may not hold).
+fn measured_in(line: &Line, part: &Line, sections: &[crate::Section]) -> bool {
+    if line.alignments.is_empty() {
+        return true;
+    }
+    let views = part.views();
+    let holding = crate::solve::holding_of(&views);
+    let spans = |s: &crate::Section| {
+        s.points
+            .windows(2)
+            .any(|w| w[0].structure != w[1].structure)
+    };
+    sections
+        .iter()
+        .all(|s| !spans(s) || crate::solve::measured_on(s, &holding).is_some())
+}
+
+/// The routes whose parameters `section` takes
+/// ([`Line::section_parameter_routes`]), its structures' routes being `of`.
+fn parameter_routes_of(
+    section: &crate::Section,
+    of: &BTreeMap<String, Vec<String>>,
+) -> Vec<String> {
+    let on: Vec<&Vec<String>> = section
+        .points
+        .iter()
+        .filter_map(|p| of.get(&p.structure))
+        .filter(|rs| !rs.is_empty())
+        .collect();
+    let Some(first) = on.first() else {
+        return Vec::new();
+    };
+    let shared: Vec<String> = first
+        .iter()
+        .filter(|r| on.iter().all(|rs| rs.contains(r)))
+        .cloned()
+        .collect();
+    if !shared.is_empty() {
+        return shared;
+    }
+    let mut all: Vec<String> = on.into_iter().flatten().cloned().collect();
+    all.sort();
+    all.dedup();
+    all
 }
 
 /// The pairs of sections (indices, `a < b`) solved together: sharing an
@@ -508,9 +637,14 @@ impl Line {
         line
     }
 
-    /// Sets the line's criteria to `p` (the routes' own sets kept).
+    /// Sets the line's criteria to `p` (the routes' own sets kept), with the
+    /// weather of the creep and load cases it names, from those
+    /// [`Line::set_weather_cases`] gave the line for itself and its routes.
     pub fn set_parameters(&mut self, p: &Parameters) {
-        self.creep_stretch = p.creep_stretch.clone();
+        if self.creep_stretch != p.creep_stretch {
+            self.condition_cases.change_to(&p.creep_stretch);
+            self.creep_stretch = p.creep_stretch.clone();
+        }
         self.bimetallic = p.bimetallic;
         self.solver = p.solver;
         self.defaults = p.defaults;
@@ -528,30 +662,31 @@ impl Line {
         let of = self.structure_routes();
         self.sections
             .iter()
-            .map(|s| {
-                let on: Vec<&Vec<String>> = s
-                    .points
-                    .iter()
-                    .filter_map(|p| of.get(&p.structure))
-                    .filter(|rs| !rs.is_empty())
-                    .collect();
-                let Some(first) = on.first() else {
-                    return Vec::new();
-                };
-                let shared: Vec<String> = first
-                    .iter()
-                    .filter(|r| on.iter().all(|rs| rs.contains(r)))
-                    .cloned()
-                    .collect();
-                if !shared.is_empty() {
-                    return shared;
-                }
-                let mut all: Vec<String> = on.into_iter().flatten().cloned().collect();
-                all.sort();
-                all.dedup();
-                all
-            })
+            .map(|s| parameter_routes_of(s, &of))
             .collect()
+    }
+
+    /// The line a section solved **by itself** is solved on: this line under
+    /// the set of the section's own routes ([`ParameterSets::governing`]:
+    /// what it is drawn with), or none where that is the line's own set.
+    /// `section` need not be the line's (one being edited): its structures
+    /// say its routes. Every single-section solve asks it first (since
+    /// 2026-12-23; before, a stringing chart, a sagging to limits, a thermal
+    /// limit or a clipping in of a route's section took the line's
+    /// parameters).
+    ///
+    /// Expected cost: none when no route carries parameters; else a pass over
+    /// the line (its index and its structures' routes), once within
+    /// [`crate::lookups::indexed`], and the part of the line the section
+    /// reads.
+    pub fn for_section_alone(&self, section: &crate::Section) -> Option<std::sync::Arc<Line>> {
+        if (!self.routes_carry_parameters() && self.route_libraries.is_empty())
+            || !self.has_route_parameters()
+        {
+            return None;
+        }
+        crate::lookups::with(self, |l| l.alone(self).line_for(self, section))
+            .unwrap_or_else(|| AloneSets::of(self).line_for(self, section))
     }
 
     /// The parameter sets of the line ([`ParameterSets::of`]).
@@ -809,21 +944,8 @@ impl SetPart {
             return None;
         }
         // Every section of the part measured on an alignment of the part.
-        if !line.alignments.is_empty() {
-            let views = part.views();
-            let holding = crate::solve::holding_of(&views);
-            let spans = |s: &crate::Section| {
-                s.points
-                    .windows(2)
-                    .any(|w| w[0].structure != w[1].structure)
-            };
-            if part
-                .sections
-                .iter()
-                .any(|s| spans(s) && crate::solve::measured_on(s, &holding).is_none())
-            {
-                return None;
-            }
+        if !measured_in(line, &part, &part.sections) {
+            return None;
         }
         let to_whole: Vec<usize> = part
             .sections

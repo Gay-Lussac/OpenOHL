@@ -518,7 +518,7 @@ pub(crate) struct RuleSolve {
 /// The chosen weather cases (the line gets the file's condition cases).
 pub(crate) fn cases(c: &CaseArgs, line: &mut Line) -> Result<Vec<WeatherCase>, String> {
     let set = WeatherCases::load(&c.weather)?;
-    line.set_weather_cases(&set.cases);
+    crate::reference_run::give_weather(line, &set.cases);
     // The reference state of the structures checked against them.
     crate::reference_run::checked(line, &set.cases);
     let chosen = set.select(&c.case, &c.tag)?;
@@ -1379,7 +1379,7 @@ pub fn fit_wires(a: FitArgs) -> Result<(), String> {
     match &a.weather {
         Some(w) => {
             let all = WeatherCases::load(w)?.cases;
-            line.set_weather_cases(&all);
+            crate::reference_run::give_weather(&mut line, &all);
             // Compared with the structures as deflected in the reference
             // case by default (--structure-reference ignore: as drawn).
             crate::reference_run::checked(&mut line, &all);

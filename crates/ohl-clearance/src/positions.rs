@@ -3626,9 +3626,22 @@ pub fn add_unbalanced_ice(
         }
     }
     let fe = ohl_wirefe::default_fe_budget();
+    // Each section under its own routes' parameters (none: as the line).
+    let under: std::collections::BTreeMap<&str, _> = ohl_line::lookups::indexed(line, None, || {
+        let asked: std::collections::BTreeSet<&str> = (jobs.iter())
+            .map(|(id, ..)| positions.spans[*id].wire.section.as_str())
+            .collect();
+        (line.sections.iter())
+            .filter(|s| asked.contains(s.id.as_str()))
+            .filter_map(|s| Some((s.id.as_str(), line.for_section_alone(s)?)))
+            .collect()
+    });
     let solved = parallel(jobs.len(), budget, |k| {
         let (id, _, _, case) = &jobs[k];
         let span = &positions.spans[*id];
+        let line = under
+            .get(span.wire.section.as_str())
+            .map_or(line, |own| &**own);
         let Some(section) = line.sections.iter().find(|s| s.id == span.wire.section) else {
             return Ok(None);
         };

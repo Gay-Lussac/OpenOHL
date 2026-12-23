@@ -202,7 +202,7 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
     let cases = match a.weather.as_ref().filter(|_| a.kind != Kind::Clearances) {
         Some(w) => {
             let set = ohl_weather::WeatherCases::load(w)?;
-            l.line.set_weather_cases(&set.cases);
+            crate::reference_run::give_weather(&mut l.line, &set.cases);
             set.cases
         }
         None => Vec::new(),
