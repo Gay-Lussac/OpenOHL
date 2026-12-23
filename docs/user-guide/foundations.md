@@ -188,6 +188,18 @@ ohl-foundation calculate --foundation examples/foundations/pad-footing.ohlfo \
 
 On micropiles through soft clay: `pad-on-micropiles.ohlfo` on `clay-over-gravel.ohlgr`.
 
+**Footings tied by beams:** `pad-with-tie-beams.ohlfo`, or `closed-frame.ohlfo` on the ground, on the
+same gravel.
+
+- Every method of a footing then has **its share** of the loads, not the load of its leg. *Which loads
+  are used where* in the report lists it.
+- *Forces in the frame's beams*: the moments, shear, axial force and twist the beams have to be
+  designed for, with the place of each, and the moments drawn round the frame. **Whether the beams
+  hold is not calculated.** The footings' shares are right only with beams that do.
+- *The worst of 16 states* on a load case: ground soft and stiff, beams cracked and uncracked, the
+  base sliding or holding, water high and low ([why](../theory/foundations.md#footings-tied-by-beams)).
+- A norm plugin that does not know frames gives no pass: the beams are listed as not judged.
+
 **Not calculated** names the value a method misses. Lines starting with **NOT
 ON THE SAFE SIDE** say what is left out, why it can matter and what makes it
 safe. Among them always: the strength of the pole or concrete, for which the
@@ -293,6 +305,9 @@ on the grout of a micropile, per area of the drilled hole's side. Only layers th
 need one. It depends on the drilling and grouting as much as on the ground: best from a load
 test at the site. Every number here is invented.
 
+`stiffness_upper` beside `stiffness` is the highest stiffness to be expected, `stiffness` then the
+lowest. Beams between footings need both ([why](../theory/foundations.md#footings-tied-by-beams)).
+
 `dug_away_to` is for footings: the ground beside a pad helps against sliding and
 tipping only below that depth. `"0 m"` says that all of it stays. Without the line
 `not_counted_to` is taken; with neither, the ground beside is not counted.
@@ -354,6 +369,32 @@ friction_angle = "30 deg"
 
 Without them the ground's are taken, and the result says that this is not on the safe
 side.
+
+### Beams between the footings
+
+`[frame]` beside `[footing]` ties the four footings of a pylon by a beam along each side, all four
+alike:
+
+```toml
+[frame]
+width = "0.5 m"
+height = "0.8 m"
+underside = "1.6 m"               # below the surface
+on_ground = false                 # true: cast on ground that carries
+origin = "records"                # of its values
+elasticity = "30 GPa"             # of the concrete, uncracked
+cracked_share = 0.4               # what is left of the stiffness once cracked
+```
+
+- **A closed frame on the ground** is the same with footings as wide as the beams and
+  `on_ground = true`: `closed-frame.ohlfo`.
+- `elasticity` is needed. Without `cracked_share`, or without `stiffness_upper` in the ground, it is
+  calculated with the one end that is there and said NOT ON THE SAFE SIDE.
+- `on_ground = true` counts on the ground staying there. Calculate with `false` too.
+- The feet stand at the corners of a rectangle, at one height. With micropiles not calculated yet.
+
+`[slab]` instead of `[footing]`, with the same fields, is one pad under all legs; `chimney_width` is
+that of the chimney under each. It is calculated as one stiff body.
 
 ### Micropiles
 

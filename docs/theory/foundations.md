@@ -36,6 +36,7 @@ structure with several legs, a [footing under each](#separate-footings).
 | [Pulled up, with piles](#pulled-up-with-piles) | failure | footing on micropiles | yes |
 | [The structure as a whole](#the-structure-as-a-whole) | failure | all footings together | beside the feet |
 | [How footings settle, rise and tilt](#how-footings-settle-rise-and-tilt) | settlement, rise, tilt; how the structure leans | footing, stiffness and Poisson's ratio; on micropiles their springs | no, movement |
+| [Footings tied by beams](#footings-tied-by-beams) | each footing's share of the loads; moments and forces in the beams; the ground under them | four footings with `[frame]`; stiffness and Poisson's ratio of the ground, elasticity of the concrete | the footings' methods with their shares; the ground under the beams |
 | [A pole that bends](#a-pole-that-bends) | shift, rotation, moment and force by depth, stiffness at the surface | pole, subgrade modulus, bending stiffness | no, rotation |
 
 Every method runs when its values are given. One without a value it needs is
@@ -677,6 +678,106 @@ of its strength is used; ground creeps under a lasting load, and loads that come
 little more each time. Safe with a stiffness for the pressure these loads bring, lowered for the
 rest. How far a footing moves sideways is not calculated.
 
+## Footings tied by beams
+
+*Built 2026-12-23, in active development, not approved.* Beams between the four footings of a
+pylon hand a part of the pull on one leg to the footings that are pressed, and turn the feet's
+movements against each other into moments. The same calculation serves two kinds: pads with tie
+beams, and a closed frame on the ground whose corners are as wide as its beams.
+
+All four legs' loads of **one load case** go into one calculation. The largest load of each leg
+from different load cases is never put together.
+
+**A corner** is a stiff body that moves six ways and answers as a
+[separate footing](#how-footings-settle-rise-and-tilt) does: pressed by its load per settlement,
+pulled by the measured curve and never above its resistance, against tilt by its moment per tilt,
+softer where its base gapes. Beams without any stiffness so give separate footings, and a test
+compares every result with those.
+
+**A beam** follows Euler and Bernoulli, bends upright and level, is stretched and twisted. It
+begins at the face of the pad, or above the pads at the face of the chimney; inside it is stiff. On
+the ground (`on_ground = true`) it lies on springs that only press,
+
+\\[ k' = \frac{\beta_z E^* \sqrt{b\,c}}{c} \\]
+
+per metre, with its width \\(b\\) and its clear length \\(c\\): the same formula as for a pad. Its own
+weight lies on the ground from the start and presses there until the beam has risen by what it had
+settled. Off the ground (`on_ground = false`) its weight and the ground on it hang on the
+corners. The equations are solved by Newton's steps; which springs press comes out of it. This is our
+own calculation, no published source.
+
+**For a tower that tips** (legs \\(l\\) apart, a pull \\(A\\) on two and a push \\(A\\) on the others, beams off
+the ground, clear length \\(c\\), a footing with \\(K\\) against settling and \\(K_t\\) against tilt) it has a
+closed solution, our own derivation:
+
+\\[ b = \frac{12EI}{c^3}, \quad r = \frac{2b}{1 + b\,l^2/(2K_t)}, \quad d = \frac{A}{K + r},
+\quad V = r\,d, \quad M = \frac{V c}{2} \\]
+
+\\(d\\) is how far a footing goes up or down, \\(V\\) what the beam takes off it, \\(M\\) the beam's moment at the
+footing's face. Good for a check by hand. **Horizontal forces add to it:** on separate footings
+their moment over the depth goes into the ground under each pad; stiff beams turn it into a pull on one
+side and a push on the other, so a footing's share can be a little larger than its leg's load.
+
+Beams without stiffness: \\(d = A/K\\); of endless stiffness: \\(d = A/(K + 4K_t/l^2)\\), one stiff body.
+
+**Two ends of everything that is not known well.** Stiff ground bends the beams less or more, and a
+beam that cracks hands less over. Every load case is therefore calculated in all these states, and
+for each result the worst counts, named with it:
+
+| | One end | The other |
+|---|---|---|
+| Ground | `stiffness`, the lowest; a pulled footing rises by the softest measured curve | `stiffness_upper`, the highest \\(G\\) and \\(K\\) of any layer; a pulled footing rises as stiffly as it settles |
+| Beams | uncracked: \\(EI\\) whole, against twist half of \\(E\\) times the torsion constant | cracked: `cracked_share` of \\(EI\\) and \\(EA\\), nothing against twist |
+| Base sideways | the frame slides, and its beams share the horizontal force out by what presses on each base | no base moves, each holds its own as far as its friction does |
+| Water | at its highest | down at the underside |
+
+No number for either end is in the program. **One missing: calculated with the other, NOT ON THE SAFE
+SIDE**, and the value to give is named. Stiffer ground moves less, so the movements come from the
+states with the soft ground alone. A footing whose friction does not hold its share while no base
+moves would slide; there the sliding state counts for it.
+
+**Which forces are used where**
+
+| Calculated | With |
+|---|---|
+| Pulled up, ground under the pad, sliding, tipping of one footing | the footing's **share**, what the frame leaves it |
+| Settlement, rise and tilt; the structure on its feet | the corners' movements in **the one calculation**, four of one state together |
+| Forces in the beams | all four **legs' loads** of the load case |
+| [The structure as a whole](#the-structure-as-a-whole) | the **legs' loads**: what beams carry from foot to foot cancels. The beams' weight helps |
+| Chimney, leg in the concrete | the load of **its own leg**; not calculated here |
+
+**A footing that is pulled holds its resistance and no more;** what its leg pulls beyond that the beams
+hand to the others. *Pulled up* then stands at a ratio of 1 however large the pull, and the result says so,
+**NOT ON THE SAFE SIDE**. Look at the structure as a whole for the margin that is left. A check by a
+norm plugin lists such a footing as not judged, so a rule content with 1 gives no pass. A load case for
+which one state finds no equilibrium has no answer, unless another state is over its limit already. Where
+the first ground and beams find none, neither sliding nor holding, the other states are not calculated.
+
+**Ground under the beams.** The largest pressure anywhere under a beam over what the ground carries
+under the whole beam pressed evenly, a strip after [Vesić](#ground-under-the-pad). *Conservative:*
+ground that gives way in one place hands its load on.
+
+- **NOT ON THE SAFE SIDE: the strength of the beams is not calculated**, nor their reinforcement and
+  joints. The calculation hands them all they are stiff enough for. The report gives the moments,
+  shear, axial force and twist they have to be designed for; the footings' shares hold only with
+  beams that hold.
+- **NOT ON THE SAFE SIDE: the ground under a beam** can shrink, settle away or be dug out. Safe once
+  `on_ground = false` is calculated too.
+- **NOT ON THE SAFE SIDE:** pads and beams stand on springs that do not know of each other. Safe with a
+  soft and a stiff value far enough apart.
+- **NOT ON THE SAFE SIDE:** the same ground under every footing. One that settles more than the others
+  bends the beams with no load on the structure. Safe once that settlement is put on the beams too.
+- **NOT ON THE SAFE SIDE:** shrinkage and creep of the beams.
+- The ground beside the footings, which beams partly take the place of, is not counted. *Conservative:*
+  against a pull no friction on the pad's sides over the width of the beams, at any depth.
+- Four feet at the corners of a rectangle, at one height, the same footing under each. Frames on
+  micropiles are not calculated yet.
+
+**A slab under all legs** (`[slab]`) is one stiff footing: the loads of the legs summed at its
+middle, with their moment, and the methods of a separate footing. **NOT ON THE SAFE SIDE: how it bends
+is not calculated**, nor its strength or how the legs punch through: a slab that bends presses more
+under the legs.
+
 ## Footings on micropiles
 
 A pad with rows of micropiles under it: a drilled hole, a steel bar, grout, a casing round
@@ -945,7 +1046,8 @@ vertical axis, sloping ground, the strength of the pole or the concrete. For
 the last, the largest moment and its depth are given: it lies below the
 surface and is larger than the moment there. For separate footings: the strength of
 pad, chimney, reinforcement and the leg's hold in the concrete; how far it moves sideways, and
-the structure on feet that moved. For micropiles: buckling through a hole in the rock, the group pushed down as one block, creep.
+the structure on feet that moved. For beams between footings: their strength. For a slab: how it
+bends, and its strength. For micropiles: buckling through a hole in the rock, the group pushed down as one block, creep.
 
 ## Validation
 
@@ -1060,6 +1162,31 @@ there.
 **No open measured tilt of a tower's footing with the ground's stiffness was found.** The tilt
 stands on the two worked examples, on hand calculations and on our own calculation of the elastic
 body.
+
+### Beams between footings against another program and a measured frame
+
+| | Published or other | Calculated |
+|---|---|---|
+| Beams without stiffness | separate footings, every method | ratios the same to 10⁻⁶, movements to 10⁻⁵ |
+| Beams of endless stiffness, the frame's equations alone | one stiff body on four pads, \\(d = A/(K + 4K_t/l^2)\\) | the same to 10⁻⁷ m |
+| A tower that tips, beams off the ground | the [closed formula](#footings-tied-by-beams) | the same |
+| Four footings on springs, beams on the ground and off it, forces and moments both ways | the frame program of the structures (`ohl-structures-fe`), 40 parts a beam | moments and axial forces within 0.5 %, settlements and tilts 0.3 % |
+| Tilt of the pulled and pressed pads of a full-scale frame on piles, the authors' own finite elements | 1.83 and 1.48 mm/m | 1.74 and 1.63 |
+| The same, **measured** | **1.27 and 1.15 mm/m** | **1.97 and 1.85** |
+
+The last two are **no benchmarks**: they do not agree, and only a test holds today's values so that a
+change is seen. D. Kyung et al., [*Energies* 8 (2015), 4963](https://www.mdpi.com/1996-1073/8/6/4963),
+four pads of 2.4 m on four piles each, 4.84 m apart, tied by beams 0.6 × 0.8 m and pushed with 1200 kN
+15 m up. **The movements are read off its figure 9c** (a tilt to about 0.05 mm/m), the distance of the
+piles off figure 8a. The movements of the pads' middles go in; their tilt is compared. Nothing was fitted.
+
+**The measured frame does not confirm the calculation.** Its pads tilted little more than six tenths of
+what is calculated, and its beams bent more between them. Against the authors' own calculation the
+pulled pads tilt 5 % less and the pressed ones 11 % more, more than the reading explains. Beams that
+bent as measured without cracking would each have carried about 2.9 MN, more than the 2.0 MN on a leg, so they
+had cracked or given way at their ends: a reason to calculate with cracked beams too, and to give
+`cracked_share` low enough. The beams' reinforcement and moments are not published. **No open measured
+moment in a tie beam of a tower was found.**
 
 ### Micropiles against the manual's worked problem
 

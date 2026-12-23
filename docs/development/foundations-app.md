@@ -123,6 +123,14 @@ optionally a largest rotation, and gives `Results`.
   *the structure: …* (`tan ω`, `Δs`, `Δs/l`, `Δt`): the interface has room for one method of the
   whole structure. In the check these methods count only in a situation with a rotation limit or
   one that names them (`check::passed_over`), so a missing Poisson's ratio opens no other clause.
+- **Footings tied by beams** (2026-12-23): `frame` has the mechanics alone (`Frame::solve`: four
+  corners with six movements, each beam condensed to its ends, Newton's steps; where those find no
+  rest, `by_turns` takes what presses on the bases as given and goes round). `framed` puts it to work:
+  one solve per load case and `State`, the shares turned back into loads at the feet
+  (`at_foot`), the footings' own methods run on them unchanged, and the worst state of each load case
+  kept (`worst`). `Results::frame` has `frame-forces` (`Kind::Forces`: no resistance, no ratio, sent to
+  plugins as a comparison) and `frame-bearing`. A slab is a footing with its loads summed
+  (`framed::on_one`, `FoundationType::slab_as_footing`).
 - **Piles that bend** (`bending`): each pile gets its head's stiffness across the axis
   (`Pile::across`) from the bending pole's beam. `bend` goes round: `beam::Yielding::answer`
   (stiffness with the springs as they are), `Group::solve`, `Yielding::soften` (springs as soft
@@ -179,6 +187,10 @@ interface `foundation-check` ([plugins](plugins.md)). Built
   a block, whose methods are several answers to one question: a demand above every one of
   them. One above the lowest only is the plugin's choice, and its verdict has to say why
   in words.
+- **Beams between footings:** a plugin written before there were frames finds the footings it
+  knows. Unless a situation names `frame-forces` in its `methods` (on the ground `frame-bearing`
+  too), the beams are listed as not judged, and the outcome is no pass. Taking every method is not
+  enough. A slab has a `kind` of its own (`slab`), which older plugins refuse.
 - **A split that is not there:** a plugin that asks for another factor on the
   structure's own weight, with a loads file that does not say what is from it, gets that
   situation not calculated, with the reason, and the outcome is not judged.
