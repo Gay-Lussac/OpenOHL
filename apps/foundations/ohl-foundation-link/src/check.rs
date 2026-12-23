@@ -410,6 +410,12 @@ fn passed_over(
     pad: bool,
     verdicts: &[&wit::Verdict],
 ) -> Vec<String> {
+    // How a footing moves is asked for by a limit on its tilt, or by name.
+    let asked = |m: &&MethodResult| {
+        !pad || m.kind != Kind::Rotation
+            || s.rotation_limit.is_some()
+            || s.methods.iter().any(|id| id == m.id)
+    };
     let mut out = Vec::new();
     let mut look = |place: &str, methods: &[&MethodResult], on: &dyn Fn(&Place) -> bool| {
         let on: Vec<_> = verdicts.iter().filter(|v| on(&v.place)).collect();
@@ -429,15 +435,16 @@ fn passed_over(
         out.extend(found.into_iter().map(|f| format!("{at}, {f}")));
     };
     for f in &r.feet {
-        let methods: Vec<&MethodResult> = f.methods.iter().collect();
+        let methods: Vec<&MethodResult> = f.methods.iter().filter(asked).collect();
         look(&format!("foot {}", f.foot), &methods, &|p| match p {
             Place::Foot(name) => *name == f.foot,
             Place::EveryFoot => true,
             Place::WholeStructure => false,
         });
     }
-    if let Some(m) = &r.whole {
-        look("the whole structure", &[m], &|p| {
+    let together: Vec<&MethodResult> = r.together().filter(asked).collect();
+    if !together.is_empty() {
+        look("the whole structure", &together, &|p| {
             matches!(p, Place::WholeStructure)
         });
     }
@@ -1002,6 +1009,7 @@ density = "2420 kg/m3"
                 governing: None,
             }],
             whole: whole.map(|r| method("Whole", case(Some(r), None))),
+            movement: None,
             notes: Vec::new(),
             not_calculated: Vec::new(),
             to_confirm: Vec::new(),
@@ -1063,6 +1071,26 @@ density = "2420 kg/m3"
         assert!(said[0].contains("1.20 with the factor 1.5 on the resistance"));
         let said = open(&results(fine(), Some(1.1)), true, 1.0, &kept);
         assert!(said[0].contains("the whole structure, Whole, wind: demand / resistance 1.10"));
+        // How a footing moves counts where it is asked for: in a situation
+        // with a limit on it, or that names it.
+        let mut moves = method("Moves", case(None, Some("comes out")));
+        (moves.kind, moves.id) = (Kind::Rotation, "moves");
+        let mut leans = method("Leans", case(Some(1.3), None));
+        leans.kind = Kind::Rotation;
+        let mut r = results(vec![moves], None);
+        r.movement = Some(leans);
+        assert_eq!(open(&r, true, 1.0, &kept), Vec::<String>::new());
+        let all = kept.iter().collect::<Vec<_>>();
+        let mut s = situation(1.0);
+        s.methods = vec!["moves".into()];
+        let said = passed_over(&s, &r, true, &all);
+        assert!(said.len() == 1 && said[0].contains("comes out"), "{said:?}");
+        s.rotation_limit = Some(0.01);
+        let said = passed_over(&s, &r, true, &all);
+        assert!(
+            said.len() == 2 && said[1].contains("the whole structure, Leans, wind: demand / limit"),
+            "{said:?}"
+        );
         // Not kept, or not judged: said by the verdict already.
         for k in [Some(false), None] {
             let v = [verdict(foot(), k, "")];

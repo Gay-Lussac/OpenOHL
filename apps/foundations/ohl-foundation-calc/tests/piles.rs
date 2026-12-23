@@ -196,7 +196,8 @@ fn a_pull_hangs_on_the_piles() {
             "pile-bending",
             "pile-uplift",
             "footing-bearing",
-            "footing-sliding"
+            "footing-sliding",
+            "footing-movement"
         ]
     );
     let each = (600e3 - WEIGHT) / 4.0;
@@ -567,4 +568,24 @@ fn a_push_bends_piles_further_and_missing_values_are_named() {
         let m = method(&r, 0, "pile-bending");
         assert!(m.missing[0].contains(what), "{:?}", m.missing);
     }
+}
+
+#[test]
+fn a_footing_on_piles_settles_and_tilts_by_their_springs() {
+    use ohl_foundation_calc::movement::FOOTING;
+    // Pressed, and pulled by less than it weighs: as long as the pad presses
+    // it is one row of springs, the pad's 25 MN/m³ × 4 m² and the piles'
+    // 4 × 32 MN/m.
+    let cases = [all([0.0, 40e3, -800e3]), all([0.0, 0.0, 100e3])];
+    let r = run(PILED, SAND, &cases);
+    let m = method(&r, 0, FOOTING);
+    assert_eq!(m.missing, Vec::<String>::new());
+    near(m.cases[0].value("s").unwrap(), 800e3 / 228e6, 1e-5);
+    let turn = 40e3 * 1.9 / (25e6 * 2.0 * 8.0 / 12.0 + 128e6 * 0.49);
+    near(m.cases[0].value("tan α").unwrap(), turn, 1e-5);
+    near(m.cases[1].value("s").unwrap(), -100e3 / 228e6, 1e-5);
+    // Every foot by the same: the structure stays upright.
+    let leans = &r.movement.as_ref().unwrap().cases[0];
+    assert!(leans.value("tan ω").unwrap() < 1e-9);
+    assert!((m.assumptions.iter()).any(|a| a.text.contains("the group presses on it")));
 }

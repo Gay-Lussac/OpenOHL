@@ -13,6 +13,7 @@ use ohl_foundation_model::origin::Missing;
 use crate::bearing::{Ground, effective};
 use crate::group::Base;
 use crate::methods::{Method, SHORT_LOADS, cases, neutral, not_safe, safe};
+use crate::movement;
 use crate::piled::{self, Piled};
 use crate::result::{Assumption, CaseResult, Demand, Kind, MethodResult, Value};
 use crate::site::{Beside, Site, Under};
@@ -23,7 +24,11 @@ use crate::{Input, root, value};
 pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
     if !site.piles().is_empty() {
         let mut out = piled::all(site, input);
-        out.extend([bearing(site, input), sliding(site, input)]);
+        out.extend([
+            bearing(site, input),
+            sliding(site, input),
+            movement::of_footing(site, input),
+        ]);
         return out;
     }
     vec![
@@ -31,6 +36,7 @@ pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
         bearing(site, input),
         sliding(site, input),
         tipping(site, input),
+        movement::of_footing(site, input),
     ]
 }
 
@@ -51,7 +57,7 @@ impl Held {
         self.concrete + self.ground
     }
 
-    fn uplift(&self) -> f64 {
+    pub(crate) fn uplift(&self) -> f64 {
         self.weight() + self.friction
     }
 

@@ -164,6 +164,10 @@ pub struct Layer {
     /// Stiffness in one-dimensional compression (oedometer modulus).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stiffness: Option<Given<Stress>>,
+    /// Poisson's ratio of the drained ground, from 0 to below 0.5: with
+    /// `stiffness` how far a footing settles and tilts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub poisson_ratio: Option<Given<f64>>,
     /// Modulus of subgrade reaction at 2 m depth, growing with the depth in
     /// proportion.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -264,6 +268,9 @@ impl GroundProfile {
                 if v.is_some_and(|v| !(v.value.si().is_finite() && v.value.si() >= 0.0)) {
                     return Err(format!("{at}: {what} is below 0"));
                 }
+            }
+            if (l.poisson_ratio.as_ref()).is_some_and(|v| !(0.0..0.5).contains(&v.value)) {
+                return Err(format!("{at}: poisson_ratio from 0 to below 0.5"));
             }
             if let Some(a) = l.friction_angle.as_ref().map(|v| v.value.si())
                 && !(0.0..std::f64::consts::FRAC_PI_2).contains(&a)
@@ -471,6 +478,10 @@ impl GroundProfile {
                 ("cohesion", s(&l.cohesion)),
                 ("undrained shear strength", s(&l.undrained_strength)),
                 ("stiffness", s(&l.stiffness)),
+                (
+                    "Poisson's ratio",
+                    l.poisson_ratio.as_ref().map(|v| v.origin),
+                ),
                 ("subgrade modulus", o(&l.subgrade_at_2m)),
                 ("subgrade modulus", o(&l.subgrade_constant)),
                 ("rock strength", s(&l.rock_strength)),
@@ -542,6 +553,22 @@ mod tests {
         weight_saturated = "21 kN/m3"
         friction_angle = { value = "34 deg", origin = "typical" }
     "#;
+
+    #[test]
+    fn poissons_ratio_is_a_plain_number_below_a_half() {
+        let with = |v: &str| {
+            GroundProfile::parse(&TEXT.replace(
+                "friction_angle =",
+                &format!("poisson_ratio = {v}\nfriction_angle ="),
+            ))
+        };
+        let g = with("0.3").unwrap();
+        assert_eq!(g.layers[1].poisson_ratio, Some(Given::plain(0.3)));
+        let g = with(r#"{ value = 0.25, origin = "typical" }"#).unwrap();
+        assert!(g.to_confirm().iter().any(|c| c.contains("Poisson's ratio")));
+        assert!(with("0.5").unwrap_err().contains("below 0.5"));
+        assert!(with("-0.1").is_err());
+    }
 
     #[test]
     fn a_profile_is_read_with_the_origin_of_each_value() {

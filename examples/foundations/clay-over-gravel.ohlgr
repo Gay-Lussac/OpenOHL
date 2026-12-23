@@ -16,6 +16,8 @@ to = "6 m"
 weight = "16 kN/m3"
 weight_saturated = "17 kN/m3"
 undrained_strength = "30 kPa"
+stiffness = "3 MPa"
+poisson_ratio = 0.35
 subgrade_constant = "5 MN/m3"
 
 [[layer]]                         # the piles are bonded here only
@@ -24,4 +26,6 @@ weight = "20 kN/m3"
 weight_saturated = "21 kN/m3"
 friction_angle = "36 deg"
 subgrade_constant = "60 MN/m3"
+stiffness = "80 MPa"              # these two: how far a footing without piles settles
+poisson_ratio = 0.3
 bond_strength = { value = "170 kPa", origin = "assumed", source = "invented" }

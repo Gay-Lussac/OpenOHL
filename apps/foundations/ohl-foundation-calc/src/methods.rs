@@ -524,7 +524,7 @@ fn ivey_pier(site: &Site, input: &Input) -> MethodResult {
 
 /// The rotation as a value, for ranking cases without a ratio.
 fn rotation(c: &CaseResult) -> f64 {
-    c.value("tan α").unwrap_or(0.0)
+    c.tilt().unwrap_or(0.0)
 }
 
 fn limit_note(input: &Input) -> String {
@@ -706,13 +706,18 @@ fn under_base(site: &Site, off: [f64; 2]) -> Option<f64> {
 
 /// A push down on the base, N, acting off its centre, m, and the state of
 /// the groundwater it belongs to.
-type Pushed<'s, 'a> = (&'s Site<'a>, f64, [f64; 2]);
+pub(crate) type Pushed<'s, 'a> = (&'s Site<'a>, f64, [f64; 2]);
 
 /// Holds the pressures at the rotation found against what the ground can
 /// carry: the sides by depth, and the push down on the base, for each state
 /// of the groundwater ([`Site::waters`]) in which it is pressed; the worse
 /// counts.
-fn against_ground(site: &Site, r: &mut CaseResult, sides: impl Fn(f64) -> f64, base: &[Pushed]) {
+pub(crate) fn against_ground(
+    site: &Site,
+    r: &mut CaseResult,
+    sides: impl Fn(f64) -> f64,
+    base: &[Pushed],
+) {
     match against_passive(site, sides) {
         Some([share, z, p, over]) => {
             r.values.extend([

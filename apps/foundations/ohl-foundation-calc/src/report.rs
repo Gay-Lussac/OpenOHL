@@ -15,6 +15,7 @@ use ohl_foundation_model::piles::PileRow;
 
 use crate::Input;
 use crate::footings::PULLS;
+use crate::movement;
 use crate::result::{CaseResult, FootResult, Kind, MethodResult, Results, Side, Value};
 
 /// Said at the top of every report and result.
@@ -197,6 +198,13 @@ fn ground_table(g: &GroundProfile) -> Table {
         given_row(&mut t, &at, "cohesion c'", l.cohesion.as_ref(), g);
         let cu = l.undrained_strength.as_ref();
         given_row(&mut t, &at, "undrained shear strength c_u", cu, g);
+        if l.stiffness.is_some() {
+            let what = "stiffness in one-dimensional compression";
+            given_row(&mut t, &at, what, l.stiffness.as_ref(), g);
+        }
+        if l.poisson_ratio.is_some() {
+            given_row(&mut t, &at, "Poisson's ratio", l.poisson_ratio.as_ref(), g);
+        }
         let (what, modulus) = match &l.subgrade_constant {
             Some(c) => ("subgrade modulus at every depth", Some(c)),
             None => ("subgrade modulus at 2 m", l.subgrade_at_2m.as_ref()),
@@ -478,7 +486,9 @@ fn method(doc: &mut Document, m: &MethodResult) {
         doc.para(format!("Not calculated: {}.", m.missing.join("; ")));
         return;
     }
-    doc.para(format!("Values taken: {}.", values(&m.inputs)));
+    if !m.inputs.is_empty() {
+        doc.para(format!("Values taken: {}.", values(&m.inputs)));
+    }
     let mut t = Table::new(vec![
         Column::text("Load case"),
         Column::num("Demand H (kN)"),
@@ -770,6 +780,59 @@ pub fn summary(r: &Results) -> Vec<String> {
             None => format!("{}: not calculated: {}", m.title, m.missing.join("; ")),
         });
     }
+    if let Some(m) = &r.movement {
+        out.extend(leans(r, m));
+    }
+    out
+}
+
+/// How the structure `m` leans, and how far its feet settle and rise, each
+/// at its most.
+fn leans(r: &Results, m: &MethodResult) -> Vec<String> {
+    if !m.missing.is_empty() {
+        let missing = m.missing.join("; ");
+        return vec![format!("{}: not calculated: {missing}", m.title)];
+    }
+    let mut out = Vec::new();
+    let most = |of: &dyn Fn(&CaseResult) -> Option<f64>| {
+        (m.cases.iter())
+            .filter_map(|c| Some((of(c)?, &c.title)))
+            .reduce(|a, b| if b.0 > a.0 { b } else { a })
+    };
+    if let Some((tan, case)) = most(&CaseResult::tilt) {
+        let degrees = tan.atan().to_degrees();
+        out.push(format!(
+            "{}: {case}: tan ω = {tan:.5} ({degrees:.2}°)",
+            m.title
+        ));
+    }
+    if let Some((d, case)) = most(&|c| c.value("Δs")) {
+        let mm = 1e3 * d;
+        out.push(format!(
+            "largest difference between two feet: {mm:.1} mm, {case}"
+        ));
+    }
+    let feet = || {
+        (r.feet.iter()).flat_map(|f| {
+            let cases = (f.methods.iter())
+                .filter(|m| m.id == movement::FOOTING)
+                .flat_map(|m| &m.cases);
+            cases.filter_map(move |c| Some((c.value("s")?, &f.foot, &c.title)))
+        })
+    };
+    for (does, sign) in [("settles", 1.0), ("rises", -1.0)] {
+        let most = feet().reduce(|a, b| if sign * b.0 > sign * a.0 { b } else { a });
+        if let Some((s, foot, case)) = most.filter(|m| sign * m.0 > 0.0) {
+            let mm = 1e3 * s.abs();
+            out.push(format!("foot {foot} {does} by {mm:.1} mm, {case}"));
+        }
+    }
+    // What has no answer is not hidden by what has one.
+    let open = |c: &&CaseResult| c.open.is_some();
+    if let Some(c) = m.cases.iter().find(open) {
+        let why = c.open.as_deref().unwrap_or_default();
+        out.push(format!("{}: {}: no answer: {why}", m.title, c.title));
+    }
     out
 }
 
@@ -864,9 +927,11 @@ pub fn calculation(doc: &mut Document, input: &Input, r: &Results) {
             method(doc, m);
         }
     }
-    if let Some(m) = &r.whole {
+    if r.together().next().is_some() {
         doc.h2("The structure with all its feet");
-        method(doc, m);
+        for m in r.together() {
+            method(doc, m);
+        }
     }
 }
 

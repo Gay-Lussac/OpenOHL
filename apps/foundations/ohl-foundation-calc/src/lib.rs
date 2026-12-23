@@ -19,6 +19,8 @@
 //! - [`beam`]: a pole that bends in the ground, on the same springs;
 //! - [`bearing`]: what the ground under a base can carry;
 //! - [`uplift`]: a footing pulled up;
+//! - [`movement`]: how far a footing settles, rises and tilts, and what that
+//!   does to the structure on it;
 //! - [`group`]: a footing's pad and its micropiles on common springs.
 //!
 //! Theory: `docs/theory/foundations.md`.
@@ -32,6 +34,7 @@ pub mod group;
 pub mod hays;
 pub mod ivey;
 mod methods;
+pub mod movement;
 mod piled;
 pub mod report;
 pub mod result;
@@ -115,7 +118,7 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         })
         .collect::<Result<_, _>>()?;
     let site = &sites[0];
-    let feet = (feet.iter().zip(&sites))
+    let feet: Vec<FootResult> = (feet.iter().zip(&sites))
         .map(|(foot, site)| {
             FootResult::new(&foot.id, methods::all(site, input), input.loads.cases.len())
         })
@@ -125,6 +128,9 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
     } else {
         None
     };
+    let movement = (site.pad())
+        .then(|| movement::of_structure(input, &feet))
+        .flatten();
     let mut notes = input.loads.notes.clone();
     notes.extend(site.notes.iter().cloned());
     for f in &input.loads.failed {
@@ -144,6 +150,7 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         measures: measures(site, input),
         feet,
         whole,
+        movement,
         notes,
         not_calculated: not_calculated(site, input),
         to_confirm: (input.ground.to_confirm().into_iter())
@@ -241,10 +248,9 @@ const FOOTINGS_LEAVE_OUT: [&str; 3] = [
     "NOT ON THE SAFE SIDE: the strength of the pad, the chimney, their reinforcement and the \
      leg's hold in the concrete is not calculated; each can fail before the ground does; safe \
      once they are checked for the forces given",
-    "NOT ON THE SAFE SIDE: how far a footing settles, lifts or tilts under the loads is not \
-     calculated; feet that move apart put more load on the structure's members, and a footing \
-     needs a few centimetres of lift for its whole resistance to a pull; safe once the movements \
-     are held against what the structure bears",
+    "NOT ON THE SAFE SIDE: how far a footing moves sideways is not calculated, and none of its \
+     movements is given back to the structure: feet that move apart put more load on its members; \
+     safe once the structure is calculated with the movements given",
     "Every foot stands on the same footing in the same ground: where they differ, calculate each \
      kind",
 ];

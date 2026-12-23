@@ -18,6 +18,7 @@ use ohl_foundation_model::piles::PileRow;
 use crate::beam::{Beam, Stretch};
 use crate::broms;
 use crate::footings;
+use crate::movement::HalfSpace;
 use crate::result::Demand;
 use crate::springs::Side;
 use crate::uplift::Part;
@@ -344,6 +345,49 @@ impl<'a> Site<'a> {
         })
     }
 
+    /// The depth of the pad's top below the surface counted on, and the
+    /// width of the chimney above it (a round one's springs stand square to
+    /// its side), m.
+    pub fn chimney(&self) -> (f64, f64) {
+        let Some(f) = &self.foundation.footing else {
+            return (0.0, 0.0);
+        };
+        let round = f.chimney_diameter.map(|d| PI / 4.0 * d.si());
+        let width = f.chimney_width.map(Length::si).or(round);
+        let top = (self.depth - f.pad_height.si()).max(0.0);
+        (top, width.unwrap_or(0.0))
+    }
+
+    /// The ground under the base as one elastic body: the lowest moduli of
+    /// all layers there, and in which it is softest.
+    pub fn half_space(&self) -> Result<(HalfSpace, String), Missing> {
+        let mut out: Option<(HalfSpace, HalfSpace, usize)> = None;
+        for (k, _, _) in self.layers_between(self.depth, f64::INFINITY) {
+            let layer = &self.ground.layers[k];
+            let missing = |what: &str| Missing {
+                what: what.into(),
+                of: self.ground.layer_name(k),
+            };
+            let stiffness = (layer.stiffness.as_ref())
+                .ok_or_else(|| missing("stiffness in one-dimensional compression"))?;
+            let poisson =
+                (layer.poisson_ratio.as_ref()).ok_or_else(|| missing("Poisson's ratio"))?;
+            let own = HalfSpace::new(stiffness.value.si(), poisson.value);
+            out = Some(match out {
+                Some((all, softest, at)) if softest.plane() <= own.plane() => {
+                    (all.softer(own), softest, at)
+                }
+                Some((all, ..)) => (all.softer(own), own, k),
+                None => (own, own, k),
+            });
+        }
+        let (all, _, k) = out.ok_or_else(|| Missing {
+            what: "layer".into(),
+            of: "the ground under the base".into(),
+        })?;
+        Ok((all, self.ground.layer_name(k)))
+    }
+
     /// The rows of micropiles under its pad.
     pub fn piles(&self) -> &[PileRow] {
         (self.foundation.footing.as_ref()).map_or(&[], |f| &f.piles)
@@ -534,6 +578,23 @@ impl<'a> Site<'a> {
             .collect()
     }
 
+    /// The depth below the surface counted on down to which the ground beside
+    /// a footing may be dug away, m; the error says why nothing is left.
+    pub fn dug_away(&self) -> Result<f64, String> {
+        let ground = self.ground;
+        let dug = (ground.dug_away_to.as_ref())
+            .or(ground.not_counted_to.as_ref())
+            .ok_or(
+                "it is not given how deep it may be dug away one day (`dug_away_to` of the \
+                 ground, 0 m where it stays)",
+            )?;
+        let gone = (dug.value.si() - self.top).max(0.0);
+        if gone >= self.depth {
+            return Err("it may be dug away down to the underside".into());
+        }
+        Ok(gone)
+    }
+
     /// What the ground beside the pad of a pressed footing holds against it;
     /// the error says why it is not counted.
     ///
@@ -547,21 +608,7 @@ impl<'a> Site<'a> {
             return Err("it is no footing".into());
         };
         let ground = self.ground;
-        let Some(dug) = ground
-            .dug_away_to
-            .as_ref()
-            .or(ground.not_counted_to.as_ref())
-        else {
-            return Err(
-                "it is not given how deep it may be dug away one day (`dug_away_to` of the \
-                 ground, 0 m where it stays)"
-                    .into(),
-            );
-        };
-        let gone = (dug.value.si() - self.top).max(0.0);
-        if gone >= self.depth {
-            return Err("it may be dug away down to the underside".into());
-        }
+        let gone = self.dug_away()?;
         if f.contact != Some(Contact::CastAgainstGround) && f.fill.is_none() {
             return Err(
                 "the pad is not said to be cast against it (`contact`), and the values of the \
