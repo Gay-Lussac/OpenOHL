@@ -28,6 +28,7 @@ mod doc;
 mod edit;
 mod files;
 mod forms;
+mod of_line;
 mod pages;
 mod panel;
 mod picked;
@@ -39,6 +40,7 @@ mod tree;
 mod work;
 
 pub use files::Settings;
+pub use of_line::OfLine;
 pub use pages::{EDIT_GUIDE, GROUND_GUIDE, SAVE_GUIDE};
 pub use panel::{Asked, FoundationPanel, GUIDE, Host, TITLE};
 pub use section::SECTION_GUIDE;

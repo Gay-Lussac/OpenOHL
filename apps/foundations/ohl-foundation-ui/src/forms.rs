@@ -834,8 +834,15 @@ pub(crate) const GROUND: &[Part] = &[
         "Position",
         Kind::Position,
         NOT_GIVEN,
-        "Where it was taken: east, north and height of the surface in m, in the line's coordinate \
-         system, with commas between",
+        "Where it was taken: east, north and height of the surface in m, with commas between",
+    )),
+    Part::One(open(
+        "crs",
+        "Its coordinate system",
+        Kind::Text,
+        "the line's",
+        "Of the position, named as the line names its own, EPSG:2056. In another system than the \
+         line's, how far it is from a structure is not known",
     )),
     Part::One(given(open(
         "slope",

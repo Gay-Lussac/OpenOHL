@@ -882,3 +882,84 @@ fn closing_asks_for_them_too() {
     let text = std::fs::read_to_string(dir.join(PAD)).unwrap();
     assert!(text.contains("depth = \"2.7 m\""));
 }
+
+/// What the line says T2 stands on, written to its values as OHL-Design
+/// does.
+fn line_says(h: Option<&mut Harness<'static, StructureApp>>, values: &Path, f: Option<[&str; 2]>) {
+    use crate::made_ui_tests as made;
+    static AHEAD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(10);
+    let mut v = made::values(20_000.0, &["calm"]);
+    v.foundation = f.map(
+        |[foundation, ground]| ohl_structure_loads::PlacedFoundation {
+            foundation_type: Some(foundation.into()),
+            ground: Some(ground.into()),
+            confirmed: false,
+            at: [2_600_030.0, 1_200_040.0, 480.0],
+            crs: Some("EPSG:2056".into()),
+        },
+    );
+    v.at_needed_version().save(values).unwrap();
+    if let Some(h) = h {
+        let ahead = AHEAD.fetch_add(10, std::sync::atomic::Ordering::Relaxed);
+        made::touched(h, values, ahead);
+    }
+}
+
+/// Opened from the line: what it says the structure stands on is picked by
+/// itself, found by the ids in the files. The line's word followed when it
+/// changes, a pick of the user's kept and said; an id no file or two files
+/// say picks nothing.
+#[test]
+fn what_the_line_says_is_picked() {
+    use crate::made_ui_tests as made;
+    let (path, user) = made::folder("of-line", None);
+    let dir = path.parent().unwrap();
+    let foundations = dir.join("Foundations");
+    copy(&examples().join("foundations"), &foundations);
+    // The ground's own place: 50 m from T2.
+    let gravel = foundations.join("gravel.ohlgr");
+    let text = std::fs::read_to_string(&gravel).unwrap();
+    let id = "id = \"gravel\"\n";
+    assert!(text.contains(id));
+    let placed = "position = [2600000.0, 1200000.0, 470.0]\ncrs = \"EPSG:2056\"\n";
+    std::fs::write(&gravel, text.replace(id, &format!("{id}{placed}"))).unwrap();
+    let values = ohl_structure_loads::line_values_path(&path, "T2");
+    line_says(None, &values, Some(["pad-2.8", "gravel"]));
+    let mut h = made::open(&path, &user, Some(values.clone()));
+    h.state_mut().focus(Panel::Foundation);
+    h.run_steps(4);
+    assert!(!has(&h, "Pick a foundation first") && !has(&h, "Pick a ground first"));
+    assert!(has(&h, "As the line says, taken 50.0 m from the structure"));
+    assert!(has(&h, "Not confirmed for this structure"));
+    screen_shot(&mut h, "foundation-of-line");
+    // The line says another: followed.
+    line_says(Some(&mut h), &values, Some(["block-1.6", "clay"]));
+    until(&mut h, "followed", |h| has(h, "distance"));
+    assert!(!has(&h, "Not the line's") && !has(&h, "taken 50.0 m"));
+    // The user picks another here: kept, and said.
+    pick(&mut h, "block", "pad-footing");
+    assert!(has(&h, "Not the line's: there it is foundation block-1.6"));
+    line_says(Some(&mut h), &values, Some(["pad-2.4-tied", "clay"]));
+    until(&mut h, "said", |h| {
+        has(h, "there it is foundation pad-2.4-tied")
+    });
+    h.get_by_label("Take the line's").click();
+    h.run_steps(4);
+    assert!(!has(&h, "Not the line's"));
+    // An id no file says, and one that two say: said, none picked.
+    std::fs::copy(
+        foundations.join("clay.ohlgr"),
+        foundations.join("clay-2.ohlgr"),
+    )
+    .unwrap();
+    line_says(Some(&mut h), &values, Some(["pad-9", "clay"]));
+    until(&mut h, "none picked", |h| {
+        has(h, "Pick a foundation first") && has(h, "clay-2.ohlgr")
+    });
+    assert!(has(&h, "The line: ") && has(&h, "pad-9"));
+    // The missing one appears: picked.
+    let pad = std::fs::read_to_string(foundations.join("pad-footing.ohlfo")).unwrap();
+    let pad = pad.replace("id = \"pad-2.8\"", "id = \"pad-9\"");
+    std::fs::write(foundations.join("pad-9.ohlfo"), pad).unwrap();
+    until(&mut h, "found", |h| !has(h, "Pick a foundation first"));
+}

@@ -22,6 +22,7 @@ use ohl_ui::tool_window;
 
 use crate::files::{Chosen, FOUNDATIONS, GROUNDS, Settings, name, written};
 use crate::forms::NEW;
+use crate::of_line::{Followed, OfLine};
 use crate::pages::{Aside, Ask, Page, Then, Which};
 use crate::picked::Picked;
 use crate::results::{Row, Shown};
@@ -43,8 +44,8 @@ const MORE: &str = "The structure is solved for all its load cases on the extens
      program has no limit of its own: without a plugin the foundation is calculated, not checked. \
      What a plugin leaves open is no pass, and what is NOT ON THE SAFE SIDE says what makes it \
      safe. Nothing here changes the structure; the files picked change only when you edit and \
-     save them. Which ones were picked is kept on this computer, not in the project. In active \
-     development.";
+     save them. What the line says this structure stands on is picked by itself; what you pick \
+     instead is kept on this computer and does not change the line. In active development.";
 
 const NO_NORM: &str = "None: calculate only";
 
@@ -78,6 +79,9 @@ pub struct Host<'a> {
     pub loads: String,
     /// What makes the loads less than what a check asks for (empty: nothing).
     pub loads_warning: String,
+    /// What the line says it stands on (none: it stands in no line, or the
+    /// line does not say).
+    pub of_line: Option<OfLine>,
     /// Why it cannot be run (none: it can).
     pub not_ready: Option<String>,
     /// The structure as it is now, for a run.
@@ -132,6 +136,8 @@ pub struct FoundationPanel {
     /// How many other structures each of the two files was picked for, and
     /// which.
     pub(crate) others: [Vec<String>; 2],
+    /// What the line says of the two.
+    pub(crate) line: Followed,
     /// Why the calculation cannot take the two together, and for what that
     /// was looked at.
     refused: (u64, Option<String>),
@@ -311,6 +317,7 @@ impl FoundationPanel {
             self.ground = chosen.ground.map(Picked::open);
             self.norm = chosen.norm;
             self.ask = None;
+            self.follow_line(host, true);
             self.take_back();
             (self.done, self.said, self.picked, self.looked) = (None, None, None, None);
         }
@@ -326,6 +333,7 @@ impl FoundationPanel {
         }
         self.looked = Some(Instant::now());
         self.dir = host.dir.map(Path::to_path_buf);
+        self.follow_line(host, false);
         if let Some(p) = &mut self.foundation {
             p.look();
         }
@@ -497,6 +505,7 @@ impl FoundationPanel {
                     self.edit_button(ui, Which::Foundation);
                 });
                 ui.end_row();
+                self.line_row(ui, host, Which::Foundation);
                 error_row(ui, self.unread(Which::Foundation).as_ref());
 
                 tool_window::label(
@@ -521,6 +530,7 @@ impl FoundationPanel {
                     self.edit_button(ui, Which::Ground);
                 });
                 ui.end_row();
+                self.line_row(ui, host, Which::Ground);
                 error_row(ui, self.unread(Which::Ground).as_ref());
                 error_row(ui, self.refusal());
 
@@ -916,16 +926,23 @@ fn file_box(
 /// A row of the fields that says what is wrong with the one above.
 fn error_row(ui: &mut egui::Ui, error: Option<&String>) {
     if let Some(e) = error {
-        ui.label("");
-        // (A grid has no width of its own to wrap at.)
-        let width = ui.clip_rect().right() - ui.cursor().left() - 12.0;
-        ui.vertical(|ui| {
-            ui.set_max_width(width.max(BOX));
-            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+        wrapped_row(ui, |ui| {
             error_label(ui, e);
         });
-        ui.end_row();
     }
+}
+
+/// A row of the grid under a field, its text wrapped at the panel's width.
+pub(crate) fn wrapped_row(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    ui.label("");
+    // (A grid has no width of its own to wrap at.)
+    let width = ui.clip_rect().right() - ui.cursor().left() - 12.0;
+    ui.vertical(|ui| {
+        ui.set_max_width(width.max(BOX));
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+        add(ui);
+    });
+    ui.end_row();
 }
 
 /// The first of `all` in a line each, cut off at the panel's width (whole

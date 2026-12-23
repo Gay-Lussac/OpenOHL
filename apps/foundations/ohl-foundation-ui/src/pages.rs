@@ -298,6 +298,9 @@ impl FoundationPanel {
     }
 
     fn go_on(&mut self, which: Which, then: Then) {
+        if then != Then::Nothing {
+            self.line.by_hand[which as usize] = true;
+        }
         match (which, then) {
             (_, Then::Nothing) => return,
             (Which::Foundation, Then::Pick(f)) => self.pick_foundation(f),

@@ -78,7 +78,7 @@ pub(crate) fn write(path: &Path, pull: f64, cases: &[&str]) {
 }
 
 /// The values [`write`] writes.
-fn values(pull: f64, cases: &[&str]) -> PlacedValues {
+pub(crate) fn values(pull: f64, cases: &[&str]) -> PlacedValues {
     let mut v = PlacedValues::pending("T2", "test line", "type-02", "");
     v.note = None;
     v.cases = cases.iter().map(|c| (*c).to_owned()).collect();

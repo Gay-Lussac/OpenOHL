@@ -10,7 +10,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
 use eframe::egui;
-use ohl_foundation_ui::{Asked, Host, Loads, Size, Structure};
+use ohl_foundation_ui::{Asked, Host, Loads, OfLine, Size, Structure};
 use ohl_render::Scene;
 use ohl_structures::{PoleRef, StructureType};
 
@@ -99,6 +99,15 @@ impl StructureApp {
                 ),
                 _ => String::new(),
             },
+            of_line: (loads.info.as_ref())
+                .and_then(|i| i.foundation.as_ref())
+                .map(|f| OfLine {
+                    foundation: f.foundation_type.clone(),
+                    ground: f.ground.clone(),
+                    confirmed: f.confirmed,
+                    at: f.at,
+                    crs: f.crs.clone(),
+                }),
             not_ready: if !t.detail().is_design() {
                 Some(
                     "The structure needs level 3: a cross-section on every member, supports".into(),

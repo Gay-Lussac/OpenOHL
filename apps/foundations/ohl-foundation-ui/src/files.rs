@@ -3,9 +3,8 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The files picked: read, edited, read again when they change, offered for
-//! the next pick, and remembered per structure in the program's settings (not in
-//! a project: which foundation a structure of a line stands on has no place
-//! there yet).
+//! the next pick, and remembered per structure in the program's settings (what
+//! a line says its structure stands on goes before that: [`crate::of_line`]).
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -96,30 +95,47 @@ impl Settings {
     /// `dir`: there, in its `Foundations` and `Grounds`, and where the last
     /// ones were picked.
     pub(crate) fn offered(&self, dir: Option<&Path>, extension: &str) -> Vec<PathBuf> {
-        let mut folders: Vec<PathBuf> = Vec::new();
-        if let Some(d) = dir {
-            folders.push(d.to_owned());
-            folders.extend(BESIDE.map(|b| d.join(b)));
-            if let Some(up) = d.parent() {
-                folders.extend(BESIDE.map(|b| up.join(b)));
-            }
-        }
+        let mut folders = folders_beside(dir);
         folders.extend(self.folders.iter().rev().cloned());
-        let mut out: Vec<PathBuf> = Vec::new();
-        for f in folders {
-            let mut here: Vec<PathBuf> = (std::fs::read_dir(&f).into_iter().flatten().flatten())
-                .map(|e| e.path())
-                .filter(|p| p.extension().is_some_and(|e| e == extension))
-                .collect();
-            here.sort();
-            for p in here {
-                if !out.contains(&p) {
-                    out.push(p);
-                }
+        files_in(&folders, extension)
+    }
+}
+
+/// The folders of a structure's foundations and grounds: its own `dir`,
+/// `Foundations` and `Grounds` there, and those one folder up.
+fn folders_beside(dir: Option<&Path>) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Some(d) = dir {
+        out.push(d.to_owned());
+        out.extend(BESIDE.map(|b| d.join(b)));
+        if let Some(up) = d.parent() {
+            out.extend(BESIDE.map(|b| up.join(b)));
+        }
+    }
+    out
+}
+
+/// The files of `extension` that belong to a structure in the folder `dir`,
+/// without those picked elsewhere before.
+pub(crate) fn beside(dir: Option<&Path>, extension: &str) -> Vec<PathBuf> {
+    files_in(&folders_beside(dir), extension)
+}
+
+fn files_in(folders: &[PathBuf], extension: &str) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    for f in folders {
+        let mut here: Vec<PathBuf> = (std::fs::read_dir(f).into_iter().flatten().flatten())
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e == extension))
+            .collect();
+        here.sort();
+        for p in here {
+            if !out.contains(&p) {
+                out.push(p);
             }
         }
-        out
     }
+    out
 }
 
 /// When a file was last written (none: it is not there).
