@@ -431,6 +431,9 @@ impl Line {
             {
                 return invalid(format!("structure {}: {p}", s.id));
             }
+            if let Some(p) = s.foundation.as_ref().and_then(|f| f.problem()) {
+                return invalid(format!("structure {}: {p}", s.id));
+            }
         }
         if whole {
             self.check_settings()?;

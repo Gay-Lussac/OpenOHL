@@ -209,8 +209,18 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// and load cases was (its fingerprint's `stretch`:
 /// [`reference::ReferenceFingerprint::stretch`]; decided 2026-12-23),
 /// written only by a line with such a state (else 29 or older: an older
-/// program refuses the unknown field).
-pub const LINE_FILE_VERSION: u32 = 30;
+/// program refuses the unknown field). 31 adds the foundation and the
+/// ground of a placed structure (`foundation`: [`StructureFoundation`];
+/// decided 2026-12-23), written only by a line with a structure that has
+/// one (else 30 or older: an older program refuses the file rather than
+/// drop the link unseen).
+pub const LINE_FILE_VERSION: u32 = 31;
+
+/// The version before the foundation and the ground of a structure
+/// (`foundation`; decided 2026-12-23): what a line without them is written
+/// as (when its reference state says what the weather of the creep and
+/// load cases was).
+const BEFORE_FOUNDATIONS_VERSION: u32 = 30;
 
 /// The version before the weather of the creep and load cases in a
 /// reference state (decided 2026-12-23): what a line without it is written
@@ -1770,10 +1780,152 @@ pub struct Structure {
     /// and moved by them (none: as designed).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub foot_movements: Option<feet::FootMovements>,
+    /// The foundation it stands on and the ground there (decided
+    /// 2026-12-23; line file 31, [`StructureFoundation`]): links to files
+    /// of the foundation and ground libraries; no wire, structure or
+    /// clearance calculation reads them (none: not said).
+    #[serde(default, skip_serializing_if = "no_foundation")]
+    pub foundation: Option<Box<StructureFoundation>>,
     /// Values of columns added by plugins, by `plugin.column`
     /// ([`Fields`]).
     #[serde(default, skip_serializing_if = "Fields::is_empty")]
     pub fields: Fields,
+}
+
+/// The foundation a placed structure stands on and the ground there, as
+/// links to files of the project's foundation and ground libraries
+/// (`.ohlfo`, `.ohlgr`), by the `id` each file says — not by its file name.
+/// Each part may stand alone. Whether the files are there is not looked at
+/// here: a link to a missing file is kept as written, and who reads it says
+/// what is missing.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StructureFoundation {
+    /// The foundation type: the `id` of a `.ohlfo` file.
+    #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
+    pub foundation_type: Option<String>,
+    /// The ground: the `id` of a `.ohlgr` file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground: Option<String>,
+    /// The ground was looked at and confirmed for this structure.
+    #[serde(
+        default,
+        deserialize_with = "read_confirmed",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub confirmed: Option<GroundConfirmed>,
+}
+
+/// That a ground was confirmed for a structure: which ground, and where the
+/// structure stood then. It holds for that ground at that place only, so a
+/// structure copied, moved or given another ground is not confirmed
+/// ([`StructureFoundation::confirmed_at`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GroundConfirmed {
+    /// The ground confirmed: the `id` of a `.ohlgr` file.
+    pub ground: String,
+    /// The structure's position when it was confirmed, metres.
+    pub at: Point,
+}
+
+/// A confirmation as files give it. One that lacks the ground or the place
+/// (two versions of a line merged field by field) confirms nothing: none.
+fn read_confirmed<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<GroundConfirmed>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Parts {
+        #[serde(default)]
+        ground: Option<String>,
+        #[serde(default)]
+        at: Option<Point>,
+    }
+    let parts = Option::<Parts>::deserialize(d)?;
+    Ok(parts.and_then(|p| {
+        Some(GroundConfirmed {
+            ground: p.ground?,
+            at: p.at?,
+        })
+    }))
+}
+
+impl StructureFoundation {
+    /// Nothing said.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Where the structure stood when the ground it has now was confirmed
+    /// (none: not confirmed, or another ground was). How far it may stand
+    /// from there now is for who asks.
+    pub fn confirmed_at(&self) -> Option<Point> {
+        let c = self.confirmed.as_ref()?;
+        (self.ground.as_ref() == Some(&c.ground)).then_some(c.at)
+    }
+
+    /// What is wrong with it (none: it can be kept).
+    pub fn problem(&self) -> Option<String> {
+        let confirmed = self.confirmed.as_ref();
+        for (what, id) in [
+            ("type", self.foundation_type.as_deref()),
+            ("ground", self.ground.as_deref()),
+            ("confirmed ground", confirmed.map(|c| c.ground.as_str())),
+        ] {
+            if id.is_some_and(|id| id.trim().is_empty()) {
+                return Some(format!(
+                    "foundation: the {what} is empty; leave it out where there is none"
+                ));
+            }
+        }
+        (confirmed.is_some_and(|c| c.at.iter().any(|x| !x.is_finite())))
+            .then(|| "foundation: the place it was confirmed at is not a number".to_owned())
+    }
+}
+
+/// Whether a structure says nothing of its foundation (not written then).
+fn no_foundation(f: &Option<Box<StructureFoundation>>) -> bool {
+    f.as_ref().is_none_or(|f| f.is_empty())
+}
+
+impl Structure {
+    /// Where it stood when its ground was confirmed, whatever ground that
+    /// was: a point of the line, moved with its coordinates.
+    fn confirmed_place(&self) -> Option<Point> {
+        Some(self.foundation.as_ref()?.confirmed.as_ref()?.at)
+    }
+
+    /// [`Structure::confirmed_place`] to write.
+    fn confirmed_place_mut(&mut self) -> Option<&mut Point> {
+        Some(&mut self.foundation.as_mut()?.confirmed.as_mut()?.at)
+    }
+
+    /// Whether it says what it stands on ([`Structure::foundation`]).
+    pub fn has_foundation(&self) -> bool {
+        !no_foundation(&self.foundation)
+    }
+
+    /// Whether `other` is the same but for the foundation and the ground
+    /// ([`Structure::foundation`]), which no wire, structure or clearance
+    /// calculation reads: nothing is solved again for them.
+    pub fn same_but_foundation(&self, other: &Structure) -> bool {
+        if self.foundation == other.foundation {
+            return self == other;
+        }
+        *self.without_foundation() == *other.without_foundation()
+    }
+
+    /// The structure without its foundation and ground (itself when it has
+    /// none).
+    pub fn without_foundation(&self) -> std::borrow::Cow<'_, Structure> {
+        if self.foundation.is_none() {
+            return std::borrow::Cow::Borrowed(self);
+        }
+        let mut s = self.clone();
+        s.foundation = None;
+        std::borrow::Cow::Owned(s)
+    }
 }
 
 /// A structure as files give it: the current fields, or (version 1)
@@ -1825,6 +1977,8 @@ struct StructureFile {
     no_load_cases: bool,
     #[serde(default)]
     foot_movements: Option<feet::FootMovements>,
+    #[serde(default)]
+    foundation: Option<Box<StructureFoundation>>,
     #[serde(default)]
     fields: Fields,
 }
@@ -1879,6 +2033,8 @@ impl From<StructureFile> for Structure {
             load_cases: f.load_cases,
             no_load_cases: f.no_load_cases,
             foot_movements: f.foot_movements,
+            // (An empty table: none.)
+            foundation: f.foundation.filter(|x| !x.is_empty()),
             fields: f.fields,
         }
     }
@@ -4053,6 +4209,7 @@ impl Line {
             points.extend(s.points.iter().map(|p| p.position));
             points.extend(s.wires.iter().map(|w| w.position));
             points.extend(s.members.points());
+            points.extend(s.confirmed_place());
         }
         for r in &self.routes {
             points.extend(r.legacy_alignment.iter().map(|a| a.position));
@@ -4079,6 +4236,9 @@ impl Line {
                 .atan2(x[0] - s.position[0])
                 .to_degrees();
             for q in s.points_mut() {
+                *q = next();
+            }
+            if let Some(q) = s.confirmed_place_mut() {
                 *q = next();
             }
         }
@@ -4334,7 +4494,9 @@ impl Line {
     }
 
     /// Serialises to pretty JSON at the oldest version that holds the
-    /// line, so an older program still reads it: 18 with a structure group,
+    /// line, so an older program still reads it (the constants
+    /// `BEFORE_…_VERSION`): 31 with a structure's foundation or ground; of
+    /// the older ones, 18 with a structure group,
     /// else 17 with a post insulator, else 16 with an object's tap
     /// or spacer clamp use or one on each subconductor, else 15 with a system's
     /// highest operating voltage or insulation level, a stringing in a
@@ -4404,10 +4566,11 @@ impl Line {
             .iter()
             .any(|a| a.start_station != 0.0 || !a.station_equations.is_empty());
         let written = match (sheaves, winds, shapes) {
+            _ if self.structures.iter().any(Structure::has_foundation) => LINE_FILE_VERSION,
             _ if (self.reference.as_ref().and_then(|r| r.state.as_ref()))
                 .is_some_and(|s| !s.fingerprint.stretch.is_empty()) =>
             {
-                LINE_FILE_VERSION
+                BEFORE_FOUNDATIONS_VERSION
             }
             _ if self.structures.iter().any(|s| !s.legs.is_empty()) => BEFORE_STRETCH_VERSION,
             _ if self.routes_carry_parameters() => BEFORE_LEGS_VERSION,
@@ -5190,7 +5353,7 @@ mod tests {
         let text = line.to_json();
         assert!(text.contains("\"version\": 26,"));
         assert!(text.contains("\"display_temperature_c\": 26.5"));
-        assert_eq!(LINE_FILE_VERSION, 30);
+        assert_eq!(LINE_FILE_VERSION, 31);
         let again = Line::from_json(&text).unwrap();
         assert_eq!(again.sections[0].display_cases, ["hot", "cold"]);
         assert_eq!(again.sections[1].display_temperature_c, Some(26.5));

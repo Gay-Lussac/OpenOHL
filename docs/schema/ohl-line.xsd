@@ -369,6 +369,26 @@
                     it stands on).</xs:documentation>
                 </xs:annotation>
               </xs:element>
+              <xs:element name="foundation" minOccurs="0">
+                <xs:annotation>
+                  <xs:documentation>Version 31 (2026-12-23): what it stands on, by the ids their files say: the foundation type (type) and the ground there (ground), either or both. Nothing of the line is calculated from them.</xs:documentation>
+                </xs:annotation>
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="confirmed" minOccurs="0">
+                      <xs:annotation>
+                        <xs:documentation>Somebody confirmed that this ground is the one under the structure, when it stood at x y z.</xs:documentation>
+                      </xs:annotation>
+                      <xs:complexType>
+                        <xs:attribute name="ground" type="xs:string" use="required"/>
+                        <xs:attributeGroup ref="ohl:xyz"/>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                  <xs:attribute name="type" type="xs:string"/>
+                  <xs:attribute name="ground" type="xs:string"/>
+                </xs:complexType>
+              </xs:element>
               <xs:element name="weather_group" minOccurs="0" maxOccurs="unbounded">
                 <xs:annotation>
                   <xs:documentation>Its weather case groups, by name (2026-10-25): read and kept, no longer used by the checks since 2026-11-03 (its local conditions instead).</xs:documentation>

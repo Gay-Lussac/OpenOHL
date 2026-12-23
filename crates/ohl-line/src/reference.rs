@@ -436,12 +436,15 @@ pub fn line_fingerprint(line: &Line) -> String {
     h.json(&line.routes);
     h.json(&line.alignments);
     h.json(&line.alignment_points);
-    if line.structures.iter().any(|s| s.foot_movements.is_some()) {
+    let apart = |s: &crate::Structure| s.foot_movements.is_some() || s.foundation.is_some();
+    if line.structures.iter().any(apart) {
         // Without their foot movements: those are a part of their own
-        // (feet_fingerprint), and a line without them hashes as before.
+        // (feet_fingerprint). Without what they stand on: no solve reads
+        // it. A line without either hashes as before.
         let mut structures = line.structures.clone();
         for s in &mut structures {
             s.foot_movements = None;
+            s.foundation = None;
         }
         h.json(&structures);
     } else {

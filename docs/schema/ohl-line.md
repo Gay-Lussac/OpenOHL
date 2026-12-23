@@ -42,6 +42,9 @@ The names are those of the line file:
              soil_resistivity_ohm_m="8.5"           <!-- soil resistivity measured here, Ω·m -->
              earthing_resistance_ohm="6.2"          <!-- its earthing (footing), Ω (2026-10-29) -->
              no_load_cases="true">                  <!-- older files (version 14, until 2026-11-15): it took no load case; read into the group "no load case" -->
+    <foundation type="pad-2.8" ground="BH-3">   <!-- version 31: what it stands on, the ids of the two files; either or both -->
+      <confirmed ground="BH-3" x="…" y="…" z="…"/>  <!-- this ground confirmed for it, standing there -->
+    </foundation>
     <weather_group name="…"/>                   <!-- its weather case groups (kept, no longer used) -->
     <local wind_static="1.2" wind_clearance="0.8" wire_ice="1.5" structure_ice_m="0.02" snow_altitude_m="900"/>  <!-- local conditions (2026-11-03; also snow_ground_pa, and wind_study_pa: a wind study's pressure for the internal clearances, 2026-11-04) -->
     <load_case name="…"/>                       <!-- older files (2026-11-03 to 2026-11-15): its own load cases; read into a group picking it -->

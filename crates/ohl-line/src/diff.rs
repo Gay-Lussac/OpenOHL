@@ -63,7 +63,10 @@ impl Differences {
         let structures: std::collections::BTreeSet<String> = other
             .structures
             .iter()
-            .filter(|s| our_structures.get(s.id.as_str()).copied() != Some(*s))
+            .filter(|s| {
+                // (What it stands on is no difference: no solve reads it.)
+                !(our_structures.get(s.id.as_str())).is_some_and(|o| o.same_but_foundation(s))
+            })
             .map(|s| s.id.clone())
             .collect();
         // The line's settings every solve reads (as the session's dirty
@@ -82,7 +85,9 @@ impl Differences {
         let sides: std::collections::BTreeSet<String> = if ours.routes != other.routes
             || ours.alignments != other.alignments
             || ours.alignment_points != other.alignment_points
-            || ours.structures != other.structures
+            || ours.structures.len() != other.structures.len()
+            || (ours.structures.iter().zip(&other.structures))
+                .any(|(a, b)| !a.same_but_foundation(b))
             || ours.sections != other.sections
         {
             let a = crate::solve::sections_against_the_line(ours);
@@ -242,7 +247,12 @@ pub fn sections_to_solve_again_local(
     let mut ends: Vec<Item> = Vec::new();
     for (of, id, old) in before {
         let new = index.get(other, *of, id);
-        if new == *old {
+        let same = match (&new, old) {
+            // (What it stands on is no change: no solve reads it.)
+            (Some(Item::Structure(a)), Some(Item::Structure(b))) => a.same_but_foundation(b),
+            _ => new == *old,
+        };
+        if same {
             continue;
         }
         match of {

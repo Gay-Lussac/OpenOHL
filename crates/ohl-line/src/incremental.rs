@@ -396,6 +396,8 @@ fn same_but_drawing(a: &Structure, b: &Structure) -> bool {
         // (The level-2 solves take the structures moved by them, through
         // the state checked from them: a change re-solves its sections.)
         foot_movements,
+        // (What it stands on: no solve reads it.)
+        foundation: _,
         fields,
     } = a;
     *id == b.id

@@ -455,6 +455,7 @@ fn write_structure(out: &mut String, s: &Structure) {
         // (Not in OHL XML: the measured foot movements are kept in the line
         // file, version 23.)
         foot_movements: _,
+        foundation,
         fields,
     } = s;
     out.push_str("  <structure");
@@ -489,6 +490,7 @@ fn write_structure(out: &mut String, s: &Structure) {
         && load_cases.is_empty()
         && fields.is_empty()
         && legs.is_empty()
+        && !s.has_foundation()
     {
         out.push_str("/>\n");
         return;
@@ -501,6 +503,21 @@ fn write_structure(out: &mut String, s: &Structure) {
         attr(out, "name", leg);
         attr(out, "extension", name);
         out.push_str("/>\n");
+    }
+    // What it stands on (line file 31, 2026-12-23).
+    if let Some(f) = foundation.as_ref().filter(|f| !f.is_empty()) {
+        out.push_str("    <foundation");
+        opt_text(out, "type", f.foundation_type.as_deref());
+        opt_text(out, "ground", f.ground.as_deref());
+        match &f.confirmed {
+            None => out.push_str("/>\n"),
+            Some(c) => {
+                out.push_str(">\n      <confirmed");
+                attr(out, "ground", &c.ground);
+                point_attrs(out, c.at);
+                out.push_str("/>\n    </foundation>\n");
+            }
+        }
     }
     if !local.is_empty() {
         // The local conditions (2026-11-03).
@@ -2128,6 +2145,7 @@ fn read_structure(e: &Element) -> Result<Structure, String> {
             "on_route",
             "field",
             "leg",
+            "foundation",
         ],
     )?;
     let id = text(e, "id")?.to_owned();
@@ -2412,6 +2430,30 @@ fn read_structure(e: &Element) -> Result<Structure, String> {
         no_load_cases: flag(e, "no_load_cases")?,
         // (Not in OHL XML: kept in the line file, version 23.)
         foot_movements: None,
+        foundation: match e.child("foundation") {
+            None => None,
+            Some(f) => {
+                check(f, &["type", "ground"], &["confirmed"])?;
+                let f = ohl_line::StructureFoundation {
+                    foundation_type: owned(f, "type"),
+                    ground: owned(f, "ground"),
+                    confirmed: match f.child("confirmed") {
+                        None => None,
+                        Some(c) => {
+                            check(c, &["ground", "x", "y", "z"], &[])?;
+                            Some(ohl_line::GroundConfirmed {
+                                ground: text(c, "ground")?.to_owned(),
+                                at: point(c)?,
+                            })
+                        }
+                    },
+                };
+                if let Some(p) = f.problem() {
+                    return Err(format!("structure {id}: {p}"));
+                }
+                (!f.is_empty()).then(|| Box::new(f))
+            }
+        },
         id,
         fields: read_fields(e)?,
     })

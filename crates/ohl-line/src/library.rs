@@ -109,6 +109,7 @@ fn without_component(
         load_cases: Vec::new(),
         no_load_cases: false,
         foot_movements: None,
+        foundation: None,
         id: String::new(),
         position: [0.0; 3],
         orientation_deg: 0.0,

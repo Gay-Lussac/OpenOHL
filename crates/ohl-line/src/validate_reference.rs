@@ -73,6 +73,9 @@ impl Line {
             {
                 return invalid(format!("structure {}: {p}", s.id));
             }
+            if let Some(p) = s.foundation.as_ref().and_then(|f| f.problem()) {
+                return invalid(format!("structure {}: {p}", s.id));
+            }
         }
         ohl_core::files::check_header(
             Some(&self.format),

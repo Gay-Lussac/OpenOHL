@@ -1265,6 +1265,7 @@ pub(crate) mod tests {
             load_cases: Vec::new(),
             no_load_cases: false,
             foot_movements: None,
+            foundation: None,
             fields: Default::default(),
         };
         let mut st = st;
