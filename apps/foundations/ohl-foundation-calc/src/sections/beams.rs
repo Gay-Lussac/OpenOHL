@@ -16,7 +16,7 @@ use ohl_foundation_model::bends::beyond;
 use ohl_foundation_model::bodies::Part;
 use ohl_foundation_model::inside::{What, plan_of};
 
-use super::ends::{Needed, SOURCE, assumed, sheared, worse};
+use super::ends::{Needed, SOURCE, assumed, sheared};
 use super::{BEAM, BEAM_ENDS, Cross, NOT_HELD, Of, PLANE, Stress, rectangle, si};
 use crate::framed::FORCES;
 use crate::hold::{About, by_first, found, mark};
@@ -339,9 +339,8 @@ impl Beams<'_> {
                     load,
                     sheared: sheared(load, shear, self.links.is_some()),
                 };
-                match self.of.needs(&needed) {
-                    Ok(h) => worse(&mut worst, h, b),
-                    Err(why) => return c.open = Some(why),
+                if let Err(why) = self.of.needs(&needed, &mut worst, b) {
+                    return c.open = Some(why);
                 }
             }
             let Some((h, b)) = worst else { return };

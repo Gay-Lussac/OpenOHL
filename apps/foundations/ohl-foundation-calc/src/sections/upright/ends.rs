@@ -15,7 +15,7 @@
 use ohl_foundation_model::bends::beyond;
 use ohl_foundation_model::plan::away;
 
-use super::super::ends::{Held, Needed, SOURCE, assumed, sheared, worse};
+use super::super::ends::{Held, Needed, SOURCE, assumed, sheared};
 use super::super::{BLOCK_ENDS, BLOCK_HEADS, CHIMNEY_ENDS, CHIMNEY_HEADS, CHIMNEY_LAP, Cross};
 use super::{At, FootLoad, TWISTED, Upright};
 use crate::hold::{About, Lifts, found, lifts};
@@ -46,9 +46,12 @@ impl Upright<'_> {
                         load,
                         moment: load.moment_at(self.high),
                     };
-                    match self.needs(&self.bars, &lengths, self.on(&a, false), &load) {
-                        Ok(h) => worse(&mut worst, h, a),
-                        Err(why) => return r.open = Some(why),
+                    if let Err(why) = self.of.needs(
+                        &self.needed(&self.bars, &lengths, self.on(&a, false), &load),
+                        &mut worst,
+                        a,
+                    ) {
+                        return r.open = Some(why);
                     }
                 }
                 let Some((h, a)) = worst else { return };
@@ -133,9 +136,8 @@ impl Upright<'_> {
                         load,
                         sheared: sheared(load, s.shear, self.links().is_some()),
                     };
-                    match self.of.needs(&needed) {
-                        Ok(h) => worse(&mut worst, h, (a, s.shear, up)),
-                        Err(why) => return r.open = Some(why),
+                    if let Err(why) = self.of.needs(&needed, &mut worst, (a, s.shear, up)) {
+                        return r.open = Some(why);
                     }
                 }
             }
@@ -266,9 +268,12 @@ impl Upright<'_> {
                 push: -leg.force[2].max(0.0) * l.share,
                 first: [y, -x],
             };
-            match self.needs(&self.uprights, lengths, load, leg) {
-                Ok(h) => worse(&mut worst, h, a),
-                Err(why) => return r.open = Some(why),
+            if let Err(why) = self.of.needs(
+                &self.needed(&self.uprights, lengths, load, leg),
+                &mut worst,
+                a,
+            ) {
+                return r.open = Some(why);
             }
         }
         let Some((h, a)) = worst else { return };
@@ -283,26 +288,28 @@ impl Upright<'_> {
         }
     }
 
-    fn needs(
-        &self,
-        bars: &[Cross],
-        beyond: &[Option<[f64; 2]>],
+    /// `bars` with what they have `beyond` a section under `load`, sheared by
+    /// the force of `leg`.
+    fn needed<'s>(
+        &'s self,
+        bars: &'s [Cross<'s>],
+        beyond: &'s [Option<[f64; 2]>],
         load: Load,
         leg: &FootLoad,
-    ) -> Result<Option<Held>, String> {
+    ) -> Needed<'s, 's> {
         // (Each way by its own struts.)
         let shear = if self.round {
             leg.horizontal()
         } else {
             leg.force[0].abs() + leg.force[1].abs()
         };
-        self.of.needs(&Needed {
+        Needed {
             concrete: &self.outline,
             bars,
             beyond,
             load,
             sheared: sheared(load, shear, self.links().is_some()),
-        })
+        }
     }
 
     /// The forces its bars are looked at with.

@@ -426,8 +426,8 @@ beside them stays the structure's load alone ([why](../theory/foundations.md#on-
 
 ![Four footings tied by beams with their bars, the most pulled bar of a beam in magenta](../images/foundations-app-sections-beams.png)
 
-**How long it takes:** hardly longer. Measured on a pylon of 178 members under 101 load cases: 0.11 s with
-bars instead of 0.09 s, 1.9 s instead of 1.7 s on feet that give, 0.3 s instead of 0.2 s with beams.
+**How long it takes:** a fraction of a second more. Measured on the tutorial's pylon under 100 load cases: 0.05 s
+with stub and bars instead of 0.01 s; with beams 0.9 s instead of 0.7 s, on a slope 2.1 s instead of 1.4 s.
 
 ### Judged by a design code
 

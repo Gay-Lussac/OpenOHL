@@ -26,7 +26,7 @@ use ohl_foundation_model::bodies::Part;
 use ohl_foundation_model::inside::{What, plan_of};
 use ohl_foundation_model::plan::{P, area, cut, outline};
 
-use super::ends::{Held, Needed, SOURCE, assumed, worse};
+use super::ends::{Held, Needed, SOURCE, assumed};
 use super::{
     Cross, NOT_HELD, Of, PAD_ABOVE, PAD_ABOVE_ENDS, PAD_AROUND, PAD_BELOW, PAD_BELOW_ENDS,
     PAD_SHEAR, PLANE, Stress, rectangle,
@@ -545,9 +545,8 @@ impl Pad<'_> {
                         load: turned(0.0),
                         sheared: turned(shear.abs() * deep),
                     };
-                    match self.of.needs(&needed) {
-                        Ok(h) => worse(&mut worst, h, (b, [s, m, shear.abs()])),
-                        Err(why) => return r.open = Some(why),
+                    if let Err(why) = self.of.needs(&needed, &mut worst, (b, [s, m, shear.abs()])) {
+                        return r.open = Some(why);
                     }
                 }
             }

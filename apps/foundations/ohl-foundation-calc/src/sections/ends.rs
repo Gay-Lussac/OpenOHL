@@ -69,17 +69,23 @@ pub(super) struct Held {
 }
 
 impl Of<'_> {
-    /// The bar that needs the most bond in `n`; none: none of those asked
-    /// about is pulled. The error: why there is no answer.
-    pub(super) fn needs(&self, n: &Needed) -> Result<Option<Held>, String> {
+    /// Keeps the bar of `n` that needs the most bond in `worst`, `with` what
+    /// goes with it, where none before needed as much; one that is not pulled
+    /// needs none. The error: why there is no answer.
+    pub(super) fn needs<T>(
+        &self,
+        n: &Needed,
+        worst: &mut Option<(Held, T)>,
+        with: T,
+    ) -> Result<(), String> {
         let stress = self.stresses(n.concrete, n.bars, n.sheared);
         let steel = match &stress {
             Stress::None => return Err(NO_MODULI.to_owned()),
             Stress::Not => return Err(NOT_HELD.to_owned()),
-            Stress::Whole { .. } => return Ok(None),
+            Stress::Whole { .. } => return Ok(()),
             Stress::Cracked(s) => &s.steel,
         };
-        let mut worst: Option<(f64, usize, f64, [f64; 2])> = None;
+        let mut most: Option<(f64, usize, f64, [f64; 2])> = None;
         for (k, (b, beyond)) in n.bars.iter().zip(n.beyond).enumerate() {
             let pull = steel[k] * b.area();
             let Some(l) = beyond.filter(|_| pull > 0.0) else {
@@ -92,33 +98,30 @@ impl Of<'_> {
             } else {
                 pull / (std::f64::consts::PI * d * l[0])
             };
-            if worst.is_none_or(|w| bond > w.0) {
-                worst = Some((bond, k, pull, l));
+            if most.is_none_or(|m| bond > m.0) {
+                most = Some((bond, k, pull, l));
             }
         }
-        Ok(worst.map(|(bond, index, pull, beyond)| {
-            let without = match self.stresses(n.concrete, n.bars, n.load) {
-                Stress::Cracked(s) => s.steel[index].max(0.0) * n.bars[index].area(),
-                _ => pull,
-            };
-            Held {
-                bond,
-                pull: [pull, without],
-                beyond,
-                diameter: n.bars[index].bar.diameter,
-                stress,
-                index,
-            }
-        }))
-    }
-}
-
-/// Keeps the worse of two.
-pub(super) fn worse<T>(worst: &mut Option<(Held, T)>, held: Option<Held>, with: T) {
-    if let Some(h) = held
-        && worst.as_ref().is_none_or(|(w, _)| h.bond > w.bond)
-    {
-        *worst = Some((h, with));
+        let Some((bond, index, pull, beyond)) = most else {
+            return Ok(());
+        };
+        if worst.as_ref().is_some_and(|(w, _)| w.bond >= bond) {
+            return Ok(());
+        }
+        let without = match self.stresses(n.concrete, n.bars, n.load) {
+            Stress::Cracked(s) => s.steel[index].max(0.0) * n.bars[index].area(),
+            _ => pull,
+        };
+        let held = Held {
+            bond,
+            pull: [pull, without],
+            beyond,
+            diameter: n.bars[index].bar.diameter,
+            stress,
+            index,
+        };
+        *worst = Some((held, with));
+        Ok(())
     }
 }
 
