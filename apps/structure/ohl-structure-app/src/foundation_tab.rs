@@ -148,9 +148,17 @@ impl StructureApp {
         }
     }
 
+    /// The Foundation section, a tab of the 3D view's pane.
+    pub(crate) fn foundation_section_ui(&mut self, ui: &mut egui::Ui) {
+        self.with_foundation_host(|panel, host| panel.section(ui, host));
+    }
+
     /// The Foundation panel.
     pub(crate) fn foundation_ui(&mut self, ui: &mut egui::Ui) {
         let asked = self.with_foundation_host(|panel, host| panel.ui(ui, host));
+        if asked == Some(Some(Asked::Section)) {
+            self.focus_request = Some(Panel::FoundationSection);
+        }
         if asked == Some(Some(Asked::LoadCases)) {
             // (A structure on its own has no line a code could take its
             // loads from: its own load cases.)

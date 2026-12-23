@@ -511,7 +511,7 @@ impl StructureApp {
 
     /// Writes the new structure `n` to `path` and opens it.
     pub fn create_structure(&mut self, path: &Path, n: &NewStructure) -> Result<(), String> {
-        if self.dirty() {
+        if self.save_first().is_some() {
             return Err("save or undo the changes of the structure open first".into());
         }
         create(path, n)?;

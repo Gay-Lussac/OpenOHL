@@ -156,20 +156,20 @@ impl StructureApp {
             self.redo();
         }
         let save_tip = format!("Save the file ({})", shortcut("Ctrl+S"));
-        if icon_button(ui, "💾", "Save", self.dirty())
+        if icon_button(ui, "💾", "Save", self.can_save())
             .on_hover_text(&save_tip)
             .on_disabled_hover_text("Save: no changes to save")
             .clicked()
         {
-            self.save(None);
+            self.save_front();
         }
     }
 
     /// File › New structure… (and ⌘N): the New structure window, unless
     /// there are changes to save first.
     pub(crate) fn new_structure_asked(&mut self) {
-        if self.dirty() {
-            self.message = Some(("Save or undo the changes first".into(), true));
+        if let Some(why) = self.save_first() {
+            self.message = Some((why.into(), true));
             return;
         }
         self.new_structure = Some(crate::start::NewStructure::default());
@@ -177,8 +177,8 @@ impl StructureApp {
 
     /// File › Open… (and ⌘O): a structure file chosen and opened.
     pub(crate) fn open_asked(&mut self) {
-        if self.dirty() {
-            self.message = Some(("Save or undo the changes first".into(), true));
+        if let Some(why) = self.save_first() {
+            self.message = Some((why.into(), true));
             return;
         }
         if let Some(p) = rfd::FileDialog::new()
@@ -192,8 +192,8 @@ impl StructureApp {
     /// File › Close: the structure closed (the start page again); the
     /// window stays.
     pub fn close_file(&mut self) {
-        if self.dirty() {
-            self.message = Some(("Save or undo the changes first".into(), true));
+        if let Some(why) = self.save_first() {
+            self.message = Some((why.into(), true));
             return;
         }
         let name = self
@@ -222,9 +222,9 @@ impl StructureApp {
     }
 
     fn file_menu(&mut self, ui: &mut egui::Ui) {
-        let dirty = self.dirty();
+        let first = self.save_first();
+        let (dirty, save_first) = (first.is_some(), first.unwrap_or_default());
         let has = self.file.is_some();
-        let save_first = "Save or undo the changes first";
         if entry(
             ui,
             None,
@@ -279,11 +279,11 @@ impl StructureApp {
             None,
             "Save",
             Some(shortcut("Ctrl+S")),
-            dirty,
+            self.can_save(),
             "",
             "No changes to save",
         ) {
-            self.save(None);
+            self.save_front();
         }
         if entry(
             ui,

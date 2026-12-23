@@ -132,6 +132,8 @@ pub enum Panel {
     /// The foundation picked, calculated and checked
     /// ([`crate::foundation_tab`]).
     Foundation,
+    /// The cut through it, a tab on top of the 3D view.
+    FoundationSection,
     /// The line's values at the placed structure.
     InTheLine,
     /// The libraries read and where from, what the structure names but
@@ -157,7 +159,7 @@ pub enum Panel {
 
 impl Panel {
     /// Every panel, in the order of the View menu.
-    pub const ALL: [Panel; 26] = [
+    pub const ALL: [Panel; 27] = [
         Panel::Level,
         Panel::View3d,
         Panel::JointView,
@@ -183,6 +185,7 @@ impl Panel {
         Panel::LoadTable,
         Panel::Results,
         Panel::Foundation,
+        Panel::FoundationSection,
         Panel::InTheLine,
     ];
 
@@ -208,6 +211,7 @@ impl Panel {
             Panel::LoadTable => "Load table",
             Panel::Results => "FE results",
             Panel::Foundation => ohl_foundation_ui::TITLE,
+            Panel::FoundationSection => "Foundation section",
             Panel::InTheLine => "Line loads",
             Panel::Libraries => "Libraries",
             Panel::Inspector => "Inspector",
@@ -266,6 +270,10 @@ impl Panel {
                 "The foundation the structure stands on: picked, seen in 3D, calculated under the \
                  structure's load cases and checked by a design code"
             }
+            Panel::FoundationSection => {
+                "A cut through the foundation with the layers of the ground and the water, drawn \
+                 to scale: a tab of the 3D view's pane"
+            }
             Panel::JointView => {
                 "On top of the 3D view (a tab of its pane): the joint of Joint details (a \
                  close-up or a face view, saved as SVG or PDF) or the member of Member details \
@@ -316,7 +324,7 @@ impl Panel {
             | Panel::Quantities => Area::Design,
             Panel::LoadRecipes | Panel::LoadTable | Panel::InTheLine => Area::LoadCases,
             Panel::Results => Area::Results,
-            Panel::Foundation => Area::Foundation,
+            Panel::Foundation | Panel::FoundationSection => Area::Foundation,
         })
     }
 
@@ -491,10 +499,14 @@ impl Panel {
 /// panels) takes by default; the views have the rest.
 pub const LEFT_SHARE: f32 = 0.44;
 
-/// Whether `panel` is a view (the 3D view, the Detail view): on the right
+/// Whether `panel` is a view (the 3D view, the Detail view, the foundation's
+/// section): on the right
 /// by default, the text and edit panels on the left.
 pub fn is_view(panel: Panel) -> bool {
-    matches!(panel, Panel::View3d | Panel::JointView)
+    matches!(
+        panel,
+        Panel::View3d | Panel::JointView | Panel::FoundationSection
+    )
 }
 
 /// The default arrangement (decided 2026-11-04: "the text and edit
@@ -632,6 +644,7 @@ fn home(dock: &DockState<Panel>, panel: Panel) -> Option<NodePath> {
 fn views(dock: &DockState<Panel>) -> Option<NodePath> {
     dock.find_tab(&Panel::View3d)
         .or_else(|| dock.find_tab(&Panel::JointView))
+        .or_else(|| dock.find_tab(&Panel::FoundationSection))
         .map(|t| t.node_path())
 }
 
