@@ -26,13 +26,16 @@ use ohl_structure_loads::{
 use ohl_structures::StructureType;
 use serde::{Deserialize, Serialize};
 
+use crate::placed_run::MADE_WINDOW;
+use crate::state::NOT_SAFE_NOTE;
 use crate::{SectionLibrary, StructureRun};
 
 /// `format` of the file.
 pub const MADE_CASES_FILE_FORMAT: &str = "ohl-made-load-cases";
 
 /// Its version. 2 (2026-12-23): what the user confirmed
-/// ([`MadeCases::confirmed`]). 1 is read: nothing said of it.
+/// ([`MadeCases::confirmed`]) and why it no longer held when they were made
+/// again ([`MadeCases::lapsed`]). 1 is read: nothing said of it.
 pub const MADE_CASES_FILE_VERSION: u32 = 2;
 
 /// What the user entered ([`plugin::Entries`], as the file keeps it).
@@ -290,6 +293,11 @@ pub struct MadeCases {
     /// The line's load cases they take the place of.
     #[serde(default)]
     pub replaces: Vec<String>,
+    /// Why what was confirmed did not hold any more when these cases were
+    /// made again ([`remake`]; none: it did). It counts as long as they are
+    /// those of the line ([`MadeCases::is_of`]), without asking the plugin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lapsed: Option<String>,
     /// Who made them.
     pub made_by: MadeBy,
     /// What the user entered.
@@ -398,8 +406,49 @@ impl MadeCases {
         of(name).or_else(|| of(name.strip_suffix(" (made)")?))
     }
 
+    /// Why the user's word on the kind no longer holds when the plugin
+    /// proposes `now` (none: it does); `name`: a kind in the plugin's words.
+    /// Of a file from before confirmations were kept: Create was pressed on
+    /// its kind, so that kind has to be the one proposed.
+    pub fn lapsed_by(&self, now: &Confirmation, name: impl Fn(&str) -> String) -> Option<String> {
+        match &self.confirmed {
+            Some(c) => c.lapsed(now, name),
+            None => (self.entries.kind != now.proposed).then(|| {
+                format!(
+                    "made as {}, the plugin proposes {} now",
+                    name(&self.entries.kind),
+                    name(&now.proposed)
+                )
+            }),
+        }
+    }
+
+    /// Whether nobody knows if the plugin still proposes the kind these
+    /// cases are made for: a file from before that was kept.
+    pub fn kind_unknown(&self) -> bool {
+        self.confirmed.is_none() && self.lapsed.is_none()
+    }
+
+    /// That the kind these cases are made for has to be looked at again, in
+    /// the words of every result, table and file they are used in (none: it
+    /// stands). The cases can be run; no result of them is a plain pass.
+    pub fn kind_words(&self) -> Option<String> {
+        let why = match &self.lapsed {
+            Some(why) => why.as_str(),
+            None if self.kind_unknown() => "their file does not say for which wires it was chosen",
+            None => return None,
+        };
+        Some(format!(
+            "{NOT_SAFE_NOTE}: the type of structure the load cases by the design code are made \
+             for is not confirmed for the wires of now ({why}). The code can ask for more or \
+             larger load cases for another type, so the results can be too low. Look at the type \
+             in OHL-Structure, Loads \u{203a} {MADE_WINDOW}\u{2026}, and create the cases again"
+        ))
+    }
+
     /// Writes into a run what the plugin says is left out: of a case with
-    /// that case, of all of them with the run.
+    /// that case, of all of them with the run; and that their kind has to be
+    /// looked at ([`MadeCases::kind_words`]).
     pub fn say_in(&self, run: &mut StructureRun) {
         let mut any = false;
         for c in &mut run.cases {
@@ -414,6 +463,7 @@ impl MadeCases {
             }
         }
         if any {
+            run.notes.extend(self.kind_words());
             run.notes.extend(self.notes.iter().cloned());
         }
     }
@@ -657,6 +707,7 @@ pub fn made(
         made_by: by,
         entries,
         confirmed: None,
+        lapsed: None,
     }
 }
 
@@ -853,6 +904,37 @@ pub fn make(
             .map(|m| made(offer.by.clone(), entries.clone(), s, &m)),
         Err(e) => Err(e.to_string()),
     }
+}
+
+/// The cases `old` made again for `s`, the structure as it is now, with the
+/// user's entries of then: with why they may be of the wrong kind now
+/// ([`MadeCases::lapsed_by`]). What the user confirmed stays as it was; a
+/// file from before that was kept is confirmed for what is there now while
+/// its kind is the one proposed.
+pub fn remake(
+    host: &ohl_plugins::WasmHost,
+    offer: &Offer,
+    s: &plugin::PlacedStructure,
+    old: &MadeCases,
+) -> Result<MadeCases, String> {
+    let now = Confirmation::of(&propose(host, offer, s), s);
+    let mut new = make(host, offer, s, &old.entries)?;
+    new.lapsed = old.lapsed_by(&now, |id| kind_name(&offer.offered, id).to_owned());
+    new.confirmed = match (&old.confirmed, &new.lapsed) {
+        (None, None) => Some(now),
+        (was, _) => was.clone(),
+    };
+    Ok(new)
+}
+
+/// The kind named `id` in the words of the plugin.
+pub fn kind_name<'a>(offered: &'a plugin::Offered, id: &'a str) -> &'a str {
+    if id.is_empty() {
+        return "no kind";
+    }
+    (offered.kinds.iter())
+        .find(|k| k.id == id)
+        .map_or(id, |k| k.name.as_str())
 }
 
 fn gone(offer: &Offer) -> String {

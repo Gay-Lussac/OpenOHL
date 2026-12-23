@@ -95,6 +95,9 @@ pub struct MadeWindow {
 pub struct Remake {
     rx: Receiver<Result<MadeCases, String>>,
     key: Key,
+    /// They are those of the line of now, asked only whether their kind is
+    /// still the one proposed.
+    current: bool,
 }
 
 /// How often the file of the made cases is looked at.
@@ -303,6 +306,7 @@ impl StructureApp {
                     self.remade(new);
                     self.followed.key = None;
                 }
+                Ok(Some(Err(_))) | Err(()) if r.current => {}
                 Ok(Some(Err(e))) => self.not_remade(&r.key, e),
                 Err(()) => self.not_remade(&r.key, "the plugin's run stopped".into()),
             }
@@ -334,15 +338,22 @@ impl StructureApp {
                 return;
             }
         };
-        if old.is_of(&s) {
+        let old = old.clone();
+        let current = old.is_of(&s);
+        if current {
             self.loads.made_is_current();
-            return;
+            // (A file from before confirmations were kept: the plugin is
+            // asked whether it still proposes the kind. Where it cannot be,
+            // the cases go on saying so.)
+            if !old.kind_unknown() {
+                return;
+            }
         }
-        let (by, entries) = (old.made_by.clone(), old.entries.clone());
-        // (Of what was confirmed, not of what is now: OHL-Design's table
-        // sees when it no longer holds.)
-        let confirmed = old.confirmed.clone();
+        let by = old.made_by.clone();
         let Some(plugin) = self.plugins.codes().into_iter().find(|p| p.0 == by.plugin) else {
+            if current {
+                return;
+            }
             self.loads.made_not_current(format!(
                 "the plugin {} is not in use here (File \u{203a} Plugins)",
                 by.plugin
@@ -363,11 +374,9 @@ impl StructureApp {
                     o.by.words()
                 ));
             }
-            let mut new = made_cases::make(host, o, &s, &entries)?;
-            new.confirmed = confirmed;
-            Ok(new)
+            made_cases::remake(host, o, &s, &old)
         });
-        self.followed.remake = Some(Remake { rx, key });
+        self.followed.remake = Some(Remake { rx, key, current });
     }
 
     /// The cases could not be made again from what was `key`: said; not
@@ -387,11 +396,22 @@ impl StructureApp {
             .map(|old| changed_words(old, &new))
             .unwrap_or_default();
         let n = new.cases.len();
-        match self.keep_made(new) {
-            Ok(()) => self.say_from_line(format!(
+        let same = (self.loads.made.as_ref()).is_some_and(|old| old.sent == new.sent);
+        let mut said = if same {
+            "The load cases by the design code: the file keeps now what their type was confirmed \
+             for"
+            .to_owned()
+        } else {
+            format!(
                 "The line or the structure changed: the {n} load cases by the design code made \
                  again ({words})"
-            )),
+            )
+        };
+        if let Some(why) = &new.lapsed {
+            said += &format!(". Look at the type of the structure again: {why}");
+        }
+        match self.keep_made(new) {
+            Ok(()) => self.say_from_line(said),
             Err(e) => {
                 self.message = Some((format!("the load cases made again are not kept: {e}"), true))
             }
@@ -409,13 +429,11 @@ impl StructureApp {
         };
         self.made_jobs(&mut w, sent.as_ref().ok(), ctx);
         let waiting = w.offers.is_none() || w.asking.is_some();
-        let existing = self.loads.made.as_ref().map(|m| {
-            (
-                m.cases.len(),
-                m.made_by.words(),
-                self.loads.made_problem.clone(),
-            )
-        });
+        let existing = self
+            .loads
+            .made
+            .as_ref()
+            .map(|m| (m.cases.len(), m.made_by.words(), self.made_marks()));
         let mut open = true;
         let mut pressed = None;
         let mut delete = false;
@@ -429,12 +447,12 @@ impl StructureApp {
                 ohl_ui::tool_window::intro(ui, INTRO, MORE, "made-cases", || {
                     crate::help::open_section(PAGE.0, PAGE.1)
                 });
-                if let Some((n, by, problem)) = &existing {
+                if let Some((n, by, marks)) = &existing {
                     ui.label(format!(
                         "There are {n} already, by {by}: replaced as a whole."
                     ));
-                    if let Some(p) = problem {
-                        not_current_label(ui, p);
+                    for text in marks {
+                        ui.colored_label(ui.visuals().warn_fg_color, text);
                     }
                 }
                 let height = (ctx.content_rect().height() - 260.0).max(160.0);
@@ -643,12 +661,26 @@ impl StructureApp {
     }
 }
 
-/// The marks of made cases that are not those of the line of now.
-pub(crate) fn not_current_label(ui: &mut egui::Ui, problem: &str) {
-    ui.colored_label(
-        ui.visuals().warn_fg_color,
-        ohl_structure_link::placed_run::not_current_words(problem),
-    );
+impl StructureApp {
+    /// What stands against the made cases (not the line's of now, a type
+    /// to be looked at again), in the load panels; the window says the same.
+    pub(crate) fn made_marks_ui(&self, ui: &mut egui::Ui) {
+        for text in self.made_marks() {
+            ui.colored_label(ui.visuals().warn_fg_color, text);
+        }
+    }
+
+    /// In words, as the results say it.
+    fn made_marks(&self) -> Vec<String> {
+        let Some(m) = &self.loads.made else {
+            return Vec::new();
+        };
+        (self.loads.made_problem.as_deref())
+            .map(ohl_structure_link::placed_run::not_current_words)
+            .into_iter()
+            .chain(m.kind_words())
+            .collect()
+    }
 }
 
 /// The window between its first sentence and its buttons.

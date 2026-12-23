@@ -30,9 +30,9 @@ use eframe::egui;
 use ohl_line::solve::flexible::CalculationLevel;
 use ohl_structure_link::SectionLibrary;
 use ohl_structure_link::line_cases::{
-    Chosen, Estimate, LineRow, LineSummary, Ran, kind_name, read_rows, run_rows,
+    Chosen, Estimate, LineRow, LineSummary, Ran, read_rows, run_rows,
 };
-use ohl_structure_link::made_cases::{self, MadeCases, Offer};
+use ohl_structure_link::made_cases::{self, MadeCases, Offer, kind_name};
 use ohl_structure_link::many_placed::{ManyPlaced, ManyProgress, Place};
 use ohl_structure_link::state::Standing;
 
@@ -762,8 +762,14 @@ pub fn create(r: &mut Ready) -> Result<String, String> {
             });
         }
     } else {
-        for (_, at, text) in &files {
-            std::fs::write(at, text).map_err(|e| format!("{}: {e}", at.display()))?;
+        for (n, (_, at, text)) in files.iter().enumerate() {
+            std::fs::write(at, text).map_err(|e| {
+                format!(
+                    "{n} of {} written, then: {}: {e}",
+                    files.len(),
+                    at.display()
+                )
+            })?;
         }
     }
     // The table is of the line as it is with them.

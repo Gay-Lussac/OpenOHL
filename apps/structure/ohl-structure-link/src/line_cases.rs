@@ -27,7 +27,7 @@ use ohl_plugins::structure_load_cases as plugin;
 use ohl_structure_loads::{PlacedValues, made_cases_path};
 use ohl_structures_fe::check::usage_order;
 
-use crate::made_cases::{Confirmation, MadeCases, MadeEntries};
+use crate::made_cases::{Confirmation, MadeCases, MadeEntries, kind_name};
 use crate::many_placed::{CaseTime, ManyPlaced, ManyProgress, NO_DESIGN, Outcome};
 use crate::run::StructureRun;
 use crate::state::{Standing, run_state};
@@ -184,16 +184,6 @@ fn missing_words(v: &PlacedValues) -> Option<String> {
     })
 }
 
-/// The kind named `id` in the words of the plugin.
-pub fn kind_name<'a>(offered: &'a plugin::Offered, id: &'a str) -> &'a str {
-    if id.is_empty() {
-        return "no kind";
-    }
-    (offered.kinds.iter())
-        .find(|k| k.id == id)
-        .map_or(id, |k| k.name.as_str())
-}
-
 impl LineRow {
     /// The row of place `k`: the plugin asked, the file kept read. `chosen`:
     /// what the user set in the table before (it stays while the plugin
@@ -251,21 +241,7 @@ impl LineRow {
         let proposed = proposal.as_ref().map_or("", |p| p.kind.as_str());
         let held = match (chosen, mine) {
             (Some(c), _) => Some((c.kind.clone(), c.confirmed, c.now.lapsed(&row.now, name))),
-            (None, Some(m)) => Some(match &m.confirmed {
-                Some(c) => (m.entries.kind.clone(), true, c.lapsed(&row.now, name)),
-                // Before confirmations were kept: Create was pressed on it.
-                None => (
-                    m.entries.kind.clone(),
-                    true,
-                    (m.entries.kind != proposed).then(|| {
-                        format!(
-                            "made as {}, the plugin proposes {} now",
-                            name(&m.entries.kind),
-                            name(proposed)
-                        )
-                    }),
-                ),
-            }),
+            (None, Some(m)) => Some((m.entries.kind.clone(), true, m.lapsed_by(&row.now, name))),
             (None, None) => None,
         };
         match held {

@@ -78,6 +78,14 @@ their number is shown, the pointer on it lists them.
   be done (the plugin is missing or is another build, the line lost a
   case), the results say **NOT ON THE SAFE SIDE**: a wire added since has
   no case of its own.
+- **A type is confirmed for the wires that hung there then.** Where the plugin
+  proposes another type since (a wire that passed ends here now), or the
+  number of wires, systems or sides is another, the cases are still made again
+  with your type and run. But the load panels, the window and the results say
+  **NOT ON THE SAFE SIDE**, with what was and what is: another type can ask
+  for more load cases. Look at the type in the window and create them again.
+  The foundation's report says the same. This is seen also when the line
+  changed while the structure was closed.
 - Load cases you wrote are never touched. **Delete the made cases** in the
   window takes only the made ones away.
 - In the results a case and the one that repeats it with the pulls in

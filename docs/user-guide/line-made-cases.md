@@ -67,6 +67,10 @@ A kind you chose yourself stays as long as the proposal does. Another span,
 sag or tension does not take the confirmation away: the load cases are then
 "made for an older line", and **Create** makes them again.
 
+OHL-Structure and the foundation's report say it too where they use such load
+cases (**NOT ON THE SAFE SIDE**, with the same reason): the cases can be run
+there, but no result of them is a plain pass before they are created again.
+
 Load cases made before 2026-12-23 do not say what was proposed. They count as
 confirmed when the plugin proposes the same kind now, else not.
 

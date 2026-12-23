@@ -26,6 +26,14 @@ and why:
   counts of the wires the cases rest on. Either different now, and the row
   is not confirmed, with what was and what is. A file of version 1 has
   neither: it counts while its kind is the one proposed now.
+- **OHL-Structure and the foundations say it too.** They make or take the
+  cases with the type confirmed then, because only the user changes it. But a
+  suspension structure whose wires end there now would be run with too few
+  cases and no word. So the program asks the plugin's proposal whenever it
+  makes cases again and writes the reason into their file; whoever uses the
+  file says NOT ON THE SAFE SIDE with it, without needing the plugin
+  (`MadeCases::kind_words`). A file of version 1 says that nobody knows, until
+  OHL-Structure has asked the plugin on opening the structure.
 - **The usages come on Run only and are not kept in the project**: a kept
   usage would stand beside a changed line. A changed line, structure file or
   typed load makes the whole table out of date: no usage counts, nothing is

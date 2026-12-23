@@ -126,7 +126,9 @@ fn made(text: &str) -> (MadeCases, PlacedValues) {
         notes: Vec::new(),
         replaces: Vec::new(),
     };
-    (made_cases::made(by, MadeEntries::default(), &s, &answer), v)
+    let mut m = made_cases::made(by, MadeEntries::default(), &s, &answer);
+    m.confirmed = Some(made_cases::Confirmation::default());
+    (m, v)
 }
 
 fn asked<'a>(text: &'a str, sections: &'a SectionLibrary, made: Option<Made<'a>>) -> Ask<'a> {
@@ -179,6 +181,23 @@ fn made_cases_come_without_their_factor_and_with_their_clause() {
     let like = "Example rules, E 6, beyond the code: G1, G2";
     assert_eq!(added.cases[0].clause, like);
     assert_eq!(added.cases[0].feet, c.feet);
+    // Their type confirmed for other wires: the words of the structure's own
+    // results, with the same loads.
+    let marked = |l: &SupportLoads| l.notes.iter().filter(|n| n.contains("the type of")).count();
+    assert_eq!(marked(&l), 0);
+    let mut old = cases.clone();
+    old.lapsed = Some("invented reason".into());
+    let older = MadeCases {
+        confirmed: None,
+        ..cases.clone()
+    };
+    for (m, why) in [(&old, "invented reason"), (&older, "does not say")] {
+        let said = solve(&text, Some(Made { cases: m, ..of })).unwrap();
+        let words = m.kind_words().unwrap();
+        assert!(words.starts_with("NOT ON THE SAFE SIDE: ") && words.contains(why));
+        assert!(said.notes.contains(&words), "{:?}", said.notes);
+        assert_eq!(said.cases, l.cases);
+    }
     // As the same loads written by hand, and those have no clause.
     let own = solve(&text, None).unwrap();
     assert_eq!(own.cases[0].clause, "");

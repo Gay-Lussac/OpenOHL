@@ -1455,6 +1455,7 @@ impl StructureApp {
     /// The status block at the top of the load panels: what the line gave
     /// or why not; the cases stored from the line.
     pub fn line_status_ui(&mut self, ui: &mut egui::Ui) {
+        self.made_marks_ui(ui);
         let mut lines = self.loads.line_status();
         // Opened on its own: one short line that may be closed (its ×),
         // the whole sentence on hover (UI review step 1,

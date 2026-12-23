@@ -73,6 +73,11 @@ ohl-foundation calculate --foundation S12.ohlfo --ground S12.ohlgr \
 - The extension, the legs and the moved feet are those of the line values. Load cases
   made from another state of the line are refused: make them again in OHL-Structure.
   So is a place with links of its own at its points; those are not built in here yet.
+- **A type of structure to be looked at again.** Where the wires are others than those
+  the type was confirmed for, the cases are checked and the notes say **NOT ON THE SAFE
+  SIDE**, with the reason ([After Create](structure-made-cases.md#after-create)). So too
+  for a file from before 2026-12-23, until OHL-Structure has opened the structure once
+  with the plugin.
 
 ## Calculating a foundation
 

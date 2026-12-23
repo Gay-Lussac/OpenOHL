@@ -137,6 +137,8 @@ impl<'a> Made<'a> {
             m.made_by.code,
             factors.join(" or ")
         )];
+        // (As the structure's own results say it.)
+        out.extend(m.kind_words());
         out.extend(m.notes.iter().cloned());
         out
     }

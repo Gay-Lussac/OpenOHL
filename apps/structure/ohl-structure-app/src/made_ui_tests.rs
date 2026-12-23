@@ -26,6 +26,7 @@ use ohl_structure_loads::{
 };
 
 use crate::app::StructureApp;
+use crate::layout::Panel;
 use crate::made_window::TITLE;
 
 const PLUGIN: &str = "structure-load-cases-example";
@@ -379,6 +380,153 @@ fn made_cases_are_read_with_the_placed_structure() {
     drop(h);
     let h = open(&path, &user, None);
     assert!(h.state().loads.made.is_none());
+}
+
+/// The wires at T2 end there now.
+fn dead_ended(path: &Path) {
+    let mut v = values(20_000.0, &["calm"]);
+    for e in &mut v.wire_ends {
+        e.attachment = WireAttachment::DeadEnded;
+    }
+    v.at_needed_version().save(path).unwrap();
+}
+
+/// The cases of T2 made for a suspension structure, the application open.
+fn created(path: &Path, user: &Path, values: &Path) -> Harness<'static, StructureApp> {
+    write(values, 20_000.0, &["calm"]);
+    let mut h = open(path, user, Some(values.to_path_buf()));
+    menu(&mut h, "Loads", "Make the load cases…");
+    until(&mut h, "the answer", |h| has(h, "Create 10 load cases"));
+    h.get_by_label("Create 10 load cases").click();
+    h.run_steps(3);
+    assert!(
+        h.state()
+            .loads
+            .made
+            .as_ref()
+            .unwrap()
+            .kind_words()
+            .is_none()
+    );
+    h
+}
+
+/// The mark in the window, the load panels and the run; gone with Create.
+fn marked_until_created(h: &mut Harness<'static, StructureApp>, why: &str) {
+    let words = h.state().loads.made.as_ref().unwrap().kind_words().unwrap();
+    assert!(words.starts_with("NOT ON THE SAFE SIDE: ") && words.contains(why));
+    // (Cases of the line of now, made with the entries of then: they run.)
+    assert!(h.state().loads.made_problem.is_none());
+    for panel in [Panel::LoadRecipes, Panel::LoadTable] {
+        h.state_mut().focus(panel);
+        h.run_steps(3);
+        assert!(has(h, &words), "{panel:?}");
+    }
+    let run = finished(h);
+    assert!(run.notes.contains(&words), "{:?}", run.notes);
+    let standing = ohl_structure_link::state::run_state(&run).standing();
+    assert_ne!(standing, ohl_structure_link::state::Standing::Passes);
+    menu(h, "Loads", "Make the load cases…");
+    until(h, "the answer", |h| has(h, "Make them again ("));
+    assert!(
+        h.query_all_by_label(&words).count() >= 2,
+        "window and panel"
+    );
+}
+
+/// The structure's run, waited for.
+fn finished(h: &mut Harness<'static, StructureApp>) -> ohl_structure_link::StructureRun {
+    let ctx = h.ctx.clone();
+    assert!(h.state_mut().run_results(&ctx), "{:?}", h.state().message);
+    until(h, "the run", |h| !h.state().results.running());
+    h.state().results.run().unwrap().clone()
+}
+
+/// The wires of a structure change from passing to ending while it is open:
+/// its cases are made again with the user's type and say, wherever they are
+/// used, that it was confirmed for other wires.
+#[test]
+fn a_type_confirmed_for_other_wires_is_said_while_open() {
+    let Some(plugin) = example() else { return };
+    let (path, user) = folder("lapsed", Some(&plugin));
+    let values = line_values_path(&path, "T2");
+    let mut h = created(&path, &user, &values);
+    dead_ended(&values);
+    touched(&mut h, &values, 5);
+    until(&mut h, "made again", |h| {
+        h.state().loads.made.as_ref().unwrap().lapsed.is_some()
+    });
+    let why = "confirmed when the plugin proposed Suspension, it proposes Strain now";
+    let (text, _) = h.state().message.clone().unwrap();
+    assert!(text.contains("made again") && text.contains(why), "{text}");
+    let kept = MadeCases::load(&made_cases_path(&path, "T2"))
+        .unwrap()
+        .unwrap();
+    assert_eq!(Some(&kept), h.state().loads.made.as_ref());
+    assert_eq!(kept.entries.kind, "suspension", "the user's");
+    marked_until_created(&mut h, why);
+    // Created again: the user's word for the wires of now.
+    h.get_by_label_contains("Make them again (").click();
+    h.run_steps(3);
+    let m = h.state().loads.made.clone().unwrap();
+    assert_eq!(m.confirmed.as_ref().unwrap().proposed, "strain");
+    assert!(m.kind_words().is_none());
+    // The wires pass again: another change, said again.
+    write(&values, 20_000.0, &["calm"]);
+    touched(&mut h, &values, 10);
+    until(&mut h, "said again", |h| {
+        h.state().loads.made.as_ref().unwrap().lapsed.is_some()
+    });
+}
+
+/// The same when it was changed while the structure was closed; a file from
+/// before confirmations were kept is asked for at the opening, and one whose
+/// plugin is not here says that nobody knows.
+#[test]
+fn a_type_confirmed_for_other_wires_is_said_when_opened() {
+    let Some(plugin) = example() else { return };
+    let (path, user) = folder("lapsed-closed", Some(&plugin));
+    let values = line_values_path(&path, "T2");
+    drop(created(&path, &user, &values));
+    let kept = made_cases_path(&path, "T2");
+    let good = MadeCases::load(&kept).unwrap().unwrap();
+    dead_ended(&values);
+    let mut h = open(&path, &user, Some(values.clone()));
+    until(&mut h, "asked", |h| {
+        h.state().loads.made.as_ref().unwrap().lapsed.is_some()
+    });
+    marked_until_created(&mut h, "it proposes Strain now");
+    drop(h);
+
+    // Version 1, of the line as it is.
+    write(&values, 20_000.0, &["calm"]);
+    let mut old = good.clone();
+    (old.version, old.confirmed) = (1, None);
+    old.save(&kept).unwrap();
+    let mut h = open(&path, &user, Some(values.clone()));
+    until(&mut h, "confirmed as it is", |h| {
+        h.state().loads.made.as_ref() == Some(&good)
+    });
+    drop(h);
+    old.entries.kind = "strain".into();
+    old.save(&kept).unwrap();
+    let mut h = open(&path, &user, Some(values.clone()));
+    until(&mut h, "another one is proposed", |h| {
+        h.state().loads.made.as_ref().unwrap().lapsed.is_some()
+    });
+    marked_until_created(&mut h, "made as Strain, the plugin proposes Suspension now");
+    drop(h);
+
+    // Nobody to ask.
+    old.save(&kept).unwrap();
+    let none = path.parent().unwrap().join("no-plugins");
+    std::fs::create_dir_all(&none).unwrap();
+    let mut h = open(&path, &none, Some(values));
+    h.run_steps(8);
+    let m = h.state().loads.made.as_ref().unwrap();
+    assert!(m.kind_unknown() && m.kind_words().unwrap().contains("does not say"));
+    let run = finished(&mut h);
+    assert!(run.notes.contains(&old.kind_words().unwrap()));
 }
 
 /// No plugin that makes load cases: said, with where to add one; Escape
