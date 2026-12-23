@@ -17,6 +17,7 @@ use ohl_foundation_calc::giving::with_law;
 use ohl_foundation_calc::{Input, Results, calculate};
 use ohl_foundation_link::check::{Checked, Norm, check, parameters_file};
 use ohl_foundation_link::check_report::report_headed;
+use ohl_foundation_link::stands::strength_known;
 use ohl_foundation_link::{
     Ask, Behind, FootMovements, Giving, JointOptions, LoadCaseRecipe, LoadTable, Made, MadeCases,
     OnGiving, PlacedValues, SectionLibrary, Stands, Structure as Solvable, default_budget,
@@ -258,7 +259,8 @@ fn answer(q: Question, cancel: &CancelToken, at: &At) -> Option<Result<Answer, S
             }),
         };
         let structure = q.structure.solvable(stands, cancel);
-        let (loads, giving) = loads_and_giving(&structure.ask, &structure.budget)?;
+        let (mut loads, giving) = loads_and_giving(&structure.ask, &structure.budget)?;
+        strength_known(&mut loads, &q.ground);
         if !going() {
             return Err(String::new());
         }

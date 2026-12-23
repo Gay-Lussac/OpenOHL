@@ -12,6 +12,7 @@ use ohl_foundation_calc::report::{NOT_CHECKED, summary};
 use ohl_foundation_calc::{Input, Results, RotationLimit, calculate};
 use ohl_foundation_link::check::{Checked, Norm, check, lines};
 use ohl_foundation_link::check_report::{report_headed, today};
+use ohl_foundation_link::stands::strength_known;
 use ohl_foundation_link::{Giving, OnGiving};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -92,11 +93,12 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
         progress: None,
     });
     let structure = read.as_ref().map(|r| r.structure(giving));
-    let (loads, giving) = match (&args.loads, &read, &structure) {
+    let (mut loads, giving) = match (&args.loads, &read, &structure) {
         (Some(file), ..) => (files::read(file, SupportLoads::parse)?, None),
         (None, Some(read), Some(structure)) => read.solve(structure)?,
         _ => return Err("give --loads or --structure".into()),
     };
+    strength_known(&mut loads, &ground);
     let limit = args.rotation_limit.map(|tan| RotationLimit {
         tan,
         source: args.rotation_limit_source.clone(),

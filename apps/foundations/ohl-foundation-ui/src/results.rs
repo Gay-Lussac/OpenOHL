@@ -43,6 +43,8 @@ pub(crate) struct Shown {
     pub open: Vec<String>,
     /// What makes it too favourable.
     pub not_safe: Vec<String>,
+    /// What is said of the calculation besides.
+    pub notes: Vec<String>,
     /// The values the site has still to confirm.
     pub confirm: Vec<String>,
     pub rows: Vec<Row>,
@@ -160,9 +162,10 @@ impl Shown {
                 open.add(&format!("{}: {}", m.title, m.missing.join("; ")));
             }
             r.not_calculated.iter().for_each(|n| open.add(n));
-        }
-        for f in &loads.failed {
-            open.add(&format!("load case {}: {}", f.case, f.why));
+            // (A check lists them itself.)
+            for f in &loads.failed {
+                open.add(&format!("load case {}: {}", f.case, f.why));
+            }
         }
         for c in &loads.cases {
             for i in &c.incomplete {
@@ -185,8 +188,11 @@ impl Shown {
             },
             came_to: answer.checked.as_ref().map(|c| c.outcome),
             rows: rows(&answer),
-            lines: (summary(r).into_iter())
-                .chain(r.notes.iter().cloned())
+            lines: summary(r),
+            // (Those not on the safe side have their own list.)
+            notes: (r.notes.iter())
+                .filter(|n| !n.contains(UNSAFE))
+                .cloned()
                 .collect(),
             confirm: r.to_confirm.clone(),
             open: open.list(),

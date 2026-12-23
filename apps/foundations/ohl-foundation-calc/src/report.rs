@@ -153,6 +153,16 @@ fn ground_table(g: &GroundProfile) -> Table {
         let dug = g.dug_away_to.as_ref();
         given_row(&mut t, site, "may be dug away beside down to", dug, g);
     }
+    if g.strength_left.is_some() {
+        let left = g.strength_left.as_ref();
+        given_row(
+            &mut t,
+            site,
+            "share of its strength left after a slip",
+            left,
+            g,
+        );
+    }
     let water = g.water.as_ref();
     let none = water.and_then(|w| w.none_down_to.as_ref());
     if none.is_some() {

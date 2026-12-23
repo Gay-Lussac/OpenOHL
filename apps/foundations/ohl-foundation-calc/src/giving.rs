@@ -10,9 +10,21 @@
 //! lies the real one, another under each foot: [`states`] are the ends to
 //! calculate. In both a foot's movement is its own load's alone; what the
 //! feet settle each other by evens them out, and is left out.
+//!
+//! **A footing at its resistance** ([`Law::holds`]) takes no more and goes on
+//! moving: elastic, then flat, by the resistances of the calculator without
+//! any factor. How its base then holds it sideways has no single answer:
+//! [`Sideways`] are the two ends. Whether the feet of a structure can carry
+//! a load case at all is asked apart from how they move, by statics alone
+//! ([`carried_up_to`]).
+//!
+//! **Ground that has slipped** (`strength_left`): a soft foot stands on what
+//! is left of its strength, a stiff one on all of it, so that one foot
+//! slipped among sound ones is among the states.
 
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
+pub use ohl_foundation_model::loads::ON_GIVING;
 use ohl_foundation_model::loads::{CaseLoads, Foot, FootLoad, SupportLoads};
 
 use crate::footings::{AtBase, Carries, Held};
@@ -21,14 +33,11 @@ use crate::movement::{HalfSpace, gaping, rise, sides};
 use crate::result::Kind;
 use crate::site::Site;
 use crate::springs::{Body, Load as Push};
-use crate::{Input, apart, sites, water_down};
+use crate::{Input, apart, sites, slipped, water_down};
 
 /// How a foot moves: shifted, m, and turned, rad, along x, y, z (x right of
 /// the line, y ahead, z up).
 pub type Movement = [f64; 6];
-
-/// What the solves of a structure on giving feet begin with in the loads.
-pub const ON_GIVING: &str = "on giving feet";
 
 /// Up to that many feet every state is calculated, 16 for four.
 pub const EVERY_STATE: usize = 4;
@@ -86,7 +95,37 @@ struct Pad<'a> {
 enum Of<'a> {
     /// A pole or one block: the site, and its loads file with the one foot.
     Leans(Box<Site<'a>>, SupportLoads),
-    Pads(Vec<Pad<'a>>),
+    /// The footings, and after a slip the same in ground that has not
+    /// slipped.
+    Pads(Vec<Pad<'a>>, Option<Vec<Pad<'a>>>),
+}
+
+/// How the bases of a structure's footings hold them sideways once one is at
+/// its resistance: friction has no single answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sideways {
+    /// As below its resistance: until it slides or lifts, then the ground
+    /// beside.
+    AsBefore,
+    /// The base holds, whatever presses on it.
+    Held,
+    /// The base slides: only the ground beside holds the footing, or where
+    /// nothing is known of that the friction at what presses there.
+    Slides,
+}
+
+impl Sideways {
+    /// As before, and the two ends.
+    pub const ALL: [Self; 3] = [Self::AsBefore, Self::Held, Self::Slides];
+
+    /// In words, after a state of the feet.
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::AsBefore => "",
+            Self::Held => "bases held sideways",
+            Self::Slides => "bases sliding",
+        }
+    }
 }
 
 /// How a structure's foundation moves under the loads on all its feet.
@@ -157,14 +196,29 @@ pub fn with_law<T>(
         software: "",
     };
     let low = water_down(&input);
-    let mut sites = sites(&input, low.as_ref())?;
+    // (Ground that has slipped, and beside it the same before that.)
+    let weaker = slipped(foundation, ground);
+    let after = Input {
+        foundation: weaker.as_ref().map_or(foundation, |w| &w.0),
+        ground: weaker.as_ref().map_or(ground, |w| &w.1),
+        ..input
+    };
+    let low_after = weaker.as_ref().and_then(|_| water_down(&after));
+    let whole = match weaker {
+        Some(_) => Some(sites(&input, low.as_ref())?),
+        None => None,
+    };
+    let of_low = if weaker.is_some() { &low_after } else { &low };
+    let mut sites = sites(&after, of_low.as_ref())?;
     if sites.iter().any(|s| !s.piles().is_empty()) {
         return later("a footing on micropiles");
     }
     let of = if foundation.footing.is_some() {
         apart(&input)?;
-        let pads = sites.into_iter().map(Pad::new).collect::<Result<_, _>>()?;
-        Of::Pads(pads)
+        fn pads(s: Vec<Site<'_>>) -> Result<Vec<Pad<'_>>, String> {
+            s.into_iter().map(Pad::new).collect()
+        }
+        Of::Pads(pads(sites)?, whole.map(pads).transpose()?)
     } else {
         let site = sites.pop().filter(|_| sites.is_empty()).ok_or_else(|| {
             format!(
@@ -175,8 +229,8 @@ pub fn with_law<T>(
         Of::Leans(Box::new(site), loads.clone())
     };
     Ok(f(&Law {
-        foundation,
-        ground,
+        foundation: after.foundation,
+        ground: after.ground,
         names: feet.iter().map(|f| f.id.as_str()).collect(),
         of,
     }))
@@ -188,55 +242,105 @@ impl Law<'_> {
     pub fn stiffest_given(&self) -> bool {
         match &self.of {
             Of::Leans(..) => true,
-            Of::Pads(p) => p.iter().all(|p| p.stiff.is_some()),
+            // (After a slip a stiff foot differs from one that does not give
+            // in what it holds, too.)
+            Of::Pads(p, _) => p.iter().all(|p| p.stiff.is_some()),
+        }
+    }
+
+    /// The footing under foot `k`, soft or stiff.
+    fn pad(&self, k: usize, soft: bool) -> Option<&Pad<'_>> {
+        match &self.of {
+            Of::Leans(..) => None,
+            Of::Pads(p, whole) => (whole.as_ref().filter(|_| !soft)).unwrap_or(p).get(k),
         }
     }
 
     /// How the feet move under `loads`, those `soft` on ground that gives as
     /// much as it can, the others on ground that gives as little.
-    pub fn moves(&self, soft: &[bool], loads: &[FootLoad]) -> Result<Moved, String> {
-        match &self.of {
-            Of::Leans(site, file) => {
-                let mut file = file.clone();
-                file.cases[0].feet = loads.to_vec();
-                let input = Input {
-                    foundation: self.foundation,
-                    ground: self.ground,
-                    loads: &file,
-                    rotation_limit: None,
-                    software: "",
-                };
-                Ok(Moved {
-                    feet: vec![leans(site, &input)?],
-                    beyond: None,
-                })
-            }
-            Of::Pads(pads) => {
-                let mut beyond = Vec::new();
-                let mut feet = Vec::with_capacity(pads.len());
-                for ((pad, load), soft) in pads.iter().zip(loads).zip(soft) {
-                    let named = |why: String| format!("foot {}: {why}", self.names[pad.site.index]);
-                    feet.push(if *soft {
-                        pad.soft(load).map_err(named)?
-                    } else {
-                        pad.stiff(load)
-                    });
-                    beyond.extend(pad.beyond(load).map(named));
-                }
-                Ok(Moved {
-                    feet,
-                    beyond: (!beyond.is_empty()).then(|| format!("{}. {LATER}", beyond.join("; "))),
-                })
-            }
+    ///
+    /// `at_limits`: how the bases hold sideways where a foot is at its
+    /// resistance, the loads being within [`Law::holds`]; none: a foot
+    /// loaded beyond what it holds is no answer ([`Moved::beyond`]).
+    pub fn moves(
+        &self,
+        soft: &[bool],
+        loads: &[FootLoad],
+        at_limits: Option<Sideways>,
+    ) -> Result<Moved, String> {
+        if let Of::Leans(site, file) = &self.of {
+            let mut file = file.clone();
+            file.cases[0].feet = loads.to_vec();
+            let input = Input {
+                foundation: self.foundation,
+                ground: self.ground,
+                loads: &file,
+                rotation_limit: None,
+                software: "",
+            };
+            return Ok(Moved {
+                feet: vec![leans(site, &input)?],
+                beyond: None,
+            });
         }
+        let mut beyond = Vec::new();
+        let mut feet = Vec::with_capacity(loads.len());
+        for (k, (load, soft)) in loads.iter().zip(soft).enumerate() {
+            let named = |why: String| format!("foot {}: {why}", self.names[k]);
+            let Some(pad) = self.pad(k, *soft) else {
+                return Err(named("no footing under it".into()));
+            };
+            feet.push(match at_limits {
+                Some(how) => pad.at_limits(load, *soft, how).map_err(named)?,
+                None if *soft => pad.soft(load).map_err(named)?,
+                None => pad.stiff(load),
+            });
+            let why = match at_limits {
+                Some(_) => pad.tips(load),
+                None => pad.beyond(load).map(|w| format!("{w}. {BEYOND}")),
+            };
+            beyond.extend(why.map(named));
+        }
+        Ok(Moved {
+            feet,
+            beyond: (!beyond.is_empty()).then(|| beyond.join("; ")),
+        })
+    }
+
+    /// The least and the most each foot takes per direction with `loads` on
+    /// the feet, on the ground, x right of the line, y ahead, z up; none: a
+    /// foundation without other feet to take over (a pole, one block).
+    pub fn holds(
+        &self,
+        soft: &[bool],
+        loads: &[FootLoad],
+        how: Sideways,
+    ) -> Option<Vec<[[f64; 2]; 6]>> {
+        (loads.iter().zip(soft).enumerate())
+            .map(|(k, (load, soft))| Some(self.pad(k, *soft)?.limits(load, how)))
+            .collect()
+    }
+
+    /// The most each foot can be pressed (below 0) and pulled, N, whatever
+    /// else acts on it: pressed in its middle and not pushed sideways.
+    pub fn upright(&self, soft: &[bool]) -> Option<Vec<[f64; 2]>> {
+        (soft.iter().enumerate())
+            .map(|(k, soft)| {
+                let pad = self.pad(k, *soft)?;
+                Some([0.0 - pad.pressed_evenly(), pad.holds])
+            })
+            .collect()
     }
 
     /// What it takes for granted.
     pub fn taken(&self) -> Vec<&'static str> {
         match &self.of {
             Of::Leans(..) => vec![LEANS],
-            Of::Pads(p) => {
-                let mut out = vec![PADS, NEIGHBOURS];
+            Of::Pads(p, whole) => {
+                let mut out = vec![PADS, NEIGHBOURS, AT_LIMITS];
+                if whole.is_some() {
+                    out.push(SLIPPED);
+                }
                 out.push(if self.stiffest_given() { STIFF } else { HELD });
                 if p.iter().any(|p| p.ground.is_empty()) {
                     out.push(NO_STRENGTH);
@@ -275,10 +379,88 @@ const NO_STRENGTH: &str = "NOT ON THE SAFE SIDE: the ground's strength is not gi
      beyond that; safe once a friction angle or an undrained shear strength is given";
 
 /// Said with a foot loaded beyond what holds it.
-const LATER: &str = "How a foot goes on moving beyond that, and what the others then take, is not \
-     calculated yet: no result on giving feet; the loads on feet that do not move are checked. \
-     Which foot gets there first depends on the ground values assumed: it is no prediction of \
-     which one gives way";
+pub const BEYOND: &str = "Settled so there is no result";
+
+const AT_LIMITS: &str = "a foot at its resistance (the calculator's, without any factor) takes no \
+     more and goes on moving, the other feet take the rest; its base then as before, held \
+     sideways and sliding, and the worst counts. NOT ON THE SAFE SIDE there: left out are strength lost after \
+     the peak, creep, loads that come and go, and water pressed out of clay under a quick load; \
+     each of them moves the foot farther or lets it hold less; safe with every foot under its \
+     resistance, or with the strength left after a slip given (`strength_left`)";
+
+const SLIPPED: &str = "the ground has slipped: a soft foot stands on the strength that is left, a \
+     stiff one on all of it, so that one foot slipped among sound ones is calculated too";
+
+/// The share of a load case's loads up to which feet can carry it at all, by
+/// statics alone: whether vertical forces on them exist that are each between
+/// its `limits` (N, up on the ground; pressed below 0) and together the same
+/// as `of_weight` and that share of the rest of `loads`. 0: not even the own
+/// weight; infinite: however large they get.
+///
+/// `at`: the feet in plan. The sums of forces each within its limits fill a
+/// body whose faces belong to the lines through two feet: the feet on one
+/// side of such a line all at their one limit, those on the other at the
+/// other. The loads are carried as long as they are on the inner side of
+/// every face.
+pub fn carried_up_to(
+    at: &[[f64; 2]],
+    of_weight: &[f64],
+    loads: &[f64],
+    limits: &[[f64; 2]],
+) -> f64 {
+    let size = (at.iter().flatten()).fold(1.0, |a: f64, v| a.max(v.abs()));
+    let mut lines: Vec<Vec<f64>> = Vec::new();
+    for (i, a) in at.iter().enumerate() {
+        for b in &at[..i] {
+            let [x, y] = [b[0] - a[0], b[1] - a[1]];
+            let long = x.hypot(y);
+            if long < 1e-9 * size {
+                continue;
+            }
+            // How far each foot stands off the line, and along it.
+            let off = |f: &[f64; 2]| (x * (f[1] - a[1]) - y * (f[0] - a[0])) / long;
+            lines.push(at.iter().map(off).collect());
+            // (Every foot on one line: about each of its feet.)
+            if lines
+                .last()
+                .is_some_and(|l| l.iter().all(|v| v.abs() < 1e-9 * size))
+            {
+                lines.pop();
+                for c in [a, b] {
+                    let along = |f: &[f64; 2]| (x * (f[0] - c[0]) + y * (f[1] - c[1])) / long;
+                    lines.push(at.iter().map(along).collect());
+                }
+            }
+        }
+    }
+    if lines.is_empty() {
+        lines.push(vec![1.0; at.len()]);
+    }
+    let mut share = f64::INFINITY;
+    for line in &lines {
+        for side in [1.0, -1.0] {
+            let sum = |v: &[f64]| (line.iter().zip(v)).map(|(l, v)| side * l * v).sum::<f64>();
+            let most: f64 = (line.iter().zip(limits))
+                .map(|(l, [least, most])| match side * l {
+                    l if l.abs() < 1e-9 * size => 0.0,
+                    l if l > 0.0 => l * most,
+                    l => l * least,
+                })
+                .sum();
+            let weight = sum(of_weight);
+            let rest = sum(loads) - weight;
+            // (What the arithmetic leaves of a foot just at its limit.)
+            let hair = 1e-9 * (weight.abs() + rest.abs());
+            if weight > most + hair {
+                return 0.0;
+            }
+            if rest > hair {
+                share = share.min((most - weight).max(0.0) / rest);
+            }
+        }
+    }
+    share
+}
 
 /// The tilt of a pole or a block: the largest of its methods', the way the
 /// overturning moment acts.
@@ -296,9 +478,11 @@ fn leans(site: &Site, input: &Input) -> Result<Movement, String> {
         let Some(c) = m.cases.first() else { continue };
         if c.no_resistance {
             return Err(format!(
-                "the ground does not hold the foundation under the loads of the leaning structure \
-                 ({})",
-                c.notes.last().map_or(m.title, |n| n.as_str())
+                "the ground does not hold the foundation, by \"{}\"{}",
+                m.title,
+                (c.notes.last()).map_or(String::new(), |n| {
+                    format!(" ({})", n.replace("NOT CALCULATED: ", ""))
+                })
             ));
         }
         largest = largest.into_iter().chain(c.tilt()).reduce(f64::max);
@@ -393,15 +577,22 @@ impl<'a> Pad<'a> {
     /// slides, or does not press.
     fn on_base(&self, b: &AtBase) -> Option<([f64; 2], [f64; 2])> {
         let plan = self.site.plan;
+        let along = b.push[0].hypot(b.push[1]);
+        let slides = || (self.ground.iter()).any(|(_, g)| along > g.along(plan, b));
+        if b.down <= 0.0 || slides() {
+            return None;
+        }
+        self.on_ground(b)
+    }
+
+    /// The same as if it did not slide.
+    fn on_ground(&self, b: &AtBase) -> Option<([f64; 2], [f64; 2])> {
+        let plan = self.site.plan;
         if b.down <= 0.0 {
             return None;
         }
         let off = b.off();
         let more = gaping(plan, off)?;
-        let along = b.push[0].hypot(b.push[1]);
-        if (self.ground.iter()).any(|(_, g)| along > g.along(plan, b)) {
-            return None;
-        }
         // What of each side is still pressed, as of a strip on springs.
         let pressed = [0, 1].map(|i| plan[i].min(3.0 * (plan[i] / 2.0 - off[i].abs())));
         let (k, turning) = (self.soft.along(pressed), self.soft.turning(plan));
@@ -424,6 +615,131 @@ impl<'a> Pad<'a> {
             state.shift(self.site.depth - 1.0),
         );
         Ok((at, [0, 1].map(|i| above[i] - at[i])))
+    }
+
+    /// The same where a foot is at its resistance, the bases holding
+    /// sideways as `how` says.
+    fn at_limits(&self, load: &FootLoad, soft: bool, how: Sideways) -> Result<Movement, String> {
+        if !soft && how != Sideways::Slides {
+            return Ok(self.stiff(load));
+        }
+        let up = match (load.uplift(), soft) {
+            (pull, true) if pull > 0.0 => self.deep * rises((pull / self.holds).min(1.0)),
+            (_, true) => -load.compression() / self.soft.upright(self.site.plan),
+            (_, false) => self.stiff(load)[2],
+        };
+        let b = AtBase::new(&self.site, load, self.weight);
+        let on_base = || self.on_ground(&b);
+        let beside = || self.between(load).ok();
+        let held = match how {
+            Sideways::AsBefore => return self.soft(load),
+            Sideways::Held => on_base().or_else(beside),
+            Sideways::Slides => beside().or_else(on_base),
+        };
+        match held {
+            Some((shift, tips)) => Ok(self.foot(shift, tips, up)),
+            // Lifted, and nothing known of the ground beside: held it stays
+            // where it is, sliding it takes nothing.
+            None if load.moment == [0.0; 3] => Ok(self.foot([0.0; 2], [0.0; 2], up)),
+            None => Err(
+                "at its resistance nothing presses under it any more, and what the ground beside \
+                 holds of its moment is not known"
+                    .into(),
+            ),
+        }
+    }
+
+    /// The least and the most it takes per direction beside the rest of
+    /// `load`.
+    fn limits(&self, load: &FootLoad, how: Sideways) -> [[f64; 2]; 6] {
+        let mut out = [[f64::NEG_INFINITY, f64::INFINITY]; 6];
+        let pressed = (self.pressed(load)).unwrap_or_else(|| self.pressed_evenly());
+        out[2] = [0.0 - pressed, self.holds];
+        if how == Sideways::Slides && self.beside.is_err() && !self.ground.is_empty() {
+            let mut there = *load;
+            there.force[2] = load.force[2].clamp(out[2][0], out[2][1]);
+            let friction = (self.ground.iter())
+                .map(|(weight, ground)| {
+                    let b = AtBase::new(&self.site, &there, *weight);
+                    if b.down > 0.0 {
+                        ground.along(self.site.plan, &b).max(0.0)
+                    } else {
+                        0.0
+                    }
+                })
+                .fold(f64::INFINITY, f64::min);
+            let along = load.force[0].hypot(load.force[1]);
+            for (out, pushed) in out.iter_mut().zip(&load.force[..2]) {
+                // (The way it is pushed.)
+                let share = if along > 0.0 {
+                    pushed.abs() / along
+                } else {
+                    1.0
+                };
+                *out = [0.0 - friction * share, friction * share];
+            }
+        }
+        out
+    }
+
+    /// The most that can press on it in its middle, not pushed sideways, N.
+    fn pressed_evenly(&self) -> f64 {
+        let even = AtBase {
+            down: 1.0,
+            push: [0.0; 2],
+            moment: [0.0; 2],
+        };
+        (self.ground.iter())
+            .map(|(weight, ground)| ground.most(self.site.plan, &even) - weight)
+            .fold(f64::INFINITY, f64::min)
+            .max(0.0)
+    }
+
+    /// The most that can press on it beside the sideways force and the
+    /// moment of `load`, N; none: those are too much whatever presses.
+    fn pressed(&self, load: &FootLoad) -> Option<f64> {
+        const STEPS: u32 = 60;
+        let most = self.pressed_evenly();
+        if !most.is_finite() {
+            return Some(most);
+        }
+        let holds = |down: f64| {
+            let mut l = *load;
+            l.force[2] = 0.0 - down;
+            self.too_much(&l).is_none()
+        };
+        if holds(most) {
+            return Some(most);
+        }
+        let (mut low, step) = (most, most / f64::from(STEPS));
+        // (Pressed less it tips, pressed more the ground gives way: the
+        // upper end of what lies between.)
+        for _ in 0..STEPS {
+            low = (low - step).max(0.0);
+            if holds(low) {
+                let mut high = low + step;
+                for _ in 0..40 {
+                    let mid = 0.5 * (low + high);
+                    if holds(mid) {
+                        low = mid;
+                    } else {
+                        high = mid;
+                    }
+                }
+                return Some(low);
+            }
+        }
+        None
+    }
+
+    /// Why no push down at all holds it under the sideways force and the
+    /// moment of a pressed foot.
+    fn tips(&self, load: &FootLoad) -> Option<String> {
+        (load.compression() > 0.0 && self.pressed(load).is_none()).then(|| {
+            "it tips or its edge gives way under its sideways force and moment, whatever presses \
+             on it; how the structure holds it back then is not calculated"
+                .to_owned()
+        })
     }
 
     /// Why the ground does not hold it under `load`, by the resistances the

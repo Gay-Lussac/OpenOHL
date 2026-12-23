@@ -762,11 +762,51 @@ as the differences come out too large.
 
 ### A foundation at its resistance
 
-A foot pulled by more than it [holds](#pulled-up) or pressed by more than its [ground
-carries](#ground-under-the-pad) has no movement to give. How it goes on moving, and what the other feet
-then take, is not calculated yet: the load case has no result on giving feet, is said with the loads,
-and is no pass. **Which foot gets there first depends on the ground values assumed.** It is no prediction
-of which one gives way.
+A foot takes no more than it [holds](#pulled-up) pulled and its [ground carries](#ground-under-the-pad)
+pressed: the resistances of the calculator, without any factor. Where a structure on several feet asks
+more of one, three questions are answered apart.
+
+**1. Can the feet carry the load case at all?** By statics alone, however the structure shares it out.
+With each foot between \\(-P_k\\) pressed and \\(+T_k\\) pulled, the sums of force and moments they can
+give fill a body, and its faces belong to the lines through two feet: on the one side of such a line
+every foot is at the one limit, on the other side at the other. The load case is carried up to the share
+\\(\\lambda\\) of its loads beside the own weight at which it meets the first face. Below 1 it **fails
+under this load case**: a result, no missing one, and it is not solved further.
+
+- Asked where the feet stand at one height and take no moments. Else how the horizontal forces and the
+  moments are shared counts too, and only the second question decides.
+- *On the favourable side, and used only so:* the most a foot carries is taken as pressed in its middle
+  and not pushed sideways. So a fail is a fail; \\(\\lambda \\ge 1\\) is no pass.
+
+**2. How do the others take over?** Elastic, then flat: the foot keeps the load it reached and goes on
+moving, the other feet take the rest. One held back again by the structure is elastic again. How the
+bases then hold it sideways has no single answer, so three ways are solved: **as before** (the base until
+it slides or lifts, then the ground beside), and the two ends, **held sideways** and **sliding**, which
+gives no more than friction (nothing under a foot that is lifted). The worst counts.
+
+- A base can go to and fro between holding and sliding, so that the rounds never end. Then the two ends
+  stand for what lies between, and it is said. A state in which no foot is at its resistance then is one
+  like the others: it goes into the check.
+- A foot pushed aside too much for the little that presses on it has no answer, and that is said.
+- It ends where the feet left hold nothing more: *no equilibrium*, and where the rounds do not end: *did
+  not settle*. These are two different sentences. The first says that no foot is left to take over in
+  this state; the second says that nothing is known.
+- **NOT ON THE SAFE SIDE:** strength lost after the peak, creep, loads that come and go, water pressed
+  out of clay under a quick load. Each lets the foot hold less or move farther. Safe with every foot
+  under its resistance, or with the [strength left after a slip](#feet-that-have-moved-already).
+
+**3. Which foot first, and when?** All loads but the own weight grow together from nothing; the share at
+which a foot first gets there is found to 0.01 and given on the low side, with the foot and the state.
+**It depends on the ground values assumed.** It is no prediction of which one gives way.
+
+**A bar pulled on fixed feet and pressed on giving ones** can be one its code does not allow to be pressed
+at all: a limit of its slenderness, KL/r, in compression. That is a result, said with the bar, both
+forces, the state and the limit.
+
+**What counts.** The members count these solves. The foundation is judged by the loads on feet that do
+not move, as always, not by these: a foot at its resistance uses all of it, whatever else is asked for.
+The load case is listed as open, so it is no pass. A pole or one block has no other foot: what its ground
+does not hold, fails.
 
 ### Feet that have moved already
 
@@ -778,7 +818,14 @@ axes and signs. Every load case is solved with the movement and without, and the
 - A foot measured on its concrete: the steel moves with it as one stiff body, \\(t + \theta \times r\\).
   **NOT ON THE SAFE SIDE:** a leg that slips in its concrete. Safe when measured on the steel.
 - **NOT ON THE SAFE SIDE:** the foundation is calculated with the full strength of its ground though it
-  has moved. A slip may have taken a part of it. Safe with a strength found after the movement.
+  has moved. A slip may have taken a part of it. Safe with the strength left after it, below.
+- **The strength left after a slip** (`strength_left` in the ground's file, a share up to 1, with its
+  origin): from a test on ground that has slipped, or a load test on the moved foundation. The tangent of
+  the friction angles, the cohesion, the undrained, bond and rock strengths and the friction beside the
+  foundation are taken that many times; the weight and the stiffness stay. *Conservative:* under every
+  foot, moved or not. On giving feet a soft foot stands on what is left and a stiff one on all of it, so
+  that one slipped foot among sound ones is among the combinations. What a pile held in a load test stays
+  as given. There is no value to fall back on: empty is the full strength, as above.
 - **Creeping ground:** only the measured movement is in. It can go on after the survey.
 - Counted from a first survey: **NOT ON THE SAFE SIDE**, what moved before it is not known. Counted from
   the feet's places before the structure was bolted together: it was fitted to them, nothing is strained.
@@ -1304,6 +1351,9 @@ with its feet's movements, its loads and the ground's stiffness was found.
 | Stiff pole on ground that turns | \\(M_0/(1 - PH/K)\\) | within 0.3 %; none once \\(PH \ge K\\) |
 | Ground a million times stiffer than the structure | the structure on feet that do not move | within 10⁻⁵ of the load |
 | Four bars on four pads: do they still meet at one top, in each of the 16 states? | they do | within 0.03 mm |
+| Stiff table, 100 kN over a corner whose foot carries 60 kN | there at 0.80 of the load; then 60, 40, −40, 40 kN | at 0.79 to 0.80; within 0.2 kN |
+| The same, pushed with 200 kN at 2 m, one foot holding 20 kN pulled | there at 0.40; then 20, −20, −80, 80 kN | at 0.39 to 0.40; within 0.4 kN |
+| Statics of four feet 4 m apart, 60 kN pressed and 50 kN pulled each: a load over a corner, over a side | up to 110 kN; up to 400 kN·m | the same to 10⁻⁹ |
 | What strains a stiff body on four feet, in all 16 states | the table [above](#soft-under-one-foot-stiff-under-another) | the same |
 
 ### Beams between footings against another program and a measured frame

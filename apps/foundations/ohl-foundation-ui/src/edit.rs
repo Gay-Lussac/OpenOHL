@@ -184,6 +184,9 @@ impl<T: Kept> Form<'_, T> {
     fn field(&mut self, ui: &mut egui::Ui, f: &'static Field, t: &toml::Table, way: &str) {
         let here = below(way, f.key);
         let value = t.get(f.key);
+        if let Kind::Each(each) = f.kind {
+            return self.each(ui, f, each, &here, value);
+        }
         ui.scope(|ui| {
             ui.set_min_width(NAMES);
             tool_window::label(ui, f.label, f.help)
@@ -215,6 +218,56 @@ impl<T: Kept> Form<'_, T> {
         for text in unread.into_iter().chain(wrong.map(|p| p.text.clone())) {
             ui.label("");
             wrong_ui(ui, text);
+            ui.end_row();
+        }
+    }
+
+    /// The numbers of a list, each with its name in a row of its own.
+    fn each(
+        &mut self,
+        ui: &mut egui::Ui,
+        f: &'static Field,
+        each: &'static forms::Each,
+        here: &str,
+        value: Option<&toml::Value>,
+    ) {
+        let mut all = value.map(|v| each.shown(v)).unwrap_or_default();
+        all.resize(each.names.len(), String::new());
+        for (k, name) in each.names.iter().enumerate() {
+            ui.scope(|ui| {
+                ui.set_min_width(NAMES);
+                tool_window::label(ui, name, f.help)
+            });
+            let field = format!("{here}.{k}");
+            let id = self.id(&field);
+            let empty = f.without.unwrap_or("needed");
+            if let Some(text) = self.typed(ui, id, &field, name, &all[k], empty, VALUES) {
+                let mut now = all.clone();
+                text.trim().clone_into(&mut now[k]);
+                self.state.unread.remove(&field);
+                let nothing = f.without.is_some()
+                    && (now.iter()).all(|t| t.is_empty() || t.parse::<f64>() == Ok(0.0));
+                match each.read(&now) {
+                    _ if nothing => {
+                        self.act(name, Some(&field), Does::Remove(vec![here.to_owned()]));
+                    }
+                    Ok(v) => self.act(name, Some(&field), Does::Set(here.to_owned(), v)),
+                    Err(why) => {
+                        let base = (self.state.typing.as_ref()).map_or(self.p.stamp, |t| t.base);
+                        (self.state.unread).insert(field.clone(), Unread { text, why, base });
+                    }
+                }
+            }
+            ui.end_row();
+            if let Some(why) = self.state.unread.get(&field).map(|u| u.why.clone()) {
+                ui.label("");
+                wrong_ui(ui, why);
+                ui.end_row();
+            }
+        }
+        for p in self.p.looked.problems.iter().filter(|p| p.at == here) {
+            ui.label("");
+            wrong_ui(ui, p.text.clone());
             ui.end_row();
         }
     }

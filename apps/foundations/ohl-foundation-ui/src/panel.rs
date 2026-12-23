@@ -14,7 +14,7 @@ use ohl_foundation_calc::giving::states;
 use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
 use ohl_foundation_link::check_report::today;
-use ohl_foundation_link::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving};
+use ohl_foundation_link::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving, short_state};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::SupportLoads;
@@ -76,9 +76,8 @@ const NO_NORM: &str = "None: calculate only";
 /// How often the files are looked at.
 const LOOK: Duration = Duration::from_secs(1);
 
-/// The most lines of what is open or not on the safe side shown beside the
-/// outcome; how many more there are is said.
-const BESIDE: usize = 4;
+/// The notes that make a result too favourable.
+const NOT_SAFE: &str = "NOT ON THE SAFE SIDE";
 
 /// How wide the boxes to pick from are, px.
 const BOX: f32 = 230.0;
@@ -926,6 +925,7 @@ impl FoundationPanel {
         }
         let mut report = false;
         let mut clicked = None;
+        let mut jump = None;
         ui.scope(|ui| {
             if current {
                 let colour = match s.came_to {
@@ -947,9 +947,33 @@ impl FoundationPanel {
             } else {
                 "Not calculated"
             };
-            points(ui, open, &s.open, BESIDE);
-            points(ui, "NOT ON THE SAFE SIDE", &s.not_safe, BESIDE);
-            points(ui, CONFIRM, &s.confirm, 1);
+            // The answers come first: of the notes the counts here, each
+            // opening its list below.
+            ui.horizontal_wrapped(|ui| {
+                for (title, all) in [
+                    (NOT_SAFE, &s.not_safe),
+                    (open, &s.open),
+                    (CONFIRM, &s.confirm),
+                ] {
+                    if all.is_empty() {
+                        continue;
+                    }
+                    let colour = ui.visuals().warn_fg_color;
+                    let text = egui::RichText::new(format!("{title}: {}", all.len()));
+                    let text = if title == NOT_SAFE {
+                        text.strong()
+                    } else {
+                        text
+                    };
+                    if ui
+                        .link(text.color(colour))
+                        .on_hover_text("Opens the list below the results")
+                        .clicked()
+                    {
+                        jump = Some(title);
+                    }
+                }
+            });
             ui.horizontal(|ui| {
                 report = ui
                     .add_enabled(current, egui::Button::new("Report\u{2026}"))
@@ -981,26 +1005,27 @@ impl FoundationPanel {
                 .id_salt("foundation-answer")
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    clicked = table(ui, &s.rows, s.came_to.is_some(), current, picked);
+                    clicked = first_rows(ui, s, current, picked);
                     if let Some(row) = picked.and_then(|k| s.rows.get(k)) {
                         ui.add_space(4.0);
                         ui.strong(format!("{}, {}", row.what, row.place));
                         whole(ui, wide, &row.words);
                     }
                     ui.add_space(6.0);
+                    if let Some(g) = &s.answer.giving {
+                        on_giving(ui, wide, g);
+                    }
                     egui::CollapsingHeader::new("The calculation in short")
-                        .default_open(s.came_to.is_none())
+                        .default_open(s.came_to.is_none() && s.answer.giving.is_none())
                         .show(ui, |ui| {
                             for l in &s.lines {
                                 whole(ui, wide, l);
                             }
                         });
-                    if let Some(g) = &s.answer.giving {
-                        on_giving(ui, wide, g);
-                    }
-                    everything(ui, wide, open, &s.open);
-                    everything(ui, wide, "NOT ON THE SAFE SIDE", &s.not_safe);
-                    everything(ui, wide, CONFIRM, &s.confirm);
+                    everything(ui, wide, NOT_SAFE, &s.not_safe, jump);
+                    everything(ui, wide, open, &s.open, jump);
+                    everything(ui, wide, CONFIRM, &s.confirm, jump);
+                    everything(ui, wide, "Notes", &s.notes, jump);
                 });
         });
         if let Some(k) = clicked {
@@ -1136,29 +1161,14 @@ pub(crate) fn wrapped_row(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     ui.end_row();
 }
 
-/// The first of `all` in a line each, cut off at the panel's width (whole
-/// on hover and below), and how many there are.
-fn points(ui: &mut egui::Ui, title: &str, all: &[String], beside: usize) {
-    if all.is_empty() {
-        return;
-    }
-    let colour = ui.visuals().warn_fg_color;
-    let title = format!("{title}: {}", all.len());
-    ui.colored_label(colour, egui::RichText::new(title).strong());
-    for t in &all[..all.len().min(beside)] {
-        // (The marks are said by the title.)
-        let line = t.replace('\n', " ").replace("NOT ON THE SAFE SIDE: ", "");
-        ui.add(egui::Label::new(format!("\u{2022} {line}")).truncate())
-            .on_hover_text(t);
-    }
-    if all.len() > beside {
-        ui.weak(format!("and {} more, below", all.len() - beside));
-    }
-}
-
 /// A text wrapped at what is seen of the results (`wide`): a table wider than
 /// that would have it run on beyond.
 fn whole(ui: &mut egui::Ui, wide: f32, text: &str) {
+    coloured(ui, wide, text.into());
+}
+
+/// The same in its own colour.
+fn coloured(ui: &mut egui::Ui, wide: f32, text: egui::RichText) {
     ui.vertical(|ui| {
         // (Less the indent and the scroll bar.)
         ui.set_max_width((wide - 36.0).max(BOX));
@@ -1167,18 +1177,49 @@ fn whole(ui: &mut egui::Ui, wide: f32, text: &str) {
 }
 
 /// All of them, whole.
-fn everything(ui: &mut egui::Ui, wide: f32, title: &str, all: &[String]) {
+fn everything(ui: &mut egui::Ui, wide: f32, title: &str, all: &[String], jump: Option<&str>) {
     if all.is_empty() {
         return;
     }
-    egui::CollapsingHeader::new(format!("{title}: all {}", all.len()))
+    let here = jump == Some(title);
+    let list = egui::CollapsingHeader::new(format!("{title}: all {}", all.len()))
         .id_salt(("foundation-all", title))
-        .default_open(all.len() > BESIDE)
+        .open(here.then_some(true))
         .show(ui, |ui| {
             for t in all {
                 whole(ui, wide, &format!("\u{2022} {t}"));
             }
         });
+    if here {
+        list.header_response.scroll_to_me(Some(egui::Align::TOP));
+    }
+}
+
+/// What governs at each place; under it every clause, where there are more.
+fn first_rows(ui: &mut egui::Ui, s: &Shown, current: bool, picked: Option<usize>) -> Option<usize> {
+    let judged = s.came_to.is_some();
+    let all: Vec<usize> = (0..s.rows.len()).collect();
+    // (The worst stand first.)
+    let first: Vec<usize> = (all.iter().copied())
+        .filter(|k| !s.rows[..*k].iter().any(|r| r.place == s.rows[*k].place))
+        .collect();
+    if first.len() == all.len() {
+        return table(ui, "", &s.rows, &all, judged, current, picked);
+    }
+    let one = table(ui, "", &s.rows, &first, judged, current, picked);
+    let not_kept = (s.rows.iter())
+        .filter(|r| r.kept == Some(Some(false)))
+        .count();
+    let title = match not_kept {
+        0 => format!("Every clause: {}", all.len()),
+        n => format!("Every clause: {}, {n} not kept", all.len()),
+    };
+    let more = egui::CollapsingHeader::new(title)
+        .id_salt("foundation-every-clause")
+        .show(ui, |ui| {
+            table(ui, "-all", &s.rows, &all, judged, current, picked)
+        });
+    one.or(more.body_returned.flatten())
 }
 
 /// What came of the structure on giving feet.
@@ -1186,10 +1227,10 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving) {
     egui::CollapsingHeader::new("The structure on giving feet")
         .default_open(true)
         .show(ui, |ui| {
-            for l in &g.short() {
-                whole(ui, wide, l);
+            let colour = ui.visuals().warn_fg_color;
+            for l in g.outcome().into_iter().chain(g.bars()) {
+                coloured(ui, wide, egui::RichText::new(l).color(colour));
             }
-            ui.weak(CREEP);
             if !g.members.is_empty() {
                 let columns = [
                     ("Member", "Those whose usage changes most"),
@@ -1197,8 +1238,9 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving) {
                     ("Giving", "The largest of all states of the feet"),
                     ("Load case", "Where the largest is"),
                     (
-                        "State of the feet",
-                        "Which feet stand on the soft end of the ground",
+                        "Feet",
+                        "In which state: those on the soft end of the ground, the others stand on \
+                         the stiff one; with a foot at its resistance how the bases hold sideways",
                     ),
                 ];
                 let mut t = Table::new(ui, "foundation-members", columns.len())
@@ -1210,13 +1252,31 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving) {
                     cells.cell(|ui| ui.label(MemberChange::percent(m.rigid)));
                     cells.cell(|ui| ui.label(MemberChange::percent(m.giving)));
                     cells.cell(|ui| ui.label(&m.case));
-                    cells.cell(|ui| ui.label(&m.state));
+                    cells.cell(|ui| ui.label(short_state(&m.state)));
                 });
                 if g.members.len() > MOST_CHANGED {
                     let more = g.members.len() - MOST_CHANGED;
                     ui.weak(format!("and {more} more members used more"));
                 }
             }
+            let limits = g.at_limits();
+            if !limits.is_empty() {
+                ui.add_space(4.0);
+                let more = "It takes no more and goes on moving, the other feet take the rest. \
+                            Which foot gets there first depends on the ground values: it is no \
+                            prediction of which one gives way";
+                (ui.strong(format!("Feet at their resistance: {}", limits.len())))
+                    .on_hover_text(more);
+                for l in g.limits_in_words() {
+                    coloured(ui, wide, egui::RichText::new(l).color(colour));
+                }
+                ui.add_space(4.0);
+            }
+            for l in g.changes() {
+                whole(ui, wide, &l);
+            }
+            whole(ui, wide, &g.effort());
+            coloured(ui, wide, egui::RichText::new(CREEP).weak());
             ui.add_space(4.0);
             let columns = [
                 ("Load case", ""),
@@ -1248,7 +1308,9 @@ fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving) {
 /// The table; the row clicked.
 fn table(
     ui: &mut egui::Ui,
+    salt: &str,
     rows: &[Row],
+    which: &[usize],
     judged: bool,
     current: bool,
     picked: Option<usize>,
@@ -1279,17 +1341,13 @@ fn table(
         columns.push(("Verdict", "The plugin's"));
     }
     columns.push(("Load case", "The one that governs"));
-    let mut t = Table::new(ui, "foundation-rows", columns.len()).resizable(
-        ui,
-        if judged {
-            "foundation-judged"
-        } else {
-            "foundation"
-        },
-    );
+    let kind = if judged { "-judged" } else { "" };
+    let mut t = Table::new(ui, &format!("foundation-rows{salt}"), columns.len())
+        .resizable(ui, &format!("foundation{kind}{salt}"));
     t.header(ui, &columns);
     let mut clicked = None;
-    t.rows(ui, rows.len(), None, |cells, k| {
+    t.rows(ui, which.len(), None, |cells, n| {
+        let k = which[n];
         let r = &rows[k];
         if cells
             .cell(|ui| ui.selectable_label(picked == Some(k), &r.place))

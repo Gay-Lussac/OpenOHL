@@ -6,7 +6,7 @@
 //! against the source's worked numbers, by hand, and against the results of
 //! the calculator itself. The ground and the footings are invented.
 
-use ohl_foundation_calc::giving::{Law, states, with_law};
+use ohl_foundation_calc::giving::{Law, Sideways, carried_up_to, states, with_law};
 use ohl_foundation_calc::movement::HalfSpace;
 use ohl_foundation_calc::{Input, calculate};
 use ohl_foundation_model::foundation::FoundationType;
@@ -100,7 +100,7 @@ fn law<T>(ground: &str, feet: &[Foot], f: impl FnOnce(&Law) -> T) -> T {
 fn a_pressed_footing_by_hand() {
     let on = load([20e3, -10e3, -400e3], [0.0; 3]);
     let (soft, stiff) = law(GROUND, &feet(1), |l| {
-        let of = |soft| l.moves(&[soft], &[on]).unwrap();
+        let of = |soft| l.moves(&[soft], &[on], None).unwrap();
         (of(true), of(false))
     });
     assert_eq!(soft.beyond, None);
@@ -173,7 +173,7 @@ fn the_calculator_s_own_movements() {
             .iter()
             .find(|m| m.id == "footing-movement");
         let c = &m.unwrap().cases[0];
-        let moved = law(GROUND, &feet(1), |l| l.moves(&[true], &[on]).unwrap());
+        let moved = law(GROUND, &feet(1), |l| l.moves(&[true], &[on], None).unwrap());
         let f = moved.feet[0];
         near(-f[2], c.value("s").unwrap(), 1e-6);
         // (Where the ground beside holds a gaping footing nearer, its tilt.)
@@ -193,7 +193,7 @@ fn beyond_what_the_ground_holds() {
         let at = |up: f64| {
             let mut on = vec![load([0.0, 0.0, -100e3], [0.0; 3]); 4];
             on[2].force[2] = up;
-            l.moves(&[true; 4], &on).unwrap()
+            l.moves(&[true; 4], &on, None).unwrap()
         };
         assert_eq!(at(200e3).beyond, None);
         let (pulled, more) = (at(1.5e6), at(2.0e6));
@@ -203,6 +203,131 @@ fn beyond_what_the_ground_holds() {
         let why = at(-60e6).beyond.unwrap();
         assert!(why.starts_with("foot 2: pressed on the ground"), "{why}");
     });
+}
+
+/// Whether four feet carry a load at all, by hand: 4 m by 4 m, each holding
+/// 60 kN pressed and 50 kN pulled. P over one corner leaves the feet next to
+/// it P − a each and pulls the one across by as much, so P ≤ 60 + 50 kN.
+/// Overturned by M about a side: 2 · 4 m · 50 kN. Weight on top raises that
+/// until the pressed side is at its limit.
+#[test]
+fn what_statics_leaves() {
+    let at = [[2.0, 2.0], [-2.0, 2.0], [-2.0, -2.0], [2.0, -2.0]];
+    let limits = [[-60e3, 50e3]; 4];
+    let none = [0.0; 4];
+    // (Any split of the load that is one of its reactions says the same.)
+    let corner = [-100e3, 0.0, 0.0, 0.0];
+    near(carried_up_to(&at, &none, &corner, &limits), 1.10, 1e-9);
+    let corner = [-75e3, -25e3, 25e3, -25e3];
+    near(carried_up_to(&at, &none, &corner, &limits), 1.10, 1e-9);
+    // 80 kN at each foot: M = 640 kN·m against 400.
+    let over = [-80e3, 80e3, 80e3, -80e3];
+    near(carried_up_to(&at, &none, &over, &limits), 50.0 / 80.0, 1e-9);
+    // 5 kN of own weight per foot: both sides end at 55 kN.
+    let heavy = [-5e3; 4];
+    let all = [-85e3, 75e3, 75e3, -85e3];
+    near(carried_up_to(&at, &heavy, &all, &limits), 55.0 / 80.0, 1e-9);
+    // Too heavy already; nothing beside the weight.
+    assert_eq!(carried_up_to(&at, &[-61e3; 4], &[-70e3; 4], &limits), 0.0);
+    assert!(carried_up_to(&at, &heavy, &heavy, &limits).is_infinite());
+    // Two feet: about each of them.
+    let two = carried_up_to(
+        &at[..2],
+        &[0.0; 2],
+        &[-100e3, 25e3],
+        &[[-60e3, 50e3], [-60e3, 50e3]],
+    );
+    near(two, 0.6, 1e-9);
+}
+
+/// What a foot takes at most is what the calculator finds it to hold, and
+/// just below it still answers without a word.
+#[test]
+fn a_foot_takes_what_the_calculator_says() {
+    law(GROUND, &feet(4), |l| {
+        let on = [load([5e3, 0.0, 100e3], [0.0; 3]); 4];
+        let soft = [true; 4];
+        for how in Sideways::ALL {
+            let limits = l.holds(&soft, &on, how).unwrap();
+            let [pressed, pulled] = limits[2][2];
+            assert!(pressed < 0.0 && pulled > 0.0);
+            let at = |up: f64| {
+                let mut on = on;
+                on[2].force[2] = up;
+                l.moves(&soft, &on, None).unwrap().beyond
+            };
+            for limit in [pressed, pulled] {
+                assert_eq!(at(0.999 * limit), None);
+                assert!(at(1.001 * limit).is_some());
+            }
+            // With the bases sliding never more than held.
+            let first = l.holds(&soft, &on, Sideways::Held).unwrap()[2];
+            assert!((0..6).all(|k| limits[2][k][0] >= first[k][0]));
+            assert!((0..6).all(|k| limits[2][k][1] <= first[k][1]));
+        }
+        let even = l.upright(&soft).unwrap()[0];
+        let [pressed, pulled] = l.holds(&soft, &on, Sideways::Held).unwrap()[0][2];
+        assert!(even[0] <= pressed && even[1] >= pulled);
+    });
+}
+
+fn left(share: &str) -> String {
+    let head = "id = \"g\"\n";
+    GROUND.replace(head, &format!("{head}strength_left = {share}\n"))
+}
+
+/// Ground that has slipped: every ratio as with the lower friction angle
+/// typed in by hand (tan φ times what is left) or worse, never better than
+/// before the slip; all of it left changes nothing but what is said.
+#[test]
+fn the_strength_left_after_a_slip() {
+    let on = vec![
+        load([40e3, 10e3, 250e3], [0.0; 3]),
+        load([60e3, -10e3, -700e3], [0.0; 3]),
+    ];
+    let ratios = |ground: &str| {
+        let r = results(ground, feet(2), on.clone());
+        let of = |f: &ohl_foundation_calc::FootResult| {
+            (f.methods.iter())
+                .flat_map(|m| m.cases.iter().map(|c| (m.id, c.ratio)))
+                .collect::<Vec<_>>()
+        };
+        (r.feet.iter().flat_map(of).collect::<Vec<_>>(), r.notes)
+    };
+    let (before, _) = ratios(GROUND);
+    let by_hand = (0.6 * 35.0_f64.to_radians().tan()).atan().to_degrees();
+    let (typed, _) = ratios(&GROUND.replace("\"35 deg\"", &format!("\"{by_hand} deg\"")));
+    let (after, said) = ratios(&left("0.6"));
+    assert!(said[0].starts_with("the ground has slipped: 60 % of its strength is left"));
+    let mut worse = 0;
+    for (((id, was), (_, typed)), (_, now)) in before.iter().zip(&typed).zip(&after) {
+        let (Some(was), Some(typed), Some(now)) = (was, typed, now) else {
+            assert_eq!(was.is_some(), now.is_some(), "{id}");
+            continue;
+        };
+        assert!(*now >= typed - 1e-9 * typed.abs(), "{id}: {now} {typed}");
+        assert!(*now >= was - 1e-9 * was.abs(), "{id}: {now} {was}");
+        worse += usize::from(*now > 1.05 * was);
+        if id.contains("bearing") {
+            near(*now, *typed, 1e-9);
+        }
+    }
+    assert!(worse >= 2, "{before:?} {after:?}");
+    let (all, _) = ratios(&left("1.0"));
+    assert_eq!(all, before);
+    for no in ["0.0", "1.2"] {
+        assert!(GroundProfile::parse(&left(no)).is_err(), "{no}");
+    }
+    // Under a structure on giving feet the soft feet have slipped, the
+    // stiff ones not.
+    let holds =
+        |ground: &str, soft: bool| law(ground, &feet(2), |l| l.upright(&[soft; 2]).unwrap()[0]);
+    assert_eq!(holds(&left("0.6"), false), holds(GROUND, false));
+    let (weak, whole) = (holds(&left("0.6"), true), holds(GROUND, true));
+    assert!(
+        weak[0] > whole[0] && weak[1] < whole[1],
+        "{weak:?} {whole:?}"
+    );
 }
 
 /// Without a highest stiffness the stiff feet stand still, which is the
@@ -218,7 +343,7 @@ fn what_is_not_given_is_said() {
     };
     let on = load([20e3, -10e3, -400e3], [0.0; 3]);
     law(&without("stiffness_upper"), &feet(2), |l| {
-        let moved = l.moves(&[false, true], &[on, on]).unwrap();
+        let moved = l.moves(&[false, true], &[on, on], None).unwrap();
         assert_eq!(moved.feet[0], [0.0; 6]);
         assert_ne!(moved.feet[1], [0.0; 6]);
         assert!(l.taken().iter().any(|t| t.contains("does not move at all")));
@@ -232,7 +357,7 @@ fn what_is_not_given_is_said() {
     });
     // Pulled with nothing said of the ground beside: no movement known.
     let e = law(&without("subgrade_constant"), &feet(1), |l| {
-        l.moves(&[true], &[load([10e3, 0.0, 700e3], [0.0; 3])])
+        l.moves(&[true], &[load([10e3, 0.0, 700e3], [0.0; 3])], None)
             .err()
     });
     assert!(e.unwrap().contains("subgrade modulus"));

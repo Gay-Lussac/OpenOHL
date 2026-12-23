@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use clap::Args;
 use ohl_foundation_model::foundation::{FOUNDATION_FILE_EXTENSION, FoundationType};
 use ohl_foundation_model::ground::{GROUND_FILE_EXTENSION, GroundProfile};
-use ohl_foundation_model::loads::SupportLoads;
+use ohl_foundation_model::loads::{FailedCase, SupportLoads};
 
 /// The text of `path`.
 pub fn text(path: &Path) -> Result<String, String> {
@@ -54,11 +54,7 @@ fn check(path: &Path) -> Result<Vec<String>, String> {
                 l.feet.len(),
                 l.cases.len()
             )];
-            out.extend(
-                l.failed
-                    .iter()
-                    .map(|f| format!("NOT SOLVED: {}: {}", f.case, f.why)),
-            );
+            out.extend(l.failed.iter().map(FailedCase::line));
             out.extend(
                 l.cases
                     .iter()

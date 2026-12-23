@@ -51,7 +51,7 @@ pub mod uplift;
 
 use ohl_core::units::Length;
 use ohl_foundation_model::foundation::FoundationType;
-use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::ground::{GroundProfile, less_steep};
 use ohl_foundation_model::loads::SupportLoads;
 
 pub use result::{FootResult, Results};
@@ -92,6 +92,15 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         && !(l.tan.is_finite() && l.tan > 0.0)
     {
         return Err("the largest rotation is not above 0".into());
+    }
+    if let Some((foundation, ground)) = slipped(input.foundation, input.ground) {
+        let mut out = calculate(&Input {
+            foundation: &foundation,
+            ground: &ground,
+            ..*input
+        })?;
+        out.notes.insert(0, strength_left(input.ground));
+        return Ok(out);
     }
     if let Some(foundation) = input.foundation.slab_as_footing() {
         return on_a_slab(input, &foundation);
@@ -140,6 +149,18 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
     let mut notes = input.loads.notes.clone();
     notes.extend(site.notes.iter().cloned());
     for f in &input.loads.failed {
+        // (On giving feet the reason is what came of it, not that it was
+        // not solved.)
+        if f.on_giving() {
+            // (That it fails is a result.)
+            let mark = if f.why.starts_with("fails") {
+                ""
+            } else {
+                "NOT ON THE SAFE SIDE: "
+            };
+            notes.push(format!("{mark}load case \"{}\": {}", f.case, f.why));
+            continue;
+        }
         notes.push(format!(
             "NOT ON THE SAFE SIDE: load case \"{}\" is not calculated, the structure has no \
              result for it ({}); it can be the governing one; safe once it is solved",
@@ -173,6 +194,44 @@ fn water_down(input: &Input) -> Option<GroundProfile> {
     (input.foundation.embedded.is_none())
         .then(|| input.ground.water_lowered(depth))
         .flatten()
+}
+
+/// The ground and a pit's fill with the strengths left after a slip; none:
+/// nothing is said of one, or they are taken already.
+pub fn slipped(
+    foundation: &FoundationType,
+    ground: &GroundProfile,
+) -> Option<(FoundationType, GroundProfile)> {
+    let weaker = ground.weakened()?;
+    let mut foundation = foundation.clone();
+    if let (Some(left), Some(fill)) = (
+        weaker.taken_times,
+        (foundation.footing.as_mut()).and_then(|f| f.fill.as_mut()),
+    ) {
+        fill.friction_angle.value = less_steep(fill.friction_angle.value, left);
+    }
+    Some((foundation, weaker))
+}
+
+/// What is said of the strength `ground` has left after a slip.
+pub fn strength_left(ground: &GroundProfile) -> String {
+    let Some(v) = &ground.strength_left else {
+        return String::new();
+    };
+    let origin = v.origin.unwrap_or(ground.origin).words();
+    let of = [origin, &v.source]
+        .map(str::trim)
+        .into_iter()
+        .filter(|t| !t.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!(
+        "the ground has slipped: {:.0} % of its strength is left ({of}). Taken under every foot \
+         (safe side): the tangent of the friction angles, the cohesion, the undrained, bond and \
+         rock strengths and the friction beside the foundation; what a pile held in a load test \
+         stays as given",
+        100.0 * v.value
+    )
 }
 
 /// The foundation under every foot; `low`: [`water_down`].

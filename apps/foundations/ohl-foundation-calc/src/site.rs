@@ -584,14 +584,21 @@ impl<'a> Site<'a> {
 
     /// `of` a friction angle times the effective vertical stress beside the
     /// footing, over its depth: the lower of the ground's and the fill's,
-    /// 0 in a layer without a friction angle.
+    /// 0 in a layer without a friction angle. After a slip so much less, the
+    /// earth pressure not taken as larger because the friction angle is
+    /// smaller.
     pub fn friction_beside(&self, of: fn(f64) -> f64) -> Result<Vec<Part>, Missing> {
-        self.beside(0.0, 0.0, of)
+        let left = self.ground.taken_times.unwrap_or(1.0);
+        if left == 1.0 {
+            return self.beside(0.0, 0.0, &of);
+        }
+        let whole = |a: f64| (a.tan() / left).atan();
+        self.beside(0.0, 0.0, &|a| left * of(whole(a)))
     }
 
     /// The same from `from` m below the surface counted on, the ground above
     /// `gone` m taken off.
-    fn beside(&self, from: f64, gone: f64, of: fn(f64) -> f64) -> Result<Vec<Part>, Missing> {
+    fn beside(&self, from: f64, gone: f64, of: &dyn Fn(f64) -> f64) -> Result<Vec<Part>, Missing> {
         let off = self.stress(gone)?;
         let fill_off = self.fill_stress(gone).map_or(0.0, |(s, _)| s);
         let mut cuts: Vec<f64> = (self.layers().iter().map(|l| l.1))
@@ -693,7 +700,7 @@ impl<'a> Site<'a> {
             ));
         }
         let from = (self.depth - f.pad_height.si()).max(gone);
-        let mut parts = (self.beside(from, gone, broms::passive)).map_err(|m| m.to_string())?;
+        let mut parts = (self.beside(from, gone, &broms::passive)).map_err(|m| m.to_string())?;
         let off = self.stress(gone).map_err(|m| m.to_string())?;
         for p in &mut parts {
             let layer = self.layer_at(0.5 * (p.from + p.to));

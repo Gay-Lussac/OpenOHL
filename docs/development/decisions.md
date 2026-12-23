@@ -23,8 +23,12 @@ Built, in active development. [How it is calculated](../theory/foundations.md#th
 - **Without a highest stiffness of the ground** a stiff foot does not move at all: safe side.
 - **A measured slip together with giving feet** three ways, the worst counts: added whole, less what
   the ground gave on the day of the survey, and without it.
-- **A foot at its resistance has no result yet**: said, no pass. The order in which feet get there
-  is no prediction.
+- **A foot at its resistance** takes no more and goes on moving (elastic, then flat), its base as before, held
+  sideways and sliding; the members count that, the foundation is not judged by it, and the load case is
+  no pass. Whether the feet carry it at all is asked by statics first: *fails* is a result, *did not
+  settle* is none. The order in which feet get there is no prediction.
+- **The strength left after a slip** is a value of the ground with its origin, for every method, and
+  empty by default: the full strength, NOT ON THE SAFE SIDE.
 - **The movements measured of a structure in no line** are in a file of their own (`.ohlfm`), not in
   the foundation type: they belong to one place.
 

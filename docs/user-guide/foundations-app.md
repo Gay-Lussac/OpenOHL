@@ -108,15 +108,16 @@ structure to be open from there.
 | Line | What it says |
 |---|---|
 | **The outcome** | The design code's: **KEPT, every clause judged**, **NOT KEPT**, or **NOT JUDGED: something is open, no pass**. Without a design code: **Calculated, not checked**. |
-| **Not judged: n** | What the design code asks for and nobody has answered, one line each; the whole text on hover and below the table. Each one makes the outcome *NOT JUDGED*. |
 | **NOT ON THE SAFE SIDE: n** | What makes the answer too favourable, and what makes it safe. |
+| **Not judged: n** | What the design code asks for and nobody has answered. Each one makes the outcome *NOT JUDGED*. |
 | **Typical, assumed or not given, to be confirmed on site: n** | The values of the ground and the fill the site has still to confirm, and those nobody gave. |
 | **Its parameters** | The parameter file the plugin read (`Plugins/<plugin>.toml`). |
 
-These stand above the table and never scroll away.
+These stand above the table and never scroll away. A click on a count opens its list, which stands
+below the results.
 
-**The table** has a row per verdict, the worst first: not kept, then not judged,
-then by usage. A click marks the place in the 3D view, draws the loads of the
+**The table** has a row per foot, what governs it: not kept first, then not judged, then by usage.
+**Every clause** under it has all the verdicts. A click marks the place in the 3D view, draws the loads of the
 row's load case there (the largest 3 m long; a pull points up) and shows how it was worked out
 below the table. Without a design code a row is a foot with the method that
 governs it: *demand / resistance* without any factor, which is no verdict.
@@ -145,9 +146,8 @@ give**, then **Run**.
   **Stiffness, highest** the stiff end is that; without it a stiff foot does not move at all, on the
   safe side. For a pole the subgrade modulus. What is missing is named.
 - **Not yet:** a slab, footings tied by beams or on micropiles. The panel says so before Run.
-- **Beyond what the ground holds** there is no result on giving feet yet: such a load case is
-  listed as open, and is no pass. Which foot gets there first depends on the ground values assumed:
-  it is no prediction of which one gives way.
+- **A foot at its resistance** takes no more and goes on moving, and the others take the rest
+  ([below](#a-foot-at-its-resistance)).
 - **Creeping ground:** only the measured movement is in. It can go on after the survey.
 - **The wires** still pull as on a structure that has not moved: NOT ON THE SAFE SIDE. Their sag and
   the clearances change too, on one side of a suspension structure for the worse.
@@ -164,12 +164,44 @@ runs. Measured (2026-12-23):
 | | 100 | 0.3 s | 5.7 s |
 | Pole on a block | 75 | 0.01 s | 0.02 s |
 
-![The answer on giving feet: how many states and rounds, the largest change of a foot's load and of a member, the ten members changed most with their usage on feet that do not move and on giving ones, and how far each foot moves](../images/foundations-app-giving.png)
+A load case with a foot at its resistance is solved up to three times more in that state, and again to find
+the share at which the foot gets there: the first pylon with 4 load cases takes 3 to 4.5 s in ground that
+has slipped instead of 1.2 s.
 
-**The structure on giving feet**, below the table, says what came of it: the largest change of a
-foot's load and of a member, the ten members changed most, and how far each foot sinks, rises, shifts and
-tilts in each load case. The same stands in the report.
+![The answer on giving feet: what governs each foot, two bars that are pulled on feet that do not move and pressed on giving ones, the ten members changed most with the load case and the feet that are soft, then the largest changes](../images/foundations-app-giving.png)
+
+**The structure on giving feet**, below the table, says what came of it, the first first: the load cases
+that fail and the feet at their resistance, the bars pulled on feet that do not move and pressed on giving
+ones, the ten members changed most, then the largest changes and how far each foot sinks, rises, shifts
+and tilts in each load case. The same stands in the report.
+
+**The state of the feet** is short: *soft: L0-2, L0-3* are the feet on the soft end of the ground, the
+others stand on the stiff one; *all soft*, *all stiff*.
+
+**Not allowed** in the table: the member's own check does not allow the force there, however small it is.
+That is mostly a long thin bar that is pulled on feet that do not move and pressed on giving ones: a code
+that limits the slenderness of a pressed member (KL/r) says nothing of a pulled one. The line above the
+table names the member, both forces, the load case, the state of the feet, the limit and what can be done.
 [How it is calculated](../theory/foundations.md#the-structure-on-feet-that-give).
+
+### A foot at its resistance
+
+Without any factor, by the calculator's own resistances. What is said:
+
+| What is said | What it means | What can be done |
+|---|---|---|
+| *foot … is pulled with all it holds (… kN), moves on by … mm, and the other feet take the rest* | The structure still stands in this calculation. *reached at 0.83 of the loads*: so much of the loads beside the own weight brings the first foot there. In brackets the state of the feet, and in how many states. No pass: the load case is listed as open. | Larger or deeper footings; members near the ground that take the change |
+| *fails under this load case: by statics alone … its feet carry 0.72 of its loads* | However the structure shares its loads out, the feet do not hold it. A result, no missing one. | Larger or deeper footings; a test of the ground where its values are assumed |
+| *fails under this load case, already with the structure upright: the ground does not hold the foundation* | A pole or one block: no other foot can take over. | Set it deeper or wider, concrete round it, or a block; a test of the ground |
+| *no equilibrium found*, *not settled after … rounds* | No answer, so nothing is known, and no pass. | The same, or the member it names |
+
+![The same pylon in ground of which a quarter of the strength is left after a slip (invented): the members changed most, and under them each load case with a foot at its resistance, how far it moves on, in which states of the feet, and at what share of the loads it gets there](../images/foundations-app-limits.png)
+
+- **Which foot gets there first depends on the ground values assumed:** it is no prediction of which one
+  gives way.
+- A foot at its resistance is solved with its base as before, held sideways and sliding; the worst counts.
+- **NOT ON THE SAFE SIDE** there: strength lost after the peak, creep, loads that come and go. Safe with
+  every foot under its resistance.
 
 ## Feet that have moved
 
@@ -181,20 +213,23 @@ and without it, and the worse counts.
 - **A structure in no line** has them in a file of its own (`.ohlfm`): **New…** beside **Moved
   feet**, or pick one. It belongs to one structure at its place, not to a foundation type.
 
-![The page Moved feet: what the movements are counted from, the load case of that day, and one foot with its shift](../images/foundations-app-moved.png)
+![The page Moved feet: what the movements are counted from, the load case of that day, and one foot that settled by 25 mm](../images/foundations-app-moved.png)
 
 | Field | What it says |
 |---|---|
 | **Counted from** | *its erection*: the movements strain the structure. *its place, before it was bolted*: the feet stood off already then, and the structure was fitted to them; nothing is strained. *a first survey*: what moved before it is not known, NOT ON THE SAFE SIDE. |
 | **Load case that day** | What the structure stood under when it was measured; empty: its own weight alone. Counts with **The feet give**, as a part of what was measured is what the ground gave under those loads. |
 | **Foot** | Its support joint; `base`: a pole's; `all`: every foot alike. |
-| **Shift, m** | To the right of the line, ahead, up: `0, 0, -0.025` has settled by 25 mm. |
-| **Tilt, °** | To the right and ahead. It counts at a foot held against turning, as a pole's. |
-| **Measured on the concrete** | Where, from the foot's joint, if not on the steel. With the tilt the steel moves otherwise than that point. |
+| **Across**, **Ahead**, **Up**, mm | How far the foot moved: to the right of the line, ahead along it, up. One that has settled by 25 mm: `-25` up. As in OHL-Design; the file has metres. |
+| **Tilt right**, **Tilt ahead**, ° | How far its axis leans. It counts at a foot held against turning, as a pole's. |
+| **Measured on the concrete** | Where, from the foot's joint, in mm, if not on the steel. With the tilt the steel moves otherwise than that point. |
 
 - **Creeping ground:** only the measured movement is in. It can go on after the survey.
 - **The ground's strength** is taken as if nothing had moved: NOT ON THE SAFE SIDE, a slip may have
-  taken a part of it, and every result says so.
+  taken a part of it, and every result says so. **Strength left after a slip** on the page of the ground
+  takes it: the share that is left (`0.6`), with where it comes from. The foundation is then calculated
+  and checked with it under every foot. No value is proposed: it comes from a test on ground that has
+  slipped, or a load test on the moved foundation.
 
 ## Make or edit a foundation
 

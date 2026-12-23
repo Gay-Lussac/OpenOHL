@@ -513,6 +513,28 @@ fn measured_foot_movements_are_said_and_taken() {
     assert!(moved > built + 100.0, "{built} N, {moved} N");
 }
 
+/// A pole its ground does not hold: why there is no result on giving feet,
+/// and what can be done, before every note.
+#[test]
+fn a_pole_the_ground_does_not_hold() {
+    let dir = folder("falls");
+    let mut h = open(&dir.join("tutorial-pole.ohls"));
+    pick(&mut h, PICK, "pole-in-ground");
+    pick(&mut h, PICK, "gravel");
+    click(&mut h, GIVE);
+    run(&mut h);
+    let on = h.state().panel.on_giving().unwrap().clone();
+    assert!(on.nothing() && !on.fails.is_empty(), "{on:?}");
+    for words in [
+        "fails under this load case",
+        "the ground does not hold the foundation",
+        "What can be done: set it deeper or wider",
+    ] {
+        assert!(has(&h, words), "{words}");
+    }
+    screen_shot(&mut h, "foundation-pole-falls");
+}
+
 /// The tick is off to begin with; with it the answer is another one, asked
 /// for again, with what came of the structure and how far its feet move.
 #[test]
@@ -541,12 +563,36 @@ fn the_feet_give() {
         assert!(report.contains("no prediction") || loads.failed.is_empty());
     }
     assert!(has(&h, "16 states of the feet") && has(&h, "Not moving"));
+    // Of the notes a line with their number; one click opens them.
+    let note = "Left out: what its lean and settlement do to the wires";
+    assert!(!has(&h, note));
+    h.query_all_by_label_contains("NOT ON THE SAFE SIDE: ")
+        .next()
+        .unwrap()
+        .click();
+    h.run_steps(4);
+    assert!(has(&h, note));
     look_at_the_feet(&mut h, 4.0);
     h.set_size(egui::vec2(1500.0, 1300.0));
     h.run_steps(4);
     let title = "The structure on giving feet";
     h.get_by_label(title).scroll_to_me();
     screen_shot(&mut h, "foundation-giving");
+    h.set_size(egui::vec2(1500.0, 900.0));
+    h.run_steps(4);
+    // In ground that has slipped its feet get to what they hold.
+    edit(&mut h, 1);
+    typed(&mut h, "Strength left after a slip", 0, "0.25");
+    click(&mut h, "Calculation");
+    run(&mut h);
+    let on = h.state().panel.on_giving().unwrap().clone();
+    assert!(!on.at_limits().is_empty() && has(&h, "Feet at their resistance: "));
+    assert!(has(&h, "moves on by") && has(&h, "of the loads beside the own weight"));
+    h.set_size(egui::vec2(1500.0, 1300.0));
+    h.run_steps(4);
+    h.get_by_label_contains("Feet at their resistance: ")
+        .scroll_to_me();
+    screen_shot(&mut h, "foundation-limits");
     h.set_size(egui::vec2(1500.0, 900.0));
     h.run_steps(4);
     // Kept with the structure; beams between the footings are refused before
@@ -577,9 +623,12 @@ fn feet_that_have_moved() {
     typed(&mut h, "Measured by", 0, "levelling");
     typed(&mut h, "On", 0, "2026-05-04");
     typed(&mut h, "Foot", 0, &foot);
-    typed(&mut h, "Shift, m", 0, "0, 0");
-    assert!(has(&h, "three numbers in m"));
-    typed(&mut h, "Shift, m", 0, "0, 0, -0.025");
+    // As in OHL-Design: mm, each its own field; the file has m.
+    typed(&mut h, "Up, mm", 0, "deep");
+    assert!(has(&h, "not a number"));
+    typed(&mut h, "Up, mm", 0, "-25");
+    assert!(!has(&h, "not a number"));
+    assert_eq!(says(&h, "Up, mm", 0), "-25");
     assert!(!has(&h, "Still needed: "));
     screen_shot(&mut h, "foundation-moved");
     let to = dir.join("pylon-12.ohlfm");
@@ -598,6 +647,14 @@ fn feet_that_have_moved() {
     assert!(has(&h, "NOT ON THE SAFE SIDE: "));
     let report = h.state().panel.report().unwrap();
     assert!(report.contains("a slip took of it"));
+    // The strength it has left, typed in for the ground.
+    edit(&mut h, 1);
+    typed(&mut h, "Strength left after a slip", 0, "0.6");
+    click(&mut h, "Calculation");
+    run(&mut h);
+    let report = h.state().panel.report().unwrap();
+    assert!(!report.contains("a slip took of it"));
+    assert!(report.contains("the ground has slipped: 60 % of its strength is left"));
     // Another structure has none of it; back again it is picked.
     go_to(&mut h, &dir.join("tutorial-pole.ohls"));
     assert!(!has(&h, "pylon-12"));

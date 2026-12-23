@@ -117,6 +117,27 @@ pub struct CaseLoads {
     pub notes: Vec<String>,
 }
 
+/// What the solves of a structure on giving feet begin with in the loads.
+pub const ON_GIVING: &str = "on giving feet";
+
+impl FailedCase {
+    /// Whether it is what came of a load case on giving feet: the reason is
+    /// its result then, and on feet that do not move it is solved.
+    pub fn on_giving(&self) -> bool {
+        self.case.contains(ON_GIVING)
+    }
+
+    /// In a line, as a program prints it.
+    pub fn line(&self) -> String {
+        let what = if self.on_giving() {
+            "OPEN"
+        } else {
+            "NOT SOLVED"
+        };
+        format!("{what}: {}: {}", self.case, self.why)
+    }
+}
+
 impl CaseLoads {
     /// "wind (without the joint options)".
     pub fn title(&self) -> String {

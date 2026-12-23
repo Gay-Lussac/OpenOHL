@@ -66,6 +66,44 @@ pub(crate) enum Kind {
     Heads,
     /// So many numbers, and what they are, in words.
     Numbers(usize, &'static str),
+    /// Numbers in a list, each in a field of its own.
+    Each(&'static Each),
+}
+
+/// Numbers in a list as they are shown one by one.
+pub(crate) struct Each {
+    /// Their names, with the unit they are shown in.
+    pub names: &'static [&'static str],
+    /// So many of that unit are one of the file's.
+    pub times: f64,
+}
+
+impl Each {
+    /// The numbers of `value` as they are shown.
+    pub fn shown(&self, value: &toml::Value) -> Vec<String> {
+        (value.as_array().into_iter().flatten())
+            .map(|v| {
+                let number = v.as_float().or(v.as_integer().map(|i| i as f64));
+                // (What the unit makes of a tenth stays a tenth.)
+                number.map_or_else(
+                    || plain(v),
+                    |n| ((n * self.times * 1e6).round() / 1e6).to_string(),
+                )
+            })
+            .collect()
+    }
+
+    /// `all` as the file has them; the error names the one that does not
+    /// read.
+    pub fn read(&self, all: &[String]) -> Result<Value, String> {
+        let one = |t: &String| match t.trim() {
+            "" => Ok(0.0),
+            t => ohl_core::units::parse_finite(t).map_err(|e| point(t, e)),
+        };
+        let all: Vec<f64> = all.iter().map(one).collect::<Result<_, _>>()?;
+        let all = all.iter().map(|v| (v / self.times * 1e9).round() / 1e9);
+        Ok(Array::from_iter(all).into())
+    }
 }
 
 /// One key.
@@ -875,6 +913,18 @@ pub(crate) const GROUND: &[Part] = &[
          0 m: all of it stays. Not given: the depth not counted; neither: the ground beside is \
          not counted against them",
     ))),
+    Part::One(given(open(
+        "strength_left",
+        "Strength left after a slip",
+        Kind::Number,
+        "it has not slipped",
+        "The share of its strength the ground has once it has slipped, above 0 and up to 1: of \
+         the tangent of the friction angles, the cohesion, the undrained, bond and rock strengths \
+         and the friction beside the foundation; the weight and the stiffness stay. From a test on \
+         ground that has slipped, or a load test on the moved foundation. The foundation is \
+         calculated with it, and feet that give stand on it. Not given with feet that have moved: \
+         all of the strength, NOT ON THE SAFE SIDE",
+    ))),
     Part::Sub(Sub {
         key: "site_check",
         title: "Checked on site",
@@ -942,10 +992,15 @@ const SINCE: &[Choice] = &[
     ("first_survey", "a first survey"),
 ];
 
-const MOVED: Kind = Kind::Numbers(
-    3,
-    "three numbers in m: to the right of the line, ahead, up: 0, 0, -0.025",
-);
+/// As OHL-Design has them, in mm; the file in m.
+const MOVED: Kind = Kind::Each(&Each {
+    names: &["Across, mm", "Ahead, mm", "Up, mm"],
+    times: 1e3,
+});
+const TILTED: Kind = Kind::Each(&Each {
+    names: &["Tilt right, \u{b0}", "Tilt ahead, \u{b0}"],
+    times: 1.0,
+});
 
 /// The measured movements of a structure's feet.
 pub(crate) const MEASURED: &[Part] = &[
@@ -1011,19 +1066,19 @@ pub(crate) const MEASURED: &[Part] = &[
                     )),
                     Part::One(open(
                         "translation",
-                        "Shift, m",
+                        "Shift",
                         MOVED,
-                        "none",
-                        "To the right of the line, ahead, up, in m: 0, 0, -0.025 has settled by \
-                         25 mm",
+                        "0",
+                        "How far the foot moved: across to the right of the line, ahead along it, \
+                         up; one that has settled by 25 mm: -25 up. The file has it in m",
                     )),
                     Part::One(open(
                         "tilt_deg",
-                        "Tilt, \u{b0}",
-                        Kind::Numbers(2, "two numbers in degrees: to the right, ahead: 0.3, 0"),
-                        "none",
-                        "To the right of the line and ahead, in degrees. It counts at a foot held \
-                         against turning, as a pole's",
+                        "Tilt",
+                        TILTED,
+                        "0",
+                        "How far its axis leans, to the right of the line and ahead. It counts at a \
+                         foot held against turning, as a pole's",
                     )),
                 ],
             }),
@@ -1045,9 +1100,10 @@ pub(crate) const MEASURED: &[Part] = &[
             )),
             Part::One(needed(
                 "point",
-                "Point, m",
+                "Point",
                 MOVED,
-                "From the foot's joint: to the right of the line, ahead, up, in m",
+                "Where it was measured, from the foot's joint: across to the right of the line, \
+                 ahead, up. The file has it in m",
             )),
         ],
     }),
@@ -1170,6 +1226,7 @@ pub(crate) fn shown(kind: Kind, value: &toml::Value) -> String {
             "; ",
         ),
         (Kind::Numbers(..), _) => list(value, &plain, ", "),
+        (Kind::Each(e), _) => e.shown(value).join(", "),
         _ => plain(value),
     }
 }
@@ -1218,6 +1275,13 @@ pub(crate) fn read(kind: Kind, text: &str, before: &str) -> Result<Value, String
             }
             Ok(Array::from_iter(all).into())
         }
+        Kind::Each(e) => {
+            let all: Vec<String> = text.split(',').map(str::to_owned).collect();
+            if all.len() != e.names.len() {
+                return Err(format!("{} numbers: {}", e.names.len(), e.names.join("; ")));
+            }
+            e.read(&all)
+        }
     }
 }
 
@@ -1260,6 +1324,7 @@ pub(crate) fn stand_in(kind: Kind) -> toml::Value {
         Kind::YesNo(_) => true.into(),
         Kind::Heads => toml::Value::Array(vec![vec![0.0; 2].into()]),
         Kind::Numbers(n, _) => vec![0.0; n].into(),
+        Kind::Each(e) => vec![0.0; e.names.len()].into(),
     }
 }
 
@@ -1427,6 +1492,26 @@ mod tests {
         let t: toml::Table = toml::from_str(&format!("at = {heads}\nd = 2.5\n")).unwrap();
         assert_eq!(shown(Kind::Heads, &t["at"]), "0.7 m, 0 m; 0.7 m, -700 mm");
         assert_eq!(shown(Kind::Quantity(&M), &t["d"]), "2.5 m");
+    }
+
+    /// Movements in mm, the file in m; what is not typed is 0.
+    #[test]
+    fn a_movement_is_shown_in_millimetres() {
+        let Kind::Each(e) = MOVED else { panic!() };
+        let v: toml::Value = "a = [0, 0.0125, -0.025]"
+            .parse::<toml::Table>()
+            .unwrap()
+            .remove("a")
+            .unwrap();
+        assert_eq!(e.shown(&v), ["0", "12.5", "-25"]);
+        let typed = ["", "12.5", " -25 "].map(str::to_owned);
+        assert_eq!(e.read(&typed).unwrap().to_string(), "[0.0, 0.0125, -0.025]");
+        assert!(e.read(&["1,5".to_owned()]).is_err());
+        assert_eq!(shown(MOVED, &v), "0, 12.5, -25");
+        assert_eq!(
+            read(MOVED, "0, 12.5, -25", "").unwrap().to_string(),
+            "[0.0, 0.0125, -0.025]"
+        );
     }
 
     /// Empty: no value that could pass for the user's own.

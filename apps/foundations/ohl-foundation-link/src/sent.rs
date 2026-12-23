@@ -260,11 +260,15 @@ pub fn subject(input: &Input, measures: &[result::Value], parameters: &str) -> w
     // (A slab has one foot in the results: here too.)
     let one = (input.foundation.slab.as_ref()).and_then(|_| framed::on_one(input.loads).ok());
     let loads = one.as_ref().unwrap_or(input.loads);
+    // (Ground that has slipped with the strengths left: the calculator's.)
+    let weaker = ohl_foundation_calc::slipped(input.foundation, input.ground);
+    let (foundation, ground) =
+        (weaker.as_ref()).map_or((input.foundation, input.ground), |w| (&w.0, &w.1));
     wit::Subject {
         structure: loads.structure.clone(),
         feet: loads.feet.iter().map(|f| f.id.clone()).collect(),
-        site: site(input.ground),
-        shape: shape(input.foundation, input.loads),
+        site: site(ground),
+        shape: shape(foundation, input.loads),
         cases: (loads.cases.iter())
             .map(|c| wit::FoundationCase {
                 name: c.case.clone(),

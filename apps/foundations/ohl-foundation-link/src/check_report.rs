@@ -12,7 +12,7 @@ use ohl_foundation_calc::report::{NOT_CHECKED, begin, calculation, shown, summar
 use ohl_foundation_calc::result::{Results, Value};
 
 use crate::check::{Calculated, Checked, Judged, Outcome};
-use crate::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving};
+use crate::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving, short_state};
 
 /// Said over a calculation with checks beside it.
 const CALCULATOR: &str = "The methods below the checks are the calculator's: their ratios are \
@@ -257,7 +257,7 @@ fn on_giving(doc: &mut Document, g: &OnGiving) {
             Column::num("Feet that do not move"),
             Column::num("Giving feet"),
             Column::text("Load case"),
-            Column::text("State"),
+            Column::text("Feet"),
         ]);
         for m in g.members.iter().take(MOST_CHANGED) {
             let [a, b] = [m.rigid, m.giving].map(MemberChange::percent);
@@ -266,7 +266,7 @@ fn on_giving(doc: &mut Document, g: &OnGiving) {
                 a,
                 b,
                 m.case.clone(),
-                m.state.clone(),
+                short_state(&m.state).to_owned(),
             ]);
         }
         doc.table(t);

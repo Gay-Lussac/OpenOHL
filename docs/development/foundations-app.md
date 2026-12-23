@@ -134,10 +134,18 @@ Nothing goes back into the structure's file or the line.
   has no answer lands in `failed`, which a check reads as not judged.
 - **The rounds:** springs with the ground's present compliance, their ground ends where the ground's law
   puts them. The springs only lead there: made softer or stiffer the answer stays (tested).
-- **A foot at its resistance** (`Moved::beyond`) has no answer yet. *Wish for the plugin interface:*
-  tell the plugin so; today it reads the case as failed.
-- Not built: a foot past its resistance, footings tied by beams, slabs, micropiles, the resistance
-  left after a slip as a value, the line solved on the leaning structure.
+- **A foot at its resistance:** `GivingGround::holds` gives the least and the most each foot takes per
+  direction (none: no limit, and `Moved::beyond` says what is beyond the law). `Settled::full` has the
+  feet that go on moving there, `Settled::first` the first of them and its share of the loads. Only
+  cases without a result are solved again so, `Law::moves` and `holds` with each of
+  `Sideways::ALL`; before that `carried_up_to` asks statics. They are in `OnGiving::limits` and `fails` and
+  one line per load case in `failed`, never in `cases`. *Wish for the plugin interface:* tell the
+  plugin that a foot is at its resistance; today it reads the case as failed.
+- **Ground that has slipped** (`GroundProfile::strength_left`): `ohl_foundation_calc::slipped` gives the
+  foundation and ground with what is left; `calculate`, `with_law` and what a plugin is sent all take
+  it from there, once (`taken_times`).
+- Not built: footings tied by beams, slabs, micropiles on giving ground, the line solved on the
+  leaning structure.
 
 ## Rules of the data
 

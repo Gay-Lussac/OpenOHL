@@ -10,7 +10,9 @@ use std::path::Path;
 
 use ohl_foundation_calc::{Input, calculate};
 use ohl_foundation_link::check::{Norm, Outcome, check};
-use ohl_foundation_link::stands::{CREEP, RESISTANCE_LEFT, WIRES};
+use ohl_foundation_link::stands::{
+    CREEP, MemberChange, RESISTANCE_LEFT, WIRES, Way, short_state, strength_known,
+};
 use ohl_foundation_link::{
     Ask, FootMovements, Giving, JointOptions, LoadTable, OnGiving, SectionLibrary, Stands,
     default_budget, loads_and_giving,
@@ -166,12 +168,21 @@ fn solve(
     moved: Option<&FootMovements>,
     on: Option<&Site>,
 ) -> Result<Solved, String> {
-    let sections = SectionLibrary::default();
+    solve_with(&SectionLibrary::default(), text, rows, moved, on)
+}
+
+fn solve_with(
+    sections: &SectionLibrary,
+    text: &str,
+    rows: Option<Vec<LoadRow>>,
+    moved: Option<&FootMovements>,
+    on: Option<&Site>,
+) -> Result<Solved, String> {
     let table = rows.map(|rows| LoadTable { rows });
     let ask = Ask {
         text,
         dir: None,
-        sections: &sections,
+        sections,
         table: table.as_ref(),
         behind: None,
         made: None,
@@ -383,7 +394,7 @@ fn a_pole_and_its_ground_settle() {
     );
     let again =
         ohl_foundation_calc::giving::with_law(&site.foundation, &site.ground, &l.feet, |law| {
-            law.moves(&[true], &l.cases[1].feet).unwrap().feet[0][4]
+            law.moves(&[true], &l.cases[1].feet, None).unwrap().feet[0][4]
         });
     assert!((again.unwrap() - lean).abs() < 2e-3 * lean);
     assert!(l.notes.iter().any(|n| n.contains("largest tilt")));
@@ -415,10 +426,9 @@ fn moved_feet_that_give_besides() {
             .find(|c| c.case == "wind" && c.solve == solve)
             .unwrap()
     };
-    let all = of("on giving feet, every foot soft, moved as measured and giving besides");
-    let less =
-        of("on giving feet, every foot soft, moved as measured, less what they gave on that day");
-    let none = of("on giving feet, every foot soft, without the measured movements");
+    let all = of("on giving feet, all soft, moved as measured and giving besides");
+    let less = of("on giving feet, all soft, moved as measured, less what they gave on that day");
+    let none = of("on giving feet, all soft, without the measured movements");
     let diff = |a: &CaseLoads, b: &CaseLoads| {
         (a.feet.iter().zip(&b.feet))
             .map(|(a, b)| (a.force[2] - b.force[2]).abs())
@@ -430,7 +440,7 @@ fn moved_feet_that_give_besides() {
         diff(all, less),
         diff(all, none)
     );
-    let mixed = |s: &str| of(&format!("on giving feet, soft under br, {s}"));
+    let mixed = |s: &str| of(&format!("on giving feet, soft: br, {s}"));
     let (a, b) = (
         mixed("moved as measured and giving besides"),
         mixed("moved as measured, less what they gave on that day"),
@@ -453,15 +463,194 @@ fn without_a_result_nothing_is_said_to_change() {
         let rows = vec![row("wind", "top", [h, 0.0, 100e3])];
         let (l, on) = solve(PYRAMID, Some(rows), None, Some(&Site::pads())).unwrap();
         let on = on.unwrap();
-        assert_eq!((on.asked, on.without), (16, l.failed.len()));
-        on
+        assert_eq!(on.asked, 16);
+        (on, l)
     };
-    let none = gives(5e6);
-    assert_eq!(none.without, 16);
+    // (Said once for all states.)
+    let (none, l) = gives(5e6);
+    assert_eq!((none.without, none.fails.len(), l.failed.len()), (16, 1, 1));
+    assert!(
+        l.failed[0]
+            .why
+            .starts_with("fails under this load case: by statics alone")
+    );
     let said = none.lines().join("\n");
     assert!(said.contains("no load case has a result on giving feet"));
     assert!(!said.contains("used more") && !said.contains("largest change"));
-    assert!(gives(10e3).lines().iter().all(|l| !l.contains("NOT ON")));
+    assert!(gives(10e3).0.lines().iter().all(|l| !l.contains("NOT ON")));
+}
+
+/// Pulled by more than one foot holds, by less than they do together: the
+/// foot goes on moving, the others take the rest, the state is said, and
+/// the solve is beside those the foundation is checked with.
+#[test]
+fn a_foot_at_its_resistance() {
+    let site = Site::pads();
+    // Growing until some foot gets there and every state has an answer.
+    let (l, on) = ((4..40).map(|k| f64::from(k) * 25e3))
+        .find_map(|h| {
+            let rows = vec![row("wind", "top", [h, 0.3 * h, 100e3])];
+            let (l, on) = solve(PYRAMID, Some(rows), None, Some(&site)).unwrap();
+            let on = on.unwrap();
+            (!on.limits.is_empty()).then_some((l, on))
+        })
+        .expect("a foot at its resistance");
+    let all = on.at_limits();
+    assert_eq!(all.len(), 1);
+    let c = &all[0];
+    let share = c.share.expect("found");
+    assert!(share > 0.5 && share < 1.0 && c.until > 1.0, "{c:?}");
+    assert!(c.states >= 1 && c.on > 0.0 && c.way == Way::Pulled, "{c:?}");
+    let words = c.words(16);
+    assert!(words.contains(short_state(c.state)), "{words}");
+    // Not among the loads the foundation is judged by, and said beside them.
+    for a in &on.limits {
+        assert!(
+            l.cases
+                .iter()
+                .all(|c| (&c.case, &c.solve) != (&a.case, &a.state))
+        );
+    }
+    let said = (l.failed.iter())
+        .find(|f| f.case == "wind (on giving feet)")
+        .unwrap();
+    assert!(
+        said.why.contains("foundation is not judged by them"),
+        "{}",
+        said.why
+    );
+    assert!(
+        on.limits_in_words()[0].starts_with("wind: foot "),
+        "{:?}",
+        on.limits_in_words()
+    );
+    // The members know these solves.
+    assert!(on.moved.iter().any(|m| m.state.ends_with("bases sliding")));
+    assert!(
+        on.moved
+            .iter()
+            .any(|m| m.state.ends_with("bases held sideways"))
+    );
+}
+
+/// The pole overturns in its ground: no result, and what can be done.
+#[test]
+fn a_pole_its_ground_does_not_hold() {
+    let site = Site::new(&example("pole-in-ground.ohlfo"), &example("gravel.ohlgr"));
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/tutorial-structures");
+    let text = std::fs::read_to_string(dir.join("tutorial-pole.ohls")).unwrap();
+    let lib = SectionLibrary::load(&dir.join("Sections")).unwrap();
+    let (l, on) = solve_with(&lib, &text, None, None, Some(&site)).unwrap();
+    let on = on.unwrap();
+    assert!(
+        !on.fails.is_empty() && on.fails.len() == l.failed.len(),
+        "{:?}",
+        l.failed
+    );
+    let why = &on.fails[0].why;
+    for s in [
+        "fails under this load case, already with the structure upright",
+        "the ground does not hold the foundation",
+        "What can be done: set it deeper or wider",
+    ] {
+        assert!(why.contains(s), "{why}");
+    }
+    assert!(on.nothing());
+}
+
+/// Pulled on fixed feet, pressed on giving ones, and nothing left by its
+/// check: said with its name, both forces, the state and the reason.
+#[test]
+fn a_bar_that_turns_from_pulled_to_pressed() {
+    let mut m = MemberChange {
+        member: "H1".into(),
+        rigid: 0.14,
+        giving: f64::INFINITY,
+        case: "wind".into(),
+        state: "on giving feet, soft: a, b".into(),
+        force: Some([5e3, -9.5e3]),
+        governs: "compression 9.5 kN of 12.0 kN [limit exceeded: KL/r 266 above 200 (bracing, \
+                  clause 1) \u{2014} not allowed by the code, whatever its usage] [assumed: x]"
+            .into(),
+    };
+    assert_eq!(
+        m.why().unwrap(),
+        "H1 is pulled with 5.0 kN on feet that do not move and pressed with 9.5 kN on giving \
+         ones (wind, soft: a, b). Its check does not allow that, however small the force: KL/r \
+         266 above 200 (bracing, clause 1). (By strength alone: compression 9.5 kN of 12.0 kN.) \
+         What can be done: a stockier section, or a point more that holds it between its ends"
+    );
+    assert_eq!(MemberChange::percent(m.giving), "not allowed");
+    m.giving = 0.5;
+    m.governs = "compression 9.5 kN of 19.0 kN (KL/r 150) [assumed: x]".into();
+    let why = m.why().unwrap();
+    assert!(why.ends_with("its check: compression 9.5 kN of 19.0 kN (KL/r 150)"));
+    m.force = Some([5e3, 9e3]);
+    assert_eq!(m.why(), None);
+}
+
+/// A foundation that has slipped, with the strength it has left, from its
+/// files to the check: never better than with all of its strength, and what
+/// was not on the safe side is no longer said.
+#[test]
+fn a_slipped_foundation_with_less_strength() {
+    let Some(dir) = folder("slipped") else { return };
+    let norm = Norm::find(&format!("{NAME}/example-apart"), &dir).unwrap();
+    let head = "origin = ";
+    let text = example("gravel.ohlgr");
+    let at = text.find(head).unwrap();
+    let less = format!(
+        "{}strength_left = {{ value = 0.6, origin = \"test\", source = \"pulled again\" }}\n{}",
+        &text[..at],
+        &text[at..]
+    );
+    let slip =
+        moved("[movements]\n[[movements.feet]]\njoint = \"br\"\ntranslation = [0, 0, -0.02]\n");
+    let judged = |ground: &str, give: bool| {
+        let site = Site::new(&example("pad-footing.ohlfo"), ground);
+        let rows = vec![row("wind", "top", [100e3, 0.0, 100e3])];
+        let on = give.then_some(&site);
+        let (mut loads, on) = solve(&heavy(), Some(rows), Some(&slip), on).unwrap();
+        strength_known(&mut loads, &site.ground);
+        for c in &mut loads.cases {
+            c.clause = "E 6".into();
+        }
+        let input = Input {
+            foundation: &site.foundation,
+            ground: &site.ground,
+            loads: &loads,
+            rotation_limit: None,
+            software: "test",
+        };
+        let r = calculate(&input).unwrap();
+        (check(&norm, &input, &r, None), r.notes, on)
+    };
+    for give in [false, true] {
+        let (whole, said, _) = judged(&text, give);
+        assert!(said.iter().any(|n| n == RESISTANCE_LEFT));
+        let (weak, said, on) = judged(&less, give);
+        assert!(!said.iter().any(|n| n == RESISTANCE_LEFT));
+        let left = said
+            .iter()
+            .find(|n| n.starts_with("the ground has slipped"));
+        assert!(left.unwrap().contains("60 %") && left.unwrap().contains("pulled again"));
+        assert_eq!(on.is_some(), give);
+        let mut lower = false;
+        for v in &whole.verdicts {
+            let same = |w: &&ohl_foundation_link::check::Judged| {
+                (&w.clause, &w.place, &w.title) == (&v.clause, &v.place, &v.title)
+            };
+            let worst = |c: &ohl_foundation_link::check::Checked| {
+                (c.verdicts.iter().filter(same))
+                    .filter_map(|w| w.usage)
+                    .fold(f64::NEG_INFINITY, f64::max)
+            };
+            let (a, b) = (worst(&whole), worst(&weak));
+            assert!(b >= a - 1e-9, "{give}: {} {a} {b}", v.clause);
+            lower |= b > 1.05 * a;
+        }
+        assert!(lower, "{give}: nothing changed");
+    }
 }
 
 /// The pyramid with the weight of its legs.

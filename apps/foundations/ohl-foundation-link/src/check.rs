@@ -438,10 +438,15 @@ fn judge(
         ..*input
     };
     for f in &input.loads.failed {
-        out.not_judged.push(format!(
-            "load case \"{}\": the structure has no result for it ({})",
-            f.case, f.why
-        ));
+        // (On giving feet the reason is what came of it.)
+        out.not_judged.push(if f.on_giving() {
+            format!("load case \"{}\": {}", f.case, f.why)
+        } else {
+            format!(
+                "load case \"{}\": the structure has no result for it ({})",
+                f.case, f.why
+            )
+        });
     }
     (out.not_judged).extend(
         basis

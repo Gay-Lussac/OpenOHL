@@ -18,6 +18,7 @@
 //! slope_direction = "90 deg"       # it falls to, clockwise from the line ahead
 //! not_counted_to = "0.4 m"         # optional: frost, ploughing, a trench
 //! dug_away_to = "0.8 m"            # optional: beside a footing, see below
+//! strength_left = 0.6              # optional: of ground that has slipped
 //!
 //! [site_check]                     # optional: not given is said
 //! by = "A. Example"
@@ -45,6 +46,11 @@
 //! ground beside a footing may be dug away or washed out one day; what lies
 //! above does not help against sliding and tipping. Not given:
 //! `not_counted_to`; neither: the ground beside is not counted at all.
+//!
+//! `strength_left`: the share of its strength ground has after it slipped
+//! once, of the tangent of its friction angles, its cohesion, its undrained,
+//! bond and rock strengths and the friction beside a foundation. Its weight
+//! and stiffness stay.
 
 use ohl_core::units::{Angle, Length, Stress};
 use serde::{Deserialize, Serialize};
@@ -107,6 +113,14 @@ pub struct GroundProfile {
     /// counted against sliding and tipping.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dug_away_to: Option<Given<Length>>,
+    /// The share of its strength left after it has slipped, above 0 and up
+    /// to 1. None: it has not slipped, or what is left is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strength_left: Option<Given<f64>>,
+    /// What the strengths in it were already taken times
+    /// ([`Self::weakened`]); never in a file.
+    #[serde(skip)]
+    pub taken_times: Option<f64>,
     /// The ground checked on site.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site_check: Option<SiteCheck>,
@@ -262,6 +276,11 @@ impl Layer {
     }
 }
 
+/// The angle whose tangent is `times` as large.
+pub fn less_steep(angle: Angle, times: f64) -> Angle {
+    Angle::from_si((times * angle.si().tan()).atan())
+}
+
 /// The groundwater a calculation takes, with why.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WaterTaken {
@@ -298,6 +317,34 @@ impl GroundProfile {
         d.is_finite()
             .then_some(d)
             .ok_or_else(|| "not known: a place is not a number".into())
+    }
+
+    /// The ground with the strengths that are left after it slipped; none:
+    /// nothing is said of that, or they are taken already.
+    pub fn weakened(&self) -> Option<Self> {
+        let left = self.strength_left.as_ref()?.value;
+        if self.taken_times.is_some() {
+            return None;
+        }
+        let mut out = self.clone();
+        out.taken_times = Some(left);
+        for l in &mut out.layers {
+            if let Some(v) = &mut l.friction_angle {
+                v.value = less_steep(v.value, left);
+            }
+            for v in [
+                &mut l.cohesion,
+                &mut l.undrained_strength,
+                &mut l.rock_strength,
+                &mut l.bond_strength,
+            ]
+            .into_iter()
+            .flatten()
+            {
+                v.value = Stress::from_si(left * v.value.si());
+            }
+        }
+        Some(out)
     }
 
     /// Parses and checks a file.
@@ -361,6 +408,12 @@ impl GroundProfile {
         }
         if (self.slope_direction.as_ref()).is_some_and(|v| !v.value.si().is_finite()) {
             out.say("slope_direction", "slope_direction is not a number");
+        }
+        if (self.strength_left.as_ref()).is_some_and(|v| !(v.value > 0.0 && v.value <= 1.0)) {
+            out.say(
+                "strength_left",
+                "strength_left is a share: above 0, up to 1",
+            );
         }
         let depth = |d: &Given<Length>| d.value.si().is_finite() && d.value.si() >= 0.0;
         for (what, d) in [
@@ -571,6 +624,10 @@ impl GroundProfile {
             if let Some(d) = d {
                 say(what, &format!("ground {}", self.id), d.origin);
             }
+        }
+        if let Some(v) = &self.strength_left {
+            let what = "share of its strength left after a slip";
+            say(what, &format!("ground {}", self.id), v.origin);
         }
         match &self.slope {
             Some(a) => say(

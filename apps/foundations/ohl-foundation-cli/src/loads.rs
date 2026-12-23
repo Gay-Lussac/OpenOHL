@@ -238,7 +238,7 @@ pub fn run(args: &LoadsArgs) -> Result<(), String> {
     }
     println!("on the foundation; x right of the line, y ahead, z up");
     for f in &loads.failed {
-        println!("NOT SOLVED: {}: {}", f.case, f.why);
+        println!("{}", f.line());
     }
     for c in &loads.cases {
         for m in &c.incomplete {

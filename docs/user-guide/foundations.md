@@ -35,7 +35,8 @@ foundation further below it.
 
 **INCOMPLETE** marks a load case with loads missing (a value of the line, a
 member's area): the forces are too low by them. **NOT SOLVED** names a load
-case without a result. Neither is left out of the file.
+case without a result, **OPEN** one that [on feet that give](foundations-app.md#a-foot-at-its-resistance)
+fails, has a foot at its resistance or has no result. None is left out of the file.
 
 A pole has one foot, `pole`, at its ground line. A pole standing on an
 extension, and a structure with both members and a pole, are refused with
@@ -283,6 +284,7 @@ slope = "0 deg"                   # of the surface
 slope_direction = "90 deg"        # it falls to: from the line ahead, clockwise
 not_counted_to = "0.4 m"          # frost, ploughing: the surface taken there
 dug_away_to = "0.8 m"             # beside a footing: may be dug away one day
+strength_left = 0.6               # only of ground that has slipped: the share left
 
 [site_check]                      # who checked the ground on site
 by = "A. Example"
@@ -321,6 +323,12 @@ lowest. Beams between footings need both ([why](../theory/foundations.md#footing
 `dug_away_to` is for footings: the ground beside a pad helps against sliding and
 tipping only below that depth. `"0 m"` says that all of it stays. Without the line
 `not_counted_to` is taken; with neither, the ground beside is not counted.
+
+`strength_left` is for ground that has slipped once: the share of its strength that is left, above 0 and
+up to 1, best as `{ value = 0.6, origin = "test", source = "…" }`. The foundation is calculated and
+checked with it ([what it lowers](../theory/foundations.md#feet-that-have-moved-already)). Without it a
+foundation that has moved is calculated with the full strength, NOT ON THE SAFE SIDE, and the result says
+so. The number here is invented; there is no value to fall back on.
 
 A value not given is **missing**: a calculation that needs it stops and
 names it. Groundwater not given is taken at the surface, on the safe side,
