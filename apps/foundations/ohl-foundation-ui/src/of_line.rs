@@ -63,6 +63,9 @@ impl From<&PlacedFoundation> for OfLine {
     }
 }
 
+/// A terrain that falls by less, in degrees, may well be level ground.
+const NEARLY_LEVEL: f64 = 2.0;
+
 impl OfLine {
     /// `ground` with the surface of the line's terrain where it says none
     /// itself, and its boreholes where the structure sees them.
@@ -97,8 +100,15 @@ impl OfLine {
             let _ = write!(text, ", {:.1} m off that plane at the most", s.off);
         }
         let Some(own) = &ground.slope else {
+            // (Never rounded down here: who looked at it says so.)
+            let nearly = if s.slope_deg < NEARLY_LEVEL {
+                ". Nearly level: write slope = \"0 deg\" into the ground's file if it was looked \
+                 at and is level; until then it counts as a slope"
+            } else {
+                ""
+            };
             return Some((
-                format!("{text}: taken, as the ground's file gives no slope"),
+                format!("{text}: taken, as the ground's file gives no slope{nearly}"),
                 false,
             ));
         };
@@ -372,5 +382,23 @@ mod tests {
         assert_eq!(line.surface_words(&of("slope = \"11 deg\"")), None);
         assert_eq!(*OfLine::on_terrain(None, &bare), bare);
         assert_eq!(OfLine::default().surface_words(&bare), None);
+        // Hardly a slope: it counts, and what to write if it is none is said.
+        assert!(!words.contains("Nearly level"));
+        for slope_deg in [0.3, 1.9] {
+            let nearly = OfLine {
+                surface: line.surface.map(|s| PlacedSurface { slope_deg, ..s }),
+                ..OfLine::default()
+            };
+            assert!(
+                nearly
+                    .surface_words(&bare)
+                    .unwrap()
+                    .0
+                    .contains("Nearly level")
+            );
+            let taken = OfLine::on_terrain(Some(&nearly), &bare);
+            let slope = taken.slope.as_ref().unwrap().value.si().to_degrees();
+            assert!((slope - slope_deg).abs() < 1e-9);
+        }
     }
 }

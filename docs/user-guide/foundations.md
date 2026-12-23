@@ -360,8 +360,9 @@ test at the site. Every number here is invented.
 lowest. Beams between footings need both ([why](../theory/foundations.md#footings-tied-by-beams)).
 
 **On a slope the ground carries and holds less.** `slope` takes it off in every method, whichever way the
-loads act ([how much](../theory/foundations.md#ground-that-falls-away)). A pull on a footing has then only the weights
-against it. Too steep for any source, about 27° in clay and 34° in sand for poles and blocks: no result, and the reason. `level_beside` is
+loads act ([how much](../theory/foundations.md#ground-that-falls-away)). A pull on a footing has then the weights
+against it and about half of the friction on the sides, also on a slope that is hardly there: ground that is
+level needs `slope = "0 deg"`. Too steep for any source, about 27° in clay and 34° in sand for poles and blocks: no result, and the reason. `level_beside` is
 the level ground from the foundation's edge to where it falls away: near the edge it helps a pole a little, far
 enough away (20 widths) the ground counts as level. **The slope as a whole is not calculated:** a
 geotechnical engineer has to show that it stands with the foundation's loads on it.

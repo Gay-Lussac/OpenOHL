@@ -172,7 +172,7 @@ surface at the foot; between boreholes with their heights, and no slope given, t
 |---|---|---|
 | Ground beside a pole, a block, a pile | a share s of its strength and of its stiffness, at every depth | sand: 33.7° (3 across for 2 down) and below φ′; clay: 26.6° (2 for 1) |
 | Ground under a base | the bearing capacity with the slope's factors | below 45° and below φ′ |
-| A footing pulled up | the weights alone, no friction on the sides | any slope |
+| A footing pulled up | the weights, and the least friction the sides can have | any slope; from φ′ on the weights alone |
 | A group of micropiles pulled up | the block of ground with upright sides; of an undrained strength on them the measured share | 45°, beyond it the weight alone |
 | Ground beside a footing | not counted | |
 | Settlement and tilt of a footing | as on level ground, NOT ON THE SAFE SIDE and said | |
@@ -222,7 +222,8 @@ friction \\(\zeta_c = 1 - 2\theta/(\pi + 2)\\) and \\(N_\gamma = -2\sin\theta\\)
 beside the base is that at its edge downhill, times cos θ (figure 7-9); half the pad's diagonal is taken for the way out to the edge.
 
 - *Conservative:* Hansen's N_γ is the smaller one, so that term is a quarter to a third lower as soon as the ground
-  slopes at all. With Vesić's alone a base on the surface of a slope came out a third above Meyerhof's chart.
+  slopes at all: with φ′ 30° 22.4 on level ground, 15.1 then, 11.7 on 1 in 10. The result gives the three beside
+  each other. With Vesić's alone a base on the surface of a slope came out a third above Meyerhof's chart.
 - *Neutral:* made for long bases; EPRI's manual finds them good for others too.
 
 **Pulled up.** No source was found that measured a footing pulled out of a slope in sand. What
@@ -231,9 +232,26 @@ weigh, cut by a slope,
 
 \\[ W = \gamma \int_A (D + x\tan\theta)\,dA = \gamma A D \\]
 
-as much as on level ground: what is missing downhill is there uphill, about the middle of the pad. The strength on
-the sides is left out, which only takes away. The result says beside it what the sides would add on level ground. *Conservative.* It also means that a pull has much less against it as
-soon as the ground slopes at all.
+as much as on level ground: what is missing downhill is there uphill, about the middle of the pad.
+
+The sides rub on the ground beside them. How hard that presses on a slope is not known, but how little it can: ground without
+cohesion never presses less than the wedge that slides down towards the side, C. A. Coulomb's active pressure.
+The side lifted holds that wedge up with all the friction there is, which makes the pressure least. With the surface
+falling away from the side by θ, below φ′:
+
+\\[ \frac{\tau}{\sigma'_v} = \frac{\cos\varphi'\sin\varphi'}{\left(1 + \sqrt{\dfrac{\sin 2\varphi'\,
+\sin(\varphi' + \theta)}{\cos\varphi'\cos\theta}}\right)^2} \\]
+
+With θ at φ′ and steeper nothing is counted. With φ′ 30° it is 0.149 where the slope is hardly there and 0.139 on 1 in 10;
+on level ground the pressure at rest gives 0.289. Both frictions stand beside the result, and the weights alone.
+
+- *Conservative:* all four sides count as the one downhill, as deep as at the pad's lowest corner. Uphill and
+  across the slope the ground stands higher and presses more.
+- *Conservative:* the layers and the water fall with the surface or lie level, whichever gives less; of the ground and the
+  pit's fill the weaker one; a cohesion \\(c'\\) takes off \\(2c'\tan(45° - \varphi'/2)\tan\varphi'\\), as such ground partly holds
+  itself up, and adds nothing.
+- *Conservative:* never more than on level ground. That a slope counts at all takes about half of the friction,
+  as no source read measured the pressure at rest on the downhill side.
 
 In clay it was measured: plates pulled out of soft clay held \\(1 - \theta/240°\\) of the level value up to 30° and
 \\(0.875 - (\theta - 30°)/95°\\) up to 45° (S. Narasimha Rao, Y. V. S. N. Prasad, *Soils and Foundations* 32(4), 1992,

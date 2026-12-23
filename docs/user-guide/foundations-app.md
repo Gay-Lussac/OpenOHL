@@ -75,7 +75,7 @@ by themselves, and it is said under each box.
 |---|---|
 | *As the line says* | It is the line's. Under the ground also how far from the structure it was taken. |
 | *Not the line's: there it is …* | You picked another one here. It stays, on this computer, until you [use it for the structure](#use-it-for-the-structure). **Take the line's** goes back. |
-| *The line's terrain falls by …* | The ground's file does not say how its surface slopes: the slope and direction of the terrain round the structure are taken, to be confirmed at the site. In orange: the file says otherwise, and that counts. |
+| *The line's terrain falls by …* | The ground's file does not say how its surface slopes: the slope and direction of the terrain round the structure are taken, to be confirmed at the site. In orange: the file says otherwise, and that counts. Below 2° the line says *Nearly level*: it still counts as a slope until the ground's file says `slope = "0 deg"`, for someone who looked at it. |
 | *The line: no file …*, *The line: 2 files …* | No file beside the structure says that id, or more than one does. None is picked. |
 
 ## Use it for the structure

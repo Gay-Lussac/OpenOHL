@@ -51,8 +51,9 @@ pub(crate) struct Held {
     beams: f64,
     friction: f64,
     friction_active: f64,
-    /// The friction at rest were the ground level: on a slope none counts.
-    on_level: f64,
+    /// Where the ground falls away: the friction were it level, at rest, and
+    /// the least as soon as it is not.
+    on_level: Option<[f64; 2]>,
     /// Layers without a friction angle: none counted there.
     without: Vec<String>,
 }
@@ -87,22 +88,21 @@ impl Held {
         let perimeter = 2.0 * (site.plan[0] + site.plan[1]) - site.tied;
         let rest = site.friction_beside(uplift::at_rest)?;
         let active = site.friction_beside(uplift::active)?;
-        // (On a slope the weights alone.)
-        let counts = |all: f64| {
-            if site.falls_beside().is_some() {
-                0.0
-            } else {
-                all
-            }
-        };
-        let friction = uplift::side_friction(perimeter, &rest);
+        let [rest, active] = [rest, active].map(|p| uplift::side_friction(perimeter, &p));
+        // (Where the ground falls away the least it presses with.)
+        let falling = |slope: f64| Ok(rest.min(perimeter * site.friction_falling(slope)?));
+        let falls = site.falls_beside().map(|f| f.angle);
+        let least = falls.map(falling).transpose()?;
         Ok(Self {
             concrete: site.own_weight()?,
             ground: site.ground_on_pad()?,
             beams: site.hangs,
-            friction: counts(friction),
-            friction_active: counts(uplift::side_friction(perimeter, &active)),
-            on_level: friction,
+            friction: least.unwrap_or(rest),
+            friction_active: least.unwrap_or(rest).min(active),
+            on_level: match least {
+                Some(least) => Some([rest, falling(0.0)?.max(least)]),
+                None => None,
+            },
             without: site.without_friction(),
         })
     }
@@ -578,10 +578,6 @@ fn pressed(site: &Site) -> Vec<Assumption> {
 
 pub(crate) fn pulled_up(site: &Site, input: &Input) -> MethodResult {
     let mut assumptions = vec![
-        safe(
-            "the earth pressure on the sides is the one at rest, 1 − sin φ'; the pads and \
-             grillages measured held 1.3 to 1.7 times what the method gives",
-        ),
         safe("cohesion on the sides and tension under the base are not counted"),
         safe(
             "at each depth the lower friction of the ground and of the fill counts, where the \
@@ -602,7 +598,16 @@ pub(crate) fn pulled_up(site: &Site, input: &Input) -> MethodResult {
              after rain); safe with the water at its highest level and a factor",
         ),
     ];
-    if site.filled() != Some(Contact::CastAgainstGround) {
+    if site.falls_beside().is_none() {
+        assumptions.insert(
+            0,
+            safe(
+                "the earth pressure on the sides is the one at rest, 1 − sin φ'; the pads and \
+                 grillages measured held 1.3 to 1.7 times what the method gives",
+            ),
+        );
+    }
+    if site.falls_beside().is_none() && site.filled() != Some(Contact::CastAgainstGround) {
         assumptions.push(not_safe(
             "a wide pit filled loosely presses on the block lifted with the active pressure only, \
              which is less; the resistance with it is given beside; safe with a fill tamped in \
@@ -611,13 +616,17 @@ pub(crate) fn pulled_up(site: &Site, input: &Input) -> MethodResult {
     }
     if let Some(f) = site.falls_beside() {
         assumptions.push(safe(&format!(
-            "on the slope of {:.1}° only the weights count, of the footing and of the ground \
-             straight above its pad, and nothing on the sides: our own derivation, no source read \
-             measures a footing pulled out of a slope in sand. The body lifted is cut by the \
-             slope, and is as high in the mean as in its middle: it weighs what it does on level \
-             ground, and its strength is left out",
+            "on the slope of {:.1}° the sides rub with the least the ground beside can press with, \
+             the wedge that slides down towards the side, held up by it (Coulomb's active \
+             pressure where the surface falls away), on every side as deep as at the lowest corner; \
+             nothing in a layer that falls as steeply as its friction angle. Our own derivation, no \
+             source read measures a footing pulled out of a slope in sand",
             f.angle.to_degrees()
         )));
+        assumptions.push(neutral(
+            "the footing and the ground straight above its pad weigh on a slope what they do on \
+             level ground: what is missing downhill is there uphill",
+        ));
     }
     if site.tied > 0.0 {
         assumptions.push(safe(
@@ -647,21 +656,27 @@ pub(crate) fn pulled_up(site: &Site, input: &Input) -> MethodResult {
                     "N",
                 ),
                 value("resistance to the pull", "Q_u", held.uplift(), "N"),
-                value(
+            ]);
+            // (What of the difference comes from a slope counting at all.)
+            inputs.extend(match held.on_level {
+                None => vec![value(
                     "resistance with the active earth pressure",
                     "",
                     held.weight() + held.friction_active,
                     "N",
-                ),
-            ]);
-            if site.falls_beside().is_some() {
-                inputs.push(value(
-                    "friction the sides would add on level ground, not counted",
-                    "",
-                    held.on_level,
-                    "N",
-                ));
-            }
+                )],
+                Some([rest, least]) => vec![
+                    value("resistance by the weights alone", "", held.weight(), "N"),
+                    value("friction on the sides were the ground level", "", rest, "N"),
+                    value(
+                        "the same as soon as it slopes at all, by the least pressure instead of \
+                         the one at rest",
+                        "",
+                        least,
+                        "N",
+                    ),
+                ],
+            });
             let cases = cases(site, input, |r, _, load| {
                 r.factor(over(held.uplift(), load.uplift()));
                 r.values.extend([

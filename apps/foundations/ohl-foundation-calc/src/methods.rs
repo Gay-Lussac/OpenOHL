@@ -184,12 +184,25 @@ pub(crate) fn under_on_a_slope(site: &Site) -> Vec<Assumption> {
             f.level.unwrap_or(0.0)
         ))];
     }
-    vec![safe(&format!(
+    let mut out = vec![safe(&format!(
         "on the slope of {degrees:.1}° the ground under the base carries less, whichever way the \
          loads act: the lower of Vesić's factors (EPRI EL-2870, equations 7-44 to 7-49) and \
          Hansen's (USACE EM 1110-1-1905, 1992, table 4-5), with the depth at the edge downhill; \
          level ground in front counts only where it is so wide that the slope no longer matters"
-    ))]
+    ))];
+    // (What comes from a slope counting at all.)
+    if let Some(g) = strengths[0].filter(|g| g.slope > 0.0) {
+        let n = g.factors();
+        let of = |slope| downhill::under_a_base(slope, g.friction_angle, n)[2];
+        out.push(safe(&format!(
+            "N_γ is {:.1} on level ground, {:.1} as soon as it slopes at all, as Hansen's factor \
+             goes with his own lower N_γ, and {:.1} on this slope",
+            n[2],
+            of(f64::MIN_POSITIVE),
+            of(g.slope)
+        )));
+    }
+    out
 }
 
 /// What every failure method here shares.

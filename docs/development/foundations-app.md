@@ -243,7 +243,7 @@ optionally a largest rotation, and gives `Results`.
 - **Ground that falls away** (`downhill`): the factors alone, with where their sources end (`Falls`).
   `Site::left_beside` puts them on the ground beside at one place, for strength (`carries_beside`) and springs
   (`side`); the methods with one layer divide the loads by the least of them. `Under::ground` gives the
-  bearing capacity its slope, `Held` leaves the friction out. An `Err` there is a method without a result.
+  bearing capacity its slope, `Held` takes the friction from `downhill::rubs`. An `Err` there is a method without a result.
 - **Boreholes** (`ohl-foundation-model::boreholes`): `GroundProfile::under` gives the column between them,
   so nothing after it knows of them either. `under_of` says beside it how it was taken (`Between`: shares,
   metres outside, how deep was looked, what was open). `ohl_foundation_link::on_line` puts a ground at the

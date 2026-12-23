@@ -200,24 +200,50 @@ fn a_pad_on_a_slope_by_hand() {
     near(of("N_ult").unwrap().value, 4776.4e3, 2e-4);
 }
 
-/// Pulled up on a slope the weights alone hold: concrete 2 × 2 × 0.5 and
-/// 0.36 × 2.3 m³ at 23.54 kN/m³, ground (4 − 0.36) × 2 m³ at 20 kN/m³.
+/// Pulled up on a slope of 1 in 10. The weights: concrete 2 × 2 × 0.5 and
+/// 0.36 × 2.3 m³ at 23.54 kN/m³, ground (4 − 0.36) × 2 m³ at 20 kN/m³. The
+/// sides, φ 30°, θ 5.711°, as deep as at the lowest corner, 2.5 − 0.1414 m:
+/// K sin φ = 0.86603 · 0.5 / (1 + √(0.86603 · sin 35.711° / (0.86603 ·
+/// 0.99504)))² = 0.13886, and 8 m · 0.5 · 20 · 2.35858² · 0.13886 = 61.80 kN.
 #[test]
 fn a_pull_on_a_slope_by_hand() {
     let pull = [[0.0, 0.0, 100e3]];
-    let held = (2.0 + 0.828) * 2.4 * 9.80665 + 3.64 * 2.0 * 20.0;
-    let slope = run(PAD, &ground(&falls(0.1), SAND), &pull);
-    near(ratio(&slope, "uplift"), 100.0 / held, 1e-9);
-    let level = run(PAD, &ground("slope = \"0 deg\"", SAND), &pull);
-    assert!(ratio(&level, "uplift") < ratio(&slope, "uplift"));
-    // What the sides would add stands beside.
-    let m = method(&slope, "uplift");
-    let sides = m.inputs.iter().find(|v| v.name.contains("not counted"));
+    let weights = (2.0 + 0.828) * 2.4 * 9.80665 + 3.64 * 2.0 * 20.0;
+    let strength = "friction_angle = \"30 deg\"";
+    let slope = run(PAD, &ground(&falls(0.1), strength), &pull);
+    near(ratio(&slope, "uplift"), 100.0 / (weights + 61.80), 1e-4);
+    let level = run(PAD, &ground("slope = \"0 deg\"", strength), &pull);
+    // Beside it: the weights alone, and what a slope counting at all takes:
+    // 8 m · 0.5 · 20 · 2.5² · (0.28868 on level ground, 0.14859 then).
+    let of = |name: &str| {
+        let m = method(&slope, "uplift");
+        let v = m.inputs.iter().find(|v| v.name.contains(name));
+        v.unwrap().value / 1e3
+    };
+    near(of("weights alone"), weights, 1e-9);
+    near(of("were the ground level"), 144.34, 1e-4);
+    near(of("as soon as it slopes"), 74.29, 1e-3);
     near(
-        sides.unwrap().value / 1e3 + held,
-        100.0 / ratio(&level, "uplift"),
+        ratio(&level, "uplift"),
+        100.0 / (weights + of("were the ground level")),
         1e-9,
     );
+    // As steep as its friction angle: the weights alone. A cohesion takes
+    // off, as such ground holds itself up.
+    let steep = run(PAD, &ground(&falls(0.5774), strength), &pull);
+    near(ratio(&steep, "uplift"), 100.0 / weights, 1e-9);
+    let stands = format!("{strength}\ncohesion = \"3 kPa\"");
+    let stands = run(PAD, &ground(&falls(0.1), &stands), &pull);
+    assert!(ratio(&stands, "uplift") > ratio(&slope, "uplift"));
+    assert!(ratio(&stands, "uplift") < ratio(&steep, "uplift"));
+}
+
+/// A slope hardly there takes what counting it takes, and no more.
+#[test]
+fn hardly_a_slope() {
+    let pull = [[0.0, 0.0, 100e3]];
+    let of = |tan| ratio(&run(PAD, &ground(&falls(tan), SAND), &pull), "uplift");
+    near(of(1e-3), of(1e-7), 2e-3);
 }
 
 /// Level ground wide enough round it: as on level ground, however steep it

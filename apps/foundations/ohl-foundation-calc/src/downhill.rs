@@ -27,7 +27,8 @@
 //! A-45). The shares hold at every depth, on the safe side: the sources
 //! have the slope matter down to 9 or 10 widths only.
 //!
-//! *Under a base*: [`under_a_base`]. *Pulled up in clay*: [`Falls::clay_pulled`].
+//! *Under a base*: [`under_a_base`]. *Pulled up*: [`rubs`], and in clay
+//! [`Falls::clay_pulled`].
 
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
@@ -204,6 +205,40 @@ impl Falls {
     }
 }
 
+/// The least friction on the upright side of a footing pulled up, over the
+/// vertical effective stress beside it at the same depth, where the ground
+/// falls away from that side by `slope`; 0 where it falls as steeply as its
+/// friction angle, or more. Own derivation:
+///
+/// Ground without cohesion never presses less on an upright side than the
+/// wedge that slides down towards it, C. A. Coulomb's active pressure. The
+/// side lifted holds that wedge up with all the friction there is, φ, which
+/// makes the pressure least. With the surface falling away by θ:
+///
+/// \\[ K = \frac{\cos^2\varphi}{\cos\varphi \left(1 +
+///    \sqrt{\frac{\sin 2\varphi\, \sin(\varphi + \theta)}
+///    {\cos\varphi \cos\theta}}\right)^2}, \quad
+///    \tau / \sigma'_v = K \sin\varphi \\]
+///
+/// Beside the other sides the ground stands higher and presses more.
+pub fn rubs(slope: f64, friction_angle: f64) -> f64 {
+    if slope >= friction_angle {
+        return 0.0;
+    }
+    let (sin, cos) = friction_angle.sin_cos();
+    let root = ((2.0 * friction_angle).sin() * (friction_angle + slope).sin()
+        / (cos * slope.cos()))
+    .sqrt();
+    cos * sin / (1.0 + root).powi(2)
+}
+
+/// What a cohesion takes off that friction, Pa: ground that holds itself up
+/// presses less, \\( 2 c \tan(45° - \varphi/2) \\) at the most, as beside a
+/// smooth side; the cohesion itself is not counted.
+pub fn cohesion_takes(cohesion: f64, friction_angle: f64) -> f64 {
+    2.0 * cohesion * (FRAC_PI_4 - friction_angle / 2.0).tan() * friction_angle.tan()
+}
+
 /// What a slope leaves of the three terms of the bearing capacity of ground
 /// with the friction angle φ and the factors `n` (N_c, N_q, N_γ by Vesić):
 /// what N_c and N_q are taken times, and the N_γ that counts.
@@ -323,6 +358,48 @@ mod tests {
         Falls {
             level: Some(0.0),
             ..on(degrees)
+        }
+    }
+
+    /// The wedge by trial: of the ground above a plane through the foot of an
+    /// upright side 1 m high, the surface falling away from it, γ 1 N/m³,
+    /// cohesion `c`, the side holding it up with the friction φ. The largest
+    /// push of all planes, its upright part.
+    fn by_trial(slope: f64, phi: f64, c: f64) -> f64 {
+        (1..9000)
+            .map(|k| (f64::from(k) * 0.01).to_radians())
+            .filter(|a| *a > phi)
+            .map(|a| {
+                // Where the plane meets the surface.
+                let out = 1.0 / (a.tan() + slope.tan());
+                let (weight, long) = (0.5 * out, out / a.cos());
+                (weight * (a - phi).sin() - c * long * phi.cos()) / (a - 2.0 * phi).cos()
+            })
+            .fold(0.0, f64::max)
+            * phi.sin()
+    }
+
+    #[test]
+    fn the_least_that_rubs_on_a_side_by_trial_wedges() {
+        // By hand: φ 30°, level: 0.866 · 0.5 / (1 + √0.5)² = 0.1486.
+        near(rubs(0.0, 30f64.to_radians()), 0.1486, 1e-4);
+        for phi in [15f64, 25.0, 30.0, 40.0].map(f64::to_radians) {
+            let mut before = f64::INFINITY;
+            for share in [0.0, 0.1, 0.4, 0.8, 0.99] {
+                let slope = share * phi;
+                let least = rubs(slope, phi);
+                near(0.5 * least, by_trial(slope, phi, 0.0), 1e-5);
+                // Steeper never more, and less than what counts on level
+                // ground.
+                assert!(least < before && least < crate::uplift::active(phi));
+                before = least;
+                // Cohesion takes no more off than is counted.
+                for c in [0.02, 0.1] {
+                    let off = cohesion_takes(c, phi);
+                    assert!(by_trial(slope, phi, c) >= 0.5 * least - off - 1e-9);
+                }
+            }
+            near(rubs(phi, phi), 0.0, 0.0);
         }
     }
 

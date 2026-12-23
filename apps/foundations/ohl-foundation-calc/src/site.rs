@@ -19,7 +19,7 @@ use ohl_foundation_model::units::WATER;
 use crate::beam::{Beam, Stretch};
 use crate::bearing::Ground;
 use crate::broms;
-use crate::downhill::Falls;
+use crate::downhill::{self, Falls};
 use crate::footings;
 use crate::movement::HalfSpace;
 use crate::result::Demand;
@@ -777,6 +777,65 @@ impl<'a> Site<'a> {
                 Some((s, a)) => ground[e].min(of(a) * (s - fill_off)),
                 None => ground[e],
             }))
+        })
+    }
+
+    /// The least friction on a side of the footing pulled up where the ground
+    /// falls away by `slope` (rad) from it, N per metre of its perimeter:
+    /// [`downhill::rubs`] of the ground's vertical stress, the lower of the
+    /// ground's and the fill's at each depth. Every side counts as the one
+    /// downhill, as deep as the lowest corner: with the layers and the water
+    /// falling as the surface does, or level, the lower of the two.
+    pub fn friction_falling(&self, slope: f64) -> Result<f64, Missing> {
+        let level = self.ground.level_beside.is_some();
+        let corner = self.plan[0].hypot(self.plan[1]) / 2.0;
+        let less = if level { 0.0 } else { corner * slope.tan() };
+        if less >= self.depth {
+            return Ok(0.0);
+        }
+        let along = self.rubbed(slope, 0.0, self.depth - less)?;
+        Ok(along.min(self.rubbed(slope, less, self.depth)?))
+    }
+
+    /// The same between two depths below the surface counted on, the ground
+    /// above the first taken off.
+    fn rubbed(&self, slope: f64, from: f64, end: f64) -> Result<f64, Missing> {
+        let off = self.stress(from)?;
+        let fill_off = self.fill_stress(from).map_or(0.0, |(s, _)| s);
+        // (After a slip as [`Self::friction_beside`].)
+        let left = self.ground.taken_times.unwrap_or(1.0);
+        let of = |stress: f64, angle: f64, cohesion: f64| {
+            let a = (angle.tan() / left).atan();
+            let less = downhill::cohesion_takes(cohesion / left, a);
+            left * (downhill::rubs(slope, a) * stress - less)
+        };
+        let mut cuts: Vec<f64> = (self.layers().iter().map(|l| l.1))
+            .chain(self.water.map(|w| w - self.top))
+            .chain([from, end])
+            .filter(|z| (from..=end).contains(z))
+            .collect();
+        in_order(&mut cuts);
+        cuts.windows(2).try_fold(0.0, |sum, w| {
+            let layer = self.layer_at(0.5 * (w[0] + w[1]));
+            let Some(angle) = layer.friction_angle.as_ref().map(|a| a.value.si()) else {
+                return Ok(sum);
+            };
+            let cohesion = layer.cohesion.as_ref().map_or(0.0, |c| c.value.si());
+            let at = |z: f64| {
+                let ground = of(self.stress(z)? - off, angle, cohesion);
+                Ok(match self.fill_stress(z) {
+                    Some((s, a)) => ground.min(of(s - fill_off, a, 0.0)),
+                    None => ground,
+                })
+            };
+            let ([a, b], h) = ([at(w[0])?, at(w[1])?], w[1] - w[0]);
+            // (Nothing where the ground holds itself up.)
+            Ok(sum
+                + match (a > 0.0, b > 0.0) {
+                    (true, true) => 0.5 * (a + b) * h,
+                    (false, false) => 0.0,
+                    _ => 0.5 * a.max(b).powi(2) / (a - b).abs() * h,
+                })
         })
     }
 
