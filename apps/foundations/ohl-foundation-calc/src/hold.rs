@@ -110,15 +110,15 @@ struct Of<'a> {
 }
 
 /// A method here, before its load cases.
-struct About {
-    id: &'static str,
-    title: &'static str,
-    source: &'static str,
-    assumptions: Vec<Assumption>,
+pub(crate) struct About {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub source: &'static str,
+    pub assumptions: Vec<Assumption>,
 }
 
 /// The values taken and one result per load case, or what is missing.
-type Found = Result<(Vec<Value>, Vec<CaseResult>), Vec<String>>;
+pub(crate) type Found = Result<(Vec<Value>, Vec<CaseResult>), Vec<String>>;
 
 impl Of<'_> {
     /// Its pieces of a kind.
@@ -190,12 +190,11 @@ struct Cone {
 
 /// The method `about` with its load cases, governed by the largest first
 /// value; none governs where all are 0.
-fn found(about: About, cases: Found) -> MethodResult {
+pub(crate) fn found(about: About, cases: Found) -> MethodResult {
     let (missing, inputs, cases) = match cases {
         Ok((inputs, cases)) => (Vec::new(), inputs, cases),
         Err(why) => (why, Vec::new(), Vec::new()),
     };
-    let first = |c: &CaseResult| c.values.first().map_or(0.0, |v| v.value);
     let mut out = MethodResult {
         id: about.id,
         title: about.title,
@@ -207,13 +206,20 @@ fn found(about: About, cases: Found) -> MethodResult {
         cases,
         governing: None,
     };
-    out.govern(first);
-    out.governing = out.governing.filter(|k| first(&out.cases[*k]) > 0.0);
+    by_first(&mut out);
     out
 }
 
+/// Finds the load case that governs `m`: the largest first value; none where
+/// all are 0.
+pub(crate) fn by_first(m: &mut MethodResult) {
+    let first = |c: &CaseResult| c.values.first().map_or(0.0, |v| v.value);
+    m.govern(first);
+    m.governing = m.governing.filter(|k| first(&m.cases[*k]) > 0.0);
+}
+
 /// Marks the piece with the largest `by`, and those that have as much.
-fn mark(c: &mut CaseResult, by: impl Fn(&crate::result::PartForces) -> f64) {
+pub(crate) fn mark(c: &mut CaseResult, by: impl Fn(&crate::result::PartForces) -> f64) {
     let most = c.parts.iter().map(&by).fold(0.0, f64::max);
     for p in &mut c.parts {
         p.governs = most > 0.0 && by(p) >= most * (1.0 - 1e-9);

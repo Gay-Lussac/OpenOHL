@@ -403,6 +403,9 @@ mod tests {
             profile: Vec::new(),
             beams: Vec::new(),
             parts: Vec::new(),
+            along: Vec::new(),
+            base: Vec::new(),
+            bent: Vec::new(),
         };
         let method = |id: &'static str, case: result::CaseResult| result::MethodResult {
             id,

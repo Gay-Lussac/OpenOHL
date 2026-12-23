@@ -23,7 +23,8 @@
 //!   does to the structure on it;
 //! - [`giving`]: the same movements as the structure's calculation takes them;
 //! - [`group`]: a footing's pad and its micropiles on common springs;
-//! - [`frame`]: footings tied to a frame by beams, with the ground.
+//! - [`frame`]: footings tied to a frame by beams, with the ground;
+//! - [`within`]: what the concrete and the steel inside take.
 //!
 //! Theory: `docs/theory/foundations.md`.
 
@@ -47,10 +48,12 @@ pub mod plane;
 pub mod report;
 pub mod result;
 mod root;
+pub mod sections;
 pub mod site;
 pub mod springs;
 pub mod sulzberger;
 pub mod uplift;
+pub mod within;
 
 use column::Column;
 use ohl_foundation_model::foundation::FoundationType;

@@ -1,0 +1,284 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The beams of a frame under the forces the frame's own calculation finds in
+//! them, in every one of its states.
+//!
+//! A twist T goes round as in a thin tube (R. Bredt): a shear T/(2·A) per
+//! metre round the area A within the links; with struts at 45° it pulls the
+//! links by as much per metre, and all bars along the beam by T·u/(2·A), u
+//! being the way round.
+
+use std::f64::consts::FRAC_PI_4;
+
+use ohl_foundation_model::bodies::Part;
+use ohl_foundation_model::inside::{What, plan_of};
+
+use super::{BEAM, Cross, NOT_HELD, Of, PLANE, Stress, rectangle, si};
+use crate::framed::FORCES;
+use crate::hold::{About, by_first, found, mark};
+use crate::methods::{not_safe, safe};
+use crate::plane::Load;
+use crate::result::{BeamBent, CaseResult, MethodResult, Results, Value};
+use crate::value;
+
+const SHEAR: &str = "section-beam-shear";
+
+/// Said of the beams in place of their strength.
+const NOT_COMPARED: &str = "NOT ON THE SAFE SIDE: the stresses in the frame's beams are given and \
+     compared with nothing, and their joints with the footings, how their bars are held at their \
+     ends and where they lap are not looked at: they can fail before the ground does, and the \
+     calculation hands them all they are stiff enough for; safe once a design code's strengths and \
+     rules are held against them";
+const INSTEAD_OF: &str = "NOT ON THE SAFE SIDE: the strength of the frame's beams";
+
+struct Beams<'a> {
+    of: &'a Of<'a>,
+    /// Half the width and the height, m.
+    half: [f64; 2],
+    /// The bars alike in all of them, and those along each: below and above.
+    bars: Vec<Cross<'a>>,
+    /// The links' diameter and spacing, m.
+    links: Option<[f64; 2]>,
+    /// Half the width and the height within the links' middle, m.
+    within: [f64; 2],
+}
+
+impl Beams<'_> {
+    /// The way round within the links, m, and the area there, m².
+    fn tube(&self) -> [f64; 2] {
+        let [a, b] = self.within;
+        [4.0 * (a + b), 4.0 * a * b]
+    }
+
+    /// The pull along the beam by its twist, N.
+    fn by_twist(&self, b: &BeamBent) -> f64 {
+        let [round, area] = self.tube();
+        b.twist.abs() * round / (2.0 * area)
+    }
+
+    fn stresses(&self, b: &BeamBent) -> Stress {
+        let load = Load {
+            push: -(b.axial + self.by_twist(b)),
+            first: [-b.moment[1], b.moment[0]],
+        };
+        self.of.stresses(&rectangle(self.half), &self.bars, load)
+    }
+
+    /// The pull of a link's leg, upright and level, Pa.
+    fn legs(&self, b: &BeamBent) -> Option<f64> {
+        let [d, s] = self.links?;
+        let by_twist = b.twist.abs() / (2.0 * self.tube()[1]);
+        let [wide, high] = self.within.map(|v| 2.0 * v);
+        let most = (b.shear[0].abs() / (2.0 * high)).max(b.shear[1].abs() / (2.0 * wide));
+        Some((most + by_twist) * s / (FRAC_PI_4 * d * d))
+    }
+
+    fn place(&self, b: &BeamBent) -> String {
+        let id = |k: usize| self.of.input.loads.feet[k].id.as_str();
+        let [from, to] = b.feet.map(id);
+        format!("beam {from}–{to}, {:.2} m from {from}", b.at)
+    }
+
+    fn forces(b: &BeamBent) -> [Value; 5] {
+        [
+            value(
+                "bending moment, underside stretched above 0",
+                "M",
+                b.moment[0],
+                "N·m",
+            ),
+            value("level bending moment", "M_h", b.moment[1].abs(), "N·m"),
+            value("axial force, pulled above 0", "N", b.axial, "N"),
+            value("shear force", "V", b.shear[0].abs(), "N"),
+            value("twisting moment", "T", b.twist.abs(), "N·m"),
+        ]
+    }
+
+    fn run(
+        &self,
+        r: &Results,
+        about: About,
+        f: impl Fn(&mut CaseResult, &[BeamBent]),
+    ) -> Option<MethodResult> {
+        let from = r.frame.iter().find(|m| m.id == FORCES)?;
+        if !from.missing.is_empty() {
+            return Some(found(about, Err(from.missing.clone())));
+        }
+        let cases = (from.cases.iter())
+            .map(|c| {
+                let mut out = CaseResult::new(c.case, &self.of.input.loads.cases[c.case], c.demand);
+                out.open.clone_from(&c.open);
+                f(&mut out, &c.bent);
+                out
+            })
+            .collect();
+        let mut inputs = vec![
+            value("width of a beam", "", 2.0 * self.half[0], "m"),
+            value("height of a beam", "", 2.0 * self.half[1], "m"),
+            value("bars along a beam", "", self.bars.len() as f64, ""),
+        ];
+        if let Some(n) = self.of.ratio {
+            inputs.push(value("steel's elasticity over the concrete's", "n", n, ""));
+        }
+        let mut m = found(about, Ok((inputs, cases)));
+        by_first(&mut m);
+        Some(m)
+    }
+}
+
+/// Adds the stresses in the beams beside the forces in them.
+pub(super) fn add(of: &Of, r: &mut Results) {
+    let Some(body) = of.bodies.iter().find(|b| b.part == Part::Beam) else {
+        return;
+    };
+    let ([x, y], half, _, bottom, top) = plan_of(&body.shape);
+    // (All four alike: through the middle of the first, along its long side.)
+    let run = usize::from(half[1] > half[0]);
+    let beside = 1 - run;
+    let middle = [x, y];
+    let level = f64::midpoint(bottom, top);
+    let bars: Vec<Cross> = of
+        .through(
+            None,
+            &[What::BeamBelow, What::BeamAbove],
+            (run, middle[run]),
+            |p| [p[beside] - middle[beside], p[2] - level],
+        )
+        .into_iter()
+        .filter(|b| b.at[0].abs() < half[beside])
+        .collect();
+    let given = of.input.foundation.inside_parts().beams;
+    let links = (given.and_then(|b| b.links.as_ref()))
+        .and_then(|l| Some([si(l.diameter)?, si(l.spacing)?]));
+    let cover = given.and_then(|b| si(b.cover)).unwrap_or(0.0);
+    let inset = cover + links.map_or(0.0, |l| l[0] / 2.0);
+    let beams = Beams {
+        of,
+        half: [half[beside], (top - bottom) / 2.0],
+        bars,
+        links,
+        within: [half[beside] - inset, (top - bottom) / 2.0 - inset],
+    };
+    if beams.within.iter().any(|v| *v <= 0.0) {
+        return;
+    }
+    let every = || {
+        safe(
+            "every state of the frame, where each beam is bent and sheared most, all forces of \
+             that place at once; the worst counts",
+        )
+    };
+    let mut assumptions = of.shared(!beams.bars.is_empty());
+    assumptions.extend([
+        every(),
+        safe(
+            "a twist goes round within the links as in a thin tube (R. Bredt), and pulls all bars \
+             along the beam too, the struts between the cracks at 45°",
+        ),
+    ]);
+    let about = About {
+        id: BEAM,
+        title: "Inside the concrete, beams: their bars",
+        source: PLANE,
+        assumptions,
+    };
+    let bent = beams.run(r, about, |c, all| {
+        let mut worst: Option<(&BeamBent, Stress)> = None;
+        for b in all {
+            let s = beams.stresses(b);
+            if matches!(s, Stress::Not) {
+                c.open = Some(NOT_HELD.into());
+                return;
+            }
+            let more = worst.as_ref().is_none_or(|(was, w)| {
+                s.pull() > w.pull()
+                    || (s.pull() == w.pull() && b.moment[0].abs() > was.moment[0].abs())
+            });
+            if more {
+                worst = Some((b, s));
+            }
+        }
+        let Some((b, s)) = worst else { return };
+        c.values.extend(s.pull_value("a bar"));
+        c.values.extend(Beams::forces(b));
+        c.values.extend(s.most_value());
+        c.notes.push(format!("largest in {}", beams.place(b)));
+        // (The bars are looked at in one beam: here those of this one.)
+        let mut its = beams.bars.clone();
+        its.iter_mut().for_each(|x| x.bar = beams.its(b, x));
+        c.parts = s.parts(&its);
+        mark(c, |p| p.pull);
+    });
+    let mut assumptions = vec![every()];
+    assumptions.push(if links.is_some() {
+        safe(
+            "the links take all the shear and the twist, the concrete nothing, with struts at 45°; \
+             flatter ones would need fewer links",
+        )
+    } else {
+        not_safe(
+            "no links are given: shear and twist are the concrete's alone; safe with links, or \
+             once a design code allows it",
+        )
+    });
+    let about = About {
+        id: SHEAR,
+        title: "Inside the concrete, beams: shear, twist and links",
+        source: super::TRUSS,
+        assumptions,
+    };
+    let shear = beams.run(r, about, |c, all| {
+        let [a, b] = beams.half.map(|v| 2.0 * v);
+        // (Without links by the shear over the whole section.)
+        let of = |x: &BeamBent| (beams.legs(x)).unwrap_or(x.shear[0].hypot(x.shear[1]) / (a * b));
+        let Some(x) = all.iter().max_by(|x, y| of(x).total_cmp(&of(y))) else {
+            return;
+        };
+        c.values.push(if beams.links.is_some() {
+            value("pull of a link that takes all of it", "σ_w", of(x), "Pa")
+        } else {
+            value(
+                "shear over the section, without the twist",
+                "τ",
+                of(x),
+                "Pa",
+            )
+        });
+        c.values.extend([
+            value("shear force", "V", x.shear[0].abs(), "N"),
+            value("level shear force", "V_h", x.shear[1].abs(), "N"),
+            value("twisting moment", "T", x.twist.abs(), "N·m"),
+        ]);
+        c.notes.push(format!("largest in {}", beams.place(x)));
+    });
+    r.frame.extend(bent.into_iter().chain(shear));
+    for t in &mut r.not_calculated {
+        if t.starts_with(INSTEAD_OF) {
+            NOT_COMPARED.clone_into(t);
+        }
+    }
+}
+
+impl<'a> Beams<'a> {
+    /// The bar of the beam `b` that lies as `x` does in the beam looked at.
+    fn its(&self, b: &BeamBent, x: &Cross<'a>) -> &'a ohl_foundation_model::inside::Bar {
+        let [from, to] = b.feet.map(|k| self.of.input.loads.feet[k].position);
+        let run = usize::from((to[1] - from[1]).abs() > (to[0] - from[0]).abs());
+        let beside = 1 - run;
+        let middle = f64::midpoint(from[run], to[run]);
+        let level = |q: [f64; 3]| q[2];
+        let all = self.of.through(None, &[x.bar.what], (run, middle), |p| {
+            [p[beside] - from[beside], level(p)]
+        });
+        // (The beam's own first, then the nearest beside its middle.)
+        (all.iter())
+            .filter(|c| c.at[0].abs() < self.half[0])
+            .min_by(|p, q| {
+                let off = |c: &Cross| (c.at[0] - x.at[0]).abs();
+                off(p).total_cmp(&off(q))
+            })
+            .map_or(x.bar, |c| c.bar)
+    }
+}

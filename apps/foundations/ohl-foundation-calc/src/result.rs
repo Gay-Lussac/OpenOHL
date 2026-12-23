@@ -9,7 +9,8 @@
 //! plugin says what it means.
 
 use ohl_foundation_model::inside::What;
-use ohl_foundation_model::loads::CaseLoads;
+use ohl_foundation_model::loads::{CaseLoads, FootLoad};
+use ohl_foundation_model::plan::P;
 use serde::Serialize;
 
 use crate::beam::HeadStiffness;
@@ -129,9 +130,71 @@ pub struct CaseResult {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub beams: Vec<BeamForces>,
     /// The steel inside the concrete with what each piece takes (only by the
-    /// methods of [`crate::hold`]).
+    /// methods of [`crate::hold`] and [`crate::sections`]).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<PartForces>,
+    /// The forces along what it is of (only by the methods of
+    /// [`crate::sections`]).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub along: Vec<SectionForces>,
+    /// What a pad has below and on it, in every state looked at (only by the
+    /// methods of the ground under it and of its piles).
+    #[serde(skip)]
+    pub base: Vec<OnBase>,
+    /// Where the beams of a frame are bent most, each beam in every state
+    /// (only by the method of the frame).
+    #[serde(skip)]
+    pub bent: Vec<BeamBent>,
+}
+
+/// The forces in one section of a chimney, a block, a pad or a beam.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct SectionForces {
+    /// Where, m: in a chimney or a block below its top, in a pad out from the
+    /// chimney's face.
+    pub at: f64,
+    /// Axial force, N, pulled above 0.
+    pub axial: f64,
+    /// Shear force, N.
+    pub shear: f64,
+    /// Bending moment, N·m; in a pad above 0 where it pulls the lower bars.
+    pub moment: f64,
+}
+
+/// What a pad has below and on it under one load, about the middle of its
+/// underside.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OnBase {
+    /// The load of the foot, or a footing's share in a frame, with whatever
+    /// acts on the footing beside.
+    pub load: FootLoad,
+    /// The push on the ground, N, all weights with it (below 0: so much is
+    /// missing to hold it down).
+    pub down: f64,
+    /// The moment that tips it right of the line and along it, N·m.
+    pub moment: [f64; 2],
+    /// The weight of the pad and of the ground on it, less the water's, Pa.
+    pub over: f64,
+    /// Its piles: where, and what each pushes up with, N (a pull: below 0).
+    pub piles: Vec<(P, f64)>,
+}
+
+/// A beam where it is bent most, in one state of its frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BeamBent {
+    /// The feet it ties, by index.
+    pub feet: [usize; 2],
+    /// From the face of its first footing, m.
+    pub at: f64,
+    /// Axial force, N, pulled above 0.
+    pub axial: f64,
+    /// Shear force up and down, and level, N.
+    pub shear: [f64; 2],
+    /// Bending moment, above 0 where its underside is stretched, and the
+    /// level one, N·m.
+    pub moment: [f64; 2],
+    /// Twisting moment, N·m.
+    pub twist: f64,
 }
 
 /// What a piece of steel inside the concrete takes under one load case.
@@ -299,8 +362,8 @@ pub struct Results {
     /// ground below them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub frame: Vec<MethodResult>,
-    /// Per foot how the leg or the pole is held in the concrete
-    /// ([`crate::hold::add`]); empty: nothing of that is given.
+    /// Per foot how the leg or the pole is held in the concrete and what its
+    /// chimney, pad or block takes ([`crate::within::add`]).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub inside: Vec<InsideResult>,
     /// What applies to all of it.
@@ -480,6 +543,9 @@ impl CaseResult {
             profile: Vec::new(),
             beams: Vec::new(),
             parts: Vec::new(),
+            along: Vec::new(),
+            base: Vec::new(),
+            bent: Vec::new(),
         }
     }
 

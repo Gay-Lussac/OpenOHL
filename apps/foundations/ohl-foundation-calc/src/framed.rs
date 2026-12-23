@@ -17,11 +17,11 @@ use ohl_foundation_model::origin::Missing;
 use ohl_foundation_model::units::WATER;
 
 use crate::footings::{self, Held};
-use crate::frame::{Base, Beam, Bed, Corner, Frame, Load, Pulled, Solved, Station};
+use crate::frame::{Base, Beam, Bed, Corner, Forces, Frame, Load, Pulled, Solved, Station};
 use crate::methods::{Method, neutral, not_safe, safe};
 use crate::movement::{self, Moves};
 use crate::result::{
-    Assumption, BeamForces, CaseResult, Demand, FootResult, Kind, MethodResult, Value,
+    Assumption, BeamBent, BeamForces, CaseResult, Demand, FootResult, Kind, MethodResult, Value,
 };
 use crate::site::Site;
 use crate::{Input, value};
@@ -596,9 +596,12 @@ fn worst(
 ) -> Option<MethodResult> {
     let mut out: Option<MethodResult> = None;
     let mut best: Vec<Option<(CaseResult, State, usize)>> = vec![None; input.loads.cases.len()];
+    // (What bends the pad is not always the state that counts here.)
+    let mut base = vec![Vec::new(); best.len()];
     for (m, of) in runs {
         for (mut c, (k, state)) in m.cases.iter().cloned().zip(of) {
             c.case = k;
+            base[k].append(&mut c.base);
             let more = best[k].as_ref().is_none_or(|(was, ..)| {
                 let ((a, x), (b, y)) = (footings::rank(was), footings::rank(&c));
                 b > a || (b == a && y > x * footings::SAME)
@@ -628,6 +631,7 @@ fn worst(
                     }
                     c.notes
                         .push(format!("the worst of {n} states: {}", state.words()));
+                    c.base = std::mem::take(&mut base[k]);
                     c
                 }
                 _ => without(site, input, k, open),
@@ -994,6 +998,7 @@ fn forces(tied: &Tied, input: &Input) -> MethodResult {
                 for d in done {
                     let mut here = 0.0_f64;
                     for (of, (ends, _)) in d.solved.beams.iter().zip(BEAMS) {
+                        r.bent.extend(bent(ends.map(|c| tied.feet[c]), of));
                         let name = || format!("beam {}–{}", id(ends[0]), id(ends[1]));
                         for s in &of.stations {
                             let at = || format!("{}, {:.2} m from {}", name(), s.at, id(ends[0]));
@@ -1068,6 +1073,36 @@ fn forces(tied: &Tied, input: &Input) -> MethodResult {
             .collect();
         Ok((tied.inputs.clone(), cases))
     })
+}
+
+/// Where the beam between `feet` is bent most, up and down and level, and
+/// sheared most.
+fn bent(feet: [usize; 2], of: &Forces) -> Vec<BeamBent> {
+    let by: [fn(&Station) -> f64; 5] = [
+        |s| s.moment,
+        |s| -s.moment,
+        |s| s.level,
+        |s| -s.level,
+        |s| s.shear.abs(),
+    ];
+    let mut at: Vec<usize> = (by.iter())
+        .filter_map(|f| {
+            (0..of.stations.len())
+                .max_by(|a, b| f(&of.stations[*a]).total_cmp(&f(&of.stations[*b])))
+        })
+        .collect();
+    at.sort_unstable();
+    at.dedup();
+    (at.into_iter().map(|k| of.stations[k]))
+        .map(|s| BeamBent {
+            feet,
+            at: s.at,
+            axial: of.axial,
+            shear: [s.shear, of.level_shear],
+            moment: [s.moment, s.level],
+            twist: of.twist,
+        })
+        .collect()
 }
 
 /// About a dozen places along a beam, both ends and the largest moments

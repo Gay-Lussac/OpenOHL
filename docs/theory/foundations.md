@@ -1292,7 +1292,8 @@ One pile alone has no block. This \\(Q_u\\) is also what each footing holds in
 
 Stubs, cleats, plates, bolts and bars (2026-12-23, in active development, not approved yet). This is
 **geometry, not mechanics**; the forces in what holds the leg are in
-[the next section](#how-the-leg-is-held-in-the-concrete). Nothing says that they are enough:
+[the next section](#how-the-leg-is-held-in-the-concrete), those in concrete and bars in
+[the one after](#what-the-concrete-and-its-bars-take). Nothing says that they are enough:
 [not calculated](#not-calculated). No value here comes from a standard.
 
 **Laid out** from the measures given:
@@ -1334,7 +1335,8 @@ looked for every 50 mm along it and at each bend.
 What a stub's cleats, a base plate and its anchor bolts take of the loads, how they press on the
 concrete and how the concrete over them is pulled (2026-12-23, in active development, not approved
 yet). **Statics on the pieces [as they are laid out](#the-steel-inside-laid-out-and-counted), for
-every foot under every load case**, those on feet that give or at their limit too. Forces and
+every foot under every load case**, those on feet that give too, and those with a foot at its resistance:
+the ground is not judged by the last, but the leg then pulls with all the ground holds. Forces and
 stresses only: **no strength is held against them**, by this program or in this text. ASCE/SEI
 10-97, sections 7.4 to 7.6, looks at the same parts and has rules for them.
 
@@ -1412,8 +1414,8 @@ where they cross: the largest mean counts, so that bolts that take little do not
 much.
 
 **NOT ON THE SAFE SIDE:** where the concrete cracks along the cone, or the cone reaches a face, the
-upright bars carry the pull down. They need length enough above and below the crack, and that is not
-looked at yet.
+upright bars carry the pull down. [What they take](#what-the-concrete-and-its-bars-take) is given; that
+they need length enough above and below the crack is not looked at. Safe once it is shown.
 
 ### Anchor bolts against published tests
 
@@ -1431,6 +1433,109 @@ mean with a scatter of 0.16, so many a bolt holds less than it says; and several
 or one with a shear too, held considerably less, for which the report has no rule. Bolts far from a
 face go beyond the tests. Checked on one of them: a bolt of 1.75 in with a washer of 4 in, 2.5 in of
 cover and 3950 psi: measured 139.8 kip, printed in the report 133.9, here 134.0.
+
+## What the concrete and its bars take
+
+The forces in chimney, pad, block and beams, and the stresses they make in the bars and the concrete
+(2026-12-23, in active development, not approved yet). Given where bars are, for every load case, also
+those on feet that give or stand at their resistance. Again **forces and stresses, and no strength held
+against them**.
+
+### The cracked section
+
+A section stays plane, its concrete takes no pull, steel and concrete are elastic
+(E. Mörsch, *Der Eisenbetonbau*, 3rd edition, Stuttgart 1908): the equations of
+[the base plate](#a-base-plate-on-anchor-bolts), with bars that take a push too. Bending both ways at
+once is in them. The bars are those of the drawing, where they cross the section.
+
+- **The moduli of steel and concrete have to be given.** Without them the forces are there, the
+  stresses are not. **NOT ON THE SAFE SIDE:** concrete under a load that stays gives way more, and the
+  bars then take a little more. Safe with a modulus of the concrete that has this in it.
+- **Without bars** the pull of whole concrete is given, \\(\sigma = 6M/(b h^2)\\) under bending alone.
+  **NOT ON THE SAFE SIDE:** it can crack at once. Safe with bars.
+- **No equilibrium found**: the bars cannot hold the moment and pull. Said as such, with no stress.
+
+**Shear** goes by a truss with struts at 45° (W. Ritter, *Die Bauweise Hennebique*, Schweizerische
+Bauzeitung 33, 1899; Mörsch 1908): links of area \\(A_w\\), \\(s\\) apart, over the arm \\(z\\) take
+\\[ \sigma_w = \frac{V s}{A_w z} \\]
+*Conservative:* they take all of it, the concrete nothing; flatter struts would need fewer. The arm is
+the distance between the outermost uprights. Round links pull along the force with \\(\pi/4\\) of what
+straight ones would.
+
+### The chimney
+
+It hangs on the pad and holds the leg: \\(z\\) below its top \\(N\\), \\(V = H\\) and
+\\(M = M_0 + H z\\). Both ends are looked at.
+
+- *Conservative:* the ground beside it takes nothing, and the stub in it does not count as steel.
+- *Conservative:* its own weight counts for the pressure on the concrete, and not where it would help
+  the bars.
+- **NOT ON THE SAFE SIDE** where the foot is twisted about its upright axis: not in the shear.
+
+### The pad
+
+What sticks out beyond the chimney's face is held there. From below press the ground and the piles, from
+above the pad's own weight and the ground on it. **The push on the base and its place come from the
+ground's results**, for every state they look at: the water high and low, and with piles or beams each
+way they share the load. Nothing is calculated a second time.
+
+**The ground's pressure** is a plane with that push as its resultant and no pull. The methods for the
+ground compare an even pressure over the effective area. That one bends the pad less. With the
+resultant \\(N\\) at \\(d\\) from the pressed edge the plane reaches \\(3d\\), the even pressure
+\\(2d\\), and in a section \\(c\\) from the edge
+
+\\[ M_{plane} = \frac{N c^2}{3d}\left(1 - \frac{c}{9d}\right) \;\ge\; M_{even} = \frac{N c^2}{4d},
+\qquad c \le 2d \\]
+
+- **NOT ON THE SAFE SIDE:** stiff ground presses more under the edges of a stiff pad. Under a stiff strip on
+  elastic ground that never yields, \\(p = 2N/(\pi\sqrt{B^2 - 4x^2})\\) (M. Sadowsky, *Zweidimensionale
+  Probleme der Elastizitätstheorie*, Zeitschrift für angewandte Mathematik und Mechanik 8, 1928), the
+  moment in the middle is \\(NB/(2\pi)\\), \\(4/\pi = 1.27\\) times the even pressure's \\(NB/8\\). Safe
+  with that much more on a small load on stiff ground.
+- **Pulled up or tipped more than the weights and the base hold**, the rest is held by the ground
+  along the footing's sides. It is put along the pad's edges as a line load that goes straight from side
+  to side. *Conservative:* nowhere does it bend the pad more.
+- **Piles** push and pull the pad where they stand. **NOT ON THE SAFE SIDE:** the moment at a head set
+  in the pad is not in it. Safe once it is added.
+- **Friction below** pulls the part beyond the section, at the underside. *Conservative:* counted for
+  the lower bars, not where it would help the upper ones.
+
+**The width that takes it.** The moment of the pad's whole width is taken by a strip as wide as the
+chimney and the pad's height on both sides, with the bars in it. *Conservative:* the bars under the
+chimney do more than those near the edges, how much more only a plate would tell.
+
+**Shear** is given twice, over the depth to the pulled bars and with no strength beside it: at the chimney's
+face over the same strip, and round the chimney, its force and moment as a shear \\(q\\) that goes
+straight from side to side,
+
+\\[ q = \frac{P}{u} + \frac{M_x\,y}{\oint y^2 ds} + \frac{M_y\,x}{\oint x^2 ds}, \qquad \tau = q/d \\]
+
+*Conservative:* what the ground right under the chimney takes is not counted, nor that a cone is wider further out.
+**NOT ON THE SAFE SIDE:** uprights that end in the pad pull on the concrete round their ends. Safe where
+they go down to the lower bars and are bent there.
+
+### A block
+
+The ground holds it along its sides. Its largest moment and where it lies are those of
+[the ground's methods](#the-ground-in-equilibrium), the largest of them. **NOT ON THE SAFE SIDE:** its
+shear is not given. Below the largest moment it can be larger than the horizontal force at the top. Safe
+once the block is designed for it. A hole for a pole counts as concrete, which is said there too.
+
+### Beams
+
+The forces are those of [the frame](#footings-tied-by-beams), in each of its states, where a beam is
+bent and sheared most: both moments, the axial force, both shears and the twist of one place at once.
+A twist \\(T\\) goes round the area \\(A\\) within the links as in a thin tube (R. Bredt, *Kritische
+Bemerkungen zur Drehungselastizität*, Zeitschrift des Vereines deutscher Ingenieure 40, 1896). With struts
+at 45° it pulls each leg of a link by \\(T s/(2A)\\), and the bars along the beam by \\(T u/(2A)\\)
+together, \\(u\\) the way round.
+
+### What is left
+
+**NOT ON THE SAFE SIDE**, said in every result: nothing compares these stresses with a strength. How bars
+are held at their ends and where they lap, cracks, and loads that come and go are not looked at, nor
+the joints of beams with footings, nor a pad under several legs. Any of them can fail before the ground
+does. Safe once a design code's strengths and rules are held against them.
 
 ## Pressures against the ground
 
@@ -1473,11 +1578,12 @@ the ground carries under a pole pushed down, pulling out a pole or block, twist 
 vertical axis, sloping ground, the strength of the pole or the concrete. For
 the last, the largest moment and its depth are given: it lies below the
 surface and is larger than the moment there. For separate footings: the strength of
-pad, chimney and reinforcement, also where they are
-[defined](#the-steel-inside-laid-out-and-counted), and of the leg's hold in the concrete, whose
-[forces are given](#how-the-leg-is-held-in-the-concrete); how it moves beyond what its ground
-holds. For a structure on feet that do not move: what the movements do to it. For beams between footings: their strength. For a slab: how it
-bends, and its strength. For micropiles: buckling through a hole in the rock, the group pushed down as one block, creep.
+pad, chimney and reinforcement, and of the leg's hold in the concrete. Where the steel is
+[defined](#the-steel-inside-laid-out-and-counted) the forces and stresses are given
+([the leg's hold](#how-the-leg-is-held-in-the-concrete),
+[concrete and bars](#what-the-concrete-and-its-bars-take)), and what is left is said there. Also how it moves beyond what its ground
+holds. For a structure on feet that do not move: what the movements do to it. For beams between footings: their strength; with their
+bars given, the stresses are. For a slab: how it bends, and its strength. For micropiles: buckling through a hole in the rock, the group pushed down as one block, creep.
 
 ## Validation
 
@@ -1507,6 +1613,7 @@ bends, and its strength. For micropiles: buckling through a hole in the rock, th
 | the same, head that turns freely | another program: 14.7 mm, 48 kN·m | 73 mm, 130 kN·m |
 | Softest ground in which four casings reach their yield before they buckle (the same manual, figure 5-23) | 97, 105, 159, 71 lb/in² | within 1 % |
 | Anchor bolt by a face, report 29-2F: bolt 1.75 in, washer 4 in, cover 2.5 in, 3950 psi | measured 139.8 kip, printed 133.9 | 134.0 |
+| Cracked section, pad and chimney: bent, pulled and pushed, on ground and on piles; a beam's bars and links | by hand | the same |
 | Ivey, worked example | 9500 lb, by trial | 9414 |
 | Ivey's predictions, three sites | 9898, 2876, 15140 lb | 10257, 2898, 15097 |
 | Sulzberger, sides of a round block, two depths | 182 933 and 357 292 N·m | the same, by formula and by springs |

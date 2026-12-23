@@ -71,10 +71,23 @@ pub struct Stresses {
     pub pressed: Vec<P>,
     /// Per bar its stress, Pa, pulled above 0.
     pub steel: Vec<f64>,
+    /// The pressure at (x, y) where it presses: the first, the second times x
+    /// and the third times y, Pa and Pa/m.
+    pub plane: [f64; 3],
+}
+
+/// The largest pressure and the largest pull, Pa, in concrete that has not
+/// cracked: the whole outline `concrete` takes `load`, without any steel.
+pub fn uncracked(concrete: &[P], load: Load) -> Option<[f64; 2]> {
+    let f = Vector3::new(load.push, load.first[0], load.first[1]);
+    let u = second(concrete).cholesky()?.solve(&f);
+    let s = concrete.iter().map(|p| u[0] + u[1] * p[0] + u[2] * p[1]);
+    let of = s.fold([0.0, 0.0], |[a, b]: [f64; 2], s| [a.max(s), b.max(-s)]);
+    Some(of)
 }
 
 /// ∫ (1, x, y)ᵀ(1, x, y) dA over the polygon `p`.
-fn second(p: &[P]) -> Matrix3<f64> {
+pub(crate) fn second(p: &[P]) -> Matrix3<f64> {
     let mut m = [0.0; 6];
     for k in 0..p.len() {
         let ([x, y], [u, v]) = (p[k], p[(k + 1) % p.len()]);
@@ -189,6 +202,7 @@ impl Section<'_> {
                 .map(|b| s(b.at))
                 .map(|s| if self.acts(s) { -self.ratio * s } else { 0.0 })
                 .collect(),
+            plane: [u[0], u[1] / size, u[2] / size],
         }
     }
 }

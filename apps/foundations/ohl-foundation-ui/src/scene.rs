@@ -68,8 +68,8 @@ pub(crate) struct Drawn<'a> {
     pub governs: &'a [Marked],
 }
 
-/// A piece of steel: under which foot, what, its number.
-pub(crate) type Marked = (usize, What, usize);
+/// A piece of steel: under which foot (none: of a beam), what, its number.
+pub(crate) type Marked = (Option<usize>, What, usize);
 
 /// The colour of `what`, of one that `governs` and of one that `clashes`.
 pub(crate) fn steel_colour(what: What, governs: bool, clashes: bool) -> [u8; 4] {
@@ -122,12 +122,17 @@ fn prism(
 fn steel(s: &mut Scene, f: &SteelInside, governs: &[Marked]) {
     for b in &f.inside.bars {
         let clashes = f.clashes(b.foot, b.what, b.nr);
+        let governs = governs.contains(&(b.foot, b.what, b.nr));
         // (Lines: a bar is thin, and there are hundreds.)
-        let wide = if clashes { 3.0 } else { 1.5 };
-        s.polyline(&b.line, steel_colour(b.what, false, clashes), wide);
+        let wide = match (governs, clashes) {
+            (true, _) => 5.0,
+            (_, true) => 3.0,
+            _ => 1.5,
+        };
+        s.polyline(&b.line, steel_colour(b.what, governs, clashes), wide);
     }
     for p in &f.inside.pieces {
-        let governs = governs.contains(&(p.foot, p.what, p.nr));
+        let governs = governs.contains(&(Some(p.foot), p.what, p.nr));
         let c = steel_colour(p.what, governs, f.clashes(Some(p.foot), p.what, p.nr));
         match &p.shape {
             Solid::Prism {

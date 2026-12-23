@@ -1,0 +1,529 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! What chimney, pad, block and beams take, against calculations by hand
+//! (invented numbers).
+
+use std::f64::consts::{FRAC_PI_4, FRAC_PI_8};
+
+use ohl_foundation_calc::report::{document, summary};
+use ohl_foundation_calc::result::{CaseResult, Kind, MethodResult};
+use ohl_foundation_calc::sections::{
+    BEAM, BLOCK, CHIMNEY, CHIMNEY_PRESSED, CHIMNEY_SHEAR, PAD_ABOVE, PAD_AROUND, PAD_BELOW,
+    PAD_SHEAR,
+};
+use ohl_foundation_calc::{Input, Results, calculate, within};
+use ohl_foundation_model::foundation::FoundationType;
+use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::inside::{Profiles, What};
+use ohl_foundation_model::loads::{CaseLoads, Foot, FootLoad, SupportLoads};
+
+const SAND: &str = r#"
+    id = "sand"
+    origin = "test"
+    slope = "0 deg"
+    [water]
+    none_down_to = "9 m"
+    [[layer]]
+    name = "Sand"
+    weight = "20 kN/m3"
+    friction_angle = "35 deg"
+    stiffness = "60 MPa"
+    stiffness_upper = "120 MPa"
+    poisson_ratio = 0.3
+    subgrade_constant = "25 MN/m3"
+    bond_strength = "150 kPa"
+"#;
+
+/// A pad of 3 × 3 × 0.5 m, a chimney of 0.7 m to 0.3 m above the ground: 2.3 m
+/// high. Its eight bars lie 80 mm inside its faces, three on each side; the
+/// pad's 20 lower bars each way 60 and 80 mm above its underside.
+const PAD: &str = r#"
+    id = "pad"
+    version = 2
+    format = "ohl-foundation"
+    [footing]
+    length = "3 m"
+    width = "3 m"
+    pad_height = "0.5 m"
+    chimney_width = "0.7 m"
+    depth = "2.5 m"
+    above_ground = "0.3 m"
+    [footing.chimney_bars]
+    cover = "60 mm"
+    grade = "B"
+    number = 8
+    diameter = "20 mm"
+    foot = "300 mm"
+    links = { diameter = "10 mm", spacing = "200 mm" }
+    [footing.pad_bars]
+    cover = "50 mm"
+    grade = "B"
+    below_along = { diameter = "20 mm", number = 20 }
+    below_across = { diameter = "20 mm", number = 20 }
+    [concrete]
+    density = "2400 kg/m3"
+    elasticity = "20 GPa"
+    [steel]
+    elasticity = "200 GPa"
+"#;
+
+/// A block of 1 × 1 × 3 m with four bars.
+const BLOCK_OF_4: &str = r#"
+    id = "block"
+    version = 2
+    format = "ohl-foundation"
+    [block]
+    length = "1 m"
+    width = "1 m"
+    depth = "3 m"
+    [block.bars]
+    cover = "50 mm"
+    grade = "B"
+    number = 4
+    diameter = "20 mm"
+    [concrete]
+    density = "2400 kg/m3"
+    elasticity = "20 GPa"
+    [steel]
+    elasticity = "200 GPa"
+"#;
+
+/// The weight of a cubic metre of concrete, N.
+const HEAVY: f64 = 2400.0 * 9.80665;
+/// A bar of 20 mm, m².
+const D20: f64 = FRAC_PI_4 * 0.02 * 0.02;
+
+fn load(force: [f64; 3], moment: [f64; 3]) -> FootLoad {
+    FootLoad { force, moment }
+}
+
+fn case(k: usize, load: FootLoad, feet: usize) -> CaseLoads {
+    CaseLoads {
+        case: format!("case {k}"),
+        solve: String::new(),
+        clause: String::new(),
+        own_factor: None,
+        feet: vec![load; feet],
+        of_weight: Vec::new(),
+        incomplete: Vec::new(),
+        notes: Vec::new(),
+    }
+}
+
+fn run_with(foundation: &str, cases: &[FootLoad], at_limit: &[FootLoad]) -> Results {
+    let foundation = FoundationType::parse(foundation).unwrap();
+    let ground = GroundProfile::parse(SAND).unwrap();
+    let at: &[[f64; 2]] = if foundation.footing.is_some() {
+        &[[-3.0, -3.0], [3.0, -3.0], [3.0, 3.0], [-3.0, 3.0]]
+    } else {
+        &[[0.0, 0.0]]
+    };
+    let high = foundation.above_ground();
+    let loads = SupportLoads {
+        format: "ohl-support-loads".into(),
+        version: 1,
+        software: "test".into(),
+        structure: "T1".into(),
+        feet: (at.iter().enumerate())
+            .map(|(k, [x, y])| Foot {
+                id: format!("F{k}"),
+                position: [*x, *y, high],
+                diameter: Some(0.4),
+                bending_stiffness: None,
+            })
+            .collect(),
+        cases: (cases.iter().enumerate())
+            .map(|(k, l)| case(k, *l, at.len()))
+            .collect(),
+        failed: Vec::new(),
+        notes: Vec::new(),
+    };
+    let input = Input {
+        foundation: &foundation,
+        ground: &ground,
+        loads: &loads,
+        rotation_limit: None,
+        software: "test",
+    };
+    let mut r = calculate(&input).unwrap();
+    let at_limit: Vec<CaseLoads> = (at_limit.iter())
+        .map(|l| CaseLoads {
+            solve: "foot F0 at its resistance".into(),
+            ..case(9, *l, at.len())
+        })
+        .collect();
+    within::add(&mut r, &input, &Profiles::default(), &at_limit);
+    let html = document(&input, &r, "2026-12-23").html();
+    assert!(!html.contains("NaN") && !html.contains(" inf "), "{html}");
+    for verdict in ["passed", "failed", "fulfilled", "adequate", "OK"] {
+        assert!(!html.contains(verdict), "{verdict}");
+    }
+    serde_json::to_string(&r).unwrap();
+    r
+}
+
+fn run(foundation: &str, cases: &[FootLoad]) -> Results {
+    run_with(foundation, cases, &[])
+}
+
+fn method<'a>(r: &'a Results, id: &str) -> &'a MethodResult {
+    (r.inside[0].methods.iter()).find(|m| m.id == id).unwrap()
+}
+
+fn of(c: &CaseResult, symbol: &str) -> f64 {
+    c.value(symbol)
+        .unwrap_or_else(|| panic!("no {symbol} in {:?} {:?}", c.values, c.open))
+}
+
+#[track_caller]
+fn near(a: f64, b: f64, rel: f64) {
+    assert!((a - b).abs() <= rel * b.abs(), "{a} is not {b}");
+}
+
+/// 200 kN pull eight bars of 20 mm by 79.58 MPa each, and nothing presses;
+/// 200 kN of push with the chimney's own 0.49·2.3 m³ go into 0.49 m² and nine
+/// times the bars more.
+#[test]
+fn a_chimney_pulled_and_pushed_straight() {
+    let r = run(
+        PAD,
+        &[
+            load([0.0, 0.0, 200e3], [0.0; 3]),
+            load([0.0, 0.0, -200e3], [0.0; 3]),
+        ],
+    );
+    let m = method(&r, CHIMNEY);
+    assert_eq!(m.kind, Kind::Forces);
+    assert_eq!(m.governing, Some(0));
+    let c = &m.cases[0];
+    near(of(c, "σ_s"), 200e3 / (8.0 * D20), 1e-9);
+    assert_eq!(c.parts.len(), 8);
+    assert!(c.parts.iter().all(|p| p.what == What::Upright && p.governs));
+    near(c.parts[0].pull, 25e3, 1e-9);
+    assert_eq!(of(&m.cases[1], "σ_s"), 0.0);
+    let m = method(&r, CHIMNEY_PRESSED);
+    assert_eq!(m.governing, Some(1));
+    let pushes = 200e3 + 0.49 * 2.3 * HEAVY;
+    near(of(&m.cases[1], "σ_c"), pushes / (0.49 + 80.0 * D20), 1e-9);
+}
+
+/// 60 kN at the top bend it by 138 kN·m at its foot. Three bars 80 mm from
+/// each face, two in the middle, ten times as stiff: the pressed part x from
+/// 0.35·x² + 10·Σ A·(x − d) = 0; the stress is n·M·(d − x)/I. Its links, 200 mm
+/// from each other, bridge 0.54 m with two legs of 10 mm.
+#[test]
+fn a_chimney_bent() {
+    let r = run(PAD, &[load([60e3, 0.0, 0.0], [0.0; 3])]);
+    let c = &method(&r, CHIMNEY).cases[0];
+    near(of(c, "M"), 138e3, 1e-9);
+    near(of(c, "z"), 2.3, 1e-9);
+    let rows = [(3.0, 0.08), (2.0, 0.35), (3.0, 0.62)];
+    // 0.35·x² + b·x − k = 0.
+    let b: f64 = rows.iter().map(|(n, _)| 10.0 * n * D20).sum();
+    let k: f64 = rows.iter().map(|(n, d)| 10.0 * n * D20 * d).sum();
+    let x = (-b + (b * b + 4.0 * 0.35 * k).sqrt()) / 0.7;
+    let i = 0.7 * x.powi(3) / 3.0
+        + rows
+            .iter()
+            .map(|(n, d)| 10.0 * n * D20 * (d - x).powi(2))
+            .sum::<f64>();
+    near(of(c, "σ_s"), 10.0 * 138e3 * (0.62 - x) / i, 1e-6);
+    assert_eq!(c.parts.iter().filter(|p| p.governs).count(), 3);
+    assert_eq!(c.along.len(), 2);
+    assert_eq!((c.along[0].moment, c.along[0].shear), (0.0, 60e3));
+    let c = &method(&r, CHIMNEY_SHEAR).cases[0];
+    near(
+        of(c, "σ_w"),
+        60e3 * 0.2 / (2.0 * FRAC_PI_4 * 1e-4 * 0.54),
+        1e-9,
+    );
+    near(of(c, "τ"), 60e3 / 0.49, 1e-9);
+}
+
+/// The weight of the pad and of the ground on it, Pa; and what the whole
+/// footing weighs, N.
+fn weights() -> (f64, f64) {
+    let over = 2.0 * 20e3 + 0.5 * HEAVY;
+    (
+        over,
+        9.0 * 0.5 * HEAVY + 0.49 * 2.3 * HEAVY + (9.0 - 0.49) * 40e3,
+    )
+}
+
+/// 900 kN straight down: under the 1.15 m that stick out the even pressure,
+/// less the weights there. The moment is held by 0.7 + 2·0.5 = 1.7 m with
+/// the bars in it; the arm of a section with bars below only follows from
+/// x²·b/2 = n·A·(d − x).
+#[test]
+fn a_pad_pressed_evenly() {
+    let r = run(PAD, &[load([0.0, 0.0, -900e3], [0.0; 3])]);
+    let (over, all) = weights();
+    let up = (900e3 + all) / 9.0 - over;
+    let m = method(&r, PAD_BELOW);
+    let c = &m.cases[0];
+    let moment = up * 3.0 * 1.15 * 1.15 / 2.0;
+    near(of(c, "M"), moment, 1e-9);
+    near(of(c, "b"), 1.7, 1e-9);
+    // 20 bars over 2 × (1.5 − 0.05 − 0.01) m: every 0.1516 m, 12 of them
+    // within ± 0.85 m (the outermost of those at 0.8337 m).
+    assert_eq!(c.parts.len(), 12);
+    let (a, d) = (12.0 * D20, [0.42, 0.44]);
+    let stress = d.map(|d| {
+        let x = (-10.0 * a + (100.0 * a * a + 2.0 * 1.7 * 10.0 * a * d).sqrt()) / 1.7;
+        moment / (a * (d - x / 3.0))
+    });
+    // (The worse of the two ways, the bars that lie higher.)
+    near(of(c, "σ_s"), stress[0], 1e-6);
+    assert_eq!(c.along.len(), 5);
+    near(c.along[2].moment, moment / 4.0, 1e-9);
+    assert!(c.along[4].moment.abs() < 1e-6 && c.along[4].shear.abs() < 1e-6);
+    // Nothing bends it the other way.
+    assert_eq!(method(&r, PAD_ABOVE).governing, None);
+    let c = &method(&r, PAD_SHEAR).cases[0];
+    near(of(c, "V"), up * 3.0 * 1.15, 1e-9);
+    near(of(c, "τ"), up * 3.0 * 1.15 / 1.7 / 0.42, 1e-9);
+    let c = &method(&r, PAD_AROUND).cases[0];
+    let push = 900e3 + 0.49 * 2.3 * HEAVY;
+    near(of(c, "τ"), push / (2.8 * 0.42), 1e-9);
+}
+
+/// A push far off the middle: a triangle over 3·d with 2·N/(3·d) at the edge,
+/// in the section 1.15 m from it N·c²/(3·d)·(1 − c/(9·d)); never less than
+/// the same push even over 2·d. The base rubs 1.15/3 of the horizontal force
+/// beyond the section.
+#[test]
+fn a_pad_pressed_off_its_middle() {
+    let (over, all) = weights();
+    let down = 400e3 + all;
+    let less = over * 3.0 * 1.15 * 1.15 / 2.0;
+    for off in [0.55, 0.7, 0.85, 1.0] {
+        let h = off * down / 2.8;
+        let r = run(PAD, &[load([h, 0.0, -400e3], [0.0; 3])]);
+        let c = &method(&r, PAD_BELOW).cases[0];
+        let d = 1.5 - off;
+        let plane = if 3.0 * d >= 1.15 {
+            down * 1.15 * 1.15 / (3.0 * d) * (1.0 - 1.15 / (9.0 * d))
+        } else {
+            down * (1.15 - d)
+        };
+        near(of(c, "M"), plane - less, 1e-6);
+        near(of(c, "N"), h * 1.15 / 3.0, 1e-9);
+        let even = if 2.0 * d >= 1.15 {
+            down * 1.15 * 1.15 / (4.0 * d)
+        } else {
+            down * (1.15 - d)
+        };
+        assert!(plane >= even * (1.0 - 1e-9), "{off}: {plane} {even}");
+        assert!(c.notes.iter().any(|n| n.contains("right of the chimney")));
+        // On the other side the weights bend it down.
+        assert!(of(&method(&r, PAD_ABOVE).cases[0], "M") > 0.0);
+    }
+}
+
+/// Pulled by less than it weighs the ground still presses a little; by 100
+/// kN more those are along the 12 m of its edges, 8.33 kN/m: over the end of
+/// 3 m 1.15 m away, and over 1.15 m of both sides. There are no upper bars:
+/// the concrete's own pull is given.
+#[test]
+fn a_pad_pulled_up() {
+    let (over, all) = weights();
+    let r = run(
+        PAD,
+        &[
+            load([0.0, 0.0, all - 90e3], [0.0; 3]),
+            load([0.0, 0.0, all + 100e3], [0.0; 3]),
+        ],
+    );
+    let m = method(&r, PAD_ABOVE);
+    let half = 3.0 * 1.15 * 1.15 / 2.0;
+    near(of(&m.cases[0], "M"), (over - 10e3) * half, 1e-9);
+    let line = 100e3 / 12.0;
+    let moment = over * half + line * (3.0 * 1.15 + 1.15 * 1.15);
+    let c = &m.cases[1];
+    near(of(c, "M"), moment, 1e-9);
+    near(of(c, "σ_ct"), moment / (1.7 * 0.25 / 6.0), 1e-9);
+    assert!(c.notes.iter().any(|n| n.contains("along the pad's edges")));
+    assert_eq!(m.governing, Some(1));
+    assert!(
+        m.assumptions
+            .iter()
+            .any(|a| a.text.contains("no bars are given"))
+    );
+}
+
+/// The largest moment in a block is the ground's own; its four bars lie 60 mm
+/// inside.
+#[test]
+fn a_block_is_bent_where_the_ground_says() {
+    let r = run(BLOCK_OF_4, &[load([20e3, 0.0, 0.0], [0.0, 60e3, 0.0])]);
+    let most = (r.feet[0].methods.iter())
+        .filter_map(|m| m.cases.first()?.value("M_max"))
+        .fold(0.0, f64::max);
+    assert!(most > 60e3);
+    let c = &method(&r, BLOCK).cases[0];
+    near(of(c, "M"), most, 1e-9);
+    // Two bars at 0.94 m, two at 0.06 m.
+    let a = 20.0 * D20;
+    let x = -2.0 * a + (4.0 * a * a + 2.0 * a).sqrt();
+    let i = x.powi(3) / 3.0 + a * ((x - 0.06).powi(2) + (0.94 - x).powi(2));
+    near(of(c, "σ_s"), 10.0 * most * (0.94 - x) / i, 1e-6);
+}
+
+/// Without a modulus the forces are there, and why the stresses are not.
+#[test]
+fn without_moduli_there_are_forces_only() {
+    let bare = PAD.replace("elasticity = \"20 GPa\"", "");
+    let r = run(&bare, &[load([30e3, 10e3, -300e3], [0.0; 3])]);
+    let m = method(&r, CHIMNEY);
+    let c = &m.cases[0];
+    assert_eq!(c.value("σ_s"), None);
+    near(of(c, "M"), 2.3 * 30e3_f64.hypot(10e3), 1e-9);
+    assert_eq!(m.governing, Some(0));
+    assert!(
+        m.assumptions
+            .iter()
+            .any(|a| a.text.contains("elasticity) and of the concrete"))
+    );
+}
+
+/// Four piles 1 m from the middle, the pad counted on for nothing: each has a
+/// quarter of the push and of the footing's weight, two of them 0.65 m beyond
+/// the chimney's face.
+#[test]
+fn a_pad_on_piles() {
+    let piled = PAD.replace(
+        "[footing.chimney_bars]",
+        r#"pad_carries = false
+    [[footing.pile]]
+    at = [["1 m", "1 m"], ["-1 m", "1 m"], ["-1 m", "-1 m"], ["1 m", "-1 m"]]
+    length = "8 m"
+    bond_length = "6 m"
+    diameter = "150 mm"
+    bar_area = "800 mm2"
+    bar_yield = "500 MPa"
+    elasticity = "200 GPa"
+    [footing.chimney_bars]"#,
+    );
+    let r = run(&piled, &[load([0.0, 0.0, -900e3], [0.0; 3])]);
+    let (over, all) = weights();
+    let c = &method(&r, PAD_BELOW).cases[0];
+    let moment = 2.0 * (900e3 + all) / 4.0 * 0.65 - over * 3.0 * 1.15 * 1.15 / 2.0;
+    near(of(c, "M"), moment, 1e-6);
+}
+
+/// A foot at its resistance pulls more than any judged case: it governs what
+/// is inside, and leaves the ground's results as they are.
+#[test]
+fn a_foot_at_its_resistance_is_in_it() {
+    let judged = [load([0.0, 0.0, 100e3], [0.0; 3])];
+    let at_limit = [load([0.0, 0.0, 300e3], [0.0; 3])];
+    let r = run_with(PAD, &judged, &at_limit);
+    assert_eq!(r.feet[0].methods[0].cases.len(), 1);
+    let m = method(&r, CHIMNEY);
+    assert_eq!(m.cases.len(), 2);
+    assert_eq!(m.governing, Some(1));
+    assert_eq!(m.cases[1].case, 1);
+    assert!(m.cases[1].title.contains("at its resistance"));
+    near(of(&m.cases[1], "σ_s"), 300e3 / (8.0 * D20), 1e-9);
+    let said = summary(&r).join("\n");
+    assert!(
+        said.contains("chimney: its upright bars: case 9 (foot F0 at its resistance)"),
+        "{said}"
+    );
+    assert!(
+        r.notes
+            .iter()
+            .any(|n| n.contains("The ground is not judged by those"))
+    );
+    // What is said of the strength has shrunk to what is left.
+    assert!(
+        !r.not_calculated
+            .iter()
+            .any(|n| n.contains("strength of the pad"))
+    );
+    assert!(
+        r.not_calculated
+            .iter()
+            .any(|n| n.contains("held at their ends"))
+    );
+}
+
+/// Without bars nothing of it is there, and the old words are.
+#[test]
+fn without_bars_nothing_changes() {
+    let bare = PAD
+        .split("[footing.chimney_bars]")
+        .next()
+        .unwrap()
+        .to_owned()
+        + "[concrete]\ndensity = \"2400 kg/m3\"\n";
+    let r = run(&bare, &[load([0.0, 0.0, -900e3], [0.0; 3])]);
+    assert!(r.inside.is_empty());
+    assert!(
+        r.not_calculated
+            .iter()
+            .any(|n| n.contains("strength of the pad"))
+    );
+}
+
+/// The beams of a frame: a bar's pull and a link's from the forces the frame
+/// has there. 0.4 × 0.6 m, three bars above and below 60 mm inside, links of
+/// 10 mm every 150 mm, 45 mm inside: 0.31 × 0.51 m.
+#[test]
+fn the_beams_of_a_frame() {
+    let framed = PAD.to_owned()
+        + r#"
+    [frame]
+    width = "0.4 m"
+    height = "0.6 m"
+    underside = "2.5 m"
+    on_ground = false
+    origin = "assumed"
+    elasticity = "20 GPa"
+    cracked_share = 0.4
+    [frame.bars]
+    cover = "40 mm"
+    grade = "B"
+    above = { number = 3, diameter = "20 mm" }
+    below = { number = 3, diameter = "20 mm" }
+    links = { diameter = "10 mm", spacing = "150 mm" }
+"#;
+    let r = run(&framed, &[load([20e3, 5e3, -300e3], [0.0; 3])]);
+    let m = |id: &str| r.frame.iter().find(|m| m.id == id).unwrap();
+    let c = &m(BEAM).cases[0];
+    let (bending, level, axial, twist) = (of(c, "M"), of(c, "M_h"), of(c, "N"), of(c, "T"));
+    assert!(bending.abs() > 1e3);
+    assert!(c.parts.len() == 6 && c.parts.iter().any(|p| p.governs));
+    // A pull at most what the steel alone would need, and more than that of a
+    // section bent up and down only with the whole height as its arm.
+    let pull = axial + twist * 2.0 * (0.31 + 0.51) / (2.0 * 0.31 * 0.51);
+    let at_least = bending.abs() / 0.54 / (3.0 * D20) + pull.min(0.0) / (6.0 * D20);
+    let at_most = bending.abs() / 0.48 / (3.0 * D20)
+        + level / 0.28 / (4.0 * D20) * 2.0
+        + pull.max(0.0) / (6.0 * D20) * 2.0;
+    let stress = of(c, "σ_s");
+    assert!(
+        stress > at_least && stress < at_most,
+        "{at_least} {stress} {at_most}"
+    );
+    let c = &m("section-beam-shear").cases[0];
+    let by_twist = of(c, "T") / (2.0 * 0.31 * 0.51);
+    let most = (of(c, "V") / (2.0 * 0.51)).max(of(c, "V_h") / (2.0 * 0.31));
+    near(
+        of(c, "σ_w"),
+        (most + by_twist) * 0.15 / (2.0 * FRAC_PI_8 * 1e-4),
+        1e-9,
+    );
+    assert!(
+        !r.not_calculated
+            .iter()
+            .any(|n| n.contains("strength of the frame's beams"))
+    );
+    assert!(
+        r.not_calculated
+            .iter()
+            .any(|n| n.contains("stresses in the frame's beams"))
+    );
+}

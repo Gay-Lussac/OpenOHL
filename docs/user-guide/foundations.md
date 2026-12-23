@@ -248,6 +248,9 @@ your plugin folder. A file `Plugins/<plugin>.toml` holds its settings, if it has
   missing, a load case the norm asks for and does not find, a value of the ground nobody
   gave.
 
+Where the steel inside is defined and the norm has no rule for it, the outcome's own line says so,
+*KEPT for the ground, …; not judged by this code: …*: a pass for the ground, none for the steel.
+
 The report shows each **situation** of the norm with its own calculation: the factors on
 the loads, every value of the ground before and after its factor with the clause, and the
 results with them. The results without any factor follow behind.
@@ -505,23 +508,24 @@ How the leg is held in the concrete, and the bars (2026-12-23, in active develop
 any of these tables needs `version = 2`; without them it stays `version = 1`, as older programs read
 it. **Every value may be left out**: what lacks one is not drawn, not counted, and named. What a stub or
 a base plate takes of the loads is calculated
-([how the leg is held](foundations-app.md#how-the-leg-is-held)), the bars not yet.
+([how the leg is held](foundations-app.md#how-the-leg-is-held)), and what the bars take of them
+([concrete and bars](foundations-app.md#what-the-concrete-and-its-bars-take)).
 
 ```toml
 [footing.stub]                    # or [slab.stub]
-length = "1200 mm"                # in the concrete, along the stub
+length = "1500 mm"                # in the concrete, along the stub
 follows = "leg"                   # on with its slope, or "upright"
 # section = "EA-104x9"           # none: the leg's own profile
 # bond = "0.1 MPa"                # counted on along its sides; none: the cleats carry all
 end_plate = { length = "200 mm", width = "200 mm", thickness = "20 mm" }
 
 [[footing.stub.cleat]]
-section = "EA-72x7"               # an angle of the section library
-length = "110 mm"
+section = "EA-131x12"             # an angle of the section library
+length = "130 mm"
 on = "both"                       # flange "along" the line, "across", or one on each
-depth = "1000 mm"                 # the underside of its leg that stands out, along the stub
-number = 2                        # below each other
-spacing = "200 mm"
+depth = "850 mm"                  # the underside of its leg that stands out, along the stub
+number = 3                        # below each other
+spacing = "265 mm"
 bolts = 2
 bolt_diameter = "20 mm"
 bolt_grade = "8.8"
@@ -529,8 +533,8 @@ bolt_grade = "8.8"
 [footing.chimney_bars]            # [block.bars] for a block
 cover = "50 mm"                   # over the links
 grade = "B500B"
-number = 8                        # round a square 4, 8, 12, …
-diameter = "16 mm"
+number = 12                       # round a square 4, 8, 12, …
+diameter = "20 mm"
 foot = "300 mm"                   # bent outwards at the bottom; into_pad = … else
 links = { diameter = "10 mm", spacing = "200 mm", lap = "200 mm" }
 
@@ -540,7 +544,7 @@ grade = "B500B"
 outside = "along"                 # which layer lies next to the face
 below_along = { diameter = "14 mm", spacing = "150 mm", bent = "250 mm" }
 below_across = { diameter = "14 mm", number = 19 }
-above_along = { diameter = "10 mm", spacing = "200 mm" }
+above_along = { diameter = "14 mm", number = 15 }
 
 [footing.pile_head_bars]          # rings round each micropile
 number = 3
@@ -558,7 +562,7 @@ links = { diameter = "10 mm", spacing = "200 mm" }
 
 [steel]
 density = "7850 kg/m3"            # for the weights; the usual one, a new foundation starts with it
-elasticity = "200 GPa"            # for a base plate that opens on one side
+elasticity = "200 GPa"            # for the stresses in bars, and a base plate that opens on one side
 
 [concrete]
 density = "2400 kg/m3"
@@ -590,10 +594,12 @@ end_thickness = "20 mm"
   counted, and said.
 - `bent` is the length of both ends bent into the pad.
 - `anchorage` as a word goes on working; with `stub` or `base_plate` given it is not needed.
-- `elasticity` and `strength` have no values filled in. Where a base plate is pressed or lifted all
-  over they are not needed; where it opens on one side and they are missing, there is no answer.
+- `elasticity` and `strength` have no values filled in. The stresses in the bars need `elasticity` of
+  both `[steel]` and `[concrete]`; without them the forces are given. A base plate pressed or lifted all
+  over does not need them; where it opens on one side and they are missing, there is no answer.
 - `ohl-foundation calculate` prints a line for each way the leg is held, per foot, *Hold in the
-  concrete, …*; the results file has them under `inside`.
+  concrete, …*, and for what concrete and bars take, *Inside the concrete, …*; the results file has them
+  under `inside`, those of beams under `frame`.
 - The report of `ohl-foundation calculate -r` has the clashes, the cover and the quantities; give
   `--structure`, or the profiles of the legs are not known.
 

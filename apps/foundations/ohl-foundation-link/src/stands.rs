@@ -320,6 +320,10 @@ pub struct OnGiving {
     pub limits: Vec<AtLimit>,
     /// The load cases that nothing holds.
     pub fails: Vec<CaseFails>,
+    /// The loads on the feet of the solves with a foot at its resistance: not
+    /// among those the ground is judged by, but the steel and the concrete
+    /// inside take them ([`ohl_foundation_calc::within`]).
+    pub at_limit: Vec<CaseLoads>,
 }
 
 /// A load case the feet cannot carry.
@@ -1202,7 +1206,7 @@ impl Stood<'_, '_, '_> {
 
     /// The loads of the settled case `c` beside those in `out`, and where a
     /// foot's changes most; not `judged`: those stay out of the loads the
-    /// foundation is checked with.
+    /// foundation is checked with, and are kept beside them.
     fn put(
         &self,
         c: &StructureCase,
@@ -1214,6 +1218,11 @@ impl Stood<'_, '_, '_> {
     ) {
         let Ok(list) = solves(c, &out.feet) else {
             return;
+        };
+        let full = if judged {
+            String::new()
+        } else {
+            self.at_their_resistance(c)
         };
         if let Some(s) = settled(c) {
             done.most_rounds = done.most_rounds.max(s.rounds);
@@ -1234,18 +1243,35 @@ impl Stood<'_, '_, '_> {
             if let Some(r) = one {
                 change(&mut done.feet, state, r, &loads, &out.feet);
             }
+            let loads = CaseLoads {
+                case: c.name.clone(),
+                clause,
+                own_factor,
+                of_weight: of_weight(&self.alone, self_weight, &solve, loads.len()),
+                solve: joined(&[state, &full, &solve]),
+                feet: loads,
+                incomplete,
+                notes,
+            };
             if judged {
-                out.cases.push(CaseLoads {
-                    case: c.name.clone(),
-                    clause,
-                    own_factor,
-                    of_weight: of_weight(&self.alone, self_weight, &solve, loads.len()),
-                    solve: joined(&[state, &solve]),
-                    feet: loads,
-                    incomplete,
-                    notes,
-                });
+                out.cases.push(loads);
+            } else {
+                done.at_limit.push(loads);
             }
+        }
+    }
+
+    /// Which feet of the settled case are at their resistance, in words.
+    fn at_their_resistance(&self, c: &StructureCase) -> String {
+        let mut feet: Vec<usize> = (settled(c).iter())
+            .flat_map(|s| s.full.iter().map(|f| f.foot))
+            .collect();
+        feet.sort_unstable();
+        feet.dedup();
+        let names: Vec<&str> = feet.iter().map(|k| self.names[*k].as_str()).collect();
+        match names[..] {
+            [one] => format!("foot {one} at its resistance"),
+            _ => format!("feet {} at their resistance", names.join(", ")),
         }
     }
 

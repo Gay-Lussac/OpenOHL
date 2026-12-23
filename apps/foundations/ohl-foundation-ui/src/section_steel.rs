@@ -112,14 +112,18 @@ pub(crate) fn of(
             count(b.what, words, right.unwrap_or_default());
         }
         out.seen.push((
-            steel_colour(b.what, false, f.clashes(b.foot, b.what, b.nr)),
+            steel_colour(
+                b.what,
+                governs.contains(&(b.foot, b.what, b.nr)),
+                f.clashes(b.foot, b.what, b.nr),
+            ),
             Seen::Line(line, b.diameter),
         ));
     }
     for p in f.inside.pieces.iter().filter(|p| shown(Some(p.foot))) {
         let colour = steel_colour(
             p.what,
-            governs.contains(&(p.foot, p.what, p.nr)),
+            governs.contains(&(Some(p.foot), p.what, p.nr)),
             f.clashes(Some(p.foot), p.what, p.nr),
         );
         let mut faces: Vec<Vec<[f64; 2]>> = Vec::new();
@@ -229,10 +233,13 @@ impl Steel {
                 q.add(Paint::convex_polygon(corners, colour(*c), edge));
             }
         }
-        for (c, s) in &self.seen {
+        // (What governs over the bars that lie before it.)
+        let of = |on: bool| self.seen.iter().filter(move |s| (s.0 == GOVERNS) == on);
+        for (c, s) in of(false).chain(of(true)) {
             if let Seen::Line(line, diameter) = s {
+                let least = if *c == GOVERNS { 3.0 } else { 1.5 };
                 #[allow(clippy::cast_possible_truncation)]
-                let wide = (*diameter as f32 * scale).max(1.5);
+                let wide = (*diameter as f32 * scale).max(least);
                 let points: Vec<Pos2> = line.iter().map(|p| to(*p)).collect();
                 let c = colour(*c);
                 let first = points[0];
@@ -245,7 +252,7 @@ impl Steel {
             }
         }
         // What governs once more over the bars before it, with a wide edge.
-        for (c, s) in self.seen.iter().filter(|s| s.0 == GOVERNS) {
+        for (c, s) in of(true) {
             if let Seen::Face(ring) = s
                 && ring.len() > 2
             {

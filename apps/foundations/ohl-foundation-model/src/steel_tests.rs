@@ -55,7 +55,8 @@ fn it_is_read_and_written_again() {
     assert_eq!(footing.held_by(), Some(Anchorage::Stub));
     let cleat = &footing.stub.as_ref().unwrap().cleats[0];
     let depths = cleat.depths();
-    assert!((depths[0] - 1.2).abs() < 1e-12 && (depths[1] - 1.4).abs() < 1e-12);
+    assert_eq!(depths.len(), 3);
+    assert!((depths[0] - 0.85).abs() < 1e-12 && (depths[2] - 1.38).abs() < 1e-12);
 }
 
 /// An older file cannot hold it: an older program would not read it.
@@ -100,14 +101,14 @@ fn what_cannot_be_is_said_where_it_is_given() {
         (STUB, "1500 mm", "2900 mm", "footing.stub.length", "2800 mm"),
         (
             STUB,
+            "= \"850 mm\"",
             "= \"1200 mm\"",
-            "= \"1400 mm\"",
             "footing.stub.cleat.0.depth",
             "below the stub",
         ),
         (
             STUB,
-            "110 mm",
+            "130 mm",
             "800 mm",
             "footing.stub.cleat.0.length",
             "chimney is wide, 700 mm",
@@ -115,25 +116,25 @@ fn what_cannot_be_is_said_where_it_is_given() {
         (
             STUB,
             "bolts = 2",
-            "bolts = 6",
+            "bolts = 8",
             "footing.stub.cleat.0.bolts",
             "do not fit",
         ),
         (
             STUB,
-            "number = 8",
+            "number = 12",
             "number = 10",
             "footing.chimney_bars.number",
             "round a square",
         ),
-        // Between the corners 700 − 2 × (50 + 10 + 8) = 564 mm: 40 a side
-        // are 14.1 mm apart.
+        // Between the corners 700 − 2 × (50 + 10 + 10) = 560 mm: 40 a side
+        // are 14 mm apart.
         (
             STUB,
-            "number = 8",
+            "number = 12",
             "number = 160",
             "footing.chimney_bars.number",
-            "14.1 mm from one",
+            "14 mm from one",
         ),
         (
             STUB,

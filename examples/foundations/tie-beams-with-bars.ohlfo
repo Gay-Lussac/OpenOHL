@@ -1,0 +1,60 @@
+# Four footings tied by beams with the bars of chimney, pad and beams. Every
+# measure is invented to show what can be given: no design, nothing checked.
+# The bars of two beams meet in each chimney at the same height, and that is
+# shown as a clash: all beams are alike, built one's bars go over the other's.
+format = "ohl-foundation"
+version = 2
+id = "tied-2.4-bars"
+name = "Pads 2.4 × 2.4 m tied by beams, with their bars (invented)"
+
+[footing]
+length = "2.4 m"
+width = "2.4 m"
+pad_height = "0.6 m"
+chimney_width = "0.7 m"
+depth = "2.5 m"
+above_ground = "0.3 m"
+contact = "backfilled"
+anchorage = "stub"
+
+[footing.chimney_bars]
+cover = "50 mm"
+grade = "B500B"
+number = 12
+diameter = "20 mm"
+foot = "300 mm"
+links = { diameter = "10 mm", spacing = "150 mm", lap = "200 mm" }
+
+[footing.pad_bars]
+cover = "50 mm"
+grade = "B500B"
+below_along = { diameter = "14 mm", spacing = "150 mm", bent = "300 mm" }
+below_across = { diameter = "14 mm", spacing = "150 mm", bent = "300 mm" }
+above_along = { diameter = "14 mm", number = 13 }
+above_across = { diameter = "14 mm", number = 13 }
+
+[frame]                           # above the pads, on fill: the beams hang
+width = "0.5 m"
+height = "0.8 m"
+underside = "1.6 m"
+on_ground = false
+origin = "records"
+source = "invented"
+elasticity = { value = "30 GPa", origin = "typical", source = "invented" }
+cracked_share = { value = 0.4, origin = "assumed", source = "invented" }
+
+[frame.bars]
+cover = "50 mm"
+grade = "B500B"
+into = "500 mm"                   # on into the footings
+above = { number = 4, diameter = "20 mm" }
+below = { number = 4, diameter = "20 mm" }
+links = { diameter = "10 mm", spacing = "150 mm", lap = "200 mm" }
+
+[concrete]
+density = "2400 kg/m3"
+elasticity = "30 GPa"
+
+[steel]
+density = "7850 kg/m3"
+elasticity = "200 GPa"

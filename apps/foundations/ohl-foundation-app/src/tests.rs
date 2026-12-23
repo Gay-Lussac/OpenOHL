@@ -160,6 +160,8 @@ fn pick(h: &mut Harness<'static, FoundationsApp>, now: &str, entry: &str) {
         .unwrap_or_else(|| panic!("no box shows {now:?}"))
         .click();
     h.run_steps(3);
+    h.get_by_label(entry).scroll_to_me();
+    h.run_steps(4);
     h.get_by_label(entry).click();
     h.run_steps(3);
 }
@@ -345,7 +347,7 @@ fn judged_by_a_plugin_as_the_command_line_judges() {
     assert!(!ours.is_empty());
     assert_eq!(checked.not_judged, c.not_judged);
     assert!(
-        shown.starts_with(ohl_foundation_link::check_report::outcome(c.outcome)),
+        shown.starts_with(&ohl_foundation_link::check_report::outcome(&c)),
         "{shown}"
     );
     // The plugin's parameters written: another check.

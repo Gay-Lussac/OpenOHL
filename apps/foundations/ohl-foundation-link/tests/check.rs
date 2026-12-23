@@ -12,6 +12,7 @@ use ohl_foundation_calc::{Input, calculate};
 use ohl_foundation_link::check::{
     Checked, Norm, Outcome, check, code, lines, offered, parameters_file, report,
 };
+use ohl_foundation_link::check_report::outcome;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::{
@@ -222,6 +223,15 @@ fn what_is_open_is_never_a_pass() {
     let c = site.check(&norm, &good);
     assert_eq!(c.outcome, Outcome::Kept, "{:#?}", lines(&c));
     assert!(c.not_safe[0].starts_with("NOT ON THE SAFE SIDE: EXAMPLE RULES"));
+    assert_eq!(outcome(&c), "KEPT, every clause judged");
+    // The same with its steel given is no worse, and says what it is not.
+    let more = example("pad-with-stub.ohlfo").replace("2.8 m", "5 m");
+    let c = Site::new(&more, &example("gravel.ohlgr")).check(&norm, &good);
+    assert_eq!(c.outcome, Outcome::Kept, "{:#?}", lines(&c));
+    let said = "KEPT for the ground, every clause judged; not judged by this code: the leg's \
+                hold in the concrete, the bars of the chimney, the bars of the pad";
+    assert_eq!(outcome(&c), said);
+    assert!(lines(&c)[0].ends_with(said), "{}", lines(&c)[0]);
     // The case the rules ask for is not there.
     let mut l = good.clone();
     l.cases[0].clause.clear();

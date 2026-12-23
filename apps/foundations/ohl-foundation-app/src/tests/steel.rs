@@ -83,12 +83,12 @@ fn what_does_not_fit_is_said_at_its_field() {
     click(&mut h, "Undo");
     // An upper bar over each upright bar on the middle of a side.
     typed(&mut h, "Upright bars", 0, "4");
-    typed(&mut h, "Upright bars", 0, "8");
+    typed(&mut h, "Upright bars", 0, "12");
     assert!(!has(&h, "Cannot be: "));
     typed(&mut h, "Cover", 0, "12");
     assert!(has(
         &h,
-        "less than the diameter of the upright bar it covers, 16 mm"
+        "less than the diameter of the upright bar it covers, 20 mm"
     ));
 }
 
@@ -106,13 +106,13 @@ fn a_whole_footing_is_seen_and_counted() {
     assert!(has(&h, "Steel inside: no clash found"));
     screen_shot(&mut h, "foundation-steel");
     click(&mut h, "Section");
-    assert!(has(&h, "8 \u{d7} upright bar: \u{d8} 16 mm"));
+    assert!(has(&h, "12 \u{d7} upright bar: \u{d8} 20 mm"));
     screen_shot(&mut h, "foundation-steel-section");
     h.state_mut().show(Panel::View3d);
-    // An upper bar more, and the middle one meets the uprights on the middle
-    // of two sides.
-    typed(&mut h, "Number", 0, "15");
-    assert!(has(&h, "Steel inside: 8 clashes"));
+    // An upper bar less, and two of them meet the uprights beside the middle
+    // of two sides: four under each foot.
+    typed(&mut h, "Number", 0, "14");
+    assert!(has(&h, "Steel inside: 16 clashes"));
     assert!(has(&h, "Quantities, all 4 feet together"));
     h.get_by_label_contains("Quantities, all 4 feet together")
         .scroll_to_me();
@@ -129,7 +129,7 @@ fn a_whole_footing_is_seen_and_counted() {
     assert_eq!(h.state().panel.steel_shown(), Some(true));
     click(&mut h, "Steel inside");
     assert_eq!(h.state().panel.steel_shown(), Some(false));
-    assert!(!has(&h, "8 \u{d7} upright bar: \u{d8} 16 mm"));
+    assert!(!has(&h, "12 \u{d7} upright bar: \u{d8} 20 mm"));
 
     h.state_mut().show(Panel::Foundation);
     h.run_steps(3);
@@ -161,6 +161,33 @@ fn a_block_with_anchor_bolts() {
     screen_shot(&mut h, "foundation-steel-block-section");
 }
 
+/// Clicks the row of the method `what` in a table of what is inside.
+fn click_row(h: &mut Harness<'static, FoundationsApp>, what: &str) {
+    let find = |h: &Harness<'static, FoundationsApp>| {
+        let of = h.query_all_by_label(what).next().unwrap();
+        of.scroll_to_me();
+        of.rect().center().y
+    };
+    // (Rows out of sight are not drawn: the end of the table first.)
+    let end = if h.query_all_by_label(what).next().is_none() {
+        "Every foot: 28"
+    } else {
+        what
+    };
+    h.query_all_by_label(end).next().unwrap().scroll_to_me();
+    h.run_steps(4);
+    find(h);
+    h.run_steps(4);
+    let y = find(h);
+    // The row's first cell: the only one on its height that can be clicked.
+    (h.query_all_by_label_contains("foot ")
+        .chain(h.query_all_by_label("the frame")))
+    .find(|n| (n.rect().center().y - y).abs() < 4.0)
+    .unwrap()
+    .click();
+    h.run_steps(6);
+}
+
 /// What holds the leg after a run: a table of its own, the piece that takes
 /// the most marked by a click, the steel drawn for it, the same in the
 /// report. The outcome stays the one of the ground.
@@ -178,15 +205,7 @@ fn how_the_leg_is_held_is_said_and_marked() {
     assert!(has(&h, "Every foot: 16"));
     let what = "Pulled: the stub's cleats and plate";
     assert!(has(&h, what));
-    h.get_by_label(what).scroll_to_me();
-    h.run_steps(4);
-    // The row's first cell: the only one on its height that can be clicked.
-    let y = h.get_by_label(what).rect().center().y;
-    let row = (h.query_all_by_label_contains("foot "))
-        .find(|n| (n.rect().center().y - y).abs() < 4.0)
-        .unwrap();
-    row.click();
-    h.run_steps(6);
+    click_row(&mut h, what);
     assert_eq!(h.state().panel.steel_shown(), Some(true), "drawn for it");
     assert!(has(&h, "largest force of a cleat"));
     screen_shot(&mut h, "foundation-hold");
@@ -196,6 +215,51 @@ fn how_the_leg_is_held_is_said_and_marked() {
     for said in ["How the leg is held in the concrete", "cleat 1"] {
         assert!(report.contains(said), "{said}");
     }
+}
+
+/// What the chimney's and the pad's bars take: a second table, its bars marked
+/// in both drawings, its forces along it in the report.
+#[test]
+fn what_the_concrete_and_its_bars_take_is_said_and_marked() {
+    let dir = folder("sections");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-with-stub");
+    pick(&mut h, PICK, "gravel");
+    look_at_the_feet(&mut h, 0.5);
+    run(&mut h);
+    assert!(has(&h, "What the concrete and its bars take"));
+    assert!(has(&h, "Every foot: 28"));
+    click_row(&mut h, "Chimney: its upright bars");
+    assert!(has(&h, "largest pull of an upright bar"));
+    click_row(&mut h, "Pad: its upper bars");
+    screen_shot(&mut h, "foundation-sections");
+    click(&mut h, "Section");
+    click(&mut h, "Along the line");
+    screen_shot(&mut h, "foundation-sections-section");
+    let report = h.state().panel.report().unwrap();
+    for said in ["The forces along it", "compared with nothing"] {
+        assert!(report.contains(said), "{said}");
+    }
+    assert!(!report.contains("the strength of the pad"));
+}
+
+/// The bars of the beams that tie four footings: in the same table, of no
+/// foot, and marked where they are pulled most.
+#[test]
+fn the_bars_of_tie_beams_are_said_and_marked() {
+    let dir = folder("sections-beams");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "tie-beams-with-bars");
+    pick(&mut h, PICK, "gravel");
+    edit(&mut h, 0);
+    // The bars of two beams meet in each chimney.
+    assert!(has(&h, "Steel inside: 72 clashes"));
+    click(&mut h, "Calculation");
+    look_at_the_feet(&mut h, 0.6);
+    run(&mut h);
+    click_row(&mut h, "Beams: their bars");
+    assert!(has(&h, "largest pull of a bar"));
+    screen_shot(&mut h, "foundation-sections-beams");
 }
 
 /// A pole on anchor bolts whose plate opens on one side: without the moduli no
@@ -231,16 +295,16 @@ fn the_values_for_the_hold_are_typed() {
     pick(&mut h, PICK, "pad-with-stub");
     edit(&mut h, 0);
     let before = written(&mut h, &dir);
-    assert!(!before.contains("elasticity") && !before.contains("bond"));
+    assert!(!before.contains("strength") && !before.contains("bond"));
     typed(&mut h, "Bond counted on", 0, "0.1");
-    typed(&mut h, "Modulus of elasticity", 0, "30");
-    typed(&mut h, "Modulus of elasticity", 1, "200");
+    typed(&mut h, "Modulus of elasticity", 0, "31");
+    typed(&mut h, "Modulus of elasticity", 1, "205");
     typed(&mut h, "Compressive strength", 0, "25");
     let text = written(&mut h, &dir);
     for said in [
         "bond = \"0.1 MPa\"",
-        "elasticity = \"30 GPa\"",
-        "elasticity = \"200 GPa\"",
+        "elasticity = \"31 GPa\"",
+        "elasticity = \"205 GPa\"",
         "strength = \"25 MPa\"",
     ] {
         assert!(text.contains(said), "{said} in {text}");

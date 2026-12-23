@@ -19,7 +19,7 @@ use crate::Input;
 use crate::column::Under;
 use crate::footings::PULLS;
 use crate::result::{BeamForces, CaseResult, FootResult, Kind, MethodResult, Results, Side, Value};
-use crate::{hold, movement};
+use crate::{hold, movement, sections};
 
 /// Said at the top of every report and result.
 pub const NOT_CHECKED: &str = "Calculated, not checked: no norm plugin. The ratios are demand \
@@ -1099,6 +1099,10 @@ pub fn summary(r: &Results) -> Vec<String> {
         out.extend(leans(r, m));
     }
     for m in &r.frame {
+        if m.id.starts_with(sections::BEAM) {
+            out.push(hold::report::line(m));
+            continue;
+        }
         out.push(match m.governing.map(|k| &m.cases[k]) {
             Some(c) if m.kind == Kind::Forces => {
                 let of = |symbol: &str| (c.values.iter()).find(|v| v.symbol == symbol);

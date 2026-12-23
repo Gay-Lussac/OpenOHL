@@ -15,7 +15,7 @@ use eframe::egui;
 use ohl_core::budget::CancelToken;
 use ohl_document::Document;
 use ohl_foundation_calc::giving::with_law;
-use ohl_foundation_calc::{Input, Results, calculate, hold};
+use ohl_foundation_calc::{Input, Results, calculate, within};
 use ohl_foundation_link::check::{Checked, Norm, check, parameters_file};
 use ohl_foundation_link::check_report::report_headed;
 use ohl_foundation_link::stands::strength_known;
@@ -277,7 +277,8 @@ fn answer(q: Question, cancel: &CancelToken, at: &At) -> Option<Result<Answer, S
             software: SOFTWARE,
         };
         let mut results = calculate(&input)?;
-        hold::add(&mut results, &input, &q.profiles);
+        let at_limit = giving.as_ref().map_or(&[][..], |g| &g.at_limit);
+        within::add(&mut results, &input, &q.profiles, at_limit);
         at.go_to(2);
         let checked = (norm.as_ref())
             .filter(|_| going())
@@ -475,7 +476,12 @@ mod tests {
             let all = if file.contains("pole") {
                 &["pole-in-ground.ohlfo", "block.ohlfo"][..]
             } else {
-                &["pad-footing.ohlfo", "pad-with-tie-beams.ohlfo"][..]
+                &[
+                    "pad-footing.ohlfo",
+                    "pad-with-tie-beams.ohlfo",
+                    "pad-with-stub.ohlfo",
+                    "tie-beams-with-bars.ohlfo",
+                ][..]
             };
             for times in [1, 5, 25] {
                 for foundation in all {

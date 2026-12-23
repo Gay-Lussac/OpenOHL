@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The hold in the concrete in the summary and the report.
+//! What is inside the concrete in the summary and the report: how the leg is
+//! held, and what the concrete and its bars take ([`crate::sections`]).
 
 use ohl_document::{Column, Document, Table};
 
 use crate::report::{assumed, shown, values};
 use crate::result::{CaseResult, InsideResult, MethodResult, Value};
+use crate::{hold, sections};
 
 /// What governs `m`, in words: its first value, and the load cases without an
 /// answer.
@@ -32,32 +34,50 @@ pub(crate) fn summary(all: &[InsideResult]) -> Vec<String> {
     (all.iter())
         .flat_map(|f| f.methods.iter().map(move |m| (f, m)))
         .map(|(f, m)| {
-            let at = if several {
-                format!("foot {}: ", f.foot)
+            if several {
+                format!("foot {}: {}", f.foot, line(m))
             } else {
-                String::new()
-            };
-            if !m.missing.is_empty() {
-                return format!("{at}{}: not calculated: {}", m.title, m.missing.join("; "));
+                line(m)
             }
-            let Some(c) = m.governing.map(|k| &m.cases[k]) else {
-                return format!("{at}{}: {}", m.title, largest(m));
-            };
-            let what = c.values.first().map_or("", |v| &v.name);
-            format!("{at}{}: {}: {what} {}", m.title, c.title, largest(m))
         })
         .collect()
 }
 
+/// What governs `m`, with its title and the load case.
+pub(crate) fn line(m: &MethodResult) -> String {
+    if !m.missing.is_empty() {
+        return format!("{}: not calculated: {}", m.title, m.missing.join("; "));
+    }
+    let Some(c) = m.governing.map(|k| &m.cases[k]) else {
+        return format!("{}: {}", m.title, largest(m));
+    };
+    let what = c.values.first().map_or("", |v| &v.name);
+    format!("{}: {}: {what} {}", m.title, c.title, largest(m))
+}
+
 /// Every method once, all feet below each other.
 pub(crate) fn section(doc: &mut Document, all: &[InsideResult]) {
+    let two = [
+        (hold::TITLE, "How the leg is held in the concrete"),
+        (sections::TITLE, "What the concrete and its bars take"),
+    ];
+    for (title, heading) in two {
+        chapter(doc, all, title, heading);
+    }
+}
+
+fn chapter(doc: &mut Document, all: &[InsideResult], title: &str, heading: &str) {
     let Some(first) = all.first() else { return };
-    doc.h2("How the leg is held in the concrete");
+    let methods = || (first.methods.iter().enumerate()).filter(|(_, m)| m.title.starts_with(title));
+    if methods().next().is_none() {
+        return;
+    }
+    doc.h2(heading);
     doc.para(
-        "Forces and pressures for whoever designs these parts: nothing here is compared with a \
+        "Forces and stresses for whoever designs these parts: nothing here is compared with a \
          strength.",
     );
-    for (k, m) in first.methods.iter().enumerate() {
+    for (k, m) in methods() {
         doc.h3(m.title);
         doc.note(format!("Source: {}.", m.source));
         let feet: Vec<(&str, &MethodResult)> = (all.iter())
@@ -78,6 +98,10 @@ pub(crate) fn section(doc: &mut Document, all: &[InsideResult]) {
         }
         if let Some(t) = pieces(&feet) {
             doc.para("What each piece takes in the load case that governs its foot:");
+            doc.table(t);
+        }
+        if let Some(t) = along(&feet) {
+            doc.para("The forces along it in the load case that governs its foot:");
             doc.table(t);
         }
         let mut notes: Vec<String> = Vec::new();
@@ -156,6 +180,30 @@ fn pieces(feet: &[(&str, &MethodResult)]) -> Option<Table> {
                 kn(p.shear),
                 p.pressure
                     .map_or("\u{2013}".into(), |v| format!("{:.2}", v / 1e6)),
+            ]);
+        }
+    }
+    (!t.rows.is_empty()).then_some(t)
+}
+
+/// The forces in the sections of what governs.
+fn along(feet: &[(&str, &MethodResult)]) -> Option<Table> {
+    let mut t = Table::new(vec![
+        Column::text("Foot"),
+        Column::num("At (m)"),
+        Column::num("Axial force N, pulled above 0 (kN)"),
+        Column::num("Shear force V (kN)"),
+        Column::num("Bending moment M (kN m)"),
+    ]);
+    for (foot, m) in feet {
+        for s in (m.governing.iter()).flat_map(|k| &m.cases[*k].along) {
+            let k = |v: f64| format!("{:.1}", v / 1e3 + 0.0);
+            t.row(vec![
+                (*foot).to_owned(),
+                format!("{:.2}", s.at),
+                k(s.axial),
+                k(s.shear),
+                k(s.moment),
             ]);
         }
     }

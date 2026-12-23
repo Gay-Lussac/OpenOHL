@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use clap::Args;
 use ohl_foundation_calc::report::{NOT_CHECKED, summary};
-use ohl_foundation_calc::{Input, Results, RotationLimit, calculate, hold};
+use ohl_foundation_calc::{Input, Results, RotationLimit, calculate, within};
 use ohl_foundation_link::check::{Checked, Norm, check, lines};
 use ohl_foundation_link::check_report::{report_headed, today};
 use ohl_foundation_link::stands::strength_known;
@@ -118,7 +118,8 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
     let mut results = calculate(&input)?;
     let feet: Vec<[f64; 3]> = loads.feet.iter().map(|f| f.position).collect();
     let profiles = (read.as_ref()).map_or_else(Profiles::default, |r| r.profiles(&feet));
-    hold::add(&mut results, &input, &profiles);
+    let at_limit = giving.as_ref().map_or(&[][..], |g| &g.at_limit);
+    within::add(&mut results, &input, &profiles, at_limit);
     for line in summary(&results) {
         println!("{line}");
     }

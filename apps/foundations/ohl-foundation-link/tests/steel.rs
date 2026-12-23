@@ -56,11 +56,11 @@ fn each_stub_is_its_leg_gone_on() {
     let s = SteelInside::of(&f, &FEET, None, &p).unwrap();
     assert!(s.said.is_empty(), "{:?}", s.said);
     assert!(s.inside.open.is_empty(), "{:?}", s.inside.open);
-    // Four stubs, 1.5 m each; by hand 4 × 4 cleats.
+    // Four stubs, 1.5 m each; by hand 4 × 6 cleats.
     let of = |what| s.quantities.pieces.iter().find(|q| q.what == what).unwrap();
     assert_eq!(of(What::Stub).number, 4);
     assert!((of(What::Stub).each.unwrap() - 1.5).abs() < 1e-9);
-    assert_eq!(of(What::Cleat).number, 16);
+    assert_eq!(of(What::Cleat).number, 24);
     // 4 · (2.8² · 0.5 + 0.7² · 2.3) m³, to the centimetre as it is written.
     let csv = s.csv();
     assert!(
@@ -130,7 +130,7 @@ fn a_chimney_down_the_slope_has_longer_bars() {
 #[ignore = "measures time"]
 fn time_of_a_dense_footing() {
     let p = legs(&library());
-    let dense = (stub().replace("\"150 mm\"", "\"60 mm\"")).replace("number = 14", "number = 46");
+    let dense = (stub().replace("\"150 mm\"", "\"60 mm\"")).replace("number = 15", "number = 46");
     for (what, text) in [("the example", stub()), ("dense", dense)] {
         let f = FoundationType::parse(&text).unwrap();
         let start = std::time::Instant::now();

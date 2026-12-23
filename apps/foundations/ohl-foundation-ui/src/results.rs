@@ -9,6 +9,7 @@ use ohl_foundation_calc::hold::FACE;
 use ohl_foundation_calc::hold::report::largest;
 use ohl_foundation_calc::report::{disagree, ratio, shown, summary};
 use ohl_foundation_calc::result::{MethodResult, Results, Side};
+use ohl_foundation_calc::sections::BEAM;
 use ohl_foundation_link::check::{Judged, Outcome};
 use ohl_foundation_link::check_report::{amount, kept, outcome, usage};
 use ohl_foundation_model::inside::What;
@@ -34,13 +35,13 @@ pub(crate) struct Row {
     pub words: String,
     /// The feet it is of.
     pub feet: Vec<usize>,
-    /// How the leg is held in the concrete: what governs there, by its kind
-    /// and number (none: the row is of the ground or of a design code).
-    pub hold: Option<Held>,
+    /// It is of what is inside the concrete (none: of the ground or of a
+    /// design code).
+    pub inside: Option<Within>,
 }
 
-/// How the leg is held: the value its row is of.
-pub(crate) struct Held {
+/// What a piece of steel or the concrete takes: the value its row is of.
+pub(crate) struct Within {
     /// Its name.
     pub value: String,
     /// The pieces that take the most.
@@ -53,6 +54,8 @@ pub(crate) struct Shown {
     /// What it came to, in words, and by a norm.
     pub outcome: String,
     pub came_to: Option<Outcome>,
+    /// Something is defined that the code asked does not judge.
+    pub beside: bool,
     /// What is not judged or not calculated.
     pub open: Vec<String>,
     /// What makes it too favourable.
@@ -144,16 +147,26 @@ fn marked(r: &Results, out: &mut Said) {
             out.add(n);
         }
     }
+    // (What several methods leave out alike stands once, with all of them.)
+    let mut shared: Vec<(&str, Vec<&str>)> = Vec::new();
     for m in methods(r) {
         for a in m.assumptions.iter().filter(|a| a.side == Side::NotSafe) {
-            let text = &a.text;
-            let text = if text.contains(UNSAFE) {
-                format!("{}: {text}", m.title)
-            } else {
-                format!("{UNSAFE}: {}: {text}", m.title)
-            };
-            out.add(&text);
+            match shared.iter_mut().find(|(t, _)| *t == a.text) {
+                Some((_, of)) if of.contains(&m.title) => {}
+                Some((_, of)) => of.push(m.title),
+                None => shared.push((&a.text, vec![m.title])),
+            }
         }
+    }
+    for (text, of) in shared {
+        let of = of.join("; ");
+        out.add(&if text.contains(UNSAFE) {
+            format!("{of}: {text}")
+        } else {
+            format!("{UNSAFE}: {of}: {text}")
+        });
+    }
+    for m in methods(r) {
         for n in m.cases.iter().flat_map(|c| &c.notes) {
             if n.contains(UNSAFE) {
                 out.add_of_a_case(&format!("{}: {n}", m.title));
@@ -201,11 +214,12 @@ impl Shown {
         }
         Self {
             outcome: match &answer.checked {
-                Some(c) => format!("{} ({})", outcome(c.outcome), c.title),
+                Some(c) => format!("{} ({})", outcome(c), c.title),
                 None => "Calculated, not checked: no design code asked".into(),
             },
             came_to: answer.checked.as_ref().map(|c| c.outcome),
-            rows: rows(&answer).into_iter().chain(hold(&answer)).collect(),
+            beside: (answer.checked.as_ref()).is_some_and(|c| !c.beside.is_empty()),
+            rows: rows(&answer).into_iter().chain(inside(&answer)).collect(),
             disagree: (r.feet.iter())
                 .filter_map(|f| Some(format!("foot {}: {}", f.foot, disagree(f)?)))
                 .collect(),
@@ -225,7 +239,8 @@ impl Shown {
     /// The loads of load case `title`, per foot.
     pub fn loads(&self, title: &str) -> &[FootLoad] {
         let loads = (self.answer.checked.as_ref()).map_or(&self.answer.loads, |c| &c.loads);
-        (loads.cases.iter())
+        let at_limit = self.answer.giving.iter().flat_map(|g| &g.at_limit);
+        (loads.cases.iter().chain(at_limit))
             .find(|c| c.title() == title)
             .map_or(&[], |c| &c.feet)
     }
@@ -238,44 +253,52 @@ impl Shown {
     }
 }
 
-/// How the leg is held in the concrete, a row per foot and method: of each
-/// method the foot with the most first.
-fn hold(a: &Answer) -> Vec<Row> {
+/// What is inside the concrete, a row per foot and method, and one per method
+/// of a frame's beams: of each method the foot with the most first.
+fn inside(a: &Answer) -> Vec<Row> {
+    let of_feet = (a.results.inside.iter().enumerate())
+        .flat_map(|(k, f)| f.methods.iter().map(move |m| (Some((k, &f.foot)), m)));
+    let of_beams = (a.results.frame.iter())
+        .filter(|m| m.id.starts_with(BEAM))
+        .map(|m| (None, m));
+    let mut order: Vec<&str> = Vec::new();
     let mut out: Vec<(usize, f64, Row)> = Vec::new();
-    for (k, f) in a.results.inside.iter().enumerate() {
-        for (n, m) in f.methods.iter().enumerate() {
-            let c = m.governing.map(|k| &m.cases[k]);
-            let mut words = vec![m.source.to_owned()];
-            words.extend(m.missing.iter().map(|t| format!("not calculated: {t}")));
-            if let Some(c) = c {
-                words.extend(c.values.iter().map(|v| format!("{}: {}", v.name, shown(v))));
-                words.extend(c.notes.iter().cloned());
-            }
-            let first = c.and_then(|c| c.values.first());
-            let row = Row {
-                place: format!("foot {}", f.foot),
-                what: m.title.to_owned(),
-                case: c.map_or(String::new(), |c| c.title.clone()),
-                usage: if m.missing.is_empty() {
-                    largest(m)
-                } else {
-                    "not calculated".into()
-                },
-                verdict: "",
-                kept: None,
-                words: words.join("\n"),
-                feet: vec![k],
-                hold: Some(Held {
-                    value: first.map_or(String::new(), |v| v.name.clone()),
-                    pieces: c.map_or(Vec::new(), |c| {
-                        (c.parts.iter().filter(|p| p.governs))
-                            .map(|p| (p.what, p.number))
-                            .collect()
-                    }),
-                }),
-            };
-            out.push((n, first.map_or(0.0, |v| v.value), row));
+    for (foot, m) in of_feet.chain(of_beams) {
+        let n = order.iter().position(|id| *id == m.id).unwrap_or_else(|| {
+            order.push(m.id);
+            order.len() - 1
+        });
+        let c = m.governing.map(|k| &m.cases[k]);
+        let mut words = vec![m.source.to_owned()];
+        words.extend(m.missing.iter().map(|t| format!("not calculated: {t}")));
+        if let Some(c) = c {
+            words.extend(c.values.iter().map(|v| format!("{}: {}", v.name, shown(v))));
+            words.extend(c.notes.iter().cloned());
         }
+        let first = c.and_then(|c| c.values.first());
+        let row = Row {
+            place: foot.map_or("the frame".into(), |(_, id)| format!("foot {id}")),
+            what: m.title.to_owned(),
+            case: c.map_or(String::new(), |c| c.title.clone()),
+            usage: if m.missing.is_empty() {
+                largest(m)
+            } else {
+                "not calculated".into()
+            },
+            verdict: "",
+            kept: None,
+            words: words.join("\n"),
+            feet: foot.iter().map(|(k, _)| *k).collect(),
+            inside: Some(Within {
+                value: first.map_or(String::new(), |v| v.name.clone()),
+                pieces: c.map_or(Vec::new(), |c| {
+                    (c.parts.iter().filter(|p| p.governs))
+                        .map(|p| (p.what, p.number))
+                        .collect()
+                }),
+            }),
+        };
+        out.push((n, first.map_or(0.0, |v| v.value), row));
     }
     out.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
     out.into_iter().map(|(.., row)| row).collect()
@@ -308,7 +331,7 @@ fn rows(a: &Answer) -> Vec<Row> {
                     feet: (feet.iter().position(|p| p.id == f.foot))
                         .into_iter()
                         .collect(),
-                    hold: None,
+                    inside: None,
                 })
             })
             .collect();
@@ -355,7 +378,7 @@ fn rows(a: &Answer) -> Vec<Row> {
                     Some(k) => vec![k],
                     None => all.clone(),
                 },
-                hold: None,
+                inside: None,
             }
         })
         .collect()

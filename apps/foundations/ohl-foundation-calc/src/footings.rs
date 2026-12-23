@@ -15,7 +15,7 @@ use crate::group::Base;
 use crate::methods::{Method, SHORT_LOADS, cases, neutral, not_safe, safe};
 use crate::movement;
 use crate::piled::{self, Piled};
-use crate::result::{Assumption, CaseResult, Demand, Kind, MethodResult, Value};
+use crate::result::{Assumption, CaseResult, Demand, Kind, MethodResult, OnBase, Value};
 use crate::site::{Beside, Site, Under};
 use crate::uplift::{self, Part};
 use crate::{Input, root, value};
@@ -118,9 +118,12 @@ pub(crate) fn rank(c: &CaseResult) -> (u8, f64) {
 pub(crate) fn worse<S>(states: &[S], r: &mut CaseResult, f: impl Fn(&S, &mut CaseResult)) {
     let mut without: Option<f64> = None;
     let mut out: Option<CaseResult> = None;
+    // (What bends the pad is not always the state that counts here.)
+    let mut base = Vec::new();
     for (k, s) in states.iter().enumerate() {
         let mut c = r.clone();
         f(s, &mut c);
+        base.append(&mut c.base);
         without = [without, c.ratio_without_beside]
             .into_iter()
             .flatten()
@@ -138,6 +141,7 @@ pub(crate) fn worse<S>(states: &[S], r: &mut CaseResult, f: impl Fn(&S, &mut Cas
     }
     if let Some(mut c) = out {
         c.ratio_without_beside = c.ratio_without_beside.and(without);
+        c.base = base;
         *r = c;
     }
 }
@@ -360,6 +364,8 @@ struct State<'s, 'a> {
     under: Under,
     pressing: Pressing,
     beside: Result<Beside, String>,
+    /// The weight of the pad and of the ground on it, Pa.
+    over: f64,
 }
 
 impl<'s, 'a> State<'s, 'a> {
@@ -372,6 +378,7 @@ impl<'s, 'a> State<'s, 'a> {
                 Ok(Self {
                     pressing: Pressing::of(site, &held)?,
                     beside: site.beside_pad(),
+                    over: site.over_the_pad()?,
                     site,
                     held,
                     ground,
@@ -697,6 +704,15 @@ pub(crate) fn bearing(site: &Site, input: &Input) -> MethodResult {
                             return;
                         }
                     };
+                    if site.piles().is_empty() {
+                        r.base.push(OnBase {
+                            load: *load,
+                            down: b.down,
+                            moment: b.moment,
+                            over: s.over,
+                            piles: Vec::new(),
+                        });
+                    }
                     if b.down <= 0.0 {
                         r.ratio = Some(0.0);
                         r.notes.push(if site.piles().is_empty() {

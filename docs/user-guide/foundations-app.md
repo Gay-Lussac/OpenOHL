@@ -108,7 +108,7 @@ structure to be open from there.
 
 | Line | What it says |
 |---|---|
-| **The outcome** | The design code's: **KEPT, every clause judged**, **NOT KEPT**, or **NOT JUDGED: something is open, no pass**. Without a design code: **Calculated, not checked**. |
+| **The outcome** | The design code's: **KEPT, every clause judged**, **NOT KEPT**, or **NOT JUDGED: something is open, no pass**. Where [the steel inside](#the-steel-inside) is defined and the design code has no rule for it, the line says so: *KEPT for the ground, every clause judged; not judged by this code: the leg's hold in the concrete, …*. Defining more never makes the outcome worse. Without a design code: **Calculated, not checked**. |
 | **NOT ON THE SAFE SIDE: n** | What makes the answer too favourable, and what makes it safe. |
 | **Not judged: n** | What the design code asks for and nobody has answered. Each one makes the outcome *NOT JUDGED*. |
 | **Typical, assumed or not given, to be confirmed on site: n** | The values of the ground and the fill the site has still to confirm, and those nobody gave. |
@@ -279,7 +279,7 @@ On **Measures**, each part is added with **Add: …** and can be left out:
 | **Bars of the pad** | Four layers: below and above, along and across the line, by spacing or number, with bent ends. |
 | **Bars of the beams** | Upper and lower bars, links, how far they go on into the footings. |
 | **Rings round the heads of the micropiles** | Number, diameter, height, spacing. |
-| **Steel** | Its density, for the weights. A new foundation starts with 7850 kg/m³, the usual density of steel, written into its file: change it where yours differs. An older file without one stays as it is; **Add: Steel** starts with the same value. Its **modulus of elasticity**, with the one under **Concrete**: only for a base plate that opens on one side. |
+| **Steel** | Its density, for the weights. A new foundation starts with 7850 kg/m³, the usual density of steel, written into its file: change it where yours differs. An older file without one stays as it is; **Add: Steel** starts with the same value. Its **modulus of elasticity**, with the one under **Concrete**: for the stresses in [concrete and bars](#what-the-concrete-and-its-bars-take), and for a base plate that opens on one side. |
 
 - **Copy.** **Across as along** gives the bars across the line the values of those along it,
   **Above as below** the upper ones those of the lower ones; **Below as above** in a beam.
@@ -333,7 +333,8 @@ own under the one of the ground: **How the leg is held in the concrete**.
 | **Anchor bolt by a face: against published tests** | The most pulled bolt over what bolts in tests held in the mean. Needs the concrete's **compressive strength**; for comparison only |
 
 - **Each row is the foot and the load case with the most**, the state of the feet in the load case's
-  name where they give or are at their limit. **What it is** names the value. **Every foot** under it
+  name where they give. With **The feet give** ticked, the load cases with a foot *at its resistance*
+  are among them: the ground is not judged by those, but its leg then pulls with all the ground holds. **What it is** names the value. **Every foot** under it
   has the others.
 - **A click** marks the piece that takes the most, or all that take as much, in magenta in the 3D
   view and in the Section, which goes to its foot, and draws the loads of that load case. Below the
@@ -352,6 +353,44 @@ much concrete is beside it.
 [How it is calculated and what it leaves out](../theory/foundations.md#how-the-leg-is-held-in-the-concrete).
 
 ![The Section with the governing cleats in magenta among the bars](../images/foundations-app-hold-section.png)
+
+### What the concrete and its bars take
+
+Once bars are given, **Run** adds a second table of the same kind: **What the concrete and its bars take**.
+It needs the **modulus of elasticity** under **Steel** and under **Concrete**. Without them the
+forces are given, and the stresses are said to be missing.
+
+![The second table, the row of the pad's upper bars clicked: in the 3D view those that take the most are magenta, with the loads of its load case on the foot](../images/foundations-app-sections.png)
+
+| Row | The most of |
+|---|---|
+| **Chimney: its upright bars**, **Chimney: pressed**, **Chimney: shear** | The pull of an upright bar; the pressure on the concrete; the pull of a link that takes all the shear |
+| **Pad: its lower bars**, **Pad: its upper bars** | The pull of a bar under the bending beside the chimney. The upper ones are pulled where the leg pulls the footing up |
+| **Pad: shear beside the chimney**, **Pad: the chimney through it** | The shear over the depth to the bars, at the chimney's face and round it |
+| **Block: its upright bars**, **Block: pressed** | The same as a chimney, at its largest moment in the ground |
+| **Beams: their bars**, **Beams: shear, twist and links** | One row for all four beams; which one and where in it stands below the table |
+
+- **A click** marks the bar pulled most in magenta, or all that take as much. Below the table are the
+  bending moment, the force and the shear with it.
+- **The pad bends under the pressure the ground's results give**, not under a pressure of its own.
+- **No bars in a part**: the pull of the concrete itself is given, which can crack at once.
+- *No equilibrium found*: the bars given cannot hold that load at all.
+- **These are stresses, no verdict**, and too favourable in what they leave out: how the bars are held at
+  their ends, laps, cracks, loads that come and go.
+
+![The Section along the line with the same upper bars in magenta](../images/foundations-app-sections-section.png)
+
+The report has a table of the forces along chimney and pad for the governing load case.
+[How it is calculated and what it leaves
+out](../theory/foundations.md#what-the-concrete-and-its-bars-take). To try it with beams:
+`examples/foundations/tie-beams-with-bars.ohlfo`, invented. Its beams are all alike, so their bars meet at the
+same height in each chimney and are shown as clashes; on site one beam's bars go over the other's, which
+cannot be given yet.
+
+![Four footings tied by beams with their bars, the most pulled bar of a beam in magenta](../images/foundations-app-sections-beams.png)
+
+**How long it takes:** hardly longer. Measured on a pylon of 178 members under 101 load cases: 0.11 s with
+bars instead of 0.09 s, 1.9 s instead of 1.7 s on feet that give, 0.3 s instead of 0.2 s with beams.
 
 ## Make or edit a ground
 

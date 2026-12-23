@@ -25,13 +25,13 @@ friction_angle = "30 deg"
 length = "1500 mm"
 follows = "leg"
 
-[[footing.stub.cleat]]            # one on each flange, two below each other
-section = "EA-72x7"
-length = "110 mm"
+[[footing.stub.cleat]]            # one on each flange, three below each other
+section = "EA-131x12"
+length = "130 mm"
 on = "both"
-depth = "1200 mm"
-number = 2
-spacing = "200 mm"
+depth = "850 mm"
+number = 3
+spacing = "265 mm"
 bolts = 2
 bolt_diameter = "20 mm"
 bolt_grade = "8.8"
@@ -39,8 +39,8 @@ bolt_grade = "8.8"
 [footing.chimney_bars]
 cover = "50 mm"
 grade = "B500B"
-number = 8
-diameter = "16 mm"
+number = 12
+diameter = "20 mm"
 foot = "300 mm"                   # bent outwards on the pad's lower bars
 links = { diameter = "10 mm", spacing = "200 mm", lap = "200 mm" }
 
@@ -49,11 +49,13 @@ cover = "50 mm"
 grade = "B500B"
 below_along = { diameter = "14 mm", spacing = "150 mm", bent = "250 mm" }
 below_across = { diameter = "14 mm", spacing = "150 mm", bent = "250 mm" }
-above_along = { diameter = "10 mm", number = 14 }
-above_across = { diameter = "10 mm", number = 14 }
+above_along = { diameter = "14 mm", number = 15 }
+above_across = { diameter = "14 mm", number = 15 }
 
 [concrete]
 density = "2400 kg/m3"
+elasticity = "30 GPa"
 
 [steel]
 density = "7850 kg/m3"
+elasticity = "200 GPa"

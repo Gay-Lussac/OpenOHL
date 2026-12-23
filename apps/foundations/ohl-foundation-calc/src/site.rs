@@ -8,12 +8,13 @@
 
 use std::f64::consts::PI;
 
-use ohl_core::units::Length;
+use ohl_core::units::{Length, STANDARD_GRAVITY};
 use ohl_foundation_model::foundation::{Contact, Fill, FoundationType};
 use ohl_foundation_model::ground::{GroundProfile, Layer};
 use ohl_foundation_model::loads::{Foot, FootLoad};
 use ohl_foundation_model::origin::Missing;
 use ohl_foundation_model::piles::PileRow;
+use ohl_foundation_model::units::WATER;
 
 use crate::beam::{Beam, Stretch};
 use crate::broms;
@@ -580,6 +581,20 @@ impl<'a> Site<'a> {
         };
         let z = (self.depth - f.pad_height.si()).max(0.0);
         Ok(self.over(z)? * (self.plan[0] * self.plan[1] - f.chimney_area()))
+    }
+
+    /// The weight of a footing's pad and of the ground on it beside its
+    /// chimney, less the water they displace, Pa.
+    pub fn over_the_pad(&self) -> Result<f64, Missing> {
+        let Some(f) = &self.foundation.footing else {
+            return Ok(0.0);
+        };
+        let high = f.pad_height.si();
+        let density = (self.foundation.concrete.as_ref()).and_then(|c| c.density);
+        let own = density.map_or(0.0, |d| d.si() * STANDARD_GRAVITY * high);
+        let base = self.top + self.depth;
+        let wet = (base - self.water.unwrap_or(f64::INFINITY)).clamp(0.0, high);
+        Ok(self.over((self.depth - high).max(0.0))? + own - wet * WATER.si())
     }
 
     /// `of` a friction angle times the effective vertical stress beside the

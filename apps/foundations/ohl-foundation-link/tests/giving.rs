@@ -8,7 +8,8 @@
 
 use std::path::Path;
 
-use ohl_foundation_calc::{Input, calculate};
+use ohl_foundation_calc::sections::CHIMNEY;
+use ohl_foundation_calc::{Input, calculate, within};
 use ohl_foundation_link::check::{Norm, Outcome, check};
 use ohl_foundation_link::stands::{
     CREEP, MemberChange, RESISTANCE_LEFT, WIRES, Way, short_state, strength_known,
@@ -19,6 +20,7 @@ use ohl_foundation_link::{
 };
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::inside::Profiles;
 use ohl_foundation_model::loads::{CaseLoads, SupportLoads};
 use ohl_structure_loads::{At, LoadRow, Source};
 
@@ -531,6 +533,44 @@ fn a_foot_at_its_resistance() {
             .iter()
             .any(|m| m.state.ends_with("bases held sideways"))
     );
+    // And what is inside the concrete does: the leg pulls with all the
+    // ground holds there.
+    assert_eq!(
+        on.at_limit.iter().filter(|c| c.case == "wind").count(),
+        on.at_limit.len()
+    );
+    let full = on.limits.iter().find(|a| a.way == Way::Pulled).unwrap();
+    let at = l.feet.iter().position(|f| f.id == full.foot).unwrap();
+    let words = format!("foot {} at its resistance", full.foot);
+    let there = (on.at_limit.iter())
+        .find(|c| c.solve.contains(&full.state) && c.solve.contains(&words))
+        .unwrap();
+    assert!(
+        (there.feet[at].uplift() / full.load - 1.0).abs() < 1e-3,
+        "{there:?}"
+    );
+    let inside = example("pad-with-stub.ohlfo");
+    let foundation = FoundationType::parse(&inside).unwrap();
+    let input = Input {
+        foundation: &foundation,
+        ground: &site.ground,
+        loads: &l,
+        rotation_limit: None,
+        software: "test",
+    };
+    let mut r = calculate(&input).unwrap();
+    within::add(&mut r, &input, &Profiles::default(), &on.at_limit);
+    let m = (r.inside[at].methods.iter())
+        .find(|m| m.id == CHIMNEY)
+        .unwrap();
+    assert_eq!(m.cases.len(), l.cases.len() + on.at_limit.len());
+    let first = |k: usize| m.cases[k].values[0].value;
+    let most = m.governing.unwrap();
+    assert!((0..m.cases.len()).all(|k| first(k) <= first(most)));
+    // (All its cases have the chimney pulled by their own loads.)
+    let n = l.cases.len() + on.at_limit.iter().position(|c| c == there).unwrap();
+    assert_eq!(m.cases[n].title, there.title());
+    assert!(first(n) > 0.0);
 }
 
 /// The pole overturns in its ground: no result, and what can be done.

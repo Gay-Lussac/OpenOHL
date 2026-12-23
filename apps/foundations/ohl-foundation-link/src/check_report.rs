@@ -20,12 +20,23 @@ const CALCULATOR: &str = "The methods below the checks are the calculator's: the
                           except those already in the inputs, and no verdict. The verdicts are \
                           the norm plugins', each on its own calculation with its own factors.";
 
-/// What a check came to, in words.
-pub fn outcome(o: Outcome) -> &'static str {
-    match o {
+/// What a check came to, in words, and what it does not cover: "KEPT for the
+/// ground, every clause judged; not judged by this code: the leg's hold in the
+/// concrete".
+pub fn outcome(c: &Checked) -> String {
+    let came_to = match c.outcome {
+        Outcome::Kept if !c.beside.is_empty() => "KEPT for the ground, every clause judged",
         Outcome::Kept => "KEPT, every clause judged",
         Outcome::NotKept => "NOT KEPT",
         Outcome::NotJudged => "NOT JUDGED: something is open, no pass",
+    };
+    if c.beside.is_empty() {
+        came_to.into()
+    } else {
+        format!(
+            "{came_to}; not judged by this code: {}",
+            c.beside.join(", ")
+        )
     }
 }
 
@@ -99,7 +110,7 @@ pub fn lines(c: &Checked) -> Vec<String> {
         c.plugin,
         c.version,
         c.method,
-        outcome(c.outcome)
+        outcome(c)
     )];
     out.extend(c.not_safe.iter().map(|n| format!("  {n}")));
     out.extend(c.not_judged.iter().map(|n| format!("  NOT JUDGED: {n}")));
@@ -145,7 +156,7 @@ fn section(doc: &mut Document, c: &Checked) {
     doc.h2(format!("Check by {}", c.title));
     doc.para(format!(
         "{}. Plugin {} {}, method {}.",
-        outcome(c.outcome),
+        outcome(c),
         c.plugin,
         c.version,
         c.method

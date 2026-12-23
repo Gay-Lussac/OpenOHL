@@ -415,7 +415,7 @@ fn si(v: Option<Length>) -> f64 {
 
 /// The box or the round body `s` in plan: its middle, half its sides, whether
 /// it is round, its underside and its top.
-pub(crate) fn plan_of(s: &Shape) -> ([f64; 2], [f64; 2], bool, f64, f64) {
+pub fn plan_of(s: &Shape) -> ([f64; 2], [f64; 2], bool, f64, f64) {
     match s {
         Shape::Box { min, max } => (
             [0, 1].map(|i| (min[i] + max[i]) / 2.0),

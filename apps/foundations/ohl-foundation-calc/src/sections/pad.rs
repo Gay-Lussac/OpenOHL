@@ -1,0 +1,597 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! A pad as it bends about its chimney: what sticks out on each side is held
+//! at the chimney's face.
+//!
+//! From below press the ground and piles, from above the pad's own weight and
+//! the ground on it. **The ground's pressure is a plane with the resultant the
+//! ground's method found**, no pull below. The pressure on the effective area
+//! that method compares, the same all over, would bend the pad less: with its
+//! resultant d from the pressed edge the plane reaches 3·d and 2·N/(3·d) at
+//! the edge, the even one 2·d and N/(2·d), and in a section c from that edge
+//!
+//! M(c) = N·c²/(3·d)·(1 − c/(9·d)) against N·c²/(4·d) for c up to 2·d,
+//!
+//! never less; beyond both are N·(c − d) in the end.
+//!
+//! **Where the base alone does not hold the footing**, pulled up or tipped,
+//! what is missing is put along the pad's edges as a line load that goes
+//! straight from side to side: the ground rubs on the footing's sides there,
+//! and nowhere does a force bend the pad more.
+
+use ohl_foundation_model::bodies::Part;
+use ohl_foundation_model::inside::{What, plan_of};
+use ohl_foundation_model::plan::{P, area, cut, outline};
+
+use super::{
+    Cross, NOT_HELD, Of, PAD_ABOVE, PAD_AROUND, PAD_BELOW, PAD_SHEAR, PLANE, Stress, rectangle,
+};
+use crate::hold::{About, Found, found, mark};
+use crate::methods::{neutral, not_safe, safe};
+use crate::plane::{Load, Section, second};
+use crate::result::{CaseResult, FootResult, MethodResult, OnBase, SectionForces, Value};
+use crate::value;
+
+/// So many sections from the chimney's face to the pad's edge are given.
+const PLACES: usize = 5;
+
+struct Pad<'a> {
+    of: &'a Of<'a>,
+    foot: usize,
+    found: &'a FootResult,
+    /// Half its sides across and along the line, and its height, m.
+    half: [f64; 2],
+    high: f64,
+    /// The chimney about the pad's middle.
+    chimney: Vec<P>,
+    /// From the middle to its face, across and along, m.
+    face: [f64; 2],
+    /// The chimney's height, m.
+    tall: f64,
+    /// Below and above, in the sections right, left, ahead and behind.
+    bars: [[Vec<Cross<'a>>; 4]; 2],
+}
+
+/// The four sections beside the chimney: the axis they are square to, the
+/// way out, in words.
+const SIDES: [(usize, f64, &str); 4] = [
+    (0, 1.0, "right of the chimney"),
+    (0, -1.0, "left of the chimney"),
+    (1, 1.0, "ahead of the chimney"),
+    (1, -1.0, "behind the chimney"),
+];
+
+pub(super) fn methods(of: &Of, foot: usize, found: &FootResult) -> Vec<MethodResult> {
+    let (Some(pad), Some(chimney)) = (of.body(foot, &[Part::Pad]), of.body(foot, &[Part::Chimney]))
+    else {
+        return Vec::new();
+    };
+    let ([x, y], half, _, bottom, top) = plan_of(&pad.shape);
+    let (_, column, round, from, to) = plan_of(&chimney.shape);
+    // (Of a round one the square within it.)
+    let face = column.map(|h| {
+        if round {
+            h * std::f64::consts::FRAC_1_SQRT_2
+        } else {
+            h
+        }
+    });
+    let middle = f64::midpoint(bottom, top);
+    let through = |above: bool| {
+        SIDES.map(|(axis, sign, _)| {
+            let what = match (axis, above) {
+                (0, false) => What::BelowAcross,
+                (_, false) => What::BelowAlong,
+                (0, true) => What::AboveAcross,
+                (_, true) => What::AboveAlong,
+            };
+            let at = [x, y][axis] + sign * face[axis];
+            let beside = 1 - axis;
+            let place = |p: [f64; 3]| [p[beside] - [x, y][beside], p[2] - middle];
+            let mut all = of.through(Some(foot), &[what], (axis, at), place);
+            let within = strip(half, face, top - bottom, axis) / 2.0;
+            all.retain(|b| b.at[0].abs() <= within + 1e-9);
+            all
+        })
+    };
+    let p = Pad {
+        of,
+        foot,
+        found,
+        half,
+        high: top - bottom,
+        chimney: (outline(&chimney.shape).into_iter())
+            .map(|p| [p[0] - x, p[1] - y])
+            .collect(),
+        face,
+        tall: to - from,
+        bars: [through(false), through(true)],
+    };
+    vec![p.bent(false), p.bent(true), p.shear(), p.around()]
+}
+
+/// The width of the pad that takes its bending beside the chimney, in the
+/// section square to `axis`: the chimney's and the pad's height on both
+/// sides.
+fn strip(half: [f64; 2], face: [f64; 2], high: f64, axis: usize) -> f64 {
+    let beside = 1 - axis;
+    (2.0 * (face[beside] + high)).min(2.0 * half[beside])
+}
+
+/// What presses up on a pad.
+#[derive(Clone)]
+enum Up {
+    /// The ground: the pressure's plane where it presses, and that part.
+    Ground([f64; 3], Vec<P>),
+    /// A line load along its edges.
+    Edges([f64; 3]),
+}
+
+/// ∫ q ds, ∫ q·a ds over the edges of `p` where a, how far they are beyond a
+/// line, is above 0.
+fn on_edges(p: &[P], q: impl Fn(P) -> f64, beyond: impl Fn(P) -> f64) -> [f64; 2] {
+    let mut out = [0.0; 2];
+    for k in 0..p.len() {
+        let (mut a, mut b) = (p[k], p[(k + 1) % p.len()]);
+        let (u, v) = (beyond(a), beyond(b));
+        if u <= 0.0 && v <= 0.0 {
+            continue;
+        }
+        let at = |t: f64| [0, 1].map(|i| a[i] + t * (b[i] - a[i]));
+        let cut = at(u / (u - v));
+        if u < 0.0 {
+            a = cut;
+        } else if v < 0.0 {
+            b = cut;
+        }
+        let mid = [0, 1].map(|i| f64::midpoint(a[i], b[i]));
+        let long = (b[0] - a[0]).hypot(b[1] - a[1]) / 6.0;
+        // (Simpson's rule is exact for a square.)
+        for (p, w) in [(a, 1.0), (mid, 4.0), (b, 1.0)] {
+            out[0] += w * long * q(p);
+            out[1] += w * long * q(p) * beyond(p);
+        }
+    }
+    out
+}
+
+/// A line load along the edges of `p` with the resultant `down` and its first
+/// moments, going straight from side to side: at the middle, and per metre
+/// each way. `p` is alike on both sides of both axes.
+fn along_edges(p: &[P], down: f64, moment: [f64; 2]) -> [f64; 3] {
+    let all = |f: &dyn Fn(P) -> f64| on_edges(p, f, |_| 1.0)[0];
+    [
+        down / all(&|_| 1.0),
+        moment[0] / all(&|p| p[0] * p[0]),
+        moment[1] / all(&|p| p[1] * p[1]),
+    ]
+}
+
+fn at([a, b, c]: [f64; 3], p: P) -> f64 {
+    a + b * p[0] + c * p[1]
+}
+
+/// The pad in one section, in one state of its base.
+struct Bent<'b> {
+    side: usize,
+    on: &'b OnBase,
+    up: Up,
+    /// The bending moment on the pad's whole width, above 0 where it pulls
+    /// the lower bars, N·m, and the shear force, N.
+    moment: f64,
+    shear: f64,
+    /// The pull in it by the friction beyond it, N.
+    pull: f64,
+}
+
+impl Pad<'_> {
+    /// What presses up on it in the state `on`.
+    fn up(&self, on: &OnBase) -> Up {
+        let pad = rectangle(self.half);
+        let below = Section {
+            concrete: &pad,
+            bars: &[],
+            ratio: 1.0,
+            steel_pushes: false,
+        };
+        let load = Load {
+            push: on.down,
+            first: on.moment,
+        };
+        let found = (on.down > 0.0).then(|| below.under(load)).flatten();
+        match found {
+            Some(s) => Up::Ground(s.plane, s.pressed),
+            None if on.down == 0.0 && on.moment == [0.0; 2] => Up::Edges([0.0; 3]),
+            None => Up::Edges(along_edges(&pad, on.down, on.moment)),
+        }
+    }
+
+    /// Shear force and bending moment in the section square to `axis`, `s`
+    /// from the middle, by what is beyond it.
+    fn beyond(&self, on: &OnBase, up: &Up, (axis, sign): (usize, f64), s: f64) -> [f64; 2] {
+        let off = |p: P| sign * p[axis] - s;
+        let [mut v, mut m] = match up {
+            Up::Ground(plane, pressed) => {
+                let part = cut(pressed, off);
+                let k = second(&part);
+                let of = |i: usize| (0..3).map(|j| plane[j] * k[(i, j)]).sum::<f64>();
+                [of(0), sign * of(axis + 1) - s * of(0)]
+            }
+            Up::Edges(q) => on_edges(&rectangle(self.half), |p| at(*q, p), off),
+        };
+        for (p, n) in &on.piles {
+            if off(*p) > 0.0 {
+                v += n;
+                m += n * off(*p);
+            }
+        }
+        let c = self.half[axis] - s;
+        let weight = on.over * c * 2.0 * self.half[1 - axis];
+        [v - weight, m - weight * c / 2.0]
+    }
+
+    /// All its sections beside the chimney, in every state of the load case.
+    fn states(&self, k: usize) -> Vec<Bent<'_>> {
+        let base = (self.found.methods.iter())
+            .filter_map(|m| m.cases.get(k))
+            .flat_map(|c| &c.base);
+        base.flat_map(|on| {
+            let up = self.up(on);
+            (SIDES.iter().enumerate()).map(move |(side, &(axis, sign, _))| {
+                let up = up.clone();
+                let [shear, moment] = self.beyond(on, &up, (axis, sign), self.face[axis]);
+                let share = (self.half[axis] - self.face[axis]) / (2.0 * self.half[axis]);
+                Bent {
+                    side,
+                    on,
+                    up,
+                    moment,
+                    shear,
+                    pull: share * on.load.horizontal(),
+                }
+            })
+        })
+        .collect()
+    }
+
+    /// Why no load case has anything on its base.
+    fn missing(&self) -> Vec<String> {
+        let any = (self.found.methods.iter())
+            .flat_map(|m| &m.cases)
+            .any(|c| !c.base.is_empty());
+        if any {
+            return Vec::new();
+        }
+        let mut out: Vec<String> = Vec::new();
+        for why in self.found.methods.iter().flat_map(|m| &m.missing) {
+            if !out.contains(why) {
+                out.push(why.clone());
+            }
+        }
+        if out.is_empty() {
+            out.push("what presses on the ground under the pad".into());
+        }
+        out
+    }
+
+    fn found(&self, about: About, mut f: impl FnMut(&mut CaseResult, usize)) -> MethodResult {
+        let missing = self.missing();
+        let cases: Found = if missing.is_empty() {
+            Ok((
+                self.inputs(),
+                self.of.cases(self.foot, |r, k, _| {
+                    f(r, k);
+                    if r.values.is_empty() && r.open.is_none() {
+                        let why = (self.found.methods.iter())
+                            .filter_map(|m| m.cases.get(k)?.open.as_deref())
+                            .next();
+                        r.open = Some(why.unwrap_or(NO_BASE).to_owned());
+                    }
+                }),
+            ))
+        } else {
+            Err(missing)
+        };
+        found(about, cases)
+    }
+
+    fn inputs(&self) -> Vec<Value> {
+        let mut out = vec![
+            value("pad across the line", "", 2.0 * self.half[0], "m"),
+            value("pad along the line", "", 2.0 * self.half[1], "m"),
+            value("its height", "h", self.high, "m"),
+        ];
+        if let Some(n) = self.of.ratio {
+            out.push(value("steel's elasticity over the concrete's", "n", n, ""));
+        }
+        out
+    }
+
+    fn assumed(&self) -> Vec<crate::result::Assumption> {
+        let mut out = vec![
+            safe(
+                "the ground presses as a plane with the resultant the ground's method finds, and \
+                 takes no pull; that bends the pad more than the same pressure all over the \
+                 effective area, which that method compares with what the ground carries",
+            ),
+            not_safe(
+                "stiff ground presses more under the edges of a stiff pad than the plane: under a \
+                 strip on ground that never yields the moment in the middle is 4/π = 1.27 times \
+                 that of an even pressure; safe with that much more on a small load on stiff \
+                 ground",
+            ),
+            safe(
+                "where the pad is pulled up or tipped more than its weights and the base hold, the \
+                 rest holds it along its edges, where it bends it most",
+            ),
+            safe(
+                "every state the ground's methods look at: the groundwater high and low, and with \
+                 piles or a frame each way they share the load; the worst counts",
+            ),
+        ];
+        if !self.found.methods.iter().all(|m| {
+            m.cases
+                .iter()
+                .all(|c| c.base.iter().all(|b| b.piles.is_empty()))
+        }) {
+            out.push(not_safe(
+                "of the piles only what they push and pull straight up bends the pad; the moment \
+                 at a head set in it is not in it; safe once it is added",
+            ));
+        }
+        out
+    }
+
+    fn bent(&self, above: bool) -> MethodResult {
+        let bars = &self.bars[usize::from(above)];
+        let given = bars.iter().any(|b| !b.is_empty());
+        let mut assumptions = self.assumed();
+        assumptions.extend([
+            safe(
+                "the moment of the pad's whole width is taken by the part as wide as the chimney \
+                 and the pad's height on both sides, and by the bars in it: the bars under the \
+                 chimney have more to do than those at the edges",
+            ),
+            safe("what the base rubs beyond the section pulls it apart, at the underside"),
+        ]);
+        assumptions.extend(self.of.shared(given));
+        let about = About {
+            id: if above { PAD_ABOVE } else { PAD_BELOW },
+            title: if above {
+                "Inside the concrete, pad: its upper bars"
+            } else {
+                "Inside the concrete, pad: its lower bars"
+            },
+            source: PLANE,
+            assumptions,
+        };
+        let sign = if above { -1.0 } else { 1.0 };
+        self.found(about, |r, k| {
+            let states = self.states(k);
+            let mut worst: Option<(&Bent, Stress)> = None;
+            for b in &states {
+                let m = sign * b.moment;
+                if m <= 0.0 {
+                    continue;
+                }
+                let axis = SIDES[b.side].0;
+                let wide = strip(self.half, self.face, self.high, axis);
+                // (Friction at the underside turns it towards the lower bars:
+                // counted there, and not where it helps.)
+                let by_friction = if above { 0.0 } else { b.pull * self.high / 2.0 };
+                let load = Load {
+                    push: -b.pull,
+                    first: [0.0, sign * (m + by_friction)],
+                };
+                let concrete = rectangle([wide / 2.0, self.high / 2.0]);
+                let mut all = bars[b.side].clone();
+                if !all.is_empty() {
+                    // (Those of the other face are there too.)
+                    all.extend(&self.bars[usize::from(!above)][b.side]);
+                }
+                let s = self.of.stresses(&concrete, &all, load);
+                if matches!(s, Stress::Not) {
+                    r.open = Some(NOT_HELD.into());
+                    return;
+                }
+                let more = worst.as_ref().is_none_or(|(was, w)| {
+                    let (a, c) = (s.pull(), w.pull());
+                    a > c || (a == c && m > sign * was.moment)
+                });
+                if more {
+                    worst = Some((b, s));
+                }
+            }
+            let bar = if above { "an upper bar" } else { "a lower bar" };
+            let Some((b, s)) = worst else {
+                if !states.is_empty() {
+                    let none = value(&format!("bending moment that pulls {bar}"), "M", 0.0, "N·m");
+                    r.values.push(none);
+                }
+                return;
+            };
+            let (axis, out, place) = SIDES[b.side];
+            r.values.extend(s.pull_value(bar));
+            r.values.extend([
+                value(
+                    "bending moment, the pad's whole width",
+                    "M",
+                    sign * b.moment,
+                    "N·m",
+                ),
+                value("pull in it by the friction below", "N", b.pull, "N"),
+                value(
+                    "width that takes it",
+                    "b",
+                    strip(self.half, self.face, self.high, axis),
+                    "m",
+                ),
+            ]);
+            r.values.extend(s.most_value());
+            r.notes.push(format!("largest {place}"));
+            if matches!(b.up, Up::Edges(_)) {
+                r.notes.push(BY_EDGES.into());
+            }
+            let long = self.half[axis] - self.face[axis];
+            r.along = (0..PLACES)
+                .map(|i| {
+                    let at = long * i as f64 / (PLACES - 1) as f64;
+                    let [shear, moment] =
+                        self.beyond(b.on, &b.up, (axis, out), self.face[axis] + at);
+                    SectionForces {
+                        at,
+                        axial: b.pull * (1.0 - at / long),
+                        shear,
+                        moment,
+                    }
+                })
+                .collect();
+            let own = &bars[b.side];
+            r.parts = s.parts(own);
+            mark(r, |p| p.pull);
+        })
+    }
+
+    /// From the pressed face to the bars of the other, m; the pad's height
+    /// where there are none.
+    fn deep(&self, above: bool, sides: impl Iterator<Item = usize>) -> f64 {
+        let bars = &self.bars[usize::from(above)];
+        sides
+            .flat_map(|s| &bars[s])
+            .map(|b| self.high / 2.0 + b.at[1].abs())
+            .reduce(f64::min)
+            .unwrap_or(self.high)
+    }
+
+    fn shear(&self) -> MethodResult {
+        let mut assumptions = self.assumed();
+        assumptions.extend([
+            safe(
+                "at the chimney's face, over the part as wide as the chimney and the pad's height \
+                 on both sides; further out there is less of it",
+            ),
+            neutral(
+                "over the depth to the bars on the side that is pulled (without bars the pad's \
+                 height)",
+            ),
+        ]);
+        let about = About {
+            id: PAD_SHEAR,
+            title: "Inside the concrete, pad: shear beside the chimney",
+            source: "equilibrium of what sticks out beyond the chimney's face",
+            assumptions,
+        };
+        self.found(about, |r, k| {
+            let states = self.states(k);
+            let of = |b: &Bent| {
+                let wide = strip(self.half, self.face, self.high, SIDES[b.side].0);
+                let deep = self.deep(b.moment < 0.0, std::iter::once(b.side));
+                (b.shear.abs() / wide / deep, wide, deep)
+            };
+            let Some(b) = states.iter().max_by(|a, b| of(a).0.total_cmp(&of(b).0)) else {
+                return;
+            };
+            let (stress, wide, deep) = of(b);
+            r.values.extend([
+                value("shear over the depth to the bars", "τ", stress, "Pa"),
+                value(
+                    "shear force, the pad's whole width",
+                    "V",
+                    b.shear.abs(),
+                    "N",
+                ),
+                value("width that takes it", "b", wide, "m"),
+                value("depth to the bars", "d", deep, "m"),
+            ]);
+            r.notes.push(format!("largest {}", SIDES[b.side].2));
+        })
+    }
+
+    /// The chimney pushed or pulled through the pad.
+    fn around(&self) -> MethodResult {
+        let own = self.of.heavy() * area(&self.chimney) * self.tall;
+        let about = About {
+            id: PAD_AROUND,
+            title: "Inside the concrete, pad: the chimney through it",
+            source: "equilibrium round the chimney's face",
+            assumptions: vec![
+                safe(
+                    "the chimney's whole force and moment go into the pad round its face; what the \
+                     ground right under it takes is not counted, nor that a cone is wider further \
+                     out",
+                ),
+                neutral(
+                    "the moment as a shear that goes straight from side to side round the \
+                     chimney, over the depth to the bars on the far side (without bars the pad's \
+                     height)",
+                ),
+                not_safe(
+                    "uprights that end in the pad pull on the concrete round their ends; not \
+                     looked at; safe where they go down to its lower bars and are bent there",
+                ),
+            ],
+        };
+        self.found(about, |r, k| {
+            let states = (self.found.methods.iter())
+                .filter_map(|m| m.cases.get(k))
+                .flat_map(|c| &c.base);
+            let mut worst: Option<[f64; 4]> = None;
+            for on in states {
+                let push = -on.load.force[2];
+                let force = if push > 0.0 { push + own } else { push };
+                let [x, y] = on.load.moment_at(self.tall);
+                let deep = self.deep(force < 0.0, 0..4);
+                // (Where it presses the more.)
+                let sign = if force < 0.0 { -1.0 } else { 1.0 };
+                let q = along_edges(&self.chimney, force.abs(), [sign * y, -sign * x]);
+                let most = (self.chimney.iter().map(|p| at(q, *p).abs())).fold(0.0, f64::max);
+                if worst.is_none_or(|w| most / deep > w[0]) {
+                    worst = Some([most / deep, force, x.hypot(y), deep]);
+                }
+            }
+            let Some([stress, force, moment, deep]) = worst else {
+                return;
+            };
+            r.values.extend([
+                value("shear round the chimney's face", "τ", stress, "Pa"),
+                value("the chimney pushes, pulled below 0", "P", force, "N"),
+                value("its moment there", "M", moment, "N·m"),
+                value("depth to the bars", "d", deep, "m"),
+            ]);
+        })
+    }
+}
+
+const NO_BASE: &str = "the ground's methods have no answer for this load: what presses on the pad \
+                       is not known";
+/// Said where the ground does not hold the pad by itself.
+const BY_EDGES: &str = "the weights and the base alone do not hold this load: the rest is put \
+                        along the pad's edges";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn near(a: f64, b: f64) {
+        assert!((a - b).abs() <= 1e-9 * b.abs().max(1.0), "{a} is not {b}");
+    }
+
+    /// Round 3 × 2 m 100 kN: 10 kN/m. A moment of 90 kN·m across: the sides
+    /// have ∮x² ds = 2·2·1.5² + 2·3³/12 = 13.5 m³, so 10 kN/m at the edge;
+    /// beyond x = 0.5 the end has 2 m · (10 + 10) and the sides 2·(1 m · 10 +
+    /// 90/13.5·1·1 m) = 73.33 kN.
+    #[test]
+    fn a_line_load_round_a_pad() {
+        let pad = rectangle([1.5, 1.0]);
+        let q = along_edges(&pad, 100e3, [90e3, 0.0]);
+        near(q[0], 10e3);
+        near(q[1] * 1.5, 10e3);
+        let [v, m] = on_edges(&pad, |p| at(q, p), |p| p[0] - 0.5);
+        near(v, 40e3 + 2.0 * (10e3 + 90e3 / 13.5));
+        // The end 1 m away; the sides ∫(10 + 6.667·(0.5 + a))·a da over 1 m.
+        let k = 90e3 / 13.5;
+        near(m, 40e3 + 2.0 * ((10e3 + 0.5 * k) / 2.0 + k / 3.0));
+    }
+}

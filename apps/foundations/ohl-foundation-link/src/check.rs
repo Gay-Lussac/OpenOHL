@@ -337,6 +337,11 @@ pub struct Checked {
     pub verdicts: Vec<Judged>,
     /// What could not be judged, each with why. Empty: nothing is open.
     pub not_judged: Vec<String>,
+    /// What the foundation's file defines inside the concrete and this code
+    /// did not ask about, in words. It leaves the outcome as it is (a file
+    /// that says more is not worse for it) and is said with it, always.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub beside: Vec<String>,
     /// What the check leaves out that makes it too favourable.
     pub not_safe: Vec<String>,
     /// The situations calculated for it.
@@ -372,6 +377,7 @@ pub fn check(
         outcome: Outcome::NotJudged,
         verdicts: Vec::new(),
         not_judged: Vec::new(),
+        beside: not_asked(input.foundation, &[]),
         not_safe: Vec::new(),
         situations: Vec::new(),
         loads: input.loads.clone(),
@@ -412,6 +418,7 @@ fn judge(
     let basis = (norm.host.foundation_basis(&norm.dir, name, &subject))
         .map_err(|e| e.to_string())?
         .ok_or_else(gone)?;
+    out.beside = not_asked(input.foundation, &basis.situations);
     out.not_safe
         .extend(basis.not_safe.iter().map(|n| marked(n)));
     // The structure under the factors asked for, behind the cases sent.
@@ -520,6 +527,45 @@ fn judge(
         .collect();
     out.loads = loads.clone();
     Ok(())
+}
+
+/// What `f` defines inside the concrete and none of the `situations` asks
+/// for by name (a plugin that takes every method may not know what it got).
+fn not_asked(f: &FoundationType, situations: &[wit::Situation]) -> Vec<String> {
+    let asked =
+        |start: &str| (situations.iter()).any(|s| s.methods.iter().any(|m| m.starts_with(start)));
+    let parts = f.inside_parts();
+    let block = f.block.is_some();
+    let hold = parts.stub.is_some() || parts.base_plate.is_some();
+    let mut out = Vec::new();
+    let mut say = |there: bool, start: &str, words: &str| {
+        if there && !asked(start) {
+            out.push(words.to_owned());
+        }
+    };
+    let whose = if block {
+        "the pole's hold in the concrete"
+    } else {
+        "the leg's hold in the concrete"
+    };
+    say(hold, "hold-", whose);
+    say(
+        parts.cage.is_some() && block,
+        "section-",
+        "the bars of the block",
+    );
+    say(
+        parts.cage.is_some() && !block,
+        "section-",
+        "the bars of the chimney",
+    );
+    say(parts.pad.is_some(), "section-", "the bars of the pad");
+    say(
+        parts.heads.is_some(),
+        "section-",
+        "the rings round the pile heads",
+    );
+    out
 }
 
 /// The footings of a frame whose pull has no meaningful ratio: a rule that
@@ -1252,6 +1298,9 @@ density = "2420 kg/m3"
             profile: Vec::new(),
             beams: Vec::new(),
             parts: Vec::new(),
+            along: Vec::new(),
+            base: Vec::new(),
+            bent: Vec::new(),
         };
         let method = |title: &'static str, c: CaseResult| MethodResult {
             id: title,

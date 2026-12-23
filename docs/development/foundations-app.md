@@ -165,7 +165,17 @@ Nothing goes back into the structure's file or the line.
 - **How the leg is held** (`ohl_foundation_calc::hold`): `hold::add` puts it into the `Results` of a
   calculation, apart from it because only its caller knows the profiles. It works on the pieces as
   `Inside` lays them out, so that what is drawn is what is calculated. `plane` is the elastic section
-  of concrete that takes no pull, for the base plate and for the sections to come.
+  of concrete that takes no pull, for the base plate and for the sections.
+- **What concrete and bars take** (`sections`: `upright`, `pad`, `beams`) looks at the same laid-out bars.
+  The ground's methods leave what presses on a pad in `CaseResult.base` (`OnBase`, one a state), the
+  frame's in `bent` (`BeamBent`); neither is written to the file. **A method that finds a pressure on a
+  pad has to push its `OnBase`**, or the pad's bending does not know of it.
+- **`within::add` is the one entry** for command line, panel and check: `hold::add` and
+  `sections::add`, then both again on the cases with a foot at its resistance (`OnGiving.at_limit`),
+  put behind the judged ones. The ground's results do not change by it.
+- **A plugin's outcome and the steel inside**: `Checked.beside` names what is defined and was not asked
+  for; `check_report::outcome` puts it into the outcome's line. It never changes the outcome. Beams still
+  do, where a plugin does not ask for `frame-forces`.
 - **Room for later stages:** a foundation type is one of several shapes, a
   loads file has any number of feet, the ground any number of layers.
 

@@ -17,7 +17,7 @@ use crate::bending;
 use crate::footings::{self, Held, SAME, over};
 use crate::group::{Base, Bed, Group, Load, Pile, Shares};
 use crate::methods::{Method, cases, neutral, not_safe, safe};
-use crate::result::{Assumption, CaseResult, Kind, MethodResult, Value};
+use crate::result::{Assumption, CaseResult, Kind, MethodResult, OnBase, Value};
 use crate::site::{Below, Site};
 use crate::springs::NOT_SETTLED;
 use crate::{Input, value};
@@ -235,6 +235,19 @@ impl Piled {
     /// How pad and piles share the load of a case.
     pub fn shares(&self, site: &Site, load: &FootLoad, base: Base) -> Result<Shares, String> {
         self.group.solve(&self.load(site, load), base)
+    }
+
+    /// What the pad has below and on it.
+    fn on_base(&self, s: &Shares, load: &FootLoad, over: f64) -> OnBase {
+        OnBase {
+            load: *load,
+            down: s.pad,
+            moment: s.pad_off.map(|off| off * s.pad),
+            over,
+            piles: (self.group.piles.iter().zip(&s.piles))
+                .map(|(p, n)| (p.head, n * p.axis[2]))
+                .collect(),
+        }
     }
 
     /// The same with a pad that carries nothing.
@@ -762,6 +775,15 @@ fn along(site: &Site, input: &Input, of: Of) -> MethodResult {
                             return;
                         }
                     };
+                    if of == Of::Ground {
+                        let all = [
+                            Some(slides.clone()),
+                            p.shares(site, load, Base::Holds).ok(),
+                            p.alone(site, load).ok(),
+                        ];
+                        let over = site.over_the_pad().unwrap_or(0.0);
+                        (r.base).extend(all.iter().flatten().map(|s| p.on_base(s, load, over)));
+                    }
                     if of == Of::Steel && slides.left != [0.0; 2] {
                         r.notes.push(BENDS.into());
                     }

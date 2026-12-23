@@ -11,7 +11,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
 use ohl_foundation_calc::giving::states;
-use ohl_foundation_calc::hold;
+use ohl_foundation_calc::{hold, sections};
 use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
 use ohl_foundation_link::check_report::today;
@@ -572,7 +572,7 @@ impl FoundationPanel {
     /// The pieces of it that govern the row clicked.
     pub(crate) fn governs(&self) -> Vec<Marked> {
         let row = (self.current()).and_then(|s| s.rows.get(self.picked?));
-        let pieces = row.and_then(|r| Some((*r.feet.first()?, r.hold.as_ref()?)));
+        let pieces = row.and_then(|r| Some((r.feet.first().copied(), r.inside.as_ref()?)));
         pieces.map_or(Vec::new(), |(foot, p)| {
             (p.pieces.iter())
                 .map(|(what, nr)| (foot, *what, *nr))
@@ -1006,7 +1006,7 @@ impl FoundationPanel {
         ui.scope(|ui| {
             if current {
                 let colour = match s.came_to {
-                    Some(Outcome::Kept) if s.not_safe.is_empty() => ok_color(ui),
+                    Some(Outcome::Kept) if s.not_safe.is_empty() && !s.beside => ok_color(ui),
                     Some(Outcome::NotKept) => ui.visuals().error_fg_color,
                     _ => ui.visuals().warn_fg_color,
                 };
@@ -1083,7 +1083,9 @@ impl FoundationPanel {
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     clicked = first_rows(ui, s, current, picked);
-                    clicked = clicked.or(hold_rows(ui, s, current, picked));
+                    for part in &INSIDE {
+                        clicked = clicked.or(inside_rows(ui, s, part, current, picked));
+                    }
                     if let Some(row) = picked.and_then(|k| s.rows.get(k)) {
                         ui.add_space(4.0);
                         ui.strong(format!("{}, {}", row.what, row.place));
@@ -1116,7 +1118,7 @@ impl FoundationPanel {
             let marked = self.governs();
             if let Some((foot, ..)) = marked.first() {
                 self.hide_steel = false;
-                self.cut.foot = *foot;
+                self.cut.foot = foot.unwrap_or(self.cut.foot);
             }
         }
         if report {
@@ -1289,7 +1291,7 @@ fn everything(ui: &mut egui::Ui, wide: f32, title: &str, all: &[String], jump: O
 fn first_rows(ui: &mut egui::Ui, s: &Shown, current: bool, picked: Option<usize>) -> Option<usize> {
     let judged = s.came_to.is_some();
     let all: Vec<usize> = (0..s.rows.len())
-        .filter(|k| s.rows[*k].hold.is_none())
+        .filter(|k| s.rows[*k].inside.is_none())
         .collect();
     let kind = if judged { Of::Code } else { Of::Ground };
     // (The worst stand first.)
@@ -1315,11 +1317,46 @@ fn first_rows(ui: &mut egui::Ui, s: &Shown, current: bool, picked: Option<usize>
     one.or(more.body_returned.flatten())
 }
 
-/// How the leg is held in the concrete: the foot with the most of each; under
-/// it every foot.
-fn hold_rows(ui: &mut egui::Ui, s: &Shown, current: bool, picked: Option<usize>) -> Option<usize> {
+/// A table of what is inside the concrete.
+struct Inside {
+    /// What the titles of its methods start with.
+    title: &'static str,
+    /// For what is kept of it between two frames.
+    salt: &'static str,
+    heading: &'static str,
+    help: &'static str,
+}
+
+const INSIDE: [Inside; 2] = [
+    Inside {
+        title: hold::TITLE,
+        salt: "-hold",
+        heading: "How the leg is held in the concrete",
+        help: "What cleats, bolts and plates take of the loads, how they press on the concrete and \
+               how the concrete over them is pulled: of each the foot and the load case with the \
+               most. Nothing here is compared with a strength.",
+    },
+    Inside {
+        title: sections::TITLE,
+        salt: "-sections",
+        heading: "What the concrete and its bars take",
+        help: "Axial force, shear and bending moment in the chimney, the pad, the block and the \
+               beams, and what they make of stress in the bars and the concrete: of each the foot \
+               and the load case with the most. Nothing here is compared with a strength.",
+    },
+];
+
+/// What a kind of steel or the concrete takes, and what governs it: of each
+/// method the foot with the most, all feet below; the row clicked.
+fn inside_rows(
+    ui: &mut egui::Ui,
+    s: &Shown,
+    of: &Inside,
+    current: bool,
+    picked: Option<usize>,
+) -> Option<usize> {
     let all: Vec<usize> = (0..s.rows.len())
-        .filter(|k| s.rows[*k].hold.is_some())
+        .filter(|k| s.rows[*k].inside.is_some() && s.rows[*k].what.starts_with(of.title))
         .collect();
     if all.is_empty() {
         return None;
@@ -1331,22 +1368,20 @@ fn hold_rows(ui: &mut egui::Ui, s: &Shown, current: bool, picked: Option<usize>)
         })
         .collect();
     ui.add_space(8.0);
-    ohl_ui::tool_window::heading(ui, "How the leg is held in the concrete", HOLD);
-    let one = table(ui, "-hold", &s.rows, &first, Of::Hold, current, picked);
+    ohl_ui::tool_window::heading(ui, of.heading, of.help);
+    let kind = Of::Inside(of.title);
+    let one = table(ui, of.salt, &s.rows, &first, kind, current, picked);
     if first.len() == all.len() {
         return one;
     }
     let more = egui::CollapsingHeader::new(format!("Every foot: {}", all.len()))
-        .id_salt("foundation-hold-every-foot")
+        .id_salt(format!("foundation{}-every-foot", of.salt))
         .show(ui, |ui| {
-            table(ui, "-hold-all", &s.rows, &all, Of::Hold, current, picked)
+            let salt = format!("{}-all", of.salt);
+            table(ui, &salt, &s.rows, &all, kind, current, picked)
         });
     one.or(more.body_returned.flatten())
 }
-
-const HOLD: &str = "What cleats, bolts and plates take of the loads, how they press on the \
-     concrete and how the concrete over them is pulled: of each the foot and the load case with \
-     the most. Nothing here is compared with a strength.";
 
 /// What a table is of.
 #[derive(Clone, Copy, PartialEq)]
@@ -1355,8 +1390,8 @@ enum Of {
     Code,
     /// The methods of the ground.
     Ground,
-    /// How the leg is held in the concrete.
-    Hold,
+    /// What is inside the concrete, the titles starting so.
+    Inside(&'static str),
 }
 
 /// What came of the structure on giving feet.
@@ -1453,7 +1488,7 @@ fn table(
     picked: Option<usize>,
 ) -> Option<usize> {
     let mut columns = vec![
-        if of == Of::Hold {
+        if matches!(of, Of::Inside(_)) {
             (
                 "Where",
                 "Click a row: the 3D view and the Section mark the piece that takes the most",
@@ -1474,7 +1509,7 @@ fn table(
                 "Demand / resistance",
                 "By the method with the lowest resistance, without any factor: no verdict",
             ),
-            Of::Hold => (
+            Of::Inside(_) => (
                 "The most",
                 "Of all load cases: a force or a stress, compared with nothing",
             ),
@@ -1484,7 +1519,7 @@ fn table(
         columns.push(("Verdict", "The plugin's"));
     }
     columns.push(("Load case", "The one that governs"));
-    if of == Of::Hold {
+    if matches!(of, Of::Inside(_)) {
         columns.push(("What it is", "The force or the stress"));
     }
     let kind = if of == Of::Code { "-judged" } else { "" };
@@ -1502,8 +1537,12 @@ fn table(
         {
             clicked = Some(k);
         }
-        // (Over the table of the hold it is said already.)
-        let what = match r.what.strip_prefix(hold::TITLE).filter(|_| of == Of::Hold) {
+        // (Over its table it is said already.)
+        let short = match of {
+            Of::Inside(title) => r.what.strip_prefix(title),
+            _ => None,
+        };
+        let what = match short {
             Some(short) => crate::edit::capital(short),
             None => r.what.clone(),
         };
@@ -1524,7 +1563,7 @@ fn table(
             });
         }
         cells.cell(|ui| ui.label(&r.case));
-        if let Some(h) = &r.hold {
+        if let Some(h) = &r.inside {
             cells.cell(|ui| ui.label(&h.value));
         }
     });

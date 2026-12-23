@@ -26,8 +26,20 @@ these things to be able to define them". Built, in active development (not appro
 - **No open test of a stub with cleats was found**, and the theory says so. Anchor bolts by a face are
   compared with the tests of report 29-2F, as a comparison that never governs.
 - **The moduli of elasticity are asked for only where they matter**: a base plate that opens on one
-  side has no answer without them. Neither is filled in.
-- **The rows stand in a table of their own**, not among those of the ground or of a design code: they
+  side has no answer without them, bars and concrete their forces and no stresses. Neither is filled in.
+- **Concrete and bars: stresses of the cracked section, elastic**
+  ([theory](../theory/foundations.md#what-the-concrete-and-its-bars-take)). Where there was a choice: the
+  links take all the shear at 45°; the pad's whole moment goes into a strip as wide as the chimney and
+  the pad's height on both sides, not its whole width; the ground presses as a plane, which bends the pad
+  more than the even pressure its bearing is judged by; what the base does not hold sits at the pad's
+  edges. The pressures come from the ground's results, never from a second calculation.
+- **Load cases with a foot at its resistance count for the steel and not for the ground**: the leg then
+  pulls with all the ground holds, often the most it ever does.
+- **A design code that has no rule for the steel inside still passes the ground**, and the outcome's own
+  line says what it did not judge. Otherwise giving more detail would make a foundation look worse.
+- **The invented example was corrected** (`pad-with-stub.ohlfo`): the calculation showed its cleats, uprights
+  and upper bars far too weak. It is an example of what can be given, no design.
+- **The rows stand in tables of their own**, not among those of the ground or of a design code: they
   are no ratios, and none of them can make an outcome better or worse.
 - **Nothing is filled in** but the steel's density (below). No cover, spacing, length or grade is proposed, and none comes from a
   standard. Every value may stay empty; what lacks one is not drawn, not counted, and named. So a
