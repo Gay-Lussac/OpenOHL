@@ -56,6 +56,7 @@ before a page's name: changes not saved.
 | **Foundation**, **Ground** | The files to pick from: beside the structure, in `Foundations` or `Grounds` there or one folder up, and in the last folders picked from. **Other file…** takes one from anywhere. A file saved again is read again by itself. **New…** makes one without a value, **Edit** opens its page. |
 | **Loads** | How many load cases load the foundation, and whose. **Load cases…** opens the structure in OHL-Structure, where they are made. |
 | **Moved feet** | How far its feet [were measured to have moved](#feet-that-have-moved). |
+| **The feet give** | The structure solved [on this foundation in this ground too](#feet-that-give). Off to begin with; beside it what a run takes with and without. |
 | **Check by** | The design code: every plugin with a foundation check. It is looked for in `Plugins` beside the foundation, then beside the structure, then among the plugins installed. *None: calculate only* gives the calculation without a verdict. |
 | **Run** | Solves the structure, calculates the foundation and has the plugin judge it. Greyed: the reason stands beside it. With changes not saved it runs on what stands in the panel, and [says so](#saving). |
 | The time beside Run | An estimate from the members and load cases, set right by the last longer runs on this computer. The first run after the program starts takes about half a second more: the plugins' code is made ready. Measured: 0.3 s for a pylon of 312 members under 100 load cases, 0.4 s with its footings tied by beams and checked. |
@@ -126,6 +127,30 @@ governs it: *demand / resistance* without any factor, which is no verdict.
 or its parameters change, the answer turns grey: its outcome and verdicts are
 gone and no report is written until you press **Run** again.
 
+## Feet that give
+
+Under its loads the ground gives, and a pole leans. Tick **The feet give**, then **Run**.
+
+| | |
+|---|---|
+| **Off** | The foot does not move, whatever the loads. NOT ON THE SAFE SIDE, and said. |
+| **On** | Every load case is solved on this foundation in this ground *too*, until structure and ground agree. |
+
+- **It can only make a check worse, never better.** The loads on a foot that does not move stay and
+  are judged beside the others.
+- **What changes:** the moment at the foot, as the pole's weight and the wires' act at a lever once it
+  leans.
+- **What it needs:** the ground's subgrade modulus. What is missing is named.
+- **Not yet:** a slab, a footing under each leg. The panel says so before Run.
+- **Beyond what the ground holds** there is no result: such a load case is listed as open, and is no pass.
+- **The wires** still pull as on a structure that has not moved: NOT ON THE SAFE SIDE. Their sag and
+  the clearances change too.
+
+**How long it takes:** hundredths of a second: 75 load cases of a pole on a block 0.02 s instead of
+0.01 s (measured 2026-12-23). The panel says it beside the tick.
+
+[How it is calculated](../theory/foundations.md#the-structure-on-feet-that-give).
+
 ## Feet that have moved
 
 For an existing foundation that has slipped or settled. Every load case is solved with the movement
@@ -141,7 +166,7 @@ and without it, and the worse counts.
 | Field | What it says |
 |---|---|
 | **Counted from** | *its erection*: the movements strain the structure. *its place, before it was bolted*: the feet stood off already then, and the structure was fitted to them; nothing is strained. *a first survey*: what moved before it is not known, NOT ON THE SAFE SIDE. |
-| **Load case that day** | What the structure stood under when it was measured; empty: its own weight alone. Kept with the movement. |
+| **Load case that day** | What the structure stood under when it was measured; empty: its own weight alone. Counts with **The feet give**, as a part of what was measured is what the ground gave under those loads. |
 | **Foot** | Its support joint; `base`: a pole's; `all`: every foot alike. |
 | **Shift, m** | To the right of the line, ahead, up: `0, 0, -0.025` has settled by 25 mm. |
 | **Tilt, °** | To the right and ahead. It counts at a foot held against turning, as a pole's. |
@@ -268,7 +293,7 @@ they are left out here and the run says why it refuses them.
   Others in the load table and values typed by hand do not, and a line says so.
 - **One type of foundation** stands under all feet. Another one per leg is not
   built.
-- **The structure is solved on feet that move no further** than measured: NOT ON THE SAFE SIDE for
-  a structure that leans on soft ground, said in every answer.
+- **Without *The feet give*** the structure is solved on feet that move no further than measured: NOT ON
+  THE SAFE SIDE for a structure on soft ground, said in every answer.
 - A run changes neither the structure nor the files picked.
 - The same on the command line: [ohl-foundation](foundations.md).

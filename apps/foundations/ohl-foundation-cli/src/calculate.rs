@@ -10,15 +10,16 @@ use std::path::{Path, PathBuf};
 use clap::Args;
 use ohl_foundation_calc::report::{NOT_CHECKED, summary};
 use ohl_foundation_calc::{Input, Results, RotationLimit, calculate};
-use ohl_foundation_link::check::{Checked, Norm, check, lines, report};
-use ohl_foundation_link::check_report::today;
+use ohl_foundation_link::check::{Checked, Norm, check, lines};
+use ohl_foundation_link::check_report::{report_headed, today};
+use ohl_foundation_link::{Giving, OnGiving};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::SupportLoads;
 use serde::Serialize;
 
 use crate::files;
-use crate::loads::{Read, SolveArgs};
+use crate::loads::SolveArgs;
 
 #[derive(Args)]
 pub struct CalculateArgs {
@@ -39,6 +40,11 @@ pub struct CalculateArgs {
     structure: Option<PathBuf>,
     #[command(flatten)]
     how: SolveArgs,
+    /// The feet give: every load case is solved on this foundation in this
+    /// ground too, until structure and ground agree. The loads on feet that
+    /// do not move are always calculated and checked beside it.
+    #[arg(long, requires = "structure")]
+    feet_give: bool,
     /// The largest rotation (its tangent) the project or its norm allows:
     /// rotations get a ratio to it. There is no default.
     #[arg(long)]
@@ -80,9 +86,14 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
     let read = (args.structure.as_ref())
         .map(|file| args.how.read(file))
         .transpose()?;
-    let structure = read.as_ref().map(Read::structure);
-    let loads = match (&args.loads, &read, &structure) {
-        (Some(file), ..) => files::read(file, SupportLoads::parse)?,
+    let giving = args.feet_give.then_some(Giving {
+        foundation: &foundation,
+        ground: &ground,
+        progress: None,
+    });
+    let structure = read.as_ref().map(|r| r.structure(giving));
+    let (loads, giving) = match (&args.loads, &read, &structure) {
+        (Some(file), ..) => (files::read(file, SupportLoads::parse)?, None),
         (None, Some(read), Some(structure)) => read.solve(structure)?,
         _ => return Err("give --loads or --structure".into()),
     };
@@ -104,6 +115,9 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
         .collect::<Result<Vec<_>, _>>()?;
     let results = calculate(&input)?;
     for line in summary(&results) {
+        println!("{line}");
+    }
+    for line in giving.iter().flat_map(OnGiving::lines) {
         println!("{line}");
     }
     for line in results.notes.iter().chain(&results.not_calculated) {
@@ -130,7 +144,8 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
         write(p, &(text + "\n"))?;
     }
     if let Some(p) = &args.report {
-        write(p, &report(&input, &results, &checks, &today()).html())?;
+        let doc = report_headed(&input, &results, &checks, &today(), &[], giving.as_ref());
+        write(p, &doc.html())?;
     }
     Ok(())
 }

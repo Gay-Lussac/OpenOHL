@@ -10,10 +10,11 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
+use ohl_foundation_calc::giving::states;
 use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
 use ohl_foundation_link::check_report::today;
-use ohl_foundation_link::stands::CREEP;
+use ohl_foundation_link::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::SupportLoads;
@@ -39,6 +40,9 @@ pub const TITLE: &str = "Foundation";
 /// Its page and section of the user guide.
 pub const GUIDE: (&str, &str) = ("user-guide/foundations-app", "foundation");
 
+/// Its section on feet that give.
+pub const GIVING_GUIDE: (&str, &str) = ("user-guide/foundations-app", "feet-that-give");
+
 const INTRO: &str = "Calculates the foundation this structure stands on under its load cases, and \
      checks it with a design code. Pick or make the foundation and the ground, then Run.";
 
@@ -49,6 +53,18 @@ const MORE: &str = "The structure is solved for all its load cases on the extens
      safe. Nothing here changes the structure; the files picked change only when you edit and \
      save them. What the line says this structure stands on is picked by itself; what you pick \
      instead is kept on this computer and does not change the line. In active development.";
+
+const GIVE: &str = "The feet give";
+
+/// What the tick does, said beside it.
+const GIVE_EFFECT: &str = "Every load case is solved on this foundation giving in this ground \
+     too: the check can only get worse, never better.";
+
+const GIVE_MORE: &str = "Off: the foot does not move, whatever the loads. On: the ground gives under \
+     a pole or a block, it leans, and its own weight and the wires' then act at a lever. The loads \
+     on a foot that does not move stay and are judged beside the others. Not for footings under \
+     each leg or a slab yet. Beyond what the ground holds there is no result: it is said, and is no \
+     pass.";
 
 const NO_NORM: &str = "None: calculate only";
 
@@ -137,6 +153,8 @@ pub struct FoundationPanel {
     pub(crate) ground: Option<Picked<GroundProfile>>,
     /// How far its feet were measured to have moved (a structure in no line).
     pub(crate) feet: Option<Picked<FootMovements>>,
+    /// The feet give under the loads.
+    feet_give: bool,
     /// What is shown of it.
     pub(crate) page: Page,
     /// A question that waits for its answer.
@@ -257,6 +275,18 @@ impl FoundationPanel {
         self.keep();
     }
 
+    /// Whether the feet give under the loads.
+    pub fn let_feet_give(&mut self, give: bool) {
+        self.feet_give = give;
+        self.keep();
+    }
+
+    /// What came of the structure on giving feet (none: not asked, not run, or
+    /// out of date).
+    pub fn on_giving(&self) -> Option<&OnGiving> {
+        self.current()?.answer.giving.as_ref()
+    }
+
     /// Picks the check, `plugin/method` (none: calculate only).
     pub fn pick_norm(&mut self, norm: Option<String>) {
         self.norm = norm;
@@ -273,6 +303,7 @@ impl FoundationPanel {
             ground: (self.ground.as_ref()).and_then(|p| path(p.doc.path(), before.ground)),
             norm: self.norm.clone(),
             feet: (self.feet.as_ref()).and_then(|p| path(p.doc.path(), before.feet)),
+            feet_give: self.feet_give,
         };
         self.settings.keep(&self.place, &chosen);
         // (Another folder, another plugin beside it.)
@@ -322,6 +353,7 @@ impl FoundationPanel {
         self.foundation.as_ref().map(Picked::says).hash(&mut h);
         self.ground.as_ref().map(Picked::says).hash(&mut h);
         self.feet.as_ref().map(Picked::says).hash(&mut h);
+        self.feet_give.hash(&mut h);
         self.norm.hash(&mut h);
         self.norm.as_ref().map(|_| self.folders(host)).hash(&mut h);
         self.norm_files.hash(&mut h);
@@ -343,6 +375,7 @@ impl FoundationPanel {
             self.norm = chosen.norm;
             // (One in a line has its movements there.)
             self.feet = (chosen.feet.filter(|_| !host.in_line())).map(Picked::open);
+            self.feet_give = chosen.feet_give;
             if self.page == Page::Feet {
                 self.page = Page::Calculation;
             }
@@ -421,6 +454,8 @@ impl FoundationPanel {
             Ended::Answered(answer, took) => {
                 if let Ok(a) = &*answer {
                     let (frame, norm) = (a.foundation.frame.is_some(), a.checked.is_some());
+                    let states = a.giving.as_ref().map_or(0, |g| g.states.len());
+                    let size = Size { states, ..size };
                     (self.settings.times).add(size, frame, norm, took.as_secs_f64());
                 }
                 self.done = Some(Done {
@@ -481,7 +516,7 @@ impl FoundationPanel {
         let foundation: Option<FoundationType> = read(self.foundation.as_ref());
         let ground = (self.ground.as_ref()).and_then(|p| p.read.as_ref().ok());
         let why = (foundation.as_ref().zip(ground))
-            .and_then(|(f, g)| refused(f, g, &host.feet, host.pole));
+            .and_then(|(f, g)| refused(f, g, &host.feet, host.pole, self.feet_give));
         self.refused = (self.now, why);
     }
 
@@ -614,7 +649,8 @@ impl FoundationPanel {
             });
     }
 
-    /// How far the feet have moved.
+    /// What is known of the feet: how far they have moved, and whether they
+    /// give.
     fn feet_rows(&mut self, ui: &mut egui::Ui, host: &Host) {
         tool_window::label(
             ui,
@@ -659,6 +695,58 @@ impl FoundationPanel {
             wrapped_row(ui, |ui| {
                 ui.weak(CREEP);
             });
+        }
+
+        ui.horizontal(|ui| {
+            let mut give = self.feet_give;
+            if ui.checkbox(&mut give, GIVE).changed() {
+                self.let_feet_give(give);
+            }
+            tool_window::question(ui, GIVE_MORE);
+        });
+        ui.horizontal(|ui| {
+            let (with, _) = self.estimate(self.size_of(host, true));
+            let (without, _) = self.estimate(self.size_of(host, false));
+            let [with, without] = [with, without].map(about);
+            let words = if with == without {
+                format!("{with}, as without it")
+            } else {
+                format!("{with} instead of {without}")
+            };
+            ui.weak(words)
+                .on_hover_text("What a run takes with the tick and without it");
+            if ui
+                .small_button("User guide \u{2197}")
+                .on_hover_text("On feet that give")
+                .clicked()
+                && let Err(e) = (host.guide)(GIVING_GUIDE)
+            {
+                self.said = Some((e, true));
+            }
+        });
+        ui.end_row();
+        if self.feet_give {
+            wrapped_row(ui, |ui| {
+                ui.weak(format!("{GIVE_EFFECT} {CREEP}"));
+            });
+        }
+    }
+
+    /// What the time of a run depends on, with giving feet or without.
+    fn size_of(&self, host: &Host, give: bool) -> Size {
+        let feet = host.feet.len();
+        let stiffest = (self.ground.as_ref())
+            .and_then(|p| p.read.as_ref().ok())
+            .is_some_and(|g| g.layers.iter().any(|l| l.stiffness_upper.is_some()));
+        let slips = if self.feet.is_some() || !host.moved.is_empty() {
+            3
+        } else {
+            1
+        };
+        let all = states(feet).len() - usize::from(!stiffest && feet > 1);
+        Size {
+            states: if give { slips * all } else { 0 },
+            ..host.size
         }
     }
 
@@ -756,7 +844,7 @@ impl FoundationPanel {
                     if let Some(l) = self.not_saved().first() {
                         ui.colored_label(ui.visuals().warn_fg_color, l);
                     }
-                    let (s, here) = self.estimate(host.size);
+                    let (s, here) = self.estimate(self.size_of(host, self.feet_give));
                     ui.weak(about(s)).on_hover_text(if here {
                         "From the last runs on this computer"
                     } else {
@@ -795,6 +883,7 @@ impl FoundationPanel {
             ground: ground.clone(),
             // (One that does not read keeps Run closed.)
             feet: (self.feet.as_ref()).and_then(|p| p.read.as_ref().ok().cloned()),
+            feet_give: self.feet_give,
             norm: self.norm.clone(),
             folders: self.folders(host),
         };
@@ -802,7 +891,7 @@ impl FoundationPanel {
         self.run = Some(Going {
             key,
             size: host.size,
-            estimate: self.estimate(host.size).0,
+            estimate: self.estimate(self.size_of(host, self.feet_give)).0,
             run: Run::start(q, ctx),
         });
     }
@@ -901,6 +990,9 @@ impl FoundationPanel {
                                 whole(ui, wide, l);
                             }
                         });
+                    if let Some(g) = &s.answer.giving {
+                        on_giving(ui, wide, g);
+                    }
                     everything(ui, wide, open, &s.open);
                     everything(ui, wide, "NOT ON THE SAFE SIDE", &s.not_safe);
                     everything(ui, wide, CONFIRM, &s.confirm);
@@ -1081,6 +1173,70 @@ fn everything(ui: &mut egui::Ui, wide: f32, title: &str, all: &[String]) {
             for t in all {
                 whole(ui, wide, &format!("\u{2022} {t}"));
             }
+        });
+}
+
+/// What came of the structure on giving feet.
+fn on_giving(ui: &mut egui::Ui, wide: f32, g: &OnGiving) {
+    egui::CollapsingHeader::new("The structure on giving feet")
+        .default_open(true)
+        .show(ui, |ui| {
+            for l in &g.short() {
+                whole(ui, wide, l);
+            }
+            ui.weak(CREEP);
+            if !g.members.is_empty() {
+                let columns = [
+                    ("Member", "Those whose usage changes most"),
+                    ("Not moving", "On feet that do not move"),
+                    ("Giving", "The largest of all states of the feet"),
+                    ("Load case", "Where the largest is"),
+                    (
+                        "State of the feet",
+                        "Which feet stand on the soft end of the ground",
+                    ),
+                ];
+                let mut t = Table::new(ui, "foundation-members", columns.len())
+                    .resizable(ui, "foundation-members");
+                t.header(ui, &columns);
+                t.rows(ui, g.members.len().min(MOST_CHANGED), None, |cells, k| {
+                    let m = &g.members[k];
+                    cells.cell(|ui| ui.label(&m.member));
+                    cells.cell(|ui| ui.label(MemberChange::percent(m.rigid)));
+                    cells.cell(|ui| ui.label(MemberChange::percent(m.giving)));
+                    cells.cell(|ui| ui.label(&m.case));
+                    cells.cell(|ui| ui.label(&m.state));
+                });
+                if g.members.len() > MOST_CHANGED {
+                    let more = g.members.len() - MOST_CHANGED;
+                    ui.weak(format!("and {more} more members used more"));
+                }
+            }
+            ui.add_space(4.0);
+            let columns = [
+                ("Load case", ""),
+                ("Foot", ""),
+                (
+                    "Lowest",
+                    "Below where it stood, mm; over all states of the feet",
+                ),
+                ("Highest", "Above where it stood, mm"),
+                ("To the side", "mm"),
+                ("Tilt", "Of the foundation, degrees"),
+            ];
+            let reach = g.reach();
+            let mut t =
+                Table::new(ui, "foundation-reach", columns.len()).resizable(ui, "foundation-reach");
+            t.header(ui, &columns);
+            t.rows(ui, reach.len(), None, |cells, k| {
+                let r = &reach[k];
+                cells.cell(|ui| ui.label(r.case));
+                cells.cell(|ui| ui.label(r.foot));
+                for v in [r.up[0], r.up[1], r.aside] {
+                    cells.cell(|ui| ui.label(format!("{:.1} mm", 1e3 * v)));
+                }
+                cells.cell(|ui| ui.label(format!("{:.3}\u{b0}", r.tilt.to_degrees())));
+            });
         });
 }
 

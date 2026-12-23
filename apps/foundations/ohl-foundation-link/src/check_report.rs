@@ -12,6 +12,7 @@ use ohl_foundation_calc::report::{NOT_CHECKED, begin, calculation, shown, summar
 use ohl_foundation_calc::result::{Results, Value};
 
 use crate::check::{Calculated, Checked, Judged, Outcome};
+use crate::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving};
 
 /// Said over a calculation with checks beside it.
 const CALCULATOR: &str = "The methods below the checks are the calculator's: their ratios are \
@@ -236,6 +237,62 @@ fn section(doc: &mut Document, c: &Checked) {
     }
 }
 
+/// How the structure and the ground settled together.
+fn on_giving(doc: &mut Document, g: &OnGiving) {
+    doc.h2("The structure on giving feet");
+    doc.list(g.short());
+    doc.para(CREEP);
+    if !g.members.is_empty() {
+        doc.para(format!(
+            "Members used more than on feet that do not move: {}{}.",
+            g.members.len(),
+            if g.members.len() > MOST_CHANGED {
+                format!(", the {MOST_CHANGED} changed most below")
+            } else {
+                String::new()
+            }
+        ));
+        let mut t = Table::new(vec![
+            Column::text("Member"),
+            Column::num("Feet that do not move"),
+            Column::num("Giving feet"),
+            Column::text("Load case"),
+            Column::text("State"),
+        ]);
+        for m in g.members.iter().take(MOST_CHANGED) {
+            let [a, b] = [m.rigid, m.giving].map(MemberChange::percent);
+            t.row(vec![
+                m.member.clone(),
+                a,
+                b,
+                m.case.clone(),
+                m.state.clone(),
+            ]);
+        }
+        doc.table(t);
+    }
+    let mut t = Table::new(vec![
+        Column::text("Load case"),
+        Column::text("Foot"),
+        Column::num("Lowest, mm"),
+        Column::num("Highest, mm"),
+        Column::num("To the side, mm"),
+        Column::num("Tilt, °"),
+    ]);
+    for r in g.reach() {
+        t.row(vec![
+            r.case.to_owned(),
+            r.foot.to_owned(),
+            format!("{:.1}", 1e3 * r.up[0]),
+            format!("{:.1}", 1e3 * r.up[1]),
+            format!("{:.1}", 1e3 * r.aside),
+            format!("{:.3}", r.tilt.to_degrees()),
+        ]);
+    }
+    doc.para("How far the feet move, over all states (up is above 0, a settlement below):");
+    doc.table(t);
+}
+
 /// The date of a report: today (UTC), as 2026-12-22.
 pub fn today() -> String {
     let days = std::time::SystemTime::now()
@@ -248,30 +305,34 @@ pub fn today() -> String {
 /// The report of a calculation with the checks before it; without any it
 /// says that nothing is checked.
 pub fn report(input: &Input, r: &Results, checks: &[Checked], date: &str) -> Document {
-    report_headed(input, r, checks, date, &[])
+    report_headed(input, r, checks, date, &[], None)
 }
 
 /// The same with what has to be known of its inputs first at its head: files
-/// that say something else, …
+/// that say something else, …; `giving`: what came of the structure on giving
+/// feet, where it was solved on them.
 pub fn report_headed(
     input: &Input,
     r: &Results,
     checks: &[Checked],
     date: &str,
     first: &[String],
+    giving: Option<&OnGiving>,
 ) -> Document {
     let mut doc = begin(r, date);
     for f in first {
         doc.para(f.clone());
     }
-    if checks.is_empty() {
-        doc.para(NOT_CHECKED);
-        calculation(&mut doc, input, r);
-        return doc;
-    }
-    doc.para(CALCULATOR);
+    doc.para(if checks.is_empty() {
+        NOT_CHECKED
+    } else {
+        CALCULATOR
+    });
     for c in checks {
         section(&mut doc, c);
+    }
+    if let Some(g) = giving {
+        on_giving(&mut doc, g);
     }
     calculation(&mut doc, input, r);
     doc

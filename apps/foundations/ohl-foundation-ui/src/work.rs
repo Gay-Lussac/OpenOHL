@@ -13,12 +13,14 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use ohl_core::budget::CancelToken;
+use ohl_foundation_calc::giving::with_law;
 use ohl_foundation_calc::{Input, Results, calculate};
 use ohl_foundation_link::check::{Checked, Norm, check, parameters_file};
 use ohl_foundation_link::check_report::report_headed;
 use ohl_foundation_link::{
-    Ask, Behind, FootMovements, JointOptions, LoadCaseRecipe, LoadTable, Made, MadeCases,
-    PlacedValues, SectionLibrary, Stands, Structure as Solvable, default_budget, support_loads,
+    Ask, Behind, FootMovements, Giving, JointOptions, LoadCaseRecipe, LoadTable, Made, MadeCases,
+    OnGiving, PlacedValues, SectionLibrary, Stands, Structure as Solvable, default_budget,
+    loads_and_giving,
 };
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -118,6 +120,8 @@ pub(crate) struct Question {
     /// How far its feet were measured to have moved (a structure in no
     /// line).
     pub feet: Option<FootMovements>,
+    /// The feet give under the loads.
+    pub feet_give: bool,
     /// The norm, as [`Norm::find_in`] takes it.
     pub norm: Option<String>,
     /// Where its plugin and its parameter file are looked for.
@@ -129,6 +133,8 @@ pub(crate) struct Answer {
     pub foundation: FoundationType,
     pub ground: GroundProfile,
     pub loads: SupportLoads,
+    /// What came of it on giving feet, where that was asked.
+    pub giving: Option<OnGiving>,
     pub results: Results,
     pub checked: Option<Checked>,
     /// The parameter file the norm read.
@@ -146,17 +152,20 @@ impl Answer {
             software: SOFTWARE,
         };
         let checks = self.checked.as_slice();
-        report_headed(&input, &self.results, checks, date, first).html()
+        let giving = self.giving.as_ref();
+        report_headed(&input, &self.results, checks, date, first, giving).html()
     }
 }
 
 /// Why the calculation cannot take `foundation` and `ground` under a
-/// structure on `feet` (none: it can), without a load: its own words.
+/// structure on `feet` (none: it can), without a load: its own words;
+/// `give`: nor the feet giving.
 pub(crate) fn refused(
     foundation: &FoundationType,
     ground: &GroundProfile,
     feet: &[[f64; 3]],
     pole: Option<f64>,
+    give: bool,
 ) -> Option<String> {
     if feet.is_empty() {
         return None;
@@ -181,18 +190,21 @@ pub(crate) fn refused(
         }],
         notes: Vec::new(),
     };
-    calculate(&Input {
+    let done = calculate(&Input {
         foundation,
         ground,
         loads: &loads,
         rotation_limit: None,
         software: SOFTWARE,
-    })
-    .err()
-    .map(|e| match e.strip_prefix(&format!("structure {HERE}: ")) {
-        Some(words) => words.to_owned(),
-        None => e,
-    })
+    });
+    let gives = || with_law(foundation, ground, &loads.feet, |_| ());
+    (done.map(|_| ()))
+        .and_then(|()| if give { gives() } else { Ok(()) })
+        .err()
+        .map(|e| match e.strip_prefix(&format!("structure {HERE}: ")) {
+            Some(words) => words.to_owned(),
+            None => e,
+        })
 }
 
 /// The structure looked at, where the calculation names one.
@@ -205,8 +217,24 @@ const STAGES: [&str; 3] = [
     "the check: the structure and the foundation under the norm's factors",
 ];
 
-/// Answers `q`; `at`: the stage it is at. None: stopped.
-fn answer(q: Question, cancel: &CancelToken, at: &AtomicUsize) -> Option<Result<Answer, String>> {
+/// Where a run is.
+#[derive(Default)]
+struct At {
+    stage: AtomicUsize,
+    /// On giving feet: so many of so many runs of the structure are done.
+    done: AtomicUsize,
+    of: AtomicUsize,
+}
+
+impl At {
+    fn go_to(&self, stage: usize) {
+        self.of.store(0, Ordering::Relaxed);
+        self.stage.store(stage, Ordering::Relaxed);
+    }
+}
+
+/// Answers `q`; `at`: where it is. None: stopped.
+fn answer(q: Question, cancel: &CancelToken, at: &At) -> Option<Result<Answer, String>> {
     // (A solve stopped in the middle gives fewer load cases, not none: what
     // comes after a stop is never taken.)
     let going = || !cancel.is_cancelled();
@@ -217,15 +245,24 @@ fn answer(q: Question, cancel: &CancelToken, at: &AtomicUsize) -> Option<Result<
             .map(|n| Norm::find_in(n, &folders))
             .transpose()?;
         let plugin = q.norm.as_deref().map(|n| n.split('/').next().unwrap_or(n));
+        let progress = |done: usize, of: usize| {
+            at.done.store(done, Ordering::Relaxed);
+            at.of.store(of, Ordering::Relaxed);
+        };
         let stands = Stands {
             moved: q.feet.as_ref(),
+            giving: q.feet_give.then_some(Giving {
+                foundation: &q.foundation,
+                ground: &q.ground,
+                progress: Some(&progress),
+            }),
         };
         let structure = q.structure.solvable(stands, cancel);
-        let loads = support_loads(&structure.ask, &structure.budget)?;
+        let (loads, giving) = loads_and_giving(&structure.ask, &structure.budget)?;
         if !going() {
             return Err(String::new());
         }
-        at.store(1, Ordering::Relaxed);
+        at.go_to(1);
         let input = Input {
             foundation: &q.foundation,
             ground: &q.ground,
@@ -234,7 +271,7 @@ fn answer(q: Question, cancel: &CancelToken, at: &AtomicUsize) -> Option<Result<
             software: SOFTWARE,
         };
         let results = calculate(&input)?;
-        at.store(2, Ordering::Relaxed);
+        at.go_to(2);
         let checked = (norm.as_ref())
             .filter(|_| going())
             .map(|n| check(n, &input, &results, Some(&structure)));
@@ -243,6 +280,7 @@ fn answer(q: Question, cancel: &CancelToken, at: &AtomicUsize) -> Option<Result<
             checked,
             parameters: plugin.and_then(|p| parameters_file(p, &folders)),
             loads,
+            giving,
             foundation: q.foundation.clone(),
             ground: q.ground.clone(),
         })
@@ -255,7 +293,7 @@ fn answer(q: Question, cancel: &CancelToken, at: &AtomicUsize) -> Option<Result<
 pub(crate) struct Run {
     rx: Receiver<Option<Result<Answer, String>>>,
     cancel: CancelToken,
-    at: Arc<AtomicUsize>,
+    at: Arc<At>,
     pub since: Instant,
     /// How many of [`STAGES`] it has.
     stages: usize,
@@ -273,7 +311,7 @@ impl Run {
     pub fn start(q: Question, ctx: &egui::Context) -> Self {
         let (tx, rx) = channel();
         let cancel = CancelToken::new();
-        let at = Arc::new(AtomicUsize::new(0));
+        let at = Arc::new(At::default());
         let stages = if q.norm.is_some() { 3 } else { 2 };
         let (c, a, ctx) = (cancel.clone(), at.clone(), ctx.clone());
         std::thread::spawn(move || {
@@ -300,8 +338,13 @@ impl Run {
 
     /// Where it is, in words.
     pub fn stage(&self) -> String {
-        let k = self.at.load(Ordering::Relaxed).min(self.stages - 1);
-        format!("{} of {}: {}", k + 1, self.stages, STAGES[k])
+        let k = self.at.stage.load(Ordering::Relaxed).min(self.stages - 1);
+        let (done, of) = (&self.at.done, &self.at.of);
+        let state = match (done.load(Ordering::Relaxed), of.load(Ordering::Relaxed)) {
+            (_, 0) => String::new(),
+            (done, of) => format!(", on giving feet {} of {of}", (done + 1).min(of)),
+        };
+        format!("{} of {}: {}{state}", k + 1, self.stages, STAGES[k])
     }
 
     /// How it ended, once it did.
@@ -376,6 +419,7 @@ mod tests {
             foundation: FoundationType::parse(&read(foundation).unwrap()).unwrap(),
             ground: GroundProfile::parse(&read("gravel.ohlgr").unwrap()).unwrap(),
             feet: None,
+            feet_give: false,
             norm: None,
             folders: Vec::new(),
         }
@@ -391,9 +435,9 @@ mod tests {
                 "pad-footing.ohlfo",
             )
         };
-        let (cancel, at) = (CancelToken::new(), AtomicUsize::new(0));
+        let (cancel, at) = (CancelToken::new(), At::default());
         assert!(answer(of(), &cancel, &at).unwrap().is_ok());
-        assert_eq!(at.load(Ordering::Relaxed), 2);
+        assert_eq!(at.stage.load(Ordering::Relaxed), 2);
         cancel.cancel();
         assert!(answer(of(), &cancel, &at).is_none());
     }
@@ -404,7 +448,7 @@ mod tests {
     #[test]
     #[ignore = "a measurement"]
     fn how_long_a_run_takes() {
-        let (cancel, at) = (CancelToken::new(), AtomicUsize::new(0));
+        let (cancel, at) = (CancelToken::new(), At::default());
         let dir = std::env::temp_dir().join(format!("ohl-foundation-ui-{}", std::process::id()));
         let example = examples().join("../plugins/examples/foundation-check-example");
         std::fs::create_dir_all(dir.join("Plugins")).unwrap();
@@ -421,14 +465,19 @@ mod tests {
             "tutorial-structures/tutorial-pole.ohls",
         ] {
             let all = if file.contains("pole") {
-                &["pole-in-ground.ohlfo"][..]
+                &["pole-in-ground.ohlfo", "block.ohlfo"][..]
             } else {
                 &["pad-footing.ohlfo", "pad-with-tie-beams.ohlfo"][..]
             };
             for times in [1, 5, 25] {
                 for foundation in all {
-                    for norm in &norms {
+                    // (Footings do not give yet.)
+                    let gives = if foundation.contains("pad") { 1 } else { 2 };
+                    for (norm, feet_give) in (norms.iter())
+                        .flat_map(|n| [false, true].map(|g| (n, g)).into_iter().take(gives))
+                    {
                         let q = Question {
+                            feet_give,
                             norm: norm.clone(),
                             folders: vec![dir.clone()],
                             ..question(structure(file, times), foundation)
@@ -436,10 +485,16 @@ mod tests {
                         let start = Instant::now();
                         let a = answer(q, &cancel, &at).unwrap().unwrap();
                         println!(
-                            "{file} {foundation} {}: {} cases, {:.1?}",
+                            "{file} {foundation} {}: {} cases, {:.1?}{}",
                             norm.as_deref().unwrap_or("no norm"),
                             a.loads.cases.len(),
-                            start.elapsed()
+                            start.elapsed(),
+                            a.giving.map_or(String::new(), |g| format!(
+                                ", giving: {} states, {} rounds, {:.1?}",
+                                g.states.len(),
+                                g.most_rounds,
+                                g.took
+                            )),
                         );
                     }
                 }
@@ -479,6 +534,7 @@ mod tests {
                 g.read.as_ref().unwrap(),
                 &feet,
                 None,
+                false,
             );
             println!(
                 "{name}: {edit:.1?} a key, {:.1?} to try it, {why:?}",

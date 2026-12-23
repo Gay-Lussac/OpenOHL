@@ -32,7 +32,10 @@ const INTRO: &str = "What this structure stands on. It is drawn in the 3D view, 
 const MORE: &str = "Of a structure of a line this is what the line says; it is changed in \
      OHL-Foundations or in the structure's window in OHL-Design. Of a structure on its own it is \
      what was chosen for it in OHL-Foundations. View \u{203a} Display options \u{203a} Foundation \
-     draws it or not. OHL-Foundations reads the files: changes not saved here are not seen there. \
+     draws it or not. The results in this program are those on feet that do not move, or moved as \
+     far as measured: NOT ON THE SAFE SIDE where the ground gives. What a foundation that gives \
+     does to members and feet is calculated in OHL-Foundations (The feet give). \
+     OHL-Foundations reads the files: changes not saved here are not seen there. \
      In active development.";
 
 /// The diameter of the structure's pole where it leaves the ground, m.

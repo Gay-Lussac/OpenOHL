@@ -24,6 +24,8 @@ pub struct Size {
     /// Its load cases are a design code's: a norm has the structure solved
     /// again under its own factors.
     pub again: bool,
+    /// On giving feet: so many times it is solved with all its cases.
+    pub states: usize,
 }
 
 /// Seconds a load case takes in a lattice body, times its members squared
@@ -36,6 +38,10 @@ const PER_MEMBER: f64 = 1.6e-4;
 /// Seconds a load case takes in the foundation, tied by beams and not.
 const FRAME: f64 = 1.2e-3;
 const APART: f64 = 2e-4;
+/// Seconds a load case takes longer on giving feet than on others, in each
+/// state of the feet: the ground asked round by round. (The structure's own
+/// time stays that of one solve: only its springs change.)
+const LAW: f64 = 1e-4;
 /// Seconds the first run of the program takes longer: the plugins' code is
 /// compiled then.
 const FIRST: f64 = 0.5;
@@ -65,7 +71,12 @@ fn measured(size: Size, frame: bool, norm: bool) -> f64 {
     let members = size.members as f64;
     let each = POLE_CASE.max(PER_CASE * members * members);
     let foundation = if frame { FRAME } else { APART };
-    PER_MEMBER * members + size.cases as f64 * (solves * each + situations * foundation)
+    // Every state is solved round by round, and its loads go through the
+    // foundation as the others do.
+    let states = size.states as f64;
+    let solved = solves * (each * (1.0 + states) + states * LAW);
+    PER_MEMBER * members * (1.0 + solves * states)
+        + size.cases as f64 * (solved + situations * foundation * (1.0 + states))
 }
 
 impl Times {
@@ -140,20 +151,23 @@ mod tests {
     /// What was measured: never estimated shorter, nor three times longer.
     #[test]
     fn the_estimate_against_what_was_measured() {
-        for (members, cases, frame, norm, seconds) in [
-            (178, 101, false, false, 0.097),
-            (178, 101, true, false, 0.200),
-            (178, 101, true, true, 0.338),
-            (312, 20, false, false, 0.109),
-            (312, 100, false, false, 0.321),
-            (312, 100, false, true, 0.322),
-            (312, 100, true, true, 0.436),
-            (0, 75, false, false, 0.020),
-            (0, 75, false, true, 0.039),
+        for (members, cases, states, frame, norm, seconds) in [
+            (178, 101, 0, false, false, 0.097),
+            (178, 101, 0, true, false, 0.200),
+            (178, 101, 0, true, true, 0.338),
+            (312, 20, 0, false, false, 0.109),
+            (312, 100, 0, false, false, 0.321),
+            (312, 100, 0, false, true, 0.322),
+            (312, 100, 0, true, true, 0.436),
+            (0, 75, 0, false, false, 0.020),
+            (0, 75, 0, false, true, 0.039),
+            // On giving feet.
+            (0, 75, 1, false, false, 0.024),
         ] {
             let size = Size {
                 members,
                 cases,
+                states,
                 ..Size::default()
             };
             let s = measured(size, frame, norm);

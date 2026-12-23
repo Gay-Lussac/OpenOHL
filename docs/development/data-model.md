@@ -4315,7 +4315,9 @@ The loads come from `CaseResult::reaction_solves` (each solve of a case:
 `CaseResult::solves`, `SolveReactions`) and, for a pole,
 `PoleResult::ground` (`GroundForces`: force and first-order moment at the
 ground line, the P-Delta amplification), both of `ohl-structure-link`
-(2026-12-22).
+(2026-12-22). Solved on a foundation that gives (`Ask::stands`, 2026-12-23) the file
+holds each case on firm feet and once more per state of the feet (`solve`: `on giving
+feet, soft under a, c`); what changed (`stands::OnGiving`) is in no file but the report.
 
 ### Safety volumes (`ohl_clearance::safety_volume`, `ohl_io::safety_volume`)
 

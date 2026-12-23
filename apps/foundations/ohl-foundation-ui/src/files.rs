@@ -36,6 +36,8 @@ pub(crate) struct Chosen {
     pub norm: Option<String>,
     /// How far its feet were measured to have moved.
     pub feet: Option<PathBuf>,
+    /// The feet give under the loads.
+    pub feet_give: bool,
 }
 
 /// What the panel keeps between two starts of its program.

@@ -45,7 +45,7 @@ pub use choose::ChoiceAt;
 pub use files::Settings;
 pub use of_line::OfLine;
 pub use pages::{EDIT_GUIDE, GROUND_GUIDE, MEASURED_GUIDE, SAVE_GUIDE};
-pub use panel::{Asked, FoundationPanel, GUIDE, Host, TITLE};
+pub use panel::{Asked, FoundationPanel, GIVING_GUIDE, GUIDE, Host, TITLE};
 pub use section::SECTION_GUIDE;
 pub use seen::{SEEN_GUIDE, Seen, SeenAt};
 pub use times::{Size, Times};

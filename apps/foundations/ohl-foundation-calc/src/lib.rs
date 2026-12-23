@@ -21,6 +21,7 @@
 //! - [`uplift`]: a footing pulled up;
 //! - [`movement`]: how far a footing settles, rises and tilts, and what that
 //!   does to the structure on it;
+//! - [`giving`]: the same movements as the structure's calculation takes them;
 //! - [`group`]: a footing's pad and its micropiles on common springs;
 //! - [`frame`]: footings tied to a frame by beams, with the ground.
 //!
@@ -33,6 +34,7 @@ pub mod broms;
 mod footings;
 pub mod frame;
 pub mod framed;
+pub mod giving;
 pub mod group;
 pub mod hays;
 pub mod ivey;
@@ -106,23 +108,8 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
     apart(input)?;
     // A footing or a block weighs less in the water: what presses is
     // calculated with it at its highest and down at the underside.
-    let depth = Length::from_si(input.foundation.depth());
-    let low = (input.foundation.embedded.is_none())
-        .then(|| input.ground.water_lowered(depth))
-        .flatten();
-    let mut sites: Vec<Site> = (feet.iter().enumerate())
-        .map(|(index, foot)| {
-            let site = |ground| {
-                let mut site = Site::new(input.foundation, ground, foot)?;
-                site.index = index;
-                site.clear = clear(input, index);
-                Ok::<_, String>(site)
-            };
-            let mut at = site(input.ground)?;
-            at.low = low.as_ref().map(site).transpose()?.map(Box::new);
-            Ok::<_, String>(at)
-        })
-        .collect::<Result<_, _>>()?;
+    let low = water_down(input);
+    let mut sites = sites(input, low.as_ref())?;
     let framed = if input.foundation.frame.is_some() {
         framed::prepare(&mut sites, input)?;
         Some(framed::all(&sites, input))
@@ -177,6 +164,32 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
             .chain(input.foundation.to_confirm())
             .collect(),
     })
+}
+
+/// The ground with its water down at the foundation's underside (none: it
+/// never stands higher, or a pole stands in it).
+fn water_down(input: &Input) -> Option<GroundProfile> {
+    let depth = Length::from_si(input.foundation.depth());
+    (input.foundation.embedded.is_none())
+        .then(|| input.ground.water_lowered(depth))
+        .flatten()
+}
+
+/// The foundation under every foot; `low`: [`water_down`].
+fn sites<'a>(input: &Input<'a>, low: Option<&'a GroundProfile>) -> Result<Vec<Site<'a>>, String> {
+    (input.loads.feet.iter().enumerate())
+        .map(|(index, foot)| {
+            let site = |ground| {
+                let mut site = Site::new(input.foundation, ground, foot)?;
+                site.index = index;
+                site.clear = clear(input, index);
+                Ok::<_, String>(site)
+            };
+            let mut at = site(input.ground)?;
+            at.low = low.map(site).transpose()?.map(Box::new);
+            Ok(at)
+        })
+        .collect()
 }
 
 /// A slab under all four legs, as one stiff footing.
@@ -300,7 +313,6 @@ fn measures(site: &Site, input: &Input) -> Vec<Value> {
     out
 }
 
-/// What is not calculated for separate footings.
 const FOOTINGS_LEAVE_OUT: [&str; 3] = [
     "NOT ON THE SAFE SIDE: the strength of the pad, the chimney, their reinforcement and the \
      leg's hold in the concrete is not calculated; each can fail before the ground does; safe \

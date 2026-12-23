@@ -23,7 +23,7 @@ mod sent;
 pub mod stands;
 
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ohl_core::budget::Budget;
 use ohl_foundation_model::loads::{
@@ -42,7 +42,7 @@ pub use ohl_structure_link::JointOptions;
 pub use ohl_structure_link::made_cases::MadeCases;
 pub use ohl_structure_loads::{LoadCaseRecipe, LoadTable, PlacedValues};
 
-pub use stands::{FootMovements, Stands};
+pub use stands::{FootMovements, Giving, OnGiving, Stands};
 
 /// The name of a pole's one foot.
 pub const POLE_FOOT: &str = "pole";
@@ -122,9 +122,19 @@ pub fn default_budget() -> Budget {
 /// nor a pole, or it has both (which loads reach which foot is not known).
 ///
 /// Made load cases ([`Ask::made`]) are solved once more per
-/// [`Made::loads_at`].
+/// [`Made::loads_at`]; on a foundation that gives ([`Stands::giving`]) all of
+/// them once more per state of its feet.
 pub fn support_loads(ask: &Ask, budget: &Budget) -> Result<SupportLoads, String> {
-    let mut out = solved(ask, budget, 1.0, None)?;
+    Ok(loads_and_giving(ask, budget)?.0)
+}
+
+/// [`support_loads`], and what came of the structure on giving feet (none:
+/// not asked for).
+pub fn loads_and_giving(
+    ask: &Ask,
+    budget: &Budget,
+) -> Result<(SupportLoads, Option<OnGiving>), String> {
+    let (mut out, giving) = solved_on(ask, budget, 1.0, None)?;
     for &times in ask.made.iter().flat_map(|m| m.loads_at) {
         let more = solved(ask, budget, times, None)
             .map_err(|e| format!("under {times} times the loads: {e}"))?;
@@ -132,7 +142,7 @@ pub fn support_loads(ask: &Ask, budget: &Budget) -> Result<SupportLoads, String>
         out.notes.push(note);
     }
     out.check()?;
-    Ok(out)
+    Ok((out, giving))
 }
 
 /// [`support_loads`], the loads of made cases `times` as large. `only`:
@@ -143,6 +153,15 @@ fn solved(
     times: f64,
     only: Option<&[String]>,
 ) -> Result<SupportLoads, String> {
+    Ok(solved_on(ask, budget, times, only)?.0)
+}
+
+fn solved_on(
+    ask: &Ask,
+    budget: &Budget,
+    times: f64,
+    only: Option<&[String]>,
+) -> Result<(SupportLoads, Option<OnGiving>), String> {
     let t = StructureType::parse(Path::new("structure.ohls"), ask.text).map_err(|e| e.message)?;
     let own;
     let (recipes, table) = match (&ask.made, ask.table) {
@@ -221,7 +240,9 @@ fn solved(
         feet: measured,
         legs: placed.map(|v| &v.legs),
     };
+    let started = Instant::now();
     let run = analyse_structure_with(&input, budget, ask.options)?;
+    let took = started.elapsed();
     let has_model = ohl_structure_link::has_model(t);
     if has_model && run.pole.is_some() {
         return Err(format!(
@@ -249,12 +270,17 @@ fn solved(
         failed: Vec::new(),
         notes: run.notes.clone(),
     };
-    out.notes.push(RIGID.to_owned());
+    if ask.stands.giving.is_none() {
+        out.notes.push(RIGID.to_owned());
+    }
     out.notes
         .extend(ask.stands.moved.iter().flat_map(|m| m.notes()));
     if measured.is_some() {
         out.notes
-            .extend([stands::RESISTANCE_LEFT, stands::CREEP, stands::WIRES].map(str::to_owned));
+            .extend([stands::RESISTANCE_LEFT, stands::CREEP].map(str::to_owned));
+    }
+    if measured.is_some() || ask.stands.giving.is_some() {
+        out.notes.push(stands::WIRES.to_owned());
     }
     if let Some(m) = &ask.made {
         out.notes.extend(m.of_all());
@@ -353,16 +379,36 @@ fn solved(
             why.join("; ")
         ));
     }
+    let giving = match &ask.stands.giving {
+        Some(g) => Some(stands::on_giving(
+            &stands::Again {
+                input: &input,
+                asked,
+                budget,
+                options: ask.options,
+                rigid: &run,
+                took,
+                alone: &alone,
+                measured,
+                surveyed_under: (ask.stands.moved).and_then(|m| m.surveyed_under.as_deref()),
+                times,
+            },
+            g,
+            &mut out,
+        )?),
+        None => None,
+    };
     out.check()?;
-    Ok(out)
+    Ok((out, giving))
 }
 
 /// What the structure's run takes of its foundations.
 const RIGID: &str = "NOT ON THE SAFE SIDE: the structure was solved on feet that do not move. \
      Left out: the foundations' own settlement and tilt. Why it can be unsafe: a foundation that \
      tilts lets the structure lean, and its vertical loads then bend it more, so the moment on \
-     the foundation can be larger than given here. What makes it safe: keep a margin where the \
-     calculated tilt is not small; the tilt given back to the structure is a later stage";
+     the foundation can be larger than given here; feet that settle differently strain its \
+     members. What makes it safe: solve it on the foundation giving under it (*The feet give*), \
+     or keep a margin where the calculated movements are not small";
 
 /// Said where the part from the structure's own weight is left out.
 const NO_WEIGHT: &str = "what of the forces is from the structure's own weight is not known for \
@@ -471,13 +517,15 @@ fn solves(c: &StructureCase, feet: &[Foot]) -> Result<Vec<Solve>, String> {
         }
         (None, Some(p)) => {
             let p = p.as_ref().map_err(Clone::clone)?;
-            // On a base measured to lean: with the lean and without it.
-            let of: Vec<(&str, GroundForces)> = match (p.ground, p.tilted) {
-                (Some(g), _) => vec![("", g)],
-                (None, Some([leaning, upright])) => {
+            // On a base that leans: with the lean and, where that was
+            // measured, without it; settled on giving ground with it alone.
+            let of: Vec<(&str, GroundForces)> = match (p.ground, p.tilted, &p.settled) {
+                (Some(g), ..) => vec![("", g)],
+                (None, Some([leaning, _]), Some(_)) => vec![("", leaning)],
+                (None, Some([leaning, upright]), None) => {
                     vec![(stands::ON_MOVED, leaning), (stands::NOT_MOVED, upright)]
                 }
-                (None, None) => {
+                (None, None, _) => {
                     return Err(
                         "the pole buckles under its vertical loads: no force at its foot".into(),
                     );

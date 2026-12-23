@@ -117,11 +117,27 @@ name for a structure on its own (`ohl_structure_loads::foundation_choice_path`).
 - **A structure on its own** has no line: the file is what it stands on, for both programs.
   The project's store does not keep it.
 
-### What comes back later
+### What comes back to the structure
 
-Not built: settlement, tilt, a foot that slides or lifts past its resistance, and the measured
-slip of an existing foundation given back to the structure. The line has the place for it
-(`foot_movements` of a structure), the calculator has the movements (`structure-movement`).
+*In active development.* `Ask::stands` (`ohl_foundation_link::stands`): `moved`, the measured
+movements of a structure in no line, and `giving`, the foundation and ground under its feet.
+Nothing goes back into the structure's file or the line.
+
+| Crate | What it has |
+|---|---|
+| `ohl-structure-link::giving` | The trait `GivingGround` (loads on all feet in, their movements out) and the rounds until both agree. It knows no foundation. |
+| `analyse_structure_on` | The structure's run with a `GivingGround` per load case. Without one: `analyse_structure_with`, bit for bit (tested) |
+| `ohl-foundation-calc::giving` | `Law`: how a foundation moves, soft or stiff per foot; `states(n)`: which combinations |
+| `ohl-foundation-link::stands` | Runs the states, puts their loads beside those on firm feet (`solve` begins with `on giving feet`), and what changed (`OnGiving`) |
+
+- **A verdict can only get worse:** the loads on firm feet stay in the file, and a giving case that
+  has no answer lands in `failed`, which a check reads as not judged.
+- **The rounds:** springs with the ground's present compliance, their ground ends where the ground's law
+  puts them. The springs only lead there: made softer or stiffer the answer stays (tested).
+- **A foot at its resistance** (`Moved::beyond`) has no answer yet. *Wish for the plugin interface:*
+  tell the plugin so; today it reads the case as failed.
+- Not built: a foot past its resistance, footings tied by beams, slabs, micropiles, the resistance
+  left after a slip as a value, the line solved on the leaning structure.
 
 ## Rules of the data
 
@@ -172,10 +188,9 @@ the foundations.
   the part. `CaseLoads::factored` puts two factors on the two parts. Empty where
   it is not known (a structure solved without its weight, a file written before):
   two different factors are then refused in words, never guessed.
-- **NOT ON THE SAFE SIDE:** the structure is solved on feet that do not
-  move. A foundation that tilts lets the structure lean, and its vertical
-  loads then bend it more. Keep a margin where the tilt is not small; the
-  tilt given back to the structure is a later stage.
+- **NOT ON THE SAFE SIDE** without `Stands::giving`: the structure is solved
+  on feet that do not move. A foundation that tilts lets the structure lean,
+  and its vertical loads then bend it more. Safe with the feet giving.
 
 ## The calculator
 

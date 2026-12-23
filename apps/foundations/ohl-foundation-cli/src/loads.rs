@@ -8,9 +8,11 @@ use std::path::{Path, PathBuf};
 
 use clap::Args;
 use ohl_foundation_link::{
-    Ask, FootMovements, JointOptions, LoadTable, Made, MadeCases, PlacedValues, SectionLibrary,
-    Stands, Structure, default_budget, support_loads,
+    Ask, FootMovements, Giving, JointOptions, LoadTable, Made, MadeCases, OnGiving, PlacedValues,
+    SectionLibrary, Stands, Structure, default_budget, loads_and_giving,
 };
+use ohl_foundation_model::foundation::FoundationType;
+use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::SupportLoads;
 
 use crate::files;
@@ -22,6 +24,14 @@ pub struct LoadsArgs {
     structure: PathBuf,
     #[command(flatten)]
     how: SolveArgs,
+    /// The foundation (.ohlfo) its feet stand on, giving under the loads:
+    /// every load case is solved with it too, until the structure and the
+    /// ground agree.
+    #[arg(long, requires = "ground")]
+    foundation: Option<PathBuf>,
+    /// The ground (.ohlgr) that foundation stands in.
+    #[arg(long, requires = "foundation")]
+    ground: Option<PathBuf>,
     /// The file written (.json); none: on the output.
     #[arg(short, long)]
     output: Option<PathBuf>,
@@ -138,8 +148,9 @@ fn folder(file: &Path) -> &Path {
 }
 
 impl Read<'_> {
-    /// The structure to be solved, now or again.
-    pub fn structure(&self) -> Structure<'_> {
+    /// The structure to be solved, now or again; `giving`: the foundation
+    /// under it, where that gives.
+    pub fn structure<'a>(&'a self, giving: Option<Giving<'a>>) -> Structure<'a> {
         Structure {
             ask: Ask {
                 text: &self.text,
@@ -160,6 +171,7 @@ impl Read<'_> {
                 },
                 stands: Stands {
                     moved: self.feet.as_ref(),
+                    giving,
                 },
                 software: &self.software,
             },
@@ -167,9 +179,10 @@ impl Read<'_> {
         }
     }
 
-    /// What `structure` puts on its foundations.
-    pub fn solve(&self, structure: &Structure) -> Result<SupportLoads, String> {
-        support_loads(&structure.ask, &structure.budget)
+    /// What `structure` puts on its foundations, and what came of it on
+    /// giving feet.
+    pub fn solve(&self, structure: &Structure) -> Result<(SupportLoads, Option<OnGiving>), String> {
+        loads_and_giving(&structure.ask, &structure.budget)
             .map_err(|e| format!("{}: {e}", self.file.display()))
     }
 }
@@ -201,7 +214,19 @@ fn table(l: &SupportLoads) -> Vec<String> {
 /// Writes the loads, and with a file says them.
 pub fn run(args: &LoadsArgs) -> Result<(), String> {
     let read = args.how.read(&args.structure)?;
-    let loads = read.solve(&read.structure())?;
+    let stands_on = match (&args.foundation, &args.ground) {
+        (Some(f), Some(g)) => Some((
+            files::read(f, FoundationType::parse)?,
+            files::read(g, GroundProfile::parse)?,
+        )),
+        _ => None,
+    };
+    let giving = stands_on.as_ref().map(|(foundation, ground)| Giving {
+        foundation,
+        ground,
+        progress: None,
+    });
+    let (loads, giving) = read.solve(&read.structure(giving))?;
     let text = loads.to_json()?;
     let Some(output) = &args.output else {
         println!("{text}");
@@ -219,6 +244,9 @@ pub fn run(args: &LoadsArgs) -> Result<(), String> {
         for m in &c.incomplete {
             println!("INCOMPLETE: {}: {m}", c.title());
         }
+    }
+    for line in giving.iter().flat_map(OnGiving::lines) {
+        println!("{line}");
     }
     println!("→ {}", output.display());
     Ok(())

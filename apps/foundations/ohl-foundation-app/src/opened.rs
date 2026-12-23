@@ -498,6 +498,7 @@ impl Opened {
             cases: r.map_or(0, Read::cases),
             twice: self.options != JointOptions::default(),
             again: r.is_some_and(|r| r.made.is_some()),
+            states: 0,
         }
     }
 

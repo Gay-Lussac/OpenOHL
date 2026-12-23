@@ -2,17 +2,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Invented structures on feet that have moved: what comes out holds in
-//! equilibrium and fits together, and the loads on feet that have not moved
-//! stay beside.
+//! Invented structures on feet that have moved and on foundations that give:
+//! what comes out holds in equilibrium and fits together, the loads on feet
+//! that do not move stay as they were, and a check only gets worse.
+
+use std::path::Path;
 
 use ohl_foundation_link::stands::{CREEP, RESISTANCE_LEFT, WIRES};
 use ohl_foundation_link::{
-    Ask, FootMovements, JointOptions, LoadTable, SectionLibrary, Stands, default_budget,
-    support_loads,
+    Ask, FootMovements, Giving, JointOptions, LoadTable, OnGiving, SectionLibrary, Stands,
+    default_budget, loads_and_giving,
 };
+use ohl_foundation_model::foundation::FoundationType;
+use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::{CaseLoads, SupportLoads};
 use ohl_structure_loads::{At, LoadRow, Source};
+
+fn example(name: &str) -> String {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/foundations");
+    std::fs::read_to_string(dir.join(name)).unwrap()
+}
 
 fn row(case: &str, joint: &str, force: [f64; 3]) -> LoadRow {
     LoadRow {
@@ -126,11 +135,28 @@ direction = "-z"
 points = ["A1"]
 "#;
 
+struct Site {
+    foundation: FoundationType,
+    ground: GroundProfile,
+}
+
+impl Site {
+    fn new(foundation: &str, ground: &str) -> Self {
+        Self {
+            foundation: FoundationType::parse(foundation).unwrap(),
+            ground: GroundProfile::parse(ground).unwrap(),
+        }
+    }
+}
+
+type Solved = (SupportLoads, Option<OnGiving>);
+
 fn solve(
     text: &str,
     rows: Option<Vec<LoadRow>>,
     moved: Option<&FootMovements>,
-) -> Result<SupportLoads, String> {
+    on: Option<&Site>,
+) -> Result<Solved, String> {
     let sections = SectionLibrary::default();
     let table = rows.map(|rows| LoadTable { rows });
     let ask = Ask {
@@ -143,10 +169,17 @@ fn solve(
         extension: None,
         case: None,
         options: JointOptions::default(),
-        stands: Stands { moved },
+        stands: Stands {
+            moved,
+            giving: on.map(|s| Giving {
+                foundation: &s.foundation,
+                ground: &s.ground,
+                progress: None,
+            }),
+        },
         software: "test",
     };
-    support_loads(&ask, &default_budget())
+    loads_and_giving(&ask, &default_budget())
 }
 
 fn moved(text: &str) -> FootMovements {
@@ -190,7 +223,7 @@ fn gap(l: &SupportLoads, c: &CaseLoads, d: &[[f64; 3]]) -> f64 {
 fn a_foot_that_has_settled() {
     let slip =
         moved("[movements]\n[[movements.feet]]\njoint = \"br\"\ntranslation = [0, 0, -0.02]\n");
-    let l = solve(PYRAMID, Some(wind()), Some(&slip)).unwrap();
+    let (l, _) = solve(PYRAMID, Some(wind()), Some(&slip), None).unwrap();
     let solves: Vec<&str> = l.cases.iter().map(|c| c.solve.as_str()).collect();
     assert_eq!(solves, ["on its moved feet", "without the foot movements"]);
     let at = |f: &str| l.feet.iter().position(|g| g.id == f).unwrap();
@@ -212,12 +245,12 @@ fn what_the_movements_are_counted_from() {
     let feet = "[movements]\n[[movements.feet]]\njoint = \"br\"\ntranslation = [0, 0, -0.02]\n";
     let fitted = moved(&format!("since = \"bolting\"\n{feet}"));
     assert_eq!(fitted.of_the_steel(), None);
-    let l = solve(PYRAMID, Some(wind()), Some(&fitted)).unwrap();
-    let none = solve(PYRAMID, Some(wind()), None).unwrap();
+    let (l, _) = solve(PYRAMID, Some(wind()), Some(&fitted), None).unwrap();
+    let (none, _) = solve(PYRAMID, Some(wind()), None, None).unwrap();
     assert_eq!(l.cases, none.cases);
     assert!(l.notes.iter().any(|n| n.contains("was fitted to them")));
     let later = moved(&format!("since = \"first_survey\"\n{feet}"));
-    let l = solve(PYRAMID, Some(wind()), Some(&later)).unwrap();
+    let (l, _) = solve(PYRAMID, Some(wind()), Some(&later), None).unwrap();
     let said = |t: &str| l.notes.iter().any(|n| n.starts_with(t));
     assert!(said(
         "NOT ON THE SAFE SIDE: the feet's movements are counted from a first survey"
@@ -261,7 +294,7 @@ fn what_cannot_be_measured_is_refused_at_its_key() {
     // A foot the structure does not have is no foot that did not move.
     let slip =
         moved("[movements]\n[[movements.feet]]\njoint = \"x\"\ntranslation = [0, 0, -0.02]\n");
-    let e = solve(PYRAMID, Some(wind()), Some(&slip)).unwrap_err();
+    let e = solve(PYRAMID, Some(wind()), Some(&slip), None).unwrap_err();
     assert!(e.contains("foot x, which is not there"), "{e}");
 }
 
@@ -270,7 +303,7 @@ fn what_cannot_be_measured_is_refused_at_its_key() {
 #[test]
 fn a_pole_that_was_measured_to_lean() {
     let slip = moved("[movements]\n[[movements.feet]]\njoint = \"base\"\ntilt_deg = [1.0, 0.0]\n");
-    let l = solve(POLE, None, Some(&slip)).unwrap();
+    let (l, _) = solve(POLE, None, Some(&slip), None).unwrap();
     let my = |k: usize| l.cases[k].feet[0].moment[1];
     let solves: Vec<&str> = l.cases.iter().map(|c| c.solve.as_str()).collect();
     assert_eq!(solves, ["on its moved feet", "without the foot movements"]);
@@ -280,4 +313,27 @@ fn a_pole_that_was_measured_to_lean() {
         more > 0.95 * lever && more < 1.2 * lever,
         "{more} against {lever}"
     );
+}
+
+/// The pole leans, its weight acts at a lever, it leans more, until both
+/// agree; the ground answers the loads found with the lean found.
+#[test]
+fn a_pole_and_its_ground_settle() {
+    let site = Site::new(&example("pole-in-ground.ohlfo"), &example("gravel.ohlgr"));
+    let (l, on) = solve(POLE, None, None, Some(&site)).unwrap();
+    let on = on.unwrap();
+    assert_eq!((on.states.len(), l.cases.len()), (1, 2), "{:?}", l.failed);
+    let lean = on.moved[0].feet[0][4];
+    let more = l.cases[1].feet[0].moment[1] - l.cases[0].feet[0].moment[1];
+    let lever = 20e3 * 10.0 * lean;
+    assert!(
+        lean > 1e-3 && more > 0.95 * lever && more < 1.2 * lever,
+        "{lean} {more} {lever}"
+    );
+    let again =
+        ohl_foundation_calc::giving::with_law(&site.foundation, &site.ground, &l.feet, |law| {
+            law.moves(&[true], &l.cases[1].feet).unwrap().feet[0][4]
+        });
+    assert!((again.unwrap() - lean).abs() < 2e-3 * lean);
+    assert!(l.notes.iter().any(|n| n.contains("largest tilt")));
 }

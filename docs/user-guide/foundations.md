@@ -56,7 +56,8 @@ ohl-foundation calculate --foundation S12.ohlfo --ground S12.ohlgr \
 
 `--structure` takes the structure itself in place of a loads file, with the options of
 `loads`. `ohl-foundation loads` with the same options writes the loads only.
-`--feet FILE.ohlfm` solves it with [how far its feet have
+`--feet-give` solves it [on feet that give](foundations-app.md#feet-that-give) too (with `loads`:
+`--foundation` and `--ground`), `--feet FILE.ohlfm` with [how far its feet have
 moved](foundations-app.md#feet-that-have-moved), for a structure in no line.
 
 - **The code's factor is taken off, and said.** A design code puts one factor on every

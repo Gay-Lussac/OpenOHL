@@ -513,6 +513,33 @@ fn measured_foot_movements_are_said_and_taken() {
     assert!(moved > built + 100.0, "{built} N, {moved} N");
 }
 
+/// The tick is off to begin with; with it the answer is another one, asked
+/// for again. A footing under each leg does not give yet: said before Run.
+#[test]
+fn the_feet_give() {
+    let dir = folder("giving");
+    let mut h = open(&dir.join("tutorial-pole.ohls"));
+    pick(&mut h, PICK, "block");
+    pick(&mut h, PICK, "gravel");
+    assert!(!is_ticked(&h, GIVE));
+    run(&mut h);
+    let firm = h.state().panel.loads().unwrap().clone();
+    assert!(h.state().panel.on_giving().is_none());
+    click(&mut h, GIVE);
+    assert!(is_ticked(&h, GIVE) && has(&h, "Out of date"));
+    assert!(has(&h, "the check can only get worse, never better"));
+    run(&mut h);
+    let p = &h.state().panel;
+    let (on, loads) = (p.on_giving().unwrap(), p.loads().unwrap());
+    assert_eq!(on.states.len(), 1);
+    assert_eq!(loads.cases[..firm.cases.len()], firm.cases[..]);
+    assert!((p.report().unwrap()).contains("The structure on giving feet"));
+    pick(&mut h, "block", "pole-in-ground");
+    until(&mut h, "taken", |h| !is_disabled(h, "Run"));
+}
+
+const GIVE: &str = "The feet give";
+
 /// Of a structure in no line the measured movements are a file of its own,
 /// made and saved here.
 #[test]
@@ -1366,7 +1393,9 @@ fn the_window_is_kept_between_runs() {
 /// Every page of the manual the window opens has its heading.
 #[test]
 fn the_guides_have_their_headings() {
-    use ohl_foundation_ui::{EDIT_GUIDE, GROUND_GUIDE, MEASURED_GUIDE, SAVE_GUIDE, SECTION_GUIDE};
+    use ohl_foundation_ui::{
+        EDIT_GUIDE, GIVING_GUIDE, GROUND_GUIDE, MEASURED_GUIDE, SAVE_GUIDE, SECTION_GUIDE,
+    };
     for (page, anchor) in [
         crate::app::GUIDE,
         crate::app::OPEN_GUIDE,
@@ -1374,6 +1403,7 @@ fn the_guides_have_their_headings() {
         EDIT_GUIDE,
         GROUND_GUIDE,
         MEASURED_GUIDE,
+        GIVING_GUIDE,
         SAVE_GUIDE,
         SECTION_GUIDE,
     ] {

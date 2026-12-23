@@ -31,9 +31,9 @@ Built, in active development.
   before it is chosen. No load: nothing calculated gets out of date by it.
 - **What both windows draw** is one crate and one module (`ohl-structure-scene`,
   `ohl_ui::view3d`); no foundation crate uses OHL-Structure's application crate.
-- Not built: movements of the foundation back into the structure
-  ([planned](foundations-app.md#what-comes-back-later)); a choice for a structure type
-  on its own kept in the project.
+- The movements of the foundation back into the structure:
+  [built since](foundations-app.md#what-comes-back-to-the-structure), in active development.
+  Not built: a choice for a structure type on its own kept in the project.
 
 ## 2026-12-23 (a structure in the line says its foundation and its ground)
 

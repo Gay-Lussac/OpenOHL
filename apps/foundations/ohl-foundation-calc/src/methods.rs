@@ -52,6 +52,15 @@ pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
     out
 }
 
+/// Those of a pole or a block that give its tilt.
+pub(crate) fn rotations(site: &Site, input: &Input) -> Vec<MethodResult> {
+    if site.embedded {
+        vec![in_equilibrium(site, input), pole_that_bends(site, input)]
+    } else {
+        vec![sulzberger_block(site, input), in_equilibrium(site, input)]
+    }
+}
+
 pub(crate) fn safe(text: &str) -> Assumption {
     Assumption {
         text: text.into(),

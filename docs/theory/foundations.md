@@ -36,6 +36,7 @@ structure with several legs, a [footing under each](#separate-footings).
 | [Pulled up, with piles](#pulled-up-with-piles) | failure | footing on micropiles | yes |
 | [The structure as a whole](#the-structure-as-a-whole) | failure | all footings together | beside the feet |
 | [How footings settle, rise and tilt](#how-footings-settle-rise-and-tilt) | settlement, rise, tilt; how the structure leans | footing, stiffness and Poisson's ratio; on micropiles their springs | no, movement |
+| [The structure on feet that give](#the-structure-on-feet-that-give) | the pole and the ground settled together: another moment at its foot | a pole or a block, the values of its rotation methods | no, loads |
 | [Footings tied by beams](#footings-tied-by-beams) | each footing's share of the loads; moments and forces in the beams; the ground under them | four footings with `[frame]`; stiffness and Poisson's ratio of the ground, elasticity of the concrete | the footings' methods with their shares; the ground under the beams |
 | [A pole that bends](#a-pole-that-bends) | shift, rotation, moment and force by depth, stiffness at the surface | pole, subgrade modulus, bending stiffness | no, rotation |
 
@@ -680,8 +681,27 @@ rest. How far a footing moves sideways is not calculated.
 
 ## The structure on feet that give
 
-*Built, in active development (not approved yet).* A structure is calculated on feet that do not move,
-or moved as far as was measured.
+*Built, in active development (not approved yet).* A structure is calculated on feet that do not move. In
+truth the ground gives under them: the structure sinks, leans and is strained, and its members and
+its other feet are loaded otherwise. With *The feet give*
+([guide](../user-guide/foundations-app.md#feet-that-give)) every load case is solved on the foundation
+in its ground too. For a pole or a block; a slab and footings under each leg are not built yet, and said.
+
+**What is judged.** The loads on feet that do not move always stay, and those on giving feet come
+beside them. A norm's plugin gets both. So a foundation that fails on feet that do not move can never
+pass because it gives. That is also why the movements may be calculated without factors.
+
+**Until both agree.** The structure is solved on springs that stand for the ground at the loads of the
+round before, the ground is asked how it moves under the loads this gives, and so on, until the feet of
+the structure and the ground move the same: forces within 0.1 % of the largest, movements within 0.1 %
+or 0.01 mm. What it settles at does not depend on the springs, which only lead there. Not there after
+200 rounds: no result, and it is said.
+
+**How a pole or a block leans:** by the largest tilt its [methods](#springs-in-full-equilibrium) give
+for the loads (*conservative*), the way the overturning moment acts. The lean carries the pole's own
+weight and the wires' to the side, which adds to the moment. Where that never comes to rest there is no
+equilibrium on this ground, and it is said. For a stiff pole of the weight \\(P\\) at the height \\(H\\)
+on ground with the stiffness \\(K\\) against turning: \\(M = M_0/(1 - PH/K)\\).
 
 ### Feet that have moved already
 
@@ -697,6 +717,14 @@ case is solved with the movement and without, and the worse counts.
 - **Creeping ground:** only the measured movement is in. It can go on after the survey.
 - Counted from a first survey: **NOT ON THE SAFE SIDE**, what moved before it is not known. Counted from
   the feet's places before the structure was bolted together: it was fitted to them, nothing is strained.
+
+**Moved, and giving besides.** On the day of the survey the feet stood under the loads of that day, and a
+part of what was measured is what the ground gave under those. The movement that stays is between the whole
+of what was measured and that less all the ground gives under the loads of that day. Three ways are
+calculated, and the worst counts: the whole added to the giving, the whole less that part added, and none.
+Adding the whole is mostly the larger strain, not always: a foot that rose and is pressed now, for
+example. *Conservative* between them for ground that gives in proportion. The loads of the survey are the
+load case named with the movement, else the structure's own weight alone.
 
 ### What it does to the wires
 
@@ -1195,6 +1223,19 @@ there.
 **No open measured tilt of a tower's footing with the ground's stiffness was found.** The tilt
 stands on the two worked examples, on hand calculations and on our own calculation of the elastic
 body.
+
+### Structures on giving feet
+
+Tests of the crates; closed forms and published springs, **no measurement**: no open measured tower
+with its feet's movements, its loads and the ground's stiffness was found.
+
+| | Closed form or published | Calculated |
+|---|---|---|
+| Beam on three feet, the middle one on a spring, from 1/1000 to 100 times the beam's own give | \\(R/(1 + 6EIc/a^3)\\) on the middle foot | within 0.1 % of the load |
+| The same, each foot sinking the others too | by hand | within 0.2 % of the load |
+| Stiff table on four equal springs, loaded over a corner | 3/4, 1/4, −1/4, 1/4 of the load | within 1 % of the load |
+| Stiff pole on ground that turns | \\(M_0/(1 - PH/K)\\) | within 0.3 %; none once \\(PH \ge K\\) |
+| Ground a million times stiffer than the structure | the structure on feet that do not move | within 10⁻⁵ of the load |
 
 ### Beams between footings against another program and a measured frame
 

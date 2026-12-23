@@ -23,6 +23,9 @@ Status: built, in active development (not approved yet).
 | *Chosen in OHL-Foundations, and not what the line says* | The line has not taken a choice made there, or was changed since. The line's is shown. |
 | **Open in OHL-Foundations…** | Opens the structure there, at its place in the line, *as it is saved*. Save first. |
 
+- **The results in OHL-Structure** are those of the structure on feet that do not move, or moved
+  as far as measured: NOT ON THE SAFE SIDE where the ground gives. What a foundation that gives
+  does to members and feet: [OHL-Foundations](foundations-app.md#feet-that-give).
 - **In the 3D view** the foundation stands under the feet whatever menu is worked in. **View ›
   Display options › Foundation** turns it off. The brown line is the surface of the ground,
   the blue one the groundwater.
