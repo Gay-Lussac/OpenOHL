@@ -55,6 +55,7 @@ ohl-structure-export = { path = "apps/structure/ohl-structure-export" }
 ohl-foundation-model = { path = "apps/foundations/ohl-foundation-model" }
 ohl-foundation-calc = { path = "apps/foundations/ohl-foundation-calc" }
 ohl-foundation-link = { path = "apps/foundations/ohl-foundation-link" }
+ohl-foundation-ui = { path = "apps/foundations/ohl-foundation-ui" }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

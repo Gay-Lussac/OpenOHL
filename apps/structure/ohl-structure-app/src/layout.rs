@@ -50,16 +50,19 @@ pub enum Area {
     LoadCases,
     /// The finite-element results per case.
     Results,
+    /// The foundation it stands on (`ohl_foundation_ui`).
+    Foundation,
 }
 
 impl Area {
     /// Every area, in the order of the menus.
-    pub const ALL: [Area; 5] = [
+    pub const ALL: [Area; 6] = [
         Area::Geometry,
         Area::Body,
         Area::Design,
         Area::LoadCases,
         Area::Results,
+        Area::Foundation,
     ];
 
     /// Its menu's name.
@@ -70,6 +73,7 @@ impl Area {
             Area::Design => "Design",
             Area::LoadCases => "Loads",
             Area::Results => "Results",
+            Area::Foundation => "Foundation",
         }
     }
 
@@ -81,6 +85,7 @@ impl Area {
             Area::Design => Panel::Supports,
             Area::LoadCases => Panel::LoadRecipes,
             Area::Results => Panel::Results,
+            Area::Foundation => Panel::Foundation,
         }
     }
 }
@@ -124,6 +129,9 @@ pub enum Panel {
     LoadTable,
     /// The finite-element results.
     Results,
+    /// The foundation picked, calculated and checked
+    /// ([`crate::foundation_tab`]).
+    Foundation,
     /// The line's values at the placed structure.
     InTheLine,
     /// The libraries read and where from, what the structure names but
@@ -149,7 +157,7 @@ pub enum Panel {
 
 impl Panel {
     /// Every panel, in the order of the View menu.
-    pub const ALL: [Panel; 25] = [
+    pub const ALL: [Panel; 26] = [
         Panel::Level,
         Panel::View3d,
         Panel::JointView,
@@ -174,6 +182,7 @@ impl Panel {
         Panel::LoadRecipes,
         Panel::LoadTable,
         Panel::Results,
+        Panel::Foundation,
         Panel::InTheLine,
     ];
 
@@ -198,6 +207,7 @@ impl Panel {
             Panel::LoadRecipes => "Load case editor",
             Panel::LoadTable => "Load table",
             Panel::Results => "FE results",
+            Panel::Foundation => ohl_foundation_ui::TITLE,
             Panel::InTheLine => "Line loads",
             Panel::Libraries => "Libraries",
             Panel::Inspector => "Inspector",
@@ -252,6 +262,10 @@ impl Panel {
                 "The recipes evaluated: per case, the loads at each point or member"
             }
             Panel::Results => "The cases of the load table solved by the finite-element model",
+            Panel::Foundation => {
+                "The foundation the structure stands on: picked, seen in 3D, calculated under the \
+                 structure's load cases and checked by a design code"
+            }
             Panel::JointView => {
                 "On top of the 3D view (a tab of its pane): the joint of Joint details (a \
                  close-up or a face view, saved as SVG or PDF) or the member of Member details \
@@ -302,6 +316,7 @@ impl Panel {
             | Panel::Quantities => Area::Design,
             Panel::LoadRecipes | Panel::LoadTable | Panel::InTheLine => Area::LoadCases,
             Panel::Results => Area::Results,
+            Panel::Foundation => Area::Foundation,
         })
     }
 

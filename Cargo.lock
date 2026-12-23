@@ -4597,6 +4597,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "ohl-foundation-ui"
+version = "0.0.4"
+dependencies = [
+ "eframe",
+ "ohl-core",
+ "ohl-foundation-calc",
+ "ohl-foundation-link",
+ "ohl-foundation-model",
+ "ohl-plugins",
+ "ohl-render",
+ "ohl-structure-link",
+ "ohl-structure-loads",
+ "ohl-structures",
+ "ohl-ui",
+ "rfd",
+ "serde",
+ "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
 name = "ohl-io"
 version = "0.0.4"
 dependencies = [
@@ -4918,6 +4938,10 @@ dependencies = [
  "log",
  "ohl-bom",
  "ohl-core",
+ "ohl-foundation-calc",
+ "ohl-foundation-link",
+ "ohl-foundation-model",
+ "ohl-foundation-ui",
  "ohl-plugins",
  "ohl-render",
  "ohl-sections",

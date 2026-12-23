@@ -1,0 +1,170 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! How long a run takes, said before it.
+//!
+//! What it is made of was measured (`how_long_a_run_takes`, a test, on two
+//! lattice bodies of 178 and 312 members and a pole, with up to 101 load
+//! cases); this computer's own runs then say how much faster or slower it is.
+
+use std::collections::VecDeque;
+
+use serde::{Deserialize, Serialize};
+
+/// What the time of a run depends on.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Size {
+    /// The members of the structure (a pole: 0).
+    pub members: usize,
+    /// Its load cases.
+    pub cases: usize,
+    /// Each case solved with and without the joint options.
+    pub twice: bool,
+    /// Its load cases are a design code's: a norm has the structure solved
+    /// again under its own factors.
+    pub again: bool,
+}
+
+/// Seconds a load case takes in a lattice body, times its members squared
+/// (0.7 ms at 178 members, 2.7 ms at 312; more members: carried on so), and
+/// in a pole.
+const PER_CASE: f64 = 2.8e-8;
+const POLE_CASE: f64 = 1e-4;
+/// Seconds per member before the first case (its capacities, its bolts).
+const PER_MEMBER: f64 = 1.6e-4;
+/// Seconds a load case takes in the foundation, tied by beams and not.
+const FRAME: f64 = 1.2e-3;
+const APART: f64 = 2e-4;
+/// Seconds the first run of the program takes longer: the plugins' code is
+/// compiled then.
+const FIRST: f64 = 0.5;
+/// A run that should be shorter than this, s, says nothing about longer ones.
+const SHORT: f64 = 0.2;
+
+/// How many runs are kept.
+const KEPT: usize = 9;
+
+/// The last runs on this computer: each its time over the one worked out.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Times {
+    runs: VecDeque<f64>,
+    /// The program has run one already.
+    #[serde(skip)]
+    started: bool,
+}
+
+/// Seconds a run takes on the computer the parts were measured on: of a
+/// foundation tied by beams (`frame`), checked by a norm (`norm`).
+fn measured(size: Size, frame: bool, norm: bool) -> f64 {
+    // A norm has the foundation calculated for each of its situations (three
+    // as a rule), and made load cases solved again under each factor.
+    let situations = if norm { 4.0 } else { 1.0 };
+    let solves = if norm && size.again { 3.0 } else { 1.0 };
+    let solves = if size.twice { 2.0 * solves } else { solves };
+    let members = size.members as f64;
+    let each = POLE_CASE.max(PER_CASE * members * members);
+    let foundation = if frame { FRAME } else { APART };
+    PER_MEMBER * members + size.cases as f64 * (solves * each + situations * foundation)
+}
+
+impl Times {
+    /// Keeps a run's time.
+    pub(crate) fn add(&mut self, size: Size, frame: bool, norm: bool, seconds: f64) {
+        let first = !std::mem::replace(&mut self.started, true);
+        let worked_out = measured(size, frame, norm);
+        if first || worked_out < SHORT {
+            return;
+        }
+        self.runs.push_back(seconds / worked_out);
+        while self.runs.len() > KEPT {
+            self.runs.pop_front();
+        }
+    }
+
+    /// Seconds a run will take, and whether runs on this computer say so.
+    pub(crate) fn estimate(&self, size: Size, frame: bool, norm: bool) -> (f64, bool) {
+        let mut runs: Vec<f64> = self.runs.iter().copied().collect();
+        runs.sort_by(f64::total_cmp);
+        let here = runs.get(runs.len() / 2).copied();
+        let first = if self.started { 0.0 } else { FIRST };
+        let work = measured(size, frame, norm) * here.unwrap_or(1.0);
+        (first + work, here.is_some())
+    }
+}
+
+/// Seconds in words.
+pub(crate) fn about(seconds: f64) -> String {
+    if seconds < 1.0 {
+        "less than a second".into()
+    } else if seconds < 90.0 {
+        format!("about {:.0} s", seconds.ceil())
+    } else {
+        format!("about {:.0} min", (seconds / 60.0).ceil())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_estimate_follows_this_computers_runs() {
+        let size = Size {
+            members: 300,
+            cases: 100,
+            ..Size::default()
+        };
+        let mut t = Times::default();
+        let (first, known) = t.estimate(size, false, true);
+        let work = measured(size, false, true);
+        assert!(!known && (first - work - FIRST).abs() < 1e-9);
+        // The program's first run compiles the plugins, a short one says
+        // little: neither is learned from.
+        t.add(size, false, true, first);
+        t.add(Size { cases: 1, ..size }, false, true, 10.0);
+        assert!(t.runs.is_empty());
+        // Twice as slow here, one run disturbed.
+        for k in [2.0, 2.0, 30.0] {
+            t.add(size, false, true, k * work);
+        }
+        let (now, known) = t.estimate(size, false, true);
+        assert!(known && (now - 2.0 * work).abs() < 1e-9, "{now}");
+        for _ in 0..50 {
+            t.add(size, false, true, work);
+        }
+        assert_eq!(t.runs.len(), KEPT);
+        assert!((t.estimate(size, false, true).0 - work).abs() < 1e-9);
+    }
+
+    /// What was measured: never estimated shorter, nor three times longer.
+    #[test]
+    fn the_estimate_against_what_was_measured() {
+        for (members, cases, frame, norm, seconds) in [
+            (178, 101, false, false, 0.097),
+            (178, 101, true, false, 0.200),
+            (178, 101, true, true, 0.338),
+            (312, 20, false, false, 0.109),
+            (312, 100, false, false, 0.321),
+            (312, 100, false, true, 0.322),
+            (312, 100, true, true, 0.436),
+            (0, 75, false, false, 0.020),
+            (0, 75, false, true, 0.039),
+        ] {
+            let size = Size {
+                members,
+                cases,
+                ..Size::default()
+            };
+            let s = measured(size, frame, norm);
+            assert!(s >= 0.95 * seconds && s < 3.0 * seconds, "{size:?}: {s}");
+        }
+    }
+
+    #[test]
+    fn times_in_words() {
+        assert_eq!(about(0.4), "less than a second");
+        assert_eq!(about(2.2), "about 3 s");
+        assert_eq!(about(95.0), "about 2 min");
+    }
+}

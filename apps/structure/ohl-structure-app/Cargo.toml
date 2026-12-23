@@ -26,6 +26,9 @@ ohl-structure-export.workspace = true
 ohl-bom.workspace = true
 ohl-render.workspace = true
 ohl-ui.workspace = true
+# The Foundation panel (Foundation menu): the panel and its state are that
+# crate's, the structure and its loads are handed to it.
+ohl-foundation-ui.workspace = true
 # Plugins (Plugins › Plugin manager, design codes): a core crate, the
 # settings shared with the line application.
 ohl-plugins.workspace = true
@@ -42,6 +45,10 @@ log = "0.4"
 env_logger = "0.11"
 
 [dev-dependencies]
+# What the Foundation panel shows against the functions behind it.
+ohl-foundation-calc.workspace = true
+ohl-foundation-link.workspace = true
+ohl-foundation-model.workspace = true
 egui_kittest = { version = "0.36", features = ["wgpu", "eframe"] }
 # Screenshots of the window (OHL_RENDER_PNG).
 image = { version = "0.25", default-features = false, features = ["png"] }

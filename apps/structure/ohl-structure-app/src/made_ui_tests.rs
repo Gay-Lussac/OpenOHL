@@ -32,7 +32,7 @@ use crate::made_window::TITLE;
 const PLUGIN: &str = "structure-load-cases-example";
 
 /// The example plugin, when built.
-fn example() -> Option<PathBuf> {
+pub(crate) fn example() -> Option<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../plugins/examples")
         .join(PLUGIN);
@@ -53,7 +53,7 @@ fn example() -> Option<PathBuf> {
 
 /// Example structure type-02 in a folder of its own, the user's plugins
 /// beside it (with `plugin` installed).
-fn folder(tag: &str, plugin: Option<&Path>) -> (PathBuf, PathBuf) {
+pub(crate) fn folder(tag: &str, plugin: Option<&Path>) -> (PathBuf, PathBuf) {
     let from = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../examples/synthetic-line/Structures/type-02.ohls");
     let dir = crate::temp_dirs::removed_at_end(
@@ -73,7 +73,7 @@ fn folder(tag: &str, plugin: Option<&Path>) -> (PathBuf, PathBuf) {
 /// Invented line values at T2's points A1 (set 1) and A11 (set 11): a wire
 /// to T1 and one to T3 at each, each pulling `pull` N in every case of
 /// `cases`.
-fn write(path: &Path, pull: f64, cases: &[&str]) {
+pub(crate) fn write(path: &Path, pull: f64, cases: &[&str]) {
     values(pull, cases).at_needed_version().save(path).unwrap();
 }
 
@@ -144,7 +144,11 @@ fn values(pull: f64, cases: &[&str]) -> PlacedValues {
     v
 }
 
-fn open(path: &Path, user: &Path, values: Option<PathBuf>) -> Harness<'static, StructureApp> {
+pub(crate) fn open(
+    path: &Path,
+    user: &Path,
+    values: Option<PathBuf>,
+) -> Harness<'static, StructureApp> {
     let mut builder = Harness::builder()
         .with_size(egui::vec2(1300.0, 900.0))
         .with_max_steps(8);
@@ -207,7 +211,7 @@ fn running(h: &mut Harness<'static, StructureApp>) -> Vec<String> {
 }
 
 /// The line-values file seen as changed.
-fn touched(h: &mut Harness<'static, StructureApp>, at: &Path, ahead: u64) {
+pub(crate) fn touched(h: &mut Harness<'static, StructureApp>, at: &Path, ahead: u64) {
     std::fs::File::options()
         .write(true)
         .open(at)

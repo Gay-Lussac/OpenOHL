@@ -1,0 +1,31 @@
+[package]
+name = "ohl-foundation-ui"
+description = "OpenOHL foundations: the panel that shows, calculates and checks a structure's foundation, for the program that has the structure open"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+eframe.workspace = true
+ohl-core.workspace = true
+ohl-foundation-calc.workspace = true
+ohl-foundation-link.workspace = true
+ohl-foundation-model.workspace = true
+ohl-render.workspace = true
+ohl-ui.workspace = true
+serde.workspace = true
+# Native file dialogs (Other file…, Report…).
+rfd = "0.17"
+
+[dev-dependencies]
+ohl-plugins.workspace = true
+ohl-structure-link.workspace = true
+ohl-structure-loads.workspace = true
+ohl-structures.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

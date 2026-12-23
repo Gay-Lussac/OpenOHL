@@ -51,6 +51,9 @@ mod detail_tools;
 mod detail_view;
 mod export_menu;
 mod extensions_panel;
+mod foundation_tab;
+#[cfg(test)]
+mod foundation_ui_tests;
 mod generators_ui;
 mod hand_loads;
 mod help;

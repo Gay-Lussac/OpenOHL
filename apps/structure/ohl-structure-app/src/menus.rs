@@ -672,13 +672,17 @@ impl StructureApp {
         {
             return;
         }
-        ui.separator();
+        if area != Area::Foundation {
+            ui.separator();
+        }
         match area {
             Area::Geometry => self.geometry_actions(ui),
             Area::Body => self.body_actions(ui),
             Area::Design => {}
             Area::LoadCases => self.load_actions(ui),
             Area::Results => self.results_actions(ui),
+            // (Its actions are in the panel.)
+            Area::Foundation => {}
         }
     }
 

@@ -1,0 +1,391 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! A run: the structure solved, the foundation calculated, the norm asked,
+//! on a thread of its own, with progress and Stop.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::time::{Duration, Instant};
+
+use eframe::egui;
+use ohl_core::budget::CancelToken;
+use ohl_foundation_calc::{Input, Results, calculate};
+use ohl_foundation_link::check::{Checked, Norm, check, parameters_file};
+use ohl_foundation_link::{
+    Ask, Behind, JointOptions, LoadCaseRecipe, LoadTable, Made, MadeCases, PlacedValues,
+    SectionLibrary, Structure as Solvable, default_budget, support_loads,
+};
+use ohl_foundation_model::foundation::FoundationType;
+use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::loads::SupportLoads;
+
+/// The program's name in files and reports.
+const SOFTWARE: &str = concat!("ohl-foundation-ui ", env!("CARGO_PKG_VERSION"));
+
+/// A structure as it is now, with all a run needs: a copy of its own, so
+/// that it can go on being edited.
+pub struct Structure {
+    /// Its file's text (`.ohls`).
+    pub text: String,
+    /// Its folder (a pole or model file it names, its bolts).
+    pub dir: Option<PathBuf>,
+    /// The cross-section library.
+    pub sections: SectionLibrary,
+    /// Its load cases.
+    pub loads: Loads,
+    /// The extension it stands on (none: as written).
+    pub extension: Option<String>,
+    /// The joint options.
+    pub options: JointOptions,
+}
+
+/// The load cases of a structure.
+pub enum Loads {
+    /// Those a design code's plugin made for it at its place in the line.
+    Made {
+        /// The cases.
+        cases: Box<MadeCases>,
+        /// The line's values there.
+        line: Box<PlacedValues>,
+    },
+    /// A load table, as its program solves it.
+    Table {
+        /// The loads.
+        table: LoadTable,
+        /// The recipes of its cases.
+        recipes: Vec<LoadCaseRecipe>,
+        /// The line's values at its place (none: on its own).
+        line: Option<Box<PlacedValues>>,
+    },
+}
+
+impl Structure {
+    fn solvable(&self, cancel: &CancelToken) -> Solvable<'_> {
+        let (made, table, behind) = match &self.loads {
+            Loads::Made { cases, line } => (
+                Some(Made {
+                    cases,
+                    line,
+                    loads_at: &[],
+                }),
+                None,
+                None,
+            ),
+            Loads::Table {
+                table,
+                recipes,
+                line,
+            } => (
+                None,
+                Some(table),
+                Some(Behind {
+                    recipes,
+                    line: line.as_deref(),
+                }),
+            ),
+        };
+        Solvable {
+            ask: Ask {
+                text: &self.text,
+                dir: self.dir.as_deref(),
+                sections: &self.sections,
+                table,
+                behind,
+                made,
+                extension: self.extension.as_deref(),
+                case: None,
+                options: self.options,
+                software: SOFTWARE,
+            },
+            budget: default_budget().cancel_token(cancel.clone()),
+        }
+    }
+}
+
+/// What a run is asked.
+pub(crate) struct Question {
+    pub structure: Structure,
+    pub foundation: FoundationType,
+    pub ground: GroundProfile,
+    /// The norm, as [`Norm::find_in`] takes it.
+    pub norm: Option<String>,
+    /// Where its plugin and its parameter file are looked for.
+    pub folders: Vec<PathBuf>,
+}
+
+/// What it gave.
+pub(crate) struct Answer {
+    pub foundation: FoundationType,
+    pub ground: GroundProfile,
+    pub loads: SupportLoads,
+    pub results: Results,
+    pub checked: Option<Checked>,
+    /// The parameter file the norm read.
+    pub parameters: Option<PathBuf>,
+}
+
+impl Answer {
+    /// The report, the command line's.
+    pub fn report(&self, date: &str) -> String {
+        let input = Input {
+            foundation: &self.foundation,
+            ground: &self.ground,
+            loads: &self.loads,
+            rotation_limit: None,
+            software: SOFTWARE,
+        };
+        let checks = self.checked.as_slice();
+        ohl_foundation_link::check::report(&input, &self.results, checks, date).html()
+    }
+}
+
+/// What a run does, in its order.
+const STAGES: [&str; 3] = [
+    "the structure under its load cases",
+    "the foundation",
+    "the check: the structure and the foundation under the norm's factors",
+];
+
+/// Answers `q`; `at`: the stage it is at. None: stopped.
+fn answer(q: Question, cancel: &CancelToken, at: &AtomicUsize) -> Option<Result<Answer, String>> {
+    // (A solve stopped in the middle gives fewer load cases, not none: what
+    // comes after a stop is never taken.)
+    let going = || !cancel.is_cancelled();
+    let work = || -> Result<Answer, String> {
+        let folders: Vec<&Path> = q.folders.iter().map(PathBuf::as_path).collect();
+        // (A plugin that is not there is said before anything is solved.)
+        let norm = (q.norm.as_deref())
+            .map(|n| Norm::find_in(n, &folders))
+            .transpose()?;
+        let plugin = q.norm.as_deref().map(|n| n.split('/').next().unwrap_or(n));
+        let structure = q.structure.solvable(cancel);
+        let loads = support_loads(&structure.ask, &structure.budget)?;
+        if !going() {
+            return Err(String::new());
+        }
+        at.store(1, Ordering::Relaxed);
+        let input = Input {
+            foundation: &q.foundation,
+            ground: &q.ground,
+            loads: &loads,
+            rotation_limit: None,
+            software: SOFTWARE,
+        };
+        let results = calculate(&input)?;
+        at.store(2, Ordering::Relaxed);
+        let checked = (norm.as_ref())
+            .filter(|_| going())
+            .map(|n| check(n, &input, &results, Some(&structure)));
+        Ok(Answer {
+            results,
+            checked,
+            parameters: plugin.and_then(|p| parameters_file(p, &folders)),
+            loads,
+            foundation: q.foundation.clone(),
+            ground: q.ground.clone(),
+        })
+    };
+    let done = work();
+    going().then_some(done)
+}
+
+/// A run going on.
+pub(crate) struct Run {
+    rx: Receiver<Option<Result<Answer, String>>>,
+    cancel: CancelToken,
+    at: Arc<AtomicUsize>,
+    pub since: Instant,
+    /// How many of [`STAGES`] it has.
+    stages: usize,
+}
+
+/// How a run ended.
+pub(crate) enum Ended {
+    /// With an answer, or why there is none.
+    Answered(Box<Result<Answer, String>>, Duration),
+    /// Stopped by the user.
+    Stopped,
+}
+
+impl Run {
+    pub fn start(q: Question, ctx: &egui::Context) -> Self {
+        let (tx, rx) = channel();
+        let cancel = CancelToken::new();
+        let at = Arc::new(AtomicUsize::new(0));
+        let stages = if q.norm.is_some() { 3 } else { 2 };
+        let (c, a, ctx) = (cancel.clone(), at.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let _ = tx.send(answer(q, &c, &a));
+            ctx.request_repaint();
+        });
+        Self {
+            rx,
+            cancel,
+            at,
+            since: Instant::now(),
+            stages,
+        }
+    }
+
+    /// Asks it to stop; it ends within a moment.
+    pub fn stop(&self) {
+        self.cancel.cancel();
+    }
+
+    pub fn stopping(&self) -> bool {
+        self.cancel.is_cancelled()
+    }
+
+    /// Where it is, in words.
+    pub fn stage(&self) -> String {
+        let k = self.at.load(Ordering::Relaxed).min(self.stages - 1);
+        format!("{} of {}: {}", k + 1, self.stages, STAGES[k])
+    }
+
+    /// How it ended, once it did.
+    pub fn ended(&self) -> Option<Ended> {
+        match self.rx.try_recv() {
+            Ok(Some(r)) if !self.stopping() => {
+                Some(Ended::Answered(Box::new(r), self.since.elapsed()))
+            }
+            Ok(_) => Some(Ended::Stopped),
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => Some(Ended::Answered(
+                Box::new(Err("the calculation stopped without an answer".into())),
+                self.since.elapsed(),
+            )),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ohl_structure_link::SectionAreas;
+    use ohl_structure_loads::{LineValues, StructureLoadCases, evaluate_with_areas};
+    use ohl_structures::{LibraryItem as _, StructureType};
+
+    use super::*;
+
+    fn examples() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples")
+    }
+
+    /// An example structure with its load cases `times` over.
+    fn structure(file: &str, times: usize) -> Structure {
+        let file = examples().join(file);
+        let dir = file.parent().unwrap();
+        let mut doc: toml::Table =
+            toml::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        let cases = doc["load_case"].as_array().unwrap().clone();
+        let more = (0..times).flat_map(|k| {
+            cases.iter().cloned().map(move |mut c| {
+                let name = format!("{} {k}", c["name"].as_str().unwrap());
+                c.as_table_mut().unwrap().insert("name".into(), name.into());
+                c
+            })
+        });
+        doc.insert("load_case".into(), more.collect::<Vec<_>>().into());
+        let text = toml::to_string(&doc).unwrap();
+        let sections = SectionLibrary::load(&dir.join("Sections")).unwrap_or_default();
+        let t = StructureType::parse(&file, &text).unwrap();
+        let recipes = StructureLoadCases::from_structure(&t).unwrap();
+        let table = {
+            let areas = SectionAreas::new(&t, &text, Some(dir), &sections);
+            evaluate_with_areas(&recipes, &t, &LineValues::default(), &areas)
+        };
+        Structure {
+            text,
+            dir: Some(dir.to_owned()),
+            sections,
+            loads: Loads::Table {
+                table,
+                recipes,
+                line: None,
+            },
+            extension: None,
+            options: JointOptions::default(),
+        }
+    }
+
+    fn question(structure: Structure, foundation: &str) -> Question {
+        let read = |f: &str| std::fs::read_to_string(examples().join("foundations").join(f));
+        Question {
+            structure,
+            foundation: FoundationType::parse(&read(foundation).unwrap()).unwrap(),
+            ground: GroundProfile::parse(&read("gravel.ohlgr").unwrap()).unwrap(),
+            norm: None,
+            folders: Vec::new(),
+        }
+    }
+
+    /// Stopped before it starts or in the middle: no answer at all, not one
+    /// of the load cases solved so far.
+    #[test]
+    fn a_run_stopped_has_no_answer() {
+        let of = || {
+            question(
+                structure("tutorial-structures/tutorial-pylon.ohls", 1),
+                "pad-footing.ohlfo",
+            )
+        };
+        let (cancel, at) = (CancelToken::new(), AtomicUsize::new(0));
+        assert!(answer(of(), &cancel, &at).unwrap().is_ok());
+        assert_eq!(at.load(Ordering::Relaxed), 2);
+        cancel.cancel();
+        assert!(answer(of(), &cancel, &at).is_none());
+    }
+
+    /// The parts of a run timed: what [`crate::times`] is made of. Run it on
+    /// a quiet computer with `--release --ignored --nocapture`; with the
+    /// example plugin built, checked by it too (its code compiled before).
+    #[test]
+    #[ignore = "a measurement"]
+    fn how_long_a_run_takes() {
+        let (cancel, at) = (CancelToken::new(), AtomicUsize::new(0));
+        let dir = std::env::temp_dir().join(format!("ohl-foundation-ui-{}", std::process::id()));
+        let example = examples().join("../plugins/examples/foundation-check-example");
+        std::fs::create_dir_all(dir.join("Plugins")).unwrap();
+        if let Err(e) = ohl_plugins::install(&example, &dir.join("Plugins"), false) {
+            println!("without a norm: {e}");
+        }
+        let (norms, _) = ohl_foundation_link::check::offered(&[&dir]);
+        let norms: Vec<Option<String>> = (std::iter::once(None))
+            .chain(norms.into_iter().map(|n| Some(n.asked)))
+            .collect();
+        for file in [
+            "synthetic-line/Structures/type-02.ohls",
+            "tutorial-structures/tutorial-pylon.ohls",
+            "tutorial-structures/tutorial-pole.ohls",
+        ] {
+            let all = if file.contains("pole") {
+                &["pole-in-ground.ohlfo"][..]
+            } else {
+                &["pad-footing.ohlfo", "pad-with-tie-beams.ohlfo"][..]
+            };
+            for times in [1, 5, 25] {
+                for foundation in all {
+                    for norm in &norms {
+                        let q = Question {
+                            norm: norm.clone(),
+                            folders: vec![dir.clone()],
+                            ..question(structure(file, times), foundation)
+                        };
+                        let start = Instant::now();
+                        let a = answer(q, &cancel, &at).unwrap().unwrap();
+                        println!(
+                            "{file} {foundation} {}: {} cases, {:.1?}",
+                            norm.as_deref().unwrap_or("no norm"),
+                            a.loads.cases.len(),
+                            start.elapsed()
+                        );
+                    }
+                }
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

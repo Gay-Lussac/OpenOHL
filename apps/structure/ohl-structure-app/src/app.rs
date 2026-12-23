@@ -143,7 +143,7 @@ pub struct StructureApp {
     /// read again when it changes: its time when read, when last looked.
     pub line_values: Option<PathBuf>,
     values_seen: Option<(Option<SystemTime>, Instant)>,
-    view: View,
+    pub(crate) view: View,
     rs: Option<egui_wgpu::RenderState>,
     /// What the view drew last (drawn again when it changes): the file's
     /// revision, what is picked, the options, the preview.
@@ -229,6 +229,9 @@ pub struct StructureApp {
     pub layout_window: Option<crate::layout_window::LayoutWindow>,
     /// How long its runs took on this computer: the estimate beside Run.
     pub layout_times: crate::layout_estimate::LayoutTimes,
+    /// The Foundation panel ([`crate::foundation_tab`]; what was picked
+    /// kept).
+    pub foundation: ohl_foundation_ui::FoundationPanel,
     /// Joint details' Solve the clashes window ([`crate::solve_window`]).
     pub solve_window: Option<crate::solve_window::SolveWindow>,
     /// Review the joints left ([`crate::review_window`], O44 L31).
@@ -359,6 +362,7 @@ impl StructureApp {
             quantities: Default::default(),
             layout_window: None,
             layout_times: Default::default(),
+            foundation: Default::default(),
             solve_window: None,
             review_window: None,
             review_cache: None,
@@ -1154,6 +1158,11 @@ impl StructureApp {
         self.hotbar = crate::tools::Hotbar::load(storage);
         self.joints.steps = crate::detail_tools::ToolSteps::load(storage);
         self.layout_times = crate::layout_estimate::LayoutTimes::load(storage);
+        self.foundation = ohl_foundation_ui::FoundationPanel::new(
+            storage
+                .and_then(|s| eframe::get_value(s, crate::foundation_tab::SETTINGS_KEY))
+                .unwrap_or_default(),
+        );
         self.held = self.hotbar.tool();
         if self.held == crate::tools::Tool::Link {
             // The Link tool is not taken up at the start.
@@ -1245,6 +1254,11 @@ impl eframe::App for StructureApp {
         self.hotbar.save(storage);
         self.joints.steps.save(storage);
         self.layout_times.save(storage);
+        eframe::set_value(
+            storage,
+            crate::foundation_tab::SETTINGS_KEY,
+            &self.foundation.settings,
+        );
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -1393,6 +1407,7 @@ impl StructureApp {
             Panel::LoadRecipes => self.load_recipes_ui(ui),
             Panel::LoadTable => self.load_table_ui(ui),
             Panel::Results => self.results_ui(ui),
+            Panel::Foundation => self.foundation_ui(ui),
             Panel::InTheLine => self.in_the_line_ui(ui),
             Panel::Libraries => self.libraries_ui(ui),
             Panel::Inspector => self.inspector_ui(ui),
@@ -1560,9 +1575,14 @@ impl StructureApp {
             }
         }
         let drawn = self.view.overlay_key();
+        let foundation = match self.area {
+            Area::Foundation => self.foundation_overlay(ui.ctx(), drawn),
+            _ => None,
+        };
         let overlay = match self.area {
             Area::LoadCases => self.loads.overlay(&g, drawn),
             Area::Results => self.results.overlay(drawn),
+            Area::Foundation => foundation,
             _ => None,
         };
         let g = if self.rigid_links || g.links.is_empty() {
