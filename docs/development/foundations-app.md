@@ -162,6 +162,10 @@ Nothing goes back into the structure's file or the line.
   the library's), `Inside::clashes` and `covers` look at it, `quantities` counts it.
   `ohl_foundation_link::steel::SteelInside` is all of that together, for the panel and the report of
   the command line alike.
+- **How the leg is held** (`ohl_foundation_calc::hold`): `hold::add` puts it into the `Results` of a
+  calculation, apart from it because only its caller knows the profiles. It works on the pieces as
+  `Inside` lays them out, so that what is drawn is what is calculated. `plane` is the elastic section
+  of concrete that takes no pull, for the base plate and for the sections to come.
 - **Room for later stages:** a foundation type is one of several shapes, a
   loads file has any number of feet, the ground any number of layers.
 

@@ -38,10 +38,12 @@ pub mod framed;
 pub mod giving;
 pub mod group;
 pub mod hays;
+pub mod hold;
 pub mod ivey;
 mod methods;
 pub mod movement;
 mod piled;
+pub mod plane;
 pub mod report;
 pub mod result;
 mod root;
@@ -185,6 +187,7 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         whole,
         movement,
         frame,
+        inside: Vec::new(),
         notes,
         not_calculated: left_out,
         to_confirm: (input.ground.to_confirm().into_iter())

@@ -1291,9 +1291,9 @@ One pile alone has no block. This \\(Q_u\\) is also what each footing holds in
 ## The steel inside, laid out and counted
 
 Stubs, cleats, plates, bolts and bars (2026-12-23, in active development, not approved yet). This is
-**geometry, not mechanics**: no force is worked out in them, and nothing says that they are enough:
-[not calculated](#not-calculated). No value here comes from a standard; how a stub, its cleats and
-the anchor bolts are designed is in ASCE 10-97, sections 7.4 to 7.6.
+**geometry, not mechanics**; the forces in what holds the leg are in
+[the next section](#how-the-leg-is-held-in-the-concrete). Nothing says that they are enough:
+[not calculated](#not-calculated). No value here comes from a standard.
 
 **Laid out** from the measures given:
 
@@ -1328,6 +1328,109 @@ looked for every 50 mm along it and at each bend.
   library's density.
 - Concrete is its outer volume, the steel in it not taken off. Formwork is every upright face, also
   those against the ground.
+
+## How the leg is held in the concrete
+
+What a stub's cleats, a base plate and its anchor bolts take of the loads, how they press on the
+concrete and how the concrete over them is pulled (2026-12-23, in active development, not approved
+yet). **Statics on the pieces [as they are laid out](#the-steel-inside-laid-out-and-counted), for
+every foot under every load case**, those on feet that give or at their limit too. Forces and
+stresses only: **no strength is held against them**, by this program or in this text. ASCE/SEI
+10-97, sections 7.4 to 7.6, looks at the same parts and has rules for them.
+
+| Result | Governs by |
+|---|---|
+| pulled: the cleats and the plate of a stub, or the anchor bolts | the largest pressure on the concrete, or the most pulled bolt |
+| pulled: the concrete over it | the mean pull over the cone |
+| pushed | the largest pressure on the concrete |
+| across | the shear of the stub; the pressure of a shear key, or the most sheared bolt |
+
+### A stub with cleats
+
+The force on the foot is split along the stub, \\(N\\), and across it, \\(V\\). \\(N\\) goes to the
+cleats and the end plate by the area each bears with, \\(F_i = N A_i / \sum A\\). A cleat of length
+\\(l\\), whose leg of thickness \\(t\\) stands out by \\(b\\), bears with \\(l\,b\\) pushed and
+\\(l\,(b - t)\\) pulled.
+
+- **The leg that stands out bends**, and then presses beside the stub only. The strip \\(u\\) is the
+  one over which its root just reaches the yield strength \\(f\\):
+  \\(p\,u^2/2 = f t^2/6\\) with \\(p = F/(l\,w)\\). Pulled, \\(w = u\\); pushed the thickness bears
+  too, \\(w = t + u\\). With \\(k = f t^2 l / (3F)\\):
+  \\[ u = k \quad\text{(pulled)}, \qquad u = \tfrac k2 + \sqrt{\tfrac{k^2}{4} + k t} \quad\text{(pushed)} \\]
+  and never more than the leg has. *Conservative:* the round of its corner is not counted. ASCE 10-97
+  clause 7.6.2 takes such a strip too. Without a yield strength in the section library the whole leg
+  presses: **NOT ON THE SAFE SIDE**, a leg that bends presses more beside the stub.
+- **Its bolts** share its force, and the moment of it about the stub's face. *Conservative:* the
+  force acts in the middle of the whole leg, and the cleat is held against the stub by a pressure
+  that falls off in a straight line from its edge to the bolts, so its arm is two thirds of that
+  distance. What the concrete round the cleat holds is not counted.
+- **Bond** on the stub's sides is not counted on: *conservative*. Where a bond is given, it takes its
+  part first, over the shape stretched round the profile: **NOT ON THE SAFE SIDE**, it breaks before the
+  cleats have moved enough to bear, and then they carry all of it. Safe without it.
+- **NOT ON THE SAFE SIDE: the sharing itself.** It is that of a stub that does not stretch. A real one
+  gives the cleat nearest to the load more, until that one or the concrete under it gives way a
+  little. Safe where each can do that without breaking.
+- **NOT ON THE SAFE SIDE: the middle of what bears** can lie off the stub's axis by \\(e\\), which is
+  given: \\(N e\\) bends the stub and presses its side on the concrete. Not followed; nor how the shear
+  \\(V\\) and the moment go from the stub into the concrete near its top. Safe once the stub is
+  designed for all of it.
+
+**No open test of a stub with cleats was found.** So cleats, concrete and bolts are each taken by
+themselves on the safe side where there is a choice, and the rest is said.
+
+### A base plate on anchor bolts
+
+The plate is stiff. Under it a plane section of concrete that takes no pull and of bolts that take no
+push, elastic as in reinforced concrete:
+
+\\[ \int s\,dA + \sum n A_i s_i = N, \qquad \int s\,x\,dA + \sum n A_i s_i x_i = N e_x \\]
+
+with \\(s = a + b x + c y\\), pressed above 0, and \\(n\\) the steel's modulus of elasticity over the
+concrete's. The stress is the least of a convex function, so there is one answer or none; found by
+Newton's steps, the integrals exact over the pressed part.
+
+- Where the plate is pressed all over or lifted all over, \\(n\\) does not matter. Where it **opens on one
+  side** both moduli are needed; without them there is no answer, and that is said.
+- **NOT ON THE SAFE SIDE:** a plate that bends presses more under the pole's wall and pries its bolts.
+  Safe where it is thick enough not to.
+- A bolt free to stretch over its length takes a little less than a bar in concrete, and the concrete
+  presses more. The bolts' tightening is not counted: a tightened bolt is pulled without a load.
+- **At a bolt's end** its pull presses on the area of the plate, nut or hook less the bolt's own.
+- **Across** all bolts share alike, a twist by their distance from the middle; friction under the plate
+  is not counted: *conservative*. **NOT ON THE SAFE SIDE** where the holes have play: the first bolt to
+  touch takes more. A shear key takes all of the shear. Over the grout a bolt bends as a cantilever:
+  *conservative*.
+
+### The concrete's cone
+
+What is pulled breaks the concrete out along a cone that rises at 45° from the edge of what bears; the
+pull is taken alike over the cone's area in plan \\(A\\). *Conservative:* the cone ends at the faces of
+the chimney or the block, the pad beside does not count, nor does the concrete right over what bears.
+Of rows below each other the cone of each carries those above it too. Of bolts the most pulled one by
+itself, the two most pulled together, and so on to all of them, over what their cones cover, once
+where they cross: the largest mean counts, so that bolts that take little do not hide those that take
+much.
+
+**NOT ON THE SAFE SIDE:** where the concrete cracks along the cone, or the cone reaches a face, the
+upright bars carry the pull down. They need length enough above and below the crack, and that is not
+looked at yet.
+
+### Anchor bolts against published tests
+
+A bolt near a face breaks the concrete beside its end out before the cone. Hasselwander, Jirsa, Breen
+and Lo tested it (*Strength and behavior of anchor bolts embedded near edges of concrete piers*,
+[Research Report 29-2F](https://library.ctr.utexas.edu/digitized/TexasArchive/phase1/29-2f-ctr.pdf),
+University of Texas at Austin, 1977, equation 7.2; pounds and inches):
+
+\\[ T = 140\,A_b \sqrt{f_c'}\,\left[0.7 + \ln\frac{2C'}{D_w - D}\right] \\]
+
+with \\(A_b\\) the net area of the end, at most \\(4D^2\\), \\(D_w\\) its width, \\(D\\) the bolt's diameter
+and \\(C'\\) the concrete over the bolt. With the concrete's compressive strength given the most pulled
+bolt is held against it, **for comparison only**: their 29 tests gave 1.03 times the equation in the
+mean with a scatter of 0.16, so many a bolt holds less than it says; and several bolts beside each other,
+or one with a shear too, held considerably less, for which the report has no rule. Bolts far from a
+face go beyond the tests. Checked on one of them: a bolt of 1.75 in with a washer of 4 in, 2.5 in of
+cover and 3950 psi: measured 139.8 kip, printed in the report 133.9, here 134.0.
 
 ## Pressures against the ground
 
@@ -1370,8 +1473,9 @@ the ground carries under a pole pushed down, pulling out a pole or block, twist 
 vertical axis, sloping ground, the strength of the pole or the concrete. For
 the last, the largest moment and its depth are given: it lies below the
 surface and is larger than the moment there. For separate footings: the strength of
-pad, chimney, reinforcement and the leg's hold in the concrete, also where they are
-[defined](#the-steel-inside-laid-out-and-counted); how it moves beyond what its ground
+pad, chimney and reinforcement, also where they are
+[defined](#the-steel-inside-laid-out-and-counted), and of the leg's hold in the concrete, whose
+[forces are given](#how-the-leg-is-held-in-the-concrete); how it moves beyond what its ground
 holds. For a structure on feet that do not move: what the movements do to it. For beams between footings: their strength. For a slab: how it
 bends, and its strength. For micropiles: buckling through a hole in the rock, the group pushed down as one block, creep.
 
@@ -1402,6 +1506,7 @@ bends, and its strength. For micropiles: buckling through a hole in the rock, th
 | Micropile of FHWA NHI-05-039, sample problem 2, head that cannot turn | another program: 3.4 mm, 37 kN·m | 3.4 mm, 38.5 kN·m |
 | the same, head that turns freely | another program: 14.7 mm, 48 kN·m | 73 mm, 130 kN·m |
 | Softest ground in which four casings reach their yield before they buckle (the same manual, figure 5-23) | 97, 105, 159, 71 lb/in² | within 1 % |
+| Anchor bolt by a face, report 29-2F: bolt 1.75 in, washer 4 in, cover 2.5 in, 3950 psi | measured 139.8 kip, printed 133.9 | 134.0 |
 | Ivey, worked example | 9500 lb, by trial | 9414 |
 | Ivey's predictions, three sites | 9898, 2876, 15140 lb | 10257, 2898, 15097 |
 | Sulzberger, sides of a round block, two depths | 182 933 and 357 292 N·m | the same, by formula and by springs |

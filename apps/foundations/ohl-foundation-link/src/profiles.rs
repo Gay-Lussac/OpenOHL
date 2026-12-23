@@ -11,7 +11,12 @@ use ohl_structure_link::convex_parts;
 use ohl_structure_link::foot_legs::{foot_legs, section_profile};
 use ohl_structures::LegChoice;
 
-fn of(p: &ohl_structure_link::Profile, area: f64, density: Option<f64>) -> Profile {
+fn of(
+    p: &ohl_structure_link::Profile,
+    area: f64,
+    density: Option<f64>,
+    yields_at: Option<f64>,
+) -> Profile {
     let outlines: Vec<Vec<[f64; 2]>> = p.pieces().map(<[_]>::to_vec).collect();
     let convex = (outlines.iter())
         .flat_map(|o| {
@@ -32,6 +37,7 @@ fn of(p: &ohl_structure_link::Profile, area: f64, density: Option<f64>) -> Profi
         }),
         area: Some(area),
         density,
+        yields_at,
     }
 }
 
@@ -48,16 +54,21 @@ pub fn profiles(
 ) -> Profiles {
     let sections = (library.sections.iter())
         .map(|s| {
-            let density = library.material_of(s).map(|m| m.density);
+            let steel = library.material_of(s);
+            let density = steel.map(|m| m.density);
+            let yields_at = steel.and_then(|m| m.yield_strength);
             let area = s.elastic_properties().area;
-            (s.id.clone(), of(&section_profile(s), area, density))
+            (
+                s.id.clone(),
+                of(&section_profile(s), area, density, yields_at),
+            )
         })
         .collect();
     let legs = foot_legs(text, library, extension, legs, feet).unwrap_or_default();
     let legs = (legs.into_iter())
         .map(|l| {
             l.map(|l| Leg {
-                profile: (l.profile.as_ref()).map(|p| of(p, l.area, Some(l.density))),
+                profile: (l.profile.as_ref()).map(|p| of(p, l.area, Some(l.density), None)),
                 axes: [l.axes[1], l.axes[2]],
                 down: l.down,
             })

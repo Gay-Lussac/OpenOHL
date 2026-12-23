@@ -402,6 +402,7 @@ mod tests {
             head: None,
             profile: Vec::new(),
             beams: Vec::new(),
+            parts: Vec::new(),
         };
         let method = |id: &'static str, case: result::CaseResult| result::MethodResult {
             id,
@@ -440,6 +441,7 @@ mod tests {
             }],
             whole: None,
             frame: Vec::new(),
+            inside: Vec::new(),
             movement: Some(method(
                 movement::STRUCTURE,
                 case(vec![lean], Some("foot b: comes out")),

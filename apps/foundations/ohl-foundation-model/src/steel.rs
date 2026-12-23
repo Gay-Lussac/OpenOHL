@@ -52,7 +52,7 @@
 //! and [`crate::inside`] says which one it lacks. No measure is filled in, and
 //! none is a value of a standard.
 
-use ohl_core::units::{Density, Length};
+use ohl_core::units::{Density, Length, Stress};
 use serde::{Deserialize, Serialize};
 
 use crate::foundation::{Anchorage, Block, Footing, FoundationType, Frame};
@@ -103,6 +103,9 @@ table! {
         [skip_serializing_if = "Option::is_none"] end_plate: Option<EndPlate>,
         /// What it bears by.
         [rename = "cleat", skip_serializing_if = "Vec::is_empty"] cleats: Vec<Cleat>,
+        /// What the concrete holds on its sides, counted before the cleats and
+        /// the plate; none: nothing counted on.
+        [skip_serializing_if = "Option::is_none"] bond: Option<Stress>,
     }
 }
 
@@ -374,6 +377,8 @@ table! {
     SteelOfAll {
         /// Its density.
         [skip_serializing_if = "Option::is_none"] density: Option<Density>,
+        /// Its modulus of elasticity.
+        [skip_serializing_if = "Option::is_none"] elasticity: Option<Stress>,
     }
 }
 
@@ -750,6 +755,9 @@ fn some(out: &mut Problems, at: &str, what: &str, n: Option<u32>) {
 impl Stub {
     fn check(&self, body: &Body, base: &str, out: &mut Problems) {
         given(out, &[("length", "the stub's length", self.length)]);
+        if let Some(b) = self.bond {
+            out.positive("bond", "the bond", b.si());
+        }
         if let Some(l) = self.length
             && l.si() > body.high + 1e-9
         {

@@ -5,10 +5,13 @@
 //! An answer as the panel shows it: what is open and what is NOT ON THE SAFE
 //! SIDE, gathered from every place it is said, and the rows of the table.
 
-use ohl_foundation_calc::report::{disagree, ratio, summary};
+use ohl_foundation_calc::hold::FACE;
+use ohl_foundation_calc::hold::report::largest;
+use ohl_foundation_calc::report::{disagree, ratio, shown, summary};
 use ohl_foundation_calc::result::{MethodResult, Results, Side};
 use ohl_foundation_link::check::{Judged, Outcome};
 use ohl_foundation_link::check_report::{amount, kept, outcome, usage};
+use ohl_foundation_model::inside::What;
 use ohl_foundation_model::loads::FootLoad;
 
 use crate::work::Answer;
@@ -31,6 +34,17 @@ pub(crate) struct Row {
     pub words: String,
     /// The feet it is of.
     pub feet: Vec<usize>,
+    /// How the leg is held in the concrete: what governs there, by its kind
+    /// and number (none: the row is of the ground or of a design code).
+    pub hold: Option<Held>,
+}
+
+/// How the leg is held: the value its row is of.
+pub(crate) struct Held {
+    /// Its name.
+    pub value: String,
+    /// The pieces that take the most.
+    pub pieces: Vec<(What, usize)>,
 }
 
 /// An answer, gathered once.
@@ -120,6 +134,7 @@ fn methods(r: &Results) -> impl Iterator<Item = &MethodResult> {
         .chain(&r.whole)
         .chain(&r.movement)
         .chain(&r.frame)
+        .chain(r.inside.iter().flat_map(|f| &f.methods))
 }
 
 /// What `r` says is NOT ON THE SAFE SIDE, each once.
@@ -160,7 +175,8 @@ impl Shown {
             (c.not_safe.iter().chain(of_verdicts).chain(of_situations))
                 .for_each(|n| not_safe.add(n));
         } else {
-            for m in methods(r).filter(|m| !m.missing.is_empty()) {
+            // (Tests to compare with are nothing that has to be shown.)
+            for m in methods(r).filter(|m| !m.missing.is_empty() && m.id != FACE) {
                 open.add(&format!("{}: {}", m.title, m.missing.join("; ")));
             }
             r.not_calculated.iter().for_each(|n| open.add(n));
@@ -189,7 +205,7 @@ impl Shown {
                 None => "Calculated, not checked: no design code asked".into(),
             },
             came_to: answer.checked.as_ref().map(|c| c.outcome),
-            rows: rows(&answer),
+            rows: rows(&answer).into_iter().chain(hold(&answer)).collect(),
             disagree: (r.feet.iter())
                 .filter_map(|f| Some(format!("foot {}: {}", f.foot, disagree(f)?)))
                 .collect(),
@@ -222,6 +238,49 @@ impl Shown {
     }
 }
 
+/// How the leg is held in the concrete, a row per foot and method: of each
+/// method the foot with the most first.
+fn hold(a: &Answer) -> Vec<Row> {
+    let mut out: Vec<(usize, f64, Row)> = Vec::new();
+    for (k, f) in a.results.inside.iter().enumerate() {
+        for (n, m) in f.methods.iter().enumerate() {
+            let c = m.governing.map(|k| &m.cases[k]);
+            let mut words = vec![m.source.to_owned()];
+            words.extend(m.missing.iter().map(|t| format!("not calculated: {t}")));
+            if let Some(c) = c {
+                words.extend(c.values.iter().map(|v| format!("{}: {}", v.name, shown(v))));
+                words.extend(c.notes.iter().cloned());
+            }
+            let first = c.and_then(|c| c.values.first());
+            let row = Row {
+                place: format!("foot {}", f.foot),
+                what: m.title.to_owned(),
+                case: c.map_or(String::new(), |c| c.title.clone()),
+                usage: if m.missing.is_empty() {
+                    largest(m)
+                } else {
+                    "not calculated".into()
+                },
+                verdict: "",
+                kept: None,
+                words: words.join("\n"),
+                feet: vec![k],
+                hold: Some(Held {
+                    value: first.map_or(String::new(), |v| v.name.clone()),
+                    pieces: c.map_or(Vec::new(), |c| {
+                        (c.parts.iter().filter(|p| p.governs))
+                            .map(|p| (p.what, p.number))
+                            .collect()
+                    }),
+                }),
+            };
+            out.push((n, first.map_or(0.0, |v| v.value), row));
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
+    out.into_iter().map(|(.., row)| row).collect()
+}
+
 /// The rows, the worst first: not kept, open, then by usage.
 fn rows(a: &Answer) -> Vec<Row> {
     let feet = &a.loads.feet;
@@ -249,6 +308,7 @@ fn rows(a: &Answer) -> Vec<Row> {
                     feet: (feet.iter().position(|p| p.id == f.foot))
                         .into_iter()
                         .collect(),
+                    hold: None,
                 })
             })
             .collect();
@@ -295,6 +355,7 @@ fn rows(a: &Answer) -> Vec<Row> {
                     Some(k) => vec![k],
                     None => all.clone(),
                 },
+                hold: None,
             }
         })
         .collect()

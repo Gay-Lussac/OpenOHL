@@ -15,7 +15,7 @@ use eframe::egui;
 use ohl_core::budget::CancelToken;
 use ohl_document::Document;
 use ohl_foundation_calc::giving::with_law;
-use ohl_foundation_calc::{Input, Results, calculate};
+use ohl_foundation_calc::{Input, Results, calculate, hold};
 use ohl_foundation_link::check::{Checked, Norm, check, parameters_file};
 use ohl_foundation_link::check_report::report_headed;
 use ohl_foundation_link::stands::strength_known;
@@ -26,6 +26,7 @@ use ohl_foundation_link::{
 };
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::inside::Profiles;
 use ohl_foundation_model::loads::{
     FailedCase, Foot, LOADS_FILE_FORMAT, LOADS_FILE_VERSION, SupportLoads,
 };
@@ -119,6 +120,8 @@ pub(crate) struct Question {
     pub structure: Structure,
     pub foundation: FoundationType,
     pub ground: GroundProfile,
+    /// The profiles its stubs and cleats are cut from.
+    pub profiles: Profiles,
     /// How far its feet were measured to have moved (a structure in no
     /// line).
     pub feet: Option<FootMovements>,
@@ -273,7 +276,8 @@ fn answer(q: Question, cancel: &CancelToken, at: &At) -> Option<Result<Answer, S
             rotation_limit: None,
             software: SOFTWARE,
         };
-        let results = calculate(&input)?;
+        let mut results = calculate(&input)?;
+        hold::add(&mut results, &input, &q.profiles);
         at.go_to(2);
         let checked = (norm.as_ref())
             .filter(|_| going())
@@ -421,6 +425,7 @@ mod tests {
             structure,
             foundation: FoundationType::parse(&read(foundation).unwrap()).unwrap(),
             ground: GroundProfile::parse(&read("gravel.ohlgr").unwrap()).unwrap(),
+            profiles: Profiles::default(),
             feet: None,
             feet_give: false,
             norm: None,

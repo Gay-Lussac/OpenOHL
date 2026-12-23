@@ -11,9 +11,10 @@ use egui::{Color32, Pos2, Shape as Paint, Stroke};
 use ohl_foundation_link::steel::SteelInside;
 use ohl_foundation_model::bodies::{Body, Part, Shape};
 use ohl_foundation_model::inside::{Solid, What};
+use ohl_foundation_model::plan::hull;
 use ohl_foundation_model::steel::mm;
 
-use crate::scene::{CLASH, steel_colour};
+use crate::scene::{CLASH, GOVERNS, Marked, steel_colour};
 use crate::section::Cut;
 
 /// A size and what it is of: right and up, m.
@@ -32,7 +33,7 @@ enum Seen {
 
 /// The steel in the cut.
 pub(crate) struct Steel {
-    seen: Vec<(What, bool, Seen)>,
+    seen: Vec<([u8; 4], Seen)>,
     /// Where something is in the same place as something else.
     clashes: Vec<[f64; 2]>,
     /// The size of each kind, of one foot.
@@ -45,8 +46,14 @@ fn of_the_cut(low: f64, high: f64, at: f64, half: f64) -> bool {
     low - half <= at && at <= high + half
 }
 
-/// Of `f` what the cut through `feet` shows.
-pub(crate) fn of(f: &SteelInside, bodies: &[Body], feet: &[[f64; 3]], cut: Cut) -> Steel {
+/// Of `f` what the cut through `feet` shows; what `governs` the row clicked in its colour.
+pub(crate) fn of(
+    f: &SteelInside,
+    bodies: &[Body],
+    feet: &[[f64; 3]],
+    cut: Cut,
+    governs: &[Marked],
+) -> Steel {
     let (h, o) = if cut.along { (1, 0) } else { (0, 1) };
     let mut out = Steel {
         seen: Vec::new(),
@@ -105,13 +112,16 @@ pub(crate) fn of(f: &SteelInside, bodies: &[Body], feet: &[[f64; 3]], cut: Cut) 
             count(b.what, words, right.unwrap_or_default());
         }
         out.seen.push((
-            b.what,
-            f.clashes(b.foot, b.what, b.nr),
+            steel_colour(b.what, false, f.clashes(b.foot, b.what, b.nr)),
             Seen::Line(line, b.diameter),
         ));
     }
     for p in f.inside.pieces.iter().filter(|p| shown(Some(p.foot))) {
-        let clashes = f.clashes(Some(p.foot), p.what, p.nr);
+        let colour = steel_colour(
+            p.what,
+            governs.contains(&(p.foot, p.what, p.nr)),
+            f.clashes(Some(p.foot), p.what, p.nr),
+        );
         let mut faces: Vec<Vec<[f64; 2]>> = Vec::new();
         match &p.shape {
             Solid::Prism {
@@ -141,7 +151,7 @@ pub(crate) fn of(f: &SteelInside, bodies: &[Body], feet: &[[f64; 3]], cut: Cut) 
             count(p.what, words, sum.map(|v| v / n));
         }
         out.seen
-            .extend(faces.into_iter().map(|r| (p.what, clashes, Seen::Face(r))));
+            .extend(faces.into_iter().map(|r| (colour, Seen::Face(r))));
     }
     out.clashes = (f.places.iter())
         .filter(|p| shown(p.0))
@@ -171,32 +181,6 @@ fn size_words(what: What, words: &str, n: usize) -> String {
     }
 }
 
-/// The corners of the smallest polygon round `p` without a dent.
-fn hull(mut p: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
-    p.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
-    p.dedup_by(|a, b| (a[0] - b[0]).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9);
-    if p.len() < 3 {
-        return p;
-    }
-    let turn = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| {
-        (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-    };
-    let half = |points: &mut dyn Iterator<Item = [f64; 2]>| {
-        let mut out: Vec<[f64; 2]> = Vec::new();
-        for q in points {
-            while out.len() >= 2 && turn(out[out.len() - 2], out[out.len() - 1], q) <= 1e-12 {
-                out.pop();
-            }
-            out.push(q);
-        }
-        out.pop();
-        out
-    };
-    let mut out = half(&mut p.iter().copied());
-    out.extend(half(&mut p.iter().rev().copied()));
-    out
-}
-
 /// A round piece from the side: a circle seen from its end.
 fn rod(from: [f64; 2], to: [f64; 2], diameter: f64) -> Vec<[f64; 2]> {
     let d = [to[0] - from[0], to[1] - from[1]];
@@ -223,7 +207,7 @@ impl Steel {
     /// The highest of it, m.
     pub fn top(&self) -> f64 {
         (self.seen.iter())
-            .flat_map(|(_, _, s)| match s {
+            .flat_map(|(_, s)| match s {
                 Seen::Line(l, _) => l,
                 Seen::Face(r) => r,
             })
@@ -233,31 +217,24 @@ impl Steel {
 
     /// Draws it, `to` a point of the paper.
     pub fn draw(&self, q: &egui::Painter, to: &dyn Fn([f64; 2]) -> Pos2, ink: Color32) {
-        let colour = |what: What, clashes: bool| {
-            let [r, g, b, a] = steel_colour(what, clashes);
-            Color32::from_rgba_unmultiplied(r, g, b, a)
-        };
+        let colour = |[r, g, b, a]: [u8; 4]| Color32::from_rgba_unmultiplied(r, g, b, a);
         let scale = to([1.0, 0.0]).x - to([0.0, 0.0]).x;
         // Pieces first, the bars over them, the rings round clashes last.
-        for (what, clashes, s) in &self.seen {
+        for (c, s) in &self.seen {
             if let Seen::Face(ring) = s
                 && ring.len() > 2
             {
                 let corners = ring.iter().map(|p| to(*p)).collect();
                 let edge = Stroke::new(0.8, ink);
-                q.add(Paint::convex_polygon(
-                    corners,
-                    colour(*what, *clashes),
-                    edge,
-                ));
+                q.add(Paint::convex_polygon(corners, colour(*c), edge));
             }
         }
-        for (what, clashes, s) in &self.seen {
+        for (c, s) in &self.seen {
             if let Seen::Line(line, diameter) = s {
                 #[allow(clippy::cast_possible_truncation)]
                 let wide = (*diameter as f32 * scale).max(1.5);
                 let points: Vec<Pos2> = line.iter().map(|p| to(*p)).collect();
-                let c = colour(*what, *clashes);
+                let c = colour(*c);
                 let first = points[0];
                 if points.iter().all(|p| p.distance(first) < 0.5) {
                     // (It runs towards the one who looks.)
@@ -265,6 +242,16 @@ impl Steel {
                 } else {
                     q.add(Paint::line(points, Stroke::new(wide, c)));
                 }
+            }
+        }
+        // What governs once more over the bars before it, with a wide edge.
+        for (c, s) in self.seen.iter().filter(|s| s.0 == GOVERNS) {
+            if let Seen::Face(ring) = s
+                && ring.len() > 2
+            {
+                let corners = ring.iter().map(|p| to(*p)).collect();
+                let c = colour(*c);
+                q.add(Paint::convex_polygon(corners, c, Stroke::new(3.0, c)));
             }
         }
         let [r, g, b, _] = CLASH;
@@ -280,17 +267,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_hull_has_no_corner_inside() {
-        let p = [
-            [0.0, 0.0],
-            [2.0, 0.0],
-            [1.0, 0.5],
-            [2.0, 1.0],
-            [0.0, 1.0],
-            [1.0, 0.0],
-        ];
-        let h = hull(p.to_vec());
-        assert_eq!(h, [[0.0, 0.0], [2.0, 0.0], [2.0, 1.0], [0.0, 1.0]]);
+    fn a_rod_from_its_end_is_round() {
         assert_eq!(rod([0.0; 2], [0.0; 2], 0.02).len(), 16);
     }
 }

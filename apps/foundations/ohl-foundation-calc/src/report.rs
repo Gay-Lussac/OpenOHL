@@ -18,8 +18,8 @@ use ohl_foundation_model::piles::PileRow;
 use crate::Input;
 use crate::column::Under;
 use crate::footings::PULLS;
-use crate::movement;
 use crate::result::{BeamForces, CaseResult, FootResult, Kind, MethodResult, Results, Side, Value};
+use crate::{hold, movement};
 
 /// Said at the top of every report and result.
 pub const NOT_CHECKED: &str = "Calculated, not checked: no norm plugin. The ratios are demand \
@@ -35,6 +35,7 @@ pub fn shown(v: &Value) -> String {
     let (x, unit) = match v.unit {
         "N" => (v.value / 1e3, "kN"),
         "N·m" => (v.value / 1e3, "kN·m"),
+        "Pa" if v.value.abs() >= 1e6 => (v.value / 1e6, "MPa"),
         "Pa" => (v.value / 1e3, "kPa"),
         "N/m" => (v.value / 1e3, "kN/m"),
         "N/m²" => (v.value / 1e3, "kN/m²"),
@@ -636,7 +637,7 @@ fn loads_table(input: &Input) -> Table {
 }
 
 /// "name symbol = value" of each.
-fn values(v: &[Value]) -> String {
+pub(crate) fn values(v: &[Value]) -> String {
     v.iter()
         .map(|v| {
             if v.symbol.is_empty() {
@@ -714,6 +715,11 @@ fn method(doc: &mut Document, m: &MethodResult) {
     if !notes.is_empty() {
         doc.list(notes);
     }
+    assumed(doc, m);
+}
+
+/// What a method assumes.
+pub(crate) fn assumed(doc: &mut Document, m: &MethodResult) {
     doc.para("What it assumes:");
     let said = |side: Side| match side {
         Side::Safe => " (safe side)",
@@ -1106,6 +1112,7 @@ pub fn summary(r: &Results) -> Vec<String> {
             None => format!("{}: not calculated: {}", m.title, m.missing.join("; ")),
         });
     }
+    out.extend(hold::report::summary(&r.inside));
     out
 }
 
@@ -1320,6 +1327,7 @@ pub fn calculation(doc: &mut Document, input: &Input, r: &Results) {
             method(doc, m);
         }
     }
+    hold::report::section(doc, &r.inside);
 }
 
 #[cfg(test)]

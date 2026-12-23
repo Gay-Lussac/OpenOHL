@@ -160,3 +160,92 @@ fn a_block_with_anchor_bolts() {
     assert!(has(&h, "12 \u{d7} anchor bolt"));
     screen_shot(&mut h, "foundation-steel-block-section");
 }
+
+/// What holds the leg after a run: a table of its own, the piece that takes
+/// the most marked by a click, the steel drawn for it, the same in the
+/// report. The outcome stays the one of the ground.
+#[test]
+fn how_the_leg_is_held_is_said_and_marked() {
+    let dir = folder("hold");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-with-stub");
+    pick(&mut h, PICK, "gravel");
+    look_at_the_feet(&mut h, 0.5);
+    h.state_mut().panel.show_steel(false);
+    run(&mut h);
+    assert!(has(&h, "How the leg is held in the concrete"));
+    assert!(has(&h, "Calculated, not checked"));
+    assert!(has(&h, "Every foot: 16"));
+    let what = "Pulled: the stub's cleats and plate";
+    assert!(has(&h, what));
+    h.get_by_label(what).scroll_to_me();
+    h.run_steps(4);
+    // The row's first cell: the only one on its height that can be clicked.
+    let y = h.get_by_label(what).rect().center().y;
+    let row = (h.query_all_by_label_contains("foot "))
+        .find(|n| (n.rect().center().y - y).abs() < 4.0)
+        .unwrap();
+    row.click();
+    h.run_steps(6);
+    assert_eq!(h.state().panel.steel_shown(), Some(true), "drawn for it");
+    assert!(has(&h, "largest force of a cleat"));
+    screen_shot(&mut h, "foundation-hold");
+    click(&mut h, "Section");
+    screen_shot(&mut h, "foundation-hold-section");
+    let report = h.state().panel.report().unwrap();
+    for said in ["How the leg is held in the concrete", "cleat 1"] {
+        assert!(report.contains(said), "{said}");
+    }
+}
+
+/// A pole on anchor bolts whose plate opens on one side: without the moduli no
+/// answer, with them one.
+#[test]
+fn a_plate_that_opens_asks_for_the_moduli() {
+    let dir = folder("hold-block");
+    let mut h = open(&dir.join("tutorial-pole.ohls"));
+    pick(&mut h, PICK, "block-with-anchor-bolts");
+    pick(&mut h, PICK, "clay");
+    run(&mut h);
+    assert!(has(&h, "no answer in"));
+    let file = dir.join("Foundations/block-with-anchor-bolts.ohlfo");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let with = (text.replace("[concrete]", "[concrete]\nelasticity = \"30 GPa\""))
+        .replace("[steel]", "[steel]\nelasticity = \"200 GPa\"");
+    std::fs::write(&file, with).unwrap();
+    let mut h = open(&dir.join("tutorial-pole.ohls"));
+    pick(&mut h, PICK, "block-with-anchor-bolts");
+    pick(&mut h, PICK, "clay");
+    run(&mut h);
+    assert!(!has(&h, "no answer in"));
+    assert!(has(&h, "largest pull in a bolt"));
+    screen_shot(&mut h, "foundation-hold-block");
+}
+
+/// What the leg's hold is calculated with: typed, written, refused below 0,
+/// and in no file that does not use it.
+#[test]
+fn the_values_for_the_hold_are_typed() {
+    let dir = folder("hold-values");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-with-stub");
+    edit(&mut h, 0);
+    let before = written(&mut h, &dir);
+    assert!(!before.contains("elasticity") && !before.contains("bond"));
+    typed(&mut h, "Bond counted on", 0, "0.1");
+    typed(&mut h, "Modulus of elasticity", 0, "30");
+    typed(&mut h, "Modulus of elasticity", 1, "200");
+    typed(&mut h, "Compressive strength", 0, "25");
+    let text = written(&mut h, &dir);
+    for said in [
+        "bond = \"0.1 MPa\"",
+        "elasticity = \"30 GPa\"",
+        "elasticity = \"200 GPa\"",
+        "strength = \"25 MPa\"",
+    ] {
+        assert!(text.contains(said), "{said} in {text}");
+    }
+    assert!(problems(&text).is_empty());
+    typed(&mut h, "Compressive strength", 0, "-25");
+    assert!(has(&h, "Cannot be: "));
+}

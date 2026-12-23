@@ -435,6 +435,12 @@ pub struct Concrete {
     /// Its density with the reinforcement.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub density: Option<Density>,
+    /// Its modulus of elasticity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elasticity: Option<Stress>,
+    /// Its compressive strength on cylinders.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strength: Option<Stress>,
     /// Its class, words for a norm plugin.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub class: String,
@@ -510,11 +516,32 @@ impl FoundationType {
         if let Some(b) = &self.block {
             b.check(&mut out);
         }
+        out.base.clear();
         if let Some(d) = self.steel.as_ref().and_then(|s| s.density) {
-            out.base.clear();
             out.positive("steel.density", "the steel's density", d.si());
         }
-        out.base.clear();
+        let concrete = self.concrete.as_ref();
+        for (at, what, v) in [
+            (
+                "steel.elasticity",
+                "the steel's elasticity",
+                self.steel.as_ref().and_then(|s| s.elasticity),
+            ),
+            (
+                "concrete.elasticity",
+                "the concrete's elasticity",
+                concrete.and_then(|c| c.elasticity),
+            ),
+            (
+                "concrete.strength",
+                "the concrete's strength",
+                concrete.and_then(|c| c.strength),
+            ),
+        ] {
+            if let Some(v) = v {
+                out.positive(at, what, v.si());
+            }
+        }
         if let Some(f) = &self.frame {
             match &self.footing {
                 Some(footing) => f.check(footing, &mut out),

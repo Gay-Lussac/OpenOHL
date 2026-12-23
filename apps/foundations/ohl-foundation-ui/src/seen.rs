@@ -256,6 +256,7 @@ impl Seen {
             picked: &[],
             loads: &[],
             inside: None,
+            governs: &[],
         });
         Some((key, Some(s)))
     }

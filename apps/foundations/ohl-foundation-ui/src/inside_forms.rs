@@ -7,7 +7,9 @@
 //! ([`ohl_foundation_model::steel`]). Every field may stay empty: what is not
 //! given is said, never filled in.
 
-use crate::forms::{Either, Field, KG_M3, Kind, MM, NOT_GIVEN, Part, Rows, Same, Sub, open};
+use crate::forms::{
+    Either, Field, GPA, KG_M3, Kind, MM, MPA, NOT_GIVEN, Part, Rows, Same, Sub, open,
+};
 
 const fn mm(key: &'static str, label: &'static str, help: &'static str) -> Part {
     Part::One(open(key, label, Kind::Quantity(&MM), NOT_GIVEN, help))
@@ -70,15 +72,25 @@ pub(crate) const STEEL: Part = table(
     "Steel",
     "Of the bars, plates and bolts",
     false,
-    &[Part::One(open(
-        "density",
-        "Density",
-        Kind::Quantity(&KG_M3),
-        NOT_GIVEN,
-        "For their weight. A new foundation starts with 7850 kg/m3, the usual density of steel; \
-         change it where yours differs. A profile of the section library has its own there. Not \
-         given: lengths and no weights",
-    ))],
+    &[
+        Part::One(open(
+            "density",
+            "Density",
+            Kind::Quantity(&KG_M3),
+            NOT_GIVEN,
+            "For their weight. A new foundation starts with 7850 kg/m3, the usual density of \
+             steel; change it where yours differs. A profile of the section library has its own \
+             there. Not given: lengths and no weights",
+        )),
+        Part::One(open(
+            "elasticity",
+            "Modulus of elasticity",
+            Kind::Quantity(&GPA),
+            NOT_GIVEN,
+            "With the concrete's it says how a base plate that opens on one side shares its load \
+             between its bolts and the concrete. Not given: such a load case has no answer",
+        )),
+    ],
 );
 
 /// The leg set in the concrete.
@@ -123,6 +135,15 @@ pub(crate) const STUB: Part = table(
                 mm("thickness", "Thickness", "Of the plate"),
             ],
         ),
+        Part::One(open(
+            "bond",
+            "Bond counted on",
+            Kind::Quantity(&MPA),
+            "none",
+            "What the concrete holds on the stub's sides, taken off the leg's force before the \
+             cleats and the plate get the rest. Not given: they carry all of it, which is the \
+             safe side: bond breaks before cleats have moved enough to bear",
+        )),
         Part::Rows(Rows {
             key: "cleat",
             title: "Cleats",

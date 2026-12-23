@@ -215,7 +215,8 @@ impl FoundationPanel {
         let lie = Lie::new(ground.map(|g| g.0), foundation, feet, cut.foot);
         let bodies = foundation.map_or(Vec::new(), |f| lie.bodies(f, feet, host.pole));
         let foot = feet.get(cut.foot).copied().unwrap_or_default();
-        let steel = (self.steel()).map(|f| section_steel::of(f, &bodies, feet, cut));
+        let governs = self.governs();
+        let steel = (self.steel()).map(|f| section_steel::of(f, &bodies, feet, cut, &governs));
         let drawn = Drawn {
             flat: &flat(&bodies, feet, cut),
             steel: steel.as_ref(),

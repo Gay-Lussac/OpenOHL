@@ -41,6 +41,8 @@ pub(crate) const STEEL: [u8; 4] = [70, 125, 190, 255];
 pub(crate) const GROUT: [u8; 4] = [200, 200, 205, 130];
 /// What runs into something else.
 pub(crate) const CLASH: [u8; 4] = [235, 30, 60, 255];
+/// What governs the row clicked of how the leg is held.
+pub(crate) const GOVERNS: [u8; 4] = [255, 70, 225, 255];
 /// How much of the concrete is left to see with the steel in it shown.
 const SEEN_THROUGH: u8 = 55;
 
@@ -62,11 +64,17 @@ pub(crate) struct Drawn<'a> {
     pub loads: &'a [FootLoad],
     /// The steel inside, the concrete seen through (none: not shown).
     pub inside: Option<&'a SteelInside>,
+    /// The pieces of it that govern the row clicked.
+    pub governs: &'a [Marked],
 }
 
-/// The colour of `what`, of one that `clashes`.
-pub(crate) fn steel_colour(what: What, clashes: bool) -> [u8; 4] {
+/// A piece of steel: under which foot, what, its number.
+pub(crate) type Marked = (usize, What, usize);
+
+/// The colour of `what`, of one that `governs` and of one that `clashes`.
+pub(crate) fn steel_colour(what: What, governs: bool, clashes: bool) -> [u8; 4] {
     match what {
+        _ if governs => GOVERNS,
         _ if clashes => CLASH,
         What::Grout => GROUT,
         What::Link | What::BeamLink | What::Ring => LINK,
@@ -82,6 +90,7 @@ fn prism(
     outlines: &[Vec<[f64; 3]>],
     through: [f64; 3],
     c: [u8; 4],
+    line: f32,
 ) {
     let Some(along) = unit(through) else { return };
     let over = |p: [f64; 3]| [0, 1, 2].map(|i| p[i] + through[i]);
@@ -94,36 +103,45 @@ fn prism(
             s.triangle([over(*first), over(w[0]), over(w[1])], [lit(c, along); 3]);
         }
     }
-    let edge = lit(c, [0.0; 3]);
+    // (What is marked is small among the bars: its edges bright and wide.)
+    let edge = if line > 1.0 { c } else { lit(c, [0.0; 3]) };
     for ring in outlines {
         for (k, a) in ring.iter().enumerate() {
             let b = ring[(k + 1) % ring.len()];
             let side = [0, 1, 2].map(|i| b[i] - a[i]);
             let normal = unit(cross(side, along)).unwrap_or(along);
             quad(s, [*a, b, over(b), over(*a)], normal, c);
-            s.polyline(&[*a, b], edge, 1.0);
-            s.polyline(&[over(*a), over(b)], edge, 1.0);
-            s.polyline(&[*a, over(*a)], edge, 1.0);
+            s.polyline(&[*a, b], edge, line);
+            s.polyline(&[over(*a), over(b)], edge, line);
+            s.polyline(&[*a, over(*a)], edge, line);
         }
     }
 }
 
 /// The steel `f` inside, what clashes in a colour of its own.
-fn steel(s: &mut Scene, f: &SteelInside) {
+fn steel(s: &mut Scene, f: &SteelInside, governs: &[Marked]) {
     for b in &f.inside.bars {
         let clashes = f.clashes(b.foot, b.what, b.nr);
         // (Lines: a bar is thin, and there are hundreds.)
         let wide = if clashes { 3.0 } else { 1.5 };
-        s.polyline(&b.line, steel_colour(b.what, clashes), wide);
+        s.polyline(&b.line, steel_colour(b.what, false, clashes), wide);
     }
     for p in &f.inside.pieces {
-        let c = steel_colour(p.what, f.clashes(Some(p.foot), p.what, p.nr));
+        let governs = governs.contains(&(p.foot, p.what, p.nr));
+        let c = steel_colour(p.what, governs, f.clashes(Some(p.foot), p.what, p.nr));
         match &p.shape {
             Solid::Prism {
                 outlines,
                 convex,
                 through,
-            } => prism(s, convex, outlines, *through, c),
+            } => prism(
+                s,
+                convex,
+                outlines,
+                *through,
+                c,
+                if governs { 4.0 } else { 1.0 },
+            ),
             Solid::Rod { from, to, diameter } => round(s, *from, *to, *diameter, c),
         }
     }
@@ -364,7 +382,7 @@ pub(crate) fn scene(d: &Drawn) -> Scene {
         }
     }
     if let Some(f) = d.inside {
-        steel(&mut s, f);
+        steel(&mut s, f, d.governs);
     }
     if !d.feet.is_empty() && !d.bodies.is_empty() {
         ground(&mut s, d);
@@ -411,6 +429,7 @@ mod tests {
             picked: &[],
             loads: &[load(-200.0), load(100.0)],
             inside: None,
+            governs: &[],
         });
         let b = s.bounds().unwrap();
         assert!((b.max[2] - 3.0).abs() < 1e-12, "{:?}", b.max);

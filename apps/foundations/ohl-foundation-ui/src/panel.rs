@@ -11,6 +11,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
 use ohl_foundation_calc::giving::states;
+use ohl_foundation_calc::hold;
 use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
 use ohl_foundation_link::check_report::today;
@@ -33,7 +34,7 @@ use crate::of_line::{Followed, OfLine};
 use crate::pages::{Aside, Ask, Page, Then, Which};
 use crate::picked::Picked;
 use crate::results::{Row, Shown};
-use crate::scene::{Drawn, scene};
+use crate::scene::{Drawn, Marked, scene};
 use crate::times::{Size, about};
 use crate::work::{Ended, Question, Run, Structure, refused};
 
@@ -568,6 +569,17 @@ impl FoundationPanel {
         self.hide_steel = !on;
     }
 
+    /// The pieces of it that govern the row clicked.
+    pub(crate) fn governs(&self) -> Vec<Marked> {
+        let row = (self.current()).and_then(|s| s.rows.get(self.picked?));
+        let pieces = row.and_then(|r| Some((*r.feet.first()?, r.hold.as_ref()?)));
+        pieces.map_or(Vec::new(), |(foot, p)| {
+            (p.pieces.iter())
+                .map(|(what, nr)| (foot, *what, *nr))
+                .collect()
+        })
+    }
+
     /// The steel inside, where it is drawn.
     pub(crate) fn steel(&self) -> Option<&SteelInside> {
         self.found.1.as_ref().filter(|_| !self.hide_steel)
@@ -949,6 +961,7 @@ impl FoundationPanel {
             structure: (host.take)(),
             foundation: foundation.clone(),
             ground: OfLine::on_terrain(host.of_line.as_ref(), ground).into_owned(),
+            profiles: host.profiles.clone(),
             // (One that does not read keeps Run closed.)
             feet: (self.feet.as_ref()).and_then(|p| p.read.as_ref().ok().cloned()),
             feet_give: self.feet_give,
@@ -1070,6 +1083,7 @@ impl FoundationPanel {
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     clicked = first_rows(ui, s, current, picked);
+                    clicked = clicked.or(hold_rows(ui, s, current, picked));
                     if let Some(row) = picked.and_then(|k| s.rows.get(k)) {
                         ui.add_space(4.0);
                         ui.strong(format!("{}, {}", row.what, row.place));
@@ -1098,6 +1112,12 @@ impl FoundationPanel {
         });
         if let Some(k) = clicked {
             self.picked = (self.picked != Some(k)).then_some(k);
+            // What governs is seen: the steel drawn, the cut through its foot.
+            let marked = self.governs();
+            if let Some((foot, ..)) = marked.first() {
+                self.hide_steel = false;
+                self.cut.foot = *foot;
+            }
         }
         if report {
             self.said = self.report().and_then(|text| save(host, &text));
@@ -1142,6 +1162,7 @@ impl FoundationPanel {
             picked: row.map_or(&[], |r| &r.feet),
             loads,
             inside: self.steel(),
+            governs: &self.governs(),
         });
         Some((key, Some(s)))
     }
@@ -1267,15 +1288,18 @@ fn everything(ui: &mut egui::Ui, wide: f32, title: &str, all: &[String], jump: O
 /// What governs at each place; under it every clause, where there are more.
 fn first_rows(ui: &mut egui::Ui, s: &Shown, current: bool, picked: Option<usize>) -> Option<usize> {
     let judged = s.came_to.is_some();
-    let all: Vec<usize> = (0..s.rows.len()).collect();
+    let all: Vec<usize> = (0..s.rows.len())
+        .filter(|k| s.rows[*k].hold.is_none())
+        .collect();
+    let kind = if judged { Of::Code } else { Of::Ground };
     // (The worst stand first.)
     let first: Vec<usize> = (all.iter().copied())
         .filter(|k| !s.rows[..*k].iter().any(|r| r.place == s.rows[*k].place))
         .collect();
     if first.len() == all.len() {
-        return table(ui, "", &s.rows, &all, judged, current, picked);
+        return table(ui, "", &s.rows, &all, kind, current, picked);
     }
-    let one = table(ui, "", &s.rows, &first, judged, current, picked);
+    let one = table(ui, "", &s.rows, &first, kind, current, picked);
     let not_kept = (s.rows.iter())
         .filter(|r| r.kept == Some(Some(false)))
         .count();
@@ -1286,9 +1310,53 @@ fn first_rows(ui: &mut egui::Ui, s: &Shown, current: bool, picked: Option<usize>
     let more = egui::CollapsingHeader::new(title)
         .id_salt("foundation-every-clause")
         .show(ui, |ui| {
-            table(ui, "-all", &s.rows, &all, judged, current, picked)
+            table(ui, "-all", &s.rows, &all, kind, current, picked)
         });
     one.or(more.body_returned.flatten())
+}
+
+/// How the leg is held in the concrete: the foot with the most of each; under
+/// it every foot.
+fn hold_rows(ui: &mut egui::Ui, s: &Shown, current: bool, picked: Option<usize>) -> Option<usize> {
+    let all: Vec<usize> = (0..s.rows.len())
+        .filter(|k| s.rows[*k].hold.is_some())
+        .collect();
+    if all.is_empty() {
+        return None;
+    }
+    let first: Vec<usize> = (all.iter().copied())
+        .filter(|k| {
+            !all.iter()
+                .any(|j| j < k && s.rows[*j].what == s.rows[*k].what)
+        })
+        .collect();
+    ui.add_space(8.0);
+    ohl_ui::tool_window::heading(ui, "How the leg is held in the concrete", HOLD);
+    let one = table(ui, "-hold", &s.rows, &first, Of::Hold, current, picked);
+    if first.len() == all.len() {
+        return one;
+    }
+    let more = egui::CollapsingHeader::new(format!("Every foot: {}", all.len()))
+        .id_salt("foundation-hold-every-foot")
+        .show(ui, |ui| {
+            table(ui, "-hold-all", &s.rows, &all, Of::Hold, current, picked)
+        });
+    one.or(more.body_returned.flatten())
+}
+
+const HOLD: &str = "What cleats, bolts and plates take of the loads, how they press on the \
+     concrete and how the concrete over them is pulled: of each the foot and the load case with \
+     the most. Nothing here is compared with a strength.";
+
+/// What a table is of.
+#[derive(Clone, Copy, PartialEq)]
+enum Of {
+    /// The verdicts of a design code.
+    Code,
+    /// The methods of the ground.
+    Ground,
+    /// How the leg is held in the concrete.
+    Hold,
 }
 
 /// What came of the structure on giving feet.
@@ -1380,37 +1448,46 @@ fn table(
     salt: &str,
     rows: &[Row],
     which: &[usize],
-    judged: bool,
+    of: Of,
     current: bool,
     picked: Option<usize>,
 ) -> Option<usize> {
     let mut columns = vec![
+        if of == Of::Hold {
+            (
+                "Where",
+                "Click a row: the 3D view and the Section mark the piece that takes the most",
+            )
+        } else {
+            (
+                "Where",
+                "Click a row: the 3D view marks the place, with the loads of its load case",
+            )
+        },
         (
-            "Where",
-            "Click a row: the 3D view marks the place, with the loads of its load case",
-        ),
-        (
-            if judged { "Clause" } else { "Method" },
+            if of == Of::Code { "Clause" } else { "Method" },
             "What was looked at",
         ),
-        (
-            if judged {
-                "Usage"
-            } else {
-                "Demand / resistance"
-            },
-            if judged {
-                "Share of what the design code allows"
-            } else {
-                "By the method with the lowest resistance, without any factor: no verdict"
-            },
-        ),
+        match of {
+            Of::Code => ("Usage", "Share of what the design code allows"),
+            Of::Ground => (
+                "Demand / resistance",
+                "By the method with the lowest resistance, without any factor: no verdict",
+            ),
+            Of::Hold => (
+                "The most",
+                "Of all load cases: a force or a stress, compared with nothing",
+            ),
+        },
     ];
-    if judged {
+    if of == Of::Code {
         columns.push(("Verdict", "The plugin's"));
     }
     columns.push(("Load case", "The one that governs"));
-    let kind = if judged { "-judged" } else { "" };
+    if of == Of::Hold {
+        columns.push(("What it is", "The force or the stress"));
+    }
+    let kind = if of == Of::Code { "-judged" } else { "" };
     let mut t = Table::new(ui, &format!("foundation-rows{salt}"), columns.len())
         .resizable(ui, &format!("foundation{kind}{salt}"));
     t.header(ui, &columns);
@@ -1425,7 +1502,12 @@ fn table(
         {
             clicked = Some(k);
         }
-        cells.cell(|ui| ui.label(&r.what)).on_hover_text(&r.words);
+        // (Over the table of the hold it is said already.)
+        let what = match r.what.strip_prefix(hold::TITLE).filter(|_| of == Of::Hold) {
+            Some(short) => crate::edit::capital(short),
+            None => r.what.clone(),
+        };
+        cells.cell(|ui| ui.label(what)).on_hover_text(&r.words);
         cells.cell(|ui| ui.label(&r.usage));
         if let Some(kept) = r.kept {
             cells.cell(|ui| {
@@ -1442,6 +1524,9 @@ fn table(
             });
         }
         cells.cell(|ui| ui.label(&r.case));
+        if let Some(h) = &r.hold {
+            cells.cell(|ui| ui.label(&h.value));
+        }
     });
     clicked
 }

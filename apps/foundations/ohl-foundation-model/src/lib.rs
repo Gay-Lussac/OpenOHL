@@ -29,6 +29,7 @@ pub mod library;
 pub mod loads;
 pub mod origin;
 pub mod piles;
+pub mod plan;
 pub mod problem;
 pub mod quantities;
 pub mod steel;

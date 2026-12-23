@@ -503,14 +503,16 @@ that of the chimney under each. It is calculated as one stiff body.
 
 How the leg is held in the concrete, and the bars (2026-12-23, in active development). A file with
 any of these tables needs `version = 2`; without them it stays `version = 1`, as older programs read
-it. **Every value may be left out**: what lacks one is not drawn, not counted, and named. It is not
-calculated.
+it. **Every value may be left out**: what lacks one is not drawn, not counted, and named. What a stub or
+a base plate takes of the loads is calculated
+([how the leg is held](foundations-app.md#how-the-leg-is-held)), the bars not yet.
 
 ```toml
 [footing.stub]                    # or [slab.stub]
 length = "1200 mm"                # in the concrete, along the stub
 follows = "leg"                   # on with its slope, or "upright"
 # section = "EA-104x9"           # none: the leg's own profile
+# bond = "0.1 MPa"                # counted on along its sides; none: the cleats carry all
 end_plate = { length = "200 mm", width = "200 mm", thickness = "20 mm" }
 
 [[footing.stub.cleat]]
@@ -556,6 +558,12 @@ links = { diameter = "10 mm", spacing = "200 mm" }
 
 [steel]
 density = "7850 kg/m3"            # for the weights; the usual one, a new foundation starts with it
+elasticity = "200 GPa"            # for a base plate that opens on one side
+
+[concrete]
+density = "2400 kg/m3"
+elasticity = "30 GPa"             # the same
+strength = "30 MPa"               # on cylinders: to compare anchor bolts by a face with tests
 ```
 
 A base plate instead of the stub, or on a block without a socket:
@@ -582,6 +590,10 @@ end_thickness = "20 mm"
   counted, and said.
 - `bent` is the length of both ends bent into the pad.
 - `anchorage` as a word goes on working; with `stub` or `base_plate` given it is not needed.
+- `elasticity` and `strength` have no values filled in. Where a base plate is pressed or lifted all
+  over they are not needed; where it opens on one side and they are missing, there is no answer.
+- `ohl-foundation calculate` prints a line for each way the leg is held, per foot, *Hold in the
+  concrete, …*; the results file has them under `inside`.
 - The report of `ohl-foundation calculate -r` has the clashes, the cover and the quantities; give
   `--structure`, or the profiles of the legs are not known.
 

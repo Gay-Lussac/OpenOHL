@@ -16,8 +16,19 @@ these things to be able to define them". Built, in active development (not appro
 [Guide](../user-guide/foundations-app.md#the-steel-inside),
 [how it is laid out](../theory/foundations.md#the-steel-inside-laid-out-and-counted).
 
-- **First defined, seen and counted; calculated later.** Every page says that nothing here shows
+- **First defined, seen and counted; calculated after.** Every page says that nothing here shows
   the steel to be enough.
+- **How the leg is held: forces and stresses, never a strength or a verdict**
+  ([theory](../theory/foundations.md#how-the-leg-is-held-in-the-concrete)). Where there was a choice:
+  bond counts for nothing unless it is given; a cleat presses with the strip its yield strength allows;
+  its bolts get the longest arm; a cone ends at the concrete's faces. What could not be made safe is
+  said: the even sharing between cleats, a plate taken as stiff, the uprights beside the cone.
+- **No open test of a stub with cleats was found**, and the theory says so. Anchor bolts by a face are
+  compared with the tests of report 29-2F, as a comparison that never governs.
+- **The moduli of elasticity are asked for only where they matter**: a base plate that opens on one
+  side has no answer without them. Neither is filled in.
+- **The rows stand in a table of their own**, not among those of the ground or of a design code: they
+  are no ratios, and none of them can make an outcome better or worse.
 - **Nothing is filled in** but the steel's density (below). No cover, spacing, length or grade is proposed, and none comes from a
   standard. Every value may stay empty; what lacks one is not drawn, not counted, and named. So a
   foundation half defined can still be calculated and saved.

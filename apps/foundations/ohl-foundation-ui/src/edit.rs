@@ -1118,7 +1118,7 @@ fn row_buttons(ui: &mut egui::Ui, r: &Rows, rows: usize, now: usize) -> Option<M
     out
 }
 
-fn capital(text: &str) -> String {
+pub(crate) fn capital(text: &str) -> String {
     let mut c = text.chars();
     (c.next()).map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
 }

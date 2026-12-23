@@ -8,6 +8,7 @@
 //! No verdict: a ratio above 1 is a number like any other here, and a norm
 //! plugin says what it means.
 
+use ohl_foundation_model::inside::What;
 use ohl_foundation_model::loads::CaseLoads;
 use serde::Serialize;
 
@@ -127,6 +128,35 @@ pub struct CaseResult {
     /// the largest bending moment (only by the method of the frame).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub beams: Vec<BeamForces>,
+    /// The steel inside the concrete with what each piece takes (only by the
+    /// methods of [`crate::hold`]).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<PartForces>,
+}
+
+/// What a piece of steel inside the concrete takes under one load case.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct PartForces {
+    /// What it is.
+    #[serde(serialize_with = "in_words")]
+    pub what: What,
+    /// Its number among those alike under the same foot, from 1, as it is
+    /// drawn.
+    pub number: usize,
+    /// Its share of the force along the leg or the pole, N, pulled above 0;
+    /// of a cleat's bolt its own pull.
+    pub pull: f64,
+    /// Across it, N.
+    pub shear: f64,
+    /// Its pressure on the concrete, Pa (none: not found here).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pressure: Option<f64>,
+    /// The one its method asks for is the largest here.
+    pub governs: bool,
+}
+
+fn in_words<S: serde::Serializer>(w: &What, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_str(w.words())
 }
 
 /// A beam of a frame, all forces of one load case and one state.
@@ -224,6 +254,15 @@ pub struct FootResult {
     pub governing: Option<(usize, usize)>,
 }
 
+/// What the foundation of one foot has inside.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct InsideResult {
+    /// The foot.
+    pub foot: String,
+    /// Each a force or a stress for whoever designs it: no resistance.
+    pub methods: Vec<MethodResult>,
+}
+
 /// A calculation.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Results {
@@ -260,6 +299,10 @@ pub struct Results {
     /// ground below them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub frame: Vec<MethodResult>,
+    /// Per foot how the leg or the pole is held in the concrete
+    /// ([`crate::hold::add`]); empty: nothing of that is given.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub inside: Vec<InsideResult>,
     /// What applies to all of it.
     pub notes: Vec<String>,
     /// What is not calculated and can matter.
@@ -436,6 +479,7 @@ impl CaseResult {
             head: None,
             profile: Vec::new(),
             beams: Vec::new(),
+            parts: Vec::new(),
         }
     }
 

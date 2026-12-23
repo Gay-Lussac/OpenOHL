@@ -264,8 +264,8 @@ said too, before Run.
 ## The steel inside
 
 How the leg or the pole is held in the concrete, and the bars. Built, in active development (not
-approved yet): **it is defined, drawn and counted, not calculated.** Nothing here says that the
-steel is enough.
+approved yet): **it is defined, drawn and counted; of what holds the leg the
+[forces](#how-the-leg-is-held) are calculated.** Nothing here says that the steel is enough.
 
 ![The page Measures of an invented footing: the bars of its pad typed in, the four pads in the 3D view seen through with the stubs, cleats and bars in them](../images/foundations-app-steel.png)
 
@@ -273,13 +273,13 @@ On **Measures**, each part is added with **Add: …** and can be left out:
 
 | Part | What is asked |
 |---|---|
-| **Stub of the leg** | The leg's own profile, read from the structure, or a name of the section library. Its length in the concrete, on with the leg's slope or straight down, a plate at its end. **Cleats**: profile, length, on which flange, depth, how many below each other, bolts. |
+| **Stub of the leg** | The leg's own profile, read from the structure, or a name of the section library. Its length in the concrete, on with the leg's slope or straight down, a plate at its end. **Cleats**: profile, length, on which flange, depth, how many below each other, bolts. **Bond counted on**: empty, the cleats and the plate carry all, which is the safe side. |
 | **Base plate** | Rectangular or round, thickness, grout. **Anchor bolts** in rows, on a circle or one by one; length in the concrete; held at the end by a plate, a nut or a hook. **Shear key**. |
 | **Bars of the chimney**, **of the block** | Cover, grade, upright bars by number (8: one in each corner of a square and one on each side), a bent end at the bottom, links by spacing. |
 | **Bars of the pad** | Four layers: below and above, along and across the line, by spacing or number, with bent ends. |
 | **Bars of the beams** | Upper and lower bars, links, how far they go on into the footings. |
 | **Rings round the heads of the micropiles** | Number, diameter, height, spacing. |
-| **Steel** | Its density, for the weights. A new foundation starts with 7850 kg/m³, the usual density of steel, written into its file: change it where yours differs. An older file without one stays as it is; **Add: Steel** starts with the same value. |
+| **Steel** | Its density, for the weights. A new foundation starts with 7850 kg/m³, the usual density of steel, written into its file: change it where yours differs. An older file without one stays as it is; **Add: Steel** starts with the same value. Its **modulus of elasticity**, with the one under **Concrete**: only for a base plate that opens on one side. |
 
 - **Copy.** **Across as along** gives the bars across the line the values of those along it,
   **Above as below** the upper ones those of the lower ones; **Below as above** in a beam.
@@ -316,6 +316,42 @@ To try it: `examples/foundations/pad-with-stub.ohlfo` under a pylon and
 `block-with-anchor-bolts.ohlfo` under a pole, both invented.
 [Every field in the file](foundations.md#the-steel-inside), [how it is laid
 out](../theory/foundations.md#the-steel-inside-laid-out-and-counted).
+
+### How the leg is held
+
+Once a stub or a base plate is given, **Run** also says what holds the leg takes, in a table of its
+own under the one of the ground: **How the leg is held in the concrete**.
+
+![The table of the leg's hold under that of the ground, its first row clicked: in the 3D view the cleats with the largest pressure on the concrete are magenta](../images/foundations-app-hold.png)
+
+| Row | The most of |
+|---|---|
+| **Pulled: the stub's cleats and plate**, or **Pulled: the anchor bolts** | The pressure of a cleat on the concrete; the pull in a bolt |
+| **Pulled: the concrete over it** | The pull of the concrete over the cone that would break out |
+| **Pushed: …** | The pressure of the cleats, or under the base plate |
+| **Across: …** | The shear of the stub where it enters the concrete, of a bolt, or the pressure of the shear key |
+| **Anchor bolt by a face: against published tests** | The most pulled bolt over what bolts in tests held in the mean. Needs the concrete's **compressive strength**; for comparison only |
+
+- **Each row is the foot and the load case with the most**, the state of the feet in the load case's
+  name where they give or are at their limit. **What it is** names the value. **Every foot** under it
+  has the others.
+- **A click** marks the piece that takes the most, or all that take as much, in magenta in the 3D
+  view and in the Section, which goes to its foot, and draws the loads of that load case. Below the
+  table are the values with it: forces of cleats and bolts, the strip a cleat presses with.
+- **These are forces and stresses, no verdict.** What concrete, cleats and bolts may take is a design
+  code's, and nothing here compares them.
+- *No answer in n load cases*: the base plate opens on one side there. Give the modulus of elasticity
+  under **Steel** and under **Concrete**.
+- *Not calculated* names what is missing: a stub without anything that holds it, a cleat without
+  a length.
+- **The strip a cleat presses with** needs the yield strength of its steel in the section library.
+  Without one the whole leg is taken, which is said to be too favourable.
+
+The report has every load case and foot, with the force of every piece in the governing one and how
+much concrete is beside it.
+[How it is calculated and what it leaves out](../theory/foundations.md#how-the-leg-is-held-in-the-concrete).
+
+![The Section with the governing cleats in magenta among the bars](../images/foundations-app-hold-section.png)
 
 ## Make or edit a ground
 

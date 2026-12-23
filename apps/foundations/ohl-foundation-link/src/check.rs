@@ -1251,6 +1251,7 @@ density = "2420 kg/m3"
             head: None,
             profile: Vec::new(),
             beams: Vec::new(),
+            parts: Vec::new(),
         };
         let method = |title: &'static str, c: CaseResult| MethodResult {
             id: title,
@@ -1281,6 +1282,7 @@ density = "2420 kg/m3"
             whole: whole.map(|r| method("Whole", case(Some(r), None))),
             movement: None,
             frame: Vec::new(),
+            inside: Vec::new(),
             notes: Vec::new(),
             not_calculated: Vec::new(),
             to_confirm: Vec::new(),

@@ -324,6 +324,22 @@ pub(crate) const FOUNDATION: &[Part] = &[
                  the methods that need it say so",
             )),
             Part::One(open(
+                "elasticity",
+                "Modulus of elasticity",
+                Kind::Quantity(&GPA),
+                NOT_GIVEN,
+                "With the steel's it says how a base plate that opens on one side shares its load \
+                 between its bolts and the concrete. The beams of a frame have their own",
+            )),
+            Part::One(open(
+                "strength",
+                "Compressive strength",
+                Kind::Quantity(&MPA),
+                NOT_GIVEN,
+                "On cylinders, as tested or as the class says. Only for the comparison of anchor \
+                 bolts near a face with published tests; nothing else reads it",
+            )),
+            Part::One(open(
                 "class",
                 "Class",
                 Kind::Text,

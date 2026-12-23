@@ -59,6 +59,8 @@ pub struct Profile {
     pub area: Option<f64>,
     /// Its steel's density, kg/m³.
     pub density: Option<f64>,
+    /// Where its steel yields, Pa.
+    pub yields_at: Option<f64>,
 }
 
 /// An angle about its centroid, its legs pointing from the heel along +y and
@@ -106,6 +108,7 @@ impl Profile {
             }),
             area: Some(area),
             density: None,
+            yields_at: None,
         }
     }
 }
@@ -267,6 +270,10 @@ pub struct Piece {
     pub volume: Option<f64>,
     /// Its steel's density where its profile says one, kg/m³.
     pub density: Option<f64>,
+    /// Where the steel of its profile yields, Pa.
+    pub yields_at: Option<f64>,
+    /// How thick its legs are, m, where its profile is an angle.
+    pub thickness: Option<f64>,
     /// Its profile, grade or size, in words.
     pub made_of: String,
     /// Its length, m, for what is cut from a profile or a bar.
@@ -384,6 +391,8 @@ impl Inside {
             shape,
             volume,
             density: of.density,
+            yields_at: of.yields_at,
+            thickness: of.thickness,
             made_of: of.words,
             length: of.length,
         });
@@ -395,6 +404,8 @@ impl Inside {
 struct Of {
     words: String,
     density: Option<f64>,
+    yields_at: Option<f64>,
+    thickness: Option<f64>,
     length: Option<f64>,
 }
 
@@ -976,6 +987,8 @@ fn stub(out: &mut Inside, k: usize, foot: [f64; 3], s: &Stub, profiles: &Profile
         Of {
             words: profile.name.clone(),
             density: profile.density,
+            yields_at: profile.yields_at,
+            thickness: profile.angle.map(|a| a.t),
             length: Some(length),
         },
     );
@@ -1016,6 +1029,56 @@ fn stub(out: &mut Inside, k: usize, foot: [f64; 3], s: &Stub, profiles: &Profile
             to: &to,
         };
         cleat(out, c, &on, profiles);
+    }
+}
+
+/// A cleat as it bears.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CleatShape {
+    /// The edge at the stub's face on the underside of the leg that stands
+    /// out, its two ends.
+    pub edge: [[f64; 3]; 2],
+    /// The way that leg stands out, a unit vector.
+    pub out: [f64; 3],
+    /// How far it does, m.
+    pub out_by: f64,
+    /// The height of the leg on the stub, m.
+    pub flat: f64,
+    /// The thickness of both, m.
+    pub t: f64,
+}
+
+impl CleatShape {
+    /// Its length along the flange, m.
+    pub fn length(&self) -> f64 {
+        norm(sub(self.edge[1], self.edge[0]))
+    }
+}
+
+impl Piece {
+    /// The shape of a [`What::Cleat`], as [`cleat`] draws it.
+    pub fn as_cleat(&self) -> Option<CleatShape> {
+        let (
+            What::Cleat,
+            Solid::Prism {
+                outlines, through, ..
+            },
+        ) = (self.what, &self.shape)
+        else {
+            return None;
+        };
+        let [heel, tip, above_tip, .., top] = outlines.first()?.as_slice() else {
+            return None;
+        };
+        let out = sub(*tip, *heel);
+        let out_by = norm(out);
+        Some(CleatShape {
+            edge: [*heel, add(*heel, *through)],
+            out: scale(out, 1.0 / out_by.max(1e-12)),
+            out_by,
+            flat: norm(sub(*top, *heel)),
+            t: norm(sub(*above_tip, *tip)),
+        })
     }
 }
 
@@ -1129,6 +1192,8 @@ fn cleat(out: &mut Inside, c: &Cleat, on: &On, profiles: &Profiles) {
             let of = Of {
                 words: own.name.clone(),
                 density: own.density,
+                yields_at: own.yields_at,
+                thickness: Some(t),
                 length: Some(length),
             };
             let volume = own.area.map(|a| a * length);
@@ -1291,8 +1356,8 @@ fn anchors(out: &mut Inside, k: usize, foot: [f64; 3], b: &AnchorBolts, over: f6
         };
         let of = Of {
             words: bolt_words(d, &b.grade),
-            density: None,
             length: Some(length + over),
+            ..Of::default()
         };
         out.piece(
             k,
