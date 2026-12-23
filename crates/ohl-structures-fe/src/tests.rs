@@ -1301,3 +1301,57 @@ fn the_moment_along_a_member_is_checked() {
         u[0]
     );
 }
+
+/// Loads that bend nothing leave nothing out of balance after the first
+/// iteration, however large: a straight column under a centred load is
+/// refused above its buckling load P_cr = π²EI/(4H²) all the same (Euler;
+/// 2026-12-23: before, it stood at any load), and named where it buckles.
+/// Below it, and without P-Delta, the result is the axial one.
+#[test]
+fn a_centred_load_above_the_buckling_load_is_refused() {
+    let (l, i) = (4.0, 2e-6);
+    let pcr = PI * PI * E * i / (4.0 * l * l);
+    let m = cantilever(8, l, [0.0, 0.0, 1.0], Section::elastic("s", E, 1e-3, i));
+    let on = |share: f64, options: &Options| {
+        let loads = nodal(vec![load(8, [0.0, 0.0, -share * pcr])]);
+        solve(&m, &loads, options, &default_budget())
+    };
+    for share in [0.5, 0.99] {
+        let s = on(share, &Options::default()).unwrap();
+        assert_eq!(s.iterations, 1);
+        let plain = on(share, &first_order()).unwrap();
+        assert_eq!(s.displacements, plain.displacements);
+        assert!(close(s.members[0].axial, -share * pcr, 1e-9));
+    }
+    for share in [1.01, 2.0, 10.0] {
+        let Err(FeError::Unstable {
+            joints, compressed, ..
+        }) = on(share, &Options::default())
+        else {
+            panic!("{share} of the buckling load stands")
+        };
+        // (At ten times it the second mode, 9 P_cr, is the nearest.)
+        let most = if share < 9.0 { "n8" } else { "n5" };
+        assert_eq!(joints[0], most, "{share}: {joints:?}");
+        assert!(close(compressed[0].1, -share * pcr, 1e-6), "{compressed:?}");
+        assert!(on(share, &first_order()).is_ok());
+    }
+}
+
+/// The same with a brace that holds the top sideways and carries nothing:
+/// the column bows between its ends, P_cr = 2.0457 π²EI/H² (fixed below,
+/// pinned above; Timoshenko & Gere, "Theory of Elastic Stability", §2.1).
+#[test]
+fn a_braced_column_under_a_centred_load_bows_between_its_ends() {
+    let (l, i) = (4.0, 2e-6);
+    let pcr = 2.0457 * PI * PI * E * i / (l * l);
+    let mut m = cantilever(8, l, [0.0, 0.0, 1.0], Section::elastic("s", E, 1e-3, i));
+    m.nodes[8].fixed[0] = true;
+    m.nodes[8].fixed[1] = true;
+    let on = |share: f64| {
+        let loads = nodal(vec![load(8, [0.0, 0.0, -share * pcr])]);
+        solve(&m, &loads, &Options::default(), &default_budget())
+    };
+    assert!(on(0.99).is_ok());
+    assert!(matches!(on(1.01), Err(FeError::Unstable { .. })));
+}

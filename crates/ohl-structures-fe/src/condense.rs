@@ -909,19 +909,6 @@ struct Tangent {
     nonlinear: bool,
 }
 
-/// Whether `model` stands at `solution`, a second-order one: its tangent
-/// with the solution's axial forces is positive definite. The solve tests
-/// the tangents it iterates with; one that ends at its first iteration has
-/// tested the tangent without axial forces only — loads that bend nothing
-/// (a centred vertical load on a straight pole) leave nothing out of
-/// balance, also far above the buckling load.
-pub(crate) fn stands_at(model: &Model, solution: &Solution) -> bool {
-    !matches!(
-        Tangent::at(model, solution, true, false),
-        Err(Rigid::Unstable { .. } | Rigid::Mechanism { .. })
-    )
-}
-
 impl Tangent {
     /// The tangent of `model` at `solution` (its slack and bowed members
     /// out, its axial forces with `nonlinear`, its stabilisations), as

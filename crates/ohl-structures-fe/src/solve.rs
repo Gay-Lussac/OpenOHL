@@ -1893,8 +1893,6 @@ fn solve_with(
             }
         };
         if negative > 0 {
-            // Where it buckles: the mode nearest zero stiffness, from the
-            // matrix again (inverse iteration, as a mechanism's).
             assemble(
                 model,
                 &prepared,
@@ -1904,20 +1902,13 @@ fn solve_with(
                 held,
                 &mut k,
             );
-            let mode = k.mechanism();
-            let joints = mode_joints(model, &dof_of, &mode);
-            let straining = mode_members(model, &dof_of, &mode);
-            let compressed = joints
-                .first()
-                .map(|j| compressed_at(model, j, &axial, &slack))
-                .unwrap_or_default();
-            let e = FeError::Unstable {
-                iteration: run.iterations(),
-                modes: negative,
-                joints,
-                compressed,
-                straining,
-            };
+            let e = buckles(
+                model,
+                &dof_of,
+                &mut k,
+                (&axial, &slack),
+                (run.iterations(), negative),
+            );
             if let (Some(m), Some(key)) = (memo, failing) {
                 m.remember_failed(key, &e);
             }
@@ -1978,6 +1969,26 @@ fn solve_with(
                 .sqrt()
                 / scale;
             break;
+        }
+    }
+    // Every tangent above was tested when it was factorised, but the first
+    // has no axial forces in it. Where one iteration was enough (loads that
+    // bend nothing: a centred load on a straight column leaves nothing out of
+    // balance, however large), the tangent with them is tested here
+    // (2026-12-23; before, such a structure stood at any load).
+    if options.nonlinear && run.iterations() <= 1 {
+        // (k: assembled with these axial forces, not factorised.)
+        // (A zero pivot: right at the buckling load.)
+        let negative = k.factorize().unwrap_or(1);
+        if negative > 0 {
+            assemble(model, &prepared, &eq, (&axial, &slack), true, held, &mut k);
+            return Err(buckles(
+                model,
+                &dof_of,
+                &mut k,
+                (&axial, &slack),
+                (run.iterations(), negative),
+            ));
         }
     }
 
@@ -2670,6 +2681,34 @@ fn add_upper(k: &mut Skyline, eq: &[Option<usize>; 12], kg: &Mat12) {
                 }
             }
         }
+    }
+}
+
+/// The error of a structure above its buckling load, with where it
+/// buckles: the mode nearest zero stiffness of its tangent `k`, assembled
+/// and not factorised (inverse iteration, as a mechanism's), at the axial
+/// forces and with the members left out of `at`; `found`: the iteration
+/// and the negative pivots.
+fn buckles(
+    model: &Model,
+    dof_of: &[(usize, usize)],
+    k: &mut Skyline,
+    (axial, slack): (&[f64], &[bool]),
+    (iteration, modes): (u64, usize),
+) -> FeError {
+    let mode = k.mechanism();
+    let joints = mode_joints(model, dof_of, &mode);
+    let straining = mode_members(model, dof_of, &mode);
+    let compressed = joints
+        .first()
+        .map(|j| compressed_at(model, j, axial, slack))
+        .unwrap_or_default();
+    FeError::Unstable {
+        iteration,
+        modes,
+        joints,
+        compressed,
+        straining,
     }
 }
 

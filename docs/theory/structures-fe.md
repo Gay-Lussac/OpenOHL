@@ -35,6 +35,8 @@ This captures both P-Δ (sway of the member chords) and P-δ (bowing within a fr
 
 **Newton iterations**: the out-of-balance forces \\( \mathbf r = \mathbf F - \mathbf K_T(N)\\,\mathbf u \\) are solved with the tangent \\( \mathbf K_T = \mathbf K_e + \mathbf K_g(N) \\) (the change of \\( N \\) with \\( \mathbf u \\) is not in the tangent), \\( \mathbf u \mathrel{+}= \mathbf K_T^{-1}\mathbf r \\), the axial forces and slack cables updated, until \\( |\mathbf r| \le 10^{-9} \\) of the larger of \\( |\mathbf F| \\) and the largest pretension, and the slack set is stable. Where the axial forces are statically determinate (a cantilever column) the second iteration is final; otherwise the iterations converge linearly with the ratio of the loads to the buckling load. A negative pivot in the factorisation means the tangent stiffness is no longer positive definite: the loads are above an **elastic buckling** load, reported as such.
 
+**Loads that bend nothing** (2026-12-23). The first iteration's tangent has no axial force in it yet. A load exactly on the axis of a straight column leaves nothing out of balance after it, however large, so the iterations end there; before, such a structure stood at any load, which was not on the safe side. Where one iteration is enough, the tangent with the axial forces found is now factorised as well, and a negative pivot refuses the structure like any other above its buckling load, with the joints where it buckles. Every solve that takes a second iteration is as before, bit for bit: a force of \\( 10^{-9} \\) of the load across the column was enough for that already. Checked by hand on a straight column: free at its top, \\( P_{cr} = \pi^2EI/4H^2 \\) (Euler), between 0.99 and 1.01 of it; held sideways at its top, \\( 2.0457\,\pi^2EI/H^2 \\) (Timoshenko & Gere, §2.1), the same.
+
 **Exit clauses** (`ohl_core::budget`): 200 iterations and 30 s by default; when one stops the solve, the error says which and how large the out-of-balance forces still were.
 
 **Stopped just above the tolerance**. These iterations use the tangent from the last axial forces (a modified Newton method), which converges linearly; on a stiff model whose axial forces redistribute with the displacements it can stall a little above \\( 10^{-9} \\) (a real tower: \\( 6.4\cdot10^{-8} \\) after 200 iterations, while its first-order solve was fine). When an exit clause stops the iterations with the out-of-balance forces below \\( 10^{-6} \\) of the loads (`STALL_ACCEPTED`) and the slack set stable, the solution is **accepted** and flagged (`Solution::stalled`); the notes say so with the residual reached ("iterations stopped after 200 with the forces out of balance by 6.4e-8 of the loads (above the tolerance, below 1e-6): accepted"). Above \\( 10^{-6} \\) the solve stays refused. The full tangent (with the change of \\( N \\) with \\( \mathbf u \\)) would converge quadratically but is not built: accepting is the smaller change, and a force out of balance by \\( 10^{-6} \\) of the loads changes no reported digit.
@@ -561,9 +563,9 @@ member wind's polygonal tube (the test `pole_check` checks all three).
 second-order equilibrium: the pole is said to buckle, its usage without
 limit. That is tested on the stiffness with the axial forces in it, also
 for loads that do not bend the pole at all: a vertical load on the axis of
-an upright pole without wind (2026-12-22; before, nothing was out of
-balance after the first solve, which has no axial force in it yet, and
-such a pole passed at any load — not on the safe side). Checked by hand on
+an upright pole without wind (2026-12-22; before, such a pole passed at any
+load, not on the safe side; since 2026-12-23 every second-order solve tests
+it, *Loads that bend nothing* above). Checked by hand on
 a tube of one section, fixed at the ground line and free at its top:
 \\( P_{cr} = \pi^2EI/4H^2 \\) (Euler) between 0.99 and 1.01 of it, and its
 own weight alone, \\( qH = 7.837\,EI/H^2 \\) (Timoshenko & Gere, §2.12)
