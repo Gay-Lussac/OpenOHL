@@ -59,6 +59,9 @@ ohl-foundation calculate --foundation S12.ohlfo --ground S12.ohlgr \
   load of a case. The loads come without it, and the number stands beside them
   (`own_factor` in the file). **They are then loads without a margin.** Whether the
   factor belongs on a foundation is for the norm to say: a plugin can put it on again.
+- **Cases beyond the code** (groups a plugin adds, *Cases beyond the code* in its window)
+  are checked like the others. Their clause says it: *…, beyond the code: G1*, so that
+  a norm does not take one for a case the code asks for.
 - **Structures that bend.** Under larger loads a slender pole gives its foundation more
   than in proportion. So the structure is solved again under every factor the norm puts
   on its loads, and the larger counts. The report shows that solve as a load case of its

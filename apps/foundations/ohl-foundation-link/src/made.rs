@@ -103,10 +103,15 @@ impl<'a> Made<'a> {
     }
 
     /// What case `name` stands for ("<code>, <clause>") and the factor
-    /// taken off its loads.
+    /// taken off its loads. A case of a group the plugin adds beyond its code
+    /// is only like that clause, and says so ("<code>, <clause>, beyond the
+    /// code: <groups>"): a norm must not take it for one the code asks for.
     pub(crate) fn clause(&self, name: &str) -> (String, Option<f64>) {
         self.cases.case(name).map_or_else(Default::default, |c| {
-            let clause = format!("{}, {}", self.cases.made_by.code, c.clause);
+            let mut clause = format!("{}, {}", self.cases.made_by.code, c.clause);
+            if !c.groups.is_empty() {
+                clause += &format!(", beyond the code: {}", c.groups.join(", "));
+            }
             (clause, Some(c.factor))
         })
     }

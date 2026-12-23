@@ -171,6 +171,14 @@ fn made_cases_come_without_their_factor_and_with_their_clause() {
     assert!(l.notes.iter().any(|n| n.contains(fact)), "{:?}", l.notes);
     assert!(c.notes.iter().any(|n| n.contains("left out")));
     assert!(l.notes.iter().any(|n| n.contains("Example rules")));
+    // One the plugin adds beyond its code is only like that clause.
+    let mut more = cases.clone();
+    more.cases[0].groups = vec!["G1".into(), "G2".into()];
+    let of = Made { cases: &more, ..of };
+    let added = solve(&text, Some(of)).unwrap();
+    let like = "Example rules, E 6, beyond the code: G1, G2";
+    assert_eq!(added.cases[0].clause, like);
+    assert_eq!(added.cases[0].feet, c.feet);
     // As the same loads written by hand, and those have no clause.
     let own = solve(&text, None).unwrap();
     assert_eq!(own.cases[0].clause, "");
