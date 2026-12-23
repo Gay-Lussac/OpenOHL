@@ -90,6 +90,9 @@ it covers.
   others go on, and no older usage stays.
 - A wire the line did not solve is named in the row: its forces are left out,
   **NOT ON THE SAFE SIDE**.
+- A wire the structure type has no point for (an earth wire added in the line
+  only): its forces are left out, NOT ALL CHECKED. Give the type the point and
+  a string.
 
 ## On the command line
 
@@ -114,6 +117,7 @@ ohl structure made-cases LINE --plugin PLUGIN_FOLDER --confirm kinds.toml --user
 | `--structure ID` | Only this structure (may be given several times). |
 | `--weather FILE`, `--load-cases FILE` | The weather cases and load cases; without them the project's own, or the only such file beside the line. |
 | `--local` | With the structures' local conditions, as ticked in Checks › Structure loads. Without it they are left out; the output says which. |
+| `--sections DIR` | The cross-sections (default: the project's own, else the folder `Sections` beside the line). |
 | `--json` | The answer as JSON ([format](../development/data-model.md#load-cases-by-a-design-code-kinds-request-and-reply)). |
 
 The list keeps what the plugin had proposed and which wires hung there when it
@@ -132,6 +136,8 @@ the results of a run are those of its Results › Run. Building stages, groups
 of cases switched off and reliefs the code allows are entered there for one
 structure; the table shows them under the row and keeps them. A structure
 open in OHL-Structure takes over what is created here.
+
+How the forces are worked out: [theory](../theory/structure-loads.md#load-cases-a-design-code-makes-for-each-structure).
 
 The usages are not kept in the project. Checks › Structure loads does not
 take these load cases; its results say so.

@@ -1573,9 +1573,10 @@ impl LineCasesWindow {
             let gb = Estimate::bytes(rows()) / 1e9;
             ui.label(
                 egui::RichText::new(format!(
-                    "{} structures, {cases} load cases: about {}{}",
+                    "{} structures, {cases} load cases: about {}{}{}",
                     runs.len(),
                     crate::check_ui::left_text(t.estimate.seconds(rows()).max(1.0)),
+                    t.estimate.guess_words(rows()),
                     if gb > 0.0 {
                         format!(", {gb:.1} GB of memory")
                     } else {

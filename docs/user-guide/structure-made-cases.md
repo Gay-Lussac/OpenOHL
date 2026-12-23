@@ -105,6 +105,7 @@ nothing of the wires here.
   structure is open here is taken over, and the message says so.
 - The wires' pulls are the line's, solved case by case: a share of a pull
   is the code's assumption, not a new solve.
+  [How the forces are worked out](../theory/structure-loads.md#load-cases-a-design-code-makes-for-each-structure).
 - A plugin's own limits are in its notes, in the window and in the results.
 
 See also: [Structure load cases](structure-load-cases.md) (the parts a case

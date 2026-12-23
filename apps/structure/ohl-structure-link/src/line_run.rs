@@ -321,9 +321,10 @@ fn run(many: &ManyPlaced, rows: &mut [LineRow], say: &(dyn Fn(&str) + Sync)) -> 
         took: 0.0,
     };
     say(&format!(
-        "{} structures, {cases} load cases: about {:.0} s, {:.1} GB of memory",
+        "{} structures, {cases} load cases: about {:.0} s{}, {:.1} GB of memory",
         which.len(),
         time.estimated.max(1.0),
+        estimate.guess_words(of()),
         time.bytes / 1e9
     ));
     let progress = ManyProgress::new(of().map(|r| estimate.of(r)).collect());

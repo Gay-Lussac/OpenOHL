@@ -242,6 +242,39 @@ members without a profile, wind bands, snow bridging). **Assumption:**
 \\( \mu = 0.8 \\) (a roof where the snow cannot slide) for a pylon's
 horizontal surfaces, to be confirmed by the engineer.
 
+## Load cases a design code makes for each structure
+
+A design code can ask for cases that depend on the wires at a structure:
+one side pulls, one wire, two wires together. A plugin makes them, for one
+structure in [OHL-Structure](../user-guide/structure-made-cases.md) or for a
+[whole line](../user-guide/line-made-cases.md). For each wire end \\( i \\)
+it names a share \\( s_i \\) of its pull and, where the code asks for it, a
+direction. The force at a point across and along the structure is
+
+\\[ F = \gamma \left( F_0 + \sum_i \left( s_i R_i H_i - H_i \right) \right) \\]
+
+\\( F_0 \\): the force there in the line's load case, solved with every wire
+on (above). \\( H_i \\): the horizontal pull of wire \\( i \\) in it. \\( R_i \\):
+the turn into the direction given (none: 1). \\( \gamma \\): the code's
+factor. With every \\( s_i = 1 \\) it is the line's load case.
+
+- **A share is the code's assumption, not a state of balance.** The line is
+  not solved again with the wire gone: strings do not swing after it and the
+  other wires keep their pull. The vertical force, the ice and the wind on
+  the wires stay as solved with every wire on.
+- **What the line did not give is said, not taken as zero**: a wire not
+  solved, a wire the structure file has no point for, a pull missing. The
+  usage of such a case is not a plain pass.
+- A wire fixed to the structure itself, without a string, needs a point and
+  a string in the structure file when the body is to be checked. Else the
+  case has no result, which counts as failed.
+- **The kind of a structure decides which cases there are.** The plugin
+  proposes it from the wires, the user confirms it. A wrong one can leave
+  cases out, which no result shows.
+
+Tested: shares and directions by hand; the sum over all wires one at a time
+gives the line's load case; a wire that is not there is said.
+
 ## Load factors
 
 The case's `vertical`, `transverse` and `longitudinal` factors multiply

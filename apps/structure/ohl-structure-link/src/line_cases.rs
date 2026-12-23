@@ -675,9 +675,10 @@ pub struct Estimate {
 pub const SIDE_BY_SIDE: usize = 4;
 
 /// The memory of one lattice model of [`MEMBERS_MEASURED`] members being
-/// solved in all its cases, bytes (measured, 2026-12-23: 0.68 GB for four at
-/// once, the program itself with it).
-const LATTICE_BYTES: f64 = 0.17e9;
+/// solved in all its cases, bytes (measured, 2026-12-23: 0.90 to 0.97 GB for
+/// four at once on a line of 78 with 4617 cases, the program itself, the line
+/// and the results with it; rounded up).
+const LATTICE_BYTES: f64 = 0.25e9;
 const MEMBERS_MEASURED: f64 = 312.0;
 
 impl Estimate {
@@ -718,6 +719,17 @@ impl Estimate {
             n += 1;
         }
         if n > 1 { sum / 2.0 } else { sum }
+    }
+
+    /// Said after the time where it is no measured one (empty: it is): a
+    /// structure of a kind whose first cases did not solve.
+    pub fn guess_words<'a>(&self, mut rows: impl Iterator<Item = &'a LineRow>) -> &'static str {
+        let measured = |r: &LineRow| self.measured.iter().any(|(k, ..)| Some(*k) == r.body);
+        if rows.any(|r| !measured(r)) {
+            " (a guess: the first cases did not solve)"
+        } else {
+            ""
+        }
     }
 
     /// About the memory of a run over `rows`, bytes: the largest ones at
