@@ -194,6 +194,7 @@ impl FoundationsApp {
             ),
             dir: Some(o.place.dir()),
             feet: o.feet(),
+            profiles: o.profiles(),
             pole: o.pole(),
             key: o.key(),
             size: o.size(),
@@ -235,7 +236,11 @@ impl FoundationsApp {
             ahead: self.ahead,
             foundation,
         };
-        self.view.ui(ui, self.rs.as_ref(), shown);
+        let mut steel = self.panel.steel_shown();
+        self.view.ui(ui, self.rs.as_ref(), shown, &mut steel);
+        if let Some(on) = steel {
+            self.panel.show_steel(on);
+        }
     }
 
     /// Opens the structure in OHL-Structure, at its place in the line.

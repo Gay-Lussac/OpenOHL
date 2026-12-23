@@ -402,7 +402,7 @@ fn depth(a: &Piece, b: &Piece, tol: f64) -> f64 {
 
 /// A simple polygon (2D) cut into convex polygons: its ears, merged
 /// where two sharing an edge stay convex. Corners' indices.
-pub(crate) fn convex_parts(poly: &[[f64; 2]]) -> Vec<Vec<usize>> {
+pub fn convex_parts(poly: &[[f64; 2]]) -> Vec<Vec<usize>> {
     let n = poly.len();
     if n < 3 {
         return Vec::new();

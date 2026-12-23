@@ -1,0 +1,297 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The steel inside a foundation, its clashes, its cover and what it takes,
+//! against numbers worked out by hand.
+
+use std::collections::BTreeMap;
+
+use crate::clash::{Clash, alike};
+use crate::foundation::FoundationType;
+use crate::inside::{Bar, Inside, Leg, Profile, Profiles, Solid, What};
+
+const PAD: &str = r#"
+format = "ohl-foundation"
+version = 2
+id = "a"
+[footing]
+length = "2.8 m"
+width = "2.8 m"
+pad_height = "0.5 m"
+chimney_width = "0.7 m"
+depth = "2.5 m"
+above_ground = "0.3 m"
+[steel]
+density = "7850 kg/m3"
+"#;
+
+const BARS: &str = r#"
+[footing.chimney_bars]
+cover = "50 mm"
+number = 8
+diameter = "16 mm"
+foot = "300 mm"
+links = { diameter = "10 mm", spacing = "200 mm", lap = "200 mm" }
+[footing.pad_bars]
+cover = "50 mm"
+below_along = { diameter = "14 mm", spacing = "150 mm", bent = "250 mm" }
+below_across = { diameter = "14 mm", spacing = "150 mm", bent = "250 mm" }
+above_along = { diameter = "10 mm", spacing = "200 mm" }
+"#;
+
+fn read(more: &str) -> FoundationType {
+    FoundationType::parse(&format!("{PAD}{more}")).unwrap()
+}
+
+/// Feet at the corners of 4 m × 4 m, their concrete's top at 0.
+fn feet() -> Vec<[f64; 3]> {
+    vec![
+        [2.0, 2.0, 0.0],
+        [-2.0, 2.0, 0.0],
+        [-2.0, -2.0, 0.0],
+        [2.0, -2.0, 0.0],
+    ]
+}
+
+fn near(a: f64, b: f64) {
+    assert!((a - b).abs() < 1e-9, "{a} is not {b}");
+}
+
+fn all(i: &Inside, what: What) -> Vec<&Bar> {
+    i.bars.iter().filter(|b| b.what == what).collect()
+}
+
+/// A leg of an angle 100 × 100 × 10, density 7850, under the first foot, 1 in
+/// 10 outwards both ways.
+fn profiles() -> Profiles {
+    let of = |name: &str, b: f64, t: f64| Profile {
+        density: Some(7850.0),
+        ..Profile::of_angle(name, b, b, t)
+    };
+    let n = (1.0f64 + 0.01 + 0.01).sqrt();
+    let leg = Leg {
+        profile: Some(of("L 100 x 10", 0.1, 0.01)),
+        axes: [[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]],
+        down: [0.1 / n, 0.1 / n, -1.0 / n],
+    };
+    Profiles {
+        legs: vec![Some(leg)],
+        sections: BTreeMap::from([("L 80 x 8".to_owned(), of("L 80 x 8", 0.08, 0.008))]),
+    }
+}
+
+#[test]
+fn bars_of_a_footing_by_hand() {
+    let i = read(BARS).inside(&feet(), &Profiles::default());
+    // Uprights: 50 + 10 + 8 mm in from the side; from 50 mm under the top
+    // down onto the pad's two layers of 14 mm, 0.5 − 0.05 − 0.028 m under its
+    // top, and 0.3 m out: 2.8 − 0.05 − 0.086 + 0.3.
+    let up = all(&i, What::Upright);
+    assert_eq!(up.len(), 32);
+    near(up[0].length, 2.964);
+    assert_eq!(up[0].bends, 1);
+    near(up[0].line[0][0], 2.0 - 0.282);
+    near(up[0].line[0][2], -0.05);
+    // Links between −0.055 and −2.295 m, 200 mm at most: 12 gaps.
+    let links = all(&i, What::Link);
+    assert_eq!(links.len(), 4 * 13);
+    near(links[0].length, 4.0 * 0.59 + 0.2);
+    assert_eq!((links[0].bends, links[0].not_closed), (4, false));
+    // Below: ends 57 mm from the side, 250 mm up; beside each other from
+    // 71 mm to 71 mm, 2.658 m in 18 gaps.
+    for what in [What::BelowAlong, What::BelowAcross] {
+        let b = all(&i, what);
+        assert_eq!(b.len(), 4 * 19);
+        near(b[0].length, 2.0 * 1.343 + 0.5);
+        assert_eq!(b[0].bends, 2);
+    }
+    near(all(&i, What::BelowAlong)[0].line[1][2], -2.8 + 0.057);
+    near(all(&i, What::BelowAcross)[0].line[1][2], -2.8 + 0.071);
+    // Above, straight: 2.662 m in 14 gaps.
+    let b = all(&i, What::AboveAlong);
+    assert_eq!(b.len(), 4 * 15);
+    near(b[0].length, 2.7);
+    near(b[0].line[0][2], -2.3 - 0.055);
+    // Every bar's cover is what is given, to its links or its first layer.
+    let f = read(BARS);
+    let covers = i.covers(&f.bodies(&feet(), None));
+    let of = |w: What| covers.iter().find(|c| c.what == w).unwrap().least;
+    near(of(What::Link), 0.05);
+    near(of(What::BelowAlong), 0.05);
+    near(of(What::BelowAcross), 0.05);
+    near(of(What::AboveAlong), 0.05);
+    near(of(What::Upright), 0.05);
+}
+
+#[test]
+fn what_is_not_given_is_said_and_never_filled_in() {
+    let text = format!("{PAD}[footing.chimney_bars]\nnumber = 8\ndiameter = \"16 mm\"\n")
+        .replace("[steel]\ndensity = \"7850 kg/m3\"\n", "");
+    let f = FoundationType::parse(&text).unwrap();
+    let i = f.inside(&feet(), &Profiles::default());
+    assert!(i.is_empty());
+    let open: Vec<&str> = i.open.iter().map(|o| o.text.as_str()).collect();
+    assert_eq!(
+        open,
+        [
+            "not drawn and not counted, the uprights: cover not given",
+            "no links round the uprights are given",
+        ]
+    );
+}
+
+const STUB: &str = r#"
+[footing.stub]
+length = "1020 mm"
+follows = "leg"
+[[footing.stub.cleat]]
+section = "L 80 x 8"
+length = "100 mm"
+on = "both"
+depth = "600 mm"
+number = 2
+spacing = "200 mm"
+bolts = 2
+bolt_diameter = "20 mm"
+"#;
+
+#[test]
+fn a_stub_follows_its_leg_with_its_cleats() {
+    let f = read(STUB);
+    let i = f.inside(&feet()[..1], &profiles());
+    let of = |w: What| i.pieces.iter().filter(|p| p.what == w).collect::<Vec<_>>();
+    let stub = of(What::Stub)[0];
+    let Solid::Prism { through, .. } = &stub.shape else {
+        panic!("a prism");
+    };
+    // 1.02 m along a leg of 1 in 10 both ways.
+    let n = 1.02f64.sqrt();
+    near(through[2], -1.02 / n);
+    near(through[0], 0.102 / n);
+    // 100 × 10 + 90 × 10 mm² of steel.
+    near(stub.volume.unwrap(), 0.0019 * 1.02);
+    // Two depths, two flanges, two bolts each.
+    assert_eq!((of(What::Cleat).len(), of(What::CleatBolt).len()), (4, 8));
+    // A bolt passes 8 + 10 mm of steel and 20 mm more on either side.
+    near(
+        of(What::CleatBolt)[0].volume.unwrap(),
+        0.058 * std::f64::consts::FRAC_PI_4 * 0.0004,
+    );
+    // A foot whose leg is not known says so.
+    let i = f.inside(&feet(), &profiles());
+    assert!(
+        i.open[0]
+            .text
+            .contains("the leg's profile is not known here")
+    );
+}
+
+fn bar(what: What, line: &[[f64; 3]], diameter: f64) -> Bar {
+    Bar {
+        foot: Some(0),
+        what,
+        nr: 1,
+        line: line.to_vec(),
+        diameter,
+        length: 0.0,
+        bends: 0,
+        not_closed: true,
+        grade: String::new(),
+    }
+}
+
+fn clashes(bars: Vec<Bar>) -> Vec<Clash> {
+    Inside {
+        bars,
+        ..Inside::default()
+    }
+    .clashes()
+}
+
+#[test]
+fn bars_that_touch_do_not_clash() {
+    let one = bar(What::Upright, &[[0.0; 3], [0.0, 0.0, 1.0]], 0.02);
+    // Crossing it 15 mm off: 20 / 2 + 10 / 2 mm, they touch.
+    let two = |off: f64| {
+        let line = [[off, -1.0, 0.5], [off, 1.0, 0.5]];
+        bar(What::Link, &line, 0.01)
+    };
+    assert!(clashes(vec![one.clone(), two(0.015)]).is_empty());
+    let c = clashes(vec![one.clone(), two(0.012)]);
+    assert_eq!(c.len(), 1);
+    near(c[0].by, 0.003);
+    near(c[0].at[2], 0.5);
+    assert_eq!(c[0].parts, [(What::Upright, 1), (What::Link, 1)]);
+    // Standing on a bar is touching it: its end is flat.
+    let under = bar(
+        What::BelowAlong,
+        &[[0.0, -1.0, -0.005], [0.0, 1.0, -0.005]],
+        0.01,
+    );
+    assert!(clashes(vec![one, under]).is_empty());
+}
+
+/// An upright through an upper bar of the pad: named once with how often.
+#[test]
+fn an_upright_through_an_upper_bar_is_found() {
+    let i = read(BARS).inside(&feet(), &Profiles::default());
+    let c = alike(&i.clashes());
+    // An upper bar runs through the middle, x = 0, where two uprights stand.
+    assert_eq!(c.len(), 1, "{c:?}");
+    assert_eq!(c[0].what, [What::Upright, What::AboveAlong]);
+    assert_eq!(c[0].number, 8);
+    near(c[0].worst.by, 0.013);
+}
+
+#[test]
+fn anchor_bolts_of_a_block() {
+    let f = FoundationType::parse(
+        r#"
+format = "ohl-foundation"
+version = 2
+id = "a"
+[block]
+length = "2 m"
+width = "2 m"
+depth = "2 m"
+[block.base_plate]
+length = "600 mm"
+width = "600 mm"
+thickness = "30 mm"
+grout = "20 mm"
+[block.base_plate.bolts]
+along = 2
+across = 2
+spacing_along = "400 mm"
+spacing_across = "400 mm"
+diameter = "30 mm"
+length = "1 m"
+end = "nut"
+end_size = "46 mm"
+end_thickness = "24 mm"
+[block.bars]
+cover = "50 mm"
+number = 4
+diameter = "20 mm"
+"#,
+    )
+    .unwrap();
+    let foot = [[0.0; 3]];
+    let i = f.inside(&foot, &Profiles::default());
+    let bolts: Vec<_> = (i.pieces.iter())
+        .filter(|p| p.what == What::AnchorBolt)
+        .collect();
+    assert_eq!(bolts.len(), 4);
+    // 1 m in the concrete, through 20 mm of grout and 30 mm of plate.
+    near(bolts[0].length.unwrap(), 1.05);
+    let Solid::Rod { from, to, .. } = bolts[0].shape else {
+        panic!("a rod")
+    };
+    assert_eq!((from[0].abs(), from[2], to[2]), (0.2, 0.05, -1.0));
+    // The concrete beside a nut's corner, not a cover given.
+    let covers = i.covers(&f.bodies(&foot, None));
+    let nut = covers.iter().find(|c| c.what == What::BoltEnd).unwrap();
+    near(nut.least, 0.8 - 0.046 / 3f64.sqrt());
+    assert!(i.clashes().is_empty());
+}

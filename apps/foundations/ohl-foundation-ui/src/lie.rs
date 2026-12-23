@@ -7,8 +7,8 @@
 
 use std::borrow::Cow;
 
-use ohl_foundation_calc::column::stand_higher;
-use ohl_foundation_model::bodies::{Body, Part, Shape};
+use ohl_foundation_calc::column::feet_higher;
+use ohl_foundation_model::bodies::Body;
 use ohl_foundation_model::boreholes::Borehole;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::{GroundProfile, Plane};
@@ -51,11 +51,7 @@ impl<'a> Lie<'a> {
         } else {
             level[2] - rises(level).unwrap_or(0.0)
         };
-        let tied = foundation.is_some_and(|f| f.frame.is_some() || f.slab.is_some());
-        let higher = match ground.filter(|_| !tied) {
-            Some(g) => stand_higher(g, feet),
-            None => vec![0.0; feet.len()],
-        };
+        let higher = foundation.map_or(Vec::new(), |f| feet_higher(f, ground, feet));
         Self {
             ground,
             middle: middle - above,
@@ -107,31 +103,14 @@ impl<'a> Lie<'a> {
         feet: &[[f64; 3]],
         pole: Option<f64>,
     ) -> Vec<Body> {
-        if self.higher.iter().all(|h| *h == 0.0) {
-            return foundation.bodies(feet, pole);
-        }
-        let lower: Vec<[f64; 3]> = (feet.iter().zip(&self.higher))
-            .map(|([x, y, z], h)| [*x, *y, z - h])
-            .collect();
-        let mut out = foundation.bodies(&lower, pole);
-        for b in &mut out {
-            let more = b.foot.and_then(|k| self.higher.get(k)).copied();
-            let more = more.filter(|_| b.part == Part::Chimney).unwrap_or(0.0);
-            match &mut b.shape {
-                Shape::Box { max, .. } => max[2] += more,
-                Shape::Round { from, to, .. } => {
-                    let top = if from[2] > to[2] { from } else { to };
-                    top[2] += more;
-                }
-            }
-        }
-        out
+        foundation.bodies_higher(feet, &self.higher, pole)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ohl_foundation_model::bodies::{Part, Shape};
 
     /// A surface falling 1 in 10 to the right under two feet at one height,
     /// 6 m apart: 0.6 m between them. The one on the left stands as given.

@@ -606,6 +606,20 @@ pub fn export_structure(
     export_of(&structure, &model, library, table, recipes)
 }
 
+/// The size of the outline box of `p` with the properties `q` (along y, along
+/// z), and its centroid from the middle of that box, m.
+pub(crate) fn outline_box(
+    p: &ohl_sections::Section,
+    q: &ohl_sections::Properties,
+) -> ([f64; 2], [f64; 2]) {
+    let centroid = if matches!(p.shape, Shape::General { .. }) {
+        [0.0, 0.0]
+    } else {
+        [q.centroid[0] - q.width / 2.0, q.centroid[1] - q.depth / 2.0]
+    };
+    ([q.width, q.depth], centroid)
+}
+
 /// A library section's properties, each worked out once per thread (the
 /// plastic moduli are slow to integrate and the joint layout exports the
 /// same sections many times over); keyed by the whole section as read.
@@ -724,16 +738,12 @@ pub(crate) fn export_of(
         let (shape, wpl, size, centroid, name) = match profile {
             Some(p) => {
                 let q = properties_of(p);
-                let general = matches!(p.shape, Shape::General { .. });
+                let (size, centroid) = outline_box(p, &q);
                 (
                     Some(p.shape.clone()),
                     [q.wpl_y, q.wpl_z],
-                    [q.width, q.depth],
-                    if general {
-                        [0.0, 0.0]
-                    } else {
-                        [q.centroid[0] - q.width / 2.0, q.centroid[1] - q.depth / 2.0]
-                    },
+                    size,
+                    centroid,
                     if p.name.is_empty() {
                         p.id.clone()
                     } else {

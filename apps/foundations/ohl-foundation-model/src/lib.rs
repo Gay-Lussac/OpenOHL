@@ -19,8 +19,12 @@
 pub mod bodies;
 pub mod boreholes;
 pub mod choice;
+pub mod clash;
 pub mod foundation;
 pub mod ground;
+pub mod inside;
+#[cfg(test)]
+mod inside_tests;
 pub mod library;
 pub mod loads;
 pub mod origin;

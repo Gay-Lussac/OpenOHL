@@ -264,8 +264,10 @@ said too, before Run.
 ## The steel inside
 
 How the leg or the pole is held in the concrete, and the bars. Built, in active development (not
-approved yet): **it is defined, not calculated.** Nothing here says that the
+approved yet): **it is defined and drawn, not calculated.** Nothing here says that the
 steel is enough.
+
+![The page Measures of an invented footing: the bars of its pad typed in, the four pads in the 3D view seen through with the stubs, cleats and bars in them](../images/foundations-app-steel.png)
 
 On **Measures**, each part is added with **Add: …** and can be left out:
 
@@ -282,15 +284,33 @@ On **Measures**, each part is added with **Add: …** and can be left out:
 - **Copy.** **Across as along** gives the bars across the line the values of those along it,
   **Above as below** the upper ones those of the lower ones; **Below as above** in a beam.
 - **Lengths are in mm** when a number is typed alone.
-- **Empty means not given.** Nothing is filled in: a foundation with half its steel can be saved and calculated.
+- **Empty means not given.** Nothing is filled in: what lacks a measure is not drawn, not counted,
+  and named below the form. A foundation with half its steel can be saved and calculated.
 - **What cannot be is refused at its field**: a stub longer than the concrete is deep, a cleat
   below the stub's end or wider than its flange, bars that do not fit side by side, 6 bars round a
   square, bolts outside their plate.
+- **What only shows once it is laid out is said at its table, in orange**, and does not stop
+  anything: a clash, less concrete over a bar than the cover given, a cover less than the bar's
+  diameter, a cleat that stands out of the chimney.
 - **A stub needs the structure's legs to have a section** (level 3), or its name typed in.
+
+**What the steel inside comes to**, below the form:
+
+| | |
+|---|---|
+| **Clashes** | Which kind runs into which, how often, how deep at most and where. More than 1 mm; bars tied to each other touch. |
+| **Concrete over the steel** | The least for each kind, by geometry. |
+
+**Steel inside** over the 3D view and in the Section shows or hides it. Shown, the concrete is seen
+through; red is what clashes. In the Section all of it is drawn as if the concrete were glass, also
+what lies before and behind the cut, with its sizes beside it.
+
+![The Section through one footing: the stub with its cleats, the uprights and links of the chimney, the four layers of the pad, each with its size](../images/foundations-app-steel-section.png)
 
 To try it: `examples/foundations/pad-with-stub.ohlfo` under a pylon and
 `block-with-anchor-bolts.ohlfo` under a pole, both invented.
-[Every field in the file](foundations.md#the-steel-inside).
+[Every field in the file](foundations.md#the-steel-inside), [how it is laid
+out](../theory/foundations.md#the-steel-inside-laid-out-and-counted).
 
 ## Make or edit a ground
 

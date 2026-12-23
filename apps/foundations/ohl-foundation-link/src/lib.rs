@@ -20,8 +20,10 @@ pub mod check;
 pub mod check_report;
 mod made;
 mod on_line;
+pub mod profiles;
 mod sent;
 pub mod stands;
+pub mod steel;
 
 use std::path::Path;
 use std::time::{Duration, Instant};

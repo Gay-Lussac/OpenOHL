@@ -120,6 +120,9 @@ pub(crate) struct Picked<T> {
     pub editing: Editing,
     /// Said of the last change that could not be made.
     pub said: Option<String>,
+    /// What it comes to under the structure open, at its keys: no reason not
+    /// to read it.
+    pub found: Vec<Problem>,
 }
 
 impl<T: Kept> Picked<T> {
@@ -142,6 +145,7 @@ impl<T: Kept> Picked<T> {
             looked: Looked::default(),
             editing: Editing::default(),
             said: None,
+            found: Vec::new(),
         };
         p.follow();
         p

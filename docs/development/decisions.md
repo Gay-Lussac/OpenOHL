@@ -13,7 +13,8 @@ of Parts A, B and C).
 **Decision (2026-12-23):** "Is there as well the internal details ? Like steel bars and parts that
 are defined on the pylon feet to transmit efforts to the concrete" and "CAN you try to improve
 these things to be able to define them". Built, in active development (not approved yet).
-[Guide](../user-guide/foundations-app.md#the-steel-inside).
+[Guide](../user-guide/foundations-app.md#the-steel-inside),
+[how it is laid out](../theory/foundations.md#the-steel-inside-laid-out-and-counted).
 
 - **First defined, seen and counted; calculated later.** Every page says that nothing here shows
   the steel to be enough.

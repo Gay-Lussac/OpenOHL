@@ -80,6 +80,7 @@ mod export;
 pub mod flange_turns;
 #[cfg(test)]
 mod flange_turns_tests;
+pub mod foot_legs;
 pub mod giving;
 pub mod hand_rows;
 #[cfg(test)]
@@ -283,7 +284,7 @@ pub fn wood_classes() -> Result<&'static plugin_check::pole::WoodClasses, &'stat
         .map_err(String::as_str)
 }
 
-pub use clash::{BoltPiece, CLASH_TOLERANCE, Clash, ClashPart, clashes};
+pub use clash::{BoltPiece, CLASH_TOLERANCE, Clash, ClashPart, clashes, convex_parts};
 pub use export::{
     ExportBolt, ExportKind, ExportLoad, ExportLoadCase, ExportMaterial, ExportMember, ExportNode,
     ExportPlate, ExportSection, ExportStructure, LoadPlace, export_joints, export_structure,

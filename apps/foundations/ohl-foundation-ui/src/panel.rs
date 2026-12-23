@@ -15,8 +15,10 @@ use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
 use ohl_foundation_link::check_report::today;
 use ohl_foundation_link::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving, short_state};
+use ohl_foundation_link::steel::SteelInside;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::inside::Profiles;
 use ohl_foundation_model::loads::SupportLoads;
 use ohl_render::Scene;
 use ohl_ui::messages::{error_label, ok_color};
@@ -93,6 +95,8 @@ pub struct Host<'a> {
     pub dir: Option<&'a Path>,
     /// Its feet, m (right, ahead, up), and a pole's diameter there.
     pub feet: Vec<[f64; 3]>,
+    /// The profiles of its legs at them, and those of the section library.
+    pub profiles: &'a Profiles,
     /// A pole's diameter at the ground, m.
     pub pole: Option<f64>,
     /// Another one whenever a run would find something else.
@@ -175,6 +179,11 @@ pub struct FoundationPanel {
     /// Why the calculation cannot take the two together, and for what that
     /// was looked at.
     refused: (u64, Option<String>),
+    /// What the steel inside the foundation comes to, and for what that was
+    /// looked at.
+    pub(crate) found: (u64, Option<SteelInside>),
+    /// The steel inside is not to be drawn.
+    hide_steel: bool,
     /// The folder of the structure, for new files.
     pub(crate) dir: Option<PathBuf>,
     /// The cut shown.
@@ -510,7 +519,45 @@ impl FoundationPanel {
         self.poll();
         self.now = self.key(host);
         self.try_them(host);
+        self.look_inside(host);
         self.now
+    }
+
+    /// Where the steel inside lies and what it comes to: once per change.
+    fn look_inside(&mut self, host: &Host) {
+        let Some(p) = &mut self.foundation else {
+            self.found = (0, None);
+            return;
+        };
+        let mut h = DefaultHasher::new();
+        self.now.hash(&mut h);
+        (host.feet.iter().flatten()).for_each(|v| v.to_bits().hash(&mut h));
+        let of = h.finish();
+        if self.found.0 == of {
+            return;
+        }
+        let ground = (self.ground.as_ref().and_then(Picked::shown))
+            .map(|g| OfLine::on_terrain(host.of_line.as_ref(), g));
+        let found = (p.shown())
+            .and_then(|f| SteelInside::of(f, &host.feet, ground.as_deref(), host.profiles));
+        p.found = (found.as_ref()).map_or(Vec::new(), |f| f.said.clone());
+        self.found = (of, found);
+    }
+
+    /// Whether the steel inside the foundation is drawn (none: nothing of it
+    /// is given).
+    pub fn steel_shown(&self) -> Option<bool> {
+        self.found.1.as_ref().map(|_| !self.hide_steel)
+    }
+
+    /// Draws the steel inside the foundation or not.
+    pub fn show_steel(&mut self, on: bool) {
+        self.hide_steel = !on;
+    }
+
+    /// The steel inside, where it is drawn.
+    pub(crate) fn steel(&self) -> Option<&SteelInside> {
+        self.found.1.as_ref().filter(|_| !self.hide_steel)
     }
 
     /// What the calculation would refuse on this structure's feet, known
@@ -1064,6 +1111,7 @@ impl FoundationPanel {
         let mut h = DefaultHasher::new();
         now.hash(&mut h);
         row.is_some().then_some(self.picked).hash(&mut h);
+        self.steel().map(|_| self.found.0).hash(&mut h);
         let key = h.finish();
         if drawn == Some(key) {
             return Some((key, None));
@@ -1080,6 +1128,7 @@ impl FoundationPanel {
             lie: &lie,
             picked: row.map_or(&[], |r| &r.feet),
             loads,
+            inside: self.steel(),
         });
         Some((key, Some(s)))
     }

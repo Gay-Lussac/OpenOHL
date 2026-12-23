@@ -147,6 +147,30 @@ impl FoundationType {
         out
     }
 
+    /// The same where each foot stands `higher` above its surface than given,
+    /// m: as deep below its own surface, its chimney so much longer.
+    pub fn bodies_higher(&self, feet: &[[f64; 3]], higher: &[f64], pole: Option<f64>) -> Vec<Body> {
+        if higher.iter().all(|h| *h == 0.0) {
+            return self.bodies(feet, pole);
+        }
+        let more = |k: usize| higher.get(k).copied().unwrap_or(0.0);
+        let lower: Vec<[f64; 3]> = (feet.iter().enumerate())
+            .map(|(k, [x, y, z])| [*x, *y, z - more(k)])
+            .collect();
+        let mut out = self.bodies(&lower, pole);
+        for b in &mut out {
+            let more = b.foot.filter(|_| b.part == Part::Chimney).map_or(0.0, more);
+            match &mut b.shape {
+                Shape::Box { max, .. } => max[2] += more,
+                Shape::Round { from, to, .. } => {
+                    let top = if from[2] > to[2] { from } else { to };
+                    top[2] += more;
+                }
+            }
+        }
+        out
+    }
+
     /// What stands under one foot.
     fn under(&self, foot: [f64; 3], pole: Option<f64>, put: &mut impl FnMut(Part, Shape)) {
         let at = [foot[0], foot[1]];

@@ -196,6 +196,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Weather case groups | OHL-Design | Project › Criteria › Weather case groups… | [weather-case-groups#weather-case-groups](weather-case-groups.md#weather-case-groups) |
 | Weather cases table | OHL-Design | Tables menu / quick bar | [weather-cases-window](weather-cases-window.md) |
 | Weight & quantities | OHL-Structure | Design menu | [structure-design#weight--quantities](structure-design.md#weight--quantities) |
+| What the steel inside comes to | OHL-Foundations | Measures, below the form; Steel inside over the 3D view and in the Section | [foundations-app#the-steel-inside](foundations-app.md#the-steel-inside) |
 | Wire clearances (Clearances until 2026-12-09) | OHL-Design | Checks › Wire clearances › Show results; quick bar ✔ | [wire-clearances](wire-clearances.md) |
 | Wire colours from a plugin | OHL-Design | Project › Sections › Wire colours from a plugin… | [wire-colours](wire-colours.md) |
 | Wire points & sets | OHL-Structure | Geometry menu | [structure-geometry#wire-points--sets](structure-geometry.md#wire-points--sets) |

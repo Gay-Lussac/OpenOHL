@@ -19,6 +19,7 @@ use crate::doc::{Disk, NotSaved};
 use crate::edit::form;
 use crate::files::{FOUNDATIONS, GROUNDS, MOVEMENTS};
 use crate::forms::{NEW, NEW_GROUND, NEW_MEASURED, new_foundation};
+use crate::found;
 use crate::panel::{Asked, FoundationPanel, Host, TITLE};
 use crate::picked::{Kept, Picked};
 
@@ -285,6 +286,11 @@ impl FoundationPanel {
                 message(ui, egui::RichText::new(text).weak(), None);
             }
         }
+        if which == Which::Foundation
+            && let Some(f) = &self.found.1
+        {
+            found::short(f, ui);
+        }
         ui.separator();
         egui::ScrollArea::both()
             .id_salt(("foundation-page", which as usize))
@@ -298,6 +304,11 @@ impl FoundationPanel {
                 if changed == Some(true) {
                     self.said = None;
                     ui.ctx().request_repaint();
+                }
+                if which == Which::Foundation
+                    && let Some(f) = &self.found.1
+                {
+                    found::show(f, ui, host.feet.len());
                 }
             });
         match wish {

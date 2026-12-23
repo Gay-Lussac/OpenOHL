@@ -4813,7 +4813,7 @@ fn built_up_root(s: Option<&Shape>) -> f64 {
     }
 }
 
-fn profile(axes: [[f64; 3]; 3], s: &crate::ExportSection) -> Profile {
+pub(crate) fn profile(axes: [[f64; 3]; 3], s: &crate::ExportSection) -> Profile {
     let [w, h] = s.size;
     let mut shaped = true;
     // The lower left of the outline box from the centroid.

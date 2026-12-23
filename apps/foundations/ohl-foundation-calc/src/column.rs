@@ -12,6 +12,7 @@
 
 use ohl_core::units::Length;
 use ohl_foundation_model::boreholes::Between;
+use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use serde::Serialize;
 
@@ -72,6 +73,20 @@ pub fn stand_higher(ground: &GroundProfile, feet: &[[f64; 3]]) -> Vec<f64> {
     (0..feet.len())
         .map(|k| over.get(k).map_or(0.0, |v| v - least))
         .collect()
+}
+
+/// The same of the feet of `foundation`: none where beams or a slab tie them,
+/// all of which stand as given.
+pub fn feet_higher(
+    foundation: &FoundationType,
+    ground: Option<&GroundProfile>,
+    feet: &[[f64; 3]],
+) -> Vec<f64> {
+    let tied = foundation.frame.is_some() || foundation.slab.is_some();
+    match ground.filter(|_| !tied) {
+        Some(g) => stand_higher(g, feet),
+        None => vec![0.0; feet.len()],
+    }
 }
 
 fn positions(input: &Input) -> Vec<[f64; 3]> {

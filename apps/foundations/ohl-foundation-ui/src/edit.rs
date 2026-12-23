@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 
 use eframe::egui;
-use ohl_ui::messages::error_label;
+use ohl_ui::messages::{error_label, message};
 use ohl_ui::rows::Table;
 use ohl_ui::tool_window;
 use toml_edit::{DocumentMut, Value};
@@ -213,6 +213,10 @@ impl<T: Kept> Form<'_, T> {
         for p in self.p.looked.problems.iter().filter(|p| p.at == way) {
             error_label(ui, &p.text);
         }
+        for p in self.p.found.iter().filter(|p| p.at == way) {
+            let warn = ui.visuals().warn_fg_color;
+            message(ui, &p.text, Some(warn));
+        }
     }
 
     fn field(&mut self, ui: &mut egui::Ui, f: &'static Field, t: &toml::Table, way: &str) {
@@ -252,6 +256,11 @@ impl<T: Kept> Form<'_, T> {
         for text in unread.into_iter().chain(wrong.map(|p| p.text.clone())) {
             ui.label("");
             wrong_ui(ui, text);
+            ui.end_row();
+        }
+        for p in self.p.found.iter().filter(|p| p.at == here) {
+            ui.label("");
+            ui.colored_label(ui.visuals().warn_fg_color, &p.text);
             ui.end_row();
         }
     }

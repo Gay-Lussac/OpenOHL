@@ -5,7 +5,8 @@
 //! A cut through the foundation with the layers of the ground and the water:
 //! from the measures in the two files alone, nothing calculated. The layers
 //! ([`crate::ground_drawing`]) are told apart by a pattern and a number, never
-//! by colour alone.
+//! by colour alone. The steel inside is drawn as if the concrete were
+//! glass, its sizes beside it ([`crate::section_steel`]).
 
 use eframe::egui;
 use egui::{Align2, Color32, FontId, Rect, Shape as Paint, Stroke, pos2, vec2};
@@ -13,11 +14,12 @@ use ohl_foundation_model::bodies::{Body, Part as Of, Shape};
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_ui::tool_window;
 
-use crate::ground_drawing::{self, MARKS, Place, VALUES, corners, pattern, step};
+use crate::ground_drawing::{self, MARKS, Place, VALUES, corners, pattern, spread, step};
 use crate::lie::Lie;
 use crate::of_line::OfLine;
 use crate::panel::{FoundationPanel, Host};
 use crate::picked::Picked;
+use crate::section_steel::{self, Steel};
 
 /// Its section of the user guide.
 pub const SECTION_GUIDE: (&str, &str) = ("user-guide/foundations-app", "the-section");
@@ -27,21 +29,28 @@ const MORE: &str = "The number and the pattern tell the layers apart; a pattern 
      the kind of ground. Concrete is grey with its width and height written in it; what stands \
      before or behind the cut, as raked piles do, is drawn with a broken line. The surface, \
      the layers and the water slope as they do in the cut; the depths are those below the surface \
-     at the foot. Values to be confirmed at the site say so. Nothing here is \
+     at the foot. Values to be confirmed at the site say so. The steel inside is drawn as if the \
+     concrete were glass, before and behind the cut too: bars as lines, those that run towards you \
+     as dots; what is in the same place as something else has a ring round it. Nothing here is \
      calculated.";
 
 /// Room for the depths, px.
 const SCALE: f32 = 44.0;
+/// Room for the sizes of the steel inside, px.
+const SIZES: f32 = 170.0;
+
+/// The tick that draws the steel.
+pub const STEEL_INSIDE: &str = "Steel inside";
 
 /// The cut shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct Cut {
     /// Along the line (else across it).
-    along: bool,
+    pub along: bool,
     /// The foot it goes through.
-    foot: usize,
+    pub foot: usize,
     /// All feet in the cut, not that one only.
-    all: bool,
+    pub all: bool,
 }
 
 /// A body in the cut: right and up, m.
@@ -146,6 +155,11 @@ impl FoundationPanel {
                     });
                 ui.checkbox(&mut cut.all, "All feet in the cut");
             }
+            if let Some(mut on) = self.steel_shown()
+                && ui.checkbox(&mut on, STEEL_INSIDE).changed()
+            {
+                self.show_steel(on);
+            }
         });
         self.cut = cut;
         let foundation = self.foundation.as_ref().and_then(Picked::shown);
@@ -201,20 +215,32 @@ impl FoundationPanel {
         let lie = Lie::new(ground.map(|g| g.0), foundation, feet, cut.foot);
         let bodies = foundation.map_or(Vec::new(), |f| lie.bodies(f, feet, host.pole));
         let foot = feet.get(cut.foot).copied().unwrap_or_default();
-        draw(ui, &flat(&bodies, feet, cut), ground, cut, foot, &lie);
+        let steel = (self.steel()).map(|f| section_steel::of(f, &bodies, feet, cut));
+        let drawn = Drawn {
+            flat: &flat(&bodies, feet, cut),
+            steel: steel.as_ref(),
+        };
+        draw(ui, &drawn, ground, cut, foot, &lie);
     }
 }
 
-/// Draws `flat` in the ground as it lies.
+/// What is drawn in the ground.
+struct Drawn<'a> {
+    flat: &'a [(Of, Flat)],
+    steel: Option<&'a Steel>,
+}
+
+/// Draws `drawn` in the ground as it lies.
 #[allow(clippy::cast_possible_truncation)]
 fn draw(
     ui: &mut egui::Ui,
-    flat: &[(Of, Flat)],
+    drawn: &Drawn,
     ground: Option<(&GroundProfile, &toml::Table)>,
     cut: Cut,
     foot: [f64; 3],
     lie: &Lie,
 ) {
+    let flat = drawn.flat;
     let size = ui.available_size().max(vec2(420.0, 240.0));
     let (r, p) = ui.allocate_painter(size, egui::Sense::hover());
     let area = r.rect.shrink(4.0);
@@ -238,7 +264,10 @@ fn draw(
     let surface = lie.surface(plan(middle));
     let near: Vec<[[f64; 2]; 2]> = (flat.iter().map(|(_, f)| f.hull()))
         .filter(|h| {
-            cut.all || (h[0][0] <= middle && middle <= h[1][0]) || (h[1][0] - h[0][0]) < 1.5
+            // (With the steel that foot alone: bars are small.)
+            let one = drawn.steel.is_some() && !cut.all;
+            let there = h[0][0] <= middle && middle <= h[1][0];
+            cut.all || there || (!one && (h[1][0] - h[0][0]) < 1.5)
         })
         .collect();
     let mut left = f64::INFINITY;
@@ -284,6 +313,9 @@ fn draw(
         };
         deep = more.filter(|m| *m <= most).fold(deep, f64::max);
     }
+    if let Some(s) = drawn.steel {
+        high = high.max(s.top());
+    }
     let deep = (deep * 1.12).max(1.0);
     let over = (high - surface + 0.25).max(0.3);
 
@@ -297,13 +329,17 @@ fn draw(
         pos2(area.left() + SCALE, area.top()),
         pos2(area.right() - values, area.bottom()),
     );
+    let sizes = match drawn.steel {
+        Some(s) if !s.sizes.is_empty() && inside.width() > MARKS + SIZES + 160.0 => SIZES,
+        _ => 0.0,
+    };
     let room = vec2(
-        (inside.width() - if ground.is_some() { MARKS } else { 0.0 }).max(80.0),
+        (inside.width() - sizes - if ground.is_some() { MARKS } else { 0.0 }).max(80.0),
         inside.height(),
     );
     let scale = (room.x / (right - left) as f32).min(room.y / (deep + over) as f32);
     let zero = pos2(
-        inside.right() - room.x / 2.0 - ((left + right) / 2.0) as f32 * scale,
+        inside.right() - sizes - room.x / 2.0 - ((left + right) / 2.0) as f32 * scale,
         inside.top() + over as f32 * scale,
     );
     let down = |depth: f64| zero.y + depth as f32 * scale;
@@ -365,7 +401,9 @@ fn draw(
                 q.rect_stroke(r, 0.0, Stroke::new(1.5, on), egui::StrokeKind::Middle);
                 let text = format!("{:.2} \u{d7} {:.2} m", max[0] - min[0], max[1] - min[1]);
                 let g = q.layout_no_wrap(text, small.clone(), on);
-                if g.size().x + 6.0 < r.width() && g.size().y < r.height() {
+                // (With the steel drawn it would stand in the way.)
+                let steel = drawn.steel.is_some_and(|s| !s.sizes.is_empty());
+                if !steel && g.size().x + 6.0 < r.width() && g.size().y < r.height() {
                     q.galley(r.center() - g.size() / 2.0, g, on);
                 }
             }
@@ -394,6 +432,11 @@ fn draw(
         }
     }
 
+    if let Some(s) = drawn.steel {
+        s.draw(&q, &to, on);
+        words.extend(s.sizes.iter().map(|z| z.text.clone()));
+    }
+
     // The surface, what the ground's file says of the site, the depths.
     words.extend(ground_drawing::site(ui, [&p, &q], ground, &place, water));
     let gap = step(scale);
@@ -417,6 +460,25 @@ fn draw(
             ink,
         );
         depth += gap;
+    }
+    if let Some(s) = drawn.steel.filter(|_| sizes > 0.0) {
+        // Beside the concrete, one below the other, each with a line to
+        // what it names.
+        let texts: Vec<_> = (s.sizes.iter())
+            .map(|z| p.layout(z.text.clone(), small.clone(), ink, SIZES - 16.0))
+            .collect();
+        let wanted: Vec<(f32, f32)> = (s.sizes.iter().zip(&texts))
+            .map(|(z, t)| (to(z.at).y - t.size().y / 2.0, t.size().y + 4.0))
+            .collect();
+        let x = inside.right() - sizes + 12.0;
+        let tops = spread(&wanted, inside.top(), inside.bottom());
+        for ((z, t), y) in s.sizes.iter().zip(texts).zip(tops) {
+            let first = pos2(x - 3.0, y + t.size().y / 2.0);
+            q.line_segment([to(z.at), first], Stroke::new(0.8, ink));
+            let behind = Rect::from_min_size(pos2(x, y), t.size()).expand2(vec2(3.0, 0.0));
+            p.rect_filled(behind, 2.0, paper);
+            p.galley(pos2(x, y), t, ink);
+        }
     }
     let words = words.join("; ");
     r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Image, true, &words));

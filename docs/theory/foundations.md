@@ -1287,6 +1287,37 @@ part carries, \\(R_s\\) being its steel and grout; its factor of safety is left 
 One pile alone has no block. This \\(Q_u\\) is also what each footing holds in
 [the structure as a whole](#the-structure-as-a-whole).
 
+## The steel inside, laid out and counted
+
+Stubs, cleats, plates, bolts and bars (2026-12-23, in active development, not approved yet). This is
+**geometry, not mechanics**: no force is worked out in them, and nothing says that they are enough:
+[not calculated](#not-calculated). No value here comes from a standard; how a stub, its cleats and
+the anchor bolts are designed is in ASCE 10-97, sections 7.4 to 7.6.
+
+**Laid out** from the measures given:
+
+- The cover \\(c\\) is the concrete over the outermost bar. Uprights of diameter \\(d\\) inside links of
+  \\(d_l\\) stand with their middle \\(c + d_l + d/2\\) from the face; the second layer of a pad
+  \\(c + d_1 + d_2/2\\).
+- **A spacing is a most**: over a length \\(l\\) between the outermost bars there are
+  \\(n = \lceil l/s \rceil + 1\\) bars, evenly.
+- The bars of a pad reach to one cover from its sides; those across bent ends lie inside them.
+- Uprights end one cover below the top and stand on the pad's lower bars unless a depth is given.
+  Where a foot stands higher above its surface than given ([the ground under
+  each foot](#the-loads-and-the-ground)), its chimney is longer, and its uprights with it.
+- A stub's middle line starts at the structure's foot and goes on along the leg, or straight down. A
+  cleat lies with its longer leg on the outer face of the flange, in the middle of its width.
+
+**Clashes.** Bars, bolts and anchor bolts are round rods along the lines of their middles; stubs, cleats and
+plates are bodies of flat faces cut into convex pieces. Two rods run into each other by
+\\(r_1 + r_2 - a\\), \\(a\\) the least distance of their lines
+(C. Ericson, *Real-Time Collision Detection*, Morgan Kaufmann 2005, section 5.1.9). A rod and a convex piece: the
+least of the distance along the rod's line, which has one minimum. Two flat pieces: the least
+overlap over the directions that can part them (Ericson, section 5.2.1). Said above 1 mm.
+
+**Cover found** is the least distance from a bar's or piece's surface to a face of the concrete,
+looked for every 50 mm along it and at each bend.
+
 ## Pressures against the ground
 
 The springs of a rigid block or pole never yield. Those methods give, at the
@@ -1328,7 +1359,8 @@ the ground carries under a pole pushed down, pulling out a pole or block, twist 
 vertical axis, sloping ground, the strength of the pole or the concrete. For
 the last, the largest moment and its depth are given: it lies below the
 surface and is larger than the moment there. For separate footings: the strength of
-pad, chimney, reinforcement and the leg's hold in the concrete; how it moves beyond what its ground
+pad, chimney, reinforcement and the leg's hold in the concrete, also where they are
+[defined](#the-steel-inside-laid-out-and-counted); how it moves beyond what its ground
 holds. For a structure on feet that do not move: what the movements do to it. For beams between footings: their strength. For a slab: how it
 bends, and its strength. For micropiles: buckling through a hole in the rock, the group pushed down as one block, creep.
 

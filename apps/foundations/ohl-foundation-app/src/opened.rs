@@ -16,7 +16,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
-use ohl_foundation_ui::{ChoiceAt, Loads, OfLine, Size, Structure};
+use ohl_foundation_ui::{ChoiceAt, Loads, OfLine, Profiles, Size, Structure, profiles};
 use ohl_structure_edit::{Geometry, StructureFile};
 use ohl_structure_link::made_cases::{self, MadeCases};
 use ohl_structure_link::placed_loads::{LoadsFrom, PlacedLoads, typed_values};
@@ -140,6 +140,8 @@ pub struct Read {
     not_ready: Option<String>,
     /// What did not read and is not needed to see the structure.
     pub problems: Vec<String>,
+    /// The profiles of its legs at its feet, and those of its library.
+    profiles: Profiles,
     /// The files that give the loads, as a number.
     says: u64,
 }
@@ -265,6 +267,8 @@ fn read(place: &Place, stood: Stood, libraries: u64) -> Result<Read, String> {
         not_ready
             .get_or_insert("The structure has no load case: make them in OHL-Structure".into());
     }
+    let feet = feet_of(&t, &geometry);
+    let profiles = profiles(&text, &sections, stood.shown.as_deref(), &legs, &feet);
     let mut h = DefaultHasher::new();
     (&text, libraries, text_of(&typed_path)).hash(&mut h);
     made_path.map(|p| text_of(&p)).hash(&mut h);
@@ -281,6 +285,7 @@ fn read(place: &Place, stood: Stood, libraries: u64) -> Result<Read, String> {
         stood,
         not_ready,
         problems,
+        profiles,
         says: h.finish(),
     })
 }
@@ -468,17 +473,16 @@ impl Opened {
 
     /// Its feet, m.
     pub fn feet(&self) -> Vec<[f64; 3]> {
-        let Some(r) = &self.read else {
-            return Vec::new();
+        (self.read.as_ref()).map_or(Vec::new(), |r| feet_of(&r.structure, &r.geometry))
+    }
+
+    /// The profiles of its legs at them, and those of its library.
+    pub fn profiles(&self) -> &Profiles {
+        static NONE: Profiles = Profiles {
+            legs: Vec::new(),
+            sections: std::collections::BTreeMap::new(),
         };
-        let t = &r.structure;
-        if t.pole.is_some() || t.kind == ohl_structures::structures::StructureKind::Pole {
-            return vec![[0.0, 0.0, t.foot_level()]];
-        }
-        (r.geometry.joints.iter())
-            .filter(|j| j.2)
-            .map(|j| j.1)
-            .collect()
+        self.read.as_ref().map_or(&NONE, |r| &r.profiles)
     }
 
     /// The diameter of its pole where it leaves the ground, m.
@@ -590,6 +594,17 @@ impl Read {
     fn cases(&self) -> usize {
         (self.made.as_ref()).map_or_else(|| self.loads.table.cases().len(), |m| m.cases.len())
     }
+}
+
+/// The feet of `t` as it is drawn, m.
+fn feet_of(t: &StructureType, geometry: &Geometry) -> Vec<[f64; 3]> {
+    if t.pole.is_some() || t.kind == ohl_structures::structures::StructureKind::Pole {
+        return vec![[0.0, 0.0, t.foot_level()]];
+    }
+    (geometry.joints.iter())
+        .filter(|j| j.2)
+        .map(|j| j.1)
+        .collect()
 }
 
 /// The library files as a number: their times, without the structure's own

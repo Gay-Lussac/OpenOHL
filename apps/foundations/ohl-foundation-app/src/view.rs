@@ -7,6 +7,7 @@
 //! (`ohl_structure_scene`), the foundation as its panel hands it over.
 
 use eframe::{egui, egui_wgpu};
+use ohl_foundation_ui::STEEL_INSIDE;
 use ohl_render::{Bounds, Camera, GpuScene, Scene};
 use ohl_structure_edit::{Geometry, compass_radius};
 use ohl_structure_scene::{Members, compass_labels, scene};
@@ -86,7 +87,15 @@ impl View {
         }
     }
 
-    pub fn ui(&mut self, ui: &mut egui::Ui, rs: Option<&egui_wgpu::RenderState>, shown: Shown<'_>) {
+    /// The view; `steel`: whether the steel inside the foundation is shown
+    /// (none: nothing of it is given).
+    pub fn ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        rs: Option<&egui_wgpu::RenderState>,
+        shown: Shown<'_>,
+        steel: &mut Option<bool>,
+    ) {
         let Some(rs) = rs else {
             ui.centered_and_justified(|ui| ui.label("The 3D view needs a GPU (wgpu)."));
             return;
@@ -171,11 +180,11 @@ impl View {
             shown.foot,
             shown.ahead,
         );
-        self.buttons(ui, rect);
+        self.buttons(ui, rect, steel);
     }
 
     /// The buttons over the view's top left.
-    fn buttons(&mut self, ui: &mut egui::Ui, rect: egui::Rect) {
+    fn buttons(&mut self, ui: &mut egui::Ui, rect: egui::Rect, steel: &mut Option<bool>) {
         let bar = egui::Rect::from_min_size(
             rect.min + egui::vec2(6.0, 6.0),
             egui::vec2((rect.width() - 12.0).max(0.0), 28.0),
@@ -203,6 +212,18 @@ impl View {
                 .clicked()
             {
                 self.go = Some(Go::Foundation);
+            }
+            if let Some(on) = steel
+                && ui
+                    .selectable_label(*on, egui::RichText::new(STEEL_INSIDE).small())
+                    .on_hover_text(
+                        "The bars, stubs, plates and bolts in the concrete, which is seen \
+                         through. Red: in the same place as something else",
+                    )
+                    .clicked()
+            {
+                *on = !*on;
+                ui.ctx().request_repaint();
             }
         });
         if self.go.is_some() || self.standard.is_some() {

@@ -503,7 +503,8 @@ that of the chimney under each. It is calculated as one stiff body.
 
 How the leg is held in the concrete, and the bars (2026-12-23, in active development). A file with
 any of these tables needs `version = 2`; without them it stays `version = 1`, as older programs read
-it. **Every value may be left out.** It is not calculated.
+it. **Every value may be left out**: what lacks one is not drawn, not counted, and named. It is not
+calculated.
 
 ```toml
 [footing.stub]                    # or [slab.stub]

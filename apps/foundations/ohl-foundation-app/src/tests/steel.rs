@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The steel inside a foundation, defined as a user would.
+//! The steel inside a foundation, defined and seen as a user would.
 
 use super::*;
+
+const STUB: &str = "Foundations/pad-with-stub.ohlfo";
 
 /// What the foundation being edited would be saved as.
 fn written(h: &mut Harness<'static, FoundationsApp>, dir: &Path) -> String {
@@ -33,7 +35,9 @@ fn bars_are_defined_copied_and_taken_away() {
     edit(&mut h, 0);
     let before = std::fs::read_to_string(dir.join(PAD)).unwrap();
     assert!(before.contains("version = 1"));
+    assert!(!has(&h, "Steel inside"), "nothing of it is there");
     click(&mut h, "Add: Bars of the pad");
+    assert!(has(&h, "Steel inside: not enough given"));
     typed(&mut h, "Cover", 0, "50");
     click(&mut h, "Add: Below, along the line");
     typed(&mut h, "Diameter", 0, "14");
@@ -54,8 +58,8 @@ fn bars_are_defined_copied_and_taken_away() {
     assert_eq!(written(&mut h, &dir), before);
 }
 
-/// Bars that do not fit, a stub longer than its concrete: refused at
-/// the field.
+/// Bars that do not fit, a cover under the bar's diameter, a clash: the first
+/// refused at its field, the others said and calculated all the same.
 #[test]
 fn what_does_not_fit_is_said_at_its_field() {
     let dir = folder("steel-wrong");
@@ -68,4 +72,66 @@ fn what_does_not_fit_is_said_at_its_field() {
     typed(&mut h, "Upright bars", 0, "6");
     assert!(has(&h, "Cannot be: "), "six round a square");
     click(&mut h, "Undo");
+    // An upper bar over each upright bar on the middle of a side.
+    typed(&mut h, "Upright bars", 0, "4");
+    typed(&mut h, "Upright bars", 0, "8");
+    assert!(!has(&h, "Cannot be: "));
+    typed(&mut h, "Cover", 0, "12");
+    assert!(has(
+        &h,
+        "less than the diameter of the upright bar it covers, 16 mm"
+    ));
+}
+
+/// The invented footing with all of it: drawn, in the Section.
+#[test]
+fn a_whole_footing_is_seen_and_counted() {
+    let dir = folder("steel");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-with-stub");
+    pick(&mut h, PICK, "hillside");
+    edit(&mut h, 0);
+    h.get_by_label("Bars of the pad").scroll_to_me();
+    look_at_the_feet(&mut h, 1.2);
+    assert!(has(&h, "Steel inside: no clash found"));
+    screen_shot(&mut h, "foundation-steel");
+    click(&mut h, "Section");
+    assert!(has(&h, "8 \u{d7} upright bar: \u{d8} 16 mm"));
+    screen_shot(&mut h, "foundation-steel-section");
+    h.state_mut().show(Panel::View3d);
+    // An upper bar more, and the middle one meets the uprights on the middle
+    // of two sides.
+    typed(&mut h, "Number", 0, "15");
+    assert!(has(&h, "Steel inside: 8 clashes"));
+    h.get_by_label("What the steel inside comes to")
+        .scroll_to_me();
+    h.run_steps(4);
+    for said in ["stub", "cleat", "upright bar", "lower bar along the line"] {
+        assert!(has(&h, said), "{said}");
+    }
+    click(&mut h, "Undo");
+    let whole = std::fs::read_to_string(dir.join(STUB)).unwrap();
+    assert_eq!(written(&mut h, &dir), whole);
+    click(&mut h, "Section");
+    // Off here is off in the 3D view too.
+    assert_eq!(h.state().panel.steel_shown(), Some(true));
+    click(&mut h, "Steel inside");
+    assert_eq!(h.state().panel.steel_shown(), Some(false));
+    assert!(!has(&h, "8 \u{d7} upright bar: \u{d8} 16 mm"));
+}
+
+/// A block under a pole on anchor bolts.
+#[test]
+fn a_block_with_anchor_bolts() {
+    let dir = folder("steel-block");
+    let mut h = open(&dir.join("tutorial-pole.ohls"));
+    pick(&mut h, PICK, "block-with-anchor-bolts");
+    pick(&mut h, PICK, "clay");
+    edit(&mut h, 0);
+    look_at_the_feet(&mut h, 1.6);
+    screen_shot(&mut h, "foundation-steel-block");
+    assert!(has(&h, "Steel inside: no clash found"));
+    click(&mut h, "Section");
+    assert!(has(&h, "12 \u{d7} anchor bolt"));
+    screen_shot(&mut h, "foundation-steel-block-section");
 }
