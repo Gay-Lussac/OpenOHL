@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-23 (corrected: a placed structure opened again stands on its extension)
+
+OHL-Structure, started for a placed structure on a height extension, takes
+the extension from the line's values. When these were there already at the
+opening (a second opening of the same place), it was taken and lost again:
+Results and the load cases made by a design code were those of the
+structure as written, shorter than in the line. **Not on the safe side**,
+though the header said *Solved as written*. Now it stands on the line's
+extension from the start; another one chosen in the panel stays chosen as
+long as the line's is the same.
+
 ## 2026-12-23 (corrected: the permanent stretch takes the local ice)
 
 **Decision (2026-12-23):** the permanent stretch of a wire after creep and

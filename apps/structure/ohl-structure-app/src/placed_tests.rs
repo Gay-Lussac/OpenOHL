@@ -474,3 +474,30 @@ fn a_case_with_a_wire_not_solved_is_marked_incomplete() {
     h.get_by_label_contains("ice: incomplete: S3 not solved — the line's forces lack that wire");
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
+
+/// A structure on an extension in the line, opened with the line's values
+/// there already (a second opening from OHL-Design): it stands on the
+/// extension at once, and again when it is opened again. Before 2026-12-23
+/// it was solved as written, shorter than in the line.
+#[test]
+fn it_stands_on_the_lines_extension_when_opened() {
+    let path = copy_of("extension");
+    let text =
+        std::fs::read_to_string(&path).unwrap() + "\n[[extension]]\nname = \"+2\"\ndz = \"2 m\"\n";
+    std::fs::write(&path, text).unwrap();
+    let values = line_values_path(&path, "T2");
+    write(&values, [1500.0, -300.0, 4000.0]);
+    let mut v = PlacedValues::load(&values).unwrap();
+    v.extension = Some("+2".into());
+    v.at_needed_version().save(&values).unwrap();
+    let mut h = harness(&path, &values);
+    assert_eq!(h.state().results_extension().as_deref(), Some("+2"));
+    h.state_mut().open(&path);
+    h.run();
+    assert_eq!(h.state().results_extension().as_deref(), Some("+2"));
+    // Another one chosen here stays while the line's is the same.
+    h.state_mut().ext.shown = None;
+    h.state_mut().reload_line_values();
+    h.run();
+    assert_eq!(h.state().results_extension(), None);
+}

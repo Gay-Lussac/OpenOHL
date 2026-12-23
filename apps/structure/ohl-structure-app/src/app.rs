@@ -426,6 +426,9 @@ impl StructureApp {
                 self.body = Default::default();
                 self.pole = Default::default();
                 self.ext = Default::default();
+                // Standing as in the line (its values were there already:
+                // taken above, before the panel was new).
+                self.ext.shown = self.loads.info.as_ref().and_then(|i| i.extension.clone());
                 // A pole: its own panels.
                 let pole = self
                     .file
