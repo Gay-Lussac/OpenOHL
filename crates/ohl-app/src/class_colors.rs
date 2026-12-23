@@ -234,7 +234,7 @@ impl ClassWindow {
 
     /// Writes the scheme (with its colours) to `path`.
     fn save(&mut self, model: &Model, path: PathBuf) -> bool {
-        match std::fs::write(&path, model.scheme.to_toml()) {
+        match ohl_structure_edit::write_whole(&path, model.scheme.to_toml().as_bytes()) {
             Ok(()) => {
                 self.dirty = false;
                 self.status = Some((format!("saved {}", path.display()), false));

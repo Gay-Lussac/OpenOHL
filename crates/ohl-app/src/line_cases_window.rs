@@ -774,7 +774,7 @@ pub fn create(r: &mut Ready) -> Result<String, String> {
         }
     } else {
         for (n, (_, at, text)) in files.iter().enumerate() {
-            std::fs::write(at, text).map_err(|e| {
+            ohl_structure_edit::write_whole(at, text.as_bytes()).map_err(|e| {
                 format!(
                     "{n} of {} written, then: {}: {e}",
                     files.len(),

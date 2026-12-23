@@ -785,7 +785,7 @@ impl RuleEditor {
             self.status = Some((format!("not written: {e}"), true));
             return false;
         }
-        if let Err(e) = std::fs::write(&file, &text) {
+        if let Err(e) = ohl_structure_edit::write_whole(&file, text.as_bytes()) {
             self.status = Some((format!("{}: {e}", file.display()), true));
             return false;
         }
@@ -1731,7 +1731,8 @@ pub(crate) fn preset_cases(
             };
             std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
             let to = dir.join(format!("{stem}.{}", ohl_weather::WEATHER_FILE_EXTENSION));
-            std::fs::write(&to, text).map_err(|e| format!("{}: {e}", to.display()))?;
+            ohl_structure_edit::write_whole(&to, text.as_bytes())
+                .map_err(|e| format!("{}: {e}", to.display()))?;
             out.weather_use = Some(to);
             "its weather cases are used for the model".to_owned()
         }

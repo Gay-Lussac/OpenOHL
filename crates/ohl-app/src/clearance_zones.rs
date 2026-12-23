@@ -2419,7 +2419,8 @@ pub fn add_missing_cases(to: &Path, from: &Path, have: &[String]) -> Result<Vec<
     if !added.is_empty() {
         let text = doc.to_string();
         ohl_weather::WeatherCases::parse(&text).map_err(|e| format!("{}: {e}", to.display()))?;
-        std::fs::write(to, text).map_err(|e| format!("{}: {e}", to.display()))?;
+        ohl_structure_edit::write_whole(to, text.as_bytes())
+            .map_err(|e| format!("{}: {e}", to.display()))?;
     }
     Ok(added)
 }

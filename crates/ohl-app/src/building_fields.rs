@@ -1034,7 +1034,7 @@ fn write_plan(model: &mut Model, name: &str, text: &str) -> Result<(), String> {
             .to_path_buf(),
     };
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    std::fs::write(dir.join(name), text).map_err(|e| e.to_string())?;
+    ohl_structure_edit::write_whole(&dir.join(name), text.as_bytes()).map_err(|e| e.to_string())?;
     model.store_libraries().map(|_| ())
 }
 

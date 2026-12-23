@@ -1595,7 +1595,8 @@ impl LibraryPage {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
-        std::fs::write(&path, &text).map_err(|e| format!("{}: {e}", path.display()))?;
+        ohl_structure_edit::write_whole(&path, text.as_bytes())
+            .map_err(|e| format!("{}: {e}", path.display()))?;
         self.edited.set_saved(text);
         // Its line in the list read again.
         self.entries.remove(&path);
@@ -1701,7 +1702,7 @@ impl LibraryPage {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
-        std::fs::write(&path, &text).map_err(|e| e.to_string())?;
+        ohl_structure_edit::write_whole(&path, text.as_bytes()).map_err(|e| e.to_string())?;
         self.files = self.kind.files(sources);
         self.add_file(&path);
         Ok(())
@@ -1717,7 +1718,8 @@ impl LibraryPage {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         self.kind.check(path, &text)?;
         let to = self.kind.new_file_dir(sources).join(name);
-        std::fs::write(&to, &text).map_err(|e| format!("{}: {e}", to.display()))?;
+        ohl_structure_edit::write_whole(&to, text.as_bytes())
+            .map_err(|e| format!("{}: {e}", to.display()))?;
         self.files = self.kind.files(sources);
         self.add_file(&to);
         Ok(Some(to))

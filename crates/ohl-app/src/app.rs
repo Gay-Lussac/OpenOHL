@@ -2044,7 +2044,7 @@ impl Ready {
                 Some(text) => path
                     .parent()
                     .map_or(Ok(()), std::fs::create_dir_all)
-                    .and_then(|()| std::fs::write(path, text)),
+                    .and_then(|()| ohl_structure_edit::write_whole(path, text.as_bytes())),
                 None => std::fs::remove_file(path),
             };
             if let Err(e) = result {
@@ -2074,7 +2074,7 @@ impl Ready {
             }
             self.model.sources.weather = Some(path.to_path_buf());
         }
-        if let Err(e) = std::fs::write(path, text) {
+        if let Err(e) = ohl_structure_edit::write_whole(path, text.as_bytes()) {
             self.status = Some((format!("{}: {e}", path.display()), true));
             return false;
         }

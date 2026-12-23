@@ -149,7 +149,8 @@ impl DesignCodeWindow {
                 .map_err(|e| e.to_string())
                 .and_then(|host| ohl_io::codes::template(&host, &dir))
                 .and_then(|text| {
-                    std::fs::write(&to, text).map_err(|e| format!("{}: {e}", to.display()))
+                    ohl_structure_edit::write_whole(&to, text.as_bytes())
+                        .map_err(|e| format!("{}: {e}", to.display()))
                 })
                 .map(|()| to);
             let _ = tx.send(Reply::Template(result));
@@ -248,7 +249,8 @@ fn keep_parameters(r: &Ready, plugin: &str, text: &str) -> Result<String, String
     let old = std::fs::read_to_string(&to).ok();
     if old.as_deref() != Some(text) {
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        std::fs::write(&to, text).map_err(|e| format!("{}: {e}", to.display()))?;
+        ohl_structure_edit::write_whole(&to, text.as_bytes())
+            .map_err(|e| format!("{}: {e}", to.display()))?;
     }
     Ok(format!(
         "; the parameter file kept as Plugins/{plugin}.toml beside the structure types{}, where \
@@ -317,7 +319,8 @@ pub fn apply(
                 if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
                     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
                 }
-                std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+                ohl_structure_edit::write_whole(path, text.as_bytes())
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
             }
             (generated_weather.clone(), Some(plan))
         }
