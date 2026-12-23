@@ -347,9 +347,9 @@ fn the_cases_are_proposed_created_followed_and_deleted() {
     });
     menu(&mut h, "Loads", "Make the load cases…");
     until(&mut h, "what is missing", |h| {
-        has(h, "the line gives no load case")
+        // (What the line lacks stands above before the plugin has answered.)
+        has(h, "the line gives no load case") && has(h, "To add them, in OHL-Design")
     });
-    assert!(has(&h, "To add them, in OHL-Design"));
     assert!(has(&h, "NOT ON THE SAFE SIDE"));
 
     // Deleted: asked once more, then the file is gone too.
