@@ -8,7 +8,7 @@
 
 use ohl_document::{Column, Document, Table};
 use ohl_foundation_calc::Input;
-use ohl_foundation_calc::report::{begin, calculation, document, shown, summary};
+use ohl_foundation_calc::report::{NOT_CHECKED, begin, calculation, shown, summary};
 use ohl_foundation_calc::result::{Results, Value};
 
 use crate::check::{Calculated, Checked, Judged, Outcome};
@@ -248,10 +248,27 @@ pub fn today() -> String {
 /// The report of a calculation with the checks before it; without any it
 /// says that nothing is checked.
 pub fn report(input: &Input, r: &Results, checks: &[Checked], date: &str) -> Document {
-    if checks.is_empty() {
-        return document(input, r, date);
-    }
+    report_headed(input, r, checks, date, &[])
+}
+
+/// The same with what has to be known of its inputs first at its head: files
+/// that say something else, …
+pub fn report_headed(
+    input: &Input,
+    r: &Results,
+    checks: &[Checked],
+    date: &str,
+    first: &[String],
+) -> Document {
     let mut doc = begin(r, date);
+    for f in first {
+        doc.para(f.clone());
+    }
+    if checks.is_empty() {
+        doc.para(NOT_CHECKED);
+        calculation(&mut doc, input, r);
+        return doc;
+    }
     doc.para(CALCULATOR);
     for c in checks {
         section(&mut doc, c);

@@ -15,13 +15,16 @@ use eframe::egui;
 use ohl_core::budget::CancelToken;
 use ohl_foundation_calc::{Input, Results, calculate};
 use ohl_foundation_link::check::{Checked, Norm, check, parameters_file};
+use ohl_foundation_link::check_report::report_headed;
 use ohl_foundation_link::{
     Ask, Behind, JointOptions, LoadCaseRecipe, LoadTable, Made, MadeCases, PlacedValues,
     SectionLibrary, Structure as Solvable, default_budget, support_loads,
 };
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
-use ohl_foundation_model::loads::SupportLoads;
+use ohl_foundation_model::loads::{
+    FailedCase, Foot, LOADS_FILE_FORMAT, LOADS_FILE_VERSION, SupportLoads,
+};
 
 /// The program's name in files and reports.
 const SOFTWARE: &str = concat!("ohl-foundation-ui ", env!("CARGO_PKG_VERSION"));
@@ -129,8 +132,8 @@ pub(crate) struct Answer {
 }
 
 impl Answer {
-    /// The report, the command line's.
-    pub fn report(&self, date: &str) -> String {
+    /// The report, the command line's; `first`: what stands at its head.
+    pub fn report(&self, date: &str, first: &[String]) -> String {
         let input = Input {
             foundation: &self.foundation,
             ground: &self.ground,
@@ -139,9 +142,57 @@ impl Answer {
             software: SOFTWARE,
         };
         let checks = self.checked.as_slice();
-        ohl_foundation_link::check::report(&input, &self.results, checks, date).html()
+        report_headed(&input, &self.results, checks, date, first).html()
     }
 }
+
+/// Why the calculation cannot take `foundation` and `ground` under a
+/// structure on `feet` (none: it can), without a load: its own words.
+pub(crate) fn refused(
+    foundation: &FoundationType,
+    ground: &GroundProfile,
+    feet: &[[f64; 3]],
+    pole: Option<f64>,
+) -> Option<String> {
+    if feet.is_empty() {
+        return None;
+    }
+    let loads = SupportLoads {
+        format: LOADS_FILE_FORMAT.into(),
+        version: LOADS_FILE_VERSION,
+        software: SOFTWARE.into(),
+        structure: HERE.into(),
+        feet: (feet.iter().enumerate())
+            .map(|(k, position)| Foot {
+                id: (k + 1).to_string(),
+                position: *position,
+                diameter: pole,
+                bending_stiffness: None,
+            })
+            .collect(),
+        cases: Vec::new(),
+        failed: vec![FailedCase {
+            case: "none".into(),
+            why: "only looked at".into(),
+        }],
+        notes: Vec::new(),
+    };
+    calculate(&Input {
+        foundation,
+        ground,
+        loads: &loads,
+        rotation_limit: None,
+        software: SOFTWARE,
+    })
+    .err()
+    .map(|e| match e.strip_prefix(&format!("structure {HERE}: ")) {
+        Some(words) => words.to_owned(),
+        None => e,
+    })
+}
+
+/// The structure looked at, where the calculation names one.
+const HERE: &str = "open here";
 
 /// What a run does, in its order.
 const STAGES: [&str; 3] = [
@@ -387,5 +438,44 @@ mod tests {
             }
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// One key pressed in a field: the text changed, read and looked at, and
+    /// what the calculation would refuse (`--release --ignored --nocapture`).
+    #[test]
+    #[ignore = "a measurement"]
+    fn how_long_an_edit_takes() {
+        use crate::picked::Picked;
+        let feet = [
+            [3.0, 3.0, 0.0],
+            [-3.0, 3.0, 0.0],
+            [-3.0, -3.0, 0.0],
+            [3.0, -3.0, 0.0],
+        ];
+        let dir = examples().join("foundations");
+        for name in ["pad-footing", "pad-with-tie-beams", "pad-on-micropiles"] {
+            let mut f: Picked<FoundationType> = Picked::open(dir.join(format!("{name}.ohlfo")));
+            let g: Picked<GroundProfile> = Picked::open(dir.join("clay-over-gravel.ohlgr"));
+            let start = Instant::now();
+            for k in 0..100 {
+                let depth = toml_edit::Value::from(format!("2.{k:02} m"));
+                let set =
+                    |d: &mut toml_edit::DocumentMut| crate::tree::set(d, "footing.depth", depth);
+                f.doc.edit("Depth", None, set).unwrap();
+                f.follow();
+            }
+            let edit = start.elapsed() / 100;
+            let start = Instant::now();
+            let why = refused(
+                f.read.as_ref().unwrap(),
+                g.read.as_ref().unwrap(),
+                &feet,
+                None,
+            );
+            println!(
+                "{name}: {edit:.1?} a key, {:.1?} to try it, {why:?}",
+                start.elapsed()
+            );
+        }
     }
 }

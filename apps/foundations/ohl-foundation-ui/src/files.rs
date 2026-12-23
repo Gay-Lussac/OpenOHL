@@ -2,12 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The files picked: read, read again when they change, offered for the
-//! next pick, and remembered per structure in the program's settings (not in
+//! The files picked: read, edited, read again when they change, offered for
+//! the next pick, and remembered per structure in the program's settings (not in
 //! a project: which foundation a structure of a line stands on has no place
 //! there yet).
 
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -72,6 +71,27 @@ impl Settings {
         self.folders.drain(..more);
     }
 
+    /// The other structures a file was picked for on this computer, but
+    /// `place`.
+    pub(crate) fn others(&self, file: &Path, place: &str) -> Vec<String> {
+        let same = |p: &Path| {
+            p == file
+                || (p.file_name() == file.file_name()
+                    && p.canonicalize()
+                        .is_ok_and(|p| file.canonicalize().is_ok_and(|f| p == f)))
+        };
+        (self.places.iter())
+            .filter(|(p, c)| {
+                p != place
+                    && [&c.foundation, &c.ground]
+                        .into_iter()
+                        .flatten()
+                        .any(|f| same(f))
+            })
+            .map(|(p, _)| p.rsplit(['/', '\\']).next().unwrap_or(p).trim().to_owned())
+            .collect()
+    }
+
     /// The files of `extension` to offer for a structure in the folder
     /// `dir`: there, in its `Foundations` and `Grounds`, and where the last
     /// ones were picked.
@@ -107,55 +127,6 @@ pub(crate) fn written(path: &Path) -> Option<SystemTime> {
     std::fs::metadata(path).and_then(|m| m.modified()).ok()
 }
 
-/// A file picked, as last read.
-pub(crate) struct Picked<T> {
-    pub path: PathBuf,
-    seen: Option<SystemTime>,
-    /// Of its text.
-    pub stamp: u64,
-    pub read: Result<T, String>,
-    parse: fn(&str) -> Result<T, String>,
-}
-
-impl<T> Picked<T> {
-    pub fn open(path: PathBuf, parse: fn(&str) -> Result<T, String>) -> Self {
-        let mut p = Self {
-            path,
-            seen: None,
-            stamp: 0,
-            read: Err(String::new()),
-            parse,
-        };
-        p.read();
-        p
-    }
-
-    fn read(&mut self) {
-        // (Its time first: written once more while it is read, it is read
-        // again.)
-        self.seen = written(&self.path);
-        let text = std::fs::read_to_string(&self.path);
-        let mut h = DefaultHasher::new();
-        text.as_ref().ok().hash(&mut h);
-        self.stamp = h.finish();
-        self.read = (text.map_err(|e| e.to_string()))
-            .and_then(|t| (self.parse)(&t))
-            .map_err(|e| format!("{}: {e}", self.path.display()));
-    }
-
-    /// Reads it again when it was written since.
-    pub fn look(&mut self) {
-        if written(&self.path) != self.seen {
-            self.read();
-        }
-    }
-
-    /// Its name in a list.
-    pub fn name(&self) -> String {
-        name(&self.path)
-    }
-}
-
 /// A file's name without its extension.
 pub(crate) fn name(path: &Path) -> String {
     path.file_stem()
@@ -189,21 +160,21 @@ mod tests {
     }
 
     #[test]
-    fn a_file_written_again_is_read_again() {
-        let path = std::env::temp_dir().join(format!("ohl-picked-{}.ohlfo", std::process::id()));
-        std::fs::write(&path, "one").unwrap();
-        let mut p = Picked::open(path.clone(), |t| Ok(t.to_owned()));
-        let first = p.stamp;
-        assert_eq!(p.read.as_deref(), Ok("one"));
-        std::fs::write(&path, "two").unwrap();
-        let later = SystemTime::now() + std::time::Duration::from_secs(5);
-        let file = std::fs::File::options().write(true).open(&path).unwrap();
-        file.set_modified(later).unwrap();
-        p.look();
-        assert_eq!(p.read.as_deref(), Ok("two"));
-        assert_ne!(p.stamp, first);
-        std::fs::remove_file(&path).unwrap();
-        p.look();
-        assert!(p.read.is_err());
+    fn a_file_others_use_too_is_known_by_their_picks() {
+        let mut s = Settings::default();
+        let of = |f: &str| Chosen {
+            ground: Some(f.into()),
+            ..Chosen::default()
+        };
+        s.keep("/line/type-01.ohls T1", &of("/a/clay.ohlgr"));
+        s.keep("/line/type-01.ohls T2", &of("/a/clay.ohlgr"));
+        s.keep("/line/pole.ohls ", &of("/b/clay.ohlgr"));
+        let others = |f: &str, place: &str| s.others(Path::new(f), place);
+        assert_eq!(
+            others("/a/clay.ohlgr", "/line/type-01.ohls T1"),
+            ["type-01.ohls T2"]
+        );
+        assert_eq!(others("/b/clay.ohlgr", ""), ["pole.ohls"]);
+        assert!(others("/c/clay.ohlgr", "").is_empty());
     }
 }

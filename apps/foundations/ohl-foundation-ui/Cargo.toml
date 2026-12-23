@@ -17,6 +17,8 @@ ohl-foundation-model.workspace = true
 ohl-render.workspace = true
 ohl-ui.workspace = true
 serde.workspace = true
+toml.workspace = true
+toml_edit = "0.25"
 # Native file dialogs (Other file…, Report…).
 rfd = "0.17"
 
@@ -25,7 +27,6 @@ ohl-plugins.workspace = true
 ohl-structure-link.workspace = true
 ohl-structure-loads.workspace = true
 ohl-structures.workspace = true
-toml.workspace = true
 
 [lints]
 workspace = true

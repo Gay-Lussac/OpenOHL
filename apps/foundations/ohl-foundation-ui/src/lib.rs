@@ -18,15 +18,29 @@
 //!   the outcome, never behind a scroll bar.
 //! - **A result that is out of date is no result:** it is greyed, and no
 //!   outcome is shown before it is run again.
+//! - **A file edited keeps all that was not changed**, byte for byte: comments,
+//!   keys the program does not know, line ends. It is written by Save alone, and
+//!   never over what someone else wrote there meanwhile without a question.
+//! - **Nothing assumed looks like the user's own:** a new foundation or ground
+//!   is empty, and what is missing says so.
 
+mod doc;
+mod edit;
 mod files;
+mod forms;
+mod pages;
 mod panel;
+mod picked;
 mod results;
 mod scene;
+mod section;
 mod times;
+mod tree;
 mod work;
 
 pub use files::Settings;
+pub use pages::{EDIT_GUIDE, GROUND_GUIDE, SAVE_GUIDE};
 pub use panel::{Asked, FoundationPanel, GUIDE, Host, TITLE};
+pub use section::SECTION_GUIDE;
 pub use times::{Size, Times};
 pub use work::{Loads, Structure};

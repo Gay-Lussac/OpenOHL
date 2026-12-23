@@ -1,0 +1,1318 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! What a foundation's file and a ground's hold, as the panel asks for it:
+//! every key with its name, its help and what may be written there. The rules
+//! a value has to keep are the model's (`problems`), not repeated here; a test
+//! holds the keys against the model's own.
+
+use ohl_core::units::{Angle, Area, Density, Force, ForcePerLength, Length, Stress};
+use ohl_foundation_model::units::{BendingStiffness, ForcePerVolume};
+use toml_edit::{Array, Value};
+
+/// A quantity as it is typed: a number with a unit, or alone in the unit
+/// that stands beside the field.
+pub(crate) struct Unit {
+    /// Written where a number comes alone.
+    pub usual: &'static str,
+    /// That of a number without a unit in a file.
+    si: &'static str,
+    read: fn(&str) -> Result<(), String>,
+}
+
+macro_rules! unit {
+    ($name:ident, $quantity:ty, $usual:literal, $si:literal) => {
+        const $name: Unit = Unit {
+            usual: $usual,
+            si: $si,
+            read: |t| (t.parse::<$quantity>().map(|_| ())).map_err(|e| e.to_string()),
+        };
+    };
+}
+
+unit!(M, Length, "m", "m");
+unit!(MM, Length, "mm", "m");
+unit!(MM2, Area, "mm2", "m2");
+unit!(DEG, Angle, "deg", "rad");
+unit!(KG_M3, Density, "kg/m3", "kg/m3");
+unit!(KPA, Stress, "kPa", "Pa");
+unit!(MPA, Stress, "MPa", "Pa");
+unit!(GPA, Stress, "GPa", "Pa");
+unit!(KN, Force, "kN", "N");
+unit!(KN_M, ForcePerLength, "kN/m", "N/m");
+unit!(KN_M3, ForcePerVolume, "kN/m3", "N/m3");
+unit!(MN_M3, ForcePerVolume, "MN/m3", "N/m3");
+unit!(MN_M2, BendingStiffness, "MN m2", "N m2");
+
+/// A length in m.
+pub(crate) fn length() -> Kind {
+    Kind::Quantity(&M)
+}
+
+/// A choice: what is written, and in words.
+pub(crate) type Choice = (&'static str, &'static str);
+
+/// What may be written at a key.
+#[derive(Clone, Copy)]
+pub(crate) enum Kind {
+    Text,
+    Quantity(&'static Unit),
+    Number,
+    Choice(&'static [Choice]),
+    /// Yes or no, in words.
+    YesNo([&'static str; 2]),
+    /// The heads of piles: "0.7 m, 0.7 m; 0.7 m, -0.7 m".
+    Heads,
+    /// Three numbers: east, north, height.
+    Position,
+}
+
+/// One key.
+pub(crate) struct Field {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub help: &'static str,
+    pub kind: Kind,
+    /// What stands in the empty box; none: it is needed.
+    pub without: Option<&'static str>,
+    /// Whether it has an origin and a source of its own.
+    pub given: bool,
+}
+
+/// One of several keys instead of each other.
+pub(crate) struct Either {
+    pub label: &'static str,
+    pub help: &'static str,
+    /// Each: its name and its keys (none: nothing is given).
+    pub options: &'static [(&'static str, &'static [Field])],
+}
+
+/// A table in a table.
+pub(crate) struct Sub {
+    pub key: &'static str,
+    pub title: &'static str,
+    pub help: &'static str,
+    /// Written in one line.
+    pub inline: bool,
+    pub parts: &'static [Part],
+}
+
+/// Rows of tables alike.
+pub(crate) struct Rows {
+    pub key: &'static str,
+    pub title: &'static str,
+    /// One of them.
+    pub one: &'static str,
+    pub help: &'static str,
+    pub parts: &'static [Part],
+}
+
+/// What a table holds.
+pub(crate) enum Part {
+    One(Field),
+    Either(Either),
+    Sub(Sub),
+    Rows(Rows),
+}
+
+const fn needed(key: &'static str, label: &'static str, kind: Kind, help: &'static str) -> Field {
+    Field {
+        key,
+        label,
+        help,
+        kind,
+        without: None,
+        given: false,
+    }
+}
+
+const fn open(
+    key: &'static str,
+    label: &'static str,
+    kind: Kind,
+    without: &'static str,
+    help: &'static str,
+) -> Field {
+    Field {
+        key,
+        label,
+        help,
+        kind,
+        without: Some(without),
+        given: false,
+    }
+}
+
+/// With its origin.
+const fn given(f: Field) -> Field {
+    Field { given: true, ..f }
+}
+
+const NOT_GIVEN: &str = "not given";
+
+/// Where a value comes from, as the model has it.
+pub(crate) const ORIGINS: &[Choice] = &[
+    ("test", "test"),
+    ("report", "ground report"),
+    ("records", "records"),
+    ("map", "map or another place"),
+    ("typical", "typical value"),
+    ("assumed", "assumed"),
+];
+
+/// What stands beside a value that has still to be confirmed.
+pub(crate) const TO_CONFIRM: &str = "to be confirmed";
+
+/// Whether a value of `origin` has still to be confirmed.
+pub(crate) fn to_confirm(origin: &str) -> bool {
+    matches!(origin, "map" | "typical" | "assumed")
+}
+
+/// An origin in words.
+pub(crate) fn origin_words(origin: &str) -> &str {
+    (ORIGINS.iter().find(|o| o.0 == origin)).map_or(origin, |o| o.1)
+}
+
+const ORIGIN_HELP: &str = "Where the values come from: a test at the site, a ground report, plans \
+     or records of an existing foundation; a map, a typical value or an assumption have still to \
+     be confirmed at the site and are marked so wherever they show";
+
+const FORMAT: Field = open("format", "", Kind::Text, NOT_GIVEN, "");
+const VERSION: Field = open("version", "", Kind::Number, NOT_GIVEN, "");
+
+/// Keys no field is shown for: written by the program.
+pub(crate) const UNSHOWN: [&str; 2] = ["format", "version"];
+
+const ID: Field = needed(
+    "id",
+    "Id",
+    Kind::Text,
+    "A short name of its own (S12-pad): results and reports name it so",
+);
+const NAME: Field = open(
+    "name",
+    "Name",
+    Kind::Text,
+    NOT_GIVEN,
+    "What it is, in words",
+);
+
+/// The shapes a foundation can have: its table and its name.
+pub(crate) const SHAPES: [(&str, &str); 4] = [
+    ("embedded", "Pole in the ground"),
+    ("block", "Block"),
+    ("footing", "Pad under each leg"),
+    ("slab", "Slab under all legs"),
+];
+
+/// A foundation's file.
+pub(crate) const FOUNDATION: &[Part] = &[
+    Part::One(FORMAT),
+    Part::One(VERSION),
+    Part::One(ID),
+    Part::One(NAME),
+    Part::One(open(
+        "source",
+        "Drawing or record",
+        Kind::Text,
+        NOT_GIVEN,
+        "What the measures are from",
+    )),
+    Part::Sub(Sub {
+        key: "embedded",
+        title: SHAPES[0].1,
+        help: "A pole set in the ground itself, under a structure with one foot",
+        inline: false,
+        parts: EMBEDDED,
+    }),
+    Part::Sub(Sub {
+        key: "block",
+        title: SHAPES[1].1,
+        help: "One block of concrete under a structure with one foot",
+        inline: false,
+        parts: BLOCK,
+    }),
+    Part::Sub(Sub {
+        key: "footing",
+        title: SHAPES[2].1,
+        help: "A pad with a chimney under each leg of a pylon, all alike. The pit above the pad is \
+               filled again",
+        inline: false,
+        parts: FOOTING,
+    }),
+    Part::Sub(Sub {
+        key: "slab",
+        title: SHAPES[3].1,
+        help: "One pad under all four legs with a chimney under each, calculated as one stiff body",
+        inline: false,
+        parts: SLAB,
+    }),
+    Part::Sub(Sub {
+        key: "frame",
+        title: "Beams between the footings",
+        help: "A beam along each side ties the four footings of a pylon to a closed frame, all \
+               four alike. With pads as wide as the beams and on the ground: a frame that bears by \
+               its beams alone. Not calculated together with micropiles yet",
+        inline: false,
+        parts: FRAME,
+    }),
+    Part::Sub(Sub {
+        key: "concrete",
+        title: "Concrete",
+        help: "Of the block, pads, chimneys and slab",
+        inline: false,
+        parts: &[
+            Part::One(open(
+                "density",
+                "Density",
+                Kind::Quantity(&KG_M3),
+                NOT_GIVEN,
+                "With its reinforcement. Without it the weight of the foundation is not known, and \
+                 the methods that need it say so",
+            )),
+            Part::One(open(
+                "class",
+                "Class",
+                Kind::Text,
+                NOT_GIVEN,
+                "Words for a design code's plugin. The calculation does not read it",
+            )),
+        ],
+    }),
+];
+
+const EMBEDDED: &[Part] = &[
+    Part::One(needed(
+        "depth",
+        "Depth",
+        Kind::Quantity(&M),
+        "The pole's end below the surface",
+    )),
+    Part::One(open(
+        "diameter",
+        "Diameter of the pole",
+        Kind::Quantity(&M),
+        "the structure's",
+        "In the ground, the smallest where it changes. Not given: the structure's at its ground \
+         line",
+    )),
+    Part::One(open(
+        "hole_diameter",
+        "Diameter of the hole",
+        Kind::Quantity(&M),
+        "as the pole",
+        "Not given: driven, or as wide as the pole",
+    )),
+    Part::One(open(
+        "fill",
+        "Filled with",
+        Kind::Choice(&[
+            ("excavated", "the ground dug out, tamped"),
+            ("gravel", "gravel or stones, tamped"),
+            ("concrete", "concrete"),
+        ]),
+        NOT_GIVEN,
+        "What the hole round the pole is filled with",
+    )),
+    Part::Rows(Rows {
+        key: "bending_stiffness",
+        title: "Bending stiffness of the pole",
+        one: "depth",
+        help: "The pole's own bending stiffness by depth, in a straight line between two depths; \
+               one alone holds all the way, a depth given twice is a step. None: the structure's \
+               at its ground line, where its pole has an elasticity",
+        parts: &[
+            Part::One(open(
+                "at",
+                "Depth",
+                Kind::Quantity(&M),
+                "0 m",
+                "Below the surface. Not given: at the surface",
+            )),
+            Part::One(needed(
+                "value",
+                "Stiffness E\u{b7}I",
+                Kind::Quantity(&MN_M2),
+                "The modulus of elasticity times the second moment of area there",
+            )),
+        ],
+    }),
+];
+
+const DEPTH_HELP: &str = "The underside below the surface";
+const ABOVE: Field = open(
+    "above_ground",
+    "Above ground",
+    Kind::Quantity(&M),
+    "0 m",
+    "How far the top stands above the surface. Not given: level with it",
+);
+const CONTACT: Field = open(
+    "contact",
+    "Its sides stand against",
+    Kind::Choice(&[
+        ("cast_against_ground", "the ground as it stands"),
+        ("backfilled", "a pit filled again"),
+    ]),
+    NOT_GIVEN,
+    "Concrete cast against undisturbed ground is held by more than one in a pit filled again. Not \
+     given: said in the result",
+);
+
+const BLOCK: &[Part] = &[
+    Part::Either(Either {
+        label: "In plan",
+        help: "Rectangular, its sides along and across the line, or round",
+        options: &[
+            (
+                "rectangular",
+                &[
+                    needed(
+                        "length",
+                        "Along the line",
+                        Kind::Quantity(&M),
+                        "Its side along the line",
+                    ),
+                    needed(
+                        "width",
+                        "Across the line",
+                        Kind::Quantity(&M),
+                        "Its side across the line",
+                    ),
+                ],
+            ),
+            (
+                "round",
+                &[needed(
+                    "diameter",
+                    "Diameter",
+                    Kind::Quantity(&M),
+                    "Of the round block",
+                )],
+            ),
+        ],
+    }),
+    Part::One(needed("depth", "Depth", Kind::Quantity(&M), DEPTH_HELP)),
+    Part::One(ABOVE),
+    Part::One(CONTACT),
+    Part::Sub(Sub {
+        key: "socket",
+        title: "Hole for the pole",
+        help: "The hole in the block a pole stands in. Its concrete is not weighed",
+        inline: true,
+        parts: &[
+            Part::One(needed(
+                "depth",
+                "Depth",
+                Kind::Quantity(&M),
+                "Below the top of the block",
+            )),
+            Part::One(needed(
+                "diameter",
+                "Diameter",
+                Kind::Quantity(&M),
+                "Of the hole",
+            )),
+        ],
+    }),
+];
+
+const LENGTH: Field = needed(
+    "length",
+    "Pad along the line",
+    Kind::Quantity(&M),
+    "The pad's side along the line",
+);
+const WIDTH: Field = needed(
+    "width",
+    "Pad across the line",
+    Kind::Quantity(&M),
+    "The pad's side across the line",
+);
+const PAD_HEIGHT: Field = needed(
+    "pad_height",
+    "Height of the pad",
+    Kind::Quantity(&M),
+    "Its concrete from the underside to its top",
+);
+const CHIMNEY: Either = Either {
+    label: "Chimney",
+    help: "What leads from the pad up to the leg: square or round",
+    options: &[
+        (
+            "square",
+            &[needed(
+                "chimney_width",
+                "Its side",
+                Kind::Quantity(&M),
+                "The side of the square chimney",
+            )],
+        ),
+        (
+            "round",
+            &[needed(
+                "chimney_diameter",
+                "Its diameter",
+                Kind::Quantity(&M),
+                "Of the round chimney",
+            )],
+        ),
+    ],
+};
+const ANCHORAGE: Field = open(
+    "anchorage",
+    "The leg is held by",
+    Kind::Choice(&[
+        ("stub", "a stub set in the concrete"),
+        ("base_plate", "a base plate on anchor bolts"),
+    ]),
+    NOT_GIVEN,
+    "For a design code's plugin. The anchorage itself is not calculated",
+);
+const FILL: Sub = Sub {
+    key: "fill",
+    title: "Fill of the pit",
+    help: "The ground filled back above the pad. Without its own values the ground's beside are \
+           taken, and the result says that this is not on the safe side",
+    inline: false,
+    parts: &[
+        Part::One(needed(
+            "origin",
+            "Values from",
+            Kind::Choice(ORIGINS),
+            ORIGIN_HELP,
+        )),
+        Part::One(open(
+            "source",
+            "Document",
+            Kind::Text,
+            NOT_GIVEN,
+            "The document they are in",
+        )),
+        Part::One(given(needed(
+            "weight",
+            "Weight",
+            Kind::Quantity(&KN_M3),
+            "Per volume, above the groundwater",
+        ))),
+        Part::One(given(open(
+            "weight_saturated",
+            "Weight, saturated",
+            Kind::Quantity(&KN_M3),
+            "as above the water",
+            "Per volume, full of water, without buoyancy. Not given: as above the water, which is \
+             less, on the safe side",
+        ))),
+        Part::One(given(needed(
+            "friction_angle",
+            "Angle of friction",
+            Kind::Quantity(&DEG),
+            "The effective one, \u{3c6}\u{2032}",
+        ))),
+    ],
+};
+const PAD_CARRIES: Field = open(
+    "pad_carries",
+    "The ground under the pad",
+    Kind::YesNo(["carries its share", "is not counted on"]),
+    "carries its share",
+    "Not counted on: the micropiles hold the whole load, for soft ground that settles away or a \
+     pad on fill. Asks for micropiles",
+);
+const PILES: Rows = Rows {
+    key: "pile",
+    title: "Micropiles",
+    one: "row",
+    help: "Rows of piles alike under the pad: a drilled hole, a steel bar, a casing round its \
+           upper part where there is one, grout. Written as they stand under the leg ahead on the \
+           right, mirrored under the others. What the ground holds on them is the ground's bond \
+           strength",
+    parts: PILE,
+};
+
+const FOOTING: &[Part] = &[
+    Part::One(LENGTH),
+    Part::One(WIDTH),
+    Part::One(PAD_HEIGHT),
+    Part::Either(CHIMNEY),
+    Part::One(needed("depth", "Depth", Kind::Quantity(&M), DEPTH_HELP)),
+    Part::One(ABOVE),
+    Part::One(CONTACT),
+    Part::One(ANCHORAGE),
+    Part::One(PAD_CARRIES),
+    Part::Sub(FILL),
+    Part::Rows(PILES),
+];
+
+const SLAB: &[Part] = &[
+    Part::One(LENGTH),
+    Part::One(WIDTH),
+    Part::One(PAD_HEIGHT),
+    Part::Either(CHIMNEY),
+    Part::One(needed("depth", "Depth", Kind::Quantity(&M), DEPTH_HELP)),
+    Part::One(ABOVE),
+    Part::One(CONTACT),
+    Part::One(ANCHORAGE),
+    Part::One(PAD_CARRIES),
+    Part::Sub(FILL),
+    Part::Rows(PILES),
+];
+
+const FRAME: &[Part] = &[
+    Part::One(needed(
+        "width",
+        "Width of a beam",
+        Kind::Quantity(&M),
+        "No wider than the pads",
+    )),
+    Part::One(needed(
+        "height",
+        "Its height",
+        Kind::Quantity(&M),
+        "From its underside to its top",
+    )),
+    Part::One(needed(
+        "underside",
+        "Its underside",
+        Kind::Quantity(&M),
+        "Below the surface, no deeper than the pads",
+    )),
+    Part::One(needed(
+        "on_ground",
+        "The beams lie on",
+        Kind::YesNo(["ground that carries", "a gap or soft fill"]),
+        "Ground that carries takes part of the load, and has to stay there. Calculate the other \
+         one too",
+    )),
+    Part::One(needed(
+        "origin",
+        "Values from",
+        Kind::Choice(ORIGINS),
+        ORIGIN_HELP,
+    )),
+    Part::One(open(
+        "source",
+        "Document",
+        Kind::Text,
+        NOT_GIVEN,
+        "The document they are in",
+    )),
+    Part::One(given(open(
+        "elasticity",
+        "Elasticity of the concrete",
+        Kind::Quantity(&GPA),
+        NOT_GIVEN,
+        "Its modulus, uncracked. Without it the frame is not calculated",
+    ))),
+    Part::One(given(open(
+        "cracked_share",
+        "Stiffness left once cracked",
+        Kind::Number,
+        NOT_GIVEN,
+        "As a share of the uncracked bending stiffness, above 0 to 1. Not given: calculated \
+         uncracked only, which is not on the safe side",
+    ))),
+];
+
+const PILE: &[Part] = &[
+    Part::One(open(
+        "name",
+        "Name",
+        Kind::Text,
+        NOT_GIVEN,
+        "Results name the row so",
+    )),
+    Part::One(needed(
+        "at",
+        "Heads",
+        Kind::Heads,
+        "From the middle of the pad: across the line, then along it; one pile after the other with \
+         a semicolon between: 0.7 m, 0.7 m; 0.7 m, -0.7 m. Under the leg ahead on the right; \
+         positive points away from the middle of the structure",
+    )),
+    Part::One(open(
+        "rake",
+        "Leans by",
+        Kind::Quantity(&DEG),
+        "0 deg, upright",
+        "Off the upright. Not given: upright",
+    )),
+    Part::One(open(
+        "towards",
+        "Leans towards",
+        Kind::Quantity(&DEG),
+        NOT_GIVEN,
+        "The way the toe goes, from the line ahead, clockwise seen from above: 90 deg is outwards \
+         across the line. Only for piles that lean",
+    )),
+    Part::One(needed(
+        "length",
+        "Length",
+        Kind::Quantity(&M),
+        "Along the pile, from the pad's underside to its toe",
+    )),
+    Part::One(needed(
+        "bond_length",
+        "Bond length",
+        Kind::Quantity(&M),
+        "Its lowest part, that holds in the ground",
+    )),
+    Part::One(needed(
+        "diameter",
+        "Diameter of the hole",
+        Kind::Quantity(&MM),
+        "The drilled hole's",
+    )),
+    Part::Either(Either {
+        label: "Bar",
+        help: "By its diameter, or by its area where its thread or a hole in it counts",
+        options: &[
+            (
+                "by its diameter",
+                &[needed(
+                    "bar_diameter",
+                    "Diameter of the bar",
+                    Kind::Quantity(&MM),
+                    "Less what rusts away",
+                )],
+            ),
+            (
+                "by its area",
+                &[needed(
+                    "bar_area",
+                    "Area of the bar",
+                    Kind::Quantity(&MM2),
+                    "Less what rusts away",
+                )],
+            ),
+        ],
+    }),
+    Part::One(open(
+        "bar_yield",
+        "Yield strength of the bar",
+        Kind::Quantity(&MPA),
+        NOT_GIVEN,
+        "Without it the steel's strength is not calculated",
+    )),
+    Part::One(open(
+        "elasticity",
+        "Elasticity of the steel",
+        Kind::Quantity(&GPA),
+        NOT_GIVEN,
+        "Of the bar and the casing. Without it how the piles share the load is not calculated",
+    )),
+    Part::One(open(
+        "grout_strength",
+        "Strength of the grout",
+        Kind::Quantity(&MPA),
+        NOT_GIVEN,
+        "In compression. Not given: only the steel carries a push, on the safe side",
+    )),
+    Part::One(open(
+        "grout_elasticity",
+        "Elasticity of the grout",
+        Kind::Quantity(&GPA),
+        NOT_GIVEN,
+        "Not given: only the steel is stiff",
+    )),
+    Part::One(open(
+        "head",
+        "Its head in the pad",
+        Kind::Choice(&[
+            ("fixed", "turns only with the pad"),
+            ("hinged", "turns freely"),
+        ]),
+        "not known",
+        "Not known: both are calculated and the worse counts, which can cost a factor of three in \
+         the moment. That it is held has to be shown",
+    )),
+    Part::Sub(Sub {
+        key: "casing",
+        title: "Casing",
+        help: "A steel tube that stays round the upper part, from the head down. Its measures less \
+               what rusts away",
+        inline: true,
+        parts: &[
+            Part::One(needed(
+                "diameter",
+                "Outer diameter",
+                Kind::Quantity(&MM),
+                "Of the tube",
+            )),
+            Part::One(needed("wall", "Wall", Kind::Quantity(&MM), "Its thickness")),
+            Part::One(needed(
+                "length",
+                "Length",
+                Kind::Quantity(&M),
+                "From the pad's underside down",
+            )),
+            Part::One(needed(
+                "yield",
+                "Yield strength",
+                Kind::Quantity(&MPA),
+                "Of its steel",
+            )),
+            Part::One(open(
+                "threaded",
+                "Its pieces",
+                Kind::YesNo(["are screwed together", "are not screwed together"]),
+                "not known",
+                "A thread leaves half the wall for bending",
+            )),
+        ],
+    }),
+    Part::Sub(Sub {
+        key: "tested",
+        title: "Load test",
+        help: "What a pile of this kind held at most in the same ground, and its force over the \
+               movement of its head. It counts instead of the ground's bond strength and of the \
+               stiffness worked out",
+        inline: true,
+        parts: &[
+            Part::One(needed(
+                "origin",
+                "Values from",
+                Kind::Choice(ORIGINS),
+                ORIGIN_HELP,
+            )),
+            Part::One(open(
+                "source",
+                "Document",
+                Kind::Text,
+                NOT_GIVEN,
+                "The document they are in",
+            )),
+            Part::One(open(
+                "pull",
+                "Held, pulled",
+                Kind::Quantity(&KN),
+                NOT_GIVEN,
+                "At most",
+            )),
+            Part::One(open(
+                "push",
+                "Held, pushed",
+                Kind::Quantity(&KN),
+                NOT_GIVEN,
+                "At most",
+            )),
+            Part::One(open(
+                "stiffness",
+                "Stiffness",
+                Kind::Quantity(&KN_M),
+                NOT_GIVEN,
+                "Its force over the movement of its head",
+            )),
+        ],
+    }),
+];
+
+/// A ground's file.
+pub(crate) const GROUND: &[Part] = &[
+    Part::One(FORMAT),
+    Part::One(VERSION),
+    Part::One(ID),
+    Part::One(NAME),
+    Part::One(needed(
+        "origin",
+        "Values from",
+        Kind::Choice(ORIGINS),
+        "Of every value without an origin of its own: a test at the site, a ground report, records \
+         of an existing foundation; a map, a typical value or an assumption have still to be \
+         confirmed at the site and are marked so wherever they show",
+    )),
+    Part::One(open(
+        "source",
+        "Document",
+        Kind::Text,
+        NOT_GIVEN,
+        "The document they are in",
+    )),
+    Part::One(open(
+        "position",
+        "Position",
+        Kind::Position,
+        NOT_GIVEN,
+        "Where it was taken: east, north and height of the surface in m, in the line's coordinate \
+         system, with commas between",
+    )),
+    Part::One(given(open(
+        "slope",
+        "Slope of the surface",
+        Kind::Quantity(&DEG),
+        NOT_GIVEN,
+        "The steepest at the site, 0 deg where it is level. Not given: what needs level ground is \
+         not calculated, and the result says so",
+    ))),
+    Part::One(given(open(
+        "slope_direction",
+        "It falls towards",
+        Kind::Quantity(&DEG),
+        NOT_GIVEN,
+        "From the line ahead, clockwise seen from above",
+    ))),
+    Part::One(given(open(
+        "not_counted_to",
+        "Not counted down to",
+        Kind::Quantity(&M),
+        "all of it counts",
+        "Frost, ploughing, a trench to come: the surface is taken there",
+    ))),
+    Part::One(given(open(
+        "dug_away_to",
+        "May be dug away down to",
+        Kind::Quantity(&M),
+        NOT_GIVEN,
+        "The ground beside a footing helps against sliding and tipping only below this depth; \
+         0 m: all of it stays. Not given: the depth not counted; neither: the ground beside is \
+         not counted against them",
+    ))),
+    Part::Sub(Sub {
+        key: "site_check",
+        title: "Checked on site",
+        help: "Who looked at the ground on site, and when. Not given: said in the result",
+        inline: false,
+        parts: &[
+            Part::One(needed("by", "By", Kind::Text, "Who looked at it")),
+            Part::One(needed("date", "Date", Kind::Text, "When")),
+        ],
+    }),
+    Part::Sub(Sub {
+        key: "water",
+        title: "Groundwater",
+        help: "Not given: taken at the surface, on the safe side, and said",
+        inline: false,
+        parts: &[
+            Part::Either(Either {
+                label: "Groundwater",
+                help: "Found, by the depth of its highest level, or none found down to a depth: \
+                       below that one it is taken to stand there",
+                options: &[
+                    (
+                        "found",
+                        &[given(needed(
+                            "depth",
+                            "Its depth",
+                            Kind::Quantity(&M),
+                            "Of its highest level below the surface",
+                        ))],
+                    ),
+                    (
+                        "none found",
+                        &[given(needed(
+                            "none_down_to",
+                            "Looked for down to",
+                            Kind::Quantity(&M),
+                            "The depth down to which none was found",
+                        ))],
+                    ),
+                ],
+            }),
+            Part::One(open(
+                "floods",
+                "The site is flooded",
+                Kind::YesNo(["frequently", "not frequently"]),
+                "not frequently",
+                "Frequently: the water is taken at the surface",
+            )),
+        ],
+    }),
+    Part::Rows(Rows {
+        key: "layer",
+        title: "Layers",
+        one: "layer",
+        help: "From the surface down. A value not given is missing, not zero: a method that needs \
+               it is not calculated and names it",
+        parts: LAYER,
+    }),
+];
+
+const LAYER: &[Part] = &[
+    Part::One(needed("name", "Name", Kind::Text, "Of the ground in it")),
+    Part::One(open(
+        "to",
+        "Down to",
+        Kind::Quantity(&M),
+        "goes on",
+        "The depth of its underside below the surface. The last layer goes on without one",
+    )),
+    Part::One(given(open(
+        "weight",
+        "Weight",
+        Kind::Quantity(&KN_M3),
+        NOT_GIVEN,
+        "Per volume, above the groundwater. Every method needs it",
+    ))),
+    Part::One(given(open(
+        "weight_saturated",
+        "Weight, saturated",
+        Kind::Quantity(&KN_M3),
+        "as above the water",
+        "Per volume, full of water, without buoyancy. Not given: as above the water, which is \
+         less, on the safe side where the weight holds",
+    ))),
+    Part::One(given(open(
+        "friction_angle",
+        "Angle of friction",
+        Kind::Quantity(&DEG),
+        NOT_GIVEN,
+        "The effective one, \u{3c6}\u{2032}. For sand and gravel, and for clay in the long run",
+    ))),
+    Part::One(given(open(
+        "cohesion",
+        "Cohesion",
+        Kind::Quantity(&KPA),
+        NOT_GIVEN,
+        "The effective one, c\u{2032}",
+    ))),
+    Part::One(given(open(
+        "undrained_strength",
+        "Undrained shear strength",
+        Kind::Quantity(&KPA),
+        NOT_GIVEN,
+        "Of clay loaded faster than its water gets out, c_u",
+    ))),
+    Part::One(given(open(
+        "stiffness",
+        "Stiffness",
+        Kind::Quantity(&MPA),
+        NOT_GIVEN,
+        "In one-dimensional compression, for the pressure the loads bring. With Poisson's ratio: \
+         how far a footing settles and tilts",
+    ))),
+    Part::One(given(open(
+        "stiffness_upper",
+        "Stiffness, highest",
+        Kind::Quantity(&MPA),
+        NOT_GIVEN,
+        "The highest to be expected, the stiffness above then being the lowest. Asked for by beams \
+         between footings only",
+    ))),
+    Part::One(given(open(
+        "poisson_ratio",
+        "Poisson's ratio",
+        Kind::Number,
+        NOT_GIVEN,
+        "Of the drained ground, from 0 to below 0.5",
+    ))),
+    Part::One(given(open(
+        "subgrade_at_2m",
+        "Subgrade modulus at 2 m",
+        Kind::Quantity(&MN_M3),
+        NOT_GIVEN,
+        "How stiffly the ground pushes back per movement, at 2 m depth, growing with the depth in \
+         proportion. This one or the one below",
+    ))),
+    Part::One(given(open(
+        "subgrade_constant",
+        "Subgrade modulus, constant",
+        Kind::Quantity(&MN_M3),
+        NOT_GIVEN,
+        "The same at every depth of the layer. This one or the one above",
+    ))),
+    Part::One(given(open(
+        "rock_strength",
+        "Strength of rock",
+        Kind::Quantity(&MPA),
+        NOT_GIVEN,
+        "In compression, for a layer of rock",
+    ))),
+    Part::One(given(open(
+        "bond_strength",
+        "Bond on a micropile",
+        Kind::Quantity(&KPA),
+        NOT_GIVEN,
+        "The most it holds on the grout, per area of the drilled hole's side. Best from a load \
+         test at the site",
+    ))),
+];
+
+/// A value of a file as it stands in its field.
+pub(crate) fn shown(kind: Kind, value: &toml::Value) -> String {
+    let list = |v: &toml::Value, one: &dyn Fn(&toml::Value) -> String, between: &str| {
+        (v.as_array().into_iter().flatten().map(one))
+            .collect::<Vec<_>>()
+            .join(between)
+    };
+    match (kind, value) {
+        (Kind::Quantity(u), toml::Value::Integer(_) | toml::Value::Float(_)) => {
+            format!("{} {}", plain(value), u.si)
+        }
+        (Kind::Heads, _) => list(
+            value,
+            &|head| list(head, &|v| shown(Kind::Quantity(&M), v), ", "),
+            "; ",
+        ),
+        (Kind::Position, _) => list(value, &plain, ", "),
+        _ => plain(value),
+    }
+}
+
+fn plain(v: &toml::Value) -> String {
+    match v {
+        toml::Value::String(s) => s.clone(),
+        other => other.to_string(),
+    }
+}
+
+/// What is typed in a field, as it is written into the file; `before`: what
+/// stood there, whose unit a number alone takes.
+pub(crate) fn read(kind: Kind, text: &str, before: &str) -> Result<Value, String> {
+    let text = text.trim();
+    match kind {
+        Kind::Text | Kind::Choice(_) => Ok(text.into()),
+        Kind::YesNo(_) => (text.parse::<bool>())
+            .map(Value::from)
+            .map_err(|_| format!("\"{text}\" is not true or false")),
+        Kind::Number => number(text),
+        Kind::Quantity(u) => quantity(u, text, before).map(Value::from),
+        Kind::Heads => {
+            let mut heads = Array::new();
+            for head in text.split(';').filter(|h| !h.trim().is_empty()) {
+                let two: Vec<&str> = head.split(',').collect();
+                let [across, along] = two[..] else {
+                    return Err(format!(
+                        "\"{}\": a head is two lengths, across the line and along it: 0.7 m, 0 m",
+                        head.trim()
+                    ));
+                };
+                let mut at = Array::new();
+                for v in [across, along] {
+                    at.push(quantity(&M, v.trim(), "")?);
+                }
+                heads.push(at);
+            }
+            Ok(heads.into())
+        }
+        Kind::Position => {
+            let all: Result<Vec<Value>, String> = text.split(',').map(number).collect();
+            let all = all?;
+            if all.len() != 3 {
+                return Err("three numbers: east, north, height".into());
+            }
+            Ok(Array::from_iter(all).into())
+        }
+    }
+}
+
+fn number(text: &str) -> Result<Value, String> {
+    if let Ok(v) = text.trim().parse::<i64>() {
+        return Ok(v.into());
+    }
+    let v = ohl_core::units::parse_finite(text).map_err(|e| point(text, e))?;
+    Ok(v.into())
+}
+
+/// An error, with a hint where a comma stands for the point.
+fn point(text: &str, e: String) -> String {
+    if text.contains(',') {
+        format!("{e} (a point, not a comma)")
+    } else {
+        e
+    }
+}
+
+fn quantity(u: &Unit, text: &str, before: &str) -> Result<String, String> {
+    let unit = before
+        .split_once(char::is_whitespace)
+        .map_or(u.usual, |(_, unit)| unit.trim());
+    let text = match ohl_core::units::parse_finite(text) {
+        Ok(_) => format!("{text} {unit}"),
+        Err(_) => text.to_owned(),
+    };
+    (u.read)(&text).map_err(|e| point(&text, format!("{e}; for example 1 {}", u.usual)))?;
+    Ok(text)
+}
+
+/// What stands for a needed value nobody gave while the others are looked
+/// at (never shown and never written).
+pub(crate) fn stand_in(kind: Kind) -> toml::Value {
+    match kind {
+        Kind::Text => "-".into(),
+        Kind::Quantity(_) | Kind::Number => 1.0.into(),
+        Kind::Choice(all) => all[0].0.into(),
+        Kind::YesNo(_) => true.into(),
+        Kind::Heads => toml::Value::Array(vec![vec![0.0; 2].into()]),
+        Kind::Position => vec![0.0; 3].into(),
+    }
+}
+
+/// A new foundation's text: its shape, with not one measure.
+pub(crate) fn new_foundation(shape: &str, more: &[&str]) -> String {
+    let mut t = format!("format = \"ohl-foundation\"\nversion = 1\n\n[{shape}]\n");
+    for m in more {
+        t += &format!("\n{m}\n");
+    }
+    if shape != "embedded" {
+        t += "\n[concrete]\n";
+    }
+    t
+}
+
+/// A new ground's text: one layer, without a value.
+pub(crate) const NEW_GROUND: &str = "format = \"ohl-ground\"\nversion = 1\n\n[[layer]]\n";
+
+/// The new foundations to choose from: name, shape and what comes with it.
+pub(crate) const NEW: [(&str, &str, &[&str]); 7] = [
+    ("Pole in the ground", "embedded", &[]),
+    ("Block", "block", &[]),
+    ("Pad under each leg", "footing", &["[footing.fill]"]),
+    (
+        "Pads tied by beams",
+        "footing",
+        &["[footing.fill]", "[frame]"],
+    ),
+    (
+        "Pads on micropiles",
+        "footing",
+        &["[footing.fill]", "[[footing.pile]]"],
+    ),
+    ("Slab under all legs", "slab", &["[slab.fill]"]),
+    (
+        "Closed frame of beams on the ground",
+        "footing",
+        &["[frame]"],
+    ),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ohl_foundation_model::foundation::FoundationType;
+    use ohl_foundation_model::ground::GroundProfile;
+    use ohl_foundation_model::origin::Origin;
+
+    /// The keys of `parts`.
+    fn keys(parts: &[Part]) -> Vec<&'static str> {
+        (parts.iter())
+            .flat_map(|p| match p {
+                Part::One(f) => vec![f.key],
+                Part::Either(e) => (e.options.iter())
+                    .flat_map(|o| o.1.iter().map(|f| f.key))
+                    .collect(),
+                Part::Sub(s) => vec![s.key],
+                Part::Rows(r) => vec![r.key],
+            })
+            .collect()
+    }
+
+    /// The keys the model knows in the table of `text` that holds `zz`, as
+    /// its own refusal lists them.
+    fn known(error: &str) -> Vec<String> {
+        let (_, list) = (error.split_once("expected one of "))
+            .or_else(|| error.split_once("expected "))
+            .unwrap_or_else(|| panic!("{error}"));
+        (list.lines().next().unwrap().split('`'))
+            .skip(1)
+            .step_by(2)
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// Goes through the tables of `parts`, `zz` put into each.
+    fn held_against(parts: &[Part], way: &str, parse: &dyn Fn(&str) -> String) {
+        let text = |way: &str, rows: &[&str]| {
+            let mut head = String::new();
+            let mut at = String::new();
+            for step in way.split('.').filter(|s| !s.is_empty()) {
+                at = if at.is_empty() {
+                    step.to_owned()
+                } else {
+                    format!("{at}.{step}")
+                };
+                head += &if rows.contains(&step) {
+                    format!("[[{at}]]\n")
+                } else {
+                    format!("[{at}]\n")
+                };
+            }
+            format!("{head}zz = 1\n")
+        };
+        let rows = ["pile", "layer", "bending_stiffness"];
+        let mut theirs = known(&parse(&text(way, &rows)));
+        let mut ours: Vec<String> = keys(parts).into_iter().map(str::to_owned).collect();
+        theirs.sort();
+        ours.sort();
+        assert_eq!(ours, theirs, "[{way}]");
+        for p in parts {
+            let (key, parts) = match p {
+                Part::Sub(s) => (s.key, s.parts),
+                Part::Rows(r) => (r.key, r.parts),
+                _ => continue,
+            };
+            let way = if way.is_empty() {
+                key.to_owned()
+            } else {
+                format!("{way}.{key}")
+            };
+            held_against(parts, &way, parse);
+        }
+    }
+
+    #[test]
+    fn every_key_of_the_model_has_its_field() {
+        held_against(FOUNDATION, "", &|t| {
+            toml::from_str::<FoundationType>(t).unwrap_err().to_string()
+        });
+        held_against(GROUND, "", &|t| {
+            toml::from_str::<GroundProfile>(t).unwrap_err().to_string()
+        });
+    }
+
+    #[test]
+    fn the_origins_are_the_models() {
+        #[derive(serde::Deserialize)]
+        struct One {
+            o: Origin,
+        }
+        for (key, words) in ORIGINS {
+            let o = toml::from_str::<One>(&format!("o = \"{key}\"")).unwrap().o;
+            assert!(o.words().starts_with(words), "{key}: {}", o.words());
+            assert_eq!(to_confirm(key), o.to_confirm());
+        }
+    }
+
+    #[test]
+    fn a_number_alone_takes_the_unit_that_stands_there() {
+        let q = |u, text, before| read(Kind::Quantity(u), text, before).map(|v| v.to_string());
+        assert_eq!(q(&M, "2.4", "").as_deref(), Ok("\"2.4 m\""));
+        assert_eq!(q(&M, "2400", "300 mm").as_deref(), Ok("\"2400 mm\""));
+        assert_eq!(q(&M, "2.4 m", "300 mm").as_deref(), Ok("\"2.4 m\""));
+        assert_eq!(q(&MN_M2, "25", "").as_deref(), Ok("\"25 MN m2\""));
+        let e = q(&M, "2,4", "").unwrap_err();
+        assert!(e.contains("a point, not a comma"), "{e}");
+        assert!(q(&M, "2 kN", "").is_err() && q(&M, "deep", "").is_err());
+        let heads = read(Kind::Heads, "0.7, 0; 0.7 m, -700 mm", "").unwrap();
+        assert_eq!(
+            heads.to_string(),
+            "[[\"0.7 m\", \"0 m\"], [\"0.7 m\", \"-700 mm\"]]"
+        );
+        assert!(read(Kind::Heads, "0.7 m", "").is_err());
+        // And shown again as typed.
+        let t: toml::Table = toml::from_str(&format!("at = {heads}\nd = 2.5\n")).unwrap();
+        assert_eq!(shown(Kind::Heads, &t["at"]), "0.7 m, 0 m; 0.7 m, -700 mm");
+        assert_eq!(shown(Kind::Quantity(&M), &t["d"]), "2.5 m");
+    }
+
+    /// Empty: no value that could pass for the user's own.
+    #[test]
+    fn a_new_one_has_no_value() {
+        for (name, shape, more) in NEW {
+            let t: toml::Table = new_foundation(shape, more).parse().unwrap();
+            for (key, v) in &t {
+                let empty = |v: &toml::Value| match v {
+                    toml::Value::Table(t) => t.values().all(|v| match v {
+                        toml::Value::Table(t) => t.is_empty(),
+                        toml::Value::Array(a) => a
+                            .iter()
+                            .all(|r| r.as_table().is_some_and(toml::Table::is_empty)),
+                        _ => false,
+                    }),
+                    _ => false,
+                };
+                assert!(UNSHOWN.contains(&key.as_str()) || empty(v), "{name}: {key}");
+            }
+        }
+    }
+}

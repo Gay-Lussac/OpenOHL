@@ -20,11 +20,14 @@ use ohl_ui::messages::{error_label, ok_color};
 use ohl_ui::rows::Table;
 use ohl_ui::tool_window;
 
-use crate::files::{Chosen, FOUNDATIONS, GROUNDS, Picked, Settings, name, written};
+use crate::files::{Chosen, FOUNDATIONS, GROUNDS, Settings, name, written};
+use crate::forms::NEW;
+use crate::pages::{Aside, Ask, Page, Then, Which};
+use crate::picked::Picked;
 use crate::results::{Row, Shown};
 use crate::scene::{Drawn, scene};
 use crate::times::{Size, about};
-use crate::work::{Ended, Question, Run, Structure};
+use crate::work::{Ended, Question, Run, Structure, refused};
 
 /// Its title.
 pub const TITLE: &str = "Foundation";
@@ -33,14 +36,15 @@ pub const TITLE: &str = "Foundation";
 pub const GUIDE: (&str, &str) = ("user-guide/structure-foundation", "foundation");
 
 const INTRO: &str = "Calculates the foundation this structure stands on under its load cases, and \
-     checks it with a design code. Pick the foundation and the ground, then Run.";
+     checks it with a design code. Pick or make the foundation and the ground, then Run.";
 
 const MORE: &str = "The structure is solved for all its load cases on the extension shown, the \
      forces on its feet go into the foundation, and a design code's plugin judges it. The \
      program has no limit of its own: without a plugin the foundation is calculated, not checked. \
      What a plugin leaves open is no pass, and what is NOT ON THE SAFE SIDE says what makes it \
-     safe. Nothing here changes the structure or the files picked; which ones were picked is \
-     kept on this computer, not in the project. In active development.";
+     safe. Nothing here changes the structure; the files picked change only when you edit and \
+     save them. Which ones were picked is kept on this computer, not in the project. In active \
+     development.";
 
 const NO_NORM: &str = "None: calculate only";
 
@@ -52,7 +56,7 @@ const LOOK: Duration = Duration::from_secs(1);
 const BESIDE: usize = 4;
 
 /// How wide the boxes to pick from are, px.
-const BOX: f32 = 260.0;
+const BOX: f32 = 230.0;
 
 /// What the program with the structure hands over, each frame.
 pub struct Host<'a> {
@@ -89,6 +93,8 @@ pub struct Host<'a> {
 pub enum Asked {
     /// The place where the structure's load cases are made.
     LoadCases,
+    /// The cut through the foundation ([`FoundationPanel::section`]).
+    Section,
 }
 
 /// A run's answer and what it was asked for.
@@ -114,9 +120,25 @@ pub struct FoundationPanel {
     /// Kept between two starts of the program around it.
     pub settings: Settings,
     /// The structure it is on.
-    place: String,
-    foundation: Option<Picked<FoundationType>>,
-    ground: Option<Picked<GroundProfile>>,
+    pub(crate) place: String,
+    pub(crate) foundation: Option<Picked<FoundationType>>,
+    pub(crate) ground: Option<Picked<GroundProfile>>,
+    /// What is shown of it.
+    pub(crate) page: Page,
+    /// A question that waits for its answer.
+    pub(crate) ask: Option<Ask>,
+    /// Changes not saved of structures not shown now.
+    pub(crate) aside: Vec<Aside>,
+    /// How many other structures each of the two files was picked for, and
+    /// which.
+    pub(crate) others: [Vec<String>; 2],
+    /// Why the calculation cannot take the two together, and for what that
+    /// was looked at.
+    refused: (u64, Option<String>),
+    /// The folder of the structure, for new files.
+    pub(crate) dir: Option<PathBuf>,
+    /// The cut shown.
+    pub(crate) cut: crate::section::Cut,
     norm: Option<String>,
     /// The files offered, and the checks found, with what went wrong.
     files: [Vec<PathBuf>; 2],
@@ -132,8 +154,8 @@ pub struct FoundationPanel {
     now: u64,
     run: Option<Going>,
     done: Option<Done>,
-    /// Said under Run.
-    said: Option<(String, bool)>,
+    /// Said under Run, and on the pages of the files.
+    pub(crate) said: Option<(String, bool)>,
     /// The row clicked.
     picked: Option<usize>,
 }
@@ -178,6 +200,13 @@ impl FoundationPanel {
         self.norms.iter().map(|n| n.asked.as_str()).collect()
     }
 
+    /// The report of the foundation as it is now, a page to print (none: not
+    /// run, or out of date).
+    pub fn report(&self) -> Option<String> {
+        let s = self.current()?;
+        Some(s.answer.report(&today(), &self.not_saved()))
+    }
+
     /// Stops the run going on; nothing of it is kept.
     pub fn stop(&self) {
         if let Some(g) = &self.run {
@@ -190,15 +219,17 @@ impl FoundationPanel {
         self.run.is_some()
     }
 
-    /// Picks the foundation's file.
+    /// Picks the foundation's file; changes of the last one that are not
+    /// saved are lost.
     pub fn pick_foundation(&mut self, file: Option<PathBuf>) {
-        self.foundation = file.map(|f| Picked::open(f, FoundationType::parse));
+        self.foundation = file.map(Picked::open);
         self.keep();
     }
 
-    /// Picks the ground's file.
+    /// Picks the ground's file; changes of the last one that are not saved
+    /// are lost.
     pub fn pick_ground(&mut self, file: Option<PathBuf>) {
-        self.ground = file.map(|f| Picked::open(f, GroundProfile::parse));
+        self.ground = file.map(Picked::open);
         self.keep();
     }
 
@@ -208,10 +239,14 @@ impl FoundationPanel {
         self.keep();
     }
 
-    fn keep(&mut self) {
+    pub(crate) fn keep(&mut self) {
+        // (One in no file yet: the file picked before stays the one kept.)
+        let before = self.settings.chosen(&self.place);
+        let path = |p: Option<&Path>, before| p.map(Path::to_path_buf).or(before);
         let chosen = Chosen {
-            foundation: self.foundation.as_ref().map(|p| p.path.clone()),
-            ground: self.ground.as_ref().map(|p| p.path.clone()),
+            foundation: (self.foundation.as_ref())
+                .and_then(|p| path(p.doc.path(), before.foundation)),
+            ground: (self.ground.as_ref()).and_then(|p| path(p.doc.path(), before.ground)),
             norm: self.norm.clone(),
         };
         self.settings.keep(&self.place, &chosen);
@@ -222,7 +257,8 @@ impl FoundationPanel {
     /// Where the plugins are looked for: beside the foundation, then beside
     /// the structure.
     fn folders(&self, host: &Host) -> Vec<PathBuf> {
-        let beside = self.foundation.as_ref().and_then(|p| p.path.parent());
+        let file = self.foundation.as_ref().and_then(|p| p.doc.path());
+        let beside = file.and_then(Path::parent);
         let mut out: Vec<PathBuf> = Vec::new();
         for f in [beside, host.dir].into_iter().flatten() {
             if !out.iter().any(|o| o == f) {
@@ -252,9 +288,11 @@ impl FoundationPanel {
         let mut h = DefaultHasher::new();
         host.key.hash(&mut h);
         host.place.hash(&mut h);
-        (self.foundation.as_ref().map(|p| (&p.path, p.stamp))).hash(&mut h);
-        (self.ground.as_ref().map(|p| (&p.path, p.stamp))).hash(&mut h);
+        // (What they say, not where they are: saved, a result stays.)
+        self.foundation.as_ref().map(Picked::says).hash(&mut h);
+        self.ground.as_ref().map(Picked::says).hash(&mut h);
         self.norm.hash(&mut h);
+        self.norm.as_ref().map(|_| self.folders(host)).hash(&mut h);
         self.norm_files.hash(&mut h);
         h.finish()
     }
@@ -266,11 +304,14 @@ impl FoundationPanel {
             if let Some(g) = self.run.take() {
                 g.run.stop();
             }
+            self.put_aside();
             let chosen = self.settings.chosen(&host.place);
             self.place.clone_from(&host.place);
-            self.foundation = (chosen.foundation).map(|f| Picked::open(f, FoundationType::parse));
-            self.ground = (chosen.ground).map(|f| Picked::open(f, GroundProfile::parse));
+            self.foundation = chosen.foundation.map(Picked::open);
+            self.ground = chosen.ground.map(Picked::open);
             self.norm = chosen.norm;
+            self.ask = None;
+            self.take_back();
             (self.done, self.said, self.picked, self.looked) = (None, None, None, None);
         }
         if let Some(rx) = &self.looking
@@ -284,12 +325,18 @@ impl FoundationPanel {
             return;
         }
         self.looked = Some(Instant::now());
+        self.dir = host.dir.map(Path::to_path_buf);
         if let Some(p) = &mut self.foundation {
             p.look();
         }
         if let Some(p) = &mut self.ground {
             p.look();
         }
+        self.others = [
+            self.foundation.as_ref().and_then(|p| p.doc.path()),
+            self.ground.as_ref().and_then(|p| p.doc.path()),
+        ]
+        .map(|f| f.map_or(Vec::new(), |f| self.settings.others(f, &self.place)));
         self.files = [FOUNDATIONS, GROUNDS].map(|e| self.settings.offered(host.dir, e));
         let folders = self.folders(host);
         if self.looking.is_none() && self.norms_of.as_ref() != Some(&folders) {
@@ -352,10 +399,13 @@ impl FoundationPanel {
         if self.ground.is_none() {
             return Some("Pick a ground first".into());
         }
-        let unread = self.foundation.as_ref().is_some_and(|p| p.read.is_err())
-            || self.ground.as_ref().is_some_and(|p| p.read.is_err());
-        if unread {
-            return Some("A file picked does not read".into());
+        if let Some(why) = (self.foundation.as_ref().and_then(crate::pages::not_ready))
+            .or_else(|| self.ground.as_ref().and_then(crate::pages::not_ready))
+        {
+            return Some(why);
+        }
+        if self.refused.1.is_some() {
+            return Some("The calculation cannot take the two as they are".into());
         }
         // (What the check's own files are is known when the plugins are.)
         self.norm.as_ref()?;
@@ -367,23 +417,52 @@ impl FoundationPanel {
 
     /// Brings it up to date with its files and its run: what a run now would
     /// be asked, as a number.
-    fn refresh(&mut self, host: &Host, ctx: &egui::Context) -> u64 {
+    pub(crate) fn refresh(&mut self, host: &Host, ctx: &egui::Context) -> u64 {
         self.look(host, ctx);
         self.poll();
         self.now = self.key(host);
+        self.try_them(host);
         self.now
+    }
+
+    /// What the calculation would refuse on this structure's feet, known
+    /// before Run: looked at once per change.
+    fn try_them(&mut self, host: &Host) {
+        if self.refused.0 == self.now {
+            return;
+        }
+        let read = |p: Option<&Picked<_>>| p?.read.as_ref().ok().cloned();
+        let foundation: Option<FoundationType> = read(self.foundation.as_ref());
+        let ground = (self.ground.as_ref()).and_then(|p| p.read.as_ref().ok());
+        let why = (foundation.as_ref().zip(ground))
+            .and_then(|(f, g)| refused(f, g, &host.feet, host.pole));
+        self.refused = (self.now, why);
+    }
+
+    /// Why the calculation cannot take the foundation and the ground as they
+    /// are under this structure.
+    pub(crate) fn refusal(&self) -> Option<&String> {
+        self.refused.1.as_ref()
     }
 
     /// The panel.
     pub fn ui(&mut self, ui: &mut egui::Ui, host: &Host) -> Option<Asked> {
         self.refresh(host, ui.ctx());
         let mut asked = None;
-        tool_window::intro(ui, INTRO, MORE, "foundation", || (host.guide)(GUIDE));
-        self.fields(ui, host, &mut asked);
-        ui.separator();
-        let key = self.key(host);
-        self.run_row(ui, host, key);
-        self.answer_ui(ui, host, key);
+        self.tabs(ui, &mut asked);
+        match self.page {
+            Page::Calculation => {
+                tool_window::intro(ui, INTRO, MORE, "foundation", || (host.guide)(GUIDE));
+                self.fields(ui, host, &mut asked);
+                ui.separator();
+                let key = self.now;
+                self.run_row(ui, host, key);
+                self.answer_ui(ui, host, key);
+            }
+            Page::Foundation => self.file_page(ui, host, Which::Foundation),
+            Page::Ground => self.file_page(ui, host, Which::Ground),
+        }
+        self.question(ui.ctx(), host);
         asked
     }
 
@@ -402,15 +481,23 @@ impl FoundationPanel {
                     "A foundation type (.ohlfo): its measures and concrete. The files beside the \
                      structure, in Foundations there, and where the last ones were picked",
                 );
-                let now = self.foundation.as_ref().map(Picked::name);
-                if let Some(f) = file_box(ui, TITLE, now, &self.files[0], FOUNDATIONS) {
-                    self.pick_foundation(f);
-                }
+                let now = self.foundation.as_ref().map(shown_name);
+                ui.horizontal(|ui| {
+                    if let Some(f) = file_box(ui, TITLE, now, &self.files[0], FOUNDATIONS) {
+                        self.leave(Which::Foundation, Then::Pick(f));
+                    }
+                    let new = ui.menu_button("New\u{2026}", |ui| {
+                        for (k, (name, ..)) in NEW.iter().enumerate() {
+                            if ui.button(*name).clicked() {
+                                self.leave(Which::Foundation, Then::New(k));
+                            }
+                        }
+                    });
+                    (new.response).on_hover_text("A foundation of this shape, without a measure");
+                    self.edit_button(ui, Which::Foundation);
+                });
                 ui.end_row();
-                error_row(
-                    ui,
-                    self.foundation.as_ref().and_then(|p| p.read.as_ref().err()),
-                );
+                error_row(ui, self.unread(Which::Foundation).as_ref());
 
                 tool_window::label(
                     ui,
@@ -419,12 +506,23 @@ impl FoundationPanel {
                      it is from. The files beside the structure, in Grounds there, and where the \
                      last ones were picked",
                 );
-                let now = self.ground.as_ref().map(Picked::name);
-                if let Some(f) = file_box(ui, "Ground", now, &self.files[1], GROUNDS) {
-                    self.pick_ground(f);
-                }
+                let now = self.ground.as_ref().map(shown_name);
+                ui.horizontal(|ui| {
+                    if let Some(f) = file_box(ui, "Ground", now, &self.files[1], GROUNDS) {
+                        self.leave(Which::Ground, Then::Pick(f));
+                    }
+                    if ui
+                        .button("New\u{2026}")
+                        .on_hover_text("A ground with one layer, without a value")
+                        .clicked()
+                    {
+                        self.leave(Which::Ground, Then::New(0));
+                    }
+                    self.edit_button(ui, Which::Ground);
+                });
                 ui.end_row();
-                error_row(ui, self.ground.as_ref().and_then(|p| p.read.as_ref().err()));
+                error_row(ui, self.unread(Which::Ground).as_ref());
+                error_row(ui, self.refusal());
 
                 tool_window::label(
                     ui,
@@ -507,6 +605,14 @@ impl FoundationPanel {
         }
     }
 
+    /// What keeps a file picked from being calculated, in words.
+    fn unread(&self, which: Which) -> Option<String> {
+        match which {
+            Which::Foundation => self.foundation.as_ref().and_then(crate::pages::unread),
+            Which::Ground => self.ground.as_ref().and_then(crate::pages::unread),
+        }
+    }
+
     fn run_row(&mut self, ui: &mut egui::Ui, host: &Host, key: u64) {
         if let Some(Going {
             key: of,
@@ -546,6 +652,9 @@ impl FoundationPanel {
                     ui.weak(w);
                 }
                 None => {
+                    if let Some(l) = self.not_saved().first() {
+                        ui.colored_label(ui.visuals().warn_fg_color, l);
+                    }
                     let (s, here) = self.estimate(host.size);
                     ui.weak(about(s)).on_hover_text(if here {
                         "From the last runs on this computer"
@@ -629,6 +738,10 @@ impl FoundationPanel {
                 };
                 let text = egui::RichText::new(&s.outcome).strong();
                 ui.add(egui::Label::new(text.color(colour)).wrap());
+                for l in self.not_saved() {
+                    let l = egui::RichText::new(l).color(ui.visuals().warn_fg_color);
+                    ui.add(egui::Label::new(l).wrap());
+                }
             } else {
                 ui.disable();
             }
@@ -637,8 +750,9 @@ impl FoundationPanel {
             } else {
                 "Not calculated"
             };
-            points(ui, open, &s.open);
-            points(ui, "NOT ON THE SAFE SIDE", &s.not_safe);
+            points(ui, open, &s.open, BESIDE);
+            points(ui, "NOT ON THE SAFE SIDE", &s.not_safe, BESIDE);
+            points(ui, CONFIRM, &s.confirm, 1);
             ui.horizontal(|ui| {
                 report = ui
                     .add_enabled(current, egui::Button::new("Report\u{2026}"))
@@ -685,14 +799,14 @@ impl FoundationPanel {
                         });
                     everything(ui, open, &s.open);
                     everything(ui, "NOT ON THE SAFE SIDE", &s.not_safe);
+                    everything(ui, CONFIRM, &s.confirm);
                 });
         });
         if let Some(k) = clicked {
             self.picked = (self.picked != Some(k)).then_some(k);
         }
         if report {
-            let text = s.answer.report(&today());
-            self.said = save(host, &text);
+            self.said = self.report().and_then(|text| save(host, &text));
         }
     }
 
@@ -706,9 +820,9 @@ impl FoundationPanel {
         drawn: Option<u64>,
     ) -> Option<(u64, Option<Scene>)> {
         let now = self.refresh(host, ctx);
-        let foundation = self.foundation.as_ref()?;
-        let of = foundation.read.as_ref().ok()?;
-        let ground = self.ground.as_ref().and_then(|p| p.read.as_ref().ok());
+        // (While a field does not read, as it was before.)
+        let of = self.foundation.as_ref()?.shown()?;
+        let ground = self.ground.as_ref().and_then(Picked::shown);
         // (The row clicked of a result out of date marks nothing.)
         let shown = self.current();
         let row = shown.and_then(|s| s.rows.get(self.picked?));
@@ -742,6 +856,18 @@ impl FoundationPanel {
 const OUT_OF_DATE: &str = "Out of date: something changed since. It says nothing about the \
      foundation as it is now; Run again.";
 
+/// Over the values a site has still to confirm, and those nobody gave.
+const CONFIRM: &str = "Typical, assumed or not given, to be confirmed on site";
+
+/// A pick's name, marked where it has changes not saved.
+fn shown_name<T: crate::picked::Kept>(p: &Picked<T>) -> String {
+    if p.unsaved() {
+        format!("* {}", p.name())
+    } else {
+        p.name()
+    }
+}
+
 /// A file chosen from those offered or from a dialog: the new choice.
 fn file_box(
     ui: &mut egui::Ui,
@@ -751,12 +877,16 @@ fn file_box(
     extension: &str,
 ) -> Option<Option<PathBuf>> {
     let mut out = None;
-    ui.horizontal(|ui| {
+    let there = now.is_some();
+    {
         egui::ComboBox::from_id_salt(("foundation-file", extension))
             .selected_text(now.unwrap_or_else(|| "Pick one\u{2026}".into()))
             .width(BOX)
             .truncate()
             .show_ui(ui, |ui| {
+                if there && ui.selectable_label(false, "None").clicked() {
+                    out = Some(None);
+                }
                 for f in offered {
                     let r = ui
                         .selectable_label(false, name(f))
@@ -779,7 +909,7 @@ fn file_box(
         {
             out = Some(Some(f));
         }
-    });
+    }
     out
 }
 
@@ -787,28 +917,34 @@ fn file_box(
 fn error_row(ui: &mut egui::Ui, error: Option<&String>) {
     if let Some(e) = error {
         ui.label("");
-        error_label(ui, e);
+        // (A grid has no width of its own to wrap at.)
+        let width = ui.clip_rect().right() - ui.cursor().left() - 12.0;
+        ui.vertical(|ui| {
+            ui.set_max_width(width.max(BOX));
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+            error_label(ui, e);
+        });
         ui.end_row();
     }
 }
 
 /// The first of `all` in a line each, cut off at the panel's width (whole
 /// on hover and below), and how many there are.
-fn points(ui: &mut egui::Ui, title: &str, all: &[String]) {
+fn points(ui: &mut egui::Ui, title: &str, all: &[String], beside: usize) {
     if all.is_empty() {
         return;
     }
     let colour = ui.visuals().warn_fg_color;
     let title = format!("{title}: {}", all.len());
     ui.colored_label(colour, egui::RichText::new(title).strong());
-    for t in &all[..all.len().min(BESIDE)] {
+    for t in &all[..all.len().min(beside)] {
         // (The marks are said by the title.)
         let line = t.replace('\n', " ").replace("NOT ON THE SAFE SIDE: ", "");
         ui.add(egui::Label::new(format!("\u{2022} {line}")).truncate())
             .on_hover_text(t);
     }
-    if all.len() > BESIDE {
-        ui.weak(format!("and {} more, below", all.len() - BESIDE));
+    if all.len() > beside {
+        ui.weak(format!("and {} more, below", all.len() - beside));
     }
 }
 
