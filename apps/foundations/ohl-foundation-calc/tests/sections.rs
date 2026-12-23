@@ -10,9 +10,9 @@ use std::f64::consts::{FRAC_PI_4, FRAC_PI_8, PI};
 use ohl_foundation_calc::report::{document, summary};
 use ohl_foundation_calc::result::{CaseResult, Kind, MethodResult};
 use ohl_foundation_calc::sections::{
-    BEAM, BEAM_ENDS, BLOCK, BLOCK_HEADS, CHIMNEY, CHIMNEY_ENDS, CHIMNEY_HEADS, CHIMNEY_LAP,
-    CHIMNEY_PRESSED, CHIMNEY_SHEAR, PAD_ABOVE, PAD_ABOVE_ENDS, PAD_AROUND, PAD_BELOW,
-    PAD_BELOW_ENDS, PAD_SHEAR,
+    BEAM, BEAM_ENDS, BLOCK, BLOCK_ENDS, BLOCK_HEADS, BLOCK_SHEAR, CHIMNEY, CHIMNEY_ENDS,
+    CHIMNEY_HEADS, CHIMNEY_LAP, CHIMNEY_PRESSED, CHIMNEY_SHEAR, PAD_ABOVE, PAD_ABOVE_ENDS,
+    PAD_AROUND, PAD_BELOW, PAD_BELOW_ENDS, PAD_SHEAR,
 };
 use ohl_foundation_calc::{Input, Results, calculate, within};
 use ohl_foundation_model::foundation::FoundationType;
@@ -354,8 +354,11 @@ fn a_pad_pulled_up() {
     );
 }
 
-/// The largest moment in a block is the ground's own; its four bars lie 60 mm
-/// inside.
+/// The largest moment in a block, no less than by any of the ground's methods:
+/// those of a failure put all the ground carries near its top. Shared out
+/// over the depth in the proportion of the load, q·z one way down to z₀ and the
+/// other way below: q·(z₀² − 9/2) = λ·20 and q·(27 − 2·z₀³)/3 = λ·60. Its four
+/// bars lie 60 mm inside.
 #[test]
 fn a_block_is_bent_where_the_ground_says() {
     let r = run(BLOCK_OF_4, &[load([20e3, 0.0, 0.0], [0.0, 60e3, 0.0])]);
@@ -363,13 +366,72 @@ fn a_block_is_bent_where_the_ground_says() {
         .filter_map(|m| m.cases.first()?.value("M_max"))
         .fold(0.0, f64::max);
     assert!(most > 60e3);
+    // 2·z₀³ + 9·z₀² = 67.5; there is no shear where q·z²/2 = λ·20.
+    let (mut low, mut high) = (0.0, 3.0);
+    for _ in 0..100 {
+        let z: f64 = f64::midpoint(low, high);
+        if 2.0 * z.powi(3) + 9.0 * z * z < 67.5 {
+            low = z;
+        } else {
+            high = z;
+        }
+    }
+    let z = (2.0 * low * low - 9.0_f64).sqrt();
     let c = &method(&r, BLOCK).cases[0];
-    near(of(c, "M"), most, 1e-9);
+    assert!(of(c, "M") > most);
+    // (Looked at in 24 depths and the middle ones between.)
+    near(of(c, "M"), 60e3 + 20e3 * z * 2.0 / 3.0, 1e-3);
+    let most = of(c, "M");
     // Two bars at 0.94 m, two at 0.06 m.
     let a = 20.0 * D20;
     let x = -2.0 * a + (4.0 * a * a + 2.0 * a).sqrt();
     let i = x.powi(3) / 3.0 + a * ((x - 0.06).powi(2) + (0.94 - x).powi(2));
     near(of(c, "σ_s"), 10.0 * most * (0.94 - x) / i, 1e-6);
+}
+
+/// A block's shear below its largest moment, its links by it, and its bars held
+/// below: against the same block without links.
+#[test]
+fn a_block_is_sheared_below_its_largest_moment() {
+    let links = "links = { diameter = \"10 mm\", spacing = \"200 mm\" }\n    [concrete]";
+    let with = BLOCK_OF_4.replace("[concrete]", links);
+    let force = [load([20e3, 0.0, 0.0], [0.0, 60e3, 0.0])];
+    let (r, bare) = (run(&with, &force), run(BLOCK_OF_4, &force));
+    let c = &method(&r, BLOCK_SHEAR).cases[0];
+    let v = of(c, "V");
+    near(
+        of(c, "V"),
+        of(&method(&bare, BLOCK_SHEAR).cases[0], "V"),
+        1e-9,
+    );
+    // More than the force at its top, below the largest moment.
+    let m = &method(&r, BLOCK).cases[0];
+    assert!(v > 20e3 && of(c, "z") > of(m, "z"), "{v}");
+    near(of(c, "τ"), v, 1e-9);
+    // The bars 70 mm inside now: an arm of 0.86 m, two legs of 10 mm.
+    let legs = 2.0 * D20 / 4.0;
+    near(of(c, "σ_w"), v * 0.2 / (legs * 0.86), 1e-6);
+    assert_eq!(method(&bare, BLOCK_SHEAR).cases[0].value("σ_w"), None);
+    // Straight bars: the pull there over what is left of them, and without
+    // links they pull more.
+    let held = &method(&r, BLOCK_ENDS).cases[0];
+    let (pull, long) = (of(held, "F"), of(held, "l"));
+    near(
+        of(held, "τ_b"),
+        pull / (std::f64::consts::PI * 0.02 * long),
+        1e-9,
+    );
+    let more = &method(&bare, BLOCK_ENDS).cases[0];
+    assert!(of(more, "τ_b") > of(held, "τ_b"));
+    // More than the ground holds: no answer, and why.
+    let r = run(&with, &[load([2e6, 0.0, 0.0], [0.0; 3])]);
+    let c = &method(&r, BLOCK_SHEAR).cases[0];
+    assert!(
+        c.open
+            .as_ref()
+            .unwrap()
+            .contains("above the ground's resistance")
+    );
 }
 
 /// Without a modulus the forces are there, and why the stresses are not.

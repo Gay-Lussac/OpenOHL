@@ -620,7 +620,7 @@ impl Yielding {
 }
 
 impl Beam {
-    fn length(&self) -> f64 {
+    pub(crate) fn length(&self) -> f64 {
         self.stretches.last().map_or(0.0, |s| s.to)
     }
 
@@ -701,28 +701,19 @@ impl Beam {
     /// `head`: both acting the same way, not below 0. Infinite without load
     /// or where a limit is not known.
     pub fn holds(&self, head: Head) -> f64 {
+        self.gives_way(head).map_or(f64::INFINITY, |(k, _)| k)
+    }
+
+    /// The same, and the depth below the head it turns about then; none where
+    /// [`Self::holds`] is infinite.
+    pub(crate) fn gives_way(&self, head: Head) -> Option<(f64, f64)> {
         let length = self.length();
         let known = (self.stretches.iter()).all(|s| s.limits.is_some() || s.springs == [0.0; 2]);
         let size = head.force * length + head.moment;
         if !known || size == 0.0 {
-            return f64::INFINITY;
+            return None;
         }
-        // The limits added up from the head to z, and their moment about it.
-        let taken = |z: f64| {
-            let mut sum = [0.0; 2];
-            for s in &self.stretches {
-                let (Some(l), to) = (s.limits, s.to.min(z)) else {
-                    continue;
-                };
-                let long = to - s.from;
-                if long > 0.0 {
-                    let (a, b) = (l[0], s.at(l, to));
-                    sum[0] += 0.5 * (a + b) * long;
-                    sum[1] += 0.5 * (a + b) * long * s.from + (a + 2.0 * b) * long * long / 6.0;
-                }
-            }
-            sum
-        };
+        let taken = |z: f64| self.limits_down_to(z);
         let all = taken(length);
         // What they hold at the head when it turns about z: force, moment.
         let at = |z: f64| {
@@ -734,7 +725,24 @@ impl Beam {
             head.moment * force - head.force * moment
         });
         let [force, moment] = at(z);
-        (force * length + moment) / size
+        Some(((force * length + moment) / size, z))
+    }
+
+    /// The limits added up from the head to `z`, N, and their moment about it.
+    pub(crate) fn limits_down_to(&self, z: f64) -> [f64; 2] {
+        let mut sum = [0.0; 2];
+        for s in &self.stretches {
+            let (Some(l), to) = (s.limits, s.to.min(z)) else {
+                continue;
+            };
+            let long = to - s.from;
+            if long > 0.0 {
+                let (a, b) = (l[0], s.at(l, to));
+                sum[0] += 0.5 * (a + b) * long;
+                sum[1] += 0.5 * (a + b) * long * s.from + (a + 2.0 * b) * long * long / 6.0;
+            }
+        }
+        sum
     }
 }
 

@@ -16,12 +16,12 @@ use ohl_foundation_model::bends::beyond;
 use ohl_foundation_model::plan::away;
 
 use super::super::ends::{Held, Needed, SOURCE, assumed, sheared, worse};
-use super::super::{BLOCK_HEADS, CHIMNEY_ENDS, CHIMNEY_HEADS, CHIMNEY_LAP, Cross};
+use super::super::{BLOCK_ENDS, BLOCK_HEADS, CHIMNEY_ENDS, CHIMNEY_HEADS, CHIMNEY_LAP, Cross};
 use super::{At, FootLoad, TWISTED, Upright};
 use crate::hold::{About, Lifts, found, lifts};
 use crate::methods::{not_safe, safe};
 use crate::plane::Load;
-use crate::result::{Assumption, CaseResult, MethodResult, Value};
+use crate::result::{Assumption, CaseResult, MethodResult, Turned, Value};
 use crate::value;
 
 const ALL_AT_ONCE: &str = "every bar laps in the same place; a code asks for a longer lap then; \
@@ -93,6 +93,91 @@ impl Upright<'_> {
             ));
         }
         out
+    }
+
+    /// How a block's bars are held below its largest moment and above it.
+    pub(super) fn deeper(&self, counted: f64) -> Option<MethodResult> {
+        if self.uprights.is_empty() {
+            return None;
+        }
+        let wide = 2.0 * self.half[0].max(self.half[1]);
+        let cases = self.of.cases(self.foot, |r, k, _| {
+            let all: Vec<&Turned> = self.slices(k).collect();
+            let most = all.iter().max_by(|a, b| a.moment.total_cmp(&b.moment));
+            let Some(most) = most else {
+                r.open = Some(super::NO_SHEAR.into());
+                return;
+            };
+            let mut worst = None;
+            for s in &all {
+                let z = self.below_top(counted, s.z);
+                // Up from the largest moment; down from there and further, as
+                // far as a crack at 45° still comes out of its side.
+                let deeper = s.z >= most.z && z <= self.high - wide;
+                let is_most = std::ptr::eq(*s, *most);
+                for up in [false, true] {
+                    if !(is_most || deeper && !up) {
+                        continue;
+                    }
+                    let sign = if up { 1.0 } else { -1.0 };
+                    let at = self.bottom + self.high - z;
+                    let lengths: Vec<_> = (self.uprights.iter())
+                        .map(|b| Some(beyond(&b.bar.line, 2, at, sign).unwrap_or([0.0; 2])))
+                        .collect();
+                    let a = self.turned_at(counted, s);
+                    let load = self.on(&a, false);
+                    let needed = Needed {
+                        concrete: &self.outline,
+                        bars: &self.uprights,
+                        beyond: &lengths,
+                        load,
+                        sheared: sheared(load, s.shear, self.links().is_some()),
+                    };
+                    match self.of.needs(&needed) {
+                        Ok(h) => worse(&mut worst, h, (a, s.shear, up)),
+                        Err(why) => return r.open = Some(why),
+                    }
+                }
+            }
+            let Some((h, (a, shear, up))) = worst else {
+                return;
+            };
+            h.into(r, &self.uprights, "a bar that is pulled there ends there");
+            if r.open.is_none() {
+                r.values.extend([
+                    value("bending moment", "M", a.moment[0].hypot(a.moment[1]), "N·m"),
+                    value("shear force", "V", shear, "N"),
+                    value("below the top", "z", a.z, "m"),
+                ]);
+                r.notes.push(
+                    if up {
+                        "held by what it has above"
+                    } else {
+                        "held by what it has below"
+                    }
+                    .into(),
+                );
+            }
+        });
+        let mut said = assumed(self.links().is_some(), "at the largest moment");
+        said.extend([
+            safe(
+                "at the largest moment up and down, and in the sections below it, by each way the \
+                 ground can press that its shear is found with; the worst counts",
+            ),
+            not_safe(
+                "nearer to the underside than the block is wide no section is looked at: a crack at \
+                 45° comes out below there; safe with bent ends, or once a code's length is there",
+            ),
+        ]);
+        said.extend(self.is_twisted());
+        let about = About {
+            id: BLOCK_ENDS,
+            title: "Inside the concrete, block: its bars held in it",
+            source: SOURCE,
+            assumptions: said,
+        };
+        Some(found(about, Ok((self.inputs(), cases))))
     }
 
     /// How the uprights are held above the cones of what the leg pulls with.

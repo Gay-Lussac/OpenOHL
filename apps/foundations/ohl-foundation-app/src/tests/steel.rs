@@ -294,6 +294,11 @@ fn a_plate_that_opens_asks_for_the_moduli() {
     assert!(!has(&h, "no answer in"));
     assert!(has(&h, "largest pull in a bolt"));
     screen_shot(&mut h, "foundation-hold-block");
+    // Its bars and links by the ground beside it.
+    click_row(&mut h, "Block: shear");
+    assert!(has(&h, "largest shear force in it"));
+    click_row(&mut h, "Block: its bars held in it");
+    screen_shot(&mut h, "foundation-block-shear");
 }
 
 /// What the leg's hold is calculated with: typed, written, refused below 0,

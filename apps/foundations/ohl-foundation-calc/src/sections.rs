@@ -53,6 +53,10 @@ pub const CHIMNEY_LAP: &str = "section-chimney-lap";
 pub const BLOCK: &str = "section-block";
 /// How its concrete is pressed.
 pub const BLOCK_PRESSED: &str = "section-block-pressed";
+/// Its shear.
+pub const BLOCK_SHEAR: &str = "section-block-shear";
+/// How its bars are held below and above its largest moment.
+pub const BLOCK_ENDS: &str = "section-block-ends";
 /// How its bars are held beside what holds the pole.
 pub const BLOCK_HEADS: &str = "section-block-heads";
 /// The pad's lower bars.

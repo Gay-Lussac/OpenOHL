@@ -1308,7 +1308,8 @@ further optional export carries them:
   `hold-cone`, `hold-push`, `hold-shear`, `hold-face` (a comparison with
   tests); `section-chimney`, `-pressed`, `-shear`, `-ends`, `-heads`,
   `-lap`; `section-pad-below`, `-above`, `-shear`, `-around`,
-  `-below-ends`, `-above-ends`; `section-block`, `-pressed`, `-heads`; and
+  `-below-ends`, `-above-ends`; `section-block`, `-pressed`, `-shear`,
+  `-ends`, `-heads`; and
   of the whole structure `section-beam`, `section-beam-shear`,
   `section-beam-ends`. Those of the bars' ends give the bond stress needed
   (`τ_b` along the straight part, `τ_b,all` with the bent end), the pull

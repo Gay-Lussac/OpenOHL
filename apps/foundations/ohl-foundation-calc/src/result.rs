@@ -145,13 +145,14 @@ pub struct CaseResult {
     /// (only by the method of the frame).
     #[serde(skip)]
     pub bent: Vec<BeamBent>,
-    /// Where a block with bars is turned most, with the push of the ground
+    /// What a block with bars has in it along its depth by the pressures of the
+    /// ground, and where the methods find it turned most: with the push of the ground
     /// uphill at the surface and without it (only on a slope; [`crate::uphill`]).
     #[serde(skip)]
     pub turned: Vec<Turned>,
 }
 
-/// The largest moment in a block by one method under one load.
+/// The moment and the shear at one depth of a block under one load.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Turned {
     /// The load, with whatever acts on the block beside.
@@ -160,6 +161,8 @@ pub struct Turned {
     pub moment: f64,
     /// Below the depth the method counts from, m.
     pub z: f64,
+    /// The shear force there, N.
+    pub shear: f64,
 }
 
 /// The forces in one section of a chimney, a block, a pad or a beam.

@@ -53,6 +53,9 @@ these things to be able to define them". Built, in active development (not appro
   How much bond a concrete gives and what a hook counts for differ from code to code; the pull in the bar, the
   length it has and the shear's part in it do not. The straight part alone governs, the safe side; the value
   with the bent end stands beside it.
+- **A block's shear by two ways the ground can press**, springs that never yield and the ground at its limits,
+  and the larger one counts. The published methods give the moment only, each with a pressure of its own; one
+  of them alone could be the smaller.
 - **Nothing is filled in** but the steel's density (below). No cover, spacing, length or grade is proposed, and none comes from a
   standard. Every value may stay empty; what lacks one is not drawn, not counted, and named. So a
   foundation half defined can still be calculated and saved.

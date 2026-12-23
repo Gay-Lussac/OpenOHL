@@ -1116,17 +1116,7 @@ fn in_equilibrium(site: &Site, input: &Input) -> MethodResult {
             (site.waters().map(Site::own_weight)).collect::<Result<Vec<_>, _>>()?
         };
         let own = owns[0];
-        let body = Body {
-            depth: site.depth,
-            push_width: site.push_width(),
-            sides: site.springs()?,
-            base: if site.embedded {
-                Vec::new()
-            } else {
-                site.outline()
-            },
-            base_modulus: site.base_modulus()?,
-        };
+        let body = body(site)?;
         let mut inputs = vec![
             value("side across the line", "", site.plan[0], "m"),
             value("side along the line", "", site.plan[1], "m"),
@@ -1213,6 +1203,21 @@ fn in_equilibrium(site: &Site, input: &Input) -> MethodResult {
             Ok(())
         })?;
         Ok((inputs, cases))
+    })
+}
+
+/// The pole or the block on its springs.
+pub(crate) fn body(site: &Site) -> Result<Body, Missing> {
+    Ok(Body {
+        depth: site.depth,
+        push_width: site.push_width(),
+        sides: site.springs()?,
+        base: if site.embedded {
+            Vec::new()
+        } else {
+            site.outline()
+        },
+        base_modulus: site.base_modulus()?,
     })
 }
 

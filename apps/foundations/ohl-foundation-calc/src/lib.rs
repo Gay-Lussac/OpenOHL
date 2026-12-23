@@ -13,6 +13,7 @@
 //! under the legs of a structure.
 //! - [`broms`]: failure in sand, and in clay;
 //! - [`hays`]: failure in clay;
+//! - `in_a_block`: what a block has in it along its depth;
 //! - [`ivey`]: ground with cohesion and friction, for comparison;
 //! - [`sulzberger`]: the rotation of a block, as published;
 //! - [`springs`]: the rotation in full equilibrium, on the same springs;
@@ -43,6 +44,7 @@ pub mod giving;
 pub mod group;
 pub mod hays;
 pub mod hold;
+mod in_a_block;
 pub mod ivey;
 mod methods;
 pub mod movement;
@@ -191,7 +193,9 @@ fn by_every_method(input: &Input, columns: &[Column], sites: &[Site]) -> Results
     } else {
         let feet: Vec<FootResult> = (feet.iter().zip(sites))
             .map(|(foot, site)| {
-                FootResult::new(&foot.id, methods::all(site, input), input.loads.cases.len())
+                let mut all = methods::all(site, input);
+                in_a_block::note(site, input, &mut all);
+                FootResult::new(&foot.id, all, input.loads.cases.len())
             })
             .collect();
         let movement = (site.pad())

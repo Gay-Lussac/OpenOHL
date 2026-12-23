@@ -1702,9 +1702,40 @@ they go down to the lower bars and are bent there.
 ### A block
 
 The ground holds it along its sides. Its largest moment and where it lies are those of
-[the ground's methods](#the-ground-in-equilibrium), the largest of them. **NOT ON THE SAFE SIDE:** its
-shear is not given. Below the largest moment it can be larger than the horizontal force at the top. Safe
-once the block is designed for it. A hole for a pole counts as concrete, which is said there too.
+[the ground's methods](#the-ground-in-equilibrium), and of the two pressures below, the largest of them. Broms'
+\\(M_{max}\\) puts all that the ground carries near the top; under a smaller load the ground there does less and
+the moment goes deeper and is larger, by 12 % for a block 3 m deep in sand at less than a fifth of what it holds. A hole
+for a pole counts as concrete, which is said there.
+
+**Its shear.** Where the moment is largest the shear is 0. Below it the ground pushes the block back, and the
+shear there can be several times the horizontal force at its top. It follows from where the ground presses,
+\\(p(z)\\) over the width, by the equilibrium of what is above:
+
+\\[ V(z) = H - \int_0^z p\,d\zeta, \qquad M(z) = M_0 + H z - \int_0^z p\,(z - \zeta)\,d\zeta \\]
+
+Two pressures are looked at, both in equilibrium with the load, and the larger \\(|V|\\) counts:
+
+- **On springs that never yield**, \\(p = C(z)\,u(z)\\), those of the [rigid
+  body](#springs-in-full-equilibrium): both ways at once, with the base's part and the weight.
+- **With the ground at its limits**, \\(p = \pm p_u(z)/\lambda\\), one way down to the depth the block turns
+  about and the other way below: [the ground in equilibrium](#the-ground-in-equilibrium), with
+  \\(\lambda\\) how many times the load it holds. *Conservative:* without the base and the friction on the sides.
+
+With an even \\(p_u\\) over the depth \\(D\\) and a force at the surface alone, the block turns about
+\\(z_0 = D/\sqrt 2\\), \\(\lambda H = (\sqrt 2 - 1)\,p_u D\\) and there
+
+\\[ |V| = \frac{p_u z_0}{\lambda} - H = \frac{H}{\sqrt 2 - 1}\cdot\frac{1}{\sqrt 2} - H = 0.71\,H \\]
+
+With a moment \\(M_0\\) and no force it is \\(2\,M_0/D\\) by these limits and \\(1.5\,M_0/D\\) by even springs. **The
+links** take it as [in a chimney](#the-cracked-section), by the shorter of the two arms.
+
+- **NOT ON THE SAFE SIDE:** that the real pressures lie between the two is not proved. Ground much stiffer at the
+  top and at the toe than between them gives more shear. Safe with a load test, or a factor that covers it.
+- **No answer** where the load is above what the ground holds, or where neither the modulus nor the strengths of
+  all layers are given.
+
+**Its bars** are held [as in a chimney](#how-the-bars-are-held-at-their-ends): up and down from the largest
+moment, and in every section below it down to the block's width above its underside, with the shear there.
 
 ### Beams
 
@@ -1733,6 +1764,7 @@ the result.
 | uprights beside a stub or anchor bolts | the cone over what lifts the concrete | up to the bar's end |
 | lower and upper bars of a pad | the chimney's face, and further out | to the bar's end |
 | bars of a beam | where it meets its footing | into the footing |
+| uprights of a block | its largest moment, and below it | up, and down, to the bar's end |
 
 **The straight part and the bent end.** The first value counts the straight part alone: *conservative*.
 Beside it stands the bond with the bent end in the length. How the concrete is crushed inside a bend is not

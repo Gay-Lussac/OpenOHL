@@ -19,14 +19,19 @@ use ohl_foundation_model::loads::FootLoad;
 use ohl_foundation_model::plan::{P, area, outline};
 
 use super::{
-    BLOCK, BLOCK_PRESSED, CHIMNEY, CHIMNEY_PRESSED, CHIMNEY_SHEAR, Cross, FootResult, NOT_HELD, Of,
-    PLANE, Stress, TRUSS, si,
+    BLOCK, BLOCK_PRESSED, BLOCK_SHEAR, CHIMNEY, CHIMNEY_PRESSED, CHIMNEY_SHEAR, Cross, FootResult,
+    NOT_HELD, Of, PLANE, Stress, TRUSS, si,
 };
 use crate::hold::{About, by_first, found, mark};
 use crate::methods::{neutral, not_safe, safe};
 use crate::plane::Load;
-use crate::result::{CaseResult, MethodResult, SectionForces, Value};
+use crate::result::{CaseResult, MethodResult, SectionForces, Turned, Value};
 use crate::value;
+
+/// Said where a block's shear is not known.
+const NO_SHEAR: &str = "how the ground presses along the block is not known for this load: it is \
+                        above the ground's resistance, or neither the subgrade modulus nor the \
+                        strengths of all its layers are given";
 
 /// Above it a twist is one, N·m.
 const TWISTED: f64 = 1.0;
@@ -321,7 +326,6 @@ impl Upright<'_> {
 
     /// The chimney's shear, and what its links take of it.
     fn shear(&self) -> MethodResult {
-        let (links, arm) = (self.links(), self.arm());
         let whole = area(&self.outline);
         let mut twisted = false;
         let cases = self.of.cases(self.foot, |r, k, leg| {
@@ -330,23 +334,7 @@ impl Upright<'_> {
             let Some(l) = most else { return };
             twisted |= l.moment[2].abs() > TWISTED;
             let v = l.horizontal();
-            if let Some((d, s)) = links {
-                let legs = 2.0 * FRAC_PI_4 * d * d;
-                let pull = if self.round {
-                    v * s / (legs * FRAC_PI_4 * arm[0].min(arm[1]))
-                } else {
-                    // (Each force by the two legs along it.)
-                    (0..2)
-                        .map(|i| l.force[i].abs() * s / (legs * arm[i]))
-                        .fold(0.0, f64::max)
-                };
-                r.values.push(value(
-                    "pull of a link that takes all of it",
-                    "σ_w",
-                    pull,
-                    "Pa",
-                ));
-            }
+            r.values.extend(self.of_a_link([l.force[0], l.force[1]]));
             r.values.extend([
                 value("shear over the section", "τ", v / whole, "Pa"),
                 value("shear force", "V", v, "N"),
@@ -356,7 +344,36 @@ impl Upright<'_> {
             "the whole horizontal force goes down the chimney; what the ground beside it takes is \
              not counted",
         )];
-        if links.is_some() {
+        assumptions.extend(self.by_links(twisted));
+        let about = About {
+            id: CHIMNEY_SHEAR,
+            title: "Inside the concrete, chimney: shear",
+            source: TRUSS,
+            assumptions,
+        };
+        found(about, Ok((self.inputs(), cases)))
+    }
+
+    /// The pull of a link that takes all of the shear `v`, each way by its two
+    /// legs that way; none without links.
+    fn of_a_link(&self, v: [f64; 2]) -> Option<Value> {
+        let ((d, s), arm) = (self.links()?, self.arm());
+        let legs = 2.0 * FRAC_PI_4 * d * d;
+        let pull = if self.round {
+            v[0].hypot(v[1]) * s / (legs * FRAC_PI_4 * arm[0].min(arm[1]))
+        } else {
+            (0..2)
+                .map(|i| v[i].abs() * s / (legs * arm[i]))
+                .fold(0.0, f64::max)
+        };
+        let what = "pull of a link that takes all of it";
+        Some(value(what, "σ_w", pull, "Pa"))
+    }
+
+    /// What is said of links that take the shear, or of none.
+    fn by_links(&self, twisted: bool) -> Vec<crate::result::Assumption> {
+        let mut assumptions = Vec::new();
+        if self.links().is_some() {
             assumptions.push(safe(
                 "the links take all the shear, the concrete nothing; the struts between the \
                  outermost uprights rise at 45°, and flatter ones would need fewer links",
@@ -378,9 +395,83 @@ impl Upright<'_> {
                  safe once it is added",
             ));
         }
+        assumptions
+    }
+
+    /// A depth of a block below the depth `counted` from, from its top, m.
+    fn below_top(&self, counted: f64, z: f64) -> f64 {
+        (self.high - counted + z).clamp(0.0, self.high)
+    }
+
+    /// The section of a block at `t`, turned the way it is at the surface.
+    fn turned_at(&self, counted: f64, t: &Turned) -> At {
+        let way = t.load.moment_at(self.high - counted);
+        let size = way[0].hypot(way[1]);
+        let way = if size > 0.0 {
+            way.map(|m| m / size)
+        } else {
+            [1.0, 0.0]
+        };
+        At {
+            z: self.below_top(counted, t.z),
+            load: t.load,
+            moment: way.map(|w| w * t.moment),
+        }
+    }
+
+    /// What a block has in it along its depth in the load case `k`.
+    fn slices(&self, k: usize) -> impl Iterator<Item = &Turned> {
+        (self.found.iter().flat_map(|f| &f.methods))
+            .filter_map(move |m| m.cases.get(k))
+            .flat_map(|c| &c.turned)
+    }
+
+    /// A block's shear, by both ways the ground can press.
+    fn sheared(&self, counted: f64) -> MethodResult {
+        let whole = area(&self.outline);
+        let mut twisted = false;
+        let cases = self.of.cases(self.foot, |r, k, leg| {
+            twisted |= leg.moment[2].abs() > TWISTED;
+            let most = self.slices(k).max_by(|a, b| a.shear.total_cmp(&b.shear));
+            // (Only where the largest moment stands there is none.)
+            let Some(s) = most.filter(|_| self.slices(k).any(|s| s.shear > 0.0)) else {
+                if leg.horizontal() > 0.0 || leg.moment[0].hypot(leg.moment[1]) > 0.0 {
+                    r.open = Some(NO_SHEAR.into());
+                }
+                return;
+            };
+            // (Whichever way it goes: by the shorter arm.)
+            let arm = self.arm();
+            let way = if arm[0] < arm[1] {
+                [s.shear, 0.0]
+            } else {
+                [0.0, s.shear]
+            };
+            r.values.extend(self.of_a_link(way));
+            r.values.extend([
+                value("shear over the section", "τ", s.shear / whole, "Pa"),
+                value("largest shear force in it", "V", s.shear, "N"),
+                value("below its top", "z", self.below_top(counted, s.z), "m"),
+                value("horizontal force at its top", "H", s.load.horizontal(), "N"),
+            ]);
+        });
+        let mut assumptions = vec![
+            safe(
+                "the ground presses in two ways, and the larger shear counts: as springs that never \
+                 yield, and with all it carries down to the depth the block turns about and back \
+                 below, in the proportion of the load; friction on the sides and the base's hold \
+                 against sliding are left out",
+            ),
+            not_safe(
+                "that the real pressures lie between the two is not proved; ground much stiffer at \
+                 the top and the toe than between gives more; safe with a load test or a factor that \
+                 covers it",
+            ),
+        ];
+        assumptions.extend(self.by_links(twisted));
         let about = About {
-            id: CHIMNEY_SHEAR,
-            title: "Inside the concrete, chimney: shear",
+            id: BLOCK_SHEAR,
+            title: "Inside the concrete, block: shear",
             source: TRUSS,
             assumptions,
         };
@@ -398,52 +489,35 @@ impl Upright<'_> {
                 })
                 .max_by(|a, b| a.0.total_cmp(&b.0))
         };
-        let section = |a: &At, moment: f64, z: f64| {
-            // (The way it is turned at the surface.)
-            let way = a.load.moment_at(self.high - counted);
-            let size = way[0].hypot(way[1]);
-            let way = if size > 0.0 {
-                way.map(|m| m / size)
-            } else {
-                [1.0, 0.0]
-            };
-            At {
-                z: (self.high - counted + z).clamp(0.0, self.high),
-                load: a.load,
-                moment: way.map(|w| w * moment),
-            }
-        };
         let there = |at: Vec<At>, k: usize| {
-            let turned: Vec<At> = (methods.iter())
-                .filter_map(|m| m.cases.get(k))
-                .flat_map(|c| &c.turned)
-                .map(|t| {
-                    let load = t.load;
-                    section(&At { load, ..at[0] }, t.moment, t.z)
-                })
+            // (With the push of the ground uphill only by those noted with it.)
+            let largest = largest(k).filter(|_| !self.of.pushed);
+            let largest = largest.map(|(moment, z)| Turned {
+                load: at[0].load,
+                moment,
+                z,
+                shear: 0.0,
+            });
+            let all: Vec<At> = (self.slices(k).copied().chain(largest))
+                .map(|t| self.turned_at(counted, &t))
                 .collect();
-            if !turned.is_empty() {
-                return Ok(turned);
-            }
-            // (With the push of the ground uphill only by those.)
-            let Some((moment, z)) = largest(k).filter(|_| !self.of.pushed) else {
+            if all.is_empty() {
                 return Err(
                     "no method of the ground gives a largest moment for this load: it is \
-                            above the ground's resistance, or a value of the ground is missing"
+                     above the ground's resistance, or a value of the ground is missing"
                         .to_owned(),
                 );
-            };
-            Ok(vec![section(&at[0], moment, z)])
+            }
+            Ok(all)
         };
         let mut assumed = vec![
-            safe("the largest moment by any of the ground's methods"),
+            safe(
+                "the largest moment by any of the ground's methods, and by the two ways the ground \
+                 can press that its shear is found with",
+            ),
             safe(
                 "its own weight above the section presses on the concrete, and is not counted \
                  where it would hold the bars",
-            ),
-            not_safe(
-                "the shear in it is not given: below the largest moment it can be larger than the \
-                 horizontal force at its top; safe once the block is designed for it",
             ),
         ];
         let socket = self
@@ -462,6 +536,8 @@ impl Upright<'_> {
         }
         let mut out = self.bent([BLOCK, BLOCK_PRESSED], &there, &assumed);
         out.iter_mut().for_each(by_first);
+        out.push(self.sheared(counted));
+        out.extend(self.deeper(counted));
         out.extend(self.head(true));
         out
     }

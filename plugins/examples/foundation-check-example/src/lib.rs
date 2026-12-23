@@ -81,7 +81,7 @@ const fn limit(of: &'static str, symbol: &'static str, most: f64, unit: &'static
 
 /// All invented. A real code takes them from the strengths of concrete and
 /// steel, which are not in the results.
-const LIMITS: [Limit; 15] = [
+const LIMITS: [Limit; 16] = [
     // Cleats, plates and bolt ends on the concrete; steel of stub and bolts;
     // the concrete over them pulled out; bolts and stub across.
     limit("hold-", "p", 13.7e6, "Pa"),
@@ -101,6 +101,7 @@ const LIMITS: [Limit; 15] = [
     limit("section-pad-shear", "\u{3c4}", 0.53e6, "Pa"),
     limit("section-chimney-shear", "\u{3c4}", 0.53e6, "Pa"),
     limit("section-beam-shear", "\u{3c4}", 0.53e6, "Pa"),
+    limit("section-block-shear", "\u{3c4}", 0.53e6, "Pa"),
 ];
 
 /// Said with every check.

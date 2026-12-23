@@ -331,7 +331,13 @@ pub(crate) fn turned(r: &mut Results, loads: &SupportLoads) {
         for c in f.methods.iter_mut().flat_map(|m| &mut m.cases) {
             if let (Some(moment), Some(z)) = (c.value("M_max"), c.value("z_M")) {
                 let load = loads.cases[c.case].feet[at];
-                c.turned = vec![Turned { load, moment, z }];
+                // (The shear is 0 where the moment is largest.)
+                c.turned.push(Turned {
+                    load,
+                    moment,
+                    z,
+                    shear: 0.0,
+                });
             }
         }
     }

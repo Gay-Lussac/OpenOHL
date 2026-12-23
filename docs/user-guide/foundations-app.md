@@ -377,6 +377,7 @@ forces are given, and the stresses are said to be missing.
 | **Chimney: its bars held in the pad**, **… beside the starter bars**, **… beside what holds the leg** | The bond the bars need there: [the ends of the bars](#the-ends-of-the-bars) |
 | **Pad: its lower bars held beyond the chimney**, **… its upper bars …** | The same of the pad's bars |
 | **Block: its upright bars**, **Block: pressed** | The same as a chimney, at its largest moment in the ground |
+| **Block: shear**, **Block: its bars held in it** | The pull of a link that takes all the shear, and how deep; the bond the bars need below and above the largest moment. [Below that moment the shear is often larger than the force at the top](../theory/foundations.md#a-block) |
 | **Beams: their bars**, **Beams: shear, twist and links** | One row for all four beams; which one and where in it stands below the table |
 | **Beams: their bars held in the footings** | The bond of a beam's bars over **Into the footings** |
 
