@@ -53,6 +53,7 @@ impl StructureForm {
             soil_resistivity_ohm_m: None,
             earthing_resistance_ohm: None,
             foot_movements: Default::default(),
+            foundation: Default::default(),
             support_joints: None,
             new_route: String::new(),
             make_route: None,
@@ -164,6 +165,7 @@ impl StructureForm {
             soil_resistivity_ohm_m: s.soil_resistivity_ohm_m,
             earthing_resistance_ohm: s.earthing_resistance_ohm,
             foot_movements: s.foot_movements.clone().unwrap_or_default(),
+            foundation: s.foundation.as_deref().cloned().unwrap_or_default(),
             support_joints: None,
             new_route: String::new(),
             make_route: None,
@@ -228,6 +230,8 @@ impl StructureForm {
             return Err("the structure needs an id".into());
         }
         let feet = self.feet_value()?;
+        let foundation =
+            Some(Box::new(self.foundation.clone())).filter(|foundation| !foundation.is_empty());
         let s = if self.new {
             if stored.is_some_and(|l| l.structure(&id).is_some()) {
                 return Err(format!("structure {id} exists already"));
@@ -245,6 +249,7 @@ impl StructureForm {
                 soil_resistivity_ohm_m: self.soil_resistivity_ohm_m,
                 earthing_resistance_ohm: self.earthing_resistance_ohm,
                 foot_movements: feet,
+                foundation,
                 ..Structure::new(id.clone(), self.position)
             }
             .with_post_support(self.post_support.filter(|_| self.structure_type.is_none()))?
@@ -287,6 +292,7 @@ impl StructureForm {
             s.soil_resistivity_ohm_m = self.soil_resistivity_ohm_m;
             s.earthing_resistance_ohm = self.earthing_resistance_ohm;
             s.foot_movements = feet;
+            s.foundation = foundation;
             // Its own points as in the window (in its axes, turned and
             // moved with it); a linked one keeps its joint, its offset
             // following a move (decided 2026-10-21).
@@ -857,6 +863,10 @@ pub(super) fn structure_ui(
     }
     ui.separator();
     feet_ui(ui, f, model);
+    // (Not of a new one: where it stands is to be known first.)
+    if !f.new {
+        crate::stands_on::form_ui(ui, f, model);
+    }
     new_pylon
 }
 

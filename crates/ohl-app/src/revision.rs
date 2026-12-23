@@ -16,7 +16,9 @@
 //!   on its own when it changes), the wire library, the
 //!   weather cases (the wind side shown left out: a view setting) and the
 //!   project's library files (rules, galloping and phase distance files,
-//!   costs, structure and section libraries …);
+//!   costs, structure and section libraries …) — not what the structures
+//!   stand on, their foundations and grounds: no result here is computed
+//!   from them;
 //! - **the points**: a hash of the cloud's points as a set (the sum of a
 //!   hash of each stored point: a change adds the new point's and takes
 //!   off the old one's);
@@ -362,7 +364,8 @@ const PER_PART: usize = 512;
 /// [`Revision::loads_per`]): its parts as JSON ([`hash_json`]), the
 /// structures and sections by parts of [`PER_PART`], on every core
 /// (2026-12-20: the whole line copied, then written out on one core,
-/// 830 ms on a country's network). Every field is named: a field added to
+/// 830 ms on a country's network). A structure's foundation and ground are
+/// left out ([`ohl_line::Structure::foundation`]). Every field is named: a field added to
 /// the line is not left out unseen (the program does not build).
 pub fn line_hash(line: &ohl_line::Line) -> u64 {
     let ohl_line::Line {
@@ -414,7 +417,15 @@ pub fn line_hash(line: &ohl_line::Line) -> u64 {
         Box::new(|| hash_json(reference)),
     ];
     for p in structures.chunks(PER_PART) {
-        parts.push(Box::new(move || hash_json(&p)));
+        parts.push(Box::new(move || {
+            // Without what they stand on (no calculation of the line reads
+            // it): a part without any hashes as before.
+            if p.iter().any(|s| s.foundation.is_some()) {
+                let bare: Vec<_> = p.iter().map(|s| s.without_foundation()).collect();
+                return hash_json(&bare);
+            }
+            hash_json(&p)
+        }));
     }
     for p in sections.chunks(PER_PART) {
         parts.push(Box::new(move || hash_json(&p)));
@@ -551,6 +562,11 @@ impl Model {
                 if let Some(s) = self.session() {
                     let _s = crate::perf::span("revision: library files read");
                     for (kind, _) in crate::model::PROJECT_LIBRARIES {
+                        // (What the structures stand on: no result of the
+                        // line is computed from it.)
+                        if ohl_session::country::FOUNDATION_KINDS.contains(&kind) {
+                            continue;
+                        }
                         texts.push((kind, s.library_files(kind).unwrap_or_default()));
                     }
                 }
@@ -637,6 +653,30 @@ mod tests {
         assert_eq!(s.from(), Some(a));
         s.arrived();
         assert_eq!(s.from(), Some(a));
+    }
+
+    /// The line's hash with 50 000 structures (`--release --ignored
+    /// --nocapture`).
+    #[test]
+    #[ignore = "a measurement"]
+    fn the_hash_of_fifty_thousand_structures() {
+        let m = crate::tests::synthetic();
+        let mut line = ohl_line::Line::clone(&m.line);
+        let few = line.structures.clone();
+        for k in few.len()..50_000 {
+            let mut s = few[k % few.len()].clone();
+            s.id = format!("K{k}");
+            line.structures.push(s);
+        }
+        let best = |line: &ohl_line::Line| {
+            let ms = (0..9).map(|_| {
+                let start = std::time::Instant::now();
+                std::hint::black_box(line_hash(line));
+                start.elapsed().as_secs_f64() * 1e3
+            });
+            ms.fold(f64::INFINITY, f64::min)
+        };
+        println!("the line's hash {:.1} ms", best(&line));
     }
 
     /// The line's hash by parts on every core (2026-12-20): the same for

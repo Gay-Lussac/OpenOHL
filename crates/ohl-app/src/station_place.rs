@@ -438,7 +438,8 @@ impl<'l> Near<'l> {
 /// A copy of `original` (as stored) as `id` at `place`: moved there,
 /// its own points, strings and wire points turned with it about its base;
 /// what was measured or set at its own place left out (soil resistivity,
-/// earthing resistance, foot movements, local conditions).
+/// earthing resistance, foot movements, local conditions, the ground it
+/// stands on).
 pub fn copy_of(original: &Structure, id: &str, place: &Place, routes: Vec<String>) -> Structure {
     let mut c = original.moved_to(place.position);
     let (at, from, to) = (
@@ -461,6 +462,15 @@ pub fn copy_of(original: &Structure, id: &str, place: &Place, routes: Vec<String
     c.soil_resistivity_ohm_m = None;
     c.earthing_resistance_ohm = None;
     c.foot_movements = None;
+    c.foundation = (c.foundation)
+        .filter(|f| f.foundation_type.is_some())
+        .map(|f| {
+            Box::new(crate::stands_on::with_ids(
+                &f,
+                f.foundation_type.clone(),
+                None,
+            ))
+        });
     c.local = Default::default();
     c
 }

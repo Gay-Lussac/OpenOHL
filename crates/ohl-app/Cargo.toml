@@ -40,6 +40,9 @@ ohl-structure-edit.workspace = true
 # application (the link is the one place the application meets the core).
 ohl-structure-loads.workspace = true
 ohl-structure-link.workspace = true
+# The foundations and grounds the structures stand on: their files read
+# (data only, nothing calculated here).
+ohl-foundation-model.workspace = true
 ohl-sections.workspace = true
 ohl-thermal.workspace = true
 ohl-electrical.workspace = true

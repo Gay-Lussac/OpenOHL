@@ -70,6 +70,25 @@ pub(super) const STRUCTURES: &[Column] = &[
         Yes,
         "the resistance of its earthing (footing) to remote earth, Ω: the current it leads from the earth wires into the ground (Magnetic field, earth wires through the structures); empty: the line's (Line parameters), else 10 Ω assumed",
     ),
+    // What it stands on (decided 2026-12-23): links, nothing calculated.
+    (
+        "foundation",
+        100.0,
+        Yes,
+        "the foundation type it stands on: the id a file of the project's foundations says (made in OHL-Structure, Foundation); empty: not said. No result of the line is calculated from it",
+    ),
+    (
+        "ground",
+        100.0,
+        Yes,
+        "the ground there: the id a file of the project's grounds says; empty: not said. Another ground typed here is not confirmed: confirm it in the structure's window",
+    ),
+    (
+        "stands on",
+        190.0,
+        Derived,
+        "what is to be known of the two: an id no file or more than one file of the project says (nothing is taken then), how far from the structure the ground was taken, and whether it was confirmed for this structure where it stands now (within 1 m)",
+    ),
     // Its local conditions (decided 2026-11-03), taken by a check with Use
     // local conditions ticked; empty: the weather cases as written.
     (

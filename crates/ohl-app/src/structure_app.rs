@@ -83,7 +83,7 @@ pub const BUILD_BOTH: &str = "cargo build --release -p ohl-app -p ohl-structure-
 const EARLY: Duration = Duration::from_secs(5);
 
 /// How often the files are looked at.
-const POLL: Duration = Duration::from_millis(500);
+pub(crate) const POLL: Duration = Duration::from_millis(500);
 
 /// How long the line stays unchanged before its values are computed
 /// again (a drag changes it many times).
@@ -130,20 +130,23 @@ impl Placed {
 
     /// A line-values file without values, saying why.
     pub fn pending(&self, why: &str) -> Result<(), String> {
-        self.pending_with(why, &[], None)
+        self.pending_with(why, &[], None, None)
     }
 
-    /// [`Placed::pending`] with the placed structure's own links and its
-    /// measured foot movements (version 11).
+    /// [`Placed::pending`] with the placed structure's own links, its
+    /// measured foot movements (version 11) and what it stands on (version
+    /// 14).
     pub fn pending_with(
         &self,
         why: &str,
         links: &[ohl_structure_loads::PlacedLink],
         feet: Option<ohl_structure_loads::PlacedFeet>,
+        foundation: Option<ohl_structure_loads::PlacedFoundation>,
     ) -> Result<(), String> {
         let mut v = PlacedValues::pending(&self.structure, &self.line, &self.structure_type, why);
         v.links = links.to_vec();
         v.feet = feet;
+        v.foundation = foundation;
         v.at_needed_version().save(&self.values)
     }
 }
@@ -214,6 +217,7 @@ pub fn inputs_of(
         load_cases: line_load_cases(model),
         local,
         links: crate::link_tool::placed_links(model),
+        foundations: crate::stands_on::placed(model),
         level: level.flexible().then(|| {
             (
                 level,
@@ -248,6 +252,7 @@ pub fn write_all(inputs: &LineInputs, placed: &[Placed]) -> Vec<String> {
                         &format!("no values from the line: {e}"),
                         links,
                         ohl_structure_link::placed_feet(&inputs.line, &p.structure),
+                        inputs.foundations.get(&p.structure).cloned(),
                     )
                     .and(Err(e.clone())),
             };
@@ -305,6 +310,9 @@ pub enum Change {
     /// Library files imported (or changed) in a folder the application
     /// was given (the folder, the structure id).
     Libraries(PathBuf, String),
+    /// Foundations or grounds saved beside the structure file (the
+    /// structure id): kept in the project, nothing solved again.
+    Foundations(String),
 }
 
 /// The folders the program is looked for in: next to `exe_dir` (the
@@ -545,6 +553,9 @@ struct Watched {
     /// structure file's folder, its insulators and sections) and what was
     /// in them when last looked ([`library_signature`]).
     libraries: (Vec<PathBuf>, u64),
+    /// The folders of the foundations and grounds beside the structure
+    /// file, and what was in them.
+    foundations: ([PathBuf; 2], u64),
 }
 
 /// The library files the structure application imports (its
@@ -553,9 +564,20 @@ struct Watched {
 pub const LIBRARY_EXTENSIONS: [&str; 7] =
     ["ohlsec", "ohli", "ohlp", "ohlfe", "ohlslc", "ohlpt", "ohlb"];
 
+/// The foundations and grounds its Foundation panel saves.
+const FOUNDATION_EXTENSIONS: [&str; 2] = [
+    ohl_foundation_model::foundation::FOUNDATION_FILE_EXTENSION,
+    ohl_foundation_model::ground::GROUND_FILE_EXTENSION,
+];
+
 /// What the library files in `dirs` are: their names, sizes and times
 /// hashed (a file added, changed or removed changes it).
 pub fn library_signature(dirs: &[PathBuf]) -> u64 {
+    signature(dirs, &LIBRARY_EXTENSIONS)
+}
+
+/// [`library_signature`] of the files with one of `extensions`.
+fn signature(dirs: &[PathBuf], extensions: &[&str]) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     for d in dirs {
@@ -564,7 +586,7 @@ pub fn library_signature(dirs: &[PathBuf]) -> u64 {
             .flatten()
             .filter_map(Result::ok)
             .filter(|e| {
-                LIBRARY_EXTENSIONS
+                extensions
                     .iter()
                     .any(|l| ohl_core::files::has_extension(&e.path(), l))
             })
@@ -826,7 +848,10 @@ impl StructureApps {
                 dirs.push(d);
             }
         }
-        let signature = library_signature(&dirs);
+        let found = library_signature(&dirs);
+        let beside = path.parent().unwrap_or(Path::new("."));
+        let foundations = ["Foundations", "Grounds"].map(|d| beside.join(d));
+        let stand_on = signature(&foundations, &FOUNDATION_EXTENSIONS);
         let (modified, text) = read(path);
         let at = placed.as_ref().map_or_else(
             || ohl_structure_loads::overrides_path(path, None),
@@ -848,7 +873,8 @@ impl StructureApps {
             placed,
             overrides: (at, m, t),
             made,
-            libraries: (dirs, signature),
+            libraries: (dirs, found),
+            foundations: (foundations, stand_on),
         });
     }
 
@@ -916,6 +942,12 @@ impl StructureApps {
             if now != *before {
                 *before = now;
                 changed.push(Change::Libraries(dirs[0].clone(), w.id.clone()));
+            }
+            let (dirs, before) = &mut w.foundations;
+            let now = signature(&*dirs, &FOUNDATION_EXTENSIONS);
+            if now != *before {
+                *before = now;
+                changed.push(Change::Foundations(w.id.clone()));
             }
         }
         let mut reports = Vec::new();

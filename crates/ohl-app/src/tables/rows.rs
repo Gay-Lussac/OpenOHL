@@ -243,6 +243,10 @@ impl TableKind {
         let known = (self == TableKind::Structures)
             .then(|| crate::load_case_sets::library_names(model).ok())
             .flatten();
+        let stands_on = match self {
+            TableKind::Structures => crate::stands_on::table_words(line, model),
+            _ => Default::default(),
+        };
         // Every structure's groups and cases, resolved once (2026-11-15).
         let sets = (self == TableKind::Structures).then(|| line.case_sets());
         // Each case's solved shapes by section, made when first asked.
@@ -289,6 +293,14 @@ impl TableKind {
                         s.earthing_resistance_ohm
                             .map(|r| f(r, 3))
                             .unwrap_or_default(),
+                        // What it stands on (decided 2026-12-23).
+                        (s.foundation.as_ref())
+                            .and_then(|f| f.foundation_type.clone())
+                            .unwrap_or_default(),
+                        (s.foundation.as_ref())
+                            .and_then(|f| f.ground.clone())
+                            .unwrap_or_default(),
+                        stands_on.get(&s.id).cloned().unwrap_or_default(),
                         // Its local conditions (decided 2026-11-03).
                         s.local.wind_static.map(|v| f(v, 3)).unwrap_or_default(),
                         s.local.wind_clearance.map(|v| f(v, 3)).unwrap_or_default(),

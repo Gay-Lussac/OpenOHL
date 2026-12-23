@@ -1,0 +1,333 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! What the structures stand on ([`ohl_line::Structure::foundation`];
+//! decided 2026-12-23): the project's foundations and grounds found by the
+//! ids the structures name, how far a ground was taken from the structure,
+//! whether it is confirmed there; the structure window's part and the
+//! Structures table's columns of it; what OHL-Structure is handed.
+//!
+//! Links only: nothing is calculated here, and no result of the line reads
+//! them.
+
+use std::collections::HashMap;
+
+use eframe::egui;
+use ohl_foundation_model::foundation::FOUNDATION_FILE_EXTENSION;
+use ohl_foundation_model::ground::{GROUND_FILE_EXTENSION, GroundProfile};
+use ohl_foundation_model::library::{Named, the_one};
+use ohl_line::{GroundConfirmed, Structure, StructureFoundation};
+use ohl_structure_loads::PlacedFoundation;
+
+use crate::editors::StructureForm;
+use crate::model::{FOUNDATIONS, GROUNDS, Model};
+
+/// How far, m, a structure may stand from where its ground was confirmed for
+/// it and still have it confirmed. Measured level: the height of its base
+/// says nothing of which ground it is on. One metre, because the same
+/// structure read from another survey, or put back on its alignment point,
+/// lands centimetres to decimetres beside where it was, and a foundation is
+/// metres wide, so it is on the same ground; a structure really moved goes
+/// further, and is then to be confirmed again.
+pub const CONFIRMED_WITHIN: f64 = 1.0;
+
+/// Whether a structure's ground is confirmed for it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Confirmed {
+    /// It has no ground.
+    NoGround,
+    /// No, or another ground was.
+    No,
+    /// Yes, where it stands.
+    Here,
+    /// For the same ground, but that far from here, m.
+    Elsewhere(f64),
+}
+
+/// Whether the ground of `f` is confirmed for a structure standing at `at`.
+pub fn confirmed(f: &StructureFoundation, at: [f64; 3]) -> Confirmed {
+    if f.ground.is_none() {
+        return Confirmed::NoGround;
+    }
+    let Some(was) = f.confirmed_at() else {
+        return Confirmed::No;
+    };
+    let d = (was[0] - at[0]).hypot(was[1] - at[1]);
+    if d <= CONFIRMED_WITHIN {
+        Confirmed::Here
+    } else {
+        Confirmed::Elsewhere(d)
+    }
+}
+
+impl Confirmed {
+    /// In words (empty: no ground).
+    fn words(self) -> String {
+        match self {
+            Self::NoGround => String::new(),
+            Self::No => "not confirmed".into(),
+            Self::Here => "confirmed".into(),
+            Self::Elsewhere(d) => format!("not confirmed here, but {d:.1} m away"),
+        }
+    }
+}
+
+/// The project's foundations and grounds: file name, what it says it is and,
+/// of a ground, its values (why not, when it does not read).
+#[derive(Debug, Default)]
+pub struct Library {
+    foundations: Vec<(String, Named)>,
+    grounds: Vec<(String, Named, Result<GroundProfile, String>)>,
+}
+
+impl Library {
+    /// Those of the project's files (a line file: beside its structure
+    /// types). A file that says no id is left out: nothing can name it.
+    pub fn of(model: &Model) -> Self {
+        let files = |kind: &str, folder: &str, extension: &str| match model.session() {
+            Some(s) => s.library_files(kind).unwrap_or_default(),
+            None => {
+                let dir = crate::model::structures_dir(&model.sources).join(folder);
+                (ohl_core::files::files_with_extension(&dir, extension).into_iter())
+                    .filter_map(|f| {
+                        let name = f.file_name()?.to_string_lossy().into_owned();
+                        Some((name, std::fs::read_to_string(&f).ok()?))
+                    })
+                    .collect()
+            }
+        };
+        let foundations = files(FOUNDATIONS, "Foundations", FOUNDATION_FILE_EXTENSION);
+        let grounds = files(GROUNDS, "Grounds", GROUND_FILE_EXTENSION);
+        Self {
+            foundations: (foundations.into_iter())
+                .filter_map(|(f, text)| Some((f, Named::read(&text)?)))
+                .collect(),
+            grounds: (grounds.into_iter())
+                .filter_map(|(f, text)| {
+                    let read = GroundProfile::parse(&text);
+                    Some((f, Named::read(&text)?, read))
+                })
+                .collect(),
+        }
+    }
+
+    /// Why no foundation is taken for the id `id` (none: one file says it).
+    fn no_foundation(&self, id: &str) -> Option<String> {
+        let files = self.foundations.iter().map(|(f, n)| (f.as_str(), n, ()));
+        (the_one(files, id).err()).map(|e| e.words("foundation", id))
+    }
+
+    /// The ground with the id `id`, or why none is taken.
+    fn ground(&self, id: &str) -> Result<&GroundProfile, String> {
+        let files = self.grounds.iter().map(|(f, n, g)| (f.as_str(), n, g));
+        let g = the_one(files, id).map_err(|e| e.words("ground", id))?;
+        (g.as_ref()).map_err(|e| format!("ground {id} does not read: {e}"))
+    }
+
+    /// The Structures table's words on what `s` stands on: what is wrong
+    /// first, then how far the ground was taken and whether it is confirmed.
+    pub fn words(&self, s: &Structure, crs: Option<&str>) -> String {
+        let Some(f) = s.foundation.as_deref() else {
+            return String::new();
+        };
+        let mut out = Vec::new();
+        out.extend((f.foundation_type.as_deref()).and_then(|id| self.no_foundation(id)));
+        if let Some(id) = f.ground.as_deref() {
+            match self.ground(id) {
+                Ok(g) => out.push(distance(g, s.position, crs)),
+                Err(e) => out.push(e),
+            }
+            out.push(confirmed(f, s.position).words());
+        }
+        out.join("; ")
+    }
+}
+
+/// How far from `at` the ground was taken, in words.
+fn distance(g: &GroundProfile, at: [f64; 3], crs: Option<&str>) -> String {
+    match g.distance_to(at, crs) {
+        Ok(d) => format!("ground taken {d:.1} m away"),
+        Err(e) => format!("distance {e}"),
+    }
+}
+
+/// The line's coordinate system as its grounds are compared with it (none:
+/// not said).
+fn crs_of(line: &ohl_line::Line) -> Option<&str> {
+    Some(line.crs.trim()).filter(|c| !c.is_empty())
+}
+
+/// What OHL-Structure is told each structure stands on, by structure id.
+pub fn placed(model: &Model) -> HashMap<String, PlacedFoundation> {
+    let line = &model.line;
+    (line.structures.iter())
+        .filter_map(|s| {
+            let f = s.foundation.as_deref().filter(|f| !f.is_empty())?;
+            Some((
+                s.id.clone(),
+                PlacedFoundation {
+                    foundation_type: f.foundation_type.clone(),
+                    ground: f.ground.clone(),
+                    confirmed: confirmed(f, s.position) == Confirmed::Here,
+                    at: s.position,
+                    crs: crs_of(line).map(str::to_owned),
+                },
+            ))
+        })
+        .collect()
+}
+
+/// The Structures table's words for every structure that stands on
+/// something, by structure id (the files read once; none at all where no
+/// structure names one).
+pub fn table_words(line: &ohl_line::Line, model: &Model) -> HashMap<String, String> {
+    if !line.structures.iter().any(Structure::has_foundation) {
+        return HashMap::new();
+    }
+    let library = Library::of(model);
+    (line.structures.iter())
+        .filter(|s| s.has_foundation())
+        .map(|s| (s.id.clone(), library.words(s, crs_of(line))))
+        .collect()
+}
+
+/// `f` with the foundation and the ground of these ids (empty: none); a
+/// confirmation goes when the ground is another one.
+pub fn with_ids(
+    f: &StructureFoundation,
+    foundation: Option<String>,
+    ground: Option<String>,
+) -> StructureFoundation {
+    StructureFoundation {
+        confirmed: (f.confirmed.clone()).filter(|c| ground.as_ref() == Some(&c.ground)),
+        foundation_type: foundation,
+        ground,
+    }
+}
+
+const HELP: &str = "Which foundation this structure stands on and which ground is there: files of \
+     the project, made in OHL-Structure (Open in OHL-Structure\u{2026}, then Foundation), which \
+     calculates them. Nothing of the line is calculated from them, so no result gets out of date.";
+
+const NONE_YET: &str = "The project has no foundations and no grounds yet: make them in \
+     OHL-Structure (Foundation); saved there, they are kept in the project.";
+
+/// The structure window's part: the foundation, the ground, confirmed or
+/// not.
+pub fn form_ui(ui: &mut egui::Ui, f: &mut StructureForm, model: &Model) {
+    let now = &f.foundation;
+    let said: Vec<&str> = [&now.foundation_type, &now.ground]
+        .into_iter()
+        .filter_map(|x| x.as_deref())
+        .collect();
+    let title = match said.is_empty() {
+        true => "Foundation and ground: none".to_owned(),
+        false => format!("Foundation and ground: {}", said.join(" on ")),
+    };
+    egui::CollapsingHeader::new(title)
+        .id_salt("structure-stands-on")
+        .show(ui, |ui| {
+            ui.label(egui::RichText::new(HELP).small().weak());
+            let library = crate::object_list::kept_for(
+                ui.ctx(),
+                egui::Id::new("structure-stands-on-files"),
+                model,
+                &model.revisions.libraries,
+                || Library::of(model),
+            );
+            if library.foundations.is_empty() && library.grounds.is_empty() {
+                ui.label(egui::RichText::new(NONE_YET).small());
+            }
+            fields(ui, f, &library, crs_of(&model.line));
+        });
+}
+
+fn fields(ui: &mut egui::Ui, f: &mut StructureForm, library: &Library, crs: Option<&str>) {
+    let at = f.position;
+    let title = |n: &Named| match n.name.is_empty() {
+        true => n.id.clone(),
+        false => format!("{} \u{2014} {}", n.id, n.name),
+    };
+    let foundations: Vec<(String, String)> = (library.foundations.iter())
+        .map(|(_, n)| (n.id.clone(), title(n)))
+        .collect();
+    // (The nearest first, those whose distance is not known last.)
+    let mut grounds: Vec<(f64, String, String)> = (library.grounds.iter())
+        .map(|(_, n, g)| {
+            let d = (g.as_ref().ok()).and_then(|g| g.distance_to(at, crs).ok());
+            let away = d.map_or("distance not known".into(), |d| format!("{d:.1} m away"));
+            let words = format!("{}, {away}", title(n));
+            (d.unwrap_or(f64::INFINITY), n.id.clone(), words)
+        })
+        .collect();
+    grounds.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    let grounds: Vec<(String, String)> = grounds.into_iter().map(|(_, id, t)| (id, t)).collect();
+    let mut problems = Vec::new();
+    egui::Grid::new("structure-stands-on")
+        .num_columns(2)
+        .show(ui, |ui| {
+            ui.label("foundation");
+            let mut foundation = f.foundation.foundation_type.clone();
+            pick(ui, "structure-foundation", &mut foundation, &foundations);
+            ui.end_row();
+            ui.label("ground");
+            let mut ground = f.foundation.ground.clone();
+            pick(ui, "structure-ground", &mut ground, &grounds);
+            ui.end_row();
+            problems.extend((foundation.as_deref()).and_then(|id| library.no_foundation(id)));
+            f.foundation = with_ids(&f.foundation, foundation, ground);
+            let Some(id) = f.foundation.ground.clone() else {
+                return;
+            };
+            ui.label("");
+            match library.ground(&id) {
+                Err(e) => {
+                    problems.push(e);
+                    ui.weak("nothing to confirm");
+                }
+                Ok(g) => {
+                    ui.vertical(|ui| {
+                        ui.weak(distance(g, at, crs));
+                        let state = confirmed(&f.foundation, at);
+                        let mut on = state == Confirmed::Here;
+                        if ui
+                            .checkbox(&mut on, "confirmed for this structure")
+                            .on_hover_text(
+                                "You looked at it: this ground is the one under this structure. \
+                                 It holds for this ground where the structure stands now: \
+                                 another ground, a copy elsewhere or a structure moved by more \
+                                 than 1 m is not confirmed",
+                            )
+                            .changed()
+                        {
+                            f.foundation.confirmed =
+                                on.then_some(GroundConfirmed { ground: id, at });
+                        }
+                        if let Confirmed::Elsewhere(d) = state {
+                            let text = format!("It was confirmed {d:.1} m from here: look again.");
+                            ui.colored_label(ui.visuals().warn_fg_color, text);
+                        }
+                    });
+                }
+            }
+            ui.end_row();
+        });
+    for p in problems {
+        ui.colored_label(ui.visuals().warn_fg_color, egui::RichText::new(p).small());
+    }
+}
+
+/// A box to pick one of `files` (id, words) or none.
+fn pick(ui: &mut egui::Ui, salt: &str, id: &mut Option<String>, files: &[(String, String)]) {
+    egui::ComboBox::from_id_salt(salt)
+        .selected_text(id.as_deref().unwrap_or("(none)"))
+        .width(200.0)
+        .truncate()
+        .show_ui(ui, |ui| {
+            ui.selectable_value(id, None, "(none)");
+            for (of, words) in files {
+                ui.selectable_value(id, Some(of.clone()), words);
+            }
+        });
+}

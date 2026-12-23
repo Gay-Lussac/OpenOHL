@@ -84,6 +84,9 @@ pub struct StructureForm {
     /// Its measured foot movements
     /// ([`ohl_line::Structure::foot_movements`]; none measured: empty).
     pub foot_movements: ohl_line::feet::FootMovements,
+    /// The foundation it stands on and the ground there
+    /// ([`ohl_line::Structure::foundation`]; none said: empty).
+    pub foundation: ohl_line::StructureFoundation,
     /// Its type's support joints (the feet to choose from) with the type and
     /// extension they were read for, read when the foot movements are
     /// shown (none: not read yet).

@@ -162,6 +162,7 @@ mod span_pick;
 mod span_tool;
 mod spot;
 mod staking;
+mod stands_on;
 mod starter;
 mod station_place;
 mod stations;
@@ -252,6 +253,8 @@ mod revision_tests;
 mod rule_editor_tests;
 #[cfg(test)]
 mod safety_volume_tests;
+#[cfg(test)]
+mod stands_on_tests;
 #[cfg(test)]
 mod string_drag_tests;
 #[cfg(test)]

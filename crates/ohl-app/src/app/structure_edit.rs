@@ -165,6 +165,23 @@ impl Ready {
                         crate::library::PageAction::Saved(dir),
                     );
                 }
+                // What the structures stand on: kept, nothing read again.
+                Change::Foundations(id) => {
+                    self.status = Some(match self.model.store_libraries() {
+                        Ok(n) if n > 0 => (
+                            format!("foundations and grounds saved for {id} kept in the project"),
+                            false,
+                        ),
+                        // (A line file: read from there again.)
+                        Ok(_) => {
+                            self.model.revisions.libraries += 1;
+                            let said =
+                                format!("foundations and grounds of {id} saved beside its file");
+                            (said, false)
+                        }
+                        Err(e) => (format!("keeping the foundations and grounds: {e}"), true),
+                    });
+                }
             }
         }
         if let Some(e) = self

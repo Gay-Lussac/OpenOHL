@@ -834,6 +834,11 @@ pub(super) fn structure_cells(
     if form.earthing_resistance_ohm.is_some_and(|r| r <= 0.0) {
         return Err(format!("{name}: an earthing resistance is more than 0 Ω"));
     }
+    form.foundation = crate::stands_on::with_ids(
+        &form.foundation,
+        opt(&c.get(TableKind::Structures.column("foundation"))),
+        opt(&c.get(TableKind::Structures.column("ground"))),
+    );
     // Routes typed: its own, unless they are those of the alignments it
     // stands on (then left to them).
     let col = TableKind::Structures.column("routes");
