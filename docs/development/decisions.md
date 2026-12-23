@@ -68,6 +68,8 @@ these things to be able to define them". Built, in active development (not appro
   A new one is version 2 from the start: it says the steel's density.
 - **The leg's profile and slope come from the structure**, so a foundation type fits several
   structures; a stub of its own profile can be named instead.
+- **Strengths are numbers the user gives**, beside the grade's word and never read out of it: a grade means other
+  numbers in other standards and thicknesses.
 - **Bends are taken sharp until their radius is given**: a bar comes out a little too long, never too short,
   and no file changes its lengths. A hook without a radius has no width: it is not drawn, and that is said.
 - **A new foundation starts with the usual density of steel, 7850 kg/m3**, written into the file and

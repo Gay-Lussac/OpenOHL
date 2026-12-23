@@ -35,7 +35,7 @@ use std::collections::BTreeMap;
 
 use ohl_core::geometry::cross;
 use ohl_core::geometry::vec3::{add, dot, norm, scale, sub};
-use ohl_core::units::Length;
+use ohl_core::units::{Length, Stress};
 
 use crate::bends::{rounded, turned};
 use crate::bodies::{Body, Part, Shape, outwards};
@@ -1082,7 +1082,7 @@ fn stub(out: &mut Inside, k: usize, foot: [f64; 3], s: &Stub, profiles: &Profile
         Of {
             words: profile.name.clone(),
             density: profile.density,
-            yields_at: profile.yields_at,
+            yields_at: s.yield_strength.map(Stress::si).or(profile.yields_at),
             thickness: profile.angle.map(|a| a.t),
             length: Some(length),
         },
@@ -1287,7 +1287,7 @@ fn cleat(out: &mut Inside, c: &Cleat, on: &On, profiles: &Profiles) {
             let of = Of {
                 words: own.name.clone(),
                 density: own.density,
-                yields_at: own.yields_at,
+                yields_at: c.yield_strength.map(Stress::si).or(own.yields_at),
                 thickness: Some(t),
                 length: Some(length),
             };

@@ -231,6 +231,11 @@ fn shape(f: &FoundationType, loads: &SupportLoads) -> wit::Shape {
         put("concrete_density", "kg/m³", c.density.map(|d| d.si()));
         put("concrete_elasticity", "Pa", c.elasticity.map(Stress::si));
         put("concrete_strength", "Pa", c.strength.map(Stress::si));
+        put(
+            "concrete_largest_aggregate",
+            "m",
+            c.largest_aggregate.map(Length::si),
+        );
         say("concrete_class", Some(&c.class));
     }
     if let Some(s) = &f.steel {
@@ -275,7 +280,7 @@ fn steel_tables(f: &FoundationType) -> Vec<(String, toml::Value)> {
 
 /// Every value of `v` as its file names it ("stub.cleat.1.length"; of a list
 /// counted from 1), what is no value as a word. A quantity comes in SI: each of
-/// these tables is a length, but what a stub's sides hold by.
+/// these tables is a length, but the strengths and what a stub's sides hold by.
 fn steel(
     name: &str,
     v: &toml::Value,
@@ -296,7 +301,8 @@ fn steel(
         #[allow(clippy::cast_precision_loss)]
         toml::Value::Integer(n) => put(name, "", Some(*n as f64)),
         toml::Value::Float(x) => {
-            let unit = if name == "stub.bond" { "Pa" } else { "m" };
+            let stress = name == "stub.bond" || name.ends_with("_strength");
+            let unit = if stress { "Pa" } else { "m" };
             put(name, unit, Some(*x));
         }
         toml::Value::String(text) => say(name, Some(text)),
@@ -614,13 +620,14 @@ mod tests {
     /// is a word, a number of bars a number.
     #[test]
     fn the_steel_is_sent_as_its_file_names_it() {
-        let example = |name: &str| {
+        let read = |name: &str| {
             let dir = concat!(
                 env!("CARGO_MANIFEST_DIR"),
                 "/../../../examples/foundations/"
             );
-            FoundationType::parse(&std::fs::read_to_string(format!("{dir}{name}")).unwrap())
+            std::fs::read_to_string(format!("{dir}{name}")).unwrap()
         };
+        let example = |name: &str| FoundationType::parse(&read(name));
         let loads = SupportLoads {
             format: String::new(),
             version: 1,
@@ -678,5 +685,27 @@ mod tests {
             ],
             &[("base_plate.bolts.end", "plate")],
         );
+        // Strengths as they were given, in Pa, the largest aggregate in m; what
+        // is not given is not there.
+        let text = [
+            ("bolt_grade = \"8.8\"", "bolt_yield_strength = \"640 MPa\""),
+            ("[concrete]", "largest_aggregate = \"32 mm\""),
+            ("[footing.chimney_bars]", "yield_strength = \"500 MPa\""),
+            ("[footing.stub]", "yield_strength = \"355 MPa\""),
+        ]
+        .iter()
+        .fold(read("pad-with-stub.ohlfo"), |t, (at, line)| {
+            assert_eq!(t.matches(at).count(), 1, "{at}");
+            t.replace(at, &format!("{at}\n{line}"))
+        });
+        let s = shape(&FoundationType::parse(&text).unwrap(), &loads);
+        let of = |name: &str| {
+            (s.values.iter().find(|v| v.name == name)).map(|v| (v.value, v.unit.as_str()))
+        };
+        assert_eq!(of("stub.cleat.1.bolt_yield_strength"), Some((640e6, "Pa")));
+        assert_eq!(of("stub.yield_strength"), Some((355e6, "Pa")));
+        assert_eq!(of("chimney_bars.yield_strength"), Some((500e6, "Pa")));
+        assert_eq!(of("concrete_largest_aggregate"), Some((0.032, "m")));
+        assert_eq!(of("pad_bars.yield_strength"), None);
     }
 }

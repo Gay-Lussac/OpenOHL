@@ -1545,7 +1545,7 @@ cleats and the end plate by the area each bears with, \\(F_i = N A_i / \sum A\\)
   too, \\(w = t + u\\). With \\(k = f t^2 l / (3F)\\):
   \\[ u = k \quad\text{(pulled)}, \qquad u = \tfrac k2 + \sqrt{\tfrac{k^2}{4} + k t} \quad\text{(pushed)} \\]
   and never more than the leg has. *Conservative:* the round of its corner is not counted. ASCE 10-97
-  clause 7.6.2 takes such a strip too. Without a yield strength in the section library the whole leg
+  clause 7.6.2 takes such a strip too. Without a yield strength given for it or in the section library the whole leg
   presses: **NOT ON THE SAFE SIDE**, a leg that bends presses more beside the stub.
 - **Its bolts** share its force, and the moment of it about the stub's face. *Conservative:* the
   force acts in the middle of the whole leg, and the cleat is held against the stub by a pressure

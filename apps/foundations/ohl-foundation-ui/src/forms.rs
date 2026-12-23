@@ -340,6 +340,14 @@ pub(crate) const FOUNDATION: &[Part] = &[
                  bolts near a face with published tests; nothing else reads it",
             )),
             Part::One(open(
+                "largest_aggregate",
+                "Largest aggregate",
+                Kind::Quantity(&MM),
+                NOT_GIVEN,
+                "The size of the largest stones. For a design code's plugin; the calculation does \
+                 not read it",
+            )),
+            Part::One(open(
                 "class",
                 "Class",
                 Kind::Text,

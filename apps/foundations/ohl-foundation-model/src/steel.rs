@@ -18,6 +18,8 @@
 //! bolts = 2                    # in each cleat
 //! bolt_diameter = "20 mm"
 //! bolt_grade = "8.8"
+//! bolt_yield_strength = "640 MPa"      # strengths as given, for a design code
+//! bolt_tensile_strength = "800 MPa"
 //!
 //! [footing.base_plate]
 //! length = "400 mm"
@@ -110,6 +112,8 @@ table! {
         /// What the concrete holds on its sides, counted before the cleats and
         /// the plate; none: nothing counted on.
         [skip_serializing_if = "Option::is_none"] bond: Option<Stress>,
+        /// Where its steel yields; none: that of the section library.
+        [skip_serializing_if = "Option::is_none"] yield_strength: Option<Stress>,
     }
 }
 
@@ -158,6 +162,12 @@ table! {
         [skip_serializing_if = "Option::is_none"] bolt_diameter: Option<Length>,
         /// Their grade, a word.
         [skip_serializing_if = "String::is_empty"] bolt_grade: String,
+        /// Where its own steel yields; none: that of the section library.
+        [skip_serializing_if = "Option::is_none"] yield_strength: Option<Stress>,
+        /// Where the bolts' steel yields; none: not known.
+        [skip_serializing_if = "Option::is_none"] bolt_yield_strength: Option<Stress>,
+        /// Where the bolts break; none: not known.
+        [skip_serializing_if = "Option::is_none"] bolt_tensile_strength: Option<Stress>,
     }
 }
 
@@ -198,6 +208,8 @@ table! {
         [skip_serializing_if = "Option::is_none"] grout: Option<Length>,
         /// The bolts that hold it.
         [skip_serializing_if = "Option::is_none"] bolts: Option<AnchorBolts>,
+        /// Where its steel yields; none: not known.
+        [skip_serializing_if = "Option::is_none"] yield_strength: Option<Stress>,
         /// What stands down from it into the concrete against a push aside.
         [skip_serializing_if = "Option::is_none"] shear_key: Option<ShearKey>,
     }
@@ -225,6 +237,10 @@ table! {
         [skip_serializing_if = "Option::is_none"] diameter: Option<Length>,
         /// Their grade, a word.
         [skip_serializing_if = "String::is_empty"] grade: String,
+        /// Where their steel yields; none: not known.
+        [skip_serializing_if = "Option::is_none"] yield_strength: Option<Stress>,
+        /// Where they break; none: not known.
+        [skip_serializing_if = "Option::is_none"] tensile_strength: Option<Stress>,
         /// In the concrete, from its top.
         [skip_serializing_if = "Option::is_none"] length: Option<Length>,
         /// What holds them at their end.
@@ -267,6 +283,8 @@ table! {
         [skip_serializing_if = "Option::is_none"] cover: Option<Length>,
         /// The steel's grade, a word.
         [skip_serializing_if = "String::is_empty"] grade: String,
+        /// Where its steel yields; none: not known.
+        [skip_serializing_if = "Option::is_none"] yield_strength: Option<Stress>,
         /// Uprights, evenly round it.
         [skip_serializing_if = "Option::is_none"] number: Option<u32>,
         /// Their diameter.
@@ -310,6 +328,8 @@ table! {
         [skip_serializing_if = "Option::is_none"] cover: Option<Length>,
         /// The steel's grade, a word.
         [skip_serializing_if = "String::is_empty"] grade: String,
+        /// Where its steel yields; none: not known.
+        [skip_serializing_if = "Option::is_none"] yield_strength: Option<Stress>,
         /// Which bars lie next to the concrete's face; none: those along the
         /// line.
         [skip_serializing_if = "Option::is_none"] outside: Option<Way>,
@@ -360,6 +380,8 @@ table! {
         [skip_serializing_if = "Option::is_none"] cover: Option<Length>,
         /// The steel's grade, a word.
         [skip_serializing_if = "String::is_empty"] grade: String,
+        /// Where its steel yields; none: not known.
+        [skip_serializing_if = "Option::is_none"] yield_strength: Option<Stress>,
         /// The bars of which beams lie over those of the others, above and
         /// below, where they meet; none: all at the same height, and there
         /// they run into each other.
@@ -397,6 +419,8 @@ table! {
     HeadBars {
         /// The steel's grade, a word.
         [skip_serializing_if = "String::is_empty"] grade: String,
+        /// Where its steel yields; none: not known.
+        [skip_serializing_if = "Option::is_none"] yield_strength: Option<Stress>,
         /// Rings above each other.
         [skip_serializing_if = "Option::is_none"] number: Option<u32>,
         /// Diameter of the bar.
@@ -673,6 +697,7 @@ impl Frame {
     pub(crate) fn check_steel(&self, out: &mut Problems) {
         let Some(b) = &self.bars else { return };
         "frame.bars".clone_into(&mut out.base);
+        strengths(out, &[(YIELDS[0], YIELDS[1], b.yield_strength)], None);
         given(
             out,
             &[
@@ -803,6 +828,26 @@ fn given(out: &mut Problems, values: &[(&str, &str, Option<Length>)]) {
     }
 }
 
+/// Each strength in `values` above 0 where it is given; none breaks before it
+/// yields: `both` are the keys of the two, yield first.
+fn strengths(out: &mut Problems, values: &[(&str, &str, Option<Stress>)], both: Option<[&str; 2]>) {
+    for (at, what, v) in values {
+        if let Some(v) = v {
+            out.positive(at, what, v.si());
+        }
+    }
+    let of = |key: &str| values.iter().find(|v| v.0 == key).and_then(|v| v.2);
+    if let Some([yields, breaks]) = both
+        && let (Some(y), Some(b)) = (of(yields), of(breaks))
+        && b < y
+    {
+        out.say_with(breaks, &[yields], "the bolts would break before they yield");
+    }
+}
+
+/// The key and the words of a yield strength.
+const YIELDS: [&str; 2] = ["yield_strength", "the yield strength"];
+
 /// The radius of the middle of a bar of `d` whose bends have `inside`, m.
 pub(crate) fn bend_radius(inside: Option<Length>, d: Length) -> Option<f64> {
     Some(inside?.si() + d.si() / 2.0)
@@ -863,9 +908,14 @@ fn some(out: &mut Problems, at: &str, what: &str, n: Option<u32>) {
 impl Stub {
     fn check(&self, body: &Body, base: &str, out: &mut Problems) {
         given(out, &[("length", "the stub's length", self.length)]);
-        if let Some(b) = self.bond {
-            out.positive("bond", "the bond", b.si());
-        }
+        strengths(
+            out,
+            &[
+                ("bond", "the bond", self.bond),
+                (YIELDS[0], YIELDS[1], self.yield_strength),
+            ],
+            None,
+        );
         if let Some(l) = self.length
             && l.si() > body.high + 1e-9
         {
@@ -927,6 +977,29 @@ impl Cleat {
         ] {
             given(out, &[(&way(key), what, v)]);
         }
+        let [own, yields, breaks] = [
+            "yield_strength",
+            "bolt_yield_strength",
+            "bolt_tensile_strength",
+        ]
+        .map(way);
+        strengths(
+            out,
+            &[
+                (&own, YIELDS[1], self.yield_strength),
+                (
+                    &yields,
+                    "the bolts' yield strength",
+                    self.bolt_yield_strength,
+                ),
+                (
+                    &breaks,
+                    "the bolts' tensile strength",
+                    self.bolt_tensile_strength,
+                ),
+            ],
+            Some([&yields, &breaks]),
+        );
         some(out, &way("number"), "the number", self.number);
         some(out, &way("bolts"), "the bolts", self.bolts);
         if let (Some(last), Some(l)) = (self.depths().last(), stub)
@@ -976,6 +1049,7 @@ impl BasePlate {
                 ("grout", "the grout", self.grout),
             ],
         );
+        strengths(out, &[(YIELDS[0], YIELDS[1], self.yield_strength)], None);
         if self.diameter.is_some() && (self.length.is_some() || self.width.is_some()) {
             out.say_with(
                 "diameter",
@@ -1059,6 +1133,18 @@ impl AnchorBolts {
         ] {
             given(out, &[(at, what, v)]);
         }
+        strengths(
+            out,
+            &[
+                (YIELDS[0], YIELDS[1], self.yield_strength),
+                (
+                    "tensile_strength",
+                    "the tensile strength",
+                    self.tensile_strength,
+                ),
+            ],
+            Some([YIELDS[0], "tensile_strength"]),
+        );
         some(out, "number", "the number", self.number);
         some(out, "along", "the number", self.along);
         some(out, "across", "the number", self.across);
@@ -1189,6 +1275,7 @@ impl Cage {
                 ("lap", "the lap", self.lap),
             ],
         );
+        strengths(out, &[(YIELDS[0], YIELDS[1], self.yield_strength)], None);
         for (length, turn, key) in [(self.foot, None, "foot"), (self.head, self.head_as, "head")] {
             if let (Some(length), Some(d)) = (length, self.diameter) {
                 let keys = [key, "bend_radius"];
@@ -1297,6 +1384,7 @@ impl PadBars {
 
     /// `size`: across, along, high.
     fn check(&self, size: [f64; 3], base: &str, out: &mut Problems) {
+        strengths(out, &[(YIELDS[0], YIELDS[1], self.yield_strength)], None);
         given(
             out,
             &[
@@ -1388,6 +1476,7 @@ impl PadBars {
 
 impl HeadBars {
     fn check(&self, high: f64, base: &str, out: &mut Problems) {
+        strengths(out, &[(YIELDS[0], YIELDS[1], self.yield_strength)], None);
         for (at, what, v) in [
             ("diameter", "the diameter", self.diameter),
             ("ring", "the ring", self.ring),

@@ -50,6 +50,22 @@ const GRADE: Part = Part::One(open(
     NOT_GIVEN,
     "In words, as in the list of bars. The calculation does not read it",
 ));
+/// Read by a design code's plugin and, of a cleat, by the calculation.
+const fn strength(key: &'static str, label: &'static str, help: &'static str) -> Part {
+    Part::One(open(key, label, Kind::Quantity(&MPA), NOT_GIVEN, help))
+}
+
+const YIELD: Part = strength(
+    "yield_strength",
+    "Yield strength",
+    "As the grade's document says or as tested. It goes to a design code's plugin; the calculation \
+     does not read it",
+);
+const TENSILE: Part = strength(
+    "tensile_strength",
+    "Tensile strength",
+    "Where the bolts break. For a design code's plugin; the calculation does not read it",
+);
 const COVER: Part = mm(
     "cover",
     "Cover",
@@ -144,6 +160,11 @@ pub(crate) const STUB: Part = table(
              cleats and the plate get the rest. Not given: they carry all of it, which is the \
              safe side: bond breaks before cleats have moved enough to bear",
         )),
+        strength(
+            "yield_strength",
+            "Yield strength",
+            "Of the stub, for a design code's plugin; the calculation does not read it",
+        ),
         Part::Rows(Rows {
             key: "cleat",
             title: "Cleats",
@@ -209,6 +230,22 @@ const CLEAT: &[Part] = &[
         NOT_GIVEN,
         "In words, 8.8. The calculation does not read it",
     )),
+    strength(
+        "bolt_yield_strength",
+        "Yield strength of the bolts",
+        "For a design code's plugin; the calculation does not read it",
+    ),
+    strength(
+        "bolt_tensile_strength",
+        "Tensile strength of the bolts",
+        "Where they break. For a design code's plugin; the calculation does not read it",
+    ),
+    strength(
+        "yield_strength",
+        "Yield strength of the cleat",
+        "How much of its leg that stands out presses is found with it. Not given: that of the \
+         section library",
+    ),
 ];
 
 /// A plate on anchor bolts.
@@ -237,6 +274,7 @@ pub(crate) const BASE_PLATE: Part = table(
             ],
         }),
         mm("thickness", "Thickness", "Of the plate"),
+        YIELD,
         Part::One(open(
             "grout",
             "Grout under it",
@@ -327,6 +365,8 @@ const BOLTS: &[Part] = &[
     }),
     mm("diameter", "Diameter", "Of the bolt in the concrete"),
     GRADE,
+    YIELD,
+    TENSILE,
     mm(
         "length",
         "Length in the concrete",
@@ -392,6 +432,7 @@ const LINKS: Part = table(
 const CAGE: &[Part] = &[
     COVER,
     GRADE,
+    YIELD,
     number(
         "number",
         "Upright bars",
@@ -499,6 +540,7 @@ pub(crate) const PAD_BARS: Part = table(
             "Concrete over the bars next to the face, below, above and on the sides",
         ),
         GRADE,
+        YIELD,
         Part::One(open(
             "outside",
             "Next to the face",
@@ -577,6 +619,7 @@ pub(crate) const BEAM_BARS: Part = table(
     &[
         COVER,
         GRADE,
+        YIELD,
         mm(
             "into",
             "Into the footings",
@@ -622,6 +665,7 @@ pub(crate) const PILE_HEAD_BARS: Part = table(
     false,
     &[
         GRADE,
+        YIELD,
         number("number", "Rings above each other", "Round each pile"),
         mm("diameter", "Diameter of the bar", "Of the ring's bar"),
         mm("ring", "Diameter of the ring", "To the middle of the bar"),

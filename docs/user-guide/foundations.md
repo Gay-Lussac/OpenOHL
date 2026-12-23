@@ -551,10 +551,14 @@ spacing = "265 mm"
 bolts = 2
 bolt_diameter = "20 mm"
 bolt_grade = "8.8"
+bolt_yield_strength = "640 MPa"   # strengths as given, for a design code
+bolt_tensile_strength = "800 MPa"
+yield_strength = "355 MPa"        # of the cleat; none: that of the section library
 
 [footing.chimney_bars]            # [block.bars] for a block
 cover = "50 mm"                   # over the links
 grade = "B500B"
+yield_strength = "500 MPa"        # also in [footing.pad_bars], [frame.bars], [footing.pile_head_bars]
 number = 12                       # round a square 4, 8, 12, …
 diameter = "20 mm"
 foot = "300 mm"                   # bent outwards at the bottom; into_pad = … else
@@ -596,6 +600,7 @@ elasticity = "200 GPa"            # for the stresses in bars, and a base plate t
 density = "2400 kg/m3"
 elasticity = "30 GPa"             # the same
 strength = "30 MPa"               # on cylinders: to compare anchor bolts by a face with tests
+largest_aggregate = "32 mm"       # for a design code
 ```
 
 A base plate instead of the stub, or on a block without a socket:
@@ -612,6 +617,7 @@ number = 12
 circle = "760 mm"                 # or along, across with spacing_along, spacing_across; or at = [[…]]
 diameter = "36 mm"
 grade = "8.8"
+yield_strength = "640 MPa"        # and tensile_strength; [block.base_plate] has a yield_strength too
 length = "1200 mm"                # in the concrete
 end = "plate"                     # "nut", "hook"
 end_size = "100 mm"
@@ -622,6 +628,9 @@ end_thickness = "20 mm"
   counted, and said.
 - `bent` is the length of both ends bent into the pad, or in a beam towards the middle of its height, from the last corner.
 - `anchorage` as a word goes on working; with `stub` or `base_plate` given it is not needed.
+- **Strengths** (`yield_strength`, `tensile_strength`, `bolt_…`, `strength`, `largest_aggregate`) are the numbers you
+  give, not worked out from a grade. They go to a design code's plugin by these names; the calculation
+  reads only the `yield_strength` of a cleat.
 - `elasticity` and `strength` have no values filled in. The stresses in the bars need `elasticity` of
   both `[steel]` and `[concrete]`; without them the forces are given. A base plate pressed or lifted all
   over does not need them; where it opens on one side and they are missing, there is no answer.

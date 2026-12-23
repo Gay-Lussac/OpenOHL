@@ -325,6 +325,22 @@ fn the_values_for_the_hold_are_typed() {
         assert!(text.contains(said), "{said} in {text}");
     }
     assert!(problems(&text).is_empty());
+    // Strengths for a design code, as they are typed.
+    typed(&mut h, "Largest aggregate", 0, "32");
+    typed(&mut h, "Yield strength of the bolts", 0, "640");
+    typed(&mut h, "Tensile strength of the bolts", 0, "800");
+    typed(&mut h, "Yield strength", 1, "500");
+    let text = written(&mut h, &dir);
+    for said in [
+        "largest_aggregate = \"32 mm\"",
+        "bolt_yield_strength = \"640 MPa\"",
+        "bolt_tensile_strength = \"800 MPa\"",
+    ] {
+        assert!(text.contains(said), "{said} in {text}");
+    }
+    let bars = text.split("[footing.chimney_bars]").nth(1).unwrap();
+    assert!(bars.contains("yield_strength = \"500 MPa\""), "{text}");
+    assert!(problems(&text).is_empty());
     typed(&mut h, "Compressive strength", 0, "-25");
     assert!(has(&h, "Cannot be: "));
 }
@@ -356,7 +372,7 @@ fn a_design_code_judges_what_is_inside() {
     let of = |clause: &str| c.verdicts.iter().any(|v| v.clause == clause);
     assert!(of("E 7") && of("E 8") && of("E 10"));
     assert!(!has(&h, "not judged by this code"));
-    // The worst of the second foot is of its cleats: they are marked.
+    // The worst of the second foot is of a bar of its chimney: it is marked.
     h.state_mut().panel.show_steel(false);
     h.query_all_by_label("foot body-L0-2")
         .next()

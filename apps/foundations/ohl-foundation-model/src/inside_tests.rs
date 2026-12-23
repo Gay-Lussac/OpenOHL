@@ -7,6 +7,8 @@
 
 use std::collections::BTreeMap;
 
+use ohl_core::units::Stress;
+
 use crate::clash::{Clash, alike};
 use crate::foundation::FoundationType;
 use crate::inside::{Bar, Inside, Leg, Profile, Profiles, Solid, What};
@@ -474,4 +476,32 @@ fn bends_that_do_not_fit_are_said() {
         .inside(&feet(), &Profiles::default());
     assert_eq!(all(&i, What::BelowAlong)[0].bends, 0);
     assert!((i.open.iter()).any(|o| o.text.contains("bend_radius not given")));
+}
+
+/// Strengths are above 0, and nothing breaks before it yields; what is given is
+/// written again as it was.
+#[test]
+fn strengths_are_as_given() {
+    let with = |line: &str| {
+        let bars = BARS.replacen(
+            "[footing.chimney_bars]",
+            &format!("[footing.chimney_bars]\n{line}"),
+            1,
+        );
+        FoundationType::parse(&format!("{PAD}{bars}"))
+    };
+    let f = with("yield_strength = \"500 MPa\"").unwrap();
+    let cage = f.inside_parts().cage.unwrap();
+    assert_eq!(cage.yield_strength.map(Stress::si), Some(500e6));
+    assert_eq!(
+        FoundationType::parse(&toml::to_string(&f).unwrap()).unwrap(),
+        f
+    );
+    let e = with("yield_strength = \"0 MPa\"").unwrap_err().to_string();
+    assert!(e.contains("the yield strength"), "{e}");
+    let bolts = "[footing.base_plate.bolts]\nyield_strength = \"640 MPa\"\ntensile_strength = \"400 MPa\"\n";
+    let e = FoundationType::parse(&format!("{PAD}{bolts}"))
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("break before they yield"), "{e}");
 }

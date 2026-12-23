@@ -1324,7 +1324,10 @@ further optional export carries them:
   of the steel by the name of its file, lengths in m: `stub.cleat.1.length`
   (lists count from 1), `base_plate.…`, `chimney_bars.…` (of a block
   `bars.…`), `pad_bars.…`, `pile_head_bars.…`, `frame.bars.…`, `stub.bond`
-  in Pa; `concrete_strength`, `concrete_elasticity`, `steel_elasticity`,
+  in Pa, as every value whose name ends in `_strength`
+  (`chimney_bars.yield_strength`, `stub.cleat.1.bolt_tensile_strength`,
+  `base_plate.bolts.yield_strength`; only what was given); `concrete_strength`, `concrete_elasticity`,
+  `concrete_largest_aggregate`, `steel_elasticity`,
   `steel_density`; grades and profiles as words. **A verdict has to name the
   method it is of**, by its title or its id, in its title or its words, one
   verdict or more per foot (the beams: the whole structure): the interface

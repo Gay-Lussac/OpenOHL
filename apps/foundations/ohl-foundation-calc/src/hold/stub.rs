@@ -442,15 +442,15 @@ fn bearing(held: Option<&Held>, s: &Stub) -> Vec<Assumption> {
     if cleats().any(|b| b.piece.yields_at.is_some()) {
         out.push(safe(
             "a cleat's leg that stands out presses with the strip beside the stub over which it \
-             does not yield in bending, by its yield strength in the section library and sharp \
-             in its corner",
+             does not yield in bending, by the yield strength given for it, else that of the \
+             section library, and sharp in its corner",
         ));
     }
     if cleats().any(|b| b.piece.yields_at.is_none()) {
         out.push(not_safe(
             "a cleat's leg that stands out is taken as pressing alike with all of it, as where \
              its steel yields is not given; a leg that bends presses more beside the stub; safe \
-             with a yield strength in the section library",
+             with a yield strength of the cleat",
         ));
     }
     if cleats().next().is_some() {

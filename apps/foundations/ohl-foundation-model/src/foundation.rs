@@ -441,6 +441,9 @@ pub struct Concrete {
     /// Its compressive strength on cylinders.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub strength: Option<Stress>,
+    /// Its largest aggregate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub largest_aggregate: Option<Length>,
     /// Its class, words for a norm plugin.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub class: String,
@@ -541,6 +544,13 @@ impl FoundationType {
             if let Some(v) = v {
                 out.positive(at, what, v.si());
             }
+        }
+        if let Some(d) = concrete.and_then(|c| c.largest_aggregate) {
+            out.positive(
+                "concrete.largest_aggregate",
+                "the largest aggregate",
+                d.si(),
+            );
         }
         if let Some(f) = &self.frame {
             match &self.footing {

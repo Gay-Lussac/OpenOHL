@@ -291,6 +291,10 @@ On **Measures**, each part is added with **Add: …** and can be left out:
 - **Bent ends.** Their length is from the last corner. **Turned** says *a bend*, square to the bar, or *a hook*,
   back beside itself. The **radius of the bends** is that inside them: with it the bars are drawn round and counted
   as long as they are; without it they are sharp in their corners, a little too long, and a hook is not drawn.
+- **Strengths** are asked beside each grade: the **yield strength** of bars, stub, cleats, plate and bolts, the
+  **tensile strength** of bolts, and under **Concrete** its compressive strength and the **largest aggregate**. Give
+  them as the grade's document says, or as tested: nothing is worked out from the grade's word. They go
+  to [a design code's plugin](#judged-by-a-design-code) as they stand. The calculation itself reads only that of a cleat.
 - **Starter bars** stand out of the pad inside the upright bars, which then start on the pad: give how far up
   they go beside them.
 - **What cannot be is refused at its field**: a stub longer than the concrete is deep, a cleat
@@ -352,7 +356,8 @@ own under the one of the ground: **How the leg is held in the concrete**.
   under **Steel** and under **Concrete**.
 - *Not calculated* names what is missing: a stub without anything that holds it, a cleat without
   a length.
-- **The strip a cleat presses with** needs the yield strength of its steel in the section library.
+- **The strip a cleat presses with** needs the yield strength of its steel: the one given for the cleat, else
+  that of the section library.
   Without one the whole leg is taken, which is said to be too favourable.
 
 The report has every load case and foot, with the force of every piece in the governing one and how
@@ -430,7 +435,7 @@ Built, in active development (not approved yet). A design code picked under **Ch
 parts too, each by itself. Its factors on the loads and on the ground then reach the forces in cleats,
 bolts and bars, as they do the ground's.
 
-![A design code with invented rules has judged the parts inside: not kept for the concrete over the cleats, that piece magenta in the 3D view](../images/foundations-app-judged-inside.png)
+![A design code with invented rules has judged the parts inside: not kept for the bond of the chimney's bars in the pad, that bar magenta in the 3D view](../images/foundations-app-judged-inside.png)
 
 - **A row per part** under **Every clause**: the part, its usage, *kept* or *NOT KEPT*. The table above it
   has the worst of each foot. **A click** marks the pieces the row is of, in magenta, with the loads of

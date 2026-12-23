@@ -251,6 +251,25 @@ fn a_leg_that_leans_takes_its_force_along() {
     near(of(&method(&r, SHEAR).cases[0], "V"), 5e3, 1e-9);
 }
 
+/// The strip a cleat presses with by the yield strength given for it, before the
+/// section library's.
+#[test]
+fn a_cleat_s_own_yield_strength_counts_first() {
+    let given = STUB.replace(
+        "[[footing.stub.cleat]]",
+        "[[footing.stub.cleat]]\nyield_strength = \"235 MPa\"",
+    );
+    let load = [force([0.0, 0.0, 100e3])];
+    let strip = |text: &str, library: Option<f64>| {
+        let r = run(text, &profiles(library, DOWN, 4), &load);
+        of(&method(&r, PULL).cases[0], "w")
+    };
+    let by_library = strip(STUB, Some(235e6));
+    near(strip(&given, None), by_library, 1e-9);
+    near(strip(&given, Some(355e6)), by_library, 1e-9);
+    assert!(strip(STUB, Some(355e6)) > 1.4 * by_library);
+}
+
 /// The bond over the shape round the angle: 4 · 100 less the corner cut off,
 /// 200 + 2·10 + √2·90 mm, over 1.4 m at 0.1 MPa. It is taken off the pull, and
 /// said to be too favourable.
