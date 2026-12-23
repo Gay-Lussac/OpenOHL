@@ -12,13 +12,14 @@ Writes into OUTDIR (nothing of it is kept in the repository):
 
     ohl-design.ico      from assets/brand/ohl-design-icon.svg
     ohl-structure.ico   from assets/brand/ohl-structure-icon.svg
+    ohl-foundations.ico from assets/brand/ohl-foundations-icon.svg
     License.rtf         the LICENSE file as the installer's licence page
 
 Each .ico holds the icon at 16, 20, 24, 32, 40, 48, 64 and 256 pixels
 (the sizes Windows asks for), drawn at each size from the SVG, not
 scaled down from one picture.
 
-The SVG reader knows only what the two application icons use: one
+The SVG reader knows only what the application icons use: one
 `<svg>` with a `viewBox`, `<g>` groups that hand down their presentation
 attributes, `<rect>` (with `rx`) filled with a plain colour, and `<path>`
 drawn as lines (M L H V C S Q T Z, absolute or relative) with round caps
@@ -41,6 +42,7 @@ SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
 ICONS = (
     ("assets/brand/ohl-design-icon.svg", "ohl-design.ico"),
     ("assets/brand/ohl-structure-icon.svg", "ohl-structure.ico"),
+    ("assets/brand/ohl-foundations-icon.svg", "ohl-foundations.ico"),
 )
 SVG = "{http://www.w3.org/2000/svg}"
 # Presentation attributes a group hands down to what it holds.

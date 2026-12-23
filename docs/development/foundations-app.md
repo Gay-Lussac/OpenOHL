@@ -7,10 +7,11 @@ the core and from the structure application.
 
 | Crate | What | Depends on |
 |---|---|---|
-| `ohl-foundation-model` | The data: the ground at a site (`.ohlgr`), foundation types (`.ohlfo`), the loads of a structure on its foundations (`ohl-support-loads`, JSON), where each value comes from; the one file of several that says an id (`library`) | `ohl-core`. `ohl-app` uses it for the ids and distances of [a structure's foundation and ground](data-model.md#structure-librs-assemblyrs), for nothing else |
+| `ohl-foundation-model` | The data: the ground at a site (`.ohlgr`), foundation types (`.ohlfo`), the loads of a structure on its foundations (`ohl-support-loads`, JSON), where each value comes from; the one file of several that says an id (`library`) | `ohl-core`. `ohl-app` uses it for the ids and distances of [a structure's foundation and ground](data-model.md#structure-librs-assemblyrs) and the choice made in OHL-Foundations, for nothing else |
 | `ohl-foundation-link` | **The boundary**: the one crate that meets OpenOHL. A structure file with its load cases becomes `SupportLoads`; a norm plugin judges the results (`check`) | `ohl-structure-link`, `ohl-plugins`, the model and format crates, the calculator |
 | `ohl-foundation-calc` | The calculator: the methods ([theory](../theory/foundations.md)), the results (`ohl-foundation-results`, JSON), the report | the model, `ohl-document` |
-| `ohl-foundation-ui` | The panel ([user page](../user-guide/structure-foundation.md), [below](#the-panel)): files picked, made and edited, bodies in 3D and in a cut, a run on a thread, the answer | the three above, `ohl-render`, `ohl-ui`; no application |
+| `ohl-foundation-ui` | The panel ([user page](../user-guide/foundations-app.md), [below](#the-panel)): files picked, made and edited, bodies in 3D and in a cut, a run on a thread, the answer; what another program shows of it (`Seen`) | the three above, `ohl-render`, `ohl-ui`; no application |
+| `ohl-foundation-app` | The program `ohl-foundations`, **OHL-Foundations** ([user page](../user-guide/foundations-app.md), [below](#the-program)): its window around the panel, the structure read and drawn | `ohl-foundation-ui`, `ohl-structure-edit`, `-loads`, `-link`, `-scene`, `ohl-render`, `ohl-ui`; never `ohl-structure-app` |
 | `ohl-foundation-cli` | The command `ohl-foundation` ([user page](../user-guide/foundations.md)) | the three above |
 
 ## A calculator; the norms are plugins
@@ -33,11 +34,9 @@ norms plugins that check the values but go ahead with recommendations".
 `FoundationPanel` (`ohl-foundation-ui`) is the whole of it with its state. The program
 that has the structure open only shows it: each frame it hands over a `Host` (the
 structure in words, its feet to draw, how large it is, why it cannot be run, a number
-that changes whenever a run would find something else, `take`: a copy of the structure
-and its loads) and draws the `Scene` the panel gives. OHL-Structure does it in
-`foundation_tab.rs`, some 200 lines, and has the keys for undo, redo and save go to the page of a file while
-that is the one worked in. A window of its own would be another `Host`; which
-of the two it becomes is open.
+that changes whenever a run would find something else, the feet moved in the line in
+words, where a choice is written, `take`: a copy of the structure and its loads) and
+draws the `Scene` the panel gives. OHL-Foundations is that program ([below](#the-program)).
 
 - **The same numbers as the command line:** a run calls `support_loads`, `calculate` and
   `check`, a test holds the panel's verdicts against theirs.
@@ -73,8 +72,56 @@ of the two it becomes is open.
 - **The Section** (`section.rs`) cuts the same bodies as the 3D view draws.
 - **The time** is measured on the parts of a run (`times.rs`) and corrected by the last
   runs on the computer.
-- What was picked is kept in the settings of the program around it: a foundation at a
-  structure of the line has no place in the line's file yet.
+- What was picked and not used is kept in the settings of the program.
+
+## The program
+
+`ohl-foundation-app`, binary `ohl-foundations`. *Decision (2026-12-23):* "I would like to be
+able to see the foundations in the structure app but all the designs and calculations should
+be made on a separate app".
+
+- **It reads structure files, it writes none.** `opened.rs` holds the file with its load
+  table, the line's values and the made load cases, read as OHL-Structure reads them
+  (`ohl-structure-loads`). It looks at their times about once a second, reads again what
+  changed and raises the number of the `Host`: the answer is out of date.
+- **The drawing of the structure is shared**: `ohl-structure-scene` (from `Geometry`), the
+  camera, the standard views and the picture in `ohl_ui::view3d`. OHL-Structure uses the same.
+- **Starting each other** is `ohl_ui::programs`: the file beside the running one, the build
+  compared, the arguments (`--structure`, `--line-values` …), what is said when it is missing.
+- **Seen in OHL-Structure**: `ohl_foundation_ui::Seen` picks by the same rules, draws the same
+  bodies and says what the panel says. It has no page, no run and no question.
+- **Feet moved in the line** (`foot_movements`) are in the solves already
+  (`support_loads` takes them); the panel says so beside the loads.
+
+### The choice, on its way into the line
+
+`ohl_foundation_model::choice::Choice`, TOML, `format = "ohl-foundation-choice"`, version 1,
+beside the structure file: `<stem>.<placed structure>.foundation-choice.toml`, without the
+name for a structure on its own (`ohl_structure_loads::foundation_choice_path`).
+
+| Key | What |
+|---|---|
+| `structure` | The placed structure's id; none for a structure on its own |
+| `made` | When, ms since 1970 |
+| `at` | Where the structure stood, m |
+| `stands_on` | `foundation`, `ground` (ids), `confirmed` |
+| `instead_of` | The same three as the line said when it was chosen |
+
+- **Written** by OHL-Foundations on **Use for …** only, with `write_whole`. Files picked
+  elsewhere are copied into `Foundations` and `Grounds` first, never over another file.
+- **Taken** by OHL-Design (`structure_app.rs` watches, `stands_on::take` decides,
+  `take_choice` makes one edit). Only a file written *after* OHL-Design started the program
+  counts. The line must say `instead_of`, or what was taken last from here; else nothing is
+  changed and both are said.
+- **Undone** in OHL-Design it is not taken again: the file did not change.
+- **A structure on its own** has no line: the file is what it stands on, for both programs.
+  The project's store does not keep it.
+
+### What comes back later
+
+Not built: settlement, tilt, a foot that slides or lifts past its resistance, and the measured
+slip of an existing foundation given back to the structure. The line has the place for it
+(`foot_movements` of a structure), the calculator has the movements (`structure-movement`).
 
 ## Rules of the data
 

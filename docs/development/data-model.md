@@ -4079,8 +4079,8 @@ beside the structure file, `ohl_structure_loads::PlacedValues`, JSON,
 to 5 are read too; 14 (2026-12-23) adds `foundation` — `PlacedFoundation`:
 `type?`, `ground?` (the ids of `Structure.foundation`), `confirmed` (the
 ground, for this structure where it stands), `at` (its place, m), `crs?`
-(the line's) —, written only when the line says one
-(`LINE_VALUES_FILE_VERSION_WITHOUT_FOUNDATION` 13); no load, so OHL-Structure
+(the line's) —, `type`, `ground` empty where the line says none; none at all in a file
+of before (`LINE_VALUES_FILE_VERSION_WITHOUT_FOUNDATION` 13); no load, so OHL-Structure
 keeps what it calculated when only this changed (`PlacedValues::same_loads`);
 13 (2026-12-22, load cases made from the wires at a
 structure) adds `wire_ends` — `WireEnd`, one per wire and side, from the
@@ -4288,10 +4288,13 @@ working copies) and `grounds` (`structures/Grounds/*.ohlgr`), named by
 `ENFORCED_KINDS`; `ohl_session::country::FOUNDATION_KINDS` are left out of the desktop's
 `Revision` and of the engineering impact: no result of the line reads them. Beside a line
 file: in the same folders beside its structure types. Read by `ohl-foundation`
-and by the Foundation panel of OHL-Structure (`ohl-foundation-ui`), which
-keeps the paths picked per structure and place in that program's settings
-(`foundation-panel`, `Settings`: also the last folders and the times of the
-last runs), in no file of the line. The panel writes both files too (2026-12-23): only
+and by OHL-Foundations (`ohl-foundation-app`), which
+keeps the paths picked per structure and place in its settings
+(`ohl-foundations-panel`, `Settings`: also the last folders and the times of the
+last runs), in no file of the line. What is *used* for a structure goes into the
+**choice file** beside the structure (`ohl-foundation-choice`, TOML, version 1,
+`ohl_foundation_model::choice::Choice`: [its keys and who takes it](foundations-app.md#the-choice-on-its-way-into-the-line)), which OHL-Design takes into `Structure.foundation`
+as one edit. OHL-Structure reads both kinds of files to show them (`Seen`). OHL-Foundations writes both files too (2026-12-23): only
 what was changed, comments and unknown keys kept, a file without all it needs as well
 (it does not read then). A `Given<T>` is a value with a unit, or `{ value, origin?,
 source? }` (`origin`: `test`, `report`, `records`, `map`, `typical`,

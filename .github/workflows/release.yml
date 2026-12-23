@@ -1,8 +1,8 @@
 name: Release builds
 
 # Run by hand only (Actions → Release builds → Run workflow). Builds
-# OHL-Design, OHL-Structure and the ohl command line for Linux (tar.gz)
-# and Windows (zip and the MSI installer) and puts the files into a DRAFT
+# OHL-Design, OHL-Structure, OHL-Foundations and the ohl command line for
+# Linux (tar.gz) and Windows (zip and the MSI installer) and puts the files into a DRAFT
 # release for the tag. It never publishes: the draft is looked at
 # and published by hand. A published release cannot take new files,
 # so everything (also the macOS image, made locally) goes into the draft
@@ -98,7 +98,7 @@ jobs:
           DRAFT - edit these notes before publishing.
 
           Files:
-          - `OpenOHL-<tag>-windows-x86_64.msi`: the Windows installer (OHL-Design, OHL-Structure, the `ohl` command line, libraries, examples, manual).
+          - `OpenOHL-<tag>-windows-x86_64.msi`: the Windows installer (OHL-Design, OHL-Structure, OHL-Foundations, the `ohl` command line, libraries, examples, manual).
           - `OpenOHL-<tag>-windows-x86_64.zip`: the same without an installer; unpack anywhere.
           - `OpenOHL-<tag>-linux-x86_64.tar.gz`: the Linux build.
           - macOS: the disk image and the command line, added by hand.
@@ -149,7 +149,7 @@ jobs:
         shell: bash
         run: |
           cargo build --release --locked -p ohl-app --no-default-features
-          cargo build --release --locked -p ohl-structure-app -p ohl-cli
+          cargo build --release --locked -p ohl-structure-app -p ohl-foundation-app -p ohl-cli
           # The design codes bundled as plugins (2026-11-18: SIA 263:2013 and
           # ASCE 10-97, the default),
           # found beside the programs before the user's, an error at start
@@ -166,7 +166,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$STAGE"
-          for b in ohl-design ohl-structure ohl; do
+          for b in ohl-design ohl-structure ohl-foundations ohl; do
             cp "target/release/$b${{ matrix.exe }}" "$STAGE/"
             # The symbol tables out (2026-12-09, the size; on Windows the
             # debug information is in a separate file, not shipped).

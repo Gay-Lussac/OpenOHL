@@ -3,12 +3,13 @@
 OpenOHL is pre-alpha: built, in active development (not approved yet).
 Every result must be checked by a qualified engineer. There are two ways
 to get it: the **release files** of a version, or **building it from the
-sources**. Both give the same three programs:
+sources**. Both give the same programs:
 
 | Program | What it is | See |
 |---|---|---|
 | `ohl-design` | OHL-Design, the line application | [OHL-Design](desktop-app.md) |
 | `ohl-structure` | OHL-Structure, the structure application (OHL-Design starts it from its own folder) | [OHL-Structure](structure-app.md) |
+| `ohl-foundations` | OHL-Foundations: what a structure stands on (the other two start it from their own folder; in active development) | [OHL-Foundations](foundations-app.md) |
 | `ohl` | the command line: every calculation without a window | [Getting started](getting-started.md#command-line-tool) |
 
 ## The release files
@@ -95,7 +96,7 @@ your computer. Build from the sources to have it (below), or on macOS
 ### Linux
 
 Unpack the `.tar.gz` anywhere and start `ohl-design` in that folder
-(`ohl-structure` and `ohl` beside it).
+(`ohl-structure`, `ohl-foundations` and `ohl` beside it).
 
 ### Your settings
 
@@ -111,13 +112,13 @@ the version in `Cargo.toml`'s `rust-version`, 1.96). From the top of the
 source tree:
 
 ```bash
-cargo build --release -p ohl-app -p ohl-structure-app   # both applications, side by side
+cargo build --release -p ohl-app -p ohl-structure-app -p ohl-foundation-app   # the applications, side by side
 cargo run --release -p ohl-app                          # OHL-Design on its start page
 cargo run -p ohl-cli -- info                            # the command line
 ```
 
-- Build **both applications** together: OHL-Design starts OHL-Structure
-  (**Edit** on a structure) from the folder it runs from.
+- Build **the applications** together: OHL-Design starts OHL-Structure
+  (**Edit** on a structure) and OHL-Foundations from the folder it runs from.
 - On macOS, double-click **Start OHL-Design.command** or **Start
   OHL-Structure.command** at the top of the source tree: they build and
   start the application on its start page. The first start after a code

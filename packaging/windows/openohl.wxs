@@ -9,12 +9,12 @@
   (.github/workflows/release.yml); see docs/development/releases.md.
 
   It installs for all users into Program Files\OpenOHL:
-    ohl-design.exe, ohl-structure.exe, ohl.exe   side by side (OHL-Design
-                                                  starts OHL-Structure from
-                                                  its own folder)
+    ohl-design.exe, ohl-structure.exe,           side by side (each starts
+    ohl-foundations.exe, ohl.exe                  the others from its own
+                                                  folder)
     libraries\, examples\, plugins\, book\, LICENSE, …   everything else in the
                                                   staged folder, as it is
-  with Start-menu shortcuts for the two applications, the file types
+  with Start-menu shortcuts for the three applications, the file types
   .ohl (OHL-Design) and .ohls (OHL-Structure), and, if chosen, the folder
   on the system PATH for the ohl command line.
 
@@ -22,10 +22,11 @@
     Version   the version, three numbers (0.0.2); Windows Installer
               compares only these when it replaces an older version
     Stage     the folder to install, absolute, written with backslashes
-              and without one at the end: the three programs and
+              and without one at the end: the four programs and
               everything that goes beside them
     Assets    the folder made by packaging/windows/make_assets.py
-              (ohl-design.ico, ohl-structure.ico, License.rtf)
+              (ohl-design.ico, ohl-structure.ico, ohl-foundations.ico,
+              License.rtf)
 
   The GUIDs below identify this product and its hand-written components
   to Windows Installer. Never change them: a new UpgradeCode would
@@ -41,7 +42,7 @@
            Language="1033"
            InstallerVersion="500"
            Compressed="yes">
-    <SummaryInformation Description="OpenOHL $(var.Version): OHL-Design, OHL-Structure and the ohl command line" />
+    <SummaryInformation Description="OpenOHL $(var.Version): OHL-Design, OHL-Structure, OHL-Foundations and the ohl command line" />
 
     <!-- A newer version replaces an older one (the old one is removed
          first, so files that no longer exist go away); an installer of
@@ -53,6 +54,7 @@
     <!-- The entry under Settings > Apps (Add or remove programs). -->
     <Icon Id="DesignIcon.ico" SourceFile="$(var.Assets)\ohl-design.ico" />
     <Icon Id="StructureIcon.ico" SourceFile="$(var.Assets)\ohl-structure.ico" />
+    <Icon Id="FoundationsIcon.ico" SourceFile="$(var.Assets)\ohl-foundations.ico" />
     <Property Id="ARPPRODUCTICON" Value="DesignIcon.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/Gay-Lussac/OpenOHL" />
     <Property Id="ARPHELPLINK" Value="https://github.com/Gay-Lussac/OpenOHL/issues" />
@@ -65,7 +67,7 @@
       <Directory Id="INSTALLFOLDER" Name="OpenOHL" />
     </StandardDirectory>
 
-    <!-- The three programs and the two icons (the file types show them):
+    <!-- The programs and the icons of the file types:
          one file each, so Windows Installer gives each its identity from
          where it is installed. -->
     <ComponentGroup Id="Programs" Directory="INSTALLFOLDER">
@@ -86,6 +88,9 @@
             <Verb Id="open" Command="Open with OHL-Structure" TargetFile="StructureExe" Argument="&quot;%1&quot;" />
           </Extension>
         </ProgId>
+      </Component>
+      <Component Id="FoundationsProgram">
+        <File Id="FoundationsExe" Source="$(var.Stage)\ohl-foundations.exe" KeyPath="yes" />
       </Component>
       <Component Id="CommandLineProgram">
         <File Id="CommandLineExe" Source="$(var.Stage)\ohl.exe" KeyPath="yes" />
@@ -115,6 +120,12 @@
                   Target="[#StructureExe]"
                   WorkingDirectory="INSTALLFOLDER"
                   Icon="StructureIcon.ico" />
+        <Shortcut Id="FoundationsShortcut"
+                  Name="OHL-Foundations"
+                  Description="Foundations of overhead line structures: calculated, checked by design codes"
+                  Target="[#FoundationsExe]"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="FoundationsIcon.ico" />
         <RegistryValue Root="HKCU" Key="Software\OpenOHL" Name="StartMenuShortcuts" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
@@ -128,7 +139,7 @@
 
     <Feature Id="Main"
              Title="OpenOHL"
-             Description="OHL-Design, OHL-Structure, the ohl command line, the libraries, the examples and the manual."
+             Description="OHL-Design, OHL-Structure, OHL-Foundations, the ohl command line, the libraries, the examples and the manual."
              Level="1"
              AllowAbsent="no"
              AllowAdvertise="no"
@@ -142,6 +153,7 @@
       <Files Directory="INSTALLFOLDER" Include="$(var.Stage)\**">
         <Exclude Files="$(var.Stage)\ohl-design.exe" />
         <Exclude Files="$(var.Stage)\ohl-structure.exe" />
+        <Exclude Files="$(var.Stage)\ohl-foundations.exe" />
         <Exclude Files="$(var.Stage)\ohl.exe" />
       </Files>
 

@@ -16,12 +16,14 @@
 # the other kind.
 #
 # Writes into dist/ (git-ignored):
-#   OpenOHL-<version>-macos-<arch>.dmg       OHL-Design.app, OHL-Structure.app
-#                                            and a link to Applications
+#   OpenOHL-<version>-macos-<arch>.dmg       OHL-Design.app, OHL-Structure.app,
+#                                            OHL-Foundations.app and a link to
+#                                            Applications
 #   OpenOHL-<version>-macos-<arch>-cli.tar.gz  the ohl command line, examples
 #
-# Each application holds its programs (OHL-Design also OHL-Structure and
-# ohl, so it finds them beside itself), the shipped libraries, the
+# Each application holds its programs (OHL-Design also OHL-Structure,
+# OHL-Foundations and ohl, the other two each other, so they find them
+# beside themselves), the shipped libraries, the
 # examples, the bundled design-code plugins (plugins/codes), the manual (the built book, which Help and the windows' user
 # guide buttons open: without the Design and Development parts, which it
 # links in the public repository, its PNGs recompressed losslessly —
@@ -88,7 +90,7 @@ trap 'rm -rf "$STAGE"' EXIT
 
 echo "OpenOHL $VERSION ($BUILD_ID), $ARCH"
 
-# Builds the three programs, for one processor (`--target …`) or this
+# Builds the four programs, for one processor (`--target …`) or this
 # Mac's (no argument).
 build() {
     if [ "$PYTHON" = 1 ]; then
@@ -96,7 +98,8 @@ build() {
     else
         cargo build --release --locked --target-dir "$TARGET" "$@" -p ohl-app --no-default-features
     fi
-    cargo build --release --locked --target-dir "$TARGET" "$@" -p ohl-structure-app -p ohl-cli
+    cargo build --release --locked --target-dir "$TARGET" "$@" -p ohl-structure-app \
+        -p ohl-foundation-app -p ohl-cli
 }
 
 if [ "$BUILD" = 1 ] && [ "$UNIVERSAL" = 1 ]; then
@@ -112,7 +115,7 @@ if [ "$BUILD" = 1 ] && [ "$UNIVERSAL" = 1 ]; then
     done
     # One program for both processors from the two builds.
     mkdir -p "$BIN"
-    for b in ohl-design ohl-structure ohl; do
+    for b in ohl-design ohl-structure ohl-foundations ohl; do
         /usr/bin/lipo -create -output "$BIN/$b" \
             "$TARGET/aarch64-apple-darwin/release/$b" "$TARGET/x86_64-apple-darwin/release/$b"
     done
@@ -120,7 +123,7 @@ elif [ "$BUILD" = 1 ]; then
     echo "building (a cold build takes 10 to 15 minutes)…"
     build
 fi
-for b in ohl-design ohl-structure ohl; do
+for b in ohl-design ohl-structure ohl-foundations ohl; do
     [ -x "$BIN/$b" ] || { echo "not built: $BIN/$b (run without --no-build)" >&2; exit 1; }
 done
 
@@ -239,8 +242,9 @@ EOF
 }
 
 mkdir -p "$STAGE/dmg" "$DIST"
-bundle "OHL-Design" org.openohl.design ohl-design assets/brand/ohl-design-icon.svg ohl-structure ohl
-bundle "OHL-Structure" org.openohl.structure ohl-structure assets/brand/ohl-structure-icon.svg
+bundle "OHL-Design" org.openohl.design ohl-design assets/brand/ohl-design-icon.svg ohl-structure ohl-foundations ohl
+bundle "OHL-Structure" org.openohl.structure ohl-structure assets/brand/ohl-structure-icon.svg ohl-foundations
+bundle "OHL-Foundations" org.openohl.foundations ohl-foundations assets/brand/ohl-foundations-icon.svg ohl-structure
 ln -s /Applications "$STAGE/dmg/Applications"
 
 rm -f "$DIST/$NAME.dmg"

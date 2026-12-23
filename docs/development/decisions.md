@@ -8,6 +8,33 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-23 (foundations: designed in a program of their own, seen in OHL-Structure)
+
+**Decision (2026-12-23):** "I would like to be able to see the foundations in the
+structure app but all the designs and calculations should be made on a separate app".
+Built, in active development.
+
+- **OHL-Foundations** (`ohl-foundations`) has the choice, New, Edit, Run, the check, the
+  Section and the report. **OHL-Structure** shows the foundation under the structure,
+  which one and which ground it is, whether confirmed, and opens the other program.
+- **The loads go into the foundation by themselves.** Both programs read the same files:
+  the structure, its load table, the line's values, the made load cases. Load cases are
+  still made in OHL-Structure. Changed on the disk, they are read again and the answer
+  is out of date. What is not saved in OHL-Structure is not seen: said, not worked around.
+- **The line stays the truth.** *Use for* the structure writes a small file beside it,
+  OHL-Design takes it as one edit. It names what the line said when the choice was made;
+  if the line says something else by then, nothing is changed and both are shown. Only a
+  file written while the structure is open from OHL-Design counts, so an old one never
+  undoes a newer edit.
+- **The line's values say the place of every structure** (`foundation` in the line-values
+  file), also of one without a foundation, so that the distance of a ground is known
+  before it is chosen. No load: nothing calculated gets out of date by it.
+- **What both windows draw** is one crate and one module (`ohl-structure-scene`,
+  `ohl_ui::view3d`); no foundation crate uses OHL-Structure's application crate.
+- Not built: movements of the foundation back into the structure
+  ([planned](foundations-app.md#what-comes-back-later)); a choice for a structure type
+  on its own kept in the project.
+
 ## 2026-12-23 (a structure in the line says its foundation and its ground)
 
 **Decision (2026-12-23):** "Go ahead" to a foundation and a ground added to

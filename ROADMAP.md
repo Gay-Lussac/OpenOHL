@@ -15804,8 +15804,9 @@ view: the same check with another camera gives the same numbers.
    6. Checks of the concrete body and of the ground by norm plugins
    7. First sizes, optimising by cost or concrete volume, existing foundations
    8. 3D finite elements of foundation and layered ground, with uplift and a gaping base
-   9. Settlement, tilt and springs given back to the structure and the line
-   10. A panel in OHL-Structure: files picked, the bodies in 3D, a run, the answer, the report ([guide](docs/user-guide/structure-foundation.md)); the foundation entered by its measures, the ground by its layers with the origin of each value, a cut through both, saving that keeps all it did not change. *Built.* Open: kept with the structure in the line, all structures of the line in one table, an application of its own or not
+   9. Settlement, tilt and springs given back to the structure and the line: also a foot that slides or lifts past its resistance, and the measured slip of an existing foundation (`foot_movements` of the line, read already for the loads)
+   10. The window: files picked, the bodies in 3D, a run, the answer, the report; the foundation entered by its measures, the ground by its layers with the origin of each value, a cut through both, saving that keeps all it did not change. *Built.* Kept with each structure in the line. *Built.*
+   11. A program of its own ([guide](docs/user-guide/foundations-app.md)). *Decision (2026-12-23):* "I would like to be able to see the foundations in the structure app but all the designs and calculations should be made on a separate app". The loads come by themselves, the choice goes into the line as one edit, OHL-Structure [shows it](docs/user-guide/structure-foundation.md). *Built.* Open: all structures of the line in one table
 2. [ ] **OHL-Substations** — substations, where lines end: gantries, busbars and equipment
 
 > **Comment:**

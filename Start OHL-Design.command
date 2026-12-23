@@ -8,9 +8,10 @@ cd "${0:A:h}" || exit 1
 export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
 
 echo "Building and starting OHL-Design…"
-# Both applications from the same code: Edit… on a structure starts the
-# structure application (ohl-structure), which must be next to ohl-design.
-cargo build --release -p ohl-app -p ohl-structure-app && { sh tools/prune-target.sh target >/dev/null; cargo run --release -p ohl-app --bin ohl-design; }
+# The applications from the same code: Edit… on a structure starts the
+# structure application (ohl-structure), Open in OHL-Foundations… the
+# foundations (ohl-foundations): both must be next to ohl-design.
+cargo build --release -p ohl-app -p ohl-structure-app -p ohl-foundation-app && { sh tools/prune-target.sh target >/dev/null; cargo run --release -p ohl-app --bin ohl-design; }
 rc=$?
 
 if [ $rc -ne 0 ]; then

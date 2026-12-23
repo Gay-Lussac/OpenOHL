@@ -9,6 +9,7 @@ the sources: [Installing](installing.md). Its programs:
 |---|---|---|
 | **OHL-Design** (`ohl-design`) | the line application: projects, the ground, routes, structures, wires, checks, drawings, versions, working on a network | [OHL-Design](desktop-app.md) |
 | **OHL-Structure** (`ohl-structure`) | the structure application: one structure file, from detail level 1 to 4, its loads, results and joints | [OHL-Structure](structure-app.md) |
+| **OHL-Foundations** (`ohl-foundations`) | what a structure stands on: foundations and ground, calculated under its loads and checked by a design code (in active development) | [OHL-Foundations](foundations-app.md) |
 | **OHL-Server** | the admin app of a network's server: users, rights, lines, libraries | [OHL-Server](ohl-server.md) |
 | `ohl` | the command line: every calculation without a window | [below](#command-line-tool) |
 | `ohl-structure-export`, `ohl-structure-layout` | a level 3 structure as IFC, SAF or CSV; the joint layout of a structure file (`run`) and the joints it leaves, by reason (`left`) — without a window | [Export](structure-app.md#export), [Lay out joints](joint-layout.md#the-joints-left-by-reason) |

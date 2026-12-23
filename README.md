@@ -27,6 +27,7 @@ OpenOHL covers terrain and LiDAR, conductor sag-tension, finite-element wire sys
 - **Projects and collaboration**: a SQLite project file with an operation log and per-user undo, git-like versions (branches, merges, reviews, edit grants), a server mode for several users and a browser client.
 - **OHL-Design** (`ohl-design`), the line application: 3D, plan and profile views, editing tools, tables, library and structure editors, a Python console and a plugin manager.
 - **OHL-Structure** (`ohl-structure`), the structure application: one structure file from stick figure to full design, its load cases and analysis.
+- **OHL-Foundations** (`ohl-foundations`, in active development): what a structure stands on, calculated under its loads by published methods; design codes are plugins.
 - **Automatic joint layout** (OHL-Structure, [user guide](docs/user-guide/joint-layout.md)): a lattice tower's member ends placed so that they fit, bolted onto the flange or onto plates. **It does not lay out every joint yet**: on the eight private towers it is measured on, it lays out about half of the joints it can lay out whole — 3 420 of 6 365 (53.7 %, 2026-11-29; 3 392 with one load case a tower and the plates' thickness chosen by the checks, 2026-11-30). The rest is listed with its reason in [Review the joints left](docs/user-guide/joint-review.md) for a person to detail or check. Its results are proposals to check: built, in active development, not approved yet.
 
 ## Quick start

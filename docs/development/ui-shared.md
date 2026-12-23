@@ -5,7 +5,7 @@ artwork's drawing and the glyph test (2026-11-07), in active development, not
 approved yet. The hotbar's drawing and the check footer are still to come.
 
 OHL-Design (`crates/ohl-app`) and OHL-Structure
-(`apps/structure/ohl-structure-app`) use one copy of the same look and widgets,
+(`apps/structure/ohl-structure-app`), and OHL-Foundations since 2026-12-23, use one copy of the same look and widgets,
 `crates/ohl-ui`, so a fix in one reaches the other.
 
 ## What is in it
@@ -21,6 +21,8 @@ OHL-Design (`crates/ohl-app`) and OHL-Structure
 | `rows` | Long tables, only the rows in view | |
 | `icons` | SVG files rasterised and kept as textures, the OpenOHL mark | Its own tools or actions and its application icon |
 | `graphics` | Which graphics interfaces the window is opened with (2026-12-17): on Windows DirectX 12, then OpenGL, Vulkan only by `WGPU_BACKEND` (`ohl_render::backends`) | |
+| `view3d` | A 3D view of one object (2026-12-23): its standard views, the camera moved by the mouse, the picture drawn into the window | OHL-Structure its tools and picking, OHL-Foundations nothing more |
+| `programs` | The programs that open a structure file and how one starts another (2026-12-23): where it is looked for, its build compared, the arguments, what is said when it is missing | What it hands over |
 | `glyphs` | The helpers of the glyph test | Its test, on its own source files; `ohl-ui` tests its own texts |
 | `navigation` | The mouse of the navigation schemes (2026-11-12): `Drag`, `Mouse` (`ORBIT`, `CAD`: the drag of each button, Shift + middle apart, turning and zooming about the cursor, double middle-click fits), held in the egui context for the 2D and Detail views; `Scheme` (Orbit, CAD) with its menu and storage | OHL-Design its `Controls` (keys, first person, speed) around a `Mouse`; each its storage key |
 | `snap_marker` | The snap marker (2026-11-12): its colour and size, the painter, the settings (shown, snap distance) held in the egui context, their View-menu entries and storage, the per-view `Hover` that finds the point again only when the pointer or the view changed | Its storage key prefix; each view finds the point with its own click search |
@@ -45,8 +47,8 @@ which both build scripts include (2026-12-11; before, a copy in each).
 
 ## The separation rule
 
-`ohl-ui` depends on `eframe`/`egui`, `resvg` (for the SVG files) and `log` only:
-no model, no engine, no format crate. It never depends on an `apps/structure`
+`ohl-ui` depends on `eframe`/`egui`, `resvg` (for the SVG files), `ohl-render` (the
+3D picture) and `log` only: no model, no engine, no format crate. It never depends on an `apps/structure`
 crate (core crates do not) and never on `ohl-app`. It was added to what
 `ohl-structure-app` may use on 2026-11-07
 ([Structure application crates](structure-app.md)).
