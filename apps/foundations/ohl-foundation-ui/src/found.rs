@@ -6,9 +6,11 @@
 //! defined in ([`SteelInside`]).
 
 use eframe::egui;
+use ohl_document::Table;
 use ohl_foundation_link::steel::{HOW, SteelInside, clash_words, of_foot};
 use ohl_foundation_model::problem::Problem;
 use ohl_foundation_model::steel::mm;
+use ohl_ui::rows;
 
 /// How many lines of what is not given are shown before the rest.
 const SOME: usize = 6;
@@ -40,13 +42,13 @@ pub(crate) fn short(f: &SteelInside, ui: &mut egui::Ui) {
     }
 }
 
-/// All that is found, below the form.
-pub(crate) fn show(f: &SteelInside, ui: &mut egui::Ui, feet: usize) {
+/// All that is found, below the form: the CSV asked for.
+pub(crate) fn show(f: &SteelInside, ui: &mut egui::Ui) -> Option<String> {
     let warn = ui.visuals().warn_fg_color;
     ui.add_space(10.0);
     ui.separator();
     ohl_ui::tool_window::heading(ui, "What the steel inside comes to", HOW);
-
+    let feet = f.quantities.feet;
     if f.clashes.is_empty() {
         ui.weak("No clash found.");
     }
@@ -92,6 +94,31 @@ pub(crate) fn show(f: &SteelInside, ui: &mut egui::Ui, feet: usize) {
                     });
             });
     }
+    let all = if feet == 1 {
+        "Quantities".to_owned()
+    } else {
+        format!("Quantities, all {feet} feet together")
+    };
+    let mut out = None;
+    egui::CollapsingHeader::new(all)
+        .id_salt("foundation-quantities")
+        .default_open(true)
+        .show(ui, |ui| {
+            for (name, t) in f.tables() {
+                small_table(ui, name, &t);
+            }
+            for n in &f.quantities.not_counted {
+                ui.colored_label(warn, format!("Not counted: {n}"));
+            }
+            if ui
+                .button("Quantities (CSV)\u{2026}")
+                .on_hover_text("These tables as a file for a spreadsheet")
+                .clicked()
+            {
+                out = Some(f.csv());
+            }
+        });
+    out
 }
 
 /// What is not given, as a sentence.
@@ -99,4 +126,27 @@ fn open_words(o: &Problem) -> String {
     let text = o.text.replace("not drawn and not counted, ", "Not drawn: ");
     let mut c = text.chars();
     (c.next()).map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
+}
+
+fn small_table(ui: &mut egui::Ui, name: &str, t: &Table) {
+    ui.add_space(4.0);
+    let mut rows = rows::Table::new(ui, name, t.columns.len());
+    let right = egui::Layout::right_to_left(egui::Align::Center);
+    let cell = |ui: &mut egui::Ui, numeric: bool, text: egui::RichText| {
+        if numeric {
+            ui.with_layout(right, |ui| ui.label(text)).inner
+        } else {
+            ui.label(text)
+        }
+    };
+    rows.header_cells(ui, |cells| {
+        for c in &t.columns {
+            cells.cell(|ui| cell(ui, c.numeric, egui::RichText::new(&c.name).strong()));
+        }
+    });
+    rows.rows(ui, t.rows.len(), None, |cells, k| {
+        for (text, c) in t.rows[k].0.iter().zip(&t.columns) {
+            cells.cell(|ui| cell(ui, c.numeric, text.into()));
+        }
+    });
 }

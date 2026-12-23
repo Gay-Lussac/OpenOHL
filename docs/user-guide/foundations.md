@@ -555,7 +555,7 @@ below = { number = 4, diameter = "20 mm" }
 links = { diameter = "10 mm", spacing = "200 mm" }
 
 [steel]
-density = "7850 kg/m3"            # for the weights
+density = "7850 kg/m3"            # for the weights; the usual one, a new foundation starts with it
 ```
 
 A base plate instead of the stub, or on a block without a socket:
@@ -582,6 +582,8 @@ end_thickness = "20 mm"
   counted, and said.
 - `bent` is the length of both ends bent into the pad.
 - `anchorage` as a word goes on working; with `stub` or `base_plate` given it is not needed.
+- The report of `ohl-foundation calculate -r` has the clashes, the cover and the quantities; give
+  `--structure`, or the profiles of the legs are not known.
 
 ### Micropiles
 

@@ -7,12 +7,14 @@
 use std::path::{Path, PathBuf};
 
 use clap::Args;
+use ohl_foundation_link::profiles::profiles;
 use ohl_foundation_link::{
     Ask, FootMovements, Giving, JointOptions, LoadTable, Made, MadeCases, OnGiving, PlacedValues,
     SectionLibrary, Stands, Structure, default_budget, loads_and_giving,
 };
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::inside::Profiles;
 use ohl_foundation_model::loads::SupportLoads;
 
 use crate::files;
@@ -191,6 +193,18 @@ impl Read<'_> {
             },
             budget: default_budget(),
         }
+    }
+
+    /// The profiles of its legs at `feet`, and those of its library.
+    pub fn profiles(&self, feet: &[[f64; 3]]) -> Profiles {
+        let legs = (self.made.as_ref()).map(|(_, line)| line.legs.clone());
+        profiles(
+            &self.text,
+            &self.sections,
+            self.how.extension.as_deref(),
+            &legs.unwrap_or_default(),
+            feet,
+        )
     }
 
     /// What `structure` puts on its foundations, and what came of it on

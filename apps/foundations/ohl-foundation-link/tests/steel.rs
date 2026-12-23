@@ -56,6 +56,18 @@ fn each_stub_is_its_leg_gone_on() {
     let s = SteelInside::of(&f, &FEET, None, &p).unwrap();
     assert!(s.said.is_empty(), "{:?}", s.said);
     assert!(s.inside.open.is_empty(), "{:?}", s.inside.open);
+    // Four stubs, 1.5 m each; by hand 4 × 4 cleats.
+    let of = |what| s.quantities.pieces.iter().find(|q| q.what == what).unwrap();
+    assert_eq!(of(What::Stub).number, 4);
+    assert!((of(What::Stub).each.unwrap() - 1.5).abs() < 1e-9);
+    assert_eq!(of(What::Cleat).number, 16);
+    // 4 · (2.8² · 0.5 + 0.7² · 2.3) m³, to the centimetre as it is written.
+    let csv = s.csv();
+    assert!(
+        csv.lines()
+            .any(|l| l.starts_with("all") && l.contains("20.19")),
+        "{csv}"
+    );
 }
 
 /// A leg whose section has no shape in the library: its slope is known, its

@@ -18,6 +18,7 @@ use crate::forms::{
     self, Either, Field, Kind, ORIGINS, Part, Rows, SHAPES, Same, Sub, TO_CONFIRM, UNSHOWN,
     origin_words, to_confirm,
 };
+use crate::inside_forms::USUAL_DENSITY;
 use crate::picked::{Kept, Picked, bare, below, option_of};
 use crate::tree::{self, Move};
 
@@ -104,7 +105,14 @@ impl Does {
                 Ok(())
             }
             Self::Describe(way, key, text) => tree::describe(d, way, key, text),
-            Self::Table(way, inline) => tree::add_table(d, way, *inline),
+            Self::Table(way, inline) => {
+                tree::add_table(d, way, *inline)?;
+                let (key, usual) = USUAL_DENSITY;
+                match key.split_once('.') {
+                    Some((steel, _)) if steel == way => tree::set(d, key, usual.into()),
+                    _ => Ok(()),
+                }
+            }
             Self::Row(way, k, what) => tree::row(d, way, *k, *what),
             Self::Found(k, name, to) => tree::found(d, *k, name, to.clone()),
             Self::Rename(k, name) => tree::rename_layer(d, *k, name),

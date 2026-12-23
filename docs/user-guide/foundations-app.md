@@ -61,7 +61,7 @@ before a page's name: changes not saved.
 | **Run** | Solves the structure, calculates the foundation and has the plugin judge it. Greyed: the reason stands beside it. With changes not saved it runs on what stands in the panel, and [says so](#saving). |
 | The time beside Run | An estimate from the members and load cases, set right by the last longer runs on this computer. The first run after the program starts takes about half a second more: the plugins' code is made ready. Measured: 0.3 s for a pylon of 312 members under 100 load cases, 0.4 s with its footings tied by beams and checked. |
 | **Stop** | Ends the run. Nothing of it is kept. |
-| **Report…** | The calculation and the check with every value, as a page to print: the one `ohl-foundation calculate -r` writes. |
+| **Report…** | The calculation and the check with every value, the steel inside and the quantities, as a page to print: the one `ohl-foundation calculate -r` writes. |
 
 ## What the line says
 
@@ -264,7 +264,7 @@ said too, before Run.
 ## The steel inside
 
 How the leg or the pole is held in the concrete, and the bars. Built, in active development (not
-approved yet): **it is defined and drawn, not calculated.** Nothing here says that the
+approved yet): **it is defined, drawn and counted, not calculated.** Nothing here says that the
 steel is enough.
 
 ![The page Measures of an invented footing: the bars of its pad typed in, the four pads in the 3D view seen through with the stubs, cleats and bars in them](../images/foundations-app-steel.png)
@@ -279,12 +279,12 @@ On **Measures**, each part is added with **Add: …** and can be left out:
 | **Bars of the pad** | Four layers: below and above, along and across the line, by spacing or number, with bent ends. |
 | **Bars of the beams** | Upper and lower bars, links, how far they go on into the footings. |
 | **Rings round the heads of the micropiles** | Number, diameter, height, spacing. |
-| **Steel** | Its density, for the weights. |
+| **Steel** | Its density, for the weights. A new foundation starts with 7850 kg/m³, the usual density of steel, written into its file: change it where yours differs. An older file without one stays as it is; **Add: Steel** starts with the same value. |
 
 - **Copy.** **Across as along** gives the bars across the line the values of those along it,
   **Above as below** the upper ones those of the lower ones; **Below as above** in a beam.
 - **Lengths are in mm** when a number is typed alone.
-- **Empty means not given.** Nothing is filled in: what lacks a measure is not drawn, not counted,
+- **Empty means not given.** Nothing but that density is filled in: what lacks a measure is not drawn, not counted,
   and named below the form. A foundation with half its steel can be saved and calculated.
 - **What cannot be is refused at its field**: a stub longer than the concrete is deep, a cleat
   below the stub's end or wider than its flange, bars that do not fit side by side, 6 bars round a
@@ -294,18 +294,23 @@ On **Measures**, each part is added with **Add: …** and can be left out:
   diameter, a cleat that stands out of the chimney.
 - **A stub needs the structure's legs to have a section** (level 3), or its name typed in.
 
+![Below the form: a clash of upright bars with upper bars of the pad, the concrete over each kind of steel, the quantities by bar, by diameter, the other steel and the concrete](../images/foundations-app-quantities.png)
+
 **What the steel inside comes to**, below the form:
 
 | | |
 |---|---|
 | **Clashes** | Which kind runs into which, how often, how deep at most and where. More than 1 mm; bars tied to each other touch. |
 | **Concrete over the steel** | The least for each kind, by geometry. |
+| **Quantities** | All feet together: bars with number, length and bends; steel by diameter and grade; stubs, cleats, plates, bolts; concrete and formwork. What is not in it is listed. |
+| **Quantities (CSV)…** | The same tables for a spreadsheet. They are in the report too. |
 
 **Steel inside** over the 3D view and in the Section shows or hides it. Shown, the concrete is seen
 through; red is what clashes. In the Section all of it is drawn as if the concrete were glass, also
-what lies before and behind the cut, with its sizes beside it.
+what lies before and behind the cut, with its sizes beside it. On ground that slopes, the chimney of
+a foot down the slope is longer, and its bars and links with it, in the quantities too.
 
-![The Section through one footing: the stub with its cleats, the uprights and links of the chimney, the four layers of the pad, each with its size](../images/foundations-app-steel-section.png)
+![The Section through one footing on an invented hillside, its layers and water as they lie: the stub with its cleats, the uprights and links of the chimney, the four layers of the pad, each with its size](../images/foundations-app-steel-section.png)
 
 To try it: `examples/foundations/pad-with-stub.ohlfo` under a pylon and
 `block-with-anchor-bolts.ohlfo` under a pole, both invented.

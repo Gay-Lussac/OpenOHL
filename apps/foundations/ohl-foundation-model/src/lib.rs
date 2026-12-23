@@ -30,6 +30,7 @@ pub mod loads;
 pub mod origin;
 pub mod piles;
 pub mod problem;
+pub mod quantities;
 pub mod steel;
 #[cfg(test)]
 mod steel_tests;

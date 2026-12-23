@@ -18,19 +18,23 @@ these things to be able to define them". Built, in active development (not appro
 
 - **First defined, seen and counted; calculated later.** Every page says that nothing here shows
   the steel to be enough.
-- **Nothing is filled in.** No cover, spacing, length or grade is proposed, and none comes from a
+- **Nothing is filled in** but the steel's density (below). No cover, spacing, length or grade is proposed, and none comes from a
   standard. Every value may stay empty; what lacks one is not drawn, not counted, and named. So a
   foundation half defined can still be calculated and saved.
 - **Refused is only what cannot be** (a stub longer than the concrete, bars that do not fit). A
   clash or a cover less than the one given is said, not refused: it depends on the structure above.
 - **Patterns, not single bars**: "8 round the chimney", "150 mm at most". One layer is copied to the
   other direction or face.
-- **File version 2 only when used.** A foundation without steel stays version 1, byte for byte; the
-  form raises the version with the first part added and lowers it with the last one removed.
+- **File version 2 only when used.** An older foundation without steel stays version 1, byte for
+  byte; the form raises the version with the first part added and lowers it with the last one removed.
+  A new one is version 2 from the start: it says the steel's density.
 - **The leg's profile and slope come from the structure**, so a foundation type fits several
   structures; a stub of its own profile can be named instead.
 - **Bends are taken sharp**: a bar comes out a little too long, never too short.
-- **The density of the steel is asked for**, not assumed: without it there are lengths and no weights.
+- **A new foundation starts with the usual density of steel, 7850 kg/m3**, written into the file and
+  seen in the form, so that the weights are there at once. It is a physical value, not a standard's
+  limit, and it can be changed. A file without it stays as it is: lengths and no weights, and that is
+  said.
 
 ## 2026-12-23 (the structure on feet that give)
 

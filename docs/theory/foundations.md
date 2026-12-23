@@ -1318,6 +1318,16 @@ overlap over the directions that can part them (Ericson, section 5.2.1). Said ab
 **Cover found** is the least distance from a bar's or piece's surface to a face of the concrete,
 looked for every 50 mm along it and at each bend.
 
+**Counted:**
+
+- A bar is as long as the line of its middle with sharp bends. *Conservative* for the quantity: bent with
+  a radius \\(r\\) it is \\((2 - \pi/2)\,r\\) shorter at each right angle.
+- What closes a link is counted where it is given; else it is missing and said.
+- Weight is \\(\rho\,\pi d^2/4 \cdot l\\) with the density given; a profile's from its area and its
+  library's density.
+- Concrete is its outer volume, the steel in it not taken off. Formwork is every upright face, also
+  those against the ground.
+
 ## Pressures against the ground
 
 The springs of a rigid block or pole never yield. Those methods give, at the

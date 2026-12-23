@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The steel inside a foundation, defined and seen as a user would.
+//! The steel inside a foundation, defined, seen and counted as a user would.
 
 use super::*;
 
@@ -49,6 +49,15 @@ fn bars_are_defined_copied_and_taken_away() {
     assert!(text.contains("version = 2"));
     assert_eq!(text.matches("150 mm").count(), 4, "{text}");
     assert!(problems(&text).is_empty());
+    assert!(has(&h, "Quantities, all 4 feet together"));
+    // An older file says no density; added, it starts with the usual one.
+    assert!(has(&h, "Not counted: weights where the density"));
+    h.get_by_label("Add: Steel").scroll_to_me();
+    h.run_steps(4);
+    click(&mut h, "Add: Steel");
+    assert!(!has(&h, "Not counted: weights where the density"));
+    assert!(written(&mut h, &dir).contains("density = \"7850 kg/m3\""));
+    click(&mut h, "Undo");
     // One step a click.
     click(&mut h, "Undo");
     assert_eq!(written(&mut h, &dir).matches("150 mm").count(), 2);
@@ -83,7 +92,8 @@ fn what_does_not_fit_is_said_at_its_field() {
     ));
 }
 
-/// The invented footing with all of it: drawn, in the Section.
+/// The invented footing with all of it: drawn, in the Section, counted, in
+/// the report.
 #[test]
 fn a_whole_footing_is_seen_and_counted() {
     let dir = folder("steel");
@@ -103,12 +113,14 @@ fn a_whole_footing_is_seen_and_counted() {
     // of two sides.
     typed(&mut h, "Number", 0, "15");
     assert!(has(&h, "Steel inside: 8 clashes"));
-    h.get_by_label("What the steel inside comes to")
+    assert!(has(&h, "Quantities, all 4 feet together"));
+    h.get_by_label_contains("Quantities, all 4 feet together")
         .scroll_to_me();
     h.run_steps(4);
     for said in ["stub", "cleat", "upright bar", "lower bar along the line"] {
         assert!(has(&h, said), "{said}");
     }
+    screen_shot(&mut h, "foundation-quantities");
     click(&mut h, "Undo");
     let whole = std::fs::read_to_string(dir.join(STUB)).unwrap();
     assert_eq!(written(&mut h, &dir), whole);
@@ -118,6 +130,19 @@ fn a_whole_footing_is_seen_and_counted() {
     click(&mut h, "Steel inside");
     assert_eq!(h.state().panel.steel_shown(), Some(false));
     assert!(!has(&h, "8 \u{d7} upright bar: \u{d8} 16 mm"));
+
+    h.state_mut().show(Panel::Foundation);
+    h.run_steps(3);
+    click(&mut h, "Calculation");
+    run(&mut h);
+    let report = h.state().panel.report().unwrap();
+    for said in [
+        "The steel inside and what the foundation takes",
+        "Quantities, all 4 feet together",
+        "Formwork",
+    ] {
+        assert!(report.contains(said), "{said}");
+    }
 }
 
 /// A block under a pole on anchor bolts.

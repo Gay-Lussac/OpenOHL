@@ -13,8 +13,9 @@ use ohl_foundation_calc::{Input, Results, RotationLimit, calculate};
 use ohl_foundation_link::check::{Checked, Norm, check, lines};
 use ohl_foundation_link::check_report::{report_headed, today};
 use ohl_foundation_link::stands::strength_known;
-use ohl_foundation_link::{Giving, OnGiving};
+use ohl_foundation_link::{Giving, OnGiving, steel};
 use ohl_foundation_model::foundation::FoundationType;
+use ohl_foundation_model::inside::Profiles;
 use ohl_foundation_model::loads::SupportLoads;
 use serde::Serialize;
 
@@ -145,7 +146,10 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
         write(p, &(text + "\n"))?;
     }
     if let Some(p) = &args.report {
-        let doc = report_headed(&input, &results, &checks, &today(), &[], giving.as_ref());
+        let mut doc = report_headed(&input, &results, &checks, &today(), &[], giving.as_ref());
+        let feet: Vec<[f64; 3]> = loads.feet.iter().map(|f| f.position).collect();
+        let profiles = (read.as_ref()).map_or_else(Profiles::default, |r| r.profiles(&feet));
+        steel::in_report(&mut doc, &foundation, &feet, &ground, &profiles);
         write(p, &doc.html())?;
     }
     Ok(())

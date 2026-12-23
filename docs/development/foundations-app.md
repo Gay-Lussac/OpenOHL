@@ -159,8 +159,9 @@ Nothing goes back into the structure's file or the line.
   where the ground's weight resists).
 - **The steel inside** (`steel`, file version 2) is all optional. `FoundationType::inside` lays it out in
   space from the feet and the `Profiles` (the legs' from the structure, `ohl_foundation_link::profiles`;
-  the library's), `Inside::clashes` and `covers` look at it.
-  `ohl_foundation_link::steel::SteelInside` is all of that together.
+  the library's), `Inside::clashes` and `covers` look at it, `quantities` counts it.
+  `ohl_foundation_link::steel::SteelInside` is all of that together, for the panel and the report of
+  the command line alike.
 - **Room for later stages:** a foundation type is one of several shapes, a
   loads file has any number of feet, the ground any number of layers.
 

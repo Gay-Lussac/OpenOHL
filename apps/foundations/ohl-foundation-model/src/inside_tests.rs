@@ -125,6 +125,31 @@ fn bars_of_a_footing_by_hand() {
 }
 
 #[test]
+fn quantities_of_a_footing_by_hand() {
+    let q = read(BARS).quantities(&feet(), &Profiles::default());
+    // Pad 2.8 × 2.8 × 0.5 and chimney 0.7 × 0.7 × 2.3 m, four times.
+    near(q.volume(), 4.0 * (3.92 + 1.127));
+    near(q.formwork(), 4.0 * (4.0 * 2.8 * 0.5 + 4.0 * 0.7 * 2.3));
+    let by = q.by_diameter();
+    let kg = |d: f64, l: f64| 7850.0 * std::f64::consts::FRAC_PI_4 * d * d * l;
+    let long = [
+        (0.010, 4.0 * (13.0 * 2.56 + 15.0 * 2.7)),
+        (0.014, 4.0 * 38.0 * 3.186),
+        (0.016, 32.0 * 2.964),
+    ];
+    assert_eq!(by.len(), 3);
+    for (d, (diameter, length)) in by.iter().zip(long) {
+        near(d.diameter, diameter);
+        near(d.length, length);
+        near(d.mass.unwrap(), kg(diameter, length));
+    }
+    assert_eq!(by[0].bends, 4 * 13 * 4);
+    // (1 m of 16 mm weighs 1.578 kg.)
+    assert!((kg(0.016, 1.0) - 1.578).abs() < 5e-4);
+    assert!(q.not_counted.is_empty(), "{:?}", q.not_counted);
+}
+
+#[test]
 fn what_is_not_given_is_said_and_never_filled_in() {
     let text = format!("{PAD}[footing.chimney_bars]\nnumber = 8\ndiameter = \"16 mm\"\n")
         .replace("[steel]\ndensity = \"7850 kg/m3\"\n", "");
@@ -139,6 +164,16 @@ fn what_is_not_given_is_said_and_never_filled_in() {
             "no links round the uprights are given",
         ]
     );
+    // A link without what closes it, a bar without a density.
+    let text = format!(
+        "{PAD}[footing.chimney_bars]\ncover = \"50 mm\"\n\
+         links = {{ diameter = \"10 mm\", spacing = \"200 mm\" }}\n"
+    );
+    let text = text.replace("[steel]\ndensity = \"7850 kg/m3\"\n", "");
+    let q = (FoundationType::parse(&text).unwrap()).quantities(&feet(), &Profiles::default());
+    near(q.bars[0].each, 2.36);
+    assert_eq!((q.bars[0].not_closed, q.bars[0].mass), (true, None));
+    assert_eq!(q.not_counted.len(), 3, "{:?}", q.not_counted);
 }
 
 const STUB: &str = r#"
@@ -178,6 +213,10 @@ fn a_stub_follows_its_leg_with_its_cleats() {
         of(What::CleatBolt)[0].volume.unwrap(),
         0.058 * std::f64::consts::FRAC_PI_4 * 0.0004,
     );
+    let q = f.quantities(&feet()[..1], &profiles());
+    let cleats = q.pieces.iter().find(|p| p.what == What::Cleat).unwrap();
+    // 80 × 8 + 72 × 8 mm², 100 mm long, four times.
+    near(cleats.mass.unwrap(), 7850.0 * 0.001216 * 0.1 * 4.0);
     // A foot whose leg is not known says so.
     let i = f.inside(&feet(), &profiles());
     assert!(
@@ -289,6 +328,9 @@ diameter = "20 mm"
         panic!("a rod")
     };
     assert_eq!((from[0].abs(), from[2], to[2]), (0.2, 0.05, -1.0));
+    let q = f.quantities(&foot, &Profiles::default());
+    near(q.grout, 0.36 * 0.02);
+    near(q.volume(), 8.0);
     // The concrete beside a nut's corner, not a cover given.
     let covers = i.covers(&f.bodies(&foot, None));
     let nut = covers.iter().find(|c| c.what == What::BoltEnd).unwrap();

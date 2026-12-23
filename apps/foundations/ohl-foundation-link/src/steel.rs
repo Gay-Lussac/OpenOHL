@@ -3,17 +3,20 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! What the steel defined inside a foundation comes to under a structure: where
-//! it lies, what is in the same place, the concrete over it. By geometry from the
-//! measures given; no verdict.
+//! it lies, what is in the same place, the concrete over it, what all of it
+//! takes. By geometry from the measures given; no verdict. The panel and the
+//! command line show the same.
 
 use std::collections::HashSet;
 
+use ohl_document::{Column, Document, Table};
 use ohl_foundation_calc::column::feet_higher;
 use ohl_foundation_model::clash::{Clash, Clashes, Cover, alike};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::inside::{Inside, Profiles, What};
 use ohl_foundation_model::problem::Problem;
+use ohl_foundation_model::quantities::Quantities;
 use ohl_foundation_model::steel::{InsideParts, mm};
 
 /// How much less than the cover given is said, m.
@@ -31,6 +34,8 @@ pub struct SteelInside {
     pub covers: Vec<Cover>,
     /// The covers given, by kind, m.
     pub given: Vec<(What, f64)>,
+    /// What all of it takes.
+    pub quantities: Quantities,
     /// What is said at a field or a table.
     pub said: Vec<Problem>,
     /// What clashes.
@@ -116,13 +121,14 @@ impl SteelInside {
         ground: Option<&GroundProfile>,
         profiles: &Profiles,
     ) -> Option<Self> {
-        if !f.has_steel() || feet.is_empty() {
+        if !f.has_inside() || feet.is_empty() {
             return None;
         }
         let bodies = f.bodies_higher(feet, &feet_higher(f, ground, feet), None);
         let inside = f.inside_of(feet, &bodies, profiles);
         let all: Vec<Clash> = inside.clashes();
         let covers = inside.covers(&bodies);
+        let quantities = f.quantities_of(feet.len(), &bodies, &inside);
         let clashes = alike(&all);
         let p = f.inside_parts();
         let mut said = Vec::new();
@@ -192,6 +198,7 @@ impl SteelInside {
             inside,
             clashes,
             covers,
+            quantities,
             said,
             parts,
         })
@@ -214,8 +221,203 @@ fn thickest(inside: &Inside) -> Vec<(What, f64)> {
     out
 }
 
+/// A length to the centimetre.
+fn metres(v: f64) -> String {
+    format!("{v:.2}")
+}
+
+fn kg(v: Option<f64>) -> String {
+    v.map_or_else(|| "not known".to_owned(), |v| format!("{v:.1}"))
+}
+
+fn grade(g: &str) -> String {
+    if g.is_empty() {
+        "not given".to_owned()
+    } else {
+        g.to_owned()
+    }
+}
+
+impl SteelInside {
+    /// What it takes as tables: the bars, by diameter, the other steel, the
+    /// concrete.
+    pub fn tables(&self) -> Vec<(&'static str, Table)> {
+        let q = &self.quantities;
+        let (text, num) = (Column::text, Column::num);
+        let mut bars = Table::new(vec![
+            text("Bars"),
+            num("\u{d8}, mm"),
+            text("Grade"),
+            num("Number"),
+            num("Each, m"),
+            num("Bends each"),
+            num("All, m"),
+            num("Weight, kg"),
+        ]);
+        for b in &q.bars {
+            bars.row(vec![
+                b.what.words().to_owned(),
+                mm(b.diameter).trim_end_matches(" mm").to_owned(),
+                grade(&b.grade),
+                b.number.to_string(),
+                metres(b.each),
+                b.bends.to_string(),
+                metres(b.length()),
+                kg(b.mass),
+            ]);
+        }
+        let mut by = Table::new(vec![
+            num("\u{d8}, mm"),
+            text("Grade"),
+            num("Length, m"),
+            num("Bends"),
+            num("Weight, kg"),
+        ]);
+        for d in q.by_diameter() {
+            by.row(vec![
+                mm(d.diameter).trim_end_matches(" mm").to_owned(),
+                grade(&d.grade),
+                metres(d.length),
+                d.bends.to_string(),
+                kg(d.mass),
+            ]);
+        }
+        let mut pieces = Table::new(vec![
+            text("Other steel"),
+            text("Of"),
+            num("Number"),
+            num("Each, m"),
+            num("Weight, kg"),
+        ]);
+        for p in &q.pieces {
+            pieces.row(vec![
+                p.what.words().to_owned(),
+                p.made_of.clone(),
+                p.number.to_string(),
+                p.each.map_or(String::new(), metres),
+                kg(p.mass),
+            ]);
+        }
+        let mut concrete = Table::new(vec![
+            text("Concrete"),
+            num("Number"),
+            num("Volume, m\u{b3}"),
+            num("Formwork, m\u{b2}"),
+        ]);
+        for c in &q.concrete {
+            concrete.row(vec![
+                c.part.words().to_owned(),
+                c.number.to_string(),
+                metres(c.volume),
+                metres(c.formwork),
+            ]);
+        }
+        concrete.row(vec![
+            "all".into(),
+            String::new(),
+            metres(q.volume()),
+            metres(q.formwork()),
+        ]);
+        if q.grout > 0.0 {
+            concrete.row(vec![
+                "grout".into(),
+                String::new(),
+                format!("{:.4}", q.grout),
+                String::new(),
+            ]);
+        }
+        let mut out = vec![
+            ("Bars", bars),
+            ("Bars by diameter", by),
+            ("Other steel", pieces),
+            ("Concrete", concrete),
+        ];
+        out.retain(|t| !t.1.rows.is_empty());
+        out
+    }
+
+    /// The tables one below the other, and what is not in them.
+    pub fn csv(&self) -> String {
+        let mut out = String::new();
+        for (_, t) in self.tables() {
+            out.push_str(&t.csv());
+            out.push('\n');
+        }
+        for n in &self.quantities.not_counted {
+            out.push_str(&ohl_core::text::csv_field(&format!("Not counted: {n}")));
+            out.push('\n');
+        }
+        out
+    }
+}
+
 /// What the numbers of all this are.
 pub const HOW: &str = "By geometry from the measures given, no verdict. A clash is two pieces of \
      steel in the same place by more than 1 mm; bars tied to each other touch. Bends are taken \
      sharp: a bar bent with a radius is a little shorter. Nothing here says that the steel is \
      enough.";
+
+/// The part of a report on the steel inside `f` under `feet` in `ground`:
+/// nothing where nothing of it is given.
+pub fn in_report(
+    doc: &mut Document,
+    f: &FoundationType,
+    feet: &[[f64; 3]],
+    ground: &GroundProfile,
+    profiles: &Profiles,
+) {
+    let Some(s) = SteelInside::of(f, feet, Some(ground), profiles) else {
+        return;
+    };
+    doc.h2("The steel inside and what the foundation takes");
+    doc.para(HOW);
+    let n = s.quantities.feet;
+    if s.clashes.is_empty() {
+        doc.para("No clash found.");
+    } else {
+        doc.para("In the same place:");
+        doc.list(s.clashes.iter().map(|c| clash_words(c, n)).collect());
+    }
+    if !s.covers.is_empty() {
+        let mut t = Table::new(vec![
+            Column::text("Concrete over"),
+            Column::num("Least, mm"),
+            Column::num("Given, mm"),
+            Column::text("At"),
+        ]);
+        let short = |v: f64| mm(v).trim_end_matches(" mm").to_owned();
+        for c in &s.covers {
+            let given = s.given.iter().find(|g| g.0 == c.what).map(|g| g.1);
+            t.row_flagged(
+                vec![
+                    c.what.words().to_owned(),
+                    short(c.least),
+                    given.map_or(String::new(), short),
+                    format!("number {}{}", c.of.1, of_foot(c.of.0, n)),
+                ],
+                c.least < given.unwrap_or(0.0) - SHORT,
+            );
+        }
+        doc.table(t);
+    }
+    if n > 1 {
+        doc.para(format!("Quantities, all {n} feet together:"));
+    }
+    for (_, t) in s.tables() {
+        doc.table(t);
+    }
+    if !s.quantities.not_counted.is_empty() {
+        doc.para("Not counted:");
+        doc.list(s.quantities.not_counted.clone());
+    }
+    if !s.inside.open.is_empty() {
+        doc.para("Not given:");
+        doc.list(
+            s.inside
+                .open
+                .iter()
+                .map(|o| format!("{}: {}", o.at, o.text))
+                .collect(),
+        );
+    }
+}

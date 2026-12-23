@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use ohl_core::budget::CancelToken;
+use ohl_document::Document;
 use ohl_foundation_calc::giving::with_law;
 use ohl_foundation_calc::{Input, Results, calculate};
 use ohl_foundation_link::check::{Checked, Norm, check, parameters_file};
@@ -144,7 +145,7 @@ pub(crate) struct Answer {
 
 impl Answer {
     /// The report, the command line's; `first`: what stands at its head.
-    pub fn report(&self, date: &str, first: &[String]) -> String {
+    pub fn report(&self, date: &str, first: &[String]) -> Document {
         let input = Input {
             foundation: &self.foundation,
             ground: &self.ground,
@@ -154,7 +155,7 @@ impl Answer {
         };
         let checks = self.checked.as_slice();
         let giving = self.giving.as_ref();
-        report_headed(&input, &self.results, checks, date, first, giving).html()
+        report_headed(&input, &self.results, checks, date, first, giving)
     }
 }
 

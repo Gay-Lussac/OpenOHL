@@ -90,6 +90,7 @@ fn a_pole_from_its_structure_to_the_report() {
         ("pole-in-ground", "clay"),
         ("block", "gravel"),
         ("block", "clay"),
+        ("block-with-anchor-bolts", "gravel"),
     ] {
         let f = example(&format!("foundations/{foundation}.ohlfo"));
         let g = example(&format!("foundations/{ground}.ohlgr"));
@@ -118,20 +119,25 @@ fn a_pole_from_its_structure_to_the_report() {
             serde_json::from_str(&std::fs::read_to_string(&json).unwrap()).unwrap();
         assert_eq!(
             r["foundation"],
-            if foundation == "block" {
-                "block-1.6"
-            } else {
-                "pole-2.4"
+            match foundation {
+                "block" => "block-1.6",
+                "pole-in-ground" => "pole-2.4",
+                _ => "block-1.8-bolts",
             }
         );
         // The pole bends with the stiffness its structure gave the loads.
         let bends = (r["feet"][0]["methods"].as_array().unwrap().iter())
             .find(|m| m["id"] == "bending-pole");
-        assert_eq!(bends.is_some(), foundation != "block");
+        assert_eq!(bends.is_some(), foundation == "pole-in-ground");
         if let Some(m) = bends {
             assert!(m["cases"][0]["head"]["moment_per_lean"].is_number(), "{m}");
         }
-        assert!(std::fs::read_to_string(&html).unwrap().contains("</html>"));
+        let html = std::fs::read_to_string(&html).unwrap();
+        assert!(html.contains("</html>"));
+        // The steel defined inside it, counted.
+        let steel = foundation == "block-with-anchor-bolts";
+        assert_eq!(html.contains("The steel inside and what"), steel);
+        assert_eq!(html.contains("No clash found."), steel);
     }
 }
 

@@ -491,9 +491,13 @@ impl FoundationType {
 
     /// Whether a table of this module is used: file version 2.
     pub fn has_steel(&self) -> bool {
+        self.steel.is_some() || self.has_inside()
+    }
+
+    /// Whether anything is inside: more than the steel's density.
+    pub fn has_inside(&self) -> bool {
         let p = self.inside_parts();
-        self.steel.is_some()
-            || p.stub.is_some()
+        p.stub.is_some()
             || p.base_plate.is_some()
             || p.cage.is_some()
             || p.pad.is_some()

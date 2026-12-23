@@ -15,7 +15,7 @@ use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
 use ohl_foundation_link::check_report::today;
 use ohl_foundation_link::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving, short_state};
-use ohl_foundation_link::steel::SteelInside;
+use ohl_foundation_link::steel::{self, SteelInside};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::inside::Profiles;
@@ -182,6 +182,9 @@ pub struct FoundationPanel {
     /// What the steel inside the foundation comes to, and for what that was
     /// looked at.
     pub(crate) found: (u64, Option<SteelInside>),
+    /// The profiles of the structure's legs and its library, as last handed
+    /// over.
+    profiles: Profiles,
     /// The steel inside is not to be drawn.
     hide_steel: bool,
     /// The folder of the structure, for new files.
@@ -253,7 +256,16 @@ impl FoundationPanel {
     /// run, or out of date).
     pub fn report(&self) -> Option<String> {
         let s = self.current()?;
-        Some(s.answer.report(&today(), &self.not_saved()))
+        let mut doc = s.answer.report(&today(), &self.not_saved());
+        let a = &s.answer;
+        steel::in_report(
+            &mut doc,
+            &a.foundation,
+            &s.feet(),
+            &a.ground,
+            &self.profiles,
+        );
+        Some(doc.html())
     }
 
     /// Stops the run going on; nothing of it is kept.
@@ -536,6 +548,7 @@ impl FoundationPanel {
         if self.found.0 == of {
             return;
         }
+        self.profiles.clone_from(host.profiles);
         let ground = (self.ground.as_ref().and_then(Picked::shown))
             .map(|g| OfLine::on_terrain(host.of_line.as_ref(), g));
         let found = (p.shown())
@@ -1435,15 +1448,25 @@ fn table(
 
 /// Asks where, writes the report and opens it: what to say of it.
 fn save(host: &Host, text: &str) -> Option<(String, bool)> {
+    save_as(host, text, ["Report", "html", "foundation.html"])
+}
+
+/// Writes `text` into a file asked for, of a kind with an extension and a
+/// name proposed, and opens it.
+pub(crate) fn save_as(
+    host: &Host,
+    text: &str,
+    [kind, extension, name]: [&str; 3],
+) -> Option<(String, bool)> {
     let file = rfd::FileDialog::new()
-        .add_filter("Report", &["html"])
-        .set_file_name("foundation.html")
+        .add_filter(kind, &[extension])
+        .set_file_name(name)
         .save_file()?;
     let done = std::fs::write(&file, text)
         .map_err(|e| e.to_string())
         .and_then(|()| (host.open)(&file));
     Some(match done {
-        Ok(()) => (format!("Report written: {}", file.display()), false),
+        Ok(()) => (format!("{kind} written: {}", file.display()), false),
         Err(e) => (format!("{}: {e}", file.display()), true),
     })
 }

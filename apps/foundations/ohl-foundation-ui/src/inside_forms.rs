@@ -59,6 +59,11 @@ const LAP: Part = mm(
     "Hooks or a lap: the length of bar more than once round. Not given: not counted, and said",
 );
 
+/// What the steel starts with in a new foundation: its usual density, a
+/// physical value, no standard's limit. Written into the file, to be seen
+/// and changed; a file without it stays as it is.
+pub(crate) const USUAL_DENSITY: (&str, &str) = ("steel.density", "7850 kg/m3");
+
 /// The steel of all.
 pub(crate) const STEEL: Part = table(
     "steel",
@@ -70,8 +75,9 @@ pub(crate) const STEEL: Part = table(
         "Density",
         Kind::Quantity(&KG_M3),
         NOT_GIVEN,
-        "For their weight. A profile of the section library has its own there. Not given: lengths \
-         and no weights",
+        "For their weight. A new foundation starts with 7850 kg/m3, the usual density of steel; \
+         change it where yours differs. A profile of the section library has its own there. Not \
+         given: lengths and no weights",
     ))],
 );
 

@@ -11,6 +11,7 @@ authors.workspace = true
 [dependencies]
 eframe.workspace = true
 ohl-core.workspace = true
+ohl-document.workspace = true
 ohl-foundation-calc.workspace = true
 ohl-foundation-link.workspace = true
 ohl-foundation-model.workspace = true

@@ -20,7 +20,7 @@ use crate::edit::form;
 use crate::files::{FOUNDATIONS, GROUNDS, MOVEMENTS};
 use crate::forms::{NEW, NEW_GROUND, NEW_MEASURED, new_foundation};
 use crate::found;
-use crate::panel::{Asked, FoundationPanel, Host, TITLE};
+use crate::panel::{Asked, FoundationPanel, Host, TITLE, save_as};
 use crate::picked::{Kept, Picked};
 
 /// The user guide on a foundation's page.
@@ -292,6 +292,7 @@ impl FoundationPanel {
             found::short(f, ui);
         }
         ui.separator();
+        let mut csv = None;
         egui::ScrollArea::both()
             .id_salt(("foundation-page", which as usize))
             .auto_shrink([false, false])
@@ -308,9 +309,16 @@ impl FoundationPanel {
                 if which == Which::Foundation
                     && let Some(f) = &self.found.1
                 {
-                    found::show(f, ui, host.feet.len());
+                    csv = found::show(f, ui);
                 }
             });
+        if let Some(csv) = csv {
+            self.said = save_as(
+                host,
+                &csv,
+                ["Quantities", "csv", "foundation-quantities.csv"],
+            );
+        }
         match wish {
             Some(Wish::Save) => self.save_file(which, None, Then::Nothing, Sure::default()),
             Some(Wish::SaveAs) => self.save_as(which, Then::Nothing),

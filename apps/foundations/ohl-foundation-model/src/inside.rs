@@ -476,7 +476,7 @@ impl FoundationType {
     /// ([`FoundationType::bodies_higher`]).
     pub fn inside_of(&self, feet: &[[f64; 3]], bodies: &[Body], profiles: &Profiles) -> Inside {
         let mut out = Inside::default();
-        if !self.has_steel() {
+        if !self.has_inside() {
             return out;
         }
         let parts = self.inside_parts();

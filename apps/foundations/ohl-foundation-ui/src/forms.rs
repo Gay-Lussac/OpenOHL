@@ -8,6 +8,7 @@
 //! holds the keys against the model's own.
 
 use ohl_core::units::{Angle, Area, Density, Force, ForcePerLength, Length, Stress};
+use ohl_foundation_model::steel::STEEL_SINCE_VERSION;
 use ohl_foundation_model::units::{BendingStiffness, ForcePerVolume};
 use toml_edit::{Array, Value};
 
@@ -1509,12 +1510,18 @@ pub(crate) fn stand_in(kind: Kind) -> toml::Value {
 
 /// A new foundation's text: its shape, with not one measure.
 pub(crate) fn new_foundation(shape: &str, more: &[&str]) -> String {
-    let mut t = format!("format = \"ohl-foundation\"\nversion = 1\n\n[{shape}]\n");
+    // (A pole in the ground itself has neither concrete nor steel in it.)
+    let concrete = shape != "embedded";
+    let version = if concrete { STEEL_SINCE_VERSION } else { 1 };
+    let mut t = format!("format = \"ohl-foundation\"\nversion = {version}\n\n[{shape}]\n");
     for m in more {
         t += &format!("\n{m}\n");
     }
-    if shape != "embedded" {
-        t += "\n[concrete]\n";
+    if concrete {
+        t += &format!(
+            "\n[concrete]\n\n[steel]\ndensity = \"{}\"  # the usual density of steel\n",
+            inside::USUAL_DENSITY.1
+        );
     }
     t
 }
@@ -1705,12 +1712,17 @@ mod tests {
         );
     }
 
-    /// Empty: no value that could pass for the user's own.
+    /// Empty but for the steel's usual density: no value that could pass for
+    /// the user's own.
     #[test]
     fn a_new_one_has_no_value() {
         for (name, shape, more) in NEW {
             let t: toml::Table = new_foundation(shape, more).parse().unwrap();
-            for (key, v) in &t {
+            // The steel's usual density alone, to be seen and changed.
+            let steel = (t.get("steel")).map(|s| s["density"].as_str());
+            let usual = Some(inside::USUAL_DENSITY.1);
+            assert_eq!(steel, (shape != "embedded").then_some(usual), "{name}");
+            for (key, v) in t.iter().filter(|(k, _)| *k != "steel") {
                 let empty = |v: &toml::Value| match v {
                     toml::Value::Table(t) => t.values().all(|v| match v {
                         toml::Value::Table(t) => t.is_empty(),
