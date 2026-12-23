@@ -819,7 +819,18 @@ fn beam(out: &mut Inside, b: &Body, bars: &BeamBars, feet: &[[f64; 3]]) {
         };
         let d = d.si();
         let lies = cover + link + d / 2.0;
-        let z = if above { top - lies } else { bottom + lies };
+        // (Where they cross, the other beams' bars, as thick, lie next to the
+        // link: these lie inside them.)
+        let is_higher = |w: Way| (w == Way::Along) == (run == 1);
+        let inside = match bars.higher {
+            Some(w) if is_higher(w) != above => d,
+            _ => 0.0,
+        };
+        let z = if above {
+            top - lies - inside
+        } else {
+            bottom + lies + inside
+        };
         let end = half[run] + si(bars.into);
         for off in spread(n.min(200) as usize, half[beside] - lies) {
             let line = [-end, end].map(|v| {

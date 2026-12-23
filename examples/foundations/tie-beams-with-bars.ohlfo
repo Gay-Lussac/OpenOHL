@@ -1,7 +1,7 @@
 # Four footings tied by beams with the bars of chimney, pad and beams. Every
 # measure is invented to show what can be given: no design, nothing checked.
-# The bars of two beams meet in each chimney at the same height, and that is
-# shown as a clash: all beams are alike, built one's bars go over the other's.
+# Where two beams meet in a chimney, the bars of those along the line lie over
+# the others' (`higher`); without that word they would run into each other.
 format = "ohl-foundation"
 version = 2
 id = "tied-2.4-bars"
@@ -23,7 +23,7 @@ grade = "B500B"
 number = 12
 diameter = "20 mm"
 foot = "300 mm"
-links = { diameter = "10 mm", spacing = "150 mm", lap = "200 mm" }
+links = { diameter = "10 mm", spacing = "140 mm", lap = "200 mm" }
 
 [footing.pad_bars]
 cover = "50 mm"
@@ -46,6 +46,7 @@ cracked_share = { value = 0.4, origin = "assumed", source = "invented" }
 [frame.bars]
 cover = "50 mm"
 grade = "B500B"
+higher = "along"                  # their bars over those across
 into = "500 mm"                   # on into the footings
 above = { number = 4, diameter = "20 mm" }
 below = { number = 4, diameter = "20 mm" }

@@ -540,6 +540,17 @@ pub(crate) const BEAM_BARS: Part = table(
             "Into the footings",
             "How far the bars go on at each end into the pad or the chimney",
         ),
+        Part::One(open(
+            "higher",
+            "Lie over the others",
+            Kind::Choice(&[
+                ("along", "the bars of the beams along the line"),
+                ("across", "the bars of the beams across the line"),
+            ]),
+            "none: all at the same height",
+            "Where two beams meet, the bars of which lie over those of the other, above and \
+             below; with none they run into each other there",
+        )),
         table("above", "Upper bars", "Along the beam", true, ROW),
         table("below", "Lower bars", "Along the beam", true, ROW),
         LINKS,

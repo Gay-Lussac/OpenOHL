@@ -279,7 +279,7 @@ On **Measures**, each part is added with **Add: …** and can be left out:
 | **Base plate** | Rectangular or round, thickness, grout. **Anchor bolts** in rows, on a circle or one by one; length in the concrete; held at the end by a plate, a nut or a hook. **Shear key**. |
 | **Bars of the chimney**, **of the block** | Cover, grade, upright bars by number (8: one in each corner of a square and one on each side), a bent end at the bottom, links by spacing. |
 | **Bars of the pad** | Four layers: below and above, along and across the line, by spacing or number, with bent ends. |
-| **Bars of the beams** | Upper and lower bars, links, how far they go on into the footings. |
+| **Bars of the beams** | Upper and lower bars, links, how far they go on into the footings, which beams' bars lie over the others' where they meet. |
 | **Rings round the heads of the micropiles** | Number, diameter, height, spacing. |
 | **Steel** | Its density, for the weights. A new foundation starts with 7850 kg/m³, the usual density of steel, written into its file: change it where yours differs. An older file without one stays as it is; **Add: Steel** starts with the same value. Its **modulus of elasticity**, with the one under **Concrete**: for the stresses in [concrete and bars](#what-the-concrete-and-its-bars-take), and for a base plate that opens on one side. |
 
@@ -385,9 +385,12 @@ forces are given, and the stresses are said to be missing.
 The report has a table of the forces along chimney and pad for the governing load case.
 [How it is calculated and what it leaves
 out](../theory/foundations.md#what-the-concrete-and-its-bars-take). To try it with beams:
-`examples/foundations/tie-beams-with-bars.ohlfo`, invented. Its beams are all alike, so their bars meet at the
-same height in each chimney and are shown as clashes; on site one beam's bars go over the other's, which
-cannot be given yet.
+`examples/foundations/tie-beams-with-bars.ohlfo`, invented.
+
+**Where two beams meet**, the bars of one go over those of the other. **Lie over the others** under **Bars of
+the beams** says which: those along the line or those across it. The other beams' upper bars then lie one
+bar lower, and these beams' lower bars one bar higher, with the links and the cover as they are. Without it
+all lie at the same height and are shown as clashes. The stresses are found with each beam's own bars.
 
 On a slope the push of the ground uphill is in all of them, with it and without it, whichever is worse; the demand
 beside them stays the structure's load alone ([why](../theory/foundations.md#on-a-slope)).

@@ -252,8 +252,8 @@ fn the_bars_of_tie_beams_are_said_and_marked() {
     pick(&mut h, PICK, "tie-beams-with-bars");
     pick(&mut h, PICK, "gravel");
     edit(&mut h, 0);
-    // The bars of two beams meet in each chimney.
-    assert!(has(&h, "Steel inside: 72 clashes"));
+    // Two beams meet in each chimney, the bars of one over the other's.
+    assert!(!has(&h, "clashes"));
     click(&mut h, "Calculation");
     look_at_the_feet(&mut h, 0.6);
     run(&mut h);

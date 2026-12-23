@@ -574,6 +574,7 @@ spacing = "60 mm"
 
 [frame.bars]                      # the beams
 cover = "50 mm"
+higher = "along"                  # where beams meet, these beams' bars lie over the others' ("along", "across")
 into = "600 mm"
 above = { number = 4, diameter = "20 mm" }
 below = { number = 4, diameter = "20 mm" }

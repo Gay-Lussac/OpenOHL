@@ -526,4 +526,15 @@ fn the_beams_of_a_frame() {
             .iter()
             .any(|n| n.contains("stresses in the frame's beams"))
     );
+    // One pair's bars over the other's: the same forces, and in each beam
+    // three bars 20 mm further in, so more of a pull.
+    let over = framed.replace(
+        "cover = \"40 mm\"\n",
+        "cover = \"40 mm\"\n    higher = \"along\"\n",
+    );
+    let r = run(&over, &[load([20e3, 5e3, -300e3], [0.0; 3])]);
+    let c = &r.frame.iter().find(|m| m.id == BEAM).unwrap().cases[0];
+    near(of(c, "M").abs(), bending.abs(), 1e-9);
+    let more = of(c, "σ_s") / stress;
+    assert!((1.0..1.1).contains(&more), "{more}");
 }

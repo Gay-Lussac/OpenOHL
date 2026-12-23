@@ -37,8 +37,8 @@ struct Beams<'a> {
     of: &'a Of<'a>,
     /// Half the width and the height, m.
     half: [f64; 2],
-    /// The bars alike in all of them, and those along each: below and above.
-    bars: Vec<Cross<'a>>,
+    /// The bars along those that run along x and along y, below and above.
+    bars: [Vec<Cross<'a>>; 2],
     /// The links' diameter and spacing, m.
     links: Option<[f64; 2]>,
     /// Half the width and the height within the links' middle, m.
@@ -58,12 +58,19 @@ impl Beams<'_> {
         b.twist.abs() * round / (2.0 * area)
     }
 
+    /// The axis `b` runs along.
+    fn run_of(&self, b: &BeamBent) -> usize {
+        let [from, to] = b.feet.map(|k| self.of.input.loads.feet[k].position);
+        usize::from((to[1] - from[1]).abs() > (to[0] - from[0]).abs())
+    }
+
     fn stresses(&self, b: &BeamBent) -> Stress {
         let load = Load {
             push: -(b.axial + self.by_twist(b)),
             first: [-b.moment[1], b.moment[0]],
         };
-        self.of.stresses(&rectangle(self.half), &self.bars, load)
+        self.of
+            .stresses(&rectangle(self.half), &self.bars[self.run_of(b)], load)
     }
 
     /// The pull of a link's leg, upright and level, Pa.
@@ -117,7 +124,7 @@ impl Beams<'_> {
         let mut inputs = vec![
             value("width of a beam", "", 2.0 * self.half[0], "m"),
             value("height of a beam", "", 2.0 * self.half[1], "m"),
-            value("bars along a beam", "", self.bars.len() as f64, ""),
+            value("bars along a beam", "", self.bars[0].len() as f64, ""),
         ];
         if let Some(n) = self.of.ratio {
             inputs.push(value("steel's elasticity over the concrete's", "n", n, ""));
@@ -133,22 +140,30 @@ pub(super) fn add(of: &Of, r: &mut Results) {
     let Some(body) = of.bodies.iter().find(|b| b.part == Part::Beam) else {
         return;
     };
-    let ([x, y], half, _, bottom, top) = plan_of(&body.shape);
-    // (All four alike: through the middle of the first, along its long side.)
-    let run = usize::from(half[1] > half[0]);
-    let beside = 1 - run;
-    let middle = [x, y];
-    let level = f64::midpoint(bottom, top);
-    let bars: Vec<Cross> = of
-        .through(
+    let (_, half, _, bottom, top) = plan_of(&body.shape);
+    // (Through the middle of the first that runs along each axis, along its
+    // long side: the bars of those that cross can lie at another height.)
+    let run_of = |half: [f64; 2]| usize::from(half[1] > half[0]);
+    let beside = 1 - run_of(half);
+    let bars = [0, 1].map(|run| {
+        let beside = 1 - run;
+        let all = of.bodies.iter().filter(|b| b.part == Part::Beam);
+        let Some((at, half, _, bottom, top)) =
+            (all.map(|b| plan_of(&b.shape))).find(|p| run_of(p.1) == run)
+        else {
+            return Vec::new();
+        };
+        let level = f64::midpoint(bottom, top);
+        of.through(
             None,
             &[What::BeamBelow, What::BeamAbove],
-            (run, middle[run]),
-            |p| [p[beside] - middle[beside], p[2] - level],
+            (run, at[run]),
+            |p| [p[beside] - at[beside], p[2] - level],
         )
         .into_iter()
         .filter(|b| b.at[0].abs() < half[beside])
-        .collect();
+        .collect::<Vec<Cross>>()
+    });
     let given = of.input.foundation.inside_parts().beams;
     let links = (given.and_then(|b| b.links.as_ref()))
         .and_then(|l| Some([si(l.diameter)?, si(l.spacing)?]));
@@ -170,7 +185,7 @@ pub(super) fn add(of: &Of, r: &mut Results) {
              that place at once; the worst counts",
         )
     };
-    let mut assumptions = of.shared(!beams.bars.is_empty());
+    let mut assumptions = of.shared(!beams.bars[0].is_empty());
     assumptions.extend([
         every(),
         safe(
@@ -206,7 +221,7 @@ pub(super) fn add(of: &Of, r: &mut Results) {
         c.values.extend(s.most_value());
         c.notes.push(format!("largest in {}", beams.place(b)));
         // (The bars are looked at in one beam: here those of this one.)
-        let mut its = beams.bars.clone();
+        let mut its = beams.bars[beams.run_of(b)].clone();
         its.iter_mut().for_each(|x| x.bar = beams.its(b, x));
         c.parts = s.parts(&its);
         mark(c, |p| p.pull);
@@ -265,7 +280,7 @@ impl<'a> Beams<'a> {
     /// The bar of the beam `b` that lies as `x` does in the beam looked at.
     fn its(&self, b: &BeamBent, x: &Cross<'a>) -> &'a ohl_foundation_model::inside::Bar {
         let [from, to] = b.feet.map(|k| self.of.input.loads.feet[k].position);
-        let run = usize::from((to[1] - from[1]).abs() > (to[0] - from[0]).abs());
+        let run = self.run_of(b);
         let beside = 1 - run;
         let middle = f64::midpoint(from[run], to[run]);
         let level = |q: [f64; 3]| q[2];

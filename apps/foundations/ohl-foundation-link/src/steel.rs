@@ -105,8 +105,14 @@ pub fn clash_words(c: &Clashes, feet: usize) -> String {
     } else {
         format!("{} times", c.number)
     };
+    let of_beam = |w: What| matches!(w, What::BeamAbove | What::BeamBelow);
+    let what_to_do = if c.what.into_iter().all(of_beam) {
+        "; say which beams' bars lie over the others' (`higher`)"
+    } else {
+        ""
+    };
     format!(
-        "{a} runs into {b}: {times}, at most {} deep (numbers {m} and {n}{})",
+        "{a} runs into {b}: {times}, at most {} deep (numbers {m} and {n}{}){what_to_do}",
         mm(c.worst.by),
         of_foot(c.worst.foot, feet)
     )

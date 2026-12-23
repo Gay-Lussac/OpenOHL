@@ -337,3 +337,43 @@ diameter = "20 mm"
     near(nut.least, 0.8 - 0.046 / 3f64.sqrt());
     assert!(i.clashes().is_empty());
 }
+
+/// Four beams that meet: at one height their bars run into each other; with
+/// those along the line higher each lies on the other's, 20 mm apart, and all
+/// keep their cover.
+#[test]
+fn bars_of_beams_that_meet_lie_over_each_other() {
+    const TIED: &str = include_str!("../../../../examples/foundations/tie-beams-with-bars.ohlfo");
+    let of = |text: &str| {
+        FoundationType::parse(text)
+            .unwrap()
+            .inside(&feet(), &Profiles::default())
+    };
+    // The heights of the bars along the line, and across it.
+    let heights = |i: &Inside, what: What| {
+        let of = |axis: usize| {
+            let runs = |b: &&&Bar| (b.line[1][axis] - b.line[0][axis]).abs() > 0.1;
+            all(i, what).iter().find(runs).unwrap().line[0][2]
+        };
+        [of(1), of(0)]
+    };
+    let alike = of(&TIED.replace("higher = \"along\"", ""));
+    let c = alike.clashes();
+    assert!(!c.is_empty());
+    let beams = |w: What| matches!(w, What::BeamAbove | What::BeamBelow);
+    assert!(c.iter().all(|c| c.parts.iter().all(|p| beams(p.0))));
+    let was = [What::BeamAbove, What::BeamBelow].map(|w| heights(&alike, w));
+    near(was[0][0], was[0][1]);
+
+    let along = of(TIED);
+    assert!(along.clashes().is_empty());
+    let is = [What::BeamAbove, What::BeamBelow].map(|w| heights(&along, w));
+    // Above those across go down, below those along go up.
+    near(is[0][0], was[0][0]);
+    near(is[0][1], was[0][1] - 0.02);
+    near(is[1][0], was[1][0] + 0.02);
+    near(is[1][1], was[1][1]);
+    let across = of(&TIED.replace("higher = \"along\"", "higher = \"across\""));
+    assert!(across.clashes().is_empty());
+    near(heights(&across, What::BeamAbove)[0], was[0][0] - 0.02);
+}

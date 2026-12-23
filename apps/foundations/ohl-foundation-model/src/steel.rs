@@ -331,6 +331,10 @@ table! {
         [skip_serializing_if = "Option::is_none"] cover: Option<Length>,
         /// The steel's grade, a word.
         [skip_serializing_if = "String::is_empty"] grade: String,
+        /// The bars of which beams lie over those of the others, above and
+        /// below, where they meet; none: all at the same height, and there
+        /// they run into each other.
+        [skip_serializing_if = "Option::is_none"] higher: Option<Way>,
         /// The upper bars.
         [skip_serializing_if = "Option::is_none"] above: Option<Row>,
         /// The lower ones.
