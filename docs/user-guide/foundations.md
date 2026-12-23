@@ -499,6 +499,89 @@ cracked_share = 0.4               # what is left of the stiffness once cracked
 `[slab]` instead of `[footing]`, with the same fields, is one pad under all legs; `chimney_width` is
 that of the chimney under each. It is calculated as one stiff body.
 
+### The steel inside
+
+How the leg is held in the concrete, and the bars (2026-12-23, in active development). A file with
+any of these tables needs `version = 2`; without them it stays `version = 1`, as older programs read
+it. **Every value may be left out.** It is not calculated.
+
+```toml
+[footing.stub]                    # or [slab.stub]
+length = "1200 mm"                # in the concrete, along the stub
+follows = "leg"                   # on with its slope, or "upright"
+# section = "EA-104x9"           # none: the leg's own profile
+end_plate = { length = "200 mm", width = "200 mm", thickness = "20 mm" }
+
+[[footing.stub.cleat]]
+section = "EA-72x7"               # an angle of the section library
+length = "110 mm"
+on = "both"                       # flange "along" the line, "across", or one on each
+depth = "1000 mm"                 # the underside of its leg that stands out, along the stub
+number = 2                        # below each other
+spacing = "200 mm"
+bolts = 2
+bolt_diameter = "20 mm"
+bolt_grade = "8.8"
+
+[footing.chimney_bars]            # [block.bars] for a block
+cover = "50 mm"                   # over the links
+grade = "B500B"
+number = 8                        # round a square 4, 8, 12, …
+diameter = "16 mm"
+foot = "300 mm"                   # bent outwards at the bottom; into_pad = … else
+links = { diameter = "10 mm", spacing = "200 mm", lap = "200 mm" }
+
+[footing.pad_bars]                # [slab.pad_bars]
+cover = "50 mm"
+grade = "B500B"
+outside = "along"                 # which layer lies next to the face
+below_along = { diameter = "14 mm", spacing = "150 mm", bent = "250 mm" }
+below_across = { diameter = "14 mm", number = 19 }
+above_along = { diameter = "10 mm", spacing = "200 mm" }
+
+[footing.pile_head_bars]          # rings round each micropile
+number = 3
+diameter = "10 mm"
+ring = "250 mm"
+first = "80 mm"                   # above the pad's underside
+spacing = "60 mm"
+
+[frame.bars]                      # the beams
+cover = "50 mm"
+into = "600 mm"
+above = { number = 4, diameter = "20 mm" }
+below = { number = 4, diameter = "20 mm" }
+links = { diameter = "10 mm", spacing = "200 mm" }
+
+[steel]
+density = "7850 kg/m3"            # for the weights
+```
+
+A base plate instead of the stub, or on a block without a socket:
+
+```toml
+[block.base_plate]                # or [footing.base_plate]
+diameter = "900 mm"               # or length and width
+thickness = "40 mm"
+grout = "40 mm"
+shear_key = { length = "150 mm", width = "150 mm", depth = "120 mm" }
+
+[block.base_plate.bolts]
+number = 12
+circle = "760 mm"                 # or along, across with spacing_along, spacing_across; or at = [[…]]
+diameter = "36 mm"
+grade = "8.8"
+length = "1200 mm"                # in the concrete
+end = "plate"                     # "nut", "hook"
+end_size = "100 mm"
+end_thickness = "20 mm"
+```
+
+- `links.lap` (and `pile_head_bars.lap`) is what closes a link: hooks or a lap. Not given, it is not
+  counted, and said.
+- `bent` is the length of both ends bent into the pad.
+- `anchorage` as a word goes on working; with `stub` or `base_plate` given it is not needed.
+
 ### Micropiles
 
 One table per row of the same piles under the pad:

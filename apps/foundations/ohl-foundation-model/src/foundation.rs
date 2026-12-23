@@ -36,6 +36,9 @@
 //!   closed frame ([`Frame`]).
 //! - `[slab]`: one pad under all four legs, with the fields of a footing;
 //!   its chimneys are the four plinths.
+//! - The steel inside, version 2 ([`crate::steel`]): `stub` or `base_plate`,
+//!   `chimney_bars`, `pad_bars` and `pile_head_bars` of a footing or a slab,
+//!   `base_plate` and `bars` of a block, `bars` of a frame, `[steel]`.
 //!
 //! How deep a pole must stand, how long it may stand in concrete, the
 //! classes a concrete needs are a norm plugin's; it reads these fields.
@@ -46,12 +49,15 @@ use serde::{Deserialize, Serialize};
 use crate::origin::{Given, Missing, Origin};
 use crate::piles::{self, PileRow};
 use crate::problem::{Problem, Problems};
+use crate::steel::{
+    BasePlate, BeamBars, Cage, HeadBars, PadBars, STEEL_SINCE_VERSION, SteelOfAll, Stub,
+};
 use crate::units::{BendingStiffness, ForcePerVolume};
 
 /// `format` of a foundation file.
 pub const FOUNDATION_FILE_FORMAT: &str = "ohl-foundation";
 /// Newest format version read.
-pub const FOUNDATION_FILE_VERSION: u32 = 1;
+pub const FOUNDATION_FILE_VERSION: u32 = 2;
 /// File extension of foundations.
 pub const FOUNDATION_FILE_EXTENSION: &str = "ohlfo";
 
@@ -91,6 +97,9 @@ pub struct FoundationType {
     /// The concrete of a block, footing or slab, and of a frame's beams.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub concrete: Option<Concrete>,
+    /// The steel of all bars, plates and bolts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steel: Option<SteelOfAll>,
 }
 
 /// A pole set in the ground itself.
@@ -164,6 +173,12 @@ pub struct Block {
     /// What its sides stand against; none: not given, said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contact: Option<Contact>,
+    /// The plate a pole stands on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_plate: Option<BasePlate>,
+    /// Its reinforcement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bars: Option<Cage>,
 }
 
 /// What the sides of a block or footing stand against.
@@ -224,6 +239,21 @@ pub struct Footing {
     /// Micropiles under the pad, by rows.
     #[serde(default, rename = "pile", skip_serializing_if = "Vec::is_empty")]
     pub piles: Vec<PileRow>,
+    /// The leg set in the concrete.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stub: Option<Stub>,
+    /// Or the plate it stands on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_plate: Option<BasePlate>,
+    /// The chimney's reinforcement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chimney_bars: Option<Cage>,
+    /// The pad's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pad_bars: Option<PadBars>,
+    /// That round the heads of the micropiles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pile_head_bars: Option<HeadBars>,
 }
 
 impl Footing {
@@ -277,6 +307,9 @@ pub struct Frame {
     /// to 1; none: not known, calculated uncracked only and said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cracked_share: Option<Given<f64>>,
+    /// The beams' reinforcement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bars: Option<BeamBars>,
 }
 
 impl Frame {
@@ -325,6 +358,7 @@ impl Frame {
                 "the frame's cracked_share from above 0 to 1",
             );
         }
+        self.check_steel(out);
     }
 }
 
@@ -426,6 +460,12 @@ impl FoundationType {
             FOUNDATION_FILE_VERSION,
             "foundation",
         )?;
+        if f.has_steel() && f.version.is_some_and(|v| v < STEEL_SINCE_VERSION) {
+            return Err(format!(
+                "foundation {}: the steel inside it needs version = {STEEL_SINCE_VERSION}",
+                f.id
+            ));
+        }
         f.check().map_err(|e| format!("foundation {}: {e}", f.id))?;
         Ok(f)
     }
@@ -463,9 +503,16 @@ impl FoundationType {
             if self.concrete.is_some() {
                 out.say("concrete", "[concrete] belongs to a block or a footing");
             }
+            if self.steel.is_some() {
+                out.say("steel", "[steel] belongs to a block or a footing");
+            }
         }
         if let Some(b) = &self.block {
             b.check(&mut out);
+        }
+        if let Some(d) = self.steel.as_ref().and_then(|s| s.density) {
+            out.base.clear();
+            out.positive("steel.density", "the steel's density", d.si());
         }
         out.base.clear();
         if let Some(f) = &self.frame {
@@ -553,7 +600,7 @@ impl FoundationType {
 
     /// A slab as one footing under the middle of its four legs: the same pad,
     /// and one chimney as large in plan as the four together (twice their
-    /// width). None: it is no slab.
+    /// width), without what is inside. None: it is no slab.
     #[must_use]
     pub fn slab_as_footing(&self) -> Option<Self> {
         let slab = self.slab.as_ref()?;
@@ -562,6 +609,11 @@ impl FoundationType {
             footing: Some(Footing {
                 chimney_width: twice(slab.chimney_width),
                 chimney_diameter: twice(slab.chimney_diameter),
+                stub: None,
+                base_plate: None,
+                chimney_bars: None,
+                pad_bars: None,
+                pile_head_bars: None,
                 ..slab.clone()
             }),
             slab: None,
@@ -699,6 +751,7 @@ impl Block {
                 out.say_with("socket.diameter", &["length", "width", "diameter"], NOT);
             }
         }
+        self.check_steel(out);
         out.base.clear();
     }
 }
@@ -754,6 +807,7 @@ impl Footing {
                 "pad_carries = false: without micropiles nothing else carries the footing",
             );
         }
+        self.check_steel(out);
     }
 }
 

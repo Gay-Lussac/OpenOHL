@@ -23,6 +23,8 @@ use ohl_structure_loads::{
 use crate::app::{FoundationsApp, Panel};
 use crate::opened::Place;
 
+mod steel;
+
 const PLUGIN: &str = "foundation-check-example";
 const APART: &str = "foundation-check-example/example-apart";
 

@@ -13,11 +13,13 @@ use ohl_foundation_link::FootMovements;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::problem::Problem;
+use toml_edit::DocumentMut;
 
 use crate::doc::Doc;
 use crate::edit::Editing;
 use crate::files::{FOUNDATIONS, GROUNDS, MOVEMENTS, name};
 use crate::forms::{self, Either, Field, Kind, Part, UNSHOWN};
+use crate::inside_forms;
 
 /// What the files of the panel hold.
 pub(crate) trait Kept: Clone + serde::de::DeserializeOwned {
@@ -30,6 +32,13 @@ pub(crate) trait Kept: Clone + serde::de::DeserializeOwned {
 
     fn parse_text(text: &str) -> Result<Self, String>;
     fn found(&self) -> Vec<Problem>;
+    /// One change of its text, with what else in it follows from that.
+    fn change(
+        d: &mut DocumentMut,
+        change: impl FnOnce(&mut DocumentMut) -> Result<(), String>,
+    ) -> Result<(), String> {
+        change(d)
+    }
 }
 
 impl Kept for FoundationType {
@@ -43,6 +52,17 @@ impl Kept for FoundationType {
 
     fn found(&self) -> Vec<Problem> {
         self.problems()
+    }
+
+    /// (Its version is that of what it holds.)
+    fn change(
+        d: &mut DocumentMut,
+        change: impl FnOnce(&mut DocumentMut) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let before = inside_forms::has_steel(d);
+        change(d)?;
+        inside_forms::keep_version(d, before);
+        Ok(())
     }
 }
 
@@ -303,6 +323,7 @@ impl Walk {
                         self.table(s.parts, t, &below(way, s.key));
                     }
                 }
+                Part::Same(_) => {}
                 Part::Rows(r) => {
                     known.push(r.key);
                     if let Some(toml::Value::Array(rows)) = table.get_mut(r.key) {

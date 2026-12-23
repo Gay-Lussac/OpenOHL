@@ -87,6 +87,12 @@ fn round([x, y]: [f64; 2], diameter: f64, bottom: f64, top: f64) -> Shape {
     }
 }
 
+/// Which way what is given under the leg ahead on the right points under the
+/// foot at `foot`, across and along: mirrored under the others.
+pub(crate) fn outwards(foot: [f64; 3]) -> [f64; 2] {
+    [0, 1].map(|i| if foot[i] < -1e-6 { -1.0 } else { 1.0 })
+}
+
 /// Round with `diameter`, else square with `side`.
 fn either(
     at: [f64; 2],
@@ -180,7 +186,7 @@ impl FoundationType {
                 put(Part::Chimney, c);
             }
             // The rows are given under the leg ahead on the right.
-            let out = [0, 1].map(|i| if foot[i] < -1e-6 { -1.0 } else { 1.0 });
+            let out = outwards(foot);
             for row in &f.piles {
                 let axis = row.axis();
                 for head in &row.at {

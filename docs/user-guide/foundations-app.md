@@ -261,6 +261,37 @@ deep, a bond longer than its pile. The 3D view then shows the foundation as it
 was before. What only shows under this structure (beams between four feet under a pole) is
 said too, before Run.
 
+## The steel inside
+
+How the leg or the pole is held in the concrete, and the bars. Built, in active development (not
+approved yet): **it is defined, not calculated.** Nothing here says that the
+steel is enough.
+
+On **Measures**, each part is added with **Add: …** and can be left out:
+
+| Part | What is asked |
+|---|---|
+| **Stub of the leg** | The leg's own profile, read from the structure, or a name of the section library. Its length in the concrete, on with the leg's slope or straight down, a plate at its end. **Cleats**: profile, length, on which flange, depth, how many below each other, bolts. |
+| **Base plate** | Rectangular or round, thickness, grout. **Anchor bolts** in rows, on a circle or one by one; length in the concrete; held at the end by a plate, a nut or a hook. **Shear key**. |
+| **Bars of the chimney**, **of the block** | Cover, grade, upright bars by number (8: one in each corner of a square and one on each side), a bent end at the bottom, links by spacing. |
+| **Bars of the pad** | Four layers: below and above, along and across the line, by spacing or number, with bent ends. |
+| **Bars of the beams** | Upper and lower bars, links, how far they go on into the footings. |
+| **Rings round the heads of the micropiles** | Number, diameter, height, spacing. |
+| **Steel** | Its density, for the weights. |
+
+- **Copy.** **Across as along** gives the bars across the line the values of those along it,
+  **Above as below** the upper ones those of the lower ones; **Below as above** in a beam.
+- **Lengths are in mm** when a number is typed alone.
+- **Empty means not given.** Nothing is filled in: a foundation with half its steel can be saved and calculated.
+- **What cannot be is refused at its field**: a stub longer than the concrete is deep, a cleat
+  below the stub's end or wider than its flange, bars that do not fit side by side, 6 bars round a
+  square, bolts outside their plate.
+- **A stub needs the structure's legs to have a section** (level 3), or its name typed in.
+
+To try it: `examples/foundations/pad-with-stub.ohlfo` under a pylon and
+`block-with-anchor-bolts.ohlfo` under a pole, both invented.
+[Every field in the file](foundations.md#the-steel-inside).
+
 ## Make or edit a ground
 
 **New…** beside **Ground** starts one with a single layer and no value; **Edit**
@@ -323,7 +354,8 @@ drawn to scale from the two files alone; nothing is calculated for it.
 - **The water** is a line with a triangle. A broken line: none was found down
   to there. Not given: it says that the surface is taken.
 - **Not counted** and **may be dug away** are broken lines at their depths.
-- **Concrete** is grey, its width and height written in it where there is room.
+- **Concrete** is grey, its width and height written in it where there is room. With
+  **Steel inside** ticked the sizes of [the steel](#the-steel-inside) stand beside it instead.
   Piles that stand before or behind the cut, as raked ones do, have a broken
   outline.
 - **What slopes** is drawn as it lies in the cut: the surface, each layer's underside, the water. The

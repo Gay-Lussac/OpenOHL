@@ -15,8 +15,8 @@ use ohl_ui::tool_window;
 use toml_edit::{DocumentMut, Value};
 
 use crate::forms::{
-    self, Either, Field, Kind, ORIGINS, Part, Rows, SHAPES, Sub, TO_CONFIRM, UNSHOWN, origin_words,
-    to_confirm,
+    self, Either, Field, Kind, ORIGINS, Part, Rows, SHAPES, Same, Sub, TO_CONFIRM, UNSHOWN,
+    origin_words, to_confirm,
 };
 use crate::picked::{Kept, Picked, bare, below, option_of};
 use crate::tree::{self, Move};
@@ -89,6 +89,8 @@ enum Does {
     /// A new name of a layer, in the boreholes too.
     Rename(usize, String),
     FirstBorehole,
+    /// Tables made like others: from, to.
+    Same(Vec<(String, String)>),
     /// The field typed in was left.
     Leave,
 }
@@ -107,6 +109,7 @@ impl Does {
             Self::Found(k, name, to) => tree::found(d, *k, name, to.clone()),
             Self::Rename(k, name) => tree::rename_layer(d, *k, name),
             Self::FirstBorehole => tree::first_borehole(d),
+            Self::Same(pairs) => pairs.iter().try_for_each(|(a, b)| tree::copy(d, a, b)),
             Self::Leave => Ok(()),
         }
     }
@@ -131,7 +134,9 @@ pub(crate) fn form<T: Kept>(ui: &mut egui::Ui, p: &mut Picked<T>) -> bool {
             continue;
         }
         // (What cannot be written leaves the text as it was.)
-        if let Err(e) = p.doc.edit(&a.what, a.field.as_deref(), |d| a.does.on(d)) {
+        if let Err(e) = p.doc.edit(&a.what, a.field.as_deref(), |d| {
+            T::change(d, |d| a.does.on(d))
+        }) {
             p.said = Some(format!("{}: not changed: {e}", a.what));
         }
         p.follow();
@@ -186,6 +191,7 @@ impl<T: Kept> Form<'_, T> {
                 Part::Rows(r) if t.contains_key(r.key) || offered(way, r.key, t) => {
                     self.rows(ui, r, t, way);
                 }
+                Part::Same(all) => self.same(ui, all, t, way),
                 _ => {}
             }
         }
@@ -627,6 +633,32 @@ impl<T: Kept> Form<'_, T> {
         }
     }
 
+    /// The buttons that make tables of `t` like others of it: those that would
+    /// change something.
+    fn same(&mut self, ui: &mut egui::Ui, all: &'static [Same], t: &toml::Table, way: &str) {
+        let mut asked = None;
+        ui.horizontal_wrapped(|ui| {
+            for s in all {
+                let pairs: Vec<_> = (s.pairs.iter())
+                    .filter(|(from, to)| {
+                        let v = t
+                            .get(*from)
+                            .filter(|v| v.as_table().is_some_and(|v| !v.is_empty()));
+                        v.is_some() && t.get(*to) != v
+                    })
+                    .map(|(from, to)| (below(way, from), below(way, to)))
+                    .collect();
+                if !pairs.is_empty() && ui.button(s.label).on_hover_text(s.help).clicked() {
+                    asked = Some((s.label, pairs));
+                }
+            }
+        });
+        if let Some((what, pairs)) = asked {
+            pairs.iter().for_each(|(_, to)| self.gone(to));
+            self.act(what, None, Does::Same(pairs));
+        }
+    }
+
     /// Nothing typed below `way` is kept.
     fn gone(&mut self, way: &str) {
         let of = format!("{way}.");
@@ -842,7 +874,7 @@ impl<T: Kept> Form<'_, T> {
                 Part::Either(e) => {
                     all.extend(e.options.iter().flat_map(|o| o.1).map(Row::Key));
                 }
-                Part::Rows(_) | Part::Sub(_) => {}
+                Part::Rows(_) | Part::Sub(_) | Part::Same(_) => {}
             }
         }
         let mut names = layers.clone();
@@ -999,6 +1031,9 @@ fn names_of(rows: Option<&toml::Value>) -> Vec<String> {
 /// Whether a key that is not there is offered in the table `t` at `way`: what
 /// the calculation would refuse is not.
 fn offered(way: &str, key: &str, t: &toml::Table) -> bool {
+    if let Some(yes) = crate::inside_forms::offered(way, key, t) {
+        return yes;
+    }
     let has = |k: &str| t.contains_key(k);
     match (way, key) {
         ("", "embedded" | "block" | "footing" | "slab") => !SHAPES.iter().any(|s| has(s.0)),

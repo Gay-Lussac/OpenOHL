@@ -1,0 +1,596 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! What a foundation has inside, as the panel asks for it: how the leg is
+//! held in the concrete, and the reinforcement
+//! ([`ohl_foundation_model::steel`]). Every field may stay empty: what is not
+//! given is said, never filled in.
+
+use crate::forms::{Either, Field, KG_M3, Kind, MM, NOT_GIVEN, Part, Rows, Same, Sub, open};
+
+const fn mm(key: &'static str, label: &'static str, help: &'static str) -> Part {
+    Part::One(open(key, label, Kind::Quantity(&MM), NOT_GIVEN, help))
+}
+
+const fn number(key: &'static str, label: &'static str, help: &'static str) -> Part {
+    Part::One(open(key, label, Kind::Number, NOT_GIVEN, help))
+}
+
+const fn size(key: &'static str, label: &'static str, help: &'static str) -> Field {
+    open(key, label, Kind::Quantity(&MM), NOT_GIVEN, help)
+}
+
+const fn count(key: &'static str, label: &'static str, help: &'static str) -> Field {
+    open(key, label, Kind::Number, NOT_GIVEN, help)
+}
+
+const fn table(
+    key: &'static str,
+    title: &'static str,
+    help: &'static str,
+    inline: bool,
+    parts: &'static [Part],
+) -> Part {
+    Part::Sub(Sub {
+        key,
+        title,
+        help,
+        inline,
+        parts,
+    })
+}
+
+const GRADE: Part = Part::One(open(
+    "grade",
+    "Grade of the steel",
+    Kind::Text,
+    NOT_GIVEN,
+    "In words, as in the list of bars. The calculation does not read it",
+));
+const COVER: Part = mm(
+    "cover",
+    "Cover",
+    "Concrete over the outermost bar, the links where there are some",
+);
+const LAP: Part = mm(
+    "lap",
+    "To close it",
+    "Hooks or a lap: the length of bar more than once round. Not given: not counted, and said",
+);
+
+/// The steel of all.
+pub(crate) const STEEL: Part = table(
+    "steel",
+    "Steel",
+    "Of the bars, plates and bolts",
+    false,
+    &[Part::One(open(
+        "density",
+        "Density",
+        Kind::Quantity(&KG_M3),
+        NOT_GIVEN,
+        "For their weight. A profile of the section library has its own there. Not given: lengths \
+         and no weights",
+    ))],
+);
+
+/// The leg set in the concrete.
+pub(crate) const STUB: Part = table(
+    "stub",
+    "Stub of the leg",
+    "The leg goes on into the concrete. What it bears by: cleats bolted on its flanges, a plate at \
+     its end. It starts where the structure's foot is, on the line of the leg",
+    false,
+    &[
+        Part::One(open(
+            "section",
+            "Profile",
+            Kind::Text,
+            "the leg's own",
+            "Its name in the section library. Not given: the leg's own profile, read from the \
+             structure",
+        )),
+        mm(
+            "length",
+            "Length in the concrete",
+            "Along the stub, from the top of the chimney to its end",
+        ),
+        Part::One(open(
+            "follows",
+            "It goes",
+            Kind::Choice(&[
+                ("leg", "on with the leg's slope"),
+                ("upright", "straight down"),
+            ]),
+            NOT_GIVEN,
+            "On with the slope of the leg above it, or bent at the top and straight down",
+        )),
+        table(
+            "end_plate",
+            "Plate at its end",
+            "Across the end of the stub",
+            true,
+            &[
+                mm("length", "Along the line", "Its side along the line"),
+                mm("width", "Across the line", "Its side across the line"),
+                mm("thickness", "Thickness", "Of the plate"),
+            ],
+        ),
+        Part::Rows(Rows {
+            key: "cleat",
+            title: "Cleats",
+            one: "cleat",
+            help: "Short angles bolted on the stub's flanges: one leg flat on the flange, its \
+                   longer one, pointing up; the other stands out and bears on the concrete",
+            parts: CLEAT,
+        }),
+    ],
+);
+
+const CLEAT: &[Part] = &[
+    Part::One(open(
+        "section",
+        "Profile",
+        Kind::Text,
+        NOT_GIVEN,
+        "The name of an angle in the section library",
+    )),
+    mm(
+        "length",
+        "Length",
+        "Along the flange it is on; its middle on the middle of the flange",
+    ),
+    Part::One(open(
+        "on",
+        "On the flange",
+        Kind::Choice(&[
+            ("both", "both, one on each"),
+            ("along", "along the line"),
+            ("across", "across the line"),
+        ]),
+        NOT_GIVEN,
+        "The flange of the stub that lies along the line, the one across it, or one cleat on each",
+    )),
+    mm(
+        "depth",
+        "Depth",
+        "Of the underside of its leg that stands out, below the top of the concrete, along the stub",
+    ),
+    Part::One(open(
+        "number",
+        "Below each other",
+        Kind::Number,
+        "1",
+        "How many alike below each other",
+    )),
+    mm(
+        "spacing",
+        "Spacing",
+        "From one to the next below it. Only for more than one",
+    ),
+    number(
+        "bolts",
+        "Bolts in each",
+        "Beside each other, evenly along the cleat",
+    ),
+    mm("bolt_diameter", "Their diameter", "Of the shank"),
+    Part::One(open(
+        "bolt_grade",
+        "Their grade",
+        Kind::Text,
+        NOT_GIVEN,
+        "In words, 8.8. The calculation does not read it",
+    )),
+];
+
+/// A plate on anchor bolts.
+pub(crate) const BASE_PLATE: Part = table(
+    "base_plate",
+    "Base plate",
+    "A plate on anchor bolts, on grout over the top of the concrete, the structure's foot in its \
+     middle",
+    false,
+    &[
+        Part::Either(Either {
+            label: "Plate",
+            help: "Rectangular, its sides along and across the line, or round",
+            options: &[
+                (
+                    "rectangular",
+                    &[
+                        size("length", "Along the line", "Its side along the line"),
+                        size("width", "Across the line", "Its side across the line"),
+                    ],
+                ),
+                (
+                    "round",
+                    &[size("diameter", "Diameter", "Of the round plate")],
+                ),
+            ],
+        }),
+        mm("thickness", "Thickness", "Of the plate"),
+        Part::One(open(
+            "grout",
+            "Grout under it",
+            Kind::Quantity(&MM),
+            "none",
+            "Its thickness between the concrete and the plate",
+        )),
+        table(
+            "bolts",
+            "Anchor bolts",
+            "Upright in the concrete, all alike",
+            false,
+            BOLTS,
+        ),
+        table(
+            "shear_key",
+            "Shear key",
+            "A block of steel under the plate, down into the concrete, against a push aside",
+            true,
+            &[
+                mm("length", "Along the line", "Its side along the line"),
+                mm("width", "Across the line", "Its side across the line"),
+                mm(
+                    "depth",
+                    "In the concrete",
+                    "Down from the top of the concrete",
+                ),
+            ],
+        ),
+    ],
+);
+
+const BOLTS: &[Part] = &[
+    Part::Either(Either {
+        label: "Where",
+        help: "Evenly on a circle; in rows round the edge of a rectangle; or one by one",
+        options: &[
+            (
+                "in rows",
+                &[
+                    count(
+                        "along",
+                        "Number along the line",
+                        "On each side along the line",
+                    ),
+                    count(
+                        "across",
+                        "Number across the line",
+                        "On each side across the line. 2 and 2: one in each corner. Only the edge \
+                         of the rectangle has bolts",
+                    ),
+                    size(
+                        "spacing_along",
+                        "Spacing along the line",
+                        "From one to the next, middle to middle",
+                    ),
+                    size(
+                        "spacing_across",
+                        "Spacing across the line",
+                        "From one to the next, middle to middle",
+                    ),
+                ],
+            ),
+            (
+                "on a circle",
+                &[
+                    count(
+                        "number",
+                        "Number",
+                        "Evenly round the circle, none ahead of it",
+                    ),
+                    size("circle", "Diameter of the circle", "Middle to middle"),
+                ],
+            ),
+            (
+                "one by one",
+                &[open(
+                    "at",
+                    "Bolts",
+                    Kind::Heads(&MM),
+                    NOT_GIVEN,
+                    "From the middle of the plate: across the line, then along it, in mm; one \
+                     after the other with a semicolon between: 140, 140; 140, -140. Under the leg \
+                     ahead on the right, mirrored under the others",
+                )],
+            ),
+        ],
+    }),
+    mm("diameter", "Diameter", "Of the bolt in the concrete"),
+    GRADE,
+    mm(
+        "length",
+        "Length in the concrete",
+        "From the top of the concrete to the end",
+    ),
+    Part::One(open(
+        "end",
+        "Held at the end by",
+        Kind::Choice(&[("plate", "a plate"), ("nut", "a nut"), ("hook", "a hook")]),
+        NOT_GIVEN,
+        "What the bolt pulls on the concrete with",
+    )),
+    mm(
+        "end_size",
+        "Size of the end",
+        "The side of the plate, the width of the nut across its flats, or the length of the hook",
+    ),
+    mm(
+        "end_thickness",
+        "Thickness of the end",
+        "Of the plate, or the height of the nut",
+    ),
+];
+
+const LINKS: Part = table(
+    "links",
+    "Links",
+    "Round the bars, all alike",
+    true,
+    &[
+        mm("diameter", "Diameter", "Of the bar"),
+        mm(
+            "spacing",
+            "Spacing",
+            "At most, from one to the next: as many as keep it, evenly",
+        ),
+        LAP,
+    ],
+);
+
+const CAGE: &[Part] = &[
+    COVER,
+    GRADE,
+    number(
+        "number",
+        "Upright bars",
+        "Evenly round it. Round a square 4, 8, 12, \u{2026}: one in each corner and as many on \
+         every side",
+    ),
+    mm("diameter", "Their diameter", "Of the upright bars"),
+    Part::One(open(
+        "into_pad",
+        "Into the pad",
+        Kind::Quantity(&MM),
+        "down to its lower bars",
+        "How far the upright bars go below the top of the pad. Not given: they stand on the pad's \
+         lower bars",
+    )),
+    Part::One(open(
+        "foot",
+        "Bent end at the bottom",
+        Kind::Quantity(&MM),
+        "none",
+        "The length of the end bent level, pointing outwards",
+    )),
+    LINKS,
+];
+
+/// The bars of a chimney.
+pub(crate) const CHIMNEY_BARS: Part = table(
+    "chimney_bars",
+    "Bars of the chimney",
+    "Upright bars round it, and links round them. The upright ones end one cover below the top",
+    false,
+    CAGE,
+);
+
+/// The bars of a block.
+pub(crate) const BLOCK_BARS: Part = table(
+    "bars",
+    "Bars of the block",
+    "Upright bars round it, and links round them. The upright ones end one cover below the top and \
+     above the underside",
+    false,
+    CAGE,
+);
+
+const MAT: &[Part] = &[
+    mm("diameter", "Diameter", "Of the bar"),
+    Part::Either(Either {
+        label: "How many",
+        help: "By their spacing, or by their number; spread evenly over the pad less its cover",
+        options: &[
+            (
+                "spacing",
+                &[size(
+                    "spacing",
+                    "Spacing",
+                    "At most, from one to the next: as many as keep it, evenly",
+                )],
+            ),
+            (
+                "number",
+                &[count("number", "Number", "Of bars beside each other")],
+            ),
+        ],
+    }),
+    Part::One(open(
+        "bent",
+        "Bent ends",
+        Kind::Quantity(&MM),
+        "none",
+        "The length of both ends bent into the pad: up from the lower bars, down from the upper \
+         ones",
+    )),
+];
+
+/// The bars of a pad or a slab.
+pub(crate) const PAD_BARS: Part = table(
+    "pad_bars",
+    "Bars of the pad",
+    "In four layers: below and above, along and across the line. Give one and copy it to the \
+     others",
+    false,
+    &[
+        mm(
+            "cover",
+            "Cover",
+            "Concrete over the bars next to the face, below, above and on the sides",
+        ),
+        GRADE,
+        Part::One(open(
+            "outside",
+            "Next to the face",
+            Kind::Choice(&[
+                ("along", "the bars along the line"),
+                ("across", "the bars across the line"),
+            ]),
+            "the bars along the line",
+            "Which of two layers has only the cover over it; the other lies inside it",
+        )),
+        table(
+            "below_along",
+            "Below, along the line",
+            "The lower bars that run along the line",
+            true,
+            MAT,
+        ),
+        table(
+            "below_across",
+            "Below, across the line",
+            "The lower bars that run across the line",
+            true,
+            MAT,
+        ),
+        table(
+            "above_along",
+            "Above, along the line",
+            "The upper bars that run along the line",
+            true,
+            MAT,
+        ),
+        table(
+            "above_across",
+            "Above, across the line",
+            "The upper bars that run across the line",
+            true,
+            MAT,
+        ),
+        Part::Same(&[
+            Same {
+                label: "Across as along",
+                help: "The bars across the line like those along it, below and above",
+                pairs: &[
+                    ("below_along", "below_across"),
+                    ("above_along", "above_across"),
+                ],
+            },
+            Same {
+                label: "Above as below",
+                help: "The upper bars like the lower ones",
+                pairs: &[
+                    ("below_along", "above_along"),
+                    ("below_across", "above_across"),
+                ],
+            },
+        ]),
+    ],
+);
+
+const ROW: &[Part] = &[
+    number(
+        "number",
+        "Number",
+        "Beside each other, one in each corner of the links",
+    ),
+    mm("diameter", "Diameter", "Of the bar"),
+];
+
+/// The bars of the beams between footings.
+pub(crate) const BEAM_BARS: Part = table(
+    "bars",
+    "Bars of the beams",
+    "Upper and lower bars along each beam, and links round them; all four beams alike",
+    false,
+    &[
+        COVER,
+        GRADE,
+        mm(
+            "into",
+            "Into the footings",
+            "How far the bars go on at each end into the pad or the chimney",
+        ),
+        table("above", "Upper bars", "Along the beam", true, ROW),
+        table("below", "Lower bars", "Along the beam", true, ROW),
+        LINKS,
+        Part::Same(&[Same {
+            label: "Below as above",
+            help: "The lower bars like the upper ones",
+            pairs: &[("above", "below")],
+        }]),
+    ],
+);
+
+/// The rings round the heads of micropiles.
+pub(crate) const PILE_HEAD_BARS: Part = table(
+    "pile_head_bars",
+    "Rings round the heads of the micropiles",
+    "Closed rings in the pad round the line of each pile, against its concrete bursting",
+    false,
+    &[
+        GRADE,
+        number("number", "Rings above each other", "Round each pile"),
+        mm("diameter", "Diameter of the bar", "Of the ring's bar"),
+        mm("ring", "Diameter of the ring", "To the middle of the bar"),
+        mm(
+            "first",
+            "The lowest",
+            "Above the underside of the pad, to the middle of the bar",
+        ),
+        mm("spacing", "Spacing", "From one to the next above it"),
+        LAP,
+    ],
+);
+
+/// Whether a part of these that is not there is offered in the table `t` at
+/// `way` (none: it is none of these).
+pub(crate) fn offered(way: &str, key: &str, t: &toml::Table) -> Option<bool> {
+    let has = |k: &str| t.contains_key(k);
+    Some(match (way, key) {
+        ("", "steel") => ohl_foundation_model::steel::STEEL_TABLES
+            .iter()
+            .any(|w| crate::picked::at(t, w).is_some()),
+        ("footing" | "slab", "stub") => !has("base_plate"),
+        ("footing" | "slab", "base_plate") => !has("stub"),
+        // (What is defined says it.)
+        ("footing" | "slab", "anchorage") => has(key) || !(has("stub") || has("base_plate")),
+        ("footing" | "slab", "pile_head_bars") => has("pile"),
+        ("block", "base_plate") => !has("socket"),
+        ("block", "socket") => !has("base_plate"),
+        ("block.bars", "into_pad") => has(key),
+        _ => return None,
+    })
+}
+
+/// Raises the file's version where what is inside is defined now, and puts it
+/// back where it is not any more: a file without it stays as older programs
+/// read it. `before`: whether it was.
+pub(crate) fn keep_version(d: &mut toml_edit::DocumentMut, before: bool) {
+    let now = has_steel(d);
+    let version = d.get("version").and_then(toml_edit::Item::as_integer);
+    let since = i64::from(ohl_foundation_model::steel::STEEL_SINCE_VERSION);
+    let to = match (before, now, version) {
+        (_, true, Some(v)) if v < since => since,
+        (true, false, Some(v)) if v == since => since - 1,
+        _ => return,
+    };
+    // (A version of a file always can be written where one stood.)
+    let _ = crate::tree::set(d, "version", to.into());
+}
+
+/// Whether a text has what is inside.
+pub(crate) fn has_steel(d: &toml_edit::DocumentMut) -> bool {
+    ohl_foundation_model::steel::STEEL_TABLES.iter().any(|w| {
+        let mut item = d.as_item();
+        w.split('.').all(|step| match item.get(step) {
+            Some(i) => {
+                item = i;
+                true
+            }
+            None => false,
+        })
+    })
+}

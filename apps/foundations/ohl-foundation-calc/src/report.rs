@@ -449,7 +449,7 @@ fn foundation_table(input: &Input) -> Table {
         );
         row(
             "the leg is held by",
-            p.anchorage.map(|a| {
+            p.held_by().map(|a| {
                 match a {
                     Anchorage::Stub => "a stub in the concrete",
                     Anchorage::BasePlate => "a base plate on anchor bolts",

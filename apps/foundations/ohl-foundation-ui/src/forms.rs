@@ -11,6 +11,8 @@ use ohl_core::units::{Angle, Area, Density, Force, ForcePerLength, Length, Stres
 use ohl_foundation_model::units::{BendingStiffness, ForcePerVolume};
 use toml_edit::{Array, Value};
 
+use crate::inside_forms as inside;
+
 /// A quantity as it is typed: a number with a unit, or alone in the unit
 /// that stands beside the field.
 pub(crate) struct Unit {
@@ -23,7 +25,7 @@ pub(crate) struct Unit {
 
 macro_rules! unit {
     ($name:ident, $quantity:ty, $usual:literal, $si:literal) => {
-        const $name: Unit = Unit {
+        pub(crate) const $name: Unit = Unit {
             usual: $usual,
             si: $si,
             read: |t| (t.parse::<$quantity>().map(|_| ())).map_err(|e| e.to_string()),
@@ -62,8 +64,9 @@ pub(crate) enum Kind {
     Choice(&'static [Choice]),
     /// Yes or no, in words.
     YesNo([&'static str; 2]),
-    /// The heads of piles: "0.7 m, 0.7 m; 0.7 m, -0.7 m".
-    Heads,
+    /// The heads of piles or bolts, two lengths each: "0.7 m, 0.7 m; 0.7 m,
+    /// -0.7 m".
+    Heads(&'static Unit),
     /// So many numbers, and what they are, in words.
     Numbers(usize, &'static str),
     /// Numbers in a list, each in a field of its own.
@@ -152,6 +155,16 @@ pub(crate) enum Part {
     Either(Either),
     Sub(Sub),
     Rows(Rows),
+    /// Buttons that make one of its tables like another.
+    Same(&'static [Same]),
+}
+
+/// A button that makes tables like others beside them.
+pub(crate) struct Same {
+    pub label: &'static str,
+    pub help: &'static str,
+    /// From which to which.
+    pub pairs: &'static [(&'static str, &'static str)],
 }
 
 const fn needed(key: &'static str, label: &'static str, kind: Kind, help: &'static str) -> Field {
@@ -165,7 +178,7 @@ const fn needed(key: &'static str, label: &'static str, kind: Kind, help: &'stat
     }
 }
 
-const fn open(
+pub(crate) const fn open(
     key: &'static str,
     label: &'static str,
     kind: Kind,
@@ -187,7 +200,7 @@ const fn given(f: Field) -> Field {
     Field { given: true, ..f }
 }
 
-const NOT_GIVEN: &str = "not given";
+pub(crate) const NOT_GIVEN: &str = "not given";
 
 /// Where a value comes from, as the model has it.
 pub(crate) const ORIGINS: &[Choice] = &[
@@ -318,6 +331,7 @@ pub(crate) const FOUNDATION: &[Part] = &[
             )),
         ],
     }),
+    inside::STEEL,
 ];
 
 const EMBEDDED: &[Part] = &[
@@ -454,6 +468,8 @@ const BLOCK: &[Part] = &[
             )),
         ],
     }),
+    inside::BASE_PLATE,
+    inside::BLOCK_BARS,
 ];
 
 const LENGTH: Field = needed(
@@ -506,7 +522,8 @@ const ANCHORAGE: Field = open(
         ("base_plate", "a base plate on anchor bolts"),
     ]),
     NOT_GIVEN,
-    "For a design code's plugin. The anchorage itself is not calculated",
+    "The word alone, for a design code's plugin. Defined below, the stub or the base plate says it \
+     itself. The anchorage is not calculated",
 );
 const FILL: Sub = Sub {
     key: "fill",
@@ -581,6 +598,11 @@ const FOOTING: &[Part] = &[
     Part::One(PAD_CARRIES),
     Part::Sub(FILL),
     Part::Rows(PILES),
+    inside::STUB,
+    inside::BASE_PLATE,
+    inside::CHIMNEY_BARS,
+    inside::PAD_BARS,
+    inside::PILE_HEAD_BARS,
 ];
 
 const SLAB: &[Part] = &[
@@ -595,6 +617,11 @@ const SLAB: &[Part] = &[
     Part::One(PAD_CARRIES),
     Part::Sub(FILL),
     Part::Rows(PILES),
+    inside::STUB,
+    inside::BASE_PLATE,
+    inside::CHIMNEY_BARS,
+    inside::PAD_BARS,
+    inside::PILE_HEAD_BARS,
 ];
 
 const FRAME: &[Part] = &[
@@ -651,6 +678,7 @@ const FRAME: &[Part] = &[
         "As a share of the uncracked bending stiffness, above 0 to 1. Not given: calculated \
          uncracked only, which is not on the safe side",
     ))),
+    inside::BEAM_BARS,
 ];
 
 const PILE: &[Part] = &[
@@ -664,7 +692,7 @@ const PILE: &[Part] = &[
     Part::One(needed(
         "at",
         "Heads",
-        Kind::Heads,
+        Kind::Heads(&M),
         "From the middle of the pad: across the line, then along it; one pile after the other with \
          a semicolon between: 0.7 m, 0.7 m; 0.7 m, -0.7 m. Under the leg ahead on the right; \
          positive points away from the middle of the structure",
@@ -1368,9 +1396,9 @@ pub(crate) fn shown(kind: Kind, value: &toml::Value) -> String {
         (Kind::Quantity(u), toml::Value::Integer(_) | toml::Value::Float(_)) => {
             format!("{} {}", plain(value), u.si)
         }
-        (Kind::Heads, _) => list(
+        (Kind::Heads(u), _) => list(
             value,
-            &|head| list(head, &|v| shown(Kind::Quantity(&M), v), ", "),
+            &|head| list(head, &|v| shown(Kind::Quantity(u), v), ", "),
             "; ",
         ),
         (Kind::Numbers(..), _) => list(value, &plain, ", "),
@@ -1397,19 +1425,22 @@ pub(crate) fn read(kind: Kind, text: &str, before: &str) -> Result<Value, String
             .map_err(|_| format!("\"{text}\" is not true or false")),
         Kind::Number => number(text),
         Kind::Quantity(u) => quantity(u, text, before).map(Value::from),
-        Kind::Heads => {
+        Kind::Heads(u) => {
             let mut heads = Array::new();
             for head in text.split(';').filter(|h| !h.trim().is_empty()) {
                 let two: Vec<&str> = head.split(',').collect();
                 let [across, along] = two[..] else {
                     return Err(format!(
-                        "\"{}\": a head is two lengths, across the line and along it: 0.7 m, 0 m",
-                        head.trim()
+                        "\"{}\": each is two lengths, across the line and along it: {} {unit}, 0 \
+                         {unit}",
+                        head.trim(),
+                        if u.usual == "m" { "0.7" } else { "140" },
+                        unit = u.usual
                     ));
                 };
                 let mut at = Array::new();
                 for v in [across, along] {
-                    at.push(quantity(&M, v.trim(), "")?);
+                    at.push(quantity(u, v.trim(), "")?);
                 }
                 heads.push(at);
             }
@@ -1470,7 +1501,7 @@ pub(crate) fn stand_in(kind: Kind) -> toml::Value {
         Kind::Quantity(_) | Kind::Number => 1.0.into(),
         Kind::Choice(all) => all[0].0.into(),
         Kind::YesNo(_) => true.into(),
-        Kind::Heads => toml::Value::Array(vec![vec![0.0; 2].into()]),
+        Kind::Heads(_) => toml::Value::Array(vec![vec![0.0; 2].into()]),
         Kind::Numbers(n, _) => vec![0.0; n].into(),
         Kind::Each(e) => vec![0.0; e.names.len()].into(),
     }
@@ -1535,6 +1566,7 @@ mod tests {
                     .collect(),
                 Part::Sub(s) => vec![s.key],
                 Part::Rows(r) => vec![r.key],
+                Part::Same(_) => vec![],
             })
             .collect()
     }
@@ -1573,6 +1605,7 @@ mod tests {
         };
         let rows = [
             "pile",
+            "cleat",
             "layer",
             "bending_stiffness",
             "feet",
@@ -1637,15 +1670,18 @@ mod tests {
         let e = q(&M, "2,4", "").unwrap_err();
         assert!(e.contains("a point, not a comma"), "{e}");
         assert!(q(&M, "2 kN", "").is_err() && q(&M, "deep", "").is_err());
-        let heads = read(Kind::Heads, "0.7, 0; 0.7 m, -700 mm", "").unwrap();
+        let heads = read(Kind::Heads(&M), "0.7, 0; 0.7 m, -700 mm", "").unwrap();
         assert_eq!(
             heads.to_string(),
             "[[\"0.7 m\", \"0 m\"], [\"0.7 m\", \"-700 mm\"]]"
         );
-        assert!(read(Kind::Heads, "0.7 m", "").is_err());
+        assert!(read(Kind::Heads(&M), "0.7 m", "").is_err());
         // And shown again as typed.
         let t: toml::Table = toml::from_str(&format!("at = {heads}\nd = 2.5\n")).unwrap();
-        assert_eq!(shown(Kind::Heads, &t["at"]), "0.7 m, 0 m; 0.7 m, -700 mm");
+        assert_eq!(
+            shown(Kind::Heads(&M), &t["at"]),
+            "0.7 m, 0 m; 0.7 m, -700 mm"
+        );
         assert_eq!(shown(Kind::Quantity(&M), &t["d"]), "2.5 m");
     }
 

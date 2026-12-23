@@ -186,6 +186,34 @@ pub(crate) fn add_table(doc: &mut DocumentMut, way: &str, inline: bool) -> Resul
     Ok(())
 }
 
+/// Makes the table `to` like the table `from`.
+pub(crate) fn copy(doc: &mut DocumentMut, from: &str, to: &str) -> Result<(), String> {
+    let (table, key) = split(from);
+    let mut item = match at(doc, table, false).ok_or(NO_TABLE)? {
+        Node::Lines(t) => t.get(key).cloned(),
+        Node::Inline(t) => t.get(key).cloned().map(Item::Value),
+    }
+    .ok_or(NO_TABLE)?;
+    if let Item::Table(t) = &mut item {
+        placed_after(t);
+        t.decor_mut().set_prefix("\n");
+    }
+    let (table, key) = split(to);
+    let into = at(doc, table, true).ok_or(NO_TABLE)?.table();
+    match into.get_mut(key) {
+        // (What stands round it stays.)
+        Some(old) => match item.into_value() {
+            Ok(v) if old.is_value() => over(old, v),
+            Ok(v) => *old = Item::Value(v),
+            Err(i) => *old = i,
+        },
+        None => {
+            into.insert(key, item);
+        }
+    }
+    Ok(())
+}
+
 /// The rows at `way`, those written in one line each and the others.
 enum Rows<'a> {
     Lines(&'a mut ArrayOfTables),

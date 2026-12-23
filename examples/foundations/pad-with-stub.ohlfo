@@ -1,0 +1,59 @@
+# A footing under each leg of a lattice tower with all its steel inside. Every
+# measure is invented to show what can be given: no design, nothing checked.
+format = "ohl-foundation"
+version = 2
+id = "pad-2.8-stub"
+name = "Pad 2.8 × 2.8 m with stub, cleats and bars (invented)"
+
+[footing]
+length = "2.8 m"
+width = "2.8 m"
+pad_height = "0.5 m"
+chimney_width = "0.7 m"
+depth = "2.5 m"
+above_ground = "0.3 m"
+contact = "backfilled"
+
+[footing.fill]                    # the pit above the pad, filled again
+origin = "assumed"
+source = "invented"
+weight = "18 kN/m3"
+weight_saturated = "20 kN/m3"
+friction_angle = "30 deg"
+
+[footing.stub]                    # the leg's own profile, set in the concrete
+length = "1500 mm"
+follows = "leg"
+
+[[footing.stub.cleat]]            # one on each flange, two below each other
+section = "EA-72x7"
+length = "110 mm"
+on = "both"
+depth = "1200 mm"
+number = 2
+spacing = "200 mm"
+bolts = 2
+bolt_diameter = "20 mm"
+bolt_grade = "8.8"
+
+[footing.chimney_bars]
+cover = "50 mm"
+grade = "B500B"
+number = 8
+diameter = "16 mm"
+foot = "300 mm"                   # bent outwards on the pad's lower bars
+links = { diameter = "10 mm", spacing = "200 mm", lap = "200 mm" }
+
+[footing.pad_bars]
+cover = "50 mm"
+grade = "B500B"
+below_along = { diameter = "14 mm", spacing = "150 mm", bent = "250 mm" }
+below_across = { diameter = "14 mm", spacing = "150 mm", bent = "250 mm" }
+above_along = { diameter = "10 mm", number = 14 }
+above_across = { diameter = "10 mm", number = 14 }
+
+[concrete]
+density = "2400 kg/m3"
+
+[steel]
+density = "7850 kg/m3"

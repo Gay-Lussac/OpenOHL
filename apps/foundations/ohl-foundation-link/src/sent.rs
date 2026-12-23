@@ -162,7 +162,7 @@ fn shape(f: &FoundationType, loads: &SupportLoads) -> wit::Shape {
         say("contact", p.contact.map(contact));
         say(
             "anchorage",
-            p.anchorage.map(|a| match a {
+            p.held_by().map(|a| match a {
                 Anchorage::Stub => "stub",
                 Anchorage::BasePlate => "base_plate",
             }),

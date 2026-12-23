@@ -8,6 +8,29 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-23 (the steel inside a foundation)
+
+**Decision (2026-12-23):** "Is there as well the internal details ? Like steel bars and parts that
+are defined on the pylon feet to transmit efforts to the concrete" and "CAN you try to improve
+these things to be able to define them". Built, in active development (not approved yet).
+[Guide](../user-guide/foundations-app.md#the-steel-inside).
+
+- **First defined, seen and counted; calculated later.** Every page says that nothing here shows
+  the steel to be enough.
+- **Nothing is filled in.** No cover, spacing, length or grade is proposed, and none comes from a
+  standard. Every value may stay empty; what lacks one is not drawn, not counted, and named. So a
+  foundation half defined can still be calculated and saved.
+- **Refused is only what cannot be** (a stub longer than the concrete, bars that do not fit). A
+  clash or a cover less than the one given is said, not refused: it depends on the structure above.
+- **Patterns, not single bars**: "8 round the chimney", "150 mm at most". One layer is copied to the
+  other direction or face.
+- **File version 2 only when used.** A foundation without steel stays version 1, byte for byte; the
+  form raises the version with the first part added and lowers it with the last one removed.
+- **The leg's profile and slope come from the structure**, so a foundation type fits several
+  structures; a stub of its own profile can be named instead.
+- **Bends are taken sharp**: a bar comes out a little too long, never too short.
+- **The density of the steel is asked for**, not assumed: without it there are lengths and no weights.
+
 ## 2026-12-23 (the structure on feet that give)
 
 Built, in active development. [How it is calculated](../theory/foundations.md#the-structure-on-feet-that-give).

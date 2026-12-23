@@ -30,6 +30,7 @@ mod edit;
 mod files;
 mod forms;
 mod ground_drawing;
+mod inside_forms;
 mod lie;
 mod of_line;
 mod pages;
