@@ -501,3 +501,52 @@ fn it_stands_on_the_lines_extension_when_opened() {
     h.run();
     assert_eq!(h.state().results_extension(), None);
 }
+
+/// The line takes the structure off its extension while it is open here: it
+/// stands without one here too, said; values being computed change nothing.
+/// Before 2026-12-23 the extension stayed.
+#[test]
+fn it_follows_the_line_off_its_extension() {
+    let path = copy_of("extension-off");
+    let text =
+        std::fs::read_to_string(&path).unwrap() + "\n[[extension]]\nname = \"+2\"\ndz = \"2 m\"\n";
+    std::fs::write(&path, text).unwrap();
+    let values = line_values_path(&path, "T2");
+    let on = |extension: Option<&str>| {
+        write(&values, [1500.0, -300.0, 4000.0]);
+        let mut v = PlacedValues::load(&values).unwrap();
+        v.extension = extension.map(Into::into);
+        v.at_needed_version().save(&values).unwrap();
+    };
+    on(Some("+2"));
+    let mut h = harness(&path, &values);
+    let read = |h: &mut Harness<'static, StructureApp>| {
+        h.state_mut().reload_line_values();
+        h.run();
+        let s = h.state();
+        (s.results_extension(), s.message.clone())
+    };
+    assert_eq!(read(&mut h).0.as_deref(), Some("+2"));
+    // Being computed: nothing said of it, nothing changed.
+    let pending = PlacedValues::pending("T2", "line", "type-02", "being computed");
+    pending.at_needed_version().save(&values).unwrap();
+    assert_eq!(read(&mut h), (Some("+2".into()), None));
+    on(None);
+    let (extension, message) = read(&mut h);
+    assert_eq!(extension, None);
+    let (text, error) = message.unwrap();
+    assert!(
+        text.contains("the line has T2 without an extension now")
+            && text.contains("(it stood on extension +2)")
+            && !error,
+        "{text}"
+    );
+    // One chosen here goes when the line changes its own, both ways.
+    h.state_mut().ext.shown = Some("+2".into());
+    assert_eq!(read(&mut h).0.as_deref(), Some("+2"));
+    on(Some("+2"));
+    assert_eq!(read(&mut h).0.as_deref(), Some("+2"));
+    h.state_mut().ext.shown = None;
+    on(None);
+    assert_eq!(read(&mut h).0, None);
+}

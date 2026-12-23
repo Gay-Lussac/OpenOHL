@@ -24,6 +24,9 @@ pub struct ExtensionsState {
     /// The extension the 3D view stands the structure on (none: as
     /// written).
     pub shown: Option<String>,
+    /// The one the line has it on, as its values last said (none: they said
+    /// nothing yet).
+    pub of_line: Option<Option<String>>,
     /// The extension being edited.
     pub picked: Option<String>,
     /// Bracing of a piece built in one go.

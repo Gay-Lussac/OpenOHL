@@ -17,7 +17,9 @@ Results and the load cases made by a design code were those of the
 structure as written, shorter than in the line. **Not on the safe side**,
 though the header said *Solved as written*. Now it stands on the line's
 extension from the start; another one chosen in the panel stays chosen as
-long as the line's is the same.
+long as the line's is the same. And a line that takes the structure off its
+extension while it is open takes it off here too, which the message line
+says (before, only another extension was followed, not none).
 
 ## 2026-12-23 (corrected: the permanent stretch takes the local ice)
 

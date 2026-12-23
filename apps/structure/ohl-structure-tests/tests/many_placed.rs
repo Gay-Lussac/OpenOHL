@@ -245,6 +245,10 @@ fn stop_keeps_what_is_done() {
     let now = progress.now();
     assert_eq!((now.done, now.of), (2, 5));
     assert!((now.share - 0.4).abs() < 1e-12 && now.left.unwrap() > 0.0);
+    // Nothing to run: nothing done.
+    let none = ManyProgress::new(Vec::new());
+    assert!(many.run(&[], 4, &none, |k, _| k).is_empty());
+    assert_eq!((none.now().done, none.now().of), (0, 0));
 }
 
 /// The time and memory of a lattice at full design with some 70 cases

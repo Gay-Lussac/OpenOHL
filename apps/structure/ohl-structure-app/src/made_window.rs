@@ -340,16 +340,15 @@ impl StructureApp {
             .map(|old| changed_words(old, &new))
             .unwrap_or_default();
         let n = new.cases.len();
-        self.message = Some(match self.keep_made(new) {
-            Ok(()) => (
-                format!(
-                    "The line or the structure changed: the {n} load cases by the design code made \
-                     again ({words})"
-                ),
-                false,
-            ),
-            Err(e) => (format!("the load cases made again are not kept: {e}"), true),
-        });
+        match self.keep_made(new) {
+            Ok(()) => self.say_from_line(format!(
+                "The line or the structure changed: the {n} load cases by the design code made \
+                 again ({words})"
+            )),
+            Err(e) => {
+                self.message = Some((format!("the load cases made again are not kept: {e}"), true))
+            }
+        }
     }
 
     /// The window ([`StructureApp::open_made_window`]).

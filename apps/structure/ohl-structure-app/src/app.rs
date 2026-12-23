@@ -418,6 +418,9 @@ impl StructureApp {
                 self.load_libraries(path);
                 self.libs.listing = None;
                 self.recent.add(path);
+                // (New before the line's values are read: they say the
+                // extension it stands on.)
+                self.ext = Default::default();
                 self.values_seen = None;
                 self.poll_line_values();
                 if let Err(e) = self.loads.opened(path) {
@@ -425,10 +428,6 @@ impl StructureApp {
                 }
                 self.body = Default::default();
                 self.pole = Default::default();
-                self.ext = Default::default();
-                // Standing as in the line (its values were there already:
-                // taken above, before the panel was new).
-                self.ext.shown = self.loads.info.as_ref().and_then(|i| i.extension.clone());
                 // A pole: its own panels.
                 let pole = self
                     .file
@@ -522,16 +521,49 @@ impl StructureApp {
         match PlacedValues::load(path) {
             Ok(v) => {
                 self.placed_links_read(&v);
-                // Standing as in the line: its extension taken when it
-                // comes, or when the line changes it.
-                let before = self.loads.info.as_ref().and_then(|i| i.extension.clone());
-                if v.extension.is_some() && v.extension != before {
-                    self.ext.shown.clone_from(&v.extension);
-                }
+                self.follow_extension(&v);
                 self.loads.set_line_values(v);
             }
             Err(e) => self.loads.values_error = Some(e),
         }
+    }
+
+    /// Standing as in the line: the extension of its values `v` taken when
+    /// they come first and whenever the line changes it, to none too (said
+    /// when it changes under the user). One chosen here stays as long as the
+    /// line's is the same. Values not there yet say nothing of it.
+    fn follow_extension(&mut self, v: &PlacedValues) {
+        if v.extension.is_none() && v.wire_ends.is_empty() && v.values.values.is_empty() {
+            return;
+        }
+        if self.ext.of_line.as_ref() == Some(&v.extension) {
+            return;
+        }
+        let known = self.ext.of_line.replace(v.extension.clone()).is_some();
+        if (known || v.extension.is_some()) && self.ext.shown != v.extension {
+            let words = |e: &Option<String>| match e {
+                Some(e) => format!("on extension {e}"),
+                None => "without an extension".to_owned(),
+            };
+            let text = format!(
+                "the line has {} {} now: it stands so here too (it stood {}) (from OHL-Design)",
+                v.structure,
+                words(&v.extension),
+                words(&self.ext.shown)
+            );
+            self.ext.shown.clone_from(&v.extension);
+            if known {
+                self.say_from_line(text);
+            }
+        }
+    }
+
+    /// `text` in the message line, after what was just said of the line.
+    pub(crate) fn say_from_line(&mut self, text: String) {
+        let before = (self.message.take())
+            .filter(|(t, error)| !error && t.ends_with("(from OHL-Design)"))
+            .map_or_else(String::new, |(t, _)| format!("{t}; "));
+        self.message = Some((before + &text, false));
     }
 
     /// Loads › Read the line's values again: now.
