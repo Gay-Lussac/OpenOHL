@@ -17,7 +17,8 @@
 //! the application ([`section_library`]); every field that names a joint, a
 //! member or a plate, for whatever copies them ([`mod@refs`]); a copy as text, for the
 //! clipboard ([`mod@clip`]); a generator's panels made ordinary members
-//! ([`mod@hand_over`]); a copy kept as a file ([`mod@kept`]).
+//! ([`mod@hand_over`]); a copy kept as a file ([`mod@kept`]). [`write_whole`]
+//! writes the files a user edits, so that a crash never leaves half of one.
 //!
 //! Axes are the structure's own: x right of the line, y ahead, z up,
 //! 0;0 at the centre.
@@ -44,6 +45,7 @@ pub mod rebuild;
 pub mod refs;
 pub mod section_library;
 pub mod symmetry;
+mod whole_file;
 
 pub use body::{
     ArmShape, Bracing, CopyFace, Crossarm, Face, Generator, Kind, Mirror, Panel, Panels, Peak,
@@ -78,6 +80,7 @@ pub use missing::{Missing, Need, Place, missing, next_level, next_level_of};
 pub use other_side::{mirror_points, without_other_side};
 pub use propose::{ArmLevel, BodyPlan, propose};
 pub use rebuild::{Report, apply, rebuild, rebuild_all, remove_generator};
+pub use whole_file::write_whole;
 
 #[cfg(test)]
 mod body_tests;

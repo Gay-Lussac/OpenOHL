@@ -894,6 +894,11 @@ fn saved_and_saved_as() {
     );
     let other = dir.join("q.ohls");
     f.save(Some(&other)).unwrap();
+    assert_eq!(
+        std::fs::read_dir(&dir).unwrap().count(),
+        2,
+        "nothing beside"
+    );
     assert_eq!(f.path(), Some(other.as_path()));
     // A text that does not read: kept, the structure as it was, not saved.
     f.edit("bad", |doc, _| {

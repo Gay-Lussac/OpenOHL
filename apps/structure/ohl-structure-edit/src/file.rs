@@ -392,7 +392,8 @@ impl StructureFile {
         if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
-        std::fs::write(&path, &text).map_err(|e| format!("{}: {e}", path.display()))?;
+        crate::write_whole(&path, text.as_bytes())
+            .map_err(|e| format!("{}: {e}", path.display()))?;
         self.saved = text;
         self.path = Some(path.clone());
         Ok(path)
