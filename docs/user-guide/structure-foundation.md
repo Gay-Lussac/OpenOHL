@@ -11,9 +11,11 @@ Status: built, in active development (not approved yet).
 ## In five steps
 
 1. Open the structure. For the loads of its place in a line open it from
-   OHL-Design (**Edit…**) and make its load cases with **Load cases…**
+   OHL-Design (**Open in OHL-Structure…**) and make its load cases with **Load cases…**
    ([Load cases by a design code](structure-made-cases.md)).
 2. Pick the **Foundation** (`.ohlfo`). It appears in the 3D view under the feet.
+   Where the line says what the structure stands on, it and the ground
+   [are picked already](#what-the-line-says).
 3. Pick the **Ground** (`.ohlgr`). Examples of both are in
    `examples/foundations`; **New…** makes one of your own
    ([below](#make-or-edit-a-foundation)).
@@ -37,8 +39,23 @@ before a page's name: changes not saved.
 | **Stop** | Ends the run. Nothing of it is kept. |
 | **Report…** | The calculation and the check with every value, as a page to print: the one `ohl-foundation calculate -r` writes. |
 
-What was picked is kept on this computer for this structure at this place. It
-is not in the project and not in the structure file yet.
+## What the line says
+
+Opened from OHL-Design, the structure may bring along
+[what it stands on](tools-structures.md#foundation-and-ground). The panel then picks both
+files by itself and says so under each box.
+
+![The panel of an invented structure opened from its line: the foundation and the ground as the line says, the ground taken 50 m away and not confirmed for this structure](../images/structure-foundation-of-line.png)
+
+| Under the box | What it means |
+|---|---|
+| *As the line says* | It is the line's. Under the ground also how far from the structure it was taken, and whether it is confirmed for this structure. Confirm it in OHL-Design. |
+| *Not the line's: there it is …* | You picked another one here. It stays, on this computer only. **Take the line's** goes back. |
+| *The line: no file …*, *The line: 2 files …* | No file beside the structure says that id, or more than one does. None is picked. |
+
+Nothing picked here goes into the line: change it in OHL-Design. For a structure the
+line says nothing of, what was picked is kept on this computer, for this structure at
+this place.
 
 ## The answer
 

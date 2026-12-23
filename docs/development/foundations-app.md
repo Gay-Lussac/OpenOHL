@@ -7,7 +7,7 @@ the core and from the structure application.
 
 | Crate | What | Depends on |
 |---|---|---|
-| `ohl-foundation-model` | The data: the ground at a site (`.ohlgr`), foundation types (`.ohlfo`), the loads of a structure on its foundations (`ohl-support-loads`, JSON), where each value comes from | `ohl-core` |
+| `ohl-foundation-model` | The data: the ground at a site (`.ohlgr`), foundation types (`.ohlfo`), the loads of a structure on its foundations (`ohl-support-loads`, JSON), where each value comes from; the one file of several that says an id (`library`) | `ohl-core`. `ohl-app` uses it for the ids and distances of [a structure's foundation and ground](data-model.md#structure-librs-assemblyrs), for nothing else |
 | `ohl-foundation-link` | **The boundary**: the one crate that meets OpenOHL. A structure file with its load cases becomes `SupportLoads`; a norm plugin judges the results (`check`) | `ohl-structure-link`, `ohl-plugins`, the model and format crates, the calculator |
 | `ohl-foundation-calc` | The calculator: the methods ([theory](../theory/foundations.md)), the results (`ohl-foundation-results`, JSON), the report | the model, `ohl-document` |
 | `ohl-foundation-ui` | The panel ([user page](../user-guide/structure-foundation.md), [below](#the-panel)): files picked, made and edited, bodies in 3D and in a cut, a run on a thread, the answer | the three above, `ohl-render`, `ohl-ui`; no application |
@@ -54,6 +54,10 @@ of the two it becomes is open.
   (`tree.rs`), and every line it did not change is taken from the text of before, byte for
   byte. The model reads the text; what it does not know stays there. Saved, it is written
   whole or not at all (`ohl_structure_edit::write_whole`).
+- **What the line says goes first** (`of_line.rs`; 2026-12-23). `Host::of_line` gives the
+  ids of `Structure::foundation` (line-values file 14); the files beside the structure
+  are looked up by the id they say (`ohl_foundation_model::library::the_one`: one, or
+  the reason why none). A pick made by hand while it is open stays and is said.
 - **One table of fields** (`forms.rs`) says for each key its name, unit, help and what is
   taken without it. A test compares it with the keys the model reads, so a new key cannot
   be left without its field. `edit.rs` draws it, `pages.rs` has saving, leaving and their

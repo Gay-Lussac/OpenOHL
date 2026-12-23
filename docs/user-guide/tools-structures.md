@@ -66,6 +66,7 @@ line file ([Structures](line-file.md#structures)).
 | **Points where strings hang** (?) (without a type): each point's **label**, **across**, **along**, **up**, description, **×**; **+ point** | —, m | the structure's points (a new one: mirrored across from the last, else 20 m up) | labels unique; **×** not while strings hang from it | The attachment points of a structure without a type, in its axes: across (to the right looking ahead), along (ahead), up from its base. Strings are hung on them with [Add string](#add-string). Moving a point moves its strings and the wires on them. |
 | **Foot movements (measured)**: **source**, **date** | — | empty | free text | Who measured, how, and when ([Foot movements](calculation-level.md#foot-movements)). |
 | each **foot**: its joint, **across**, **ahead**, **up**, **tilt right**, **tilt ahead**, **×**; **+ foot** | —, mm, ° | none | a support joint of its type, or *all (every foot alike)*; tilts −10° – 10° | What a foot did since the design (a foundation settled, a leg pushed out, a pole's base tilted). Its points move with them in the views and every rigid solve; a structure on more feet than it needs is strained by a foot moved apart, and the structure checks take the larger of with and without them ([theory](../theory/structure-flexibility.md#foot-movements)). Without a structure model only *all* (the structure moved as one body) can be taken. |
+| **Foundation and ground** (Placement… only; folded, its title says what is given): **foundation**, **ground**, **confirmed for this structure** | — | none | the project's foundations and grounds | What it stands on: [Foundation and ground](#foundation-and-ground). |
 | **Apply** (Enter) / **Cancel** (Escape) | — | — | Apply refused, with the reason, while a value is wrong (an id taken, a route missing) | Apply makes the structure — and those on the other points ticked, and a new route — as **one step**; Cancel changes nothing. |
 
 **Good to know**
@@ -80,6 +81,40 @@ line file ([Structures](line-file.md#structures)).
   the placement in **Properties › Placement…**.
 - **Undo**: the structure (and those on the other points ticked, and a
   new route) is one step.
+
+## Foundation and ground
+
+Which foundation a structure stands on, and which ground is there. In the
+structure's window (**Properties › Placement…**), the part **Foundation and
+ground**, or in the [Structures table](tables.md).
+
+Status: built, in active development (not approved yet).
+
+![The part Foundation and ground of a structure's window in an invented line: the foundation and the ground picked, how far away the ground was taken, and the tick that it is confirmed for this structure](../images/tools/structure-foundation-form.png)
+
+1. Make the foundation and the ground in OHL-Structure ([Foundation](structure-foundation.md)),
+   opened from the line with **Open in OHL-Structure…**. Saved beside the structure (**Foundations**,
+   **Grounds**), they are kept in the project.
+2. Pick them here. The grounds stand with the nearest first.
+3. Look at the ground: is it the one under this structure? Then tick **confirmed for
+   this structure**.
+4. **Apply**. Opened from the line again, OHL-Structure has both picked.
+
+| Control | What it does |
+|---|---|
+| **foundation**, **ground** | The project's files, by the `id` each says. *(none)* takes the link away. |
+| The distance | How far the ground was taken from here, measured level. *Not known*: its file gives no place, or another coordinate system than the line's. |
+| **confirmed for this structure** | You looked at it. It holds for this ground and this place: with another ground it goes, and a structure moved by more than 1 m is not confirmed any more. The window then says how far away it was confirmed. |
+
+- **An id no file says, or two files say**: nothing is taken, the window and the table
+  say so, and the link stays. Never is one of two picked for you.
+- **No result of the line gets out of date** by it: the wires, the clearances and the
+  loads do not read it.
+- **A copy** takes the foundation along, not the ground. A structure **replaced** by
+  another type keeps both; check that the foundation still fits.
+- Why 1 m: read from another survey the same structure lands centimetres to decimetres
+  beside where it was. A structure really moved goes further. The height is left out: it
+  says nothing of which ground it is on.
 
 ## Place by station
 
@@ -246,7 +281,7 @@ How a section is joined:
   (turned with it about its base when the orientation differs), its
   description and columns; **not** what was measured or set at its own
   place (soil resistivity, earthing resistance, foot movements, local
-  conditions). A copy on a free alignment point is tied to it.
+  conditions, the ground it stands on). A copy on a free alignment point is tied to it.
 - **The base** stands on the ground where the ground is known;
   elsewhere at the alignment's height at that station (between its
   points' heights). Change it later in **Properties › Placement…**.

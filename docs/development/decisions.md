@@ -8,6 +8,40 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-23 (a structure in the line says its foundation and its ground)
+
+**Decision (2026-12-23):** "Go ahead" to a foundation and a ground added to
+each structure in the line file. Built, in active development.
+
+- **What is kept** is two ids, those the files themselves say (`.ohlfo`,
+  `.ohlgr`), and whether the ground was confirmed for this structure. No file
+  name: a file renamed or moved is still the same foundation. The files are two
+  library kinds of the project.
+- **Found by its id, or not at all.** No file with the id, or more than one: said
+  where it is shown, nothing taken, the link kept. One of two is never picked:
+  which of them was meant nobody but the user knows.
+- **Confirmed for this ground and this place.** The confirmation keeps the
+  ground's id and where the structure stood. With another ground it is none, and
+  a structure moved by more than 1 m level is not confirmed any more. The 1 m is the
+  application's (`stands_on.rs`), not the file's: the same structure read from
+  another survey lands centimetres to decimetres beside where it was, and a
+  foundation is metres wide. A project merged field by field can leave half a
+  confirmation: it confirms nothing.
+- **No result of the line reads it.** Set, changed or taken away, no section is
+  solved again; the reference state's fingerprint and the revision that says
+  *out of date* leave it out. So the two kinds of files are not among those a
+  network enforces for its computations.
+- **Line file 31, written only by a line with such a link.** Every other line is
+  written byte for byte as before, at the version it had. An older program
+  refuses a file with a link rather than dropping it.
+- **OHL XML carries it**, so that no export drops it unseen.
+- **A copy** takes the foundation, not the ground: that is of the place. A
+  **replaced** structure keeps both.
+- **OHL-Structure shows what the line says** and picks it. It does not write
+  into the line: where the structure stands, and so whether the ground is
+  confirmed, OHL-Design knows.
+- Not built: the foundations of a whole line in one table.
+
 ## 2026-12-23 (a route's own creep and load cases in their own weather)
 
 **Decision (2026-12-23):** "Go ahead".
