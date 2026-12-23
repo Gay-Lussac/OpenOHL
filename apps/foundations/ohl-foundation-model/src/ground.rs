@@ -18,6 +18,7 @@
 //! slope_direction = "90 deg"       # it falls to, clockwise from the line ahead
 //! not_counted_to = "0.4 m"         # optional: frost, ploughing, a trench
 //! dug_away_to = "0.8 m"            # optional: beside a footing, see below
+//! level_beside = "3 m"             # optional: level round it before it falls away
 //! strength_left = 0.6              # optional: of ground that has slipped
 //!
 //! [site_check]                     # optional: not given is said
@@ -117,6 +118,10 @@ pub struct GroundProfile {
     /// from above; none: not given, said where the ground slopes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slope_direction: Option<Given<Angle>>,
+    /// How far round the foundation the ground is level before it falls
+    /// away, from the foundation's edge; none: the slope starts under it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_beside: Option<Given<Length>>,
     /// The ground from the surface down to here is not counted on (frost,
     /// ploughing, a trench to come): the surface is taken there. None: all
     /// of it counts.
@@ -674,6 +679,7 @@ impl GroundProfile {
         for (what, d) in [
             ("not_counted_to", &self.not_counted_to),
             ("dug_away_to", &self.dug_away_to),
+            ("level_beside", &self.level_beside),
         ] {
             if d.as_ref().is_some_and(|d| !depth(d)) {
                 out.say(what, format!("{what} is below 0"));
@@ -905,6 +911,7 @@ impl GroundProfile {
         for (what, d) in [
             ("depth not counted on", &self.not_counted_to),
             ("depth the ground may be dug away to", &self.dug_away_to),
+            ("level ground round the foundation", &self.level_beside),
         ] {
             if let Some(d) = d {
                 say(what, &format!("ground {}", self.id), d.origin);

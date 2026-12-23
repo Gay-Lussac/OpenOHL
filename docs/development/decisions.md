@@ -654,6 +654,12 @@ active development, not approved yet
   the name the user gives them, never guessed. Straight between the boreholes, by triangles; outside them
   the nearest place carried on level, not on the safe side, with the distance. Where they leave two
   readings open, the weaker layer counts at every depth.
+- **Ground that falls away** ([theory](../theory/foundations.md#ground-that-falls-away)): every load is
+  taken as pushing downhill. Beside poles, blocks and piles the lower of Reese's wedge and of full-size tests,
+  on strength and stiffness; under a base the lower of Vesić's and Hansen's factors; a footing pulled up has the
+  weights alone (our own statics, no source measured it in sand); the ground beside a footing does not count.
+  Steeper than the sources reach there is no result. The slope as a whole and the push from uphill are left out
+  and said, the push with an estimate.
 - **Norm plugins judge a foundation** (interface `foundation-check` in
   `crates/ohl-plugins`, optional and additive, like the pole's;
   [how](foundations-app.md#the-check-by-a-norm-plugin)). Built, not approved yet. The

@@ -78,6 +78,7 @@ fn bearing(i: &Inputs) -> Result<Outputs, String> {
         stress: n(i, "stress_kpa")? * 1e3,
         cohesion: 0.0,
         friction_angle: n(i, "friction_deg")?.to_radians(),
+        slope: 0.0,
     };
     let sides = [n(i, "side_x_m")?, n(i, "side_y_m")?];
     let off = [n(i, "off_x_m")?, n(i, "off_y_m")?];

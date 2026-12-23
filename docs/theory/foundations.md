@@ -78,10 +78,10 @@ strength and the lowest weight over the depth are taken; both only ever
 lower the resistance. The weight is the effective one, γ′, below the
 groundwater; groundwater not known is taken at the surface.
 
-**Level ground.** NOT ON THE SAFE SIDE on a slope: ground falling away
-resists less, and a slope can slide as a whole. Said in the result when the
-slope is not zero or not given. The slope says how the layers lie under each
-foot (below); it enters no equation of a resistance.
+**Level ground** is what the methods are made for. Ground that falls away carries
+and holds less: [what is taken off](#ground-that-falls-away). A slope not given is
+taken as level, NOT ON THE SAFE SIDE, and said; safe once it is given, 0 deg where the
+ground is level.
 
 **Layers, water and a surface that slope.** Depths are given in the middle of the
 structure. The surface, a layer's underside and the water are each a plane that
@@ -161,6 +161,118 @@ on a foot and R for the load case,
   code](../user-guide/foundations.md#load-cases-made-by-a-design-code) where the structure
   is at hand.
 - Without R_w only γ = γ_w is calculated; two different factors are refused.
+
+## Ground that falls away
+
+**Whichever way the loads act, they are taken as pushing downhill**, in every load
+case. That is the worst way, on the safe side for the others. θ is the steepest slope of the
+surface at the foot; between boreholes with their heights, and no slope given, the steepest straight between them.
+
+| What | On a slope | As far as |
+|---|---|---|
+| Ground beside a pole, a block, a pile | a share s of its strength and of its stiffness, at every depth | sand: 33.7° (3 across for 2 down) and below φ′; clay: 26.6° (2 for 1) |
+| Ground under a base | the bearing capacity with the slope's factors | below 45° and below φ′ |
+| A footing pulled up | the weights alone, no friction on the sides | any slope |
+| A group of micropiles pulled up | the block of ground with upright sides; of an undrained strength on them the measured share | 45°, beyond it the weight alone |
+| Ground beside a footing | not counted | |
+| Settlement and tilt of a footing | as on level ground, NOT ON THE SAFE SIDE and said | |
+
+Steeper than the last column, a method gives **no result** and says why.
+
+**Beside, in sand.** The lower of two shares. The first is L. C. Reese's: a wedge of ground pushed out in front of the
+pile, on a slope over the same on level ground (FHWA-HIF-18-031, GEC 9, 2018, appendix A.7, equations A-47 to
+A-50). The share grows with the depth; the one at the surface is the lowest and is taken for all of it:
+
+\\[ s_R = \frac{K_p / (1 + \tan\beta\tan\theta) - K_a(\theta)}{K_p - K_a(0)}, \quad \beta = 45° + \varphi'/2, \quad
+K_a(\theta) = \cos\theta\,\frac{\cos\theta - \sqrt{\cos^2\theta - \cos^2\varphi'}}{\cos\theta + \sqrt{\cos^2\theta - \cos^2\varphi'}} \\]
+
+The second is measured. Oregon State University pushed full-size steel piles on, at and behind a slope of 1 in 2
+for Caltrans (*Full Scale Lateral Load Tests of Piles near a Slope*, 2012). Section 14 of its report takes 0.3 of the level ground's resistance on
+the slope and 0.5 at its edge. Those tests are of one slope. For others the form of
+Reese's own reduction for clay, \\(1/(1 + \tan\theta)\\), is put through the measured value (our own step):
+
+\\[ s_M = \frac{1}{1 + a\tan\theta}, \qquad a = 14/3 \text{ on the slope}, \quad a = 2 \text{ at its edge} \\]
+
+**Beside, in clay:** \\(1/(1 + 2\tan\theta)\\), the same tests' 0.5 on 1 in 2. It lies below Reese's
+\\(1/(1 + \tan\theta)\\) (equation A-45).
+
+- *Conservative:* the sources have the slope matter down to 9 widths in clay and 10 in sand only.
+- *Conservative* for movements too: the springs are softer by the same share, though the piles
+  2 widths and more behind the edge moved as on level ground at first.
+- *NOT ON THE SAFE SIDE* until shown: the piles were slender and 0.3 m wide. For wide poles and
+  blocks the share is carried over. Safe with a load test on the slope, or a factor that covers it.
+
+**Level ground in front** (`level_beside`), from the foundation's edge to where it falls away. Beside
+a pole or block the share at the slope's edge counts then, and from 20 widths on the ground is level: no source read
+found a difference farther out (2.5, 4, 8 to 12, 10 to 20 widths). Under a base the ground is level once the
+slope starts beyond the ground the base pushes aside, \\(B\tan(45° + \varphi'/2)\,e^{(\pi/2)\tan\varphi'}\\) in
+Prandtl's figure, from which N_c and N_q come, and 6 widths at the least, as far as Meyerhof's charts show
+any difference (FHWA-SA-02-054, GEC 6, 2002, figure 5-7). Nearer than that it counts as on the slope: *conservative*.
+
+**Under a base.** Two sets of factors; the lower counts for each term:
+
+\\[ \zeta_q = \min\left[(1 - \tan\theta)^2,\ (1 - 0.5\tan\theta)^5\right], \qquad
+\zeta_c = \zeta_q - \frac{1 - \zeta_q}{N_c\tan\varphi'} \\]
+
+\\[ N_{\gamma\theta} = \min\left[(1 - \tan\theta)^2 \cdot 2(N_q + 1)\tan\varphi',\ (1 - 0.5\tan\theta)^5 \cdot 1.5(N_q - 1)\tan\varphi'\right] \\]
+
+The first is A. S. Vesić's (EPRI EL-2870, 1983, equations 7-44 to 7-46), the second J. B. Hansen's (USACE EM
+1110-1-1905, 1992, table 4-5), each N_γ with the factor it belongs to. Up to about 30° Hansen's is the lower one, above it Vesić's. Without
+friction \\(\zeta_c = 1 - 2\theta/(\pi + 2)\\) and \\(N_\gamma = -2\sin\theta\\) (7-47 to 7-49). The stress
+beside the base is that at its edge downhill, times cos θ (figure 7-9); half the pad's diagonal is taken for the way out to the edge.
+
+- *Conservative:* Hansen's N_γ is the smaller one, so that term is a quarter to a third lower as soon as the ground
+  slopes at all. With Vesić's alone a base on the surface of a slope came out a third above Meyerhof's chart.
+- *Neutral:* made for long bases; EPRI's manual finds them good for others too.
+
+**Pulled up.** No source was found that measured a footing pulled out of a slope in sand. What
+counts is **our own derivation**: the footing and the ground straight above its pad have to come up in any case, and they
+weigh, cut by a slope,
+
+\\[ W = \gamma \int_A (D + x\tan\theta)\,dA = \gamma A D \\]
+
+as much as on level ground: what is missing downhill is there uphill, about the middle of the pad. The strength on
+the sides is left out, which only takes away. The result says beside it what the sides would add on level ground. *Conservative.* It also means that a pull has much less against it as
+soon as the ground slopes at all.
+
+In clay it was measured: plates pulled out of soft clay held \\(1 - \theta/240°\\) of the level value up to 30° and
+\\(0.875 - (\theta - 30°)/95°\\) up to 45° (S. Narasimha Rao, Y. V. S. N. Prasad, *Soils and Foundations* 32(4), 1992,
+164–170). That share is put on the undrained strength round a group of micropiles. Single footings do not count an undrained
+strength against a pull, so it has no place there.
+
+**Ground beside a footing.** Nothing is counted on a slope. Rankine's formula gives the same for
+ground rising and falling, and Coulomb's is advised against for passive pressure (Caltrans, *Trenching and
+Shoring Manual*, chapter 4, 2025): no source read fits a pad.
+
+**Not calculated, and said with every slope:**
+
+- **The slope as a whole.** It can slide with the foundation in it. A geotechnical engineer has to show that it stands with the
+  foundation's loads, in the wettest season too. Where θ is above φ′/2, EPRI's manual asks for that proof itself.
+- **The push from uphill.** The ground stands higher on that side of a footing or a block and pushes it downhill all the
+  time. The result gives an estimate, \\(K_0 W\tan\theta\\) with the weight W of the ground in the foundation's place and
+  \\(K_0 = 1 - \sin\varphi'\\) (the difference of the pressures on two upright faces in a slope without end, our own). It is
+  **not in the loads**. Safe once it is added to them, or with level ground round the foundation.
+
+**Against what was measured.** Steel piles 0.324 m wide in dense sand, φ′ 43°, on 1 in 2, pushed 0.91 m above the ground until the head had gone
+25.4 mm, and the [pole that bends](#a-pole-that-bends) with the report's values of the ground:
+
+| Pile | Measured | Calculated | Share of level, measured | Calculated |
+|---|---|---|---|---|
+| level ground | 29.5 kip | 20.7 | | |
+| at the slope's edge | 21.8 kip | 13.9 | 0.74 | 0.67 |
+| on the slope | 16.5 kip | 11.5 | 0.56 | 0.56 |
+
+At the largest load the piles held 0.75 at the edge and 0.59 on the slope of what they held on level ground. The other tests in sand that the report lists, all at the edge, against the share s in ground with φ′ 40°:
+
+| Test | Slope | Measured | Taken |
+|---|---|---|---|
+| Terashi 1991, centrifuge | 33.7° | 0.44 | 0.35 |
+| | 26.5° | 0.63 | 0.44 |
+| | 18.4° | 0.64 | 0.56 |
+| Mezazigh and Levacher 1998, centrifuge | 26.6° | 0.25 | 0.44 |
+
+The last lies **below** what is taken here. The report set it against its full-size piles, which gave more than twice as much, and it
+is not followed. A load test on the slope settles it.
 
 ## Broms, sand
 
@@ -1575,7 +1687,7 @@ calculated is said too.
 
 Each is said in every result where it applies, NOT ON THE SAFE SIDE: what
 the ground carries under a pole pushed down, pulling out a pole or block, twist about the
-vertical axis, sloping ground, the strength of the pole or the concrete. For
+vertical axis, the slope sliding as a whole and the push of the ground uphill ([a slope](#ground-that-falls-away)), the strength of the pole or the concrete. For
 the last, the largest moment and its depth are given: it lies below the
 surface and is larger than the moment there. For separate footings: the strength of
 pad, chimney and reinforcement, and of the leg's hold in the concrete. Where the steel is

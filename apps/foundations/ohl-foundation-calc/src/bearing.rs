@@ -6,9 +6,12 @@
 //! EL-2870 (1983) gives them in section 7: equations 7-2 to 7-4 (factors),
 //! 7-26 to 7-29 (sum and shape), 7-30 and 7-31 (the effective area of a load
 //! off the centre), and those for inclined loads. For a level base; no depth
-//! factors, as the source advises for a pit filled again.
+//! factors, as the source advises for a pit filled again. Ground that falls
+//! away beside it: [`crate::downhill::under_a_base`].
 
 use std::f64::consts::{FRAC_PI_4, PI};
+
+use crate::downhill;
 
 /// The ground: weight per volume (N/m³), effective stress beside the base,
 /// cohesion (Pa), friction angle (rad).
@@ -22,6 +25,9 @@ pub struct Ground {
     pub cohesion: f64,
     /// Friction angle, rad.
     pub friction_angle: f64,
+    /// How steep the surface falls away from the base, rad (0: level); the
+    /// stress is then the one at the edge downhill.
+    pub slope: f64,
 }
 
 /// The sides of the effective area, m, on which a load `off` the centre of
@@ -75,7 +81,9 @@ impl Ground {
         if b <= 0.0 {
             return 0.0;
         }
-        let [nc, nq, ng] = self.factors();
+        let of_level = self.factors();
+        let [nc, nq, _] = of_level;
+        let [fc, fq, ng] = downhill::under_a_base(self.slope, self.friction_angle, of_level);
         let (r, tan) = (b / l, self.friction_angle.tan());
         let force = across.hypot(along);
         let [ic, iq, ig] = if force == 0.0 {
@@ -93,10 +101,17 @@ impl Ground {
                 [(q - (1.0 - q) / (nc * tan)).max(0.0), q, left.powf(n + 1.0)]
             }
         };
+        // (N_γ below 0, clay on a slope: whole, whatever shape and push.)
+        let shaped = if ng < 0.0 {
+            ng
+        } else {
+            ng * (1.0 - 0.4 * r) * ig
+        };
         b * l
-            * (self.cohesion * nc * (1.0 + r * nq / nc) * ic
-                + 0.5 * b * self.weight * ng * (1.0 - 0.4 * r) * ig
-                + self.stress * nq * (1.0 + r * tan) * iq)
+            * (self.cohesion * nc * (1.0 + r * nq / nc) * ic * fc
+                + 0.5 * b * self.weight * shaped
+                + self.stress * self.slope.cos() * nq * (1.0 + r * tan) * iq * fq)
+                .max(0.0)
     }
 }
 
@@ -118,6 +133,7 @@ mod tests {
             stress: 2.3 * 19.6e3,
             cohesion: 0.0,
             friction_angle: 35f64.to_radians(),
+            slope: 0.0,
         };
         let [_, nq, ng] = g.factors();
         near(nq, 33.3, 1e-3);
@@ -145,6 +161,7 @@ mod tests {
             stress: 0.0,
             cohesion: 0.0,
             friction_angle: 35f64.to_radians(),
+            slope: 0.0,
         };
         let whole = g.carries([1.0; 2], [0.0; 2]);
         let pushed = |push| g.carries_pushed([1.0; 2], [0.0; 2], push, 100e3);
@@ -164,6 +181,7 @@ mod tests {
             stress: 0.0,
             cohesion: 50e3,
             friction_angle: 0.0,
+            slope: 0.0,
         };
         near(
             c.carries_pushed([2.0; 2], [0.0; 2], [40e3, 0.0], 300e3),
@@ -180,6 +198,7 @@ mod tests {
             stress: 0.0,
             cohesion: 100e3,
             friction_angle: 0.0,
+            slope: 0.0,
         };
         near(g.carries([1.0, 1e9], [0.0; 2]) / 1e9, 514.16e3, 1e-4);
         assert_eq!(g.carries([1.0, 1.0], [0.5, 0.0]), 0.0);

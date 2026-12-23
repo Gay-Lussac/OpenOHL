@@ -405,6 +405,8 @@ opens the page **Ground layers** for a ground picked.
 | The two boxes beside a value | An origin and a document of its own. |
 | **Groundwater** | **found**: the depth of its highest level. **none found**: how deep it was looked for. Without it the water is taken at the surface, on the safe side. |
 | **It slopes by**, **Underside slopes by**, **… falls towards** | For water or a layer that does not go along with the surface. Not given: as deep everywhere. `0 deg`: level. [Layers that slope](foundations.md#the-ground-ohlgr). |
+| **Slope of the surface**, **It falls towards** | The steepest at the site. Ground falling away carries and holds less, and every method takes it off, whichever way the loads act. Not given: taken as level, and the result says so. |
+| **Level round the foundation** | How far from its edge the ground is level before it falls away. Empty: the slope starts under it. [What it changes](foundations.md#the-ground-ohlgr). |
 | **Layers** | The table shows every value with its origin; a click on a layer opens it below. **Add a layer** puts an empty one below it. |
 
 ### Boreholes, one a column
@@ -420,7 +422,7 @@ Under the layers. With boreholes the depths and the water stand there, and the l
 | **Place** | **from the structure**: metres right of the line and ahead of its middle. **by coordinates**: east and north, for a ground several structures stand on. All boreholes the same way. |
 | **Height of the surface** | At every borehole or at none. |
 | **… down to** | A row for each layer: the depth of its underside. The lowest one is the end of the borehole. Empty: *not there*, or *not reached*. |
-| **Groundwater at**, **No water down to** | One of them. Neither: not known there, taken at the surface. |
+| **Groundwater at**, **No water down to** | One of them. Neither: not known there, taken at the surface. **A dry hole**: give the depth it was dry to. From there down the ground is taken as wet all the same, because nobody saw below; that is the safe side. |
 | **Date**, **Values from**, **Document** | When it was made, and where its depths come from. |
 
 - **A layer named anew** is named anew in every borehole. Two layers cannot have one name.

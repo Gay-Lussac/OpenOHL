@@ -10,10 +10,11 @@
 //! the foundation where it comes nearest to its foot, and the others stand
 //! higher above theirs, never lower. That is the longer arm for the loads.
 
-use ohl_core::units::Length;
+use ohl_core::units::{Angle, Length};
 use ohl_foundation_model::boreholes::Between;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::origin::Given;
 use serde::Serialize;
 
 use crate::Input;
@@ -112,7 +113,11 @@ pub(crate) fn columns(input: &Input) -> Result<Vec<Column>, String> {
     };
     let mut out = (feet.iter().zip(higher))
         .map(|(foot, higher)| {
-            let (ground, between) = g.under_of([foot.position[0], foot.position[1]])?;
+            let at = [foot.position[0], foot.position[1]];
+            let (mut ground, between) = g.under_of(at)?;
+            if ground.slope.is_none() {
+                ground.slope = between_boreholes(g, at, half(input));
+            }
             // A footing or a block weighs less in the water: what presses is
             // calculated with it at its highest and down at the underside.
             let low = (f.embedded.is_none())
@@ -133,6 +138,25 @@ pub(crate) fn columns(input: &Input) -> Result<Vec<Column>, String> {
         }
     }
     Ok(out)
+}
+
+/// How steep the surface straight between the boreholes is at a foot, the
+/// steepest way out to the foundation's edge (at least 1 m) and as far back;
+/// none: there are none, or their heights are not given.
+fn between_boreholes(g: &GroundProfile, at: [f64; 2], half: f64) -> Option<Given<Angle>> {
+    if g.boreholes.is_empty() {
+        return None;
+    }
+    let far = half.max(1.0);
+    let there = g.surface_at(at)?;
+    let steepest = (0..16).try_fold(0.0_f64, |most, k| {
+        let (sin, cos) = (f64::from(k) * std::f64::consts::FRAC_PI_8).sin_cos();
+        let up = g.surface_at([at[0] + far * sin, at[1] + far * cos])? - there;
+        Some(most.max(up.abs() / far))
+    })?;
+    // (What is left of adding heights in the hundreds of metres.)
+    let steepest = if steepest < 1e-9 { 0.0 } else { steepest };
+    Some(Given::plain(Angle::from_si(steepest.atan())))
 }
 
 /// `columns` for the results; empty: the ground is the same under every

@@ -11,8 +11,8 @@ use ohl_foundation_model::loads::{CaseLoads, FootLoad};
 use ohl_foundation_model::origin::Missing;
 
 use crate::beam::{At, Beam, Head as Push, Solved, Stop};
-use crate::bearing::Ground;
 use crate::broms::{self, Clay, Sand};
+use crate::downhill;
 use crate::footings;
 use crate::hays;
 use crate::ivey::{self, Strength};
@@ -55,8 +55,27 @@ pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
         tips(&mut out[own], &bends);
         out.push(bends);
     }
+    let (beside, under) = (beside_on_a_slope(site), under_on_a_slope(site));
+    for m in &mut out {
+        if m.id == IVEY {
+            if site.falls_beside().is_some() {
+                m.assumptions.push(not_safe(
+                    "level ground: the source has no slope; for comparison only; safe: the \
+                     methods that govern, which count it",
+                ));
+            }
+            continue;
+        }
+        m.assumptions.extend(beside.iter().cloned());
+        if m.kind == Kind::Rotation && !site.embedded {
+            m.assumptions.extend(under.iter().cloned());
+        }
+    }
     out
 }
+
+/// The id of [`ivey_pier`].
+const IVEY: &str = "ivey";
 
 /// Where the pole that bends finds no equilibrium though the ground would
 /// hold its loads without the push down: no resistance by the failure method
@@ -103,6 +122,74 @@ pub(crate) fn not_safe(text: &str) -> Assumption {
         text: format!("NOT ON THE SAFE SIDE: {text}"),
         side: Side::NotSafe,
     }
+}
+
+/// What a slope takes of the ground beside a pole, a block or a pile.
+pub(crate) fn beside_on_a_slope(site: &Site) -> Vec<Assumption> {
+    let Some(f) = site.falls() else {
+        return Vec::new();
+    };
+    let degrees = f.angle.to_degrees();
+    if site.falls_beside().is_none() {
+        return vec![neutral(&format!(
+            "the slope of {degrees:.1}° starts {:.1} m away, more than {} widths: nobody measured \
+             a difference so far from the edge, and the ground beside counts as level",
+            f.level.unwrap_or(0.0),
+            downhill::SEEN_TO
+        ))];
+    }
+    let Ok([sand, clay]) = site.least_beside() else {
+        return Vec::new();
+    };
+    let share = sand.0.min(clay.0);
+    let edge = if f.level.is_some() {
+        ", at its edge"
+    } else {
+        ""
+    };
+    vec![
+        safe(&format!(
+            "on the slope of {degrees:.1}°{edge} the ground beside gives, by layer, down to \
+             {:.0} % of what it gives on level ground, in strength and in stiffness: the lower of \
+             L. C. Reese's wedge (FHWA-HIF-18-031, GEC 9, 2018, appendix A.7) and of what \
+             full-scale tests led to (Oregon State University for Caltrans, 2012, section 14); \
+             at every depth, though the slope matters near the surface only, and whichever way \
+             the loads act, as if they all pushed downhill",
+            100.0 * share
+        )),
+        not_safe(
+            "the full-scale tests on slopes are of slender steel piles 0.3 m wide on a slope of 1 \
+             in 2; for wide poles and blocks, and other slopes, the share is carried over by the \
+             form of Reese's wedge, and one series of small-scale tests at the edge of a slope in \
+             sand found less than is taken here; safe with a load test on the slope or a factor \
+             that covers it",
+        ),
+    ]
+}
+
+/// What a slope takes of the ground under a base.
+pub(crate) fn under_on_a_slope(site: &Site) -> Vec<Assumption> {
+    let Some(f) = site.falls() else {
+        return Vec::new();
+    };
+    let strengths = site.under_base().and_then(|u| u.strengths());
+    let Ok(strengths) = strengths else {
+        return Vec::new();
+    };
+    let degrees = f.angle.to_degrees();
+    if strengths.iter().flatten().all(|g| g.slope == 0.0) {
+        return vec![neutral(&format!(
+            "the slope of {degrees:.1}° starts {:.1} m away, beyond the ground the base pushes \
+             aside: under it the ground counts as level",
+            f.level.unwrap_or(0.0)
+        ))];
+    }
+    vec![safe(&format!(
+        "on the slope of {degrees:.1}° the ground under the base carries less, whichever way the \
+         loads act: the lower of Vesić's factors (EPRI EL-2870, equations 7-44 to 7-49) and \
+         Hansen's (USACE EM 1110-1-1905, 1992, table 4-5), with the depth at the edge downhill; \
+         level ground in front counts only where it is so wide that the slope no longer matters"
+    ))]
 }
 
 /// What every failure method here shares.
@@ -256,6 +343,20 @@ fn size(site: &Site) -> [Value; 2] {
     ]
 }
 
+/// The share a slope leaves of the ground beside, as a value (nothing:
+/// level).
+fn share_left(site: &Site, left: f64) -> Option<Value> {
+    site.falls_beside().map(|_| {
+        let what = "left of the ground's resistance beside it on the slope";
+        value(what, "s", left, "")
+    })
+}
+
+/// A depth, and the moment there `left` times.
+fn times((depth, moment): (f64, f64), left: f64) -> (f64, f64) {
+    (depth, left * moment)
+}
+
 fn broms_sand(site: &Site, input: &Input) -> MethodResult {
     let mut assumptions = shared(site);
     assumptions.extend([
@@ -287,7 +388,9 @@ fn broms_sand(site: &Site, input: &Input) -> MethodResult {
                 weight: site.weight()?,
                 friction_angle: friction(site)?,
             };
+            let [(left, _), _] = site.least_beside()?;
             let mut inputs = size(site).to_vec();
+            inputs.extend(share_left(site, left));
             inputs.extend([
                 value("effective weight per volume", "γ'", sand.weight, "N/m³"),
                 value("friction angle", "φ'", sand.friction_angle, "rad"),
@@ -299,8 +402,9 @@ fn broms_sand(site: &Site, input: &Input) -> MethodResult {
                 ),
             ]);
             let cases = cases(site, input, |r, d, _| {
-                r.factor(sand.factor(d.horizontal, d.moment));
-                r.largest_moment(sand.largest_moment(d.horizontal, d.moment));
+                let (h, m) = (d.horizontal / left, d.moment / left);
+                r.factor(sand.factor(h, m));
+                r.largest_moment(times(sand.largest_moment(h, m), left));
                 Ok(())
             })?;
             Ok((inputs, cases))
@@ -413,7 +517,9 @@ fn broms_clay(site: &Site, input: &Input) -> MethodResult {
                 depth: site.depth,
                 strength: undrained(site)?,
             };
+            let [_, (left, _)] = site.least_beside()?;
             let mut inputs = size(site).to_vec();
+            inputs.extend(share_left(site, left));
             inputs.push(value(
                 "undrained shear strength",
                 "c_u",
@@ -421,16 +527,17 @@ fn broms_clay(site: &Site, input: &Input) -> MethodResult {
                 "Pa",
             ));
             let cases = cases(site, input, |r, d, _| {
-                r.factor(clay.factor(d.horizontal, d.moment));
+                let (h, m) = (d.horizontal / left, d.moment / left);
+                r.factor(clay.factor(h, m));
                 if clay.strength > 0.0 {
                     r.values.push(value(
                         "depth needed",
                         "L_min",
-                        clay.length_needed(d.horizontal, d.moment),
+                        clay.length_needed(h, m),
                         "m",
                     ));
                 }
-                r.largest_moment(clay.largest_moment(d.horizontal, d.moment));
+                r.largest_moment(times(clay.largest_moment(h, m), left));
                 Ok(())
             })?;
             Ok((inputs, cases))
@@ -507,7 +614,9 @@ fn hays_clay(site: &Site, input: &Input) -> MethodResult {
                 weight: site.weight()?,
             };
             let (p, a) = pier.resistance();
+            let [_, (left, _)] = site.least_beside()?;
             let mut inputs = size(site).to_vec();
+            inputs.extend(share_left(site, left));
             inputs.extend([
                 value("undrained shear strength", "c_u", pier.strength, "Pa"),
                 value("effective weight per volume", "γ'", pier.weight, "N/m³"),
@@ -519,7 +628,8 @@ fn hays_clay(site: &Site, input: &Input) -> MethodResult {
                     r.no_resistance = true;
                     return Ok(());
                 }
-                let f = pier.failure(d.horizontal, d.moment);
+                let (h, m) = (d.horizontal / left, d.moment / left);
+                let f = pier.failure(h, m);
                 r.factor(f.factor);
                 r.values.push(value(
                     "depth it rotates about at failure",
@@ -539,7 +649,7 @@ fn hays_clay(site: &Site, input: &Input) -> MethodResult {
                         .notes
                         .push("no rotation given: beyond the 2° the curve goes to".into()),
                 }
-                r.largest_moment(pier.largest_moment(d.horizontal, d.moment));
+                r.largest_moment(times(pier.largest_moment(h, m), left));
                 Ok(())
             })?;
             Ok((inputs, cases))
@@ -549,7 +659,7 @@ fn hays_clay(site: &Site, input: &Input) -> MethodResult {
 
 fn ivey_pier(site: &Site, input: &Input) -> MethodResult {
     Method {
-        id: "ivey",
+        id: IVEY,
         title: "Ivey 1967, pier in ground with cohesion and friction",
         source: "Texas Transportation Institute, report 105-3 (1970), appendix A, pages 54 to 58, \
                  on the theory of report 105-1 (1967)",
@@ -757,8 +867,10 @@ fn sulzberger_block(site: &Site, input: &Input) -> MethodResult {
 fn passive(site: &Site, z: f64) -> Option<f64> {
     let stress = site.stress(z).ok()?;
     let layer = site.layer_at(z);
-    let sand = (layer.friction_angle.as_ref()).map(|a| broms::passive(a.value.si()) * stress);
-    let clay = (layer.undrained_strength.as_ref()).map(|c| stress + 2.0 * c.value.si());
+    let [as_sand, as_clay] = site.left_at(z)?;
+    let sand =
+        (layer.friction_angle.as_ref()).map(|a| as_sand * broms::passive(a.value.si()) * stress);
+    let clay = (layer.undrained_strength.as_ref()).map(|c| as_clay * (stress + 2.0 * c.value.si()));
     match (sand, clay) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (a, b) => a.or(b),
@@ -788,13 +900,7 @@ fn against_passive(site: &Site, pressure: impl Fn(f64) -> f64) -> Option<[f64; 4
 /// What the ground under the base carries of a push down acting `off` its
 /// centre, N; none: a strength or weight is missing.
 fn under_base(site: &Site, off: [f64; 2]) -> Option<f64> {
-    let u = site.under_base().ok()?;
-    let ground = |cohesion, friction_angle| Ground {
-        weight: u.weight,
-        stress: u.stress,
-        cohesion,
-        friction_angle,
-    };
+    let strengths = site.under_base().and_then(|u| u.strengths()).ok()?;
     // Round: the square within the circle, turned to the load.
     let (sides, off) = if site.round {
         let side = site.width / 2f64.sqrt();
@@ -802,9 +908,7 @@ fn under_base(site: &Site, off: [f64; 2]) -> Option<f64> {
     } else {
         (site.plan, off)
     };
-    let drained = u.friction_angle.map(|a| ground(u.cohesion, a));
-    let undrained = u.undrained.map(|c| ground(c, 0.0));
-    (drained.into_iter().chain(undrained))
+    (strengths.into_iter().flatten())
         .map(|g| g.carries(sides, off))
         .reduce(f64::min)
 }
@@ -864,8 +968,9 @@ pub(crate) fn against_ground(
     let Some(states) = states else {
         r.notes.push(
             "NOT ON THE SAFE SIDE: the push down is not held against what the ground under the \
-             base carries, a layer there has no strength or weight given; soft ground can give \
-             way under it; safe once they are given"
+             base carries: a layer there has no strength or weight given, or the ground slopes \
+             more than the method reaches; soft ground can give way under it; safe once they are \
+             given, or the ground is level"
                 .into(),
         );
         return;

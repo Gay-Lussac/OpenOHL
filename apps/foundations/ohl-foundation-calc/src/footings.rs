@@ -11,8 +11,9 @@ use ohl_foundation_model::loads::{FootLoad, SupportLoads};
 use ohl_foundation_model::origin::Missing;
 
 use crate::bearing::{Ground, effective};
+use crate::downhill;
 use crate::group::Base;
-use crate::methods::{Method, SHORT_LOADS, cases, neutral, not_safe, safe};
+use crate::methods::{self, Method, SHORT_LOADS, cases, neutral, not_safe, safe};
 use crate::movement;
 use crate::piled::{self, Piled};
 use crate::result::{Assumption, CaseResult, Demand, Kind, MethodResult, OnBase, Value};
@@ -50,6 +51,8 @@ pub(crate) struct Held {
     beams: f64,
     friction: f64,
     friction_active: f64,
+    /// The friction at rest were the ground level: on a slope none counts.
+    on_level: f64,
     /// Layers without a friction angle: none counted there.
     without: Vec<String>,
 }
@@ -84,12 +87,22 @@ impl Held {
         let perimeter = 2.0 * (site.plan[0] + site.plan[1]) - site.tied;
         let rest = site.friction_beside(uplift::at_rest)?;
         let active = site.friction_beside(uplift::active)?;
+        // (On a slope the weights alone.)
+        let counts = |all: f64| {
+            if site.falls_beside().is_some() {
+                0.0
+            } else {
+                all
+            }
+        };
+        let friction = uplift::side_friction(perimeter, &rest);
         Ok(Self {
             concrete: site.own_weight()?,
             ground: site.ground_on_pad()?,
             beams: site.hangs,
-            friction: uplift::side_friction(perimeter, &rest),
-            friction_active: uplift::side_friction(perimeter, &active),
+            friction: counts(friction),
+            friction_active: counts(uplift::side_friction(perimeter, &active)),
+            on_level: friction,
             without: site.without_friction(),
         })
     }
@@ -286,16 +299,8 @@ impl Carries {
     }
 
     fn under(u: Under) -> Result<(Self, Under), Missing> {
-        let ground = |cohesion, friction_angle| Ground {
-            weight: u.weight,
-            stress: u.stress,
-            cohesion,
-            friction_angle,
-        };
-        let out = Self {
-            drained: u.friction_angle.map(|a| ground(u.cohesion, a)),
-            undrained: u.undrained.map(|c| ground(c, 0.0)),
-        };
+        let [drained, undrained] = u.strengths()?;
+        let out = Self { drained, undrained };
         if out.drained.is_none() && out.undrained.is_none() {
             return Err(Missing {
                 what: "friction angle or undrained shear strength in every layer".into(),
@@ -343,6 +348,15 @@ impl Carries {
                 value("bearing capacity factor", "N_q", nq, ""),
                 value("bearing capacity factor", "N_γ", ng, ""),
             ]);
+            if g.slope > 0.0 {
+                let [fc, fq, ng] = downhill::under_a_base(g.slope, g.friction_angle, [nc, nq, ng]);
+                out.extend([
+                    value("slope beside the base", "ω", g.slope, "rad"),
+                    value("left of N_c on the slope", "ζ_c", fc, ""),
+                    value("left of N_q on the slope", "ζ_q", fq, ""),
+                    value("bearing capacity factor on the slope", "N_γω", ng, ""),
+                ]);
+            }
         }
         if let Some(g) = self.undrained {
             out.push(value(
@@ -551,6 +565,7 @@ fn pressed(site: &Site) -> Vec<Assumption> {
         out
     };
     out.push(waters());
+    out.extend(methods::under_on_a_slope(site));
     if site.under_base().is_ok_and(|u| u.undrained.is_none()) {
         out.push(neutral(
             "drained strengths only: no undrained strength is given for every layer under the base",
@@ -594,6 +609,16 @@ pub(crate) fn pulled_up(site: &Site, input: &Input) -> MethodResult {
              layers, or by that lower value",
         ));
     }
+    if let Some(f) = site.falls_beside() {
+        assumptions.push(safe(&format!(
+            "on the slope of {:.1}° only the weights count, of the footing and of the ground \
+             straight above its pad, and nothing on the sides: our own derivation, no source read \
+             measures a footing pulled out of a slope in sand. The body lifted is cut by the \
+             slope, and is as high in the mean as in its middle: it weighs what it does on level \
+             ground, and its strength is left out",
+            f.angle.to_degrees()
+        )));
+    }
     if site.tied > 0.0 {
         assumptions.push(safe(
             "no friction on the pad's sides over the width of the frame's beams, at any depth, and \
@@ -629,6 +654,14 @@ pub(crate) fn pulled_up(site: &Site, input: &Input) -> MethodResult {
                     "N",
                 ),
             ]);
+            if site.falls_beside().is_some() {
+                inputs.push(value(
+                    "friction the sides would add on level ground, not counted",
+                    "",
+                    held.on_level,
+                    "N",
+                ));
+            }
             let cases = cases(site, input, |r, _, load| {
                 r.factor(over(held.uplift(), load.uplift()));
                 r.values.extend([

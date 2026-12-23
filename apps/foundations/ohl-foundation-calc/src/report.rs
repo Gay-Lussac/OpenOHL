@@ -144,6 +144,10 @@ fn ground_table(g: &GroundProfile) -> Table {
         let way = g.slope_direction.as_ref();
         given_row(&mut t, site, "falls to, from the line ahead", way, g);
     }
+    if g.level_beside.is_some() {
+        let far = g.level_beside.as_ref();
+        given_row(&mut t, site, "level round the foundation", far, g);
+    }
     if g.not_counted_to.is_some() {
         given_row(
             &mut t,

@@ -587,6 +587,7 @@ fn assumptions(site: &Site) -> Vec<Assumption> {
 /// The steel of the piles under axial force and bending together.
 pub fn method(site: &Site, input: &Input) -> MethodResult {
     let mut taken = assumptions(site);
+    taken.extend(crate::methods::beside_on_a_slope(site));
     taken.extend(piled::shared(site, None));
     Method {
         id: "pile-bending",

@@ -17,7 +17,9 @@ use ohl_foundation_model::piles::PileRow;
 use ohl_foundation_model::units::WATER;
 
 use crate::beam::{Beam, Stretch};
+use crate::bearing::Ground;
 use crate::broms;
+use crate::downhill::Falls;
 use crate::footings;
 use crate::movement::HalfSpace;
 use crate::result::Demand;
@@ -89,6 +91,38 @@ pub struct Under {
     pub cohesion: f64,
     /// Undrained shear strength, Pa.
     pub undrained: Option<f64>,
+    /// The base's width, m.
+    width: f64,
+    /// The ground falls away beside it.
+    falls: Option<Falls>,
+}
+
+impl Under {
+    /// It with a cohesion (Pa) and a friction angle (rad), and the slope that
+    /// counts; the error says that no method reaches.
+    pub fn ground(&self, cohesion: f64, friction_angle: f64) -> Result<Ground, Missing> {
+        let slope = (self.falls)
+            .map_or(Ok(0.0), |f| f.under(self.width, friction_angle))
+            .map_err(|what| Missing {
+                what,
+                of: "the ground under the base".into(),
+            })?;
+        Ok(Ground {
+            weight: self.weight,
+            stress: self.stress,
+            cohesion,
+            friction_angle,
+            slope,
+        })
+    }
+
+    /// The drained and the undrained strength, each where it is given.
+    pub fn strengths(&self) -> Result<[Option<Ground>; 2], Missing> {
+        Ok([
+            (self.friction_angle.map(|a| self.ground(self.cohesion, a))).transpose()?,
+            (self.undrained.map(|c| self.ground(c, 0.0))).transpose()?,
+        ])
+    }
 }
 
 /// The ground beside a pad, pushed by it.
@@ -332,12 +366,27 @@ impl<'a> Site<'a> {
     /// lowest weight and strengths there; a strength is none where a layer
     /// has none. The effective stress beside the base.
     pub fn under_base(&self) -> Result<Under, Missing> {
-        self.under(self.depth, self.width)
+        let half = if self.round {
+            self.width / 2.0
+        } else {
+            self.plan[0].hypot(self.plan[1]) / 2.0
+        };
+        self.under_of(self.depth, self.width, half)
     }
 
-    /// The same under a base `width` wide `depth` m below the surface
+    /// The same under a strip `width` wide `depth` m below the surface
     /// counted on.
     pub fn under(&self, depth: f64, width: f64) -> Result<Under, Missing> {
+        self.under_of(depth, width, width / 2.0)
+    }
+
+    /// `half`: from its middle to the edge downhill, m, where the depth
+    /// counts.
+    fn under_of(&self, depth: f64, width: f64, half: f64) -> Result<Under, Missing> {
+        let falls = self.falls();
+        // (With level ground round it the depth is the same at the edge.)
+        let beside = (falls.filter(|f| f.level.is_none()))
+            .map_or(depth, |f| (depth - half * f.angle.tan()).max(0.0));
         let layers = self.layers_between(depth, depth + width);
         let lowest = |of: fn(&Layer) -> Option<f64>| {
             layers
@@ -354,12 +403,101 @@ impl<'a> Site<'a> {
         }
         Ok(Under {
             weight,
-            stress: self.stress(depth)?,
+            stress: self.stress(beside)?,
             friction_angle: lowest(|l| l.friction_angle.as_ref().map(|v| v.value.si())),
             cohesion: lowest(|l| Some(l.cohesion.as_ref().map_or(0.0, |v| v.value.si())))
                 .unwrap_or(0.0),
             undrained: lowest(|l| l.undrained_strength.as_ref().map(|v| v.value.si())),
+            width,
+            falls,
         })
+    }
+
+    /// The ground falls away beside it (none: level, or the slope is not
+    /// given, which is said).
+    pub fn falls(&self) -> Option<Falls> {
+        let angle = self.ground.slope.as_ref()?.value.si();
+        (angle > 0.0).then(|| Falls {
+            angle,
+            level: self.ground.level_beside.as_ref().map(|l| l.value.si()),
+        })
+    }
+
+    /// Nobody said whether the surface slopes.
+    pub fn slope_not_given(&self) -> bool {
+        self.ground.slope.is_none()
+    }
+
+    /// About how hard the higher ground uphill pushes it, N: on ground that
+    /// slopes without end the pressures on the two sides of an upright block
+    /// differ by \\( K_0 W \tan\theta \\), with the weight W of the ground
+    /// in its place; none with level ground round it, or without a friction
+    /// angle for K_0.
+    pub fn pushes_from_uphill(&self, falls: Falls) -> Option<f64> {
+        if falls.level.is_some() {
+            return None;
+        }
+        let angle = |l: &Layer| l.friction_angle.as_ref().map(|v| v.value.si());
+        let (lowest, _) = self.lowest("friction angle", angle).ok()?;
+        let area = if self.round {
+            PI / 4.0 * self.width.powi(2)
+        } else {
+            self.plan[0] * self.plan[1]
+        };
+        let weight = self.stress(self.depth).ok()? * area;
+        Some(crate::uplift::at_rest(lowest) / lowest.tan() * weight * falls.angle.tan())
+    }
+
+    /// The same where it starts near enough to count beside the foundation.
+    pub fn falls_beside(&self) -> Option<Falls> {
+        self.falls().filter(|f| !f.far(self.width))
+    }
+
+    /// What the slope leaves of the resistance of layer `k` to the side, as
+    /// sand and as clay; the error says that no source reaches.
+    fn left_beside(&self, k: usize) -> Result<[f64; 2], Missing> {
+        let Some(f) = self.falls_beside() else {
+            return Ok([1.0; 2]);
+        };
+        let l = &self.ground.layers[k];
+        let sand = (l.friction_angle.as_ref()).map(|a| f.sand(self.width, a.value.si()));
+        let clay = (l.undrained_strength.as_ref()).map(|_| f.clay(self.width));
+        let of = |v: Option<Result<f64, String>>| v.transpose();
+        (|| {
+            Ok(match (of(sand)?, of(clay)?) {
+                (None, None) => [f.unknown(self.width)?; 2],
+                (a, b) => [a.or(b).unwrap_or(0.0), b.or(a).unwrap_or(0.0)],
+            })
+        })()
+        .map_err(|what| Missing {
+            what,
+            of: self.ground.layer_name(k),
+        })
+    }
+
+    /// The same at `z` m below the surface counted on.
+    pub fn left_at(&self, z: f64) -> Option<[f64; 2]> {
+        self.left_beside(self.ground.layer_at(self.top + z)).ok()
+    }
+
+    /// The lowest of them over its depth, as sand and as clay, and in which
+    /// layers.
+    pub fn least_beside(&self) -> Result<[(f64, usize); 2], Missing> {
+        let mut out = [(f64::INFINITY, 0); 2];
+        for (k, _, _) in self.layers() {
+            for (out, s) in out.iter_mut().zip(self.left_beside(k)?) {
+                if s < out.0 {
+                    *out = (s, k);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The least of the resistance of clay to a pull that the slope leaves.
+    pub fn clay_pulled(&self) -> f64 {
+        self.falls_beside()
+            .map_or(1.0, |f| f.clay_pulled(self.width))
     }
 
     /// The depth of the pad's top below the surface counted on, and the
@@ -695,8 +833,12 @@ impl<'a> Site<'a> {
                     .into(),
             );
         }
-        if ground.slope.as_ref().map(|a| a.value.si()) != Some(0.0) {
-            return Err("the surface is not given as level; ground falling away holds less".into());
+        if ground.slope.is_none() || self.falls_beside().is_some() {
+            return Err(
+                "the surface is not level, or not given as level: ground falling away holds \
+                 less, and no source read says how much less beside a pad"
+                    .into(),
+            );
         }
         let angles = (self.layers_between(gone, self.depth).into_iter())
             .filter_map(|(k, _, _)| ground.layers[k].friction_angle.as_ref())
@@ -756,7 +898,21 @@ impl<'a> Site<'a> {
             .collect()
     }
 
+    /// Layer `k` beside the foundation, less what a slope takes of it: the
+    /// tests on slopes give their share for every movement.
     fn side(&self, k: usize, from: f64, to: f64) -> Result<Side, Missing> {
+        let level = self.modulus_of(k, from, to)?;
+        let [sand, clay] = self.left_beside(k)?;
+        let left = sand.min(clay);
+        Ok(Side {
+            constant: left * level.constant,
+            growth: left * level.growth,
+            ..level
+        })
+    }
+
+    /// The subgrade modulus of layer `k` as given.
+    fn modulus_of(&self, k: usize, from: f64, to: f64) -> Result<Side, Missing> {
         let l = &self.ground.layers[k];
         let (constant, growth) = match (&l.subgrade_constant, &l.subgrade_at_2m) {
             (Some(c), _) => (c.value.si(), 0.0),
@@ -780,7 +936,9 @@ impl<'a> Site<'a> {
     /// a method knows no other.
     pub fn lowest_growth(&self) -> Result<f64, Missing> {
         let of = |l: &Layer| l.subgrade_at_2m.as_ref().map(|v| v.value.si() / 2.0);
-        Ok(self.lowest("subgrade modulus at 2 m", of)?.0)
+        let lowest = self.lowest("subgrade modulus at 2 m", of)?.0;
+        let [sand, clay] = self.least_beside()?;
+        Ok(lowest * sand.0.min(clay.0))
     }
 
     /// The pole as a beam from the real surface to its toe, its bending
@@ -846,10 +1004,12 @@ impl<'a> Site<'a> {
                 let k = self.ground.layer_at(self.top + self.depth + mid * down);
                 let side = self.side(k, 0.0, 0.0)?;
                 let layer = &self.ground.layers[k];
-                let sand = (layer.friction_angle.as_ref())
-                    .map(|a| z.map(|z| broms::sand_carries(a.value.si(), stress(z), wide)));
+                let left = self.left_beside(k)?;
+                let sand = (layer.friction_angle.as_ref()).map(|a| {
+                    z.map(|z| left[0] * broms::sand_carries(a.value.si(), stress(z), wide))
+                });
                 let clay = (layer.undrained_strength.as_ref())
-                    .map(|c| [broms::clay_carries(c.value.si(), mid * down, wide); 2]);
+                    .map(|c| [left[1] * broms::clay_carries(c.value.si(), mid * down, wide); 2]);
                 Ok(Stretch {
                     from: w[0],
                     to: w[1],
@@ -871,20 +1031,23 @@ impl<'a> Site<'a> {
     /// the ends of a part of it (depths below the real surface; `mid` in
     /// between, within one layer and either above or below the water):
     /// Broms' for sand and for clay, the lower where a layer has both
-    /// strengths. None: it has none, or no weight.
+    /// strengths, less what a slope takes of them. None: it has none, or no
+    /// weight, or it slopes more than the sources reach.
     pub fn carries_beside(&self, mid: f64, ends: [f64; 2]) -> Option<[f64; 2]> {
         let below = mid - self.top;
         if below < 0.0 {
             return Some([0.0; 2]);
         }
-        let layer = self.layer_at(below);
+        let k = self.ground.layer_at(mid);
+        let layer = &self.ground.layers[k];
+        let left = self.left_beside(k).ok()?;
         let sand = (layer.friction_angle.as_ref()).and_then(|a| {
             let stress = |z: f64| self.stress((z - self.top).max(0.0)).ok();
-            let of = |s| broms::sand_carries(a.value.si(), s, self.width);
+            let of = |s| left[0] * broms::sand_carries(a.value.si(), s, self.width);
             Some([of(stress(ends[0])?), of(stress(ends[1])?)])
         });
         let clay = (layer.undrained_strength.as_ref())
-            .map(|c| [broms::clay_carries(c.value.si(), below, self.width); 2]);
+            .map(|c| [left[1] * broms::clay_carries(c.value.si(), below, self.width); 2]);
         lower(sand, clay)
     }
 
@@ -905,8 +1068,9 @@ impl<'a> Site<'a> {
                 let limits = match self.carries_beside(mid, ends) {
                     Some(l) => l,
                     None => {
-                        // (Which of the two is missing.)
+                        // (Which of them is missing.)
                         self.weight()?;
+                        self.left_beside(self.ground.layer_at(mid))?;
                         return Err(Missing {
                             what: "friction angle or undrained shear strength".into(),
                             of: (self.ground).layer_name(self.ground.layer_at(mid)),
@@ -953,7 +1117,7 @@ impl<'a> Site<'a> {
     pub fn base_modulus(&self) -> Result<f64, Missing> {
         let end = self.top + self.depth;
         let of = |z| {
-            let side = self.side(self.ground.layer_at(z), 0.0, 0.0)?;
+            let side = self.modulus_of(self.ground.layer_at(z), 0.0, 0.0)?;
             Ok(side.modulus(self.depth))
         };
         Ok(f64::min(of(end)?, of(end + 1e-6)?))

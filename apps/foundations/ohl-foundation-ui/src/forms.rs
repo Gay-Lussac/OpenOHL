@@ -932,8 +932,8 @@ pub(crate) const GROUND: &[Part] = &[
         "Slope of the surface",
         Kind::Quantity(&DEG),
         NOT_GIVEN,
-        "The steepest at the site, 0 deg where it is level. Not given: what needs level ground is \
-         not calculated, and the result says so",
+        "The steepest at the site, 0 deg where it is level. Ground falling away carries and holds \
+         less, whichever way the loads act. Not given: taken as level, and the result says so",
     ))),
     Part::One(given(open(
         "slope_direction",
@@ -941,6 +941,14 @@ pub(crate) const GROUND: &[Part] = &[
         Kind::Quantity(&DEG),
         NOT_GIVEN,
         FALLS,
+    ))),
+    Part::One(given(open(
+        "level_beside",
+        "Level round the foundation",
+        Kind::Quantity(&M),
+        "none",
+        "How far from the foundation's edge the ground is level before it falls away. None: the \
+         slope starts under it. Far enough, and the ground counts as level",
     ))),
     Part::One(given(open(
         "not_counted_to",

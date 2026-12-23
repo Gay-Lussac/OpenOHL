@@ -335,14 +335,33 @@ impl Block {
             .into_iter()
             .fold(0.0, f64::max);
         let meets = site.clear.is_some_and(|c| 2.0 * past > c);
-        let opens = if sand && !meets { OPENS } else { 0.0 };
+        // (Cut by a slope the sides that open are left out.)
+        let slopes = site.falls_beside();
+        let opens = if sand && !meets && slopes.is_none() {
+            OPENS
+        } else {
+            0.0
+        };
         let weight = weight_of(&ground, sides, height, opens);
         let upright = weight_of(&ground, sides, height, 0.0);
         let friction: f64 = (ground.iter())
             .map(|b| 2.0 * (sides[0] + sides[1]) * (b.to - b.from) * b.undrained.unwrap_or(0.0))
-            .sum();
+            .sum::<f64>()
+            * site.clay_pulled();
         let undrained = (friction > 0.0).then_some(upright + friction);
-        notes.push(if sand && meets {
+        if let Some(f) = slopes {
+            notes.push(safe(&format!(
+                "on the slope of {:.1}° the block's sides are upright, and of an undrained strength \
+                 on them {:.0} % counts, as measured with plates pulled out of clay (S. Narasimha \
+                 Rao, Y. V. S. N. Prasad 1992); none where the slope is steeper than 45°, the \
+                 steepest measured",
+                f.angle.to_degrees(),
+                100.0 * site.clay_pulled()
+            )));
+        }
+        notes.push(if sand && slopes.is_some() {
+            safe("the block's weight counts, not its strength")
+        } else if sand && meets {
             safe(
                 "the block's sides are upright: opening 1 to 4 they would meet the next footing's, \
                  and the ground between would count twice",

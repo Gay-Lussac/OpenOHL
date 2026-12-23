@@ -295,6 +295,7 @@ position = [2600120.0, 1200040.0, 512.0]   # east, north, height of the surface,
 crs = "EPSG:2056"                 # its coordinate system; none: the line's
 slope = "0 deg"                   # of the surface
 slope_direction = "90 deg"        # it falls to: from the line ahead, clockwise (90: to the right)
+level_beside = "3 m"              # level round the foundation before it falls away; none: at once
 not_counted_to = "0.4 m"          # frost, ploughing: the surface taken there
 dug_away_to = "0.8 m"             # beside a footing: may be dug away one day
 strength_left = 0.6               # only of ground that has slipped: the share left
@@ -358,6 +359,13 @@ test at the site. Every number here is invented.
 `stiffness_upper` beside `stiffness` is the highest stiffness to be expected, `stiffness` then the
 lowest. Beams between footings need both ([why](../theory/foundations.md#footings-tied-by-beams)).
 
+**On a slope the ground carries and holds less.** `slope` takes it off in every method, whichever way the
+loads act ([how much](../theory/foundations.md#ground-that-falls-away)). A pull on a footing has then only the weights
+against it. Too steep for any source, about 27° in clay and 34° in sand for poles and blocks: no result, and the reason. `level_beside` is
+the level ground from the foundation's edge to where it falls away: near the edge it helps a pole a little, far
+enough away (20 widths) the ground counts as level. **The slope as a whole is not calculated:** a
+geotechnical engineer has to show that it stands with the foundation's loads on it.
+
 `dug_away_to` is for footings: the ground beside a pad helps against sliding and
 tipping only below that depth. `"0 m"` says that all of it stays. Without the line
 `not_counted_to` is taken; with neither, the ground beside is not counted.
@@ -415,6 +423,9 @@ layer = [
   names both ([how](../theory/foundations.md#what-is-calculated)). Give each layer the same kinds of
   values: a value that only one of two has is missing where either can be.
 - **Water** not said in a borehole is not known round it: taken at the surface.
+- **A dry hole counts as wet from its end down.** With `no_water_to = "8 m"` the water is taken to stand 8 m deep there. Nobody
+  saw what is below, and water makes ground lighter and weaker: the safe side. Drilled deeper and still dry, give the
+  greater depth.
 - `at` is for a ground of one structure. With `position` one file serves several structures along a line:
   open the structure from its line, or give `--line-values`; the line says where it stands and which way
   it looks. The distance to the nearest borehole is said, and whether the ground was confirmed for the

@@ -18,6 +18,7 @@
 //! - [`springs`]: the rotation in full equilibrium, on the same springs;
 //! - [`beam`]: a pole that bends in the ground, on the same springs;
 //! - [`bearing`]: what the ground under a base can carry;
+//! - [`downhill`]: what ground that falls away beside it gives less;
 //! - [`uplift`]: a footing pulled up;
 //! - [`movement`]: how far a footing settles, rises and tilts, and what that
 //!   does to the structure on it;
@@ -33,6 +34,7 @@ pub mod bearing;
 mod bending;
 pub mod broms;
 pub mod column;
+pub mod downhill;
 mod footings;
 pub mod frame;
 pub mod framed;
@@ -131,6 +133,7 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
     };
     let site = &sites[0];
     let mut left_out = not_calculated(site, input);
+    left_out.extend(downhill::not_calculated(&sites, input.ground));
     let (feet, movement, frame) = if let Some(f) = framed {
         left_out.splice(0..0, f.not_calculated);
         (f.feet, Some(f.movement), f.frame)
@@ -362,8 +365,13 @@ fn measures(site: &Site, input: &Input, columns: &[Column]) -> Vec<Value> {
             "m",
         ),
     ];
-    if let Some(a) = &input.ground.slope {
-        out.push(value("slope of the surface", "", a.value.si(), "rad"));
+    // (Between boreholes each foot has its own: the steepest.)
+    let slopes = (columns.iter()).filter_map(|c| Some(c.ground.slope.as_ref()?.value.si()));
+    if let Some(a) = slopes.reduce(f64::max) {
+        out.push(value("slope of the surface", "", a, "rad"));
+    }
+    if let Some(l) = &input.ground.level_beside {
+        out.push(value("level round the foundation", "", l.value.si(), "m"));
     }
     if let Some(a) = &input.ground.slope_direction {
         out.push(value(
@@ -448,18 +456,6 @@ fn not_calculated(site: &Site, input: &Input) -> Vec<String> {
              the overturning; safe once the twist is held against the friction on the sides"
                 .to_owned(),
         );
-    }
-    let slope = input.ground.slope.as_ref().map(|a| a.value.si());
-    if slope != Some(0.0) {
-        out.push(format!(
-            "NOT ON THE SAFE SIDE: the methods are for a level surface and {}; ground falling \
-             away beside the foundation resists less, and a steep slope can slide as a whole; \
-             safe where the ground is level, or once the slope is calculated",
-            slope.map_or("the slope is not given".to_owned(), |a| format!(
-                "the ground slopes by {:.1}°",
-                a.to_degrees()
-            ))
-        ));
     }
     if let Some(note) = &site.contact {
         out.push(note.clone());
