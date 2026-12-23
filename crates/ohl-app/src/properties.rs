@@ -22,6 +22,14 @@ pub const STRINGS_AND_POINTS: &str = "Strings and points…";
 /// OHL-Structure (its own window).
 pub const OPEN_IN_STRUCTURE_APP: &str = "Open in OHL-Structure…";
 
+/// The button opening a structure in OHL-Foundations (its own window).
+pub const OPEN_IN_FOUNDATIONS: &str = "Open in OHL-Foundations…";
+
+/// Its hover text.
+pub const FOUNDATIONS_TIP: &str = "What it stands on, in OHL-Foundations (its own window), with \
+     the loads the line puts on it: made, calculated and checked there. Used there for this \
+     structure, the line takes it, as one edit to be undone here";
+
 fn grid(ui: &mut egui::Ui, id: &str, rows: &[(&str, String)]) {
     egui::Grid::new(id)
         .num_columns(2)
@@ -314,6 +322,13 @@ fn structure_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
             id: t.clone(),
             structure: Some(id.clone()),
         });
+    }
+    if ui
+        .button(OPEN_IN_FOUNDATIONS)
+        .on_hover_text(FOUNDATIONS_TIP)
+        .clicked()
+    {
+        cx.action = Some(crate::edit::Action::OpenInFoundations { id: id.clone() });
     }
     if ui
         .button("Placement…")

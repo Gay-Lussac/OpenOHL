@@ -92,13 +92,18 @@ Status: built, in active development (not approved yet).
 
 ![The part Foundation and ground of a structure's window in an invented line: the foundation and the ground picked, how far away the ground was taken, and the tick that it is confirmed for this structure](../images/tools/structure-foundation-form.png)
 
-1. Make the foundation and the ground in OHL-Structure ([Foundation](structure-foundation.md)),
-   opened from the line with **Open in OHL-Structure…**. Saved beside the structure (**Foundations**,
-   **Grounds**), they are kept in the project.
-2. Pick them here. The grounds stand with the nearest first.
-3. Look at the ground: is it the one under this structure? Then tick **confirmed for
+1. **Open in OHL-Foundations…** (Properties, or the row's menu in the Structures table) opens
+   the structure there with its loads. Make, calculate and check what it stands on
+   ([OHL-Foundations](foundations-app.md)). What is saved there is kept in the project.
+2. Press **Use for** the structure there: the line takes the foundation, the ground and
+   whether it is confirmed, as one edit, to be undone here.
+
+Or pick them here, where they are made already:
+
+1. Pick the **foundation** and the **ground**. The grounds stand with the nearest first.
+2. Look at the ground: is it the one under this structure? Then tick **confirmed for
    this structure**.
-4. **Apply**. Opened from the line again, OHL-Structure has both picked.
+3. **Apply**.
 
 | Control | What it does |
 |---|---|
@@ -108,6 +113,8 @@ Status: built, in active development (not approved yet).
 
 - **An id no file says, or two files say**: nothing is taken, the window and the table
   say so, and the link stays. Never is one of two picked for you.
+- **The line stays the truth.** Where it says something else by now than when a choice was made
+  in OHL-Foundations, a window shows both and nothing is changed.
 - **No result of the line gets out of date** by it: the wires, the clearances and the
   loads do not read it.
 - **A copy** takes the foundation along, not the ground. A structure **replaced** by

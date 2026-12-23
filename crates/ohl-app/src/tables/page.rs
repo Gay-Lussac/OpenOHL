@@ -725,6 +725,8 @@ pub enum TableAction {
     /// Open this structure in the structure application (one without a
     /// type: made a structure file first).
     EditInStructureApp(String),
+    /// Open this structure in OHL-Foundations.
+    OpenInFoundations(String),
     /// Open a cross-section at this structure ([`crate::xsection`]).
     CrossSection(String),
     /// Open the String builder on this assembly ([`crate::string_builder`]).
@@ -2384,6 +2386,14 @@ fn go_button(ui: &mut egui::Ui, cx: &Table<'_>, asks: &mut Asks, row: &Row) {
                 .clicked()
             {
                 asks.action = Some(TableAction::EditInStructureApp(id.clone()));
+                ui.close();
+            }
+            if ui
+                .button(crate::properties::OPEN_IN_FOUNDATIONS)
+                .on_hover_text(crate::properties::FOUNDATIONS_TIP)
+                .clicked()
+            {
+                asks.action = Some(TableAction::OpenInFoundations(id.clone()));
                 ui.close();
             }
             if ui

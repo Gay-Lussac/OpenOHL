@@ -5,6 +5,9 @@
 //! Structures edited: structure types in the pylon workspace, files in
 //! OHL-Structure, handles, the placed structure's editor, built types.
 
+use ohl_foundation_model::choice::Choice;
+use ohl_ui::programs::{FOUNDATIONS, Program, STRUCTURE};
+
 use super::*;
 
 impl Ready {
@@ -64,7 +67,7 @@ impl Ready {
     /// structure `placed`: with that place's line values and typed loads.
     pub fn edit_in_structure_app(&mut self, id: &str, placed: Option<&str>) {
         match crate::structure_app::prepare_edit(&self.model, id, placed) {
-            Ok((path, placed)) => self.launch_structure_app(&path, id, placed),
+            Ok((path, placed)) => self.launch_structure_app(&STRUCTURE, &path, id, placed),
             Err(e) => {
                 log::info!("structure application: {e}");
                 self.structure_apps.reports.push(crate::structure_app::Report {
@@ -80,11 +83,50 @@ impl Ready {
     /// The structure application on the structure file `path` (structure
     /// `id`).
     pub fn edit_file_in_structure_app(&mut self, path: &std::path::Path, id: &str) {
-        self.launch_structure_app(path, id, None);
+        self.launch_structure_app(&STRUCTURE, path, id, None);
+    }
+
+    /// Placed structure `id` in OHL-Foundations, with its loads from the
+    /// line: what it stands on is made and calculated there; what is saved
+    /// and chosen there comes back ([`Ready::structure_apps_frame`]).
+    pub fn open_in_foundations(&mut self, id: &str) {
+        let of = self
+            .model
+            .line
+            .structure(id)
+            .and_then(|s| s.structure_type.clone());
+        let ready = match &of {
+            Some(t) => crate::structure_app::prepare_edit(&self.model, t, Some(id)),
+            None => Err(format!(
+                "{id} has no structure file: make it one first ({})",
+                crate::properties::OPEN_IN_STRUCTURE_APP
+            )),
+        };
+        match ready {
+            Ok((path, placed)) => {
+                self.launch_structure_app(
+                    &FOUNDATIONS,
+                    &path,
+                    of.as_deref().unwrap_or_default(),
+                    placed,
+                );
+            }
+            Err(e) => {
+                self.structure_apps
+                    .reports
+                    .push(crate::structure_app::Report {
+                        title: "OHL-Foundations was not started".into(),
+                        text: e.clone(),
+                        error: true,
+                    });
+                self.status = Some((e, true));
+            }
+        }
     }
 
     pub(super) fn launch_structure_app(
         &mut self,
+        program: &'static Program,
         path: &std::path::Path,
         id: &str,
         placed: Option<crate::structure_app::Placed>,
@@ -95,6 +137,7 @@ impl Ready {
         let whose = placed.as_ref().map(|p| p.structure.clone());
         self.status = Some(
             match self.structure_apps.launch(
+                program,
                 path,
                 id,
                 Some(&insulators),
@@ -104,6 +147,10 @@ impl Ready {
             ) {
                 Ok(()) => (
                     match whose {
+                        Some(s) if program == &FOUNDATIONS => format!(
+                            "{s} opened in OHL-Foundations with its loads: what is \
+                             saved and used there comes back into the line"
+                        ),
                         Some(s) => format!(
                             "structure {id} opened in OHL-Structure with the loads \
                              of {s}: saved there, the line follows"
@@ -182,6 +229,7 @@ impl Ready {
                         Err(e) => (format!("keeping the foundations and grounds: {e}"), true),
                     });
                 }
+                Change::Choice(file, whose) => self.take_choice(&file, &whose),
             }
         }
         if let Some(e) = self
@@ -195,6 +243,59 @@ impl Ready {
         {
             self.status = Some((e, true));
         }
+    }
+
+    /// What was chosen in OHL-Foundations for placed structure `id` to stand
+    /// on (`file`), as one edit of the line; where the line says something
+    /// else by now, the line stays and that is said.
+    pub fn take_choice(&mut self, file: &std::path::Path, id: &str) {
+        let last = self.structure_apps.taken.get(id).cloned();
+        let taken = match Choice::load(file) {
+            Ok(None) => return,
+            Ok(Some(c)) => crate::stands_on::take(&self.model, id, &c, last.as_ref())
+                .map(|edit| (c.stands_on, edit)),
+            Err(e) => Err(e),
+        };
+        let refused = match taken {
+            Ok((says, None)) => {
+                self.structure_apps.taken.insert(id.to_owned(), says);
+                return;
+            }
+            Ok((says, Some(edit))) => {
+                let text = format!("{id}: {} (from OHL-Foundations)", says.words());
+                let before = self
+                    .model
+                    .line
+                    .structure(id)
+                    .and_then(|s| s.foundation.clone());
+                let (what, command) = (edit.what, edit.command);
+                if self.perform(crate::edit::Action::Command { what, command }) {
+                    log::info!("{text}");
+                    self.structure_apps.taken.insert(id.to_owned(), says);
+                    self.status = Some((text, false));
+                    // (Its window, open meanwhile, shows it too: applied
+                    // later, it would put the last one back.)
+                    if let Some(crate::editors::Form::Structure(f)) = &mut self.editor
+                        && !f.new
+                        && f.id == id
+                        && f.foundation == before.as_deref().cloned().unwrap_or_default()
+                    {
+                        f.foundation = edit.stands_on;
+                    }
+                    return;
+                }
+                (self.status.clone()).map_or("the edit was not made".into(), |(e, _)| e)
+            }
+            Err(e) => e,
+        };
+        log::info!("chosen in OHL-Foundations for {id}, not taken: {refused}");
+        self.structure_apps
+            .reports
+            .push(crate::structure_app::Report {
+                title: format!("What {id} stands on was not changed"),
+                text: refused,
+                error: false,
+            });
     }
 
     /// Structure file `path` (structure `id`) saved outside: stored into

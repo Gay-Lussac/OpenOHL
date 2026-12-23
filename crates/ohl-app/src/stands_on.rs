@@ -14,6 +14,7 @@
 use std::collections::HashMap;
 
 use eframe::egui;
+use ohl_foundation_model::choice::{Choice, StandsOn};
 use ohl_foundation_model::foundation::FOUNDATION_FILE_EXTENSION;
 use ohl_foundation_model::ground::{GROUND_FILE_EXTENSION, GroundProfile};
 use ohl_foundation_model::library::{Named, the_one};
@@ -162,20 +163,92 @@ fn crs_of(line: &ohl_line::Line) -> Option<&str> {
 pub fn placed(model: &Model) -> HashMap<String, PlacedFoundation> {
     let line = &model.line;
     (line.structures.iter())
-        .filter_map(|s| {
-            let f = s.foundation.as_deref().filter(|f| !f.is_empty())?;
-            Some((
-                s.id.clone(),
-                PlacedFoundation {
-                    foundation_type: f.foundation_type.clone(),
-                    ground: f.ground.clone(),
-                    confirmed: confirmed(f, s.position) == Confirmed::Here,
-                    at: s.position,
-                    crs: crs_of(line).map(str::to_owned),
-                },
-            ))
+        .map(|s| {
+            let f = stands_on(s);
+            let p = PlacedFoundation {
+                foundation_type: f.foundation,
+                ground: f.ground,
+                confirmed: f.confirmed,
+                at: s.position,
+                crs: crs_of(line).map(str::to_owned),
+            };
+            (s.id.clone(), p)
         })
         .collect()
+}
+
+/// What `s` stands on, as OHL-Foundations and OHL-Structure are told.
+fn stands_on(s: &Structure) -> StandsOn {
+    let f = s.foundation.as_deref().cloned().unwrap_or_default();
+    StandsOn {
+        confirmed: confirmed(&f, s.position) == Confirmed::Here,
+        foundation: f.foundation_type,
+        ground: f.ground,
+    }
+}
+
+/// The edit a choice of OHL-Foundations comes to.
+pub struct Taken {
+    /// In words, for Undo.
+    pub what: String,
+    /// The command.
+    pub command: ohl_session::Command,
+    /// What the structure stands on after it.
+    pub stands_on: StructureFoundation,
+}
+
+/// The edit that makes structure `id` stand on what was chosen for it in
+/// OHL-Foundations (none: it does already). **The line stays the truth:**
+/// where it says neither what it said when the choice was made nor what it
+/// took from there last (`last`), nothing is changed, and why is said.
+pub fn take(
+    model: &Model,
+    id: &str,
+    c: &Choice,
+    last: Option<&StandsOn>,
+) -> Result<Option<Taken>, String> {
+    let s =
+        (model.line.structure(id)).ok_or_else(|| format!("{id} is not in the line any more"))?;
+    let now = stands_on(s);
+    if c.structure != id {
+        return Err(format!("The choice is for {:?}, not for {id}", c.structure));
+    }
+    if now == c.stands_on {
+        return Ok(None);
+    }
+    if now != c.instead_of && Some(&now) != last {
+        return Err(format!(
+            "OHL-Foundations chose for {id}: {}.\n\nThe line says something else by now: {}. (When \
+             it was chosen: {}.)\n\nThe line stays as it is. To have the other one, use it again in \
+             OHL-Foundations, which shows what the line says now, or pick it in the structure's \
+             window here.",
+            c.stands_on.words(),
+            now.words(),
+            c.instead_of.words()
+        ));
+    }
+    model
+        .can_edit()
+        .map_err(|e| format!("{}: {e}", c.stands_on.words()))?;
+    let mut form = StructureForm::of(model, id).ok_or_else(|| format!("{id} cannot be edited"))?;
+    let mut f = with_ids(
+        &form.foundation,
+        c.stands_on.foundation.clone(),
+        c.stands_on.ground.clone(),
+    );
+    f.confirmed = (f.ground.clone())
+        .filter(|_| c.stands_on.confirmed)
+        .map(|ground| GroundConfirmed {
+            ground,
+            at: c.at.unwrap_or(s.position),
+        });
+    form.foundation = f.clone();
+    let (_, command) = form.command(model.stored_line())?;
+    Ok(Some(Taken {
+        what: format!("What {id} stands on (OHL-Foundations)"),
+        command,
+        stands_on: f,
+    }))
 }
 
 /// The Structures table's words for every structure that stands on
@@ -207,11 +280,11 @@ pub fn with_ids(
 }
 
 const HELP: &str = "Which foundation this structure stands on and which ground is there: files of \
-     the project, made in OHL-Structure (Open in OHL-Structure\u{2026}, then Foundation), which \
+     the project, made in OHL-Foundations (Open in OHL-Foundations\u{2026}), which \
      calculates them. Nothing of the line is calculated from them, so no result gets out of date.";
 
 const NONE_YET: &str = "The project has no foundations and no grounds yet: make them in \
-     OHL-Structure (Foundation); saved there, they are kept in the project.";
+     OHL-Foundations; saved there, they are kept in the project.";
 
 /// The structure window's part: the foundation, the ground, confirmed or
 /// not.

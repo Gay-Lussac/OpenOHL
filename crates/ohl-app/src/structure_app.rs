@@ -36,6 +36,15 @@
 //! kind `loads`, beside the structure types) when they change. The
 //! project's section library goes along as `--sections`.
 //!
+//! **OHL-Foundations** (`ohl-foundations`; decided 2026-12-23) is started on
+//! a placed structure the same way, with the same line values, and its files
+//! are watched the same way: the foundations and grounds saved there are kept
+//! in the project ([`Change::Foundations`]), and what is chosen there for the
+//! structure ([`Change::Choice`], the choice file beside the structure's)
+//! becomes one edit of the line. Only a choice written **while it is
+//! watched** counts: one left by an older session never undoes what the line
+//! says since.
+//!
 //! What goes wrong is shown in a window ([`report_window`]) and logged:
 //! the program not found (where it was looked for, how to build it); of
 //! another build (`ohl-structure --version` compared with [`VERSION`]: a
@@ -51,7 +60,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
 use ohl_structure_loads::PlacedValues;
-use ohl_ui::programs::{Handed, STRUCTURE};
+use ohl_ui::programs::{Handed, Program, STRUCTURE};
 
 use crate::model::Model;
 
@@ -296,6 +305,9 @@ pub enum Change {
     /// Foundations or grounds saved beside the structure file (the
     /// structure id): kept in the project, nothing solved again.
     Foundations(String),
+    /// What a placed structure stands on chosen in OHL-Foundations (the
+    /// choice file, the placed structure).
+    Choice(PathBuf, String),
 }
 
 /// A report of the structure application: shown in a window of its own
@@ -379,8 +391,10 @@ struct Running {
     stderr: Option<Stderr>,
 }
 
-/// A structure file being edited in the structure application.
+/// A structure file open in one of the programs.
 struct Watched {
+    /// The program.
+    program: &'static Program,
     /// The file.
     path: PathBuf,
     /// The structure's id (for messages).
@@ -398,6 +412,9 @@ struct Watched {
     /// The load cases a design-code plugin made for the placed structure
     /// (written by the application): the file, its time and text.
     made: Option<(PathBuf, Option<SystemTime>, String)>,
+    /// What was chosen for the placed structure to stand on: the file, its
+    /// time and text.
+    choice: Option<(PathBuf, Option<SystemTime>, String)>,
     /// The library folders the application may import into (the
     /// structure file's folder, its insulators and sections) and what was
     /// in them when last looked ([`library_signature`]).
@@ -479,6 +496,11 @@ pub struct StructureApps {
     /// What went wrong (or is worth a warning), shown in windows until
     /// closed ([`report_window`]).
     pub reports: Vec<Report>,
+    /// What the line took last from OHL-Foundations, by placed structure.
+    pub taken: std::collections::HashMap<String, ohl_foundation_model::choice::StandsOn>,
+    /// Tests: the names of the programs launched so.
+    #[cfg(test)]
+    pub dry_names: Vec<&'static str>,
     /// Tests: the arguments of each launch, recorded instead of starting
     /// the program.
     #[cfg(test)]
@@ -486,7 +508,7 @@ pub struct StructureApps {
 }
 
 impl StructureApps {
-    /// Starts the structure application on `path` (structure `id`), with
+    /// Starts `program` on `path` (structure `id`), with
     /// the insulator assemblies of `insulators`, the angle `ahead`, the
     /// section library `sections` and, on a placed structure, its line
     /// values (`placed`: the file prepared first, [`Placed::prepare`]);
@@ -495,8 +517,10 @@ impl StructureApps {
     /// ([`StructureApps::reports`]); of another build: a warning, started
     /// anyway. Its error output is read, and shown when it stops with an
     /// error.
+    #[allow(clippy::too_many_arguments)]
     pub fn launch(
         &mut self,
+        program: &'static Program,
         path: &Path,
         id: &str,
         insulators: Option<&Path>,
@@ -504,8 +528,14 @@ impl StructureApps {
         sections: Option<&Path>,
         placed: Option<Placed>,
     ) -> Result<(), String> {
+        let title = program.title;
+        // (OHL-Foundations writes no structure: several places of one type
+        // may be open in it.)
+        let writes = program == &STRUCTURE;
         if let Some(k) = self.watched.iter_mut().position(|w| {
-            w.path == path
+            w.program == program
+                && w.path == path
+                && (writes || w.placed == placed)
                 && w.child
                     .as_mut()
                     .is_some_and(|c| c.child.try_wait().ok().flatten().is_none())
@@ -516,19 +546,19 @@ impl StructureApps {
             let asked = placed.as_ref().map(|p| p.structure.clone());
             let text = match (&open_with, &asked) {
                 (o, Some(a)) if o.as_ref() != Some(a) => format!(
-                    "structure type {id} is open in OHL-Structure already, {}: close it there, \
-                     then Open in OHL-Structure… on {a} again to have the loads of {a}",
+                    "structure type {id} is open in {title} already, {}: close it there, \
+                     then Open in {title}… on {a} again to have the loads of {a}",
                     match o {
                         Some(o) => format!("with the loads of {o}"),
                         None => "without loads (opened from the structure library)".into(),
                     }
                 ),
-                _ => format!("structure {id} is open in OHL-Structure already"),
+                _ => format!("structure {id} is open in {title} already"),
             };
             log::info!("{text}");
             if open_with != asked && asked.is_some() {
                 self.reports.push(Report {
-                    title: "OHL-Structure is open already".into(),
+                    title: format!("{title} is open already"),
                     text: text.clone(),
                     error: false,
                 });
@@ -542,37 +572,34 @@ impl StructureApps {
         #[cfg(test)]
         if let Some(dry) = &mut self.dry_run {
             dry.push(args);
+            self.dry_names.push(program.name);
             return Ok(());
         }
-        let program = match self.program.clone().map_or_else(|| STRUCTURE.find(), Ok) {
+        let file = match self.program.clone().map_or_else(|| program.find(), Ok) {
             Ok(p) => p,
             Err(e) => {
-                log::info!("structure application not found: {e}");
+                log::info!("{title} not found: {e}");
                 self.reports.push(Report {
-                    title: "OHL-Structure was not found".into(),
+                    title: format!("{title} was not found"),
                     text: e,
                     error: true,
                 });
                 return Err(format!(
-                    "OHL-Structure ({}) was not found: {}",
-                    STRUCTURE.name,
-                    STRUCTURE.build()
+                    "{title} ({}) was not found: {}",
+                    program.name,
+                    program.build()
                 ));
             }
         };
-        if program.is_file() {
-            self.check_version(&program);
+        if file.is_file() {
+            self.check_version(program, &file);
         }
         let shown: Vec<String> = args
             .iter()
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
-        log::info!(
-            "starting OHL-Structure: {} {}",
-            program.display(),
-            shown.join(" ")
-        );
-        let spawned = std::process::Command::new(&program)
+        log::info!("starting {title}: {} {}", file.display(), shown.join(" "));
+        let spawned = std::process::Command::new(&file)
             .args(&args)
             .stdin(std::process::Stdio::null())
             .stderr(std::process::Stdio::piped())
@@ -586,17 +613,17 @@ impl StructureApps {
                 let text = format!(
                     "{} could not be started: {e}\n\nArguments: {}\n\nBuild it again (in the \
                      OpenOHL folder):\n    {}",
-                    program.display(),
+                    file.display(),
                     shown.join(" "),
-                    STRUCTURE.build(),
+                    program.build(),
                 );
                 log::info!("{text}");
                 self.reports.push(Report {
-                    title: "OHL-Structure did not start".into(),
+                    title: format!("{title} did not start"),
                     text,
                     error: true,
                 });
-                return Err(format!("{}: {e}", program.display()));
+                return Err(format!("{}: {e}", file.display()));
             }
         };
         let stderr = child.stderr.take().map(Stderr::read);
@@ -618,6 +645,7 @@ impl StructureApps {
             beside.join(ohl_structures::bolts::BOLTS_FOLDER),
         ];
         self.watch_running(
+            program,
             path,
             id,
             Some(Running {
@@ -638,31 +666,31 @@ impl StructureApps {
 
     /// Once per program file (until it is built again): its version
     /// compared with this program's; another build is a warning.
-    fn check_version(&mut self, program: &Path) {
-        let modified = std::fs::metadata(program).and_then(|m| m.modified()).ok();
-        let key = (program.to_path_buf(), modified);
+    fn check_version(&mut self, program: &'static Program, file: &Path) {
+        let modified = std::fs::metadata(file).and_then(|m| m.modified()).ok();
+        let key = (file.to_path_buf(), modified);
         if self.checked.contains(&key) {
             return;
         }
         self.checked.push(key);
-        let warning = match STRUCTURE.version_of(program) {
+        let warning = match program.version_of(file) {
             Ok(v) => {
-                log::info!("structure application {}: {v}", program.display());
-                STRUCTURE.version_warning(program, &v, THIS)
+                log::info!("{} {}: {v}", program.title, file.display());
+                program.version_warning(file, &v, THIS)
             }
             Err(e) => {
-                log::info!("structure application version: {e}");
+                log::info!("{} version: {e}", program.title);
                 Some(format!(
                     "Its version could not be read ({e}): it may be an older build. Rebuild both \
                      (in the OpenOHL folder):\n    {}\n\nIt was started anyway.",
-                    STRUCTURE.build_with("ohl-app")
+                    program.build_with("ohl-app")
                 ))
             }
         };
         if let Some(text) = warning {
-            log::info!("structure application of another build (here {VERSION})");
+            log::info!("{} of another build (here {VERSION})", program.title);
             self.reports.push(Report {
-                title: "OHL-Structure is from another build".into(),
+                title: format!("{} is from another build", program.title),
                 text,
                 error: false,
             });
@@ -679,18 +707,26 @@ impl StructureApps {
             started: Instant::now(),
             stderr: None,
         });
-        self.watch_running(path, id, running, placed, Vec::new());
+        self.watch_running(&STRUCTURE, path, id, running, placed, Vec::new());
     }
 
     /// Watches `path` as [`StructureApps::watch`], and the library folders
     /// `libraries` besides the file's own.
     #[cfg(test)]
     pub fn watch_libraries(&mut self, path: &Path, id: &str, libraries: Vec<PathBuf>) {
-        self.watch_running(path, id, None, None, libraries);
+        self.watch_running(&STRUCTURE, path, id, None, None, libraries);
+    }
+
+    /// Watches `path` as OHL-Foundations has it open at `placed`.
+    #[cfg(test)]
+    pub fn watch_foundations(&mut self, path: &Path, id: &str, placed: Placed) {
+        let program = &ohl_ui::programs::FOUNDATIONS;
+        self.watch_running(program, path, id, None, Some(placed), Vec::new());
     }
 
     fn watch_running(
         &mut self,
+        program: &'static Program,
         path: &Path,
         id: &str,
         child: Option<Running>,
@@ -718,8 +754,16 @@ impl StructureApps {
             let (m, t) = read(&at);
             (at, m, t)
         });
-        self.watched.retain(|w| w.path != path);
+        let choice = placed.as_ref().map(|p| {
+            let at = ohl_structure_loads::foundation_choice_path(path, Some(&p.structure));
+            let (m, t) = read(&at);
+            (at, m, t)
+        });
+        self.watched.retain(|w| {
+            w.program != program || w.path != path || (program != &STRUCTURE && w.placed != placed)
+        });
         self.watched.push(Watched {
+            program,
             path: path.to_path_buf(),
             id: id.to_owned(),
             child,
@@ -728,6 +772,7 @@ impl StructureApps {
             placed,
             overrides: (at, m, t),
             made,
+            choice,
             libraries: (dirs, found),
             foundations: (foundations, stand_on),
         });
@@ -738,7 +783,8 @@ impl StructureApps {
     /// by its save).
     pub fn is_open(&mut self, path: &Path) -> bool {
         self.watched.iter_mut().any(|w| {
-            w.path == path
+            w.program == &STRUCTURE
+                && w.path == path
                 && w.child
                     .as_mut()
                     .is_some_and(|c| c.child.try_wait().ok().flatten().is_none())
@@ -754,10 +800,13 @@ impl StructureApps {
     /// The placed structures whose loads are shown in a structure
     /// application.
     pub fn placed(&self) -> Vec<Placed> {
-        self.watched
-            .iter()
-            .filter_map(|w| w.placed.clone())
-            .collect()
+        let mut out: Vec<Placed> = Vec::new();
+        for p in self.watched.iter().filter_map(|w| w.placed.as_ref()) {
+            if !out.contains(p) {
+                out.push(p.clone());
+            }
+        }
+        out
     }
 
     /// The files saved since last looked at, at most every half second:
@@ -804,7 +853,30 @@ impl StructureApps {
                 *before = now;
                 changed.push(Change::Foundations(w.id.clone()));
             }
+            // (After the files it names.)
+            if let Some((at, before, old)) = &mut w.choice {
+                let modified = std::fs::metadata(&*at).and_then(|m| m.modified()).ok();
+                if modified != *before {
+                    let (m, text) = read(at);
+                    *before = m;
+                    if text != *old {
+                        *old = text;
+                        if let Some(p) = w.placed.as_ref().filter(|_| !old.is_empty()) {
+                            changed.push(Change::Choice(at.clone(), p.structure.clone()));
+                        }
+                    }
+                }
+            }
         }
+        // (The same files are watched twice while both programs have them
+        // open.)
+        let mut once: Vec<Change> = Vec::new();
+        for c in changed {
+            if !once.contains(&c) {
+                once.push(c);
+            }
+        }
+        let changed = once;
         let mut reports = Vec::new();
         self.watched.retain_mut(|w| {
             let Some(r) = &mut w.child else {
@@ -814,21 +886,28 @@ impl StructureApps {
                 Ok(None) => return true,
                 Ok(Some(s)) => s,
                 Err(e) => {
-                    log::info!("structure application on {}: {e}", w.id);
+                    log::info!("{} on {}: {e}", w.program.title, w.id);
                     return false;
                 }
             };
             let after = r.started.elapsed();
             let stderr = r.stderr.as_mut().map(Stderr::finish).unwrap_or_default();
             if status.success() {
-                log::info!("structure application on {} closed", w.id);
+                log::info!("{} on {} closed", w.program.title, w.id);
             } else {
                 log::info!(
-                    "structure application on {} stopped after {:.1} s: {status}",
+                    "{} on {} stopped after {:.1} s: {status}",
+                    w.program.title,
                     w.id,
                     after.as_secs_f64()
                 );
-                reports.push(stopped(&w.id, &status.to_string(), after, &stderr));
+                reports.push(stopped(
+                    w.program,
+                    &w.id,
+                    &status.to_string(),
+                    after,
+                    &stderr,
+                ));
             }
             false
         });
@@ -900,12 +979,13 @@ impl StructureApps {
     }
 }
 
-/// The report of a structure application (on structure `id`) that stopped
+/// The report of `program` (on structure `id`) that stopped
 /// with `status` after `after`, with its error output `stderr`.
-pub fn stopped(id: &str, status: &str, after: Duration, stderr: &str) -> Report {
+pub fn stopped(program: &Program, id: &str, status: &str, after: Duration, stderr: &str) -> Report {
+    let title = program.title;
     let early = after < EARLY;
     let mut text = format!(
-        "OHL-Structure on {id} stopped {} ({status}).",
+        "{title} on {id} stopped {} ({status}).",
         if early {
             format!("right after it started ({:.1} s)", after.as_secs_f64())
         } else {
@@ -922,14 +1002,14 @@ pub fn stopped(id: &str, status: &str, after: Duration, stderr: &str) -> Report 
         text.push_str(&format!(
             "\n\nAn older build may not read the file: rebuild both (in the OpenOHL \
              folder):\n    {}",
-            STRUCTURE.build_with("ohl-app")
+            program.build_with("ohl-app")
         ));
     }
     Report {
         title: if early {
-            "OHL-Structure did not start".into()
+            format!("{title} did not start")
         } else {
-            "OHL-Structure stopped with an error".into()
+            format!("{title} stopped with an error")
         },
         text,
         error: true,
@@ -1437,7 +1517,8 @@ mod tests {
             STRUCTURE.version_of(&program).unwrap(),
             "0.0.0 (build other)"
         );
-        apps.launch(&file, "p", None, 0.0, None, None).unwrap();
+        apps.launch(&STRUCTURE, &file, "p", None, 0.0, None, None)
+            .unwrap();
         // The warning at once (started anyway).
         assert_eq!(apps.reports.len(), 1);
         assert!(!apps.reports[0].error);
@@ -1480,7 +1561,10 @@ mod tests {
             program: Some(dir.join("gone")),
             ..StructureApps::default()
         };
-        assert!(apps.launch(&file, "p", None, 0.0, None, None).is_err());
+        assert!(
+            apps.launch(&STRUCTURE, &file, "p", None, 0.0, None, None)
+                .is_err()
+        );
         assert!(
             apps.reports
                 .iter()

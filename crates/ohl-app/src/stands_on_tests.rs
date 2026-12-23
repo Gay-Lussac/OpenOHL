@@ -9,11 +9,13 @@
 //! and what it saves kept in the project. The foundations, the grounds and
 //! the line are INVENTED.
 
+use std::path::Path;
 use std::time::Duration;
 
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use ohl_foundation_model::choice::{Choice, StandsOn};
 use ohl_line::{GroundConfirmed, StructureFoundation};
 
 use crate::app::App;
@@ -301,15 +303,15 @@ fn confirmed_in_the_structures_window() {
 }
 
 /// What OHL-Structure is handed: the ids, whether it is confirmed here, the
-/// place and the coordinate system; a structure that says nothing is not
-/// there.
+/// place and the coordinate system.
 #[test]
 fn handed_to_the_structure_application() {
     let mut m = project("stands-on-handed");
-    assert!(placed(&m).is_empty());
+    // (Where it stands is told of all: a ground picked there is so far.)
+    let none = placed(&m)["T3"].clone();
+    assert!(none.foundation_type.is_none() && none.ground.is_none() && !none.confirmed);
     stand(&mut m, "T3", on("pad-2.8", "gravel"));
     let p = placed(&m);
-    assert_eq!(p.len(), 1);
     let t3 = &p["T3"];
     assert_eq!(t3.foundation_type.as_deref(), Some("pad-2.8"));
     assert_eq!(t3.ground.as_deref(), Some("gravel"));
@@ -340,6 +342,156 @@ fn saved_there_is_a_change_of_its_own() {
         std::thread::sleep(POLL + Duration::from_millis(50));
         assert!(apps.poll().is_empty());
     }
+}
+
+/// The window on the project `m`, T3 of the type of the example's
+/// structure file `type-03`, read from the project.
+fn window_typed(name: &str, change: impl FnOnce(&mut Model)) -> Harness<'static, App> {
+    let mut m = project(name);
+    change(&mut m);
+    let mut h = window(m);
+    let file = crate::tests::root().join("examples/synthetic-line/Structures/type-03.ohls");
+    let r = h.state_mut().ready().unwrap();
+    let kind = crate::library::LibraryKind::StructureTypes;
+    let to = (r.model.library_dir.clone().unwrap()).join("structures");
+    std::fs::create_dir_all(&to).unwrap();
+    std::fs::copy(file, to.join("type-03.ohls")).unwrap();
+    r.library_saved(kind, crate::library::PageAction::Saved(to));
+    let mut form = StructureForm::of(&r.model, "T3").unwrap();
+    form.structure_type = Some("type-03".into());
+    let (what, command) = form.command(r.model.stored_line()).unwrap();
+    assert!(r.perform(crate::edit::Action::Command { what, command }));
+    h.run_steps(4);
+    h
+}
+
+/// T3's structure file with OHL-Foundations looking at it, and where its
+/// choice is written.
+fn looked_at_there(h: &mut Harness<'static, App>) -> std::path::PathBuf {
+    let r = h.state_mut().ready().unwrap();
+    let of = r.model.line.structure("T3").unwrap().structure_type.clone();
+    let of = of.unwrap();
+    let (path, placed) = crate::structure_app::prepare_edit(&r.model, &of, Some("T3")).unwrap();
+    // (The values computed again are not what is tested.)
+    r.structure_apps
+        .watch_foundations(&path, &of, placed.unwrap());
+    ohl_structure_loads::foundation_choice_path(&path, Some("T3"))
+}
+
+fn chosen(foundation: &str, ground: &str, confirmed: bool) -> StandsOn {
+    StandsOn {
+        foundation: Some(foundation.into()),
+        ground: Some(ground.into()),
+        confirmed,
+    }
+}
+
+/// `want` chosen for T3 in OHL-Foundations while the line said `instead_of`.
+fn choose(h: &mut Harness<'static, App>, at: &Path, want: StandsOn, instead_of: StandsOn) {
+    let mut c = Choice::new("T3", want, instead_of);
+    let r = h.state_mut().ready().unwrap();
+    c.at = Some(r.model.line.structure("T3").unwrap().position);
+    std::fs::write(at, c.to_toml().unwrap()).unwrap();
+    std::thread::sleep(crate::structure_app::POLL + Duration::from_millis(50));
+    h.run_steps(4);
+}
+
+fn t3(h: &mut Harness<'static, App>) -> StructureFoundation {
+    of(&h.state_mut().ready().unwrap().model, "T3")
+}
+
+fn undo(h: &mut Harness<'static, App>) {
+    let r = h.state_mut().ready().unwrap();
+    assert!(r.perform(crate::edit::Action::Undo));
+    std::thread::sleep(crate::structure_app::POLL + Duration::from_millis(50));
+    h.run_steps(4);
+}
+
+/// Chosen in OHL-Foundations: one edit of the line, undone in one step and
+/// not taken again; the structure's window open meanwhile shows it. One
+/// chosen again is taken.
+#[test]
+fn chosen_in_ohl_foundations_is_one_edit() {
+    let mut h = window_typed("stands-on-chosen", |_| {});
+    let at = looked_at_there(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    let f = StructureForm::of(&r.model, "T3").unwrap();
+    r.editor = Some(crate::editors::Form::Structure(f));
+    let before = r.model.revision();
+    let want = chosen("pad-2.8", "gravel", true);
+    choose(&mut h, &at, want.clone(), StandsOn::default());
+    let now = t3(&mut h);
+    assert_eq!(now.foundation_type.as_deref(), Some("pad-2.8"));
+    assert_eq!(now.ground.as_deref(), Some("gravel"));
+    assert!(now.confirmed.is_some());
+    assert!(has(&h, "T3: foundation pad-2.8, ground gravel (confirmed)"));
+    let r = h.state_mut().ready().unwrap();
+    assert!(words(&r.model, "T3").contains("confirmed"));
+    let Some(crate::editors::Form::Structure(f)) = &r.editor else {
+        panic!("no structure window");
+    };
+    assert_eq!(f.foundation, now);
+    assert_eq!(r.model.revision(), before);
+    r.editor = None;
+    undo(&mut h);
+    assert_eq!(t3(&mut h), StructureFoundation::default());
+    assert!(
+        h.state_mut()
+            .ready()
+            .unwrap()
+            .structure_apps
+            .reports
+            .is_empty()
+    );
+    choose(&mut h, &at, want, StandsOn::default());
+    assert_eq!(t3(&mut h), now);
+}
+
+/// The line was changed since the structure was looked at there: it stays,
+/// and both are said. A choice of an older session counts for nothing.
+#[test]
+fn the_line_stays_the_truth() {
+    let mut h = window_typed("stands-on-truth", |m| {
+        stand(m, "T3", on("block-1.6", "clay"));
+    });
+    // An older session's file, there before: never looked at.
+    let r = h.state_mut().ready().unwrap();
+    let of = r.model.line.structure("T3").unwrap().structure_type.clone();
+    let (path, _) = crate::structure_app::prepare_edit(&r.model, &of.unwrap(), Some("T3")).unwrap();
+    let old = ohl_structure_loads::foundation_choice_path(&path, Some("T3"));
+    let line_says = chosen("block-1.6", "clay", false);
+    let c = Choice::new("T3", chosen("pad-2.8", "gravel", false), line_says);
+    std::fs::write(old, c.to_toml().unwrap()).unwrap();
+    let at = looked_at_there(&mut h);
+    std::thread::sleep(crate::structure_app::POLL + Duration::from_millis(50));
+    h.run_steps(4);
+    assert_eq!(t3(&mut h), on("block-1.6", "clay"));
+    // Chosen where the line said something else.
+    let want = chosen("pad-2.8", "gravel", true);
+    choose(&mut h, &at, want, StandsOn::default());
+    assert_eq!(t3(&mut h), on("block-1.6", "clay"));
+    let reports = &h.state_mut().ready().unwrap().structure_apps.reports;
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].title, "What T3 stands on was not changed");
+    for said in ["pad-2.8", "block-1.6", "The line stays as it is"] {
+        assert!(reports[0].text.contains(said), "{said}");
+    }
+}
+
+/// The button of a structure's properties starts OHL-Foundations on its
+/// structure file, with its place's line values.
+#[test]
+fn opened_in_ohl_foundations_with_its_loads() {
+    let mut h = window_typed("stands-on-open", |_| {});
+    let r = h.state_mut().ready().unwrap();
+    r.structure_apps.dry_run = Some(Vec::new());
+    r.open_in_foundations("T3");
+    let apps = &h.state_mut().ready().unwrap().structure_apps;
+    assert_eq!(apps.dry_names, ["ohl-foundations"]);
+    let started = &apps.dry_run.as_ref().unwrap()[0];
+    let k = (started.iter()).position(|a| a == "--line-values").unwrap();
+    let values = started[k + 1].to_string_lossy();
+    assert!(values.ends_with(".T3.line-values.json"), "{values}");
 }
 
 /// A copy elsewhere takes the foundation along and not the ground: that is

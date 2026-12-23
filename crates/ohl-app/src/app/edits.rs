@@ -276,6 +276,10 @@ impl Ready {
                 self.edit_in_structure_app(&id, structure.as_deref());
                 return true;
             }
+            Action::OpenInFoundations { id } => {
+                self.open_in_foundations(&id);
+                return true;
+            }
             Action::EditStructure { id } => {
                 self.edit_structure(&id);
                 return true;

@@ -974,6 +974,12 @@ pub enum Action {
         /// The placed structure it was asked from: its loads go along.
         structure: Option<String>,
     },
+    /// Open structure `id` in OHL-Foundations, with its loads (no edit by
+    /// itself; what is chosen there comes back into the line).
+    OpenInFoundations {
+        /// Structure.
+        id: String,
+    },
     /// Open structure `id` (one without a type) in the pylon editor (no
     /// edit by itself).
     EditStructure {

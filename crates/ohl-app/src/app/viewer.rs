@@ -404,6 +404,9 @@ impl TabViewer for Viewer<'_> {
                     Some(crate::tables::TableAction::EditInStructureApp(id)) => {
                         r.edit_structure_in_app(&id);
                     }
+                    Some(crate::tables::TableAction::OpenInFoundations(id)) => {
+                        r.open_in_foundations(&id);
+                    }
                     Some(crate::tables::TableAction::CrossSection(id)) => {
                         r.cross_section_at(&id);
                     }

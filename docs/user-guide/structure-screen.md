@@ -172,6 +172,11 @@ The project's cross-section library goes along for the members' areas. One
 structure application runs per structure file: Open in OHL-Structure… on another
 structure of the same type while one is open says so.
 
+**Open in OHL-Foundations…**, beside it for a structure of the line, opens the same structure
+with the same values in [OHL-Foundations](foundations-app.md): what it stands on is chosen,
+calculated and checked there. It is looked for in the same places (`OHL_FOUNDATIONS_APP`,
+package `ohl-foundation-app`).
+
 ## A structure type on its own
 
 `ohl-design pylon.ohls`, **File › Open** (choose a `.ohls`) or the start page's recent files open a structure type file without a line: its editor is the whole window — the structure screen and the file's fields (**Fields**), **Save** (⌘S), the other types of its folder in the list, **Open this type in OHL-Structure…** for its body. The insulator assemblies of its folder (and of an `Insulators` folder there) are those its strings may take. Which angle means ahead is yours for files opened alone (at the top, remembered on this computer); a project has its own (Project › Structures › Angles around structures). Unsaved changes are asked about before another file opens. In a project, the same editor is the Structure library page, and **Strings and points…** opens a structure's type in it; what the type gives — its points, strings and wire points, with their descriptions — comes into the line with every structure of that type.

@@ -1008,10 +1008,10 @@ fn the_two_applications_tell_each_other_of_moved_points() {
     );
     let v = ohl_structure_loads::PlacedValues::load(&placed.values)
         .unwrap_or_else(|e| panic!("{e} ({errors:?})"));
-    assert_eq!(
-        v.version,
-        ohl_structure_loads::LINE_VALUES_FILE_VERSION_WITHOUT_LEVELS
-    );
+    // (Its place, for the ground it stands on: said of every structure.)
+    assert_eq!(v.version, ohl_structure_loads::LINE_VALUES_FILE_VERSION);
+    let stands_on = v.foundation.as_ref().unwrap();
+    assert!(stands_on.foundation_type.is_none() && stands_on.ground.is_none());
     assert_eq!(
         ohl_structure_loads::links_changed("T2", &[], &v.links),
         ["T2: point A1 linked to joint A2"]

@@ -137,13 +137,23 @@ impl StructureDesk {
         let id = path
             .file_stem()
             .map_or(String::new(), |s| s.to_string_lossy().into_owned());
-        self.page.message = Some(match self.apps.launch(path, &id, None, ahead, None, None) {
-            Ok(()) => (
-                format!("{id} opened in OHL-Structure: saved there, it is read again here"),
-                false,
-            ),
-            Err(e) => (e, true),
-        });
+        self.page.message = Some(
+            match self.apps.launch(
+                &ohl_ui::programs::STRUCTURE,
+                path,
+                &id,
+                None,
+                ahead,
+                None,
+                None,
+            ) {
+                Ok(()) => (
+                    format!("{id} opened in OHL-Structure: saved there, it is read again here"),
+                    false,
+                ),
+                Err(e) => (e, true),
+            },
+        );
     }
 
     /// Each frame: the file saved in the structure application read again
