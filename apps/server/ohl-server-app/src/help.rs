@@ -22,6 +22,9 @@ fn shipped(rel: &str) -> Option<PathBuf> {
     if let Ok(cwd) = std::env::current_dir() {
         roots.push(cwd);
     }
+    // (Not in a program handed on: it would name the folders of the
+    // computer it was built on.)
+    #[cfg(any(debug_assertions, test))]
     roots.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."));
     roots.into_iter().map(|r| r.join(rel)).find(|p| p.is_file())
 }

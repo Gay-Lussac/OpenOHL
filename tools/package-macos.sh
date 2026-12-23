@@ -90,6 +90,12 @@ trap 'rm -rf "$STAGE"' EXIT
 
 echo "OpenOHL $VERSION ($BUILD_ID), $ARCH"
 
+# Without this computer's folders in the programs and the plugins (where in
+# the source an error was found names them, and with them the login name):
+# the source is /openohl there, what lies elsewhere in the home folder ~.
+SEP=$(printf '\037')
+export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=~$SEP--remap-path-prefix=$ROOT=/openohl"
+
 # Builds the four programs, for one processor (`--target …`) or this
 # Mac's (no argument).
 build() {
@@ -247,9 +253,6 @@ bundle "OHL-Structure" org.openohl.structure ohl-structure assets/brand/ohl-stru
 bundle "OHL-Foundations" org.openohl.foundations ohl-foundations assets/brand/ohl-foundations-icon.svg ohl-structure
 ln -s /Applications "$STAGE/dmg/Applications"
 
-rm -f "$DIST/$NAME.dmg"
-hdiutil create -quiet -volname "OpenOHL $VERSION" -srcfolder "$STAGE/dmg" -format UDZO "$DIST/$NAME.dmg"
-
 # The command line on its own, with the examples.
 CLI="$STAGE/$NAME-cli"
 mkdir -p "$CLI"
@@ -258,6 +261,15 @@ strip -x "$CLI/ohl"
 cp -R examples libraries "$CLI/"
 cp -R "$PLUGINS" "$CLI/plugins"
 sign "$CLI/ohl"
+
+# Nothing of this computer's folders goes out.
+if grep -r -l -a -F "$HOME/" "$STAGE/dmg" "$CLI" > "$STAGE/names.txt"; then
+    echo "these files name this computer's home folder; nothing is written:" >&2
+    sed "s#^$STAGE/##" "$STAGE/names.txt" >&2
+    exit 1
+fi
+rm -f "$DIST/$NAME.dmg"
+hdiutil create -quiet -volname "OpenOHL $VERSION" -srcfolder "$STAGE/dmg" -format UDZO "$DIST/$NAME.dmg"
 tar -czf "$DIST/$NAME-cli.tar.gz" -C "$STAGE" "$NAME-cli"
 
 if [ "$BUILD" = 1 ] && [ "$KEEP" = 0 ]; then

@@ -55,8 +55,9 @@ pub fn page_url(path: &Path, anchor: &str) -> String {
 
 /// The first of the folders where `rel` (a path in the source tree, e.g.
 /// `examples/starter`) exists: under the working folder, beside the
-/// program or one of the folders above it, else in the source tree it was
-/// built from.
+/// program or one of the folders above it, else (a debug build or a test)
+/// in the source tree it was built from: a program handed on does not name
+/// the folders of the computer it was built on.
 pub fn shipped(rel: &str) -> Option<PathBuf> {
     let rel = Path::new(rel);
     let mut roots: Vec<PathBuf> = Vec::new();
@@ -66,6 +67,7 @@ pub fn shipped(rel: &str) -> Option<PathBuf> {
     if let Ok(exe) = std::env::current_exe() {
         roots.extend(exe.ancestors().skip(1).map(Path::to_path_buf));
     }
+    #[cfg(any(debug_assertions, test))]
     roots.push(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")));
     roots
         .into_iter()
