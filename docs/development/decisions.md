@@ -663,6 +663,8 @@ active development, not approved yet
   push of the ground uphill is a load of its own in every case, at rest, by our own derivation, never among the
   structure's loads and never where it helps. Level ground lessens it only where given on both sides, by the
   share an elastic half-space leaves: at twice the depth that is still 30 %, so there is no cut there.
+  The steel inside looks at every state with the push and without it, each with its own load; the chimney's foot
+  and a block's bars get it where it bends them most, since a load moved to the top would bend them too little.
 - **Norm plugins judge a foundation** (interface `foundation-check` in
   `crates/ohl-plugins`, optional and additive, like the pole's;
   [how](foundations-app.md#the-check-by-a-norm-plugin)). Built, not approved yet. The

@@ -389,6 +389,9 @@ out](../theory/foundations.md#what-the-concrete-and-its-bars-take). To try it wi
 same height in each chimney and are shown as clashes; on site one beam's bars go over the other's, which
 cannot be given yet.
 
+On a slope the push of the ground uphill is in all of them, with it and without it, whichever is worse; the demand
+beside them stays the structure's load alone ([why](../theory/foundations.md#on-a-slope)).
+
 ![Four footings tied by beams with their bars, the most pulled bar of a beam in magenta](../images/foundations-app-sections-beams.png)
 
 **How long it takes:** hardly longer. Measured on a pylon of 178 members under 101 load cases: 0.11 s with

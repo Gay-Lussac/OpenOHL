@@ -28,8 +28,8 @@
 //! with \\( K_0 \\): \\( (K_\theta - K_0) \int_0^D \sigma'_v \, dz \\) per
 //! metre of its width. The larger of the two counts there.
 //!
-//! Level ground on both sides takes of the push what [`left`] says; on one
-//! side it takes nothing.
+//! Level ground on both sides, as far as l, leaves 2/π · arctan(D/l) of the
+//! push at the most (elastic half-space); on one side it takes nothing.
 
 use std::f64::consts::PI;
 
@@ -40,7 +40,7 @@ use ohl_foundation_model::origin::Missing;
 use ohl_foundation_model::units::WATER;
 use serde::Serialize;
 
-use crate::result::{CaseResult, FootResult, Kind, MethodResult, Results};
+use crate::result::{CaseResult, FootResult, Kind, MethodResult, Results, Turned};
 use crate::site::Site;
 use crate::{Input, footings, value};
 
@@ -60,6 +60,11 @@ pub struct Push {
     /// The foot above the underside, m.
     #[serde(skip)]
     height: f64,
+    /// What its moment at the chimney's foot is larger by than that of
+    /// [`Self::load`], N·m. All that is pushed above that depth leans on the
+    /// chimney, the ground on the pad with it (safe side).
+    #[serde(skip)]
+    leans: f64,
 }
 
 /// The ground at rest against an upright face over its vertical stress,
@@ -153,10 +158,9 @@ fn pressed(site: &Site, input: &Input, slope: f64, depth: f64) -> Result<Pressed
     Ok(out)
 }
 
-/// The push on one foundation with one state of the groundwater, N, and its
-/// moment about the underside, N·m.
-fn on(site: &Site, input: &Input, slope: f64) -> Result<[f64; 2], Missing> {
-    let depth = site.top + site.depth;
+/// The push on one foundation down to `depth` m below the real surface with
+/// one state of the groundwater, N, and its moment about that depth, N·m.
+fn on(site: &Site, input: &Input, slope: f64, depth: f64) -> Result<[f64; 2], Missing> {
     let (area, wide) = if site.round {
         (PI / 4.0 * site.width.powi(2), site.width)
     } else {
@@ -169,7 +173,7 @@ fn on(site: &Site, input: &Input, slope: f64) -> Result<[f64; 2], Missing> {
     let mut out = pressed(site, input, slope, depth)?.on(area, wide);
     // (Half of each beam that meets in the footing.)
     if let Some(f) = &input.foundation.frame {
-        let under = f.underside.si();
+        let under = f.underside.si().min(depth);
         let long: f64 = [0, 1]
             .map(|i| {
                 let at = || input.loads.feet.iter().map(|f| f.position[i]);
@@ -200,10 +204,14 @@ pub(crate) fn pushes(sites: &[Site], input: &Input) -> Result<Vec<Push>, Missing
         if share < LITTLE {
             continue;
         }
+        let pad = (input.foundation.footing.as_ref()).map_or(0.0, |f| f.pad_height.si());
         // (The larger of both states of the water, force and moment each.)
         let mut most = [0.0_f64; 2];
+        let mut on_chimney = 0.0_f64;
         for s in site.waters() {
-            let of = on(s, input, falls.angle)?;
+            let of = on(s, input, falls.angle, depth)?;
+            let [_, moment] = on(s, input, falls.angle, (depth - pad).max(0.0))?;
+            on_chimney = on_chimney.max(share * moment);
             most = [0, 1].map(|i| most[i].max(share * of[i]));
         }
         if most[0] > 0.0 {
@@ -219,6 +227,7 @@ pub(crate) fn pushes(sites: &[Site], input: &Input) -> Result<Vec<Push>, Missing
                 },
                 way: site.way(),
                 height: site.foot + depth,
+                leans: (on_chimney - (most[1] - most[0] * pad)).max(0.0),
             });
         }
     }
@@ -238,18 +247,22 @@ pub(crate) fn left_out(sites: &[Site], ground: &GroundProfile) -> Option<String>
 }
 
 impl Push {
-    /// It as a load at the foot, `times` as large, beside `load`.
-    pub(crate) fn load(&self, load: &FootLoad, times: f64) -> FootLoad {
+    /// The way it acts beside `load`, right of the line and along it.
+    fn way_with(&self, load: &FootLoad) -> [f64; 2] {
         let unit = |v: [f64; 2]| {
             let long = v[0].hypot(v[1]);
             (long > 0.0).then(|| v.map(|v| v / long))
         };
         // (The way the moment (mx, my) overturns: (my, −mx).)
-        let way = (self.way)
+        (self.way)
             .or_else(|| unit([load.force[0], load.force[1]]))
             .or_else(|| unit([load.moment[1], -load.moment[0]]))
-            .unwrap_or([0.0, 1.0]);
-        let [x, y] = way.map(|w| times * self.force * w);
+            .unwrap_or([0.0, 1.0])
+    }
+
+    /// It as a load at the foot, `times` as large, beside `load`.
+    pub(crate) fn load(&self, load: &FootLoad, times: f64) -> FootLoad {
+        let [x, y] = self.way_with(load).map(|w| times * self.force * w);
         // Below the foot by:
         let below = self.height - self.above;
         FootLoad {
@@ -280,6 +293,59 @@ pub(crate) fn added(loads: &SupportLoads, all: &[Push], times: &[f64]) -> Suppor
         }
     }
     out
+}
+
+/// Puts into the states of the pad in `r`, the run with the push, what it does
+/// to the chimney beyond its load at the foot; `loads`: the structure's own.
+pub(crate) fn on_chimneys(r: &mut Results, loads: &SupportLoads, all: &[Push], times: &[f64]) {
+    for (at, f) in r.feet.iter_mut().enumerate() {
+        let Some(p) = all.iter().find(|p| p.foot == f.foot) else {
+            continue;
+        };
+        for c in f.methods.iter_mut().flat_map(|m| &mut m.cases) {
+            let [x, y] = p.way_with(&loads.cases[c.case].feet[at]);
+            let more = times.get(c.case).copied().unwrap_or(1.0) * p.leans;
+            for b in &mut c.base {
+                b.leans = [-more * y, more * x];
+            }
+        }
+    }
+}
+
+/// The same pushes at the surface, for the bars of a block: a force lower down
+/// is a load at the surface that turns the block back, and would make the
+/// largest moment in it smaller. As for a pole that is the safe side.
+pub(crate) fn at_the_surface(all: &[Push], sites: &[Site]) -> Vec<Push> {
+    all.iter()
+        .zip(sites)
+        .map(|(p, s)| Push {
+            above: s.top + s.depth,
+            ..p.clone()
+        })
+        .collect()
+}
+
+/// Notes in `r` where a block is turned most by its loads `loads`.
+pub(crate) fn turned(r: &mut Results, loads: &SupportLoads) {
+    for (at, f) in r.feet.iter_mut().enumerate() {
+        for c in f.methods.iter_mut().flat_map(|m| &mut m.cases) {
+            if let (Some(moment), Some(z)) = (c.value("M_max"), c.value("z_M")) {
+                let load = loads.cases[c.case].feet[at];
+                c.turned = vec![Turned { load, moment, z }];
+            }
+        }
+    }
+}
+
+/// Moves what [`turned`] noted in `from` to the same cases of `to`.
+pub(crate) fn turned_as_in(to: &mut Results, from: Results) {
+    for (a, b) in to.feet.iter_mut().zip(from.feet) {
+        for (a, b) in a.methods.iter_mut().zip(b.methods) {
+            for (a, b) in a.cases.iter_mut().zip(b.cases) {
+                a.turned = b.turned;
+            }
+        }
+    }
 }
 
 /// Said where the push would help.
@@ -317,10 +383,26 @@ fn larger_forces(a: &mut CaseResult, b: &CaseResult) {
     }
 }
 
+/// What the steel and the concrete inside take is calculated from every state
+/// of both runs, each with its own load: the one dropped for the ground can
+/// be the worse for the pad. Where only one of them has any, none: the other
+/// has no answer, and that must not pass for a small one.
+fn of_both<T: Clone>(a: &mut Vec<T>, b: &[T]) -> Vec<T> {
+    let mut all = std::mem::take(a);
+    if all.is_empty() || b.is_empty() {
+        return Vec::new();
+    }
+    all.extend_from_slice(b);
+    all
+}
+
 /// Keeps per case the worse of `with` the push and `without` it.
 fn worse_of(with: &mut MethodResult, without: &MethodResult) {
     let kind = with.kind;
     for (a, b) in with.cases.iter_mut().zip(&without.cases) {
+        let base = of_both(&mut a.base, &b.base);
+        let bent = of_both(&mut a.bent, &b.bent);
+        let turned = of_both(&mut a.turned, &b.turned);
         if kind == Kind::Forces {
             let more = |c: &CaseResult| c.value("M").unwrap_or(0.0);
             let (mut most, other) = if more(b) > more(a) {
@@ -330,7 +412,12 @@ fn worse_of(with: &mut MethodResult, without: &MethodResult) {
             };
             larger_forces(&mut most, &other);
             most.open = most.open.or(other.open);
-            *a = most;
+            *a = CaseResult {
+                base,
+                bent,
+                turned,
+                ..most
+            };
             continue;
         }
         let beside = [a.ratio_without_beside, b.ratio_without_beside];
@@ -341,6 +428,7 @@ fn worse_of(with: &mut MethodResult, without: &MethodResult) {
         if a.ratio_without_beside.is_some() {
             a.ratio_without_beside = beside.into_iter().flatten().reduce(f64::max);
         }
+        (a.base, a.bent, a.turned) = (base, bent, turned);
     }
     with.govern(|c| match kind {
         Kind::Forces => c.value("M").unwrap_or(0.0),
@@ -492,6 +580,15 @@ mod tests {
             }
         }
     }
+    /// A state of the pad is kept from both runs, whichever counts for the
+    /// ground; one that only one run has is not shown as if it were all.
+    #[test]
+    fn states_of_both_runs_are_kept() {
+        let of = |a: &[i32], b: &[i32]| of_both(&mut a.to_vec(), b);
+        assert_eq!(of(&[1, 2], &[3]), [1, 2, 3]);
+        assert!(of(&[], &[3]).is_empty() && of(&[1], &[]).is_empty());
+    }
+
     /// Line loads on both sides, summed: ground rising from 0 at `l` m
     /// uphill, lacking the same downhill; the level force on a block `b` m
     /// long over that of the slope without end is never above the share.

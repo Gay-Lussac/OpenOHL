@@ -129,8 +129,14 @@ impl Upright<'_> {
             .filter_map(|m| m.cases.get(k))
             .flat_map(|c| &c.base);
         for b in base {
-            if !out.contains(&b.load) {
-                out.push(b.load);
+            // (The push of the ground uphill as it is on the chimney too.)
+            let mut leans = b.load;
+            leans.moment[0] += b.leans[0];
+            leans.moment[1] += b.leans[1];
+            for l in [b.load, leans] {
+                if !out.contains(&l) {
+                    out.push(l);
+                }
             }
         }
         out
@@ -367,16 +373,7 @@ impl Upright<'_> {
                 })
                 .max_by(|a, b| a.0.total_cmp(&b.0))
         };
-        let there = |at: Vec<At>, k: usize| {
-            let Some((moment, z)) = largest(k) else {
-                return Err(
-                    "no method of the ground gives a largest moment for this load: it is \
-                            above the ground's resistance, or a value of the ground is missing"
-                        .to_owned(),
-                );
-            };
-            let mut a = at[0];
-            a.z = (self.high - counted + z).clamp(0.0, self.high);
+        let section = |a: &At, moment: f64, z: f64| {
             // (The way it is turned at the surface.)
             let way = a.load.moment_at(self.high - counted);
             let size = way[0].hypot(way[1]);
@@ -385,8 +382,33 @@ impl Upright<'_> {
             } else {
                 [1.0, 0.0]
             };
-            a.moment = way.map(|w| w * moment);
-            Ok(vec![a])
+            At {
+                z: (self.high - counted + z).clamp(0.0, self.high),
+                load: a.load,
+                moment: way.map(|w| w * moment),
+            }
+        };
+        let there = |at: Vec<At>, k: usize| {
+            let turned: Vec<At> = (methods.iter())
+                .filter_map(|m| m.cases.get(k))
+                .flat_map(|c| &c.turned)
+                .map(|t| {
+                    let load = t.load;
+                    section(&At { load, ..at[0] }, t.moment, t.z)
+                })
+                .collect();
+            if !turned.is_empty() {
+                return Ok(turned);
+            }
+            // (With the push of the ground uphill only by those.)
+            let Some((moment, z)) = largest(k).filter(|_| !self.of.pushed) else {
+                return Err(
+                    "no method of the ground gives a largest moment for this load: it is \
+                            above the ground's resistance, or a value of the ground is missing"
+                        .to_owned(),
+                );
+            };
+            Ok(vec![section(&at[0], moment, z)])
         };
         let mut assumed = vec![
             safe("the largest moment by any of the ground's methods"),

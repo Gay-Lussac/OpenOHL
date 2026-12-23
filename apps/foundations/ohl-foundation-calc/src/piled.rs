@@ -241,6 +241,7 @@ impl Piled {
     fn on_base(&self, s: &Shares, load: &FootLoad, over: f64) -> OnBase {
         OnBase {
             load: *load,
+            leans: [0.0; 2],
             down: s.pad,
             moment: s.pad_off.map(|off| off * s.pad),
             over,

@@ -42,6 +42,8 @@ pub(crate) struct Row {
 
 /// What a piece of steel or the concrete takes: the value its row is of.
 pub(crate) struct Within {
+    /// It is of how the leg or the pole is held in the concrete.
+    pub of_hold: bool,
     /// Its name.
     pub value: String,
     /// The pieces that take the most.
@@ -245,13 +247,12 @@ impl Shown {
             .map_or(&[], |c| &c.feet)
     }
 
-    /// Where the ground uphill pushes the foundation `row` is
-    /// about: the structure's
-    /// loads on its feet and that push, each its own line.
+    /// Where the ground uphill pushes the foundation `row` is about: the
+    /// structure's loads on its feet and that push, each its own line.
     pub fn apart(&self, row: &Row) -> Vec<String> {
         let mut out = Vec::new();
-        // (It does not reach the steel in the concrete.)
-        if row.hold.is_some() {
+        // (It does not reach the steel that holds the leg in the concrete.)
+        if row.inside.as_ref().is_some_and(|i| i.of_hold) {
             return out;
         }
         let loads = self.loads(&row.case);
@@ -333,6 +334,7 @@ fn inside(a: &Answer) -> Vec<Row> {
             words: words.join("\n"),
             feet: foot.iter().map(|(k, _)| *k).collect(),
             inside: Some(Within {
+                of_hold: m.id.starts_with("hold-"),
                 value: first.map_or(String::new(), |v| v.name.clone()),
                 pieces: c.map_or(Vec::new(), |c| {
                     (c.parts.iter().filter(|p| p.governs))

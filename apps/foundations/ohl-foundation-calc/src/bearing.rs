@@ -102,14 +102,14 @@ impl Ground {
             }
         };
         // (N_γ below 0, clay on a slope: whole, whatever shape and push.)
-        let shaped = if ng < 0.0 {
-            ng
+        let [shape, pushed] = if ng < 0.0 {
+            [1.0; 2]
         } else {
-            ng * (1.0 - 0.4 * r) * ig
+            [1.0 - 0.4 * r, ig]
         };
         b * l
             * (self.cohesion * nc * (1.0 + r * nq / nc) * ic * fc
-                + 0.5 * b * self.weight * shaped
+                + 0.5 * b * self.weight * ng * shape * pushed
                 + self.stress * self.slope.cos() * nq * (1.0 + r * tan) * iq * fq)
                 .max(0.0)
     }

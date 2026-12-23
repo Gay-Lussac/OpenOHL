@@ -542,6 +542,13 @@ impl Pad<'_> {
                 let push = -on.load.force[2];
                 let force = if push > 0.0 { push + own } else { push };
                 let [x, y] = on.load.moment_at(self.tall);
+                // (With the push of the ground uphill on the chimney.)
+                let leans = [x + on.leans[0], y + on.leans[1]];
+                let [x, y] = if leans[0].hypot(leans[1]) > x.hypot(y) {
+                    leans
+                } else {
+                    [x, y]
+                };
                 let deep = self.deep(force < 0.0, 0..4);
                 // (Where it presses the more.)
                 let sign = if force < 0.0 { -1.0 } else { 1.0 };

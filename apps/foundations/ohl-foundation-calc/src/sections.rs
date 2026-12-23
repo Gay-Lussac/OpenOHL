@@ -92,6 +92,7 @@ pub fn add(r: &mut Results, input: &Input, profiles: &Profiles) {
         bodies: &bodies,
         inside: &inside,
         ratio: Of::ratio(input),
+        pushed: !r.from_uphill.is_empty(),
     };
     if parts.cage.is_some() || parts.pad.is_some() {
         for (k, foot) in input.loads.feet.iter().enumerate() {
@@ -100,11 +101,16 @@ pub fn add(r: &mut Results, input: &Input, profiles: &Profiles) {
                 .then(|| r.feet.get(k))
                 .flatten();
             let mut methods = upright::methods(&of, k, found, &r.measures);
+            let on_a_slab = found.is_none();
             if let Some(found) = found {
                 methods.extend(pad::methods(&of, k, found));
             }
             if methods.is_empty() {
                 continue;
+            }
+            if !r.from_uphill.is_empty() {
+                let said = from_uphill(on_a_slab);
+                (methods.iter_mut()).for_each(|m| m.assumptions.push(said.clone()));
             }
             match r.inside.iter_mut().find(|i| i.foot == foot.id) {
                 Some(i) => i.methods.append(&mut methods),
@@ -120,6 +126,34 @@ pub fn add(r: &mut Results, input: &Input, profiles: &Profiles) {
     }
     if parts.beams.is_some() {
         beams::add(&of, r);
+        if !r.from_uphill.is_empty() {
+            for m in r.frame.iter_mut().filter(|m| m.id.starts_with(BEAM)) {
+                m.assumptions.extend([
+                    from_uphill(false),
+                    not_safe(
+                        "the ground uphill pushes the beams too: that is on their footings, half \
+                         on each, and how it bends a beam sideways between them is not in it; safe \
+                         once that push times the beam's length over 8 is added to the level \
+                         moment",
+                    ),
+                ]);
+            }
+        }
+    }
+}
+
+/// Said on a slope that pushes the foundation.
+fn from_uphill(on_a_slab: bool) -> Assumption {
+    if on_a_slab {
+        not_safe(
+            "the push of the ground uphill is not in the chimneys of a slab, only in the slab's own \
+             results; safe once it is shared out among them",
+        )
+    } else {
+        safe(
+            "the push of the ground uphill is in it, though not in the demand, which is the \
+             structure's alone: every state with it and without it, the worst counts",
+        )
     }
 }
 
@@ -129,6 +163,8 @@ struct Of<'a> {
     inside: &'a Inside,
     /// The steel's modulus over the concrete's (none: one is not given).
     ratio: Option<f64>,
+    /// The ground uphill pushes the foundation.
+    pushed: bool,
 }
 
 /// Said where a modulus is missing.

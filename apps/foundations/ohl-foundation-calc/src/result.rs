@@ -145,6 +145,21 @@ pub struct CaseResult {
     /// (only by the method of the frame).
     #[serde(skip)]
     pub bent: Vec<BeamBent>,
+    /// Where a block with bars is turned most, with the push of the ground
+    /// uphill at the surface and without it (only on a slope; [`crate::uphill`]).
+    #[serde(skip)]
+    pub turned: Vec<Turned>,
+}
+
+/// The largest moment in a block by one method under one load.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Turned {
+    /// The load, with whatever acts on the block beside.
+    pub load: FootLoad,
+    /// The moment, N·m.
+    pub moment: f64,
+    /// Below the depth the method counts from, m.
+    pub z: f64,
 }
 
 /// The forces in one section of a chimney, a block, a pad or a beam.
@@ -168,6 +183,11 @@ pub struct OnBase {
     /// The load of the foot, or a footing's share in a frame, with whatever
     /// acts on the footing beside.
     pub load: FootLoad,
+    /// What the moment at the chimney's foot is larger by than `load` alone
+    /// makes it, N·m about x and y: `load` has the push of the ground uphill
+    /// at the leg's foot, and turned back so that it is right at the underside
+    /// ([`crate::uphill`]; 0 on level ground).
+    pub leans: [f64; 2],
     /// The push on the ground, N, all weights with it (below 0: so much is
     /// missing to hold it down).
     pub down: f64,
@@ -550,6 +570,7 @@ impl CaseResult {
             along: Vec::new(),
             base: Vec::new(),
             bent: Vec::new(),
+            turned: Vec::new(),
         }
     }
 

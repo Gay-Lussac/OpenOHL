@@ -1712,6 +1712,25 @@ Bemerkungen zur Drehungselastizität*, Zeitschrift des Vereines deutscher Ingeni
 at 45° it pulls each leg of a link by \\(T s/(2A)\\), and the bars along the beam by \\(T u/(2A)\\)
 together, \\(u\\) the way round.
 
+### On a slope
+
+[The push of the ground uphill](#ground-that-falls-away) goes into chimney, pad, block and beams, not into the
+leg's hold. The ground is calculated with the push and without it, and keeps the worse. The steel looks at **every state of both**, each with its
+own load: the one that is dropped for the ground can be the worse for a bar. If only one of the two has an
+answer, none is given for the pad.
+
+- **The chimney.** The push is a load at the leg's foot, turned back so that it is right at the underside. Higher
+  up that would be too small. So the chimney's foot, and the shear round the chimney, are looked at with the real moment too: all
+  that is pushed above that depth, the ground on the pad with it. *Conservative:* the pad takes part of that
+  itself. At the chimney's top the moment is then too large, *conservative* as well.
+- **A block.** Taken lower down the push makes its largest moment smaller. For its bars it is put at the
+  surface, as for a pole. *Conservative.*
+- **NOT ON THE SAFE SIDE,** and said: the push on a beam is put half on each of its footings. How it bends the beam sideways
+  between them is not in it. Safe with that push times the beam's length over 8 added to the level moment.
+- **NOT ON THE SAFE SIDE,** and said: a slab's chimneys do not get it. Safe once it is shared out among them.
+
+On 6° the worst values in the bars of a pad 2.8 m wide and 2.5 m deep rise by up to 9 %, the shear round its chimney by 18 %.
+
 ### What is left
 
 **NOT ON THE SAFE SIDE**, said in every result: nothing compares these stresses with a strength. How bars
@@ -1796,6 +1815,7 @@ bars given, the stresses are. For a slab: how it bends, and its strength. For mi
 | Softest ground in which four casings reach their yield before they buckle (the same manual, figure 5-23) | 97, 105, 159, 71 lb/in² | within 1 % |
 | Anchor bolt by a face, report 29-2F: bolt 1.75 in, washer 4 in, cover 2.5 in, 3950 psi | measured 139.8 kip, printed 133.9 | 134.0 |
 | Cracked section, pad and chimney: bent, pulled and pushed, on ground and on piles; a beam's bars and links | by hand | the same |
+| The push of the ground uphill in chimney and pad | by hand, and the push as a load of the structure | the same |
 | Ivey, worked example | 9500 lb, by trial | 9414 |
 | Ivey's predictions, three sites | 9898, 2876, 15140 lb | 10257, 2898, 15097 |
 | Sulzberger, sides of a round block, two depths | 182 933 and 357 292 N·m | the same, by formula and by springs |

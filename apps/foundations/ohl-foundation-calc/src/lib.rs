@@ -145,13 +145,26 @@ pub fn calculate_with(input: &Input, times: &[f64]) -> Result<Results, String> {
             Ok(out)
         }
         Ok(all) => {
-            let without = by_every_method(input, &columns, &sites);
+            let mut without = by_every_method(input, &columns, &sites);
             let loads = uphill::added(input.loads, &all, times);
             let pushed = Input {
                 loads: &loads,
                 ..*input
             };
-            let with = by_every_method(&pushed, &columns, &sites);
+            let mut with = by_every_method(&pushed, &columns, &sites);
+            uphill::on_chimneys(&mut with, input.loads, &all, times);
+            if input.foundation.block.is_some() && input.foundation.inside_parts().cage.is_some() {
+                let above = uphill::at_the_surface(&all, &sites);
+                let loads = uphill::added(input.loads, &above, times);
+                let pushed = Input {
+                    loads: &loads,
+                    ..*input
+                };
+                let mut there = by_every_method(&pushed, &columns, &sites);
+                uphill::turned(&mut there, &loads);
+                uphill::turned_as_in(&mut with, there);
+                uphill::turned(&mut without, input.loads);
+            }
             let mut out = uphill::worse(with, &without);
             uphill::say(&mut out, all, times, &sites);
             Ok(out)

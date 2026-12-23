@@ -755,6 +755,7 @@ pub(crate) fn bearing(site: &Site, input: &Input) -> MethodResult {
                     if site.piles().is_empty() {
                         r.base.push(OnBase {
                             load: *load,
+                            leans: [0.0; 2],
                             down: b.down,
                             moment: b.moment,
                             over: s.over,
