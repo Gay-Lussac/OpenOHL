@@ -486,7 +486,9 @@ fn method(doc: &mut Document, m: &MethodResult) {
         doc.para(format!("Not calculated: {}.", m.missing.join("; ")));
         return;
     }
-    doc.para(format!("Values taken: {}.", values(&m.inputs)));
+    if !m.inputs.is_empty() {
+        doc.para(format!("Values taken: {}.", values(&m.inputs)));
+    }
     let mut t = Table::new(vec![
         Column::text("Load case"),
         Column::num("Demand H (kN)"),

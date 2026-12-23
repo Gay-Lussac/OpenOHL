@@ -177,6 +177,8 @@ fn four_pressed_feet_by_hand() {
     near(c.value("Δs").unwrap(), own, 1e-9);
     near(c.value("Δs/l").unwrap(), own / 6.0, 1e-9);
     assert!(c.value("Δt").unwrap() < 1e-12);
+    // 800 kN more on the two feet ahead, 3 m from the middle.
+    near(c.demand.moment, 800e3 * 3.0, 1e-12);
     let said = summary(&r).join("\n");
     for text in ["tan ω", "largest difference between two feet", "settles by"] {
         assert!(said.contains(text), "{said}");
@@ -377,4 +379,11 @@ fn the_worse_state_of_the_groundwater_counts() {
     let pull = force([[0.0, 0.0, 250e3]; 4]);
     let s = |g: &str| of(&run(PAD, g, pull, None), 0).value("s").unwrap();
     assert!(s(&wet) < s(SAND));
+    // Above what it holds with the water high, below what it holds dry: it
+    // comes out, for the structure too.
+    let pull = force([[0.0, 0.0, 0.95 * HOLDS]; 4]);
+    assert!(of(&run(PAD, SAND, pull, None), 0).value("s").is_some());
+    let r = run(PAD, &wet, pull, None);
+    assert!(of(&r, 0).open.is_some() && of(&r, 0).value("s").is_none());
+    assert!(r.movement.unwrap().cases[0].open.is_some());
 }

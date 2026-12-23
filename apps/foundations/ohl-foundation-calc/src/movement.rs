@@ -361,6 +361,9 @@ fn on_piles(site: &Site, p: &Piled, holds: f64, load: &FootLoad) -> Moves {
 
 /// The worse of the states of the groundwater, into `r`.
 fn worst(states: Vec<Moves>, input: &Input, r: &mut CaseResult) {
+    // One without an answer leaves it without one, whatever the other says.
+    let settles = states.iter().all(|m| m.settles.is_some());
+    let tilts = states.iter().all(|m| m.tilts.is_some());
     let mut out = Moves::default();
     for (k, m) in states.into_iter().enumerate() {
         out.open = out.open.or(m.open);
@@ -375,10 +378,15 @@ fn worst(states: Vec<Moves>, input: &Input, r: &mut CaseResult) {
         }
     }
     r.resistance = None;
+    out.settles = out.settles.filter(|_| settles);
+    out.tilts = out.tilts.filter(|_| tilts);
     if let Some(s) = out.settles {
         let what = "how far its middle settles (rises: below 0)";
         r.values.push(value(what, "s", s, "m"));
     }
+    let (others, rest): (Vec<Value>, Vec<Value>) =
+        (out.values.into_iter()).partition(|v| v.symbol == BY_OTHERS);
+    r.values.extend(others);
     if let Some(t) = out.tilts {
         r.values.push(value("its tilt", "tan α", t, ""));
         if let Some(l) = input.rotation_limit
@@ -387,7 +395,7 @@ fn worst(states: Vec<Moves>, input: &Input, r: &mut CaseResult) {
             r.ratio = Some(t / l.tan);
         }
     }
-    r.values.extend(out.values);
+    r.values.extend(rest);
     r.notes.extend(out.notes);
     r.open = out.open;
 }
@@ -715,12 +723,22 @@ pub(crate) fn of_structure(input: &Input, feet: &[FootResult]) -> Option<MethodR
 fn leans(loads: &SupportLoads, k: usize, of: &[&MethodResult], input: &Input) -> CaseResult {
     let c = &loads.cases[k];
     let sum = c.sum();
+    // About the middle of the feet, at their height.
+    #[allow(clippy::cast_precision_loss)]
+    let n = loads.feet.len() as f64;
+    let middle = [0, 1, 2].map(|i| loads.feet.iter().map(|f| f.position[i]).sum::<f64>() / n);
+    let mut about = [0.0; 2];
+    for (foot, f) in loads.feet.iter().zip(&c.feet) {
+        let [x, y, z] = [0, 1, 2].map(|i| foot.position[i] - middle[i]);
+        about[0] += y * f.force[2] - z * f.force[1] + f.moment[0];
+        about[1] += z * f.force[0] - x * f.force[2] + f.moment[1];
+    }
     let mut r = CaseResult::new(
         k,
         c,
         Demand {
             horizontal: sum[0].hypot(sum[1]),
-            moment: 0.0,
+            moment: about[0].hypot(about[1]),
             vertical: -sum[2],
         },
     );
