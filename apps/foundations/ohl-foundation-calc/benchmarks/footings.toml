@@ -264,3 +264,100 @@ inputs.weight_kn_m3 = 14.36
 inputs.stress_kpa = 1.436
 inputs.friction_deg = 40.8
 expected.reduction = { value = 0.5195, rel_tol = 0.36 }
+
+[[case]]
+id = "foundation-070"
+title = "Stiffness of a stiff mat on the ground, worked example 1"
+calculation = "foundation.half_space"
+reference = "NIST GCR 12-917-21 (2012), Soil-Structure Interaction for Building Structures, table 7-4, page 7-15 (https://www.nehrp.gov/pdf/nistgcr12-917-21.pdf)"
+notes = "Half sides 11 and 28.8 m, Poisson's ratio 0.33, its own shear modulus for each way of moving. The tilts by the same formulas. The settlement here by the factors of EPRI EL-2870, table 10-1: 8 % softer than the source's formula, on the safe side."
+inputs.side_x_m = 22
+inputs.side_y_m = 57.6
+inputs.poisson = 0.33
+inputs.shear_upright_mpa = 65.2
+inputs.shear_x_mpa = 58.0
+inputs.shear_y_mpa = 73.9
+expected.upright_kn_m = { value = 8.55e+06, rel_tol = 0.09 }
+expected.tips_x_knm = { value = 1.05e+09, rel_tol = 0.01 }
+expected.tips_y_knm = { value = 5.55e+09, rel_tol = 0.01 }
+
+[[case]]
+id = "foundation-071"
+title = "Stiffness of a stiff mat on the ground, worked example 2"
+calculation = "foundation.half_space"
+reference = "NIST GCR 12-917-21 (2012), Soil-Structure Interaction for Building Structures, table 7-13, page 7-45 (https://www.nehrp.gov/pdf/nistgcr12-917-21.pdf)"
+notes = "Half sides 5.8 and 12.8 m, Poisson's ratio 0.33, its own shear modulus for each way of moving. The tilts by the same formulas. The settlement here by the factors of EPRI EL-2870, table 10-1: 9 % softer than the source's formula, on the safe side."
+inputs.side_x_m = 11.6
+inputs.side_y_m = 25.6
+inputs.poisson = 0.33
+inputs.shear_upright_mpa = 376.4
+inputs.shear_x_mpa = 371.6
+inputs.shear_y_mpa = 379.3
+expected.upright_kn_m = { value = 2.35e+07, rel_tol = 0.09 }
+expected.tips_x_knm = { value = 8.49e+08, rel_tol = 0.01 }
+expected.tips_y_knm = { value = 2.78e+09, rel_tol = 0.01 }
+
+[[case]]
+id = "foundation-072"
+title = "Measured settlement of a square footing on sand, 3 m, north"
+calculation = "foundation.half_space"
+reference = "J. L. Briaud and R. M. Gibbens, FHWA-RD-97-068 (1997), Large-Scale Load Tests and Data Base of Spread Footings on Sand, table 5.5 and figure 4.10 (https://vulcanhammer.net/wp-content/uploads/2017/01/fhwa-rd-97-068.pdf)"
+notes = "The load that settled it 25 mm in 30 minutes. E / (1 - v2) from the dilatometer, the lowest under the footings, about 26 MPa read off the figure; it is above that from 3 m down. Measured 25 mm, calculated 62 mm: on the safe side. The expected value is the measured one, the tolerance the distance of the method."
+inputs.side_x_m = 3.0
+inputs.side_y_m = 3.0
+inputs.poisson = 0.3
+inputs.plane_mpa = 26.0
+inputs.down_kn = 5200.0
+expected.settles_mm = { value = 25.0, rel_tol = 1.47 }
+
+[[case]]
+id = "foundation-073"
+title = "Measured settlement of a square footing on sand, 3 m, south"
+calculation = "foundation.half_space"
+reference = "J. L. Briaud and R. M. Gibbens, FHWA-RD-97-068 (1997), Large-Scale Load Tests and Data Base of Spread Footings on Sand, table 5.5 and figure 4.10 (https://vulcanhammer.net/wp-content/uploads/2017/01/fhwa-rd-97-068.pdf)"
+notes = "The load that settled it 25 mm in 30 minutes. E / (1 - v2) from the dilatometer, the lowest under the footings, about 26 MPa read off the figure; it is above that from 3 m down. Measured 25 mm, calculated 53 mm: on the safe side. The expected value is the measured one, the tolerance the distance of the method."
+inputs.side_x_m = 3.0
+inputs.side_y_m = 3.0
+inputs.poisson = 0.3
+inputs.plane_mpa = 26.0
+inputs.down_kn = 4500.0
+expected.settles_mm = { value = 25.0, rel_tol = 1.14 }
+
+[[case]]
+id = "foundation-074"
+title = "Measured settlement of a square footing on sand, 2.5 m"
+calculation = "foundation.half_space"
+reference = "J. L. Briaud and R. M. Gibbens, FHWA-RD-97-068 (1997), Large-Scale Load Tests and Data Base of Spread Footings on Sand, table 5.5 and figure 4.10 (https://vulcanhammer.net/wp-content/uploads/2017/01/fhwa-rd-97-068.pdf)"
+notes = "The load that settled it 25 mm in 30 minutes. E / (1 - v2) from the dilatometer, the lowest under the footings, about 26 MPa read off the figure; it is above that from 3 m down. Measured 25 mm, calculated 51 mm: on the safe side. The expected value is the measured one, the tolerance the distance of the method."
+inputs.side_x_m = 2.5
+inputs.side_y_m = 2.5
+inputs.poisson = 0.3
+inputs.plane_mpa = 26.0
+inputs.down_kn = 3600.0
+expected.settles_mm = { value = 25.0, rel_tol = 1.06 }
+
+[[case]]
+id = "foundation-075"
+title = "Measured settlement of a square footing on sand, 1.5 m"
+calculation = "foundation.half_space"
+reference = "J. L. Briaud and R. M. Gibbens, FHWA-RD-97-068 (1997), Large-Scale Load Tests and Data Base of Spread Footings on Sand, table 5.5 and figure 4.10 (https://vulcanhammer.net/wp-content/uploads/2017/01/fhwa-rd-97-068.pdf)"
+notes = "The load that settled it 25 mm in 30 minutes. E / (1 - v2) from the dilatometer, the lowest under the footings, about 26 MPa read off the figure; it is above that from 3 m down. Measured 25 mm, calculated 36 mm: on the safe side. The expected value is the measured one, the tolerance the distance of the method."
+inputs.side_x_m = 1.5
+inputs.side_y_m = 1.5
+inputs.poisson = 0.3
+inputs.plane_mpa = 26.0
+inputs.down_kn = 1500.0
+expected.settles_mm = { value = 25.0, rel_tol = 0.43 }
+
+[[case]]
+id = "foundation-076"
+title = "Measured settlement of a square footing on sand, 1 m"
+calculation = "foundation.half_space"
+reference = "J. L. Briaud and R. M. Gibbens, FHWA-RD-97-068 (1997), Large-Scale Load Tests and Data Base of Spread Footings on Sand, table 5.5 and figure 4.10 (https://vulcanhammer.net/wp-content/uploads/2017/01/fhwa-rd-97-068.pdf)"
+notes = "The load that settled it 25 mm in 30 minutes. E / (1 - v2) from the dilatometer, the lowest under the footings, about 26 MPa read off the figure; it is above that from 3 m down. Measured 25 mm, calculated 30 mm: on the safe side. The expected value is the measured one, the tolerance the distance of the method."
+inputs.side_x_m = 1.0
+inputs.side_y_m = 1.0
+inputs.poisson = 0.3
+inputs.plane_mpa = 26.0
+inputs.down_kn = 850.0
+expected.settles_mm = { value = 25.0, rel_tol = 0.22 }

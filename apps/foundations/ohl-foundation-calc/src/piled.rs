@@ -196,6 +196,11 @@ impl Piled {
         })
     }
 
+    /// The values taken for it.
+    pub fn into_inputs(self) -> Vec<Value> {
+        self.inputs
+    }
+
     /// Whether the pad's share is known: a value can be missing for it.
     pub fn bed(&self) -> Result<(), Missing> {
         self.no_bed.clone().map_or(Ok(()), Err)

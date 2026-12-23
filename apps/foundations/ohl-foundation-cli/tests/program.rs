@@ -221,7 +221,12 @@ fn a_tower_on_raked_micropiles() {
         for m in f["methods"].as_array().unwrap() {
             assert!(m["missing"].as_array().is_none_or(Vec::is_empty), "{m}");
             for c in m["cases"].as_array().unwrap() {
-                assert!(c["ratio"].is_number() || c["no_resistance"] == true, "{c}");
+                // (Without a limit on the tilt none has a ratio.)
+                let moves = m["kind"] == "rotation" && c["open"].is_null();
+                assert!(
+                    moves || c["ratio"].is_number() || c["no_resistance"] == true,
+                    "{c}"
+                );
             }
         }
     }

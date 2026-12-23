@@ -221,6 +221,10 @@ pub struct Results {
     /// it never counts instead of the feet, only beside them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub whole: Option<MethodResult>,
+    /// How the structure leans and its feet move against each other
+    /// (separate footings only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub movement: Option<MethodResult>,
     /// What applies to all of it.
     pub notes: Vec<String>,
     /// What is not calculated and can matter.
@@ -260,13 +264,18 @@ impl FootResult {
 }
 
 impl Results {
+    /// The methods of the structure with all its feet.
+    pub fn together(&self) -> impl Iterator<Item = &MethodResult> {
+        self.whole.iter().chain(&self.movement)
+    }
+
     /// Only the methods with the ids `keep` (empty: all), for whoever asks
     /// for those; the error names one that is not here.
     pub fn only(mut self, keep: &[String]) -> Result<Self, String> {
         if keep.is_empty() {
             return Ok(self);
         }
-        let all = || (self.feet.iter().flat_map(|f| &f.methods)).chain(&self.whole);
+        let all = || (self.feet.iter().flat_map(|f| &f.methods)).chain(self.together());
         if let Some(k) = keep.iter().find(|k| !all().any(|m| m.id == **k)) {
             let mut ids: Vec<&str> = all().map(|m| m.id).collect();
             ids.sort_unstable();
@@ -284,6 +293,7 @@ impl Results {
             })
             .collect();
         self.whole = self.whole.filter(kept);
+        self.movement = self.movement.filter(kept);
         Ok(self)
     }
 }
@@ -339,6 +349,12 @@ impl CaseResult {
             .iter()
             .find(|v| v.symbol == symbol)
             .map(|v| v.value)
+    }
+
+    /// The tangent of the tilt a method of the rotation gives, of a
+    /// foundation or of the structure.
+    pub fn tilt(&self) -> Option<f64> {
+        self.value("tan α").or_else(|| self.value("tan ω"))
     }
 
     /// Its ratio for ordering: infinite without resistance.

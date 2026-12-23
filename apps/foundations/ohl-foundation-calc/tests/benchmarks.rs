@@ -11,6 +11,7 @@ use ohl_foundation_calc::beam::{Beam, Head, Stretch, Yielding};
 use ohl_foundation_calc::bearing::{Ground, effective};
 use ohl_foundation_calc::broms::{Clay, LEFT_OUT, Sand, clay_carries, sand_carries};
 use ohl_foundation_calc::ivey::{self, Strength};
+use ohl_foundation_calc::movement::HalfSpace;
 use ohl_foundation_calc::springs::{Body, Load, Side};
 use ohl_foundation_calc::uplift::{Part, at_rest, side_friction};
 use ohl_foundation_calc::{hays, sulzberger};
@@ -44,6 +45,28 @@ fn pulled_up(i: &Inputs) -> Result<Outputs, String> {
         + (area * depth - n(i, "concrete_m3")?) * weight
         + side_friction(n(i, "perimeter_m")?, &[sides]);
     Ok([("uplift_kn".to_owned(), force / 1e3)].into())
+}
+
+/// A stiff rectangle on an elastic body given by its shear modulus or by
+/// E / (1 − ν²): its stiffness, and how far a load settles it.
+fn half_space(i: &Inputs) -> Result<Outputs, String> {
+    let nu = n(i, "poisson")?;
+    let sides = [n(i, "side_x_m")?, n(i, "side_y_m")?];
+    let of = |shear: f64| HalfSpace::new(2.0 * (1.0 - nu) / (1.0 - 2.0 * nu) * shear * 1e6, nu);
+    if let Ok(plane) = n(i, "plane_mpa") {
+        let ground = of(plane * (1.0 - nu) / 2.0);
+        let settles = n(i, "down_kn")? * 1e3 / ground.upright(sides);
+        return Ok([("settles_mm".to_owned(), settles * 1e3)].into());
+    }
+    let upright = of(n(i, "shear_upright_mpa")?).upright(sides);
+    let [x, _] = of(n(i, "shear_x_mpa")?).turning(sides);
+    let [_, y] = of(n(i, "shear_y_mpa")?).turning(sides);
+    Ok([
+        ("upright_kn_m".to_owned(), upright / 1e3),
+        ("tips_x_knm".to_owned(), x / 1e3),
+        ("tips_y_knm".to_owned(), y / 1e3),
+    ]
+    .into())
 }
 
 /// A base on sand pressed off its centre and along it: the effective sides,
@@ -402,12 +425,13 @@ fn published_examples_and_measured_tests() {
         ("foundation.pile_head", pile_head),
         ("foundation.uplift", pulled_up),
         ("foundation.bearing", bearing),
+        ("foundation.half_space", half_space),
     ] {
         registry.register(Box::new(Method(id, run)));
     }
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("benchmarks");
     let report = Report::run(&registry, load_cases(&folder).unwrap());
     println!("{}", report.to_markdown());
-    assert!(report.passed() >= 69);
+    assert!(report.passed() >= 76);
     assert!(report.all_passed(), "{}", report.to_markdown());
 }

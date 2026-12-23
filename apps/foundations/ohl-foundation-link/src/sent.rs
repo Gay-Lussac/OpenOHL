@@ -8,6 +8,7 @@
 
 use ohl_core::units::{Angle, Area, Force, ForcePerLength, Length, Stress};
 use ohl_foundation_calc::Input;
+use ohl_foundation_calc::movement;
 use ohl_foundation_calc::result::{self, Kind, Results, Side};
 use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, FoundationType};
 use ohl_foundation_model::ground::GroundProfile;
@@ -264,6 +265,14 @@ pub fn subject(input: &Input, measures: &[result::Value], parameters: &str) -> w
     }
 }
 
+fn side(s: Side) -> wit::AssumptionSide {
+    match s {
+        Side::Safe => wit::AssumptionSide::Safe,
+        Side::Neutral => wit::AssumptionSide::Neutral,
+        Side::NotSafe => wit::AssumptionSide::NotSafe,
+    }
+}
+
 fn method(m: &result::MethodResult, cases: &[usize]) -> wit::MethodResult {
     wit::MethodResult {
         id: m.id.into(),
@@ -278,11 +287,7 @@ fn method(m: &result::MethodResult, cases: &[usize]) -> wit::MethodResult {
         assumptions: (m.assumptions.iter())
             .map(|a| wit::Assumption {
                 text: a.text.clone(),
-                side: match a.side {
-                    Side::Safe => wit::AssumptionSide::Safe,
-                    Side::Neutral => wit::AssumptionSide::Neutral,
-                    Side::NotSafe => wit::AssumptionSide::NotSafe,
-                },
+                side: side(a.side),
             })
             .collect(),
         cases: (m.cases.iter())
@@ -301,6 +306,26 @@ fn method(m: &result::MethodResult, cases: &[usize]) -> wit::MethodResult {
     }
 }
 
+/// How the structure leans, in the results of a foot's own movements: the
+/// interface has room for one method of the whole structure only.
+fn with_structure(m: &mut wit::MethodResult, of: &result::MethodResult) {
+    for (to, c) in m.cases.iter_mut().zip(&of.cases) {
+        to.values.extend(c.values.iter().map(|v| wit::NamedValue {
+            name: format!("the structure: {}", v.name),
+            ..named(v)
+        }));
+        if let Some(why) = &c.open {
+            to.notes.push(format!("the structure: no answer: {why}"));
+        }
+    }
+    for a in &of.assumptions {
+        m.assumptions.push(wit::Assumption {
+            text: format!("the structure: {}", a.text),
+            side: side(a.side),
+        });
+    }
+}
+
 /// The results of situation `k`; `cases`: per load case of theirs its index
 /// in the cases sent.
 pub fn results(k: usize, r: &Results, cases: &[usize]) -> wit::SituationResult {
@@ -309,7 +334,16 @@ pub fn results(k: usize, r: &Results, cases: &[usize]) -> wit::SituationResult {
         feet: (r.feet.iter())
             .map(|f| wit::FootResult {
                 foot: f.foot.clone(),
-                methods: f.methods.iter().map(|m| method(m, cases)).collect(),
+                methods: (f.methods.iter())
+                    .map(|m| {
+                        let mut out = method(m, cases);
+                        if let Some(of) = r.movement.as_ref().filter(|_| m.id == movement::FOOTING)
+                        {
+                            with_structure(&mut out, of);
+                        }
+                        out
+                    })
+                    .collect(),
             })
             .collect(),
         whole: r.whole.as_ref().map(|m| method(m, cases)),
@@ -320,6 +354,80 @@ pub fn results(k: usize, r: &Results, cases: &[usize]) -> wit::SituationResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// How the structure leans goes with every foot's movement, and only
+    /// with that.
+    #[test]
+    fn the_structures_movement_goes_with_the_feet() {
+        let case = |values: Vec<result::Value>, open: Option<&str>| result::CaseResult {
+            case: 0,
+            title: "wind".into(),
+            clause: String::new(),
+            demand: result::Demand {
+                horizontal: 0.0,
+                moment: 0.0,
+                vertical: 0.0,
+            },
+            resistance: None,
+            ratio: None,
+            ratio_without_beside: None,
+            no_resistance: false,
+            open: open.map(str::to_owned),
+            values,
+            notes: Vec::new(),
+            head: None,
+            profile: Vec::new(),
+        };
+        let method = |id: &'static str, case: result::CaseResult| result::MethodResult {
+            id,
+            title: id,
+            source: "",
+            kind: Kind::Rotation,
+            assumptions: Vec::new(),
+            inputs: Vec::new(),
+            missing: Vec::new(),
+            governing: None,
+            cases: vec![case],
+        };
+        let lean = result::Value {
+            name: "tilt".into(),
+            symbol: "tan ω".into(),
+            value: 0.002,
+            unit: "",
+        };
+        let r = Results {
+            format: "",
+            version: 1,
+            software: String::new(),
+            structure: String::new(),
+            foundation: String::new(),
+            ground: String::new(),
+            measures: Vec::new(),
+            feet: vec![result::FootResult {
+                foot: "a".into(),
+                methods: vec![
+                    method("uplift", case(Vec::new(), None)),
+                    method(movement::FOOTING, case(Vec::new(), None)),
+                ],
+                lowest: Vec::new(),
+                governing: None,
+            }],
+            whole: None,
+            movement: Some(method(
+                movement::STRUCTURE,
+                case(vec![lean], Some("foot b: comes out")),
+            )),
+            notes: Vec::new(),
+            not_calculated: Vec::new(),
+            to_confirm: Vec::new(),
+        };
+        let sent = results(0, &r, &[0]);
+        let [uplift, moves] = [0, 1].map(|k| &sent.feet[0].methods[k].cases[0]);
+        assert!(uplift.values.is_empty() && uplift.notes.is_empty());
+        assert_eq!(moves.values[0].name, "the structure: tilt");
+        assert_eq!(moves.values[0].symbol, "tan ω");
+        assert!(moves.notes[0].contains("no answer: foot b"));
+    }
 
     /// Every row of piles is sent, in SI, counted from 1.
     #[test]
