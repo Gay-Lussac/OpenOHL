@@ -313,3 +313,58 @@ fn the_values_for_the_hold_are_typed() {
     typed(&mut h, "Compressive strength", 0, "-25");
     assert!(has(&h, "Cannot be: "));
 }
+
+/// A design code judges the parts inside the concrete too, each by itself:
+/// the row of its verdict marks the pieces it is of. One that does not says
+/// which parts it leaves out.
+#[test]
+fn a_design_code_judges_what_is_inside() {
+    let dir = folder("judged-inside");
+    if !with_plugin(&dir) {
+        return;
+    }
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-with-stub");
+    pick(&mut h, PICK, "gravel");
+    until(&mut h, "the plugin found", |h| {
+        h.state().panel.checks().contains(&APART)
+    });
+    let judged_by = |h: &mut Harness<'static, FoundationsApp>, norm: &str| {
+        h.state_mut().panel.pick_norm(Some(norm.into()));
+        h.run_steps(2);
+        run(h);
+        h.state().panel.checked().unwrap().clone()
+    };
+    let c = judged_by(&mut h, APART);
+    assert!(c.beside.is_empty(), "{:?}", c.beside);
+    assert_eq!(c.inside.len(), 3);
+    let of = |clause: &str| c.verdicts.iter().any(|v| v.clause == clause);
+    assert!(of("E 7") && of("E 8") && of("E 10"));
+    assert!(!has(&h, "not judged by this code"));
+    // The worst of the second foot is of its cleats: they are marked.
+    h.state_mut().panel.show_steel(false);
+    h.query_all_by_label("foot body-L0-2")
+        .next()
+        .unwrap()
+        .click();
+    h.run_steps(4);
+    assert_eq!(h.state().panel.steel_shown(), Some(true), "drawn for it");
+    h.get_by_label_contains("Every clause: ").click();
+    h.run_steps(4);
+    look_at_the_feet(&mut h, 2.0);
+    screen_shot(&mut h, "foundation-judged-inside");
+    let c = judged_by(&mut h, "foundation-check-example/example-whole");
+    assert_eq!(c.beside.len(), 3, "{:?}", c.beside);
+    assert!(has(
+        &h,
+        "not judged by this code: the leg's hold in the concrete"
+    ));
+    // Another foundation: the beams with the others.
+    pick(&mut h, "pad-with-stub", "tie-beams-with-bars");
+    let c = judged_by(&mut h, APART);
+    assert!(
+        c.inside
+            .iter()
+            .any(|p| p == "the beams between the footings")
+    );
+}

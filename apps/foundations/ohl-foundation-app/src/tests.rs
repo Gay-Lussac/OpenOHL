@@ -296,7 +296,7 @@ fn judged_by_a_plugin_as_the_command_line_judges() {
     let shown = h.state().panel.outcome().unwrap().to_owned();
 
     // The same by the functions the command line calls.
-    use ohl_foundation_link::check::{Norm, check};
+    use ohl_foundation_link::check::{Inside, Norm, check};
     let read = |f: &str| std::fs::read_to_string(dir.join("Foundations").join(f)).unwrap();
     let foundation =
         ohl_foundation_model::foundation::FoundationType::parse(&read("pad-footing.ohlfo"))
@@ -330,7 +330,11 @@ fn judged_by_a_plugin_as_the_command_line_judges() {
     };
     let results = ohl_foundation_calc::calculate(&input).unwrap();
     let norm = Norm::find(APART, &dir).unwrap();
-    let c = check(&norm, &input, &results, Some(&structure));
+    let inside = Inside {
+        profiles: &ohl_foundation_model::inside::Profiles::default(),
+        at_limit: &[],
+    };
+    let c = check(&norm, &input, &results, Some(&structure), inside);
     let usage = |v: &ohl_foundation_link::check::Judged| {
         (
             v.place.clone(),

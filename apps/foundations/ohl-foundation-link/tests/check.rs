@@ -10,7 +10,7 @@ use std::path::Path;
 
 use ohl_foundation_calc::{Input, calculate};
 use ohl_foundation_link::check::{
-    Checked, Norm, Outcome, check, code, lines, offered, parameters_file, report,
+    Checked, Norm, Outcome, code, lines, offered, parameters_file, report,
 };
 use ohl_foundation_link::check_report::outcome;
 use ohl_foundation_model::foundation::FoundationType;
@@ -20,7 +20,7 @@ use ohl_foundation_model::loads::{
 };
 
 mod example_plugin;
-use example_plugin::{NAME, folder};
+use example_plugin::{NAME, folder, judged_by};
 
 fn example(name: &str) -> String {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/foundations");
@@ -95,8 +95,7 @@ impl Site {
     }
 
     fn check(&self, norm: &Norm, loads: &SupportLoads) -> Checked {
-        let input = self.input(loads);
-        check(norm, &input, &calculate(&input).unwrap(), None)
+        judged_by(norm, &self.input(loads), None, None)
     }
 }
 
@@ -267,9 +266,11 @@ fn what_is_open_is_never_a_pass() {
     assert_eq!(c.outcome, Outcome::Kept, "{:#?}", lines(&c));
     assert!(c.not_safe[0].starts_with("NOT ON THE SAFE SIDE: EXAMPLE RULES"));
     assert_eq!(outcome(&c), "KEPT, every clause judged");
-    // The same with its steel given is no worse, and says what it is not.
+    // The same with its steel given is no worse by a code that does not look
+    // at it, and says what it is not.
     let more = example("pad-with-stub.ohlfo").replace("2.8 m", "5 m");
-    let c = Site::new(&more, &example("gravel.ohlgr")).check(&norm, &good);
+    let whole = Norm::find(&format!("{NAME}/example-whole"), &dir).unwrap();
+    let c = Site::new(&more, &example("gravel.ohlgr")).check(&whole, &good);
     assert_eq!(c.outcome, Outcome::Kept, "{:#?}", lines(&c));
     let said = "KEPT for the ground, every clause judged; not judged by this code: the leg's \
                 hold in the concrete, the bars of the chimney, the bars of the pad";
@@ -316,9 +317,11 @@ fn what_is_open_is_never_a_pass() {
 }
 
 /// A plugin written before there were frames finds a footing it knows and
-/// every rule of its own kept: still no pass, the beams stand open.
+/// every rule of its own kept. The beams are listed like every other part it
+/// does not judge, with what the footings' shares rest on; the ground below
+/// them, if they lie on it, is ground nobody judged: no pass.
 #[test]
-fn a_plugin_that_does_not_know_frames_gives_no_pass() {
+fn a_plugin_that_does_not_know_frames_says_so() {
     let Some(dir) = folder("frame") else { return };
     let mut good = loads();
     for f in &mut good.cases[0].feet {
@@ -327,19 +330,27 @@ fn a_plugin_that_does_not_know_frames_gives_no_pass() {
     let pad = example("pad-with-tie-beams.ohlfo").replace("2.4 m", "5 m");
     let ground = example("gravel.ohlgr");
     let on_ground = pad.replace("on_ground = false", "on_ground = true");
-    for (pad, open) in [(&pad, 1), (&on_ground, 2)] {
+    for (pad, open) in [(&pad, 0), (&on_ground, 1)] {
         let c = Site::new(pad, &ground).check(&apart(&dir), &good);
         assert!(
             c.verdicts.iter().all(|v| v.kept == Some(true)),
             "{:#?}",
             lines(&c)
         );
-        assert_eq!(c.outcome, Outcome::NotJudged);
-        let said: Vec<_> = (c.not_judged.iter())
-            .filter(|n| n.contains("does not ask for"))
-            .collect();
-        assert_eq!(said.len(), open, "{:?}", c.not_judged);
-        assert!(said[0].contains("frame-forces"));
+        assert_eq!(c.not_judged.len(), open, "{:?}", c.not_judged);
+        assert!(c.not_judged.iter().all(|n| n.contains("frame-bearing")));
+        let ground_only = "KEPT for the ground, every clause judged";
+        let came_to = ["NOT JUDGED: something is open, no pass", ground_only];
+        let came_to = came_to[usize::from(open == 0)];
+        let said = format!("{came_to}; not judged by this code: the beams between the footings");
+        assert_eq!(outcome(&c), said);
+        assert!(
+            c.not_safe
+                .iter()
+                .any(|n| n.contains("shares of the loads are only right")),
+            "{:?}",
+            c.not_safe
+        );
     }
     // A slab is a kind of its own, which it does not take.
     let slab = example("pad-footing.ohlfo")
@@ -389,7 +400,7 @@ fn a_block_is_judged_on_failure_and_rotation() {
     l.cases[0].of_weight.truncate(1);
     let input = site.input(&l);
     let results = calculate(&input).unwrap();
-    let c = check(&apart(&dir), &input, &results, None);
+    let c = judged_by(&apart(&dir), &input, None, None);
     assert_eq!(c.outcome, Outcome::NotKept, "{:#?}", lines(&c));
     assert_eq!(c.situations[1].rotation_limit, Some(0.007));
     let rotation = c.verdicts.iter().find(|v| v.clause == "E 4").unwrap();

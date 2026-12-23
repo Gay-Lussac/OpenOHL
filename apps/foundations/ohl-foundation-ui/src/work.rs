@@ -16,7 +16,7 @@ use ohl_core::budget::CancelToken;
 use ohl_document::Document;
 use ohl_foundation_calc::giving::with_law;
 use ohl_foundation_calc::{Input, Results, calculate, within};
-use ohl_foundation_link::check::{Checked, Norm, check, parameters_file};
+use ohl_foundation_link::check::{Checked, Inside, Norm, check, parameters_file};
 use ohl_foundation_link::check_report::report_headed;
 use ohl_foundation_link::stands::strength_known;
 use ohl_foundation_link::{
@@ -280,9 +280,13 @@ fn answer(q: Question, cancel: &CancelToken, at: &At) -> Option<Result<Answer, S
         let at_limit = giving.as_ref().map_or(&[][..], |g| &g.at_limit);
         within::add(&mut results, &input, &q.profiles, at_limit);
         at.go_to(2);
-        let checked = (norm.as_ref())
-            .filter(|_| going())
-            .map(|n| check(n, &input, &results, Some(&structure)));
+        let checked = (norm.as_ref()).filter(|_| going()).map(|n| {
+            let inside = Inside {
+                profiles: &q.profiles,
+                at_limit,
+            };
+            check(n, &input, &results, Some(&structure), inside)
+        });
         Ok(Answer {
             results,
             checked,

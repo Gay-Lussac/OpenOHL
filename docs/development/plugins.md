@@ -1301,6 +1301,31 @@ further optional export carries them:
   ([how it is applied](foundations-app.md#the-check-by-a-norm-plugin)); the
   example is `plugins/examples/foundation-check-example`, with invented rules
   that are no norm. No bundled plugin has it.
+  <a id="foundation-check-inside-the-concrete"></a>**Inside the concrete**
+  (2026-12-23, no change of the interface; built, in active development, not
+  approved yet). The word `inside_methods` of the `shape` has the ids of the
+  methods this foundation has there, separated by spaces: `hold-pull`,
+  `hold-cone`, `hold-push`, `hold-shear`, `hold-face` (a comparison with
+  tests); `section-chimney`, `-pressed`, `-shear`; `section-pad-below`,
+  `-above`, `-shear`, `-around`; `section-block`, `-pressed`; and of the
+  whole structure `section-beam`, `section-beam-shear`. A situation gets
+  them **only where its `methods` name them**; empty means every method of
+  the ground. They come as `comparison`, without a ratio: forces and
+  stresses under the situation's factors. The first value of a case is the
+  one it governs by; what the method was given (areas, depths, bars) stands
+  behind the calculated values; a case without values means that nothing
+  acts this way in it, and a note says so. The `shape` also has every value
+  of the steel by the name of its file, lengths in m: `stub.cleat.1.length`
+  (lists count from 1), `base_plate.…`, `chimney_bars.…` (of a block
+  `bars.…`), `pad_bars.…`, `pile_head_bars.…`, `frame.bars.…`, `stub.bond`
+  in Pa; `concrete_strength`, `concrete_elasticity`, `steel_elasticity`,
+  `steel_density`; grades and profiles as words. **A verdict has to name the
+  method it is of**, by its title or its id, in its title or its words, one
+  verdict or more per foot (the beams: the whole structure): the interface
+  has no field for it, and a method no verdict names is listed as *not
+  judged by this code*. Under a slab the legs share one foot, and the leg
+  stands behind the title, after a comma. A foot at its resistance comes as
+  a further case of its load case, with a note.
 - `structure-load-values` (2026-12-22, `code.wit`, additive: found by its
   export name; world `structure-load-values-export`, and
   `structure-code-loads-plugin` for a plugin with the whole structure-code

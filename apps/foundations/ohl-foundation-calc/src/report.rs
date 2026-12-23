@@ -1107,7 +1107,8 @@ pub fn summary(r: &Results) -> Vec<String> {
             if c.notes.iter().any(|n| n == PULLS) {
                 say(&f.foot, &c.title, PULLS);
             }
-        } else {
+        } else if !f.methods.is_empty() {
+            // (Only what is inside the concrete was asked for.)
             out.push(format!("{at}no failure method could be calculated"));
         }
         // What no method answers is not hidden by the one that governs.

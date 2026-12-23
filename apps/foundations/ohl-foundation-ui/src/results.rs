@@ -8,9 +8,9 @@
 use ohl_foundation_calc::hold::FACE;
 use ohl_foundation_calc::hold::report::largest;
 use ohl_foundation_calc::report::{disagree, ratio, shown, summary};
-use ohl_foundation_calc::result::{MethodResult, Results, Side};
+use ohl_foundation_calc::result::{CaseResult, MethodResult, Results, Side};
 use ohl_foundation_calc::sections::BEAM;
-use ohl_foundation_link::check::{Judged, Outcome};
+use ohl_foundation_link::check::{Calculated, Judged, Outcome};
 use ohl_foundation_link::check_report::{amount, kept, outcome, usage};
 use ohl_foundation_model::inside::What;
 use ohl_foundation_model::loads::FootLoad;
@@ -35,19 +35,20 @@ pub(crate) struct Row {
     pub words: String,
     /// The feet it is of.
     pub feet: Vec<usize>,
-    /// It is of what is inside the concrete (none: of the ground or of a
-    /// design code).
-    pub inside: Option<Within>,
-}
-
-/// What a piece of steel or the concrete takes: the value its row is of.
-pub(crate) struct Within {
+    /// It is what a piece of steel or the concrete takes: the name of the
+    /// value (none: of the ground or of a design code).
+    pub inside: Option<String>,
     /// It is of how the leg or the pole is held in the concrete.
     pub of_hold: bool,
-    /// Its name.
-    pub value: String,
-    /// The pieces that take the most.
+    /// The pieces inside the concrete that take the most.
     pub pieces: Vec<(What, usize)>,
+}
+
+/// The pieces that take the most in `c`.
+fn most(c: &CaseResult) -> Vec<(What, usize)> {
+    (c.parts.iter().filter(|p| p.governs))
+        .map(|p| (p.what, p.number))
+        .collect()
 }
 
 /// An answer, gathered once.
@@ -252,7 +253,7 @@ impl Shown {
     pub fn apart(&self, row: &Row) -> Vec<String> {
         let mut out = Vec::new();
         // (It does not reach the steel that holds the leg in the concrete.)
-        if row.inside.as_ref().is_some_and(|i| i.of_hold) {
+        if row.of_hold {
             return out;
         }
         let loads = self.loads(&row.case);
@@ -333,15 +334,9 @@ fn inside(a: &Answer) -> Vec<Row> {
             kept: None,
             words: words.join("\n"),
             feet: foot.iter().map(|(k, _)| *k).collect(),
-            inside: Some(Within {
-                of_hold: m.id.starts_with("hold-"),
-                value: first.map_or(String::new(), |v| v.name.clone()),
-                pieces: c.map_or(Vec::new(), |c| {
-                    (c.parts.iter().filter(|p| p.governs))
-                        .map(|p| (p.what, p.number))
-                        .collect()
-                }),
-            }),
+            inside: Some(first.map_or(String::new(), |v| v.name.clone())),
+            of_hold: of_hold(m),
+            pieces: c.map_or(Vec::new(), most),
         };
         out.push((n, first.map_or(0.0, |v| v.value), row));
     }
@@ -377,6 +372,8 @@ fn rows(a: &Answer) -> Vec<Row> {
                         .into_iter()
                         .collect(),
                     inside: None,
+                    of_hold: false,
+                    pieces: Vec::new(),
                 })
             })
             .collect();
@@ -408,10 +405,12 @@ fn rows(a: &Answer) -> Vec<Row> {
             }
             words.extend(v.situation.iter().map(|s| format!("situation: {s}")));
             words.extend(v.not_safe.clone());
+            let of = of_inside(&c.situations, v);
             Row {
                 place: v.place.clone(),
                 what: format!("{} {}", v.clause, v.title),
-                case: v.case.clone().unwrap_or_default(),
+                // (With a foot at its resistance: by its own loads.)
+                case: of.map_or(v.case.clone().unwrap_or_default(), |(_, c)| c.title.clone()),
                 usage: usage(v),
                 verdict: kept(v),
                 kept: Some(v.kept),
@@ -424,9 +423,34 @@ fn rows(a: &Answer) -> Vec<Row> {
                     None => all.clone(),
                 },
                 inside: None,
+                of_hold: of.is_some_and(|(m, _)| of_hold(m)),
+                pieces: of.map_or(Vec::new(), |(_, c)| most(c)),
             }
         })
         .collect()
+}
+
+/// Whether `m` is of how the leg or the pole is held in the concrete.
+fn of_hold(m: &MethodResult) -> bool {
+    m.id.starts_with("hold-")
+}
+
+/// The result inside the concrete the verdict `v` is of: the method its
+/// title names, the load case it names in its words or as its own.
+fn of_inside<'a>(
+    situations: &'a [Calculated],
+    v: &Judged,
+) -> Option<(&'a MethodResult, &'a CaseResult)> {
+    let r = (situations
+        .iter()
+        .find(|s| Some(&s.name) == v.situation.as_ref()))?;
+    let r = r.results.as_ref()?;
+    let at = (r.inside.iter()).filter(|f| v.place == format!("foot {}", f.foot));
+    let m = (at.flat_map(|f| &f.methods).chain(&r.frame)).find(|m| v.title.contains(m.title))?;
+    (m.cases.iter().filter(|c| Some(&c.title) != v.case.as_ref()))
+        .find(|c| v.words.contains(&c.title))
+        .or_else(|| (m.cases.iter()).find(|c| Some(&c.title) == v.case.as_ref()))
+        .map(|c| (m, c))
 }
 
 #[cfg(test)]

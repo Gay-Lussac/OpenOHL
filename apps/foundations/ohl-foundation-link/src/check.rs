@@ -22,15 +22,21 @@
 //! load above what a method gives. And, whatever it says and whichever
 //! methods it asks for, a load the ground finds no equilibrium for
 //! (`beside_what_is_asked`). A plugin that fails gives a [`Checked`] with why.
+//!
+//! **Inside the concrete** one rule holds for the leg's hold, chimney, pad,
+//! block and beams alike: what no verdict stands for is named with the
+//! outcome ([`Checked::beside`]). What a situation asks for of it by name is
+//! calculated with that situation's factors, like the ground.
 
 use std::path::{Path, PathBuf};
 
 use ohl_core::units::{Angle, Density, Stress};
 use ohl_foundation_calc::result::{CaseResult, EQUILIBRIUM, Kind, MethodResult, Results};
-use ohl_foundation_calc::{Input, RotationLimit, calculate_with, framed};
+use ohl_foundation_calc::{Input, RotationLimit, calculate_with, framed, sections, within};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
-use ohl_foundation_model::loads::SupportLoads;
+use ohl_foundation_model::inside::Profiles;
+use ohl_foundation_model::loads::{CaseLoads, SupportLoads};
 use ohl_foundation_model::origin::Given;
 use ohl_foundation_model::units::ForcePerVolume;
 use ohl_plugins::foundation_check::{self as wit, Place, Quantity};
@@ -39,7 +45,7 @@ use ohl_structure_link::plugin_check;
 use serde::Serialize;
 
 pub use crate::check_report::{lines, report};
-use crate::{Structure, made, sent};
+use crate::{Structure, made, parts, sent};
 
 /// The folder beside a foundation file where its plugins and their
 /// parameter files (`<plugin>.toml`) are looked for.
@@ -337,9 +343,14 @@ pub struct Checked {
     pub verdicts: Vec<Judged>,
     /// What could not be judged, each with why. Empty: nothing is open.
     pub not_judged: Vec<String>,
-    /// What the foundation's file defines inside the concrete and this code
-    /// did not ask about, in words. It leaves the outcome as it is (a file
-    /// that says more is not worse for it) and is said with it, always.
+    /// The parts inside the concrete a verdict of this code stands for, in
+    /// words.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub inside: Vec<String>,
+    /// The parts inside the concrete (the leg's hold, chimney, pad, block,
+    /// beams) no verdict of this code stands for, in words. It leaves the
+    /// outcome as it is (a file that says more is not worse for it) and is
+    /// said with it, always.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub beside: Vec<String>,
     /// What the check leaves out that makes it too favourable.
@@ -353,11 +364,23 @@ pub struct Checked {
     pub loads: SupportLoads,
 }
 
+/// What the parts inside the concrete are calculated with, beside the
+/// foundation.
+#[derive(Clone, Copy)]
+pub struct Inside<'a> {
+    /// The profiles of stub and cleats.
+    pub profiles: &'a Profiles,
+    /// The loads of the cases with a foot at its resistance
+    /// ([`crate::stands::OnGiving::at_limit`]), which the ground is not judged
+    /// by: the factors of the case they are of are put on them too.
+    pub at_limit: &'a [CaseLoads],
+}
+
 /// Judges the foundation of `input` by `norm`. `results`: its calculation
-/// without a factor. `structure`: the one its loads are of, where it is at
-/// hand; its made load cases are solved again under every factor above 1
-/// the norm puts on them, because a structure that bends gives more than in
-/// proportion. Without it the factors are put on what the feet got, and
+/// without a factor, with what is inside it ([`within::add`]). `structure`:
+/// the one its loads are of, where it is at hand; its made load cases are
+/// solved again under every factor above 1 the norm puts on them, because a
+/// structure that bends gives more than in proportion. Without it the factors are put on what the feet got, and
 /// that is said.
 ///
 /// Expected cost: one calculation per situation, two calls of the plugin,
@@ -368,6 +391,7 @@ pub fn check(
     input: &Input,
     results: &Results,
     structure: Option<&Structure>,
+    inside: Inside,
 ) -> Checked {
     let mut out = Checked {
         plugin: norm.plugin.clone(),
@@ -377,12 +401,13 @@ pub fn check(
         outcome: Outcome::NotJudged,
         verdicts: Vec::new(),
         not_judged: Vec::new(),
-        beside: not_asked(input.foundation, &[]),
+        inside: Vec::new(),
+        beside: parts::judged(input.foundation, results, &[], &[]).1,
         not_safe: Vec::new(),
         situations: Vec::new(),
         loads: input.loads.clone(),
     };
-    if let Err(why) = judge(norm, input, results, structure, &mut out) {
+    if let Err(why) = judge(norm, input, results, structure, inside, &mut out) {
         out.not_judged.push(why);
     }
     let kept = |k| out.verdicts.iter().any(|v| v.kept == k);
@@ -402,9 +427,10 @@ fn judge(
     input: &Input,
     results: &Results,
     structure: Option<&Structure>,
+    inside: Inside,
     out: &mut Checked,
 ) -> Result<(), String> {
-    let mut subject = sent::subject(input, &results.measures, &norm.parameters);
+    let mut subject = sent::subject(input, results, &norm.parameters);
     if !norm.method.shapes.contains(&subject.shape.kind) {
         return Err(format!(
             "{} is not for this kind of foundation ({}); it is for: {}",
@@ -418,7 +444,6 @@ fn judge(
     let basis = (norm.host.foundation_basis(&norm.dir, name, &subject))
         .map_err(|e| e.to_string())?
         .ok_or_else(gone)?;
-    out.beside = not_asked(input.foundation, &basis.situations);
     out.not_safe
         .extend(basis.not_safe.iter().map(|n| marked(n)));
     // The structure under the factors asked for, behind the cases sent.
@@ -438,7 +463,7 @@ fn judge(
                 loads: &loads,
                 ..*input
             },
-            &results.measures,
+            results,
             &norm.parameters,
         );
     }
@@ -473,7 +498,7 @@ fn judge(
     let mut calculated = Vec::new();
     let mut beside = Vec::new();
     for (k, s) in basis.situations.iter().enumerate() {
-        let (mut done, cases, found) = situation(s, input);
+        let (mut done, cases, found) = situation(s, input, inside);
         beside.push(found);
         let of = |times: f64| (s.cases.iter()).any(|c| made::times(c) == times);
         (done.notes).extend(said.iter().filter(|(t, _)| of(*t)).map(|(_, n)| n.clone()));
@@ -519,57 +544,33 @@ fn judge(
         // (By name: a plugin that takes every method may not know what it
         // got.)
         let asks = |id: &str| (basis.situations.iter()).any(|s| s.methods.iter().any(|m| m == id));
-        if !asks(framed::FORCES) {
-            out.not_judged.push(BEAMS.into());
-        }
         if frame.on_ground && !asks(framed::BEARING) {
             out.not_judged.push(GROUND_BELOW.into());
         }
     }
+    let done: Vec<parts::Done> = (basis.situations.iter())
+        .zip(out.situations.iter().map(|d| d.results.as_ref()))
+        .collect();
+    (out.inside, out.beside) = parts::judged(input.foundation, results, &done, &verdicts);
+    if out.beside.iter().any(|b| b.starts_with(parts::BEAMS)) {
+        out.not_safe.push(BEAMS.into());
+    }
+    // (UPHILL says that the results have that push: not these.)
+    let without = [sections::PUSH_ON_A_SLAB, sections::PUSH_ON_BEAMS].map(|text| {
+        let says = |m: &MethodResult| m.assumptions.iter().any(|a| a.text.ends_with(text));
+        let judged = (out.situations.iter()).filter_map(|s| s.results.as_ref());
+        let mut inside = judged.flat_map(|r| {
+            let of_feet = r.inside.iter().flat_map(|f| &f.methods);
+            of_feet.chain(&r.frame)
+        });
+        inside.any(says).then(|| marked(text))
+    });
+    out.not_safe.extend(without.into_iter().flatten());
     out.verdicts = (verdicts.into_iter())
         .map(|v| judged(v, &basis, input.loads, uphill))
         .collect();
     out.loads = loads.clone();
     Ok(())
-}
-
-/// What `f` defines inside the concrete and none of the `situations` asks
-/// for by name (a plugin that takes every method may not know what it got).
-fn not_asked(f: &FoundationType, situations: &[wit::Situation]) -> Vec<String> {
-    let asked =
-        |start: &str| (situations.iter()).any(|s| s.methods.iter().any(|m| m.starts_with(start)));
-    let parts = f.inside_parts();
-    let block = f.block.is_some();
-    let hold = parts.stub.is_some() || parts.base_plate.is_some();
-    let mut out = Vec::new();
-    let mut say = |there: bool, start: &str, words: &str| {
-        if there && !asked(start) {
-            out.push(words.to_owned());
-        }
-    };
-    let whose = if block {
-        "the pole's hold in the concrete"
-    } else {
-        "the leg's hold in the concrete"
-    };
-    say(hold, "hold-", whose);
-    say(
-        parts.cage.is_some() && block,
-        "section-",
-        "the bars of the block",
-    );
-    say(
-        parts.cage.is_some() && !block,
-        "section-",
-        "the bars of the chimney",
-    );
-    say(parts.pad.is_some(), "section-", "the bars of the pad");
-    say(
-        parts.heads.is_some(),
-        "section-",
-        "the rings round the pile heads",
-    );
-    out
 }
 
 /// The footings of a frame whose pull has no meaningful ratio: a rule that
@@ -586,12 +587,12 @@ fn at_their_most(situation: &str, r: &Results) -> Vec<String> {
         .collect()
 }
 
-/// Said where a plugin judges the footings of a frame and does not know its
-/// beams.
-const BEAMS: &str = "the beams that tie the footings to a frame: the plugin does not ask for the \
-                     forces in them (`frame-forces`), so nothing judges whether they hold, and \
-                     the footings' shares of the loads are only right with beams that do";
-/// The same of what they lie on.
+/// Said where nothing judges the beams of a frame.
+const BEAMS: &str = "NOT ON THE SAFE SIDE: this code does not judge the beams that tie the footings \
+                     to a frame, and the footings' shares of the loads are only right with beams \
+                     that hold; safe once somebody has shown that they do";
+/// Said where a plugin judges the footings of a frame and does not know the
+/// ground its beams lie on: ground like that under the pads.
 const GROUND_BELOW: &str = "the ground under the frame's beams: the plugin does not ask for it \
                             (`frame-bearing`)";
 
@@ -612,7 +613,10 @@ fn passed_over(
             || s.methods.iter().any(|id| id == m.id)
     };
     let mut out = Vec::new();
-    let mut look = |place: &str, methods: &[&MethodResult], on: &dyn Fn(&Place) -> bool| {
+    let mut look = |place: &str,
+                    methods: &[&MethodResult],
+                    inside: &[&MethodResult],
+                    on: &dyn Fn(&Place) -> bool| {
         let on: Vec<_> = verdicts.iter().filter(|v| on(&v.place)).collect();
         let at = format!("situation \"{}\"", s.name);
         if on.is_empty() {
@@ -620,26 +624,40 @@ fn passed_over(
         }
         let kept = on.iter().all(|v| v.fulfilled == Some(true));
         let why = on.iter().any(|v| !v.words.trim().is_empty());
-        let found = if pad {
+        let mut found = if pad {
             ways_to_fail(methods, s.resistance_divide_by, kept, place)
         } else if kept {
             several_answers(methods, s, why, place)
         } else {
             Vec::new()
         };
+        found.extend(ways_to_fail(inside, s.resistance_divide_by, kept, place));
         out.extend(found.into_iter().map(|f| format!("{at}, {f}")));
     };
     for f in &r.feet {
         let methods: Vec<&MethodResult> = f.methods.iter().filter(asked).collect();
-        look(&format!("foot {}", f.foot), &methods, &|p| match p {
-            Place::Foot(name) => *name == f.foot,
-            Place::EveryFoot => true,
-            Place::WholeStructure => false,
-        });
+        let inside: Vec<&MethodResult> = (r.inside.iter())
+            .filter(|i| i.foot == f.foot || r.inside_is_of_one())
+            .flat_map(|i| &i.methods)
+            .collect();
+        // (Asked for the frame only, or for the structure as a whole.)
+        if !s.methods.is_empty() && f.methods.is_empty() && inside.is_empty() {
+            continue;
+        }
+        look(
+            &format!("foot {}", f.foot),
+            &methods,
+            &inside,
+            &|p| match p {
+                Place::Foot(name) => *name == f.foot,
+                Place::EveryFoot => true,
+                Place::WholeStructure => false,
+            },
+        );
     }
     let together: Vec<&MethodResult> = r.together().filter(asked).collect();
     if !together.is_empty() {
-        look("the whole structure", &together, &|p| {
+        look("the whole structure", &together, &[], &|p| {
             matches!(p, Place::WholeStructure)
         });
     }
@@ -723,7 +741,10 @@ fn several_answers(
             .collect();
         if of.is_empty() {
             // (A situation for the rotation needs no failure.)
-            if kind == Kind::Failure && s.rotation_limit.is_none() {
+            // (Nor one for what is inside the concrete.)
+            let of_the_ground =
+                s.methods.is_empty() || !s.methods.iter().all(|m| parts::is_inside(m));
+            if kind == Kind::Failure && s.rotation_limit.is_none() && of_the_ground {
                 out.push(format!("{place}: no failure method could be calculated"));
             }
             continue;
@@ -934,7 +955,11 @@ fn judged(v: wit::Verdict, basis: &wit::BasisGiven, loads: &SupportLoads, uphill
 
 /// A situation calculated, per load case of its results the index in
 /// `input`'s, and what was found beside what it asks for.
-fn situation(s: &wit::Situation, input: &Input) -> (Calculated, Vec<usize>, Vec<Beside>) {
+fn situation(
+    s: &wit::Situation,
+    input: &Input,
+    inside: Inside,
+) -> (Calculated, Vec<usize>, Vec<Beside>) {
     let cases = every_solve(s, input.loads);
     let mut out = Calculated {
         name: s.name.clone(),
@@ -963,6 +988,7 @@ fn situation(s: &wit::Situation, input: &Input) -> (Calculated, Vec<usize>, Vec<
         out.notes.push(IN_PROPORTION.to_owned());
     }
     let mut beside = Vec::new();
+    let mut of_cases: Vec<usize> = cases.iter().map(|(k, _)| *k).collect();
     let done = (|| {
         let loads = factored(input.loads, &cases)?;
         let mut ground = input.ground.clone();
@@ -974,31 +1000,93 @@ fn situation(s: &wit::Situation, input: &Input) -> (Calculated, Vec<usize>, Vec<
             tan,
             source: s.purpose.clone(),
         });
-        // (The push of the ground uphill is no weight of the structure: the
-        // factor on the rest, never less than the one on that weight or 1.)
-        let times: Vec<f64> = (cases.iter())
-            .map(|(_, c)| c.factor.max(c.weight_factor).max(1.0))
-            .collect();
-        let factored = Input {
+        let mut times: Vec<f64> = cases.iter().map(|(_, c)| on_the_push(c)).collect();
+        let with_factors = Input {
             foundation: &foundation,
             ground: &ground,
             loads: &loads,
             rotation_limit: limit.as_ref(),
             software: input.software,
         };
-        let all = calculate_with(&factored, &times)?;
+        let mut all = calculate_with(&with_factors, &times)?;
         if !all.from_uphill.is_empty() {
             out.notes.push(PUSH_FACTOR.to_owned());
         }
         let pad = foundation.footing.is_some() || foundation.slab.is_some();
         beside = beside_what_is_asked(s, &all, pad);
+        if s.methods.iter().any(|m| parts::is_inside(m)) {
+            let of = at_limit(inside.at_limit, input.loads, &cases)?;
+            times.extend(of.iter().map(|l| l.on_the_push));
+            of_cases.extend(of.iter().map(|l| l.of));
+            let limits: Vec<CaseLoads> = of.into_iter().map(|l| l.loads).collect();
+            within::add_with(&mut all, &with_factors, inside.profiles, &limits, &times);
+            if of_cases[cases.len()..].iter().any(|k| {
+                (cases.iter()).any(|(c, u)| c == k && (u.factor, u.weight_factor) != (1.0, 1.0))
+            }) && !out.notes.iter().any(|n| n == IN_PROPORTION)
+            {
+                out.notes.push(IN_PROPORTION.to_owned());
+            }
+            say_the_state(&mut all, cases.len());
+        }
         all.only(&s.methods)
     })();
     match done {
         Ok(r) => out.results = Some(r),
         Err(why) => out.not_calculated = Some(why),
     }
-    (out, cases.into_iter().map(|(k, _)| k).collect(), beside)
+    (out, of_cases, beside)
+}
+
+/// The factor on the push of the ground uphill: it is no weight of the
+/// structure, so the one on the rest, never less than the one on that weight
+/// or 1.
+fn on_the_push(c: &wit::CaseUse) -> f64 {
+    c.factor.max(c.weight_factor).max(1.0)
+}
+
+/// A load case with a foot at its resistance, for a situation.
+struct AtLimit {
+    /// With the factors on them.
+    loads: CaseLoads,
+    /// The index of the load case it is of.
+    of: usize,
+    /// The factor on the push of the ground uphill.
+    on_the_push: f64,
+}
+
+/// Those with a foot at its resistance, with the largest factors of the load
+/// case they are of; none where the situation has no such case.
+fn at_limit(
+    at_limit: &[CaseLoads],
+    loads: &SupportLoads,
+    cases: &[(usize, wit::CaseUse)],
+) -> Result<Vec<AtLimit>, String> {
+    let mut out = Vec::new();
+    for c in at_limit {
+        let Some((k, u)) = (cases.iter().rev())
+            .filter(|(k, _)| loads.cases[*k].case == c.case)
+            .max_by(|(_, a), (_, b)| made::times(a).total_cmp(&made::times(b)))
+        else {
+            continue;
+        };
+        out.push(AtLimit {
+            loads: with_factors(c, u)?,
+            of: *k,
+            on_the_push: on_the_push(u),
+        });
+    }
+    Ok(out)
+}
+
+/// Says with every result of `r` from load case `own` on which it is: a
+/// plugin gets it under the case with no foot at its resistance.
+fn say_the_state(r: &mut Results, own: usize) {
+    let of_feet = r.inside.iter_mut().flat_map(|f| &mut f.methods);
+    for c in (of_feet.chain(&mut r.frame)).flat_map(|m| &mut m.cases) {
+        if c.case >= own {
+            c.notes.insert(0, format!("load case {}", c.title));
+        }
+    }
 }
 
 /// The load cases of a situation with every solve of each: a plugin does not
@@ -1028,18 +1116,21 @@ fn every_solve(s: &wit::Situation, loads: &SupportLoads) -> Vec<(usize, wit::Cas
 /// factor on the structure's weight, and what is from it is not known.
 fn factored(loads: &SupportLoads, cases: &[(usize, wit::CaseUse)]) -> Result<SupportLoads, String> {
     let cases = (cases.iter())
-        .map(|(k, c)| {
-            let mut case = loads.cases[*k].clone();
-            case.feet = case.factored(c.factor, c.weight_factor)?;
-            // (Its share is not the one in the file any more.)
-            case.of_weight = Vec::new();
-            Ok(case)
-        })
+        .map(|(k, c)| with_factors(&loads.cases[*k], c))
         .collect::<Result<Vec<_>, String>>()?;
     Ok(SupportLoads {
         cases,
         ..loads.clone()
     })
+}
+
+/// `case` with the factors of `c` on it.
+fn with_factors(case: &CaseLoads, c: &wit::CaseUse) -> Result<CaseLoads, String> {
+    let mut case = case.clone();
+    case.feet = case.factored(c.factor, c.weight_factor)?;
+    // (Its share is not the one in the file any more.)
+    case.of_weight = Vec::new();
+    Ok(case)
 }
 
 /// Puts the factor of `g` on the values of `ground` and `foundation`, each
@@ -1176,6 +1267,13 @@ mod tests {
 
     use super::*;
 
+    const INSIDE: Inside = Inside {
+        profiles: &Profiles {
+            legs: Vec::new(),
+            sections: std::collections::BTreeMap::new(),
+        },
+        at_limit: &[],
+    };
     const GROUND: &str = r#"
 id = "G"
 origin = "report"
@@ -1447,6 +1545,36 @@ density = "2420 kg/m3"
             said.len() == 2 && said[1].contains("the whole structure, Leans, wind: demand / limit"),
             "{said:?}"
         );
+        // What is inside the concrete, where a verdict says "kept" over a load
+        // case without an answer; of a pole's block too, which then needs no
+        // failure method of the ground.
+        for pad in [true, false] {
+            let mut r = results(Vec::new(), None);
+            let mut bars = method("Bars", case(None, Some("no equilibrium found")));
+            (bars.kind, bars.id) = (Kind::Forces, "section-block");
+            r.inside.push(ohl_foundation_calc::result::InsideResult {
+                foot: "a".into(),
+                methods: vec![bars],
+            });
+            let mut s = situation(1.0);
+            s.methods = vec!["section-block".into()];
+            let said = passed_over(&s, &r, pad, &[&kept[0]]);
+            assert_eq!(said.len(), 1, "{said:?}");
+            assert!(said[0].contains("foot a, Bars, wind: no answer: no equilibrium found"));
+            let said = passed_over(&s, &r, pad, &[]);
+            assert!(said[0].contains("foot a: the plugin gives no verdict"));
+            // Asked for by name nothing else is there; one not there is named.
+            r.feet[0]
+                .methods
+                .push(method("Slides", case(Some(0.8), None)));
+            let only = r.clone().only(&s.methods).unwrap();
+            assert!(only.feet[0].methods.is_empty() && only.inside.len() == 1);
+            let why = r.only(&["section-pad".into()]).unwrap_err();
+            assert!(
+                why.contains("\"section-pad\"") && why.contains("section-block"),
+                "{why}"
+            );
+        }
         // Not kept, or not judged: said by the verdict already.
         for k in [Some(false), None] {
             let v = [verdict(foot(), k, "")];
@@ -1591,7 +1719,7 @@ density = "2420 kg/m3"
                 rotation_limit: None,
                 software: "test",
             };
-            let (done, _, beside) = situation(&s, &input);
+            let (done, _, beside) = situation(&s, &input, INSIDE);
             (done.results.unwrap(), beside)
         };
         // 100 kN·m: 0.83 by Broms' formula, 1.42 in equilibrium.

@@ -10,7 +10,7 @@ use std::path::Path;
 
 use ohl_foundation_calc::sections::CHIMNEY;
 use ohl_foundation_calc::{Input, calculate, within};
-use ohl_foundation_link::check::{Norm, Outcome, check};
+use ohl_foundation_link::check::{Norm, Outcome};
 use ohl_foundation_link::stands::{
     CREEP, MemberChange, RESISTANCE_LEFT, WIRES, Way, short_state, strength_known,
 };
@@ -25,7 +25,7 @@ use ohl_foundation_model::loads::{CaseLoads, SupportLoads};
 use ohl_structure_loads::{At, LoadRow, Source};
 
 mod example_plugin;
-use example_plugin::{NAME, folder};
+use example_plugin::{NAME, folder, judged_by};
 
 fn example(name: &str) -> String {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/foundations");
@@ -663,7 +663,7 @@ fn a_slipped_foundation_with_less_strength() {
             software: "test",
         };
         let r = calculate(&input).unwrap();
-        (check(&norm, &input, &r, None), r.notes, on)
+        (judged_by(&norm, &input, None, None), r.notes, on)
     };
     for give in [false, true] {
         let (whole, said, _) = judged(&text, give);
@@ -720,7 +720,7 @@ fn a_foundation_that_fails_never_passes_by_giving() {
             rotation_limit: None,
             software: "test",
         };
-        let c = check(&norm, &input, &calculate(&input).unwrap(), None);
+        let c = judged_by(&norm, &input, None, None);
         (c, loads)
     };
     // Far beyond: every state fails or has no answer.

@@ -572,9 +572,10 @@ impl FoundationPanel {
     /// The pieces of it that govern the row clicked.
     pub(crate) fn governs(&self) -> Vec<Marked> {
         let row = (self.current()).and_then(|s| s.rows.get(self.picked?));
-        let pieces = row.and_then(|r| Some((r.feet.first().copied(), r.inside.as_ref()?)));
-        pieces.map_or(Vec::new(), |(foot, p)| {
-            (p.pieces.iter())
+        row.map_or(Vec::new(), |r| {
+            // (The beams' bars are of no foot.)
+            let foot = r.feet.first().copied().filter(|_| r.feet.len() == 1);
+            (r.pieces.iter())
                 .map(|(what, nr)| (foot, *what, *nr))
                 .collect()
         })
@@ -1337,7 +1338,8 @@ const INSIDE: [Inside; 2] = [
         heading: "How the leg is held in the concrete",
         help: "What cleats, bolts and plates take of the loads, how they press on the concrete and \
                how the concrete over them is pulled: of each the foot and the load case with the \
-               most. Nothing here is compared with a strength.",
+               most, without a factor. Nothing in this table is compared with a strength: what a \
+               design code says of it stands among its verdicts above.",
     },
     Inside {
         title: sections::TITLE,
@@ -1345,7 +1347,8 @@ const INSIDE: [Inside; 2] = [
         heading: "What the concrete and its bars take",
         help: "Axial force, shear and bending moment in the chimney, the pad, the block and the \
                beams, and what they make of stress in the bars and the concrete: of each the foot \
-               and the load case with the most. Nothing here is compared with a strength.",
+               and the load case with the most, without a factor. Nothing in this table is compared \
+               with a strength: what a design code says of it stands among its verdicts above.",
     },
 ];
 
@@ -1567,7 +1570,7 @@ fn table(
         }
         cells.cell(|ui| ui.label(&r.case));
         if let Some(h) = &r.inside {
-            cells.cell(|ui| ui.label(&h.value));
+            cells.cell(|ui| ui.label(h));
         }
     });
     clicked

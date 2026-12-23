@@ -173,9 +173,10 @@ Nothing goes back into the structure's file or the line.
 - **`within::add` is the one entry** for command line, panel and check: `hold::add` and
   `sections::add`, then both again on the cases with a foot at its resistance (`OnGiving.at_limit`),
   put behind the judged ones. The ground's results do not change by it.
-- **A plugin's outcome and the steel inside**: `Checked.beside` names what is defined and was not asked
-  for; `check_report::outcome` puts it into the outcome's line. It never changes the outcome. Beams still
-  do, where a plugin does not ask for `frame-forces`.
+- **A plugin's outcome and the steel inside** (`parts`): one rule for the leg's hold, chimney, pad, block
+  and beams. `Checked.inside` names the parts judged, `Checked.beside` those that are not;
+  `check_report::outcome` puts the second into the outcome's line, and they never change the outcome.
+  [How a plugin judges them](#what-is-inside-the-concrete-judged).
 - **Room for later stages:** a foundation type is one of several shapes, a
   loads file has any number of feet, the ground any number of layers.
 
@@ -357,9 +358,10 @@ interface `foundation-check` ([plugins](plugins.md)). Built
   No interface change: the plugin is not told, its "kept" is no pass. *Wish:* a mark on
   the case that no method's ratio stands against.
 - **Beams between footings:** a plugin written before there were frames finds the footings it
-  knows. Unless a situation names `frame-forces` in its `methods` (on the ground `frame-bearing`
-  too), the beams are listed as not judged, and the outcome is no pass. Taking every method is not
-  enough. A slab has a `kind` of its own (`slab`), which older plugins refuse.
+  knows. The beams it does not judge are listed as every other part inside is, with a line NOT ON THE
+  SAFE SIDE: the footings' shares are only right with beams that hold. On the ground a situation has to
+  name `frame-bearing` too, else the outcome is no pass: that is ground, not concrete. A slab has a `kind`
+  of its own (`slab`), which older plugins refuse.
 - **A split that is not there:** a plugin that asks for another factor on the
   structure's own weight, with a loads file that does not say what is from it, gets that
   situation not calculated, with the reason, and the outcome is not judged.
@@ -378,3 +380,25 @@ interface `foundation-check` ([plugins](plugins.md)). Built
   beside them (`checks` in the JSON, a part of its own in the report).
 - The example `plugins/examples/foundation-check-example` has invented rules for the tests
   and to start from. It is no norm.
+
+### What is inside the concrete, judged
+
+Built 2026-12-23, in active development (not approved yet). No change of the interface: what a plugin
+[gets and says](plugins.md#foundation-check-inside-the-concrete) are its named values, words and method ids.
+
+- **Factors reach the inside as they do the ground.** `check::situation` calculates each situation with
+  the factored loads and ground, and then calls `within::add_with` on those results. The push of the
+  ground uphill gets its factor there too, also in the load cases with a foot at its resistance, which are
+  calculated anew. What a part takes without that push (`sections::PUSH_ON_A_SLAB`, `PUSH_ON_BEAMS`) is
+  said with the outcome.
+- **Only by name.** The methods `hold-…` and `section-…` are calculated and sent for a situation that
+  names them. An empty `methods` still means every method *of the ground*, so a plugin written before gets
+  what it got and loses no time.
+- **A part is judged** where, at every foot, each of its methods is named by the title or the words of a
+  verdict of a situation that asked for it (`parts::judged`). Anything less is listed, with what is left.
+  A guess would pass over what a plugin never looked at. `hold-face` is a comparison and need not be judged.
+- **What a plugin passes over**: a load case such a method has no answer for (`open`) stays *not judged*
+  under a "kept", as with the ground's.
+- **A foot at its resistance** (`OnGiving.at_limit`): the loads of that solve get the factors of their load
+  case and are sent under it, with a note that says which state it was. They are not solved again under the
+  factors, which is said like every factor put on what the structure gives.

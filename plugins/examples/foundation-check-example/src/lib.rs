@@ -18,7 +18,17 @@
 //!   on all its feet;
 //! - E 4: a rotation of at most 0.007, under the loads as they are;
 //! - E 5: the underside at least 1.13 m below the surface;
-//! - E 6: a load case made for it (its clause ends with "E 6") must be there.
+//! - E 6: a load case made for it (its clause ends with "E 6") must be there;
+//! - E 7 to E 9 (`example-apart` only): what the leg's hold (E 7), chimney, pad
+//!   and block (E 8) and a frame's beams (E 9) take under the loads of E 1, at
+//!   most the numbers of [`LIMITS`];
+//! - E 10 (the same): at least 41 mm of concrete over the bars.
+//!
+//! The other two methods say nothing of what is inside the concrete: the
+//! program then names those parts with the outcome, as it does for any code.
+//! **A verdict stands for a method of the calculator only where its title or
+//! its words name it** (its title or id), so there is one verdict per method
+//! here.
 //!
 //! Build with `cargo build --release --target wasm32-wasip2`.
 
@@ -30,7 +40,8 @@ wit_bindgen::generate!({
 
 use exports::ohl::plugin::foundation_check::{
     BasisGiven, CaseUse, FoundationCase, FoundationMethod, GroundChange, Guest as Check,
-    MethodKind, MethodResult, Place, Quantity, Situation, SituationResult, Subject, Verdict,
+    MethodKind, MethodResult, NamedValue, Place, Quantity, Situation, SituationResult, Subject,
+    Verdict,
 };
 
 /// The method with the structure's own weight apart.
@@ -45,6 +56,50 @@ const FRICTION: f64 = 1.17;
 const STRENGTH: f64 = 1.29;
 const ROTATION: f64 = 0.007;
 const DEPTH: f64 = 1.13;
+
+/// The least concrete over a bar (E 10), m.
+const COVER: f64 = 0.041;
+
+/// The most of a value of what is inside the concrete.
+struct Limit {
+    /// What the ids of the calculator's methods it is for start with.
+    of: &'static str,
+    /// The value's symbol.
+    symbol: &'static str,
+    most: f64,
+    unit: &'static str,
+}
+
+const fn limit(of: &'static str, symbol: &'static str, most: f64, unit: &'static str) -> Limit {
+    Limit {
+        of,
+        symbol,
+        most,
+        unit,
+    }
+}
+
+/// All invented. A real code takes them from the strengths of concrete and
+/// steel, which are not in the results.
+const LIMITS: [Limit; 14] = [
+    // Cleats, plates and bolt ends on the concrete; steel of stub and bolts;
+    // the concrete over them pulled out; bolts and stub across.
+    limit("hold-", "p", 13.7e6, "Pa"),
+    limit("hold-", "\u{3c3}", 217e6, "Pa"),
+    limit("hold-pull", "T", 113.7e3, "N"),
+    limit("hold-cone", "s", 0.73e6, "Pa"),
+    limit("hold-shear", "Vb", 47.3e3, "N"),
+    limit("hold-shear", "V", 61.3e3, "N"),
+    // Bars and links; concrete pressed, pulled and sheared.
+    limit("section-", "\u{3c3}_s", 391e6, "Pa"),
+    limit("section-", "\u{3c3}_w", 293e6, "Pa"),
+    limit("section-", "\u{3c3}_c", 17.9e6, "Pa"),
+    limit("section-", "\u{3c3}_ct", 0.37e6, "Pa"),
+    limit("section-pad-around", "\u{3c4}", 1.47e6, "Pa"),
+    limit("section-pad-shear", "\u{3c4}", 0.53e6, "Pa"),
+    limit("section-chimney-shear", "\u{3c4}", 0.53e6, "Pa"),
+    limit("section-beam-shear", "\u{3c4}", 0.53e6, "Pa"),
+];
 
 /// Said with every check.
 const EXAMPLE: &str = "EXAMPLE RULES, invented, not a norm: a foundation that keeps them can still \
@@ -144,6 +199,18 @@ impl Check for Example {
                 });
             }
         }
+        let inside = inside_methods(&subject);
+        if method == APART && !subject.cases.is_empty() && !inside.is_empty() {
+            situations.push(Situation {
+                name: "inside the concrete".into(),
+                purpose: "E 7 to E 9 (invented)".into(),
+                cases: cases(LOADS, weight, "E 1 (invented)"),
+                ground: Vec::new(),
+                rotation_limit: None,
+                resistance_divide_by: 1.0,
+                methods: inside,
+            });
+        }
         let mut needed = Vec::new();
         if !subject.cases.iter().any(|c| c.clause.ends_with("E 6")) {
             needed.push("a load case with the clause \"E 6\" (E 6, invented)".to_owned());
@@ -159,13 +226,20 @@ impl Check for Example {
     }
 
     fn judge(
-        _method: String,
+        method: String,
         subject: Subject,
         basis: BasisGiven,
         results: Vec<SituationResult>,
     ) -> Result<Vec<Verdict>, String> {
         let mut out = vec![depth(&subject)?];
+        if method == APART {
+            out.extend(cover(&subject));
+        }
         for r in &results {
+            if !basis.situations[r.situation as usize].methods.is_empty() {
+                out.extend(inside(r));
+                continue;
+            }
             let rotation = basis.situations[r.situation as usize].rotation_limit;
             let (clause, title, kind) = match rotation {
                 Some(_) => ("E 4", "rotation", MethodKind::Rotation),
@@ -220,6 +294,129 @@ fn depth(subject: &Subject) -> Result<Verdict, String> {
         words: "at least this deep (invented)".into(),
         not_safe: None,
     })
+}
+
+/// The calculator's methods of what is inside this foundation's concrete, by
+/// id: the word `inside_methods` of its shape. One compares bolts with
+/// published tests and is no rule's.
+fn inside_methods(subject: &Subject) -> Vec<String> {
+    (subject.shape.words.iter())
+        .filter(|(name, _)| name == "inside_methods")
+        .flat_map(|(_, ids)| ids.split_whitespace())
+        .filter(|id| *id != "hold-face")
+        .map(str::to_owned)
+        .collect()
+}
+
+/// E 10: the least cover given of any bars.
+fn cover(subject: &Subject) -> Option<Verdict> {
+    let least = (subject.shape.values.iter())
+        .filter(|v| v.name.ends_with(".cover"))
+        .min_by(|a, b| a.value.total_cmp(&b.value))?;
+    Some(Verdict {
+        clause: "E 10".into(),
+        title: "concrete over the bars".into(),
+        place: Place::EveryFoot,
+        situation: None,
+        load_case: None,
+        usage: None,
+        fulfilled: Some(least.value >= COVER),
+        demand: Some(least.value),
+        limit: Some(COVER),
+        unit: "m".into(),
+        words: format!(
+            "at least so much (invented); the least given is {}",
+            least.name
+        ),
+        not_safe: None,
+    })
+}
+
+/// E 7 to E 9: a verdict per method and foot; the beams, sent with every foot,
+/// once for the structure.
+fn inside(r: &SituationResult) -> Vec<Verdict> {
+    let mut out = Vec::new();
+    for (k, f) in r.feet.iter().enumerate() {
+        for m in &f.methods {
+            let (clause, place) = if m.id.starts_with("section-beam") {
+                if k > 0 {
+                    continue;
+                }
+                ("E 9", Place::WholeStructure)
+            } else if m.id.starts_with("hold-") {
+                ("E 7", Place::Foot(f.foot.clone()))
+            } else {
+                ("E 8", Place::Foot(f.foot.clone()))
+            };
+            out.push(at_most(m, clause, place, r.situation));
+        }
+    }
+    out
+}
+
+/// `m` against [`LIMITS`]: the load case that uses the most of any. A load
+/// case without an answer, or whose first value (what the method is about) no
+/// limit is for, leaves it open; one without a value uses nothing.
+fn at_most(m: &MethodResult, clause: &str, place: Place, situation: u32) -> Verdict {
+    let mut out = Verdict {
+        clause: clause.into(),
+        title: m.title.clone(),
+        place,
+        situation: Some(situation),
+        load_case: None,
+        usage: None,
+        fulfilled: None,
+        demand: None,
+        limit: None,
+        unit: String::new(),
+        words: "not calculated".into(),
+        not_safe: None,
+    };
+    let limit_of =
+        |v: &NamedValue| (LIMITS.iter()).find(|l| m.id.starts_with(l.of) && l.symbol == v.symbol);
+    let mut open: Option<(u32, String)> = None;
+    for c in &m.cases {
+        let why = match (&c.unanswered, c.values.first()) {
+            (Some(why), _) => Some(why.clone()),
+            // (A pad that is not bent this way has a moment of 0.)
+            (None, Some(v)) if limit_of(v).is_none() && v.value != 0.0 => {
+                Some(format!("no rule for \"{}\"", v.name))
+            }
+            _ => None,
+        };
+        if let Some(why) = why {
+            open.get_or_insert((c.load_case, why));
+            continue;
+        }
+        // (Without a value nothing acts this way: nothing is used.)
+        if out.usage.is_none() {
+            (out.usage, out.load_case) = (Some(0.0), Some(c.load_case));
+            out.words = "nothing acts this way in any load case".into();
+        }
+        for (v, l) in c.values.iter().filter_map(|v| Some((v, limit_of(v)?))) {
+            let usage = v.value / l.most;
+            if out.usage.is_none_or(|u| usage > u || out.demand.is_none()) {
+                out.usage = Some(usage);
+                out.load_case = Some(c.load_case);
+                out.demand = Some(v.value);
+                out.limit = Some(l.most);
+                out.unit = l.unit.into();
+                out.words = format!("{} (limit invented)", v.name);
+                // Under which loads, where not simply those of the case.
+                if let Some(n) = c.notes.iter().find(|n| n.starts_with("load case ")) {
+                    out.words += &format!("; {n}");
+                }
+            }
+        }
+    }
+    out.fulfilled = out.usage.map(|u| u <= 1.0);
+    if let Some((case, why)) = open.filter(|_| out.fulfilled != Some(false)) {
+        out.load_case = Some(case);
+        (out.usage, out.fulfilled) = (None, None);
+        (out.demand, out.limit) = (None, None);
+        out.words = why;
+    }
+    out
 }
 
 /// The worst of the methods of one kind.

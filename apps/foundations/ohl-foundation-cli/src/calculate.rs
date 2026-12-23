@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use clap::Args;
 use ohl_foundation_calc::report::{NOT_CHECKED, summary};
 use ohl_foundation_calc::{Input, Results, RotationLimit, calculate, within};
-use ohl_foundation_link::check::{Checked, Norm, check, lines};
+use ohl_foundation_link::check::{Checked, Inside, Norm, check, lines};
 use ohl_foundation_link::check_report::{report_headed, today};
 use ohl_foundation_link::stands::strength_known;
 use ohl_foundation_link::{Giving, OnGiving, steel};
@@ -132,8 +132,12 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
     for line in &results.to_confirm {
         println!("to confirm: {line}");
     }
+    let inside = Inside {
+        profiles: &profiles,
+        at_limit,
+    };
     let checks: Vec<Checked> = (norms.iter())
-        .map(|n| check(n, &input, &results, structure.as_ref()))
+        .map(|n| check(n, &input, &results, structure.as_ref(), inside))
         .collect();
     if checks.is_empty() {
         println!("{NOT_CHECKED}");

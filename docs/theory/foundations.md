@@ -1733,7 +1733,8 @@ On 6° the worst values in the bars of a pad 2.8 m wide and 2.5 m deep rise by u
 
 ### What is left
 
-**NOT ON THE SAFE SIDE**, said in every result: nothing compares these stresses with a strength. How bars
+**NOT ON THE SAFE SIDE**, said in every result: the calculation compares these stresses with no strength;
+a design code's plugin can, with its factors on the loads. How bars
 are held at their ends and where they lap, cracks, and loads that come and go are not looked at, nor
 the joints of beams with footings, nor a pad under several legs. Any of them can fail before the ground
 does. Safe once a design code's strengths and rules are held against them.

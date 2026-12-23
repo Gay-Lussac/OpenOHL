@@ -13,12 +13,25 @@ use ohl_foundation_model::inside::Profiles;
 use ohl_foundation_model::loads::{CaseLoads, SupportLoads};
 
 use crate::result::{MethodResult, Results};
-use crate::{Input, calculate, hold, sections};
+use crate::{Input, calculate_with, hold, sections};
 
 /// Adds to the results `r` of `input` what its concrete and steel take, for
 /// the profiles there are; `at_limits`: the loads of the cases with a foot at
 /// its resistance, that are not among those of `input`.
 pub fn add(r: &mut Results, input: &Input, profiles: &Profiles, at_limits: &[CaseLoads]) {
+    add_with(r, input, profiles, at_limits, &[]);
+}
+
+/// The same for results with the push of the ground uphill `times` as large
+/// ([`crate::calculate_with`]): a factor per load case of `input`, then one
+/// per case of `at_limits` (none given: 1).
+pub fn add_with(
+    r: &mut Results,
+    input: &Input,
+    profiles: &Profiles,
+    at_limits: &[CaseLoads],
+    times: &[f64],
+) {
     let of = |r: &mut Results, input: &Input| {
         hold::add(r, input, profiles);
         sections::add(r, input, profiles);
@@ -35,7 +48,8 @@ pub fn add(r: &mut Results, input: &Input, profiles: &Profiles, at_limits: &[Cas
         loads: &loads,
         ..*input
     };
-    let mut more = match calculate(&there) {
+    let times = times.get(input.loads.cases.len()..).unwrap_or(&[]);
+    let mut more = match calculate_with(&there, times) {
         Ok(more) => more,
         Err(why) => {
             r.not_calculated.push(format!(

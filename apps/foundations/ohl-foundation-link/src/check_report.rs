@@ -20,12 +20,13 @@ const CALCULATOR: &str = "The methods below the checks are the calculator's: the
                           except those already in the inputs, and no verdict. The verdicts are \
                           the norm plugins', each on its own calculation with its own factors.";
 
-/// What a check came to, in words, and what it does not cover: "KEPT for the
-/// ground, every clause judged; not judged by this code: the leg's hold in the
-/// concrete".
+/// What a check came to, in words, and what it does not cover: "KEPT, every
+/// clause judged; not judged by this code: the leg's hold in the concrete".
 pub fn outcome(c: &Checked) -> String {
     let came_to = match c.outcome {
-        Outcome::Kept if !c.beside.is_empty() => "KEPT for the ground, every clause judged",
+        Outcome::Kept if !c.beside.is_empty() && c.inside.is_empty() => {
+            "KEPT for the ground, every clause judged"
+        }
         Outcome::Kept => "KEPT, every clause judged",
         Outcome::NotKept => "NOT KEPT",
         Outcome::NotJudged => "NOT JUDGED: something is open, no pass",

@@ -41,6 +41,14 @@ these things to be able to define them". Built, in active development (not appro
   and upper bars far too weak. It is an example of what can be given, no design.
 - **The rows stand in tables of their own**, not among those of the ground or of a design code: they
   are no ratios, and none of them can make an outcome better or worse.
+- **A design code can judge the parts inside**, with its factors on the loads
+  ([how](foundations-app.md#what-is-inside-the-concrete-judged)). One rule for all of them, beams between
+  footings included: a part no verdict names is listed with the outcome, never silently passed, and does
+  not make it worse. Before, beams alone turned a pass into *not judged*; they are now listed like the
+  rest, with a line NOT ON THE SAFE SIDE, since the footings' shares need beams that hold. Which standard is to
+  judge the concrete is an open question; only an example with invented rules does.
+- **No interface was changed for it**: what a verdict is of goes by the method's name in its text. A field
+  for it would be cleaner.
 - **Nothing is filled in** but the steel's density (below). No cover, spacing, length or grade is proposed, and none comes from a
   standard. Every value may stay empty; what lacks one is not drawn, not counted, and named. So a
   foundation half defined can still be calculated and saved.

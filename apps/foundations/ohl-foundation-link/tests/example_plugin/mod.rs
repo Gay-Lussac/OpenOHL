@@ -8,7 +8,10 @@
 
 use std::path::{Path, PathBuf};
 
-use ohl_foundation_link::check::BESIDE;
+use ohl_foundation_calc::{Input, calculate, within};
+use ohl_foundation_link::Structure;
+use ohl_foundation_link::check::{BESIDE, Checked, Inside, Norm, check};
+use ohl_foundation_model::inside::Profiles;
 
 #[path = "../../../../../tools/test_temp_dirs.rs"]
 mod test_temp_dirs;
@@ -38,4 +41,23 @@ pub fn folder(test: &str) -> Option<PathBuf> {
     std::fs::copy(from.join("ohl-plugin.toml"), to.join("ohl-plugin.toml")).unwrap();
     std::fs::copy(from.join(wasm), to.join(wasm)).unwrap();
     Some(dir)
+}
+
+/// `input` judged by `norm`, with what is inside its concrete; `inside`: with
+/// what (none: no profile is known, and no loads with a foot at its
+/// resistance).
+pub fn judged_by(
+    norm: &Norm,
+    input: &Input,
+    structure: Option<&Structure>,
+    inside: Option<Inside>,
+) -> Checked {
+    let profiles = Profiles::default();
+    let inside = inside.unwrap_or(Inside {
+        profiles: &profiles,
+        at_limit: &[],
+    });
+    let mut results = calculate(input).unwrap();
+    within::add(&mut results, input, inside.profiles, inside.at_limit);
+    check(norm, input, &results, structure, inside)
 }

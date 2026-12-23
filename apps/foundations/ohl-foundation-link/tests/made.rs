@@ -9,8 +9,8 @@
 
 use std::path::Path;
 
-use ohl_foundation_calc::{Input, calculate};
-use ohl_foundation_link::check::{Checked, Norm, check};
+use ohl_foundation_calc::Input;
+use ohl_foundation_link::check::{Checked, Norm};
 use ohl_foundation_link::{
     Ask, JointOptions, Made, MadeCases, PlacedValues, SectionLibrary, Structure, default_budget,
     support_loads,
@@ -24,7 +24,7 @@ use ohl_structure_loads::{SpanSide, WireAttachment, WireEnd};
 use ohl_structures::{LibraryItem as _, StructureType};
 
 mod example_plugin;
-use example_plugin::{NAME, folder};
+use example_plugin::{NAME, folder, judged_by};
 
 /// A solid pole, 300 mm, 10 m, its feet at z = −1 m; the case written by
 /// hand has `times` 2 kN to the right, 3 kN down and the pole's weight.
@@ -286,7 +286,7 @@ fn judged(
         software: "test",
     };
     let norm = Norm::find(&format!("{NAME}/{method}"), dir).unwrap();
-    check(&norm, &input, &calculate(&input).unwrap(), structure)
+    judged_by(&norm, &input, structure, None)
 }
 
 /// The ratios in sand (Broms) of the first situation, each with its load

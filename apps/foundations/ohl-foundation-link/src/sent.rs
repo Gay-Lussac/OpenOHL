@@ -17,6 +17,8 @@ use ohl_foundation_model::origin::{Given, Origin};
 use ohl_foundation_model::units::ForcePerVolume;
 use ohl_plugins::foundation_check as wit;
 
+use crate::parts;
+
 /// An origin as files write it.
 fn origin(o: Origin) -> &'static str {
     match o {
@@ -227,13 +229,78 @@ fn shape(f: &FoundationType, loads: &SupportLoads) -> wit::Shape {
     }
     if let Some(c) = &f.concrete {
         put("concrete_density", "kg/m³", c.density.map(|d| d.si()));
+        put("concrete_elasticity", "Pa", c.elasticity.map(Stress::si));
+        put("concrete_strength", "Pa", c.strength.map(Stress::si));
         say("concrete_class", Some(&c.class));
+    }
+    if let Some(s) = &f.steel {
+        put("steel_density", "kg/m³", s.density.map(|d| d.si()));
+        put("steel_elasticity", "Pa", s.elasticity.map(Stress::si));
+    }
+    for (name, table) in steel_tables(f) {
+        steel(&name, &table, &mut put, &mut say);
     }
     wit::Shape {
         id: f.id.clone(),
         kind: kind.into(),
         values,
         words,
+    }
+}
+
+/// The tables of the steel inside `f`, by their names in its file.
+fn steel_tables(f: &FoundationType) -> Vec<(String, toml::Value)> {
+    fn table<T: serde::Serialize>(name: &str, t: Option<&T>) -> Option<(String, toml::Value)> {
+        // (A table read from a file can always be written again.)
+        Some((name.to_owned(), toml::Value::try_from(t?).ok()?))
+    }
+    let p = f.inside_parts();
+    let cage = if p.base == "block" {
+        "bars"
+    } else {
+        "chimney_bars"
+    };
+    [
+        table("stub", p.stub),
+        table("base_plate", p.base_plate),
+        table(cage, p.cage),
+        table("pad_bars", p.pad),
+        table("pile_head_bars", p.heads),
+        table("frame.bars", p.beams),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// Every value of `v` as its file names it ("stub.cleat.1.length"; of a list
+/// counted from 1), what is no value as a word. A quantity comes in SI: each of
+/// these tables is a length, but what a stub's sides hold by.
+fn steel(
+    name: &str,
+    v: &toml::Value,
+    put: &mut impl FnMut(&str, &str, Option<f64>),
+    say: &mut impl FnMut(&str, Option<&str>),
+) {
+    match v {
+        toml::Value::Table(t) => {
+            for (key, v) in t {
+                steel(&format!("{name}.{key}"), v, put, say);
+            }
+        }
+        toml::Value::Array(all) => {
+            for (k, v) in all.iter().enumerate() {
+                steel(&format!("{name}.{}", k + 1), v, put, say);
+            }
+        }
+        #[allow(clippy::cast_precision_loss)]
+        toml::Value::Integer(n) => put(name, "", Some(*n as f64)),
+        toml::Value::Float(x) => {
+            let unit = if name == "stub.bond" { "Pa" } else { "m" };
+            put(name, unit, Some(*x));
+        }
+        toml::Value::String(text) => say(name, Some(text)),
+        v => say(name, Some(&v.to_string())),
     }
 }
 
@@ -255,8 +322,8 @@ fn named(v: &result::Value) -> wit::NamedValue {
     }
 }
 
-/// What is checked. `measures` of a calculation of it.
-pub fn subject(input: &Input, measures: &[result::Value], parameters: &str) -> wit::Subject {
+/// What is checked. `results`: a calculation of it, with what is inside it.
+pub fn subject(input: &Input, results: &Results, parameters: &str) -> wit::Subject {
     // (A slab has one foot in the results: here too.)
     let one = (input.foundation.slab.as_ref()).and_then(|_| framed::on_one(input.loads).ok());
     let loads = one.as_ref().unwrap_or(input.loads);
@@ -268,7 +335,15 @@ pub fn subject(input: &Input, measures: &[result::Value], parameters: &str) -> w
         structure: loads.structure.clone(),
         feet: loads.feet.iter().map(|f| f.id.clone()).collect(),
         site: site(&ground.as_in_the_middle()),
-        shape: shape(foundation, input.loads),
+        shape: {
+            let mut s = shape(foundation, input.loads);
+            // (What a situation can ask for by name.)
+            let ids = parts::ids(results);
+            if !ids.is_empty() {
+                s.words.push(("inside_methods".into(), ids.join(" ")));
+            }
+            s
+        },
         cases: (loads.cases.iter())
             .map(|c| wit::FoundationCase {
                 name: c.case.clone(),
@@ -281,7 +356,7 @@ pub fn subject(input: &Input, measures: &[result::Value], parameters: &str) -> w
             })
             .collect(),
         failed: loads.failed.iter().map(|f| f.case.clone()).collect(),
-        measures: measures.iter().map(named).collect(),
+        measures: results.measures.iter().map(named).collect(),
         parameters: parameters.to_owned(),
     }
 }
@@ -294,7 +369,12 @@ fn side(s: Side) -> wit::AssumptionSide {
     }
 }
 
+/// Said of a load case that a method inside the concrete has no value for,
+/// because there is nothing to find.
+const NOTHING_ACTS: &str = "nothing acts this way in this load case";
+
 fn method(m: &result::MethodResult, cases: &[usize]) -> wit::MethodResult {
+    let inside = parts::is_inside(m.id);
     wit::MethodResult {
         id: m.id.into(),
         title: m.title.into(),
@@ -321,8 +401,19 @@ fn method(m: &result::MethodResult, cases: &[usize]) -> wit::MethodResult {
                 ratio_without_beside: c.ratio_without_beside,
                 no_resistance: c.no_resistance,
                 unanswered: c.open.clone(),
-                values: c.values.iter().map(named).collect(),
-                notes: c.notes.clone(),
+                // (What is inside the concrete with what it was found from:
+                // the interface has no other place for that. Behind the values,
+                // and nothing where there are none.)
+                values: (c.values.iter())
+                    .chain(m.inputs.iter().filter(|_| inside && !c.values.is_empty()))
+                    .map(named)
+                    .collect(),
+                notes: (c.notes.iter().cloned())
+                    .chain(
+                        (inside && c.values.is_empty() && c.open.is_none())
+                            .then(|| NOTHING_ACTS.to_owned()),
+                    )
+                    .collect(),
             })
             .collect(),
     }
@@ -367,6 +458,17 @@ pub fn results(k: usize, r: &Results, cases: &[usize]) -> wit::SituationResult {
                     })
                     // The frame's, with every foot: the same room is missing.
                     .chain(r.frame.iter().map(|m| method(m, cases)))
+                    // (A slab's of all legs, with its one place: their titles
+                    // say of which.)
+                    .chain((r.inside.iter()).flat_map(|i| {
+                        let one = r.inside_is_of_one();
+                        (i.methods.iter())
+                            .filter(move |_| one || i.foot == f.foot)
+                            .map(move |m| wit::MethodResult {
+                                title: parts::title(m.title, &i.foot, one),
+                                ..method(m, cases)
+                            })
+                    }))
                     .collect(),
             })
             .collect(),
@@ -505,6 +607,76 @@ mod tests {
         assert!(
             s.words
                 .contains(&("pile.1.tested_source".into(), "invented".into()))
+        );
+    }
+
+    /// The steel inside, every value by its name in the file, in SI; a grade
+    /// is a word, a number of bars a number.
+    #[test]
+    fn the_steel_is_sent_as_its_file_names_it() {
+        let example = |name: &str| {
+            let dir = concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../examples/foundations/"
+            );
+            FoundationType::parse(&std::fs::read_to_string(format!("{dir}{name}")).unwrap())
+        };
+        let loads = SupportLoads {
+            format: String::new(),
+            version: 1,
+            software: String::new(),
+            structure: String::new(),
+            feet: Vec::new(),
+            cases: Vec::new(),
+            failed: Vec::new(),
+            notes: Vec::new(),
+        };
+        let sent = |file: &str, values: &[(&str, f64, &str)], words: &[(&str, &str)]| {
+            let s = shape(&example(file).unwrap(), &loads);
+            for (name, value, unit) in values {
+                let v = s.values.iter().find(|v| v.name == *name);
+                let v = v.unwrap_or_else(|| panic!("{name}: {:#?}", s.values));
+                assert!((v.value - value).abs() <= 1e-9 * value.abs(), "{v:?}");
+                assert_eq!(v.unit, *unit, "{name}");
+            }
+            for (name, word) in words {
+                let there = s.words.iter().any(|(n, w)| n == name && w == word);
+                assert!(there, "{name}: {:?}", s.words);
+            }
+        };
+        sent(
+            "pad-with-stub.ohlfo",
+            &[
+                ("stub.length", 1.5, "m"),
+                ("stub.cleat.1.number", 3.0, ""),
+                ("stub.cleat.1.bolt_diameter", 0.02, "m"),
+                ("chimney_bars.cover", 0.05, "m"),
+                ("chimney_bars.links.spacing", 0.2, "m"),
+                ("pad_bars.above_across.number", 15.0, ""),
+                ("concrete_elasticity", 30e9, "Pa"),
+                ("steel_elasticity", 200e9, "Pa"),
+            ],
+            &[
+                ("stub.cleat.1.section", "EA-131x12"),
+                ("stub.cleat.1.bolt_grade", "8.8"),
+                ("chimney_bars.grade", "B500B"),
+            ],
+        );
+        sent(
+            "tie-beams-with-bars.ohlfo",
+            &[
+                ("frame.bars.into", 0.5, "m"),
+                ("frame.bars.above.number", 4.0, ""),
+            ],
+            &[("frame.bars.higher", "along")],
+        );
+        sent(
+            "block-with-anchor-bolts.ohlfo",
+            &[
+                ("base_plate.bolts.circle", 0.76, "m"),
+                ("bars.number", 24.0, ""),
+            ],
+            &[("base_plate.bolts.end", "plate")],
         );
     }
 }

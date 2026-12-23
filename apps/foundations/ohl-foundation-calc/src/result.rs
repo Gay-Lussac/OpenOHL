@@ -481,13 +481,24 @@ impl Results {
         self.whole.iter().chain(&self.movement).chain(&self.frame)
     }
 
+    /// Whether what is inside the concrete is of the feet of one foundation
+    /// under all of them (a slab), which has one place in [`Self::feet`].
+    pub fn inside_is_of_one(&self) -> bool {
+        self.feet.len() == 1 && self.inside.len() > 1
+    }
+
     /// Only the methods with the ids `keep` (empty: all), for whoever asks
     /// for those; the error names one that is not here.
     pub fn only(mut self, keep: &[String]) -> Result<Self, String> {
         if keep.is_empty() {
             return Ok(self);
         }
-        let all = || (self.feet.iter().flat_map(|f| &f.methods)).chain(self.together());
+        let inside = || self.inside.iter().flat_map(|f| &f.methods);
+        let all = || {
+            (self.feet.iter().flat_map(|f| &f.methods))
+                .chain(self.together())
+                .chain(inside())
+        };
         if let Some(k) = keep.iter().find(|k| !all().any(|m| m.id == **k)) {
             let mut ids: Vec<&str> = all().map(|m| m.id).collect();
             ids.sort_unstable();
@@ -507,6 +518,10 @@ impl Results {
         self.whole = self.whole.filter(kept);
         self.movement = self.movement.filter(kept);
         self.frame.retain(kept);
+        for f in &mut self.inside {
+            f.methods.retain(kept);
+        }
+        self.inside.retain(|f| !f.methods.is_empty());
         Ok(self)
     }
 }

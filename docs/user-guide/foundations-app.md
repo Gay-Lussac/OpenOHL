@@ -108,7 +108,7 @@ structure to be open from there.
 
 | Line | What it says |
 |---|---|
-| **The outcome** | The design code's: **KEPT, every clause judged**, **NOT KEPT**, or **NOT JUDGED: something is open, no pass**. Where [the steel inside](#the-steel-inside) is defined and the design code has no rule for it, the line says so: *KEPT for the ground, every clause judged; not judged by this code: the leg's hold in the concrete, …*. Defining more never makes the outcome worse. Without a design code: **Calculated, not checked**. |
+| **The outcome** | The design code's: **KEPT, every clause judged**, **NOT KEPT**, or **NOT JUDGED: something is open, no pass**. Where [the steel inside](#the-steel-inside) is defined and the design code has no rule for some of it, the line names those parts: *KEPT for the ground, every clause judged; not judged by this code: the leg's hold in the concrete, …* ([more](#judged-by-a-design-code)). What a code has no rule for never makes the outcome worse; what it judges and finds too weak does. Without a design code: **Calculated, not checked**. |
 | **NOT ON THE SAFE SIDE: n** | What makes the answer too favourable, and what makes it safe. |
 | **Not judged: n** | What the design code asks for and nobody has answered. Each one makes the outcome *NOT JUDGED*. |
 | **Typical, assumed or not given, to be confirmed on site: n** | The values of the ground and the fill the site has still to confirm, and those nobody gave. |
@@ -341,8 +341,8 @@ own under the one of the ground: **How the leg is held in the concrete**.
 - **A click** marks the piece that takes the most, or all that take as much, in magenta in the 3D
   view and in the Section, which goes to its foot, and draws the loads of that load case. Below the
   table are the values with it: forces of cleats and bolts, the strip a cleat presses with.
-- **These are forces and stresses, no verdict.** What concrete, cleats and bolts may take is a design
-  code's, and nothing here compares them.
+- **These are forces and stresses, no verdict**, without any factor. What concrete, cleats and bolts may
+  take is a design code's: see [judged by a design code](#judged-by-a-design-code).
 - *No answer in n load cases*: the base plate opens on one side there. Give the modulus of elasticity
   under **Steel** and under **Concrete**.
 - *Not calculated* names what is missing: a stub without anything that holds it, a cleat without
@@ -377,8 +377,9 @@ forces are given, and the stresses are said to be missing.
 - **The pad bends under the pressure the ground's results give**, not under a pressure of its own.
 - **No bars in a part**: the pull of the concrete itself is given, which can crack at once.
 - *No equilibrium found*: the bars given cannot hold that load at all.
-- **These are stresses, no verdict**, and too favourable in what they leave out: how the bars are held at
-  their ends, laps, cracks, loads that come and go.
+- **These are stresses, no verdict** (that is [a design code's](#judged-by-a-design-code)), and too
+  favourable in what they leave out: how the bars are held at their ends, laps, cracks, loads that come
+  and go.
 
 ![The Section along the line with the same upper bars in magenta](../images/foundations-app-sections-section.png)
 
@@ -399,6 +400,33 @@ beside them stays the structure's load alone ([why](../theory/foundations.md#on-
 
 **How long it takes:** hardly longer. Measured on a pylon of 178 members under 101 load cases: 0.11 s with
 bars instead of 0.09 s, 1.9 s instead of 1.7 s on feet that give, 0.3 s instead of 0.2 s with beams.
+
+### Judged by a design code
+
+Built, in active development (not approved yet). A design code picked under **Check by** can judge these
+parts too, each by itself. Its factors on the loads and on the ground then reach the forces in cleats,
+bolts and bars, as they do the ground's.
+
+![A design code with invented rules has judged the parts inside: not kept for the concrete over the cleats, that piece magenta in the 3D view](../images/foundations-app-judged-inside.png)
+
+- **A row per part** under **Every clause**: the part, its usage, *kept* or *NOT KEPT*. The table above it
+  has the worst of each foot. **A click** marks the pieces the row is of, in magenta, with the loads of
+  its load case.
+- **Not judged by this code: …** in the outcome's line names every part you defined that the code has no
+  rule for, the beams between footings like the others. Where a code judges only some of a part, what is
+  left stands behind it: *the bars of the chimney (its upright bars)*. Such a part is **not shown to
+  hold**.
+- **Beams left out** are also said **NOT ON THE SAFE SIDE**: how the footings share the loads is only
+  right with beams that hold. Safe once somebody has shown that they do.
+- **On a slope** the push of the ground uphill is in what chimney, pad and block take, with the code's
+  factor on it. The list **NOT ON THE SAFE SIDE** names it, and says where it is missing: in the chimneys
+  of a slab and in the beams, sideways.
+- The two tables further down stay as they are, without factors, so their numbers differ from those a code
+  judges.
+
+**No design code with rules for concrete and steel comes with OpenOHL yet.** To see how it works there is
+an example plugin with **invented** factors and limits,
+`plugins/examples/foundation-check-example`. It is no norm: what keeps its rules can still fail.
 
 ## Make or edit a ground
 

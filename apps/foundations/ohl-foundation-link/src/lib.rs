@@ -20,6 +20,7 @@ pub mod check;
 pub mod check_report;
 mod made;
 mod on_line;
+mod parts;
 pub mod profiles;
 mod sent;
 pub mod stands;

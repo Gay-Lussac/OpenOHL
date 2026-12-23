@@ -128,27 +128,26 @@ pub fn add(r: &mut Results, input: &Input, profiles: &Profiles) {
         beams::add(&of, r);
         if !r.from_uphill.is_empty() {
             for m in r.frame.iter_mut().filter(|m| m.id.starts_with(BEAM)) {
-                m.assumptions.extend([
-                    from_uphill(false),
-                    not_safe(
-                        "the ground uphill pushes the beams too: that is on their footings, half \
-                         on each, and how it bends a beam sideways between them is not in it; safe \
-                         once that push times the beam's length over 8 is added to the level \
-                         moment",
-                    ),
-                ]);
+                m.assumptions
+                    .extend([from_uphill(false), not_safe(PUSH_ON_BEAMS)]);
             }
         }
     }
 }
 
+/// Said where the push of the ground uphill is not in what a part takes: of
+/// the chimneys of a slab.
+pub const PUSH_ON_A_SLAB: &str = "the push of the ground uphill is not in the chimneys of a slab, \
+    only in the slab's own results; safe once it is shared out among them";
+/// Of the beams between footings.
+pub const PUSH_ON_BEAMS: &str = "the ground uphill pushes the beams too: that is on their footings, \
+    half on each, and how it bends a beam sideways between them is not in it; safe once that push \
+    times the beam's length over 8 is added to the level moment";
+
 /// Said on a slope that pushes the foundation.
 fn from_uphill(on_a_slab: bool) -> Assumption {
     if on_a_slab {
-        not_safe(
-            "the push of the ground uphill is not in the chimneys of a slab, only in the slab's own \
-             results; safe once it is shared out among them",
-        )
+        not_safe(PUSH_ON_A_SLAB)
     } else {
         safe(
             "the push of the ground uphill is in it, though not in the demand, which is the \
