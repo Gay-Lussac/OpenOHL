@@ -271,7 +271,8 @@ pub fn create(path: &Path, n: &NewStructure) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
-    std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+    ohl_structure_edit::write_whole(path, text.as_bytes())
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     ohl_structure_edit::StructureFile::open(path).map(|_| ())
 }
 

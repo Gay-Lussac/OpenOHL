@@ -569,7 +569,8 @@ impl StructureApp {
             let weather = dir.join(format!("{}.ohlwc", r.plugin));
             let cases = dir.join(format!("{}.ohllc", r.plugin));
             for (p, t) in [(&weather, &r.weather), (&cases, &r.load_cases)] {
-                std::fs::write(p, t).map_err(|e| format!("{}: {e}", p.display()))?;
+                ohl_structure_edit::write_whole(p, t.as_bytes())
+                    .map_err(|e| format!("{}: {e}", p.display()))?;
             }
             m.push_str(&format!(
                 "; written {} and {} (give them to the line: Criteria › Weather cases \
@@ -590,7 +591,8 @@ impl StructureApp {
                     r.plugin,
                     ohl_sections::SECTION_FILE_EXTENSION
                 ));
-                std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+                ohl_structure_edit::write_whole(&path, text.as_bytes())
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
                 m.push_str(&format!(
                     "; wind factors for structures written to the section library ({})",
                     path.display()

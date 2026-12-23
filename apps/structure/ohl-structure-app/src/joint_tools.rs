@@ -1285,7 +1285,7 @@ impl StructureApp {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
-        std::fs::write(&path, connection_edits::presets_text(&presets))
+        ohl_structure_edit::write_whole(&path, connection_edits::presets_text(&presets).as_bytes())
             .map_err(|e| format!("{}: {e}", path.display()))?;
         self.joint_tools.presets = None;
         Ok(path)

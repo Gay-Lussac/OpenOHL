@@ -582,7 +582,8 @@ fn run(a: &RunArgs) -> Result<(), String> {
         });
     let r = ohl_structure_link::lay_out_loads(&text, &ask, loads.as_ref())
         .map_err(|e| format!("{}: {e}", a.file.display()))?;
-    std::fs::write(&a.output, &r.text).map_err(|e| format!("{}: {e}", a.output.display()))?;
+    ohl_structure_edit::write_whole(&a.output, r.text.as_bytes())
+        .map_err(|e| format!("{}: {e}", a.output.display()))?;
     if a.notes {
         for n in &r.notes {
             println!("note: {n}");

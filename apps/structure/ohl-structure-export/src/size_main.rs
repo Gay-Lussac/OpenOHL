@@ -362,7 +362,8 @@ fn run(args: &Args) -> Result<bool, String> {
             println!("{line}");
         }
         if let Some(out) = &args.output {
-            std::fs::write(out, &r.text).map_err(|e| format!("{}: {e}", out.display()))?;
+            ohl_structure_edit::write_whole(out, r.text.as_bytes())
+                .map_err(|e| format!("{}: {e}", out.display()))?;
             println!("→ {}", out.display());
         }
         return Ok(r.passes());
@@ -400,7 +401,8 @@ fn run(args: &Args) -> Result<bool, String> {
                 args.accept.clone()
             };
             let created = outline::apply(&text, &c, &accepted)?;
-            std::fs::write(out, created).map_err(|e| format!("{}: {e}", out.display()))?;
+            ohl_structure_edit::write_whole(out, created.as_bytes())
+                .map_err(|e| format!("{}: {e}", out.display()))?;
             println!("→ {}", out.display());
         }
         return Ok(c.left_bare() == 0 && c.sizing.over_target.is_empty());
@@ -440,7 +442,8 @@ fn run(args: &Args) -> Result<bool, String> {
             args.accept.clone()
         };
         let sized = sizing::apply(&text, &s, &accepted)?;
-        std::fs::write(out, sized).map_err(|e| format!("{}: {e}", out.display()))?;
+        ohl_structure_edit::write_whole(out, sized.as_bytes())
+            .map_err(|e| format!("{}: {e}", out.display()))?;
         println!("→ {}", out.display());
     }
     Ok(s.over_target.is_empty())

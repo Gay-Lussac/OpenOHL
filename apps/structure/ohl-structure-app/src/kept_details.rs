@@ -205,7 +205,7 @@ impl StructureApp {
             let written = p
                 .parent()
                 .map_or(Ok(()), std::fs::create_dir_all)
-                .and_then(|()| std::fs::write(&p, k.text()));
+                .and_then(|()| ohl_structure_edit::write_whole(&p, k.text().as_bytes()));
             self.message = Some(match written {
                 Ok(()) => (format!("kept: {} in {}", k.name, p.display()), false),
                 Err(e) => (format!("{}: {e}", p.display()), true),

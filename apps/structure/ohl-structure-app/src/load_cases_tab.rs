@@ -163,8 +163,11 @@ impl LoadCasesTab {
     pub fn saved(&mut self, path: &Path) -> Result<(), String> {
         let at = ohl_structure_loads::overrides_path(path, self.placed.as_deref());
         if !self.overrides.is_empty() || at.exists() {
-            std::fs::write(&at, Override::table(&self.overrides).to_csv())
-                .map_err(|e| format!("{}: {e}", at.display()))?;
+            ohl_structure_edit::write_whole(
+                &at,
+                Override::table(&self.overrides).to_csv().as_bytes(),
+            )
+            .map_err(|e| format!("{}: {e}", at.display()))?;
         }
         self.overrides_dirty = false;
         Ok(())

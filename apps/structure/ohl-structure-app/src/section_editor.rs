@@ -398,7 +398,8 @@ pub(crate) fn write(path: &Path, text: &str) -> Result<(), String> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
-    std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+    ohl_structure_edit::write_whole(path, text.as_bytes())
+        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 impl StructureApp {
