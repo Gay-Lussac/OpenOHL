@@ -120,7 +120,9 @@ below the results.
 **The table** has a row per foot, what governs it: not kept first, then not judged, then by usage.
 **Every clause** under it has all the verdicts. A click marks the place in the 3D view, draws the loads of the
 row's load case there (the largest 3 m long; a pull points up) and shows how it was worked out
-below the table. Without a design code a row is a foot with the method that
+below the table. On ground that slopes two more lines stand there: the foot's loads *from the structure*, and
+what the *ground uphill* pushes its foundation with beside them ([why](../theory/foundations.md#ground-that-falls-away)).
+Without a design code a row is a foot with the method that
 governs it: *demand / resistance* without any factor, which is no verdict. *No resistance* stands above
 every ratio. *0.62, 1 open*: a way to fail has no answer for that load case; a click on the row names it.
 Where the methods do not agree on whether the ground holds a pole or a block, a line under the table says

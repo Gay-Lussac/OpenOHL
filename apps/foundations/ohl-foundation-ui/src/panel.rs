@@ -1090,6 +1090,9 @@ impl FoundationPanel {
                         ui.add_space(4.0);
                         ui.strong(format!("{}, {}", row.what, row.place));
                         whole(ui, wide, &row.words);
+                        for l in s.apart(row) {
+                            whole(ui, wide, &l);
+                        }
                     }
                     let colour = ui.visuals().warn_fg_color;
                     for d in &s.disagree {

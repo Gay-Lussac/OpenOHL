@@ -262,14 +262,48 @@ strength against a pull, so it has no place there.
 ground rising and falling, and Coulomb's is advised against for passive pressure (Caltrans, *Trenching and
 Shoring Manual*, chapter 4, 2025): no source read fits a pad.
 
-**Not calculated, and said with every slope:**
+**The push from uphill.** The ground stands higher on that side of a footing or a block and pushes it downhill all
+the time. It is **added to the loads in every load case**, and shown apart from the structure's. No source was found that
+gives it for a footing in a slope; this is **our own derivation**. Where the surface falls by θ
+without end, the stresses depend on the depth below the surface alone. An upright column of the ground, A in plan and D
+deep, is pressed on two faces whose depths differ by its length times tan θ. What does not cancel is
 
-- **The slope as a whole.** It can slide with the foundation in it. A geotechnical engineer has to show that it stands with the
-  foundation's loads, in the wettest season too. Where θ is above φ′/2, EPRI's manual asks for that proof itself.
-- **The push from uphill.** The ground stands higher on that side of a footing or a block and pushes it downhill all the
-  time. The result gives an estimate, \\(K_0 W\tan\theta\\) with the weight W of the ground in the foundation's place and
-  \\(K_0 = 1 - \sin\varphi'\\) (the difference of the pressures on two upright faces in a slope without end, our own). It is
-  **not in the loads**. Safe once it is added to them, or with level ground round the foundation.
+\\[ H = K_\theta \tan\theta\, A \int_0^D \gamma\,dz, \qquad K_\theta = (1 - \sin\varphi')(1 + \sin\theta) \\]
+
+downhill, evenly over the depth: with one layer at half of it. The foundation and the ground straight above its pad stand in
+the place of that column. By hand: a pad of 2 × 2 m, 2.5 m deep, γ 20 kN/m³, φ′ 30°, 1 in 10: 0.550 · 0.1 · 200 kN = 11 kN, 1.25 m
+above the underside.
+
+- *At rest:* on level ground \\(K_\theta\\) is J. Jaky's \\(1 - \sin\varphi'\\), and at θ = φ′ it is \\(\cos^2\varphi'\\), the
+  only pressure at which such a slope still stands. Caltrans' manual (chapter 4, 2025, equation 4-3-14) prints the
+  factor for ground that rises behind a wall with a minus, \\(1 - \sin\beta\\). It is **not followed**: steeper ground
+  would press less, and at θ = φ′ less than its own active pressure.
+- *Conservative:* a layer without a friction angle presses with its whole weight. The whole depth
+  pushes, also the ground that is not counted on.
+- Water that falls with the surface, or by its own slope, pushes the same way with its whole weight. Of the water high and low the
+  larger push counts, and the larger moment.
+- Where it helps, in a load case that pushes uphill, every method is calculated with it and without, and the worse counts. A part of
+  it can still take from such a case: load cases that push both ways cover that.
+- With beams between the footings each foot has half of the beams that meet in it too.
+- `level_beside` of twice the depth and more: no push. Nearer than that all of it, *conservative*: our own choice.
+- In a method for a pole or block, force and moment at the surface are taken as acting the same way
+  (*conservative*), though this push acts below it.
+- Under a norm plugin's factors it is taken with the larger of the load case's two factors, at least 1.
+- It acts on the pad and the chimney below the steel, so it is **not** in how the leg is held in the concrete.
+- **NOT ON THE SAFE SIDE,** and said: ground that once carried more (ice, or ground since worn away) or was
+  rammed presses more, twice as much or above that, and so does a slope that creeps. Safe with level ground
+  round the foundation, or a push measured.
+- **NOT ON THE SAFE SIDE** without `slope_direction`, and said: the push is then taken the way each load case pushes the foot. Safe
+  once the direction is given.
+- **NOT ON THE SAFE SIDE** for a pole set in the ground, and said: its push is little and left out. Safe in ground that does not move.
+- *Neutral:* the small upright part of the push, \\(H\tan\theta\\), is left out.
+
+A structure on [feet that give](#the-structure-on-feet-that-give) feels it too: the footings move by it, and what a
+base holds sideways is less by it.
+
+**Not calculated, and said with every slope: the slope as a whole.** It can slide with the foundation in it. A
+geotechnical engineer has to show that it stands with the
+foundation's loads, in the wettest season too. Where θ is above φ′/2, EPRI's manual asks for that proof itself.
 
 **Against what was measured.** Steel piles 0.324 m wide in dense sand, φ′ 43°, on 1 in 2, pushed 0.91 m above the ground until the head had gone
 25.4 mm, and the [pole that bends](#a-pole-that-bends) with the report's values of the ground:

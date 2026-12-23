@@ -428,27 +428,12 @@ impl<'a> Site<'a> {
         self.ground.slope.is_none()
     }
 
-    /// About how hard the higher ground uphill pushes it, N: on ground that
-    /// slopes without end the pressures on the two sides of an upright block
-    /// differ by \\( K_0 W \tan\theta \\), with the weight W of the ground
-    /// in its place; none with level ground round it, or without a friction
-    /// angle for K_0.
-    pub fn pushes_from_uphill(&self, falls: Falls) -> Option<f64> {
-        if falls.level.is_some() {
-            return None;
-        }
-        let angle = |l: &Layer| l.friction_angle.as_ref().map(|v| v.value.si());
-        let (lowest, _) = self.lowest("friction angle", angle).ok()?;
-        let area = if self.round {
-            PI / 4.0 * self.width.powi(2)
-        } else {
-            self.plan[0] * self.plan[1]
-        };
-        let weight = self.stress(self.depth).ok()? * area;
-        Some(crate::uplift::at_rest(lowest) / lowest.tan() * weight * falls.angle.tan())
+    /// The ground as it stands in it.
+    pub(crate) fn profile(&self) -> &GroundProfile {
+        self.ground
     }
 
-    /// The same where it starts near enough to count beside the foundation.
+    /// The slope where it starts near enough to count beside the foundation.
     pub fn falls_beside(&self) -> Option<Falls> {
         self.falls().filter(|f| !f.far(self.width))
     }

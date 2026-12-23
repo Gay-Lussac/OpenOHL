@@ -19,6 +19,7 @@
 //! - [`beam`]: a pole that bends in the ground, on the same springs;
 //! - [`bearing`]: what the ground under a base can carry;
 //! - [`downhill`]: what ground that falls away beside it gives less;
+//! - [`uphill`]: the push of the higher ground on a slope;
 //! - [`uplift`]: a footing pulled up;
 //! - [`movement`]: how far a footing settles, rises and tilts, and what that
 //!   does to the structure on it;
@@ -54,6 +55,7 @@ pub mod sections;
 pub mod site;
 pub mod springs;
 pub mod sulzberger;
+pub mod uphill;
 pub mod uplift;
 pub mod within;
 
@@ -93,6 +95,13 @@ pub struct Input<'a> {
 /// Calculates every method that applies. The error says what cannot be
 /// calculated at all; a value missing for one method is said there.
 pub fn calculate(input: &Input) -> Result<Results, String> {
+    calculate_with(input, &[])
+}
+
+/// The same with the push of the ground uphill ([`uphill`]) `times` as large
+/// in each load case (none given: 1): what a design code puts on loads that
+/// are not the structure's own weight.
+pub fn calculate_with(input: &Input, times: &[f64]) -> Result<Results, String> {
     input.foundation.check()?;
     input.ground.check()?;
     input.loads.check()?;
@@ -102,16 +111,17 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         return Err("the largest rotation is not above 0".into());
     }
     if let Some((foundation, ground)) = slipped(input.foundation, input.ground) {
-        let mut out = calculate(&Input {
+        let weaker = Input {
             foundation: &foundation,
             ground: &ground,
             ..*input
-        })?;
+        };
+        let mut out = calculate_with(&weaker, times)?;
         out.notes.insert(0, strength_left(input.ground));
         return Ok(out);
     }
     if let Some(foundation) = input.foundation.slab_as_footing() {
-        return on_a_slab(input, &foundation);
+        return on_a_slab(input, &foundation, times);
     }
     let feet = &input.loads.feet;
     if input.foundation.footing.is_none() && feet.len() != 1 {
@@ -125,20 +135,44 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
     apart(input)?;
     let columns = column::columns(input)?;
     let mut sites = sites(input, &columns)?;
-    let framed = if input.foundation.frame.is_some() {
+    if input.foundation.frame.is_some() {
         framed::prepare(&mut sites, input)?;
-        Some(framed::all(&sites, input))
-    } else {
-        None
-    };
+    }
+    match uphill::pushes(&sites, input) {
+        Ok(all) if all.is_empty() => Ok(by_every_method(input, &columns, &sites)),
+        Ok(all) => {
+            let without = by_every_method(input, &columns, &sites);
+            let loads = uphill::added(input.loads, &all, times);
+            let pushed = Input {
+                loads: &loads,
+                ..*input
+            };
+            let with = by_every_method(&pushed, &columns, &sites);
+            let mut out = uphill::worse(with, &without);
+            uphill::say(&mut out, all, times);
+            Ok(out)
+        }
+        Err(missing) => {
+            let mut out = by_every_method(input, &columns, &sites);
+            out.not_calculated.push(uphill::not_known(&missing));
+            Ok(out)
+        }
+    }
+}
+
+/// The foundation under the loads of `input` as they are, by every method
+/// that applies.
+fn by_every_method(input: &Input, columns: &[Column], sites: &[Site]) -> Results {
+    let feet = &input.loads.feet;
+    let framed = (input.foundation.frame.as_ref()).map(|_| framed::all(sites, input));
     let site = &sites[0];
     let mut left_out = not_calculated(site, input);
-    left_out.extend(downhill::not_calculated(&sites, input.ground));
+    left_out.extend(downhill::not_calculated(sites, input.ground));
     let (feet, movement, frame) = if let Some(f) = framed {
         left_out.splice(0..0, f.not_calculated);
         (f.feet, Some(f.movement), f.frame)
     } else {
-        let feet: Vec<FootResult> = (feet.iter().zip(&sites))
+        let feet: Vec<FootResult> = (feet.iter().zip(sites))
             .map(|(foot, site)| {
                 FootResult::new(&foot.id, methods::all(site, input), input.loads.cases.len())
             })
@@ -149,7 +183,7 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         (feet, movement, Vec::new())
     };
     let whole = if site.pad() {
-        footings::as_a_whole(&sites, input)
+        footings::as_a_whole(sites, input)
     } else {
         None
     };
@@ -160,7 +194,7 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
             notes.push(note.clone());
         }
     }
-    notes.extend(column::notes(&columns, input));
+    notes.extend(column::notes(columns, input));
     for f in &input.loads.failed {
         // (On giving feet the reason is what came of it, not that it was
         // not solved.)
@@ -180,15 +214,15 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
             f.case, f.why
         ));
     }
-    Ok(Results {
+    Results {
         format: RESULTS_FORMAT,
         version: RESULTS_VERSION,
         software: input.software.to_owned(),
         structure: input.loads.structure.clone(),
         foundation: input.foundation.id.clone(),
         ground: input.ground.id.clone(),
-        measures: measures(site, input, &columns),
-        under: column::said(&columns, input),
+        measures: measures(site, input, columns),
+        under: column::said(columns, input),
         feet,
         whole,
         movement,
@@ -199,7 +233,8 @@ pub fn calculate(input: &Input) -> Result<Results, String> {
         to_confirm: (input.ground.to_confirm().into_iter())
             .chain(input.foundation.to_confirm())
             .collect(),
-    })
+        from_uphill: Vec::new(),
+    }
 }
 
 /// The ground and a pit's fill with the strengths left after a slip; none:
@@ -259,7 +294,7 @@ fn sites<'a>(input: &Input<'a>, columns: &'a [Column]) -> Result<Vec<Site<'a>>, 
 }
 
 /// A slab under all four legs, as one stiff footing.
-fn on_a_slab(input: &Input, foundation: &FoundationType) -> Result<Results, String> {
+fn on_a_slab(input: &Input, foundation: &FoundationType, times: &[f64]) -> Result<Results, String> {
     let loads = framed::on_one(input.loads)?;
     if let Some(f) = &foundation.footing
         && !framed::stand_on(input.loads, [f.width, f.length])
@@ -269,11 +304,12 @@ fn on_a_slab(input: &Input, foundation: &FoundationType) -> Result<Results, Stri
             foundation.id, input.loads.structure
         ));
     }
-    let mut out = calculate(&Input {
+    let as_footing = Input {
         foundation,
         loads: &loads,
         ..*input
-    })?;
+    };
+    let mut out = calculate_with(&as_footing, times)?;
     out.notes.insert(0, SLAB.to_owned());
     let of_separate = &FOOTINGS_LEAVE_OUT[1..];
     (out.not_calculated).retain(|t| !of_separate.contains(&t.as_str()));

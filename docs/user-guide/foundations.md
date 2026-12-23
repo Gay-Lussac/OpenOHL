@@ -367,6 +367,11 @@ the level ground from the foundation's edge to where it falls away: near the edg
 enough away (20 widths) the ground counts as level. **The slope as a whole is not calculated:** a
 geotechnical engineer has to show that it stands with the foundation's loads on it.
 
+**The ground uphill pushes the foundation downhill,** in every load case. The calculator adds that push itself
+([how](../theory/foundations.md#ground-that-falls-away)) and shows it on its own line beside the structure's loads:
+`every one: the ground uphill`. Do not put it into a loads file too. It needs `slope_direction`; without it the push
+is taken the way each load case pushes, and the result says so.
+
 `dug_away_to` is for footings: the ground beside a pad helps against sliding and
 tipping only below that depth. `"0 m"` says that all of it stays. Without the line
 `not_counted_to` is taken; with neither, the ground beside is not counted.

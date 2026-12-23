@@ -322,19 +322,13 @@ pub(crate) fn not_calculated(sites: &[Site], given: &GroundProfile) -> Vec<Strin
                 .to_owned(),
         );
     }
-    if !site.embedded && falls.level.is_none() {
-        let push = site.pushes_from_uphill(falls).map_or(String::new(), |p| {
-            format!(
-                ", here about {:.0} kN, the weight of the ground in its place times K_0 tan θ \
-                 (own estimate)",
-                p / 1e3
-            )
-        });
-        out.push(format!(
-            "NOT ON THE SAFE SIDE: the ground uphill stands higher and pushes the foundation \
-             downhill all the time{push}; that push is not in the loads; safe once it is added to \
-             them, or with drained level ground round the foundation"
-        ));
+    if site.embedded {
+        out.push(
+            "NOT ON THE SAFE SIDE: the ground uphill pushes a pole downhill a little all the time, \
+             and that is not in the loads: little beside a slim pole, more where the ground creeps; \
+             safe in ground that does not move"
+                .to_owned(),
+        );
     }
     out
 }

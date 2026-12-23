@@ -5,9 +5,10 @@
 //! Ground that falls away beside the foundation: what it carries and holds
 //! less (invented numbers).
 
+use ohl_foundation_calc::giving::{Sideways, with_law};
 use ohl_foundation_calc::report::document;
 use ohl_foundation_calc::result::{MethodResult, Side};
-use ohl_foundation_calc::{Input, Results, calculate};
+use ohl_foundation_calc::{Input, Results, calculate, calculate_with};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::{CaseLoads, Foot, FootLoad, SupportLoads};
@@ -98,10 +99,9 @@ fn run(foundation: &str, ground: &str, forces: &[[f64; 3]]) -> Results {
     )
 }
 
-/// The horizontal force `arm` m above the foot.
-fn run_with(foundation: &FoundationType, ground: &str, forces: &[[f64; 3]], arm: f64) -> Results {
-    let ground = GroundProfile::parse(ground).unwrap();
-    let loads = SupportLoads {
+/// One case per force, the horizontal one `arm` m above the foot.
+fn loads(forces: &[[f64; 3]], arm: f64) -> SupportLoads {
+    SupportLoads {
         format: "ohl-support-loads".into(),
         version: 1,
         software: "test".into(),
@@ -129,7 +129,13 @@ fn run_with(foundation: &FoundationType, ground: &str, forces: &[[f64; 3]], arm:
             .collect(),
         failed: Vec::new(),
         notes: Vec::new(),
-    };
+    }
+}
+
+/// The horizontal force `arm` m above the foot.
+fn run_with(foundation: &FoundationType, ground: &str, forces: &[[f64; 3]], arm: f64) -> Results {
+    let ground = GroundProfile::parse(ground).unwrap();
+    let loads = loads(forces, arm);
     let input = Input {
         foundation,
         ground: &ground,
@@ -194,7 +200,17 @@ fn a_pole_on_the_slope_that_was_measured() {
 #[test]
 fn a_pad_on_a_slope_by_hand() {
     let strength = "friction_angle = \"30 deg\"";
-    let r = run(PAD, &ground(&falls(0.1), strength), &[[0.0, 0.0, -100e3]]);
+    let foundation = FoundationType::parse(PAD).unwrap();
+    let ground = GroundProfile::parse(&ground(&falls(0.1), strength)).unwrap();
+    // (Without the push of the ground uphill, which tips it.)
+    let input = Input {
+        foundation: &foundation,
+        ground: &ground,
+        loads: &loads(&[[0.0, 0.0, -100e3]], 0.0),
+        rotation_limit: None,
+        software: "test",
+    };
+    let r = calculate_with(&input, &[0.0]).unwrap();
     let case = &method(&r, "footing-bearing").cases[0];
     let of = |symbol: &str| case.values.iter().find(|v| v.symbol == symbol);
     near(of("N_ult").unwrap().value, 4776.4e3, 2e-4);
@@ -258,6 +274,7 @@ fn far_from_the_edge_it_is_level() {
             let slope = run(foundation, &ground(&far, strength), &cases);
             for (a, b) in level.feet[0].methods.iter().zip(&slope.feet[0].methods) {
                 assert_eq!(a.missing, b.missing);
+                assert_eq!(a.cases.len(), b.cases.len());
                 for (a, b) in a.cases.iter().zip(&b.cases) {
                     assert_eq!(a.ratio, b.ratio);
                 }
@@ -266,6 +283,7 @@ fn far_from_the_edge_it_is_level() {
                 (r.not_calculated.iter()).any(|n| n.contains("slope as a whole is not calculated"))
             };
             assert!(said(&slope) && !said(&level));
+            assert!(slope.from_uphill.is_empty());
         }
     }
 }
@@ -285,6 +303,127 @@ fn level_ground_in_front_counts_as_far_as_measured() {
     );
     assert!(on > edge && edge > far);
     assert_eq!(edge, of("level_beside = \"9.9 m\""));
+}
+
+/// The higher ground pushes the pad and the ground on it, 2 × 2 m and 2.5 m
+/// deep, φ 30°, 1 in 10: K = 0.5 · (1 + 0.099504) = 0.549752, times 0.1 ·
+/// 4 m² · 2.5 m · 20 kN/m³ = 10.9950 kN at half the depth. It is beside the
+/// structure's 5 kN in the demand on the pad, and tips it about its underside
+/// by 13.744 kN·m more.
+#[test]
+fn the_push_from_uphill_by_hand() {
+    let strength = "friction_angle = \"30 deg\"";
+    let on = [[5e3, 0.0, -200e3], [-5e3, 0.0, -200e3], [0.0, 5e3, -200e3]];
+    let of = |surface: &str| run(PAD, &ground(surface, strength), &on);
+    let slope = of(&falls(0.1));
+    let p = &slope.from_uphill[0];
+    near(p.force, 10_995.0, 1e-5);
+    near(p.above, 1.25, 1e-9);
+    let way = p.way.unwrap();
+    assert!((way[0] - 1.0).abs() < 1e-9 && way[1].abs() < 1e-9);
+    let demand = |r: &Results, k: usize| method(r, "footing-sliding").cases[k].demand;
+    near(demand(&slope, 0).horizontal, 15_995.0, 1e-5);
+    near(demand(&slope, 2).horizontal, 5e3_f64.hypot(10_995.0), 1e-5);
+    // Pushed uphill by the structure: what is worse counts, here the ground's
+    // larger push less the structure's, or the structure's alone.
+    let up = demand(&slope, 1).horizontal;
+    assert!((up - 5_995.0).abs() < 0.1 || (up - 5e3).abs() < 0.1, "{up}");
+    // (The demand's moment is that at the surface.)
+    let tips = |r: &Results| {
+        let d = method(r, "footing-tipping").cases[0].demand;
+        d.moment + 2.5 * d.horizontal
+    };
+    let level = of("slope = \"0 deg\"");
+    near(tips(&slope) - tips(&level), 13_744.0, 1e-3);
+    // Named beside the load, and none on level ground.
+    let named = |r: &Results| {
+        (r.feet[0].methods.iter().flat_map(|m| &m.cases))
+            .filter(|c| c.value("H_g").is_some())
+            .count()
+    };
+    assert!(named(&slope) > 0 && named(&level) == 0);
+    assert!(level.from_uphill.is_empty() && level.measures.iter().all(|m| m.symbol != "H_g"));
+    // The way not given: as each case pushes, and said.
+    let open = of("slope = \"5.710593 deg\"");
+    assert!(open.from_uphill[0].way.is_none());
+    near(demand(&open, 1).horizontal, 15_995.0, 1e-5);
+    let said = |r: &Results| {
+        (r.not_calculated.iter()).any(|n| n.contains("the way the ground falls to is not given"))
+    };
+    assert!(said(&open) && !said(&slope));
+}
+
+/// Groundwater along with the surface, 1 m down: over it dry ground, under it
+/// 11 kN/m³ and the water's whole weight without the K.
+#[test]
+fn the_push_from_uphill_with_water() {
+    let wet = ground(&falls(0.1), "friction_angle = \"30 deg\"")
+        .replace("none_down_to = \"30 m\"", "depth = \"1 m\"")
+        .replace(
+            "weight = \"20 kN/m3\"",
+            "weight = \"20 kN/m3\"\nweight_saturated = \"20.80665 kN/m3\"",
+        );
+    let r = run(PAD, &wet, &[PUSH]);
+    let hand = 0.1 * 4.0 * (0.549_752 * (20.0 + 11.0 * 1.5) + 9.80665 * 1.5);
+    near(r.from_uphill[0].force, hand * 1e3, 1e-4);
+}
+
+/// Loads times a factor, the ground's push with its own.
+#[test]
+fn the_push_takes_a_factor_of_its_own() {
+    let foundation = FoundationType::parse(PAD).unwrap();
+    let ground = GroundProfile::parse(&ground(&falls(0.1), SAND)).unwrap();
+    let loads = loads(&[[5e3, 0.0, -200e3]], 4.0);
+    let input = Input {
+        foundation: &foundation,
+        ground: &ground,
+        loads: &loads,
+        rotation_limit: None,
+        software: "test",
+    };
+    let of = |times: &[f64]| {
+        let r = calculate_with(&input, times).unwrap();
+        method(&r, "footing-sliding").cases[0].demand.horizontal - 5e3
+    };
+    near(of(&[1.5]), 1.5 * of(&[]), 1e-9);
+}
+
+/// A structure on footings that give: they move by the ground's push too, as
+/// far as in the results, and it takes its part of what the base holds.
+#[test]
+fn a_law_with_the_push() {
+    let on = FootLoad {
+        force: [5e3, 0.0, -300e3],
+        moment: [0.0; 3],
+    };
+    let foundation = FoundationType::parse(PAD).unwrap();
+    let feet = loads(&[], 0.0).feet;
+    let strength = "friction_angle = \"30 deg\"";
+    let of = |surface: &str, on: FootLoad| {
+        // (The ground beside, softer on the slope, left out.)
+        let ground = ground(surface, strength).replace("dug_away_to = \"0 m\"", "");
+        let ground = GroundProfile::parse(&ground).unwrap();
+        with_law(&foundation, &ground, &feet, |law| {
+            let holds = law.holds(&[true], &[on], Sideways::Slides).unwrap()[0];
+            (law.moves(&[true], &[on], None).unwrap(), holds)
+        })
+        .unwrap()
+    };
+    // As the structure's 5 kN and the ground's 10.995 kN, 1.25 m above the
+    // underside, 1.55 m below the foot, on level ground.
+    let push = 10_995.0;
+    let both = FootLoad {
+        force: [5e3 + push, 0.0, -300e3],
+        moment: [0.0, -1.55 * push, 0.0],
+    };
+    let (slope, level) = (of(&falls(0.1), on), of("slope = \"0 deg\"", both));
+    assert!(slope.0.beyond.is_none() && level.0.beyond.is_none());
+    for (a, b) in slope.0.feet[0].iter().zip(level.0.feet[0]) {
+        assert!((a - b).abs() <= 1e-4 * b.abs() + 1e-12, "{a} is not {b}");
+    }
+    // What is left for the structure downhill; uphill the base's own.
+    let [up, down] = slope.1[0];
+    near(-up - down, push, 1e-4);
 }
 
 /// Steeper than the sources reach: no result and why, not a number.

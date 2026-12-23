@@ -659,8 +659,9 @@ active development, not approved yet
   on strength and stiffness; under a base the lower of Vesić's and Hansen's factors; a footing pulled up has its
   weights and the friction of the least pressure ground on a slope can have, Coulomb's active wedge with full
   friction (our own statics, no source measured it in sand); the ground beside a footing does not count.
-  Steeper than the sources reach there is no result. The slope as a whole and the push from uphill are left out
-  and said, the push with an estimate.
+  Steeper than the sources reach there is no result. The slope as a whole is left out and said. The
+  push of the ground uphill is a load of its own in every case, at rest, by our own derivation, never among the
+  structure's loads and never where it helps.
 - **Norm plugins judge a foundation** (interface `foundation-check` in
   `crates/ohl-plugins`, optional and additive, like the pole's;
   [how](foundations-app.md#the-check-by-a-norm-plugin)). Built, not approved yet. The

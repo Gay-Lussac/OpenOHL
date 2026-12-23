@@ -102,8 +102,12 @@ fn profiles(yields_at: Option<f64>, down: [f64; 3], feet: usize) -> Profiles {
 }
 
 fn run(foundation: &str, profiles: &Profiles, cases: &[FootLoad]) -> Results {
+    run_in(SAND, foundation, profiles, cases)
+}
+
+fn run_in(ground: &str, foundation: &str, profiles: &Profiles, cases: &[FootLoad]) -> Results {
     let foundation = FoundationType::parse(foundation).unwrap();
-    let ground = GroundProfile::parse(SAND).unwrap();
+    let ground = GroundProfile::parse(ground).unwrap();
     let at: &[[f64; 2]] = if foundation.footing.is_some() {
         &[[-3.0, -3.0], [3.0, -3.0], [3.0, 3.0], [-3.0, 3.0]]
     } else {
@@ -474,4 +478,28 @@ fn without_steel_nothing_is_added() {
     let r = run(&plain, &Profiles::default(), &[force([0.0, 0.0, 80e3])]);
     assert!(r.inside.is_empty());
     assert!(!r.not_calculated.iter().any(|t| t.contains("leg's hold")));
+}
+
+/// The ground's push from uphill acts on the pad and the chimney, below the
+/// steel: how the leg is held does not change with it.
+#[test]
+fn the_ground_uphill_does_not_reach_the_steel() {
+    let on = FootLoad {
+        force: [5e3, 2e3, 90e3],
+        moment: [1e3, 0.0, 0.0],
+    };
+    let of = |surface: &str| {
+        let ground = SAND.replace("slope = \"0 deg\"", surface);
+        let profiles = profiles(None, [0.0, 0.0, -1.0], 4);
+        run_in(&ground, STUB, &profiles, &[on])
+    };
+    let level = of("slope = \"0 deg\"");
+    let slope = of("slope = \"8 deg\"\nslope_direction = \"90 deg\"");
+    assert_eq!(slope.from_uphill.len(), 4);
+    assert!(level.from_uphill.is_empty() && !level.inside.is_empty());
+    for (a, b) in level.inside.iter().zip(&slope.inside) {
+        for (a, b) in a.methods.iter().zip(&b.methods) {
+            assert_eq!(a.cases, b.cases, "{}", a.id);
+        }
+    }
 }

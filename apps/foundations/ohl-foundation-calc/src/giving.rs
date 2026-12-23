@@ -22,6 +22,8 @@
 //! is left of its strength, a stiff one on all of it, so that one foot
 //! slipped among sound ones is among the states.
 
+use std::borrow::Cow;
+
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 pub use ohl_foundation_model::loads::ON_GIVING;
@@ -32,7 +34,8 @@ use crate::methods;
 use crate::movement::{HalfSpace, gaping, rise, sides};
 use crate::result::Kind;
 use crate::site::Site;
-use crate::springs::{Body, Load as Push};
+use crate::springs::{Body, Load};
+use crate::uphill::{self, Push};
 use crate::{Input, apart, column, sites, slipped};
 
 /// How a foot moves: shifted, m, and turned, rad, along x, y, z (x right of
@@ -134,6 +137,8 @@ pub struct Law<'a> {
     ground: &'a GroundProfile,
     /// The names of the feet.
     names: Vec<&'a str>,
+    /// The push of the ground uphill per foot (none: level ground).
+    pushes: Vec<Option<Push>>,
     of: Of<'a>,
 }
 
@@ -215,6 +220,10 @@ pub fn with_law<T>(
     if sites.iter().any(|s| !s.piles().is_empty()) {
         return later("a footing on micropiles");
     }
+    let pushes = uphill::pushes(&sites, &after).map_err(|m| uphill::not_known(&m))?;
+    let pushes = (feet.iter())
+        .map(|f| pushes.iter().find(|p| p.foot == f.id).cloned())
+        .collect();
     let of = if foundation.footing.is_some() {
         apart(&input)?;
         fn pads(s: Vec<Site<'_>>) -> Result<Vec<Pad<'_>>, String> {
@@ -234,6 +243,7 @@ pub fn with_law<T>(
         foundation: after.foundation,
         ground: after.ground,
         names: feet.iter().map(|f| f.id.as_str()).collect(),
+        pushes,
         of,
     }))
 }
@@ -258,6 +268,16 @@ impl Law<'_> {
         }
     }
 
+    /// `loads` with the push of the ground uphill.
+    fn pushed<'l>(&self, loads: &'l [FootLoad]) -> Cow<'l, [FootLoad]> {
+        if self.pushes.iter().all(Option::is_none) {
+            return Cow::Borrowed(loads);
+        }
+        (loads.iter().zip(&self.pushes))
+            .map(|(l, p)| p.as_ref().map_or(*l, |p| p.with(l, 1.0)))
+            .collect()
+    }
+
     /// How the feet move under `loads`, those `soft` on ground that gives as
     /// much as it can, the others on ground that gives as little.
     ///
@@ -270,6 +290,7 @@ impl Law<'_> {
         loads: &[FootLoad],
         at_limits: Option<Sideways>,
     ) -> Result<Moved, String> {
+        let loads: &[FootLoad] = &self.pushed(loads);
         if let Of::Leans(site, file) = &self.of {
             let mut file = file.clone();
             file.cases[0].feet = loads.to_vec();
@@ -318,8 +339,19 @@ impl Law<'_> {
         loads: &[FootLoad],
         how: Sideways,
     ) -> Option<Vec<[[f64; 2]; 6]>> {
-        (loads.iter().zip(soft).enumerate())
-            .map(|(k, (load, soft))| Some(self.pad(k, *soft)?.limits(load, how)))
+        let pushed = self.pushed(loads);
+        (pushed.iter().zip(soft).enumerate())
+            .map(|(k, (load, soft))| {
+                let mut out = self.pad(k, *soft)?.limits(load, how);
+                // (What the ground's push takes of the friction, all of it at
+                // most; where it would help it does not count.)
+                for (i, out) in out.iter_mut().take(2).enumerate() {
+                    let own = load.force[i] - loads[k].force[i];
+                    out[0] = (out[0] - own.min(0.0)).min(0.0);
+                    out[1] = (out[1] - own.max(0.0)).max(0.0);
+                }
+                Some(out)
+            })
             .collect()
     }
 
@@ -336,7 +368,8 @@ impl Law<'_> {
 
     /// What it takes for granted.
     pub fn taken(&self) -> Vec<&'static str> {
-        match &self.of {
+        let uphill = (self.pushes.iter().any(Option::is_some)).then_some(UPHILL);
+        let of = match &self.of {
             Of::Leans(..) => vec![LEANS],
             Of::Pads(p, whole) => {
                 let mut out = vec![PADS, NEIGHBOURS, AT_LIMITS];
@@ -349,7 +382,8 @@ impl Law<'_> {
                 }
                 out
             }
-        }
+        };
+        of.into_iter().chain(uphill).collect()
     }
 }
 
@@ -379,6 +413,12 @@ const HELD: &str = "a stiff foot does not move at all, as no highest stiffness o
 const NO_STRENGTH: &str = "NOT ON THE SAFE SIDE: the ground's strength is not given, so whether it \
      still holds a foot at the load found is not looked at here, and its movement would be larger \
      beyond that; safe once a friction angle or an undrained shear strength is given";
+
+const UPHILL: &str = "the ground uphill pushes the footings downhill all the time, and that is among \
+     the loads that move them, not among what the structure gives them. NOT ON THE SAFE SIDE where a \
+     load case pushes uphill: it takes a part of that; safe with load cases that push both ways. NOT ON \
+     THE SAFE SIDE where the ground alone pushes a footing away: the legs then hold it back, and that \
+     is not among their forces; safe with every footing held by its base against the ground's push";
 
 /// Said with a foot loaded beyond what holds it.
 pub const BEYOND: &str = "Settled so there is no result";
@@ -607,7 +647,7 @@ impl<'a> Pad<'a> {
     /// The same between the springs of the ground beside alone.
     fn between(&self, load: &FootLoad) -> Result<([f64; 2], [f64; 2]), String> {
         let body = self.beside.as_ref().map_err(Clone::clone)?;
-        let state = body.solve(&Push {
+        let state = body.solve(&Load {
             force: [load.force[0], load.force[1]],
             down: 0.0,
             moment: self.site.moment_at(load, self.site.depth),

@@ -348,6 +348,10 @@ pub struct Results {
     /// foot stands higher above it than given; empty: it is as given.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub under: Vec<Under>,
+    /// The push of the ground uphill on the foundation of each foot, in every
+    /// load case beside the structure's loads (level ground: none).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub from_uphill: Vec<crate::uphill::Push>,
     /// Per foot.
     pub feet: Vec<FootResult>,
     /// The structure with all its feet together (separate footings only):

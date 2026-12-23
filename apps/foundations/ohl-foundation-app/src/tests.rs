@@ -1260,6 +1260,13 @@ fn a_hillside() {
     // Calculated: the table of what lies under each foot is in the report.
     run(&mut h);
     until(&mut h, "calculated", |h| has(h, "The calculation in short"));
+    // A foot's loads: the structure's and the ground's apart.
+    assert!(!has(&h, "from the ground uphill"));
+    h.get_by_label("foot body-L0-1").click();
+    h.run_steps(3);
+    assert!(has(&h, "foot body-L0-1, from the structure: "));
+    assert!(has(&h, "foot body-L0-1, from the ground uphill: "));
+    screen_shot(&mut h, "foundation-uphill");
 }
 
 /// Boreholes: drawn as they lie between them, typed in one a column, a layer

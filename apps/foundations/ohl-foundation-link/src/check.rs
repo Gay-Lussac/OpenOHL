@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 
 use ohl_core::units::{Angle, Density, Stress};
 use ohl_foundation_calc::result::{CaseResult, EQUILIBRIUM, Kind, MethodResult, Results};
-use ohl_foundation_calc::{Input, RotationLimit, calculate, framed};
+use ohl_foundation_calc::{Input, RotationLimit, calculate_with, framed};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::SupportLoads;
@@ -466,6 +466,10 @@ fn judge(
     if input.ground.lies_uneven() {
         out.not_safe.push(UNEVEN.into());
     }
+    let uphill = !results.from_uphill.is_empty();
+    if uphill {
+        out.not_safe.push(UPHILL.into());
+    }
     let mut calculated = Vec::new();
     let mut beside = Vec::new();
     for (k, s) in basis.situations.iter().enumerate() {
@@ -523,7 +527,7 @@ fn judge(
         }
     }
     out.verdicts = (verdicts.into_iter())
-        .map(|v| judged(v, &basis, input.loads))
+        .map(|v| judged(v, &basis, input.loads, uphill))
         .collect();
     out.loads = loads.clone();
     Ok(())
@@ -775,6 +779,17 @@ const UNEVEN: &str = "NOT ON THE SAFE SIDE: the plugin is told the layers and th
                       reads the layers itself can take a foot to stand in another one; safe where \
                       its rules use the results, or with the weakest foot's ground given as level";
 
+/// Said in a situation where it does.
+const PUSH_FACTOR: &str = "the push of the ground uphill is taken with the larger of the load case's \
+                           two factors, and never less than 1 (safe side)";
+
+/// Said where the ground uphill pushes the foundation.
+const UPHILL: &str = "NOT ON THE SAFE SIDE: the ground uphill pushes the foundation downhill all the \
+                      time. The results the plugin judges have it, named beside each load, but the \
+                      loads sent to it are the structure's alone: a rule of the plugin that \
+                      calculates with those itself leaves it out; safe where its rules use the \
+                      results, or with level ground round the foundation";
+
 /// What the calculator found against a foundation that a plugin may not get
 /// to see, or may not choose another method over.
 struct Beside {
@@ -868,7 +883,10 @@ fn marked(text: &str) -> String {
 
 /// A verdict in words. One said to be kept in a situation with a load case
 /// that is not complete could be broken by what is missing: open.
-fn judged(v: wit::Verdict, basis: &wit::BasisGiven, loads: &SupportLoads) -> Judged {
+/// So is one on a load case without a calculation where the ground `uphill`
+/// pushes too: it can only be from the loads sent, and that push is not among
+/// them.
+fn judged(v: wit::Verdict, basis: &wit::BasisGiven, loads: &SupportLoads, uphill: bool) -> Judged {
     let situation = v.situation.map(|s| &basis.situations[s as usize]);
     let incomplete = situation.and_then(|s| {
         (s.cases.iter().map(|c| &loads.cases[c.load_case as usize]))
@@ -886,6 +904,11 @@ fn judged(v: wit::Verdict, basis: &wit::BasisGiven, loads: &SupportLoads) -> Jud
             c.title(),
             c.incomplete.join("; ")
         );
+    }
+    if uphill && v.situation.is_none() && v.load_case.is_some() && kept == Some(true) {
+        kept = None;
+        words += "; open: judged by the structure's loads alone, and the ground uphill pushes the \
+                  foundation too";
     }
     let infinite = v.usage.is_some_and(f64::is_infinite);
     Judged {
@@ -951,13 +974,22 @@ fn situation(s: &wit::Situation, input: &Input) -> (Calculated, Vec<usize>, Vec<
             tan,
             source: s.purpose.clone(),
         });
-        let all = calculate(&Input {
+        // (The push of the ground uphill is no weight of the structure: the
+        // factor on the rest, never less than the one on that weight or 1.)
+        let times: Vec<f64> = (cases.iter())
+            .map(|(_, c)| c.factor.max(c.weight_factor).max(1.0))
+            .collect();
+        let factored = Input {
             foundation: &foundation,
             ground: &ground,
             loads: &loads,
             rotation_limit: limit.as_ref(),
             software: input.software,
-        })?;
+        };
+        let all = calculate_with(&factored, &times)?;
+        if !all.from_uphill.is_empty() {
+            out.notes.push(PUSH_FACTOR.to_owned());
+        }
         let pad = foundation.footing.is_some() || foundation.slab.is_some();
         beside = beside_what_is_asked(s, &all, pad);
         all.only(&s.methods)
@@ -1322,6 +1354,7 @@ density = "2420 kg/m3"
             foundation: String::new(),
             ground: String::new(),
             measures: Vec::new(),
+            from_uphill: Vec::new(),
             feet: vec![FootResult {
                 foot: "a".into(),
                 methods,
@@ -1437,6 +1470,59 @@ density = "2420 kg/m3"
             said.len() == 1 && said[0].contains("no failure method"),
             "{said:?}"
         );
+    }
+
+    /// A verdict on a load case from no calculation is from the loads sent,
+    /// and those are the structure's alone: open where the ground pushes too.
+    #[test]
+    fn a_verdict_from_the_loads_alone_is_open_on_a_slope() {
+        let basis = wit::BasisGiven {
+            situations: Vec::new(),
+            needed: Vec::new(),
+            not_safe: Vec::new(),
+        };
+        let loads = SupportLoads {
+            format: String::new(),
+            version: 1,
+            software: String::new(),
+            structure: "T".into(),
+            feet: Vec::new(),
+            cases: vec![CaseLoads {
+                case: "wind".into(),
+                solve: String::new(),
+                clause: String::new(),
+                own_factor: None,
+                feet: Vec::new(),
+                of_weight: Vec::new(),
+                incomplete: Vec::new(),
+                notes: Vec::new(),
+            }],
+            failed: Vec::new(),
+            notes: Vec::new(),
+        };
+        let of = |kept, load_case, uphill| {
+            let v = wit::Verdict {
+                clause: "X 1".into(),
+                title: "t".into(),
+                place: Place::EveryFoot,
+                situation: None,
+                load_case,
+                usage: None,
+                fulfilled: Some(kept),
+                demand: None,
+                limit: None,
+                unit: String::new(),
+                words: String::new(),
+                not_safe: None,
+            };
+            judged(v, &basis, &loads, uphill)
+        };
+        let open = of(true, Some(0), true);
+        assert!(open.kept.is_none() && open.words.contains("the ground uphill"));
+        assert_eq!(of(true, Some(0), false).kept, Some(true));
+        assert_eq!(of(false, Some(0), true).kept, Some(false));
+        // (On no load case: a depth, say.)
+        assert_eq!(of(true, None, true).kept, Some(true));
     }
 
     /// What the plugin did not ask for is looked at too: a pole that the

@@ -182,6 +182,49 @@ fn the_factors_give_what_the_same_numbers_by_hand_give() {
     assert!(plain.feet[0].methods[0].cases[0].ratio.unwrap() < ratio(&c, "uplift"));
 }
 
+/// On a slope the results the plugin judges have the push of the ground
+/// uphill, with the factor on what is no weight; the loads sent to it do not,
+/// and it is said.
+#[test]
+fn the_ground_uphill_is_judged_too_and_named() {
+    let Some(dir) = folder("uphill") else { return };
+    let falls = "slope = \"6 deg\"\nslope_direction = \"90 deg\"";
+    let level = Site::new(&example("pad-footing.ohlfo"), &example("gravel.ohlgr"));
+    let mut slope = Site::new(&example("pad-footing.ohlfo"), &example("gravel.ohlgr"));
+    let given = GroundProfile::parse(&format!(
+        "id = \"G\"\norigin = \"report\"\n{falls}\n[[layer]]\nname = \"a\"\n"
+    ))
+    .unwrap();
+    (slope.ground.slope, slope.ground.slope_direction) = (given.slope, given.slope_direction);
+    let loads = loads();
+    let said = |c: &Checked| c.not_safe.iter().any(|n| n.contains("the ground uphill"));
+    let (on_level, on_slope) = (
+        level.check(&apart(&dir), &loads),
+        slope.check(&apart(&dir), &loads),
+    );
+    assert!(said(&on_slope) && !said(&on_level));
+    let s = &on_slope.situations[0];
+    assert!(
+        s.notes
+            .iter()
+            .any(|n| n.contains("larger of the load case's"))
+    );
+    let r = s.results.as_ref().unwrap();
+    // The other three are pushed downhill by the structure too: 1.23 · both.
+    let demand = r.feet[1]
+        .methods
+        .iter()
+        .find(|m| m.id == "footing-sliding")
+        .unwrap()
+        .cases[0]
+        .demand;
+    let both = 1.23 * (5e3 + r.from_uphill[1].force);
+    assert!((demand.horizontal / both - 1.0).abs() < 1e-9);
+    // (A gentler friction angle, the ground's divided: it presses more.)
+    let plain = calculate(&slope.input(&loads)).unwrap();
+    assert!(plain.from_uphill[1].force < r.from_uphill[1].force);
+}
+
 /// A plugin asks for the weight apart and the file does not have it: said,
 /// not taken as one factor; a rule without a calculation is still judged.
 #[test]

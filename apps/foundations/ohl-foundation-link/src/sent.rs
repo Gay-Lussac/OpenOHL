@@ -445,6 +445,7 @@ mod tests {
             whole: None,
             frame: Vec::new(),
             inside: Vec::new(),
+            from_uphill: Vec::new(),
             movement: Some(method(
                 movement::STRUCTURE,
                 case(vec![lean], Some("foot b: comes out")),

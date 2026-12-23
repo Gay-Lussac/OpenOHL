@@ -244,6 +244,11 @@ optionally a largest rotation, and gives `Results`.
   `Site::left_beside` puts them on the ground beside at one place, for strength (`carries_beside`) and springs
   (`side`); the methods with one layer divide the loads by the least of them. `Under::ground` gives the
   bearing capacity its slope, `Held` takes the friction from `downhill::rubs`. An `Err` there is a method without a result.
+- **The push from uphill** (`uphill`): `calculate_with` puts it on a copy of the loads, calculates with it and without, and keeps
+  the worse per method and case. Level ground takes neither copy nor second run. The loads of `Input` stay the
+  structure's, so `hold` never sees it; `Results::from_uphill` has it as a load of its own (force, height, way) for what a pad and a
+  chimney need for their bending. `Law` adds it to what a structure on giving feet hands over. A plugin finds it named in
+  every case's values (`H_g`) and in the measures; its own rules on the loads sent are open.
 - **Boreholes** (`ohl-foundation-model::boreholes`): `GroundProfile::under` gives the column between them,
   so nothing after it knows of them either. `under_of` says beside it how it was taken (`Between`: shares,
   metres outside, how deep was looked, what was open). `ohl_foundation_link::on_line` puts a ground at the

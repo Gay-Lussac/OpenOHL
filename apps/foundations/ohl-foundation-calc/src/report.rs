@@ -12,6 +12,7 @@ use ohl_document::{Column, Document, Table};
 use ohl_foundation_model::boreholes::Borehole;
 use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, PitFill};
 use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::loads::FootLoad;
 use ohl_foundation_model::origin::{Given, Origin};
 use ohl_foundation_model::piles::PileRow;
 
@@ -607,7 +608,7 @@ fn piles(r: &PileRow) -> String {
     out.join("; ")
 }
 
-fn loads_table(input: &Input) -> Table {
+fn loads_table(input: &Input, r: &Results) -> Table {
     let mut t = Table::new(vec![
         Column::text("Load case"),
         Column::text("Foot"),
@@ -636,6 +637,29 @@ fn loads_table(input: &Input) -> Table {
             });
             t.row(cells);
         }
+    }
+    // The ground's own, apart from the structure's.
+    for p in &r.from_uphill {
+        let mut cells = vec![
+            "every one: the ground uphill, beside them".into(),
+            p.foot.clone(),
+            String::new(),
+        ];
+        cells.extend(match p.way {
+            Some(_) => {
+                let l = p.load(&FootLoad::default(), 1.0);
+                (l.force.iter())
+                    .chain(&l.moment)
+                    .map(|v| format!("{:.2}", v / 1e3))
+                    .collect()
+            }
+            None => vec![format!("{:.2} as the case pushes", p.force / 1e3); 1]
+                .into_iter()
+                .chain(std::iter::repeat_n("–".into(), 5))
+                .collect::<Vec<String>>(),
+        });
+        cells.push("yes".into());
+        t.row(cells);
     }
     t
 }
@@ -1308,7 +1332,7 @@ pub fn calculation(doc: &mut Document, input: &Input, r: &Results) {
             l.tan, l.source
         ));
     }
-    doc.table(loads_table(input));
+    doc.table(loads_table(input, r));
     doc.note(
         "Loads on the foundation at the foot, factored as the structure was solved for them; x \
          right of the line, y ahead, z up.",

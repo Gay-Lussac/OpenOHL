@@ -245,6 +245,49 @@ impl Shown {
             .map_or(&[], |c| &c.feet)
     }
 
+    /// Where the ground uphill pushes the foundation `row` is
+    /// about: the structure's
+    /// loads on its feet and that push, each its own line.
+    pub fn apart(&self, row: &Row) -> Vec<String> {
+        let mut out = Vec::new();
+        // (It does not reach the steel in the concrete.)
+        if row.hold.is_some() {
+            return out;
+        }
+        let loads = self.loads(&row.case);
+        for k in &row.feet {
+            let Some(id) = self.answer.loads.feet.get(*k).map(|f| &f.id) else {
+                continue;
+            };
+            let all = &self.answer.results.from_uphill;
+            let (Some(p), Some(l)) = (all.iter().find(|p| p.foot == *id), loads.get(*k)) else {
+                continue;
+            };
+            let [right, ahead, up] = l.force.map(|v| v / 1e3);
+            out.push(format!(
+                "foot {id}, from the structure: {right:.1} kN right, {ahead:.1} kN ahead, {up:.1} \
+                 kN up"
+            ));
+            let way = p.way.map_or_else(
+                || "the way the load case pushes (its direction is not given)".to_owned(),
+                |[x, y]| {
+                    format!(
+                        "{:.1} right, {:.1} ahead",
+                        p.force * x / 1e3,
+                        p.force * y / 1e3
+                    )
+                },
+            );
+            out.push(format!(
+                "foot {id}, from the ground uphill: {:.1} kN downhill, {way}, {:.2} m above the \
+                 underside",
+                p.force / 1e3,
+                p.above
+            ));
+        }
+        out
+    }
+
     /// The feet as the loads have them.
     pub fn feet(&self) -> Vec<[f64; 3]> {
         (self.answer.loads.feet.iter())
