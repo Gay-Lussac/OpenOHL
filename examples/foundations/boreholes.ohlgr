@@ -1,0 +1,70 @@
+# Loam and clay over gravel in three boreholes round a structure (invented):
+# the clay is not in all of them. Every foot is calculated in the layers
+# between those next to it.
+format = "ohl-ground"
+version = 1
+id = "boreholes"
+name = "Three boreholes (invented)"
+origin = "report"
+source = "Ground report (invented)"
+dug_away_to = "0.4 m"
+
+[[layer]]                         # from the surface down; how deep they go
+name = "Loam"                     # stands with the boreholes
+weight = "18 kN/m3"
+weight_saturated = "19 kN/m3"
+friction_angle = "26 deg"
+stiffness = "8 MPa"
+poisson_ratio = 0.3
+
+[[layer]]
+name = "Clay"
+weight = "17 kN/m3"
+weight_saturated = "18 kN/m3"
+friction_angle = "22 deg"
+undrained_strength = "50 kPa"
+stiffness = "5 MPa"
+poisson_ratio = 0.35
+
+[[layer]]
+name = "Gravel"
+weight = "20 kN/m3"
+weight_saturated = "21 kN/m3"
+friction_angle = "35 deg"
+stiffness = "60 MPa"
+poisson_ratio = 0.3
+
+[[borehole]]
+name = "B1"
+at = [-9.0, -7.0]                 # right of the line and ahead of the
+surface = "455.6 m"               # structure's middle, m
+date = "2026-04-02"
+water = "3.4 m"
+layer = [
+    { name = "Loam", to = "1.1 m" },
+    { name = "Clay", to = "3.2 m" },
+    { name = "Gravel", to = "9 m" },      # the end, in gravel
+]
+
+[[borehole]]
+name = "B2"
+at = [10.0, -6.0]
+surface = "454.4 m"
+date = "2026-04-02"
+water = "2.2 m"
+layer = [
+    { name = "Loam", to = "1.4 m" },
+    { name = "Clay", to = "4.1 m" },
+    { name = "Gravel", to = "10 m" },
+]
+
+[[borehole]]
+name = "B3"                       # no clay here
+at = [1.0, 11.0]
+surface = "455.0 m"
+date = "2026-04-03"
+no_water_to = "8 m"
+layer = [
+    { name = "Loam", to = "1.9 m" },
+    { name = "Gravel", to = "8 m" },
+]

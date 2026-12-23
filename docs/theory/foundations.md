@@ -105,11 +105,37 @@ table of what lies under each foot.
   higher above theirs, never lower: the longer arm for the horizontal force. What a longer
   chimney weighs is not in it: NOT ON THE SAFE SIDE for the pressure under a pad, by the
   weight of that length; safe with the height given for the foot that stands highest.
-- A frame of beams in layers that slope by themselves is not calculated yet, and says so.
+- A frame of beams in layers that slope by themselves, or between boreholes, is not calculated yet, and
+  says so.
 - **The surface from the line's terrain:** at a structure placed in a line whose ground's
   file gives no slope, the plane nearest to 17 heights of the terrain within 5 m is taken (least
   squares), as a value to be confirmed at the site. A slope in the file counts before it; where the
   two differ by more than 2° that is said.
+
+**Several boreholes.** At a foot every underside and the water is the mean of the boreholes round
+it, \\(d_k = \sum_i w_i d_{k,i}\\), with the shares \\(w_i\\) of the triangle it lies in: a plane through
+the three. The triangles are those in whose circle no other borehole stands (Delaunay's). With two
+boreholes, or all on one line, it is straight between two and level across. The foot is then calculated
+in that column, as above.
+
+Straight between two boreholes is an **assumption**; nothing between them was seen. What is taken where
+they leave more than one reading open:
+
+- *Conservative:* a layer found in one borehole and not in the next ends somewhere between. Three
+  readings: straight to nothing at the next borehole, as thick as in those that have it, not there at all.
+  At every depth the weakest layer of the three counts.
+- *Conservative:* a borehole that ends in a layer does not say where that layer ends. Beside one that went
+  deeper, it goes on below or gives way at once: the weaker counts.
+- *Conservative:* where the surface lies higher or lower than straight between the boreholes, by
+  \\(\Delta\\), the layers can follow it (the same depths) or lie as high as in the boreholes (deeper by
+  \\(\Delta\\)). The weaker counts at every depth, and the higher water.
+- A layer is **weaker** when no value of it is above the other's and it lacks none the other has: weight,
+  friction angle, cohesion, undrained strength, stiffness, subgrade modulus, rock and bond strength. Of
+  two where neither is, the lower of each value is taken, and one that only one of them has is missing.
+- **NOT ON THE SAFE SIDE** outside the boreholes and beside the line between two: the nearest place
+  between them carried on level, with the distance said. Safe with a borehole at the foot, or all round.
+- **NOT ON THE SAFE SIDE** below the end of a borehole: its lowest layer goes on. Said where the ground
+  counts deeper (the foundation's depth and once its width). Safe with boreholes that deep.
 
 **Cast or filled.** The sides of a block are calculated with the values of the
 ground. NOT ON THE SAFE SIDE where the pit is filled again beside it

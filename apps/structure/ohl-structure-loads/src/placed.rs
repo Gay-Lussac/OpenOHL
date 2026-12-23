@@ -109,7 +109,9 @@
 //! `foundation` ([`PlacedFoundation`], version 14): what the line says the
 //! structure stands on — ids of a foundation's and a ground's file, no value
 //! of the structure's loads. Its `surface` ([`PlacedSurface`], version 15):
-//! how the line's terrain falls there.
+//! how the line's terrain falls there; `right_deg` and the surface's `up`
+//! (version 16): the way the structure looks and how high the terrain lies in
+//! its middle, for boreholes with coordinates.
 //!
 //! Since 2026-11-15 (decided: Line › Criteria › Loads for structures is
 //! gone) the line sends the placed structure's library cases only, each
@@ -135,10 +137,14 @@ pub const LINE_VALUES_FILE_FORMAT: &str = "ohl-structure-line-values";
 /// 2026-11-16; 12: the placed structure's legs chosen one by one,
 /// 2026-12-13; 13: the wire ends, 2026-12-22; 14: what the placed
 /// structure stands on, 2026-12-23; 15: how the terrain falls there,
-/// 2026-12-23; older files are read too).
+/// 2026-12-23; 16: the way it looks, 2026-12-23; older files are read
+/// too).
 /// The newest version read; a file is written at the lowest its values
 /// need ([`PlacedValues::needed_version`]).
-pub const LINE_VALUES_FILE_VERSION: u32 = 15;
+pub const LINE_VALUES_FILE_VERSION: u32 = 16;
+/// The version before the way the placed structure looks (what a file without
+/// it is written as at most).
+pub const LINE_VALUES_FILE_VERSION_WITHOUT_DIRECTION: u32 = 15;
 /// The version before how the terrain falls (what a file without it is
 /// written as at most).
 pub const LINE_VALUES_FILE_VERSION_WITHOUT_SURFACE: u32 = 14;
@@ -326,6 +332,10 @@ pub struct PlacedFoundation {
     /// The line's coordinate system (none: not said).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crs: Option<String>,
+    /// The way the structure's right points, degrees from east, counter-
+    /// clockwise seen from above (version 16; none: an older file).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub right_deg: Option<f64>,
     /// How the line's terrain falls there (version 15; none: no terrain
     /// there, or an older file).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -345,6 +355,15 @@ pub struct PlacedSurface {
     pub within: f64,
     /// How far the terrain lies off the plane there at the most, m.
     pub off: f64,
+    /// How much higher than `at` the terrain lies in the structure's middle,
+    /// m (version 16).
+    #[serde(default, skip_serializing_if = "is_level")]
+    pub up: f64,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // (Asked for by serde.)
+fn is_level(up: &f64) -> bool {
+    *up == 0.0
 }
 
 impl PlacedSurface {
@@ -380,6 +399,7 @@ impl PlacedSurface {
             falls_to_deg: if steep > 0.0 { falls } else { 0.0 },
             within: (points.iter().map(|p| p[0].hypot(p[1]))).fold(0.0, f64::max),
             off: points.iter().map(off).fold(0.0, f64::max),
+            up: 0.0,
         })
     }
 }
@@ -800,8 +820,11 @@ impl PlacedValues {
             self.values.has_set_parts() || self.others.iter().any(|o| o.values.has_set_parts());
         let moments = !self.values.moments.is_empty()
             || self.others.iter().any(|o| !o.values.moments.is_empty());
-        if (self.foundation.as_ref()).is_some_and(|f| f.surface.is_some()) {
+        let stands = self.foundation.as_ref();
+        if stands.is_some_and(|f| f.right_deg.is_some() || f.surface.is_some_and(|s| s.up != 0.0)) {
             LINE_VALUES_FILE_VERSION
+        } else if stands.is_some_and(|f| f.surface.is_some()) {
+            LINE_VALUES_FILE_VERSION_WITHOUT_DIRECTION
         } else if self.foundation.is_some() {
             LINE_VALUES_FILE_VERSION_WITHOUT_SURFACE
         } else if !self.wire_ends.is_empty()

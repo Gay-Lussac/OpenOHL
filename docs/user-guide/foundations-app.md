@@ -276,6 +276,31 @@ opens the page **Ground layers** for a ground picked.
 | **It slopes by**, **Underside slopes by**, **… falls towards** | For water or a layer that does not go along with the surface. Not given: as deep everywhere. `0 deg`: level. [Layers that slope](foundations.md#the-ground-ohlgr). |
 | **Layers** | The table shows every value with its origin; a click on a layer opens it below. **Add a layer** puts an empty one below it. |
 
+### Boreholes, one a column
+
+Under the layers. With boreholes the depths and the water stand there, and the layers keep their values.
+
+![Three invented boreholes typed in as a table, a column each, beside the Section: the loam and the clay run from one borehole to the next, and the clay ends towards the third](../images/foundations-app-boreholes.png)
+
+| Control | What it does |
+|---|---|
+| **Make the depths a borehole** | The first one, in the structure's middle, with the depths the layers and the water have now. Its place and where it ended are yours to say. |
+| **Add a borehole**, **Copy the borehole**, **Remove the borehole** | A column more or less, beside the one picked at its top. |
+| **Place** | **from the structure**: metres right of the line and ahead of its middle. **by coordinates**: east and north, for a ground several structures stand on. All boreholes the same way. |
+| **Height of the surface** | At every borehole or at none. |
+| **… down to** | A row for each layer: the depth of its underside. The lowest one is the end of the borehole. Empty: *not there*, or *not reached*. |
+| **Groundwater at**, **No water down to** | One of them. Neither: not known there, taken at the surface. |
+| **Date**, **Values from**, **Document** | When it was made, and where its depths come from. |
+
+- **A layer named anew** is named anew in every borehole. Two layers cannot have one name.
+- **What cannot be** is said below the table with the borehole's name.
+- The Section draws the layers as they lie between the boreholes, and a borehole in the cut as an upright
+  line with its undersides; one up to 5 m beside the cut has a broken line and says how far. The 3D view
+  has those near the foundation. With boreholes by coordinates the ground is drawn once the structure is
+  opened from its line.
+
+[What the file holds, and what is taken between the boreholes](foundations.md#several-boreholes).
+
 A value from a map, a typical one or an assumed one is **to be confirmed** at
 the site: it is orange with these words here, in the Section and in every
 result. A value not given is missing, not zero: a method that needs it is not

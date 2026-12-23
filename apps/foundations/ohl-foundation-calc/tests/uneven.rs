@@ -252,3 +252,113 @@ fn a_giving_foot_gives_as_its_own_ground() {
         "{feet:?}"
     );
 }
+
+/// `ground` with its depths in boreholes: name, place, clay down to, end,
+/// water, all in m.
+fn drilled(surface: &str, holes: &[(&str, [f64; 2], f64, f64, f64)]) -> String {
+    let mut out = ground(surface, "", "").replace("[water]", "");
+    for (name, [right, ahead], clay, end, water) in holes {
+        out += &format!(
+            "\n[[borehole]]\nname = \"{name}\"\nat = [{right:?}, {ahead:?}]\nwater = \"{water} \
+             m\"\nlayer = [{{ name = \"Clay\", to = \"{clay} m\" }}, {{ name = \"Gravel\", to = \
+             \"{end} m\" }}]\n"
+        );
+    }
+    out
+}
+
+fn says(r: &Results, what: &str) -> bool {
+    r.notes.iter().any(|n| n.contains(what))
+}
+
+/// A borehole at each foot: as in a level ground with its depths. Between
+/// them straight: half way, 3 and 2 m.
+#[test]
+fn a_foot_at_a_borehole_stands_in_its_layers() {
+    let holes = [
+        ("A", [-3.0, 0.0], 2.7, 9.0, 2.3),
+        ("B", [3.0, 0.0], 3.3, 8.0, 1.7),
+    ];
+    let r = run(PAD, &drilled(LEVEL, &holes)).unwrap();
+    for (foot, (_, _, clay, _, water)) in holes.into_iter().enumerate() {
+        let alone = ground(
+            LEVEL,
+            &format!("depth = \"{water} m\""),
+            &format!("to = \"{clay} m\""),
+        );
+        same(&r.feet[foot], &run(PAD, &alone).unwrap().feet[foot]);
+        assert_eq!(r.under[foot].between, format!("at {}", ["A", "B"][foot]));
+    }
+    // (Against the middle, which a plugin is told.)
+    let off = r.measures.iter().find(|m| m.name.contains("under a foot"));
+    assert!((off.unwrap().value - 0.3).abs() < 1e-9);
+    assert!(says(&r, "is assumed") && !says(&r, "do not lie between"));
+    assert!(!says(&r, "a borehole ends"), "{:?}", r.notes);
+}
+
+/// One borehole beside the left foot, and one that ended early: both said.
+#[test]
+fn outside_and_below_the_boreholes_is_not_on_the_safe_side() {
+    let r = run(PAD, &drilled(LEVEL, &[("A", [-3.0, 0.0], 2.7, 3.0, 2.3)])).unwrap();
+    let find = |what: &str| r.notes.iter().find(|n| n.contains(what)).unwrap();
+    let beside = find("do not lie between");
+    assert!(beside.starts_with("NOT ON THE SAFE SIDE: feet right do"));
+    assert!(beside.contains("6.0 m"), "{beside}");
+    // Down to 2.5 m and the pad's 2 m below it.
+    let ends = find("a borehole ends 3.0 m deep");
+    assert!(ends.starts_with("NOT") && ends.contains("4.5 m"), "{ends}");
+    assert_eq!(r.under[1].between, "6.0 m from A, carried on level");
+}
+
+/// Clay that ends before the second borehole reaches to it: never better
+/// than with the clay as thick as in the first one.
+#[test]
+fn a_layer_that_ends_is_taken_where_it_is_weaker() {
+    let both = drilled(
+        LEVEL,
+        &[
+            ("A", [-9.0, 0.0], 3.5, 9.0, 2.0),
+            ("B", [9.0, 0.0], 3.5, 9.0, 2.0),
+        ],
+    );
+    let ends = both.replacen("{ name = \"Clay\", to = \"3.5 m\" }, ", "", 2);
+    let ends = {
+        // (Out of B only.)
+        let at = both.find("name = \"B\"").unwrap();
+        let (a, b) = both.split_at(at);
+        assert_ne!(ends, both);
+        a.to_owned() + &b.replace("{ name = \"Clay\", to = \"3.5 m\" }, ", "")
+    };
+    let (thick, ends) = (run(PAD, &both).unwrap(), run(PAD, &ends).unwrap());
+    assert!(says(&ends, "Clay, the weakest") && !says(&thick, "the weakest"));
+    for k in 0..2 {
+        same(&ends.feet[k], &thick.feet[k]);
+    }
+}
+
+/// The surface straight between boreholes of two heights: the right foot
+/// stands higher above it.
+#[test]
+fn the_boreholes_say_how_the_surface_falls() {
+    let holes = [
+        ("A", [-3.0, 0.0], 3.0, 9.0, 2.0),
+        ("B", [3.0, 0.0], 3.0, 9.0, 2.0),
+    ];
+    let mut text = drilled("", &holes);
+    for (name, height) in [("A", 400.0), ("B", 399.4)] {
+        let name = format!("name = \"{name}\"");
+        text = text.replace(&name, &format!("{name}\nsurface = \"{height} m\""));
+    }
+    let r = run(PAD, &text).unwrap();
+    assert!((r.under[1].higher - 0.6).abs() < 1e-9 && r.under[0].higher == 0.0);
+    assert!(
+        r.to_confirm
+            .iter()
+            .any(|c| c.contains("straight between the boreholes"))
+    );
+    let falls = format!("slope = \"{} deg\"\nslope_direction = \"90 deg\"", deg(0.1));
+    let given = run(PAD, &ground(&falls, "depth = \"2 m\"", "to = \"3 m\"")).unwrap();
+    for k in 0..2 {
+        same(&r.feet[k], &given.feet[k]);
+    }
+}

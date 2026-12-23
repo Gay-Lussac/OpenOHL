@@ -9,6 +9,7 @@ use std::borrow::Cow;
 
 use ohl_foundation_calc::column::stand_higher;
 use ohl_foundation_model::bodies::{Body, Part, Shape};
+use ohl_foundation_model::boreholes::Borehole;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::{GroundProfile, Plane};
 
@@ -89,6 +90,13 @@ impl<'a> Lie<'a> {
     pub fn under(&self, at: [f64; 2]) -> Option<Cow<'a, GroundProfile>> {
         let g = self.ground?;
         Some(g.under(at).map_or(Cow::Borrowed(g), Cow::Owned))
+    }
+
+    /// The boreholes and where they are in plan (none: not known, or none).
+    pub fn boreholes(&self) -> impl Iterator<Item = ([f64; 2], &'a Borehole)> {
+        let g = self.ground;
+        let at = g.and_then(GroundProfile::boreholes_at).unwrap_or_default();
+        at.into_iter().zip(g.map_or(&[][..], |g| &g.boreholes))
     }
 
     /// The bodies of `foundation` under `feet`, each as deep below its own

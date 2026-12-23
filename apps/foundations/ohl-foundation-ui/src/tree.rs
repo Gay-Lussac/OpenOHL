@@ -273,6 +273,122 @@ pub(crate) fn row(doc: &mut DocumentMut, way: &str, k: usize, what: Move) -> Res
     Ok(())
 }
 
+/// The text `key` of a row.
+fn text_of<'r>(row: &'r dyn TableLike, key: &str) -> Option<&'r str> {
+    row.get(key)?.as_str()
+}
+
+/// The names of the rows at `way`, "" where one has none.
+pub(crate) fn names(doc: &mut DocumentMut, way: &str) -> Vec<String> {
+    let of = |t: &dyn TableLike| text_of(t, "name").unwrap_or_default().to_owned();
+    match rows(doc, way) {
+        Some(Rows::Lines(a)) => a.iter().map(|t| of(t)).collect(),
+        Some(Rows::Inline(a)) => (a.iter())
+            .map(|v| v.as_inline_table().map_or(String::new(), |t| of(t)))
+            .collect(),
+        None => Vec::new(),
+    }
+}
+
+/// Writes how deep the layer `name` goes in borehole `k`, where the ground's
+/// layers have it among the others there; none: it is not there.
+pub(crate) fn found(
+    doc: &mut DocumentMut,
+    k: usize,
+    name: &str,
+    to: Option<Value>,
+) -> Result<(), String> {
+    let order = names(doc, "layer");
+    let way = format!("borehole.{k}.layer");
+    let there = names(doc, &way);
+    let row_of = there.iter().position(|n| n == name);
+    match (row_of, to) {
+        (Some(j), Some(to)) => set(doc, &format!("{way}.{j}.to"), to),
+        (Some(j), None) => row(doc, &way, j, Move::Remove),
+        (None, None) => Ok(()),
+        (None, Some(to)) => {
+            let place = |n: &str| order.iter().position(|o| o == n);
+            // (Below the last that stands above it.)
+            let j = (there.iter())
+                .rposition(|n| place(n) < place(name))
+                .map_or(0, |j| j + 1);
+            if rows(doc, &way).is_none() {
+                let hole = at(doc, &format!("borehole.{k}"), false).ok_or(NO_TABLE)?;
+                (hole.table()).insert("layer", Item::Value(Array::new().into()));
+            }
+            match rows(doc, &way).ok_or(NO_TABLE)? {
+                Rows::Lines(a) => {
+                    let mut t = apart();
+                    t.insert("name", name.into());
+                    t.insert("to", Item::Value(to));
+                    a.insert(j, t);
+                }
+                Rows::Inline(a) => {
+                    let mut t = InlineTable::new();
+                    t.insert("name", name.into());
+                    t.insert("to", to);
+                    a.insert(j, t);
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Names layer `k` of the ground anew, in the boreholes too.
+pub(crate) fn rename_layer(doc: &mut DocumentMut, k: usize, name: &str) -> Result<(), String> {
+    let old = names(doc, "layer").get(k).cloned().unwrap_or_default();
+    set(doc, &format!("layer.{k}.name"), name.into())?;
+    for b in 0..names(doc, "borehole").len() {
+        let way = format!("borehole.{b}.layer");
+        for (j, n) in names(doc, &way).iter().enumerate() {
+            if *n == old && !old.is_empty() {
+                set(doc, &format!("{way}.{j}.name"), name.into())?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The first borehole, in the structure's middle, with the depths the layers
+/// have and that of the water. The lowest layer has none yet: where the
+/// borehole ended is for the user to say. What has an origin of its own, or
+/// a slope, stays where it is.
+pub(crate) fn first_borehole(doc: &mut DocumentMut) -> Result<(), String> {
+    let mut layers = Array::new();
+    for k in 0..names(doc, "layer").len() {
+        let mut t = InlineTable::new();
+        let layer = at(doc, &format!("layer.{k}"), false)
+            .ok_or(NO_TABLE)?
+            .table();
+        let name = text_of(layer, "name").unwrap_or_default().to_owned();
+        t.insert("name", name.into());
+        if let Some(Item::Value(mut to)) = layer.remove("to") {
+            to.decor_mut().clear();
+            t.insert("to", to);
+        }
+        layers.push(t);
+    }
+    row(doc, "borehole", 0, Move::Add)?;
+    set(doc, "borehole.0.name", "1".into())?;
+    set(doc, "borehole.0.at", Array::from_iter([0.0, 0.0]).into())?;
+    for (theirs, own) in [("depth", "water"), ("none_down_to", "no_water_to")] {
+        let Some(water) = at(doc, "water", false).map(Node::table) else {
+            break;
+        };
+        let plain = water.get(theirs).and_then(Item::as_value);
+        if let Some(mut v) = plain.filter(|v| !v.is_inline_table()).cloned() {
+            v.decor_mut().clear();
+            water.remove(theirs);
+            if water.is_empty() {
+                remove(doc, "water");
+            }
+            set(doc, &format!("borehole.0.{own}"), v)?;
+        }
+    }
+    set(doc, "borehole.0.layer", layers.into())
+}
+
 /// The row a row changes places with.
 fn other(k: usize, what: Move, rows: usize) -> Option<usize> {
     match what {
@@ -342,6 +458,40 @@ name = "b"
         assert_eq!(t, TEXT);
         let t = done(|d| describe(d, "layer.0.weight", "origin", "").unwrap());
         assert!(t.contains("weight = \"19 kN/m3\"  # heavy"), "{t}");
+    }
+
+    #[test]
+    fn the_depths_go_into_boreholes() {
+        let text = |d: &DocumentMut| d.to_string().parse::<toml::Table>().unwrap();
+        let mut d: DocumentMut = format!("{TEXT}\n[water]\ndepth = \"2 m\"\n")
+            .parse()
+            .unwrap();
+        first_borehole(&mut d).unwrap();
+        let t = text(&d);
+        assert!(t.get("water").is_none() && t["layer"][0].get("to").is_none());
+        let b = &t["borehole"][0];
+        assert_eq!(b["water"].as_str(), Some("2 m"));
+        assert_eq!(b["layer"][0]["to"].as_str(), Some("1 m"));
+        assert!(b["layer"][1].get("to").is_none());
+        // A second one; the layers go in their order, whichever is typed
+        // first, and out again.
+        row(&mut d, "borehole", 0, Move::Add).unwrap();
+        set(&mut d, "borehole.1.name", "2".into()).unwrap();
+        found(&mut d, 1, "b", Some("4 m".into())).unwrap();
+        found(&mut d, 1, "a", Some("3 m".into())).unwrap();
+        found(&mut d, 1, "b", Some("5 m".into())).unwrap();
+        assert_eq!(names(&mut d, "borehole.1.layer"), ["a", "b"]);
+        assert_eq!(
+            text(&d)["borehole"][1]["layer"][1]["to"].as_str(),
+            Some("5 m")
+        );
+        // A new name is the boreholes' too.
+        rename_layer(&mut d, 0, "Loam").unwrap();
+        assert_eq!(names(&mut d, "borehole.0.layer"), ["Loam", "b"]);
+        assert_eq!(names(&mut d, "borehole.1.layer"), ["Loam", "b"]);
+        found(&mut d, 1, "Loam", None).unwrap();
+        assert_eq!(names(&mut d, "borehole.1.layer"), ["b"]);
+        assert!(d.to_string().contains("# the first"));
     }
 
     #[test]

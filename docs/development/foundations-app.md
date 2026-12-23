@@ -221,6 +221,12 @@ optionally a largest rotation, and gives `Results`.
   not there); `columns` has one per foot, and every `Site` stands in its own. So no method knows of
   slopes. `stand_higher` says how much more a foot stands above its surface. The drawings take the
   heights from `ui::lie`; the Section's ground is in `ui::ground_drawing`.
+- **Boreholes** (`ohl-foundation-model::boreholes`): `GroundProfile::under` gives the column between them,
+  so nothing after it knows of them either. `under_of` says beside it how it was taken (`Between`: shares,
+  metres outside, how deep was looked, what was open). `ohl_foundation_link::on_line` puts a ground at the
+  place its line says (`at_site`): every program and the command line go through it before anything is
+  calculated or drawn. A plugin is told every layer of the file by its number, as deep as in the
+  structure's middle (`as_in_the_middle`).
 - **A pole that bends** (`beam`): `Beam::solve` answers for a force and a moment
   of 1 at the head under a fixed push down; every load and both directions are
   then sums of the two (`Solved::at`). `Beam::solve_yielding` takes the loads

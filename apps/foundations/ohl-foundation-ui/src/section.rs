@@ -151,12 +151,23 @@ impl FoundationPanel {
         let foundation = self.foundation.as_ref().and_then(Picked::shown);
         let ground = (self.ground.as_ref()).and_then(|p| p.shown().zip(p.shown_values()));
         let there = ground.map(|(g, _)| OfLine::on_terrain(host.of_line.as_ref(), g));
-        let ground = there.as_deref().zip(ground.map(|g| g.1));
+        let mut ground = there.as_deref().zip(ground.map(|g| g.1));
+        let mut notes = Vec::new();
+        // (Boreholes by coordinates, and no line says where it stands.)
+        if let Some((g, _)) = ground
+            && !g.boreholes.is_empty()
+            && let Err(e) = g.under([0.0; 2])
+        {
+            notes.push(format!("The ground is not drawn: {e}."));
+            ground = None;
+        }
         if foundation.is_none() && ground.is_none() {
             ui.weak("Nothing to draw: pick a foundation and a ground in the Foundation panel.");
+            for n in &notes {
+                ui.colored_label(ui.visuals().warn_fg_color, n);
+            }
             return;
         }
-        let mut notes = Vec::new();
         for (what, there, old) in [
             (
                 "foundation",
@@ -169,9 +180,9 @@ impl FoundationPanel {
                 self.ground.as_ref().is_some_and(|p| p.read.is_err()),
             ),
         ] {
-            if !there {
+            if !there && notes.is_empty() {
                 notes.push(format!("No {what} that reads is picked."));
-            } else if old {
+            } else if there && old {
                 notes.push(format!("The {what} is drawn as it was when it last read."));
             }
         }

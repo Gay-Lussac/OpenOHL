@@ -24,6 +24,10 @@ const PICKED: [u8; 4] = [255, 215, 80, 255];
 const SURFACE: [u8; 4] = [165, 130, 85, 255];
 /// The underside of a layer.
 const LAYER: [u8; 4] = [165, 130, 85, 150];
+const BOREHOLE: [u8; 4] = [205, 95, 40, 255];
+/// Boreholes are drawn up to so many times as far as the ground round the
+/// foundation.
+const NEAR: f64 = 3.0;
 const WATER: [u8; 4] = [80, 150, 235, 255];
 const FORCE: [u8; 4] = [255, 120, 90, 255];
 
@@ -221,11 +225,11 @@ fn ground(s: &mut Scene, d: &Drawn) {
     let columns: Vec<_> = (edges.iter())
         .filter_map(|at| Some((*at, d.lie.surface(*at), d.lie.under(*at)?)))
         .collect();
-    let count = columns.first().map_or(0, |c| c.2.layers.len());
+    let count = (columns.iter().map(|c| c.2.layers.len()).max()).unwrap_or(0);
     for k in 0..count {
         let mut line = Vec::new();
         for ([x, y], surface, g) in &columns {
-            let to = |k: usize| g.layers[k].to.map(|t| t.si());
+            let to = |k: usize| g.layers.get(k)?.to.map(|t| t.si());
             let above = k.checked_sub(1).map_or(Some(0.0), to).unwrap_or(0.0);
             let there =
                 to(k).filter(|t| *t > above + 1e-9 && surface - t > 2.0 * deepest - surface);
@@ -236,6 +240,26 @@ fn ground(s: &mut Scene, d: &Drawn) {
             }
         }
         s.polyline(&line, LAYER, 1.2);
+    }
+    // The boreholes near by, each a line down to its end with a cross at
+    // every underside.
+    let half = (round.iter()).fold(0.0_f64, |m, [x, y]| m.max(x.hypot(*y)));
+    for (at, b) in d.lie.boreholes() {
+        if at[0].hypot(at[1]) > NEAR * half {
+            continue;
+        }
+        let surface = d.lie.surface(at);
+        let ends: Vec<f64> = b.layers.iter().map(|l| surface - l.to.si()).collect();
+        let down = |z: f64| [at[0], at[1], z];
+        if let Some(end) = ends.last() {
+            s.polyline(&[down(surface), down(*end)], BOREHOLE, 2.5);
+        }
+        for z in ends {
+            for (x, y) in [(0.15, 0.0), (0.0, 0.15)] {
+                let ends = [[at[0] - x, at[1] - y, z], [at[0] + x, at[1] + y, z]];
+                s.polyline(&ends, BOREHOLE, 2.0);
+            }
+        }
     }
 }
 

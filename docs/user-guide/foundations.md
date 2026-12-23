@@ -20,7 +20,7 @@ output.
 |---|---|
 | `--sections FILES…` | Cross-section libraries (`.ohlsec`) or folders. Default: the folder `Sections` beside the file |
 | `--table FILE` | A load table (CSV) as OHL-Structure writes it, for loads that come from a line. Default: the file's own load cases, without values from a line |
-| `--made-cases FILE`, `--line-values FILE` | The load cases a design code's plugin [made for the placed structure](structure-made-cases.md), and the line's values they were made from ([below](#load-cases-made-by-a-design-code)) |
+| `--made-cases FILE`, `--line-values FILE` | The load cases a design code's plugin [made for the placed structure](structure-made-cases.md), and the line's values they were made from ([below](#load-cases-made-by-a-design-code)). The line's values alone say where the structure stands, for a ground with [boreholes by coordinates](#several-boreholes) |
 | `--loads-at N…` | Each made load case solved under `N` times its loads too, for structures that bend; a norm plugin needs no such entry |
 | `--extension NAME` | The height extension the structure stands on |
 | `--case NAME` | This load case only |
@@ -201,7 +201,7 @@ ohl-foundation calculate --foundation examples/foundations/pad-footing.ohlfo \
 ```
 
 On micropiles through soft clay: `pad-on-micropiles.ohlfo` on `clay-over-gravel.ohlgr`. On a hillside with
-layers that slope: `pad-footing.ohlfo` on `hillside.ohlgr`.
+layers that slope: `pad-footing.ohlfo` on `hillside.ohlgr`; between three boreholes: `boreholes.ohlgr`.
 
 **Footings tied by beams:** `pad-with-tie-beams.ohlfo`, or `closed-frame.ohlfo` on the ground, on the
 same gravel.
@@ -368,6 +368,56 @@ so. The number here is invented; there is no value to fall back on.
 A value not given is **missing**: a calculation that needs it stops and
 names it. Groundwater not given is taken at the surface, on the safe side,
 and the result says so.
+
+### Several boreholes
+
+In place of `to` and the water's `depth` a ground can have boreholes, each with its own
+place, depths, water, origin and date:
+
+```toml
+[[layer]]                         # from the surface down, with the values, no `to`
+name = "Loam"
+weight = "18 kN/m3"
+[[layer]]
+name = "Clay"
+weight = "17 kN/m3"
+[[layer]]
+name = "Gravel"
+weight = "20 kN/m3"
+
+[[borehole]]
+name = "B1"
+at = [-9.0, -7.0]                 # right of the line and ahead of the structure's middle, m
+# position = [2600120.0, 1200040.0]   # or east and north in the ground's `crs`
+surface = "455.6 m"               # height of the surface there, at all boreholes or at none
+date = "2026-04-02"
+origin = "report"                 # of its depths; none: the ground's
+source = "Ground report, sheet 3 (invented)"
+water = "3.4 m"                   # or no_water_to = "8 m"
+layer = [
+    { name = "Loam", to = "1.1 m" },
+    { name = "Clay", to = "3.2 m" },
+    { name = "Gravel", to = "9 m" },     # the end of the borehole, in gravel
+]
+```
+
+- **Layers belong together by their name**, and you give it. The program never guesses that two are the
+  same. A layer that comes again deeper is one of its own: name it so (*Clay, lower*).
+- **A layer not named** in a borehole that goes deeper is not there. The lowest one named goes on below
+  the end; how far, nobody saw.
+- **Each foot stands between the boreholes next to it**, every underside and the water taken straight
+  between them. Outside them the nearest place is carried on level, NOT ON THE SAFE SIDE, with the
+  distance in the result.
+- **Where the boreholes leave it open** which layer is there, the weaker one is taken, and the result
+  names both ([how](../theory/foundations.md#what-is-calculated)). Give each layer the same kinds of
+  values: a value that only one of two has is missing where either can be.
+- **Water** not said in a borehole is not known round it: taken at the surface.
+- `at` is for a ground of one structure. With `position` one file serves several structures along a line:
+  open the structure from its line, or give `--line-values`; the line says where it stands and which way
+  it looks. The distance to the nearest borehole is said, and whether the ground was confirmed for the
+  structure stays the line's word.
+- `slope` is the surface's as before, or the terrain's of the line. With neither it is straight between
+  the boreholes' heights.
 
 ## Foundation types (.ohlfo)
 

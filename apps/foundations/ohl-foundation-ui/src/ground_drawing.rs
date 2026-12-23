@@ -10,7 +10,9 @@ use std::borrow::Cow;
 
 use eframe::egui;
 use egui::{Align2, Color32, FontId, Pos2, Rect, Shape as Paint, Stroke, pos2, vec2};
+use ohl_core::units::Length;
 use ohl_foundation_model::ground::{GroundProfile, Plane};
+use ohl_foundation_model::origin::Given;
 
 use crate::forms::{self, Field, GROUND, Part, TO_CONFIRM, origin_words, to_confirm};
 use crate::lie::Lie;
@@ -54,13 +56,6 @@ struct Line {
 }
 
 impl Line {
-    fn level(y: f32) -> Self {
-        Self {
-            start: y,
-            falls: 0.0,
-        }
-    }
-
     fn at(self, x: f32) -> f32 {
         self.start + self.falls * x
     }
@@ -121,10 +116,16 @@ pub(crate) fn corners(r: Rect) -> [Pos2; 4] {
 
 /// The pattern of layer `k` over the convex `area`.
 pub(crate) fn pattern(p: &egui::Painter, area: &[Pos2], k: usize, ink: Color32) {
+    pattern_in(p, area, Rect::from_points(area), k, ink);
+}
+
+/// The same where `area` is a part of what lies in `r`: the pattern goes on
+/// from one part to the next.
+fn pattern_in(p: &egui::Painter, area: &[Pos2], r: Rect, k: usize, ink: Color32) {
     if area.len() < 3 {
         return;
     }
-    let r = Rect::from_points(area);
+    let own = Rect::from_points(area).expand(0.2);
     // (From the seventh layer on the same ones, closer.)
     let gap = if (k / 6).is_multiple_of(2) { 12.0 } else { 7.0 };
     let stroke = Stroke::new(1.0, ink);
@@ -134,13 +135,15 @@ pub(crate) fn pattern(p: &egui::Painter, area: &[Pos2], k: usize, ink: Color32) 
     #[allow(clippy::cast_precision_loss)]
     let at = |k: usize| k as f32 * gap;
     let line = |a: Pos2, b: Pos2| {
-        if let Some(ends) = within(area, a, b) {
+        if own.intersects(Rect::from_two_pos(a, b))
+            && let Some(ends) = within(area, a, b)
+        {
             p.line_segment(ends, stroke);
         }
     };
     let dot = |c: Pos2| {
         // (Whether a point lies in it: a short line through it does.)
-        if within(area, c - vec2(0.1, 0.0), c + vec2(0.1, 0.0)).is_some() {
+        if own.contains(c) && within(area, c - vec2(0.1, 0.0), c + vec2(0.1, 0.0)).is_some() {
             p.circle_filled(c, 1.2, ink);
         }
     };
@@ -207,7 +210,7 @@ fn said(name: &str, v: &toml::Value, kind: forms::Kind, all: &str) -> Option<(St
 fn layer_fields() -> impl Iterator<Item = &'static Field> {
     (GROUND.iter())
         .find_map(|p| match p {
-            Part::Rows(r) => Some(r.parts),
+            Part::Rows(r) if r.key == "layer" => Some(r.parts),
             _ => None,
         })
         .into_iter()
@@ -229,11 +232,11 @@ struct Mark {
     confirm: bool,
 }
 
-/// What stands in the ground's file of the whole site, as lines; `water_at`:
-/// how deep the water stands at the foot, m.
+/// What stands in the ground's file of the whole site, as lines; `here`: the
+/// ground at the foot.
 fn marks(
     g: &GroundProfile,
-    water_at: Option<f64>,
+    here: &GroundProfile,
     values: &toml::Table,
     water: Color32,
     ink: Color32,
@@ -270,7 +273,12 @@ fn marks(
         ink,
         false,
     );
-    if let Some(w) = &g.water {
+    let depth = |v: Option<&Given<Length>>| v.map(|d| d.value.si());
+    let there = here.water.as_ref();
+    let water_at = depth(there.and_then(|w| w.depth.as_ref()));
+    if g.boreholes.is_empty()
+        && let Some(w) = &g.water
+    {
         add(water_at, "water at", of("water", "depth"), water, true);
         add(
             w.none_down_to.as_ref().map(|d| d.value.si()),
@@ -280,7 +288,24 @@ fn marks(
             false,
         );
     }
-    let surface = match &g.water {
+    if !g.boreholes.is_empty() {
+        let none = depth(there.and_then(|w| w.none_down_to.as_ref()));
+        for (depth, what, water_at) in [
+            (water_at, "water at", true),
+            (none, "no water found down to", false),
+        ] {
+            if let Some(depth) = depth.filter(|_| there.is_some_and(|w| !w.floods)) {
+                out.push(Mark {
+                    depth,
+                    text: format!("{what} {depth:.1} m, by the boreholes"),
+                    colour: water,
+                    water: water_at,
+                    confirm: false,
+                });
+            }
+        }
+    }
+    let surface = match there {
         None => Some("groundwater not given: taken at the surface"),
         Some(w) if w.floods => Some("flooded frequently: water taken at the surface"),
         Some(_) => None,
@@ -291,7 +316,7 @@ fn marks(
             text: text.to_owned(),
             colour: water,
             water: true,
-            confirm: g.water.is_none(),
+            confirm: there.is_none(),
         });
     }
     out.sort_by(|a, b| a.depth.total_cmp(&b.depth));
@@ -332,6 +357,83 @@ impl Place<'_> {
         })
     }
 
+    /// How far apart the ground between boreholes is looked at, px.
+    const APART: f32 = 8.0;
+
+    /// Whether what the ground's planes look like in the cut is no straight
+    /// line.
+    fn bends(&self) -> bool {
+        self.lie.boreholes().next().is_some()
+    }
+
+    /// Places across the cut, right in the drawing: px and m.
+    fn stations(&self) -> Vec<(f32, f64)> {
+        let (left, right) = (self.inside.left(), self.inside.right());
+        // (The drawing is straight: two points say its scale.)
+        let zero = (self.to)([self.foot, 0.0]).x;
+        let scale = (self.to)([self.foot + 1.0, 0.0]).x - zero;
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let count = ((right - left) / Self::APART).ceil().max(1.0) as usize;
+        #[allow(clippy::cast_precision_loss)]
+        let x = |k: usize| left + (right - left) * k as f32 / count as f32;
+        (0..=count)
+            .map(|k| (x(k), self.foot + f64::from((x(k) - zero) / scale)))
+            .collect()
+    }
+
+    /// `plane` across the cut, as far as it is known.
+    fn across(&self, plane: Plane) -> Vec<Pos2> {
+        if !self.bends() {
+            let (left, right) = (self.inside.left(), self.inside.right());
+            return (self.line(plane))
+                .map(|l| vec![pos2(left, l.at(left)), pos2(right, l.at(right))])
+                .unwrap_or_default();
+        }
+        (self.stations().into_iter())
+            .filter_map(|(_, h)| {
+                let z = self.lie.height_of(plane, (self.plan)(h))?;
+                Some((self.to)([h, z]))
+            })
+            .collect()
+    }
+
+    /// The layers' areas between boreholes, each in upright strips.
+    fn strips(&self, layers: usize) -> Vec<Vec<Vec<Pos2>>> {
+        // Per station the surface and every underside, px.
+        let columns: Vec<(f32, Vec<f32>)> = (self.stations().into_iter())
+            .filter_map(|(x, h)| {
+                let at = (self.plan)(h);
+                let (surface, g) = (self.lie.surface(at), self.lie.under(at)?);
+                let y = |z: f64| (self.to)([h, z]).y.min(self.bottom.max(self.inside.top()));
+                let mut all = vec![y(surface).max(self.inside.top())];
+                for k in 0..layers {
+                    let to = g.layers.get(k).and_then(|l| l.to);
+                    let low = to.map_or(self.bottom, |t| y(surface - t.si()));
+                    all.push(low.max(all[k]));
+                }
+                Some((x, all))
+            })
+            .collect();
+        (0..layers)
+            .map(|k| {
+                (columns.windows(2))
+                    .filter_map(|w| {
+                        let ((x0, a), (x1, b)) = (&w[0], &w[1]);
+                        let there = a[k + 1] - a[k] > 0.01 || b[k + 1] - b[k] > 0.01;
+                        there.then(|| {
+                            vec![
+                                pos2(*x0, a[k]),
+                                pos2(*x1, b[k]),
+                                pos2(*x1, b[k + 1]),
+                                pos2(*x0, a[k + 1]),
+                            ]
+                        })
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
     /// The layers' areas from the surface down, each cut off by those above.
     fn areas(&self, g: &GroundProfile) -> Vec<Vec<Pos2>> {
         let all = corners(Rect::from_min_max(
@@ -352,6 +454,34 @@ impl Place<'_> {
                 None => std::mem::take(&mut left),
             })
             .collect()
+    }
+}
+
+/// Fills strips beside each other as one, so that no seams show.
+fn strip(p: &egui::Painter, parts: &[Vec<Pos2>], fill: Color32) {
+    let mut mesh = egui::Mesh::default();
+    for area in parts {
+        #[allow(clippy::cast_possible_truncation)]
+        let first = mesh.vertices.len() as u32;
+        for c in area {
+            mesh.colored_vertex(*c, fill);
+        }
+        mesh.add_triangle(first, first + 1, first + 2);
+        mesh.add_triangle(first, first + 2, first + 3);
+    }
+    p.add(mesh);
+}
+
+/// The height of a line of points at `x`, level beyond its ends.
+fn on(line: &[Pos2], x: f32) -> f32 {
+    let next = line.iter().position(|q| q.x > x);
+    match next {
+        Some(0) => line[0].y,
+        Some(k) => {
+            let (a, b) = (line[k - 1], line[k]);
+            a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x)
+        }
+        None => line.last().map_or(0.0, |q| q.y),
     }
 }
 
@@ -382,17 +512,35 @@ pub(crate) fn layers(
     let here = (at.lie.under((at.plan)(at.foot))).unwrap_or(Cow::Borrowed(g));
     let mut top = 0.0;
     let mut texts = Vec::new();
-    for ((k, l), area) in here.layers.iter().enumerate().zip(at.areas(g)) {
+    let count = g.layers.len();
+    let parts: Vec<Vec<Vec<Pos2>>> = if at.bends() {
+        at.strips(count)
+    } else {
+        at.areas(g).into_iter().map(|a| vec![a]).collect()
+    };
+    for (k, parts) in parts.into_iter().enumerate() {
+        // (Between boreholes one below the last that counts at the foot.)
+        let l = here.layers.get(k);
         let shade = if k % 2 == 0 { 0.05 } else { 0.12 };
-        if area.len() > 2 {
-            let fill = ink.gamma_multiply(shade);
+        let fill = ink.gamma_multiply(shade);
+        let all: Vec<Pos2> = parts.iter().flatten().copied().collect();
+        let hull = Rect::from_points(&all);
+        if at.bends() {
+            strip(p, &parts, fill);
+            for area in &parts {
+                pattern_in(p, area, hull, k, faint);
+                if area[2].y.min(area[3].y) < at.bottom - 0.5 {
+                    p.line_segment([area[3], area[2]], Stroke::new(1.0, ink));
+                }
+            }
+        } else if let Some(area) = parts.first().filter(|a| a.len() > 2) {
             p.add(Paint::convex_polygon(area.clone(), fill, Stroke::NONE));
-            pattern(p, &area, k, faint);
+            pattern(p, area, k, faint);
             if let Some(under) = at.line(Plane::Underside(k)) {
                 let [a, b] = [at.inside.left(), at.inside.right()].map(|x| pos2(x, under.at(x)));
                 // (Only where the layer is.)
                 let low = cut_off(
-                    &area,
+                    area,
                     Line {
                         start: under.start - 0.5,
                         ..under
@@ -407,12 +555,15 @@ pub(crate) fn layers(
                 }
             }
         }
-        let range = match l.to {
-            Some(t) if t.si() - top < 1e-9 => "not under this foot".to_owned(),
-            Some(t) => format!("{top:.1} \u{2013} {:.1} m", t.si()),
-            None => format!("from {top:.1} m down"),
+        let to = l.map(|l| l.to);
+        let range = match to {
+            None => "not counted under this foot".to_owned(),
+            Some(Some(t)) if t.si() - top < 1e-9 => "not under this foot".to_owned(),
+            Some(Some(t)) => format!("{top:.1} \u{2013} {:.1} m", t.si()),
+            Some(None) => format!("from {top:.1} m down"),
         };
-        let mut lines = vec![(format!("{} {}", k + 1, l.name), false), (range, false)];
+        let name = l.map_or(g.layers[k].name.as_str(), |l| l.name.as_str());
+        let mut lines = vec![(format!("{} {name}", k + 1), false), (range, false)];
         let row = rows.and_then(|r| r.get(k)?.as_table());
         for f in layer_fields() {
             if let Some(v) = row.and_then(|r| r.get(f.key))
@@ -423,9 +574,9 @@ pub(crate) fn layers(
         }
         // Its number, and where its values are led to: at the two edges, or
         // where it is.
-        let hull = Rect::from_points(&area);
+        let there = parts.iter().any(|a| a.len() > 2);
         let beside = |x: f32| {
-            let x = if area.len() > 2 {
+            let x = if there {
                 x.clamp(
                     hull.left() + 1.0,
                     (hull.right() - 1.0).max(hull.left() + 1.0),
@@ -433,15 +584,16 @@ pub(crate) fn layers(
             } else {
                 x
             };
-            let y = upright(&area, x).map_or(at.bottom, |[a, b]| (a + b) / 2.0);
+            let y = (parts.iter().find_map(|a| upright(a, x)))
+                .map_or(at.bottom, |[a, b]| (a + b) / 2.0);
             pos2(x, y)
         };
         let ends = [
             beside(at.inside.left() + 12.0),
             beside(at.inside.right() - 1.0),
         ];
-        texts.push((ends, lines, area.len() > 2));
-        if let Some(t) = l.to {
+        texts.push((ends, lines, there));
+        if let Some(Some(t)) = to {
             top = t.si();
         }
     }
@@ -519,30 +671,29 @@ pub(crate) fn site(
     let warn = ui.visuals().warn_fg_color;
     let small = FontId::proportional(12.0);
     let (left, right) = (at.inside.left(), at.inside.right());
-    let level = Line::level((at.to)([at.foot, at.surface]).y);
-    let surface = at.line(Plane::Surface).unwrap_or(level);
-    let across = |l: Line| [pos2(left, l.at(left)), pos2(right, l.at(right))];
+    let level = (at.to)([at.foot, at.surface]).y;
+    let mut surface = at.across(Plane::Surface);
+    if surface.len() < 2 {
+        surface = vec![pos2(left, level), pos2(right, level)];
+    }
     p.with_clip_rect(at.inside.intersect(p.clip_rect()))
-        .line_segment(across(surface), Stroke::new(2.0, ink));
+        .line(surface.clone(), Stroke::new(2.0, ink));
     let Some((g, all)) = ground else {
         return Vec::new();
     };
     let here = (at.lie.under((at.plan)(at.foot))).unwrap_or(Cow::Borrowed(g));
-    let stands = (here.water.as_ref()).and_then(|w| Some(w.depth.as_ref()?.value.si()));
-    let lines = marks(g, stands, all, water, ink);
+    let stands = here.water.as_ref().is_some_and(|w| w.depth.is_some());
+    let lines = marks(g, &here, all, water, ink);
     // (What is no plane of its own goes along with the surface.)
-    let of = |m: &Mark| {
-        let own = at
-            .line(Plane::Water)
-            .filter(|_| m.water && stands.is_some());
-        own.unwrap_or_else(|| {
-            let down = (at.to)([at.foot, at.surface - m.depth]).y - level.start;
-            Line {
-                start: surface.start + down,
-                ..surface
-            }
-        })
+    let of = |m: &Mark| -> Vec<Pos2> {
+        let own = at.across(Plane::Water);
+        if m.water && stands && own.len() > 1 {
+            return own;
+        }
+        let down = (at.to)([at.foot, at.surface - m.depth]).y - level;
+        surface.iter().map(|q| *q + vec2(0.0, down)).collect()
     };
+    let mut said = boreholes(ui, [p, q], at);
     let texts: Vec<_> = (lines.iter())
         .map(|m| {
             let colour = if m.confirm { warn } else { m.colour };
@@ -551,24 +702,23 @@ pub(crate) fn site(
         .collect();
     // (A line below the last depth drawn is said at the bottom.)
     let wanted: Vec<(f32, f32)> = (lines.iter().zip(&texts))
-        .map(|(m, t)| (of(m).at(left).min(at.bottom) + 2.0, t.size().y + 3.0))
+        .map(|(m, t)| (on(&of(m), left).min(at.bottom) + 2.0, t.size().y + 3.0))
         .collect();
     let tops = spread(&wanted, at.inside.top(), at.inside.bottom());
     for ((m, t), y) in lines.iter().zip(texts).zip(tops) {
         let own = of(m);
-        let ends = across(own);
         let line = Stroke::new(1.5, m.colour);
-        if ends.iter().any(|e| e.y <= at.bottom) {
+        if own.iter().any(|e| e.y <= at.bottom) {
             if m.water {
-                q.line_segment(ends, line);
-                let tip = pos2(left + MARKS, own.at(left + MARKS));
+                let tip = pos2(left + MARKS, on(&own, left + MARKS));
+                q.line(own, line);
                 q.add(Paint::convex_polygon(
                     vec![tip, tip + vec2(-6.0, -10.0), tip + vec2(6.0, -10.0)],
                     paper,
                     line,
                 ));
             } else {
-                q.extend(Paint::dashed_line(&ends, line, 8.0, 5.0));
+                q.extend(Paint::dashed_line(&own, line, 8.0, 5.0));
             }
         }
         let corner = pos2(left + 26.0, y);
@@ -577,7 +727,59 @@ pub(crate) fn site(
         let colour = if m.confirm { warn } else { m.colour };
         p.galley(corner, t, colour);
     }
-    lines.into_iter().map(|m| m.text).collect()
+    said.extend(lines.into_iter().map(|m| m.text));
+    said
+}
+
+/// How far from the cut a borehole is still drawn in it, m, and how near it
+/// stands in it.
+const DRAWN: f64 = 5.0;
+const IN_IT: f64 = 0.25;
+
+/// The boreholes in the cut and near it, each a line down to its end with its
+/// undersides: what they are.
+fn boreholes(ui: &egui::Ui, [p, q]: [&egui::Painter; 2], at: &Place) -> Vec<String> {
+    let ink = ui.visuals().strong_text_color();
+    let paper = ui.visuals().panel_fill;
+    let small = FontId::proportional(12.0);
+    let stroke = Stroke::new(2.0, ink);
+    let mut out = Vec::new();
+    let [zero, one] = [0.0, 1.0].map(|h| (at.plan)(h));
+    let along = [one[0] - zero[0], one[1] - zero[1]];
+    for (place, b) in at.lie.boreholes() {
+        let from = [place[0] - zero[0], place[1] - zero[1]];
+        let h = from[0] * along[0] + from[1] * along[1];
+        let off = (from[1] * along[0] - from[0] * along[1]).abs();
+        let surface = at.lie.surface(place);
+        let top = (at.to)([h, surface]);
+        if off > DRAWN || !at.inside.x_range().contains(top.x) {
+            continue;
+        }
+        let ends: Vec<Pos2> = (b.layers.iter())
+            .map(|l| (at.to)([h, surface - l.to.si()]))
+            .collect();
+        let end = ends.last().copied().unwrap_or(top);
+        let text = if off <= IN_IT {
+            q.line_segment([top, end], stroke);
+            b.name.clone()
+        } else {
+            q.extend(Paint::dashed_line(&[top, end], stroke, 4.0, 4.0));
+            format!("{}, {off:.1} m beside the cut", b.name)
+        };
+        for e in ends {
+            q.line_segment([e - vec2(5.0, 0.0), e + vec2(5.0, 0.0)], stroke);
+        }
+        let g = p.layout_no_wrap(text.clone(), small.clone(), ink);
+        let corner = pos2(
+            (top.x - g.size().x / 2.0).min(at.inside.right() - g.size().x),
+            (top.y - g.size().y - 4.0).max(at.inside.top()),
+        );
+        let behind = Rect::from_min_size(corner, g.size()).expand2(vec2(3.0, 0.0));
+        p.rect_filled(behind, 2.0, paper);
+        p.galley(corner, g, ink);
+        out.push(format!("borehole {text}"));
+    }
+    out
 }
 
 #[cfg(test)]

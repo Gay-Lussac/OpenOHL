@@ -84,6 +84,11 @@ enum Does {
     Describe(String, &'static str, String),
     Table(String, bool),
     Row(String, usize, Move),
+    /// How deep a layer goes in a borehole (none: not there).
+    Found(usize, String, Option<Value>),
+    /// A new name of a layer, in the boreholes too.
+    Rename(usize, String),
+    FirstBorehole,
     /// The field typed in was left.
     Leave,
 }
@@ -99,6 +104,9 @@ impl Does {
             Self::Describe(way, key, text) => tree::describe(d, way, key, text),
             Self::Table(way, inline) => tree::add_table(d, way, *inline),
             Self::Row(way, k, what) => tree::row(d, way, *k, *what),
+            Self::Found(k, name, to) => tree::found(d, *k, name, to.clone()),
+            Self::Rename(k, name) => tree::rename_layer(d, *k, name),
+            Self::FirstBorehole => tree::first_borehole(d),
             Self::Leave => Ok(()),
         }
     }
@@ -155,10 +163,19 @@ impl<T: Kept> Form<'_, T> {
             .show(ui, |ui| {
                 for part in parts {
                     match part {
-                        Part::One(f) if !UNSHOWN.contains(&f.key) && offered(way, f.key, t) => {
+                        Part::One(f)
+                            if !UNSHOWN.contains(&f.key)
+                                && offered(way, f.key, t)
+                                && !self.with_boreholes(way, f.key, t) =>
+                        {
                             self.field(ui, f, t, way);
                         }
-                        Part::Either(e) => self.either(ui, e, t, way),
+                        Part::Either(e) => {
+                            let elsewhere = |f: &Field| self.with_boreholes(way, f.key, t);
+                            if !e.options.iter().any(|o| o.1.iter().all(elsewhere)) {
+                                self.either(ui, e, t, way);
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -172,6 +189,17 @@ impl<T: Kept> Form<'_, T> {
                 _ => {}
             }
         }
+    }
+
+    /// Whether `key` of the table `t` at `way` stands with the ground's
+    /// boreholes, and not here too.
+    fn with_boreholes(&self, way: &str, key: &str, t: &toml::Table) -> bool {
+        let theirs = match way {
+            "water" => ["depth", "none_down_to", "slope", "slope_direction"].contains(&key),
+            _ if way.starts_with("layer.") => ["to", "slope", "slope_direction"].contains(&key),
+            _ => false,
+        };
+        theirs && !t.contains_key(key) && self.p.value("borehole").is_some()
     }
 
     /// What is wrong at `way`, whole tables and rows too.
@@ -348,19 +376,40 @@ impl<T: Kept> Form<'_, T> {
     /// `text` typed for `f`: into the text where it reads.
     fn write(&mut self, f: &Field, here: &str, text: &str) {
         self.state.unread.remove(here);
+        // (A layer's name is what the boreholes know it by.)
+        let layer = (here
+            .strip_prefix("layer.")
+            .and_then(|w| w.strip_suffix(".name")))
+        .and_then(|k| k.parse::<usize>().ok())
+        .filter(|_| self.p.value("borehole").is_some());
+        if let Some(k) = layer {
+            let name = text.trim().to_owned();
+            let all = self.p.value("layer").and_then(toml::Value::as_array);
+            let other = (all.into_iter().flatten().enumerate())
+                .any(|(j, l)| j != k && l.get("name").and_then(toml::Value::as_str) == Some(&name));
+            let why = match (name.is_empty(), other) {
+                (true, _) => "the boreholes know the layer by its name",
+                (_, true) => "another layer has this name: the boreholes tell them apart by it",
+                _ => return self.act(f.label, Some(here), Does::Rename(k, name)),
+            };
+            return self.unread(here, text, why.to_owned());
+        }
         if text.trim().is_empty() {
             self.act(f.label, Some(here), Does::Remove(vec![here.to_owned()]));
             return;
         }
-        let typing = self.state.typing.as_ref();
-        let (before, base) = typing.map_or(("", self.p.stamp), |t| (t.before.as_str(), t.base));
+        let before = (self.state.typing.as_ref()).map_or("", |t| t.before.as_str());
         match forms::read(f.kind, text, before) {
             Ok(v) => self.act(f.label, Some(here), Does::Set(here.to_owned(), v)),
-            Err(why) => {
-                let text = text.to_owned();
-                (self.state.unread).insert(here.to_owned(), Unread { text, why, base });
-            }
+            Err(why) => self.unread(here, text, why),
         }
+    }
+
+    /// `text` typed at `here` is not taken, and why.
+    fn unread(&mut self, here: &str, text: &str, why: String) {
+        let base = (self.state.typing.as_ref()).map_or(self.p.stamp, |t| t.base);
+        let text = text.to_owned();
+        (self.state.unread).insert(here.to_owned(), Unread { text, why, base });
     }
 
     fn choice(
@@ -597,10 +646,13 @@ impl<T: Kept> Form<'_, T> {
         let mut now = self.state.row(&here).min(rows.len().saturating_sub(1));
         let mut asked = None;
         ui.indent(("foundation-rows", &here), |ui| {
+            if here == "borehole" {
+                now = self.boreholes(ui, r, rows, now).unwrap_or(now);
+                asked = row_buttons(ui, r, rows.len(), now);
+                return;
+            }
             if here == "layer" {
-                if let Some(k) = self.layers(ui, rows, now) {
-                    now = k;
-                }
+                now = self.layers(ui, rows, now).unwrap_or(now);
             } else {
                 ui.horizontal_wrapped(|ui| {
                     for (k, row) in rows.iter().enumerate() {
@@ -651,10 +703,11 @@ impl<T: Kept> Form<'_, T> {
             .collect();
         let has = |f: &&Field| rows.iter().any(|r| r.get(f.key).is_some());
         let (there, nowhere): (Vec<_>, Vec<_>) = fields.into_iter().partition(has);
-        let mut columns = vec![
-            ("Layer", "Click a layer to edit it below"),
-            ("From, to", "Below the surface"),
-        ];
+        let holes = self.p.value("borehole").is_some();
+        let mut columns = vec![("Layer", "Click a layer to edit it below")];
+        if !holes {
+            columns.push(("From, to", "Below the surface"));
+        }
         columns.extend(there.iter().map(|f| (f.label, f.help)));
         let mut clicked = None;
         egui::ScrollArea::horizontal()
@@ -688,7 +741,9 @@ impl<T: Kept> Form<'_, T> {
                             .map_or("?".to_owned(), |v| forms::shown(Kind::Text, v))
                     };
                     let to = if to.is_empty() { "down".to_owned() } else { to };
-                    cells.cell(|ui| ui.label(format!("{top} \u{2013} {to}")));
+                    if !holes {
+                        cells.cell(|ui| ui.label(format!("{top} \u{2013} {to}")));
+                    }
                     for f in &there {
                         let v = row.get(f.key);
                         let Some(value) = v.and_then(bare) else {
@@ -726,6 +781,219 @@ impl<T: Kept> Form<'_, T> {
         }
         clicked
     }
+
+    /// The boreholes, one a column: the one picked. Under it the depths of
+    /// the ground's layers, one row each.
+    fn boreholes(
+        &mut self,
+        ui: &mut egui::Ui,
+        r: &'static Rows,
+        rows: &[toml::Value],
+        now: usize,
+    ) -> Option<usize> {
+        let layers = names_of(self.p.value("layer"));
+        if rows.is_empty() {
+            let depths = (self.p.value("layer").and_then(toml::Value::as_array))
+                .is_some_and(|l| l.iter().any(|l| l.get("to").is_some()));
+            let first = ui.add_enabled(depths, egui::Button::new("Make the depths a borehole"));
+            let first = first.on_hover_text(
+                "The first borehole, in the structure's middle, with the depths the layers and \
+                 the water have now. Its place and where it ended are yours to say",
+            );
+            if first.clicked() {
+                self.act("depths made a borehole", None, Does::FirstBorehole);
+            }
+            return None;
+        }
+        // The rows: a key each, the layers after the surface's height.
+        enum Row {
+            Key(&'static Field),
+            Layer(String),
+        }
+        let has = |f: &Field| rows.iter().any(|b| b.get(f.key).is_some());
+        let mut all: Vec<Row> = Vec::new();
+        for part in r.parts {
+            match part {
+                Part::One(f) => all.push(Row::Key(f)),
+                Part::Either(e) if e.label == "Place" => {
+                    let place = below("borehole", e.label);
+                    let given = (e.options.iter()).position(|o| o.1.iter().any(&has));
+                    let mut by = (given.or(self.state.either.get(&place).copied())).unwrap_or(0);
+                    ui.horizontal(|ui| {
+                        tool_window::label(ui, e.label, e.help);
+                        for (k, (name, _)) in e.options.iter().enumerate() {
+                            let r = ui.add_enabled(
+                                given.is_none() || by == k,
+                                egui::RadioButton::new(by == k, *name),
+                            );
+                            let r = r.on_disabled_hover_text(
+                                "All boreholes the same way: empty the places given first",
+                            );
+                            if r.clicked() {
+                                by = k;
+                            }
+                        }
+                    });
+                    self.state.either.insert(place, by);
+                    for (k, (_, fields)) in e.options.iter().enumerate() {
+                        all.extend((fields.iter()).filter(|f| k == by || has(f)).map(Row::Key));
+                    }
+                }
+                Part::Either(e) => {
+                    all.extend(e.options.iter().flat_map(|o| o.1).map(Row::Key));
+                }
+                Part::Rows(_) | Part::Sub(_) => {}
+            }
+        }
+        let mut names = layers.clone();
+        for b in rows {
+            for n in names_of(b.get("layer")) {
+                if !names.contains(&n) {
+                    names.push(n);
+                }
+            }
+        }
+        let after = (all.iter())
+            .position(|r| matches!(r, Row::Key(f) if f.key == "surface"))
+            .map_or(all.len(), |k| k + 1);
+        all.splice(after..after, names.into_iter().map(Row::Layer));
+        let titles: Vec<String> = (rows.iter().enumerate())
+            .map(|(k, b)| {
+                let name = b
+                    .get("name")
+                    .and_then(toml::Value::as_str)
+                    .unwrap_or_default();
+                format!("{} {name}", k + 1)
+            })
+            .collect();
+        let mut clicked = None;
+        egui::ScrollArea::horizontal()
+            .id_salt("foundation-boreholes")
+            .show(ui, |ui| {
+                egui::Grid::new("foundation-boreholes")
+                    .num_columns(rows.len() + 1)
+                    .spacing([8.0, 4.0])
+                    .show(ui, |ui| {
+                        ui.label("");
+                        for (k, title) in titles.iter().enumerate() {
+                            let pick = ui.selectable_label(k == now, title);
+                            if pick
+                                .on_hover_text("The one the buttons below are for")
+                                .clicked()
+                            {
+                                clicked = Some(k);
+                            }
+                        }
+                        ui.end_row();
+                        for row in &all {
+                            match row {
+                                Row::Key(f) => {
+                                    ui.scope(|ui| {
+                                        ui.set_min_width(NAMES);
+                                        tool_window::label(ui, f.label, f.help)
+                                    });
+                                }
+                                Row::Layer(name) => {
+                                    let known = layers.contains(name);
+                                    let text = format!("{name} down to");
+                                    let help = if known { DEPTH } else { NO_LAYER };
+                                    ui.scope(|ui| {
+                                        ui.set_min_width(NAMES);
+                                        tool_window::label(ui, &text, help)
+                                    });
+                                }
+                            }
+                            for (k, b) in rows.iter().enumerate() {
+                                match row {
+                                    Row::Key(f) => self.cell(ui, f, k, b),
+                                    Row::Layer(name) => self.depth(ui, name, k, b),
+                                }
+                            }
+                            ui.end_row();
+                        }
+                    });
+            });
+        // (What is wrong with one, below all: the columns stay narrow.)
+        let of = |way: &str| {
+            let k = way.strip_prefix("borehole.")?.split('.').next()?;
+            titles.get(k.parse::<usize>().ok()?)
+        };
+        let typed = self.state.unread.iter().map(|(w, u)| (w, &u.why));
+        let wrong = self.p.looked.problems.iter().map(|p| (&p.at, &p.text));
+        for (way, text) in typed.chain(wrong) {
+            if let Some(b) = of(way) {
+                error_label(ui, format!("Borehole {b}: {text}"));
+            }
+        }
+        clicked
+    }
+
+    /// The value of `f` in borehole `k`.
+    fn cell(&mut self, ui: &mut egui::Ui, f: &'static Field, k: usize, b: &toml::Value) {
+        let here = format!("borehole.{k}.{}", f.key);
+        let id = self.id(&here);
+        let value = b.get(f.key);
+        if let Kind::Choice(all) = f.kind {
+            return self.choice(ui, id, f, &here, all, value);
+        }
+        let now = value.map_or(String::new(), |v| forms::shown(f.kind, v));
+        let what = format!("{}, borehole {}", f.label, k + 1);
+        let empty = f.without.unwrap_or("needed");
+        if let Some(text) = self.typed(ui, id, &here, &what, &now, empty, VALUES) {
+            self.write(f, &here, &text);
+        }
+    }
+
+    /// How deep the layer `name` goes in borehole `k`.
+    fn depth(&mut self, ui: &mut egui::Ui, name: &str, k: usize, b: &toml::Value) {
+        // (Its place in the file changes while it is typed: the name stays.)
+        let here = format!("borehole.{k}.of {name}");
+        let id = self.id(&here);
+        let found = names_of(b.get("layer"));
+        let j = found.iter().position(|n| n == name);
+        let row = j.and_then(|j| b.get("layer")?.get(j));
+        let kind = forms::length();
+        let now = (row.and_then(|r| r.get("to"))).map_or(String::new(), |v| forms::shown(kind, v));
+        let order = names_of(self.p.value("layer"));
+        let place = |n: &str| order.iter().position(|o| o == n);
+        let empty = match j {
+            Some(_) => "needed",
+            None if found.iter().any(|n| place(n) > place(name)) => "not there",
+            None if found.is_empty() => "",
+            None => "not reached",
+        };
+        let what = format!("{name} down to, borehole {}", k + 1);
+        let Some(text) = self.typed(ui, id, &here, &what, &now, empty, VALUES) else {
+            return;
+        };
+        self.state.unread.remove(&here);
+        let before = (self.state.typing.as_ref()).map_or("", |t| t.before.as_str());
+        let to = match text.trim() {
+            "" => Ok(None),
+            t => forms::read(kind, t, before).map(Some),
+        };
+        match to {
+            Ok(to) => self.act(&what, Some(&here), Does::Found(k, name.to_owned(), to)),
+            Err(why) => self.unread(&here, &text, why),
+        }
+    }
+}
+
+const DEPTH: &str = "The depth of its underside below the surface at the borehole. The lowest one \
+                     is the end of the borehole, in that layer. Empty: the layer is not there, or \
+                     lies below the end";
+const NO_LAYER: &str = "The ground has no layer of this name: name one so above, or empty the row";
+
+/// The names of rows, "" where one has none.
+fn names_of(rows: Option<&toml::Value>) -> Vec<String> {
+    let name = |r: &toml::Value| {
+        r.get("name")
+            .and_then(toml::Value::as_str)
+            .map(str::to_owned)
+    };
+    (rows.and_then(toml::Value::as_array).into_iter().flatten())
+        .map(|r| name(r).unwrap_or_default())
+        .collect()
 }
 
 /// Whether a key that is not there is offered in the table `t` at `way`: what
@@ -784,6 +1052,9 @@ fn row_buttons(ui: &mut egui::Ui, r: &Rows, rows: usize, now: usize) -> Option<M
             "The one picked",
             Move::Remove,
         );
+        if r.key == "borehole" {
+            return;
+        }
         button("Up".into(), now > 0, "Before the one above", Move::Up);
         button(
             "Down".into(),

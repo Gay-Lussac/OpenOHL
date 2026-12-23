@@ -11,6 +11,7 @@
 //! higher above theirs, never lower. That is the longer arm for the loads.
 
 use ohl_core::units::Length;
+use ohl_foundation_model::boreholes::Between;
 use ohl_foundation_model::ground::GroundProfile;
 use serde::Serialize;
 
@@ -29,6 +30,8 @@ pub(crate) struct Column {
     /// How much more the foot stands above its surface than the foundation
     /// gives, m.
     pub higher: f64,
+    /// How the foot lies between the boreholes (none: the ground has none).
+    pub between: Option<Between>,
 }
 
 /// The ground under one foot, for the results: where the ground is not the
@@ -44,6 +47,9 @@ pub struct Under {
     /// The water's depth there, m (none: none found, or not known).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub water: Option<f64>,
+    /// Between which boreholes it is taken, in words (empty: none).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub between: String,
     /// How much more the foot stands above its surface than the foundation
     /// gives, m.
     pub higher: f64,
@@ -53,7 +59,10 @@ pub struct Under {
 /// stands lowest above it, m. Level ground, or its slope or direction not
 /// given: 0, every foot stands as given. `feet`: where they are, m.
 pub fn stand_higher(ground: &GroundProfile, feet: &[[f64; 3]]) -> Vec<f64> {
-    let slopes = ground.slope.as_ref().is_some_and(|s| s.value.si() > 0.0);
+    let slopes = match &ground.slope {
+        Some(s) => s.value.si() > 0.0,
+        None => !ground.boreholes.is_empty(),
+    };
     let over: Option<Vec<f64>> = (feet.iter())
         .filter(|_| slopes)
         .map(|[x, y, z]| Some(z - ground.surface_at([*x, *y])?))
@@ -75,7 +84,7 @@ pub(crate) fn columns(input: &Input) -> Result<Vec<Column>, String> {
     if f.frame.is_some() && g.lies_uneven() {
         return Err(format!(
             "foundation {}: a frame of beams between footings, where a layer or the water of \
-             ground {} slopes by itself, is not calculated yet",
+             ground {} slopes by itself or it has boreholes, is not calculated yet",
             f.id, g.id
         ));
     }
@@ -88,7 +97,7 @@ pub(crate) fn columns(input: &Input) -> Result<Vec<Column>, String> {
     };
     let mut out = (feet.iter().zip(higher))
         .map(|(foot, higher)| {
-            let ground = g.under([foot.position[0], foot.position[1]])?;
+            let (ground, between) = g.under_of([foot.position[0], foot.position[1]])?;
             // A footing or a block weighs less in the water: what presses is
             // calculated with it at its highest and down at the underside.
             let low = (f.embedded.is_none())
@@ -98,6 +107,7 @@ pub(crate) fn columns(input: &Input) -> Result<Vec<Column>, String> {
                 ground,
                 low,
                 higher,
+                between,
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
@@ -124,6 +134,9 @@ pub(crate) fn said(columns: &[Column], input: &Input) -> Vec<Under> {
                 .collect(),
             water: (c.ground.water.as_ref()).and_then(|w| w.depth.as_ref().map(|d| d.value.si())),
             higher: c.higher,
+            between: (c.between.as_ref())
+                .map(|b| input.ground.between_words(b))
+                .unwrap_or_default(),
         })
         .collect()
 }
@@ -160,45 +173,119 @@ pub(crate) fn notes(columns: &[Column], input: &Input) -> Vec<String> {
              to the undersides of the weaker layers"
         ));
     }
+    out.extend(of_boreholes(columns, input));
+    out
+}
+
+/// What is said of ground taken from boreholes.
+fn of_boreholes(columns: &[Column], input: &Input) -> Vec<String> {
+    let all: Vec<(&str, &Between)> = (columns.iter().zip(&input.loads.feet))
+        .filter_map(|(c, f)| Some((f.id.as_str(), c.between.as_ref()?)))
+        .collect();
+    let mut out = Vec::new();
+    if all.is_empty() {
+        return out;
+    }
+    let feet = |that: &dyn Fn(&Between) -> bool| -> String {
+        let names: Vec<&str> = all.iter().filter(|(_, b)| that(b)).map(|a| a.0).collect();
+        names.join(", ")
+    };
+    out.push(
+        "the undersides of the layers and the water are taken straight between the boreholes; \
+         where a layer ends between two of them is assumed"
+            .to_owned(),
+    );
+    let beside = all.iter().map(|(_, b)| b.beside).fold(0.0, f64::max);
+    if beside > 0.0 {
+        out.push(format!(
+            "NOT ON THE SAFE SIDE: feet {} do not lie between the boreholes, up to {beside:.1} m \
+             beside them; the ground of the nearest place between them is carried on level, and it \
+             can be weaker or wetter there; safe with a borehole at the foot, or with boreholes \
+             all round",
+            feet(&|b| b.beside > 0.0)
+        ));
+    }
+    let looked = (all.iter().map(|(_, b)| b.looked_to)).fold(f64::INFINITY, f64::min);
+    let counts = input.foundation.depth() + 2.0 * half(input);
+    if looked < counts {
+        out.push(format!(
+            "NOT ON THE SAFE SIDE: a borehole ends {looked:.1} m deep, and the ground counts down \
+             to {counts:.1} m; its lowest layer is taken to go on, and a weaker one can lie \
+             below; safe with boreholes that deep"
+        ));
+    }
+    let off = all.iter().map(|(_, b)| b.above.abs()).fold(0.0, f64::max);
+    if off >= SAID {
+        out.push(format!(
+            "the surface lies up to {off:.2} m off the one straight between the boreholes: the \
+             layers are taken along with it and at their heights, the weaker one at every depth"
+        ));
+    }
+    let mut taken: Vec<&str> = Vec::new();
+    for t in all.iter().flat_map(|(_, b)| &b.taken) {
+        if !taken.contains(&t.as_str()) {
+            taken.push(t);
+        }
+    }
+    out.extend(taken.iter().map(|t| {
+        let of = feet(&|b| b.taken.iter().any(|b| b == t));
+        format!("feet {of}: {t} (safe side)")
+    }));
     out
 }
 
 /// How much deeper or higher a layer or the water lies under a foot than the
 /// file gives it, at the most, m.
 pub(crate) fn off_given(columns: &[Column], given: &GroundProfile) -> f64 {
-    let depths = |g: &GroundProfile| -> Vec<Option<f64>> {
-        let water = g.water.as_ref().and_then(|w| w.depth.as_ref());
-        (g.layers.iter().map(|l| l.to.map(Length::si)))
-            .chain([water.map(|d| d.value.si())])
-            .collect()
-    };
-    let given = depths(given);
+    // (Boreholes: than in the structure's middle.)
+    let middle = given.under([0.0; 2]).ok();
+    let given = depths(
+        middle
+            .as_ref()
+            .filter(|_| !given.boreholes.is_empty())
+            .unwrap_or(given),
+    );
     (columns.iter())
         .flat_map(|c| depths(&c.ground).into_iter().zip(&given))
         .filter_map(|(a, b)| Some((a? - (*b)?).abs()))
         .fold(0.0, f64::max)
 }
 
+/// The depth of the water and of every underside, m.
+fn depths(g: &GroundProfile) -> Vec<Option<f64>> {
+    let water = g.water.as_ref().and_then(|w| w.depth.as_ref());
+    ([water.map(|d| d.value.si())].into_iter())
+        .chain(g.layers.iter().map(|l| l.to.map(Length::si)))
+        .collect()
+}
+
+/// Half the longer side of what stands in the ground, m.
+fn half(input: &Input) -> f64 {
+    let plan = |f: &ohl_foundation_model::foundation::Footing| f.length.si().max(f.width.si());
+    0.5 * (input.foundation.footing.as_ref().map(plan))
+        .or(input.foundation.block.as_ref().map(|b| {
+            [b.length, b.width, b.diameter]
+                .into_iter()
+                .flatten()
+                .map(Length::si)
+                .fold(0.0, f64::max)
+        }))
+        .or(input
+            .foundation
+            .embedded
+            .as_ref()
+            .map(|e| (e.hole_diameter.or(e.diameter)).map_or(0.0, Length::si)))
+        .unwrap_or(0.0)
+}
+
 /// How much higher or lower a layer or the water can lie at the
 /// foundation's edge than below its middle, against the surface, m.
 fn across(input: &Input) -> f64 {
     let g = input.ground;
-    let plan = |f: &ohl_foundation_model::foundation::Footing| f.length.si().max(f.width.si());
-    let half = 0.5
-        * (input.foundation.footing.as_ref().map(plan))
-            .or(input.foundation.block.as_ref().map(|b| {
-                [b.length, b.width, b.diameter]
-                    .into_iter()
-                    .flatten()
-                    .map(Length::si)
-                    .fold(0.0, f64::max)
-            }))
-            .or(input
-                .foundation
-                .embedded
-                .as_ref()
-                .map(|e| (e.hole_diameter.or(e.diameter)).map_or(0.0, Length::si)))
-            .unwrap_or(0.0);
+    let half = half(input);
+    if !g.boreholes.is_empty() {
+        return round_about(input, half);
+    }
     let falls = |slope: Option<f64>, way: Option<f64>| {
         let (right, ahead) = way.unwrap_or(0.0).sin_cos();
         let steep = slope.unwrap_or(0.0).tan();
@@ -217,4 +304,24 @@ fn across(input: &Input) -> f64 {
             half * (own[0] - surface[0]).hypot(own[1] - surface[1])
         })
         .fold(0.0, f64::max)
+}
+
+/// The same between boreholes: looked at round every foot.
+fn round_about(input: &Input, half: f64) -> f64 {
+    let depths = |at: [f64; 2]| Some(depths(&input.ground.under(at).ok()?));
+    let mut most = 0.0_f64;
+    for foot in &input.loads.feet {
+        let [x, y, _] = foot.position;
+        let Some(middle) = depths([x, y]) else {
+            continue;
+        };
+        for k in 0..8 {
+            let (sin, cos) = (f64::from(k) * std::f64::consts::FRAC_PI_4).sin_cos();
+            let edge = depths([x + half * sin, y + half * cos]).unwrap_or_default();
+            most = (middle.iter().zip(&edge))
+                .filter_map(|(a, b)| Some((*a)? - (*b)?))
+                .fold(most, |m, d| m.max(d.abs()));
+        }
+    }
+    most
 }

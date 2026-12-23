@@ -7,7 +7,9 @@
 //! with its source and assumptions, what is not calculated, what has to be
 //! confirmed at the site. No verdict.
 
+use ohl_core::units::Length;
 use ohl_document::{Column, Document, Table};
+use ohl_foundation_model::boreholes::Borehole;
 use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, PitFill};
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::origin::{Given, Origin};
@@ -166,7 +168,9 @@ fn ground_table(g: &GroundProfile) -> Table {
     }
     let water = g.water.as_ref();
     let none = water.and_then(|w| w.none_down_to.as_ref());
-    if none.is_some() {
+    if !g.boreholes.is_empty() {
+        // (Said with them.)
+    } else if none.is_some() {
         given_row(&mut t, site, "no groundwater found down to", none, g);
     } else {
         let depth = water.and_then(|w| w.depth.as_ref());
@@ -203,6 +207,7 @@ fn ground_table(g: &GroundProfile) -> Table {
                 top = to.si();
                 s
             }
+            None if !g.boreholes.is_empty() => l.name.clone(),
             None => format!("{}, from {top:.2} m", l.name),
         };
         for (what, v) in [
@@ -255,6 +260,63 @@ fn ground_table(g: &GroundProfile) -> Table {
     t
 }
 
+/// The boreholes, one a column; none: it has none.
+fn boreholes_table(g: &GroundProfile) -> Option<Table> {
+    type Said<'a> = Box<dyn Fn(&Borehole) -> String + 'a>;
+    if g.boreholes.is_empty() {
+        return None;
+    }
+    let mut head = vec![Column::text("Borehole")];
+    head.extend(g.boreholes.iter().map(|b| Column::text(b.name.clone())));
+    let mut t = Table::new(head);
+    let m = |v: Option<Length>| v.map_or("\u{2013}".into(), |v| format!("{:.2}", v.si()));
+    let place = |b: &Borehole| match (b.position, b.at) {
+        (Some([e, n]), _) => format!("{e:.1}, {n:.1}"),
+        (_, Some([r, a])) => format!("{r:.1} right, {a:.1} ahead"),
+        _ => String::new(),
+    };
+    let mut rows: Vec<(String, Said)> = vec![
+        ("Place [m]".into(), Box::new(place)),
+        (
+            "Height of the surface [m]".into(),
+            Box::new(|b| m(b.surface)),
+        ),
+    ];
+    for l in &g.layers {
+        let of = |b: &Borehole| {
+            let there = b.layers.iter().position(|f| f.name == l.name);
+            match there {
+                Some(k) if k + 1 == b.layers.len() => {
+                    format!("{}, not gone through", m(Some(b.layers[k].to)))
+                }
+                Some(k) => m(Some(b.layers[k].to)),
+                None => "\u{2013}".into(),
+            }
+        };
+        rows.push((format!("{} down to [m]", l.name), Box::new(of)));
+    }
+    let water = |b: &Borehole| match (b.water, b.no_water_to) {
+        (Some(w), _) => m(Some(w)),
+        (_, Some(d)) => format!("none down to {}", m(Some(d))),
+        _ => "not given".into(),
+    };
+    let origin = |b: &Borehole| b.origin.unwrap_or(g.origin).words().into();
+    let source = |b: &Borehole| match b.source.as_str() {
+        "" => g.source.clone(),
+        own => own.to_owned(),
+    };
+    rows.push(("Groundwater at [m]".into(), Box::new(water)));
+    rows.push(("Date".into(), Box::new(|b| b.date.clone())));
+    rows.push(("Origin".into(), Box::new(origin)));
+    rows.push(("Source".into(), Box::new(source)));
+    for (what, of) in rows {
+        let mut row = vec![what];
+        row.extend(g.boreholes.iter().map(of));
+        t.row(row);
+    }
+    Some(t)
+}
+
 /// The ground under each foot, where it is not the same under all; none: it
 /// is.
 fn columns_table(g: &GroundProfile, under: &[Under]) -> Option<Table> {
@@ -268,6 +330,10 @@ fn columns_table(g: &GroundProfile, under: &[Under]) -> Option<Table> {
     );
     head.push(Column::text("Groundwater at [m]"));
     head.push(Column::text("Stands higher than given by [m]"));
+    let holes = !g.boreholes.is_empty();
+    if holes {
+        head.push(Column::text("Taken"));
+    }
     let mut t = Table::new(head);
     for u in under {
         let mut row = vec![u.foot.clone()];
@@ -277,8 +343,12 @@ fn columns_table(g: &GroundProfile, under: &[Under]) -> Option<Table> {
             Some(to) => format!("{:.2} to {to:.2}", std::mem::replace(&mut top, *to)),
             None => format!("from {top:.2}"),
         }));
+        row.resize(1 + g.layers.len(), "not counted".into());
         row.push(u.water.map_or("\u{2013}".into(), |w| format!("{w:.2}")));
         row.push(format!("{:.2}", u.higher));
+        if holes {
+            row.push(u.between.clone());
+        }
         t.row(row);
     }
     Some(t)
@@ -1192,6 +1262,13 @@ pub fn calculation(doc: &mut Document, input: &Input, r: &Results) {
     doc.h2("Inputs");
     doc.table(foundation_table(input));
     doc.table(ground_table(input.ground));
+    if let Some(t) = boreholes_table(input.ground) {
+        doc.table(t);
+        doc.note(
+            "Depths below the surface at each borehole. A layer that is not named in one is not \
+             there, or lies below its end.",
+        );
+    }
     if let Some(t) = columns_table(input.ground, &r.under) {
         doc.table(t);
         doc.note(

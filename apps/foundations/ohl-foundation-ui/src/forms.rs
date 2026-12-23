@@ -998,6 +998,119 @@ pub(crate) const GROUND: &[Part] = &[
                it is not calculated and names it",
         parts: LAYER,
     }),
+    Part::Rows(Rows {
+        key: "borehole",
+        title: "Boreholes",
+        one: "borehole",
+        help: "Where the layers were found, one borehole a column. Between them every underside is \
+               taken straight; outside them the nearest place is carried on level, and that is \
+               said. None: the layers have their depths themselves",
+        parts: BOREHOLE,
+    }),
+];
+
+/// A borehole's keys; its layers' depths have a row each in the table.
+pub(crate) const BOREHOLE: &[Part] = &[
+    Part::One(needed("name", "Name", Kind::Text, "As the report has it")),
+    Part::Either(Either {
+        label: "Place",
+        help: "In metres from the middle of the one structure, or by coordinates for a ground \
+               several structures stand on",
+        options: &[
+            (
+                "from the structure",
+                &[needed(
+                    "at",
+                    "Right, ahead, m",
+                    Kind::Numbers(2, "two numbers: right of the line, ahead"),
+                    "Right of the line and ahead of the structure's middle, with a comma between",
+                )],
+            ),
+            (
+                "by coordinates",
+                &[needed(
+                    "position",
+                    "East, north, m",
+                    Kind::Numbers(2, "two numbers: east, north"),
+                    "In the coordinate system of the ground, with a comma between. The structure's \
+                     own place and direction are the line's",
+                )],
+            ),
+        ],
+    }),
+    Part::One(open(
+        "surface",
+        "Height of the surface",
+        Kind::Quantity(&M),
+        NOT_GIVEN,
+        "Of the ground at the borehole, at all of them or at none. Where the line's terrain, or \
+         the slope given, does not run straight between them, the layers are taken along with the \
+         surface and at their heights, the weaker one at every depth",
+    )),
+    Part::Either(Either {
+        label: "Groundwater",
+        help: "Found, or none down to a depth. Neither: not known there, taken at the surface",
+        options: &[
+            (
+                "found",
+                &[open(
+                    "water",
+                    "Groundwater at",
+                    Kind::Quantity(&M),
+                    NOT_GIVEN,
+                    "The depth of its highest level. Neither this nor the next: not known, taken \
+                     at the surface",
+                )],
+            ),
+            (
+                "none found",
+                &[open(
+                    "no_water_to",
+                    "No water down to",
+                    Kind::Quantity(&M),
+                    NOT_GIVEN,
+                    "The depth down to which none was found",
+                )],
+            ),
+        ],
+    }),
+    Part::One(open(
+        "date",
+        "Date",
+        Kind::Text,
+        NOT_GIVEN,
+        "When it was made",
+    )),
+    Part::One(open(
+        "origin",
+        "Values from",
+        Kind::Choice(ORIGINS),
+        "as the ground's",
+        "Of its depths",
+    )),
+    Part::One(open(
+        "source",
+        "Document",
+        Kind::Text,
+        "the ground's",
+        "The document it is in",
+    )),
+    Part::Rows(Rows {
+        key: "layer",
+        title: "Layers found",
+        one: "layer",
+        help: "The depth of each one's underside. The lowest is the end of the borehole. Empty: \
+               the layer is not there, or lies below the end",
+        parts: &[
+            Part::One(needed("name", "Layer", Kind::Text, "One of the ground's")),
+            Part::One(needed(
+                "to",
+                "Down to",
+                Kind::Quantity(&M),
+                "The depth of its underside below the surface there",
+            )),
+        ],
+    }),
 ];
 
 /// What the measured movements are counted from.
@@ -1458,7 +1571,14 @@ mod tests {
             }
             format!("{head}zz = 1\n")
         };
-        let rows = ["pile", "layer", "bending_stiffness", "feet", "measured_at"];
+        let rows = [
+            "pile",
+            "layer",
+            "bending_stiffness",
+            "feet",
+            "measured_at",
+            "borehole",
+        ];
         let mut theirs = known(&parse(&text(way, &rows)));
         let mut ours: Vec<String> = keys(parts).into_iter().map(str::to_owned).collect();
         theirs.sort();

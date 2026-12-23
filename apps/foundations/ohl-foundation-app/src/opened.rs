@@ -539,14 +539,7 @@ impl Opened {
     /// What the line says it stands on.
     pub fn of_line(&self) -> Option<OfLine> {
         let f = self.read.as_ref()?.line.as_ref()?.foundation.as_ref()?;
-        Some(OfLine {
-            foundation: f.foundation_type.clone(),
-            ground: f.ground.clone(),
-            confirmed: f.confirmed,
-            at: f.at,
-            crs: f.crs.clone(),
-            surface: f.surface,
-        })
+        Some(f.into())
     }
 
     /// Where what is chosen for it goes.

@@ -53,14 +53,7 @@ impl StructureApp {
         let placed = self.loads.placed.clone();
         let of_line = (self.loads.info.as_ref())
             .and_then(|i| i.foundation.as_ref())
-            .map(|f| OfLine {
-                foundation: f.foundation_type.clone(),
-                ground: f.ground.clone(),
-                confirmed: f.confirmed,
-                at: f.at,
-                crs: f.crs.clone(),
-                surface: f.surface,
-            });
+            .map(OfLine::from);
         let at = SeenAt {
             dir: path.and_then(Path::parent).map(Path::to_path_buf),
             choice: path.map(|p| ohl_structure_loads::foundation_choice_path(p, placed.as_deref())),

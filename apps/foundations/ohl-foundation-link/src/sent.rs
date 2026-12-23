@@ -267,7 +267,7 @@ pub fn subject(input: &Input, measures: &[result::Value], parameters: &str) -> w
     wit::Subject {
         structure: loads.structure.clone(),
         feet: loads.feet.iter().map(|f| f.id.clone()).collect(),
-        site: site(ground),
+        site: site(&ground.as_in_the_middle()),
         shape: shape(foundation, input.loads),
         cases: (loads.cases.iter())
             .map(|c| wit::FoundationCase {

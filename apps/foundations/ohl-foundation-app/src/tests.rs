@@ -1258,6 +1258,76 @@ fn a_hillside() {
     until(&mut h, "calculated", |h| has(h, "The calculation in short"));
 }
 
+/// Boreholes: drawn as they lie between them, typed in one a column, a layer
+/// named anew in all of them; depths made the first one.
+#[test]
+fn boreholes_one_a_column() {
+    let dir = folder("boreholes");
+    let mut h = open(&dir.join("tutorial-pylon.ohls"));
+    pick(&mut h, PICK, "pad-footing");
+    pick(&mut h, PICK, "boreholes");
+    look_at_the_feet(&mut h, 9.0);
+    screen_shot(&mut h, "foundation-boreholes-3d");
+    click(&mut h, "Section");
+    h.get_by_label("All feet in the cut").click();
+    h.run_steps(3);
+    let ground = |h: &mut Harness<'static, FoundationsApp>| {
+        click(h, "Save");
+        let text = std::fs::read_to_string(dir.join("Foundations/boreholes.ohlgr")).unwrap();
+        toml::from_str::<toml::Table>(&text).unwrap()
+    };
+    edit(&mut h, 1);
+    h.get_by_label("Remove the borehole").scroll_to_me();
+    screen_shot(&mut h, "foundation-boreholes");
+    typed(&mut h, "Clay down to, borehole 3", 0, "2.6");
+    let t = ground(&mut h);
+    let third = t["borehole"][2]["layer"].as_array().unwrap();
+    assert_eq!(third.len(), 3);
+    assert_eq!(third[1]["name"].as_str(), Some("Clay"));
+    assert_eq!(third[1]["to"].as_str(), Some("2.6 m"));
+    // Typed over the gravel's end: said, and out again.
+    typed(&mut h, "Clay down to, borehole 3", 0, "8.6");
+    assert!(has(
+        &h,
+        "Borehole 3 B3: Gravel: to 8 m is not below its top, 8.6 m"
+    ));
+    typed(&mut h, "Clay down to, borehole 3", 0, "");
+    assert_eq!(
+        ground(&mut h)["borehole"][2]["layer"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    // The first layer's name is the boreholes' too.
+    typed(&mut h, "Name", 1, "Silt");
+    let t = ground(&mut h);
+    for b in t["borehole"].as_array().unwrap() {
+        assert_eq!(b["layer"][0]["name"].as_str(), Some("Silt"));
+    }
+    typed(&mut h, "Name", 1, "Clay");
+    assert!(has(&h, "another layer has this name"));
+    typed(&mut h, "Name", 1, "Loam");
+    h.get_by_label("Add a borehole").scroll_to_me();
+    h.run_steps(3);
+    click(&mut h, "Add a borehole");
+    assert_eq!(ground(&mut h)["borehole"].as_array().unwrap().len(), 4);
+    h.get_by_label("Remove the borehole").scroll_to_me();
+    h.run_steps(3);
+    click(&mut h, "Remove the borehole");
+    assert_eq!(ground(&mut h)["borehole"].as_array().unwrap().len(), 3);
+    click(&mut h, "Calculation");
+    run(&mut h);
+    until(&mut h, "calculated", |h| has(h, "The calculation in short"));
+    for list in ["Notes: all", "NOT ON THE SAFE SIDE: all"] {
+        h.get_by_label_contains(list).scroll_to_me();
+        h.run_steps(3);
+        h.get_by_label_contains(list).click();
+        h.run_steps(4);
+    }
+    assert!(has(&h, "taken straight between the boreholes"));
+}
+
 /// The window closed with changes not saved: asked, and saved together.
 #[test]
 fn closing_asks_for_them_too() {
@@ -1295,7 +1365,9 @@ fn line_says_it(place: &Place, [foundation, ground]: [&str; 2], confirmed: bool)
             falls_to_deg: 200.0,
             within: 5.0,
             off: 0.1,
+            up: 0.0,
         }),
+        right_deg: None,
     });
     write(&v, place.line_values.as_ref().unwrap());
 }

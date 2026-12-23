@@ -171,6 +171,7 @@ pub fn placed(model: &Model) -> HashMap<String, PlacedFoundation> {
                 confirmed: f.confirmed,
                 at: s.position,
                 crs: crs_of(line).map(str::to_owned),
+                right_deg: Some(s.orientation_deg),
                 // (Of the structures handed over only: [`surface`].)
                 surface: None,
             };
@@ -202,7 +203,8 @@ pub fn surface(terrain: &ohl_terrain::Terrain, s: &Structure) -> Option<PlacedSu
             look(r * sin, r * cos)?;
         }
     }
-    PlacedSurface::through(&points)
+    let up = points[0][2];
+    PlacedSurface::through(&points).map(|p| PlacedSurface { up, ..p })
 }
 
 /// What `s` stands on, as OHL-Foundations and OHL-Structure are told.

@@ -16,10 +16,10 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use eframe::egui;
-use ohl_core::units::Angle;
+use ohl_foundation_model::boreholes::Site;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::library::{Named, NotTaken, the_one};
-use ohl_structure_loads::PlacedSurface;
+use ohl_structure_loads::{PlacedFoundation, PlacedSurface};
 
 use crate::files::{BESIDE, FOUNDATIONS, GROUNDS, MOVEMENTS, beside, name, written};
 use crate::pages::{Then, Which};
@@ -39,30 +39,45 @@ pub struct OfLine {
     pub at: [f64; 3],
     /// The line's coordinate system (none: not said).
     pub crs: Option<String>,
+    /// The way its right points, degrees from east, counter-clockwise seen
+    /// from above (none: not said).
+    pub right_deg: Option<f64>,
     /// How the line's terrain falls there (none: not said).
     pub surface: Option<PlacedSurface>,
 }
 
-/// Where a slope is from that the line's terrain gives.
-pub const BY_TERRAIN: &str = "the line's terrain";
-
 /// Slopes, or what lies between two planes, up to that count as one, rad.
 const SAME: f64 = 0.035;
 
+impl From<&PlacedFoundation> for OfLine {
+    fn from(f: &PlacedFoundation) -> Self {
+        Self {
+            foundation: f.foundation_type.clone(),
+            ground: f.ground.clone(),
+            confirmed: f.confirmed,
+            at: f.at,
+            crs: f.crs.clone(),
+            right_deg: f.right_deg,
+            surface: f.surface,
+        }
+    }
+}
+
 impl OfLine {
     /// `ground` with the surface of the line's terrain where it says none
-    /// itself.
+    /// itself, and its boreholes where the structure sees them.
     pub fn on_terrain<'g>(
         line: Option<&Self>,
         ground: &'g GroundProfile,
     ) -> Cow<'g, GroundProfile> {
+        let site = line.map(|l| Site {
+            at: l.at,
+            crs: l.crs.clone(),
+            right_deg: l.right_deg,
+            up: l.surface.map_or(0.0, |s| s.up),
+        });
         let surface = line.and_then(|l| l.surface.as_ref());
-        let of = |s: &PlacedSurface| {
-            let [slope, way] =
-                [s.slope_deg, s.falls_to_deg].map(|d| Angle::from_si(d.to_radians()));
-            ground.on_surface(slope, way, BY_TERRAIN)
-        };
-        (surface.and_then(of)).map_or(Cow::Borrowed(ground), Cow::Owned)
+        ohl_foundation_link::on_terrain(ground, site.as_ref(), surface)
     }
 
     /// What the terrain says of the surface against `ground`'s file, and
@@ -335,6 +350,7 @@ mod tests {
                 falls_to_deg: 90.0,
                 within: 5.0,
                 off: 0.4,
+                up: 0.0,
             }),
             ..OfLine::default()
         };
@@ -342,7 +358,7 @@ mod tests {
         let taken = OfLine::on_terrain(Some(&line), &bare);
         let slope = taken.slope.as_ref().unwrap();
         assert!((slope.value.si().to_degrees() - 10.0).abs() < 1e-9);
-        assert_eq!(slope.source, BY_TERRAIN);
+        assert_eq!(slope.source, ohl_foundation_link::BY_TERRAIN);
         assert!(taken.to_confirm().iter().any(|c| c.contains("slope")));
         assert!((taken.surface_at([5.0, 0.0]).unwrap() + 0.8816).abs() < 1e-4);
         let (words, differs) = line.surface_words(&bare).unwrap();

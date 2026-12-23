@@ -53,6 +53,9 @@
 //! undersides cross, the upper one goes on and the layer between ends
 //! ([`GroundProfile::under`]).
 //!
+//! In place of these depths a ground can have several boreholes
+//! ([`crate::boreholes`]).
+//!
 //! `dug_away_to`: as deep as the
 //! ground beside a footing may be dug away or washed out one day; what lies
 //! above does not help against sliding and tipping. Not given:
@@ -66,6 +69,7 @@
 use ohl_core::units::{Angle, Length, Stress};
 use serde::{Deserialize, Serialize};
 
+use crate::boreholes::{Between, Borehole, Stood};
 use crate::origin::{Given, Missing, Origin};
 use crate::problem::{Problem, Problems};
 use crate::units::{ForcePerVolume, WATER};
@@ -141,6 +145,13 @@ pub struct GroundProfile {
     /// The layers from the surface down.
     #[serde(rename = "layer")]
     pub layers: Vec<Layer>,
+    /// Where they were found, with their depths; none: the layers have
+    /// their own.
+    #[serde(rename = "borehole", default, skip_serializing_if = "Vec::is_empty")]
+    pub boreholes: Vec<Borehole>,
+    /// Those as a structure sees them ([`Self::at_site`]); never in a file.
+    #[serde(skip)]
+    pub(crate) stood: Option<Stood>,
 }
 
 /// Who checked the ground on site, and when.
@@ -375,27 +386,38 @@ impl GroundProfile {
     /// and how high the surface is there says nothing of how far that is.
     /// The error says why the distance is not known.
     pub fn distance_to(&self, at: [f64; 3], crs: Option<&str>) -> Result<f64, String> {
-        let Some(p) = self.position else {
+        let near =
+            |all: &mut dyn Iterator<Item = [f64; 2]>| all.map(|[x, y]| x.hypot(y)).reduce(f64::min);
+        // (From the structure they were measured from.)
+        if let Some(d) = near(&mut self.boreholes.iter().filter_map(|b| b.at)) {
+            return Ok(d);
+        }
+        let from = |p: [f64; 2]| [p[0] - at[0], p[1] - at[1]];
+        let mut places = (self.boreholes.iter().filter_map(|b| b.position)).map(from);
+        let own = self.position.map(|p| from([p[0], p[1]]));
+        let Some(d) = near(&mut places).or_else(|| near(&mut own.into_iter())) else {
             return Err("not known: the ground does not say where it was taken".into());
         };
-        let same = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
-        match (self.crs.as_deref(), crs) {
-            (Some(own), Some(line)) if !same(own, line) => {
-                return Err(format!(
-                    "not known: the ground's place is in {own}, the line in {line}"
-                ));
-            }
-            (Some(own), None) => {
-                return Err(format!(
-                    "not known: the ground's place is in {own}, the line does not say its system"
-                ));
-            }
-            _ => {}
-        }
-        let d = (p[0] - at[0]).hypot(p[1] - at[1]);
+        self.same_system(crs)
+            .map_err(|e| format!("not known: {e}"))?;
         d.is_finite()
             .then_some(d)
             .ok_or_else(|| "not known: a place is not a number".into())
+    }
+
+    /// Whether its places are in the line's system `crs`; the error says why
+    /// not, or why that is not known.
+    pub(crate) fn same_system(&self, crs: Option<&str>) -> Result<(), String> {
+        let same = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
+        match (self.crs.as_deref(), crs) {
+            (Some(own), Some(line)) if !same(own, line) => Err(format!(
+                "the ground's place is in {own}, the line in {line}"
+            )),
+            (Some(own), None) => Err(format!(
+                "the ground's place is in {own}, the line does not say its system"
+            )),
+            _ => Ok(()),
+        }
     }
 
     /// It with the surface falling by `slope` towards `falls_to` by `source`,
@@ -418,12 +440,14 @@ impl GroundProfile {
         })
     }
 
-    /// Whether an underside or the water has a slope of its own, so that
-    /// it lies otherwise under each foot.
+    /// Whether an underside or the water has a slope of its own, or there are
+    /// boreholes, so that it lies otherwise under each foot.
     pub fn lies_uneven(&self) -> bool {
-        self.layers
-            .iter()
-            .any(|l| l.to.is_some() && l.slope.is_some())
+        !self.boreholes.is_empty()
+            || self
+                .layers
+                .iter()
+                .any(|l| l.to.is_some() && l.slope.is_some())
             || (self.water.as_ref()).is_some_and(|w| w.depth.is_some() && w.slope.is_some())
     }
 
@@ -431,6 +455,10 @@ impl GroundProfile {
     /// ahead of the structure's middle, m) than in the middle, m; none: it
     /// slopes, or may, and the way it falls to is not given.
     pub fn surface_at(&self, at: [f64; 2]) -> Option<f64> {
+        // (Not given: straight between the boreholes, by their heights.)
+        if self.slope.is_none() && !self.boreholes.is_empty() {
+            return self.between_rises(at);
+        }
         rises(
             Some(self.slope.as_ref()?),
             self.slope_direction.as_ref(),
@@ -443,6 +471,15 @@ impl GroundProfile {
     /// such plane, or as [`Self::surface_at`]. A slope not given is taken
     /// as level where nothing slopes by itself.
     pub fn height_of(&self, plane: Plane, at: [f64; 2]) -> Option<f64> {
+        if !self.boreholes.is_empty() {
+            let surface = self.surface_at(at).unwrap_or(0.0);
+            let down = match plane {
+                Plane::Surface => 0.0,
+                Plane::Underside(k) => self.under(at).ok()?.layers.get(k)?.to?.si(),
+                Plane::Water => self.under(at).ok()?.water?.depth?.value.si(),
+            };
+            return Some(surface - down);
+        }
         let surface = || match self.slope {
             None if !self.lies_uneven() => Some(0.0),
             _ => self.surface_at(at),
@@ -474,8 +511,22 @@ impl GroundProfile {
     /// falls by β towards α.
     ///
     /// Its layers keep their numbers: one that is not there is 0 m thick.
-    /// The error says what is missing for it.
+    /// The error says what is missing for it. With boreholes: as they say it
+    /// ([`Self::under_of`]).
     pub fn under(&self, at: [f64; 2]) -> Result<Self, String> {
+        self.under_of(at).map(|(g, _)| g)
+    }
+
+    /// [`Self::under`], and how the place lies between the boreholes (none:
+    /// it has none).
+    pub fn under_of(&self, at: [f64; 2]) -> Result<(Self, Option<Between>), String> {
+        if !self.boreholes.is_empty() {
+            return self.between(at).map(|(g, b)| (g, Some(b)));
+        }
+        self.under_planes(at).map(|g| (g, None))
+    }
+
+    fn under_planes(&self, at: [f64; 2]) -> Result<Self, String> {
         if !self.lies_uneven() {
             return Ok(self.clone());
         }
@@ -574,9 +625,14 @@ impl GroundProfile {
             out.say("layer", "no layer");
         }
         let mut top = 0.0;
+        let drilled = !self.boreholes.is_empty();
         for (k, l) in self.layers.iter().enumerate() {
             out.of = self.layer_name(k);
             out.base = format!("layer.{k}");
+            if drilled {
+                l.check(&mut out);
+                continue;
+            }
             match l.to.map(Length::si) {
                 Some(to) if to.is_finite() && to > top => top = to,
                 Some(to) => {
@@ -600,6 +656,7 @@ impl GroundProfile {
         }
         out.base.clear();
         out.of = ground;
+        self.check_boreholes(&mut out);
         let angle = |v: &Given<Angle>| (0.0..std::f64::consts::FRAC_PI_2).contains(&v.value.si());
         if self.slope.as_ref().is_some_and(|v| !angle(v)) {
             out.say("slope", "slope from 0 to below 90 deg");
@@ -623,7 +680,7 @@ impl GroundProfile {
             }
         }
         if let Some(w) = &self.water {
-            if w.depth.is_some() == w.none_down_to.is_some() {
+            if !drilled && w.depth.is_some() == w.none_down_to.is_some() {
                 out.say("water", "water takes either depth or none_down_to");
             }
             for (at, d) in [
@@ -838,6 +895,13 @@ impl GroundProfile {
                 }
             }
         }
+        for b in &self.boreholes {
+            say(
+                "its depths",
+                &format!("borehole {} of ground {}", b.name, self.id),
+                b.origin,
+            );
+        }
         for (what, d) in [
             ("depth not counted on", &self.not_counted_to),
             ("depth the ground may be dug away to", &self.dug_away_to),
@@ -857,8 +921,13 @@ impl GroundProfile {
                 a.origin,
             ),
             None => out.push(format!(
-                "ground {}: slope of the surface not given",
-                self.id
+                "ground {}: slope of the surface not given{}",
+                self.id,
+                if self.boreholes.iter().any(|b| b.surface.is_some()) {
+                    ", taken straight between the boreholes"
+                } else {
+                    ""
+                }
             )),
         }
         let falls = self.slope.as_ref().is_some_and(|a| a.value.si() > 0.0);
@@ -868,7 +937,15 @@ impl GroundProfile {
                 self.id
             ));
         }
-        if self.water.is_none() {
+        for b in &self.boreholes {
+            if b.water.is_none() && b.no_water_to.is_none() {
+                out.push(format!(
+                    "borehole {} of ground {}: groundwater not given",
+                    b.name, self.id
+                ));
+            }
+        }
+        if self.water.is_none() && self.boreholes.is_empty() {
             out.push(format!("ground {}: groundwater not given", self.id));
         }
         out

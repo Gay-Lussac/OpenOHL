@@ -54,9 +54,11 @@ pub struct SolveArgs {
     /// `--line-values`.
     #[arg(long, requires_all = ["structure", "line_values"], conflicts_with = "table")]
     made_cases: Option<PathBuf>,
-    /// The line's values at the placed structure (line-values file), which
-    /// the made load cases were made from.
-    #[arg(long, requires = "made_cases")]
+    /// The line's values at the placed structure (line-values file): the
+    /// made load cases were made from them, and they say where it stands,
+    /// for a ground whose boreholes have coordinates or whose surface is the
+    /// line's terrain.
+    #[arg(long)]
     line_values: Option<PathBuf>,
     /// Solve each made load case under so many times its loads too, and
     /// divide what the feet get by it: a structure that bends gives more
@@ -96,6 +98,21 @@ pub struct Read<'a> {
 }
 
 impl SolveArgs {
+    /// The line's values at the structure, where they are named.
+    fn line(&self) -> Result<Option<PlacedValues>, String> {
+        (self.line_values.as_ref())
+            .map(|p| files::read(p, PlacedValues::parse))
+            .transpose()
+    }
+
+    /// The ground of `file` where the line says the structure stands.
+    pub fn ground(&self, file: &Path) -> Result<GroundProfile, String> {
+        let ground = files::read(file, GroundProfile::parse)?;
+        let line = self.line()?;
+        let placed = line.as_ref().and_then(|l| l.foundation.as_ref());
+        Ok(ohl_foundation_link::on_line(&ground, placed).into_owned())
+    }
+
     /// Reads the structure `file` and the files named beside it.
     pub fn read<'a>(&'a self, file: &'a Path) -> Result<Read<'a>, String> {
         let text = files::text(file)?;
@@ -120,11 +137,8 @@ impl SolveArgs {
             ),
             None => None,
         };
-        let made = match (&self.made_cases, &self.line_values) {
-            (Some(m), Some(v)) => Some((
-                files::read(m, MadeCases::parse)?,
-                files::read(v, PlacedValues::parse)?,
-            )),
+        let made = match (&self.made_cases, self.line()?) {
+            (Some(m), Some(line)) => Some((files::read(m, MadeCases::parse)?, line)),
             _ => None,
         };
         Ok(Read {
@@ -215,10 +229,7 @@ fn table(l: &SupportLoads) -> Vec<String> {
 pub fn run(args: &LoadsArgs) -> Result<(), String> {
     let read = args.how.read(&args.structure)?;
     let stands_on = match (&args.foundation, &args.ground) {
-        (Some(f), Some(g)) => Some((
-            files::read(f, FoundationType::parse)?,
-            files::read(g, GroundProfile::parse)?,
-        )),
+        (Some(f), Some(g)) => Some((files::read(f, FoundationType::parse)?, args.how.ground(g)?)),
         _ => None,
     };
     let giving = stands_on.as_ref().map(|(foundation, ground)| Giving {

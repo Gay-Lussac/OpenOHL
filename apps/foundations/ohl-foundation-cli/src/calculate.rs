@@ -15,7 +15,6 @@ use ohl_foundation_link::check_report::{report_headed, today};
 use ohl_foundation_link::stands::strength_known;
 use ohl_foundation_link::{Giving, OnGiving};
 use ohl_foundation_model::foundation::FoundationType;
-use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::SupportLoads;
 use serde::Serialize;
 
@@ -83,7 +82,7 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
 
 pub fn run(args: &CalculateArgs) -> Result<(), String> {
     let foundation = files::read(&args.foundation, FoundationType::parse)?;
-    let ground = files::read(&args.ground, GroundProfile::parse)?;
+    let ground = args.how.ground(&args.ground)?;
     let read = (args.structure.as_ref())
         .map(|file| args.how.read(file))
         .transpose()?;

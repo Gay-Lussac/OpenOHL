@@ -599,6 +599,10 @@ active development, not approved yet
   the surface, as before. Every foot is calculated in the column straight below it. A foundation goes as
   deep below its own surface at each foot, and a foot stands as high above it as given or higher. The
   surface of a structure in a line comes from its terrain where the ground's file gives none.
+- **Several boreholes** ([theory](../theory/foundations.md#what-is-calculated)): layers belong together by
+  the name the user gives them, never guessed. Straight between the boreholes, by triangles; outside them
+  the nearest place carried on level, not on the safe side, with the distance. Where they leave two
+  readings open, the weaker layer counts at every depth.
 - **Norm plugins judge a foundation** (interface `foundation-check` in
   `crates/ohl-plugins`, optional and additive, like the pole's;
   [how](foundations-app.md#the-check-by-a-norm-plugin)). Built, not approved yet. The
