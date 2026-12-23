@@ -368,10 +368,15 @@ impl LoadCasesTab {
         if self.placed.is_none() && !v.structure.is_empty() {
             self.placed = Some(v.structure.clone());
         }
+        // (What it stands on is no load: what was calculated stays.)
+        let same = self.values_error.is_none()
+            && (self.info.as_ref()).is_some_and(|before| before.same_loads(&v));
         self.line = v.values.clone();
         self.info = Some(v);
         self.values_error = None;
-        self.generation += 1;
+        if !same {
+            self.generation += 1;
+        }
     }
 
     /// "loads of T2 in line": whose loads these are (none: the structure

@@ -106,6 +106,10 @@
 //! factor for strength; `extension`: the height extension it stands on.
 //! An older file has none of them.
 //!
+//! `foundation` ([`PlacedFoundation`], version 14): what the line says the
+//! structure stands on — ids of a foundation's and a ground's file, no value
+//! of the structure's loads.
+//!
 //! Since 2026-11-15 (decided: Line › Criteria › Loads for structures is
 //! gone) the line sends the placed structure's library cases only, each
 //! `load_case`; a case of source `weather_case` (an unfactored weather case
@@ -128,10 +132,14 @@ pub const LINE_VALUES_FILE_FORMAT: &str = "ohl-structure-line-values";
 /// attachment points, 2026-11-15; 10: the calculation level of each
 /// case, 2026-11-16; 11: the placed structure's foot movements,
 /// 2026-11-16; 12: the placed structure's legs chosen one by one,
-/// 2026-12-13; 13: the wire ends, 2026-12-22; older files are read too).
+/// 2026-12-13; 13: the wire ends, 2026-12-22; 14: what the placed
+/// structure stands on, 2026-12-23; older files are read too).
 /// The newest version read; a file is written at the lowest its values
 /// need ([`PlacedValues::needed_version`]).
-pub const LINE_VALUES_FILE_VERSION: u32 = 13;
+pub const LINE_VALUES_FILE_VERSION: u32 = 14;
+/// The version before what the structure stands on (what a file without it
+/// is written as at most).
+pub const LINE_VALUES_FILE_VERSION_WITHOUT_FOUNDATION: u32 = 13;
 /// The version before the wire ends (what a file without them is written
 /// as at most).
 pub const LINE_VALUES_FILE_VERSION_WITHOUT_WIRE_ENDS: u32 = 12;
@@ -291,6 +299,28 @@ pub fn links_changed(structure: &str, before: &[PlacedLink], now: &[PlacedLink])
         }
     }
     out
+}
+
+/// What the line says a placed structure stands on (version 14; the line's
+/// `foundation`): files of the project named by the `id` they say. Nothing
+/// of the structure's loads.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlacedFoundation {
+    /// The `id` of the foundation type's file (none: not said).
+    #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
+    pub foundation_type: Option<String>,
+    /// The `id` of the ground's file (none: not said).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground: Option<String>,
+    /// The ground was confirmed for this structure where it stands.
+    #[serde(default)]
+    pub confirmed: bool,
+    /// Where the structure stands, in the line's coordinates, m.
+    pub at: [f64; 3],
+    /// The line's coordinate system (none: not said).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crs: Option<String>,
 }
 
 /// A placed structure's measured foot movements (version 11; made in
@@ -607,9 +637,26 @@ pub struct PlacedValues {
     /// written, or an older file).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extension: Option<String>,
+    /// What the line says it stands on (version 14; none: not said, or an
+    /// older file).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub foundation: Option<PlacedFoundation>,
 }
 
 impl PlacedValues {
+    /// Whether `other` gives the same loads: the same but for what the
+    /// structure stands on (and the version that takes).
+    pub fn same_loads(&self, other: &Self) -> bool {
+        let bare = |v: &Self| {
+            Self {
+                foundation: None,
+                ..v.clone()
+            }
+            .at_needed_version()
+        };
+        bare(self) == bare(other)
+    }
+
     /// The placed structure's legs chosen one by one in words ("leg A
     /// +1.5, leg C +0.5"); none: none chosen.
     pub fn legs_note(&self) -> Option<String> {
@@ -645,6 +692,7 @@ impl PlacedValues {
             string_areas: Vec::new(),
             local_wind: None,
             extension: None,
+            foundation: None,
         }
     }
 
@@ -667,12 +715,14 @@ impl PlacedValues {
             self.values.has_set_parts() || self.others.iter().any(|o| o.values.has_set_parts());
         let moments = !self.values.moments.is_empty()
             || self.others.iter().any(|o| !o.values.moments.is_empty());
-        if !self.wire_ends.is_empty()
+        if self.foundation.is_some() {
+            LINE_VALUES_FILE_VERSION
+        } else if !self.wire_ends.is_empty()
             || !self.string_areas.is_empty()
             || self.local_wind.is_some()
             || self.extension.is_some()
         {
-            LINE_VALUES_FILE_VERSION
+            LINE_VALUES_FILE_VERSION_WITHOUT_FOUNDATION
         } else if !self.legs.is_empty() {
             LINE_VALUES_FILE_VERSION_WITHOUT_WIRE_ENDS
         } else if self.feet.is_some() {

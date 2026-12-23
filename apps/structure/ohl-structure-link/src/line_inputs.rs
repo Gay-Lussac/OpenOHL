@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use ohl_line::Line;
 use ohl_line::solve::flexible::CalculationLevel;
-use ohl_structure_loads::{PlacedLink, PlacedValues};
+use ohl_structure_loads::{PlacedFoundation, PlacedLink, PlacedValues};
 use ohl_structures::StructureLibrary;
 use ohl_weather::{WeatherCase, WindSide};
 use serde::{Deserialize, Serialize};
@@ -46,6 +46,9 @@ pub struct LineInputs {
     /// The placed structures' own links that differ from their types'
     /// ([`placed_links`]), by structure id.
     pub links: HashMap<String, Vec<PlacedLink>>,
+    /// What the placed structures stand on, as the line says it, by
+    /// structure id.
+    pub foundations: HashMap<String, PlacedFoundation>,
     /// Solved at calculation level 3 or 4 (the line's setting, or the
     /// Structure loads window's): the level, the structure types and the
     /// models' sections. None: rigid.
@@ -87,6 +90,7 @@ impl LineInputs {
         if let Some(l) = self.links.get(structure) {
             v.links.clone_from(l);
         }
+        v.foundation = self.foundations.get(structure).cloned();
         v
     }
 }
@@ -160,6 +164,8 @@ impl LineInputs {
         Ok(ReadLine {
             inputs: Self {
                 links: placed_links(&stored, &line, &types),
+                // (For the load cases only: no load comes from them.)
+                foundations: HashMap::new(),
                 library,
                 weather,
                 load_cases,

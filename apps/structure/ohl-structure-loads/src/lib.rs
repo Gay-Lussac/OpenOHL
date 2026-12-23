@@ -129,12 +129,13 @@ pub use parts::{
 };
 pub use placed::{
     CaseSource, EndPull, Governing, LINE_VALUES_FILE_FORMAT, LINE_VALUES_FILE_VERSION,
-    LINE_VALUES_FILE_VERSION_WITHOUT_FEET, LINE_VALUES_FILE_VERSION_WITHOUT_LEVELS,
-    LINE_VALUES_FILE_VERSION_WITHOUT_LINKS, LINE_VALUES_FILE_VERSION_WITHOUT_MOMENTS,
-    LINE_VALUES_FILE_VERSION_WITHOUT_SET_PARTS, LINE_VALUES_FILE_VERSION_WITHOUT_WIRE_ENDS,
-    MADE_CASES_SUFFIX, MissingWire, NO_LOAD_CASE_FILE, OtherPlace, PlacedFeet, PlacedFoot,
-    PlacedLink, PlacedValues, SpanSide, StringArea, WireAttachment, WireEnd, file_part,
-    incomplete_text, line_values_path, links_changed, made_cases_path, overrides_path,
+    LINE_VALUES_FILE_VERSION_WITHOUT_FEET, LINE_VALUES_FILE_VERSION_WITHOUT_FOUNDATION,
+    LINE_VALUES_FILE_VERSION_WITHOUT_LEVELS, LINE_VALUES_FILE_VERSION_WITHOUT_LINKS,
+    LINE_VALUES_FILE_VERSION_WITHOUT_MOMENTS, LINE_VALUES_FILE_VERSION_WITHOUT_SET_PARTS,
+    LINE_VALUES_FILE_VERSION_WITHOUT_WIRE_ENDS, MADE_CASES_SUFFIX, MissingWire, NO_LOAD_CASE_FILE,
+    OtherPlace, PlacedFeet, PlacedFoot, PlacedFoundation, PlacedLink, PlacedValues, SpanSide,
+    StringArea, WireAttachment, WireEnd, file_part, incomplete_text, line_values_path,
+    links_changed, made_cases_path, overrides_path,
 };
 pub use pulls::{WirePull, wire_pull_text, wire_pulls_text};
 pub use recipe::{
