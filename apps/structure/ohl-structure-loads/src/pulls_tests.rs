@@ -222,6 +222,75 @@ fn a_wire_that_is_not_there_is_said() {
     assert!(r.missing.as_ref().unwrap().contains("version 7"), "{r:?}");
 }
 
+/// A strain type at the end of a line: its point A2 has the sets 2 and 102,
+/// the line only a wire of set 102, whose pull is then the point's. Without
+/// that pull the wire's weight and the wind on it stay: sent (6000, 8000,
+/// 1500) less (6000, 8000). Before, the whole row was left out as a value
+/// not sent.
+#[test]
+fn a_strain_point_wired_to_one_side() {
+    let two = STRUCTURE.to_owned()
+        + r#"
+[[wire]]
+label = "W2"
+set = 2
+[[wire]]
+label = "W102"
+set = 102
+[[string]]
+label = "S2"
+top = "A2"
+wire = "W2"
+length = "2 m"
+strain = true
+angle = "90 deg"
+direction = "180 deg"
+[[string]]
+label = "S102"
+top = "A2"
+wire = "W102"
+length = "2 m"
+strain = true
+angle = "90 deg"
+direction = "0 deg"
+"#;
+    let two = StructureType::parse(Path::new("two.ohls"), &two).unwrap();
+    let mut line = line();
+    line.points[1].sets = vec![102];
+    line.values
+        .retain(|v| v.point.as_deref() == Some("A1") || v.set.is_none());
+    let sent = [6000.0, 8000.0, 1500.0, 0.0, 0.0, 6000.0, 8000.0];
+    let at_a2 = line
+        .values
+        .iter_mut()
+        .filter(|v| v.point.as_deref() == Some("A2"));
+    for (v, x) in at_a2.zip(sent) {
+        v.value = x;
+    }
+    assert_eq!(targets(&two, &line)[1].sets, [2, 102]);
+    let at = |c: &LoadCaseRecipe| {
+        let t = evaluate(std::slice::from_ref(c), &two, &line);
+        let r = t.rows.iter().find(|r| r.label == "A2").unwrap();
+        (r.force, r.missing.clone())
+    };
+    let ahead = |share| case(vec![pull(102, SpanSide::Ahead, share, None)]);
+    let (f, missing) = at(&ahead(0.0));
+    assert_eq!(missing, None);
+    close(f, [0.0, 0.0, 1500.0]);
+    let (f, missing) = at(&ahead(0.5));
+    assert_eq!(missing, None);
+    close(f, [3000.0, 4000.0, 1500.0]);
+    // The same by the shares of that set's line forces.
+    let mut c = case(Vec::new());
+    (c.line[0].sets, c.line[0].ahead) = (vec![102], Some(50.0));
+    let (f, missing) = at(&c);
+    assert_eq!(missing, None);
+    close(f, [3000.0, 4000.0, 1500.0]);
+    // A wire the line does not have there is not taken for the other one.
+    let (_, missing) = at(&case(vec![pull(2, SpanSide::Back, 0.0, None)]));
+    assert!(missing.unwrap().contains("set 2"));
+}
+
 /// Whose assumption it is: a design code's is named, the case's own marked.
 #[test]
 fn an_assumption_of_the_case_is_marked() {

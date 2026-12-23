@@ -201,6 +201,25 @@ impl LineValues {
             .map(|v| v.value)
     }
 
+    /// The pull `quantity` of the wire of set `set` alone at point `label`:
+    /// its part of the point's ([`LineValues::get_set`]); where the line
+    /// has no other set at the point, the point's own. The structure can have
+    /// more sets there than the line has wires: a strain type at the end of
+    /// a line, wired to one side. None: not sent.
+    pub fn pull_of_set(
+        &self,
+        case: &str,
+        label: &str,
+        set: u32,
+        quantity: LineQuantity,
+    ) -> Option<f64> {
+        self.get_set(case, label, set, quantity).or_else(|| {
+            (self.points.iter())
+                .any(|p| p.label == label && p.sets == [set])
+                .then(|| self.get(case, label, &[], quantity))?
+        })
+    }
+
     /// The value of `quantity` in line case `case` at point `label`
     /// carrying `sets`: the point's own (a row of the point without a
     /// set), else the sum over its sets (when every set has one).
@@ -1283,7 +1302,7 @@ fn scaled_sets(l: &LineForces, t: &Target) -> Option<Vec<u32>> {
 ///
 /// A point holding sets outside `l.sets` (2026-11-11; [`scaled_sets`]):
 /// only the pulls of the sets named are scaled — the sum over them of
-/// each set's part ([`LineValues::get_set`], line values of version 7);
+/// each set's part ([`LineValues::pull_of_set`], line values of version 7);
 /// the other sets' pulls stay as solved.
 ///
 /// Err: the line did not send the pulls needed (older line values, a
@@ -1296,7 +1315,7 @@ fn span_share_off(l: &LineForces, t: &Target, line: &LineValues) -> Result<[f64;
             None => line.get(&l.result, &t.label, &t.sets, q),
             Some(sets) => sets
                 .iter()
-                .map(|s| line.get_set(&l.result, &t.label, *s, q))
+                .map(|s| line.pull_of_set(&l.result, &t.label, *s, q))
                 .sum(),
         }
     };

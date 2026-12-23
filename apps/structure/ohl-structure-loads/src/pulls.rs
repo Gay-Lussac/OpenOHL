@@ -254,7 +254,7 @@ fn pull_at(
     for (k, q) in quantities.into_iter().enumerate() {
         let v = match t.sets.as_slice() {
             [_] => line.get(&l.result, &t.label, &t.sets, q),
-            _ => line.get_set(&l.result, &t.label, p.set, q),
+            _ => line.pull_of_set(&l.result, &t.label, p.set, q),
         };
         out[k] = v.ok_or_else(|| {
             format!(
