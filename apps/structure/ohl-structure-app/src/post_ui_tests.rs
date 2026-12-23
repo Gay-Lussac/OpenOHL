@@ -91,11 +91,11 @@ fn a_type_string_is_made_a_post_drawn_and_undone() {
     let p = &g.posts[0];
     assert_eq!((p.label.as_str(), p.hinged), ("S1", false));
     assert!((p.top[2] - p.base[2] - 1.5).abs() < 1e-9);
-    let lines = crate::view::post_lines(&g);
+    let lines = ohl_structure_scene::post_lines(&g);
     assert!(
         lines
             .iter()
-            .any(|(l, w)| *w == crate::view::POST_WIDTH && l.as_slice() == [p.base, p.top]),
+            .any(|(l, w)| *w == ohl_structure_scene::POST_WIDTH && l.as_slice() == [p.base, p.top]),
         "{lines:?}"
     );
     // The base plate (a closed square at the base) and the exit line.
@@ -154,7 +154,7 @@ fn a_type_string_is_made_a_post_drawn_and_undone() {
     let t = h.state().file.as_ref().unwrap().structure().clone();
     let g = geometry(&t, &insulators);
     assert!(g.posts[0].hinged);
-    let lines = crate::view::post_lines(&g);
+    let lines = ohl_structure_scene::post_lines(&g);
     // The hinge: a circle at the base (25 points), no base plate.
     assert!(lines.iter().any(|(l, _)| l.len() == 25));
     assert!(lines.iter().all(|(l, _)| l.len() != 5));

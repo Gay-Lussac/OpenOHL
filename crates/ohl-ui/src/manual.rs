@@ -9,6 +9,7 @@
 //! browser opens).
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 /// `path` without Windows' long-path prefix (`\\?\C:\…` → `C:\…`,
 /// `\\?\UNC\server\share` → `\\server\share`), as `canonicalize` gives
@@ -50,6 +51,84 @@ pub fn page_url(path: &Path, anchor: &str) -> String {
         url.push_str(anchor);
     }
     url
+}
+
+/// The first of the folders where `rel` (a path in the source tree, e.g.
+/// `examples/starter`) exists: under the working folder, beside the
+/// program or one of the folders above it, else in the source tree it was
+/// built from.
+pub fn shipped(rel: &str) -> Option<PathBuf> {
+    let rel = Path::new(rel);
+    let mut roots: Vec<PathBuf> = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        roots.push(cwd);
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        roots.extend(exe.ancestors().skip(1).map(Path::to_path_buf));
+    }
+    roots.push(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")));
+    roots
+        .into_iter()
+        .map(|r| r.join(rel))
+        .find(|p| p.exists())
+        .map(|p| plain(std::fs::canonicalize(&p).unwrap_or(p)))
+}
+
+/// Where a section of the manual is on this computer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Section {
+    /// In the built book: an address for the browser ([`open_url`]).
+    Address(String),
+    /// Its page's Markdown source ([`open`]).
+    File(PathBuf),
+}
+
+/// The manual's `page` (e.g. `user-guide/structure-tools`) at `anchor`: the
+/// built book's page, else its Markdown source.
+pub fn section(page: &str, anchor: &str) -> Result<Section, String> {
+    for b in ["target/book", "book"] {
+        if let Some(p) = shipped(&format!("{b}/{page}.html")) {
+            return Ok(Section::Address(page_url(&p, anchor)));
+        }
+    }
+    shipped(&format!("docs/{page}.md"))
+        .map(Section::File)
+        .ok_or_else(|| format!("the manual is not on this computer ({page})"))
+}
+
+/// Opens `path` with the system's program for it (a web page in the
+/// browser, from this computer).
+pub fn open(path: &Path) -> Result<(), String> {
+    let mut command = if cfg!(target_os = "macos") {
+        Command::new("open")
+    } else if cfg!(target_os = "windows") {
+        let mut c = Command::new("cmd");
+        c.args(["/C", "start", ""]);
+        c
+    } else {
+        Command::new("xdg-open")
+    };
+    (command.arg(path).spawn())
+        .map(|_| ())
+        .map_err(|e| format!("opening {}: {e}", path.display()))
+}
+
+/// Opens address `url` (a page of the manual, `file:`) in the system's
+/// browser: on Windows through the URL handler, not `cmd`, which reads
+/// `%` and `&` in it.
+pub fn open_url(url: &str) -> Result<(), String> {
+    let mut command = if cfg!(target_os = "macos") {
+        Command::new("open")
+    } else if cfg!(target_os = "windows") {
+        let mut c = Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    } else {
+        Command::new("xdg-open")
+    };
+    (command.arg(url).spawn())
+        .map(|_| ())
+        .map_err(|e| format!("opening {url}: {e}"))
 }
 
 #[cfg(test)]

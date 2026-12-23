@@ -134,8 +134,8 @@ pub use placed::{
     LINE_VALUES_FILE_VERSION_WITHOUT_MOMENTS, LINE_VALUES_FILE_VERSION_WITHOUT_SET_PARTS,
     LINE_VALUES_FILE_VERSION_WITHOUT_WIRE_ENDS, MADE_CASES_SUFFIX, MissingWire, NO_LOAD_CASE_FILE,
     OtherPlace, PlacedFeet, PlacedFoot, PlacedFoundation, PlacedLink, PlacedValues, SpanSide,
-    StringArea, WireAttachment, WireEnd, file_part, incomplete_text, line_values_path,
-    links_changed, made_cases_path, overrides_path,
+    StringArea, WireAttachment, WireEnd, file_part, foundation_choice_path, incomplete_text,
+    line_values_path, links_changed, made_cases_path, overrides_path,
 };
 pub use pulls::{WirePull, wire_pull_text, wire_pulls_text};
 pub use recipe::{

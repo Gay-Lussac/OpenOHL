@@ -34,6 +34,7 @@ ORDER = [
     "Workflows",
     "Reference: OHL-Design",
     "Reference: OHL-Structure",
+    "Reference: OHL-Foundations",
     "Reference: OHL-Server",
     "Theory manual",
     "Validation",

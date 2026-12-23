@@ -17,7 +17,7 @@ use crate::panel::{FoundationPanel, Host};
 use crate::picked::{Picked, bare};
 
 /// Its section of the user guide.
-pub const SECTION_GUIDE: (&str, &str) = ("user-guide/structure-foundation", "the-section");
+pub const SECTION_GUIDE: (&str, &str) = ("user-guide/foundations-app", "the-section");
 
 const INTRO: &str = "A cut through the foundation, drawn to scale from the two files.";
 const MORE: &str = "The number and the pattern tell the layers apart; a pattern says nothing of \

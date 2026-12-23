@@ -24,6 +24,7 @@
 //! - **Nothing assumed looks like the user's own:** a new foundation or ground
 //!   is empty, and what is missing says so.
 
+mod choose;
 mod doc;
 mod edit;
 mod files;
@@ -35,14 +36,17 @@ mod picked;
 mod results;
 mod scene;
 mod section;
+mod seen;
 mod times;
 mod tree;
 mod work;
 
+pub use choose::ChoiceAt;
 pub use files::Settings;
 pub use of_line::OfLine;
 pub use pages::{EDIT_GUIDE, GROUND_GUIDE, SAVE_GUIDE};
 pub use panel::{Asked, FoundationPanel, GUIDE, Host, TITLE};
 pub use section::SECTION_GUIDE;
+pub use seen::{SEEN_GUIDE, Seen, SeenAt};
 pub use times::{Size, Times};
 pub use work::{Loads, Structure};

@@ -1,0 +1,19 @@
+[package]
+name = "ohl-structure-scene"
+description = "OpenOHL structures: a structure drawn in 3D, shared by OHL-Structure and OHL-Foundations (no window, no calculation)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+eframe.workspace = true
+ohl-render.workspace = true
+ohl-structure-edit.workspace = true
+ohl-structure-link.workspace = true
+ohl-structures.workspace = true
+
+[lints]
+workspace = true

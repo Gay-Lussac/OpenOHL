@@ -1,0 +1,47 @@
+[package]
+name = "ohl-foundation-app"
+description = "OHL-Foundations, the foundation application of OpenOHL: a structure's foundation picked, edited, calculated and checked, in its own window"
+default-run = "ohl-foundations"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "ohl-foundations"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+eframe.workspace = true
+# The panels, their arrangement kept between runs (as OHL-Structure).
+egui_dock = { workspace = true, features = ["serde"] }
+env_logger = "0.11"
+log = "0.4"
+ohl-core.workspace = true
+ohl-foundation-ui.workspace = true
+ohl-render.workspace = true
+ohl-structure-edit.workspace = true
+ohl-structure-link.workspace = true
+ohl-structure-loads.workspace = true
+ohl-structure-scene.workspace = true
+ohl-structures.workspace = true
+ohl-ui.workspace = true
+# Native file dialogs (Open).
+rfd = "0.17"
+serde.workspace = true
+
+[dev-dependencies]
+egui_kittest = { version = "0.36", features = ["wgpu", "eframe"] }
+# Screenshots of the window (OHL_RENDER_PNG).
+image = { version = "0.25", default-features = false, features = ["png"] }
+# What the window shows against the functions behind it.
+ohl-foundation-calc.workspace = true
+ohl-foundation-link.workspace = true
+ohl-foundation-model.workspace = true
+ohl-plugins.workspace = true
+
+[lints]
+workspace = true

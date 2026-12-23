@@ -5,8 +5,9 @@
 //! What the line says the structure stands on: its foundation and its ground
 //! by the id their files say, found beside the structure and picked. An id
 //! that no file or more than one says is said, and nothing is picked for it.
-//! What is picked by hand instead stays and is said not to be the line's;
-//! nothing goes back into the line from here.
+//! What is picked by hand instead stays and is said not to be the line's; it
+//! goes into the line only when the user says so ([`crate::choose`]). A
+//! structure on its own has the same words from the choice file beside it.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -15,7 +16,7 @@ use std::time::SystemTime;
 use eframe::egui;
 use ohl_foundation_model::library::{Named, NotTaken, the_one};
 
-use crate::files::{FOUNDATIONS, GROUNDS, beside, name, written};
+use crate::files::{BESIDE, FOUNDATIONS, GROUNDS, beside, name, written};
 use crate::pages::{Then, Which};
 use crate::panel::{FoundationPanel, Host, wrapped_row};
 use crate::picked::Picked;
@@ -35,15 +36,6 @@ pub struct OfLine {
     pub crs: Option<String>,
 }
 
-impl OfLine {
-    fn id(&self, which: Which) -> Option<&str> {
-        match which {
-            Which::Foundation => self.foundation.as_deref(),
-            Which::Ground => self.ground.as_deref(),
-        }
-    }
-}
-
 /// The line's word on one of the two files.
 type Meant = Option<(String, Result<PathBuf, NotTaken>)>;
 
@@ -60,8 +52,15 @@ pub(crate) struct Followed {
 }
 
 impl Followed {
-    /// The one file beside the structure that says the id `id`.
-    fn find(&mut self, dir: Option<&Path>, which: Which, id: &str) -> Result<PathBuf, NotTaken> {
+    /// The one file beside the structure that says the id `id`. Its own
+    /// folder, `Foundations` or `Grounds`, goes first: the line looks nowhere
+    /// else. The other places only where nothing there says it.
+    pub fn find(
+        &mut self,
+        dir: Option<&Path>,
+        which: Which,
+        id: &str,
+    ) -> Result<PathBuf, NotTaken> {
         let files = beside(dir, extension(which));
         for f in &files {
             let at = written(f);
@@ -71,15 +70,24 @@ impl Followed {
                 self.named.insert(f.clone(), (at, says));
             }
         }
-        let names: Vec<(String, &Path)> = (files.iter())
-            .map(|f| {
-                let name = f.file_name().unwrap_or_default().to_string_lossy();
-                (name.into_owned(), f.as_path())
-            })
-            .collect();
-        let says = (names.iter())
-            .filter_map(|(name, f)| Some((name.as_str(), self.named[*f].1.as_ref()?, *f)));
-        the_one(says, id).map(Path::to_path_buf)
+        let home = dir.map(|d| d.join(BESIDE[which as usize]));
+        let is_home = |f: &Path| f.parent() == home.as_deref();
+        let among = |at_home: bool| {
+            let names: Vec<(String, &Path)> = (files.iter())
+                .filter(|f| is_home(f) == at_home)
+                .map(|f| {
+                    let name = f.file_name().unwrap_or_default().to_string_lossy();
+                    (name.into_owned(), f.as_path())
+                })
+                .collect();
+            let says = (names.iter())
+                .filter_map(|(name, f)| Some((name.as_str(), self.named[*f].1.as_ref()?, *f)));
+            the_one(says, id).map(Path::to_path_buf)
+        };
+        match among(true) {
+            Err(NotTaken::Missing) => among(false),
+            found => found,
+        }
     }
 }
 
@@ -91,7 +99,7 @@ fn extension(which: Which) -> &'static str {
 }
 
 /// `which` in the words of the panel.
-fn word(which: Which) -> &'static str {
+pub(crate) fn word(which: Which) -> &'static str {
     match which {
         Which::Foundation => "foundation",
         Which::Ground => "ground",
@@ -101,7 +109,7 @@ fn word(which: Which) -> &'static str {
 const BOTH: [Which; 2] = [Which::Foundation, Which::Ground];
 
 impl FoundationPanel {
-    fn picked_path(&self, which: Which) -> Option<&Path> {
+    pub(crate) fn picked_path(&self, which: Which) -> Option<&Path> {
         match which {
             Which::Foundation => self.foundation.as_ref().and_then(|p| p.doc.path()),
             Which::Ground => self.ground.as_ref().and_then(|p| p.doc.path()),
@@ -119,7 +127,7 @@ impl FoundationPanel {
         !unsaved && (!self.line.by_hand[which as usize] || (picked.is_some() && picked == before))
     }
 
-    fn put(&mut self, which: Which, file: Option<PathBuf>) {
+    pub(crate) fn put(&mut self, which: Which, file: Option<PathBuf>) {
         match which {
             Which::Foundation => self.foundation = file.map(Picked::open),
             Which::Ground => self.ground = file.map(Picked::open),
@@ -134,10 +142,15 @@ impl FoundationPanel {
             self.line.by_hand = [false; 2];
             self.line.meant = [None, None];
         }
-        for which in BOTH {
+        self.chosen.look(host.choice.as_ref());
+        let says = self.stands_on(host);
+        self.chosen.follow(&says);
+        for (which, id) in BOTH.into_iter().zip([says.foundation, says.ground]) {
             let k = which as usize;
-            let id = host.of_line.as_ref().and_then(|l| l.id(which));
-            let now: Meant = id.map(|id| (id.to_owned(), self.line.find(host.dir, which, id)));
+            let now: Meant = id.map(|id| {
+                let file = self.line.find(host.dir, which, &id);
+                (id, file)
+            });
             let before = std::mem::replace(&mut self.line.meant[k], now.clone());
             let Some((_, file)) = now.filter(|now| before.as_ref() != Some(now)) else {
                 continue;
@@ -157,10 +170,24 @@ impl FoundationPanel {
         };
         let warn = ui.visuals().warn_fg_color;
         let what = word(which);
+        let [whose, not_it, take_it, as_said] = match host.in_line() {
+            true => [
+                "The line",
+                "Not the line's: there it is",
+                "Take the line's",
+                "As the line says",
+            ],
+            false => [
+                "Chosen for this structure",
+                "Not what was chosen for this structure:",
+                "Take that",
+                "As chosen for this structure",
+            ],
+        };
         let file = match meant {
             Err(e) => {
                 wrapped_row(ui, |ui| {
-                    ui.colored_label(warn, format!("The line: {}", e.words(what, &id)));
+                    ui.colored_label(warn, format!("{whose}: {}", e.words(what, &id)));
                 });
                 return;
             }
@@ -169,9 +196,9 @@ impl FoundationPanel {
         if self.picked_path(which) != Some(&file) {
             let mut take = false;
             wrapped_row(ui, |ui| {
-                ui.colored_label(warn, format!("Not the line's: there it is {what} {id}"));
+                ui.colored_label(warn, format!("{not_it} {what} {id}"));
                 take = ui
-                    .small_button("Take the line's")
+                    .small_button(take_it)
                     .on_hover_text(format!("Picks {} instead", name(&file)))
                     .clicked();
             });
@@ -182,7 +209,7 @@ impl FoundationPanel {
         }
         let Some(line) = host.of_line.as_ref().filter(|_| which == Which::Ground) else {
             wrapped_row(ui, |ui| {
-                ui.weak("As the line says");
+                ui.weak(as_said);
             });
             return;
         };
@@ -192,7 +219,11 @@ impl FoundationPanel {
             Err(e) => format!(", its distance {e}"),
         });
         wrapped_row(ui, |ui| {
-            ui.weak(format!("As the line says{}", away.unwrap_or_default()));
+            ui.weak(format!("{as_said}{}", away.unwrap_or_default()));
+            // (Else a tick says it, and changes it.)
+            if host.choice.is_some() {
+                return;
+            }
             if line.confirmed {
                 ui.weak("Confirmed for this structure");
             } else {

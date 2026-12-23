@@ -174,7 +174,8 @@
 
 # Reference: OHL-Foundations
 
-- [Foundation (in OHL-Structure)](user-guide/structure-foundation.md)
+- [OHL-Foundations](user-guide/foundations-app.md)
+- [Foundation, seen in OHL-Structure](user-guide/structure-foundation.md)
 - [Foundations (ohl-foundation, .ohlgr, .ohlfo)](user-guide/foundations.md)
 
 # Reference: OHL-Server

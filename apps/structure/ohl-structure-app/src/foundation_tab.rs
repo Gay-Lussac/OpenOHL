@@ -92,6 +92,10 @@ impl StructureApp {
                 Some(m) => format!("{cases} load cases by {}", m.made_by.code),
                 None => format!("{cases} load cases of its load table"),
             },
+            moved: (loads.info.as_ref())
+                .and_then(|i| i.feet.as_ref())
+                .map(|f| f.words())
+                .unwrap_or_default(),
             loads_warning: match made {
                 Some(_) if others > 0 || !loads.overrides.is_empty() => format!(
                     "Only the made load cases load the foundation: {others} other load cases of \
@@ -108,6 +112,7 @@ impl StructureApp {
                     at: f.at,
                     crs: f.crs.clone(),
                 }),
+            choice: None,
             not_ready: if !t.detail().is_design() {
                 Some(
                     "The structure needs level 3: a cross-section on every member, supports".into(),

@@ -4544,6 +4544,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "ohl-foundation-app"
+version = "0.0.4"
+dependencies = [
+ "clap",
+ "eframe",
+ "egui_dock",
+ "egui_kittest",
+ "env_logger",
+ "image",
+ "log",
+ "ohl-core",
+ "ohl-foundation-calc",
+ "ohl-foundation-link",
+ "ohl-foundation-model",
+ "ohl-foundation-ui",
+ "ohl-plugins",
+ "ohl-render",
+ "ohl-structure-edit",
+ "ohl-structure-link",
+ "ohl-structure-loads",
+ "ohl-structure-scene",
+ "ohl-structures",
+ "ohl-ui",
+ "rfd",
+ "serde",
+]
+
+[[package]]
 name = "ohl-foundation-calc"
 version = "0.0.4"
 dependencies = [
@@ -4952,6 +4980,7 @@ dependencies = [
  "ohl-structure-export",
  "ohl-structure-link",
  "ohl-structure-loads",
+ "ohl-structure-scene",
  "ohl-structures",
  "ohl-ui",
  "rfd",
@@ -5024,6 +5053,17 @@ dependencies = [
  "serde",
  "serde_json",
  "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
+name = "ohl-structure-scene"
+version = "0.0.4"
+dependencies = [
+ "eframe",
+ "ohl-render",
+ "ohl-structure-edit",
+ "ohl-structure-link",
+ "ohl-structures",
 ]
 
 [[package]]

@@ -22,14 +22,11 @@ use crate::panel::{Asked, FoundationPanel, Host, TITLE};
 use crate::picked::{Kept, Picked};
 
 /// The user guide on a foundation's page.
-pub const EDIT_GUIDE: (&str, &str) = (
-    "user-guide/structure-foundation",
-    "make-or-edit-a-foundation",
-);
+pub const EDIT_GUIDE: (&str, &str) = ("user-guide/foundations-app", "make-or-edit-a-foundation");
 /// On a ground's.
-pub const GROUND_GUIDE: (&str, &str) = ("user-guide/structure-foundation", "make-or-edit-a-ground");
+pub const GROUND_GUIDE: (&str, &str) = ("user-guide/foundations-app", "make-or-edit-a-ground");
 /// On saving.
-pub const SAVE_GUIDE: (&str, &str) = ("user-guide/structure-foundation", "saving");
+pub const SAVE_GUIDE: (&str, &str) = ("user-guide/foundations-app", "saving");
 
 const FOUNDATION_INTRO: &str = "The measures and the concrete of the foundation. The 3D view and the Section follow while \
      you type.";
@@ -525,6 +522,13 @@ impl FoundationPanel {
             out.extend(both.into_iter().flatten());
         }
         out
+    }
+
+    /// Drops every change that is not saved, and what is picked with it: for
+    /// the structure shown next.
+    pub fn drop_changes(&mut self) {
+        (self.foundation, self.ground, self.ask) = (None, None, None);
+        self.aside.clear();
     }
 
     /// Saves all of them: false where one was not, with the question that

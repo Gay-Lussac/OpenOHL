@@ -356,6 +356,30 @@ pub struct PlacedFoot {
     pub tilt_deg: [f64; 2],
 }
 
+impl PlacedFeet {
+    /// In words, on one line: "The structure on its moved feet, as measured
+    /// (levelling, 2025-05-04): F2: across …"; empty where no foot moved.
+    pub fn words(&self) -> String {
+        if self.feet.is_empty() {
+            return String::new();
+        }
+        let feet: Vec<String> = self.feet.iter().map(PlacedFoot::describe).collect();
+        let from: Vec<&str> = [self.source.as_str(), self.date.as_str()]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect();
+        let from = if from.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", from.join(", "))
+        };
+        format!(
+            "The structure on its moved feet, as measured{from}: {}",
+            feet.join("; ")
+        )
+    }
+}
+
 impl PlacedFoot {
     /// Its six displacements (translations m, rotations rad).
     pub fn displacement(&self) -> [f64; 6] {
@@ -890,6 +914,15 @@ pub fn made_cases_path(structure_file: &Path, placed: &str) -> PathBuf {
         structure_file,
         &format!(".{}{MADE_CASES_SUFFIX}", file_part(placed)),
     )
+}
+
+/// Where what OHL-Foundations chose for a structure to stand on is handed
+/// over, beside the structure file:
+/// `<stem>.<placed structure>.foundation-choice.toml`, of a structure on its
+/// own `<stem>.foundation-choice.toml`.
+pub fn foundation_choice_path(structure_file: &Path, placed: Option<&str>) -> PathBuf {
+    let placed = placed.map_or(String::new(), |p| format!(".{}", file_part(p)));
+    beside(structure_file, &format!("{placed}.foundation-choice.toml"))
 }
 
 /// How the file names of [`made_cases_path`] end.

@@ -18,7 +18,7 @@ pub(crate) const FOUNDATIONS: &str = "ohlfo";
 pub(crate) const GROUNDS: &str = "ohlgr";
 
 /// Folders beside a structure looked in, too.
-const BESIDE: [&str; 2] = ["Foundations", "Grounds"];
+pub(crate) const BESIDE: [&str; 2] = ["Foundations", "Grounds"];
 
 /// Most structures and folders remembered.
 const PLACES: usize = 300;

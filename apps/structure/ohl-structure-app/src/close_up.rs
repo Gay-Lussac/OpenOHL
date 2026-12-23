@@ -397,11 +397,7 @@ pub fn pieces_with(j: &JointDetail, dark: bool, fine: f64, coarse: f64) -> Vec<P
 /// A flat face's triangles (with their face edges) and its normal.
 type Face = (Vec<([[f64; 3]; 3], [bool; 3])>, [f64; 3]);
 
-/// A member, plate or cover that does not fit as given: red.
-pub const MISFIT: [u8; 4] = [215, 60, 50, 255];
-
-/// A splice's cover: green.
-pub const COVER: [u8; 4] = [80, 165, 110, 255];
+pub use ohl_structure_scene::{COVER, MISFIT};
 
 /// The finest size of the close-up of `j`: 40 % of its smallest bolt's
 /// diameter (4 to 10 mm).

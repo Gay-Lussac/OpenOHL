@@ -20,6 +20,7 @@ use ohl_ui::messages::{error_label, ok_color};
 use ohl_ui::rows::Table;
 use ohl_ui::tool_window;
 
+use crate::choose::ChoiceAt;
 use crate::files::{Chosen, FOUNDATIONS, GROUNDS, Settings, name, written};
 use crate::forms::NEW;
 use crate::of_line::{Followed, OfLine};
@@ -34,7 +35,7 @@ use crate::work::{Ended, Question, Run, Structure, refused};
 pub const TITLE: &str = "Foundation";
 
 /// Its page and section of the user guide.
-pub const GUIDE: (&str, &str) = ("user-guide/structure-foundation", "foundation");
+pub const GUIDE: (&str, &str) = ("user-guide/foundations-app", "foundation");
 
 const INTRO: &str = "Calculates the foundation this structure stands on under its load cases, and \
      checks it with a design code. Pick or make the foundation and the ground, then Run.";
@@ -77,11 +78,16 @@ pub struct Host<'a> {
     pub size: Size,
     /// Its load cases in words ("42 load cases by …").
     pub loads: String,
+    /// The measured movements of its feet it is solved with, in words (empty:
+    /// none).
+    pub moved: String,
     /// What makes the loads less than what a check asks for (empty: nothing).
     pub loads_warning: String,
     /// What the line says it stands on (none: it stands in no line, or the
     /// line does not say).
     pub of_line: Option<OfLine>,
+    /// Where what is chosen for it goes (none: nothing can be chosen here).
+    pub choice: Option<ChoiceAt>,
     /// Why it cannot be run (none: it can).
     pub not_ready: Option<String>,
     /// The structure as it is now, for a run.
@@ -138,6 +144,8 @@ pub struct FoundationPanel {
     pub(crate) others: [Vec<String>; 2],
     /// What the line says of the two.
     pub(crate) line: Followed,
+    /// What was chosen here for the structure to stand on.
+    pub(crate) chosen: crate::choose::Chosen,
     /// Why the calculation cannot take the two together, and for what that
     /// was looked at.
     refused: (u64, Option<String>),
@@ -260,6 +268,11 @@ impl FoundationPanel {
         self.looked = None;
     }
 
+    /// The files looked at again with the next frame.
+    pub(crate) fn look_again(&mut self) {
+        self.looked = None;
+    }
+
     /// Where the plugins are looked for: beside the foundation, then beside
     /// the structure.
     fn folders(&self, host: &Host) -> Vec<PathBuf> {
@@ -317,6 +330,7 @@ impl FoundationPanel {
             self.ground = chosen.ground.map(Picked::open);
             self.norm = chosen.norm;
             self.ask = None;
+            self.chosen = Default::default();
             self.follow_line(host, true);
             self.take_back();
             (self.done, self.said, self.picked, self.looked) = (None, None, None, None);
@@ -328,7 +342,9 @@ impl FoundationPanel {
             self.looked = None;
         }
         ctx.request_repaint_after(LOOK);
-        if self.looked.is_some_and(|t| t.elapsed() < LOOK) {
+        // (Another word of the line's is followed at once.)
+        let same = self.chosen.is_followed(&self.stands_on(host));
+        if same && self.looked.is_some_and(|t| t.elapsed() < LOOK) {
             return;
         }
         self.looked = Some(Instant::now());
@@ -533,6 +549,7 @@ impl FoundationPanel {
                 self.line_row(ui, host, Which::Ground);
                 error_row(ui, self.unread(Which::Ground).as_ref());
                 error_row(ui, self.refusal());
+                self.choice_rows(ui, host);
 
                 tool_window::label(
                     ui,
@@ -544,13 +561,21 @@ impl FoundationPanel {
                     ui.label(&host.loads);
                     if ui
                         .button("Load cases\u{2026}")
-                        .on_hover_text("Where the load cases of this structure are made")
+                        .on_hover_text("Made in OHL-Structure: opens where they are made")
                         .clicked()
                     {
                         *asked = Some(Asked::LoadCases);
                     }
                 });
                 ui.end_row();
+                if !host.moved.is_empty() {
+                    wrapped_row(ui, |ui| {
+                        ui.label(&host.moved).on_hover_text(
+                            "The line says how far its feet have moved: every load case is \
+                             solved with that, and so are the loads on the foundation",
+                        );
+                    });
+                }
                 if !host.loads_warning.is_empty() {
                     ui.label("");
                     ui.colored_label(ui.visuals().warn_fg_color, &host.loads_warning);

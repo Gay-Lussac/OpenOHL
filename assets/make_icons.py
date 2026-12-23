@@ -106,7 +106,8 @@ def wordmark(dark):
 open(os.path.join(B, "openohl-wordmark.svg"), "w").write(wordmark(False))
 open(os.path.join(B, "openohl-wordmark-dark.svg"), "w").write(wordmark(True))
 
-# App icons: OHL-Design (wires and profile) and OHL-Structure (pylon close-up).
+# App icons: OHL-Design (wires and profile), OHL-Structure (pylon close-up)
+# and OHL-Foundations (a leg on its foundation).
 def app_icon(name, label, inner, bg):
     s = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="{label}">'
          f'<title>{label}</title><rect width="64" height="64" rx="14" fill="{bg}"/>'
@@ -123,6 +124,13 @@ app_icon("ohl-structure-icon.svg", "OHL-Structure",
   '<path d="M23.5 44 38.6 34M40.5 44 25.4 34M25.4 34 36.4 24M38.6 34 27.6 24" opacity="0.8"/>'
   '<path d="M10 14h44M14 22h36" />'
   f'<path d="M10 14v6M54 14v6M14 22v6M50 22v6" stroke="{YELLOW}"/>', "#0d4f9e")
+# OHL-Foundations: a leg on its foundation, cut open under the ground.
+app_icon("ohl-foundations-icon.svg", "OHL-Foundations",
+  '<path d="M27 6 24 27M37 6l3 21" />'
+  '<path d="M27 6 38.6 17M37 6 25.4 17M25.4 17 40 27M38.6 17 24 27" opacity="0.8"/>'
+  '<path d="M25 30v10H13v13h38V40H39V30" />'
+  '<path d="M13 46.5h38" stroke-width="2.4" opacity="0.7"/>'
+  f'<path d="M6 30h14M44 30h14" stroke="{YELLOW}"/>', "#0d4f9e")
 
 # Contact sheet for review.
 names = list(tools.keys())
@@ -134,14 +142,15 @@ h = 220 + rows * (cell + 30) + 30
 parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" font-family="Helvetica Neue, Arial, sans-serif">',
          f'<rect width="{w}" height="{h}" fill="#f4f6f9"/>',
          '<text x="20" y="30" font-size="16" font-weight="700" fill="#0b1f3a">OpenOHL — logo and tool icons (draft)</text>']
-for i, f in enumerate(["openohl-mark.svg", "ohl-design-icon.svg", "ohl-structure-icon.svg"]):
+for i, f in enumerate(["openohl-mark.svg", "ohl-design-icon.svg", "ohl-structure-icon.svg",
+                       "ohl-foundations-icon.svg"]):
     inner = open(os.path.join(B, f)).read()
     parts.append(f'<g transform="translate({20 + i*90} 50) scale(1.1)">{inner.split(">",1)[1].rsplit("</svg>",1)[0]}</g>')
-labels = ["OpenOHL", "OHL-Design", "OHL-Structure"]
+labels = ["OpenOHL", "OHL-Design", "OHL-Structure", "OHL-Foundations"]
 for i, l in enumerate(labels):
     parts.append(f'<text x="{20 + i*90 + 35}" y="135" font-size="11" text-anchor="middle" fill="#0b1f3a">{l}</text>')
 wm = open(os.path.join(B, "openohl-wordmark.svg")).read()
-parts.append(f'<g transform="translate(300 45)">{wm.split(">",1)[1].rsplit("</svg>",1)[0]}</g>')
+parts.append(f'<g transform="translate(390 45)">{wm.split(">",1)[1].rsplit("</svg>",1)[0]}</g>')
 for k, n in enumerate(names):
     r, c = divmod(k, cols)
     x, y = 20 + c*cell, 170 + r*(cell+30)

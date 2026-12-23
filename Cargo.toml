@@ -51,6 +51,7 @@ ohl-reports = { path = "crates/ohl-reports" }
 ohl-structure-loads = { path = "apps/structure/ohl-structure-loads" }
 ohl-structure-link = { path = "apps/structure/ohl-structure-link" }
 ohl-structure-edit = { path = "apps/structure/ohl-structure-edit" }
+ohl-structure-scene = { path = "apps/structure/ohl-structure-scene" }
 ohl-structure-export = { path = "apps/structure/ohl-structure-export" }
 ohl-foundation-model = { path = "apps/foundations/ohl-foundation-model" }
 ohl-foundation-calc = { path = "apps/foundations/ohl-foundation-calc" }

@@ -17,6 +17,7 @@
 //! missing ([`origin::Missing`]), never filled in silently.
 
 pub mod bodies;
+pub mod choice;
 pub mod foundation;
 pub mod ground;
 pub mod library;

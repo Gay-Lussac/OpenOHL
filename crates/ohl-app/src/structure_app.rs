@@ -51,11 +51,9 @@ use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
 use ohl_structure_loads::PlacedValues;
+use ohl_ui::programs::{Handed, STRUCTURE};
 
 use crate::model::Model;
-
-/// The structure application's program name.
-pub const PROGRAM: &str = "ohl-structure";
 
 /// This program's version: the workspace version and the build id (the
 /// git commit built from, `build.rs`), as `--version` prints it. The
@@ -68,15 +66,8 @@ pub const VERSION: &str = concat!(
     ")"
 );
 
-/// The environment variable naming the structure application's program
-/// (looked at before the folders, [`find`]).
-pub const PROGRAM_ENV: &str = "OHL_STRUCTURE_APP";
-
-/// How the structure application is built.
-pub const BUILD: &str = "cargo build --release -p ohl-structure-app";
-
-/// How both applications are built from the same code.
-pub const BUILD_BOTH: &str = "cargo build --release -p ohl-app -p ohl-structure-app";
+/// This program, as [`Program::version_warning`] takes it.
+const THIS: [&str; 3] = ["ohl-design", "ohl-app", VERSION];
 
 /// A structure application that stops this soon after its start did not
 /// start (its error output says why).
@@ -161,22 +152,14 @@ pub fn arguments(
     sections: Option<&Path>,
     placed: Option<&Placed>,
 ) -> Vec<OsString> {
-    let mut a: Vec<OsString> = vec![path.into(), "--ahead".into(), ahead.to_string().into()];
-    if let Some(d) = insulators {
-        a.extend(["--insulators".into(), d.into()]);
-    }
-    if let Some(s) = sections {
-        a.extend(["--sections".into(), s.into()]);
-    }
-    if let Some(p) = placed {
-        a.extend([
-            "--structure".into(),
-            p.structure.clone().into(),
-            "--line-values".into(),
-            p.values.clone().into(),
-        ]);
-    }
-    a
+    let handed = Handed {
+        file: path,
+        insulators,
+        ahead,
+        sections,
+        placed: placed.map(|p| (p.structure.as_str(), p.values.as_path())),
+    };
+    handed.arguments()
 }
 
 pub use ohl_structure_link::line_inputs::LineInputs;
@@ -313,140 +296,6 @@ pub enum Change {
     /// Foundations or grounds saved beside the structure file (the
     /// structure id): kept in the project, nothing solved again.
     Foundations(String),
-}
-
-/// The folders the program is looked for in: next to `exe_dir` (the
-/// running program's folder, and the folder above it: tests run from
-/// `target/debug/deps`), then the folders of `path` (the `PATH`).
-pub fn places(exe_dir: Option<&Path>, path: Option<OsString>) -> Vec<PathBuf> {
-    let near = exe_dir
-        .into_iter()
-        .flat_map(|d| [Some(d.to_path_buf()), d.parent().map(Path::to_path_buf)])
-        .flatten();
-    let on_path = path
-        .iter()
-        .flat_map(std::env::split_paths)
-        .collect::<Vec<_>>();
-    near.chain(on_path).collect()
-}
-
-/// The program `name` (with the platform's suffix) in the first of
-/// [`places`] that has it.
-pub fn find_in(exe_dir: Option<&Path>, path: Option<OsString>, name: &str) -> Option<PathBuf> {
-    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
-    places(exe_dir, path)
-        .into_iter()
-        .map(|d| d.join(&file))
-        .find(|p| p.is_file())
-}
-
-/// The structure application: the program [`PROGRAM_ENV`] names, else
-/// [`PROGRAM`] next to this program or on the `PATH` ([`find_in`]). Not found: where it was looked for
-/// and how to build it.
-pub fn find() -> Result<PathBuf, String> {
-    if let Some(p) = std::env::var_os(PROGRAM_ENV).filter(|p| !p.is_empty()) {
-        let p = PathBuf::from(p);
-        return if p.is_file() {
-            Ok(p)
-        } else {
-            Err(format!(
-                "{PROGRAM_ENV} names {}, but there is no such file.\n\nBuild the structure \
-                 application (in the OpenOHL folder):\n    {BUILD}\nor unset {PROGRAM_ENV}.",
-                p.display()
-            ))
-        };
-    }
-    let exe = std::env::current_exe().ok();
-    let dir = exe.as_deref().and_then(Path::parent);
-    let path = std::env::var_os("PATH");
-    find_in(dir, path.clone(), PROGRAM).ok_or_else(|| not_found(&places(dir, path)))
-}
-
-/// Why the structure application was not found: where it was looked for,
-/// how to build it.
-pub fn not_found(places: &[PathBuf]) -> String {
-    let file = format!("{PROGRAM}{}", std::env::consts::EXE_SUFFIX);
-    let list: Vec<String> = places
-        .iter()
-        .map(|d| format!("    {}", d.display()))
-        .collect();
-    format!(
-        "OHL-Structure ({file}) was not found.\n\nLooked in:\n{}\n\nBuild it (in \
-         the OpenOHL folder):\n    {BUILD}\nIt is then next to ohl-design (target/release). Or set \
-         {PROGRAM_ENV} to its path.",
-        list.join("\n")
-    )
-}
-
-/// What `program --version` prints after the program's name (e.g.
-/// `0.0.1 (build 1a2b3c4d5e6f)`); waited for 3 s at most.
-pub fn version_of(program: &Path) -> Result<String, String> {
-    use std::io::Read;
-    use std::process::{Command, Stdio};
-    let mut child = Command::new(program)
-        .arg("--version")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| format!("{}: {e}", program.display()))?;
-    let deadline = Instant::now() + Duration::from_secs(3);
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(s)) => break s,
-            Ok(None) if Instant::now() < deadline => {
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            Ok(None) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(format!(
-                    "{} --version did not answer within 3 s",
-                    program.display()
-                ));
-            }
-            Err(e) => return Err(format!("{}: {e}", program.display())),
-        }
-    };
-    let mut out = String::new();
-    if let Some(mut o) = child.stdout.take() {
-        let _ = o.read_to_string(&mut out);
-    }
-    if !status.success() {
-        return Err(format!("{} --version: {status}", program.display()));
-    }
-    let line = out.lines().next().unwrap_or("").trim();
-    Ok(line
-        .strip_prefix(PROGRAM)
-        .map_or(line, str::trim)
-        .to_owned())
-}
-
-/// The warning when the structure application (its version `theirs`, as
-/// [`version_of`] reads it) is not of this program's build; none when
-/// they match, or when the build id is not known on either side and the
-/// version numbers match.
-pub fn version_warning(program: &Path, theirs: &str) -> Option<String> {
-    if theirs == VERSION {
-        return None;
-    }
-    let number = |v: &str| v.split_whitespace().next().unwrap_or("").to_owned();
-    let unknown = |v: &str| v.contains("(build unknown)");
-    if (unknown(theirs) || unknown(VERSION)) && number(theirs) == number(VERSION) {
-        return None;
-    }
-    Some(format!(
-        "OHL-Structure is from another build: rebuild both (in the OpenOHL \
-         folder):\n    {BUILD_BOTH}\n\nThis program (ohl-design): {VERSION}\nThe structure \
-         application ({}): {}\n\nIt was started anyway; what it saves may not read the same \
-         here.",
-        program.display(),
-        if theirs.is_empty() {
-            "no version"
-        } else {
-            theirs
-        }
-    ))
 }
 
 /// A report of the structure application: shown in a window of its own
@@ -623,7 +472,7 @@ pub struct StructureApps {
     seen: Option<(u64, Instant)>,
     /// A computation of the values running: what went wrong, when done.
     computing: Option<Receiver<Vec<String>>>,
-    /// The program started (none: [`find`] it).
+    /// The program started (none: `Program::find` it).
     pub program: Option<PathBuf>,
     /// The programs whose version was checked (path, time of the file).
     checked: Vec<(PathBuf, Option<SystemTime>)>,
@@ -695,7 +544,7 @@ impl StructureApps {
             dry.push(args);
             return Ok(());
         }
-        let program = match self.program.clone().map_or_else(find, Ok) {
+        let program = match self.program.clone().map_or_else(|| STRUCTURE.find(), Ok) {
             Ok(p) => p,
             Err(e) => {
                 log::info!("structure application not found: {e}");
@@ -704,7 +553,11 @@ impl StructureApps {
                     text: e,
                     error: true,
                 });
-                return Err(format!("OHL-Structure ({PROGRAM}) was not found: {BUILD}"));
+                return Err(format!(
+                    "OHL-Structure ({}) was not found: {}",
+                    STRUCTURE.name,
+                    STRUCTURE.build()
+                ));
             }
         };
         if program.is_file() {
@@ -732,9 +585,10 @@ impl StructureApps {
             Err(e) => {
                 let text = format!(
                     "{} could not be started: {e}\n\nArguments: {}\n\nBuild it again (in the \
-                     OpenOHL folder):\n    {BUILD}",
+                     OpenOHL folder):\n    {}",
                     program.display(),
-                    shown.join(" ")
+                    shown.join(" "),
+                    STRUCTURE.build(),
                 );
                 log::info!("{text}");
                 self.reports.push(Report {
@@ -791,16 +645,17 @@ impl StructureApps {
             return;
         }
         self.checked.push(key);
-        let warning = match version_of(program) {
+        let warning = match STRUCTURE.version_of(program) {
             Ok(v) => {
                 log::info!("structure application {}: {v}", program.display());
-                version_warning(program, &v)
+                STRUCTURE.version_warning(program, &v, THIS)
             }
             Err(e) => {
                 log::info!("structure application version: {e}");
                 Some(format!(
                     "Its version could not be read ({e}): it may be an older build. Rebuild both \
-                     (in the OpenOHL folder):\n    {BUILD_BOTH}\n\nIt was started anyway."
+                     (in the OpenOHL folder):\n    {}\n\nIt was started anyway.",
+                    STRUCTURE.build_with("ohl-app")
                 ))
             }
         };
@@ -1066,7 +921,8 @@ pub fn stopped(id: &str, status: &str, after: Duration, stderr: &str) -> Report 
     if early {
         text.push_str(&format!(
             "\n\nAn older build may not read the file: rebuild both (in the OpenOHL \
-             folder):\n    {BUILD_BOTH}"
+             folder):\n    {}",
+            STRUCTURE.build_with("ohl-app")
         ));
     }
     Report {
@@ -1135,6 +991,8 @@ mod tests {
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
 
+    use ohl_ui::programs::find_in;
+
     use super::*;
     use crate::app::App;
     use crate::model::{self, Sources};
@@ -1151,18 +1009,18 @@ mod tests {
         for d in [&deps, &other] {
             std::fs::create_dir_all(d).unwrap();
         }
-        let name = format!("{PROGRAM}{}", std::env::consts::EXE_SUFFIX);
-        assert_eq!(find_in(Some(&deps), None, PROGRAM), None);
+        let name = format!("{}{}", STRUCTURE.name, std::env::consts::EXE_SUFFIX);
+        assert_eq!(find_in(Some(&deps), None, STRUCTURE.name), None);
         std::fs::write(other.join(&name), "").unwrap();
         let path = std::env::join_paths([other.clone()]).unwrap();
         assert_eq!(
-            find_in(Some(&deps), Some(path.clone()), PROGRAM),
+            find_in(Some(&deps), Some(path.clone()), STRUCTURE.name),
             Some(other.join(&name))
         );
         // Next to the program first (tests run one folder below it).
         std::fs::write(bin.join(&name), "").unwrap();
         assert_eq!(
-            find_in(Some(&deps), Some(path), PROGRAM),
+            find_in(Some(&deps), Some(path), STRUCTURE.name),
             Some(bin.join(&name))
         );
         std::fs::remove_dir_all(&dir).ok();
@@ -1527,22 +1385,23 @@ mod tests {
     #[test]
     fn not_found_and_another_build_say_what_to_do() {
         let places = [PathBuf::from("/a/bin"), PathBuf::from("/b")];
-        let text = not_found(&places);
+        let text = STRUCTURE.not_found(&places);
         assert!(text.contains("    /a/bin\n    /b"), "{text}");
-        assert!(text.contains(BUILD) && text.contains(PROGRAM_ENV), "{text}");
-        let program = Path::new("/x/ohl-structure");
-        assert_eq!(version_warning(program, VERSION), None);
-        let w = version_warning(program, "0.0.0 (build other)").unwrap();
         assert!(
-            w.contains(BUILD_BOTH) && w.contains("0.0.0 (build other)"),
+            text.contains(&STRUCTURE.build()) && text.contains(STRUCTURE.env),
+            "{text}"
+        );
+        let program = Path::new("/x/ohl-structure");
+        let warning = |v: &str| STRUCTURE.version_warning(program, v, THIS);
+        assert_eq!(warning(VERSION), None);
+        let w = warning("0.0.0 (build other)").unwrap();
+        assert!(
+            w.contains(&STRUCTURE.build_with("ohl-app")) && w.contains("0.0.0 (build other)"),
             "{w}"
         );
-        assert!(version_warning(program, "").is_some());
+        assert!(warning("").is_some());
         let number = env!("CARGO_PKG_VERSION");
-        assert_eq!(
-            version_warning(program, &format!("{number} (build unknown)")),
-            None
-        );
+        assert_eq!(warning(&format!("{number} (build unknown)")), None);
         assert!(VERSION.starts_with(number) && VERSION.contains("(build "));
     }
 
@@ -1574,12 +1433,19 @@ mod tests {
             program: Some(program.clone()),
             ..StructureApps::default()
         };
-        assert_eq!(version_of(&program).unwrap(), "0.0.0 (build other)");
+        assert_eq!(
+            STRUCTURE.version_of(&program).unwrap(),
+            "0.0.0 (build other)"
+        );
         apps.launch(&file, "p", None, 0.0, None, None).unwrap();
         // The warning at once (started anyway).
         assert_eq!(apps.reports.len(), 1);
         assert!(!apps.reports[0].error);
-        assert!(apps.reports[0].text.contains(BUILD_BOTH));
+        assert!(
+            apps.reports[0]
+                .text
+                .contains(&STRUCTURE.build_with("ohl-app"))
+        );
         // It stops: the error window, with its error output.
         let until = Instant::now() + Duration::from_secs(20);
         while apps.reports.len() < 2 && Instant::now() < until {
@@ -1618,7 +1484,7 @@ mod tests {
         assert!(
             apps.reports
                 .iter()
-                .any(|r| r.error && r.text.contains(BUILD))
+                .any(|r| r.error && r.text.contains(&STRUCTURE.build()))
         );
         std::fs::remove_dir_all(&dir).ok();
     }

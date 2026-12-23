@@ -9,30 +9,14 @@
 //! internet. Also where the files shipped with the program are found
 //! (the starter template, the example).
 
-use std::path::{Path, PathBuf};
+#[cfg(test)]
+use std::path::Path;
+use std::path::PathBuf;
 
 use eframe::egui;
-
-/// The first of the folders where `rel` (a path in the source tree, e.g.
-/// `examples/starter`) exists: under the working folder, beside the
-/// program or one of the folders above it, else in the source tree it was
-/// built from.
-pub fn shipped(rel: &str) -> Option<PathBuf> {
-    let rel = Path::new(rel);
-    let mut roots: Vec<PathBuf> = Vec::new();
-    if let Ok(cwd) = std::env::current_dir() {
-        roots.push(cwd);
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        roots.extend(exe.ancestors().skip(1).map(Path::to_path_buf));
-    }
-    roots.push(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")));
-    roots
-        .into_iter()
-        .map(|r| r.join(rel))
-        .find(|p| p.exists())
-        .map(|p| ohl_ui::manual::plain(std::fs::canonicalize(&p).unwrap_or(p)))
-}
+pub use ohl_ui::manual::shipped;
+#[cfg(not(test))]
+pub use ohl_ui::manual::{open, open_url};
 
 /// A page of the manual the Help menu opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,51 +99,11 @@ impl Page {
 #[cfg(test)]
 pub static OPENED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
 
-/// Opens `path` with the system's program for it (a web page in the
-/// browser, from this computer).
-#[cfg(not(test))]
-pub fn open(path: &Path) -> Result<(), String> {
-    let mut command = if cfg!(target_os = "macos") {
-        std::process::Command::new("open")
-    } else if cfg!(target_os = "windows") {
-        let mut c = std::process::Command::new("cmd");
-        c.args(["/C", "start", ""]);
-        c
-    } else {
-        std::process::Command::new("xdg-open")
-    };
-    command
-        .arg(path)
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| format!("opening {}: {e}", path.display()))
-}
-
 /// Tests: the file is noted, nothing is started.
 #[cfg(test)]
 pub fn open(path: &Path) -> Result<(), String> {
     OPENED.lock().unwrap().push(path.to_path_buf());
     Ok(())
-}
-
-/// Opens web address `url` in the system's browser (an organisation's
-/// sign-in page: its `&`s kept whole on every system).
-#[cfg(not(test))]
-pub fn open_url(url: &str) -> Result<(), String> {
-    let mut command = if cfg!(target_os = "macos") {
-        std::process::Command::new("open")
-    } else if cfg!(target_os = "windows") {
-        let mut c = std::process::Command::new("rundll32");
-        c.arg("url.dll,FileProtocolHandler");
-        c
-    } else {
-        std::process::Command::new("xdg-open")
-    };
-    command
-        .arg(url)
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| format!("opening the browser: {e}"))
 }
 
 /// Tests: the address is noted, nothing is started.

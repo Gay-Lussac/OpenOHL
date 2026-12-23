@@ -22,6 +22,8 @@ ohl-structure-edit.workspace = true
 ohl-structure-loads.workspace = true
 ohl-structure-link.workspace = true
 ohl-structure-export.workspace = true
+# The structure drawn in 3D, as OHL-Foundations draws it too.
+ohl-structure-scene.workspace = true
 # The weight and quantities panel (joint details stage 4.6).
 ohl-bom.workspace = true
 ohl-render.workspace = true
