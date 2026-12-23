@@ -19,6 +19,7 @@ use crate::group::{Base, Bed, Group, Load, Pile, Shares};
 use crate::methods::{Method, cases, neutral, not_safe, safe};
 use crate::result::{Assumption, CaseResult, Kind, MethodResult, Value};
 use crate::site::{Below, Site};
+use crate::springs::NOT_SETTLED;
 use crate::{Input, value};
 
 /// The part of the grout's strength counted in a push (equation 5-23).
@@ -857,6 +858,12 @@ const BENDS: &str = "the piles take no more of the horizontal force than their a
 
 /// Said where neither piles nor pad hold a load.
 pub fn not_held(why: &str) -> String {
+    if why == NOT_SETTLED {
+        return format!(
+            "NOT ON THE SAFE SIDE: {why}; pad and piles can fail under it; safe once it is shown \
+             another way"
+        );
+    }
     format!(
         "NOT ON THE SAFE SIDE: {why}. One pile, or one row, holds no moment about itself: the \
          piles would have to bend and the ground beside to push back, and that is not calculated; \

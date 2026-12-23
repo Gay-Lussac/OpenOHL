@@ -16,7 +16,7 @@
 use nalgebra::{SMatrix, SVector};
 
 use crate::beam::HeadStiffness;
-use crate::springs::{moments, pressed};
+use crate::springs::{NOT_SETTLED, moments, pressed};
 
 /// Shift right and ahead, settlement, rotations about x, y and the upright.
 type V = SVector<f64, 6>;
@@ -285,7 +285,7 @@ impl Group {
             q += step * to;
         }
         if !found {
-            return Err("no equilibrium found".into());
+            return Err(NOT_SETTLED.into());
         }
         let on_weak = weak.component_mul(&q).component_mul(&scale);
         if (2..5).any(|i| on_weak[i].abs() > HELD * whole) {

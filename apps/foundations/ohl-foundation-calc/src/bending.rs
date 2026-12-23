@@ -271,6 +271,8 @@ fn any_way(piles: &[([f64; 2], f64)]) -> Vec<f64> {
 enum Falls {
     /// The ground beside the piles gives way, or a pile buckles.
     GivesWay,
+    /// The rounds ended first.
+    NotSettled,
     /// Nothing holds the load, in words.
     Held(String),
 }
@@ -339,7 +341,7 @@ fn bend(group: &Group, load: &Load, beams: &[(Beam, f64)], hinged: &[bool]) -> R
             beam.pushed_down(*push);
         }
     }
-    Err(Falls::GivesWay)
+    Err(Falls::NotSettled)
 }
 
 /// The place where a pile's steel is nearest to its limit.
@@ -663,13 +665,16 @@ fn one(
                     worst = Some((w, *way, b));
                 }
             }
-            Err(Falls::GivesWay) => {
+            Err(e @ (Falls::GivesWay | Falls::NotSettled)) => {
+                let why = if matches!(e, Falls::GivesWay) {
+                    "no equilibrium with {}: the ground beside the piles gives way, or they buckle"
+                } else {
+                    "the calculation did not settle within its rounds with {}: taken as not held, \
+                     on the safe side"
+                };
                 r.no_resistance = true;
-                r.notes.push(format!(
-                    "NOT CALCULATED: no equilibrium with {}: the ground beside the piles gives \
-                     way, or they buckle",
-                    said(*way, across)
-                ));
+                let why = why.replace("{}", &said(*way, across));
+                r.notes.push(format!("NOT CALCULATED: {why}"));
                 return;
             }
             Err(Falls::Held(why)) => {

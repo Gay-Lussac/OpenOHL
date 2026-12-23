@@ -19,6 +19,9 @@ type K = SMatrix<f64, 5, 5>;
 
 /// Rounds of finding which part of the base is pressed.
 const ROUNDS: usize = 200;
+/// The rounds ended before the answer: no finding about the ground.
+pub(crate) const NOT_SETTLED: &str = "the calculation did not settle within its rounds: no answer, \
+     which says nothing of whether the ground holds it";
 
 /// A layer the sides stand in: from, to (m below the surface), and the
 /// subgrade modulus, `constant + growth · z`.
@@ -262,7 +265,7 @@ impl Body {
                 share /= 2.0;
             }
         }
-        Err("no equilibrium found".into())
+        Err(NOT_SETTLED.into())
     }
 
     /// The sides' subgrade modulus at depth `z`, N/m³.

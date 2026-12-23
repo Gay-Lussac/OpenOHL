@@ -90,6 +90,9 @@ pub enum Stop {
     /// The ground cannot carry the loads: the limits of the springs hold
     /// this many times the loads, force and moment acting the same way.
     GivesWay(f64),
+    /// The rounds ended while the ground still softened, though its limits
+    /// hold more than the loads.
+    NotSettled,
 }
 
 impl std::fmt::Display for Stop {
@@ -107,6 +110,10 @@ impl std::fmt::Display for Stop {
                 f,
                 "the ground cannot carry this load: giving way over the whole depth it holds \
                  {times:.2} times the load"
+            ),
+            Self::NotSettled => f.write_str(
+                "the calculation did not settle within its rounds, the ground softening to the \
+                 end: taken as not held, on the safe side",
             ),
             Self::GivesWay(_) => f.write_str(
                 "no equilibrium found: the ground gives way under this load and the pole tips",
@@ -666,18 +673,26 @@ impl Beam {
             return Err(Stop::GivesWay(holds));
         }
         let mut mesh = Mesh::new(self);
+        let mut tips = holds <= 1.0;
         for _ in 0..ROUNDS {
             let (q, k) = match mesh.answer() {
                 Ok(a) => a,
                 // Definite with whole springs, no longer with yielded ones.
-                Err(Stop::Buckles) if mesh.parts.iter().any(|p| p.left != [1.0; 4]) => break,
+                Err(Stop::Buckles) if mesh.parts.iter().any(|p| p.left != [1.0; 4]) => {
+                    tips = true;
+                    break;
+                }
                 Err(e) => return Err(e),
             };
             if mesh.soften(&q, heads) <= SETTLED * loads {
                 return mesh.solved(&q, &k, self, Some(heads));
             }
         }
-        Err(Stop::GivesWay(holds))
+        Err(if tips {
+            Stop::GivesWay(holds)
+        } else {
+            Stop::NotSettled
+        })
     }
 
     /// How many times the loads the ground holds when it gives way over the
