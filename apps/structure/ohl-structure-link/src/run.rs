@@ -62,6 +62,7 @@ use ohl_structures::StructureType;
 use ohl_structures::bolts::BoltLibrary;
 use ohl_structures_fe::{Model, NodalLoad, Pole, PoleLoad};
 
+use crate::giving::{Giving, GivingGround, Settled, ground_leaning, settle_pole};
 use crate::support_solves::{ground_bending_stiffness, ground_forces};
 use crate::{CaseResult, CaseToRun, GroundForces, analyse_one};
 
@@ -184,8 +185,15 @@ pub struct PoleResult {
     pub notes: Vec<String>,
     /// The force and moment at the ground line as vectors, for a
     /// foundation (none: the pole buckles, or its base is tilted by the
-    /// line's foot movements — not worked out leaning).
+    /// line's foot movements, or leans on giving ground: then
+    /// [`PoleResult::tilted`]).
     pub ground: Option<GroundForces>,
+    /// On a base that leans, the force and moment at the ground line leaning
+    /// and upright, each with its own P-Delta (none: it does not lean, or it
+    /// buckles in one of the two).
+    pub tilted: Option<[GroundForces; 2]>,
+    /// How it came to rest on giving ground (none: none was given).
+    pub settled: Option<Settled>,
 }
 
 /// One case of a run: the finite-element results (none: the structure has
@@ -898,6 +906,10 @@ fn first_order_note(pole: &Pole) -> Option<String> {
 
 /// What the pole check of a case takes, before its check.
 struct PoleCaseIn {
+    /// The forces at the ground line leaning and upright, where it leans.
+    tilted: Option<[GroundForces; 2]>,
+    /// How it came to rest on giving ground.
+    settled: Option<Settled>,
     /// What the case asks of the pole (or why it cannot).
     demand: Result<CaseDemand, String>,
     /// The case, for the forces at the ground line.
@@ -914,6 +926,7 @@ fn pole_case(
     pole: &Pole,
     case: &CaseToRun,
     members: &[String],
+    ground: Option<&dyn GivingGround>,
     budget: &Budget,
 ) -> PoleCaseIn {
     let t = input.structure;
@@ -1090,15 +1103,39 @@ fn pole_case(
     on_pole.wind = wind;
     // Its base tilted (the line's measured foot movements): the larger
     // usage of leaning and upright.
-    match ohl_structures_fe::feet::pole_base(&foot_moves(input)) {
+    let base = match ground {
+        // (What is measured is in the ground given.)
+        Some(_) => Ok(None),
+        None => ohl_structures_fe::feet::pole_base(&foot_moves(input)),
+    };
+    match base {
         Ok(base) => on_pole.lean = base.map_or([0.0; 2], ohl_structures_fe::feet::pole_lean),
         Err(e) => notes.push(format!(
-            "NOT ON THE SAFE SIDE: the line's foot movements not taken — {e}; a lean adds \
+            "NOT ON THE SAFE SIDE: the measured foot movements not taken — {e}; a lean adds \
              moment in the pole, so its usage can be too low; fix this to take them"
         )),
     }
+    let settled = match ground {
+        Some(g) => settle_pole(&on_pole, pole, g, budget).map(|(lean, s)| {
+            on_pole.lean = lean;
+            Some(s)
+        }),
+        None => Ok(None),
+    };
+    let demand = match &settled {
+        Ok(_) => on_pole.demand(&case.name, pole, budget),
+        Err(e) => Err(e.clone()),
+    };
+    let tilted = (on_pole.lean != [0.0; 2] && demand.is_ok())
+        .then(|| {
+            let of = |lean| ground_leaning(&on_pole, pole, lean, budget).ok();
+            Some([of(on_pole.lean)?, of([0.0; 2])?])
+        })
+        .flatten();
     PoleCaseIn {
-        demand: on_pole.demand(&case.name, pole, budget),
+        tilted,
+        settled: settled.unwrap_or_default(),
+        demand,
         on_pole,
         wind,
         notes,
@@ -1106,21 +1143,29 @@ fn pole_case(
 }
 
 /// The result of a case's pole check `checked`, with what it took.
-fn pole_result(
-    pole: &Pole,
-    on_pole: &PoleCase,
-    wind: [f64; 2],
-    mut notes: Vec<String>,
-    checked: CaseCheck,
-) -> Result<PoleResult, String> {
+fn pole_result(pole: &Pole, taken: PoleCaseIn, checked: CaseCheck) -> Result<PoleResult, String> {
+    let PoleCaseIn {
+        tilted,
+        settled,
+        on_pole,
+        wind,
+        mut notes,
+        ..
+    } = taken;
+    let on_pole = &on_pole;
     let (c, both) = checked?;
     let lean = on_pole.lean;
     let ground = (lean == [0.0; 2] && c.amplification.is_finite())
         .then(|| ground_forces(on_pole, pole, c.amplification));
     if let Some([leaning, upright]) = both {
         notes.push(format!(
-            "its base tilted by the line's foot movements ({:.3}° to the right, {:.3}° \
-             ahead): the larger usage of leaning ({leaning:.3}) and upright ({upright:.3})",
+            "its base tilted by {} ({:.3}° to the right, {:.3}° ahead): the larger usage of \
+             leaning ({leaning:.3}) and upright ({upright:.3})",
+            if settled.is_some() {
+                "the ground that gives"
+            } else {
+                "the measured foot movements"
+            },
             lean[0].to_degrees(),
             lean[1].to_degrees()
         ));
@@ -1137,6 +1182,8 @@ fn pole_result(
         governs: format!("pole {}: {}", pole.id, c.governs),
         notes,
         ground,
+        tilted,
+        settled,
     })
 }
 
@@ -1171,6 +1218,25 @@ impl JointOptions {
     }
 }
 
+/// [`analyse_structure`] standing on `giving` ground: the structure and the
+/// ground under each load case that has one settled together
+/// ([`crate::giving`]). A structure with a pole: the pole alone.
+pub fn analyse_structure_on(
+    input: &RunInput,
+    giving: &Giving,
+    budget: &Budget,
+    options: JointOptions,
+) -> Result<StructureRun, String> {
+    if giving.under.len() != input.cases.len() {
+        return Err(format!(
+            "{} load cases and {} grounds under them",
+            input.cases.len(),
+            giving.under.len()
+        ));
+    }
+    analyse(input, Some(giving), budget, options)
+}
+
 /// The effect of the joint options on one case: its results with them
 /// against without them ([`ohl_structures_fe::joint_stiffness::Effect`]).
 pub fn joint_option_effect(with: &CaseResult, without: &CaseResult) -> String {
@@ -1203,6 +1269,15 @@ pub fn joint_option_effect(with: &CaseResult, without: &CaseResult) -> String {
 /// without them too, each case's effect in its notes.
 pub fn analyse_structure_with(
     input: &RunInput,
+    budget: &Budget,
+    options: JointOptions,
+) -> Result<StructureRun, String> {
+    analyse(input, None, budget, options)
+}
+
+fn analyse(
+    input: &RunInput,
+    giving: Option<&Giving>,
     budget: &Budget,
     options: JointOptions,
 ) -> Result<StructureRun, String> {
@@ -1302,7 +1377,7 @@ pub fn analyse_structure_with(
             Ok(on) => {
                 if let Some(f) = input.feet {
                     run.notes.push(format!(
-                        "foot movements from the line, {}: imposed on the model's supports — \
+                        "measured foot movements, {}: imposed on the model's supports — \
                          each member's larger usage of with and without them (a settlement's \
                          forces on the safe side)",
                         f.summary()
@@ -1313,7 +1388,7 @@ pub fn analyse_structure_with(
             }
             Err(e) => {
                 run.notes.push(format!(
-                    "NOT ON THE SAFE SIDE: the line's foot movements not taken — {e}; a \
+                    "NOT ON THE SAFE SIDE: the measured foot movements not taken — {e}; a \
                      settlement adds forces in the members, so their usage can be too low; fix \
                      this to take them"
                 ));
@@ -1451,17 +1526,15 @@ pub fn analyse_structure_with(
             // The forces of each case on the cores, then the shaft's design
             // code asked once with every case (2026-12-22).
             let taken = crate::in_case_order(cases.len(), crate::threads(cases.len()), |k| {
-                pole_case(input, p, &cases[k], &member_ids, budget)
+                let ground = giving.and_then(|g| g.under[k]);
+                pole_case(input, p, &cases[k], &member_ids, ground, budget)
             });
             let code = ohl_member_check::pole::find(p, input.dir);
-            let (demands, rest): (Vec<_>, Vec<_>) = taken
-                .into_iter()
-                .map(|t| (t.demand, (t.on_pole, t.wind, t.notes)))
-                .unzip();
+            let demands = taken.iter().map(|t| t.demand.clone()).collect();
             check_demands(p, demands, &code)
                 .into_iter()
-                .zip(rest)
-                .map(|(c, (on, wind, notes))| Some(pole_result(p, &on, wind, notes, c)))
+                .zip(taken)
+                .map(|(c, t)| Some(pole_result(p, t, c)))
                 .collect()
         }
     };
@@ -1470,6 +1543,7 @@ pub fn analyse_structure_with(
         cases,
         piece: &piece,
         feet: &feet,
+        giving: giving.filter(|_| pole.is_none()),
         plans: plans.as_ref(),
         budget,
     };
@@ -1578,6 +1652,8 @@ struct FeIn<'a> {
     piece: &'a [String],
     /// The line's foot movements on the supports.
     feet: &'a [ohl_structures_fe::Prescribed],
+    /// The ground that gives under the cases.
+    giving: Option<&'a Giving<'a>>,
     /// The plates' and welds' checks, planned once.
     plans: Option<&'a crate::PlatePlans>,
     budget: &'a Budget,
@@ -1604,11 +1680,17 @@ fn fe_results(x: &FeIn, m: &Model, notes: &mut Vec<String>) -> Vec<Result<CaseRe
             ),
             None => Default::default(),
         };
+        let on = (x.giving).and_then(|g| Some((g.feet, g.under[k]?)));
         let extra = ohl_structures_fe::Loads {
-            prescribed: x.feet.to_vec(),
+            // (What is measured is in the ground given.)
+            prescribed: if on.is_some() {
+                Vec::new()
+            } else {
+                x.feet.to_vec()
+            },
             ..extra
         };
-        analyse_one(m, input.table, c, &extra, budget).map(|(mut r, solution)| {
+        analyse_one(m, input.table, c, &extra, on, budget).map(|(mut r, solution)| {
             r.notes.extend(notes);
             // A plugin's joint check: one call with every case, once
             // they are all solved (below).

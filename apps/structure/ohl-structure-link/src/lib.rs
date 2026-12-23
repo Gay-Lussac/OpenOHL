@@ -80,6 +80,7 @@ mod export;
 pub mod flange_turns;
 #[cfg(test)]
 mod flange_turns_tests;
+pub mod giving;
 pub mod hand_rows;
 #[cfg(test)]
 mod hand_rows_tests;
@@ -353,8 +354,8 @@ pub use quantities::{
 };
 pub use run::{
     CheckSummary, JointOptions, PoleInfo, PoleResult, RunInput, SectionUse, StructureCase,
-    StructureRun, analyse_structure, analyse_structure_with, cases_to_run, has_model,
-    joint_option_effect,
+    StructureRun, analyse_structure, analyse_structure_on, analyse_structure_with, cases_to_run,
+    has_model, joint_option_effect,
 };
 pub use solve::{
     Candidate, Counts, Effect, EffectKind, LegTurn, Solution, SolveAsk, SolveOptions, TurnReach,
@@ -1727,6 +1728,9 @@ pub struct CaseResult {
     pub load_sum: [f64; 3],
     /// The sum of the reactions, N (in equilibrium: minus the loads).
     pub reaction_sum: [f64; 3],
+    /// How it came to rest on giving ground ([`giving`]; none: none was
+    /// given).
+    pub settled: Option<giving::Settled>,
     /// Iterations of the solver.
     pub iterations: u64,
     /// Out-of-balance forces at the end, share of the loads.
@@ -1922,7 +1926,7 @@ pub fn analyse_cases(
         }
     }
     let solved = in_case_order(cases.len(), threads(cases.len()), |k| {
-        analyse_one(&model, table, &cases[k], &Default::default(), budget)
+        analyse_one(&model, table, &cases[k], &Default::default(), None, budget)
     });
     Ok(cases
         .iter()
@@ -2053,12 +2057,14 @@ pub(crate) fn in_case_order<T: Send>(
 }
 
 /// One case solved; `extra`: loads added to the table's (the surface
-/// loads on an extension's piece).
+/// loads on an extension's piece); `on`: the ground that gives under its
+/// feet, named.
 fn analyse_one(
     model: &Model,
     table: &LoadTable,
     case: &CaseToRun,
     extra: &ohl_structures_fe::Loads,
+    on: Option<(&[String], &dyn giving::GivingGround)>,
     budget: &Budget,
 ) -> SolvedCase {
     let self_weight = if model.analysis.self_weight {
@@ -2173,6 +2179,17 @@ fn analyse_one(
         }
     }
     let started = Instant::now();
+    // On giving ground: the same model on springs, settled with it.
+    let stood;
+    let (model, settled) = match on {
+        None => (model, None),
+        Some((feet, ground)) => {
+            let (m, ends, settled) = giving::settle(model, &loads, feet, ground, budget)?;
+            loads.prescribed = ends;
+            stood = m;
+            (&stood, Some(settled))
+        }
+    };
     let (solution, usage) = ohl_structures_fe::analyse(model, &loads, case.strength, budget)
         .map_err(|e| {
             format!(
@@ -2203,7 +2220,7 @@ fn analyse_one(
                     )
                 })?;
             notes.push(
-                "on its moved feet (the line's foot movements): the members' forces with them, \
+                "on its moved feet (the measured foot movements): the members' forces with them, \
                  each member's usage the larger of with and without them"
                     .to_owned(),
             );
@@ -2350,6 +2367,7 @@ fn analyse_one(
         solves,
         load_sum,
         reaction_sum,
+        settled,
         iterations: solution.iterations,
         residual: solution.residual,
         nonlinear: solution.nonlinear,

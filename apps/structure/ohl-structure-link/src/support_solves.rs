@@ -94,13 +94,25 @@ impl GroundForces {
 /// pole check's.
 const PIECES: usize = 64;
 
-/// The first-order force and moment at the ground line of `pole`, upright,
-/// under `on`: the vectors whose size the pole check gives as
-/// `ground_moment` (tested against it).
+/// The first-order force and moment at the ground line of `pole` under `on`:
+/// the vectors whose size the pole check gives as `ground_moment` (tested
+/// against it). Leaning on its base ([`PoleCase::lean`]), every load and
+/// weight stands off the ground line by the lean times its height.
 pub(crate) fn ground_forces(on: &PoleCase, pole: &Pole, amplification: f64) -> GroundForces {
     let (mut f, mut m) = ([0.0; 3], [0.0; 3]);
+    let leans = on.lean != [0.0; 2];
+    // What `p` turns about the ground line more, moved by the lean at `z`.
+    let off = |m: &mut [f64; 3], z: f64, p: [f64; 3]| {
+        let [x, y] = on.lean.map(|a| a * z);
+        m[0] += y * p[2];
+        m[1] -= x * p[2];
+        m[2] += x * p[1] - y * p[0];
+    };
     for l in &on.loads {
         let (r, p) = (l.point, l.force);
+        if leans {
+            off(&mut m, r[2], p);
+        }
         for k in 0..3 {
             f[k] += p[k];
         }
@@ -123,7 +135,11 @@ pub(crate) fn ground_forces(on: &PoleCase, pole: &Pole, amplification: f64) -> G
         m[1] += z * q[0];
         let hole = pole.wall.map_or(0.0, |t| (1.0 - 2.0 * t / d).max(0.0));
         let area = pole.perimeter_at(z) * d / 4.0 * (1.0 - hole * hole);
-        f[2] -= area * dz * pole.density * ohl_core::units::STANDARD_GRAVITY * on.self_weight;
+        let weight = area * dz * pole.density * ohl_core::units::STANDARD_GRAVITY * on.self_weight;
+        f[2] -= weight;
+        if leans {
+            off(&mut m, z, [q[0], q[1], -weight]);
+        }
     }
     GroundForces {
         force: f,
@@ -173,7 +189,12 @@ mod tests {
     /// moment.
     #[test]
     fn the_ground_forces_are_the_pole_check_s() {
-        for sides in [Some(12), None] {
+        for (sides, lean) in [
+            (Some(12), [0.0; 2]),
+            (None, [0.0; 2]),
+            (Some(12), [0.01, -0.004]),
+            (None, [-0.006, -0.002]),
+        ] {
             let mut pole = Pole::parse(
                 "id = \"p\"\nmaterial = \"steel\"\nlength = \"20 m\"\nembedment = \"0 m\"\n\
                  top_diameter = \"200 mm\"\nground_diameter = \"500 mm\"\nwall = \"8 mm\"\n\
@@ -184,6 +205,7 @@ mod tests {
             pole.sides = sides;
             let mut on = PoleCase::new(1.0, 1.1);
             on.wind = [700.0, -300.0];
+            on.lean = lean;
             on.loads.push(PoleLoad {
                 point: [1.5, 0.2, 18.0],
                 force: [4e3, -2e3, -9e3],
@@ -200,7 +222,7 @@ mod tests {
                     wind: on.wind.map(|w| w * on.iced(&pole)),
                     strength: 1.0,
                     self_weight: on.self_weight,
-                    lean: [0.0; 2],
+                    lean,
                 }],
                 false,
                 &probe,
@@ -212,7 +234,10 @@ mod tests {
             near(-g.force[2], core.axial);
             near(g.force[0].hypot(g.force[1]), core.shear);
             near(g.moment[0].hypot(g.moment[1]), core.moment);
-            near(g.moment[2], core.torsion);
+            // (The core leaves out what the lean adds to the torsion.)
+            if lean == [0.0; 2] {
+                near(g.moment[2], core.torsion);
+            }
             // Turned the way the loads push.
             assert!(g.moment[1] > 0.0 && g.moment[0] > 0.0, "{g:?}");
         }

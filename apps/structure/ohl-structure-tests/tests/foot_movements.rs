@@ -146,7 +146,7 @@ fn the_run_stands_on_the_moved_feet() {
         moved
             .notes
             .iter()
-            .any(|n| n.contains("foot movements from the line")),
+            .any(|n| n.contains("measured foot movements")),
         "{:?}",
         moved.notes
     );

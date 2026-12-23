@@ -3975,7 +3975,10 @@ pole): `StructureRun` holds `extension` and `dz`, run `notes`, the
 metre, members, length), the `pole` (`PoleInfo`) and per case
 `StructureCase` (`fe`: `CaseResult`, `pole`: `PoleResult` — usage,
 height, moment, capacity, ground and wind moments, P-Delta factor, wind,
-governs, notes); `checks()` gives per check (`members`, `pole`) the
+governs, notes; since 2026-12-23 `tilted`: the ground forces leaning as
+measured and upright, and on both `settled`: `giving::Settled`, the
+movements of the feet on giving ground, rounds and misfit, of
+`analyse_structure_on` only); `checks()` gives per check (`members`, `pole`) the
 largest usage and its case; since 2026-11-19 (joint details stage 4.6)
 `counted_self_weight` (the counted mass entered the self-weight: where
 it governs the envelope, or alone) and

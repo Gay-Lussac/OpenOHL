@@ -533,7 +533,7 @@ mod tests {
             Standing::NotAllChecked
         );
         assert_eq!(
-            state("NOT ON THE SAFE SIDE: the line's foot movements not taken").standing(),
+            state("NOT ON THE SAFE SIDE: the measured foot movements not taken").standing(),
             Standing::NotSafe
         );
         // Older than the file: at best not all checked.

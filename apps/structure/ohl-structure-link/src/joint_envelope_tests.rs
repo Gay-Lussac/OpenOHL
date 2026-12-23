@@ -53,6 +53,7 @@ fn case(members: Vec<MemberResult>, d: f64, reaction: [f64; 3], notes: &[&str]) 
             force: reaction,
             moment: [0.0; 3],
         }],
+        settled: None,
         solves: Vec::new(),
         load_sum: [0.0; 3],
         reaction_sum: reaction,
