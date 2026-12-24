@@ -140,16 +140,21 @@ pub fn verdict(inp: &Inputs<'_>) -> String {
         s.len()
     };
     let drawn = inp.views.len();
+    let incomplete = if inp.report.left_out() == 0 {
+        ""
+    } else {
+        " (NOT ALL CHECKED: see below)"
+    };
     if below == 0 {
         format!(
-            "every part keeps its distance at {structures} structure{} — {drawn} view{} drawn",
+            "every part keeps its distance at {structures} structure{} — {drawn} view{} drawn{incomplete}",
             if structures == 1 { "" } else { "s" },
             if drawn == 1 { "" } else { "s" }
         )
     } else {
         format!(
             "{below} part{} below a rule at {structures} structure{} checked — {drawn} view{} \
-             drawn",
+             drawn{incomplete}",
             if below == 1 { "" } else { "s" },
             if structures == 1 { "" } else { "s" },
             if drawn == 1 { "" } else { "s" }
@@ -195,7 +200,7 @@ pub fn not_safe(inp: &Inputs<'_>) -> Vec<String> {
     let mut out: Vec<String> = r
         .notes
         .iter()
-        .filter(|n| n.starts_with("NOT ON THE SAFE SIDE"))
+        .filter(|n| ohl_clearance::not_checked::is_warning(n))
         .cloned()
         .collect();
     let rigid = ohl_clearance::rigid_structures(inp.line);
@@ -237,7 +242,7 @@ pub fn notes(inp: &Inputs<'_>) -> Vec<String> {
     inp.report
         .notes
         .iter()
-        .filter(|n| !n.starts_with("NOT ON THE SAFE SIDE"))
+        .filter(|n| !ohl_clearance::not_checked::is_warning(n))
         .cloned()
         .collect()
 }

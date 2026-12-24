@@ -194,6 +194,10 @@ From the [theory](../theory/ice-shedding.md):
   in the notes of every result. Where one of them is near, check the
   span's *Jump [m]* against it by hand
   ([theory › The clearance](../theory/ice-shedding.md#the-clearance)).
+- **A voltage above the distance table's last row**: those pairs are **not
+  checked** and said, with their number (since 2026-12-24; before, the last
+  row's distance was taken, a lower voltage's). Give the table a row up to
+  the line's voltage.
 - **The rebound factor 2** is the value used when a rule gives none
   (the undamped rebound, an upper bound from mechanics, not a published
   factor); a rule using it says so in the notes
@@ -219,7 +223,9 @@ One span                 glaze ice        S2          2 S1          6.60   13.21
 A row per rule, iced case, span that sheds and other wire: the largest
 rise, the jump, the clearance before and after, the required distance and
 pass or fail, the smallest margin first; exit status 0 when every
-clearance is kept, 1 when one is not, 2 on an error. CSV columns: rule,
+clearance is kept, 1 when one is not, 2 on an error, 3 when none is found
+that is not, but not everything was checked ([exit
+status](getting-started.md#what-a-checks-exit-status-says)). CSV columns: rule,
 case, bare case, section, span, `from_structure`, `to_structure`, other
 section, other span, `other_from_structure`, `other_to_structure` (each
 span's first and last structure in the line's direction), factor, rise,

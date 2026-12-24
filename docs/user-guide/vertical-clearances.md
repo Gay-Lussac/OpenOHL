@@ -186,6 +186,18 @@ below it, the worst first:
 | **Too close** | count | how many LiDAR points (or wire pieces over the ground) are nearer than required | — |
 | *in the file only* | — | **From structure**, **To structure**: the span's first and last structure in the line's direction | — |
 
+**What was not checked** (since 2026-12-24) stands in red under the
+verdict and as rows of the table, one per span (with the share of it that
+has no ground under it) or per rule; while there is any, the verdict is
+red and says **NOT ALL CHECKED**. A click on such a row goes to the
+span. What can be on the list, and what to do about it:
+[What was not checked](terrain.md#what-was-not-checked).
+
+![The Results tab after a run on the example line with a terrain that ends before the line does: the red verdict "2 spans below a rule … NOT ALL CHECKED: 4 spans not all checked", under it the red note "NOT CHECKED, NOT ON THE SAFE SIDE: rule invented 12 m: no ground under 4 spans", and in the table, under the two spans below the rule, four rows whose Target says "NOT CHECKED: no ground under 100 % of it" or "80 % of it"](../images/clearances/vertical-not-all-checked.png)
+
+*The same rule on a terrain that ends in the third span: two spans have no
+ground under any of their wires, two under a fifth of them only.*
+
 **Only violations**, **Search**, **Group by** (rule, span, target) and
 **Export CSV…** act on the table. A click on a row brings the views to the
 span, drawn in its weather case and wind position. Each finding is drawn

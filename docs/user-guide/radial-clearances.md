@@ -169,6 +169,13 @@ below it, the worst first:
 | **Too close** | count | how many LiDAR points (or wire pieces over the ground) are nearer than required | — |
 | *in the file only* | — | **From structure**, **To structure**: the span's first and last structure in the line's direction | — |
 
+**What was not checked** (since 2026-12-24) stands in red under the
+verdict and as rows of the table, one per span (with the share of it that
+has no ground under it) or per rule; while there is any, the verdict is
+red and says **NOT ALL CHECKED**. A click on such a row goes to the
+span. What can be on the list, and what to do about it:
+[What was not checked](terrain.md#what-was-not-checked).
+
 **Only violations**, **Search**, **Group by** (rule, span, target) and
 **Export CSV…** act on the table. A click on a row brings the views to the
 span, drawn in its weather case and wind position. Each finding is drawn

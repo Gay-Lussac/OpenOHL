@@ -92,6 +92,22 @@ fn ohl_ice_shedding_writes_every_pair_and_says_which_fail() {
     let text = String::from_utf8_lossy(&out.stdout);
     assert_eq!(out.status.code(), Some(1), "{text}");
     assert!(text.contains("FAIL"), "{text}");
+    // A distance table that stops below the line's 220 kV: not checked,
+    // status 3 (before 2026-12-24 every pair passed at the 20 kV row's).
+    let low = dir.join("low.ohlr");
+    std::fs::write(
+        &low,
+        "format = \"ohl-clearance-rules\"\nversion = 1\n[[ice_shedding_rule]]\nname = \"t\"\n\
+         cases = [\"glaze ice\"]\nfactor = 1.0\ndistance = { by_voltage = [[20, \"0.3 m\"]] }\n",
+    )
+    .unwrap();
+    let out = run(&low, None);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(3), "{text}");
+    assert!(
+        text.contains("NOT CHECKED") && text.contains("up to 220 kV"),
+        "{text}"
+    );
     // A rule file without ice shedding rules: refused (status 2).
     let out = run(&ex.join("clearance-rules.ohlr"), None);
     assert_eq!(out.status.code(), Some(2));

@@ -651,8 +651,14 @@ impl IceSheddingWindow {
                 "✖ Nothing checked: no span of the rules' wires with another wire in it".to_owned()
             }
         };
-        if check_ui::verdict(ui, failed > 0 || worst.is_none(), &text, failed > 0)
-            && let Some(r) = worst
+        let left_out = ohl_clearance::not_checked::left_out(&report.report.notes);
+        if check_ui::verdict_all(
+            ui,
+            failed > 0 || worst.is_none(),
+            &text,
+            failed > 0,
+            left_out,
+        ) && let Some(r) = worst
         {
             out.go = Some(Selection::Span {
                 section: r.section.clone(),

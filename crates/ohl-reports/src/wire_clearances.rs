@@ -330,7 +330,7 @@ pub fn not_safe(inp: &Inputs<'_>) -> Vec<String> {
     out.extend(
         inp.notes
             .iter()
-            .filter(|n| n.starts_with("NOT ON THE SAFE SIDE") || n.starts_with("NOT CHECKED"))
+            .filter(|n| ohl_clearance::not_checked::is_warning(n))
             .cloned(),
     );
     let rigid = ohl_clearance::rigid_structures(inp.line);
@@ -344,7 +344,7 @@ pub fn not_safe(inp: &Inputs<'_>) -> Vec<String> {
 pub fn notes(inp: &Inputs<'_>) -> Vec<String> {
     inp.notes
         .iter()
-        .filter(|n| !(n.starts_with("NOT ON THE SAFE SIDE") || n.starts_with("NOT CHECKED")))
+        .filter(|n| !ohl_clearance::not_checked::is_warning(n))
         .cloned()
         .collect()
 }

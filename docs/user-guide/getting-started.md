@@ -124,6 +124,19 @@ cargo run -p ohl-cli -- plugin info plugins/examples/hello-wasm   # the example 
 
 What a command prints can be read by another program. One that stops reading early (`ohl project log FILE | head -2`) ends the command there, with nothing said and the exit code 141, as the shell gives for other programs: what the command would still have done is not done. Output that cannot be written for another reason (a full disk) is an error: said, exit code 2.
 
+### What a check's exit status says
+
+The commands that check the line — `ohl zones`, `ohl line` with rules (`--rules`, `--clearance`), `ohl tensions`, `ohl strings`, `ohl internal`, `ohl lightning`, `ohl ice-shedding`, `ohl thermal clearance-limit` and `clearance-check` — end with the same four codes (since 2026-12-24, in active development, not approved yet):
+
+| Status | Meaning |
+|---|---|
+| **0** | everything was checked and everything is kept |
+| **1** | something is not kept (whether or not something else was left unchecked) |
+| **2** | an error: nothing to go by |
+| **3** | nothing found that is not kept, **but not everything was checked** |
+
+With 3 the output says what was left out, in lines that begin with *NOT CHECKED, NOT ON THE SAFE SIDE*: spans without ground under them, a rule none of whose weather cases was run, a surface that is not there, a rule to LiDAR points without points, a section that could not be solved. Before, such a run ended with 0, and `ohl line` with rules and the two thermal commands with 0 also where a rule was broken. A script that lets 0 and 1 through now stops at 3: give what is missing, or read the lines and decide.
+
 | Command | What it does | See |
 |---|---|---|
 | `ohl info` | the program's version and build | — |

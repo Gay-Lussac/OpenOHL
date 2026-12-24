@@ -710,16 +710,6 @@ impl IceSheddingReport {
     }
 }
 
-/// The structures a wire hangs between, sorted (none: a jumper).
-fn span_key(w: &Wire) -> Option<[String; 2]> {
-    if w.ends.len() < 2 || w.section.starts_with("jumper:") {
-        return None;
-    }
-    let s = |e: &str| e.rsplitn(3, ':').last().unwrap_or(e).to_owned();
-    let (a, b) = (s(&w.ends[0]), s(&w.ends[1]));
-    Some(if a <= b { [a, b] } else { [b, a] })
-}
-
 /// How much closer, m, the jump must bring a neighbouring span's wire for
 /// a passing pair to be listed (1 mm: below the polylines' precision; at
 /// the shared structure the jumped wire leaves its end, so a wire there is
@@ -729,8 +719,9 @@ pub const NEXT_CLOSER: f64 = 1e-3;
 /// What [`check_spans`] found: the rows, the jumped spans, and the pairs
 /// with a neighbouring span's wire left out because the jump does not
 /// bring them closer — how many, and how many of them are closer than
-/// required already as iced.
-pub type Checked = (Vec<IceSheddingRow>, Vec<JumpedSpan>, [usize; 2]);
+/// required already as iced — and the voltages, kV, of the pairs not
+/// checked: above the last row of the rule's table, one per pair.
+pub type Checked = (Vec<IceSheddingRow>, Vec<JumpedSpan>, [usize; 2], Vec<f64>);
 
 /// Checks the jumps of `jumping` (index `rule` of a rule `rule_def`)
 /// against `others` (every wire of the line in the iced case): each
@@ -759,7 +750,7 @@ fn check_pairs(
     pairs: &dyn Fn(&str, &str) -> bool,
     run: &mut ohl_core::budget::Run<'_>,
 ) -> Result<Checked, String> {
-    let keys: Vec<Option<[String; 2]>> = others.iter().map(span_key).collect();
+    let keys: Vec<Option<[String; 2]>> = others.iter().map(Wire::structures).collect();
     // The other wires by the structures they hang between.
     let mut at: HashMap<&str, Vec<usize>> = HashMap::new();
     for (n, k) in keys.iter().enumerate() {
@@ -773,8 +764,9 @@ fn check_pairs(
     let mut rows = Vec::new();
     let mut drawn = Vec::new();
     let mut unchanged = [0, 0];
+    let mut beyond = Vec::new();
     for j in jumping {
-        let Some(key) = span_key(&j.wire) else {
+        let Some(key) = j.wire.structures() else {
             continue;
         };
         let jumped = j.jumped(rule_def.factor);
@@ -811,7 +803,12 @@ fn check_pairs(
             let kv = rule_def
                 .pair_voltage
                 .of(j.wire.potential.as_ref(), o.potential.as_ref());
-            let required = rule_def.distance.at_or_last(kv.unwrap_or(0.0));
+            // (No distance for that voltage: not checked, never by the last
+            // row's — a lower voltage's, before 2026-12-24.)
+            let Ok(required) = rule_def.distance.at(kv.unwrap_or(0.0)) else {
+                beyond.extend(kv);
+                continue;
+            };
             let row = IceSheddingRow {
                 rule,
                 case: String::new(),
@@ -851,7 +848,7 @@ fn check_pairs(
             short,
         });
     }
-    Ok((rows, drawn, unchanged))
+    Ok((rows, drawn, unchanged, beyond))
 }
 
 /// One weather case solved by one calculation: (case, calculation, the
@@ -895,11 +892,34 @@ pub fn solves(
             }
         }
         if !any {
-            notes.push(format!("\"{}\": none of its weather cases has ice", r.name));
+            notes.push(crate::not_checked::note(
+                &r.name,
+                if cases[..checked.min(cases.len())]
+                    .iter()
+                    .any(|c| r.applies(&c.name))
+                {
+                    crate::not_checked::Why::Other(
+                        "none of its weather cases run has ice, so no wire jumps in them: run \
+                         one with ice, or give its name in the rule"
+                            .into(),
+                    )
+                } else {
+                    crate::not_checked::Why::NoCase(r.cases.clone())
+                },
+            ));
         }
     }
     notes.dedup();
     (out, notes)
+}
+
+/// The note of a weather case that was not solved.
+fn not_solved(label: &str) -> String {
+    format!(
+        "{}: weather case \"{label}\" not solved: correct what stops the solve and run the \
+         check again",
+        crate::not_checked::MARK
+    )
 }
 
 /// Checks `rules` on `line`: `solved` holds each case of [`solves`]
@@ -947,7 +967,10 @@ pub fn check(
     ));
     for (k, rule) in rules.iter().enumerate() {
         if let Some(e) = rule.problem() {
-            report.notes.push(format!("{e}: not checked"));
+            report.notes.push(crate::not_checked::note(
+                "",
+                crate::not_checked::Why::Other(e),
+            ));
             continue;
         }
         if rule.factor == DEFAULT_FACTOR {
@@ -959,7 +982,7 @@ pub fn check(
         {
             let label = crate::calculation::label(&case.name, rule.calculation);
             let Some((_, iced)) = find(&case.name, rule.calculation) else {
-                report.notes.push(format!("\"{label}\": not solved"));
+                report.notes.push(not_solved(&label));
                 continue;
             };
             let bare_case = match rule.bare_case(case, cases) {
@@ -980,10 +1003,10 @@ pub fn check(
                 Shedding::All => match find(&bare_case.name, rule.calculation) {
                     Some((_, s)) => Some(s),
                     None => {
-                        report.notes.push(format!(
-                            "\"{}\": not solved",
-                            crate::calculation::label(&bare_case.name, rule.calculation)
-                        ));
+                        report.notes.push(not_solved(&crate::calculation::label(
+                            &bare_case.name,
+                            rule.calculation,
+                        )));
                         continue;
                     }
                 },
@@ -1005,7 +1028,9 @@ pub fn check(
                 let Some(cable) = library.get(&section.cable) else {
                     if noted.insert(section.cable.clone()) {
                         report.notes.push(format!(
-                            "wire type {}: not in the library, not checked",
+                            "{}: wire type {}: not in the library; its wires can come closer \
+                             than required: give the library that has it",
+                            crate::not_checked::MARK,
                             section.cable
                         ));
                     }
@@ -1037,7 +1062,8 @@ pub fn check(
                             .and_then(|s| s.spans.get(w.span))
                         else {
                             report.notes.push(format!(
-                                "section {} span {}: not solved in \"{}\"",
+                                "{}: section {} span {}: not solved in \"{}\"",
+                                crate::not_checked::MARK,
                                 section.id,
                                 w.span + 1,
                                 bare_case.name
@@ -1054,7 +1080,7 @@ pub fn check(
                     bare_radius: cable.diameter.si() / 2.0,
                 });
             }
-            let (mut rows, mut drawn, unchanged) = check_pairs(
+            let (mut rows, mut drawn, unchanged, beyond) = check_pairs(
                 k,
                 rule,
                 &jumping,
@@ -1065,6 +1091,17 @@ pub fn check(
             // A target's jump is drawn where it comes too close to a wire
             // kept.
             drawn.retain(|d| d.short || kept(&d.section));
+            if let Some(kv) = beyond.iter().copied().reduce(f64::max) {
+                report.notes.push(crate::not_checked::note(
+                    &rule.name,
+                    crate::not_checked::Why::Other(format!(
+                        "\"{label}\": {} pair(s) of wires up to {kv:.0} kV, above the last row \
+                         of its distance table, have no distance required; they can come closer \
+                         than such a voltage needs: give the table a row up to their voltage",
+                        beyond.len()
+                    )),
+                ));
+            }
             if unchanged[0] > 0 {
                 report.notes.push(format!(
                     "\"{label}\": {} pair(s) with a wire of a neighbouring span not listed: the \
@@ -1207,7 +1244,7 @@ mod tests {
         };
         let budget = Budget::new();
         let mut run = budget.start();
-        let (rows, drawn, _) = check_spans(
+        let (rows, drawn, _, _) = check_spans(
             0,
             &rule,
             std::slice::from_ref(&j),
@@ -1234,7 +1271,7 @@ mod tests {
             distance: Requirement::Fixed(0.8),
             ..rule.clone()
         };
-        let (rows, _, _) = check_spans(
+        let (rows, _, _, _) = check_spans(
             0,
             &loose,
             std::slice::from_ref(&j),
@@ -1252,7 +1289,7 @@ mod tests {
         lw.wire.surface_radius = 0.02;
         lw.wire.polyline_error = 0.002;
         lw.bare_radius = 0.01;
-        let (rows, _, _) = check_spans(0, &rule, &[lw], &[iced_upper], &mut run).unwrap();
+        let (rows, _, _, _) = check_spans(0, &rule, &[lw], &[iced_upper], &mut run).unwrap();
         assert!(
             (rows[0].after - (1.0 - 0.029)).abs() < 1e-5,
             "{:?}",
@@ -1262,7 +1299,7 @@ mod tests {
         // A wire of a span sharing no structure: not paired.
         let mut other = upper.clone();
         other.ends = vec!["T3:1:U".into(), "T4:1:U".into()];
-        let (rows, _, unchanged) =
+        let (rows, _, unchanged, _) =
             check_spans(0, &rule, std::slice::from_ref(&j), &[other], &mut run).unwrap();
         assert!(rows.is_empty() && unchanged == [0, 0]);
         // Exit clause.
@@ -1319,7 +1356,7 @@ mod tests {
         let own = straight("L", [400.0, 0.0, 30.0], [800.0, 0.0, 30.0]);
         let budget = Budget::new();
         let mut run = budget.start();
-        let (rows, _, unchanged) = check_spans(
+        let (rows, _, unchanged, _) = check_spans(
             0,
             &rule,
             std::slice::from_ref(&j),
@@ -1333,7 +1370,7 @@ mod tests {
             distance: Requirement::Fixed(3.5),
             ..rule.clone()
         };
-        let (failing, _, counted) = check_spans(
+        let (failing, _, counted, _) = check_spans(
             0,
             &strict,
             std::slice::from_ref(&j),

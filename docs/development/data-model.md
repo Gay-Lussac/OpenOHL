@@ -1112,7 +1112,29 @@ the ground or the point cloud), `margin()`, `met()`. Not stored: the
 window's results and the CLI's CSV (`ohl thermal clearance-check`:
 `section, cable, current_a, bundle, temperature_c, ambient_case, status
 (pass / fail / no_current / not_checked / error), rule, span, measure,
-clearance_m, required_m, margin_m`).
+clearance_m, required_m, margin_m`). Since 2026-12-24 `SectionLimit` and
+`SectionCheck` carry `not_checked` (`NotChecked`, below), `Limit` has
+`NotChecked` (nothing of the section checked) and the CSVs the status
+`not_checked`.
+
+**What a check did not check** (`ohl_clearance::not_checked`, 2026-12-24;
+in memory, in no file): `NotChecked` {`entries`: [`Entry` {`rule` (empty:
+not of one rule), `why`, `spans`: [`SpanWithout` {`section` (or
+`jumper:<id>`), `span` (from 0), `length` (m, in plan, without ground),
+`share` (0–1 of the wire), `at` (a point there)}]}]}; `why` is `Why`:
+`GroundMissing` (the `spans`), `NoGround`, `NoSurface(name)`,
+`NoCase([names])`, `NoCasePair(a, b)`, `NoPoints`, `NoClass`,
+`NoOtherLine`, `Other(words)`. `notes()` one per rule and reason,
+beginning with `MARK` ("NOT CHECKED, NOT ON THE SAFE SIDE"), `rows()` one
+per span or rule, `summary()` the count, `merge()` over weather cases (a
+span once, its longest part). Carried by `ZoneCheckResult::not_checked`,
+the wire clearances' report and the thermal results; the checks that have
+notes only (tensions, strings, internal clearances, ice shedding,
+lightning) begin such a note with the same mark, and
+`not_checked::left_out(notes)` counts them. The span's exported CSV rows
+of `ohl zones` have the status `not checked`. The commands' exit status:
+`ohl-cli`'s `verdict::Verdict` (0 kept, 1 broken, 3 not all checked; 2 an
+error).
 
 <a id="field-results-json"></a>**Field results JSON** (2026-10-31;
 derived, written by `ohl electrical magnetic|electric|fields --json` and
@@ -1729,7 +1751,9 @@ ground). `ClassScheme` is no longer `Eq` (the height). The points are
 sorted by `ohl_lidar::survey::split` (`SurveySplit`: `ground` — no code,
 a code not mapped, or a class with the ground role —, `targets`
 (`SurveyTarget`: `xyz` raised by the height, `class`, `code`, `height`,
-`left_ground`), `unmapped` codes with their counts); never stored: the
+`left_ground`), `unmapped` codes with their counts, `no_height` (since
+2026-12-24: ground points and objects whose height is none,
+`ohl_terrain::is_height`: outside `HEIGHTS`, −500 to 9000 m)); never stored: the
 survey file stays as it was. The app keeps them as `Model::survey`
 (`ohl_app::model::Survey`: the points read, the split, the file's codes
 with their counts); the ground of a survey file (`Sources::terrain`, the

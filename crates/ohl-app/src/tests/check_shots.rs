@@ -99,6 +99,17 @@ const SHOTS: &[Shot] = &[
         },
         done: Some(|r| matches!(r.vertical_clearances.result(), (Some(_), false))),
     },
+    // The same on a terrain that ends before the line does (below): the
+    // spans it says it did not check.
+    Shot {
+        name: "vertical-not-all-checked",
+        title: "Vertical clearances",
+        open: |r| {
+            r.vertical_clearances.show(&r.model);
+            r.vertical_clearances.rules = vec![invented_ground_rule()];
+        },
+        done: Some(|r| matches!(r.vertical_clearances.result(), (Some(_), false))),
+    },
     Shot {
         name: "radial-clearances",
         title: "Radial clearances",
@@ -337,6 +348,8 @@ fn check_windows_rendered_for_review() {
                 } else if shot.name == "internal-clearances" {
                     // The typed example line: structures with a body.
                     crate::tests::typed_project("shots-internal-clearances")
+                } else if shot.name == "vertical-not-all-checked" {
+                    crate::tests::clearances::with_half_the_ground()
                 } else if shot.name == "vegetation" {
                     let (file, _) = crate::lidar_tests::project_with_cloud("shots-vegetation", 20);
                     crate::lidar_tests::load(&file)

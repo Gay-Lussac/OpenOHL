@@ -273,8 +273,57 @@ pub fn table(rows: &[Row]) -> Table {
     t
 }
 
+/// What was not checked, row by row, in words: what (a span or its rule),
+/// its structures, the rule, why (2026-12-24).
+pub fn not_checked_rows(inp: &Inputs<'_>) -> Vec<[String; 5]> {
+    ohl_line::lookups::indexed(inp.line, None, || {
+        let not = &inp.result.zone.not_checked;
+        not.rows()
+            .iter()
+            .map(|row| {
+                let (span, [from, to]) = row.span.map_or_else(Default::default, |s| {
+                    let ends = match s.section.starts_with("jumper:") {
+                        true => Default::default(),
+                        false => inp.line.span_structures(&s.section, s.span),
+                    };
+                    (s.name(), ends)
+                });
+                [span, from, to, row.entry.rule.clone(), row.why()]
+            })
+            .collect()
+    })
+}
+
+/// The table of what was not checked (none: everything was).
+pub fn not_checked_table(inp: &Inputs<'_>) -> Option<Table> {
+    let rows = not_checked_rows(inp);
+    if rows.is_empty() {
+        return None;
+    }
+    let mut t = Table::new(vec![
+        Column::text("Span"),
+        Column::text("From"),
+        Column::text("To"),
+        Column::text("Rule"),
+        Column::text("Why not checked"),
+    ]);
+    for r in rows {
+        t.row_flagged(r.to_vec(), true);
+    }
+    Some(t)
+}
+
 /// The report's verdict in one line.
 pub fn verdict(inp: &Inputs<'_>) -> String {
+    let said = verdict_checked(inp);
+    match inp.result.zone.not_checked.summary() {
+        None => said,
+        Some(s) => format!("NOT ALL CHECKED: {s} (see below) — of what was checked, {said}"),
+    }
+}
+
+/// The verdict on what was checked.
+fn verdict_checked(inp: &Inputs<'_>) -> String {
     let r = inp.result;
     let n = r.zone.findings.len();
     let what = match inp.measure {
@@ -350,29 +399,21 @@ fn measure_words(m: Measure) -> &'static str {
 }
 
 /// What is not on the safe side: the check's own notes so marked, the
-/// structures rigid in the wire solve, the sections not solved.
+/// structures rigid in the wire solve; first, what was not checked.
 pub fn not_safe(inp: &Inputs<'_>) -> Vec<String> {
     let r = inp.result;
     let mut out: Vec<String> = r
         .zone
         .notes
         .iter()
-        .filter(|n| n.starts_with("NOT ON THE SAFE SIDE"))
+        .filter(|n| ohl_clearance::not_checked::is_warning(n))
         .cloned()
         .collect();
     let rigid = ohl_clearance::rigid_structures(inp.line);
     if !out.contains(&rigid) {
         out.push(rigid);
     }
-    if !r.failed.is_empty() {
-        out.push(format!(
-            "NOT ON THE SAFE SIDE — sections not solved. Left out: {} section(s) the check \
-             could not solve ({}). Why it can be unsafe: their wires were not checked. What \
-             makes it safe: correct them (the notes say why) and run the check again.",
-            r.failed.len(),
-            r.failed.join("; ")
-        ));
-    }
+    out.splice(0..0, r.zone.not_checked.notes());
     out
 }
 
@@ -382,7 +423,7 @@ pub fn notes(inp: &Inputs<'_>) -> Vec<String> {
         .zone
         .notes
         .iter()
-        .filter(|n| !n.starts_with("NOT ON THE SAFE SIDE"))
+        .filter(|n| !ohl_clearance::not_checked::is_warning(n))
         .cloned()
         .collect()
 }
@@ -402,6 +443,10 @@ pub fn document(inp: &Inputs<'_>, title: &str, date: &str) -> Document {
     d.list(not_safe(inp));
     d.h2("Rules");
     d.table(rules_table(inp));
+    if let Some(t) = not_checked_table(inp) {
+        d.h2("Not checked");
+        d.table(t);
+    }
     d.h2("Findings");
     d.table(table(&rows));
     let other = notes(inp);

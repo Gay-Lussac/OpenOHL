@@ -689,11 +689,12 @@ impl LightningWindow {
             ),
             None => "✖ Nothing checked: no span holds a phase of the rules".to_owned(),
         };
-        if check_ui::verdict(
+        if check_ui::verdict_all(
             ui,
             !exposed.is_empty() || worst.is_none(),
             &text,
             !exposed.is_empty(),
+            ohl_clearance::not_checked::left_out(&report.report.notes),
         ) && let Some(r) = worst
         {
             self.picked = Some(0);

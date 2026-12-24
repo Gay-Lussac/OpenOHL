@@ -94,6 +94,7 @@ pub mod internal_view;
 pub mod isoclearance;
 pub mod jumper_swaps;
 pub mod lightning;
+pub mod not_checked;
 pub mod phase_distance;
 pub mod positions;
 pub mod rules;
@@ -116,13 +117,14 @@ pub mod zone_progress;
 pub mod zone_run;
 
 pub use case::{
-    CasePairCheck, CaseTargets, Outcome, RuleCheck, Skipped, applies, check_case, check_case_pairs,
-    lowest, voltages_of,
+    CasePairCheck, CaseTargets, Outcome, RuleCheck, Skipped, applies, cases_not_run, check_case,
+    check_case_pairs, lowest, voltages_of,
 };
 pub use checks::{
     Hit, PairMode, PairResult, PointCheck, Wire, WireResult, WireSet, wires_both_shapes, wires_of,
 };
 pub use envelope::{Envelope, EnvelopeEntry};
+pub use not_checked::NotChecked;
 pub use rules::Wires;
 pub use rules::{
     CheckScope, CircuitFilter, PairVoltage, Required, Requirement, Rule, RuleSet, Target,
@@ -315,6 +317,57 @@ mod tests {
             )
         );
         assert!(cs.iter().all(|c| c.diameter_mm > 5.0 && c.mass_kg_m > 0.1));
+    }
+
+    /// A span a jumper hangs on (a tap's clamp on it) is paired as any
+    /// other, with the strings' lengths of its ends (before 2026-12-24 its
+    /// wire was left out, unsaid, and its l_k taken as 0).
+    #[test]
+    fn a_span_with_a_tap_has_the_same_phase_distances() {
+        use crate::phase_distance::tests::TestCode;
+        use crate::phase_distance::{PhaseDistanceSettings, check, conductors};
+        let (line, library) = example();
+        let shapes = solved(10.0);
+        let mut tapped = line.clone();
+        let mut j = line.jumpers[0].clone();
+        for s in &mut tapped.sections {
+            for k in 0..s.points.len() - 1 {
+                s.span_points.push(ohl_line::SpanPoint {
+                    label: format!("TAP{k}"),
+                    span: k,
+                    at: ohl_line::SpanPlace::at_fraction(0.1),
+                    description: String::new(),
+                    object: Some(ohl_line::LineObject::clamp(1.0)),
+                });
+                j.id = format!("TAP {} {k}", s.id);
+                j.from = ohl_line::JumperEnd::tap(ohl_line::Tap::Span(ohl_line::SpanPointRef {
+                    section: s.id.clone(),
+                    point: format!("TAP{k}"),
+                }));
+                // (Its other end on the same wire: one potential.)
+                j.to = ohl_line::JumperEnd::Wire(s.points[k].clone());
+                tapped.jumpers.push(j.clone());
+            }
+        }
+        let of = |l: &Line| {
+            let cs = conductors(l, &shapes, &library);
+            let budget = ohl_core::budget::Budget::new();
+            let pairs = check(&PhaseDistanceSettings::default(), &cs, &budget, || {
+                Ok(TestCode)
+            })
+            .unwrap();
+            let lk: Vec<[f64; 2]> = cs.iter().map(|c| c.lk).collect();
+            let ends = cs.iter().map(|c| c.wire.ends.len()).max();
+            let found: Vec<(usize, usize, f64, f64)> = pairs
+                .iter()
+                .map(|p| (p.a, p.b, p.worst.distance, p.worst.required))
+                .collect();
+            (ends, lk, found)
+        };
+        let (without, with) = (of(&line), of(&tapped));
+        assert_eq!((without.0, with.0), (Some(2), Some(3)));
+        assert!(without.1.iter().flatten().any(|l| *l > 0.0));
+        assert_eq!((without.1, without.2), (with.1, with.2));
     }
 
     /// Lowest subconductor below the centre line, m (0 for one wire).

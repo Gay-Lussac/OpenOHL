@@ -8,6 +8,100 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (what a check did not look at is said, and is no pass)
+
+Found in a review of the whole code: a check that could not look at
+something passed over it, and its answer read as if all were in order.
+Built, in active development (not approved yet).
+[Guide](../user-guide/terrain.md#what-was-not-checked),
+[exit status](../user-guide/getting-started.md#what-a-checks-exit-status-says).
+
+| What was passed over | An invented example | Before | Now |
+|---|---|---|---|
+| spans with no ground under them | two sections, the terrain under the first only | *0 spans below a rule*, status 0; the second's highest temperature *above 150 °C* | 2 spans not checked, status 3; that section *NOT CHECKED* |
+| a rule none of whose weather cases is there | "28 m at 80 °C", no such case in the file | not named by `ohl line` and `ohl thermal`; a grey note in `ohl zones`; tensions and strings *0 checked*, status 0 | named, status 3 |
+| a surface a rule names and the project does not have | "road" | said by `ohl line`, status 0 | status 3 |
+| ground beside the line where the terrain ends: fields and rolling sphere | a 380 kV span over a hill, terrain elsewhere; ground falling 0.6 m per metre, terrain 30 m wide | 2.6 kV/m (21.7 over the hill); 0 m of phase exposed (520 m with the terrain 200 m wide); not a word | the same numbers, **NOT ON THE SAFE SIDE** with the count of places |
+| a rule to points in the thermal limit, without points | vegetation 7 m beside a ground rule | the limit of the ground rule alone, 68.1 °C, unsaid | named, status 3 |
+
+- **One list for all**: per rule and reason, what is left out, why it can
+  be unsafe, what makes it safe; one note per rule, one row per span in the
+  tables and the CSV. A model of a whole country can have thousands of
+  such spans: the notes name a few and give the count.
+- **Never "every span clear" while something is on the list**: the
+  windows' and reports' verdicts are then red and begin with NOT ALL
+  CHECKED.
+- **Status 3** for "nothing broken found, but not all checked", the same
+  in every command that checks; 1 goes before it. `ohl line` with rules
+  and the two thermal commands, which ended with 0 whatever they found,
+  now follow the same four codes.
+- **The thermal window takes the survey's coded objects**, as the other
+  clearance windows and the command line do: a crossing wire or a roof
+  surveyed with a code did not limit the temperature there. Points
+  withheld or turned off are said there too.
+- **The look for ground**: 0.4 s of 22 s on an invented line of 900 sections and 54 000 wires (three wind positions, release build), with ground under all of it or under half; no result of the search changes.
+
+## 2026-12-24 (heights that no ground has)
+
+A survey or terrain file marks "no data" with a height such as −9999.
+Taken as ground, it made a pit 10 km deep: over an invented hill of 12 m
+that the file did not have, the clearance read 18.55 m and passed, where
+5.42 m is right and fails. Built, in active development (not approved
+yet). [Theory](../theory/terrain.md#heights-that-are-none).
+
+- **Below −500 m or above 9000 m is no height.** Bounds, not a list of
+  numbers in use: the lowest dry ground is the shore of the Dead Sea, near
+  −440 m and falling by about a metre a year, the highest 8849 m.
+- **The ground stays open there** and the spans over it are not checked;
+  no plane is laid across. The points are counted and said, so that a real
+  height beyond the bounds (another unit, another zero) is not lost in
+  silence.
+- **At every reader**: survey files, LiDAR (where the lowest point of a
+  cell would have been the mark), grids and triangles, height services,
+  and surfaces stored before.
+
+## 2026-12-24 (a span with a jumper hanging on it)
+
+The wire of a span on which a jumper is clamped has more than two ends.
+Three of four copies of "which structures does this span stand between"
+asked for exactly two. Built, in active development (not approved yet).
+
+- **Distance between conductors**: such a wire was in no pair, unsaid, and
+  the string length at its ends was taken as 0, which asks for less. Now
+  it is paired as any other, also under unequal wind.
+- **Right of way** (`ohl clearance row`): it was measured to the nearest
+  centreline of any route; now to its own.
+- **One function for all** (`Wire::structures`), as the galloping check
+  has had it since 2026-11-15.
+
+## 2026-12-24 (smaller things a result did not say)
+
+From the same review. Built, in active development (not approved yet).
+
+- **A broken wire in every span, allowable loads**: the check took each
+  force component's largest over the breaks, by size; an uplift smaller than
+  another break's load down was lost, though it has an allowable value of
+  its own. On an invented line with a type that allows no uplift: 35.5 %
+  used, passed, where the break alone (500 N up) fails. Every break is now
+  checked on its own beside that envelope, as the finite-element and pole
+  checks did; the same for the rigid and the flexible solve at calculation
+  levels 3 and 4.
+- **Ice shedding, a voltage above the distance table**: the last row's
+  distance was taken, that of a lower voltage: a 220 kV line passed at the
+  0.3 m of a 20 kV row. Such pairs are now not checked, and said.
+- **Danger trees higher than the tallest tree set** (40 m by default): a
+  point 42 m high, 32 m beside the wire, was in no result, where one of
+  39 m is a danger tree. The points are now counted and said, as not on the
+  safe side, with the highest: they can be trees, or birds and noise.
+- **Fields with a choice that makes them smaller** — the 2D profiles at the
+  span's mean height (12.6 instead of 18.3 µT on the example line), the
+  jumpers left out — now say so in their results, not only at the setting.
+- **A calculation thread that fails** ends the lightning check, the import
+  of heights and the reference state's solve with its error; its spans,
+  tiles or jumpers were missing without a word (no case is known).
+- **Rows of equal usage** at calculation level 3 (tensions, strings) keep
+  their order from run to run.
+
 ## 2026-12-24 (corrected: a library file missing in the working copy was deleted from the project)
 
 A project holds its libraries; OHL-Design reads them from a working copy it

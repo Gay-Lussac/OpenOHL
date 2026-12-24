@@ -77,6 +77,21 @@ impl ZoneCheckResult {
     pub fn violations(&self) -> usize {
         self.zone.findings.len()
     }
+
+    /// The check in one line: "2 spans below a rule; 3 spans not all
+    /// checked".
+    pub fn summary(&self) -> String {
+        let n = self.violations();
+        let not = self
+            .zone
+            .not_checked
+            .summary()
+            .map_or(String::new(), |t| format!("; {t}"));
+        format!(
+            "{n} span{} below a rule{not}",
+            if n == 1 { "" } else { "s" }
+        )
+    }
 }
 
 /// A zone check's report merged over the rules' calculations: the report,
@@ -687,9 +702,11 @@ pub fn run_zone_check(
                         r.notes.push(n);
                     }
                 }
+                r.not_checked.merge(report.not_checked);
                 r.timing.preparing += report.timing.preparing;
                 r.timing.reading += report.timing.reading;
                 r.timing.checking += report.timing.checking;
+                r.timing.looking += report.timing.looking;
                 r.timing.parts.extend(report.timing.parts);
                 f.extend(failed);
                 cuts.extend(cut.0);
@@ -705,8 +722,11 @@ pub fn run_zone_check(
             }
         });
     }
-    let (report, failed, arc_spans, cases, solving, checking, (cuts, cutting)) =
+    let (mut report, failed, arc_spans, cases, solving, checking, (cuts, cutting)) =
         merged.ok_or("no rule to check")?;
+    for text in not_solved(&failed) {
+        report.not_checked.other(text);
+    }
     // The cuts of the findings kept after merging the calculations, in
     // the findings' order (worst first), then the rules' lowest.
     let cuts = crate::zone_cut::wanted(&report)
@@ -727,6 +747,32 @@ pub fn run_zone_check(
         cuts,
         cutting,
     })
+}
+
+/// The sections (jumpers) of `failed` ("S1 (its state): why") in words for
+/// [`crate::NotChecked`], each once with its first reason.
+pub fn not_solved(failed: &[String]) -> Vec<String> {
+    let mut found: Vec<(&str, usize, &str)> = Vec::new();
+    for f in failed {
+        let id = f.split(" (").next().unwrap_or(f);
+        match found.iter_mut().find(|x| x.0 == id) {
+            Some(x) => x.1 += 1,
+            None => found.push((id, 1, f)),
+        }
+    }
+    found
+        .into_iter()
+        .map(|(_, n, first)| {
+            let more = match n {
+                1 => String::new(),
+                n => format!(" (and in {} more position(s))", n - 1),
+            };
+            format!(
+                "not solved: {first}{more}; its wires can be nearer there than required: \
+                 correct what stops the solve and run the check again"
+            )
+        })
+        .collect()
 }
 
 /// The time limit of a run for small lines, s: it stops a run that hangs,
@@ -792,6 +838,12 @@ pub fn breakdown(r: &ZoneCheckResult) -> Vec<String> {
         out.push(format!(
             "checking them: {:.1} s — every rule in one pass",
             secs(t.checking)
+        ));
+    }
+    if t.looking > Duration::ZERO {
+        out.push(format!(
+            "looking for wires without ground under them: {:.1} s",
+            secs(t.looking)
         ));
     }
     // The slowest rules first.

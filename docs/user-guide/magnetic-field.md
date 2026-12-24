@@ -545,6 +545,13 @@ unsafe and what makes it safe:
   says **NOT ON THE SAFE SIDE far from the line** — a net current's field
   falls off only as 1/d and governs there. Give the currents per phase
   with the unbalance to assume to include one.
+- **A terrain that ends beside the line** (since 2026-12-24): where the
+  terrain has no ground at a place the field is computed at — beyond its
+  edge, in a hole — the ground is taken straight between the structures'
+  feet and level across, and the result says **NOT ON THE SAFE SIDE** with
+  the number of such places. Why it can be unsafe: real ground higher than
+  that is nearer to the wires and the field on it higher; what makes it
+  safe: a terrain that covers the spans and the profiles' width.
 - **A weather case with less than the largest sag** at the governing
   current: not on the safe side under the line — the wires hang lower
   then; choose its case (or *Wires by* calculation).

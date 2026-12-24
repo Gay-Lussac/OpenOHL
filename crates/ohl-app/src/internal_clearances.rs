@@ -1337,8 +1337,14 @@ impl InternalClearancesWindow {
                 report.report.not_checked.len()
             ),
         };
-        if check_ui::verdict(ui, failed > 0 || worst.is_none(), &text, failed > 0)
-            && let Some(r) = worst
+        let left_out = report.report.left_out();
+        if check_ui::verdict_all(
+            ui,
+            failed > 0 || worst.is_none(),
+            &text,
+            failed > 0,
+            left_out,
+        ) && let Some(r) = worst
         {
             out.go = Some(Selection::Structure(r.structure.clone()));
         }

@@ -17,6 +17,7 @@ use ohl_clearance::internal;
 use ohl_clearance::rules::RuleSet;
 
 use crate::analysis_run::{CaseArgs, ModelArgs, cases};
+use crate::verdict::{Verdict, left_out_words};
 
 /// `ohl internal`.
 #[derive(Args)]
@@ -57,7 +58,7 @@ pub struct Checked {
 }
 
 /// Runs `ohl internal`: whether every part keeps its distance.
-pub fn run(a: &InternalArgs) -> Result<bool, String> {
+pub fn run(a: &InternalArgs) -> Result<Verdict, String> {
     let Checked {
         line,
         report,
@@ -66,7 +67,7 @@ pub fn run(a: &InternalArgs) -> Result<bool, String> {
         ..
     } = check(a)?;
     for (s, why) in &report.not_checked {
-        println!("  not checked: {s}: {why}");
+        println!("  {}: {s}: {why}", ohl_clearance::not_checked::MARK);
     }
     for n in report
         .notes
@@ -100,15 +101,17 @@ pub fn run(a: &InternalArgs) -> Result<bool, String> {
         );
     }
     let failed = report.failures().count();
+    let left_out = report.left_out();
     println!(
-        "{} parts × structures × cases checked, {failed} too near",
-        report.rows.len()
+        "{} parts × structures × cases checked, {failed} too near{}",
+        report.rows.len(),
+        left_out_words(left_out)
     );
     if let Some(path) = &a.csv {
         std::fs::write(path, report.csv(&rules)).map_err(|e| format!("{}: {e}", path.display()))?;
         println!("written: {}", path.display());
     }
-    Ok(failed == 0)
+    Ok(Verdict::of(failed, left_out))
 }
 
 /// The check of `ohl internal` (and `ohl report internal`): the rule
@@ -183,6 +186,7 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
         crate::local::TO_TAKE,
     );
     let mut solved = Vec::new();
+    let mut not_solved: Vec<String> = Vec::new();
     for case in &chosen {
         if !set.internal_rules.iter().any(|r| r.applies(&case.name)) {
             continue;
@@ -195,10 +199,12 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
         {
             match r {
                 Ok(s) => shapes.push(s),
-                Err(e) => println!(
-                    "  \"{}\": section {} not solved: {e}",
-                    case.name, section.id
-                ),
+                Err(e) => not_solved.push(format!(
+                    "{}: \"{}\": section {} not solved: {e}",
+                    ohl_clearance::not_checked::MARK,
+                    case.name,
+                    section.id
+                )),
             }
         }
         let mut jumpers = Vec::new();
@@ -207,7 +213,12 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
         )) {
             match r {
                 Ok(s) => jumpers.push(s),
-                Err(e) => println!("  \"{}\": jumper {} not solved: {e}", case.name, j.id),
+                Err(e) => not_solved.push(format!(
+                    "{}: \"{}\": jumper {} not solved: {e}",
+                    ohl_clearance::not_checked::MARK,
+                    case.name,
+                    j.id
+                )),
             }
         }
         solved.push((case, shapes, jumpers));
@@ -236,6 +247,7 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
     )?;
     local.extend(wind_study_note(&line, &chosen));
     report.notes.splice(0..0, local);
+    report.notes.splice(0..0, not_solved);
     let views = ohl_clearance::internal_view::views(&report, &views, &placed);
     Ok(Checked {
         line,

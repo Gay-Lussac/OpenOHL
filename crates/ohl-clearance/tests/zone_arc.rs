@@ -544,11 +544,12 @@ fn a_ground_rule_checks_the_surface_it_names() {
     assert!(of(2).is_empty());
     assert!(
         r.zone
-            .notes
+            .not_checked
+            .notes()
             .iter()
-            .any(|n| n.contains("\"missing\"") && n.contains("no such TIN")),
+            .any(|n| n.contains("\"missing\"") && n.contains("\"no such TIN\"")),
         "{:?}",
-        r.zone.notes
+        r.zone.not_checked
     );
 }
 

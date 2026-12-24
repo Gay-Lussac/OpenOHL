@@ -1464,6 +1464,27 @@ fn clearance_rows(
                     .unwrap_or_default(),
             )
         })
+        .chain(crate::check_ui::not_checked_rows(
+            &rep.not_checked,
+            line,
+            |span, rule, why| {
+                use crate::check_ui::Cell;
+                let none = || Cell::num(None, 2);
+                vec![
+                    span,
+                    Cell::text("-"),
+                    rule,
+                    Cell::text("-"),
+                    none(),
+                    none(),
+                    none(),
+                    // (A long text: in the last column but one, so that
+                    // the distances stay in view.)
+                    why,
+                    none(),
+                ]
+            },
+        ))
         .collect()
 }
 
@@ -1477,6 +1498,8 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
     }
     let c = &mut r.clearances;
     let mut go: Option<crate::clearance::Finding> = None;
+    // A span clicked that was not checked.
+    let mut without: Option<ohl_clearance::not_checked::SpanWithout> = None;
     match &c.report {
         Some(Err(e)) => {
             crate::menu::error_label(ui, e);
@@ -1486,7 +1509,7 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
             let incomplete = !rep.not_all_checked.is_empty();
             let text = match rep.findings.first() {
                 Some(f) => format!(
-                    "✖ {n} violation{} in {} — worst {} {:.2} m of {:.2} m: {} ({}, {})",
+                    "✖ {n} violation{} in {} — worst {} {:.2} m of {:.2} m: {} ({}, {}){}",
                     if n == 1 { "" } else { "s" },
                     rep.cases_words(),
                     f.measure,
@@ -1494,7 +1517,8 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
                     f.required,
                     f.wire_words(),
                     f.rule,
-                    f.case
+                    f.case,
+                    if incomplete { ". NOT ALL CHECKED" } else { "" }
                 ),
                 // Never passing on what was not checked (2026-11-23).
                 None if incomplete => format!(
@@ -1559,6 +1583,14 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
             .ui(ui);
             if let Some(k) = clicked {
                 go = rep.findings.get(k).cloned();
+                if go.is_none() {
+                    without = rep
+                        .not_checked
+                        .rows()
+                        .get(k - n)
+                        .and_then(|r| r.span)
+                        .cloned();
+                }
             }
         }
         None if c.running() => {
@@ -1573,6 +1605,13 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
                 .weak(),
             );
         }
+    }
+    if let Some(s) = without {
+        r.select(crate::check_ui::selection_of(&s));
+        if let Some(cam) = r.view3d.camera.as_mut() {
+            cam.target = s.at;
+        }
+        r.plan.centre_on(s.at);
     }
     if let Some(f) = go {
         r.select(f.wire.clone());

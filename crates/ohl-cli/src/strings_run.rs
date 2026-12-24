@@ -14,7 +14,10 @@ use clap::Args;
 use ohl_clearance::rules::RuleSet;
 use ohl_clearance::strings::{self, Measure};
 
-use crate::analysis_run::{CaseArgs, ModelArgs, cases, check_level, load_with_structures};
+use crate::analysis_run::{
+    CaseArgs, ModelArgs, cases, check_level, load_with_structures, not_solved,
+};
+use crate::verdict::{Verdict, left_out_words};
 
 /// `ohl strings`.
 #[derive(Args)]
@@ -32,7 +35,7 @@ pub struct StringsArgs {
 }
 
 /// Runs `ohl strings`: whether every string is within its limits.
-pub fn run(a: &StringsArgs) -> Result<bool, String> {
+pub fn run(a: &StringsArgs) -> Result<Verdict, String> {
     let set = RuleSet::load(&a.rules)?;
     if set.string_rules.is_empty() {
         return Err(format!(
@@ -112,6 +115,7 @@ pub fn run(a: &StringsArgs) -> Result<bool, String> {
     }
     report.notes.splice(0..0, level.notes(&tally, change));
     report.notes.splice(0..0, local);
+    report.notes.splice(0..0, not_solved(&solved));
     // No strength factor (decided 2026-12-06): said before the notes.
     if let Some(w) = report.strength_warning(&set.string_rules) {
         println!("  warning: {w}");
@@ -158,14 +162,16 @@ pub fn run(a: &StringsArgs) -> Result<bool, String> {
         );
     }
     let failed = report.failures().count();
+    let left_out = ohl_clearance::not_checked::left_out(&report.notes);
     println!(
-        "{} limits × strings × cases checked, {failed} beyond",
-        report.rows.len()
+        "{} limits × strings × cases checked, {failed} beyond{}",
+        report.rows.len(),
+        left_out_words(left_out)
     );
     if let Some(path) = &a.csv {
         std::fs::write(path, report.csv(&set.string_rules))
             .map_err(|e| format!("{}: {e}", path.display()))?;
         println!("written: {}", path.display());
     }
-    Ok(failed == 0)
+    Ok(Verdict::of(failed, left_out))
 }

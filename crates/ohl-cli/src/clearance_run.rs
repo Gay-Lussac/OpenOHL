@@ -15,8 +15,8 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use ohl_clearance::{
-    CaseTargets, Outcome, PairMode, PairResult, Rule, RuleSet, Skipped, Target, Wire, WireResult,
-    WireSet, wires_both_shapes,
+    CaseTargets, NotChecked, Outcome, PairMode, PairResult, Rule, RuleSet, Skipped, Target, Wire,
+    WireResult, WireSet, wires_both_shapes,
 };
 use ohl_core::text::csv_field;
 use ohl_line::Line;
@@ -58,6 +58,10 @@ pub struct Prepared {
     pub surfaces: Vec<(String, Terrain)>,
     /// Points of the point rules' classes: millimetres from `origin`, class.
     points: Vec<([i32; 3], u8)>,
+    /// There is a point cloud, or a survey with coded points of the rules'
+    /// classes: none of it near is "nothing there", without it a point
+    /// rule is not checked.
+    pub has_points: bool,
     origin: [f64; 3],
     /// Classes of each rule (empty but for point rules).
     point_classes: Vec<Vec<u8>>,
@@ -68,6 +72,8 @@ pub struct Prepared {
     /// Section potentials of this line and of the other lines.
     voltages: Vec<Option<Potential>>,
     other_voltages: Vec<Option<Potential>>,
+    /// Survey points of the rules' classes without a height, not checked.
+    without_height: Option<String>,
     /// The sections and jumpers on the routes and alignments chosen
     /// (`--route`, `--alignment`; [`ohl_line::Line::wires_on`]); none:
     /// every wire.
@@ -357,6 +363,9 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
     // The ground in words, said with every result (help review 2026-12-06,
     // Q12), and what a LiDAR ground of the lowest point per cell leaves out.
     let mut ground_words = String::new();
+    let mut without_height = None;
+    // Coded survey points of the point rules' classes.
+    let mut coded = 0;
     let ground = match (o.terrain, &source) {
         (Some(path), _) => {
             ground_words = format!(
@@ -375,15 +384,15 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
             for n in split.notes() {
                 println!("  note: {n}");
             }
+            without_height = crate::zones_run::coded_without_height(&split);
             let needed: Vec<u8> = point_classes.iter().flatten().copied().collect();
             let mm = |v: f64, k: usize| ((v - origin[k]) * 1000.0).round() as i32;
-            let mut checked = 0;
             for t in split.targets.iter().filter(|t| needed.contains(&t.class)) {
                 points.push(([mm(t.xyz[0], 0), mm(t.xyz[1], 1), mm(t.xyz[2], 2)], t.class));
-                checked += 1;
+                coded += 1;
             }
-            if checked > 0 {
-                println!("survey: {checked} coded point(s) of the point rules' classes");
+            if coded > 0 {
+                println!("survey: {coded} coded point(s) of the point rules' classes");
             }
             if let Some(n) = ohl_lidar::survey::unchecked_note(&split.targets, &needed) {
                 println!("  note: {n}");
@@ -526,6 +535,12 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
                     r.name,
                     t.num_triangles()
                 );
+                if t.no_heights() > 0 {
+                    println!(
+                        "  note: {}: there is no ground there",
+                        ohl_terrain::no_height_words(t.no_heights())
+                    );
+                }
                 surfaces.push((n.clone(), t));
             }
             Err(e) => println!("  note: rule \"{}\": surface {n} not read: {e}", r.name),
@@ -554,6 +569,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         scheme,
         ground,
         surfaces,
+        has_points: source.is_some() || coded > 0,
         points,
         origin,
         point_classes,
@@ -561,6 +577,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
         asks_local,
         voltages,
         other_voltages,
+        without_height,
         scope: None,
     })
 }
@@ -606,6 +623,79 @@ pub struct CaseWires {
     still: ohl_clearance::positions::StillShapes,
     /// The suspension strings the wire lifts.
     lifted: ohl_line::solve::LiftedStrings,
+    /// What the rules did not check in the case.
+    not_checked: NotChecked,
+}
+
+/// What the rules of `p` did not check in the cases `all`: those found in
+/// each, and the rules none of whose cases is one of them.
+pub fn not_checked<'a>(p: &Prepared, all: impl Iterator<Item = &'a CaseWires>) -> NotChecked {
+    let all: Vec<&CaseWires> = all.collect();
+    let mut out = ohl_clearance::cases_not_run(&p.rules, all.iter().map(|c| c.case.as_str()));
+    for c in all {
+        out.merge(c.not_checked.clone());
+    }
+    if let Some(n) = &p.without_height {
+        out.other(n.clone());
+    }
+    out
+}
+
+/// Prints what was not checked — a note per rule, the spans (the first of
+/// them) — and adds a row for each to the CSV `csv` (`case` "not checked",
+/// `measure` why, the wire's point: the middle of the part without ground).
+pub fn report_not_checked(line: &Line, not: &NotChecked, csv: &mut String) {
+    let Some(summary) = not.summary() else {
+        return;
+    };
+    println!("NOT ALL CHECKED: {summary}");
+    for n in not.notes() {
+        println!("  {n}");
+    }
+    print_spans(not);
+    for r in not.rows() {
+        let (section, span, from_to, at) = match r.span {
+            Some(s) => (
+                csv_field(&s.section),
+                s.span.to_string(),
+                line.span_structures(&s.section, s.span)
+                    .map(|s| csv_field(&s))
+                    .join(","),
+                s.at.map(|v| format!("{v:.3}")).join(","),
+            ),
+            None => (String::new(), String::new(), ",".into(), ",,".into()),
+        };
+        let _ = writeln!(
+            csv,
+            "not checked,{},{},{section},{span},{from_to},,,,,,,,{at},,,,,",
+            csv_field(&r.entry.rule),
+            csv_field(&r.why()),
+        );
+    }
+}
+
+/// How many of the spans without ground are listed.
+const LISTED: usize = 20;
+
+/// Prints the spans of `not` without ground under them, the most of a span
+/// first (at most [`LISTED`]).
+pub(crate) fn print_spans(not: &NotChecked) {
+    let rows = not.rows();
+    let spans: Vec<_> = rows.iter().filter_map(|r| Some((r, r.span?))).collect();
+    for (r, s) in spans.iter().take(LISTED) {
+        println!(
+            "    {:<24} {}: {} ({:.0} m at {:.1}, {:.1})",
+            s.name(),
+            r.entry.rule,
+            r.why(),
+            s.length,
+            s.at[0],
+            s.at[1]
+        );
+    }
+    if spans.len() > LISTED {
+        println!("    … and {} more", spans.len() - LISTED);
+    }
 }
 
 /// The notes of the cases checked `all`: their jumpers that can rest in two
@@ -728,6 +818,7 @@ pub fn check(
             other: Vec::new(),
             still: Default::default(),
             lifted: Default::default(),
+            not_checked: Default::default(),
         });
     }
     let mut lifted = ohl_line::solve::LiftedStrings::default();
@@ -798,10 +889,19 @@ pub fn check(
             ground: p.ground.as_ref(),
             surfaces: &surfaces,
             point_classes: &p.point_classes,
-            points: Some(&mut points),
+            points: p.has_points.then_some(&mut points as _),
             other_wires: &other_wires,
             min_reach: 0.0,
         },
+    )?;
+    // Exit clause: the wires' ground once, seconds for a country.
+    let not_checked = ohl_clearance::case::not_checked(
+        rules,
+        &checks,
+        &|_| true,
+        p.ground.as_ref(),
+        &surfaces,
+        &ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(1800)),
     )?;
 
     let mut rows = String::new();
@@ -814,10 +914,16 @@ pub fn check(
         match &c.outcome {
             Outcome::Skipped(why) => println!(
                 "  {}",
-                match why {
-                    Skipped::NoGround => "no ground: give --terrain, --lidar or --pointcloud",
-                    Skipped::NoOtherLines => "no other line: give --other-line FILE",
-                    _ => "no points of its classes",
+                match (why, &rule.surface) {
+                    (Skipped::NoGround, Some(n)) => format!(
+                        "NOT CHECKED: no terrain surface \"{n}\": give a project (.ohl) that \
+                         holds it"
+                    ),
+                    (Skipped::NoGround, None) =>
+                        "NOT CHECKED: no ground: give --terrain, --lidar or --pointcloud".into(),
+                    (Skipped::NoOtherLines, _) =>
+                        "NOT CHECKED: no other line: give --other-line FILE".into(),
+                    _ => "NOT CHECKED: no points of its classes".to_owned(),
                 }
             ),
             Outcome::Wires(results) => {
@@ -880,6 +986,7 @@ pub fn check(
         other: other_wires,
         still,
         lifted,
+        not_checked,
     })
 }
 
@@ -1105,6 +1212,8 @@ pub struct ForReport {
     /// What the report says of the check (jumpers of two shapes without
     /// wind).
     pub notes: Vec<String>,
+    /// What was not checked.
+    pub not_checked: NotChecked,
     /// How long making the cross-sections took.
     pub cutting: std::time::Duration,
 }
@@ -1239,6 +1348,7 @@ pub fn for_report(p: &Prepared, env: &ohl_clearance::Envelope, all: &[CaseWires]
         findings: findings.into_iter().map(|(f, _, _)| f).collect(),
         rules,
         notes: still_shape_notes(all),
+        not_checked: not_checked(p, all.iter()),
         cases: format!(
             "{} weather case{} and case pair{} ({})",
             cases.len(),
@@ -1270,6 +1380,7 @@ pub fn check_cases(
         rules: Vec::new(),
         cases: String::new(),
         notes: Vec::new(),
+        not_checked: NotChecked::default(),
         cutting: std::time::Duration::ZERO,
     };
     // Each calculation's rules on its own wires, with its own envelope
@@ -1290,7 +1401,10 @@ pub fn check_cases(
             {
                 match r {
                     Ok(x) => shapes.push(x),
-                    Err(e) => println!("  \"{}\": section {} not solved: {e}", case.name, s.id),
+                    Err(e) => out.not_checked.other(format!(
+                        "\"{}\": section {} not solved: {e}",
+                        case.name, s.id
+                    )),
                 }
             }
             let jumpers: Vec<JumperShape> =
@@ -1320,6 +1434,7 @@ pub fn check_cases(
                 out.notes.push(n);
             }
         }
+        out.not_checked.merge(part.not_checked);
         out.cutting += part.cutting;
     }
     p.set_rules(all_rules);

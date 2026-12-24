@@ -25,7 +25,10 @@ use clap::Args;
 use ohl_clearance::rules::RuleSet;
 use ohl_clearance::tension;
 
-use crate::analysis_run::{CaseArgs, ModelArgs, cases, check_level, load_with_structures};
+use crate::analysis_run::{
+    CaseArgs, ModelArgs, cases, check_level, load_with_structures, not_solved,
+};
+use crate::verdict::{Verdict, left_out_words};
 
 /// `ohl tensions`.
 #[derive(Args)]
@@ -195,7 +198,7 @@ fn write_back(a: &TensionsArgs, found: &[(&str, &ohl_line::Stringing)]) -> Resul
 }
 
 /// Runs `ohl tensions`: whether every span is within its allowed tension.
-pub fn run(a: &TensionsArgs) -> Result<bool, String> {
+pub fn run(a: &TensionsArgs) -> Result<Verdict, String> {
     let set = RuleSet::load(&a.rules)?;
     if set.tension_rules.is_empty() {
         return Err(format!(
@@ -273,6 +276,7 @@ pub fn run(a: &TensionsArgs) -> Result<bool, String> {
         (report, change) = tension::envelope(report, at_level, level.level.number());
     }
     report.notes.splice(0..0, level.notes(&tally, change));
+    report.notes.splice(0..0, not_solved(&solved));
     for n in &report.notes {
         println!("  note: {n}");
     }
@@ -303,14 +307,16 @@ pub fn run(a: &TensionsArgs) -> Result<bool, String> {
         );
     }
     let failed = report.failures().count();
+    let left_out = ohl_clearance::not_checked::left_out(&report.notes);
     println!(
-        "{} spans × cases × rules checked, {failed} above the allowed tension",
-        report.rows.len()
+        "{} spans × cases × rules checked, {failed} above the allowed tension{}",
+        report.rows.len(),
+        left_out_words(left_out)
     );
     if let Some(path) = &a.csv {
         std::fs::write(path, report.csv(&set.tension_rules, line))
             .map_err(|e| format!("{}: {e}", path.display()))?;
         println!("written: {}", path.display());
     }
-    Ok(failed == 0)
+    Ok(Verdict::of(failed, left_out))
 }

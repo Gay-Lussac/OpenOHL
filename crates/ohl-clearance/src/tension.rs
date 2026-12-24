@@ -445,12 +445,17 @@ pub fn envelope(
             r.span,
         )
     };
-    let mut flexible: std::collections::HashMap<Key, TensionRow> =
-        level.rows.into_iter().map(|r| (key(&r), r)).collect();
+    // Each with its place, so that those left over go in the order they
+    // came in: rows of equal usage else change places from run to run.
+    let mut flexible: std::collections::HashMap<Key, (usize, TensionRow)> =
+        (level.rows.into_iter())
+            .enumerate()
+            .map(|(k, r)| (key(&r), (k, r)))
+            .collect();
     let mut change: Option<(f64, String)> = None;
     let mut rows = Vec::with_capacity(rigid.rows.len());
     for mut r in rigid.rows {
-        if let Some(f) = flexible.remove(&key(&r)) {
+        if let Some((_, f)) = flexible.remove(&key(&r)) {
             if r.tension.abs() > 0.0 {
                 let c = (f.tension - r.tension) / r.tension.abs();
                 if change.as_ref().is_none_or(|(x, _)| c.abs() > x.abs()) {
@@ -473,13 +478,15 @@ pub fn envelope(
         }
         rows.push(r);
     }
-    rows.extend(flexible.into_values());
+    let mut left: Vec<(usize, TensionRow)> = flexible.into_values().collect();
+    left.sort_by_key(|l| l.0);
+    rows.extend(left.into_iter().map(|l| l.1));
     rows.sort_by(|a, b| b.usage.total_cmp(&a.usage));
     let mut notes = rigid.notes;
     // (A rule none of whose cases has a level-3 solve: said by the
     // tally's failures, not as "none solved".)
     for n in level.notes {
-        if !notes.contains(&n) && !n.ends_with("none of its weather cases is solved") {
+        if !notes.contains(&n) && !crate::not_checked::is_no_case(&n) {
             notes.push(n);
         }
     }
@@ -598,7 +605,10 @@ pub fn check(
     let mut noted = std::collections::BTreeSet::new();
     for (k, rule) in rules.iter().enumerate() {
         if let Some(e) = rule.problem() {
-            report.notes.push(format!("{e}: not checked"));
+            report.notes.push(crate::not_checked::note(
+                "",
+                crate::not_checked::Why::Other(e),
+            ));
             continue;
         }
         let mut any = false;
@@ -618,7 +628,9 @@ pub fn check(
                 if rule.allowed(wire.rts, wire.weight).is_none() {
                     if noted.insert(section.cable.clone()) {
                         report.notes.push(format!(
-                            "wire type {}: no rated tensile strength, not checked",
+                            "{}: wire type {}: no rated tensile strength; its tension can be \
+                             above a share of it: give it in the wire library",
+                            crate::not_checked::MARK,
                             section.cable
                         ));
                     }
@@ -636,9 +648,9 @@ pub fn check(
             }
         }
         if !any {
-            report.notes.push(format!(
-                "\"{}\": none of its weather cases is solved",
-                rule.name
+            report.notes.push(crate::not_checked::note(
+                &rule.name,
+                crate::not_checked::Why::NoCase(rule.cases.clone()),
             ));
         }
     }

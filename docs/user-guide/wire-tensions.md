@@ -76,7 +76,9 @@ and the notes name it.
 The **Results** tab starts with the verdict: red, *✖ N spans × case above
 the allowed tension — worst …* (the span, its tension of its allowed, the
 usage, the rule and the case), or green, *✔ Every span within its allowed
-tension (… ; highest usage … %)*; red too when nothing was checked. A
+tension (… ; highest usage … %)*; red too when nothing was checked, and with **NOT ALL
+CHECKED** in front when a rule finds none of its weather cases or a
+section could not be solved (since 2026-12-24). A
 click on the verdict brings the views to the worst span, drawn in its
 weather case. Below it the notes (what was not checked, the model of
 bimetallic wires, local conditions), then the table: one row per span ×

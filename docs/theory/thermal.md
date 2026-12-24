@@ -240,6 +240,13 @@ project does not hold stops the search with an error (`ohl_thermal::limit`
 checks the names before solving): left out, the rule could not fail,
 and the limit found could be too high.
 
+For the same reason, since 2026-12-24, everything else a rule could not be
+checked on is said with the limit, as **not checked, not on the safe
+side**: spans with no ground under them, a rule to points without points,
+a rule of other weather cases than the base case's. A section on which
+nothing was checked has the result *not checked* and no temperature
+(before: *above the range*).
+
 The span and rule failing just above the limit are reported (the
 *governing* span). Clearance falls with temperature as the sag grows; the
 scan stops at the first failure on its grid, so a failure that appears and

@@ -12,7 +12,8 @@ use std::process::Command;
 mod common;
 use common::root;
 
-fn thermal(args: &[&str]) -> (bool, String) {
+// Its exit status and what it says.
+fn thermal(args: &[&str]) -> (Option<i32>, String) {
     let ex = root().join("examples/synthetic-line");
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
         .current_dir(&ex)
@@ -38,7 +39,7 @@ fn thermal(args: &[&str]) -> (bool, String) {
         .output()
         .unwrap();
     (
-        out.status.success(),
+        out.status.code(),
         format!(
             "{}{}",
             String::from_utf8_lossy(&out.stdout),
@@ -49,23 +50,23 @@ fn thermal(args: &[&str]) -> (bool, String) {
 
 #[test]
 fn clearance_check_from_the_command_line() {
-    let (ok, text) = thermal(&["clearance-check", "--current", "1500"]);
-    assert!(ok, "{text}");
+    let (status, text) = thermal(&["clearance-check", "--current", "1500"]);
+    assert_eq!(status, Some(1), "{text}");
     assert!(
         text.contains("clearance at the current of 3 sections"),
         "{text}"
     );
     assert!(text.contains("FAIL"), "{text}");
     assert!(text.contains("1500 A"), "{text}");
-    let (ok, text) = thermal(&["clearance-check", "--current", "100"]);
-    assert!(ok, "{text}");
+    let (status, text) = thermal(&["clearance-check", "--current", "100"]);
+    assert_eq!(status, Some(0), "{text}");
     assert!(text.contains("3 pass, 0 fail"), "{text}");
     // Without a current (the example's systems give none): refused.
-    let (ok, text) = thermal(&["clearance-check"]);
-    assert!(!ok);
+    let (status, text) = thermal(&["clearance-check"]);
+    assert_eq!(status, Some(2), "{text}");
     assert!(text.contains("--current"), "{text}");
     // The search still takes its options.
-    let (ok, text) = thermal(&["clearance-limit", "--max-temp", "100", "--step", "20"]);
-    assert!(ok, "{text}");
+    let (status, text) = thermal(&["clearance-limit", "--max-temp", "100", "--step", "20"]);
+    assert_eq!(status, Some(0), "{text}");
     assert!(text.contains("(0–100 °C"), "{text}");
 }

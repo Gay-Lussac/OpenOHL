@@ -1463,6 +1463,74 @@ pub fn verdict(ui: &mut egui::Ui, failing: bool, text: &str, clickable: bool) ->
     }
 }
 
+/// [`verdict`] of a check that left `left_out` things unchecked, each said
+/// in its notes (2026-12-24): never "met" while there is one.
+pub fn verdict_all(
+    ui: &mut egui::Ui,
+    failing: bool,
+    text: &str,
+    clickable: bool,
+    left_out: usize,
+) -> bool {
+    if left_out == 0 {
+        return verdict(ui, failing, text, clickable);
+    }
+    let notes = match left_out {
+        1 => "see the note".to_owned(),
+        n => format!("see the {n} notes"),
+    };
+    let text = match text.strip_prefix("✔ ") {
+        Some(met) => format!("NOT ALL CHECKED: {notes}. Of what was checked: {met}"),
+        None => format!("{text}. NOT ALL CHECKED: {notes}"),
+    };
+    verdict(ui, true, &text, clickable)
+}
+
+/// The table's rows of what a check did not check: `cells` gives a row's
+/// cells of its span (or "-"), its rule and why.
+pub fn not_checked_rows(
+    not: &ohl_clearance::NotChecked,
+    line: &ohl_line::Line,
+    cells: impl Fn(Cell, Cell, Cell) -> Vec<Cell>,
+) -> Vec<Row> {
+    not.rows()
+        .iter()
+        .map(|r| {
+            let of = r.span.map(selection_of);
+            let span = match &of {
+                Some(crate::selection::Selection::Span { section, span }) => {
+                    Cell::span(section, *span)
+                }
+                Some(other) => Cell::text(other.describe()),
+                None => Cell::text("-"),
+            };
+            let row = Row::new(
+                cells(
+                    span,
+                    Cell::text(&r.entry.rule),
+                    Cell::text(format!("NOT CHECKED: {}", r.why())).bad(true),
+                ),
+                true,
+            );
+            match of {
+                Some(what) => row.export(structures_of(line, &what)),
+                None => row,
+            }
+        })
+        .collect()
+}
+
+/// The span (or jumper) of a wire that was not checked.
+pub fn selection_of(s: &ohl_clearance::not_checked::SpanWithout) -> crate::selection::Selection {
+    match s.section.strip_prefix("jumper:") {
+        Some(j) => crate::selection::Selection::Jumper(j.to_owned()),
+        None => crate::selection::Selection::Span {
+            section: s.section.clone(),
+            span: s.span,
+        },
+    }
+}
+
 /// A column of a [`ResultTable`].
 #[derive(Debug, Clone)]
 pub struct Col {

@@ -779,26 +779,13 @@ impl ZoneWindow {
             .as_ref()
             .map(|s| s.split.targets.iter().map(|t| (t.xyz, t.class)).collect())
             .unwrap_or_default();
-        let survey_notes: Vec<String> = model
-            .survey
-            .as_ref()
-            .and_then(|s| {
-                let classes: Vec<u8> = rules
-                    .iter()
-                    .flat_map(|r| r.classes.iter().copied())
-                    .collect();
-                ohl_lidar::survey::unchecked_note(&s.split.targets, &classes)
-            })
-            .into_iter()
-            // Survey points turned off or filtered out (O37): said.
-            .chain(model.survey.as_ref().and_then(|s| s.left_out_note()))
-            // Withheld LiDAR points of the rules' classes (O41): said.
-            .chain(cloud.as_ref().and_then(|_| {
-                crate::lidar_edit::withheld_note(&model.withheld_counts, |c| {
-                    rules.iter().any(|r| r.classes.contains(&c))
-                })
-            }))
+        let classes: Vec<u8> = rules
+            .iter()
+            .flat_map(|r| r.classes.iter().copied())
             .collect();
+        let withheld = cloud.as_ref().map_or(&[][..], |_| &model.withheld_counts);
+        let survey_notes =
+            crate::clearance::points_notes(withheld, model.survey.as_deref(), &classes);
         // "Down to the ground" by the terrain's classes, for this run (the
         // window's rows stay as they are): what was taken is said.
         let mut rules = rules;
@@ -1081,9 +1068,12 @@ impl ZoneWindow {
                 }),
                 check_ui::Tab::Results => check_ui::results_area(ui, footer, |ui| {
                     guide = guide.or(help::heading(ui, "Results", "clearances-results"));
-                    if let Some(p) = self.results_ui(ui, model) {
+                    let mut without = None;
+                    if let Some(p) = self.results_ui(ui, model, &mut without) {
                         out.go = Some((p.selection(), p.finding.wire));
                         out.picked = Some(p);
+                    } else if without.is_some() {
+                        out.go = without;
                     }
                 }),
             }
@@ -1699,7 +1689,14 @@ impl ZoneWindow {
         );
     }
 
-    fn results_ui(&mut self, ui: &mut egui::Ui, model: &Model) -> Option<Picked> {
+    /// The results; the finding clicked, or in `without` the span clicked
+    /// that was not checked.
+    fn results_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        model: &Model,
+        without: &mut Option<(Selection, [f64; 3])>,
+    ) -> Option<Picked> {
         let report = match &self.report {
             None => {
                 ui.label(egui::RichText::new("No run yet: Run at the bottom.").weak());
@@ -1712,7 +1709,6 @@ impl ZoneWindow {
             Some(Ok(r)) => r,
         };
         self.results_help(ui);
-        let n = report.zone.findings.len();
         let mut go: Option<&ZoneFinding> = None;
         if let Some(g) = result_banner(ui, report) {
             go = Some(g);
@@ -1723,9 +1719,14 @@ impl ZoneWindow {
                 state: report.states[f.state].clone(),
             })
         };
+        // What was not checked (2026-12-24): visible, not folded.
+        let not = &report.zone.not_checked;
+        for t in not.notes() {
+            ui.colored_label(ui.visuals().error_fg_color, egui::RichText::new(t).small());
+        }
         let head = format!(
-            "{n} span{} below a rule; {} LiDAR points read",
-            if n == 1 { "" } else { "s" },
+            "{}; {} LiDAR points read",
+            report.summary(),
             report.zone.points
         );
         ui.label(egui::RichText::new(head).small().weak());
@@ -1749,7 +1750,6 @@ impl ZoneWindow {
         }
         notes.extend(report.zone.notes.iter().cloned());
         notes.push(crate::app::SURFACE_NOTE.to_owned());
-        notes.extend(report.failed.iter().map(|f| format!("not solved: {f}")));
         let id = format!("{}-results", self.title());
         let csv = format!("{}.csv", self.title().to_lowercase().replace(' ', "-"));
         // The rows built once per report, and again when the classes'
@@ -1779,7 +1779,12 @@ impl ZoneWindow {
         .below(check_ui::FOLDS_BELOW)
         .ui(ui);
         if let Some(k) = clicked {
-            go = Some(&findings[k]);
+            go = findings.get(k);
+            if go.is_none()
+                && let Some(s) = not.rows().get(k - findings.len()).and_then(|r| r.span)
+            {
+                *without = Some((check_ui::selection_of(s), s.at));
+            }
         }
         check_ui::notes_fold(ui, &id, &notes);
         // Where the time went, measured (decided 2026-10-27).
@@ -1811,7 +1816,8 @@ fn class_names(scheme: &ohl_lidar::ClassScheme) -> u64 {
     h.finish()
 }
 
-/// The results table's rows: one per finding (a span below a rule).
+/// The results table's rows: one per finding (a span below a rule), then
+/// one per span (or rule) not checked.
 fn table_rows(
     report: &Report,
     scheme: &ohl_lidar::ClassScheme,
@@ -1875,6 +1881,23 @@ fn table_rows(
             )
             .export(check_ui::structures_of(line, &finding_span(f)))
         })
+        .chain(check_ui::not_checked_rows(
+            &report.zone.not_checked,
+            line,
+            |span, rule, why| {
+                let none = || check_ui::Cell::num(None, 2);
+                vec![
+                    span,
+                    rule,
+                    none(),
+                    none(),
+                    none(),
+                    check_ui::Cell::text("-"),
+                    why,
+                    none(),
+                ]
+            },
+        ))
         .collect()
 }
 
@@ -1901,6 +1924,7 @@ fn result_banner<'a>(ui: &mut egui::Ui, report: &'a Report) -> Option<&'a ZoneFi
         .chain(report.zone.lowest.iter().flatten())
         .min_by(|a, b| (a.distance - a.required).total_cmp(&(b.distance - b.required)));
     let failing = !report.zone.findings.is_empty();
+    let incomplete = report.zone.not_checked.summary();
     let text = match worst {
         Some(f) => {
             let margin = f.distance - f.required;
@@ -1930,7 +1954,13 @@ fn result_banner<'a>(ui: &mut egui::Ui, report: &'a Report) -> Option<&'a ZoneFi
         None if failing => "✖ Spans below a rule".to_owned(),
         None => "✔ Every span clear (nothing within reach of the rules)".to_owned(),
     };
-    if check_ui::verdict(ui, failing, &text, worst.is_some()) {
+    // Never clear on what was not checked (2026-12-24).
+    let text = match (&incomplete, text.strip_prefix("✔ ")) {
+        (None, _) => text,
+        (Some(s), Some(met)) => format!("NOT ALL CHECKED: {s}. Of what was checked: {met}"),
+        (Some(s), None) => format!("{text}. NOT ALL CHECKED: {s}"),
+    };
+    if check_ui::verdict(ui, failing || incomplete.is_some(), &text, worst.is_some()) {
         return worst;
     }
     None

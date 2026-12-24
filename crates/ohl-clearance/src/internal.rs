@@ -569,6 +569,12 @@ impl InternalReport {
         self.rows.iter().filter(|r| !r.pass())
     }
 
+    /// How much was not checked: the structures ([`Self::not_checked`])
+    /// and what the notes say of it.
+    pub fn left_out(&self) -> usize {
+        self.not_checked.len() + crate::not_checked::left_out(&self.notes)
+    }
+
     /// The results as CSV.
     pub fn csv(&self, rules: &[InternalRule]) -> String {
         use std::fmt::Write;
@@ -1273,7 +1279,10 @@ pub fn check(
     let mut run = budget.start();
     for (k, rule) in rules.iter().enumerate() {
         if let Some(e) = rule.problem() {
-            report.notes.push(format!("{e}: not checked"));
+            report.notes.push(crate::not_checked::note(
+                "",
+                crate::not_checked::Why::Other(e),
+            ));
             continue;
         }
         // The parts the rule takes: of its voltages (in `pieces_at`) and
@@ -1398,15 +1407,18 @@ pub fn check(
             }
         }
         if !any {
-            report.notes.push(format!(
-                "\"{}\": none of its weather cases is solved",
-                rule.name
+            report.notes.push(crate::not_checked::note(
+                &rule.name,
+                crate::not_checked::Why::NoCase(rule.cases.clone()),
             ));
         }
         for e in no_distance {
-            report
-                .notes
-                .push(format!("\"{}\": {e}: those parts not checked", rule.name));
+            report.notes.push(format!(
+                "{}: rule \"{}\": {e}; the parts of that voltage can be nearer to the \
+                 structure than required: give the rule's distance for it",
+                crate::not_checked::MARK,
+                rule.name
+            ));
         }
     }
     // The reach shorter than the members from a clamp (decided

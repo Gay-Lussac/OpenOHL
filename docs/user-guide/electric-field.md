@@ -493,6 +493,16 @@ unsafe and what makes it safe:
   field falls with the voltage, so it is too low wherever the line runs
   above its nominal; give the highest operating voltage with the system
   or for the run. The surface gradient the same.
+- **A terrain that ends beside the line** (since 2026-12-24): where the
+  terrain has no ground at a place the field is computed at — beyond its
+  edge, in a hole — the ground is taken straight between the structures'
+  feet and level across, and the result says **NOT ON THE SAFE SIDE** with
+  the number of such places. Why it can be unsafe: real ground higher than
+  that is nearer to the wires and the field on it higher; what makes it
+  safe: a terrain that covers the spans and the profiles' width. Before,
+  that was said only where no terrain was given at all.
+  The floor's tiles round about reach further than most terrains; where
+  they do, a plain note says how many.
 - **A weather case with less than the largest sag**: not on the safe side
   under the line — the wires hang lower at the largest sag; choose its
   case (or *Wires by* calculation).

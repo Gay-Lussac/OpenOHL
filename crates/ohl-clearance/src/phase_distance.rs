@@ -318,10 +318,9 @@ pub fn conductors(
                 })
             };
             let lk_end = |key: &str| lk_at_point(line, key, section_end(key));
-            let lk = match wire.ends.as_slice() {
-                [a, b] => [lk_end(a), lk_end(b)],
-                _ => [0.0, 0.0],
-            };
+            let lk = wire
+                .attachments()
+                .map_or([0.0; 2], |ends| ends.map(&lk_end));
             // Its span points holding spacers, where solved.
             let solved = solved_of.get(wire.section.as_str()).copied();
             let spacers = section
@@ -396,16 +395,6 @@ fn largest_sag_between(points: &[P3], at: &[P3]) -> f64 {
 /// l_k at share `t` of a conductor's length, linear between its ends.
 fn lk_linear(ends: [f64; 2], t: f64) -> f64 {
     ends[0] + (ends[1] - ends[0]) * t
-}
-
-/// The structures a wire hangs between, sorted.
-fn span_key(w: &Wire) -> Option<[String; 2]> {
-    if w.ends.len() != 2 || w.section.starts_with("jumper:") {
-        return None;
-    }
-    let s = |e: &str| e.rsplit_once(':').map_or(e, |x| x.0).to_owned();
-    let (a, b) = (s(&w.ends[0]), s(&w.ends[1]));
-    Some(if a <= b { [a, b] } else { [b, a] })
 }
 
 /// A conductor's polylines: the centre line, or each subconductor of a
@@ -594,7 +583,7 @@ pub(crate) fn candidate_pairs(
             .as_ref()
             .is_none_or(|set| set.contains(&c.wire.circuit))
     };
-    let keys: Vec<Option<[String; 2]>> = conductors.iter().map(|c| span_key(&c.wire)).collect();
+    let keys: Vec<Option<[String; 2]>> = conductors.iter().map(|c| c.wire.structures()).collect();
     let mut candidates = Vec::new();
     for i in 0..conductors.len() {
         let Some(key) = &keys[i] else { continue };

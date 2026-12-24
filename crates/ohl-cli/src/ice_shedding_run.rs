@@ -17,6 +17,7 @@ use ohl_clearance::ice_shedding;
 use ohl_clearance::rules::RuleSet;
 
 use crate::analysis_run::{CaseArgs, ModelArgs, cases, load};
+use crate::verdict::{Verdict, left_out_words};
 
 /// `ohl ice-shedding`.
 #[derive(Args)]
@@ -34,7 +35,7 @@ pub struct IceSheddingArgs {
 }
 
 /// Runs `ohl ice-shedding`: whether every jumped wire keeps its clearance.
-pub fn run(a: &IceSheddingArgs) -> Result<bool, String> {
+pub fn run(a: &IceSheddingArgs) -> Result<Verdict, String> {
     let set = RuleSet::load(&a.rules)?;
     if set.ice_shedding_rules.is_empty() {
         return Err(format!(
@@ -61,10 +62,7 @@ pub fn run(a: &IceSheddingArgs) -> Result<bool, String> {
         crate::local::TO_TAKE,
     );
     let rules = &set.ice_shedding_rules;
-    let (plan, notes) = ice_shedding::solves(rules, &all, checked);
-    for n in &notes {
-        println!("  note: {n}");
-    }
+    let (plan, mut notes) = ice_shedding::solves(rules, &all, checked);
     let shapes: Vec<Vec<ohl_line::solve::SectionShape>> = plan
         .iter()
         .map(|(case, calc)| {
@@ -77,11 +75,12 @@ pub fn run(a: &IceSheddingArgs) -> Result<bool, String> {
             {
                 match r {
                     Ok(s) => shapes.push(s),
-                    Err(e) => println!(
-                        "  \"{}\": section {} not solved: {e}",
+                    Err(e) => notes.push(format!(
+                        "{}: \"{}\": section {} not solved: {e}",
+                        ohl_clearance::not_checked::MARK,
                         ohl_clearance::calculation::label(&case.name, *calc),
                         section.id
-                    ),
+                    )),
                 }
             }
             shapes
@@ -106,7 +105,9 @@ pub fn run(a: &IceSheddingArgs) -> Result<bool, String> {
         None,
         &budget,
     )?;
-    for n in local.iter().chain(&report.notes) {
+    notes.extend(local);
+    notes.extend(report.notes.iter().cloned());
+    for n in &notes {
         println!("  note: {n}");
     }
     println!(
@@ -139,14 +140,16 @@ pub fn run(a: &IceSheddingArgs) -> Result<bool, String> {
         );
     }
     let failed = report.failures().count();
+    let left_out = ohl_clearance::not_checked::left_out(&notes);
     println!(
-        "{} pairs × cases × rules checked, {failed} below the required clearance after the jump",
-        report.rows.len()
+        "{} pairs × cases × rules checked, {failed} below the required clearance after the jump{}",
+        report.rows.len(),
+        left_out_words(left_out)
     );
     if let Some(path) = &a.csv {
         std::fs::write(path, report.csv(rules, &line))
             .map_err(|e| format!("{}: {e}", path.display()))?;
         println!("written: {}", path.display());
     }
-    Ok(failed == 0)
+    Ok(Verdict::of(failed, left_out))
 }

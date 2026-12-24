@@ -1207,6 +1207,75 @@ fn the_vertical_clearances_window_runs_with_the_wind_stepped() {
     std::fs::remove_dir_all(dir).ok();
 }
 
+/// The example with its terrain cut off at x = 700 m: the line goes on to
+/// x = 1250 m.
+pub(super) fn with_half_the_ground() -> model::Model {
+    let mut m = synthetic();
+    let near: Vec<[f64; 3]> = m
+        .ground
+        .as_ref()
+        .expect("the example's survey")
+        .points()
+        .iter()
+        .copied()
+        .filter(|p| p[0] <= 700.0)
+        .collect();
+    m.ground = Some(std::sync::Arc::new(
+        ohl_terrain::Terrain::from_xyz(&near, None).unwrap(),
+    ));
+    m
+}
+
+/// A terrain that ends before the line does (2026-12-24): the spans beyond
+/// it are rows of the results, the verdict never says that every span is
+/// clear, and a click on such a row goes to its span.
+#[test]
+fn the_vertical_clearances_window_lists_the_spans_without_ground() {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 1600.0))
+        .build_eframe(|_| App::with_model(with_half_the_ground(), None));
+    harness.run();
+    open_clearance_window(&mut harness, "Vertical clearances…");
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-zones-half", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    {
+        let w = &mut harness.state_mut().ready().unwrap().vertical_clearances;
+        w.file = Some(dir.join("rules.ohlr"));
+        w.rules = vec![ohl_clearance::ZoneRule {
+            name: "Low".into(),
+            distance: ohl_clearance::Requirement::Fixed(0.5),
+            ..crate::clearance_zones::first_rule()
+        }];
+    }
+    harness.run();
+    harness.get_by_label("Run").click();
+    super::plugins_hosting::run_until(&mut harness, |a| {
+        matches!(
+            a.ready().unwrap().vertical_clearances.result(),
+            (Some(_), false)
+        )
+    });
+    harness.run();
+    let missing = {
+        let r = harness.state_mut().ready().unwrap();
+        let (Some(Ok(rep)), _) = r.vertical_clearances.result() else {
+            panic!("no result");
+        };
+        assert!(rep.zone.findings.is_empty(), "{:?}", rep.zone.findings);
+        let rows = rep.zone.not_checked.rows();
+        assert!(!rows.is_empty());
+        assert!(rows.iter().all(|r| r.span.is_some_and(|s| s.at[0] > 650.0)));
+        crate::check_ui::selection_of(rows[0].span.unwrap())
+    };
+    assert!(harness.query_by_label_contains("NOT ALL CHECKED").is_some());
+    assert!(harness.query_by_label_contains("✔").is_none());
+    harness.get_by_label(&missing.describe()).click();
+    harness.run();
+    assert_eq!(harness.state_mut().ready().unwrap().selection, missing);
+}
+
 /// Checks › Vertical clearances: a rule on LiDAR classes shows **down to
 /// the ground** in three states (decided 2026-11-11) — by the terrain's
 /// classes, with what that comes to now (on for the classes the terrain

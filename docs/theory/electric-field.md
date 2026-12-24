@@ -446,6 +446,11 @@ Without any, straight between the structures' feet and level across
 (**Simplification**, said in the notes; neither conservative nor not in
 general — under a span over a hollow the ground is then too high, the
 profile nearer the wires, the field higher; over a ridge the reverse).
+The same wherever the surface given has no ground (beyond its edge, in a
+hole): since 2026-12-24 the places the field is computed at that have none
+are counted and said as **not on the safe side** — an invented 380 kV span
+reads 2.6 kV/m over ground taken level where the real hill under it gives
+21.7 kV/m.
 The NISV guide lets the topography be approximated by a tilted plane
 with the slope at the place (BAFU 2007, 8.7.5, p. 75): the plane under
 each point does that; the tiled floor follows the terrain itself.

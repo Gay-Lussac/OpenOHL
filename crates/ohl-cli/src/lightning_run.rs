@@ -17,6 +17,7 @@ use ohl_clearance::rules::RuleSet;
 use ohl_electrical::lightning;
 
 use crate::analysis_run::{CaseArgs, ModelArgs, cases, load};
+use crate::verdict::{Verdict, left_out_words};
 
 /// `ohl lightning`.
 #[derive(Args)]
@@ -45,7 +46,7 @@ pub struct LightningArgs {
 }
 
 /// Runs `ohl lightning`: whether every phase is covered.
-pub fn run(a: &LightningArgs) -> Result<bool, String> {
+pub fn run(a: &LightningArgs) -> Result<Verdict, String> {
     let set = RuleSet::load(&a.rules)?;
     if set.lightning_rules.is_empty() {
         return Err(format!(
@@ -147,9 +148,12 @@ pub fn run(a: &LightningArgs) -> Result<bool, String> {
     }
     let exposed = report.rows.iter().fold(0.0, |a, r| a + r.exposed);
     let failed = report.rows.iter().filter(|r| !r.passes()).count();
+    let left_out = ohl_clearance::not_checked::left_out(&report.notes);
     println!(
-        "{} phases × spans × cases × rules checked, {failed} exposed, {exposed:.1} m of phase exposed",
-        report.rows.len()
+        "{} phases × spans × cases × rules checked, {failed} exposed, {exposed:.1} m of phase \
+         exposed{}",
+        report.rows.len(),
+        left_out_words(left_out)
     );
     if let Some(path) = &a.csv {
         std::fs::write(path, lightning::csv(&report.rows, &set.lightning_rules))
@@ -161,5 +165,5 @@ pub fn run(a: &LightningArgs) -> Result<bool, String> {
         std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
         println!("written: {}", path.display());
     }
-    Ok(failed == 0)
+    Ok(Verdict::of(failed, left_out))
 }

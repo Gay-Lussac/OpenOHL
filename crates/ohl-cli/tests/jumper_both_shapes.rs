@@ -86,7 +86,7 @@ fn check(dir: &Path, file: &Path, other: &Path, cases: &[&str]) -> (String, Vec<
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
     assert!(
-        out.status.success(),
+        out.status.code().is_some_and(|c| c <= 1),
         "{text}{}",
         String::from_utf8_lossy(&out.stderr)
     );
@@ -201,7 +201,7 @@ fn a_jumper_of_two_still_shapes_is_checked_in_both() {
         .output()
         .unwrap();
     assert!(
-        out.status.success(),
+        out.status.code().is_some_and(|c| c <= 1),
         "{}{}",
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)

@@ -76,9 +76,10 @@ impl Bench {
             String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr)
         );
-        // 0: kept, 1: a check failed; an error says "error".
+        // 0: kept, 1: a check failed, 3: not all checked; an error says
+        // "error".
         assert!(
-            out.status.code().is_some_and(|c| c <= 1) && !text.contains("error:"),
+            out.status.code().is_some_and(|c| c <= 1 || c == 3) && !text.contains("error:"),
             "{command:?}: {text}"
         );
         text

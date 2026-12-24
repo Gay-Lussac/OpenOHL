@@ -659,6 +659,10 @@ impl ThermalWindow {
         let named =
             crate::model::NamedSurfaces::of(model, rules.iter().filter_map(|r| r.surface.clone()));
         let cloud = model.cloud.clone();
+        let survey = model.survey.clone();
+        let withheld = cloud
+            .as_ref()
+            .map_or_else(Vec::new, |_| model.withheld_counts.clone());
         let scheme = model.scheme.clone();
         let corridor = model.sources.corridor;
         let options = self.options;
@@ -757,6 +761,14 @@ impl ThermalWindow {
                         &mut |x, y, z, k| points.push((x, y, z, k)),
                     )?;
                 }
+                // The survey's coded points, as the other checks take them
+                // (2026-12-24; before, the command line only).
+                let coded = crate::clearance::coded_points(
+                    survey.as_ref().map_or(&[][..], |s| &s.split.targets),
+                    &wanted,
+                );
+                let has_points = cloud.is_some() || !coded.is_empty();
+                points.extend(coded.iter().map(|(p, k)| (p[0], p[1], p[2], *k)));
                 let mut feed = |_: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
                     for &(x, y, z, k) in &points {
                         visit(x, y, z, k);
@@ -770,9 +782,20 @@ impl ThermalWindow {
                     ground: ground.as_deref(),
                     surfaces: &surfaces,
                     point_classes: &classes,
-                    points: (!points.is_empty()).then_some(&mut feed as _),
+                    points: has_points.then_some(&mut feed as _),
                 };
-                Ok(run(&mut targets))
+                let mut answer = run(&mut targets);
+                let said = crate::clearance::points_notes(&withheld, survey.as_deref(), &wanted);
+                match &mut answer {
+                    Answer::Limits(Ok(l)) => {
+                        l.iter_mut().for_each(|l| l.notes.extend(said.clone()));
+                    }
+                    Answer::Checks(Ok(c)) => {
+                        c.iter_mut().for_each(|c| c.notes.extend(said.clone()));
+                    }
+                    _ => {}
+                }
+                Ok(answer)
             });
             let _ = tx.send(answer.unwrap_or_else(fail));
             c.request_repaint();
@@ -2219,6 +2242,15 @@ fn plot(ui: &mut egui::Ui, curves: &[StepCurve], max_t: f64) {
     }
 }
 
+/// What sections' clearances left unchecked, in notes (2026-12-24).
+fn not_checked_notes<'a>(of: impl Iterator<Item = &'a ohl_clearance::NotChecked>) -> Vec<String> {
+    let mut all = ohl_clearance::NotChecked::default();
+    for n in of {
+        all.merge(n.clone());
+    }
+    all.notes()
+}
+
 /// The clearance limit: per section the limit, the governing clearance and
 /// the ampacity at the limit per case; the section of the row clicked.
 fn limit_table(ui: &mut egui::Ui, w: &ThermalWindow, model: &Model) -> Option<String> {
@@ -2241,7 +2273,8 @@ fn limit_table(ui: &mut egui::Ui, w: &ThermalWindow, model: &Model) -> Option<St
     // What the limits leave out, not on the safe side (2026-11-08): each
     // note once, in the not-safe colour.
     let mut said: Vec<&str> = Vec::new();
-    for n in limits.iter().flat_map(|l| &l.notes) {
+    let not = not_checked_notes(limits.iter().map(|l| &l.not_checked));
+    for n in not.iter().chain(limits.iter().flat_map(|l| &l.notes)) {
         if !said.contains(&n.as_str()) {
             said.push(n);
         }
@@ -2296,6 +2329,7 @@ fn limit_table(ui: &mut egui::Ui, w: &ThermalWindow, model: &Model) -> Option<St
                         w.options.min_temperature - 1e-6,
                     )
                     .bad(true),
+                    Ok(Limit::NotChecked) => Cell::text("NOT CHECKED").bad(true),
                     Err(e) => Cell::text(format!("error: {e}")).bad(true),
                 });
                 cells.push(Cell::text(
@@ -2323,7 +2357,7 @@ fn limit_table(ui: &mut egui::Ui, w: &ThermalWindow, model: &Model) -> Option<St
                         None => Cell::text("—"),
                     });
                 }
-                let below = matches!(l.result, Ok(Limit::BelowRange) | Err(_));
+                let below = matches!(l.result, Ok(Limit::BelowRange | Limit::NotChecked) | Err(_));
                 // The governing span's structures, for the CSV.
                 let structures = l.governing.as_ref().map_or_else(Default::default, |g| {
                     model.line.span_structures(&l.section, g.span)
@@ -2365,7 +2399,8 @@ fn check_table(ui: &mut egui::Ui, w: &ThermalWindow, line: &ohl_line::Line) -> O
     };
     let failing = checks.iter().filter(|c| c.passes() == Some(false)).count();
     let passing = checks.iter().filter(|c| c.passes() == Some(true)).count();
-    check_ui::verdict(
+    let not = not_checked_notes(checks.iter().map(|c| &c.not_checked));
+    check_ui::verdict_all(
         ui,
         failing > 0,
         &format!(
@@ -2373,7 +2408,17 @@ fn check_table(ui: &mut egui::Ui, w: &ThermalWindow, line: &ohl_line::Line) -> O
             check_ui::count(failing, "section")
         ),
         false,
+        not.len(),
     );
+    let mut said = not;
+    for n in checks.iter().flat_map(|c| &c.notes) {
+        if !said.contains(n) {
+            said.push(n.clone());
+        }
+    }
+    for n in said {
+        ui.colored_label(ui.visuals().error_fg_color, egui::RichText::new(n).small());
+    }
     let names: Vec<String> = w.cases().iter().map(|c| c.name.clone()).collect();
     let cols = vec![
         Col::text("Section"),

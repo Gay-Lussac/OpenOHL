@@ -542,8 +542,10 @@ nor not in general (the images oppose their sources' near fields).
   above the ground (1 m by default). The ground — *Ground from*
  : the surface of the checks, a terrain surface (TIN layer)
   of the project, or the survey's ground points along the spans made into
-  a surface for the run; without any, straight between the structures'
-  feet and level across (**Simplification**).
+  a surface for the run; without any, and wherever that surface has no
+  ground, straight between the structures' feet and level across
+  (**Simplification**; places without ground in a surface given are counted
+  and said as not on the safe side, since 2026-12-24).
 - **What a run makes**: **2D** — the cuts asked and, asked, the profiles and
   points; **3D** — the volumes only. Each kind is a step of its own, one
   after another: the cuts and the volumes from the wires in 3D, the

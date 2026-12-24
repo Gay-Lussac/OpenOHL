@@ -46,6 +46,7 @@ use crate::checks::{
     GroundMax, Hit, PointCheck, PointEvent, Tally, Wire, WireResult, WireSet, checked_parts,
     wires_of,
 };
+use crate::not_checked::{NotChecked, SpanWithout, Why};
 use crate::rules::{
     CheckScope, CircuitFilter, DEFAULT_SEARCH_MARGIN, PairVoltage, Requirement, Rule, RuleSet,
     Target, WindSides, WindSteps, Wires, default_band,
@@ -1235,8 +1236,11 @@ pub struct ZoneReport {
     pub lowest: Vec<Option<ZoneFinding>>,
     /// Points of the rules' classes read.
     pub points: u64,
-    /// What was not checked, and why.
+    /// What was assumed or left out, in words.
     pub notes: Vec<String>,
+    /// What was not checked (2026-12-24): rules without their weather
+    /// cases, surface or points, spans without ground under them.
+    pub not_checked: NotChecked,
     /// Where the time went (measured).
     pub timing: ZoneTiming,
 }
@@ -1251,6 +1255,8 @@ pub struct ZoneTiming {
     pub reading: Duration,
     /// Checking the points, every rule together (wall time).
     pub checking: Duration,
+    /// Looking where the wires have no ground under them.
+    pub looking: Duration,
     /// Per rule and target: the time (the points': summed over the cores).
     pub parts: Vec<PartTiming>,
 }
@@ -1365,6 +1371,10 @@ pub fn check_zones(
     };
     let mut parts: Vec<Part> = Vec::new();
     for (k, rule) in rules.iter().enumerate() {
+        // Checked by another calculation ([`crate::calculation::only_zone`]).
+        if rule.cases == [crate::calculation::NO_CASE] {
+            continue;
+        }
         if rule.classes.is_empty() && !rule.ground {
             report
                 .notes
@@ -1376,10 +1386,9 @@ pub fn check_zones(
             .filter(|&s| !states[s].band_only && rule.applies(&states[s].name))
             .collect();
         if used.is_empty() {
-            report.notes.push(format!(
-                "\"{}\": none of its weather cases is in the model",
-                rule.name
-            ));
+            report
+                .not_checked
+                .rule(&rule.name, Why::NoCase(rule.cases.clone()));
             continue;
         }
         for def in rule.to_rules(zone) {
@@ -1579,9 +1588,13 @@ pub fn check_zones(
     let classes: Vec<u8> = (0..=255u8).filter(|c| wanted[*c as usize]).collect();
     if !classes.is_empty() {
         match targets.points {
-            None => report
-                .notes
-                .push("no point cloud: the LiDAR classes are not checked".into()),
+            None => {
+                for p in &parts {
+                    if matches!(p.def.target, Target::Points { .. }) {
+                        report.not_checked.rule(&rules[p.rule].name, Why::NoPoints);
+                    }
+                }
+            }
             Some(feed) => {
                 let mut n = 0u64;
                 // In blocks, worked out on every core and applied in the
@@ -1660,6 +1673,60 @@ pub fn check_zones(
     if ground_work > 0 {
         say(crate::zone_progress::Step::Ground, ground_work);
     }
+    // Where the ground rules' wires have no ground under them (2026-12-24):
+    // a look of its own, the search below cannot tell it from far ground.
+    let started = Instant::now();
+    let mut looked: Vec<(&Part, Vec<Wire>, Vec<SpanWithout>)> = Vec::new();
+    for p in &parts {
+        if matches!(p.def.target, Target::Points { .. }) {
+            continue;
+        }
+        let Some(ground) = ground_of(&p.def.surface, targets.ground, targets.surfaces) else {
+            continue;
+        };
+        if ground.no_heights() > 0 {
+            let note = format!(
+                "ground{}: {}: there is no ground there",
+                p.def
+                    .surface
+                    .as_ref()
+                    .map_or(String::new(), |n| format!(" \"{n}\"")),
+                ohl_terrain::no_height_words(ground.no_heights())
+            );
+            if !report.notes.contains(&note) {
+                report.notes.push(note);
+            }
+        }
+        // The swing arcs: their band's levels between the blowouts too.
+        let between: Vec<Wire> = if p.arcs.is_empty() {
+            Vec::new()
+        } else {
+            (0..states.len())
+                .filter(|&s| states[s].band_only && rules[p.rule].applies(&states[s].name))
+                .flat_map(|s| checked_parts(&p.def, &wires[s]))
+                .collect()
+        };
+        // The same wires over the same surface as a rule before: its answer.
+        let known = looked
+            .iter()
+            .find(|(q, b, _)| q.def.surface == p.def.surface && q.wires == p.wires && *b == between)
+            .map(|(_, _, spans)| spans.clone());
+        let spans = match known {
+            Some(s) => s,
+            None => crate::not_checked::without_ground(
+                &p.wires.iter().chain(&between).collect::<Vec<_>>(),
+                ground,
+                budget,
+            )
+            .map_err(|e| format!("looking for the ground {e}"))?,
+        };
+        report
+            .not_checked
+            .ground_missing(&rules[p.rule].name, &spans);
+        looked.push((p, between, spans));
+    }
+    drop(looked);
+    report.timing.looking = started.elapsed();
     // The highest ground per cell, made once per surface for every rule.
     let mut tops: Vec<(Option<String>, GroundMax)> = Vec::new();
     for p in &parts {
@@ -1726,13 +1793,9 @@ pub fn check_zones(
                     (all, None)
                 }
                 None => {
-                    report.notes.push(match &p.def.surface {
-                        Some(n) => format!(
-                            "\"{}\": no terrain surface \"{n}\" in the project",
-                            rules[p.rule].name
-                        ),
-                        None => format!("\"{}\": no terrain surface", rules[p.rule].name),
-                    });
+                    report
+                        .not_checked
+                        .rule(&rules[p.rule].name, Why::no_ground(&p.def.surface));
                     continue;
                 }
             },

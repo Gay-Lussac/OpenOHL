@@ -147,6 +147,15 @@ CSV has one row per section: limit, status, governing rule, span (and
 its `from_structure` and `to_structure`, 2026-12-02), measure,
 clearance, requirement, then one ampacity column per ambient case.
 
+**What was not checked** (2026-12-24): a section with no ground under a
+span has no limit found there. A section of which nothing was checked
+says **NOT CHECKED** instead of a temperature (before: *above 150 °C*); one
+checked in part keeps the temperature found and says **NOT ALL CHECKED: it
+can be lower**. A rule to points with neither a point cloud nor coded
+survey points of its classes is named, not left out in silence. Exit
+status: [as every check's](getting-started.md#what-a-checks-exit-status-says);
+1 where a section is below the range or, for `clearance-check`, fails.
+
 Wire-to-wire rules are not part of this check. A long line with LiDAR takes
 up to about a second per section and limit.
 

@@ -9,7 +9,10 @@
 //! and `[wind]`), the targets from the project — its point cloud and its
 //! terrain surface — or from files given.
 //!
-//! Exit status: 0 with no violation, 1 with violations, 2 on an error.
+//! Exit status ([`crate::verdict`]): 0 all checked with no violation, 1
+//! with violations, 2 on an error, 3 with no violation found but not all
+//! checked (spans without ground under them, rules without their weather
+//! cases, surface or points).
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -24,6 +27,8 @@ use ohl_core::text::csv_field;
 use ohl_lidar::survey::SurveySplit;
 use ohl_terrain::Terrain;
 use ohl_weather::WeatherCases;
+
+use crate::verdict::{self, Verdict};
 
 /// The project setting naming the weather case file used last (as the
 /// desktop application keeps it: a path, or the name of one of the
@@ -173,16 +178,11 @@ pub struct ZonesArgs {
     pub time_limit: Option<f64>,
 }
 
-/// `ohl zones`: 0 with no violation, 1 with violations, 2 on an error.
+/// `ohl zones`, with its exit status.
 pub fn command(args: &ZonesArgs) -> ExitCode {
-    match run(args) {
-        Ok(r) if r.violations() == 0 => ExitCode::SUCCESS,
-        Ok(_) => ExitCode::from(1),
-        Err(e) => {
-            eprintln!("error: {e}");
-            ExitCode::from(2)
-        }
-    }
+    verdict::exit(
+        run(args).map(|r| Verdict::of(r.violations(), r.zone.not_checked.entries().len())),
+    )
 }
 
 /// The measure of a rule set's ground and point rules: the only one, or
@@ -346,7 +346,23 @@ fn read_survey(
 ) -> Result<SurveySplit, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let points = ohl_terrain::read_points(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(ohl_lidar::survey::split_owned(points, scheme, "ground"))
+    let mut split = ohl_lidar::survey::split_owned(points, scheme, "ground");
+    if split.no_height.1 == 0 {
+        // Said by the check of the ground made from them.
+        split.no_height.0 = 0;
+    }
+    Ok(split)
+}
+
+/// The survey's coded points without a height, as not checked.
+pub(crate) fn coded_without_height(s: &SurveySplit) -> Option<String> {
+    let n = s.no_height.1;
+    (n > 0).then(|| {
+        format!(
+            "{n} coded survey point{} without a height",
+            if n == 1 { "" } else { "s" }
+        )
+    })
 }
 
 /// The ground: survey points given, a surface named, the project's surface
@@ -801,6 +817,9 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     })
     .map_err(stopped)?;
     result.zone.notes.splice(0..0, local);
+    if let Some(n) = survey.as_ref().and_then(coded_without_height) {
+        result.zone.not_checked.other(n);
+    }
     print_report(&result, &scheme);
     if let Some(out) = &args.csv {
         std::fs::write(out, csv(&result, &scheme, &line))
@@ -978,14 +997,15 @@ fn print_report(r: &ZoneCheckResult, scheme: &ohl_lidar::ClassScheme) {
     for l in zone::breakdown(r) {
         println!("  {l}");
     }
-    for f in &r.failed {
-        println!("  not solved: {f}");
-    }
     for n in condense_notes(&r.zone.notes) {
         println!("  note: {n}");
     }
-    let n = r.violations();
-    println!("{n} span{} below a rule", if n == 1 { "" } else { "s" });
+    let not = &r.zone.not_checked;
+    for n in not.notes() {
+        println!("  {n}");
+    }
+    println!("{}", r.summary());
+    crate::clearance_run::print_spans(not);
     let rows = rows(r);
     if rows.is_empty() {
         println!("nothing within reach of the rules");
@@ -1160,12 +1180,50 @@ pub fn nothing_within_reach(rows: &[(&str, &[f64])], notes: &[String]) -> Vec<St
 /// The CSV header of [`csv`].
 pub const CSV_HEADER: &str = "status,rule,section,span,from_structure,to_structure,case,wind_pa,wind_from,target,class,clearance_m,required_m,count,wire_x,wire_y,wire_z,target_x,target_y,target_z,arc_deg\n";
 
-/// Every finding as CSV: the violations, then each rule's lowest clearance
-/// that keeps its required clearance (`status` ok); each span's
+/// Every finding as CSV: the violations, then what was not checked
+/// (`status` "not checked", `target` why, the wire's point the middle of
+/// the part without ground), then each rule's lowest clearance that keeps
+/// its required clearance (`status` ok); each span's
 /// structures taken from `line` (2026-12-02; a jumper: empty).
 pub fn csv(r: &ZoneCheckResult, scheme: &ohl_lidar::ClassScheme, line: &ohl_line::Line) -> String {
     let mut out = String::from(CSV_HEADER);
+    let mut not_checked = String::new();
+    for row in r.zone.not_checked.rows() {
+        let (section, span, [from, to], at) = match row.span {
+            Some(s) => match s.section.strip_prefix("jumper:") {
+                Some(j) => (
+                    format!("jumper {j}"),
+                    String::new(),
+                    Default::default(),
+                    Some(s.at),
+                ),
+                None => (
+                    s.section.clone(),
+                    (s.span + 1).to_string(),
+                    line.span_structures(&s.section, s.span),
+                    Some(s.at),
+                ),
+            },
+            None => Default::default(),
+        };
+        let _ = writeln!(
+            not_checked,
+            "not checked,{},{},{span},{},{},,,,{},,,,,{},,,,",
+            csv_field(&row.entry.rule),
+            csv_field(&section),
+            csv_field(&from),
+            csv_field(&to),
+            csv_field(&row.why()),
+            at.map_or(",,".into(), |p| p.map(|v| format!("{v:.3}")).join(",")),
+        );
+    }
+    let mut not_checked = Some(not_checked);
     for (status, f) in rows(r) {
+        if status == "ok"
+            && let Some(rows) = not_checked.take()
+        {
+            out.push_str(&rows);
+        }
         let s = &r.states[f.state];
         let (section, span, [from, to]) = match f.section.strip_prefix("jumper:") {
             Some(j) => (format!("jumper {j}"), String::new(), Default::default()),
@@ -1204,6 +1262,7 @@ pub fn csv(r: &ZoneCheckResult, scheme: &ohl_lidar::ClassScheme, line: &ohl_line
             f.arc.map_or(String::new(), |a| format!("{a:.1}")),
         );
     }
+    out.push_str(&not_checked.unwrap_or_default());
     out
 }
 

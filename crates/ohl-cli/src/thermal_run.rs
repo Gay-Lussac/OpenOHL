@@ -7,12 +7,16 @@
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 use clap::{Args, Subcommand};
+use ohl_clearance::NotChecked;
 use ohl_core::files::shipped_library;
 use ohl_core::text::csv_field;
 use ohl_thermal::limit::{Limit, LimitOptions, Targets};
 use ohl_thermal::{Ambient, AmbientCases, Conductor, HeatBalance, Method};
+
+use crate::verdict::{self, Verdict};
 
 /// Thermal rating commands.
 #[derive(Subcommand)]
@@ -23,12 +27,17 @@ pub enum ThermalCommand {
     Ampacity(Box<AmpacityArgs>),
     /// Per section, the highest conductor temperature at which the ground
     /// and point clearances are met, and the ampacity at it per ambient
-    /// case.
+    /// case. Exit status 0: every section checked and with a limit; 1: a
+    /// section below a rule at the lowest temperature already; 2: an error;
+    /// 3: none, but not all checked (spans without ground under them, rules
+    /// of other weather cases).
     ClearanceLimit(Box<LimitArgs>),
     /// Per section, the conductor temperature at a current (given, or the
     /// systems' operating currents of the line file) in the hottest of the
     /// ambient cases, the section solved at it and checked by the ground
-    /// and point clearance rules: pass or fail, the least clearance.
+    /// and point clearance rules: pass or fail, the least clearance. Exit
+    /// status 0: all checked and pass; 1: some fail; 2: an error; 3: none
+    /// fails, but not all checked.
     ClearanceCheck(Box<CheckArgs>),
 }
 
@@ -187,11 +196,11 @@ pub struct CheckArgs {
 }
 
 /// Runs a thermal command.
-pub fn run(command: ThermalCommand) -> Result<(), String> {
+pub fn run(command: ThermalCommand) -> ExitCode {
     match command {
-        ThermalCommand::Ampacity(a) => ampacity(&a),
-        ThermalCommand::ClearanceLimit(a) => clearance_limit(&a),
-        ThermalCommand::ClearanceCheck(a) => clearance_check(&a),
+        ThermalCommand::Ampacity(a) => crate::report(ampacity(&a)),
+        ThermalCommand::ClearanceLimit(a) => verdict::exit(clearance_limit(&a)),
+        ThermalCommand::ClearanceCheck(a) => verdict::exit(clearance_check(&a)),
     }
 }
 
@@ -455,7 +464,7 @@ fn governing_words(g: &ohl_thermal::limit::Governing) -> String {
     )
 }
 
-fn clearance_limit(l: &LimitArgs) -> Result<(), String> {
+fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
     let a = &l.targets;
     let method = Method::parse(&a.method)?;
     let options = LimitOptions {
@@ -485,7 +494,7 @@ fn clearance_limit(l: &LimitArgs) -> Result<(), String> {
         ground: prepared.ground.as_ref(),
         surfaces: &surfaces,
         point_classes: prepared.point_classes(),
-        points: Some(&mut feed),
+        points: prepared.has_points.then_some(&mut feed as _),
     };
     let started = std::time::Instant::now();
     let budget = ohl_thermal::limit::default_budget(&options, line.sections.len());
@@ -519,6 +528,11 @@ fn clearance_limit(l: &LimitArgs) -> Result<(), String> {
             println!("  {n}");
         }
     }
+    let mut not_checked = NotChecked::default();
+    for l in &limits {
+        not_checked.merge(l.not_checked.clone());
+    }
+    print_not_checked(&not_checked);
     let mut header =
         "section,cable,limit_c,status,rule,span,from_structure,to_structure,measure,clearance_m,required_m".to_owned();
     for c in &ambient {
@@ -533,13 +547,20 @@ fn clearance_limit(l: &LimitArgs) -> Result<(), String> {
                 format!("above {} °C", options.max_temperature),
             ),
             Ok(Limit::BelowRange) => (None, format!("below {} °C", options.min_temperature)),
+            Ok(Limit::NotChecked) => (None, "NOT CHECKED".to_owned()),
             Err(e) => (None, format!("error: {e}")),
         };
         let governing = s.governing.as_ref().map_or(String::new(), |g| {
             format!("{} at {:.1} °C", governing_words(g), g.temperature)
         });
+        // A limit found though some of its spans were not checked.
+        let part = if s.result != Ok(Limit::NotChecked) && s.not_checked.can_lower() {
+            "  (NOT ALL CHECKED: it can be lower)"
+        } else {
+            ""
+        };
         let head = format!(
-            "  {:<12} {:<20} {:<18} {governing}",
+            "  {:<12} {:<20} {:<18} {governing}{part}",
             s.section, s.cable, status
         );
         println!("{}", head.trim_end());
@@ -552,6 +573,7 @@ fn clearance_limit(l: &LimitArgs) -> Result<(), String> {
                 Ok(Limit::At(_)) => "limited",
                 Ok(Limit::AboveRange) => "above_range",
                 Ok(Limit::BelowRange) => "below_range",
+                Ok(Limit::NotChecked) => "not_checked",
                 Err(_) => "error",
             }
         );
@@ -611,14 +633,28 @@ fn clearance_limit(l: &LimitArgs) -> Result<(), String> {
     if let Some(path) = &a.csv {
         write_csv(path, &csv)?;
     }
-    Ok(())
+    // Below a rule at the lowest temperature of the range already: broken.
+    let below = limits
+        .iter()
+        .filter(|l| l.result == Ok(Limit::BelowRange))
+        .count();
+    let failed = limits.iter().filter(|l| l.result.is_err()).count();
+    Ok(Verdict::of(below, not_checked.entries().len() + failed))
+}
+
+/// Says what was not checked.
+fn print_not_checked(not: &NotChecked) {
+    for n in not.notes() {
+        println!("  {n}");
+    }
+    crate::clearance_run::print_spans(not);
 }
 
 /// `ohl thermal clearance-check`: per section the steady temperature at
 /// the current (the hottest of the ambient cases), the section solved at
 /// it in the base case, checked by the ground and point rules — the solve
 /// and check of `clearance-limit`, at one temperature.
-fn clearance_check(c: &CheckArgs) -> Result<(), String> {
+fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
     let a = &c.targets;
     let method = Method::parse(&a.method)?;
     if a.ambient.is_none() {
@@ -671,7 +707,7 @@ fn clearance_check(c: &CheckArgs) -> Result<(), String> {
         ground: prepared.ground.as_ref(),
         surfaces: &surfaces,
         point_classes: prepared.point_classes(),
-        points: Some(&mut feed),
+        points: prepared.has_points.then_some(&mut feed as _),
     };
     let started = std::time::Instant::now();
     let checks = ohl_thermal::limit::clearance_at(
@@ -695,6 +731,11 @@ fn clearance_check(c: &CheckArgs) -> Result<(), String> {
     for n in thermal_notes(&line, &library) {
         println!("  {n}");
     }
+    let mut not_checked = NotChecked::default();
+    for k in &checks {
+        not_checked.merge(k.not_checked.clone());
+    }
+    print_not_checked(&not_checked);
     let mut csv = "section,cable,current_a,bundle,temperature_c,ambient_case,status,rule,span,from_structure,to_structure,measure,clearance_m,required_m,margin_m\n".to_owned();
     let (mut passed, mut failed) = (0, 0);
     for h in &heats {
@@ -771,11 +812,24 @@ fn clearance_check(c: &CheckArgs) -> Result<(), String> {
             None => csv.push_str(",,,,,,,\n"),
         }
     }
-    println!("{passed} pass, {failed} fail");
+    // (An earthed section carries no operating current: nothing to check.)
+    let phases = line.section_phases().unwrap_or_default();
+    let not = heats
+        .iter()
+        .filter(|h| phases.get(&h.section).copied().flatten().is_some())
+        .count()
+        .saturating_sub(passed + failed);
+    let more = match (not, not_checked.summary()) {
+        (0, None) => String::new(),
+        (0, Some(s)) => format!("; NOT ALL CHECKED: {s}"),
+        (n, None) => format!("; {n} not checked"),
+        (n, Some(s)) => format!("; {n} not checked; NOT ALL CHECKED: {s}"),
+    };
+    println!("{passed} pass, {failed} fail{more}");
     if let Some(path) = &a.csv {
         write_csv(path, &csv)?;
     }
-    Ok(())
+    Ok(Verdict::of(failed, not + not_checked.entries().len()))
 }
 
 /// The notes of a thermal run on a line: what is not on the safe side
@@ -925,7 +979,7 @@ mod tests {
                 targets: t,
                 current,
             })
-            .map(|()| std::fs::read_to_string(&out).unwrap())
+            .map(|_| std::fs::read_to_string(&out).unwrap())
         };
         // The limit search's S2 limit, for comparison.
         let limits = dir.join("limit.csv");

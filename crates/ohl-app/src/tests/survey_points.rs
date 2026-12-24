@@ -170,3 +170,56 @@ fn survey_points_changed_inside_an_area_are_one_undo_step() {
     assert_eq!(s.left_out_note(), None);
     assert_eq!(m.ground.as_ref().unwrap().num_points(), 2960);
 }
+
+/// Checks › Thermal rating › Clearance takes the survey's coded points as
+/// the other clearance windows and `ohl thermal` do (2026-12-24: it took
+/// the LiDAR points only, so that a surveyed object did not limit the
+/// temperature), and says the rules it had no points for.
+#[test]
+fn the_thermal_clearance_takes_the_surveys_objects() {
+    use crate::thermal::{ClearanceMode, ThermalWindow};
+    let run = |m: &model::Model, class: u8| {
+        let rules = ohl_clearance::RuleSet::parse(&format!(
+            "[[rule]]\nname = \"Vehicles\"\ntarget = \"points\"\nclasses = [{class}]\n\
+             radial = \"6.3 m\"\n\n\
+             [[rule]]\nname = \"Ground\"\ntarget = \"ground\"\nvertical = \"1 m\"\n"
+        ))
+        .unwrap()
+        .rules;
+        let mut w = ThermalWindow::default();
+        w.mode = ClearanceMode::Limit;
+        w.start(m, rules, &egui::Context::default());
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(180);
+        while w.running() && std::time::Instant::now() < end {
+            w.poll();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        w.limits.expect("run").expect("limits")
+    };
+    // The road's vehicles are 6.30 m from a wire at 80 °C.
+    let m = surveyed_project("thermal-objects", &[]);
+    let limits = run(&m, 11);
+    assert!(
+        limits.iter().all(|l| l.not_checked.is_empty()),
+        "{limits:?}"
+    );
+    assert!(
+        limits
+            .iter()
+            .any(|l| l.governing.as_ref().is_some_and(|g| g.rule == "Vehicles")),
+        "{limits:?}"
+    );
+    // No point of the class at all: the rule is not checked, and said.
+    let limits = run(&m, 5);
+    assert!(
+        limits
+            .iter()
+            .all(|l| l.not_checked.notes().iter().any(|n| n.contains("Vehicles"))),
+        "{limits:?}"
+    );
+    // The objects turned off: said.
+    let m = surveyed_project("thermal-objects-off", &[("codes_out", "ROAD*")]);
+    let limits = run(&m, 11);
+    let off = m.survey.as_ref().unwrap().left_out_note().unwrap();
+    assert!(limits.iter().all(|l| l.notes.contains(&off)), "{limits:?}");
+}

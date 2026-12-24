@@ -536,12 +536,16 @@ pub fn envelope(
     for r in &mut level.rows {
         r.level = coupled;
     }
-    let mut flexible: std::collections::HashMap<Key, StringRow> =
-        level.rows.into_iter().map(|r| (key(&r), r)).collect();
+    // Each with its place, so that those left over go in the order they
+    // came in: rows of equal usage else change places from run to run.
+    let mut flexible: std::collections::HashMap<Key, (usize, StringRow)> = (level.rows.into_iter())
+        .enumerate()
+        .map(|(k, r)| (key(&r), (k, r)))
+        .collect();
     let mut change: Option<(f64, String)> = None;
     let mut rows = Vec::with_capacity(rigid.rows.len());
     for mut r in rigid.rows {
-        if let Some(f) = flexible.remove(&key(&r)) {
+        if let Some((_, f)) = flexible.remove(&key(&r)) {
             if r.measure != Measure::Uplift && r.value.abs() > 0.0 {
                 let c = (f.value - r.value) / r.value.abs();
                 if change.as_ref().is_none_or(|(x, _)| c.abs() > x.abs()) {
@@ -565,13 +569,15 @@ pub fn envelope(
         }
         rows.push(r);
     }
-    rows.extend(flexible.into_values());
+    let mut left: Vec<(usize, StringRow)> = flexible.into_values().collect();
+    left.sort_by_key(|l| l.0);
+    rows.extend(left.into_iter().map(|l| l.1));
     rows.sort_by(|a, b| a.pass.cmp(&b.pass).then(b.usage.total_cmp(&a.usage)));
     let mut notes = rigid.notes;
     // (A rule none of whose cases has a level-3 solve: said by the
     // tally's failures, not as "none solved".)
     for n in level.notes {
-        if !notes.contains(&n) && !n.ends_with("none of its weather cases is solved") {
+        if !notes.contains(&n) && !crate::not_checked::is_no_case(&n) {
             notes.push(n);
         }
     }
@@ -593,7 +599,11 @@ pub fn envelope(
 
 /// What is said of hinged post `post` at `structure`, holding nothing.
 pub fn free_post_note(structure: &str, post: &str) -> String {
-    format!("hinged post {post} at {structure}: nothing holds it (free to pivot): not checked")
+    format!(
+        "{}: hinged post {post} at {structure}: nothing holds it (free to pivot), so what it \
+         bears is not known: hold it by a string or a wire",
+        crate::not_checked::MARK
+    )
 }
 
 /// The result of a check.
@@ -786,7 +796,10 @@ pub fn check(
     };
     for (k, rule) in rules.iter().enumerate() {
         if let Some(e) = rule.problem() {
-            report.notes.push(format!("{e}: not checked"));
+            report.notes.push(crate::not_checked::note(
+                "",
+                crate::not_checked::Why::Other(e),
+            ));
             continue;
         }
         let mut any = false;
@@ -1100,9 +1113,9 @@ pub fn check(
             report.rows.extend(rows);
         }
         if !any {
-            report.notes.push(format!(
-                "\"{}\": none of its weather cases is solved",
-                rule.name
+            report.notes.push(crate::not_checked::note(
+                &rule.name,
+                crate::not_checked::Why::NoCase(rule.cases.clone()),
             ));
             continue;
         }
@@ -1145,14 +1158,18 @@ pub fn check(
         }
         if !no_load.is_empty() {
             report.notes.push(format!(
-                "\"{}\": {} string(s) without a maximum load: their load not checked",
+                "{}: rule \"{}\": {} string(s) without a maximum load; their load can be above \
+                 what they bear: give the load rating of their insulator types",
+                crate::not_checked::MARK,
                 rule.name,
                 no_load.len()
             ));
         }
         if !no_rating.is_empty() {
             report.notes.push(format!(
-                "\"{}\": {} fixed post(s) without ratings: not checked",
+                "{}: rule \"{}\": {} fixed post(s) without ratings; their load can be above \
+                 what they bear: give the ratings of their insulator types",
+                crate::not_checked::MARK,
                 rule.name,
                 no_rating.len()
             ));

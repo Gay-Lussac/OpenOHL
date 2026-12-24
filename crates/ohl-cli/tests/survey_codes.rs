@@ -77,7 +77,7 @@ fn a_coded_crossing_wire_is_a_target_not_a_bump() {
             .unwrap();
         let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
         assert!(
-            out.status.success(),
+            out.status.code().is_some_and(|c| c <= 1),
             "{stdout}{}",
             String::from_utf8_lossy(&out.stderr)
         );

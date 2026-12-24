@@ -518,20 +518,6 @@ impl GallopingPair {
     }
 }
 
-/// The structures a wire hangs between, sorted: its first two ends (its
-/// structure points, `structure:set`), the structure's name before the
-/// last `:`. The ends after them are the clamps on the span jumpers hang
-/// on (taps): before 2026-11-15 a span with one was left out of the
-/// check, not said.
-fn span_key(w: &Wire) -> Option<[String; 2]> {
-    if w.ends.len() < 2 || w.section.starts_with("jumper:") {
-        return None;
-    }
-    let s = |e: &str| e.rsplit_once(':').map_or(e, |(s, _)| s).to_owned();
-    let (a, b) = (s(&w.ends[0]), s(&w.ends[1]));
-    Some(if a <= b { [a, b] } else { [b, a] })
-}
-
 /// The point of a polyline at fraction `t` of its horizontal length.
 pub fn at_fraction(points: &[P3], t: f64) -> P3 {
     let mut along = vec![0.0];
@@ -671,7 +657,7 @@ fn uses_diameter(m: &Method) -> bool {
 /// [`GallopingWire::target`]): (first, second) indices in `wires`, by the
 /// first, then the second.
 fn span_pairs(wires: &[GallopingWire]) -> Vec<(usize, usize)> {
-    let keys: Vec<Option<[String; 2]>> = wires.iter().map(|w| span_key(&w.wire)).collect();
+    let keys: Vec<Option<[String; 2]>> = wires.iter().map(|w| w.wire.structures()).collect();
     let mut between: std::collections::HashMap<&[String; 2], Vec<usize>> = Default::default();
     for (k, key) in keys.iter().enumerate() {
         if let Some(key) = key {

@@ -111,6 +111,25 @@ pub fn top_of<'a>(wires: impl IntoIterator<Item = &'a Wire>) -> f64 {
 }
 
 impl Wire {
+    /// The two attachments (`structure:set`) a span's wire hangs between:
+    /// its first two [`Wire::ends`] — those after them are the clamps on
+    /// the span that jumpers hang on, and a span with one is a span as any
+    /// other. None for a jumper, or without both.
+    pub fn attachments(&self) -> Option<[&str; 2]> {
+        match self.ends.as_slice() {
+            [a, b, ..] if !self.section.starts_with("jumper:") => Some([a, b]),
+            _ => None,
+        }
+    }
+
+    /// The structures a span's wire hangs between ([`Wire::attachments`]),
+    /// sorted: the span as the checks pair its wires by.
+    pub fn structures(&self) -> Option<[String; 2]> {
+        let mut s = self.attachments()?.map(|e| structure_of(e).to_owned());
+        s.sort();
+        Some(s)
+    }
+
     /// Its section with the shape a jumper is in: `S1`, `jumper:J1`,
     /// `jumper:J1, other shape` ([`OTHER_SHAPE`]).
     pub fn named_section(&self) -> String {
@@ -415,9 +434,10 @@ fn tap_key(t: &ohl_line::Tap) -> String {
     }
 }
 
-/// The structure of an attachment key `structure:set:phase`.
-fn structure_of(key: &str) -> &str {
-    key.rsplitn(3, ':').last().unwrap_or(key)
+/// The structure of an attachment key `structure:set` (a structure's name
+/// may hold a `:`).
+pub(crate) fn structure_of(key: &str) -> &str {
+    key.rsplit_once(':').map_or(key, |(s, _)| s)
 }
 
 /// The parts of `wires` that `rule` checks, in the same order (a wire left

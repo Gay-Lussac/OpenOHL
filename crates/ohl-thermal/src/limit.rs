@@ -30,12 +30,18 @@
 //! Exit clauses: the caller's budget counts every solution
 //! ([`default_budget`]).
 //!
+//! What was not checked is said with the limit ([`SectionLimit::not_checked`],
+//! 2026-12-24): the rules for other weather cases than the base case, and
+//! the spans without ground under them. A section of which nothing was
+//! checked has no limit ([`Limit::NotChecked`]).
+//!
 //! Wire-to-wire rules (same line, other lines, case pairs) are not
 //! checked: heating every section alike hardly changes their distances.
 
 use std::time::Duration;
 
 use ohl_cables::Library;
+use ohl_clearance::not_checked::{NotChecked, Why};
 use ohl_clearance::{CaseTargets, Outcome, Rule, Target};
 use ohl_core::budget::{Budget, Run};
 use ohl_core::units::Temperature;
@@ -109,6 +115,9 @@ pub enum Limit {
     BelowRange,
     /// The highest temperature of the range passes.
     AboveRange,
+    /// Nothing of the section was checked (no ground under it): no limit
+    /// is known.
+    NotChecked,
 }
 
 /// The clearance that fails just above the limit.
@@ -161,6 +170,8 @@ pub struct SectionLimit {
     /// wire-to-wire rules applying to the base case; with a radial rule,
     /// a failure between two steps of the scan.
     pub notes: Vec<String>,
+    /// What was not checked: the limit can be lower there.
+    pub not_checked: NotChecked,
 }
 
 /// What the wires are checked against.
@@ -205,6 +216,52 @@ struct Search<'s, 'a> {
     checked_any: bool,
     /// The notes of every section ([`SectionLimit::notes`]).
     notes: Vec<String>,
+    /// The rules for other weather cases than the base case.
+    other_cases: NotChecked,
+    /// What was not checked of the section searched, and whether nothing
+    /// of it was: looked at when it is solved first (none: not yet) — in
+    /// a base case with wind, whose wires swing as they heat, at every
+    /// temperature.
+    looked: Option<(NotChecked, bool)>,
+}
+
+/// Whether no part of the wires was checked though a rule asks for it: in
+/// `checks` every wire of every ground rule without ground under it (the
+/// spans of `not_checked`), and no rule to points.
+fn nothing_checked(
+    rules: &[Rule],
+    checks: &[ohl_clearance::RuleCheck],
+    not_checked: &NotChecked,
+) -> bool {
+    let mut asked = false;
+    for c in checks {
+        let rule = &rules[c.rule];
+        let wires = || c.wires.iter().filter(|w| w.points.len() > 1);
+        if wires().next().is_none() {
+            continue;
+        }
+        match &c.outcome {
+            Outcome::Skipped(_) => {}
+            _ if rule.target != Target::Ground => return false,
+            _ => {
+                let spans = not_checked
+                    .entries()
+                    .iter()
+                    .filter(|e| e.rule == rule.name)
+                    .flat_map(|e| &e.spans);
+                let without = |w: &ohl_clearance::Wire| {
+                    spans
+                        .clone()
+                        .any(|s| s.section == w.section && s.span == w.span && s.share > 0.999)
+                };
+                if !wires().all(without) {
+                    return false;
+                }
+            }
+        }
+        asked = true;
+    }
+    asked
 }
 
 impl Search<'_, '_> {
@@ -253,6 +310,26 @@ impl Search<'_, '_> {
                 min_reach: 0.0,
             },
         )?;
+        if self.looked.is_none() || self.base.wind_pressure.si() > 0.0 {
+            // Exit clause: the wires of one section over the ground, a
+            // moment.
+            let not = ohl_clearance::case::not_checked(
+                &self.rules,
+                &checks,
+                &|_| true,
+                self.targets.ground,
+                self.targets.surfaces,
+                &Budget::new(),
+            )?;
+            let nothing = nothing_checked(&self.rules, &checks, &not);
+            match &mut self.looked {
+                Some((all, none)) => {
+                    all.merge(not);
+                    *none &= nothing;
+                }
+                None => self.looked = Some((not, nothing)),
+            }
+        }
         let mut worst: Option<Governing> = None;
         for c in &checks {
             let Outcome::Wires(results) = &c.outcome else {
@@ -291,10 +368,14 @@ impl Search<'_, '_> {
     ) -> SectionLimit {
         let mut solves = 0;
         let mut governing = None;
+        self.looked = None;
         let result = (|| -> Result<Limit, String> {
             if let Some(g) = self.check(section, o.min_temperature, run, &mut solves)? {
                 governing = Some(g);
                 return Ok(Limit::BelowRange);
+            }
+            if self.looked.as_ref().is_some_and(|l| l.1) {
+                return Ok(Limit::NotChecked);
             }
             let mut lo = o.min_temperature;
             let mut hi = None;
@@ -342,7 +423,15 @@ impl Search<'_, '_> {
             governing,
             solves,
             notes,
+            not_checked: self.left_out(),
         }
+    }
+
+    /// What was not checked of the section searched last.
+    fn left_out(&mut self) -> NotChecked {
+        let mut out = self.other_cases.clone();
+        out.merge(self.looked.take().map(|l| l.0).unwrap_or_default());
+        out
     }
 }
 
@@ -431,6 +520,10 @@ pub struct SectionCheck {
     /// not; `None`: no rule checked anything of this section), or why the
     /// section could not be solved or checked.
     pub result: Result<Option<Governing>, String>,
+    /// What was not checked: a clearance can be missed there.
+    pub not_checked: NotChecked,
+    /// What else it leaves out (the caller's: points withheld).
+    pub notes: Vec<String>,
 }
 
 impl SectionCheck {
@@ -485,6 +578,7 @@ pub fn clearance_at(
                 return Err(format!("no section {id}"));
             };
             let mut solves = 0;
+            search.looked = None;
             let result = if t.is_finite() {
                 search.least(section, *t, &mut run, &mut solves)
             } else {
@@ -498,6 +592,8 @@ pub fn clearance_at(
                 cable: section.cable.clone(),
                 temperature: *t,
                 result,
+                not_checked: search.left_out(),
+                notes: Vec::new(),
             });
         }
         progress(n, n);
@@ -536,6 +632,14 @@ impl<'s, 'a> Search<'s, 'a> {
                 left.join(", ")
             )]
         };
+        let mut other_cases = NotChecked::default();
+        for r in rules {
+            if matches!(r.target, Target::Ground | Target::Points { .. })
+                && !ohl_clearance::applies(r, &base.name)
+            {
+                other_cases.rule(&r.name, Why::NoCase(r.cases.clone()));
+            }
+        }
         let (rules, classes) = chosen_rules(rules, targets.point_classes, &base.name);
         if rules.is_empty() {
             return Err(format!(
@@ -569,6 +673,8 @@ impl<'s, 'a> Search<'s, 'a> {
             targets,
             checked_any: false,
             notes,
+            other_cases,
+            looked: None,
         })
     }
 }
@@ -790,6 +896,89 @@ mod tests {
         )
         .unwrap();
         assert!(out.iter().any(|s| s.result.is_err()));
+    }
+
+    /// Ground under the first spans only (2026-12-24, before: "above
+    /// 150 °C" for a section without any ground under it): a section
+    /// without ground has no limit, one partly over ground keeps its own
+    /// and says the spans, and a rule for other weather cases is said.
+    #[test]
+    fn a_section_without_ground_has_no_limit() {
+        let (line, library, terrain) = example();
+        let base = WeatherCase::still("hot", Temperature::from_celsius(15.0));
+        let mut rules = RuleSet::ground(5.0).rules;
+        let mut other = rules[0].clone();
+        other.name = "max sag".into();
+        other.cases = vec!["80 C*".into()];
+        rules.push(other);
+        // The ground cut off beyond the first structure of S2's last span.
+        let s2 = line.sections.iter().find(|s| s.id == "S2").unwrap();
+        let at = |k: usize| line.structure(&s2.points[k].structure).unwrap().position[0];
+        let cut = at(s2.points.len() - 2);
+        let part = |keep: &dyn Fn(f64) -> bool| {
+            let points: Vec<[f64; 3]> = terrain
+                .points()
+                .iter()
+                .copied()
+                .filter(|p| keep(p[0]))
+                .collect();
+            Terrain::from_xyz(&points, None).unwrap()
+        };
+        let options = LimitOptions::default();
+        let budget = default_budget(&options, line.sections.len());
+        let run = |ground: &Terrain| {
+            let mut targets = Targets {
+                ground: Some(ground),
+                surfaces: &[],
+                point_classes: &[],
+                points: None,
+            };
+            let limits = clearance_limits(
+                &line,
+                &library,
+                &base,
+                &rules,
+                &mut targets,
+                &options,
+                &budget,
+                &mut |_, _| {},
+            )
+            .unwrap();
+            let check = clearance_at(
+                &line,
+                &library,
+                &base,
+                &rules,
+                &mut targets,
+                &[("S2".to_owned(), 60.0)],
+                &check_budget(1),
+                &mut |_, _| {},
+            )
+            .unwrap();
+            (
+                limits.into_iter().find(|s| s.section == "S2").unwrap(),
+                check.into_iter().next().unwrap(),
+            )
+        };
+        let (limit, check) = run(&part(&|x| x <= cut));
+        assert!(matches!(limit.result, Ok(Limit::At(_))), "{limit:?}");
+        let notes = limit.not_checked.notes();
+        assert_eq!(notes.len(), 2, "{notes:?}");
+        assert!(notes[0].contains("rule \"max sag\": none of its weather cases (80 C*)"));
+        assert!(notes[1].contains("S2 span 4 ("), "{notes:?}");
+        // (At another temperature: the same spans, the lengths a little other.)
+        assert_eq!(check.not_checked.notes(), notes);
+        // Ground beside the line only (in x far beyond it): nothing.
+        let away: Vec<[f64; 3]> = terrain
+            .points()
+            .iter()
+            .map(|p| [p[0] + 1.0e5, p[1], p[2]])
+            .collect();
+        let (limit, check) = run(&Terrain::from_xyz(&away, None).unwrap());
+        assert_eq!(limit.result, Ok(Limit::NotChecked));
+        assert_eq!((limit.solves, &limit.governing), (1, &None));
+        assert_eq!(check.result, Ok(None));
+        assert_eq!(check.passes(), None);
     }
 
     /// The check at one temperature per section: the same solve and

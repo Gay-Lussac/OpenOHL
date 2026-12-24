@@ -199,6 +199,14 @@ ground in the results](terrain-surfaces.md#the-ground-in-the-results)).
 When the checks' surface is not read yet, the window reads it before the
 run, so the run never goes without its ground.
 
+**What was not checked** stands in red above the tables, as in every
+clearance result (since 2026-12-24, [What was not
+checked](terrain.md#what-was-not-checked)): a section of which nothing was
+checked says **NOT CHECKED** where its limit would stand, never *above* the
+range. The rules to points take the LiDAR points and the survey's coded
+points (*Survey codes*), as the other clearance windows do; points withheld
+or turned off are said.
+
 *The clearance limit* — per section:
 
 | Column | Unit | What it is |

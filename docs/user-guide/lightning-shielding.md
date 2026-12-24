@@ -354,6 +354,12 @@ Not on the safe side, and said in the results each time it applies:
   feet and level across — where the real ground falls away across the
   line the sphere comes in lower: *NOT ON THE SAFE SIDE: no terrain for
   the checks …*. Load the terrain (Project › Terrain).
+- **A terrain that ends beside the line** (since 2026-12-24): the sphere
+  needs the ground out to about two striking distances on either side
+  (92 m for r = 45 m), and more where r_max is sought. Beyond the terrain's
+  edge the ground is taken level, as without one: *NOT ON THE SAFE SIDE:
+  the terrain has no ground at … places*. Load a terrain that reaches as
+  far.
 - **The fixed angle** ignores the ground and the line's height: for
   tall structures it is known to cover less than it appears to (the
   reason the rolling sphere is offered beside it).
@@ -377,6 +383,7 @@ exposed first; `--csv` writes every field, `--json` the rows and every
 cross-section. The ground: `--terrain` or `--surface`, else the
 project's surface of the checks, else its point cloud's ground, else
 straight between the structures' feet (a warning). Exit status 0: every
-phase covered, 1: some exposed, 2: an error. With `--local`, or `local = true`
+phase covered, 1: some exposed, 2: an error, 3: none exposed, but not
+everything checked ([exit status](getting-started.md#what-a-checks-exit-status-says)). With `--local`, or `local = true`
 under `[check]` in the rule file, it takes the structures' [local
 conditions](weather.md#local-conditions) as **Use local conditions** does.

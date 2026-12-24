@@ -44,7 +44,7 @@ use ohl_line::electrical::SystemKind;
 use serde::{Deserialize, Serialize};
 
 use crate::cross_section::{
-    self, Axis, CrossSection, LineSpan, PhaseData, Sources, StationAt, line_spans,
+    self, Asked, Axis, CrossSection, LineSpan, PhaseData, Sources, StationAt, line_spans,
 };
 use crate::earth::MU0;
 use crate::field_views::{self, CutValues, VerticalCut, VolumeBox, VolumeValues, compute_all};
@@ -2634,7 +2634,30 @@ pub fn run(
 /// [`run`], and the 3D model's wires kept (3D only) for cuts computed
 /// later at other places ([`field_views::vertical_cut`] with
 /// [`Wires3d::field`]).
+///
+/// Where the terrain given has no ground the ground is taken straight
+/// between the structures' feet, counted and said (2026-12-24).
 pub fn run_keeping(
+    src: &Sources<'_>,
+    settings: &Settings,
+    progress: Option<&Progress>,
+) -> Result<(MagneticField, Option<Wires3d>), String> {
+    let asked = Asked::new(src.ground);
+    let height = |x: f64, y: f64| asked.height(x, y);
+    let src = Sources {
+        ground: asked.given().then_some(&height as _),
+        ..*src
+    };
+    let (mut field, kept) = run_on(&src, settings, progress)?;
+    field.notes.extend(asked.note(
+        "Real ground higher than that is nearer to the wires, and the field on it higher.",
+        "and the width of what is computed",
+    ));
+    Ok((field, kept))
+}
+
+/// [`run_keeping`] on the ground as it is asked for.
+fn run_on(
     src: &Sources<'_>,
     settings: &Settings,
     progress: Option<&Progress>,
@@ -2665,6 +2688,17 @@ pub fn run_keeping(
     let spans = line_spans(line);
     if spans.is_empty() {
         return Err("the line has no spans".into());
+    }
+    if settings.model == Model::TwoD && settings.heights_2d == Heights2d::Mean {
+        notes.push(
+            "NOT ON THE SAFE SIDE: the 2D profiles take the wires at the span's mean height — \
+             left out is their sag below it, where they hang nearer to the ground and the field \
+             is higher. Safe: the wires at the profile's place (the default)"
+                .into(),
+        );
+    }
+    if settings.model == Model::ThreeD && !settings.jumpers && !src.jumpers.is_empty() {
+        notes.push(crate::cross_section::without_jumpers(src.jumpers.len()));
     }
     currents.directions = Directions::new(line, &spans);
     // (Per phase first: a circuit given both ways is refused there.)

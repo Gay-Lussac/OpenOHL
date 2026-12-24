@@ -90,12 +90,18 @@ to them), **Run** and
 
 ## The results
 
-![The String checks window, Results tab after a run: the verdict, the notes folded, the table of strings with kind, rule, case, check, value, limit, from, usage and verdict](../images/analyses/string-checks-results.png)
+![The String checks window, Results tab after a run: the red verdict "NOT ALL CHECKED: see the note. Of what was checked: Every string within its limits", the notes folded, the table of strings with kind, rule, case, check, value, limit, from, usage and verdict](../images/analyses/string-checks-results.png)
 
-*The Results tab after a run on the synthetic example line.*
+*The Results tab after a run on the synthetic example line: its strings
+give no maximum load, so the rule's load check could not judge them; the
+35 limits checked are the uplift's.*
 
 The **verdict** first: every string within its limits, or the number of
-limits exceeded and the worst (clicked, it selects the structure). While
+limits exceeded and the worst (clicked, it selects the structure). Red
+too, with **NOT ALL CHECKED**, while the rule asks for something that could
+not be judged (since 2026-12-24): a string or post without the rating its
+**load** check needs, a rule none of whose cases is solved. Give the
+rating, or untick the rule's load check. While
 a rule checks a load against a **failing load** with **no strength
 factor**, the line under it says so, not folded, as a description:
 *Failing loads compared without a strength factor — rule(s) "rule": N
@@ -177,7 +183,8 @@ ohl strings LINE.ohl.json|PROJECT.ohl --rules RULES.ohlr
 ```
 
 Exit status 0: every string within its limits; 1: some beyond; 2: an
-error. `--local`, or `local = true` under `[check]` in the rule file: the
+error; 3: none beyond, but not everything checked ([exit
+status](getting-started.md#what-a-checks-exit-status-says)). `--local`, or `local = true` under `[check]` in the rule file: the
 structures' [local conditions](weather.md#local-conditions) taken, as **Use
 local conditions** does. The rule file's `[[string_rule]]` tables:
 [String rules](terrain.md#string-rules-string_rule).

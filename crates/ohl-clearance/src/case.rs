@@ -8,6 +8,7 @@
 //! line's other wires or other lines' wires. Reporting is left to the
 //! caller.
 
+use ohl_core::budget::Budget;
 use ohl_line::Line;
 use ohl_line::electrical::Potential;
 use ohl_terrain::Terrain;
@@ -16,6 +17,7 @@ use crate::checks::{
     Hit, PairMode, PairResult, PointCheck, Wire, WireResult, WireSet, checked_parts, ground_check,
     wire_pairs,
 };
+use crate::not_checked::{NotChecked, SpanWithout, Why};
 use crate::rules::{Rule, Target};
 
 /// The distinct potentials of a line's sections (earthed: `None`).
@@ -156,6 +158,91 @@ fn ground_of<'a>(
         Some(name) => surfaces.iter().find(|(n, _)| n == name).map(|(_, t)| *t),
         None => ground,
     }
+}
+
+/// What [`check_case`] did not check in a weather case: the rules it
+/// skipped and why (across cases: left out, checked there), and the spans
+/// without ground under them ([`crate::not_checked::without_ground`]).
+/// `checks` of `rules` as it gave them, against `ground` and `surfaces`,
+/// for the wires `of` (others in the checks are targets only); stops with
+/// an error when `budget` runs out.
+pub fn not_checked<'a>(
+    rules: &[Rule],
+    checks: impl IntoIterator<Item = &'a RuleCheck>,
+    of: &dyn Fn(&Wire) -> bool,
+    ground: Option<&Terrain>,
+    surfaces: &[(String, &Terrain)],
+    budget: &Budget,
+) -> Result<NotChecked, String> {
+    let mut out = NotChecked::default();
+    let mut looked: Vec<(&RuleCheck, Vec<SpanWithout>)> = Vec::new();
+    for c in checks {
+        let rule = &rules[c.rule];
+        match &c.outcome {
+            Outcome::Skipped(why) => {
+                let why = match why {
+                    Skipped::NoGround => Why::no_ground(&rule.surface),
+                    Skipped::NoClasses => Why::NoClass,
+                    Skipped::NoPoints => Why::NoPoints,
+                    Skipped::NoOtherLines => Why::NoOtherLine,
+                    Skipped::AcrossCases => continue,
+                };
+                out.rule(&rule.name, why);
+            }
+            _ if rule.target == Target::Ground => {
+                let Some(ground) = ground_of(rule, ground, surfaces) else {
+                    continue;
+                };
+                // The same wires over the same surface as a rule before:
+                // its answer.
+                let known = looked
+                    .iter()
+                    .find(|(q, _)| rules[q.rule].surface == rule.surface && q.wires == c.wires)
+                    .map(|(_, spans)| spans.clone());
+                let spans = match known {
+                    Some(s) => s,
+                    None => crate::not_checked::without_ground(
+                        &c.wires.iter().filter(|w| of(w)).collect::<Vec<_>>(),
+                        ground,
+                        budget,
+                    )?,
+                };
+                out.ground_missing(&rule.name, &spans);
+                looked.push((c, spans));
+            }
+            _ => {}
+        }
+    }
+    Ok(out)
+}
+
+/// The rules of `rules` that none of the weather cases `run` is one of
+/// (and the pairs of cases one of which is not run), as not checked.
+pub fn cases_not_run<'a>(
+    rules: &[Rule],
+    run: impl IntoIterator<Item = &'a str> + Clone,
+) -> NotChecked {
+    let mut out = NotChecked::default();
+    // (A rule checked by another calculation: [`crate::calculation::only`].)
+    let rules = rules
+        .iter()
+        .filter(|r| r.cases != [crate::calculation::NO_CASE]);
+    let has = |pattern: &str| {
+        run.clone()
+            .into_iter()
+            .any(|c| ohl_core::pattern::matches(pattern, c))
+    };
+    for r in rules {
+        for [a, b] in &r.case_pairs {
+            if !(has(a) && has(b)) {
+                out.rule(&r.name, Why::NoCasePair(a.clone(), b.clone()));
+            }
+        }
+        if r.case_pairs.is_empty() && !run.clone().into_iter().any(|c| applies(r, c)) {
+            out.rule(&r.name, Why::NoCase(r.cases.clone()));
+        }
+    }
+    out
 }
 
 /// Checks the `wires` of weather case `case` by every rule that applies

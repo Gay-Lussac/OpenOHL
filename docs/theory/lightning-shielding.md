@@ -168,7 +168,12 @@ Choices, and whether each is conservative:
   and level across — **not conservative** where the real ground falls
   away across the line (the sphere comes in lower), said in the
   notes and the window (*NOT ON THE SAFE SIDE: no terrain for the
-  checks …*).
+  checks …*). The same at every place beyond the edge of a terrain that
+  does not reach as far as the sphere touches the ground, counted and said
+  since 2026-12-24. An invented example (earth wire 10 m above the phase,
+  the ground falling 0.6 m per metre to both sides, \\( r = 45 \\) m): with
+  the terrain 200 m to each side 520 m of the phase are exposed, with the
+  same terrain cut at 30 m none.
 
 ### Striking distance
 

@@ -10,6 +10,8 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand, ValueEnum};
 use ohl_core::units::UnitSystem;
 
+use crate::verdict::Verdict;
+
 mod analysis_run;
 mod bench_branch_page;
 mod bench_branch_rights;
@@ -62,6 +64,7 @@ mod synth_run;
 mod temp_dirs;
 mod tensions_run;
 mod thermal_run;
+mod verdict;
 mod versions;
 mod wires;
 mod zones_run;
@@ -118,7 +121,10 @@ enum Command {
         #[arg(long)]
         csv: Option<PathBuf>,
     },
-    /// Solve a line model (.ohl.json) in 3D for one weather state.
+    /// Solve a line model (.ohl.json) in 3D for one weather state; with
+    /// clearance rules (`--rules`, `--clearance`) check its wires by them.
+    /// Exit status 0: solved, every rule checked and kept; 1: clearances
+    /// below a rule; 2: an error; 3: none below, but not all checked.
     Line(Box<LineArgs>),
     /// Bill of materials of a line, priced with a cost file (.ohlcost).
     Bom(Box<cost_run::BomArgs>),
@@ -182,7 +188,8 @@ enum Command {
     },
     /// Vertical or radial clearances to the ground and LiDAR classes in
     /// the wind, by a rule file: the check of the desktop clearance
-    /// windows. Exit status 0: no violation, 1: violations, 2: an error.
+    /// windows. Exit status 0: all checked, no violation; 1: violations;
+    /// 2: an error; 3: no violation found, but not all checked.
     Zones(Box<zones_run::ZonesArgs>),
     /// Safety volumes for work near the line: the space within a distance
     /// (by voltage) of the wires in every position of the weather cases
@@ -192,35 +199,40 @@ enum Command {
     /// The wire tension check: every span of every wire in each weather
     /// case of the `[[tension_rule]]` tables of a rule file — tension
     /// (maximum at the most tensioned support, or horizontal), allowed
-    /// (factor × RTS), usage, pass or fail. Exit status 0: all within,
-    /// 1: some above, 2: an error.
+    /// (factor × RTS), usage, pass or fail. Exit status 0: all checked and
+    /// within; 1: some above; 2: an error; 3: none above, but not all
+    /// checked.
     Tensions(Box<tensions_run::TensionsArgs>),
     /// The lightning shielding check: per phase and span, in each weather
     /// case of the `[[lightning_rule]]` tables of a rule file, whether the
     /// shielding wires cover it — by a fixed shielding angle or the
     /// rolling sphere (electrogeometric model), in cross-sections square
     /// to the span: the length exposed, where it is worst, the margin.
-    /// Exit status 0: every phase covered, 1: some exposed, 2: an error.
+    /// Exit status 0: every phase checked and covered; 1: some exposed;
+    /// 2: an error; 3: none exposed, but not all checked.
     Lightning(Box<lightning_run::LightningArgs>),
     /// The conductor jump when the ice drops (ice shedding, the simplified
     /// method): per iced weather case of the `[[ice_shedding_rule]]` tables
     /// of a rule file, each span of the wires named jumps by the rule's
     /// rebound factor × its static rise (iced to bare), against each other
     /// wire of its span: the clearance before and after, the required.
-    /// Exit status 0: every clearance kept, 1: some not, 2: an error.
+    /// Exit status 0: every clearance checked and kept; 1: some not; 2: an
+    /// error; 3: none too small, but not all checked.
     IceShedding(Box<ice_shedding_run::IceSheddingArgs>),
     /// The string check: every string in each weather case of the
     /// `[[string_rule]]` tables of a rule file — its load against its own
     /// maximum load, its swing against its own and the rule's limits, the
     /// suspension strings' uplift (going slack). Exit status 0: all
-    /// within, 1: some beyond, 2: an error.
+    /// checked and within; 1: some beyond; 2: an error; 3: none beyond, but
+    /// not all checked.
     Strings(Box<strings_run::StringsArgs>),
     /// The internal clearances: at every structure with a body (levels 2
     /// and 3), the conductors near it, its jumpers and its strings' wire
     /// points as solved in each weather case of the `[[internal_rule]]`
     /// tables of a rule file, against every member of the body (to the
     /// members' surfaces where their profiles are known). Exit status 0:
-    /// all kept, 1: some too near, 2: an error.
+    /// all checked and kept; 1: some too near; 2: an error; 3: none too
+    /// near, but not all checked.
     Internal(Box<internal_run::InternalArgs>),
     /// Galloping ellipses and blowout against the right of way.
     Clearance {
@@ -1455,46 +1467,11 @@ fn command() -> ExitCode {
         Some(Command::Sagtension { job, units, csv }) => sagtension(&job, units, csv.as_deref()),
         Some(Command::Line(args)) => line(&args, &[], None),
         Some(Command::Zones(args)) => zones_run::command(&args),
-        Some(Command::Tensions(args)) => match tensions_run::run(&args) {
-            Ok(true) => ExitCode::SUCCESS,
-            Ok(false) => ExitCode::from(1),
-            Err(e) => {
-                eprintln!("error: {e}");
-                ExitCode::from(2)
-            }
-        },
-        Some(Command::IceShedding(args)) => match ice_shedding_run::run(&args) {
-            Ok(true) => ExitCode::SUCCESS,
-            Ok(false) => ExitCode::from(1),
-            Err(e) => {
-                eprintln!("error: {e}");
-                ExitCode::from(2)
-            }
-        },
-        Some(Command::Lightning(args)) => match lightning_run::run(&args) {
-            Ok(true) => ExitCode::SUCCESS,
-            Ok(false) => ExitCode::from(1),
-            Err(e) => {
-                eprintln!("error: {e}");
-                ExitCode::from(2)
-            }
-        },
-        Some(Command::Strings(args)) => match strings_run::run(&args) {
-            Ok(true) => ExitCode::SUCCESS,
-            Ok(false) => ExitCode::from(1),
-            Err(e) => {
-                eprintln!("error: {e}");
-                ExitCode::from(2)
-            }
-        },
-        Some(Command::Internal(args)) => match internal_run::run(&args) {
-            Ok(true) => ExitCode::SUCCESS,
-            Ok(false) => ExitCode::from(1),
-            Err(e) => {
-                eprintln!("error: {e}");
-                ExitCode::from(2)
-            }
-        },
+        Some(Command::Tensions(args)) => verdict::exit(tensions_run::run(&args)),
+        Some(Command::IceShedding(args)) => verdict::exit(ice_shedding_run::run(&args)),
+        Some(Command::Lightning(args)) => verdict::exit(lightning_run::run(&args)),
+        Some(Command::Strings(args)) => verdict::exit(strings_run::run(&args)),
+        Some(Command::Internal(args)) => verdict::exit(internal_run::run(&args)),
         Some(Command::SafetyVolume(args)) => report(safety_run::run(*args)),
         Some(Command::Bom(args)) => report(cost_run::bom(&args)),
         Some(Command::Parts(args)) => report(parts_run::parts(&args)),
@@ -1567,7 +1544,7 @@ fn command() -> ExitCode {
         Some(Command::Formats { plugin }) => report(io_run::formats(&plugin)),
         Some(Command::Code { command }) => report(code_run::run(command)),
         Some(Command::Surface { command }) => report(surface::run(command)),
-        Some(Command::Thermal { command }) => report(thermal_run::run(command)),
+        Some(Command::Thermal { command }) => thermal_run::run(command),
         Some(Command::Electrical { command }) => report(electrical_run::run(command)),
         Some(Command::Serve {
             project,
@@ -2484,7 +2461,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
     let structure_dir: &std::path::Path =
         &project::structures_dir(file, structure_dir_arg.as_deref());
 
-    let run = || -> Result<(), String> {
+    let run = || -> Result<Verdict, String> {
         let (mut line, types) = project::load_resolved(file, structure_dir, insulator_dir)?;
         // The ice and wind per stretched or unstretched metre (2026-10-21):
         // the command line's choice over the file's, said in the header.
@@ -2636,6 +2613,8 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         let mut case_wires: Vec<Vec<clearance_run::CaseWires>> =
             groups.iter().map(|_| Vec::new()).collect();
         let mut envelope = ohl_clearance::Envelope::default();
+        // Sections not solved by a rule's own calculation.
+        let mut rules_not_solved: Vec<String> = Vec::new();
         let mut extras = ohl_line::export::ViewerExtras::default();
         let mut failed = 0;
         // The bimetallic model of its wire types, said once (roadmap
@@ -2708,7 +2687,11 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                                 Ok(x) => ss.push(x),
                                 Err(e) => {
                                     let by = calc.map_or("local conditions".into(), |c| c.label());
-                                    println!("  {} by {by}: not solved: {e}", section.id)
+                                    println!("  {} by {by}: not solved: {e}", section.id);
+                                    rules_not_solved.push(format!(
+                                        "\"{}\": {} by {by}: not solved: {e}",
+                                        case.name, section.id
+                                    ));
                                 }
                             }
                         }
@@ -2775,6 +2758,27 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         for n in clearance_run::still_shape_notes(case_wires.iter().flatten()) {
             println!("note: {n}");
         }
+        // What the rules did not check (2026-12-24).
+        let mut not_checked = clearance_run::not_checked(&prepared, case_wires.iter().flatten());
+        for text in rules_not_solved {
+            not_checked.other(text);
+        }
+        clearance_run::report_not_checked(&line, &not_checked, &mut clearance_rows);
+        // A drawing is no check; nor is a rule that asks for no distance
+        // (the lowest ground clearance, said without rules).
+        let checks = drawing_specs.is_empty()
+            && prepared
+                .rules()
+                .iter()
+                .any(|r| r.vertical.is_some() || r.radial.is_some());
+        let verdict = if checks {
+            let below: usize = (0..prepared.rules().len())
+                .map(|k| envelope.violations(k).len())
+                .sum();
+            Verdict::of(below, not_checked.entries().len())
+        } else {
+            Verdict::Kept
+        };
         let (first_case, shapes) = first.expect("at least one case");
         if cases.len() > 1 && (html.is_some() || csv.is_some() || spans_csv.is_some()) {
             println!(
@@ -3371,15 +3375,9 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         if failed > 0 {
             return Err(format!("{failed} sections or jumpers failed"));
         }
-        Ok(())
+        Ok(verdict)
     };
-    match run() {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("error: {error}");
-            ExitCode::FAILURE
-        }
-    }
+    verdict::exit(run())
 }
 
 /// A weather case solved: the case, its sections' shapes, its jumpers'.

@@ -223,7 +223,7 @@ Undo).
 
 ### The results
 
-![The Results tab after a run: the red verdict "30 parts × case too near", the NOT ON THE SAFE SIDE notes in orange (structures rigid, members to their centre lines, strings without volumes), 4 structures not checked folded, Only violations unticked, Search, Group by, Export CSV and Full report, then the table with the columns Structure, Part, Member or shape, Rule, Case, Distance, Required, To and Verdict](../images/clearances/internal-clearances-results.png)
+![The Results tab after a run: the red verdict "30 parts × case too near … NOT ALL CHECKED: see the 4 notes", the NOT ON THE SAFE SIDE notes in orange (structures rigid, members to their centre lines, strings without volumes), 4 structures not checked folded, Only violations unticked, Search, Group by, Export CSV and Full report, then the table with the columns Structure, Part, Member or shape, Rule, Case, Distance, Required, To and Verdict](../images/clearances/internal-clearances-results.png)
 
 *The Results tab after a run with the invented 3 m rule, Only violations unticked.*
 

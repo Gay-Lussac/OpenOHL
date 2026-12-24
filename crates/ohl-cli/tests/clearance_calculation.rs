@@ -44,10 +44,11 @@ fn a_ground_rule_takes_its_own_calculation() {
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
-    // (100 m: every span below it, a row for each rule; `ohl line`
-    // reports, its status stays 0.)
-    assert!(
-        out.status.success(),
+    // (100 m: every span below it, a row for each rule: status 1, as every
+    // command that checks, since 2026-12-24.)
+    assert_eq!(
+        out.status.code(),
+        Some(1),
         "{text}{}",
         String::from_utf8_lossy(&out.stderr)
     );

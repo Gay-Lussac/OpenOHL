@@ -52,7 +52,7 @@ use ohl_core::text::csv_field;
 use ohl_line::electrical::SystemKind;
 use serde::{Deserialize, Serialize};
 
-use crate::cross_section::{self, Axis, CrossSection, PhaseData, Sources, StationAt};
+use crate::cross_section::{self, Asked, Axis, CrossSection, PhaseData, Sources, StationAt};
 use crate::earth::EPS0;
 use crate::field_views::{self, CutValues, VolumeBox, VolumeValues, compute_all};
 use crate::magnetic::{self, GivenPoint, Model, Progress, StationSpec};
@@ -1016,6 +1016,9 @@ fn build_3d(
             }
         }
     }
+    if !settings.jumpers && !src.jumpers.is_empty() {
+        notes.push(cross_section::without_jumpers(src.jumpers.len()));
+    }
     if settings.jumpers {
         let mut left_out = Vec::new();
         for shape in src.jumpers {
@@ -1072,8 +1075,42 @@ pub fn run(
 /// later at other places: [`Charges3d::field`] at a point with the ground
 /// plane [`GroundPlane::fitted`] under it (over
 /// [`Settings::ground_radius`]).
+///
+/// Where the terrain given has no ground the ground is taken straight
+/// between the structures' feet, counted and said (2026-12-24).
 pub fn run_keeping(
     src: &Sources<'_>,
+    settings: &Settings,
+    progress: Option<&Progress>,
+) -> Result<(ElectricField, Option<Charges3d>), String> {
+    let asked = Asked::new(src.ground);
+    let height = |x: f64, y: f64| asked.height(x, y);
+    // The tiles of the floor round about, counted apart: they reach far
+    // beyond the places the field is computed at.
+    let around = Asked::new(src.ground);
+    let src = Sources {
+        ground: asked.given().then_some(&height as _),
+        ..*src
+    };
+    let (mut field, kept) = run_on(&src, &around, settings, progress)?;
+    if let Some((none, all)) = around.without() {
+        field.notes.push(format!(
+            "ground round about: the terrain has none under {none} of the {all} corners of the \
+             floor's tiles, there straight between the structures' feet and level across the line"
+        ));
+    }
+    field.notes.extend(asked.note(
+        "Real ground higher than that is nearer to the wires, and the field on it higher.",
+        "and the width of what is computed",
+    ));
+    Ok((field, kept))
+}
+
+/// [`run_keeping`] on the ground as it is asked for; the floors' tiles
+/// take theirs from `around`.
+fn run_on(
+    src: &Sources<'_>,
+    around: &Asked<'_>,
     settings: &Settings,
     progress: Option<&Progress>,
 ) -> Result<(ElectricField, Option<Charges3d>), String> {
@@ -1163,8 +1200,8 @@ pub fn run_keeping(
     }
     // The ground: the terrain's, else straight between the structures'
     // feet and level across, by the nearest span.
-    let ground = |x: f64, y: f64| -> f64 {
-        if let Some(z) = src.ground.and_then(|g| g(x, y)) {
+    let or_feet = |z: Option<f64>, x: f64, y: f64| -> f64 {
+        if let Some(z) = z {
             return z;
         }
         let mut best: Option<(f64, f64)> = None;
@@ -1178,6 +1215,8 @@ pub fn run_keeping(
         }
         best.map_or(0.0, |b| b.1)
     };
+    let ground = |x: f64, y: f64| or_feet(src.ground.and_then(|g| g(x, y)), x, y);
+    let floor_ground = |x: f64, y: f64| or_feet(around.height(x, y), x, y);
     let radius = settings.ground_radius;
     let e_at = |ps: &[[f64; 3]]| -> Vec<f64> {
         let m = model3d.as_ref().expect("3D");
@@ -1294,7 +1333,7 @@ pub fn run_keeping(
                                             t,
                                             settings.width,
                                             &floor,
-                                            &ground,
+                                            &floor_ground,
                                         )
                                     },
                                 ),
@@ -1456,7 +1495,7 @@ pub fn run_keeping(
             let t0 = list.iter().map(|p| p.1).sum::<f64>() / list.len() as f64;
             let across = list.iter().map(|p| p.2.abs()).fold(0.0, f64::max);
             let fl = with_floor(progress, "given points", floor.tiles(across), || {
-                Floor::solve(m, Frame::of(axis), t0, across, &floor, &ground)
+                Floor::solve(m, Frame::of(axis), t0, across, &floor, &floor_ground)
             })?;
             for (n, _, _, p) in list {
                 floor_e.insert(n, fl.field(p, m));
@@ -1553,7 +1592,7 @@ pub fn run_keeping(
                                     0.0,
                                     c.width,
                                     &floor,
-                                    &ground,
+                                    &floor_ground,
                                 )
                             },
                         )?;
@@ -1650,7 +1689,7 @@ pub fn run_keeping(
                     let (parts, tiles) = volume_parts(len, bounds.width, tile, margin);
                     if parts == 1 {
                         let fl = with_floor(progress, "volume", tiles, || {
-                            Floor::under(m, &bounds.path, bounds.width, tile, margin, &ground)
+                            Floor::under(m, &bounds.path, bounds.width, tile, margin, &floor_ground)
                         })?;
                         notes.push(format!(
                             "{name}: a tiled floor of {} tiles of {tile} m along it and {margin} m beyond",
@@ -1685,7 +1724,7 @@ pub fn run_keeping(
                                     &bounds.path.plan_between(t0, t1),
                                     bounds.width + margin,
                                     tile,
-                                    &ground,
+                                    &floor_ground,
                                 )
                             })?);
                         }

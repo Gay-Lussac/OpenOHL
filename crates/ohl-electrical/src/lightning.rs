@@ -59,7 +59,7 @@ use ohl_clearance::lightning::{LightningRule, Method};
 use ohl_line::condition::Calculation;
 use serde::Serialize;
 
-use crate::cross_section::{self, Axis, LineSpan, Sources, StationAt};
+use crate::cross_section::{self, Asked, Axis, LineSpan, Sources, StationAt};
 
 /// The terrain's sampling across a cross-section, m.
 pub const GROUND_STEP: f64 = 1.0;
@@ -679,6 +679,10 @@ pub fn run(
     cancel: &AtomicBool,
 ) -> Result<Report, String> {
     type Key = (usize, Option<Calculation>);
+    let asked = Asked::new(ground);
+    let height = |x: f64, y: f64| asked.height(x, y);
+    let ground: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)> =
+        asked.given().then_some(&height as _);
     let mut solved: std::collections::HashMap<Key, Solved> = Default::default();
     let mut report = Report::default();
     let solve_once =
@@ -700,7 +704,8 @@ pub fn run(
             for (section, r) in line.sections.iter().zip(&s) {
                 if let Err(e) = r {
                     report.notes.push(format!(
-                        "\"{}\"{}: section {} not solved: {e}",
+                        "{}: \"{}\"{}: section {} not solved: {e}",
+                        ohl_clearance::not_checked::MARK,
                         cases[c].name,
                         calc.map_or(String::new(), |k| format!(" ({})", k.label())),
                         section.id
@@ -714,7 +719,19 @@ pub fn run(
         Some(k) => format!("{}, {}", cases[c].name, k.label()),
     };
     let names: Vec<&str> = cases.iter().map(|c| c.name.as_str()).collect();
-    for (k, c, sc) in runs(rules, &names, checked) {
+    let runs = runs(rules, &names, checked);
+    // A rule without any of its cases (its phases' or its shielding wires').
+    for (k, rule) in rules.iter().enumerate() {
+        if !runs.iter().any(|r| r.0 == k) {
+            let mut named = rule.cases.clone();
+            named.extend(rule.shield_cases.iter().cloned());
+            report.notes.push(ohl_clearance::not_checked::note(
+                &rule.name,
+                ohl_clearance::not_checked::Why::NoCase(named),
+            ));
+        }
+    }
+    for (k, c, sc) in runs {
         if cancel.load(Ordering::Relaxed) {
             return Err("stopped".into());
         }
@@ -770,6 +787,11 @@ pub fn run(
     if let Some(n) = step_note(rules, &report.rows) {
         report.notes.push(n);
     }
+    report.notes.extend(asked.note(
+        "Where the real ground falls away across the line, the sphere comes in lower than \
+         checked.",
+        "and the striking distances beside them",
+    ));
     sort_rows(&mut report.rows);
     Ok(report)
 }
@@ -842,7 +864,7 @@ pub fn check(
             .collect();
         handles
             .into_iter()
-            .flat_map(|h| h.join().unwrap_or_default())
+            .flat_map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
             .collect()
     });
     let mut results = results;

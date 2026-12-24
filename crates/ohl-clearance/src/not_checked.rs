@@ -1,0 +1,695 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! What a check did not check (2026-12-24): a rule without any of its
+//! weather cases, without its surface or its points, and the spans with no
+//! ground under a part of them. Kept in one list ([`NotChecked`]) beside
+//! the findings of every check, so that "nothing below a rule" is never
+//! said of what was not looked at.
+//!
+//! The ground under the wires is a look of its own ([`without_ground`]):
+//! the search for the smallest distance passes over what lies far away and
+//! cannot tell "far" from "no ground there"; its results stay as they are.
+
+use std::collections::HashMap;
+
+use ohl_core::budget::Budget;
+use ohl_terrain::Terrain;
+
+use crate::checks::Wire;
+use crate::geometry::P3;
+
+/// How every note of something not checked begins, one that is on the safe
+/// side too.
+const NOT: &str = "NOT CHECKED";
+
+/// How a note of something not checked begins here.
+pub const MARK: &str = "NOT CHECKED, NOT ON THE SAFE SIDE";
+
+/// The shortest length of a span without ground under it that is said, m:
+/// less is the rounding of a wire along the edge of a surface.
+pub const LEAST: f64 = 0.1;
+
+/// How far the path looked at may lie beside the wire in plan, m: a wire
+/// blown out is followed in straight pieces this close to it.
+const BESIDE: f64 = 0.05;
+
+/// The words of [`Why::NoCase`].
+const NO_CASE: &str = "none of its weather cases";
+
+/// Spans named in a note before "and n more".
+const NAMED: usize = 3;
+
+/// Why something was not checked.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Why {
+    /// A rule to the ground, and no ground given.
+    NoGround,
+    /// A rule to a surface that is not there.
+    NoSurface(String),
+    /// No ground under (a part of) the spans listed: outside the surface or
+    /// over a hole in it.
+    GroundMissing,
+    /// None of the rule's weather cases is among those run (the names it
+    /// gives).
+    NoCase(Vec<String>),
+    /// A pair of weather cases, one of them not among those run.
+    NoCasePair(String, String),
+    /// A rule to points, and no points given.
+    NoPoints,
+    /// A rule to points whose classes the class scheme does not have.
+    NoClass,
+    /// A rule to other lines, and no other line given.
+    NoOtherLine,
+    /// Another reason, in words: what is not checked and why.
+    Other(String),
+}
+
+impl Why {
+    /// A rule to the ground (`surface`: to the one it names) that is not
+    /// there.
+    pub fn no_ground(surface: &Option<String>) -> Self {
+        match surface {
+            Some(name) => Self::NoSurface(name.clone()),
+            None => Self::NoGround,
+        }
+    }
+}
+
+/// A span (or jumper) with no ground under a part of it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpanWithout {
+    /// Its section, or `jumper:<id>`.
+    pub section: String,
+    /// Its number in the section, from 0 (a jumper: 0).
+    pub span: usize,
+    /// The length in plan with no ground under it, m: the most over the
+    /// positions looked at.
+    pub length: f64,
+    /// That length as a share of the wire's own, 0–1.
+    pub share: f64,
+    /// A point of the wire there: the middle of the longest piece.
+    pub at: P3,
+}
+
+impl SpanWithout {
+    /// "S1 span 2", "jumper J1".
+    pub fn name(&self) -> String {
+        match self.section.strip_prefix("jumper:") {
+            Some(j) => format!("jumper {j}"),
+            None => format!("{} span {}", self.section, self.span + 1),
+        }
+    }
+
+    /// "100 %", "12 %", "under 1 %".
+    pub fn percent(&self) -> String {
+        match (100.0 * self.share).round() {
+            p if p >= 1.0 => format!("{p:.0} %"),
+            _ => "under 1 %".into(),
+        }
+    }
+}
+
+/// What one rule did not check, for one reason.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Entry {
+    /// The rule's name (empty: not of one rule).
+    pub rule: String,
+    /// Why.
+    pub why: Why,
+    /// The spans it concerns ([`Why::GroundMissing`]; else none: the whole
+    /// rule).
+    pub spans: Vec<SpanWithout>,
+}
+
+impl Entry {
+    /// The entry in one note: what is left out, why it can be unsafe, what
+    /// makes it safe.
+    pub fn note(&self) -> String {
+        let rule = if self.rule.is_empty() {
+            String::new()
+        } else {
+            format!("rule \"{}\": ", self.rule)
+        };
+        let (what, unsafe_why, safe) = match &self.why {
+            Why::GroundMissing => {
+                let mut worst: Vec<&SpanWithout> = self.spans.iter().collect();
+                worst.sort_by(|a, b| b.share.total_cmp(&a.share));
+                let mut names: Vec<String> = worst
+                    .iter()
+                    .take(NAMED)
+                    .map(|s| format!("{} ({} of it)", s.name(), s.percent()))
+                    .collect();
+                let more = self.spans.len().saturating_sub(NAMED);
+                if more > 0 {
+                    names.push(format!("and {more} more"));
+                }
+                (
+                    format!(
+                        "no ground under {}: {}",
+                        count(self.spans.len(), "span"),
+                        names.join(", ")
+                    ),
+                    "the wire can be nearer to the ground there than required",
+                    "give the terrain there",
+                )
+            }
+            Why::NoGround => (
+                "no ground given".to_owned(),
+                "every wire can be nearer to the ground than required",
+                "give the terrain or LiDAR ground",
+            ),
+            Why::NoSurface(name) => (
+                format!("no terrain surface \"{name}\" given"),
+                "every wire can be nearer to it than required",
+                "give a project that holds the surface, or correct its name in the rule",
+            ),
+            Why::NoCase(cases) => (
+                format!(
+                    "{NO_CASE}{} was run",
+                    if cases.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" ({})", cases.join(", "))
+                    }
+                ),
+                "what it requires can be broken in them",
+                "run a weather case it names, or correct the names in the rule",
+            ),
+            Why::NoCasePair(a, b) => (
+                format!("its pair of weather cases [{a}, {b}] was not run"),
+                "what it requires can be broken between them",
+                "run both weather cases, or correct the names in the rule",
+            ),
+            Why::NoPoints => (
+                "no LiDAR points given".to_owned(),
+                "every wire can be nearer to the points of its classes than required",
+                "give the point cloud",
+            ),
+            Why::NoClass => (
+                "the class scheme has none of its classes".to_owned(),
+                "every wire can be nearer to such points than required",
+                "give the class scheme the points are classified by",
+            ),
+            Why::NoOtherLine => (
+                "no other line given".to_owned(),
+                "the wires can be nearer to another line's than required",
+                "give the other line",
+            ),
+            Why::Other(text) => return format!("{MARK}: {rule}{text}"),
+        };
+        format!("{MARK}: {rule}{what}; {unsafe_why}: {safe}")
+    }
+}
+
+/// The note of rule `rule` not checked for `why` (empty: not of one rule),
+/// for a check whose notes say what it did not check ([`left_out`]).
+pub fn note(rule: &str, why: Why) -> String {
+    Entry {
+        rule: rule.to_owned(),
+        why,
+        spans: Vec::new(),
+    }
+    .note()
+}
+
+/// The notes of a check that say something was not checked ("NOT CHECKED:
+/// …", [`MARK`]).
+pub fn left_out(notes: &[String]) -> usize {
+    notes.iter().filter(|n| n.starts_with(NOT)).count()
+}
+
+/// Whether `note` is one of what is not on the safe side, or not checked.
+pub fn is_warning(note: &str) -> bool {
+    note.starts_with("NOT ON THE SAFE SIDE") || note.starts_with(NOT)
+}
+
+/// Whether `note` is a rule's [`Why::NoCase`].
+pub fn is_no_case(note: &str) -> bool {
+    note.starts_with(NOT) && note.contains(NO_CASE)
+}
+
+/// "1 span", "12 spans".
+fn count(n: usize, what: &str) -> String {
+    format!("{n} {what}{}", if n == 1 { "" } else { "s" })
+}
+
+/// One row of the list: a span a rule did not check, or a rule not checked
+/// at all.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Row<'a> {
+    /// The entry it belongs to.
+    pub entry: &'a Entry,
+    /// The span (none: the whole rule).
+    pub span: Option<&'a SpanWithout>,
+}
+
+impl Row<'_> {
+    /// Why, short: for a table's column.
+    pub fn why(&self) -> String {
+        match (&self.entry.why, self.span) {
+            (_, Some(s)) => format!("no ground under {} of it", s.percent()),
+            (Why::GroundMissing, None) => "no ground under it".into(),
+            (Why::NoGround, _) => "no ground given".into(),
+            (Why::NoSurface(n), _) => format!("no surface \"{n}\""),
+            (Why::NoCase(_), _) => "none of its weather cases run".into(),
+            (Why::NoCasePair(a, b), _) => format!("case pair [{a}, {b}] not run"),
+            (Why::NoPoints, _) => "no LiDAR points given".into(),
+            (Why::NoClass, _) => "none of its classes in the scheme".into(),
+            (Why::NoOtherLine, _) => "no other line given".into(),
+            (Why::Other(t), _) => t.clone(),
+        }
+    }
+}
+
+/// What a check did not check: per rule and reason, in the order found.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct NotChecked {
+    entries: Vec<Entry>,
+}
+
+impl NotChecked {
+    /// Whether a rule of the weather case checked was left out or a span
+    /// had no ground: more checked could have found a smaller clearance in
+    /// that very case (a rule of other cases alone could not).
+    pub fn can_lower(&self) -> bool {
+        self.entries
+            .iter()
+            .any(|e| !matches!(e.why, Why::NoCase(_) | Why::NoCasePair(..)))
+    }
+
+    /// Whether everything was checked.
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// The entries, one per rule and reason.
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    /// Rule `rule` not checked at all (or in the part said by `why`); said
+    /// once.
+    pub fn rule(&mut self, rule: &str, why: Why) {
+        self.spans(rule, why, Vec::new());
+    }
+
+    /// Something not checked, in words; said once.
+    pub fn other(&mut self, text: impl Into<String>) {
+        self.rule("", Why::Other(text.into()));
+    }
+
+    /// The spans rule `rule` did not check for `why`; a span found before
+    /// (in another weather case) once, with its longest part.
+    fn spans(&mut self, rule: &str, why: Why, spans: Vec<SpanWithout>) {
+        let k = match self
+            .entries
+            .iter()
+            .position(|e| e.rule == rule && e.why == why)
+        {
+            Some(k) => k,
+            None => {
+                self.entries.push(Entry {
+                    rule: rule.to_owned(),
+                    why,
+                    spans: Vec::new(),
+                });
+                self.entries.len() - 1
+            }
+        };
+        let known = &mut self.entries[k].spans;
+        let mut at: HashMap<(String, usize), usize> = known
+            .iter()
+            .enumerate()
+            .map(|(k, s)| ((s.section.clone(), s.span), k))
+            .collect();
+        for s in spans {
+            match at.get(&(s.section.clone(), s.span)) {
+                Some(&k) => {
+                    if s.length > known[k].length {
+                        known[k] = s;
+                    }
+                }
+                None => {
+                    at.insert((s.section.clone(), s.span), known.len());
+                    known.push(s);
+                }
+            }
+        }
+    }
+
+    /// The spans of rule `rule` with no ground under a part of them
+    /// (none: nothing said).
+    pub fn ground_missing(&mut self, rule: &str, spans: &[SpanWithout]) {
+        if !spans.is_empty() {
+            self.spans(rule, Why::GroundMissing, spans.to_vec());
+        }
+    }
+
+    /// What another part of the check (another weather case, another
+    /// calculation) did not check, added.
+    pub fn merge(&mut self, other: Self) {
+        for e in other.entries {
+            self.spans(&e.rule, e.why, e.spans);
+        }
+    }
+
+    /// The rows of the list: the rules not checked at all first, then the
+    /// spans, those without ground under the most of them first.
+    pub fn rows(&self) -> Vec<Row<'_>> {
+        let mut rows: Vec<Row<'_>> = Vec::new();
+        for entry in &self.entries {
+            if entry.spans.is_empty() {
+                rows.push(Row { entry, span: None });
+            }
+            rows.extend(entry.spans.iter().map(|s| Row {
+                entry,
+                span: Some(s),
+            }));
+        }
+        let share = |r: &Row<'_>| r.span.map_or(f64::INFINITY, |s| s.share);
+        rows.sort_by(|a, b| share(b).total_cmp(&share(a)));
+        rows
+    }
+
+    /// One note per rule and reason.
+    pub fn notes(&self) -> Vec<String> {
+        self.entries.iter().map(Entry::note).collect()
+    }
+
+    /// The count for a summary: "3 spans and 1 rule not checked" (none:
+    /// nothing left out).
+    pub fn summary(&self) -> Option<String> {
+        if self.is_empty() {
+            return None;
+        }
+        // A span once, however many rules did not check it.
+        let spans: std::collections::BTreeSet<(&str, usize)> = self
+            .entries
+            .iter()
+            .flat_map(|e| &e.spans)
+            .map(|s| (s.section.as_str(), s.span))
+            .collect();
+        let rules: std::collections::BTreeSet<&str> = self
+            .entries
+            .iter()
+            .filter(|e| e.spans.is_empty() && !e.rule.is_empty())
+            .map(|e| e.rule.as_str())
+            .collect();
+        let others = self
+            .entries
+            .iter()
+            .filter(|e| e.spans.is_empty() && e.rule.is_empty())
+            .count();
+        let mut parts = Vec::new();
+        if !spans.is_empty() {
+            parts.push(format!("{} not all checked", count(spans.len(), "span")));
+        }
+        if !rules.is_empty() {
+            parts.push(format!("{} not checked", count(rules.len(), "rule")));
+        }
+        if others > 0 {
+            parts.push(format!(
+                "{others} more not checked (see the note{})",
+                if others == 1 { "" } else { "s" }
+            ));
+        }
+        Some(parts.join(", "))
+    }
+}
+
+/// The spans of `wires` with no ground of `terrain` under a part of them
+/// longer than [`LEAST`], each once (of a span's wires in several weather
+/// cases or wind positions the one with the longest such part), in the
+/// wires' order. A wire is followed in plan in straight pieces at most
+/// [`BESIDE`] beside it, the ground along each exactly
+/// ([`Terrain::profile`]: every edge crossed).
+///
+/// Cost: the triangles under each wire once, on every core (measured:
+/// docs/development/decisions.md, 2026-12-24); stops with an error when
+/// `budget` runs out.
+pub fn without_ground(
+    wires: &[&Wire],
+    terrain: &Terrain,
+    budget: &Budget,
+) -> Result<Vec<SpanWithout>, String> {
+    let found =
+        crate::positions::parallel(wires.len(), budget, |k| Ok(wire_without(wires[k], terrain)))?;
+    let mut list = NotChecked::default();
+    list.ground_missing("", &found.into_iter().flatten().collect::<Vec<_>>());
+    Ok(list.entries.pop().map_or(Vec::new(), |e| e.spans))
+}
+
+/// The part of `wire` with no ground under it (none: at most [`LEAST`]).
+fn wire_without(wire: &Wire, terrain: &Terrain) -> Option<SpanWithout> {
+    let points = &wire.points;
+    let (first, last) = (*points.first()?, *points.last()?);
+    // The length in plan up to each point.
+    let mut along = Vec::with_capacity(points.len());
+    let mut total = 0.0;
+    along.push(0.0);
+    for s in points.windows(2) {
+        total += (s[1][0] - s[0][0]).hypot(s[1][1] - s[0][1]);
+        along.push(total);
+    }
+    let result = |length: f64, share: f64, at: P3| SpanWithout {
+        section: wire.section.clone(),
+        span: wire.span,
+        length,
+        share,
+        at,
+    };
+    if total <= LEAST {
+        // Upright (a jumper beside its string): one place.
+        let none = terrain.height(first[0], first[1]).is_none()
+            && terrain.height(last[0], last[1]).is_none();
+        return none.then(|| result(total, 1.0, points[points.len() / 2]));
+    }
+    // The pieces without ground, from and to along the wire.
+    let mut gaps: Vec<(f64, f64)> = Vec::new();
+    let mut gap = |from: f64, to: f64| {
+        if to <= from {
+            return;
+        }
+        match gaps.last_mut() {
+            Some(g) if from - g.1 < 1e-6 => g.1 = to,
+            _ => gaps.push((from, to)),
+        }
+    };
+    let path = straight_pieces(points);
+    for s in path.windows(2) {
+        let (a, b) = (points[s[0]], points[s[1]]);
+        let (from, to) = (along[s[0]], along[s[1]]);
+        if to <= from {
+            continue;
+        }
+        let mut reached = 0.0;
+        for run in terrain.profile([a[0], a[1]], [b[0], b[1]]) {
+            let (Some(g0), Some(g1)) = (run.first(), run.last()) else {
+                continue;
+            };
+            gap(from + (to - from) * reached, from + (to - from) * g0.t);
+            reached = g1.t.max(reached);
+        }
+        gap(from + (to - from) * reached, to);
+    }
+    let length: f64 = gaps.iter().map(|g| g.1 - g.0).sum();
+    if length <= LEAST {
+        return None;
+    }
+    let longest = gaps
+        .iter()
+        .max_by(|a, b| (a.1 - a.0).total_cmp(&(b.1 - b.0)))?;
+    let middle = (longest.0 + longest.1) / 2.0;
+    let k = along
+        .partition_point(|&d| d < middle)
+        .clamp(1, points.len() - 1);
+    let (a, b) = (points[k - 1], points[k]);
+    let t = match along[k] - along[k - 1] {
+        d if d > 0.0 => (middle - along[k - 1]) / d,
+        _ => 0.0,
+    };
+    let at = [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t);
+    Some(result(length, (length / total).min(1.0), at))
+}
+
+/// The points (their indices) of straight pieces in plan no farther than
+/// [`BESIDE`] beside the wire `points`: a wire hanging still is one piece
+/// (Douglas–Peucker).
+fn straight_pieces(points: &[P3]) -> Vec<usize> {
+    let mut keep = vec![0];
+    let mut open = vec![(0, points.len() - 1)];
+    while let Some((i, j)) = open.pop() {
+        let (a, b) = (points[i], points[j]);
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let length2 = d[0] * d[0] + d[1] * d[1];
+        let beside = |p: &P3| {
+            let t = if length2 > 0.0 {
+                (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / length2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            (p[0] - a[0] - d[0] * t).hypot(p[1] - a[1] - d[1] * t)
+        };
+        let farthest = (i + 1..j)
+            .map(|k| (k, beside(&points[k])))
+            .max_by(|x, y| x.1.total_cmp(&y.1));
+        match farthest {
+            Some((k, off)) if off > BESIDE => {
+                // The first half last: its points come first.
+                open.push((k, j));
+                open.push((i, k));
+            }
+            _ => keep.push(j),
+        }
+    }
+    keep
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wire(section: &str, span: usize, points: Vec<P3>) -> Wire {
+        Wire {
+            section: section.into(),
+            span,
+            circuit: "c".into(),
+            phase: "L1".into(),
+            points,
+            ends: vec![],
+            potential: None,
+            bundle: vec![],
+            surface_radius: 0.0,
+            polyline_error: 0.0,
+            other_shape: false,
+        }
+    }
+
+    /// Flat ground, 40 m wide, from `x0` to `x1`.
+    fn strip(x0: f64, x1: f64) -> Terrain {
+        Terrain::from_xyz(
+            &[
+                [x0, -20.0, 0.0],
+                [x1, -20.0, 0.0],
+                [x1, 20.0, 0.0],
+                [x0, 20.0, 0.0],
+            ],
+            None,
+        )
+        .unwrap()
+    }
+
+    fn straight(x0: f64, x1: f64) -> Vec<P3> {
+        (0..=40)
+            .map(|k| [x0 + (x1 - x0) * k as f64 / 40.0, 0.0, 20.0])
+            .collect()
+    }
+
+    /// Spans over the ground, partly over it and beside it; blown out over
+    /// the ground's edge: the lengths without ground by hand.
+    #[test]
+    fn the_part_of_a_span_without_ground() {
+        let ground = strip(-20.0, 640.0);
+        // Blown to a side: a triangle in plan 30 m out at mid-span, over
+        // the edge at 20 m on 2 × 50 m of its length each side of there.
+        let blown: Vec<P3> = (0..=60)
+            .map(|k| {
+                let x = 5.0 * k as f64;
+                [x, 0.2 * (150.0 - (x - 150.0).abs()), 20.0]
+            })
+            .collect();
+        let wires = [
+            wire("S", 0, straight(0.0, 300.0)),
+            wire("S", 1, straight(300.0, 700.0)),
+            wire("S2", 0, straight(2000.0, 2600.0)),
+            wire("S", 0, blown),
+        ];
+        let all: Vec<&Wire> = wires.iter().collect();
+        let found = without_ground(&all, &ground, &Budget::new()).unwrap();
+        let names: Vec<String> = found.iter().map(SpanWithout::name).collect();
+        assert_eq!(names, ["S span 2", "S2 span 1", "S span 1"]);
+        assert!((found[0].length - 60.0).abs() < 1e-6, "{found:?}");
+        assert!((found[0].share - 0.15).abs() < 1e-9);
+        assert!((found[0].at[0] - 670.0).abs() < 1e-6);
+        assert_eq!(found[1].percent(), "100 %");
+        let expected = 100.0 * 1.0f64.hypot(0.2);
+        assert!((found[2].length - expected).abs() < 1e-6, "{found:?}");
+        // All over the ground: nothing.
+        assert!(
+            without_ground(&all[..1], &ground, &Budget::new())
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    /// A hole in the surface (triangles left out for their long sides) and
+    /// a jumper hanging upright beside the surface.
+    #[test]
+    fn a_hole_in_the_ground_and_an_upright_jumper() {
+        // A grid every 10 m but for a pond at x 100–150.
+        let points: Vec<P3> = (0..=30)
+            .flat_map(|i| (-3..=3).map(move |j| [10.0 * i as f64, 10.0 * j as f64, 0.0]))
+            .filter(|p| p[0] <= 100.0 || p[0] >= 150.0)
+            .collect();
+        let ground = Terrain::from_xyz(&points, Some(15.0)).unwrap();
+        let wires = [
+            wire("S", 0, straight(0.0, 300.0)),
+            wire(
+                "jumper:J1",
+                0,
+                vec![[400.0, 0.0, 20.0], [400.0, 0.0, 18.0], [400.0, 0.0, 16.0]],
+            ),
+        ];
+        let all: Vec<&Wire> = wires.iter().collect();
+        let found = without_ground(&all, &ground, &Budget::new()).unwrap();
+        assert_eq!(found.len(), 2);
+        assert!((found[0].length - 50.0).abs() < 1e-6, "{found:?}");
+        assert!((found[0].at[0] - 125.0).abs() < 1e-6);
+        assert_eq!(found[1].name(), "jumper J1");
+    }
+
+    /// One note per rule, its first spans named; a span found in two cases
+    /// once; the summary counts it once for two rules.
+    #[test]
+    fn the_notes_and_the_summary() {
+        let span = |k: usize, length: f64| SpanWithout {
+            section: "S".into(),
+            span: k,
+            length,
+            share: length / 100.0,
+            at: [0.0; 3],
+        };
+        let mut n = NotChecked::default();
+        assert_eq!(n.summary(), None);
+        n.ground_missing("Ground", &(0..5).map(|k| span(k, 10.0)).collect::<Vec<_>>());
+        n.ground_missing("Ground", &[span(4, 100.0), span(3, 5.0)]);
+        n.ground_missing("Road", &[span(4, 100.0)]);
+        n.rule("Max sag", Why::NoCase(vec!["80 C*".into()]));
+        n.rule("Max sag", Why::NoCase(vec!["80 C*".into()]));
+        assert_eq!(
+            n.notes(),
+            [
+                "NOT CHECKED, NOT ON THE SAFE SIDE: rule \"Ground\": no ground under 5 spans: \
+                 S span 5 (100 % of it), S span 1 (10 % of it), S span 2 (10 % of it), and 2 \
+                 more; the wire can be nearer to the ground there than required: give the \
+                 terrain there",
+                "NOT CHECKED, NOT ON THE SAFE SIDE: rule \"Road\": no ground under 1 span: \
+                 S span 5 (100 % of it); the wire can be nearer to the ground there than \
+                 required: give the terrain there",
+                "NOT CHECKED, NOT ON THE SAFE SIDE: rule \"Max sag\": none of its weather \
+                 cases (80 C*) was run; what it requires can be broken in them: run a weather \
+                 case it names, or correct the names in the rule",
+            ]
+        );
+        assert_eq!(
+            n.summary().as_deref(),
+            Some("5 spans not all checked, 1 rule not checked")
+        );
+        let rows = n.rows();
+        assert_eq!(rows.len(), 7);
+        assert_eq!(rows[0].why(), "none of its weather cases run");
+        assert_eq!(rows[1].span.unwrap().length, 100.0);
+    }
+}

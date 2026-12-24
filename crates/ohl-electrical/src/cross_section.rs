@@ -31,6 +31,8 @@
 //! structures' feet (their positions) and level across the line — a
 //! **simplifying assumption** where no terrain is loaded.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use ohl_core::units::Temperature;
 use ohl_line::electrical::{MeanHeight, SystemKind};
 use ohl_line::solve::SectionShape;
@@ -337,6 +339,70 @@ pub fn line_spans(line: &Line) -> Vec<LineSpan> {
     spans
 }
 
+/// The note of a field without the line's `n` jumpers.
+pub(crate) fn without_jumpers(n: usize) -> String {
+    format!(
+        "NOT ON THE SAFE SIDE: the line's {n} jumper(s) are left out — near the structures their \
+         field adds to the spans', and what is shown there can be too low. Safe: the jumpers \
+         taken (the default)"
+    )
+}
+
+/// The ground a computation is given, counting where it is asked for and
+/// has none (outside the terrain, in a hole of it): there the ground is
+/// taken straight between the structures' feet, and that is said
+/// (2026-12-24; before, only where no terrain was given at all).
+pub(crate) struct Asked<'a> {
+    ground: Option<&'a (dyn Fn(f64, f64) -> Option<f64> + Sync)>,
+    all: AtomicUsize,
+    none: AtomicUsize,
+}
+
+impl<'a> Asked<'a> {
+    pub(crate) fn new(ground: Option<&'a (dyn Fn(f64, f64) -> Option<f64> + Sync)>) -> Self {
+        Self {
+            ground,
+            all: AtomicUsize::new(0),
+            none: AtomicUsize::new(0),
+        }
+    }
+
+    /// Whether a terrain is given.
+    pub(crate) fn given(&self) -> bool {
+        self.ground.is_some()
+    }
+
+    /// The terrain's elevation at a plan point.
+    pub(crate) fn height(&self, x: f64, y: f64) -> Option<f64> {
+        let z = self.ground.and_then(|g| g(x, y));
+        self.all.fetch_add(1, Ordering::Relaxed);
+        if z.is_none() {
+            self.none.fetch_add(1, Ordering::Relaxed);
+        }
+        z
+    }
+
+    /// How many places had no ground, and how many were asked for (none:
+    /// the terrain had ground at each, or none is given).
+    pub(crate) fn without(&self) -> Option<(usize, usize)> {
+        let none = self.none.load(Ordering::Relaxed);
+        (self.given() && none > 0).then(|| (none, self.all.load(Ordering::Relaxed)))
+    }
+
+    /// The note of [`Self::without`], with `unsafe_when` it is not on the
+    /// safe side and `width`, how far across the terrain has to reach.
+    pub(crate) fn note(&self, unsafe_when: &str, width: &str) -> Option<String> {
+        self.without().map(|(none, all)| {
+            format!(
+                "NOT ON THE SAFE SIDE: the terrain has no ground at {none} of the {all} places \
+                 it was asked for: there the ground is taken straight between the structures' \
+                 feet and level across the line. {unsafe_when} Safe: a terrain surface without \
+                 holes that covers the spans {width}"
+            )
+        })
+    }
+}
+
 /// The axis of a span: start, unit direction, unit right, length (plan).
 pub(crate) struct Axis {
     pub(crate) a: [f64; 3],
@@ -496,6 +562,12 @@ fn cross_section_of(
     at: StationAt,
     reach: Reach,
 ) -> Result<CrossSection, String> {
+    let asked = Asked::new(src.ground);
+    let height = |x: f64, y: f64| asked.height(x, y);
+    let src = &Sources {
+        ground: asked.given().then_some(&height as _),
+        ..*src
+    };
     let line = src.line;
     let axis = Axis::of(line, span)?;
     let phases = line.section_phases().map_err(|e| e.to_string())?;
@@ -632,6 +704,12 @@ fn cross_section_of(
     if src.ground.is_none() {
         notes.push(
             "ground: straight between the structures' feet and level across the line (no terrain)"
+                .into(),
+        );
+    } else if asked.without().is_some() {
+        notes.push(
+            "ground: the terrain has none at a part of the cross-section, there straight between \
+             the structures' feet and level across the line"
                 .into(),
         );
     }

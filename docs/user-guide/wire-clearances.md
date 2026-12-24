@@ -205,7 +205,7 @@ between a checked wire and another route's is found and listed, a pair
 of two of the other routes' wires is not. Then one row per rule,
 measure and wire pair below its rule, the worst first:
 
-![The Results tab after a run on the example line: the red verdict "16 violations in 5 weather cases (7 wind positions)", Notes folded, Only violations unticked, Search, Group by and Export CSV, the table with the columns Wire, Other wire, Rule, Measure, Required, Found, Margin and Case (Count further right)](../images/clearances/wire-clearances-results.png)
+![The Results tab after a run on the example line: the red verdict "16 violations in 5 weather cases (7 wind positions) … NOT ALL CHECKED", under it in red that the rule "Crossed lines" was not checked (no other line given), the ground measured to, Notes folded, Only violations unticked, Search, Group by and Export CSV, the table with the columns Wire, Other wire, Rule, Measure, Required, Found, Margin and Case (Count further right)](../images/clearances/wire-clearances-results.png)
 
 *The Results tab after a run (the example rule file, invented values),
 with Only violations unticked.*
@@ -221,6 +221,13 @@ with Only violations unticked.*
 | **Margin [m]** | m | found less required: negative below the rule (red) | — |
 | **Case** | — | the weather case and wind ("high wind, 300 of 600 Pa from the left"; on the arc "high wind, swing arc: 240 of 600 Pa from the left"), or the case pair, that governs | [Wind positions](../theory/clearances.md#wind-positions) |
 | **Count** | count | how many wind positions and case pairs are below the rule | — |
+
+**What was not checked** (since 2026-12-24) stands in red under the
+verdict and as rows of the table, one per span (for rules to the ground, with the share of it that
+has no ground under it) or per rule; while there is any, the verdict is
+red and says **NOT ALL CHECKED**. A click on such a row goes to the
+span. What can be on the list, and what to do about it:
+[What was not checked](terrain.md#what-was-not-checked).
 
 Sort by any column, group by rule, wire, measure or case, *Export CSV…*
 (the file also has each span's **From structure** and **To structure**

@@ -15,7 +15,7 @@
 use ohl_line::Line;
 use ohl_line::route::project;
 
-use crate::checks::Wire;
+use crate::checks::{Wire, structure_of};
 use crate::geometry::P3;
 
 /// How far one wire reaches sideways from the centreline.
@@ -55,11 +55,6 @@ pub fn centrelines(line: &Line) -> Vec<Centreline> {
         .collect()
 }
 
-/// The structure of an attachment key `structure:set:phase`.
-fn structure_of(key: &str) -> &str {
-    key.rsplitn(3, ':').last().unwrap_or(key)
-}
-
 /// The sideways reach of every wire against a right of way `left` and
 /// `right` m either side of its route's centreline: the routes holding
 /// both structures the wire hangs between (all routes for a wire on none,
@@ -78,11 +73,12 @@ pub fn row_check(
     let mut out = Vec::new();
     for (k, w) in wires.iter().enumerate() {
         let r = w.outer_radius();
+        // (Its first two ends: those after them are clamps on it.)
         let on = |c: &&Centreline| {
-            w.ends.len() == 2
-                && w.ends
-                    .iter()
+            w.ends.get(..2).is_some_and(|ends| {
+                ends.iter()
                     .all(|e| c.structures.iter().any(|s| s == structure_of(e)))
+            })
         };
         let mut routes: Vec<&Centreline> = centrelines.iter().filter(on).collect();
         if routes.is_empty() {
@@ -168,12 +164,18 @@ mod tests {
         assert!((r[0].encroachment + 0.8).abs() < 1e-9, "{r:?}");
         // A branch route crossing near the wire is not its route.
         let mut on_route = wire(-6.0, vec![]);
-        on_route.ends = vec!["T1:1:1".into(), "T2:1:1".into()];
+        on_route.ends = vec!["T1:1".into(), "T2:1".into()];
         let mut both = centre.clone();
         both.push(Centreline {
             structures: vec!["T2".into(), "B1".into()],
             points: vec![[150.0, -20.0, 0.0], [150.0, 100.0, 0.0]],
         });
+        // … nor with a jumper hanging on it (before 2026-12-24 it was then
+        // measured to the nearest of all routes).
+        let mut tapped = on_route.clone();
+        tapped.ends.push("tap:S:P1".into());
+        let r = row_check(&[tapped], &both, 8.0, 8.0);
+        assert!((r[0].right.0 - 9.0).abs() < 1e-9 && (r[0].left.0 + 6.0).abs() < 1e-9);
         let r = row_check(&[on_route], &both, 8.0, 8.0);
         assert!((r[0].right.0 - 9.0).abs() < 1e-9 && (r[0].left.0 + 6.0).abs() < 1e-9);
     }

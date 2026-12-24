@@ -123,6 +123,9 @@ pub struct Report {
     /// Why it is not complete (each "NOT ALL CHECKED: …"): the verdict
     /// never says every rule met while one is here.
     pub not_all_checked: Vec<String>,
+    /// The spans and rules not checked, which [`Self::not_all_checked`]
+    /// says in words (2026-12-24).
+    pub not_checked: ohl_clearance::NotChecked,
     /// An offline working set's neighbours (2026-11-23): which were
     /// included and read, and that they may be stale (empty: not one).
     pub neighbours: Vec<String>,
@@ -1087,6 +1090,7 @@ pub fn run(input: &Input) -> Result<Report, String> {
             f.rule = format!("{} (under {words})", f.rule);
             report.findings.push(f);
         }
+        report.not_checked.merge(r.not_checked);
         for n in r.not_all_checked {
             if !report.not_all_checked.contains(&n) {
                 report.not_all_checked.push(n);
@@ -1134,6 +1138,37 @@ impl Input {
             worked: Some(worked),
         }
     }
+}
+
+/// The survey's coded points of the classes `wanted`: targets of the point
+/// rules as the LiDAR points are.
+pub(crate) fn coded_points(
+    survey: &[ohl_lidar::survey::SurveyTarget],
+    wanted: &[u8],
+) -> Vec<([f64; 3], u8)> {
+    survey
+        .iter()
+        .filter(|t| wanted.contains(&t.class))
+        .map(|t| (t.xyz, t.class))
+        .collect()
+}
+
+/// What a check says of the points it was not given: LiDAR points
+/// withheld, coded survey points no rule takes, survey points turned off.
+pub(crate) fn points_notes(
+    withheld: &[(u8, u64)],
+    survey: Option<&crate::model::Survey>,
+    wanted: &[u8],
+) -> Vec<String> {
+    let mut notes: Vec<String> =
+        crate::lidar_edit::withheld_note(withheld, |c| wanted.contains(&c))
+            .into_iter()
+            .collect();
+    if let Some(s) = survey {
+        notes.extend(ohl_lidar::survey::unchecked_note(&s.split.targets, wanted));
+        notes.extend(s.left_out_note());
+    }
+    notes
 }
 
 /// [`run`] for one parameter set: the check itself.
@@ -1278,11 +1313,6 @@ fn run_one(input: &Input) -> Result<Report, String> {
             "{} LiDAR points of the rules' classes checked",
             stats.points_visited
         ));
-        // Withheld points (O41): said, never gone silently.
-        report.notes.extend(crate::lidar_edit::withheld_note(
-            &crate::lidar_edit::withheld_of(spec),
-            |c| wanted.contains(&c),
-        ));
     }
     // The survey file's coded points (O28): targets as the LiDAR points,
     // one rule set for both; those that left the terrain and no rule
@@ -1291,26 +1321,23 @@ fn run_one(input: &Input) -> Result<Report, String> {
         .survey
         .as_ref()
         .map_or(&[][..], |s| s.split.targets.as_slice());
-    let survey_targets = survey.iter().filter(|t| wanted.contains(&t.class)).count();
-    points.extend(
-        survey
-            .iter()
-            .filter(|t| wanted.contains(&t.class))
-            .map(|t| (t.xyz, t.class)),
-    );
+    let coded = coded_points(survey, &wanted);
+    let survey_targets = coded.len();
+    points.extend(coded);
     if survey_targets > 0 {
         report.notes.push(format!(
             "{survey_targets} coded survey point(s) of the rules' classes checked"
         ));
     }
+    // Withheld LiDAR points (O41), survey points turned off or filtered
+    // out (O37): said, never gone silently.
+    let withheld = match input.cloud.as_deref().filter(|_| !wanted.is_empty()) {
+        Some(spec) => crate::lidar_edit::withheld_of(spec),
+        None => Vec::new(),
+    };
     report
         .notes
-        .extend(ohl_lidar::survey::unchecked_note(survey, &wanted));
-    // Survey points turned off or filtered out (O37): said, never gone
-    // silently.
-    report
-        .notes
-        .extend(input.survey.as_ref().and_then(|s| s.left_out_note()));
+        .extend(points_notes(&withheld, input.survey.as_deref(), &wanted));
     let has_points = input.cloud.is_some() || survey_targets > 0;
     let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
         for (p, c) in &points {
@@ -1323,13 +1350,19 @@ fn run_one(input: &Input) -> Result<Report, String> {
     let mut found: BTreeMap<Key, Finding> = BTreeMap::new();
     let mut results: Vec<Vec<WireResult>> = vec![Vec::new(); rules.len()];
     let mut skipped: BTreeSet<(usize, String)> = BTreeSet::new();
+    let mut not_checked = ohl_clearance::cases_not_run(
+        rules,
+        states
+            .iter()
+            .filter(|s| !s.band_only)
+            .map(|s| s.name.as_str()),
+    );
     // The rules by calculation (decided 2026-11-01): each group checked on
     // the wires solved by its calculation (none: the sections' own, or the
     // method chosen), the others set aside; a case pair's two cases both
     // by its rule's.
     let groups = ohl_clearance::calculation::of_rules(rules);
     let all_rules = rules;
-    let mut paired: BTreeSet<usize> = BTreeSet::new();
     for (g, calc) in groups.iter().copied().enumerate() {
         let grouped;
         let rules: &[Rule] = if groups.len() == 1 {
@@ -1384,7 +1417,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
                     &input.done,
                 )?;
                 for f in &s.failed {
-                    report.notes.push(format!("not solved{suffix}: {f}"));
+                    not_checked.other(format!("not solved{suffix}: {f}"));
                 }
                 let mut notes = ohl_clearance::zone_run::other_still_of(states, &s);
                 notes.extend(ohl_clearance::zone_run::lifted_of(states, &s));
@@ -1486,10 +1519,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
                 &budget(),
             )?;
             for f in &steps.failed {
-                let note = format!("not solved{suffix}: {f}");
-                if !report.notes.contains(&note) {
-                    report.notes.push(note);
-                }
+                not_checked.other(format!("not solved{suffix}: {f}"));
             }
             let near_steps = other_wires(input, &near, calc, &steps.states, &budget, &mut report)?;
             for ((((state, shapes), jumpers), spans), o) in steps
@@ -1576,6 +1606,21 @@ fn run_one(input: &Input) -> Result<Report, String> {
                     min_reach: 0.0,
                 },
             )?;
+            if focus.is_none() {
+                let looked = checks.iter().filter(|c| {
+                    // (Neighbours at hand and none near: nothing to check.)
+                    !(matches!(c.outcome, Outcome::Skipped(Skipped::NoOtherLines))
+                        && input.neighbours.is_some())
+                });
+                not_checked.merge(ohl_clearance::case::not_checked(
+                    rules,
+                    looked,
+                    &checked,
+                    input.ground.as_deref(),
+                    &surfaces,
+                    &budget(),
+                )?);
+            }
             for c in &checks {
                 let rule = &rules[c.rule];
                 match &c.outcome {
@@ -1583,14 +1628,8 @@ fn run_one(input: &Input) -> Result<Report, String> {
                     Outcome::Skipped(_) if focus.is_some() => {}
                     Outcome::Skipped(why) => {
                         let text = match why {
-                            Skipped::NoGround => format!("{}: no ground", rule.name),
-                            Skipped::NoClasses => format!(
-                                "{}: no class of \"{}\" matches",
-                                rule.name, input.scheme.name
-                            ),
-                            Skipped::NoPoints => {
-                                format!("{}: no point cloud in this model", rule.name)
-                            }
+                            // Said as not checked.
+                            Skipped::NoGround | Skipped::NoClasses | Skipped::NoPoints => continue,
                             Skipped::NoOtherLines if input.neighbours.is_some() => format!(
                                 "{}: no wire of the export's neighbour lines within its reach \
                                  ({}): nothing of other lines to check against here",
@@ -1724,7 +1763,6 @@ fn run_one(input: &Input) -> Result<Report, String> {
             }
             results[c.rule].extend(c.pairs.iter().filter(kept).map(|p| p.result.clone()));
         }
-        paired.extend(pairs.iter().map(|c| c.rule));
         // The cross-sections' surroundings (O34 part 3) while the wires are
         // at hand: this group's worst findings only.
         let t = Instant::now();
@@ -1765,20 +1803,8 @@ fn run_one(input: &Input) -> Result<Report, String> {
                 ));
             }
             skipped.insert((k, text));
-        } else if !paired.contains(&k) {
-            skipped.insert((
-                k,
-                format!(
-                    "{}: no case pair among the cases checked ({})",
-                    rule.name,
-                    rule.case_pairs
-                        .iter()
-                        .map(|[a, b]| format!("{a} × {b}"))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ),
-            ));
         }
+        // (A pair of cases not among those checked: said as not checked.)
     }
     for (k, rule) in rules.iter().enumerate() {
         if !results[k].is_empty() {
@@ -1814,6 +1840,8 @@ fn run_one(input: &Input) -> Result<Report, String> {
     report
         .notes
         .extend(ohl_clearance::rules::beside_notes(&point_rules));
+    report.not_all_checked.extend(not_checked.notes());
+    report.not_checked = not_checked;
     report.findings = found.into_values().collect();
     report
         .findings

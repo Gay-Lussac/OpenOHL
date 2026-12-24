@@ -324,7 +324,8 @@ tension_n, rts_n, factor, allowed_n, usage_pct, status, x, y, z, limit`,
 the point the most tensioned support; the span's structures since
 2026-12-02). Exit
 status 0: every span within its allowed tension, 1: some above, 2: an
-error (a rule file without tension rules too). With `[check] local =
+error (a rule file without tension rules too), 3: none above, but not
+everything checked ([exit status](getting-started.md#what-a-checks-exit-status-says)). With `[check] local =
 true` in the rule file it takes the structures' [local
 conditions](weather.md#local-conditions), and it says in every run whether
 they were taken (2026-12-22). The example's rule file
@@ -429,7 +430,8 @@ margin, current_ka, status`), `--json` the rows and every
 cross-section. The ground: `--terrain` or `--surface`, else the
 project's surface of the checks, else its point cloud's ground, else
 straight between the structures' feet (a warning). Exit status 0: every
-phase covered, 1: some exposed, 2: an error. The example line
+phase covered, 1: some exposed, 2: an error, 3: none exposed, but not
+everything checked ([exit status](getting-started.md#what-a-checks-exit-status-says)). The example line
 (`examples/lightning/`, the synthetic line's five structures with a
 third phase and two earth wires, invented) and its rules show both
 methods.
@@ -494,7 +496,8 @@ Failing loads compared without a strength factor are said first, as a
 warning (*Failing loads compared without a strength factor — …*: what is
 compared, what EN 50341-1:2001 10.7 asks, what to do). Exit status 0: every string within its
 limits, 1: some beyond, 2: an error (a rule file without string rules
-too).
+too), 3: none beyond, but not everything checked ([exit
+status](getting-started.md#what-a-checks-exit-status-says)).
 
 ### Internal clearance rules (`[[internal_rule]]`)
 
@@ -597,7 +600,8 @@ of the part and of the member nearest each other). `--sections` gives
 the cross-section library (the members' profiles); `--time-limit`
 (seconds, default 600) stops a run that takes too long. Exit status 0:
 every part keeps its distance, 1: some too near, 2: an error (a rule
-file without internal rules too). No distance is built in.
+file without internal rules too), 3: none too near, but not everything
+checked ([exit status](getting-started.md#what-a-checks-exit-status-says)). No distance is built in.
 
 ## Vertical and radial clearances without the window (`ohl zones`)
 
@@ -672,8 +676,9 @@ line `NAME: nothing within reach (220, 380 kV)` per rule name, and one note
 voltages the line does not have (a note repeated is printed once with its count). The CSV keeps one
 row per finding. The exit
 status is **0** with no violation, **1** with violations, **2** on an
-error (a rule file with both measures, no weather case, the time limit) —
-for scripts and batch runs.
+error (a rule file with both measures, no weather case, the time limit),
+**3** with no violation found but [not everything
+checked](#what-was-not-checked) — for scripts and batch runs.
 
 While it runs (2026-11-05), `ohl zones` writes how far it has got to
 the standard error every 30 s — the step, its share, the LiDAR points
@@ -682,6 +687,36 @@ checked and the time left at the pace so far:
 ```text
 progress: step 5 of 5: checking the ground — 41 %, about 6 min left (4 min in the step)
 ```
+
+### What was not checked
+
+*Built 2026-12-24, in active development, not approved yet.* A check can
+only say something of what it looked at. What it could not look at is
+listed, in the command's output, in the windows' **Results** tab and in
+the reports, each with what is left out, why that can be unsafe and what
+makes it safe:
+
+| Not checked | Why | What to do |
+|---|---|---|
+| a **span**, with the share of it | a rule to the ground (or to a surface) has no ground under that part of the wire: the terrain ends before the line does, or has a hole there | give the terrain there |
+| a **rule** | none of the weather cases it names was run; no ground, no such surface, no LiDAR points given; the class scheme has none of its classes | give what is missing, or correct the name in the rule |
+
+```text
+NOT CHECKED, NOT ON THE SAFE SIDE: rule "Ground": no ground under 2 spans: S2 span 1 (100 % of it), S2 span 2 (100 % of it); the wire can be nearer to the ground there than required: give the terrain there
+```
+
+While anything is on that list no check says that every span is clear:
+the verdict reads **NOT ALL CHECKED** in red, with what was found of the
+rest behind it, and a command ends with the status 3
+([exit status](getting-started.md#what-a-checks-exit-status-says)). The
+command prints one note per rule and the first 20 spans; the CSV and the
+windows' tables have a row for every one (status `not checked`; a click
+on it goes to the span). A span is on the list from the first piece of
+its wire that has no ground under it, so also a span of which one end
+stands beyond the terrain.
+
+Before, a span without any ground under it was passed over in silence,
+and a line whose terrain ended half way was "clear".
 
 ## Survey files
 
@@ -727,6 +762,18 @@ the header `p,n,e,z,d`.
   across a ditch. A breakline edge that would cross an earlier breakline is
   skipped and counted in the output.
 - Points with the same x and y are merged (the first one is kept).
+- **Heights that no ground has** (since 2026-12-24): a height below
+  −500 m or above 9000 m is no height but a mark for "no data" (−9999,
+  −32768, 1e30 and others are in use; the ground of the Earth lies
+  between about −440 m and 8850 m). Such a point is left out, counted in
+  the output, and **the ground is left open where it stood**: no plane is
+  laid across, for what is there is not known. A wire over that hole is
+  [not checked](#what-was-not-checked) there. Such heights are taken by no
+  source: survey files, LiDAR points (left out before the lowest of a cell
+  is taken; the gap is then spanned up to the longest triangle side, as any
+  other), terrain files (grids and triangles), height services, and
+  surfaces stored in a project before. Heights in feet or with another zero that go beyond
+  these bounds are said in the same way, not taken silently.
 
 ## Ground from LiDAR
 

@@ -1,0 +1,477 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! What a check did not look at is said and is no "everything kept"
+//! (2026-12-24): a survey that ends before the line does, a rule whose
+//! weather case is not in the file, a surface that is not there, heights
+//! that stand for "no data", ground across the line that the terrain does
+//! not reach, point rules without points. Each of these runs ended before
+//! with the status 0 and without a word, or with one that no script reads.
+//! Every line here is invented.
+
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+
+mod common;
+use common::{ohl_in, root};
+
+/// A folder of a test, removed at its end.
+struct Dir(PathBuf);
+
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+impl Dir {
+    fn new(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("ohl-not-all-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        Self(dir)
+    }
+
+    fn write(&self, name: &str, text: &str) {
+        std::fs::write(self.0.join(name), text).unwrap();
+    }
+
+    /// `ohl` run in the folder with the shipped cables: its exit status and
+    /// everything it says.
+    fn run(&self, args: &[&str]) -> (i32, String) {
+        run(&self.0, args)
+    }
+}
+
+fn run(dir: &Path, args: &[&str]) -> (i32, String) {
+    let cables = root().join("libraries/cables");
+    let mut all: Vec<&str> = args.to_vec();
+    all.extend(["--library", cables.to_str().unwrap()]);
+    let out = ohl_in(dir, &all);
+    (
+        out.status.code().unwrap(),
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        ),
+    )
+}
+
+/// A line of level spans at 30 m along x: one section per entry of
+/// `sections` (its structures' stations), with a wire at each of `across`.
+fn line(sections: &[&[f64]], across: &[f64]) -> String {
+    let (mut structures, mut all) = (Vec::new(), Vec::new());
+    for (k, stations) in sections.iter().enumerate() {
+        let id = |i: usize| format!("{}{}", ["T", "U"][k], i + 1);
+        for (i, x) in stations.iter().enumerate() {
+            let wires: Vec<Value> = across
+                .iter()
+                .enumerate()
+                .map(|(w, y)| json!({"label": format!("W{w}"), "position": [x, y, 30.0], "set": w + 1}))
+                .collect();
+            structures.push(json!({
+                "id": id(i), "position": [x, 0.0, 0.0], "orientation_deg": -90.0, "wires": wires
+            }));
+        }
+        for w in 0..across.len() {
+            let points: Vec<Value> = (0..stations.len())
+                .map(|i| json!({"structure": id(i), "set": w + 1}))
+                .collect();
+            let name = ["S", "R"][k];
+            all.push(json!({
+                "id": if across.len() == 1 { format!("{name}1") } else { format!("{name}{}", w + 1) },
+                "cable": "acsr-drake-26-7", "bundle": 1, "points": points,
+                "circuit_name": "C", "phase_label": format!("L{}", w + 1), "system": "s",
+                "stringing": {"kind": "tension", "horizontal_tension": 25000.0, "temperature": 10.0}
+            }));
+        }
+    }
+    json!({
+        "format": "ohl-line", "version": 6, "name": "invented", "crs": "local",
+        "structures": structures, "sections": all,
+        "systems": [{
+            "id": "s", "name": "380", "kind": "ac", "voltage_kv": 380.0, "frequency_hz": 50.0,
+            "phases": [
+                {"label": "L1", "angle_deg": 0.0},
+                {"label": "L2", "angle_deg": -120.0},
+                {"label": "L3", "angle_deg": 120.0}
+            ]
+        }]
+    })
+    .to_string()
+}
+
+/// Survey points every 20 m over x and y, of the heights `z` gives.
+fn survey(x: (i32, i32), y: (i32, i32), z: impl Fn(f64, f64) -> f64) -> String {
+    let mut out = String::from("x,y,z\n");
+    for i in (x.0..=x.1).step_by(20) {
+        for j in (y.0..=y.1).step_by(20) {
+            let (px, py) = (f64::from(i), f64::from(j));
+            out.push_str(&format!("{px},{py},{}\n", z(px, py)));
+        }
+    }
+    out
+}
+
+const CASES: &str = "format = \"ohl-weather-cases\"\nversion = 1\nname = \"t\"\n\
+    [[case]]\nname = \"still\"\ntemperature = \"10 °C\"\n";
+
+fn rules(rules: &str) -> String {
+    format!("format = \"ohl-clearance-rules\"\nversion = 1\nname = \"t\"\n{rules}")
+}
+
+const GROUND_8: &str = "[[rule]]\nname = \"Ground\"\ntarget = \"ground\"\nvertical = \"8 m\"\n";
+
+/// Two sections, the survey only under the first: the second's spans were
+/// passed over without a word (`zones`: "0 spans below a rule", status 0;
+/// `thermal`: its limit "above" the highest temperature tried).
+#[test]
+fn spans_beyond_the_survey_are_not_checked() {
+    let d = Dir::new("gap");
+    d.write(
+        "l.ohl.json",
+        &line(&[&[0.0, 300.0, 600.0], &[2000.0, 2300.0, 2600.0]], &[0.0]),
+    );
+    d.write("g.csv", &survey((-20, 640), (-60, 60), |_, _| 0.0));
+    d.write("w.ohlwc", CASES);
+    d.write("r.ohlr", &rules(GROUND_8));
+    let zones = |r: &str| {
+        d.run(&[
+            "zones",
+            "l.ohl.json",
+            "--rules",
+            r,
+            "--measure",
+            "vertical",
+            "--weather",
+            "w.ohlwc",
+            "--terrain",
+            "g.csv",
+            "--csv",
+            "z.csv",
+        ])
+    };
+    let (code, text) = zones("r.ohlr");
+    assert_eq!(code, 3, "{text}");
+    assert!(text.contains("NOT CHECKED"), "{text}");
+    assert!(text.contains("NOT ON THE SAFE SIDE"), "{text}");
+    assert!(
+        text.contains("R1 span 1") && text.contains("R1 span 2"),
+        "{text}"
+    );
+    let csv = std::fs::read_to_string(d.0.join("z.csv")).unwrap();
+    assert_eq!(csv.matches("not checked").count(), 2, "{csv}");
+    // What is broken goes first.
+    d.write("high.ohlr", &rules(&GROUND_8.replace("8 m", "28 m")));
+    let (code, text) = zones("high.ohlr");
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("NOT CHECKED"), "{text}");
+    // One case (`ohl line`), and the thermal limit.
+    let (code, text) = d.run(&[
+        "line",
+        "l.ohl.json",
+        "--terrain",
+        "g.csv",
+        "--clearance",
+        "8",
+    ]);
+    assert_eq!(code, 3, "{text}");
+    assert!(text.contains("NOT CHECKED"), "{text}");
+    let (code, text) = d.run(&[
+        "thermal",
+        "clearance-limit",
+        "l.ohl.json",
+        "--terrain",
+        "g.csv",
+        "--clearance",
+        "8",
+    ]);
+    assert_eq!(code, 3, "{text}");
+    let row = text
+        .lines()
+        .find(|l| l.trim_start().starts_with("R1") && !l.contains("span"))
+        .unwrap();
+    assert!(row.to_lowercase().contains("not checked"), "{text}");
+    // A survey under the whole line: everything checked, status 0.
+    d.write("g.csv", &survey((-20, 2640), (-60, 60), |_, _| 0.0));
+    let (code, text) = zones("r.ohlr");
+    assert_eq!(code, 0, "{text}");
+    assert!(!text.contains("NOT CHECKED"), "{text}");
+}
+
+/// A rule bound to a weather case that the file does not have.
+#[test]
+fn a_rule_without_its_weather_case_is_not_checked() {
+    let d = Dir::new("case");
+    d.write("l.ohl.json", &line(&[&[0.0, 300.0, 600.0]], &[0.0]));
+    d.write("g.csv", &survey((-20, 640), (-60, 60), |_, _| 0.0));
+    d.write("w.ohlwc", CASES);
+    let sag = "[[rule]]\nname = \"Ground max sag\"\ntarget = \"ground\"\nvertical = \"28 m\"\n\
+               cases = [\"80 C*\"]\n";
+    d.write("r.ohlr", &rules(&format!("{GROUND_8}{sag}")));
+    for args in [
+        &[
+            "zones",
+            "l.ohl.json",
+            "--measure",
+            "vertical",
+            "--weather",
+            "w.ohlwc",
+        ][..],
+        &["line", "l.ohl.json", "--weather", "w.ohlwc"],
+        &["thermal", "clearance-limit", "l.ohl.json"],
+    ] {
+        let mut args = args.to_vec();
+        args.extend(["--rules", "r.ohlr", "--terrain", "g.csv"]);
+        let (code, text) = d.run(&args);
+        assert_eq!(code, 3, "{args:?}: {text}");
+        assert!(
+            text.contains("NOT CHECKED") && text.contains("Ground max sag"),
+            "{args:?}: {text}"
+        );
+    }
+    d.write(
+        "t.ohlr",
+        &rules("[[tension_rule]]\nname = \"Hot\"\ncases = [\"80 C*\"]\nfactor = 0.4\n"),
+    );
+    let (code, text) = d.run(&[
+        "tensions",
+        "l.ohl.json",
+        "--weather",
+        "w.ohlwc",
+        "--rules",
+        "t.ohlr",
+    ]);
+    assert_eq!(code, 3, "{text}");
+    assert!(
+        text.contains("NOT CHECKED") && text.contains("Hot"),
+        "{text}"
+    );
+}
+
+/// A surface a rule names and the line does not have.
+#[test]
+fn a_rule_without_its_surface_is_not_checked() {
+    let d = Dir::new("surface");
+    d.write("l.ohl.json", &line(&[&[0.0, 300.0, 600.0]], &[0.0]));
+    d.write("g.csv", &survey((-20, 640), (-60, 60), |_, _| 0.0));
+    d.write("w.ohlwc", CASES);
+    d.write(
+        "r.ohlr",
+        &rules(&GROUND_8.replace("target", "surface = \"road\"\ntarget")),
+    );
+    let (code, text) = d.run(&[
+        "line",
+        "l.ohl.json",
+        "--weather",
+        "w.ohlwc",
+        "--rules",
+        "r.ohlr",
+        "--terrain",
+        "g.csv",
+    ]);
+    assert_eq!(code, 3, "{text}");
+    assert!(text.contains("road"), "{text}");
+}
+
+/// Points of -9999 m ("no data") made a pit 10 km deep: the wire above it
+/// was "18.55 m" clear, status 0. They are no ground: counted, and the
+/// spans over the hole are not checked.
+#[test]
+fn a_no_data_height_is_no_ground() {
+    let d = Dir::new("nodata");
+    d.write("l.ohl.json", &line(&[&[0.0, 400.0]], &[0.0]));
+    d.write("w.ohlwc", CASES);
+    d.write("r.ohlr", &rules(GROUND_8));
+    // A hill of 24 m stands there, which the survey does not have.
+    let ground = |hill: f64| {
+        survey((-20, 440), (-60, 60), move |x, _| {
+            if (150.0..=250.0).contains(&x) {
+                hill
+            } else {
+                0.0
+            }
+        })
+    };
+    let zones = || {
+        d.run(&[
+            "zones",
+            "l.ohl.json",
+            "--rules",
+            "r.ohlr",
+            "--measure",
+            "vertical",
+            "--weather",
+            "w.ohlwc",
+            "--terrain",
+            "g.csv",
+        ])
+    };
+    d.write("g.csv", &ground(-9999.0));
+    let (code, text) = zones();
+    assert_eq!(code, 3, "{text}");
+    assert!(
+        text.contains("NOT CHECKED") && text.contains("35 "),
+        "{text}"
+    );
+    d.write("g.csv", &ground(24.0));
+    let (code, text) = zones();
+    assert_eq!(code, 1, "{text}");
+}
+
+/// The field 1 m above the ground, where the terrain ends 60 m beside the
+/// line: calculated there as over the ground at the structures' feet, and
+/// said to be (before: not a word).
+#[test]
+fn a_field_beyond_the_terrain_says_so() {
+    const BEYOND: &str = "NOT ON THE SAFE SIDE: the terrain has no ground at";
+    let d = Dir::new("field");
+    d.write("l.ohl.json", &line(&[&[0.0, 400.0]], &[9.0, 0.0, -9.0]));
+    let field = |terrain: &str, width: &str| {
+        d.write("g.csv", terrain);
+        d.run(&[
+            "electrical",
+            "electric",
+            "l.ohl.json",
+            "--terrain",
+            "g.csv",
+            "--width",
+            width,
+        ])
+    };
+    let flat = |_: f64, _: f64| 0.0;
+    // The terrain lies somewhere else altogether.
+    let (_, text) = field(&survey((4980, 5440), (-60, 60), flat), "50");
+    assert!(text.contains(BEYOND), "{text}");
+    // It ends at 60 m, the profile at 100 m.
+    let (_, text) = field(&survey((-20, 440), (-60, 60), flat), "100");
+    assert!(text.contains(BEYOND), "{text}");
+    // It reaches as far.
+    let (_, text) = field(&survey((-20, 440), (-120, 120), flat), "100");
+    assert!(!text.contains(BEYOND), "{text}");
+}
+
+/// The rolling sphere touches the ground some 45 m beside the line: a
+/// terrain 30 m wide does not hold that ground, and the check says so.
+#[test]
+fn a_sphere_beyond_the_terrain_says_so() {
+    let d = Dir::new("sphere");
+    let ex = root().join("examples/lightning");
+    let model = ex.join("shielded-line.ohl.json");
+    let weather = ex.join("weather-cases.ohlwc");
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(&model).unwrap()).unwrap();
+    let feet: Vec<[f64; 3]> = v["structures"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| {
+            let p = &s["position"];
+            [0, 1, 2].map(|k| p[k].as_f64().unwrap())
+        })
+        .collect();
+    d.write(
+        "r.ohlr",
+        &rules(
+            "[[lightning_rule]]\nname = \"sphere\"\ncases = [\"max temperature\"]\n\
+             method = \"sphere\"\nstriking_distance = 45.0\n",
+        ),
+    );
+    let check = |half: f64| {
+        // Ground points beside the line's spans, on a grid.
+        let step = (half / 20.0).max(10.0);
+        let low = |k: usize| feet.iter().map(|p| p[k]).fold(f64::MAX, f64::min) - half;
+        let high = |k: usize| feet.iter().map(|p| p[k]).fold(f64::MIN, f64::max) + half;
+        let mut csv = String::from("x,y,z\n");
+        let mut x = low(0);
+        while x <= high(0) {
+            let mut y = low(1);
+            while y <= high(1) {
+                let near = feet.windows(2).any(|s| {
+                    let (a, b) = (s[0], s[1]);
+                    let u = [b[0] - a[0], b[1] - a[1]];
+                    let t = ((x - a[0]) * u[0] + (y - a[1]) * u[1]) / (u[0] * u[0] + u[1] * u[1]);
+                    let t = t.clamp(0.0, 1.0);
+                    (x - a[0] - t * u[0]).hypot(y - a[1] - t * u[1]) <= half
+                });
+                if near {
+                    csv.push_str(&format!("{x},{y},{}\n", feet[0][2]));
+                }
+                y += step;
+            }
+            x += step;
+        }
+        d.write("g.csv", &csv);
+        d.run(&[
+            "lightning",
+            model.to_str().unwrap(),
+            "--weather",
+            weather.to_str().unwrap(),
+            "--rules",
+            "r.ohlr",
+            "--terrain",
+            "g.csv",
+        ])
+    };
+    let (_, text) = check(30.0);
+    assert!(text.contains("the sphere comes in lower"), "{text}");
+    // (The margin is looked for with spheres up to some 300 m.)
+    let (_, text) = check(700.0);
+    assert!(!text.contains("the sphere comes in lower"), "{text}");
+}
+
+/// A rule of points (vegetation) with a survey that has none of them and
+/// no point cloud: the thermal limit left the rule out, unsaid.
+#[test]
+fn a_point_rule_without_points_is_not_checked() {
+    let d = Dir::new("points");
+    d.write("l.ohl.json", &line(&[&[0.0, 300.0, 600.0]], &[0.0]));
+    d.write("g.csv", &survey((-20, 640), (-60, 60), |_, _| 0.0));
+    d.write("w.ohlwc", CASES);
+    let trees =
+        "[[rule]]\nname = \"Trees\"\ntarget = \"points\"\nclasses = [5]\nradial = \"7 m\"\n";
+    d.write("r.ohlr", &rules(&format!("{GROUND_8}{trees}")));
+    for args in [
+        &["thermal", "clearance-limit", "l.ohl.json"][..],
+        &["line", "l.ohl.json", "--weather", "w.ohlwc"],
+    ] {
+        let mut args = args.to_vec();
+        args.extend(["--rules", "r.ohlr", "--terrain", "g.csv"]);
+        let (code, text) = d.run(&args);
+        assert_eq!(code, 3, "{args:?}: {text}");
+        assert!(
+            text.contains("NOT CHECKED") && text.contains("Trees"),
+            "{args:?}: {text}"
+        );
+    }
+}
+
+/// Two choices that make a field smaller say so in its results
+/// (2026-12-24: the notes of the runs were the same word for word).
+#[test]
+fn a_field_s_choices_not_on_the_safe_side_are_said() {
+    let d = Dir::new("choices");
+    let model = common::example("synthetic-line.ohl.json");
+    let field = |kind: &str, extra: &[&str]| {
+        let mut args = vec!["electrical", kind, model.to_str().unwrap(), "--width", "20"];
+        args.extend(extra);
+        let (code, text) = d.run(&args);
+        assert_eq!(code, 0, "{text}");
+        text
+    };
+    let amps = ["--current", "Example 1=1000"];
+    let two_d = [&amps[..], &["--two-d"]].concat();
+    let mean = "at the span's mean height";
+    let jumpers = "jumper(s) are left out";
+    let text = field("magnetic", &two_d);
+    assert!(!text.contains(mean) && !text.contains(jumpers), "{text}");
+    let text = field("magnetic", &[&two_d[..], &["--mean-heights"]].concat());
+    assert!(text.contains(mean), "{text}");
+    assert!(!field("magnetic", &amps).contains(jumpers));
+    let text = field("magnetic", &[&amps[..], &["--no-jumpers"]].concat());
+    assert!(text.contains(jumpers), "{text}");
+    assert!(!field("electric", &["--plane"]).contains(jumpers));
+    let text = field("electric", &["--plane", "--no-jumpers"]);
+    assert!(text.contains(jumpers), "{text}");
+}

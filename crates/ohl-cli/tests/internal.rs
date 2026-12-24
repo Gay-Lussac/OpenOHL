@@ -52,8 +52,14 @@ fn ohl_internal_checks_the_structures_with_a_body() {
     let text = String::from_utf8_lossy(&out.stdout);
     let err = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(1), "{text}\n{err}");
-    assert!(text.contains("not checked: T1"), "{text}");
-    assert!(!text.contains("not checked: T2"), "{text}");
+    assert!(
+        text.contains("NOT CHECKED, NOT ON THE SAFE SIDE: T1:"),
+        "{text}"
+    );
+    assert!(
+        !text.contains("NOT CHECKED, NOT ON THE SAFE SIDE: T2:"),
+        "{text}"
+    );
     let table = std::fs::read_to_string(&csv).unwrap();
     let rows: Vec<&str> = table.lines().skip(1).collect();
     assert!(!rows.is_empty(), "{text}");
@@ -108,7 +114,7 @@ fn ohl_internal_checks_the_structures_with_a_body() {
         )
     };
     let (said, high) = conditioned("high");
-    assert!(!said.contains("NOT CHECKED"), "{said}");
+    assert!(!said.contains("no internal rule"), "{said}");
     let high_rows: Vec<&str> = high.lines().skip(1).collect();
     assert_eq!(high_rows.len(), rows.len());
     assert!(

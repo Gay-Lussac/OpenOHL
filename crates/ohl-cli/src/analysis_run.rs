@@ -509,10 +509,12 @@ pub(crate) struct RuleSolve {
     pub case: String,
     /// The rule's calculation.
     pub calc: ohl_clearance::calculation::Calc,
-    /// The rigid solve's sections (failures printed and left out).
+    /// The rigid solve's sections (failures left out: [`Self::failed`]).
     pub rigid: Vec<SectionShape>,
     /// The level-3 solve's (none: level 2, or the case without one).
     pub flexible: Option<Vec<SectionShape>>,
+    /// The sections not solved, and why.
+    pub failed: Vec<String>,
 }
 
 /// The chosen weather cases (the line gets the file's condition cases).
@@ -553,30 +555,44 @@ pub(crate) fn solve_for_rules<R>(
             let solve = level.solve(&l, library, case, &budget);
             tally.add(&solve);
             let label = ohl_clearance::calculation::label(&case.name, c);
-            let keep = |results: &[Result<SectionShape, ohl_line::LineError>], what: &str| {
+            let mut failed = Vec::new();
+            let mut keep = |results: &[Result<SectionShape, ohl_line::LineError>], what: &str| {
                 let mut shapes = Vec::new();
                 for (section, r) in l.sections.iter().zip(results) {
                     match r {
                         Ok(s) => shapes.push(s.clone()),
-                        Err(e) => println!(
-                            "  \"{label}\"{what}: section {} not solved: {e}",
+                        Err(e) => failed.push(format!(
+                            "\"{label}\"{what}: section {} not solved: {e}",
                             section.id
-                        ),
+                        )),
                     }
                 }
                 shapes
             };
+            let rigid = keep(&solve.rigid, "");
+            let flexible = solve
+                .flexible()
+                .map(|f| keep(f, &format!(" (level {})", level.level.number())));
             RuleSolve {
                 case: case.name.clone(),
                 calc: c,
-                rigid: keep(&solve.rigid, ""),
-                flexible: solve
-                    .flexible()
-                    .map(|f| keep(f, &format!(" (level {})", level.level.number()))),
+                rigid,
+                flexible,
+                failed,
             }
         })
         .collect();
     (solved, tally)
+}
+
+/// The sections of `solves` that were not solved, each a note that says it
+/// was not checked.
+pub(crate) fn not_solved(solves: &[RuleSolve]) -> Vec<String> {
+    solves
+        .iter()
+        .flat_map(|s| &s.failed)
+        .map(|f| format!("{}: {f}", ohl_clearance::not_checked::MARK))
+        .collect()
 }
 
 /// Solves every section; failures are printed and left out, the suspension
@@ -1197,6 +1213,9 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
     let (points, work) = (check.points, check.work);
     for w in check.warnings() {
         println!("  warning: {w}");
+    }
+    if let Some(n) = check.too_tall_note() {
+        println!("  warning: {n}");
     }
     if params.fall_in && check.without_ground > 0 {
         println!(
