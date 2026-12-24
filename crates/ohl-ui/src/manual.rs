@@ -8,6 +8,7 @@
 //! `\\?\C:\Program Files\…` and the address `file://\\?\C:\…#…`, which no
 //! browser opens).
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -101,41 +102,66 @@ pub fn section(page: &str, anchor: &str) -> Result<Section, String> {
 /// Opens `path` with the system's program for it (a web page in the
 /// browser, from this computer).
 pub fn open(path: &Path) -> Result<(), String> {
-    let mut command = if cfg!(target_os = "macos") {
-        Command::new("open")
-    } else if cfg!(target_os = "windows") {
-        let mut c = Command::new("cmd");
-        c.args(["/C", "start", ""]);
-        c
+    // Windows' URL handler takes the rest of its command line as it is,
+    // quotes included: an address needs none.
+    let done = if cfg!(target_os = "windows") && path.is_absolute() {
+        start(page_url(path, "").as_ref())
     } else {
-        Command::new("xdg-open")
+        start(path.as_os_str())
     };
-    (command.arg(path).spawn())
-        .map(|_| ())
-        .map_err(|e| format!("opening {}: {e}", path.display()))
+    done.map_err(|e| format!("opening {}: {e}", path.display()))
 }
 
 /// Opens address `url` (a page of the manual, `file:`) in the system's
-/// browser: on Windows through the URL handler, not `cmd`, which reads
-/// `%` and `&` in it.
+/// browser.
 pub fn open_url(url: &str) -> Result<(), String> {
-    let mut command = if cfg!(target_os = "macos") {
-        Command::new("open")
-    } else if cfg!(target_os = "windows") {
-        let mut c = Command::new("rundll32");
-        c.arg("url.dll,FileProtocolHandler");
-        c
-    } else {
-        Command::new("xdg-open")
+    start(url.as_ref()).map_err(|e| format!("opening {url}: {e}"))
+}
+
+fn start(what: &OsStr) -> std::io::Result<()> {
+    opener(std::env::consts::OS, what).spawn().map(|_| ())
+}
+
+/// What opens `what` on system `os`: a program that takes it as its one
+/// argument. On Windows the URL handler, not `cmd`, which reads `%` and
+/// `&` in it as its own signs (a file's name may hold them).
+fn opener(os: &str, what: &OsStr) -> Command {
+    let mut command = match os {
+        "macos" => Command::new("open"),
+        "windows" => {
+            let mut c = Command::new("rundll32");
+            c.arg("url.dll,FileProtocolHandler");
+            c
+        }
+        _ => Command::new("xdg-open"),
     };
-    (command.arg(url).spawn())
-        .map(|_| ())
-        .map_err(|e| format!("opening {url}: {e}"))
+    command.arg(what);
+    command
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A file or an address is one argument of the program that opens it,
+    /// whatever signs its name holds; no command interpreter in between.
+    #[test]
+    fn a_name_is_one_argument_of_what_opens_it() {
+        for os in ["macos", "windows", "linux"] {
+            for name in ["a page.html", "a&b&.html", "50%PATH%.html", "a^b|c.html"] {
+                let c = opener(os, name.as_ref());
+                let program = c.get_program().to_string_lossy().into_owned();
+                assert!(["open", "rundll32", "xdg-open"].contains(&program.as_str()));
+                let args: Vec<_> = c.get_args().collect();
+                assert_eq!(args.last().unwrap(), &OsStr::new(name), "{os}");
+                assert_eq!(args.len(), if os == "windows" { 2 } else { 1 }, "{os}");
+            }
+        }
+        // As an address, what the handler is given for a file: no sign of
+        // a command line is left in it.
+        let url = page_url(Path::new(r"C:\a b\x&y^%Z%.html"), "");
+        assert_eq!(url, "file:///C:/a%20b/x%26y%5E%25Z%25.html");
+    }
 
     #[test]
     fn windows_long_paths_made_plain() {
