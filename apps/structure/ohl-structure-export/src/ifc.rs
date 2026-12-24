@@ -264,6 +264,11 @@ fn label(t: &str) -> String {
     format!("IFCLABEL({})", string(t))
 }
 
+/// A size in millimetres as it was given (a weld of 3.5 mm is not one of 4).
+fn mm(x: f64) -> String {
+    format!("{}", (x * 1e6).round() / 1e3)
+}
+
 /// A property set on objects.
 fn properties(
     f: &mut Step,
@@ -1321,7 +1326,7 @@ fn plate(
             .map(|w| {
                 let size = w
                     .size
-                    .map_or("no size".to_owned(), |a| format!("a {:.0} mm", a * 1000.0));
+                    .map_or("no size".to_owned(), |a| format!("a {} mm", mm(a)));
                 let length = match w.length {
                     Some(l) => format!("{:.0} mm", l * 1000.0),
                     None => format!("{:.0} mm (the seam)", w.seam_length() * 1000.0),

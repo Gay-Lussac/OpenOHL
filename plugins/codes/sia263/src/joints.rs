@@ -601,9 +601,9 @@ pub fn weld_with(w: &WeldInput, force: f64, x: &Extra) -> Checked {
     };
     out.checks.push(PlateCheck {
         what: format!(
-            "fillet weld a {:.0} mm × {:.0} mm, throat (SIA 263 6.3.2.2, (87), f_uE {:.0} \
+            "fillet weld a {} mm × {:.0} mm, throat (SIA 263 6.3.2.2, (87), f_uE {:.0} \
              N/mm²{})",
-            mm(a),
+            size(a),
             mm(l),
             filler_ultimate() / 1e6,
             words(a)
@@ -750,10 +750,10 @@ pub fn weld_sides(w: &WeldInput, sides: Option<u32>, force: f64, x: &Extra) -> C
         };
         out.checks.push(PlateCheck {
             what: format!(
-                "{}fillet weld a {:.0} mm × {:.0} mm, one side, throat (SIA 263 6.3.2.2, (87), \
+                "{}fillet weld a {} mm × {:.0} mm, one side, throat (SIA 263 6.3.2.2, (87), \
                  f_uE {:.0} N/mm²{})",
                 label(1),
-                mm(a),
+                size(a),
                 mm(l),
                 filler_ultimate() / 1e6,
                 words(a)
@@ -829,10 +829,10 @@ pub fn weld_sides(w: &WeldInput, sides: Option<u32>, force: f64, x: &Extra) -> C
         };
         out.checks.push(PlateCheck {
             what: format!(
-                "{}fillet welds 2 × a {:.0} mm × {:.0} mm, both sides, throat (SIA 263 6.3.2.2, \
+                "{}fillet welds 2 × a {} mm × {:.0} mm, both sides, throat (SIA 263 6.3.2.2, \
                  (87), f_uE {:.0} N/mm²{words})",
                 label(2),
-                mm(a),
+                size(a),
                 mm(l),
                 filler_ultimate() / 1e6
             ),
@@ -877,8 +877,8 @@ fn detailing(w: &WeldInput, a: f64, l: f64, out: &mut Checked) {
     }
     if a > 0.7 * t_min + 1e-9 {
         out.notes.push(format!(
-            "a {:.0} mm above 0.7 × the thinner plate, {:.1} mm (SIA 263 6.3.6.3)",
-            mm(a),
+            "a {} mm above 0.7 × the thinner plate, {:.1} mm (SIA 263 6.3.6.3)",
+            size(a),
             mm(0.7 * t_min)
         ));
     }
@@ -900,10 +900,15 @@ fn detailing(w: &WeldInput, a: f64, l: f64, out: &mut Checked) {
         && a < m - 1e-9
     {
         out.notes.push(format!(
-            "a {:.0} mm below the {:.0} mm recommended for a {:.0} mm plate (SIA 263 6.3.6.4)",
-            mm(a),
+            "a {} mm below the {:.0} mm recommended for a {:.0} mm plate (SIA 263 6.3.6.4)",
+            size(a),
             mm(m),
             mm(t_max)
         ));
     }
+}
+
+/// A weld's size in mm as it was given (3.5 is not 4).
+fn size(a: f64) -> f64 {
+    (a * 1e6).round() / 1e3
 }

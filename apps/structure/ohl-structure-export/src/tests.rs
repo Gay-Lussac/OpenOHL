@@ -1662,6 +1662,11 @@ fn a_welded_plate_in_ifc() {
     let ifc = ifc::ifc(&s, &IfcOptions::default()).unwrap();
     assert!(ifc.contains("'Welds'"), "no Welds");
     assert!(ifc.contains("fillet a 6 mm"), "no weld size");
+    // As given: 3.5 mm was written as "a 4 mm", a weld of 14 % more throat.
+    let thin = sized.replace("size = \"6 mm\"", "size = \"3.5 mm\"");
+    let s = structure(&thin, &library, &example_bolts(), None).unwrap();
+    let ifc = ifc::ifc(&s, &IfcOptions::default()).unwrap();
+    assert!(ifc.contains("fillet a 3.5 mm"), "the weld's size rounded");
 }
 
 /// A splice's covers in IFC (2026-11-05): each an `IfcPlate` described as

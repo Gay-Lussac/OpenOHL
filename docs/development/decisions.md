@@ -24,6 +24,7 @@ approved yet).
 | The self-weight of a load case in the exports (IFC, SAF, CSV) without the structure's dead-load factor, unsaid | the other program's weight too small by that factor (1.2 in the synthetic line's lattice structure); **not on the safe side** | the case's factor times the dead-load factor, said in the export's notes |
 | The moments at attachment points (an offset from the joint, a fixed post insulator) left out of the exports, unsaid | the members at that joint bend less in the other program; **not on the safe side** | said in the export's notes, with the largest and its case |
 | The length factor `k` in the exports of a member with a buckling length of its own, as each piece of a member cut at an attachment point | the piece's length counted: cut in the middle, up to four times the buckling strength in the other program; **not on the safe side** | the buckling length over the exported length |
+| A weld's throat in the words of the SIA 263 checks and in the IFC file (`OHL_Plate`, `Welds`) rounded to whole millimetres | 3.5 mm written as 4 | as given |
 | A structure template whose expression has brackets or signs nested without end | the program closed when the library was read | refused: at most 1 000 numbers, names and signs in one expression |
 
 - **Said now**: the steps of Lay out joints that choose by the load cases'

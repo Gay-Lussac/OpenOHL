@@ -520,9 +520,20 @@ fn a_fillet_weld() {
     assert!(weld(&full, 1e3).checks.is_empty());
     let thin = WeldInput {
         thickness: [0.006, 0.010],
-        ..w
+        ..w.clone()
     };
     assert!(weld(&thin, 1e3).notes.iter().any(|n| n.contains("6.3.6.3")));
+    // In the words as given: 3.5 mm onto a plate of 13 mm was "a 4 mm below
+    // the 4 mm recommended".
+    let small = WeldInput {
+        size: Some(0.0035),
+        thickness: [0.010, 0.013],
+        ..w
+    };
+    let c = weld(&small, 1e3);
+    let said = "a 3.5 mm below the 4 mm recommended";
+    assert!(c.notes.iter().any(|n| n.contains(said)), "{:?}", c.notes);
+    assert!(find(&c, "(87)").what.contains("a 3.5 mm × 220 mm"));
 }
 
 /// A fillet weld with the moments of its force (invented values, by
