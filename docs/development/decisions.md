@@ -29,6 +29,8 @@ changes; what was refused or never ended before is said.
   (`std::thread::sleep`) ends with the call's time, and the plugin is stopped as one that computes
   for too long is. A wait within the limit is one as before. All system interfaces stay there, so
   that every plugin already built loads; a plugin may still read the clock.
+- **A structure type's model or pole is a file beside the type's** in the calculating core as well
+  (`ohl_structures::file_beside`): the pole says so, the drawn model is left out.
 
 ## 2026-12-24 (what a file may do that comes from somebody else)
 

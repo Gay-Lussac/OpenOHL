@@ -1508,7 +1508,8 @@ fn read_model(
     let path = types.path(&t.id)?;
     if let Some(file) = &t.model {
         let dir = path.parent()?;
-        return Model::load_with(&dir.join(file), sections).ok();
+        let file = ohl_structures::file_beside(dir, file).ok()?;
+        return Model::load_with(&file, sections).ok();
     }
     if !t.members_designed() {
         return None;
@@ -1559,6 +1560,56 @@ mod tests {
         let types = StructureLibrary::load_dir(&dir).unwrap();
         let sections = SectionLibrary::load(&root.join("libraries/sections")).unwrap();
         (types, sections, dir)
+    }
+
+    /// A type's model and its pole are files beside the type's: the same
+    /// files named by a way out of the folder are not read (2026-12-24).
+    #[test]
+    fn a_model_or_pole_outside_the_folder_is_not_read() {
+        let root = std::env::temp_dir().join(format!("ohl-fe-beside-{}", std::process::id()));
+        std::fs::remove_dir_all(&root).ok();
+        let dir = root.join("Structures");
+        std::fs::create_dir_all(&dir).unwrap();
+        let ex =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/synthetic-line/Structures");
+        for (file, to) in [
+            ("type-02-model.ohlfe", "m.ohlfe"),
+            ("steel-pole-30m.ohlp", "p.ohlp"),
+        ] {
+            std::fs::copy(ex.join(file), dir.join(to)).unwrap();
+            std::fs::copy(ex.join(file), root.join(to)).unwrap();
+        }
+        let text = std::fs::read_to_string(ex.join("type-05.ohls")).unwrap();
+        let with = |field: &str, name: &str| {
+            let line = format!("{field} = {}", toml::Value::from(name));
+            std::fs::write(
+                dir.join("type-05.ohls"),
+                text.replace("pole = \"steel-pole-30m\"", &line),
+            )
+            .unwrap();
+            StructureLibrary::load_dir(&dir).unwrap()
+        };
+        let sections = SectionLibrary::load(&ex.join("../../../libraries/sections")).unwrap();
+        let model = |name: &str| {
+            let types = with("model", name);
+            read_model(&types, types.get("type-05").unwrap(), &sections, None, None)
+        };
+        let pole = |name: &str| {
+            let types = with("pole", name);
+            let t = types.get("type-05").unwrap();
+            crate::pole::structure_pole(t, &dir, &sections, Err("only drawn")).unwrap()
+        };
+        assert!(model("m.ohlfe").is_some());
+        assert!(pole("p.ohlp").is_ok());
+        let full = |file: &str| root.join(file).to_str().unwrap().to_owned();
+        for name in ["../m.ohlfe".to_owned(), full("m.ohlfe")] {
+            assert!(model(&name).is_none(), "{name}");
+        }
+        for name in ["../p.ohlp".to_owned(), full("p.ohlp")] {
+            let e = pole(&name).unwrap_err();
+            assert!(e.contains("beside") && e.contains("type-05"), "{e}");
+        }
+        std::fs::remove_dir_all(&root).ok();
     }
 
     /// A placed structure choosing its legs one by one (decided

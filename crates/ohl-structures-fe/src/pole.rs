@@ -790,7 +790,9 @@ pub fn structure_pole(
         PoleRef::File(name)
             if ohl_core::files::has_extension(Path::new(name), POLE_FILE_EXTENSION) =>
         {
-            Pole::load(&dir.join(name))
+            ohl_structures::file_beside(dir, name)
+                .map_err(|e| format!("{}: pole {e}", t.id))
+                .and_then(|p| Pole::load(&p))
         }
         PoleRef::File(id) => load_poles(dir).and_then(|list| {
             list.into_iter().find(|p| &p.id == id).ok_or_else(|| {
