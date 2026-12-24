@@ -105,6 +105,63 @@ pub fn network(name: &str, pylons: usize) -> Option<TestNet> {
     })
 }
 
+/// The synthetic country as **one model** (code `CH`, every route of it a
+/// route of the model): `admin` its network admin, a group `east`.
+pub fn one_model(name: &str, pylons: usize) -> Option<TestNet> {
+    let cluster = Cluster::start(name)?;
+    cluster.create_db("net");
+    let url = cluster.url("net");
+    let dir = cluster.scratch();
+    let country = ohl_synth::country(&ohl_synth::Settings {
+        pylons,
+        ..Default::default()
+    })
+    .unwrap();
+    let file = dir.join("country.ohl");
+    ohl_synth::project::write_project(&country, &file, "admin").unwrap();
+    let net = Network::connect_writer(&url).unwrap();
+    import(&net, &file, &ImportOptions::new("CH", "admin")).unwrap();
+    for c in [
+        R::Bootstrap {
+            user: "admin".into(),
+        },
+        R::AddGroup {
+            name: "east".into(),
+            note: String::new(),
+        },
+    ] {
+        net.rights_command("admin", &c).unwrap();
+    }
+    drop(net);
+    cluster.wait_for_locks_gone("net");
+    Some(TestNet {
+        cluster,
+        url,
+        codes: vec!["CH".into()],
+        dir,
+    })
+}
+
+/// User `u` added with role `role` on `scope`.
+pub fn add_user(url: &str, u: &str, role: &str, scope: Scope) {
+    let net = Network::connect(url).unwrap();
+    for c in [
+        R::AddUser {
+            name: u.into(),
+            display: None,
+        },
+        R::Assign {
+            subject: Subject::User(u.into()),
+            role: Some(role.into()),
+            deny: false,
+            scope,
+            note: String::new(),
+        },
+    ] {
+        net.rights_command("admin", &c).unwrap();
+    }
+}
+
 /// The app in a test window (rendered on the GPU when there is one).
 pub fn harness(app: App) -> Harness<'static, App> {
     ohl_server_app::help::DRY.store(true, std::sync::atomic::Ordering::SeqCst);

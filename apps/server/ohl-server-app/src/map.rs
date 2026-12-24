@@ -219,6 +219,8 @@ pub struct MapView {
     /// A polygon being drawn (its corners), the region of an assignment's
     /// scope; none: clicks pick.
     pub drawing: Option<Vec<[f64; 2]>>,
+    /// A branch's overlay is brought into view once it comes.
+    pub fit_overlay: bool,
 }
 
 impl Clone for BackgroundState {
@@ -244,6 +246,7 @@ impl Default for MapView {
             background: Background::default(),
             bg: BackgroundState::default(),
             drawing: None,
+            fit_overlay: false,
         }
     }
 }
@@ -297,6 +300,15 @@ pub const IN_USE: Color32 = Color32::from_rgb(240, 190, 0);
 pub const LOCKED: Color32 = Color32::from_rgb(150, 80, 200);
 /// See [`STALE`].
 pub const QUIET: Color32 = Color32::from_rgb(120, 140, 170);
+/// How a branch changed an object, and its colour on the map.
+pub const HOW_COLOURS: [(&str, Color32); 4] = [
+    ("added", Color32::from_rgb(40, 170, 70)),
+    ("changed", Color32::from_rgb(240, 130, 20)),
+    ("deleted", Color32::from_rgb(215, 45, 45)),
+    ("replaced", Color32::from_rgb(160, 80, 200)),
+];
+/// The routes a branch covers, under the routes.
+pub const COVERED: Color32 = Color32::from_rgb(90, 170, 250);
 /// The assignments' highlight.
 pub const ASSIGNED: Color32 = Color32::from_rgb(0, 200, 120);
 
@@ -533,7 +545,8 @@ impl MapView {
         self.scale = (f64::from(rect.width()) / w).min(f64::from(rect.height()) / h) * 0.9;
     }
 
-    /// Draws `map` (and `dots` past the zoom) in the space left; returns
+    /// Draws `map` (`dots` past the zoom, a branch's `overlay` over the
+    /// routes) in the space left; returns
     /// the area whose structures to ask for, if it changed and is small
     /// enough.
     pub fn ui(
@@ -542,6 +555,7 @@ impl MapView {
         map: &AdminMap,
         dots: &[MapDot],
         hl: &Highlight,
+        overlay: Option<&ohl_server::BranchOverlay>,
     ) -> Option<[f64; 4]> {
         let started = std::time::Instant::now();
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
@@ -560,6 +574,26 @@ impl MapView {
                     );
                     return None;
                 }
+            }
+        }
+        if self.fit_overlay
+            && let Some(o) = overlay
+        {
+            self.fit_overlay = false;
+            let all = o.objects.iter().filter_map(|x| x.bounds).reduce(|a, b| {
+                [
+                    a[0].min(b[0]),
+                    a[1].min(b[1]),
+                    a[2].max(b[2]),
+                    a[3].max(b[3]),
+                ]
+            });
+            if let Some(b) = all {
+                // (With 500 m around: a single tower is seen on its route.)
+                self.fit(
+                    [b[0] - 500.0, b[1] - 500.0, b[2] + 500.0, b[3] + 500.0],
+                    rect,
+                );
             }
         }
         // Pan and zoom (the wheel about the pointer).
@@ -612,7 +646,11 @@ impl MapView {
                 }
             }
         }
-        // The routes.
+        // The routes, those the branch shown covers underlaid.
+        let covered: BTreeSet<&str> = overlay
+            .iter()
+            .flat_map(|o| o.covered.iter().map(String::as_str))
+            .collect();
         let seen = |r: &MapRoute| hl.only.as_ref().is_none_or(|o| o.contains(&r.id));
         for r in &map.routes {
             let mut colour = route_colour(r, self.colour_by);
@@ -628,6 +666,12 @@ impl MapView {
                 let pts: Vec<Pos2> = l.iter().map(|p| self.screen(rect, *p)).collect();
                 if pts.len() < 2 {
                     continue;
+                }
+                if covered.contains(r.id.as_str()) {
+                    painter.add(egui::Shape::line(
+                        pts.clone(),
+                        Stroke::new(9.0, COVERED.gamma_multiply(0.5)),
+                    ));
                 }
                 if assigned {
                     painter.add(egui::Shape::line(
@@ -685,6 +729,28 @@ impl MapView {
                     if picked { ASSIGNED } else { fg },
                 );
             }
+        }
+        // What the branch shown changes: each object's bounds, 6 px at
+        // least.
+        for o in overlay.iter().flat_map(|o| &o.objects) {
+            let Some(b) = o.bounds else { continue };
+            let r = Rect::from_two_pos(
+                self.screen(rect, [b[0], b[1]]),
+                self.screen(rect, [b[2], b[3]]),
+            );
+            let r = r.expand2(Vec2::new(
+                (6.0 - r.width()).max(0.0) / 2.0,
+                (6.0 - r.height()).max(0.0) / 2.0,
+            ));
+            if !rect.intersects(r) {
+                continue;
+            }
+            let colour = HOW_COLOURS
+                .iter()
+                .find(|h| h.0 == o.how)
+                .map_or(QUIET, |h| h.1);
+            painter.rect_filled(r, 1.0, colour.gamma_multiply(0.35));
+            painter.rect_stroke(r, 1.0, Stroke::new(1.5, colour), egui::StrokeKind::Middle);
         }
         // The polygon being drawn: its corners, the edge to the pointer.
         if let Some(poly) = &self.drawing {

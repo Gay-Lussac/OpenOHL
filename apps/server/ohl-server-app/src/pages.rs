@@ -93,6 +93,8 @@ pub struct PageState {
     pub explain_id: String,
     /// Update library pins asked for the window open.
     pub pins_asked: bool,
+    /// The Routes and Branches pages.
+    pub routes: crate::pages_routes::RoutesState,
 }
 
 impl Default for PageState {
@@ -126,6 +128,7 @@ impl Default for PageState {
             explain_kind: String::new(),
             explain_id: String::new(),
             pins_asked: false,
+            routes: Default::default(),
             plugins_line: String::new(),
             plugin_name: String::new(),
             plugin_version: String::new(),
@@ -177,7 +180,27 @@ pub fn command_words(c: &RightsCommand) -> String {
         RightsCommand::ReissueInvitation { name } => format!("reissue {name}'s invitation"),
         RightsCommand::MapIdentity { user, .. } => format!("map an identity to {user}"),
         RightsCommand::UnmapIdentity { .. } => "unmap an identity".into(),
-        RightsCommand::SetRoute { route, .. } => format!("change route {route}'s settings"),
+        RightsCommand::SetRoute {
+            route,
+            owner_group,
+            built,
+            protected,
+        } => {
+            let mut parts = Vec::new();
+            if let Some(g) = owner_group {
+                parts.push(if g.is_empty() {
+                    "no owner group".to_owned()
+                } else {
+                    format!("owner group {g}")
+                });
+            }
+            for (word, v) in [("built", built), ("protected", protected)] {
+                if let Some(v) = v {
+                    parts.push(format!("{}{word}", if *v { "" } else { "not " }));
+                }
+            }
+            format!("set route {route}: {}", parts.join(", "))
+        }
         RightsCommand::LockParameter { name, locked } => format!(
             "{} route parameter {name} for the network",
             if *locked { "lock" } else { "unlock" }
@@ -211,6 +234,8 @@ impl App {
             Page::Overview => self.overview_page(ui),
             Page::Operations => self.operations_page(ui),
             Page::Map => self.map_page(ui),
+            Page::Routes => self.routes_page(ui),
+            Page::Branches => self.branches_page(ui),
             Page::Users => {
                 self.users_page(ui);
                 self.identities_section(ui);
@@ -229,7 +254,7 @@ impl App {
         }
     }
 
-    fn page_intro(ui: &mut egui::Ui, page: Page, what: &str, more: &str) {
+    pub(crate) fn page_intro(ui: &mut egui::Ui, page: Page, what: &str, more: &str) {
         ui.heading(page.name());
         tw::intro(ui, what, more, page.name(), || {
             crate::help::open_section("user-guide/ohl-server", &tw::anchor(page.name()))
@@ -632,6 +657,9 @@ impl App {
             && let Some(c) = &mut self.conn
         {
             c.ask_map();
+            if c.data.routes_branches() {
+                c.ask_branches();
+            }
         }
         ui.horizontal_wrapped(|ui| {
             ui.strong("Map");
@@ -733,6 +761,7 @@ impl App {
             self.draw_controls(ui);
             ui.separator();
             self.background_controls(ui);
+            self.overlay_controls(ui);
         });
         let hl = self.highlight();
         let Some(c) = &mut self.conn else { return };
@@ -740,7 +769,9 @@ impl App {
             ui.spinner();
             return;
         };
-        let want = self.map.ui(ui, &map, &c.data.dots, &hl);
+        let want = self
+            .map
+            .ui(ui, &map, &c.data.dots, &hl, c.data.overlay.as_deref());
         if let Some(b) = want {
             c.ask_dots(b);
         }
@@ -854,7 +885,7 @@ impl App {
         }
     }
 
-    fn rights_needed(&mut self) {
+    pub(crate) fn rights_needed(&mut self) {
         if self.due("rights", Duration::from_secs(30))
             && let Some(c) = &mut self.conn
         {
@@ -879,7 +910,6 @@ impl App {
         };
         let admin = r.network_admin;
         let mut open = None;
-        let mut reissue = None;
         if admin && ui.button("Invite a user…").clicked() {
             open = Some(Window::Invite {
                 name: String::new(),
@@ -929,14 +959,16 @@ impl App {
                                     }));
                                 }
                                 if ui
-                                    .button("Reissue invitation")
+                                    .button("Reissue invitation…")
                                     .on_hover_text(
                                         "A new personal invitation: every older one is refused \
                                          from now on (the user is let go if connected)",
                                     )
                                     .clicked()
                                 {
-                                    reissue = Some(u.name.clone());
+                                    open = Some(Window::Change(RightsCommand::ReissueInvitation {
+                                        name: u.name.clone(),
+                                    }));
                                 }
                             } else {
                                 ui.label("");
@@ -1015,9 +1047,6 @@ impl App {
                     }));
                 }
             });
-        }
-        if let Some(name) = reissue {
-            c.invite(&name, None, None, true);
         }
         if open.is_some() {
             self.window = open;
@@ -1516,7 +1545,7 @@ impl App {
     pub(crate) fn windows(&mut self, ctx: &egui::Context) {
         self.invitation_window(ctx);
         let Some(w) = self.window.clone() else { return };
-        if self.cf_window(ctx, &w) {
+        if self.route_window(ctx, &w) || self.cf_window(ctx, &w) {
             return;
         }
         let Some(c) = &mut self.conn else {
@@ -1552,12 +1581,12 @@ impl App {
                             }
                             Some((_, w)) => {
                                 ui.strong(what_changes_words(w));
-                                for n in &w.notes {
-                                    ui.label(n);
-                                }
                                 egui::ScrollArea::vertical()
                                     .max_height(240.0)
                                     .show(ui, |ui| {
+                                        for n in &w.notes {
+                                            ui.add(egui::Label::new(n).wrap());
+                                        }
                                         for u in &w.users {
                                             user_change(ui, u);
                                         }
@@ -1573,7 +1602,13 @@ impl App {
                             tw::Keys::Escape,
                         ) {
                             Some(tw::Pressed::Action) => {
-                                c.change(cmd.clone());
+                                // (A new invitation is answered with
+                                // the invitation: shown once.)
+                                if let RightsCommand::ReissueInvitation { name } = &cmd {
+                                    c.invite(name, None, None, true);
+                                } else {
+                                    c.change(cmd.clone());
+                                }
                                 if let RightsCommand::PutRole { name, .. } = &cmd {
                                     self.pages.role_edits.remove(name);
                                 }
@@ -1647,6 +1682,7 @@ impl App {
             }
             Window::Library(_)
             | Window::Pins(_)
+            | Window::Route { .. }
             | Window::Import { .. }
             | Window::Setting { .. } => {}
             Window::Disconnect {

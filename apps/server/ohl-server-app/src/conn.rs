@@ -9,16 +9,17 @@
 //! [`Data`], read by the pages each frame. Nothing is written to disk: an
 //! invitation's access code and a sign-in's token stay in memory.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 
 use ohl_server::admin::{
-    AdminAsk, AdminMap, AdminReply, AuditFilter, AuditPage, BackupList, ExplainView, IdentityRow,
-    ImportView, InvitationText, LibraryAction, LibraryKindRow, LibraryPage, LineRow, LogLine,
-    MapDot, Overview, PinsView, RightsView, SeeAsView, SessionRow, SettingRow, SharedDetail,
-    SharedList, TwinRow, UseRow, WhatChanges,
+    AdminAsk, AdminMap, AdminReply, AuditFilter, AuditPage, BackupList, BranchPageView,
+    BranchesView, ExplainView, HistoryView, IdentityRow, ImportView, InvitationText, LastChange,
+    LibraryAction, LibraryKindRow, LibraryPage, LineRow, LogLine, MapDot, MembersView, Overview,
+    PinsView, RightsView, RoutesView, SeeAsView, SessionRow, SettingRow, SharedDetail, SharedList,
+    TwinRow, UseRow, WhatChanges,
 };
 use ohl_server::client::{Incoming, Joined, Link, NetJoin};
 use ohl_server::{Invitation, NetworkInfo, ServerMsg};
@@ -71,6 +72,17 @@ enum Want {
     Explain,
     /// A line's plugin set (2026-12-08).
     Plugins(String),
+    // The Routes and Branches pages (2026-12-24).
+    Routes,
+    /// A page of a route's history: its model, id, the revisions skipped.
+    History(String, String, usize),
+    Branches,
+    /// A branch's page (its model, its name, the checks too).
+    BranchPage(String, String, bool),
+    /// A branch's members.
+    Members(String, String),
+    /// A branch's overlay.
+    Overlay(String, String),
     /// Its answer said nothing (a transfer ended).
     Quiet,
 }
@@ -80,8 +92,8 @@ enum Want {
 pub struct Download {
     /// The server's token.
     pub token: String,
-    /// The line.
-    pub line: String,
+    /// What it is ("line L001", "route R12").
+    pub what: String,
     /// The file chosen (written as `….part` until whole).
     pub path: PathBuf,
     part: PathBuf,
@@ -129,6 +141,10 @@ pub struct AuditExport {
     /// Rows in all.
     pub total: u64,
 }
+
+/// A question about a branch: its model, its name, its last change then,
+/// the checks too.
+type BranchAsked = (String, String, Option<LastChange>, bool);
 
 /// What the server answered, as the pages show it.
 #[derive(Debug, Default)]
@@ -203,6 +219,43 @@ pub struct Data {
     pub explain: Option<ExplainView>,
     /// The Plugins page: the line's plugin set (2026-12-08).
     pub plugins: Option<ohl_server::PluginSetView>,
+    /// The Routes page (shared with the page drawn: thousands of rows).
+    pub routes: Option<Arc<RoutesView>>,
+    /// Its answer's number (the rows shown are worked out once each).
+    pub routes_number: u64,
+    /// A page of the history of the route picked.
+    pub history: Option<Arc<HistoryView>>,
+    /// The route's last revision when its history was asked.
+    history_at: Option<String>,
+    /// The route it was asked for last.
+    history_asked: Option<(String, String)>,
+    /// The Branches page.
+    pub branches: Option<Arc<BranchesView>>,
+    /// Its answer's number.
+    pub branches_number: u64,
+    /// Answers in a row that had not counted every branch.
+    branches_again: u32,
+    /// What the branch picked changes.
+    pub branch_page: Option<Arc<BranchPageView>>,
+    /// Its answer's number.
+    pub branch_page_number: u64,
+    /// The branch picked's last change when its page was asked.
+    page_at: Option<LastChange>,
+    /// What it was asked for last: a refused question is not asked again
+    /// each frame.
+    page_asked: Option<BranchAsked>,
+    /// The branch picked's members.
+    pub members: Option<Arc<MembersView>>,
+    /// Its last change when they were asked.
+    members_at: Option<LastChange>,
+    /// See `page_asked`.
+    members_asked: Option<BranchAsked>,
+    /// The branch whose changes the map shows (its model, its name).
+    pub overlay_of: Option<(String, String)>,
+    /// They, once they came.
+    pub overlay: Option<Arc<ohl_server::BranchOverlay>>,
+    /// The branch's last change when they were asked.
+    overlay_at: Option<LastChange>,
 }
 
 impl Data {
@@ -217,6 +270,29 @@ impl Data {
     pub fn plugin_set(&self) -> bool {
         self.info.as_ref().is_some_and(|i| i.admin >= 4)
             || self.overview.as_ref().is_some_and(|o| o.admin >= 4)
+    }
+
+    /// The server speaks the Routes and Branches pages' messages (admin
+    /// messages 5, 2026-12-24).
+    pub fn routes_branches(&self) -> bool {
+        self.info.as_ref().is_some_and(|i| i.admin >= 5)
+            || self.overview.as_ref().is_some_and(|o| o.admin >= 5)
+    }
+
+    /// The server still reads the branches: asked again soon (after a
+    /// minute only with the usual refresh).
+    pub(crate) fn branches_more(&self) -> bool {
+        (1..60).contains(&self.branches_again)
+    }
+
+    /// Branch `key`'s last change, as the list says it (none: not listed).
+    fn branch_last(&self, key: &(String, String)) -> Option<Option<LastChange>> {
+        self.branches
+            .as_ref()?
+            .rows
+            .iter()
+            .find(|b| b.model == key.0 && b.branch.name == key.1)
+            .map(|b| b.last.clone())
     }
 
     /// The user is a network admin (the Overview says so).
@@ -290,10 +366,45 @@ impl Joining {
     }
 }
 
+/// The questions sent at once and a second, somewhat less than the server
+/// takes (32 and 8): what is asked faster waits here, never lost.
+const ASKED_AT_ONCE: f64 = 24.0;
+const ASKED_A_SECOND: f64 = 6.0;
+
+/// How many questions may be sent now.
+struct Pace {
+    left: f64,
+    at: std::time::Instant,
+}
+
+impl Pace {
+    fn new() -> Self {
+        Self {
+            left: ASKED_AT_ONCE,
+            at: std::time::Instant::now(),
+        }
+    }
+
+    /// One more at `now`?
+    fn take(&mut self, now: std::time::Instant) -> bool {
+        let since = now.saturating_duration_since(self.at).as_secs_f64();
+        self.left = (self.left + since * ASKED_A_SECOND).min(ASKED_AT_ONCE);
+        self.at = now;
+        let one = self.left >= 1.0;
+        if one {
+            self.left -= 1.0;
+        }
+        one
+    }
+}
+
 /// The connection: asks admin messages and keeps their answers.
 pub struct Conn {
     link: Link,
     how: JoinHow,
+    pace: Pace,
+    /// Questions waiting for the pace, in order.
+    held: VecDeque<(AdminAsk, Want)>,
     waiting: HashMap<u64, Want>,
     /// What the server answered.
     pub data: Data,
@@ -309,6 +420,8 @@ impl Conn {
         Conn {
             link,
             how,
+            pace: Pace::new(),
+            held: VecDeque::new(),
             waiting: HashMap::new(),
             data: Data::default(),
             closed: None,
@@ -339,11 +452,34 @@ impl Conn {
         if self.closed.is_some() {
             return;
         }
+        if let Want::Act(what) = &want {
+            self.data.busy.push(what.clone());
+        }
+        // (A file's pieces have a pace of their own on the server: each is
+        // asked once the one before came.)
+        if matches!(ask, AdminAsk::Download { .. } | AdminAsk::Upload { .. }) {
+            self.send_now(ask, want);
+        } else {
+            self.held.push_back((ask, want));
+            self.send_held();
+        }
+    }
+
+    /// Sends the questions held, as far as the pace goes.
+    fn send_held(&mut self) {
+        while self.closed.is_none()
+            && !self.held.is_empty()
+            && self.pace.take(std::time::Instant::now())
+        {
+            if let Some((ask, want)) = self.held.pop_front() {
+                self.send_now(ask, want);
+            }
+        }
+    }
+
+    fn send_now(&mut self, ask: AdminAsk, want: Want) {
         match self.link.admin(ask) {
             Ok(id) => {
-                if let Want::Act(what) = &want {
-                    self.data.busy.push(what.clone());
-                }
                 self.waiting.insert(id, want);
             }
             Err(e) => self.closed = Some(e),
@@ -352,7 +488,7 @@ impl Conn {
 
     /// Whether an answer of this kind is awaited.
     fn awaits(&self, want: &Want) -> bool {
-        self.waiting.values().any(|w| w == want)
+        self.waiting.values().any(|w| w == want) || self.held.iter().any(|(_, w)| w == want)
     }
 
     /// Asks for the Overview (unless asked already).
@@ -523,6 +659,7 @@ impl Conn {
     /// Takes what came; true when anything did (the pages are drawn
     /// again).
     pub fn poll(&mut self) -> bool {
+        self.send_held();
         let mut any = false;
         while let Some(m) = self.link.try_recv() {
             any = true;
@@ -574,6 +711,17 @@ impl Conn {
                             }
                             Want::Audit(true) => self.data.audit_export = None,
                             Want::Plugins(_) => self.data.plugins = None,
+                            // (Merged, dropped or no longer theirs.)
+                            Want::Overlay(m, b)
+                                if self
+                                    .data
+                                    .overlay_of
+                                    .as_ref()
+                                    .is_some_and(|o| o.0 == m && o.1 == b) =>
+                            {
+                                self.data.overlay_of = None;
+                                self.data.overlay = None;
+                            }
                             _ => {}
                         }
                         self.data.said.push((e, true));
@@ -631,6 +779,32 @@ impl Conn {
                 }
                 d.plugins = Some(*v);
             }
+            (_, AdminReply::Routes(v)) => {
+                d.routes = Some(Arc::new(*v));
+                d.routes_number += 1;
+            }
+            (_, AdminReply::RouteHistory(v)) => d.history = Some(Arc::new(*v)),
+            (_, AdminReply::Branches(v)) => {
+                d.branches_again = if v.uncounted == 0 {
+                    0
+                } else {
+                    d.branches_again.saturating_add(1)
+                };
+                d.branches = Some(Arc::new(*v));
+                d.branches_number += 1;
+                self.refresh_overlay();
+            }
+            (_, AdminReply::BranchPage(v)) => {
+                d.branch_page = Some(Arc::new(*v));
+                d.branch_page_number += 1;
+            }
+            (_, AdminReply::BranchMembers(v)) => d.members = Some(Arc::new(*v)),
+            (Want::Overlay(m, b), AdminReply::BranchOverlay(o)) => {
+                if d.overlay_of.as_ref().is_some_and(|x| x.0 == m && x.1 == b) {
+                    d.overlay = Some(Arc::new(*o));
+                }
+            }
+            (_, AdminReply::BranchOverlay(_)) => {}
             (_, AdminReply::Overview(o)) => d.overview = Some(*o),
             (_, AdminReply::Sessions(s)) => d.sessions = s,
             (_, AdminReply::Log(page)) => {
@@ -674,7 +848,13 @@ impl Conn {
                     self.waiting.retain(|_, w| {
                         !matches!(
                             w,
-                            Want::Rights | Want::Map | Want::LibraryPage | Want::Lines
+                            Want::Rights
+                                | Want::Map
+                                | Want::LibraryPage
+                                | Want::Lines
+                                | Want::Routes
+                                | Want::Branches
+                                | Want::Members(..)
                         )
                     });
                     self.ask_rights();
@@ -693,6 +873,13 @@ impl Conn {
                         self.ask_library_page();
                         self.ask_lines();
                         self.data.pins = None;
+                    }
+                    if self.data.routes_branches() {
+                        self.ask_routes();
+                        self.ask_branches();
+                        if let Some(m) = self.data.members.clone() {
+                            self.ask_members(&m.model, &m.branch);
+                        }
                     }
                 }
             }
@@ -816,17 +1003,53 @@ impl Conn {
     /// Exports line `line` into file `path` of this computer (written on
     /// the server, then fetched in pieces).
     pub fn export_line(&mut self, line: &str, path: PathBuf) {
+        self.fetch(
+            format!("line {line}"),
+            AdminAsk::ExportLine {
+                model: line.to_owned(),
+            },
+            path,
+        );
+    }
+
+    /// Exports `routes` of model `model` into project file `path` of this
+    /// computer (`reach`: what is around them taken along, m; none: the
+    /// checks' own).
+    pub fn export_routes(
+        &mut self,
+        model: &str,
+        routes: Vec<String>,
+        reach: Option<f64>,
+        path: PathBuf,
+    ) {
+        let what = match routes.as_slice() {
+            [one] => format!("route {one}"),
+            more => format!("{} routes", more.len()),
+        };
+        self.fetch(
+            what,
+            AdminAsk::ExportRoutes {
+                model: model.to_owned(),
+                routes,
+                reach,
+            },
+            path,
+        );
+    }
+
+    /// Asks for an export and fetches it into `path` (one at a time).
+    fn fetch(&mut self, what: String, ask: AdminAsk, path: PathBuf) {
         if self.data.download.is_some() {
             self.data
                 .said
-                .push(("a line is being fetched already".into(), true));
+                .push(("a file is being fetched already".into(), true));
             return;
         }
         let mut part = path.clone().into_os_string();
         part.push(".part");
         self.data.download = Some(Download {
             token: String::new(),
-            line: line.to_owned(),
+            what,
             path,
             part: part.into(),
             file: None,
@@ -834,12 +1057,7 @@ impl Conn {
             got: 0,
             note: String::new(),
         });
-        self.send(
-            AdminAsk::ExportLine {
-                model: line.to_owned(),
-            },
-            Want::Export,
-        );
+        self.send(ask, Want::Export);
     }
 
     fn export_ready(&mut self, t: ohl_server::admin::TransferInfo) {
@@ -898,12 +1116,7 @@ impl Conn {
             .and_then(|()| std::fs::rename(&d.part, &d.path));
         let said = match finished {
             Ok(()) => (
-                format!(
-                    "line {} written to {}: {}",
-                    d.line,
-                    d.path.display(),
-                    d.note
-                ),
+                format!("{} written to {}: {}", d.what, d.path.display(), d.note),
                 false,
             ),
             Err(e) => (format!("{}: {e}", d.path.display()), true),
@@ -1121,5 +1334,189 @@ impl Conn {
             },
             Want::Act(format!("setting {key}")),
         );
+    }
+}
+
+/// The Routes and Branches pages (2026-12-24).
+impl Conn {
+    /// Asks for the routes.
+    pub fn ask_routes(&mut self) {
+        if !self.awaits(&Want::Routes) {
+            self.send(AdminAsk::Routes, Want::Routes);
+        }
+    }
+
+    /// Asks for the branches.
+    pub fn ask_branches(&mut self) {
+        if !self.awaits(&Want::Branches) {
+            self.send(AdminAsk::Branches, Want::Branches);
+        }
+    }
+
+    /// Asks for a page of a route's history (`skip` revisions left out).
+    pub fn ask_history(&mut self, model: &str, route: &str, skip: usize) {
+        let want = Want::History(model.to_owned(), route.to_owned(), skip);
+        if !self.awaits(&want) {
+            self.send(
+                AdminAsk::RouteHistory {
+                    model: model.to_owned(),
+                    route: route.to_owned(),
+                    skip,
+                    limit: crate::pages_routes::HISTORY_ROWS,
+                },
+                want,
+            );
+        }
+    }
+
+    /// The history of the route shown: asked when it is another route's,
+    /// or the route has a newer revision than when it was asked.
+    pub(crate) fn want_history(&mut self, model: &str, route: &str, last: Option<&str>) {
+        let held = self
+            .data
+            .history
+            .as_ref()
+            .is_some_and(|h| h.model == model && h.route == route);
+        let first = Want::History(model.to_owned(), route.to_owned(), 0);
+        if self.awaits(&first) || (held && self.data.history_at.as_deref() == last) {
+            return;
+        }
+        if !held {
+            self.data.history = None;
+        }
+        // (Said once: a refused question is not asked each frame.)
+        if !held && self.data.history_asked == Some((model.to_owned(), route.to_owned())) {
+            return;
+        }
+        self.data.history_asked = Some((model.to_owned(), route.to_owned()));
+        self.data.history_at = last.map(str::to_owned);
+        self.ask_history(model, route, 0);
+    }
+
+    /// Asks for branch `branch`'s members.
+    pub fn ask_members(&mut self, model: &str, branch: &str) {
+        let want = Want::Members(model.to_owned(), branch.to_owned());
+        if !self.awaits(&want) {
+            self.send(
+                AdminAsk::BranchMembers {
+                    model: model.to_owned(),
+                    branch: branch.to_owned(),
+                },
+                want,
+            );
+        }
+    }
+
+    /// What the branch shown changes (`members`: its members instead),
+    /// asked when it is another branch's or the branch changed since.
+    pub(crate) fn want_branch(
+        &mut self,
+        model: &str,
+        branch: &str,
+        last: Option<LastChange>,
+        members: bool,
+        checks: bool,
+    ) {
+        let key = (model.to_owned(), branch.to_owned(), last.clone(), checks);
+        if members {
+            let held = self
+                .data
+                .members
+                .as_ref()
+                .is_some_and(|m| m.model == model && m.branch == branch);
+            if (held && self.data.members_at == last)
+                || (!held && self.data.members_asked.as_ref() == Some(&key))
+            {
+                return;
+            }
+            self.data.members_asked = Some(key);
+            self.data.members_at = last;
+            self.ask_members(model, branch);
+            return;
+        }
+        let held = self.data.branch_page.as_ref().is_some_and(|p| {
+            p.model == model && p.page.branch == branch && (!checks || p.checks.is_some())
+        });
+        if (held && self.data.page_at == last)
+            || (!held && self.data.page_asked.as_ref() == Some(&key))
+        {
+            return;
+        }
+        self.data.page_asked = Some(key);
+        self.data.page_at = last;
+        self.ask_branch_page(model, branch, checks);
+    }
+
+    /// Asks for branch `branch`'s page, its checks too when asked.
+    pub fn ask_branch_page(&mut self, model: &str, branch: &str, checks: bool) {
+        self.send(
+            AdminAsk::BranchPage {
+                model: model.to_owned(),
+                branch: branch.to_owned(),
+                checks,
+            },
+            Want::BranchPage(model.to_owned(), branch.to_owned(), checks),
+        );
+    }
+
+    /// Shows what a branch changes on the map (none: nothing).
+    pub fn show_overlay(&mut self, of: Option<(String, String)>) {
+        self.data.overlay = None;
+        self.data.overlay_of = of;
+        self.ask_overlay();
+    }
+
+    fn ask_overlay(&mut self) {
+        let Some((model, branch)) = self.data.overlay_of.clone() else {
+            return;
+        };
+        let want = Want::Overlay(model.clone(), branch.clone());
+        if self.awaits(&want) {
+            return;
+        }
+        self.data.overlay_at = self
+            .data
+            .branch_last(&(model.clone(), branch.clone()))
+            .flatten();
+        self.send(AdminAsk::BranchOverlay { model, branch }, want);
+    }
+
+    /// The branches came again: the overlay shown asked again when its
+    /// branch changed since, taken away when the branch is gone.
+    fn refresh_overlay(&mut self) {
+        let Some(of) = self.data.overlay_of.clone() else {
+            return;
+        };
+        match self.data.branch_last(&of) {
+            None => {
+                self.data.overlay_of = None;
+                self.data.overlay = None;
+            }
+            Some(last) if last != self.data.overlay_at => self.ask_overlay(),
+            Some(_) => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ASKED_A_SECOND, ASKED_AT_ONCE, Pace};
+    use std::time::{Duration, Instant};
+
+    /// Never more than the server takes (32 at once, 8 a second), and the
+    /// pace comes back.
+    #[test]
+    fn questions_are_asked_at_the_servers_pace() {
+        let mut p = Pace::new();
+        let start = Instant::now();
+        let mut sent = 0;
+        for ms in 0..10_000u64 {
+            if p.take(start + Duration::from_millis(ms)) {
+                sent += 1;
+            }
+            assert!(f64::from(sent) <= 32.0 + 8.0 * ms as f64 / 1000.0);
+        }
+        let all = ASKED_AT_ONCE + ASKED_A_SECOND * 10.0;
+        assert!((f64::from(sent) - all).abs() <= 1.0, "{sent}");
     }
 }

@@ -32,6 +32,10 @@ pub enum Page {
     Operations,
     /// The map.
     Map,
+    /// The routes (2026-12-24; admin messages 5).
+    Routes,
+    /// The branches over routes (as [`Page::Routes`]).
+    Branches,
     /// Users and groups.
     Users,
     /// Roles: the permission matrix.
@@ -54,10 +58,12 @@ pub enum Page {
 
 impl Page {
     /// Every page, in the order shown.
-    pub const ALL: [Page; 12] = [
+    pub const ALL: [Page; 14] = [
         Page::Overview,
         Page::Operations,
         Page::Map,
+        Page::Routes,
+        Page::Branches,
         Page::Shared,
         Page::Lines,
         Page::Libraries,
@@ -75,6 +81,8 @@ impl Page {
             Page::Overview => "Overview",
             Page::Operations => "Operations",
             Page::Map => "Map",
+            Page::Routes => "Routes",
+            Page::Branches => "Branches",
             Page::Users => "Users and groups",
             Page::Roles => "Roles",
             Page::Assignments => "Assignments",
@@ -96,7 +104,13 @@ impl Page {
     pub fn stages_cf(self) -> bool {
         matches!(
             self,
-            Page::Shared | Page::Libraries | Page::Lines | Page::Audit | Page::Plugins
+            Page::Shared
+                | Page::Libraries
+                | Page::Lines
+                | Page::Audit
+                | Page::Plugins
+                | Page::Routes
+                | Page::Branches
         )
     }
 }
@@ -195,6 +209,18 @@ pub enum Window {
         name: String,
         /// Twins within, m.
         tolerance: f64,
+    },
+    /// A route's settings: its owner group, built, protected (then "what
+    /// changes").
+    Route {
+        /// The route as it is.
+        row: Box<ohl_server::admin::RouteRow>,
+        /// Its owner group (empty: none).
+        group: String,
+        /// Built.
+        built: bool,
+        /// Protected.
+        protected: bool,
     },
     /// A network setting changed.
     Setting {
@@ -307,6 +333,7 @@ impl App {
         (!page.admins_only() || c.data.network_admin())
             && (!page.stages_cf() || c.data.stages_cf())
             && (page != Page::Plugins || c.data.plugin_set())
+            && (!matches!(page, Page::Routes | Page::Branches) || c.data.routes_branches())
     }
 
     /// True once `key` was last done `every` ago (or never): done now.

@@ -215,6 +215,23 @@ impl App {
         });
     }
 
+    /// The file being fetched, if any: what, how far.
+    pub(crate) fn download_ui(ui: &mut egui::Ui, c: &crate::conn::Conn) {
+        let Some(d) = &c.data.download else { return };
+        ui.horizontal(|ui| {
+            if d.bytes == 0 {
+                ui.spinner();
+                ui.label(format!("{}: written on the server…", d.what));
+            } else {
+                ui.add(
+                    egui::ProgressBar::new(d.got as f32 / d.bytes.max(1) as f32)
+                        .desired_width(240.0)
+                        .text(format!("{}: {} of {}", d.what, mb(d.got), mb(d.bytes))),
+                );
+            }
+        });
+    }
+
     /// Lines (stage E): the lines the user may see; one exported as a
     /// standalone project file (written on the server, fetched in
     /// pieces); a project file imported as a new line (network admins).
@@ -256,20 +273,7 @@ impl App {
                 });
             }
         });
-        if let Some(d) = &c.data.download {
-            ui.horizontal(|ui| {
-                if d.bytes == 0 {
-                    ui.spinner();
-                    ui.label(format!("line {}: written on the server…", d.line));
-                } else {
-                    ui.add(
-                        egui::ProgressBar::new(d.got as f32 / d.bytes.max(1) as f32)
-                            .desired_width(240.0)
-                            .text(format!("line {}: {} of {}", d.line, mb(d.got), mb(d.bytes))),
-                    );
-                }
-            });
-        }
+        Self::download_ui(ui, c);
         if let Some(u) = &c.data.upload {
             ui.horizontal(|ui| {
                 if u.importing {
@@ -712,6 +716,19 @@ impl App {
                     &mut f.until,
                 );
                 ui.end_row();
+                // (An older server would leave it out without a word.)
+                if c.data.routes_branches() {
+                    field(
+                        ui,
+                        "Branch",
+                        "One branch over routes, as MODEL/BRANCH: what was done and refused on \
+                         it, the rights given and taken back on it",
+                        &mut f.branch,
+                    );
+                    ui.end_row();
+                } else {
+                    f.branch.clear();
+                }
             });
         let page = c.data.audit.clone();
         let mut ask: Option<Option<i64>> = None;
