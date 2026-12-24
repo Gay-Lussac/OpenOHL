@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use eframe::{egui, egui_wgpu};
 use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
-use ohl_foundation_ui::{Asked, FoundationPanel, Host};
+use ohl_foundation_ui::{Asked, FoundationPanel, Host, PartsPage, Wanted};
 use ohl_structure_link::JointOptions;
 use ohl_structure_link::line_file::{is_line_file, name_of};
 use ohl_ui::messages::{error_label, message};
@@ -100,6 +100,10 @@ pub struct FoundationsApp {
     pub table_shown: bool,
     /// What its runs were asked last.
     line_asked: LineAsked,
+    /// The library of foundation parts.
+    pub parts: PartsPage,
+    /// It is shown, in place of all else.
+    pub parts_shown: bool,
     /// The plan angle that means ahead along the line, degrees.
     pub ahead: f64,
     view: View,
@@ -144,6 +148,8 @@ impl FoundationsApp {
             table: None,
             table_shown: false,
             line_asked: kept(storage, LINE_KEY).unwrap_or_default(),
+            parts: PartsPage::default(),
+            parts_shown: false,
             ahead: 0.0,
             view: View::default(),
             dock: kept(storage, DOCK_KEY).unwrap_or_else(default_dock),
@@ -187,7 +193,7 @@ impl FoundationsApp {
             self.close_line();
         }
         self.opened = Some(Opened::new(place));
-        self.table_shown = false;
+        (self.table_shown, self.parts_shown) = (false, false);
         self.view = View::default();
         self.message = None;
     }
@@ -197,7 +203,7 @@ impl FoundationsApp {
         self.remember(&file);
         self.close_line();
         self.table = Some(LineTable::new(file, self.line_asked.clone()));
-        self.table_shown = true;
+        (self.table_shown, self.parts_shown) = (true, false);
         self.opened = None;
         self.message = None;
     }
@@ -220,7 +226,7 @@ impl FoundationsApp {
     }
 
     fn open_asked(&mut self, place: Place) {
-        if self.panel.unsaved().is_empty() {
+        if self.unsaved().is_empty() {
             self.go_to(place);
         } else {
             self.leaving = Some(Leaving::Open(place));
@@ -264,6 +270,34 @@ impl FoundationsApp {
                 ui.spinner().on_hover_text("The line's run goes on");
             }
         });
+    }
+
+    /// The library of foundation parts beside the structures in the folder
+    /// `dir`, at the entry `id`.
+    pub fn open_parts(&mut self, dir: &Path, id: Option<&str>) {
+        let examples = ohl_ui::manual::shipped("examples/foundations/FoundationParts");
+        self.parts.open(dir, examples);
+        if let Some(id) = id {
+            self.parts.show(id);
+        }
+        self.parts_shown = true;
+    }
+
+    /// The folder of the structures shown (none: nothing is opened).
+    fn structures(&self) -> Option<PathBuf> {
+        let of_line = || self.table.as_ref()?.path.parent().map(Path::to_path_buf);
+        (self.opened.as_ref().map(|o| o.place.dir().to_path_buf())).or_else(of_line)
+    }
+
+    /// The library of what is opened, else of a folder asked for.
+    fn parts_of_opened(&mut self) {
+        let dir = self.structures().or_else(|| {
+            let dialog = rfd::FileDialog::new().set_title("The folder of the structures");
+            dialog.pick_folder()
+        });
+        if let Some(d) = dir {
+            self.open_parts(&d, None);
+        }
     }
 
     fn open_dialog(&mut self) {
@@ -314,6 +348,13 @@ impl FoundationsApp {
             // (Once the panels are drawn.)
             Some(Asked::Section) => self.focus = Some(Panel::Section),
             Some(Asked::LoadCases) => self.open_structure(),
+            Some(Asked::Parts) => {
+                let near = self.structures();
+                let (dir, id) = self.panel.library_wanted(near.as_deref());
+                if let Some(d) = dir.or(near) {
+                    self.open_parts(&d, id.as_deref());
+                }
+            }
             None => {}
         }
     }
@@ -408,6 +449,37 @@ impl FoundationsApp {
         }
     }
 
+    fn quit(&self, ui: &mut egui::Ui) {
+        if ui.button("Quit").clicked() {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+
+    /// Undo of what is shown.
+    fn undo(&mut self) {
+        if self.parts_shown {
+            self.parts.undo();
+        } else {
+            self.panel.undo();
+        }
+    }
+
+    /// Redo of what is shown.
+    fn redo(&mut self) {
+        if self.parts_shown {
+            self.parts.redo();
+        } else {
+            self.panel.redo();
+        }
+    }
+
+    /// The files with changes not saved, the library's too.
+    fn unsaved(&self) -> Vec<String> {
+        let mut out = self.panel.unsaved();
+        out.extend(self.parts.unsaved());
+        out
+    }
+
     fn menu(&mut self, ui: &mut egui::Ui) {
         let is_open = self.opened.is_some();
         egui::MenuBar::new().ui(ui, |ui| {
@@ -435,7 +507,31 @@ impl FoundationsApp {
                 {
                     self.open_structure();
                 }
+                if ui
+                    .button("Foundation parts\u{2026}")
+                    .on_hover_text(
+                        "The library of concretes, reinforcing steels, micropiles and anchor \
+                         bolts the foundations name",
+                    )
+                    .clicked()
+                {
+                    self.parts_of_opened();
+                }
                 ui.separator();
+                if self.parts_shown {
+                    let there = !self.parts.unsaved().is_empty();
+                    if ui
+                        .add_enabled(there, egui::Button::new("Save"))
+                        .on_hover_text("The library of foundation parts")
+                        .on_disabled_hover_text("Nothing to save in the library")
+                        .clicked()
+                    {
+                        self.parts.save();
+                    }
+                    ui.separator();
+                    self.quit(ui);
+                    return;
+                }
                 let page = self.panel.page_unsaved();
                 if ui
                     .add_enabled(page, egui::Button::new("Save"))
@@ -454,23 +550,25 @@ impl FoundationsApp {
                     self.panel.save_page_elsewhere();
                 }
                 ui.separator();
-                if ui.button("Quit").clicked() {
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-                }
+                self.quit(ui);
             });
             ui.menu_button("Edit", |ui| {
-                let (undo, redo) = (self.panel.undo_name(), self.panel.redo_name());
+                let (undo, redo) = if self.parts_shown {
+                    (self.parts.undo_name(), self.parts.redo_name())
+                } else {
+                    (self.panel.undo_name(), self.panel.redo_name())
+                };
                 let named = |what: &str, name: &Option<String>| match name {
                     Some(n) => format!("{what}: {n}"),
                     None => what.to_owned(),
                 };
                 let b = egui::Button::new(named("Undo", &undo));
                 if ui.add_enabled(undo.is_some(), b).clicked() {
-                    self.panel.undo();
+                    self.undo();
                 }
                 let b = egui::Button::new(named("Redo", &redo));
                 if ui.add_enabled(redo.is_some(), b).clicked() {
-                    self.panel.redo();
+                    self.redo();
                 }
             });
             // (A tick menu stays open.)
@@ -594,6 +692,13 @@ impl FoundationsApp {
             if ui.button("Open a structure\u{2026}").clicked() {
                 self.open_dialog();
             }
+            if ui
+                .button("Foundation parts\u{2026}")
+                .on_hover_text("The library of concretes, bars, micropiles and anchor bolts")
+                .clicked()
+            {
+                self.parts_of_opened();
+            }
             ui.add_space(6.0);
             ui.weak(
                 "With its loads from the line: pick a structure in OHL-Design, then Open in \
@@ -626,7 +731,11 @@ impl FoundationsApp {
         let shift = Modifiers::COMMAND | Modifiers::SHIFT;
         let key = |m, k| ctx.input_mut(|i| i.consume_key(m, k));
         // (Save from within a field too: it is written as it is typed.)
-        if key(shift, Key::S) {
+        if self.parts_shown {
+            if key(Modifiers::COMMAND, Key::S) && !self.parts.unsaved().is_empty() {
+                self.parts.save();
+            }
+        } else if key(shift, Key::S) {
             self.panel.save_page_elsewhere();
         } else if key(Modifiers::COMMAND, Key::S) && self.panel.page_unsaved() {
             self.panel.save_page();
@@ -635,9 +744,9 @@ impl FoundationsApp {
             return;
         }
         if key(shift, Key::Z) || key(Modifiers::COMMAND, Key::Y) {
-            self.panel.redo();
+            self.redo();
         } else if key(Modifiers::COMMAND, Key::Z) {
-            self.panel.undo();
+            self.undo();
         }
         if key(Modifiers::COMMAND, Key::O) {
             self.open_dialog();
@@ -645,10 +754,14 @@ impl FoundationsApp {
         if key(Modifiers::COMMAND, Key::Q) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
-        if self.panel.asking()
-            && !egui::Popup::is_any_open(ctx)
-            && key(Modifiers::NONE, Key::Escape)
-        {
+        let popup = egui::Popup::is_any_open(ctx);
+        if self.parts_shown && self.parts.asking() {
+            if !popup && key(Modifiers::NONE, Key::Escape) {
+                self.parts.cancel_question();
+            }
+            return;
+        }
+        if self.panel.asking() && !popup && key(Modifiers::NONE, Key::Escape) {
             self.panel.cancel_question();
         }
     }
@@ -656,7 +769,7 @@ impl FoundationsApp {
     /// Changes not saved are asked about before the window closes or another
     /// structure is opened.
     fn leaving_question(&mut self, ctx: &egui::Context) {
-        let unsaved = self.panel.unsaved();
+        let unsaved = self.unsaved();
         if ctx.input(|i| i.viewport().close_requested()) && !unsaved.is_empty() && !self.close_now {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.leaving = Some(Leaving::Close);
@@ -680,6 +793,10 @@ impl FoundationsApp {
                     if ui.button("Save").clicked() {
                         // (Its question or why not is in the panel.)
                         go = self.panel.save_all();
+                        if go && !self.parts.unsaved().is_empty() {
+                            go = self.parts.save();
+                            self.parts_shown = !go;
+                        }
                         stay = !go;
                     }
                     go |= ui.button("Don't save").clicked();
@@ -700,19 +817,19 @@ impl FoundationsApp {
             }
             Leaving::Open(place) => {
                 self.panel.drop_changes();
+                self.parts.drop_changes();
                 self.go_to(place);
             }
         }
     }
 
     fn name_window(&mut self, ctx: &egui::Context) {
-        let star = if self.panel.unsaved().is_empty() {
-            ""
-        } else {
-            "* "
-        };
+        let star = if self.unsaved().is_empty() { "" } else { "* " };
         let line = self.table.as_ref().filter(|_| self.table_shown);
         let title = match &self.opened {
+            _ if self.parts_shown => {
+                format!("{} \u{2014} {star}foundation parts", crate::APP_NAME)
+            }
             _ if line.is_some() => {
                 let t = line.expect("just seen");
                 let line = t
@@ -856,6 +973,18 @@ impl eframe::App for FoundationsApp {
         }
         egui::Panel::top("menu").show(ui, |ui| self.menu(ui));
         self.status(ui);
+        if self.parts_shown {
+            if let Some(t) = &mut self.table {
+                t.follow(&ctx);
+            }
+            let wanted = egui::CentralPanel::default()
+                .show(ui, |ui| self.parts.ui(ui, &crate::help::open_section))
+                .inner;
+            if wanted == Some(Wanted::Back) {
+                self.parts_shown = false;
+            }
+            return;
+        }
         if let Some(t) = &mut self.table {
             t.follow(&ctx);
             egui::Panel::top("line-or-structure").show(ui, |ui| self.switch(ui));

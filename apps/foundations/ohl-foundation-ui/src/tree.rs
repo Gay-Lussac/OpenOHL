@@ -118,6 +118,73 @@ fn over(item: &mut Item, mut value: Value) {
     *item = Item::Value(value);
 }
 
+/// Writes `text` as a comment behind the value at `way`, where it has a line of
+/// its own.
+pub(crate) fn comment(doc: &mut DocumentMut, way: &str, text: &str) {
+    let (table, key) = split(way);
+    if let Some(Node::Lines(t)) = at(doc, table, false)
+        && let Some(v) = t.get_mut(key).and_then(Item::as_value_mut)
+    {
+        v.decor_mut().set_suffix(format!("  # {text}"));
+    }
+}
+
+/// A value read, to be written (none: of a kind no file here has).
+pub(crate) fn value_of(v: &toml::Value) -> Option<Value> {
+    Some(match v {
+        toml::Value::String(s) => s.as_str().into(),
+        toml::Value::Integer(i) => (*i).into(),
+        toml::Value::Float(f) => (*f).into(),
+        toml::Value::Boolean(b) => (*b).into(),
+        toml::Value::Array(a) => {
+            let all: Option<Vec<Value>> = a.iter().map(value_of).collect();
+            Array::from_iter(all?).into()
+        }
+        toml::Value::Table(t) => {
+            let mut out = InlineTable::new();
+            for (k, v) in t {
+                out.insert(k, value_of(v)?);
+            }
+            out.into()
+        }
+        toml::Value::Datetime(_) => return None,
+    })
+}
+
+/// A table read, to be written as one of its own.
+pub(crate) fn table_of(t: &toml::Table) -> Option<Table> {
+    let mut out = apart();
+    for (k, v) in t {
+        out.insert(k, Item::Value(value_of(v)?));
+    }
+    Some(out)
+}
+
+/// `new` put behind the other rows at `way`, on lines of its own.
+pub(crate) fn add_row(doc: &mut DocumentMut, way: &str, new: Table) -> Result<usize, String> {
+    let last = match rows(doc, way) {
+        Some(Rows::Lines(a)) => a.len(),
+        Some(Rows::Inline(a)) => a.len(),
+        None => 0,
+    };
+    row(doc, way, last.saturating_sub(1), Move::Add)?;
+    match rows(doc, way).ok_or(NO_TABLE)? {
+        Rows::Lines(a) => {
+            let t = a.get_mut(last).ok_or(NO_TABLE)?;
+            for (k, v) in new {
+                t.insert(&k, v);
+            }
+        }
+        Rows::Inline(a) => {
+            let t = (a.get_mut(last).and_then(Value::as_inline_table_mut)).ok_or(NO_TABLE)?;
+            for (k, v) in new {
+                t.insert(&k, v.into_value().map_err(|_| NO_TABLE)?);
+            }
+        }
+    }
+    Ok(last)
+}
+
 /// Takes `key` out, with its table or rows.
 pub(crate) fn remove(doc: &mut DocumentMut, way: &str) {
     let (table, key) = split(way);

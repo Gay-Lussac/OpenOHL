@@ -99,7 +99,7 @@ fn follow<T: Kept>(
     let file = match (found, before.and_then(|b| b.file.ok())) {
         (Err(e), _) => Err(e.words(word(which), id)),
         (Ok(f), Some(mut p)) if p.doc.path() == Some(&f) => {
-            p.look();
+            p.look(at.dir.as_deref());
             Ok(p)
         }
         (Ok(f), _) => Ok(Picked::open(f)),
@@ -178,6 +178,29 @@ impl Seen {
                 .spacing([8.0, 4.0])
                 .show(ui, |ui| {
                     row(ui, "Foundation", self.foundation.as_ref().map(Shown::words));
+                    let taken = (self.foundation.as_ref().and_then(Shown::values))
+                        .map_or(&[][..], |f| &f.taken);
+                    if !taken.is_empty() {
+                        ui.label("From the library").on_hover_text(
+                            "The entries of the library of foundation parts it takes values from",
+                        );
+                        ui.vertical(|ui| {
+                            for t in taken {
+                                let text = egui::RichText::new(format!("{}: {t}", t.place()));
+                                let open = t.origin.is_some_and(|o| o.to_confirm());
+                                let text = match t.otherwise().is_empty() && !open {
+                                    true => text,
+                                    false => text.color(warn),
+                                };
+                                let mut tip = t.values_in_words();
+                                for o in t.otherwise() {
+                                    tip += &format!("\n{o}");
+                                }
+                                ui.add(egui::Label::new(text).wrap()).on_hover_text(tip);
+                            }
+                        });
+                        ui.end_row();
+                    }
                     row(ui, "Ground", self.ground.as_ref().map(Shown::words));
                     if self.ground.is_none() {
                         return;
@@ -233,9 +256,10 @@ impl Seen {
         let of = self.foundation.as_ref()?.values()?;
         let mut h = DefaultHasher::new();
         let stamp = |p: Option<u64>| p.unwrap_or_default();
-        stamp((self.foundation.as_ref()).and_then(|s| Some(s.file.as_ref().ok()?.stamp)))
+        stamp((self.foundation.as_ref()).and_then(|s| Some(s.file.as_ref().ok()?.state())))
             .hash(&mut h);
-        stamp((self.ground.as_ref()).and_then(|s| Some(s.file.as_ref().ok()?.stamp))).hash(&mut h);
+        stamp((self.ground.as_ref()).and_then(|s| Some(s.file.as_ref().ok()?.state())))
+            .hash(&mut h);
         let surface = self.at.of_line.as_ref().and_then(|l| l.surface);
         let falls = surface.map_or([0.0; 2], |s| [s.slope_deg, s.falls_to_deg]);
         (feet.iter().flatten().chain(&falls).map(|v| v.to_bits()))

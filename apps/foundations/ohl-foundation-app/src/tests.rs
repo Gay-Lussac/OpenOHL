@@ -24,6 +24,7 @@ use crate::app::{FoundationsApp, Panel};
 use crate::opened::Place;
 
 mod line;
+mod parts;
 mod steel;
 
 const PLUGIN: &str = "foundation-check-example";

@@ -11,6 +11,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
+use ohl_foundation_calc::report::LoadCases;
 use ohl_foundation_calc::{hold, sections};
 use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
@@ -27,6 +28,7 @@ use ohl_ui::rows::Table;
 use ohl_ui::tool_window;
 
 use crate::choose::ChoiceAt;
+use crate::edit::Wants;
 use crate::files::{Chosen, FOUNDATIONS, GROUNDS, MOVEMENTS, Settings, name, written};
 use crate::forms::NEW;
 use crate::lie::{Lie, lowest};
@@ -134,6 +136,8 @@ pub enum Asked {
     LoadCases,
     /// The cut through the foundation ([`FoundationPanel::section`]).
     Section,
+    /// The library of foundation parts ([`FoundationPanel::library_wanted`]).
+    Parts,
 }
 
 /// A run's answer and what it was asked for.
@@ -193,6 +197,10 @@ pub struct FoundationPanel {
     hide_steel: bool,
     /// The folder of the structure, for new files.
     pub(crate) dir: Option<PathBuf>,
+    /// The entry of the library to be shown.
+    pub(crate) entry_wanted: Option<String>,
+    /// Values about to be made an entry.
+    pub(crate) take_in: Option<crate::take_in::TakeIn>,
     /// The cut shown.
     pub(crate) cut: crate::section::Cut,
     norm: Option<String>,
@@ -261,7 +269,12 @@ impl FoundationPanel {
     pub fn report(&self) -> Option<String> {
         let s = self.current()?;
         let not_confirmed = self.not_confirmed.as_deref();
-        let doc = s.report(&self.not_saved(), not_confirmed, &self.profiles);
+        let doc = s.report(
+            &self.not_saved(),
+            not_confirmed,
+            &self.profiles,
+            LoadCases::All,
+        );
         Some(doc.html())
     }
 
@@ -426,13 +439,13 @@ impl FoundationPanel {
         self.dir = host.dir.map(Path::to_path_buf);
         self.follow_line(host, false);
         if let Some(p) = &mut self.foundation {
-            p.look();
+            p.look(host.dir);
         }
         if let Some(p) = &mut self.ground {
-            p.look();
+            p.look(host.dir);
         }
         if let Some(p) = &mut self.feet {
-            p.look();
+            p.look(host.dir);
         }
         self.others = [
             self.foundation.as_ref().and_then(|p| p.doc.path()),
@@ -618,12 +631,42 @@ impl FoundationPanel {
                 self.run_row(ui, host, key);
                 self.answer_ui(ui, host, key);
             }
-            Page::Foundation => self.file_page(ui, host, Which::Foundation),
+            Page::Foundation => {
+                self.file_page(ui, host, Which::Foundation);
+                self.wants_of_fields(&mut asked);
+                self.take_in_ui(ui.ctx(), host);
+            }
             Page::Ground => self.file_page(ui, host, Which::Ground),
             Page::Feet => self.file_page(ui, host, Which::Feet),
         }
         self.question(ui.ctx(), host);
         asked
+    }
+
+    /// What a row *Entry* asked for.
+    fn wants_of_fields(&mut self, asked: &mut Option<Asked>) {
+        let wants = self
+            .foundation
+            .as_mut()
+            .and_then(|p| p.editing.wants.take());
+        match wants {
+            Some(Wants::Library(id)) => {
+                self.entry_wanted = id;
+                *asked = Some(Asked::Parts);
+            }
+            Some(Wants::TakeIn(way, list)) => {
+                self.take_in = Some(crate::take_in::TakeIn::of(way, list));
+            }
+            None => {}
+        }
+    }
+
+    /// The folder of the library the foundation picked names entries of
+    /// (`near`: the structure's), and the entry to be shown there.
+    pub fn library_wanted(&mut self, near: Option<&Path>) -> (Option<PathBuf>, Option<String>) {
+        let file = self.foundation.as_ref().and_then(|p| p.doc.path());
+        let dir = crate::take_in::library_of(file, near);
+        (dir, self.entry_wanted.take())
     }
 
     fn fields(&mut self, ui: &mut egui::Ui, host: &Host, asked: &mut Option<Asked>) {

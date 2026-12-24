@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use ohl_core::budget::CancelToken;
 use ohl_document::Document;
 use ohl_foundation_calc::giving::{states, states_to_solve};
+use ohl_foundation_calc::report::LoadCases;
 use ohl_foundation_link::check::Outcome;
 use ohl_foundation_link::open::Open;
 use ohl_foundation_model::foundation::FoundationType;
@@ -110,22 +111,22 @@ fn governs(s: &Shown) -> Option<Governs> {
 ///
 /// Expected cost: that of the run ([`Times::seconds`]).
 pub fn in_brief(q: Question, cancel: &CancelToken) -> Option<Result<Brief, String>> {
-    Some(in_brief_and_full(q, cancel, false, None)?.map(|(b, _)| b))
+    Some(in_brief_and_full(q, cancel, None, None)?.map(|(b, _)| b))
 }
 
-/// As [`in_brief`], and with it the report the panel would save, once `full`
-/// says so; `not_confirmed`: the ground, where nobody confirmed it.
+/// As [`in_brief`], and with it the report the panel would save with the load
+/// cases `full` (none: no report); `not_confirmed`: the ground, where nobody confirmed it.
 pub fn in_brief_and_full(
     q: Question,
     cancel: &CancelToken,
-    full: bool,
+    full: Option<LoadCases>,
     not_confirmed: Option<&str>,
 ) -> Option<Result<(Brief, Option<Document>), String>> {
     let profiles = q.profiles.clone();
     let done = answer(q, cancel, &At::default())?;
     Some(done.map(|a| {
         let s = Shown::new(a);
-        let doc = full.then(|| s.report(&[], not_confirmed, &profiles));
+        let doc = full.map(|cases| s.report(&[], not_confirmed, &profiles, cases));
         (Brief::of(&s), doc)
     }))
 }

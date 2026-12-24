@@ -72,6 +72,8 @@ pub(crate) enum Kind {
     Numbers(usize, &'static str),
     /// Numbers in a list, each in a field of its own.
     Each(&'static Each),
+    /// Any number of them in a list: "10 mm, 12 mm".
+    Several(&'static Unit),
 }
 
 /// Numbers in a list as they are shown one by one.
@@ -168,7 +170,12 @@ pub(crate) struct Same {
     pub pairs: &'static [(&'static str, &'static str)],
 }
 
-const fn needed(key: &'static str, label: &'static str, kind: Kind, help: &'static str) -> Field {
+pub(crate) const fn needed(
+    key: &'static str,
+    label: &'static str,
+    kind: Kind,
+    help: &'static str,
+) -> Field {
     Field {
         key,
         label,
@@ -315,6 +322,10 @@ pub(crate) const FOUNDATION: &[Part] = &[
         help: "Of the block, pads, chimneys and slab",
         inline: false,
         parts: &[
+            inside::entry(
+                "A concrete of the library of foundation parts, by its id: its values count here \
+                 where none is typed below",
+            ),
             Part::One(open(
                 "density",
                 "Density",
@@ -749,6 +760,10 @@ const PILE: &[Part] = &[
         Kind::Quantity(&M),
         "Its lowest part, that holds in the ground",
     )),
+    inside::entry(
+        "A micropile of the library of foundation parts, by its id: its hole, bar, casing and \
+         grout count here where nothing is typed below. How far down its casing goes is typed here",
+    ),
     Part::One(needed(
         "diameter",
         "Diameter of the hole",
@@ -785,6 +800,27 @@ const PILE: &[Part] = &[
         Kind::Quantity(&MPA),
         NOT_GIVEN,
         "Without it the steel's strength is not calculated",
+    )),
+    Part::One(open(
+        "bar_tensile",
+        "Tensile strength of the bar",
+        Kind::Quantity(&MPA),
+        NOT_GIVEN,
+        "Where it breaks. For a design code's plugin; the calculation does not read it",
+    )),
+    Part::One(open(
+        "bar_outside",
+        "Width of a hollow bar",
+        Kind::Quantity(&MM),
+        "a solid bar",
+        "Outside, over its thread. For the drawing only: what carries is its area",
+    )),
+    Part::One(open(
+        "bar_inside",
+        "Its hole",
+        Kind::Quantity(&MM),
+        "none",
+        "The diameter of the hole in the bar. For the drawing only",
     )),
     Part::One(open(
         "elasticity",
@@ -853,6 +889,7 @@ const PILE: &[Part] = &[
             )),
         ],
     }),
+    crate::parts_forms::STATED_LOADS,
     Part::Sub(Sub {
         key: "tested",
         title: "Load test",
@@ -1443,6 +1480,7 @@ pub(crate) fn shown(kind: Kind, value: &toml::Value) -> String {
             "; ",
         ),
         (Kind::Numbers(..), _) => list(value, &plain, ", "),
+        (Kind::Several(u), _) => list(value, &|v| shown(Kind::Quantity(u), v), ", "),
         (Kind::Each(e), _) => e.shown(value).join(", "),
         _ => plain(value),
     }
@@ -1495,6 +1533,13 @@ pub(crate) fn read(kind: Kind, text: &str, before: &str) -> Result<Value, String
             }
             Ok(Array::from_iter(all).into())
         }
+        Kind::Several(u) => {
+            let mut all = Array::new();
+            for one in text.split(',').filter(|t| !t.trim().is_empty()) {
+                all.push(quantity(u, one.trim(), "")?);
+            }
+            Ok(all.into())
+        }
         Kind::Each(e) => {
             let all: Vec<String> = text.split(',').map(str::to_owned).collect();
             if all.len() != e.names.len() {
@@ -1545,6 +1590,7 @@ pub(crate) fn stand_in(kind: Kind) -> toml::Value {
         Kind::Heads(_) => toml::Value::Array(vec![vec![0.0; 2].into()]),
         Kind::Numbers(n, _) => vec![0.0; n].into(),
         Kind::Each(e) => vec![0.0; e.names.len()].into(),
+        Kind::Several(_) => vec![1.0].into(),
     }
 }
 
@@ -1597,14 +1643,14 @@ pub(crate) const NEW: [(&str, &str, &[&str]); 7] = [
 ];
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use ohl_foundation_model::foundation::FoundationType;
     use ohl_foundation_model::ground::GroundProfile;
     use ohl_foundation_model::origin::Origin;
 
     /// The keys of `parts`.
-    fn keys(parts: &[Part]) -> Vec<&'static str> {
+    pub(crate) fn keys(parts: &[Part]) -> Vec<&'static str> {
         (parts.iter())
             .flat_map(|p| match p {
                 Part::One(f) => vec![f.key],
@@ -1620,7 +1666,7 @@ mod tests {
 
     /// The keys the model knows in the table of `text` that holds `zz`, as
     /// its own refusal lists them.
-    fn known(error: &str) -> Vec<String> {
+    pub(crate) fn known(error: &str) -> Vec<String> {
         let (_, list) = (error.split_once("expected one of "))
             .or_else(|| error.split_once("expected "))
             .unwrap_or_else(|| panic!("{error}"));
@@ -1629,6 +1675,14 @@ mod tests {
             .step_by(2)
             .map(str::to_owned)
             .collect()
+    }
+
+    /// The way to the first row of `way`.
+    fn row_of(way: &str, rows: &[&str]) -> String {
+        match way.rsplit_once('.') {
+            Some((_, last)) if rows.contains(&last) => format!("{way}.0"),
+            _ => way.to_owned(),
+        }
     }
 
     /// Goes through the tables of `parts`, `zz` put into each.
@@ -1658,9 +1712,14 @@ mod tests {
             "feet",
             "measured_at",
             "borehole",
+            "stated_load",
         ];
         let mut theirs = known(&parse(&text(way, &rows)));
         let mut ours: Vec<String> = keys(parts).into_iter().map(str::to_owned).collect();
+        // (The name of an entry is taken out before the model reads the rest.)
+        if let Some((name, _)) = ohl_foundation_model::parts::name_key(&row_of(way, &rows)) {
+            theirs.push(name.to_owned());
+        }
         theirs.sort();
         ours.sort();
         assert_eq!(ours, theirs, "[{way}]");

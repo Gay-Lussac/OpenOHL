@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 
 use eframe::egui;
+use ohl_foundation_model::parts::{self, List, Own};
 use ohl_ui::messages::{error_label, message};
 use ohl_ui::rows::Table;
 use ohl_ui::tool_window;
@@ -25,6 +26,8 @@ use crate::tree::{self, Move};
 /// Widths of the columns: names, values, origins, documents.
 const NAMES: f32 = 155.0;
 const VALUES: f32 = 130.0;
+/// (Wider: the id of an entry.)
+const ENTRY: f32 = 190.0;
 const ORIGIN: f32 = 115.0;
 const DOCUMENT: f32 = 70.0;
 
@@ -56,6 +59,17 @@ pub(crate) struct Editing {
     either: BTreeMap<String, usize>,
     /// The row looked at.
     row: BTreeMap<String, usize>,
+    /// What the program round the fields is asked for.
+    pub wants: Option<Wants>,
+}
+
+/// What a row *Entry* asks for that is not in its own file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Wants {
+    /// The library, at the entry of this id.
+    Library(Option<String>),
+    /// The values of the table at the way made an entry of the list.
+    TakeIn(String, List),
 }
 
 impl Editing {
@@ -92,6 +106,9 @@ enum Does {
     FirstBorehole,
     /// Tables made like others: from, to.
     Same(Vec<(String, String)>),
+    /// The values of an entry written in, instead of its name (the way to it),
+    /// with a comment at the first.
+    WriteIn(String, Vec<(String, Value)>, String),
     /// The field typed in was left.
     Leave,
 }
@@ -118,6 +135,16 @@ impl Does {
             Self::Rename(k, name) => tree::rename_layer(d, *k, name),
             Self::FirstBorehole => tree::first_borehole(d),
             Self::Same(pairs) => pairs.iter().try_for_each(|(a, b)| tree::copy(d, a, b)),
+            Self::WriteIn(name, values, note) => {
+                tree::remove(d, name);
+                for (way, v) in values {
+                    tree::set(d, way, v.clone())?;
+                }
+                if let Some((way, _)) = values.first() {
+                    tree::comment(d, way, note);
+                }
+                Ok(())
+            }
             Self::Leave => Ok(()),
         }
     }
@@ -125,13 +152,27 @@ impl Does {
 
 /// The fields of `p`; true when its text changed.
 pub(crate) fn form<T: Kept>(ui: &mut egui::Ui, p: &mut Picked<T>) -> bool {
+    form_at(ui, p, T::FORM, "")
+}
+
+/// The fields `parts` of the table at `way` of `p` alone.
+pub(crate) fn form_at<T: Kept>(
+    ui: &mut egui::Ui,
+    p: &mut Picked<T>,
+    parts: &'static [Part],
+    way: &str,
+) -> bool {
     let mut form = Form {
         state: std::mem::take(&mut p.editing),
         acts: Vec::new(),
         p,
     };
-    if let Some(all) = &form.p.values {
-        form.table(ui, T::FORM, all, "");
+    let table = form.p.values.as_ref().and_then(|all| match way {
+        "" => Some(all),
+        way => crate::picked::at(all, way)?.as_table(),
+    });
+    if let Some(t) = table {
+        form.table(ui, parts, t, way);
     }
     let Form { state, acts, .. } = form;
     p.editing = state;
@@ -233,6 +274,12 @@ impl<T: Kept> Form<'_, T> {
         if let Kind::Each(each) = f.kind {
             return self.each(ui, f, each, &here, value);
         }
+        if let Some((key, list)) = names_entry::<T>(way)
+            && key == f.key
+        {
+            return self.entry(ui, f, list, way, value);
+        }
+        let of_entry = self.of_entry(&here);
         ui.scope(|ui| {
             ui.set_min_width(NAMES);
             tool_window::label(ui, f.label, f.help)
@@ -246,12 +293,13 @@ impl<T: Kept> Form<'_, T> {
             }
             _ => {
                 let now = (value.and_then(bare)).map_or(String::new(), |v| forms::shown(f.kind, v));
-                let empty = f.without.unwrap_or("needed");
+                let empty = (of_entry.as_deref()).unwrap_or(f.without.unwrap_or("needed"));
                 if let Some(text) = self.typed(ui, id, &here, f.label, &now, empty, VALUES) {
                     self.write(f, &here, &text);
                 }
             }
         }
+        self.beside_entry(ui, f, &here, of_entry.is_some());
         if f.given {
             self.origin(ui, f, &here, value);
         } else if f.key == "origin" {
@@ -270,6 +318,217 @@ impl<T: Kept> Form<'_, T> {
             ui.label("");
             ui.colored_label(ui.visuals().warn_fg_color, &p.text);
             ui.end_row();
+        }
+    }
+
+    /// What an entry named in the file gives at `here`.
+    fn of_entry(&self, here: &str) -> Option<String> {
+        self.p.looked.taken.iter().find_map(|t| {
+            let key = beside(&t.way, here);
+            let (_, v) = t.values.iter().find(|(k, _)| k == key)?;
+            Some(v.clone())
+        })
+    }
+
+    /// What the file says at `here` instead of its entry.
+    fn own_instead(&self, here: &str) -> Option<Own> {
+        self.p.looked.taken.iter().find_map(|t| {
+            let key = beside(&t.way, here);
+            t.own.iter().find(|o| o.key == key).cloned()
+        })
+    }
+
+    /// Beside a field: that its value is the entry's, or how to get that back.
+    fn beside_entry(&mut self, ui: &mut egui::Ui, f: &Field, here: &str, of_entry: bool) {
+        if f.given {
+            return;
+        }
+        if of_entry {
+            ui.weak("entry").on_hover_text(
+                "Taken from the entry named above. A value typed here counts instead, for this \
+                 foundation",
+            );
+            return;
+        }
+        if let Some(own) = self.own_instead(here) {
+            let r = ui.small_button(format!("Back to {}", own.entry));
+            let tip = format!(
+                "{} is this foundation's own; the entry says {}. Back to the entry's",
+                own.own, own.entry
+            );
+            if r.on_hover_text(tip).clicked() {
+                self.state.unread.remove(here);
+                self.state.typing = None;
+                let what = format!("{}, back to the entry's", f.label);
+                self.act(&what, None, Does::Remove(vec![here.to_owned()]));
+            }
+            return;
+        }
+        let falls = self.p.looked.taken.iter().find_map(|t| {
+            let key = beside(&t.way, here);
+            t.left
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.clone())
+        });
+        if let Some(v) = falls {
+            ui.weak("not the entry's").on_hover_text(format!(
+                "The entry's {v} does not count: it belongs to a value this foundation has of its \
+                 own"
+            ));
+        }
+    }
+
+    /// The row that names an entry of a library for the table at `way`.
+    fn entry(
+        &mut self,
+        ui: &mut egui::Ui,
+        f: &'static Field,
+        list: List,
+        way: &str,
+        value: Option<&toml::Value>,
+    ) {
+        let here = below(way, f.key);
+        let now = value.map(|v| forms::shown(Kind::Text, v));
+        let now = now.filter(|v| !v.trim().is_empty());
+        ui.scope(|ui| {
+            ui.set_min_width(NAMES);
+            tool_window::label(ui, f.label, f.help)
+        });
+        let mut pick: Option<Option<String>> = None;
+        let shown = match &now {
+            None => egui::RichText::new("none").weak(),
+            Some(id) => {
+                let text = egui::RichText::new(id);
+                match self.p.parts.one(list, id) {
+                    Ok(_) => text,
+                    Err(_) => text.color(ui.visuals().error_fg_color),
+                }
+            }
+        };
+        // (The buttons below the choice: beside it they would push the last
+        // column out of the window.)
+        ui.vertical(|ui| {
+            let r = egui::ComboBox::from_id_salt(self.id(&here))
+                .selected_text(shown)
+                .width(ENTRY)
+                .truncate()
+                .show_ui(ui, |ui| {
+                    if ui.selectable_label(now.is_none(), "none").clicked() {
+                        pick = Some(None);
+                    }
+                    let mut any = false;
+                    for (file, e) in self.p.parts.all().filter(|(_, e)| e.list == list) {
+                        any = true;
+                        let on = now.as_deref() == Some(&e.id);
+                        let mut text = e.title().to_owned();
+                        let short = e.in_short();
+                        if !short.is_empty() {
+                            text += &format!("  \u{2014}  {short}");
+                        }
+                        let mut tip = format!("{} in {file}", e.id);
+                        if let Some(o) = e.origin {
+                            tip += &format!("\n{}: {}", o.words(), e.source);
+                        }
+                        if ui.selectable_label(on, text).on_hover_text(tip).clicked() {
+                            pick = Some(Some(e.id.clone()));
+                        }
+                    }
+                    if !any {
+                        let none =
+                            format!("No {} in {} beside this file", list.words(), list.library());
+                        ui.weak(none);
+                    }
+                });
+            r.response.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, f.label)
+            });
+            self.entry_buttons(ui, list, way, &here, now.as_ref());
+        });
+        ui.end_row();
+        match pick {
+            Some(None) => self.act(f.label, None, Does::Remove(vec![here.clone()])),
+            Some(Some(id)) => self.act(f.label, None, Does::Set(here.clone(), id.into())),
+            None => {}
+        }
+        let wrong = self.p.looked.problems.iter().filter(|p| p.at == here);
+        for text in wrong.map(|p| p.text.clone()) {
+            ui.label("");
+            wrong_ui(ui, text);
+            ui.end_row();
+        }
+        let Some(t) = self.p.looked.taken.iter().find(|t| t.way == way) else {
+            return;
+        };
+        if let Some(o) = t.origin {
+            ui.label("");
+            let colour = match o.to_confirm() {
+                true => ui.visuals().warn_fg_color,
+                false => ui.visuals().weak_text_color(),
+            };
+            let text = format!("{}: {}", o.words(), t.source);
+            said_ui(ui, text, colour, egui::TextStyle::Small);
+            ui.end_row();
+        }
+        for n in &t.notes {
+            ui.label("");
+            let colour = ui.visuals().warn_fg_color;
+            said_ui(ui, n.clone(), colour, egui::TextStyle::Body);
+            ui.end_row();
+        }
+    }
+
+    /// What can be done with the entry named, and with own values.
+    fn entry_buttons(
+        &mut self,
+        ui: &mut egui::Ui,
+        list: List,
+        way: &str,
+        here: &str,
+        now: Option<&String>,
+    ) {
+        let typed = (self.p.value(way).and_then(toml::Value::as_table))
+            .is_some_and(|t| !parts::values_for(list, t).is_empty());
+        if List::OWN.contains(&list) {
+            ui.horizontal(|ui| {
+                let r = ui.small_button("Library\u{2026}");
+                let tip = "The library of foundation parts, to look at it or to add to it";
+                if r.on_hover_text(tip).clicked() {
+                    self.state.wants = Some(Wants::Library(now.cloned()));
+                }
+                if !typed {
+                    return;
+                }
+                let r = ui.small_button("Make an entry\u{2026}");
+                let tip = "The values of this table written into the library as an entry, which \
+                           this foundation names from then on";
+                if r.on_hover_text(tip).clicked() {
+                    self.state.wants = Some(Wants::TakeIn(way.to_owned(), list));
+                }
+            });
+        }
+        let taken = self.p.looked.taken.iter().find(|t| t.way == way);
+        if let Some(t) = taken {
+            let r = ui.small_button("Write the values in");
+            let tip = "The entry's values into this file and its name out: the foundation can be \
+                       passed on alone, and does not change with the library any more";
+            if r.on_hover_text(tip).clicked() {
+                let of = |k: &str| match k.starts_with("steel.") {
+                    true => k.to_owned(),
+                    false => below(way, k),
+                };
+                let filled = &self.p.looked.filled;
+                let values = (t.values.iter())
+                    .filter_map(|(k, _)| {
+                        let at = of(k);
+                        let v = tree::value_of(crate::picked::at(filled, &at)?)?;
+                        Some((at, v))
+                    })
+                    .collect();
+                let note = format!("of the entry {t}").replace('\n', " ");
+                let does = Does::WriteIn(here.to_owned(), values, note);
+                self.act("The entry's values written in", None, does);
+            }
         }
     }
 
@@ -336,7 +595,7 @@ impl<T: Kept> Form<'_, T> {
         here: &str,
         what: &str,
         now: &str,
-        empty: &'static str,
+        empty: &str,
         width: f32,
     ) -> Option<String> {
         // (Left while it was not drawn, on another page or tab.)
@@ -445,9 +704,22 @@ impl<T: Kept> Form<'_, T> {
         value: Option<&toml::Value>,
     ) {
         let now = value.map(|v| forms::shown(f.kind, v));
+        let of_entry = self.of_entry(here).map(|v| {
+            // (What a file writes as true, an entry's values say as yes.)
+            let key = match (f.kind, v.as_str()) {
+                (Kind::YesNo(_), "yes") => "true",
+                (Kind::YesNo(_), _) => "false",
+                (_, v) => v,
+            };
+            let words = all.iter().find(|c| c.0 == key).map(|c| c.1.to_owned());
+            words.unwrap_or(v)
+        });
         let shown = match (&now, f.without) {
             (Some(v), _) => {
                 egui::RichText::new((all.iter().find(|c| c.0 == v)).map_or(v.as_str(), |c| c.1))
+            }
+            (None, _) if of_entry.is_some() => {
+                egui::RichText::new(of_entry.unwrap_or_default()).weak()
             }
             (None, Some(w)) => egui::RichText::new(w).weak(),
             (None, None) => egui::RichText::new("needed").color(ui.visuals().warn_fg_color),
@@ -575,8 +847,13 @@ impl<T: Kept> Form<'_, T> {
 
     fn either(&mut self, ui: &mut egui::Ui, e: &'static Either, t: &toml::Table, way: &str) {
         let here = below(way, e.label);
-        let has = option_of(e, t);
-        let now = has.unwrap_or_else(|| self.state.either.get(&here).copied().unwrap_or(0));
+        let of_entry = |k: &usize| {
+            let mut fields = e.options[*k].1.iter();
+            fields.any(|f| self.of_entry(&below(way, f.key)).is_some())
+        };
+        let now = (option_of(e, t).or_else(|| self.state.either.get(&here).copied()))
+            .or_else(|| (0..e.options.len()).find(of_entry))
+            .unwrap_or(0);
         ui.scope(|ui| {
             ui.set_min_width(NAMES);
             tool_window::label(ui, e.label, e.help)
@@ -640,6 +917,7 @@ impl<T: Kept> Form<'_, T> {
                 error_label(ui, format!("[{here}] is no table"));
             }
             None if offered(way, s.key, t) => {
+                self.problems(ui, &here);
                 let r = ui.button(format!("Add: {}", s.title)).on_hover_text(s.help);
                 if r.clicked() {
                     let does = Does::Table(here, s.inline);
@@ -690,6 +968,11 @@ impl<T: Kept> Form<'_, T> {
         ui.add_space(6.0);
         tool_window::heading(ui, r.title, r.help);
         self.problems(ui, &here);
+        if let Some(v) = self.of_entry(&here) {
+            ui.add(
+                egui::Label::new(egui::RichText::new(format!("Of the entry: {v}")).weak()).wrap(),
+            );
+        }
         let none = Vec::new();
         let rows = (t.get(r.key).and_then(toml::Value::as_array)).unwrap_or(&none);
         let mut now = self.state.row(&here).min(rows.len().saturating_sub(1));
@@ -1033,6 +1316,21 @@ const DEPTH: &str = "The depth of its underside below the surface at the borehol
                      lies below the end";
 const NO_LAYER: &str = "The ground has no layer of this name: name one so above, or empty the row";
 
+/// The key the table at `way` of a foundation names an entry by, and of which
+/// list.
+fn names_entry<T: Kept>(way: &str) -> Option<(&'static str, List)> {
+    (T::EXTENSION == crate::files::FOUNDATIONS)
+        .then(|| parts::name_key(way))
+        .flatten()
+}
+
+/// The way `here` as seen from the table at `way`, where it leads into it.
+fn beside<'a>(way: &str, here: &'a str) -> &'a str {
+    (here.strip_prefix(way))
+        .and_then(|h| h.strip_prefix('.'))
+        .unwrap_or(here)
+}
+
 /// The names of rows, "" where one has none.
 fn names_of(rows: Option<&toml::Value>) -> Vec<String> {
     let name = |r: &toml::Value| {
@@ -1127,7 +1425,12 @@ pub(crate) fn capital(text: &str) -> String {
 /// where they are.
 fn wrong_ui(ui: &mut egui::Ui, text: String) {
     let colour = ui.visuals().error_fg_color;
-    let font = egui::TextStyle::Body.resolve(ui.style());
+    said_ui(ui, text, colour, egui::TextStyle::Body);
+}
+
+/// `text` over the columns beside, without making its own one wider.
+fn said_ui(ui: &mut egui::Ui, text: String, colour: egui::Color32, style: egui::TextStyle) {
+    let font = style.resolve(ui.style());
     let g = ui.painter().layout(text.clone(), font, colour, 430.0);
     let (at, r) = ui.allocate_exact_size(egui::vec2(VALUES, g.size().y), egui::Sense::hover());
     ui.painter().galley(at.left_top(), g, colour);

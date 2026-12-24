@@ -7,17 +7,19 @@
 
 use std::collections::BTreeSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
-use ohl_foundation_link::FootMovements;
+use ohl_foundation_link::{FootMovements, library};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::parts::{self, Filled, Library, List, Parts, Taken};
 use ohl_foundation_model::problem::Problem;
 use toml_edit::DocumentMut;
 
 use crate::doc::Doc;
 use crate::edit::Editing;
-use crate::files::{FOUNDATIONS, GROUNDS, MOVEMENTS, name};
+use crate::files::{FOUNDATIONS, GROUNDS, MOVEMENTS, name, written};
 use crate::forms::{self, Either, Field, Kind, Part, UNSHOWN};
 use crate::inside_forms;
 
@@ -30,8 +32,17 @@ pub(crate) trait Kept: Clone + serde::de::DeserializeOwned {
     /// What it is, in words.
     const WHAT: &'static str;
 
-    fn parse_text(text: &str) -> Result<Self, String>;
+    /// `parts`: the entries at hand for the names in it.
+    fn parse_text(text: &str, parts: &Parts) -> Result<Self, String>;
     fn found(&self) -> Vec<Problem>;
+    /// The library files with entries it can name, in `folders`.
+    fn library(_folders: &[PathBuf]) -> Vec<PathBuf> {
+        Vec::new()
+    }
+    /// Lays the values of the entries named in `values` into them.
+    fn fill(_values: &mut toml::Table, _parts: &Parts) -> Filled {
+        Filled::default()
+    }
     /// One change of its text, with what else in it follows from that.
     fn change(
         d: &mut DocumentMut,
@@ -46,12 +57,20 @@ impl Kept for FoundationType {
     const FORM: &'static [Part] = forms::FOUNDATION;
     const WHAT: &'static str = "foundation";
 
-    fn parse_text(text: &str) -> Result<Self, String> {
-        Self::parse(text)
+    fn parse_text(text: &str, parts: &Parts) -> Result<Self, String> {
+        Self::parse_with(text, parts)
     }
 
     fn found(&self) -> Vec<Problem> {
         self.problems()
+    }
+
+    fn library(folders: &[PathBuf]) -> Vec<PathBuf> {
+        library::files_of(folders, &LISTS)
+    }
+
+    fn fill(values: &mut toml::Table, parts: &Parts) -> Filled {
+        parts::fill(values, parts)
     }
 
     /// (Its version is that of what it holds.)
@@ -59,10 +78,35 @@ impl Kept for FoundationType {
         d: &mut DocumentMut,
         change: impl FnOnce(&mut DocumentMut) -> Result<(), String>,
     ) -> Result<(), String> {
-        let before = inside_forms::has_steel(d);
+        let before = inside_forms::version_of(d);
         change(d)?;
         inside_forms::keep_version(d, before);
         Ok(())
+    }
+}
+
+/// All a foundation can name an entry of, to choose from.
+const LISTS: [List; 6] = [
+    List::Concrete,
+    List::Reinforcement,
+    List::Micropile,
+    List::AnchorBolt,
+    List::Bolt,
+    List::Material,
+];
+
+impl Kept for Library {
+    const EXTENSION: &'static str = parts::PARTS_FILE_EXTENSION;
+    const FORM: &'static [Part] = crate::parts_forms::LIBRARY;
+    const WHAT: &'static str = "library";
+
+    fn parse_text(text: &str, _: &Parts) -> Result<Self, String> {
+        parts::read_file(text)?;
+        toml::from_str(text).map_err(|e| e.to_string())
+    }
+
+    fn found(&self) -> Vec<Problem> {
+        self.problems()
     }
 }
 
@@ -71,7 +115,7 @@ impl Kept for GroundProfile {
     const FORM: &'static [Part] = forms::GROUND;
     const WHAT: &'static str = "ground";
 
-    fn parse_text(text: &str) -> Result<Self, String> {
+    fn parse_text(text: &str, _: &Parts) -> Result<Self, String> {
         Self::parse(text)
     }
 
@@ -85,7 +129,7 @@ impl Kept for FootMovements {
     const FORM: &'static [Part] = forms::MEASURED;
     const WHAT: &'static str = "measured movements";
 
-    fn parse_text(text: &str) -> Result<Self, String> {
+    fn parse_text(text: &str, _: &Parts) -> Result<Self, String> {
         Self::parse(text)
     }
 
@@ -103,11 +147,23 @@ pub(crate) struct Looked {
     pub problems: Vec<Problem>,
     /// Keys the program does not know.
     pub unknown: Vec<String>,
+    /// What it takes from the entries it names.
+    pub taken: Vec<Taken>,
+    /// Its values with those of the entries laid in.
+    pub filled: toml::Table,
 }
 
 /// One picked, or a new one.
 pub(crate) struct Picked<T> {
     pub doc: Doc,
+    /// The structure's folder, where one in no file looks for its libraries.
+    near: Option<PathBuf>,
+    /// The library files looked in, as they were then.
+    libraries: Vec<(PathBuf, Option<SystemTime>)>,
+    /// Their entries.
+    pub parts: Parts,
+    /// What of them it names, as a number.
+    named: u64,
     /// Of its text.
     pub stamp: u64,
     pub read: Result<T, String>,
@@ -138,6 +194,10 @@ impl<T: Kept> Picked<T> {
     fn of(doc: Doc) -> Self {
         let mut p = Self {
             doc,
+            near: None,
+            libraries: Vec::new(),
+            parts: Parts::default(),
+            named: 0,
             stamp: 0,
             read: Err(String::new()),
             last: None,
@@ -158,7 +218,19 @@ impl<T: Kept> Picked<T> {
         self.stamp = h.finish();
         let read = match &self.doc.unread {
             Some(e) => Err(e.clone()),
-            None => T::parse_text(self.doc.plain()),
+            None => {
+                // (Not with every letter typed: once per change of theirs.)
+                let now = self.libraries_now();
+                if now != self.libraries {
+                    let files: Vec<PathBuf> = now.iter().map(|l| l.0.clone()).collect();
+                    self.parts = library::read_files(&files);
+                    self.libraries = now;
+                }
+                let mut h = DefaultHasher::new();
+                parts::state(self.doc.plain(), &self.parts).hash(&mut h);
+                self.named = h.finish();
+                T::parse_text(self.doc.plain(), &self.parts)
+            }
         };
         self.read = read.map_err(|e| match self.doc.path() {
             Some(p) => format!("{}: {e}", p.display()),
@@ -168,14 +240,49 @@ impl<T: Kept> Picked<T> {
         if let (Ok(t), Some(v)) = (&self.read, &self.values) {
             self.last = Some((t.clone(), v.clone()));
         }
-        self.looked = self.values.as_ref().map(look::<T>).unwrap_or_default();
+        self.looked =
+            (self.values.as_ref()).map_or_else(Looked::default, |v| look::<T>(v, &self.parts));
     }
 
-    /// Reads its file again when it was written since.
-    pub fn look(&mut self) {
-        if self.doc.look() {
+    /// Its libraries read anew with the next look, whenever they were written.
+    pub fn read_libraries_again(&mut self) {
+        self.libraries.clear();
+        self.parts = Parts::default();
+    }
+
+    /// The library files it can name entries of, and when each was written.
+    fn libraries_now(&self) -> Vec<(PathBuf, Option<SystemTime>)> {
+        let folders = match (self.doc.path(), &self.near) {
+            (Some(f), _) => library::folders_of(f),
+            (None, Some(d)) => library::folders_from(d),
+            (None, None) => return Vec::new(),
+        };
+        (T::library(&folders).into_iter())
+            .map(|f| {
+                let at = written(&f);
+                (f, at)
+            })
+            .collect()
+    }
+
+    /// Reads its file again when it was written since, or a library it names
+    /// entries of; `near`: the structure's folder.
+    pub fn look(&mut self, near: Option<&Path>) {
+        if self.near.as_deref() != near {
+            self.near = near.map(Path::to_path_buf);
+        }
+        // (Both: what is on the disk is seen in any case.)
+        let read = self.doc.look();
+        if read || self.libraries_now() != self.libraries {
             self.follow();
         }
+    }
+
+    /// What it reads as, as a number: its text and the entries it names.
+    pub fn state(&self) -> u64 {
+        let mut h = DefaultHasher::new();
+        (self.stamp, self.named).hash(&mut h);
+        h.finish()
     }
 
     /// Whether closing it would lose something.
@@ -191,7 +298,7 @@ impl<T: Kept> Picked<T> {
     /// What it says as a number, with what was typed and does not read.
     pub fn says(&self) -> u64 {
         let mut h = DefaultHasher::new();
-        self.stamp.hash(&mut h);
+        self.state().hash(&mut h);
         for (way, u) in &self.editing.unread {
             (way, &u.text).hash(&mut h);
         }
@@ -351,14 +458,20 @@ impl Walk {
     }
 }
 
-fn look<T: Kept>(values: &toml::Table) -> Looked {
+fn look<T: Kept>(values: &toml::Table, parts: &Parts) -> Looked {
     let mut copy = values.clone();
+    let of_entries = T::fill(&mut copy, parts);
     let mut walk = Walk {
-        out: Looked::default(),
+        out: Looked {
+            taken: of_entries.taken,
+            filled: copy.clone(),
+            ..Looked::default()
+        },
         filled: BTreeSet::new(),
     };
     walk.table(T::FORM, &mut copy, "");
     let Walk { mut out, filled } = walk;
+    out.problems.extend(of_entries.problems);
     if let Ok(t) = toml::Value::Table(copy).try_into::<T>() {
         let of_a_stand_in =
             |p: &Problem| filled.contains(&p.at) || p.with.iter().any(|w| filled.contains(w));
@@ -430,7 +543,54 @@ mod tests {
             let all = (l.missing.len(), l.problems.len(), l.unknown.len());
             assert_eq!(all, (0, 0, 0), "{}: {l:?}", path.display());
         }
-        assert!(seen >= 9);
+        assert!(seen >= 10);
+    }
+
+    /// A file of before that names no entry is saved as it was but for what is
+    /// changed: its version too, for the programs of before to read it. One
+    /// that names an entry gets the version they refuse, and its own back
+    /// once the name is gone.
+    #[test]
+    fn a_file_without_names_keeps_its_version() {
+        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/foundations");
+        let to = std::env::temp_dir().join(format!("ohl-kept-{}.ohlfo", std::process::id()));
+        let edit = |p: &mut Picked<FoundationType>, way: &str, v: &str| {
+            let change = |d: &mut DocumentMut| match v {
+                "" => {
+                    crate::tree::remove(d, way);
+                    Ok(())
+                }
+                v => crate::tree::set(d, way, v.into()),
+            };
+            let changed = |d: &mut DocumentMut| FoundationType::change(d, change);
+            p.doc.edit(way, None, changed).unwrap();
+            p.follow();
+        };
+        for (file, version) in [
+            ("pad-footing.ohlfo", 1),
+            ("block.ohlfo", 1),
+            ("pad-with-stub.ohlfo", 2),
+            ("block-with-anchor-bolts.ohlfo", 2),
+        ] {
+            let text = std::fs::read_to_string(from.join(file)).unwrap();
+            let said = format!("version = {version}");
+            assert!(text.contains(&said), "{file}");
+            let mut p = Picked::<FoundationType>::open(from.join(file));
+            let id = p.value("id").unwrap().as_str().unwrap().to_owned();
+            edit(&mut p, "id", "another");
+            p.doc.save(Some(&to), true).unwrap();
+            let kept = std::fs::read_to_string(&to).unwrap();
+            assert_eq!(
+                kept,
+                text.replacen(&format!("id = \"{id}\""), "id = \"another\"", 1),
+                "{file}"
+            );
+            edit(&mut p, "concrete.entry", "example-concrete-25");
+            assert!(p.doc.text().contains("version = 3"), "{file}");
+            edit(&mut p, "concrete.entry", "");
+            assert!(p.doc.text().contains(&said), "{file}");
+        }
+        std::fs::remove_file(&to).unwrap();
     }
 
     #[test]
@@ -447,5 +607,40 @@ mod tests {
         assert!(p.read.is_err());
         assert_eq!(p.shown().unwrap().depth(), 2.0);
         assert_eq!(p.name(), "b");
+    }
+
+    /// An entry of the library beside it: its values are there, and another
+    /// library gives another foundation.
+    #[test]
+    fn a_changed_entry_is_seen() {
+        let dir = std::env::temp_dir().join(format!("ohl-picked-{}", std::process::id()));
+        let (own, lib) = (dir.join("Foundations"), dir.join("FoundationParts"));
+        for d in [&own, &lib] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/foundations");
+        let read = |f: &str| std::fs::read_to_string(from.join(f)).unwrap();
+        let file = own.join("pad.ohlfo");
+        std::fs::write(&file, read("pad-on-named-micropiles.ohlfo")).unwrap();
+        let mut p = Picked::<FoundationType>::open(file);
+        assert!(p.read.as_ref().unwrap_err().contains("nothing taken"));
+        let at: Vec<&str> = p.looked.problems.iter().map(|p| p.at.as_str()).collect();
+        assert!(at.contains(&"concrete.entry") && at.contains(&"footing.pile.0.entry"));
+        let parts = read("FoundationParts/example-parts.ohlfparts");
+        std::fs::write(lib.join("a.ohlfparts"), &parts).unwrap();
+        p.look(None);
+        assert!(p.read.is_ok() && p.looked.problems.is_empty());
+        let (before, text) = (p.state(), p.stamp);
+        std::fs::write(lib.join("b.ohlfparts"), "").unwrap();
+        p.look(None);
+        assert_eq!(p.state(), before);
+        let other = parts.replace("wall = \"8 mm\"", "wall = \"7 mm\"");
+        std::fs::write(lib.join("a.ohlfparts"), other).unwrap();
+        // (Written within the clock's step of the last look.)
+        p.read_libraries_again();
+        p.follow();
+        assert_ne!(p.state(), before);
+        assert_eq!(p.stamp, text);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -563,12 +563,14 @@ impl FoundationPanel {
 
     /// Whether a question waits for its answer.
     pub fn asking(&self) -> bool {
-        self.ask.is_some()
+        self.ask.is_some() || self.take_in.is_some()
     }
 
     /// Escape on the question: nothing is done.
     pub fn cancel_question(&mut self) {
-        self.ask = None;
+        if self.ask.take().is_none() {
+            self.take_in = None;
+        }
     }
 
     /// The names of the files with changes not saved, of structures not shown

@@ -15,9 +15,10 @@ use eframe::egui;
 use ohl_core::budget::CancelToken;
 use ohl_document::Document;
 use ohl_foundation_calc::giving::with_law;
+use ohl_foundation_calc::report::LoadCases;
 use ohl_foundation_calc::{Input, Results, calculate, within};
 use ohl_foundation_link::check::{Checked, Inside, Norm, check, parameters_file};
-use ohl_foundation_link::check_report::report_headed;
+use ohl_foundation_link::check_report::{Head, report_headed};
 use ohl_foundation_link::stands::strength_known;
 use ohl_foundation_link::{
     Ask, Behind, FootMovements, Giving, JointOptions, LoadCaseRecipe, LoadTable, Made, MadeCases,
@@ -152,7 +153,13 @@ pub(crate) struct Answer {
 impl Answer {
     /// The report, the command line's; `first`: what stands at its head;
     /// `not_confirmed`: its ground, where nobody confirmed it.
-    pub fn report(&self, date: &str, first: &[String], not_confirmed: Option<&str>) -> Document {
+    pub fn report(
+        &self,
+        date: &str,
+        first: &[String],
+        not_confirmed: Option<&str>,
+        cases: LoadCases,
+    ) -> Document {
         let input = Input {
             foundation: &self.foundation,
             ground: &self.ground,
@@ -161,9 +168,13 @@ impl Answer {
             software: SOFTWARE,
         };
         let checks = self.checked.as_slice();
-        let giving = self.giving.as_ref();
-        let r = &self.results;
-        report_headed(&input, r, checks, date, first, giving, not_confirmed)
+        let head = Head {
+            first,
+            giving: self.giving.as_ref(),
+            not_confirmed,
+            cases,
+        };
+        report_headed(&input, &self.results, checks, date, &head)
     }
 }
 
@@ -545,7 +556,7 @@ mod tests {
                     .unwrap();
                 let (cases, feet) = (a.loads.cases.len(), a.loads.feet.len());
                 let html = crate::results::Shown::new(a)
-                    .report(&[], None, &Profiles::default())
+                    .report(&[], None, &Profiles::default(), LoadCases::All)
                     .html();
                 let name = format!("length-{name}-{cases}-cases-{feet}-feet.html");
                 std::fs::write(dir.join(name), html).unwrap();

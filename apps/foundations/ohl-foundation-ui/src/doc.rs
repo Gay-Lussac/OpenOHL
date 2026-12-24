@@ -105,6 +105,11 @@ impl Doc {
         &self.text
     }
 
+    /// Its file's text, as last read or saved.
+    pub fn base(&self) -> &str {
+        without_mark(&self.base)
+    }
+
     /// The text without the mark some editors begin a file with.
     pub fn plain(&self) -> &str {
         without_mark(&self.text)

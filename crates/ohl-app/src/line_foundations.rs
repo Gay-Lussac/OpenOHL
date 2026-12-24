@@ -46,7 +46,7 @@ use crate::job::Job;
 use crate::menu::error_label;
 use crate::model::Model;
 use crate::revision::{Revision, Uses};
-use crate::structure_app::{POLL, foundations_signature, inputs_of, line_name};
+use crate::structure_app::{POLL, foundation_folders, foundations_signature, inputs_of, line_name};
 
 /// Its page of the user guide.
 pub const GUIDE: (&str, &str) = (
@@ -117,7 +117,7 @@ struct Watched {
     /// The line's own file or project.
     source: PathBuf,
     /// The folders of the foundations and grounds, and what was in them.
-    folders: ([PathBuf; 2], u64),
+    folders: ([PathBuf; 3], u64),
     /// Whether the line is the one it was written from.
     same: bool,
     /// What came of the last choices of the table, and whether that is not
@@ -144,6 +144,9 @@ pub struct LineFoundations {
     /// How many structures it writes.
     writes: usize,
     watched: Option<Watched>,
+    /// The library's folders OHL-Foundations was opened on, what was in them
+    /// and when they were looked at.
+    parts: Option<([PathBuf; 3], u64, Instant)>,
     pub started: Started,
     /// How many load cases the line has, by its state.
     cases: Option<(Revision, usize)>,
@@ -315,6 +318,19 @@ impl LineFoundations {
         });
     }
 
+    /// Whether the library opened from the menu was saved since the last look.
+    fn parts_saved(&mut self) -> bool {
+        let Some((folders, was, looked)) = &mut self.parts else {
+            return false;
+        };
+        if looked.elapsed() < POLL {
+            return false;
+        }
+        *looked = Instant::now();
+        let now = foundations_signature(&*folders);
+        std::mem::replace(was, now) != now
+    }
+
     /// The file is of the line as it is (`now`), or of an older one: said
     /// beside it, for the table, as is what the structures stand on by now.
     fn look(&mut self, now: Of, line: &str, model: &Model) -> Seen {
@@ -458,6 +474,12 @@ enum Ask {
 /// The window, and the file watched, open or not.
 pub fn window(ctx: &egui::Context, r: &mut Ready) {
     let (local, level) = (r.loads.local, r.loads.level_for(&r.model.line));
+    if r.line_foundations.parts.is_some() {
+        ctx.request_repaint_after(POLL);
+        if r.line_foundations.parts_saved() {
+            r.foundations_saved("the library of foundation parts");
+        }
+    }
     let w = &mut r.line_foundations;
     if !w.open && !w.making.running() && w.watched.is_none() {
         return;
@@ -524,7 +546,7 @@ fn opened(r: &mut Ready) {
     // (One of another day is nobody's word on the line as it is.)
     let _ = std::fs::remove_file(choices_path(&m.file));
     let folder = ohl_core::files::dir_of(&m.file);
-    let folders = [folder.join("Foundations"), folder.join("Grounds")];
+    let folders = foundation_folders(&folder);
     w.watched = Some(Watched {
         file: m.file.clone(),
         of: m.of,
@@ -536,6 +558,25 @@ fn opened(r: &mut Ready) {
         looked: Instant::now(),
     });
     start(r);
+}
+
+/// OHL-Foundations on the project's library of foundation parts: what was
+/// done, or why not. What it saves is kept in the project.
+pub fn open_parts(r: &mut Ready) -> Result<String, String> {
+    let dir = crate::model::structures_dir(&r.model.sources);
+    let w = &mut r.line_foundations;
+    if w.started.dry_run.is_none()
+        && let Ok(program) = FOUNDATIONS.find()
+    {
+        r.structure_apps.check_version(&FOUNDATIONS, &program);
+    }
+    let folders = foundation_folders(&dir);
+    let args = vec!["--parts".into(), dir.into_os_string()];
+    let said = w.started.open_with(&FOUNDATIONS, args)?;
+    crate::library_copies::edited_outside();
+    let was = foundations_signature(&folders);
+    w.parts = Some((folders, was, Instant::now()));
+    Ok(said)
 }
 
 /// OHL-Foundations on the file written last.

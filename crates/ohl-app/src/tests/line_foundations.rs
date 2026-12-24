@@ -135,6 +135,31 @@ fn shot(h: &mut Harness<'static, App>, name: &str) {
     image.save(dir.join(format!("{name}.png"))).unwrap();
 }
 
+/// The library of foundation parts opened from the menu: what is saved there
+/// is kept in the project.
+#[test]
+fn the_library_of_parts_is_opened_and_watched() {
+    let mut h = app("parts");
+    crate::tests::line_menu(&mut h, "Structures");
+    h.get_by_label("Foundation parts\u{2026}").click();
+    h.run_steps(3);
+    let dry = w(&mut h).started.dry_run.clone().unwrap();
+    assert_eq!((dry.len(), dry[0].0), (1, "ohl-foundations"));
+    assert_eq!(dry[0].1[0], "--parts");
+    let dir = PathBuf::from(&dry[0].1[1]).join("FoundationParts");
+    std::fs::create_dir_all(&dir).unwrap();
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/foundations/FoundationParts/example-parts.ohlfparts");
+    std::fs::copy(examples, dir.join("mine.ohlfparts")).unwrap();
+    let kept = |h: &mut Harness<'static, App>| {
+        let r = h.state_mut().ready().unwrap();
+        let session = &r.model.editing.as_ref().ok().unwrap().session;
+        let files = session.library_files("foundation-parts").unwrap();
+        files.iter().any(|(name, _)| name == "mine.ohlfparts")
+    };
+    until(&mut h, "kept in the project", kept);
+}
+
 #[test]
 fn the_line_is_handed_over_and_watched() {
     let mut h = app("flow");

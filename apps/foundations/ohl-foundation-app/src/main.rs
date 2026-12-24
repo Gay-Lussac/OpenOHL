@@ -71,6 +71,10 @@ struct Args {
     /// (.line-structures.jsonl, written by OHL-Design), read only; none: open
     /// one from the window.
     file: Option<PathBuf>,
+    /// Opens the library of foundation parts beside the structures in this
+    /// folder.
+    #[arg(long, value_name = "DIR", conflicts_with = "file")]
+    parts: Option<PathBuf>,
     /// Insulator library folder (the assemblies strings may take);
     /// default: the folder of the file and its Insulators folder.
     #[arg(long)]
@@ -125,6 +129,8 @@ fn main() -> std::process::ExitCode {
                     sections: args.sections,
                 });
                 app.ahead = args.ahead;
+            } else if let Some(dir) = &args.parts {
+                app.open_parts(dir, None);
             }
             if let Err(e) = ohl_structure_link::plugin_check::check_bundled() {
                 log::error!("{e}");

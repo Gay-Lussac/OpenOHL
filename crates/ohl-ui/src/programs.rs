@@ -248,7 +248,15 @@ impl Started {
     /// Opens `handed` in `program`; one that is open with it already is not
     /// opened twice. What was done, or why not.
     pub fn open(&mut self, program: &'static Program, handed: &Handed) -> Result<String, String> {
-        let args = handed.arguments();
+        self.open_with(program, handed.arguments())
+    }
+
+    /// The same with these arguments.
+    pub fn open_with(
+        &mut self,
+        program: &'static Program,
+        args: Vec<OsString>,
+    ) -> Result<String, String> {
         self.running
             .retain_mut(|(.., c)| c.try_wait().ok().flatten().is_none());
         let title = program.title;

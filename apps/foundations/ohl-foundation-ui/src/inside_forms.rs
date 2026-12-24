@@ -7,8 +7,10 @@
 //! ([`ohl_foundation_model::steel`]). Every field may stay empty: what is not
 //! given is said, never filled in.
 
+use ohl_foundation_model::{parts, steel};
+
 use crate::forms::{
-    Either, Field, GPA, KG_M3, Kind, MM, MPA, NOT_GIVEN, Part, Rows, Same, Sub, open,
+    Either, Field, GPA, KG_M3, Kind, MM, MM2, MPA, NOT_GIVEN, Part, Rows, Same, Sub, open,
 };
 
 const fn mm(key: &'static str, label: &'static str, help: &'static str) -> Part {
@@ -43,6 +45,23 @@ const fn table(
     })
 }
 
+/// The name of an entry of the library of foundation parts.
+pub(crate) const fn entry(help: &'static str) -> Part {
+    Part::One(open("entry", "Entry", Kind::Text, "none", help))
+}
+
+const STEEL_ENTRY: Part = entry(
+    "A reinforcing steel of the library of foundation parts, by its id: its grade and strengths \
+     count here where none is typed below",
+);
+const MATERIAL: Part = Part::One(open(
+    "material",
+    "Its steel",
+    Kind::Text,
+    "none",
+    "A material of the cross-section library, by its id: its yield strength counts here where none \
+     is typed below",
+));
 const GRADE: Part = Part::One(open(
     "grade",
     "Grade of the steel",
@@ -60,6 +79,18 @@ const YIELD: Part = strength(
     "Yield strength",
     "As the grade's document says or as tested. It goes to a design code's plugin; the calculation \
      does not read it",
+);
+/// Of bars.
+const BREAKS: Part = strength(
+    "tensile_strength",
+    "Tensile strength",
+    "Where the bars break. For a design code's plugin; the calculation does not read it",
+);
+/// Of a small plate.
+const ITS_YIELD: Part = strength(
+    "yield_strength",
+    "Yield strength",
+    "Of its steel, for a design code's plugin; the calculation does not read it",
 );
 const TENSILE: Part = strength(
     "tensile_strength",
@@ -149,6 +180,8 @@ pub(crate) const STUB: Part = table(
                 mm("length", "Along the line", "Its side along the line"),
                 mm("width", "Across the line", "Its side across the line"),
                 mm("thickness", "Thickness", "Of the plate"),
+                MATERIAL,
+                ITS_YIELD,
             ],
         ),
         Part::One(open(
@@ -222,6 +255,14 @@ const CLEAT: &[Part] = &[
         "Bolts in each",
         "Beside each other, evenly along the cleat",
     ),
+    Part::One(open(
+        "bolt",
+        "Which bolts",
+        Kind::Text,
+        "none",
+        "A bolt of the structures' bolt library, by its id: its diameter, grade and strengths count \
+         here where none is typed below",
+    )),
     mm("bolt_diameter", "Their diameter", "Of the shank"),
     Part::One(open(
         "bolt_grade",
@@ -274,6 +315,7 @@ pub(crate) const BASE_PLATE: Part = table(
             ],
         }),
         mm("thickness", "Thickness", "Of the plate"),
+        MATERIAL,
         YIELD,
         Part::One(open(
             "grout",
@@ -302,6 +344,8 @@ pub(crate) const BASE_PLATE: Part = table(
                     "In the concrete",
                     "Down from the top of the concrete",
                 ),
+                MATERIAL,
+                ITS_YIELD,
             ],
         ),
     ],
@@ -363,7 +407,19 @@ const BOLTS: &[Part] = &[
             ),
         ],
     }),
+    entry(
+        "An anchor bolt of the library of foundation parts, by its id: its measures, strengths and \
+         end count here where none is typed below",
+    ),
     mm("diameter", "Diameter", "Of the bolt in the concrete"),
+    Part::One(open(
+        "thread_area",
+        "Area in the thread",
+        Kind::Quantity(&MM2),
+        "0.6 of the shank",
+        "The area that carries in the bolt's thread, as its data sheet or its standard says. Not \
+         given: 0.6 of the shank's area, that at the root of a coarse thread, on the safe side",
+    )),
     GRADE,
     YIELD,
     TENSILE,
@@ -431,8 +487,10 @@ const LINKS: Part = table(
 
 const CAGE: &[Part] = &[
     COVER,
+    STEEL_ENTRY,
     GRADE,
     YIELD,
+    BREAKS,
     number(
         "number",
         "Upright bars",
@@ -539,8 +597,10 @@ pub(crate) const PAD_BARS: Part = table(
             "Cover",
             "Concrete over the bars next to the face, below, above and on the sides",
         ),
+        STEEL_ENTRY,
         GRADE,
         YIELD,
+        BREAKS,
         Part::One(open(
             "outside",
             "Next to the face",
@@ -618,8 +678,10 @@ pub(crate) const BEAM_BARS: Part = table(
     false,
     &[
         COVER,
+        STEEL_ENTRY,
         GRADE,
         YIELD,
+        BREAKS,
         mm(
             "into",
             "Into the footings",
@@ -664,8 +726,10 @@ pub(crate) const PILE_HEAD_BARS: Part = table(
     "Closed rings in the pad round the line of each pile, against its concrete bursting",
     false,
     &[
+        STEEL_ENTRY,
         GRADE,
         YIELD,
+        BREAKS,
         number("number", "Rings above each other", "Round each pile"),
         mm("diameter", "Diameter of the bar", "Of the ring's bar"),
         mm("ring", "Diameter of the ring", "To the middle of the bar"),
@@ -684,7 +748,7 @@ pub(crate) const PILE_HEAD_BARS: Part = table(
 pub(crate) fn offered(way: &str, key: &str, t: &toml::Table) -> Option<bool> {
     let has = |k: &str| t.contains_key(k);
     Some(match (way, key) {
-        ("", "steel") => ohl_foundation_model::steel::STEEL_TABLES
+        ("", "steel") => steel::STEEL_TABLES
             .iter()
             .any(|w| crate::picked::at(t, w).is_some()),
         ("footing" | "slab", "stub") => !has("base_plate"),
@@ -699,32 +763,30 @@ pub(crate) fn offered(way: &str, key: &str, t: &toml::Table) -> Option<bool> {
     })
 }
 
-/// Raises the file's version where what is inside is defined now, and puts it
-/// back where it is not any more: a file without it stays as older programs
-/// read it. `before`: whether it was.
-pub(crate) fn keep_version(d: &mut toml_edit::DocumentMut, before: bool) {
-    let now = has_steel(d);
+/// Raises the file's version where what it holds now needs it, and puts it back
+/// where that is not there any more: a file without it stays as older programs
+/// read it. `before`: the version it needed.
+pub(crate) fn keep_version(d: &mut toml_edit::DocumentMut, before: u32) {
+    let now = version_of(d);
     let version = d.get("version").and_then(toml_edit::Item::as_integer);
-    let since = i64::from(ohl_foundation_model::steel::STEEL_SINCE_VERSION);
-    let to = match (before, now, version) {
-        (_, true, Some(v)) if v < since => since,
-        (true, false, Some(v)) if v == since => since - 1,
-        _ => return,
+    let Some(version) = version.and_then(|v| u32::try_from(v).ok()) else {
+        return;
     };
-    // (A version of a file always can be written where one stood.)
-    let _ = crate::tree::set(d, "version", to.into());
+    if version < now || now < before && version == before {
+        // (A version of a file always can be written where one stood.)
+        let _ = crate::tree::set(d, "version", i64::from(now).into());
+    }
 }
 
-/// Whether a text has what is inside.
-pub(crate) fn has_steel(d: &toml_edit::DocumentMut) -> bool {
-    ohl_foundation_model::steel::STEEL_TABLES.iter().any(|w| {
-        let mut item = d.as_item();
-        w.split('.').all(|step| match item.get(step) {
-            Some(i) => {
-                item = i;
-                true
-            }
-            None => false,
-        })
-    })
+/// The first version of a file that can hold what the text does.
+pub(crate) fn version_of(d: &toml_edit::DocumentMut) -> u32 {
+    let values: toml::Table = d.to_string().parse().unwrap_or_default();
+    let has = |w: &&str| crate::picked::at(&values, w).is_some();
+    if parts::needs_version(&values) {
+        parts::PARTS_SINCE_VERSION
+    } else if steel::STEEL_TABLES.iter().any(has) {
+        steel::STEEL_SINCE_VERSION
+    } else {
+        1
+    }
 }

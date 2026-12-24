@@ -510,6 +510,21 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
         item(ui, Command::Library(LibraryKind::StructureTypes), out);
         item(ui, Command::Library(LibraryKind::Insulators), out);
         item(ui, Command::Library(LibraryKind::Parts), out);
+        if ui
+            .button("Foundation parts\u{2026}")
+            .on_hover_text(
+                "The concretes, reinforcing steels, micropiles and anchor bolts the project's \
+                 foundations name, opened in OHL-Foundations; what is saved there is kept in \
+                 the project",
+            )
+            .clicked()
+        {
+            r.status = Some(match crate::line_foundations::open_parts(r) {
+                Ok(said) => (said, false),
+                Err(e) => (e, true),
+            });
+            ui.close();
+        }
         item(ui, Command::StringBuilder, out);
         if ui
             .button(crate::string_library_window::MENU)

@@ -7,7 +7,7 @@
 
 use ohl_document::Document;
 use ohl_foundation_calc::hold::report::largest;
-use ohl_foundation_calc::report::{disagree, ratio, shown, summary};
+use ohl_foundation_calc::report::{LoadCases, disagree, ratio, shown, summary};
 use ohl_foundation_calc::result::{CaseResult, MethodResult};
 use ohl_foundation_calc::sections::BEAM;
 use ohl_foundation_link::check::{Calculated, Judged, Outcome};
@@ -108,9 +108,10 @@ impl Shown {
         first: &[String],
         not_confirmed: Option<&str>,
         profiles: &Profiles,
+        cases: LoadCases,
     ) -> Document {
         let a = &self.answer;
-        let mut doc = a.report(&today(), first, not_confirmed);
+        let mut doc = a.report(&today(), first, not_confirmed, cases);
         steel::in_report(&mut doc, &a.foundation, &self.feet(), &a.ground, profiles);
         doc
     }
