@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (a library of foundation parts)
+
+Built, in active development (not approved yet).
+
+- **Decision (2026-12-24):** to "do the foundation have libraries? Like for the micropiles, the reinforced steel
+  for the concrete or the concrete types?" and the proposal of such a library: "Yes please".
+  [Its design](foundations-app.md#a-library-of-foundation-parts).
+- **Decision (2026-12-24):** the concrete and reinforcing steel classes of SIA 262 go into the public Swiss plugin,
+  as a file of entries to take into the project. The program itself has no standard's value: its examples are invented.
+- **Values are laid in before the file is read**, so that nothing that calculates, checks or draws knows of
+  the library, and no result can differ from the one with the values typed.
+- **An own value wins and is said.** The other way round, a value typed for one site would silently not count.
+- **A plugin's entry is copied, never named directly**: a project would change with the computer it is opened on.
+- **Without a thread's area 0.6 of the shank's is taken**, on the safe side by the thread's geometry, instead of
+  only saying that the shank's stress is not on the safe side.
+- **A report of the governing load cases never leaves out** one above the limit, one without an answer or a verdict.
+- **Values nobody has confirmed** (typical, assumed, invented) are said as not on the safe side with every result,
+  with the entry's name, not only listed as to be confirmed: a verdict reads the same with them as with real ones.
+
 ## 2026-12-25 (the licences of the software of others)
 
 Built, in active development (not approved yet). No library and no calculation changes.

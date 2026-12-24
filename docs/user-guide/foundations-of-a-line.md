@@ -143,7 +143,8 @@ as PDF. It is of every structure of the table, whatever the filter shows.
 
 1. **The first page**: the line and the day; how many structures are run, out of date and not run,
    and how they came out; the design code; the programs with version and build, the plugin that
-   judged with its version; what is said of all loads; the files.
+   judged with its version; what is said of all loads; the files (your home folder is written as `~`, so
+   that the report does not say your login name).
 2. **A row for each structure**: its foundation, its ground, how far away that was taken and whether
    it is confirmed, what governs, the load case, how much is used, the result. The verdict is the
    design code's, in its plugin's words. Where none was given, the row says *no verdict* and why.
@@ -169,6 +170,10 @@ Foundation panel saves: every input with its source, every method, every load ca
   twice that, a block under a pole 20 with 15. A hundred full reports are thousands of pages.
 - While they are run, the bar shows how far it is, with **Stop**: then no report is written, and
   what was run stays.
+- **Governing load cases only** makes them short: of each method the load case that governs, each one
+  above the limit or without an answer, and the loads of these; of forces that nothing is compared
+  with, those with the largest and the smallest of each. Every load case is calculated all the same, and
+  the report says how many it shows. The design code's verdicts stay whole.
 - A ticked structure that cannot be run has none; the first page says which, and why.
 
 ## When a result counts no more
@@ -181,6 +186,8 @@ row says which, and shows **neither outcome nor ratio**:
 - the structure file; the cross-sections, insulators, poles or bolts beside it;
 - where it stands, or how the terrain falls there;
 - the foundation's file, the ground's file;
+- an entry of the [library of parts](foundations-app.md#the-library-of-parts) the foundation names: the
+  row says which. Another entry of the same library changes nothing;
 - the design code asked, its plugin or its parameters; whether the feet give;
 - the program itself. Another build can calculate otherwise, so the results of an older one are
   to be run again.

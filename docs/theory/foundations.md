@@ -1789,6 +1789,14 @@ Newton's steps, the integrals exact over the pressed part.
   Safe where it is thick enough not to.
 - A bolt free to stretch over its length takes a little less than a bar in concrete, and the concrete
   presses more. The bolts' tightening is not counted: a tightened bolt is pulled without a load.
+- **In the thread** a bolt has less area than its shank, and the stress of the same pull is larger:
+  both are given. The area is `thread_area`, the one of the bolt's data sheet. *Conservative* without it:
+  0.6 of the shank's. That is the circle at the root of a thread with flanks at 60°: its sharp triangle is
+  \\(H = \tfrac{\sqrt3}{2} P\\) high for the pitch \\(P\\); cut by an eighth at the crest and a sixth at the
+  root, \\(d_3 = d - 2\,\tfrac{17}{24} H = d - 1.227 P\\), and
+  \\((d_3/d)^2 \ge 0.6\\) up to a pitch of \\(P = d/5.5\\), coarser than the threads of usual anchor bolts.
+  What breaks a thread is a little more than the circle at its root. **This holds for a 60° thread only:**
+  a coil or a trapezoidal thread can cut deeper, and needs its area given. The result says so.
 - **At a bolt's end** its pull presses on the area of the plate, nut or hook less the bolt's own.
 - **Across** all bolts share alike, a twist by their distance from the middle; friction under the plate
   is not counted: *conservative*. **NOT ON THE SAFE SIDE** where the holes have play: the first bolt to

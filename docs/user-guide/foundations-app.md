@@ -487,6 +487,73 @@ bolts and bars, as they do the ground's.
 an example plugin with **invented** factors and limits,
 `plugins/examples/foundation-check-example`. It is no norm: what keeps its rules can still fail.
 
+## The library of parts
+
+Concretes, reinforcing steels, micropiles and anchor bolts are kept once, with their values and where
+those come from, and the foundations name them (2026-12-24, built, in active development, not approved
+yet). Correct a value in one place, and every foundation that names the entry has it.
+
+### Name an entry in a foundation
+
+![The micropiles and the concrete of an invented foundation, each with its row Entry: the entry it names, and the entry's values grey in the fields below](../images/foundation-entry.png)
+
+1. Open the foundation's **Measures** (**Edit**). The tables *Concrete*, the bars, *Micropiles* and
+   *Anchor bolts* begin with the row **Entry**.
+2. Pick an entry. Its values stand grey in the fields; its origin is said beside it.
+3. Fill in what is this foundation's own: how long, how many, where.
+
+| In a table with an entry | What it does |
+|---|---|
+| Typing over a grey value | An own value of this foundation. It wins, and is said everywhere: "grout strength 25 MPa, this foundation's own; the entry says 30 MPa". |
+| **Back to …** | The entry's value again. |
+| **Library…** | The library, at this entry. |
+| **Make an entry…** | The values typed here are written into the library, and the foundation names them. Asked are an id, a name, where the values are from and the document. If an entry with the same values is there already, it can be named instead. |
+| **Write the values in** | The entry's values into this file, its name out. The foundation can then be passed on alone. |
+
+The bolts of cleats and the steel of plates are named the same way; they come from the
+bolt library and the cross-section library of the structures.
+
+**A value an entry does not have is missing**, and is asked for in the foundation: nothing is filled in.
+Steel lost to rust is this foundation's own: type the bar's area and the casing's wall that are left.
+
+### The library itself
+
+**Foundation parts…** in the menu File, **Library…** at an entry, or in OHL-Design Project › Structures ›
+**Foundation parts…**.
+
+![The library of foundation parts with invented entries: the lists on the left, one micropile with the foundation that names it, its section drawn to scale and its fields](../images/foundation-parts.png)
+
+On the left the entries by list, below them, grey, those **offered**: by plugins, by the program's
+examples, by a file you open. On the right the entry: who names it, its drawing, its values.
+
+| Control | What it does |
+|---|---|
+| **Search** | Entries with all the words: id, name, value, document. |
+| **New…** | An empty entry of one of the four lists. |
+| **Take into the library** | A copy of the entry offered, with where it was taken from. It stays as it is when the plugin changes; the page says so if the plugin's is another one by now. |
+| **Take all** | Those of one plugin or file that the library has not. |
+| **From a file…**, **Export…** | The entries of another library offered; a copy of this one to pass on. |
+| **Copy**, **Remove** | Of the entry shown. Removing one that foundations name is asked first. |
+| **Save** | Writes the library (`FoundationParts/*.ohlfparts`). If entries that foundations name are another one or gone, it says which foundations are concerned and asks. |
+| **Back** | To where you were. Changes stay until saved. |
+
+- **After a change** the results of the foundations that name the entry are out of date, and no others.
+  The table of a line says why: *changed since: concrete … of the library*.
+- **`origin`** says what a value is worth: *class of a standard*, *data sheet*, *test*, *typical value*,
+  *assumed*, or an invented *example*. **The examples are for no real foundation.** Nobody has confirmed
+  the last three: every result with one is **NOT ON THE SAFE SIDE**, as the real values can be lower,
+  and names the entry. It is safe once a data sheet, a test or a standard gives the values and the entry
+  says so. The panel, the table of a line and the report say it, and OHL-Design where the
+  [structure stands on it](tools-structures.md#foundation-and-ground) and in its
+  [bill](bom-and-cost.md#foundations).
+- **The area of a bar is the one of its data sheet.** Of threaded hollow bars it is less than the ring
+  between their diameters; without it a hollow bar is refused.
+- **Stated loads** of a data sheet are shown and handed to the design code. They never replace what is
+  calculated.
+- **The classes of SIA 262:2013** (concrete C12/15 to C50/60, bars B500A to B700B) are offered by the
+  plugin *sia263* that comes with OpenOHL: the characteristic strengths, without any factor. The
+  stiffness of the concrete is not in a class (clause 3.1.2.3.3): type it.
+
 ## Make or edit a ground
 
 **New…** beside **Ground** starts one with a single layer and no value; **Edit**

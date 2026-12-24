@@ -1346,7 +1346,13 @@ further optional export carries them:
   says so; a stub that goes on from the legs: the lowest of them, none where one is not
   known); `concrete_strength`, `concrete_elasticity`,
   `concrete_largest_aggregate`, `steel_elasticity`,
-  `steel_density`; grades and profiles as words. **A verdict has to name the
+  `steel_density`; grades and profiles as words. Where the foundation names
+  entries of a library (2026-12-24) their values stand under these same names,
+  and beside them as words the entry with its origin and document:
+  `concrete.entry`, `concrete.entry_origin`, `concrete.entry_source`, so of
+  each table; `base_plate.bolts.thread_area` in m² (none: not given);
+  a micropile's stated loads `pile.1.stated_load.1.pull`, `.push` in N,
+  `.what`, `.condition`, `.source` as words. **A verdict has to name the
   method it is of**, by its title or its id, in its title or its words, one
   verdict or more per foot (the beams: the whole structure): the interface
   has no field for it, and a method no verdict names is listed as *not

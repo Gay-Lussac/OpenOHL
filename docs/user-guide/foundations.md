@@ -104,6 +104,8 @@ leg for every load case, by each published method whose values are given
 | `--norm PLUGIN[/METHOD]` | Check it by a norm plugin ([below](#checking-by-a-norm)). More than once: each on its own |
 | `-o FILE` | The results (JSON) |
 | `-r FILE` | The report: one HTML page to print or save as PDF |
+| `--governing-only` | In the report, of each method only the load case that governs, and each one above the limit or without an answer; of forces that nothing is compared with, those with the largest and the smallest of each. All are calculated |
+| `--parts FILE or FOLDER …` | The libraries the foundation [names entries of](#a-library-of-parts-ohlfparts), in place of those beside it |
 
 **How to read it.** Each method names its governing load case and **demand /
 limit**: the loads over the resistance along them, 0.5 being half used. It is
@@ -277,6 +279,72 @@ ohl-foundation check site.ohlgr block.ohlfo pole-loads.json
 
 Reads files of ground, foundations and loads, names what is wrong, and lists
 what has still to be confirmed at the site.
+
+## A library of parts (.ohlfparts)
+
+```bash
+ohl-foundation parts examples/foundations/FoundationParts
+```
+
+lists the entries of libraries and says what is wrong with them (built 2026-12-24, in active
+development, not approved yet). They can be made
+[in OHL-Foundations](foundations-app.md#the-library-of-parts) too.
+
+```toml
+format = "ohl-foundation-parts"
+version = 1
+
+[[concrete]]
+id = "example-concrete-25"        # letters, digits, - _ .
+name = "Concrete 25 (invented)"
+origin = "example"                # standard, maker, test, typical, assumed, example
+source = "invented"               # which document, of which date
+class = "example 25"
+strength = "25 MPa"               # on cylinders
+elasticity = "30 GPa"
+density = "2400 kg/m3"
+largest_aggregate = "32 mm"
+
+[[reinforcement]]                 # id, origin, source; grade, yield_strength, tensile_strength,
+                                  # elasticity, density, diameters = ["8 mm", …]
+
+[[micropile]]                     # id, origin, source; drill_diameter, bar_area, bar_outside,
+                                  # bar_inside (or bar_diameter), bar_yield, bar_tensile,
+                                  # casing = { diameter, wall, yield, threaded }, elasticity,
+                                  # grout_strength, grout_elasticity,
+                                  # stated_load = [{ what, pull, push, condition, source }]
+
+[[anchor_bolt]]                   # id, origin, source; diameter, thread_area, grade, yield_strength,
+                                  # tensile_strength, elasticity, density, end, end_size, end_thickness
+```
+
+Needed are `id`, `origin` and `source`. A foundation names an entry in the table whose values it gives;
+the file is then `version = 3`:
+
+```toml
+[concrete]
+entry = "example-concrete-25"
+
+[[footing.pile]]
+entry = "example-pile-180"
+at = [["0.7 m", "0.7 m"]]
+length = "9 m"
+bond_length = "6 m"
+casing = { length = "3 m" }       # how long is this foundation's own
+grout_strength = "20 MPa"         # an own value: it wins, and is said
+```
+
+- **`entry`** in `[concrete]`, the tables of bars, `[[footing.pile]]` and `base_plate.bolts`; `bolt` in a
+  cleat names a bolt of the structures' bolt library (`.ohlb`); `material` in `base_plate`, its
+  `shear_key` and a stub's `end_plate` one of the cross-section library (`.ohlsec`).
+- **Looked for** in `FoundationParts`, `Bolts` and `Sections` beside the foundation's file and one folder
+  above. A name that is not there, or in two files, is refused.
+- A file that names nothing stays version 1 or 2 when it is changed. A program from before this library refuses
+  one that names an entry.
+- **`thread_area`** left out: 0.6 of the shank's area is taken. That is on the safe side for a thread with
+  flanks at 60° and a pitch up to the diameter divided by 5.5. A coil or a trapezoidal thread
+  needs its area.
+- `pad-on-named-micropiles.ohlfo` is `pad-on-micropiles.ohlfo` with names: the same results.
 
 ## The ground (.ohlgr)
 
@@ -621,6 +689,7 @@ circle = "760 mm"                 # or along, across with spacing_along, spacing
 diameter = "36 mm"
 grade = "8.8"
 yield_strength = "640 MPa"        # and tensile_strength; [block.base_plate] has a yield_strength too
+thread_area = "800 mm2"           # version 3; none: 0.6 of the shank's is taken in the thread
 length = "1200 mm"                # in the concrete
 end = "plate"                     # "nut", "hook"
 end_size = "100 mm"

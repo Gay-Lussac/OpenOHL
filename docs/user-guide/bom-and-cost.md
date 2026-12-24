@@ -312,6 +312,10 @@ library is needed.
 
 *An invented line on invented foundations.*
 
+A foundation that takes values nobody has confirmed from the
+[library of parts](foundations-app.md#the-library-of-parts) is counted, and named under the table with
+the entry.
+
 | Control | Default | What it does |
 |---|---|---|
 | **Show: Parts, Foundations** | Parts | Which bill the window shows. |

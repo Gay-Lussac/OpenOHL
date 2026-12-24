@@ -63,6 +63,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Follow and snap | OHL-Design | tool Follow and snap | [tools-measure#follow-and-snap](tools-measure.md#follow-and-snap) |
 | Foundation | OHL-Structure | Foundation menu | [structure-foundation#foundation](structure-foundation.md#foundation) |
 | Foundation | OHL-Foundations | its window's left side | [foundations-app#foundation](foundations-app.md#foundation) |
+| Foundation parts | OHL-Foundations | File › Foundation parts…; Library… at an entry in Measures; OHL-Design: Project › Structures › Foundation parts… | [foundations-app#the-library-of-parts](foundations-app.md#the-library-of-parts) |
 | Foundations of every structure | OHL-Design | Project › Structures › Foundations of every structure… | [foundations-of-a-line#open-the-table-from-ohl-design](foundations-of-a-line.md#open-the-table-from-ohl-design) |
 | Galloping ellipses | OHL-Design | Checks › Galloping ellipses… | [galloping](galloping.md) |
 | Generators | OHL-Structure | Body menu | [structure-body#generators](structure-body.md#generators) |
@@ -105,6 +106,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Load cases per group | OHL-Design | Project › Structures › Load cases per group… | [load-cases-per-group](load-cases-per-group.md) |
 | Load table | OHL-Structure | Loads menu | [structure-loads#load-table](structure-loads.md#load-table) |
 | Magnetic field | OHL-Design | Checks › Electrical › Magnetic field… | [magnetic-field](magnetic-field.md) |
+| Make an entry of the library | OHL-Foundations | Measures, Make an entry… at a table | [foundations-app#name-an-entry-in-a-foundation](foundations-app.md#name-an-entry-in-a-foundation) |
 | Make the load cases | OHL-Structure | Loads › Make the load cases… | [structure-made-cases#make-the-load-cases](structure-made-cases.md#make-the-load-cases) |
 | Measurement / note (edit window) | OHL-Design | tool Edit on a kept measurement or note | [tools-general#edit-on-a-kept-measurement-or-a-note](tools-general.md#edit-on-a-kept-measurement-or-a-note) |
 | Measurements panel | OHL-Design | Edit › Tools › Measurements panel | [tools-measure#the-measurements-panel](tools-measure.md#the-measurements-panel) |

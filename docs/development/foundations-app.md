@@ -490,9 +490,11 @@ Built 2026-12-23, in active development (not approved yet). No change of the int
 
 ## A library of foundation parts
 
-**Planned, not built.** *Decision (2026-12-24):* to "do the foundation have libraries? Like for the
-micropiles, the reinforced steel for the concrete or the concrete types?" and the proposal of such a
-library: "Yes please". This part is the design; nothing of it is in the programs yet.
+Built 2026-12-24, in active development (not approved yet). *Decision (2026-12-24):* to "do the foundation
+have libraries? Like for the micropiles, the reinforced steel for the concrete or the concrete types?" and
+the proposal of such a library: "Yes please".
+**Decision (2026-12-24):** the concrete and reinforcing steel classes of SIA 262 go into the public Swiss
+plugin (`plugins/codes/sia263`) as a `.ohlfparts` file, with *Take into the project*.
 
 Concretes, reinforcing steels, micropiles and anchor bolts are entries with an id. A foundation names
 the entry instead of repeating its values.
@@ -533,7 +535,9 @@ foundation itself: it is asked for there, never filled in.
   another cover of grout. So the kind and the condition stand with the number. It is shown beside the
   calculated one and never takes its place: which of them counts is a design code's to say.
 - **`origin = "example"`** marks invented values. Every result with one says so first. `typical` and `assumed`
-  are listed as to be confirmed, as with the ground.
+  are listed as to be confirmed, as with the ground. All three are said as NOT ON THE SAFE SIDE with the entry's
+  name (`FoundationType::entries_to_confirm`), so also in the table of a line, and in OHL-Design's table of
+  structures, the structure's window and the bill.
 
 ### What has its library already
 
@@ -635,8 +639,10 @@ Looked at and not taken: a table in the plugin's manifest (older programs would 
 manifest refuses what it does not know) and a function of the interface that gives the text (only needed
 if classes depend on a plugin's parameters).
 
-For SIA 262:2013 the classes are in 3.1.2.2.1 with table 3 (concrete) and 3.2.2.2 with table 5
-(reinforcing steel), its stiffness in 3.2.2.4. A class of concrete does not say its stiffness: 3.1.2.3.3
+For SIA 262:2013 (`plugins/codes/sia263/sia262-concrete.ohlfparts`; the values read in the standard, a
+test holds them against its tables) the classes are in 3.1.2.2.1 with table 3 (concrete) and 3.2.2.2 with
+table 5 (reinforcing steel), its stiffness in 3.2.2.4. Left out and said in the file: the bars' tensile
+strength, of which the table gives a least ratio only, and light concrete. A class of concrete does not say its stiffness: 3.1.2.3.3
 makes it depend on the aggregate. Such an entry leaves the stiffness out, and it is asked for. Micropiles
 and anchor bolts have no classes there.
 
@@ -659,18 +665,28 @@ and anchor bolts have no classes there.
 
 ### Beside the library
 
-- **The thread of an anchor bolt.** The stress given today is the mean one of the shank, by its full diameter. In the
-  thread the area is smaller and the stress larger, and this is not said. **NOT ON THE SAFE SIDE** for a bolt
-  pulled through its thread; safe with `thread_area`. It is to be given beside the shank's, and said where the area is missing.
-- **Reports of many structures**: a choice *governing load cases only* for the full reports, the full form
-  staying the one set. The folder in a report is written with `~` for the home folder, so that no login name
-  goes out with it.
+- **The thread of an anchor bolt.** Its stress is given beside the shank's, by `thread_area`. Without it 0.6 of the
+  shank's area is taken, which follows from the thread's geometry and is
+  [on the safe side](../theory/foundations.md#a-base-plate-on-anchor-bolts); no standard's number is in it.
+- **Reports of many structures**: *Governing load cases only* for the full reports (`report::LoadCases`; on
+  the command line `--governing-only`), the full form staying the one set. A case above the limit, one
+  without an answer and every verdict are never left out; a note of a case left out stands with the first
+  case it is said of. The folder in a report is written with `~` for the home folder
+  (`check_report::without_home`), so that no login name goes out with it.
 
-### In steps
+### Where it is
 
-1. The model: file, checks, `parse_with`, version 3, examples, tests against typed values.
-2. Command line, report, plugin values, fingerprint, the thread's stress.
-3. Project kind, session, server, joining, OHL-Design's 3D, bill and usage.
-4. The page *Parts*, the row *Entry*, taking values in and out, the drawing.
-5. Plugin files offered; table of a line; OHL-Structure's panel; the two points on reports; guide with
-   pictures, theory of the thread, data model.
+| What | Where |
+|---|---|
+| Lists, entries, laying in, fingerprint | `ohl-foundation-model`, `parts.rs` |
+| Libraries found, plugin files | `ohl-foundation-link`, `library.rs` |
+| The page, the drawing, the row *Entry*, *Make an entry* | `ohl-foundation-ui`, `parts_page.rs`, `parts_drawing.rs`, `edit.rs`, `take_in.rs` |
+| Project kind, usage | `ohl-session`, `country.rs`; `ohl-store-pg`, `library.rs`; `ohl-app`, `model.rs` |
+
+### Open
+
+- The entries a foundation names are not offered to be taken along when its file is opened from
+  elsewhere: they are looked for beside it, and one that is not there is said.
+- *Who names it* on the page counts the foundations beside the library, not the structures on them.
+- The server says which structures use an entry through their foundations; it does not refuse
+  to withdraw one that only a foundation names.
