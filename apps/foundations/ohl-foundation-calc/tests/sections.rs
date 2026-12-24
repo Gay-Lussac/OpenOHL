@@ -563,7 +563,10 @@ fn the_beams_of_a_frame() {
     );
     let c = &m("section-beam-shear").cases[0];
     let by_twist = of(c, "T") / (2.0 * 0.31 * 0.51);
-    let most = (of(c, "V") / (2.0 * 0.51)).max(of(c, "V_h") / (2.0 * 0.31));
+    // (The arm from the outermost bars on one side to those on the other,
+    // 0.6 − 2·0.06 and 0.4 − 2·0.06 m; before 2026-12-24 the links' own
+    // height, 0.51 m: 6 % too little pull.)
+    let most = (of(c, "V") / (2.0 * 0.48)).max(of(c, "V_h") / (2.0 * 0.28));
     near(
         of(c, "σ_w"),
         (most + by_twist) * 0.15 / (2.0 * FRAC_PI_8 * 1e-4),

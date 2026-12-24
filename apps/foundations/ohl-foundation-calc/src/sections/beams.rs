@@ -79,11 +79,22 @@ impl Beams<'_> {
             .stresses(&rectangle(self.half), &self.bars[self.run_of(b)], load)
     }
 
+    /// The arms of the shear truss, m, level and upright: between the
+    /// outermost bars along `b` (without some of them, within the links).
+    fn arms(&self, b: &BeamBent) -> [f64; 2] {
+        [0, 1].map(|k| {
+            let at = (self.bars[self.run_of(b)].iter()).map(|c| c.at[k]);
+            let far = at.clone().fold(f64::MIN, f64::max) - at.fold(f64::MAX, f64::min);
+            let links = 2.0 * self.within[k];
+            if far > 0.0 { far.min(links) } else { links }
+        })
+    }
+
     /// The pull of a link's leg, upright and level, Pa.
     fn legs(&self, b: &BeamBent) -> Option<f64> {
         let [d, s] = self.links?;
         let by_twist = b.twist.abs() / (2.0 * self.tube()[1]);
-        let [wide, high] = self.within.map(|v| 2.0 * v);
+        let [wide, high] = self.arms(b);
         let most = (b.shear[0].abs() / (2.0 * high)).max(b.shear[1].abs() / (2.0 * wide));
         Some((most + by_twist) * s / (FRAC_PI_4 * d * d))
     }
