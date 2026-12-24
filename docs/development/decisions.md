@@ -8,6 +8,36 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (smaller corrections of the structures)
+
+Found in a review of the whole code. Built, in active development (not
+approved yet).
+
+| What was wrong | How much | Now |
+|---|---|---|
+| A crossing diagonal cut at an attachment point, its partner not holding it: checked out of its plane over the piece's own length (plugins `asce10`, `sia263`, since the diagonals' rule exists) | a point in the middle: half the length, up to four times the buckling strength; **not on the safe side** | over the whole diagonal's; both plugins 0.2.1 |
+| A member with `k` below 1 **and** buckling length ratios, cut at an attachment point: a design code took both | `k` = 0.5: half the buckling length; **not on the safe side** | the ratios alone, as before the cut |
+| A foot on springs without a `support`: kept them on an extension, held at its old height | the piece below carried too little; **not on the safe side** | it stands on the piece |
+| A nested angle's end and edge distances in the outer angle: worked out with the inner one's steel | S235 around S355, where the force decides: about 30 % too short; a note of the joint, no check | with the outer angle's |
+| A splice cover's length where only one leg is bolted, or both differently | 150 mm, or the other leg's: the drawing and the bill's weight, no check | the stretch of the bolts it covers |
+| A load table (CSV) with a quotation mark left open: every row after it was gone, unsaid; and values beyond the last column (a comma as the decimal sign) were dropped | whole load cases missing | refused, with the line and what to mend |
+| The self-weight of a load case in the exports (IFC, SAF, CSV) without the structure's dead-load factor, unsaid | the other program's weight too small by that factor (1.2 in the synthetic line's lattice structure); **not on the safe side** | the case's factor times the dead-load factor, said in the export's notes |
+| The moments at attachment points (an offset from the joint, a fixed post insulator) left out of the exports, unsaid | the members at that joint bend less in the other program; **not on the safe side** | said in the export's notes, with the largest and its case |
+| The length factor `k` in the exports of a member with a buckling length of its own, as each piece of a member cut at an attachment point | the piece's length counted: cut in the middle, up to four times the buckling strength in the other program; **not on the safe side** | the buckling length over the exported length |
+| A structure template whose expression has brackets or signs nested without end | the program closed when the library was read | refused: at most 1 000 numbers, names and signs in one expression |
+
+- **Said now**: the steps of Lay out joints that choose by the load cases'
+  forces (a plate's thickness, two plates on one end) take the structure on
+  its own feet, not on its extensions; the member sizer leaves out the legs
+  chosen one by one; a group whose section the final run took back says so
+  (before: "the heavier of the last choices", which it was not); what a
+  run does not cover names a pole's shaft out of plumb or not straight, as
+  it did for a structure of members.
+- **An attachment point placed along a member still turns the lengths from
+  its bracing off** for that member: its pieces carry a buckling length,
+  which reads as one given by hand. Can be unsafe where a joint does not hold
+  it out of plane; open, as it needs a mark in the core's member.
+
 ## 2026-12-24 (what the server checks of who may)
 
 From the review of the code. Built, in active development (not approved yet). Nothing changes in the
