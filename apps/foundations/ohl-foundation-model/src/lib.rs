@@ -29,6 +29,9 @@ mod inside_tests;
 pub mod library;
 pub mod loads;
 pub mod origin;
+pub mod parts;
+#[cfg(test)]
+mod parts_tests;
 pub mod piles;
 pub mod plan;
 pub mod problem;

@@ -47,6 +47,7 @@ use ohl_core::units::{Angle, Density, Length, STANDARD_GRAVITY, Stress};
 use serde::{Deserialize, Serialize};
 
 use crate::origin::{Given, Missing, Origin};
+use crate::parts::{self, PARTS_SINCE_VERSION, Parts, Taken};
 use crate::piles::{self, PileRow};
 use crate::problem::{Problem, Problems};
 use crate::steel::{
@@ -57,7 +58,7 @@ use crate::units::{BendingStiffness, ForcePerVolume};
 /// `format` of a foundation file.
 pub const FOUNDATION_FILE_FORMAT: &str = "ohl-foundation";
 /// Newest format version read.
-pub const FOUNDATION_FILE_VERSION: u32 = 2;
+pub const FOUNDATION_FILE_VERSION: u32 = 3;
 /// File extension of foundations.
 pub const FOUNDATION_FILE_EXTENSION: &str = "ohlfo";
 
@@ -100,6 +101,9 @@ pub struct FoundationType {
     /// The steel of all bars, plates and bolts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steel: Option<SteelOfAll>,
+    /// What of it came from the library of foundation parts.
+    #[serde(skip)]
+    pub taken: Vec<Taken>,
 }
 
 /// A pole set in the ground itself.
@@ -459,9 +463,35 @@ fn plan(length: Option<Length>, width: Option<Length>, diameter: Option<Length>)
 }
 
 impl FoundationType {
-    /// Parses and checks a file.
+    /// Parses and checks a file that names no entry of a library: one that
+    /// does is refused.
     pub fn parse(text: &str) -> Result<Self, String> {
-        let f: Self = toml::from_str(text).map_err(|e| e.to_string())?;
+        Self::parse_with(text, &Parts::default())
+    }
+
+    /// Parses and checks a file, the entries it names taken from `parts`.
+    pub fn parse_with(text: &str, parts: &Parts) -> Result<Self, String> {
+        let values: Option<toml::Table> = toml::from_str(text).ok();
+        let new = values.as_ref().is_some_and(parts::needs_version);
+        let f: Self = match values {
+            Some(mut values) if new && parts::has_names(&values) => {
+                let id = values.get("id").and_then(toml::Value::as_str);
+                let id = id.unwrap_or_default().to_owned();
+                let filled = parts::fill(&mut values, parts);
+                if let Some(p) = filled.problems.first() {
+                    return Err(format!("foundation {id}: {}: {p}", p.at));
+                }
+                let mut f: Self =
+                    toml::Value::Table(values)
+                        .try_into()
+                        .map_err(|e: toml::de::Error| {
+                            format!("foundation {id}: {}", e.to_string().trim())
+                        })?;
+                f.taken = filled.taken;
+                f
+            }
+            _ => toml::from_str(text).map_err(|e| e.to_string())?,
+        };
         ohl_core::files::check_header(
             f.format.as_deref(),
             f.version,
@@ -472,6 +502,13 @@ impl FoundationType {
         if f.has_steel() && f.version.is_some_and(|v| v < STEEL_SINCE_VERSION) {
             return Err(format!(
                 "foundation {}: the steel inside it needs version = {STEEL_SINCE_VERSION}",
+                f.id
+            ));
+        }
+        if new && f.version.is_some_and(|v| v < PARTS_SINCE_VERSION) {
+            return Err(format!(
+                "foundation {}: a name of the library, a thread's area or a bar's tensile strength \
+                 needs version = {PARTS_SINCE_VERSION}",
                 f.id
             ));
         }
@@ -577,6 +614,20 @@ impl FoundationType {
     /// What has still to be confirmed at the site, in words.
     pub fn to_confirm(&self) -> Vec<String> {
         let mut out = Vec::new();
+        for t in &self.taken {
+            if let Some(o) = t.origin.filter(|o| o.to_confirm()) {
+                let line = format!(
+                    "{} {} of foundation {} ({})",
+                    t.list.words(),
+                    t.id,
+                    self.id,
+                    o.words()
+                );
+                if !out.contains(&line) {
+                    out.push(line);
+                }
+            }
+        }
         if let Some(f) = &self.frame {
             for (what, given) in [
                 ("elasticity", f.elasticity.as_ref().map(|v| v.origin)),

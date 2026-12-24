@@ -1,0 +1,87 @@
+# Entries to show how a library of foundation parts is written. Every value is
+# invented: no maker's, no standard's, for no real foundation. Whatever is
+# calculated with one of them says so.
+format = "ohl-foundation-parts"
+version = 1
+
+[[concrete]]
+id = "example-concrete-25"
+name = "Concrete 25 (invented)"
+origin = "example"
+source = "invented"
+class = "example 25"
+strength = "25 MPa"               # on cylinders
+elasticity = "30 GPa"
+density = "2400 kg/m3"            # with its bars
+largest_aggregate = "32 mm"
+
+[[concrete]]
+id = "example-concrete-35"
+name = "Concrete 35 (invented)"
+origin = "example"
+source = "invented"
+class = "example 35"
+strength = "35 MPa"
+elasticity = "33 GPa"
+density = "2450 kg/m3"
+largest_aggregate = "16 mm"
+
+[[reinforcement]]
+id = "example-steel-500"
+name = "Bars 500 (invented)"
+origin = "example"
+source = "invented"
+grade = "example 500"
+yield_strength = "500 MPa"
+tensile_strength = "550 MPa"
+elasticity = "200 GPa"
+density = "7850 kg/m3"
+diameters = ["8 mm", "10 mm", "12 mm", "14 mm", "16 mm", "20 mm", "25 mm", "30 mm"]
+
+[[micropile]]
+id = "example-pile-180"
+name = "Solid bar 40 in a casing, hole 180 (invented)"
+origin = "example"
+source = "invented"
+drill_diameter = "180 mm"
+bar_diameter = "40 mm"
+bar_yield = "500 MPa"
+casing = { diameter = "140 mm", wall = "8 mm", yield = "355 MPa", threaded = true }
+elasticity = "200 GPa"
+grout_strength = "25 MPa"
+grout_elasticity = "20 GPa"
+
+[[micropile]]
+id = "example-hollow-bar-52"
+name = "Hollow bar 52/26, hole 150 (invented)"
+origin = "example"
+source = "invented"
+note = "The area is the one of a data sheet: the ring between 52 and 26 mm would be 1593 mm², the thread cuts into it."
+drill_diameter = "150 mm"
+bar_area = "1300 mm²"
+bar_outside = "52 mm"
+bar_inside = "26 mm"
+bar_yield = "550 MPa"
+bar_tensile = "700 MPa"
+elasticity = "200 GPa"
+grout_strength = "25 MPa"
+stated_load = [
+    { what = "yield", pull = "715 kN", condition = "the bar alone" },
+    { what = "permitted", pull = "400 kN", push = "400 kN", condition = "with 40 mm of grout round it" },
+]
+
+[[anchor_bolt]]
+id = "example-anchor-30"
+name = "Anchor bolt 30 with a plate (invented)"
+origin = "example"
+source = "invented"
+diameter = "30 mm"
+thread_area = "550 mm²"
+grade = "example 500"
+yield_strength = "500 MPa"
+tensile_strength = "600 MPa"
+elasticity = "200 GPa"
+density = "7850 kg/m3"
+end = "plate"
+end_size = "90 mm"
+end_thickness = "25 mm"

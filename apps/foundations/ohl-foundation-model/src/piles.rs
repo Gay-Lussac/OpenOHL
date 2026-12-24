@@ -38,6 +38,7 @@ use ohl_core::units::{Angle, Area, Force, ForcePerLength, Length, Stress};
 use serde::{Deserialize, Serialize};
 
 use crate::origin::Origin;
+use crate::parts::StatedLoad;
 use crate::problem::Problems;
 
 /// A row of the same micropiles.
@@ -69,9 +70,18 @@ pub struct PileRow {
     /// The bar's diameter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bar_diameter: Option<Length>,
+    /// How wide a hollow or threaded bar is outside; drawn only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bar_outside: Option<Length>,
+    /// How wide its hole is; drawn only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bar_inside: Option<Length>,
     /// The bar's yield strength.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bar_yield: Option<Stress>,
+    /// Where the bar breaks; none: not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bar_tensile: Option<Stress>,
     /// A casing that stays in the hole.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub casing: Option<Casing>,
@@ -91,6 +101,9 @@ pub struct PileRow {
     /// A load test on such a pile in the same ground.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tested: Option<PileTest>,
+    /// Loads its data sheet or approval states, for comparison.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stated_load: Vec<StatedLoad>,
 }
 
 /// How a pad holds the head of a pile.
@@ -217,6 +230,7 @@ impl PileRow {
         }
         for (what, v) in [
             ("bar_yield", self.bar_yield),
+            ("bar_tensile", self.bar_tensile),
             ("elasticity", self.elasticity),
             ("grout_strength", self.grout_strength),
             ("grout_elasticity", self.grout_elasticity),
@@ -276,6 +290,32 @@ impl PileRow {
             out.say_with(bar, &["casing.diameter", "casing.wall"], NOT);
         } else if below.grout < 0.0 {
             out.say_with(bar, &["diameter"], NOT);
+        }
+        let inside = self
+            .casing
+            .map_or(self.diameter.si(), |c| c.diameter.si() - 2.0 * c.wall.si());
+        for (at, what, v) in [
+            (
+                "bar_outside",
+                "how wide the bar is outside",
+                self.bar_outside,
+            ),
+            ("bar_inside", "how wide its hole is", self.bar_inside),
+        ] {
+            if let Some(v) = v {
+                out.positive(at, what, v.si());
+            }
+        }
+        if self.bar_outside.is_some_and(|b| b.si() > inside) {
+            let with = ["diameter", "casing.diameter", "casing.wall"];
+            out.say_with("bar_outside", &with, NOT);
+        }
+        for (k, l) in self.stated_load.iter().enumerate() {
+            for (key, v) in [("pull", l.pull), ("push", l.push)] {
+                if let Some(v) = v {
+                    out.positive(&format!("stated_load.{k}.{key}"), "a stated load", v.si());
+                }
+            }
         }
         if let Some(t) = &self.tested {
             for (at, what, v) in [

@@ -1,0 +1,79 @@
+# The same small footing on eight micropiles as pad-on-micropiles.ohlfo
+# (invented), its micropiles and its concrete named: their values are in
+# FoundationParts/example-parts.ohlfparts. What is this foundation's own stays
+# here: where the piles stand, how they lean, how long they and their casings
+# are.
+format = "ohl-foundation"
+version = 3
+id = "pad-2.0-piles-named"
+name = "Pad 2.0 × 2.0 m on eight micropiles, under each leg, of the library (invented)"
+
+[footing]
+length = "2 m"
+width = "2 m"
+pad_height = "0.6 m"
+chimney_width = "0.6 m"
+depth = "1.6 m"
+above_ground = "0.3 m"
+contact = "backfilled"
+anchorage = "stub"
+pad_carries = false               # soft clay under it: the piles hold it all
+
+[footing.fill]
+origin = "assumed"
+source = "invented"
+weight = "17 kN/m3"
+weight_saturated = "19 kN/m3"
+friction_angle = "28 deg"
+
+# Under the leg ahead on the right; mirrored under the others.
+[[footing.pile]]
+name = "upright"
+at = [["0.7 m", "0 m"], ["0 m", "0.7 m"], ["-0.7 m", "0 m"], ["0 m", "-0.7 m"]]
+length = "11 m"
+bond_length = "5 m"
+entry = "example-pile-180"
+casing = { length = "6 m" }
+
+[[footing.pile]]                  # each leans away from the middle of the pad
+name = "ahead, outside"
+at = [["0.7 m", "0.7 m"]]
+rake = "12 deg"
+towards = "45 deg"
+length = "11 m"
+bond_length = "5 m"
+entry = "example-pile-180"
+casing = { length = "6 m" }
+
+[[footing.pile]]
+name = "behind, outside"
+at = [["0.7 m", "-0.7 m"]]
+rake = "12 deg"
+towards = "135 deg"
+length = "11 m"
+bond_length = "5 m"
+entry = "example-pile-180"
+casing = { length = "6 m" }
+
+[[footing.pile]]
+name = "behind, inside"
+at = [["-0.7 m", "-0.7 m"]]
+rake = "12 deg"
+towards = "225 deg"
+length = "11 m"
+bond_length = "5 m"
+entry = "example-pile-180"
+casing = { length = "6 m" }
+
+[[footing.pile]]
+name = "ahead, inside"
+at = [["-0.7 m", "0.7 m"]]
+rake = "12 deg"
+towards = "315 deg"
+length = "11 m"
+bond_length = "5 m"
+entry = "example-pile-180"
+casing = { length = "6 m" }
+
+[concrete]
+entry = "example-concrete-25"
