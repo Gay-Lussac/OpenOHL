@@ -260,8 +260,10 @@ impl Piece {
         triangles: Vec<[u32; 3]>,
         far: Vec<Circle>,
     ) -> Option<Self> {
+        // (A point at no height, kept before 2026-12-24: made again.)
         let good = own <= points.len()
             && points.as_flattened().iter().all(|v| v.is_finite())
+            && points.iter().all(|p| crate::is_height(p[2]))
             && triangles
                 .as_flattened()
                 .iter()
@@ -607,7 +609,7 @@ pub fn make(
     points.retain(|p| (0..2).all(|k| p[k] >= lo[k] && p[k] < hi[k]));
     in_order(&mut points);
     let mut far = Vec::new();
-    let corners = if points.len() < 3 {
+    let mut corners = if points.len() < 3 {
         Vec::new()
     } else {
         triangles(
@@ -619,7 +621,9 @@ pub fn make(
             &mut far,
         )?
     };
-    points.retain(|p| key_of(p[0], p[1]) == key);
+    // A point at no height is a hole ([`crate::is_height`]).
+    corners.retain(|t| t.iter().all(|p| crate::is_height(p[2])));
+    points.retain(|p| key_of(p[0], p[1]) == key && crate::is_height(p[2]));
     let own = points.len();
     let (points, triangles) = indexed(points, corners);
     Ok(Piece {

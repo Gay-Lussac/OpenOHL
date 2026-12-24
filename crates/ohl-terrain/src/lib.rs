@@ -53,6 +53,28 @@ pub struct SurveyPoint {
     pub line: String,
 }
 
+/// The heights ground can have, m (2026-12-24): the lowest dry land, the
+/// Dead Sea's shore, lies some 440 m below the sea and sinks by a metre a
+/// year; the highest summit at 8849 m. What lies outside is no height but a
+/// program's sign for "no data" (−9999, −32768, 1e20, …).
+pub const HEIGHTS: std::ops::RangeInclusive<f64> = -500.0..=9000.0;
+
+/// Whether `z` is a height ([`HEIGHTS`]).
+pub fn is_height(z: f64) -> bool {
+    HEIGHTS.contains(&z)
+}
+
+/// What is said of `n` points at no height ([`is_height`]).
+pub fn no_height_words(n: usize) -> String {
+    format!(
+        "{n} point{} at a height no ground has (below {:.0} m or above {:.0} m) taken as \"no \
+         data\"",
+        if n == 1 { "" } else { "s" },
+        HEIGHTS.start(),
+        HEIGHTS.end()
+    )
+}
+
 /// Errors reading or building terrain.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TerrainError {
@@ -508,6 +530,7 @@ pub struct Terrain {
     /// All points and triangles in one, made when asked.
     all: Arc<std::sync::OnceLock<Mesh>>,
     skipped_breaklines: usize,
+    no_heights: usize,
 }
 
 impl fmt::Debug for Terrain {
@@ -623,7 +646,9 @@ impl Terrain {
     /// [`pieces`], on every core: the one way a LiDAR ground is made.
     pub fn from_xyz(points: &[[f64; 3]], max_edge: Option<f64>) -> Result<Self, TerrainError> {
         if let Some(e) = max_edge.filter(|e| *e <= pieces::SIDE / 4.0) {
-            return Self::of_pieces(pieces::of_points(points, e)?);
+            let mut t = Self::of_pieces(pieces::of_points(points, e)?)?;
+            t.no_heights = points.iter().filter(|p| !is_height(p[2])).count();
+            return Ok(t);
         }
         let (points, triangles) = pieces::whole(points.to_vec(), max_edge)?;
         if triangles.is_empty() {
@@ -640,6 +665,7 @@ impl Terrain {
             parts,
             all: Arc::default(),
             skipped_breaklines: 0,
+            no_heights: 0,
         }
     }
 
@@ -717,9 +743,13 @@ impl Terrain {
     /// into the points, either orientation). Triangles with no area in plan
     /// are ignored. Overlapping triangles are not detected: the first one
     /// found wins.
+    ///
+    /// Points at no height ([`is_height`]) are "no data": they and their
+    /// triangles are left out — a hole, never ground made up from the
+    /// points around it — and counted ([`Terrain::no_heights`]).
     pub fn from_mesh(
-        points: Vec<[f64; 3]>,
-        triangles: Vec<[u32; 3]>,
+        mut points: Vec<[f64; 3]>,
+        mut triangles: Vec<[u32; 3]>,
     ) -> Result<Self, TerrainError> {
         if let Some(p) = points.iter().find(|p| !p.iter().all(|v| v.is_finite())) {
             return Err(TerrainError::Degenerate(format!(
@@ -735,6 +765,27 @@ impl Terrain {
                 points.len()
             )));
         }
+        let no_heights = points.iter().filter(|p| !is_height(p[2])).count();
+        if no_heights > 0 {
+            let mut kept = 0u32;
+            let place: Vec<Option<u32>> = points
+                .iter()
+                .map(|p| {
+                    is_height(p[2]).then(|| {
+                        kept += 1;
+                        kept - 1
+                    })
+                })
+                .collect();
+            triangles = triangles
+                .iter()
+                .filter_map(|t| {
+                    let [a, b, c] = t.map(|k| place[k as usize]);
+                    Some([a?, b?, c?])
+                })
+                .collect();
+            points.retain(|p| is_height(p[2]));
+        }
         let triangles: Vec<[u32; 3]> = triangles
             .into_iter()
             .filter(|t| {
@@ -743,9 +794,14 @@ impl Terrain {
             })
             .collect();
         if triangles.is_empty() {
-            return Err(TerrainError::Degenerate("no triangle with an area".into()));
+            return Err(TerrainError::Degenerate(match no_heights {
+                0 => "no triangle with an area".into(),
+                n => format!("no triangle with an area: {}", no_height_words(n)),
+            }));
         }
-        Ok(Self::of(Parts::One(Arc::new(Part::new(points, triangles)))))
+        let mut t = Self::of(Parts::One(Arc::new(Part::new(points, triangles))));
+        t.no_heights = no_heights;
+        Ok(t)
     }
 
     /// Reads and triangulates a survey file (no maximum side).
@@ -771,6 +827,12 @@ impl Terrain {
     /// Number of triangles.
     pub fn num_triangles(&self) -> usize {
         self.each_part().map(|p| p.1.triangles.len()).sum()
+    }
+
+    /// The points at no height ([`is_height`]) it was made from: there is a
+    /// hole at each.
+    pub fn no_heights(&self) -> usize {
+        self.no_heights
     }
 
     /// Breakline edges skipped because they crossed earlier breaklines.
@@ -1153,6 +1215,36 @@ mod tests {
             }
         }
         points
+    }
+
+    #[test]
+    fn a_height_no_ground_has_is_a_hole() {
+        let with = |z: f64| {
+            let mut points = grid(|_, _| 400.0, 6, 20.0);
+            points
+                .iter_mut()
+                .filter(|p| p.x == 40.0 && p.y == 40.0)
+                .for_each(|p| p.z = z);
+            points
+        };
+        for sign in [-9999.0, -32768.0, 1.0e20, -999.0] {
+            let points = with(sign);
+            let xyz: Vec<[f64; 3]> = points.iter().map(|p| [p.x, p.y, p.z]).collect();
+            for t in [
+                Terrain::from_points(&points, None).unwrap(),
+                Terrain::from_xyz(&xyz, None).unwrap(),
+                Terrain::from_xyz(&xyz, Some(40.0)).unwrap(),
+            ] {
+                // (Before 2026-12-24 a pit down to the sign.)
+                assert_eq!((t.no_heights(), t.height(41.0, 41.0)), (1, None), "{sign}");
+                assert_eq!(t.height(5.0, 5.0), Some(400.0));
+            }
+        }
+        // The shore of the Dead Sea, a high pass: heights.
+        for real in [-440.0, 0.0, 5800.0] {
+            let t = Terrain::from_points(&with(real), None).unwrap();
+            assert_eq!((t.no_heights(), t.height(40.0, 40.0)), (0, Some(real)));
+        }
     }
 
     #[test]

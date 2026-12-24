@@ -379,6 +379,13 @@ pub fn scan(path: &Path) -> Result<Source, String> {
     })
 }
 
+/// Whether `v` is a height ground can have, m (the bounds of
+/// `ohl_terrain::HEIGHTS`, 2026-12-24): what lies outside is a sign for "no
+/// data", whether the file says so or not.
+fn is_height(v: f64) -> bool {
+    (-500.0..=9000.0).contains(&v)
+}
+
 /// Reads `src`'s heights, m, row by row from the north-west (NaN: no data).
 pub fn read_heights(src: &Source) -> Result<Vec<f32>, String> {
     let path = &src.path;
@@ -395,7 +402,7 @@ pub fn read_heights(src: &Source) -> Result<Vec<f32>, String> {
             let v: f64 = t
                 .parse()
                 .map_err(|_| at(&format!("not a number: {t:.20}")))?;
-            out.push(if h.nodata == Some(v) || !v.is_finite() {
+            out.push(if h.nodata == Some(v) || !is_height(v) {
                 f32::NAN
             } else {
                 v as f32
@@ -433,7 +440,7 @@ pub fn read_heights(src: &Source) -> Result<Vec<f32>, String> {
         }
     };
     let conv = |v: f64| {
-        if nodata == Some(v) || !v.is_finite() || v.abs() > 1e5 {
+        if nodata == Some(v) || !is_height(v) {
             f32::NAN
         } else {
             v as f32
@@ -625,12 +632,11 @@ pub fn read_lzw_tiff(
                     break;
                 }
                 let v = value(&row[i * b..(i + 1) * b]);
-                out[gr * cols as usize + gc] =
-                    if nodata == Some(v) || !v.is_finite() || v.abs() > 1e5 {
-                        f32::NAN
-                    } else {
-                        v as f32
-                    };
+                out[gr * cols as usize + gc] = if nodata == Some(v) || !is_height(v) {
+                    f32::NAN
+                } else {
+                    v as f32
+                };
             }
         }
     }
@@ -1497,7 +1503,7 @@ fn store(
             .collect();
         parts
             .into_iter()
-            .flat_map(|p| p.join().unwrap_or_default())
+            .flat_map(|p| p.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
             .collect()
     });
     let mut stmt = conn

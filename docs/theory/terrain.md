@@ -80,8 +80,29 @@ then **no ground**, rather than a plane invented across it.
 
 Outside its triangles (beyond the convex hull of the points, or in a
 hole) the surface has **no height**: no ground is extrapolated. The
-checks report the spans or pieces with no ground under them; the profile
-breaks the ground line there.
+checks list every span with no ground under a piece of its wire, as **not
+checked, not on the safe side** ([user
+guide](../user-guide/terrain.md#what-was-not-checked)); the profile
+breaks the ground line there. The look is made along the whole solved
+wire as seen from above, against the triangles' edges, in every weather
+case (and wind position) of the check, on the surface the rule measures
+to; the length without ground, over the wire's, is the share given. The fields
+and the rolling sphere, which need the ground beside the line too, take
+the ground at the structures' feet, straight between them, where the
+surface has none, and say at how many places and how far out.
+
+### Heights that are none
+
+A height \\( z < -500 \\) m or \\( z > 9000 \\) m is no ground's: the
+lowest dry ground of the Earth is the shore of the Dead Sea, near −440 m
+and falling by about a metre a year, the highest the summit of Mount
+Everest, 8849 m. Files use such numbers (−9999, −32768, 10³⁰) for "no
+data". The bounds leave some room at both ends and need no list of the
+numbers in use. The point is kept in the triangulation and **every
+triangle at it is left out**, so there is no ground around it; left out
+before the triangulation, long triangles would have joined across the
+place and made up a ground there. **Not found**: a mark within the bounds
+(0, −99) cannot be told from a height.
 
 ### Contour lines
 

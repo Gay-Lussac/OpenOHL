@@ -21,6 +21,10 @@
 //!   the point. A target whose class no rule checks is said as unchecked
 //!   by the check ([`unchecked_note`], NOT ON THE SAFE SIDE).
 //!
+//! A point at a height no ground has ([`ohl_terrain::is_height`]: −9999 and
+//! the like) is no target; of the ground it makes a hole. Both are counted
+//! and said ([`SurveySplit::notes`]).
+//!
 //! Cost: one pattern match per point and entry — negligible beside the
 //! triangulation.
 
@@ -66,6 +70,9 @@ pub struct SurveySplit {
     pub targets: Vec<SurveyTarget>,
     /// Codes with no class mapped, with their points: kept as ground.
     pub unmapped: Vec<(String, usize)>,
+    /// Points at no height ([`ohl_terrain::is_height`]), and those of them
+    /// that would be targets of the point rules.
+    pub no_height: (usize, usize),
 }
 
 impl SurveySplit {
@@ -77,6 +84,20 @@ impl SurveySplit {
     /// What the codes did, in words (none when no point has a code).
     pub fn notes(&self) -> Vec<String> {
         let mut notes = Vec::new();
+        if self.no_height.0 > 0 {
+            let targets = match self.no_height.1 {
+                0 => String::new(),
+                n => format!(
+                    " {n} of them have a code of the point rules' classes: no rule checks the \
+                     wires against them, and a wire can be too near to what stands there."
+                ),
+            };
+            notes.push(format!(
+                "NOT ON THE SAFE SIDE: {}: there is no ground around them, and what lies over \
+                 the hole is not checked.{targets} Safe: a survey with their heights",
+                ohl_terrain::no_height_words(self.no_height.0)
+            ));
+        }
         if !self.targets.is_empty() {
             let mut by_class: BTreeMap<u8, usize> = BTreeMap::new();
             for t in self.targets.iter().filter(|t| t.is_object()) {
@@ -151,6 +172,10 @@ pub fn split_owned(
         std::collections::HashMap::new();
     // In place: the points that stay ground are kept in the same buffer.
     let mut points = points;
+    out.no_height.0 = points
+        .iter()
+        .filter(|p| !ohl_terrain::is_height(p.z))
+        .count();
     points.retain(|p| {
         let code = p.code.trim();
         let (shared, entry) = match taken.get(code) {
@@ -170,6 +195,10 @@ pub fn split_owned(
             }
             return true;
         };
+        if !ohl_terrain::is_height(p.z) {
+            out.no_height.1 += 1;
+            return ground;
+        }
         out.targets.push(SurveyTarget {
             xyz: [p.x, p.y, p.z + height],
             class,
@@ -243,6 +272,23 @@ mod tests {
     /// The example's scheme reads, and sorts the example survey: the road
     /// points stay ground and are targets 4.5 m up, no code is left
     /// unmapped, the ground keeps every point.
+    #[test]
+    fn a_coded_point_at_no_height_is_no_target_and_said() {
+        let points = [
+            p(0.0, 400.0, "", ""),
+            p(1.0, -9999.0, "", ""),
+            p(2.0, -9999.0, "XW", ""),
+            p(3.0, 410.0, "XW", ""),
+        ];
+        let s = split(&points, &scheme(), "ground");
+        assert_eq!((s.targets.len(), s.no_height), (1, (2, 1)));
+        let notes = s.notes();
+        assert!(
+            notes[0].starts_with("NOT ON THE SAFE SIDE: 2 points at a height no ground has"),
+            "{notes:?}"
+        );
+    }
+
     #[test]
     fn the_example_scheme_sorts_the_example_survey() {
         let scheme = ClassScheme::parse(include_str!(

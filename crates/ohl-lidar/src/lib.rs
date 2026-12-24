@@ -535,6 +535,7 @@ pub struct LowestPerCell {
     cell: Option<f64>,
     tiles: CellTiles,
     points: Vec<[f64; 3]>,
+    no_heights: usize,
 }
 
 impl LowestPerCell {
@@ -546,8 +547,14 @@ impl LowestPerCell {
         }
     }
 
-    /// Takes one point into account.
+    /// Takes one point into account; one at no height
+    /// ([`ohl_terrain::is_height`]) is only counted, so that it does not
+    /// stand for the ground of its cell.
     pub fn add(&mut self, x: f64, y: f64, z: f64) {
+        if !ohl_terrain::is_height(z) {
+            self.no_heights += 1;
+            return;
+        }
         let Some(cell) = self.cell else {
             self.points.push([x, y, z]);
             return;
@@ -576,6 +583,11 @@ impl LowestPerCell {
     /// The points kept.
     pub fn points(&self) -> &[[f64; 3]] {
         &self.points
+    }
+
+    /// The points at no height left out.
+    pub fn no_heights(&self) -> usize {
+        self.no_heights
     }
 
     /// The points kept.
@@ -1058,6 +1070,12 @@ mod tests {
 
     #[test]
     fn lowest_point_per_cell_and_cloud_names() {
+        // A sign for "no data" is not the lowest point of its cell.
+        let mut k = LowestPerCell::new(Some(2.0));
+        for z in [401.0, -9999.0, 400.0] {
+            k.add(1.0, 1.0, z);
+        }
+        assert_eq!((k.points(), k.no_heights()), (&[[1.0, 1.0, 400.0]][..], 1));
         let mut k = LowestPerCell::new(Some(2.0));
         for (x, y, z) in [
             (0.5, 0.5, 3.0),

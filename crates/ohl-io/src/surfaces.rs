@@ -932,6 +932,18 @@ pub fn import_into_watched(
                 mut notes,
                 ..
             } = read;
+            // "No data" written as a height (−9999): a point without one.
+            let mut none = 0;
+            for p in points
+                .iter_mut()
+                .filter(|p| p.z.is_finite() && !ohl_terrain::is_height(p.z))
+            {
+                p.z = f64::NAN;
+                none += 1;
+            }
+            if none > 0 {
+                notes.push(ohl_terrain::no_height_words(none));
+            }
             let mut xyz: Vec<[f64; 3]> = points.iter().map(|p| [p.x, p.y, p.z]).collect();
             crs_notes.push(convert(&mut xyz).map_err(at)?);
             for (p, [x, y, z]) in points.iter_mut().zip(xyz) {
@@ -1028,6 +1040,12 @@ pub fn import_into_watched(
         // refused when the heights differ by more than 1 cm (2026-12-07).
         let overlaps = t.overlaps(OVERLAP_TOLERANCE);
         let mut notes: Vec<String> = crs_note.into_iter().collect();
+        if t.no_heights() > 0 {
+            notes.push(format!(
+                "{}: left out with their triangles, there is no ground there",
+                ohl_terrain::no_height_words(t.no_heights())
+            ));
+        }
         if let Some((_, f, read)) = &survey {
             notes.extend(read.iter().cloned());
             notes.extend(f.words());
