@@ -90,6 +90,7 @@ fn loads(cases: &[[[f64; 3]; 4]]) -> SupportLoads {
             .collect(),
         cases: (cases.iter().enumerate())
             .map(|(k, feet)| CaseLoads {
+                stands: None,
                 case: format!("wind {k}"),
                 solve: String::new(),
                 clause: String::new(),

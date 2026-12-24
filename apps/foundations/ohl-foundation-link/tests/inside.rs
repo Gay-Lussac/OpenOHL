@@ -34,6 +34,7 @@ fn case(solve: &str, feet: [[f64; 2]; 4]) -> CaseLoads {
         moment: [0.0; 3],
     };
     CaseLoads {
+        stands: None,
         case: "wind".into(),
         solve: solve.into(),
         clause: "E 6".into(),

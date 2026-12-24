@@ -362,6 +362,7 @@ fn solved_on(
                         feet,
                         incomplete,
                         notes,
+                        stands: None,
                     }
                 })),
             Err(why) => out.failed.push(FailedCase {

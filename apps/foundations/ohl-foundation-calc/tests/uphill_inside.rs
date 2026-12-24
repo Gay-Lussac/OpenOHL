@@ -56,6 +56,7 @@ fn run(foundation: &str, slope: &str, load: FootLoad, times: Option<f64>) -> Res
             })
             .collect(),
         cases: vec![CaseLoads {
+            stands: None,
             case: "wind".into(),
             solve: String::new(),
             clause: String::new(),

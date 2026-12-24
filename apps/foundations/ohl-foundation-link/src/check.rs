@@ -1684,6 +1684,7 @@ density = "2420 kg/m3"
             structure: "T".into(),
             feet: Vec::new(),
             cases: vec![CaseLoads {
+                stands: None,
                 case: "wind".into(),
                 solve: String::new(),
                 clause: String::new(),
@@ -1753,6 +1754,7 @@ density = "2420 kg/m3"
                     bending_stiffness: None,
                 }],
                 cases: vec![CaseLoads {
+                    stands: None,
                     case: "wind".into(),
                     solve: String::new(),
                     clause: String::new(),
@@ -1830,6 +1832,7 @@ density = "2420 kg/m3"
     #[test]
     fn every_solve_of_a_case_is_taken() {
         let case = |name: &str, solve: &str| CaseLoads {
+            stands: None,
             case: name.into(),
             solve: solve.into(),
             clause: String::new(),

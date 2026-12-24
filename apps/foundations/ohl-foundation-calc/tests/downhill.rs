@@ -114,6 +114,7 @@ fn loads(forces: &[[f64; 3]], arm: f64) -> SupportLoads {
         }],
         cases: (forces.iter().enumerate())
             .map(|(k, f)| CaseLoads {
+                stands: None,
                 case: format!("case {k}"),
                 solve: String::new(),
                 clause: String::new(),

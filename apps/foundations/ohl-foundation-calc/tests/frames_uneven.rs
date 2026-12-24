@@ -10,7 +10,7 @@ use ohl_foundation_calc::result::FootResult;
 use ohl_foundation_calc::{Input, Results, calculate};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
-use ohl_foundation_model::loads::{CaseLoads, Foot, FootLoad, SupportLoads};
+use ohl_foundation_model::loads::{CaseLoads, Foot, FootLoad, StandsOn, SupportLoads};
 
 const PAD: &str = r#"
     id = "pad"
@@ -80,6 +80,16 @@ fn falling() -> String {
 
 /// Under the feet `of` alone.
 fn run(foundation: &str, ground: &str, of: &[usize]) -> Result<Results, String> {
+    stood(foundation, ground, of, None)
+}
+
+/// The same, the loads from a structure that stood on `stands`.
+fn stood(
+    foundation: &str,
+    ground: &str,
+    of: &[usize],
+    stands: Option<StandsOn>,
+) -> Result<Results, String> {
     let foundation = FoundationType::parse(foundation).unwrap();
     let ground = GroundProfile::parse(ground).unwrap();
     let loads = SupportLoads {
@@ -96,6 +106,7 @@ fn run(foundation: &str, ground: &str, of: &[usize]) -> Result<Results, String> 
             })
             .collect(),
         cases: vec![CaseLoads {
+            stands,
             case: "wind".into(),
             solve: String::new(),
             clause: String::new(),
@@ -216,4 +227,39 @@ fn a_frame_on_a_slope_is_never_better() {
         let m = slope.frame.iter().find(|m| m.id == id).unwrap();
         assert!(m.missing.is_empty() && m.cases[0].open.is_none(), "{id}");
     }
+}
+
+/// A frame under loads that say what each footing stood on has them on that
+/// ground alone: with all of it at one end nothing more than in all the states
+/// of the ground at one end, with one footing on soft ground among stiff ones
+/// a larger moment in the beams than in any of those.
+#[test]
+fn a_frame_on_the_ground_the_structure_stood_on() {
+    let foundation = format!("{PAD}{TIED}");
+    let ground = SAND.replace("150 MPa", "1000 MPa");
+    let all = [0, 1, 2, 3];
+    let moment = |stands: Option<StandsOn>| {
+        let r = stood(&foundation, &ground, &all, stands).unwrap();
+        let m = r.frame.iter().find(|m| m.id == FORCES).unwrap();
+        (m.cases.iter().flat_map(|c| &c.values))
+            .filter(|v| v.symbol == "M")
+            .map(|v| v.value)
+            .fold(0.0, f64::max)
+    };
+    let on = |soft: [bool; 4], cracked: bool| {
+        moment(Some(StandsOn {
+            settles: soft.to_vec(),
+            tilts: soft.to_vec(),
+            shifts: soft.to_vec(),
+            beams: soft.to_vec(),
+            cracked,
+        }))
+    };
+    let ends = [(true, false), (true, true), (false, false), (false, true)]
+        .map(|(soft, cracked)| on([soft; 4], cracked));
+    let every = moment(None);
+    let most = ends.into_iter().fold(0.0, f64::max);
+    assert!((most - every).abs() < 1e-6 * every, "{ends:?} {every}");
+    let one = on([false, true, false, false], false);
+    assert!(one > 1.1 * every, "{one} {every}");
 }

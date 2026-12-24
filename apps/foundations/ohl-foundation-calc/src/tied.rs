@@ -7,17 +7,19 @@
 //! each corner as soft or as stiff as it can be, another under each, every
 //! base giving sideways as its ground does. A load on one foot moves all four.
 
-use std::sync::OnceLock;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
 
+use nalgebra::{SMatrix, SVector};
 use ohl_foundation_model::loads::FootLoad;
 
 use crate::Input;
 use crate::footings::Held;
-use crate::frame::{Base, Bed, Corner, Frame, Load, Pulled, Solved, Warm};
+use crate::frame::{Base, Bed, Corner, Frame, InBeams, Load, Pulled, Solved, Warm};
 use crate::framed::{
     BEAMS, Sections, at_foot, at_underside, beds_of, between, friction, on_corners,
 };
-use crate::giving::{Movement, State, Unlike};
+use crate::giving::{Apart, Movement, State};
 use crate::movement::HalfSpace;
 use crate::site::Site;
 
@@ -49,8 +51,11 @@ type Beds = [Vec<Bed>; 2];
 struct Ready {
     frame: Frame,
     warm: Warm,
-    stands: [Movement; 4],
+    alone: Solved,
 }
+
+/// One, made by the first that asks for it.
+type Once = Arc<OnceLock<Result<Ready, String>>>;
 
 /// The frame for every state of its corners and beams.
 pub(crate) struct Ties<'a> {
@@ -64,13 +69,27 @@ pub(crate) struct Ties<'a> {
     sections: Sections,
     /// The share of the beams' stiffness left once cracked.
     cracked: Option<f64>,
-    /// Per state: those with one end for each footing, and [`Unlike::ALL`].
-    ready: Vec<OnceLock<Result<Ready, String>>>,
+    /// Per state ([`number`]) that was asked for.
+    ready: Mutex<HashMap<usize, Once>>,
 }
 
 /// Per corner whether its settlement, its tilt, its shift and the ground under
 /// its halves of the beams are soft.
-type Ends = [[bool; 4]; 4];
+pub(crate) type Ends = [[bool; 4]; 4];
+
+/// A number for each of the 2 · 2¹⁶ states: from the lowest bit on the ends of
+/// [`Ends`] corner by corner, then the beams cracked.
+pub(crate) fn number(ends: &Ends, cracked: bool) -> usize {
+    (ends.iter().flatten().enumerate()).fold(usize::from(cracked) << 16, |n, (i, s)| {
+        n | usize::from(*s) << i
+    })
+}
+
+/// The other way round.
+pub(crate) fn numbered(n: usize) -> (Ends, bool) {
+    let ends = std::array::from_fn(|of| std::array::from_fn(|c| n >> (4 * of + c) & 1 == 1));
+    (ends, n >> 16 & 1 == 1)
+}
 
 /// How the feet of a frame came to rest.
 pub(crate) struct Rests {
@@ -156,9 +175,7 @@ impl<'a> Ties<'a> {
             heights: sites.iter().map(|s| s.foot + s.top + s.depth).collect(),
             sections: Sections::of(input).map_err(words)?,
             cracked,
-            ready: (0..32 + Unlike::ALL.len())
-                .map(|_| OnceLock::new())
-                .collect(),
+            ready: Mutex::default(),
         })
     }
 
@@ -167,24 +184,34 @@ impl<'a> Ties<'a> {
         self.cracked.is_some()
     }
 
-    /// The states in which not all that gives under a footing is at one end.
-    pub fn unlike(&self) -> impl Iterator<Item = State> {
-        Unlike::ALL.into_iter().map(|of| {
-            let [down, ..] = of.soft();
-            let mut soft = vec![false; down.len()];
-            for (foot, down) in self.feet.iter().zip(down) {
-                soft[*foot] = down;
-            }
-            State {
-                soft,
-                cracked: of.cracked() && self.cracks(),
-                unlike: Some(of),
-            }
+    /// Which ends a state is, by corner.
+    pub fn ends(&self, state: &State) -> Ends {
+        let of = |feet: &[bool]| self.feet.map(|k| feet[k]);
+        let down = of(&state.soft);
+        (state.apart.as_ref()).map_or([down; 4], |a| {
+            [down, of(&a.tilts), of(&a.shifts), of(&a.beams)]
         })
     }
 
-    fn ends(&self, state: &State) -> Ends {
-        (state.unlike).map_or_else(|| [self.feet.map(|k| state.soft[k]); 4], Unlike::soft)
+    /// The state with these ends.
+    pub fn state(&self, ends: &Ends, cracked: bool) -> State {
+        let [soft, tilts, shifts, beams] = ends.map(|of| {
+            let mut feet = vec![false; 4];
+            for (foot, soft) in self.feet.iter().zip(of) {
+                feet[*foot] = soft;
+            }
+            feet
+        });
+        let alike = [&tilts, &shifts, &beams].iter().all(|v| **v == soft);
+        State {
+            soft,
+            cracked,
+            apart: (!alike).then_some(Apart {
+                tilts,
+                shifts,
+                beams,
+            }),
+        }
     }
 
     /// What stands under a corner where it is soft or not.
@@ -192,7 +219,7 @@ impl<'a> Ties<'a> {
         &self.stands[corner][usize::from(soft[corner])]
     }
 
-    fn frame(&self, [down, turned, aside, below]: Ends, cracked: bool) -> Frame {
+    pub fn frame(&self, [down, turned, aside, below]: Ends, cracked: bool) -> Frame {
         Frame {
             corners: std::array::from_fn(|c| Corner {
                 turning: self.stand(c, turned).corner.turning,
@@ -279,38 +306,46 @@ impl<'a> Ties<'a> {
         })
     }
 
-    /// The feet under `loads` on them, counted from how they stand with the
-    /// beams' weight alone.
-    pub fn rests(&self, state: &State, loads: &[FootLoad]) -> Result<Rests, String> {
+    /// The frame of a state made ready.
+    fn ready(&self, state: &State) -> Once {
         let ends = self.ends(state);
-        let [down, _, aside, _] = ends;
-        let number = state.unlike.map_or_else(
-            || {
-                let first = usize::from(state.cracked);
-                (state.soft.iter().rev()).fold(first, |n, s| 2 * n + usize::from(*s))
-            },
-            |of| 32 + of.number(),
-        );
-        let ready = self.ready[number].get_or_init(|| {
+        let one = {
+            let mut all = self.ready.lock().unwrap_or_else(|e| e.into_inner());
+            Arc::clone(all.entry(number(&ends, state.cracked)).or_default())
+        };
+        one.get_or_init(|| {
             let frame = self.frame(ends, state.cracked);
             let warm = frame.warm()?;
             let none = [Load::default(); 4];
-            let (alone, _) = self.solve(frame.clone(), warm.clone(), aside, &none)?;
-            Ok(Ready {
-                frame,
-                warm,
-                stands: self.moved(&alone),
-            })
+            let (alone, _) = self.solve(frame.clone(), warm.clone(), ends[2], &none)?;
+            Ok(Ready { frame, warm, alone })
         });
-        let Ready {
-            frame,
-            warm,
-            stands: before,
-        } = ready.as_ref().map_err(Clone::clone)?;
+        one
+    }
+
+    /// The corners in a state under `loads` on the feet, and with the beams'
+    /// weight alone; whether every base slides.
+    pub fn solved(&self, state: &State, loads: &[FootLoad]) -> Result<([Solved; 2], bool), String> {
+        let [down, _, aside, _] = self.ends(state);
+        let ready = self.ready(state);
+        let Some(Ok(Ready { frame, warm, alone })) = ready.get() else {
+            return Err(match ready.get() {
+                Some(Err(why)) => why.clone(),
+                _ => "the frame is not ready".into(),
+            });
+        };
         let on =
             std::array::from_fn(|c| at_underside(&self.stand(c, down).site, &loads[self.feet[c]]));
         let (s, slides) = self.solve(frame.clone(), warm.clone(), aside, &on)?;
-        let moved = self.moved(&s);
+        Ok(([s, alone.clone()], slides))
+    }
+
+    /// The feet under `loads` on them, counted from how they stand with the
+    /// beams' weight alone.
+    pub fn rests(&self, state: &State, loads: &[FootLoad]) -> Result<Rests, String> {
+        let [down, ..] = self.ends(state);
+        let ([s, alone], slides) = self.solved(state, loads)?;
+        let (moved, before) = (self.moved(&s), self.moved(&alone));
         let mut out = Rests {
             feet: vec![[0.0; 6]; 4],
             shares: vec![FootLoad::default(); 4],
@@ -322,4 +357,75 @@ impl<'a> Ties<'a> {
         }
         Ok(out)
     }
+
+    /// The shorter side of its pads, m.
+    pub fn side(&self) -> f64 {
+        let sides = self.stands[0][0].corner.sides;
+        sides[0].min(sides[1])
+    }
+
+    /// How every foot moves per movement of the corners, foot by foot.
+    pub fn feet_per_corner(&self) -> SMatrix<f64, 24, 24> {
+        let mut out = SMatrix::zeros();
+        for (c, k) in self.feet.into_iter().enumerate() {
+            let (up, foot, at) = (self.heights[k], 6 * k, 6 * c);
+            for (i, j, v) in [
+                (0, 0, 1.0),
+                (0, 4, up),
+                (1, 1, 1.0),
+                (1, 3, -up),
+                (2, 2, -1.0),
+                (3, 3, 1.0),
+                (4, 4, 1.0),
+                (5, 5, 1.0),
+            ] {
+                out[(foot + i, at + j)] = v;
+            }
+        }
+        out
+    }
+
+    /// What the ground under a corner resists each of its movements with, in
+    /// proportion: stiff, soft.
+    pub fn springs(&self, corner: usize) -> [[f64; 6]; 2] {
+        [0, 1].map(|soft| {
+            let c = &self.stands[corner][soft].corner;
+            let third = c.sides[0].min(c.sides[1]) / 3.0;
+            let twist = c.along[0].min(c.along[1]) * third * third;
+            // (About x it tilts along the line.)
+            [
+                c.along[0],
+                c.along[1],
+                c.upright,
+                c.turning[1],
+                c.turning[0],
+                twist,
+            ]
+        })
+    }
+
+    /// The beams in proportion, per state of the ground under them (bit by
+    /// corner: soft), uncracked and cracked.
+    pub fn beams(&self) -> Result<Vec<(SMatrix<f64, 24, 24>, InBeams)>, String> {
+        let mut out = Vec::new();
+        for cracked in [false, true]
+            .into_iter()
+            .take(1 + usize::from(self.cracks()))
+        {
+            for beds in 0..16 {
+                let (ends, _) = numbered(beds << 12);
+                out.push(self.frame(ends, cracked).beams_in_proportion()?);
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// The movements or loads of the corners, one after the other.
+pub(crate) fn all_corners(
+    s: &Solved,
+    of: impl Fn(&crate::frame::Share) -> [f64; 6],
+) -> SVector<f64, 24> {
+    let all = s.corners.each_ref().map(of);
+    SVector::from_fn(|i, _| all[i / 6][i % 6])
 }

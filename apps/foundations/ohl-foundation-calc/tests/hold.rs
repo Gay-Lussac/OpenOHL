@@ -128,6 +128,7 @@ fn run_in(ground: &str, foundation: &str, profiles: &Profiles, cases: &[FootLoad
             .collect(),
         cases: (cases.iter().enumerate())
             .map(|(k, load)| CaseLoads {
+                stands: None,
                 case: format!("case {k}"),
                 solve: String::new(),
                 clause: String::new(),

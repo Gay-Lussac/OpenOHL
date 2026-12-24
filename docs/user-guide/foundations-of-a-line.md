@@ -119,8 +119,8 @@ kinds stand apart:
 | **nothing to settle; 5 of its methods** | Only what the methods leave out whatever they calculate, the same for every foundation by them, and that the feet are taken not to move while **The feet give** is off. NOT ON THE SAFE SIDE all the same. | Know them once; [the theory](../theory/foundations.md) says why. |
 
 With **The feet give** on, what is left out of the feet's movements is of the second kind, as it
-depends on this foundation's ground. For footings tied by beams it names the margin that covers the
-combinations not calculated. That margin gets small with a highest stiffness of the ground
+depends on this foundation's ground. For footings tied by beams it names the margin that covers what
+the [search for the worst combination](../theory/foundations.md#the-worst-under-tied-feet) can leave. That margin gets small with a highest stiffness of the ground
 (`stiffness_upper`) close to the lowest.
 
 A reason said of many members or by several methods is one thing, with all of them named in the

@@ -149,7 +149,7 @@ give**, then **Run**.
 | | |
 |---|---|
 | **Off** | The feet do not move, whatever the loads. NOT ON THE SAFE SIDE, and said. |
-| **On** | Every load case is solved on this foundation in this ground *too*, with each foot on the soft and on the stiff end of its ground, in every combination: 16 for four feet, 8 for three, 1 for a pole or a slab. |
+| **On** | Every load case is solved on this foundation in this ground *too*, with each foot on the soft and on the stiff end of its ground, in every combination: 16 for four feet, 8 for three, 1 for a pole or a slab. Feet tied by beams: in the worst of all combinations, which are searched first. |
 
 - **It can only make a check worse, never better.** The loads on feet that do not move stay and
   are judged beside the others.
@@ -158,9 +158,14 @@ give**, then **Run**.
 - **What it needs:** for footings the ground's **Stiffness** and **Poisson's ratio**. With
   **Stiffness, highest** the stiff end is that; without it a stiff foot does not move at all, on the
   safe side. For a pole the subgrade modulus. What is missing is named.
-- **Footings tied by beams** move each other. Every combination is solved with uncracked and, where
-  `cracked_share` is given, with cracked beams: 32 for a pylon, and nine with settlement, tilt and shift at different ends ([how](../theory/foundations.md#tied-feet)). A
-  footing pulled with all it holds hands the rest to the others through the beams.
+- **Footings tied by beams** move each other, and settlement, tilt, shift and the ground under the beams can each
+  be soft or stiff at every footing, the beams uncracked or, with `cracked_share`, cracked: 131 072 combinations.
+  All of them are calculated in proportion for every load case; the four ends (all soft, all stiff, beams uncracked
+  and cracked) and those in which a foot, a footing, a beam or a member of the structure has its worst are then
+  solved in full ([how, and what it leaves](../theory/foundations.md#the-worst-under-tied-feet)). A footing pulled
+  with all it holds hands the rest to the others through the beams.
+- **The beams' own forces** come from the ground the structure stood on in that solve: a footing that settles more
+  than its neighbours bends them.
 - **A slab** sinks and leans as one body, the structure with it. That it bends is left out: NOT ON THE SAFE SIDE.
 - **Not yet:** footings on micropiles. The panel says so before Run.
 - **A foot at its resistance** takes no more and goes on moving, and the others take the rest
@@ -170,8 +175,8 @@ give**, then **Run**.
   the clearances change too, on one side of a suspension structure for the worse.
 
 **How long it takes:** about as much again for each combination, so some 17 times the structure's own
-time for four feet, and more for feet tied by beams, which move each other; a pole is a matter of hundredths of a second. The panel says it beside the tick, from this computer's own
-runs. Measured (2026-12-23):
+time for four feet, and more for feet tied by beams, where about half of it is the search for the worst combinations; a pole is a matter of hundredths of a second. The panel says it beside the tick, from this computer's own
+runs. Measured (2026-12-23, tied feet 2026-12-24):
 
 | Structure | Load cases | Feet that do not move | The feet give |
 |---|---|---|---|
@@ -180,10 +185,10 @@ runs. Measured (2026-12-23):
 | Pylon, 312 members | 20 | 0.1 s | 1.8 s |
 | | 100 | 0.3 s | 5.7 s |
 | Pylon, 178 members, feet tied by beams | 21 | 0.05 s | 2.3 s |
-| | 101 | 0.2 s | 9.8 s |
-| Pylon, 312 members, feet tied by beams | 4 | 0.06 s | 3.4 s |
-| | 20 | 0.1 s | 7.0 s |
-| | 100 | 0.4 s | 26 s |
+| | 101 | 0.2 s | 9.3 s |
+| Pylon, 312 members, feet tied by beams | 4 | 0.06 s | 2.6 s |
+| | 20 | 0.1 s | 6.6 s |
+| | 100 | 0.4 s | 29 s |
 | Pole on a block | 75 | 0.01 s | 0.02 s |
 
 A load case with a foot at its resistance is solved up to three times more in that state, and again to find
@@ -198,9 +203,8 @@ ones, the ten members changed most, then the largest changes and how far each fo
 and tilts in each load case. The same stands in the report.
 
 **The state of the feet** is short: *soft: L0-2, L0-3* are the feet on the soft end of the ground, the
-others stand on the stiff one; *all soft*, *all stiff*. With tied footings
-*tilt and shift apart* means that they stand at the other end than the settlement under some of them, *stiff ground under
-the beams* that only that is stiff ([which](../theory/foundations.md#what-the-states-of-tied-feet-cover)).
+others stand on the stiff one; *all soft*, *all stiff*. With tied footings it says for each thing that gives where
+it is soft: *soft to settle L0-2; tilt all; shift none; under the beams L0-2 L0-3*.
 
 **Not allowed** in the table: the member's own check does not allow the force there, however small it is.
 That is mostly a long thin bar that is pulled on feet that do not move and pressed on giving ones: a code

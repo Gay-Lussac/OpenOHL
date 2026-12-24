@@ -60,6 +60,7 @@ fn loads(cases: &[(f64, f64, f64)]) -> SupportLoads {
             .iter()
             .enumerate()
             .map(|(k, (h, down, m))| CaseLoads {
+                stands: None,
                 case: format!("case {k}"),
                 solve: String::new(),
                 clause: String::new(),

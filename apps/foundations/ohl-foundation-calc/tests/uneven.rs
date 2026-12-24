@@ -65,6 +65,7 @@ fn deg(tan: f64) -> f64 {
 /// alike, then pulled.
 fn loads() -> SupportLoads {
     let case = |name: &str, up: f64| CaseLoads {
+        stands: None,
         case: name.into(),
         solve: String::new(),
         clause: String::new(),

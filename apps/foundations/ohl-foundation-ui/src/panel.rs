@@ -68,8 +68,9 @@ const GIVE_MORE: &str = "Off: the feet do not move, whatever the loads. On: the 
      each foot, so the structure sinks, leans and strains, and its members and its other feet are \
      loaded otherwise. Every foot stands on the soft and on the stiff end of its ground, in every \
      combination, until structure and ground agree. Where beams tie the footings a load on one foot \
-     moves them all, and every combination is solved with uncracked and with cracked beams, and nine \
-     more with settlement, tilt and shift at different ends. The loads on feet that do not move stay \
+     moves them all: every combination of soft and stiff to settle, tilt and shift, with uncracked and \
+     cracked beams, is calculated in proportion, and the worst of them for the feet, the beams and \
+     the members are solved in full. The loads on feet that do not move stay \
      and are judged beside the others. For a pylon the members near the ground change most; for a pole \
      the lean brings its own weight to act at a lever. Not for footings on micropiles yet. Beyond what the ground holds there is no result on giving feet yet: it is \
      said, and is no pass. Which foot gets there first depends on the ground values assumed: it is \
@@ -476,7 +477,7 @@ impl FoundationPanel {
             Ended::Answered(answer, took) => {
                 if let Ok(a) = &*answer {
                     let (frame, norm) = (a.foundation.frame.is_some(), a.checked.is_some());
-                    let states = a.giving.as_ref().map_or(0, |g| g.states.len());
+                    let states = a.giving.as_ref().map_or(0, |g| g.states_each());
                     let size = Size { states, ..size };
                     (self.settings.times).add(size, frame, norm, took.as_secs_f64());
                 }

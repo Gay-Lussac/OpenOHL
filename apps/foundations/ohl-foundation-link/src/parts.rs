@@ -296,6 +296,7 @@ friction_angle = "33 deg"
                 })
                 .to_vec(),
             cases: vec![CaseLoads {
+                stands: None,
                 case: "wind".into(),
                 solve: String::new(),
                 clause: String::new(),

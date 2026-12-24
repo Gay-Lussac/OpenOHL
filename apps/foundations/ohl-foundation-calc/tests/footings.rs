@@ -67,6 +67,7 @@ fn run_with(pad: &str, ground: &str, cases: &[[[f64; 3]; 4]], moment: [f64; 3]) 
             .collect(),
         cases: (cases.iter().enumerate())
             .map(|(k, feet)| CaseLoads {
+                stands: None,
                 case: format!("case {k}"),
                 solve: String::new(),
                 clause: String::new(),

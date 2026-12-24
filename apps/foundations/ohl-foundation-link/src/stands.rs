@@ -28,12 +28,13 @@ use ohl_foundation_calc::giving::{
     self as calc, BEYOND, EVERY_STATE, Law, NOT_EVERY_STATE, ON_GIVING, Sideways, State,
     carried_up_to,
 };
+use ohl_foundation_calc::search;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
-use ohl_foundation_model::loads::{CaseLoads, FailedCase, Foot, FootLoad, SupportLoads};
+use ohl_foundation_model::loads::{CaseLoads, FailedCase, Foot, FootLoad, StandsOn, SupportLoads};
 use ohl_foundation_model::problem::Problem;
 use ohl_structure_link::giving::{
-    Giving as Under, GivingGround, Limits, Moved, Settled, measured_at,
+    FeetMoved, Giving as Under, GivingGround, Limits, Moved, Settled, feet_moved, measured_at,
 };
 use ohl_structure_link::plugin_check::LIMIT_EXCEEDED;
 use ohl_structure_link::{CaseToRun, RunInput, StructureCase, StructureRun, analyse_structure_on};
@@ -292,11 +293,31 @@ pub struct Stands<'a> {
     pub giving: Option<Giving<'a>>,
 }
 
+/// The search for the worst of what tied footings can stand on
+/// ([`ohl_foundation_calc::search`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Searched {
+    /// The load cases searched.
+    pub cases: usize,
+    /// The solves in full it asked for, load cases times the states of each.
+    pub solves: usize,
+    /// The most of one load case.
+    pub most: usize,
+    /// How long the search took, without those.
+    pub took: Duration,
+}
+
 /// What came of a structure on giving feet, beside its loads.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct OnGiving {
     /// The states of the feet solved, in words.
     pub states: Vec<String>,
+    /// The load cases asked for.
+    pub cases: usize,
+    /// In how many states each was solved.
+    pub each: BTreeMap<String, usize>,
+    /// Of tied footings what the search for the worst found, and what it took.
+    pub searched: Option<Searched>,
     /// The most rounds a load case took to settle.
     pub most_rounds: u32,
     /// The time of the structure on feet that do not move, and of all of
@@ -610,9 +631,8 @@ impl OnGiving {
     /// What the user has to know first, in words: the load cases nothing
     /// holds, and the results missing.
     pub fn outcome(&self) -> Vec<String> {
-        let of = self.states.len();
         let mut out: Vec<String> = (self.fails.iter())
-            .map(|f| format!("{}: {}", f.case, f.words(of)))
+            .map(|f| format!("{}: {}", f.case, f.words(self.states_of(&f.case))))
             .collect();
         let (without, asked) = (self.without, self.asked);
         if self.nothing() {
@@ -641,9 +661,8 @@ impl OnGiving {
 
     /// The load cases with feet at their resistance, in words.
     pub fn limits_in_words(&self) -> Vec<String> {
-        let of = self.states.len();
         (self.at_limits().iter())
-            .map(|c| format!("{}: {}", c.case, c.words(of)))
+            .map(|c| format!("{}: {}", c.case, c.words(self.states_of(c.case))))
             .collect()
     }
 
@@ -669,15 +688,33 @@ impl OnGiving {
         ]
     }
 
+    /// In how many states the load case was solved.
+    pub fn states_of(&self, case: &str) -> usize {
+        self.each.get(case).copied().unwrap_or(0)
+    }
+
+    /// In how many states a load case was solved, in the mean.
+    pub fn states_each(&self) -> usize {
+        self.asked.div_ceil(self.cases.max(1))
+    }
+
     /// How it was calculated: states, rounds and time.
     pub fn effort(&self) -> String {
         let [once, all] = self.took.map(|t| t.as_secs_f64());
         format!(
             "on giving feet: {} of the feet, at most {} rounds until structure and ground agree, \
              {all:.1} s (on feet that do not move: {once:.1} s)",
-            match self.states.len() {
-                1 => "1 state".into(),
-                n => format!("{n} states"),
+            match (self.states.len(), &self.searched) {
+                (_, Some(s)) => format!(
+                    "the ends and the worst of all {} combinations (searched in {:.1} s: at most {} \
+                     for a load case, {} in all)",
+                    search::COMBINATIONS,
+                    s.took.as_secs_f64(),
+                    s.most,
+                    s.solves
+                ),
+                (1, _) => "1 state".into(),
+                (n, _) => format!("{n} states"),
             },
             self.most_rounds
         )
@@ -845,6 +882,8 @@ struct Ground<'l, 'a> {
     slip: Vec<[f64; 6]>,
     /// Feet at their resistance go on moving, the bases so.
     at_limits: Option<Sideways>,
+    /// About what is on the feet in the end.
+    begins: Option<Vec<[f64; 6]>>,
 }
 
 fn on_feet(loads: &[[f64; 6]]) -> Vec<FootLoad> {
@@ -856,7 +895,28 @@ fn on_feet(loads: &[[f64; 6]]) -> Vec<FootLoad> {
         .collect()
 }
 
-impl Ground<'_, '_> {
+impl<'l, 'a> Ground<'l, 'a> {
+    /// `law` in `state` under feet that have moved by `slip`.
+    fn new(law: &'l Law<'a>, state: &State, slip: &Slip) -> Result<Self, String> {
+        let mut ground = Self {
+            law,
+            state: state.clone(),
+            slip: slip.feet.clone(),
+            at_limits: None,
+            begins: None,
+        };
+        if let Some(survey) = &slip.less {
+            let there = (ground.gives(survey))
+                .map_err(|e| format!("the feet under the loads of the survey: {e}"))?;
+            for (s, m) in ground.slip.iter_mut().zip(&there.feet) {
+                for (s, m) in s.iter_mut().zip(m) {
+                    *s -= m;
+                }
+            }
+        }
+        Ok(ground)
+    }
+
     fn gives(&self, loads: &[FootLoad]) -> Result<calc::Moved, String> {
         self.law.moves(&self.state, loads, self.at_limits)
     }
@@ -883,6 +943,10 @@ impl GivingGround for Ground<'_, '_> {
     fn apart(&self) -> bool {
         !self.law.together()
     }
+
+    fn begins(&self) -> Option<Vec<[f64; 6]>> {
+        self.begins.clone()
+    }
 }
 
 /// The names of the feet for a state in words: without the part before the
@@ -894,6 +958,32 @@ fn short_names(feet: &[Foot]) -> Vec<&str> {
             || feet.iter().map(|f| f.id.as_str()).collect(),
             |c| c.into_iter().map(|(_, rest)| rest).collect(),
         )
+}
+
+/// A state of the feet in words, the beams apart.
+fn state_words(state: &State, feet: &[Foot]) -> String {
+    let Some(a) = &state.apart else {
+        return words(&state.soft, feet);
+    };
+    let names = short_names(feet);
+    let of = |what: &str, soft: &[bool]| {
+        let which: Vec<&str> = (soft.iter().zip(&names))
+            .filter(|(s, _)| **s)
+            .map(|(_, f)| *f)
+            .collect();
+        match which.len() {
+            0 => format!("{what} none"),
+            n if n == feet.len() => format!("{what} all"),
+            _ => format!("{what} {}", which.join(" ")),
+        }
+    };
+    format!(
+        "soft to {}; {}; {}; {}",
+        of("settle", &state.soft),
+        of("tilt", &a.tilts),
+        of("shift", &a.shifts),
+        of("under the beams", &a.beams)
+    )
 }
 
 /// The states of the feet in words.
@@ -942,48 +1032,25 @@ fn states_of(
         out.notes.push(NOT_EVERY_STATE.to_owned());
     }
     let names: Vec<String> = feet.iter().map(|f| f.id.clone()).collect();
-    let runs = all.len() * slips.len();
+    let mut runs = all.len() * slips.len();
     let mut done = OnGiving {
         names: names.clone(),
+        cases: x.asked,
         ..OnGiving::default()
     };
     let mut usage = Usages::default();
     usage.take(&x.rigid.cases[..x.asked], None);
     // The loads on feet that do not give, to compare with.
     let rigid = out.cases.clone();
+    // Per way the feet have moved and load case what came of the ends.
+    let mut ends: Vec<Vec<Vec<End>>> = vec![vec![Vec::new(); x.asked]; slips.len()];
     for of in &all {
-        for slip in &slips {
+        for (slip, ends) in slips.iter().zip(&mut ends) {
             if let Some(tell) = g.progress {
                 tell(done.states.len(), runs);
             }
-            let mut ground = Ground {
-                law,
-                state: of.clone(),
-                slip: slip.feet.clone(),
-                at_limits: None,
-            };
-            if let Some(survey) = &slip.less {
-                let there = (ground.gives(survey))
-                    .map_err(|e| format!("the feet under the loads of the survey: {e}"))?;
-                for (s, m) in ground.slip.iter_mut().zip(&there.feet) {
-                    for (s, m) in s.iter_mut().zip(m) {
-                        *s -= m;
-                    }
-                }
-            }
-            // (One state: soft, and nothing to tell apart.)
-            let soft = if all.len() == 1 {
-                String::new()
-            } else {
-                words(&of.soft, feet)
-            };
-            let beams = match of.cracked {
-                _ if !law.tied() => "",
-                true => "beams cracked",
-                false => "beams uncracked",
-            };
-            let unlike = of.unlike.map_or("", calc::Unlike::words);
-            let state = joined(&[ON_GIVING, &soft, beams, unlike, slip.words]);
+            let mut ground = Ground::new(law, of, slip)?;
+            let state = named(of, law, feet, all.len() == 1, slip);
             let under: Vec<Option<&dyn GivingGround>> = vec![Some(&ground); x.input.cases.len()];
             let run = analyse_structure_on(
                 x.input,
@@ -997,22 +1064,39 @@ fn states_of(
             let alone = (x.input.cases[x.asked..].iter().zip(&run.cases[x.asked..]))
                 .filter_map(|(w, c)| Some((w.self_weight, solves(c, feet).ok()?)))
                 .collect();
+            let stands = law.tied().then(|| of.stands());
             let stood = Stood {
                 x,
                 slip,
                 state: &state,
+                stands: stands.as_ref(),
                 names: &names,
                 rigid: &rigid,
                 alone,
             };
             done.asked += x.asked;
-            for (c, asked) in run.cases[..x.asked].iter().zip(x.input.cases) {
+            for ((c, asked), ends) in run.cases[..x.asked].iter().zip(x.input.cases).zip(ends) {
+                *done.each.entry(c.name.clone()).or_default() += 1;
                 stood.put(c, asked.self_weight, &state, true, out, &mut done);
+                if law.tied() {
+                    ends.extend(End::of(c, of, feet));
+                }
             }
             stood.past(&run, &mut ground, out, &mut usage, &mut done)?;
             usage.take(&run.cases[..x.asked], Some(&state));
             done.states.push(state);
         }
+    }
+    if law.tied() {
+        let s = Searching {
+            x,
+            law,
+            feet,
+            names: &names,
+            rigid: &rigid,
+            tell: g.progress,
+        };
+        runs = s.all(&slips, &ends, out, &mut usage, &mut done)?;
     }
     if let Some(tell) = g.progress {
         tell(runs, runs);
@@ -1024,16 +1108,343 @@ fn states_of(
     for f in &done.fails {
         out.failed.push(FailedCase {
             case: on(&f.case),
-            why: f.words(done.states.len()),
+            why: f.words(done.states_of(&f.case)),
         });
     }
     for c in done.at_limits() {
         out.failed.push(FailedCase {
             case: on(c.case),
-            why: format!("{}. {NOT_JUDGED}", c.words(done.states.len())),
+            why: format!("{}. {NOT_JUDGED}", c.words(done.states_of(c.case))),
         });
     }
     Ok(done)
+}
+
+/// The name of the solves of a state.
+fn named(of: &State, law: &Law, feet: &[Foot], one: bool, slip: &Slip) -> String {
+    // (One state: soft, and nothing to tell apart.)
+    let soft = if one {
+        String::new()
+    } else {
+        state_words(of, feet)
+    };
+    let beams = match of.cracked {
+        _ if !law.tied() => "",
+        true => "beams cracked",
+        false => "beams uncracked",
+    };
+    joined(&[ON_GIVING, &soft, beams, slip.words])
+}
+
+/// A load case solved with all the ground of tied footings at one end.
+#[derive(Clone)]
+struct End {
+    solved: search::Solved,
+    /// The members: the axial force, N, and the usage.
+    members: BTreeMap<String, (f64, Option<f64>)>,
+}
+
+/// The members of a solved case.
+fn members(c: &StructureCase) -> BTreeMap<String, (f64, Option<f64>)> {
+    (c.fe.iter().flatten().flat_map(|r| &r.members))
+        .map(|m| (m.id.clone(), (m.axial, m.usage)))
+        .collect()
+}
+
+impl End {
+    fn of(c: &StructureCase, state: &State, feet: &[Foot]) -> Option<Self> {
+        let (_, loads, _) = solves(c, feet).ok()?.into_iter().next()?;
+        Some(Self {
+            solved: search::Solved {
+                state: state.clone(),
+                loads,
+                feet: settled(c)?.feet.clone(),
+            },
+            members: members(c),
+        })
+    }
+}
+
+/// Which load case, that as the search takes it, and what it found.
+type Pair<'c> = (usize, &'c search::Case, &'c search::Worst);
+
+/// So many load cases times states are solved in one go.
+const AT_ONCE: usize = 128;
+
+/// What is said of a load case where the search found no loads in `others` more
+/// combinations than were solved in full.
+fn unsettled(case: &str, others: usize) -> String {
+    format!(
+        "{case}: in {others} more combinations of the ground under the tied feet the search for the \
+         worst found no balance of structure and ground, and they are not solved. NOT ON THE SAFE \
+         SIDE: the ground may not hold a footing in one of them, or a worse force be in it; safe on \
+         a ground, or with beams, where none is left"
+    )
+}
+
+/// The worst of what tied footings can stand on, searched and solved.
+struct Searching<'s, 'a, 'r> {
+    x: &'s Again<'a, 'r>,
+    law: &'s Law<'s>,
+    feet: &'s [Foot],
+    names: &'s [String],
+    rigid: &'s [CaseLoads],
+    tell: Option<&'s (dyn Fn(usize, usize) + Sync)>,
+}
+
+/// The solve of `solves` that is on feet that have not moved, by the name it
+/// has on giving ones.
+fn unmoved(solve: &str) -> Option<&str> {
+    if solve.ends_with(ON_MOVED) {
+        return None;
+    }
+    let bare = solve.strip_suffix(NOT_MOVED).unwrap_or(solve);
+    Some(bare.strip_suffix(", ").unwrap_or(bare))
+}
+
+impl<'s> Searching<'s, '_, '_> {
+    /// What each member resists pulled and pressed in the load case `k`, N,
+    /// by the forces and usages it has had in it; none of that sign: half of
+    /// the other. 0: not known.
+    fn resists(&self, k: usize, ends: &[End], ids: &[String]) -> Vec<[f64; 2]> {
+        let fixed = members(&self.x.rigid.cases[k]);
+        (ids.iter())
+            .map(|id| {
+                let mut of = [f64::INFINITY; 2];
+                for m in std::iter::once(&fixed).chain(ends.iter().map(|e| &e.members)) {
+                    let Some((force, Some(usage))) = m.get(id) else {
+                        continue;
+                    };
+                    // (One not allowed so counts as used up.)
+                    let usage = if usage.is_finite() { *usage } else { 1.0 };
+                    if usage > 0.0 && *force != 0.0 {
+                        let one = &mut of[usize::from(*force < 0.0)];
+                        *one = one.min(force.abs() / usage);
+                    }
+                }
+                let one = |a: f64, b: f64| match (a.is_finite(), b.is_finite()) {
+                    (true, _) => a,
+                    (_, true) => 0.5 * b,
+                    _ => 0.0,
+                };
+                [one(of[0], of[1]), one(of[1], of[0])]
+            })
+            .collect()
+    }
+
+    /// The load cases as the search takes them, and which they are: those no
+    /// end has a result of are left out, and said.
+    fn cases(
+        &self,
+        moved: &FeetMoved,
+        slip: &Slip,
+        ends: &[Vec<End>],
+    ) -> Vec<(usize, search::Case)> {
+        (ends.iter().enumerate())
+            .filter(|(_, ends)| !ends.is_empty())
+            .filter_map(|(k, ends)| {
+                let name = &self.x.input.cases[k].name;
+                let fixed = (self.rigid.iter())
+                    .find(|r| r.case == *name && unmoved(&r.solve).is_some())?
+                    .feet
+                    .clone();
+                let resists = self.resists(k, ends, &moved.members);
+                // What a member has on feet that do not move, by what it has
+                // on those that did.
+                let n = ends.len() as f64;
+                let members = (moved.members.iter().enumerate().zip(resists))
+                    .map(|((m, id), resists)| {
+                        let force = (ends.iter())
+                            .map(|e| {
+                                let there = e.members.get(id).map_or(0.0, |m| m.0);
+                                let by: f64 = (moved.axial.iter().enumerate())
+                                    .map(|(i, a)| a[m] * e.solved.feet[i / 6][i % 6])
+                                    .sum();
+                                there - by
+                            })
+                            .sum::<f64>();
+                        search::Member {
+                            force: force / n,
+                            resists,
+                        }
+                    })
+                    .collect();
+                Some((
+                    k,
+                    search::Case {
+                        fixed,
+                        slip: slip.feet.clone(),
+                        less: slip.less.clone(),
+                        members,
+                        solved: ends.iter().map(|e| e.solved.clone()).collect(),
+                    },
+                ))
+            })
+            .collect()
+    }
+
+    /// Searches every load case and solves it in full in the worst states
+    /// found; how many states that is with those before, all load cases
+    /// counted as one.
+    fn all(
+        &self,
+        slips: &[Slip],
+        ends: &[Vec<Vec<End>>],
+        out: &mut SupportLoads,
+        usage: &mut Usages,
+        done: &mut OnGiving,
+    ) -> Result<usize, String> {
+        let x = self.x;
+        let started = Instant::now();
+        let moved = feet_moved(x.input, self.names, x.options, x.budget)?;
+        let structure = search::Structure {
+            loads: &moved.loads,
+            axial: &moved.axial,
+        };
+        let Some(search) = self.law.search(structure) else {
+            return Ok(done.states.len());
+        };
+        let search = search?;
+        let mut said = Searched::default();
+        let mut found = Vec::new();
+        for (slip, ends) in slips.iter().zip(ends) {
+            let (which, cases): (Vec<usize>, Vec<_>) =
+                self.cases(&moved, slip, ends).into_iter().unzip();
+            let worst = search.worst(&cases);
+            said.cases += cases.len();
+            for w in &worst {
+                said.solves += w.len();
+                said.most = said.most.max(w.len());
+            }
+            found.push((slip, which, cases, worst));
+        }
+        said.took = started.elapsed();
+        let before = done.states.len();
+        let runs = before + said.solves.div_ceil(x.asked.max(1));
+        let mut solved = 0;
+        for (slip, which, cases, worst) in &found {
+            let pairs: Vec<Pair> = (which.iter().zip(cases).zip(worst))
+                .flat_map(|((k, case), worst)| worst.iter().map(move |w| (*k, case, w)))
+                .collect();
+            for some in pairs.chunks(AT_ONCE) {
+                if let Some(tell) = self.tell {
+                    tell(before + solved / x.asked.max(1), runs);
+                }
+                let begun = Instant::now();
+                let ready = search::in_parallel(some, |(_, case, worst)| {
+                    self.ready(&search, slip, case, worst)
+                });
+                let ready = ready.into_iter().collect::<Result<Vec<_>, _>>()?;
+                said.took += begun.elapsed();
+                self.solve(slip, some, ready, out, usage, done)?;
+                solved += some.len();
+            }
+        }
+        done.searched = Some(said);
+        Ok(runs)
+    }
+
+    /// The ground of a state with what is about on the feet in the end, and
+    /// what the structure's own weight alone puts on them there.
+    #[allow(clippy::type_complexity)]
+    fn ready(
+        &self,
+        search: &calc::Searches,
+        slip: &Slip,
+        case: &search::Case,
+        worst: &search::Worst,
+    ) -> Result<(Ground<'s, 's>, Vec<(f64, Vec<Solve>)>), String> {
+        let state = &worst.state;
+        let mut ground = Ground::new(self.law, state, slip)?;
+        ground.begins = worst.loads.as_ref().map(|l| {
+            (l.iter())
+                .map(|l| {
+                    let ([x, y, z], [a, b, c]) = (l.force, l.moment);
+                    [x, y, z, a, b, c]
+                })
+                .collect()
+        });
+        let alone = (self.x.alone.iter())
+            .map(|(factor, solves)| {
+                let solves = (solves.iter())
+                    .filter_map(|(name, loads, _)| {
+                        let name = unmoved(name)?;
+                        let on = search.settled(case, state, loads)?;
+                        Some((name.to_owned(), on, Vec::new()))
+                    })
+                    .collect();
+                (*factor, solves)
+            })
+            .collect();
+        Ok((ground, alone))
+    }
+
+    /// Solves the load cases of `pairs` each in its state.
+    #[allow(clippy::type_complexity)]
+    fn solve(
+        &self,
+        slip: &Slip,
+        pairs: &[Pair],
+        ready: Vec<(Ground, Vec<(f64, Vec<Solve>)>)>,
+        out: &mut SupportLoads,
+        usage: &mut Usages,
+        done: &mut OnGiving,
+    ) -> Result<(), String> {
+        let x = self.x;
+        let cases: Vec<CaseToRun> = (pairs.iter())
+            .map(|(k, ..)| x.input.cases[*k].clone())
+            .collect();
+        let run = analyse_structure_on(
+            &RunInput {
+                cases: &cases,
+                ..*x.input
+            },
+            &Under {
+                feet: self.names,
+                under: &(ready.iter())
+                    .map(|(g, _)| Some(g as &dyn GivingGround))
+                    .collect::<Vec<_>>(),
+            },
+            x.budget,
+            x.options,
+        )?;
+        for (((c, asked), (.., worst)), (_, alone)) in
+            run.cases.iter().zip(&cases).zip(pairs).zip(ready)
+        {
+            let state = named(&worst.state, self.law, self.feet, false, slip);
+            let stands = worst.state.stands();
+            done.asked += 1;
+            *done.each.entry(c.name.clone()).or_default() += 1;
+            if let Err(why) = solves(c, self.feet) {
+                done.without += 1;
+                out.failed.push(FailedCase {
+                    case: format!("{} ({state})", c.name),
+                    why,
+                });
+            }
+            let stood = Stood {
+                x,
+                slip,
+                state: &state,
+                stands: Some(&stands),
+                names: self.names,
+                rigid: self.rigid,
+                alone,
+            };
+            stood.put(c, asked.self_weight, &state, true, out, done);
+            if worst.loads.is_none() && worst.others > 0 {
+                let why = unsettled(&c.name, worst.others);
+                if !out.notes.contains(&why) {
+                    out.notes.push(why);
+                }
+            }
+            usage.take(std::slice::from_ref(c), Some(&state));
+            if !done.states.contains(&state) {
+                done.states.push(state);
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Why such a solve does not go into the foundation's check.
@@ -1052,6 +1463,8 @@ struct Stood<'s, 'a, 'r> {
     x: &'s Again<'a, 'r>,
     slip: &'s Slip,
     state: &'s str,
+    /// What tied footings stand on.
+    stands: Option<&'s StandsOn>,
     names: &'s [String],
     /// The loads on feet that do not give.
     rigid: &'s [CaseLoads],
@@ -1260,6 +1673,7 @@ impl Stood<'_, '_, '_> {
                 feet: loads,
                 incomplete,
                 notes,
+                stands: self.stands.cloned(),
             };
             if judged {
                 out.cases.push(loads);

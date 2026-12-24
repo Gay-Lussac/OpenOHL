@@ -5,7 +5,7 @@
 //! Footings tied by beams that give under the structure on them: against
 //! separate footings, by hand, and what a load on one does to the others.
 
-use ohl_foundation_calc::giving::{Law, Moved, Movement, Sideways, State, with_law};
+use ohl_foundation_calc::giving::{Law, Moved, Movement, Sideways, State, states, with_law};
 use ohl_foundation_calc::movement::HalfSpace;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -118,10 +118,11 @@ fn beams_without_stiffness_leave_separate_footings() {
         [6e3, 0.0, 60e3],
     ];
     let (apart, tied) = (PAD.to_owned(), format!("{PAD}{}", thin()));
-    let states = law(&tied, |l| l.states());
-    assert_eq!((states.len(), law(&apart, |l| l.states()).len()), (41, 16));
-    for s in states.iter().filter(|s| !s.cracked && s.unlike.is_none()) {
-        let [a, t] = [&apart, &tied].map(|f| law(f, |l| moved(l, s, forces)));
+    // (Tied ones: the ends, from where the worst is searched.)
+    let of = |f: &str| law(f, |l| l.states()).len();
+    assert_eq!((of(&tied), of(&apart)), (4, 16));
+    for s in states(4).iter().map(|s| State::of(s)) {
+        let [a, t] = [&apart, &tied].map(|f| law(f, |l| moved(l, &s, forces)));
         assert!(a.beyond.is_none() && t.beyond.is_none());
         for (k, (a, t)) in a.feet.iter().zip(&t.feet).enumerate() {
             for (i, (a, t)) in a.iter().zip(t).enumerate() {
@@ -155,7 +156,7 @@ fn a_tower_that_tips_by_hand() {
         let state = State {
             soft: vec![false; 4],
             cracked,
-            unlike: None,
+            apart: None,
         };
         let up = [a, -a, -a, a].map(|v| [0.0, 0.0, v]);
         let m = law(&format!("{PAD}{TIED}"), |l| moved(l, &state, up));
@@ -197,7 +198,7 @@ fn a_load_on_one_foot_moves_the_others_as_they_move_it() {
         let state = State {
             soft: vec![false; 4],
             cracked: true,
-            unlike: None,
+            apart: None,
         };
         let pressed = [[0.0, 0.0, -200e3]; 4];
         let alone = moved(l, &state, pressed).feet;
@@ -270,7 +271,7 @@ fn what_is_not_given_is_said() {
         FoundationType::parse(&format!("{PAD}{TIED}").replace("cracked_share = 0.4", "")).unwrap();
     let ground = GroundProfile::parse(&SAND.replace("stiffness_upper = \"150 MPa\"", "")).unwrap();
     with_law(&foundation, &ground, &feet(), |l| {
-        assert_eq!(l.states().len(), 15 + 9);
+        assert_eq!(l.states(), [State::of(&[true; 4])]);
         let said = l.taken().join(" ");
         assert!(said.contains("does not move at all") && said.contains("`cracked_share`"));
         let state = State::of(&[true, false, false, false]);

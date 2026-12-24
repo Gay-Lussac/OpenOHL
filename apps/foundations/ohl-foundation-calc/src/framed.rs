@@ -12,7 +12,7 @@
 //! forces between footings cancel there.
 
 use ohl_core::units::{Length, STANDARD_GRAVITY};
-use ohl_foundation_model::loads::{CaseLoads, FootLoad, SupportLoads};
+use ohl_foundation_model::loads::{CaseLoads, FootLoad, StandsOn, SupportLoads};
 use ohl_foundation_model::origin::Missing;
 use ohl_foundation_model::units::WATER;
 
@@ -24,6 +24,7 @@ use crate::result::{
     Assumption, BeamBent, BeamForces, CaseResult, Demand, FootResult, Kind, MethodResult, Value,
 };
 use crate::site::Site;
+use crate::tied::Ties;
 use crate::{Input, value};
 
 /// The method of the forces in the beams.
@@ -53,13 +54,20 @@ struct State {
     /// The beams cracked.
     cracked: bool,
     base: Base,
+    /// Not all of the ground at one end, but as the structure stood on it when
+    /// it gave these loads ([`CaseLoads::stands`]).
+    own: bool,
 }
 
 impl State {
     fn words(&self) -> String {
         format!(
             "ground {}, beams {}, {}, water {}",
-            if self.stiff { "stiff" } else { "soft" },
+            match (self.own, self.stiff) {
+                (true, _) => "as the structure stood on it",
+                (_, true) => "stiff",
+                _ => "soft",
+            },
             if self.cracked { "cracked" } else { "uncracked" },
             match self.base {
                 Base::Slides => "the frame sliding on its base",
@@ -96,6 +104,9 @@ struct Tied<'s, 'a> {
     /// Per corner the foot on it.
     feet: [usize; 4],
     frames: Vec<(State, Frame)>,
+    /// The same with the ground as a load case says; why there is none.
+    /// None: no load case says any.
+    ties: Option<Result<Ties<'a>, String>>,
     cases: Vec<Case>,
     /// What was taken, for the results.
     inputs: Vec<Value>,
@@ -469,6 +480,7 @@ impl<'s, 'a> Tied<'s, 'a> {
                             stiff,
                             cracked: share.is_some(),
                             base,
+                            own: false,
                         };
                         frames.push((state, frame.clone()));
                     }
@@ -532,6 +544,8 @@ impl<'s, 'a> Tied<'s, 'a> {
             waters,
             feet,
             frames,
+            ties: (loads.cases.iter().any(|c| c.stands.is_some()))
+                .then(|| Ties::new(sites, None, input)),
             cases: Vec::new(),
             inputs,
             without,
@@ -542,10 +556,58 @@ impl<'s, 'a> Tied<'s, 'a> {
         Ok(out)
     }
 
-    /// One load case in every state; in two only where neither has an answer.
+    /// The frame on what the structure stood on, with the water high and low,
+    /// sliding and held.
+    fn own(&self, stands: &StandsOn) -> Result<Vec<(State, Frame)>, String> {
+        let ties = match &self.ties {
+            Some(t) => t.as_ref().map_err(Clone::clone)?,
+            None => return Ok(Vec::new()),
+        };
+        let of = crate::giving::State::from(stands);
+        let frame = ties.frame(ties.ends(&of), of.cracked);
+        Ok((self.frames.iter())
+            .filter(|(s, _)| !s.stiff && !s.cracked)
+            .map(|(s, with)| {
+                let mut frame = frame.clone();
+                for (c, w) in frame.corners.iter_mut().zip(&with.corners) {
+                    (c.weight, c.holds, c.rough) = (w.weight, w.holds, w.rough);
+                }
+                // (The beams weigh what they do with this water.)
+                for (b, w) in frame.beams.iter_mut().zip(&with.beams) {
+                    for bed in &mut b.beds {
+                        let mid = 0.5 * (bed.from + bed.to);
+                        if let Some(w) = w.beds.iter().find(|w| w.from <= mid && mid <= w.to) {
+                            bed.weight = w.weight;
+                        }
+                    }
+                }
+                let state = State {
+                    cracked: of.cracked,
+                    own: true,
+                    ..*s
+                };
+                (state, frame)
+            })
+            .collect())
+    }
+
+    /// One load case in every state, or on what the structure stood on when it
+    /// gave the loads; in two only where neither has an answer.
     fn case(&self, c: &CaseLoads) -> Result<Case, Missing> {
         let (mut done, mut open): (Vec<Done>, Option<String>) = (Vec::new(), None);
-        for (k, (state, frame)) in self.frames.iter().enumerate() {
+        let own = match &c.stands {
+            Some(s) => match self.own(s) {
+                Ok(own) => own,
+                Err(why) => return Ok((done, Some(why))),
+            },
+            None => Vec::new(),
+        };
+        let frames = if c.stands.is_some() {
+            &own
+        } else {
+            &self.frames
+        };
+        for (k, (state, frame)) in frames.iter().enumerate() {
             // (Neither sliding nor holding with the first beams on the first
             // ground: a load that hardly any state holds, and the search is
             // long. The case stays open, whatever the others would give.)

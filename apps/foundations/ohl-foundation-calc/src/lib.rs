@@ -53,6 +53,7 @@ pub mod plane;
 pub mod report;
 pub mod result;
 mod root;
+pub mod search;
 pub mod sections;
 pub mod site;
 pub mod springs;

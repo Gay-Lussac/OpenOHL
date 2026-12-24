@@ -135,6 +135,7 @@ fn results(ground: &str, feet: Vec<Foot>, on: Vec<FootLoad>) -> ohl_foundation_c
         structure: "t".into(),
         feet,
         cases: vec![CaseLoads {
+            stands: None,
             case: "c".into(),
             solve: String::new(),
             clause: String::new(),

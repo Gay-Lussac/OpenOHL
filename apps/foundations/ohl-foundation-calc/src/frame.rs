@@ -757,6 +757,36 @@ impl Between {
         Ok((force, grows))
     }
 
+    /// Its stiffness, and the forces at its ends ([`InBeams`]) per movement
+    /// of its corners, all of it pressed on the ground below and in proportion.
+    fn in_proportion(&self, b: &Beam) -> (K12, SMatrix<f64, 8, 12>) {
+        let long = b.length();
+        let [upright, level] = [
+            (&self.ends, &self.upright.stiffness),
+            (&self.aside, &self.level),
+        ]
+        .map(|(at, k)| {
+            let at = SMatrix::<f64, 4, 12>::from_fn(|i, j| at[i][j]);
+            (at.transpose() * k * at, k * at)
+        });
+        let along = self.longer * self.longer.transpose() * (b.axial / long);
+        let twist = self.twisted * self.twisted.transpose() * (b.twist / long);
+        let mut ends = SMatrix::<f64, 8, 12>::zeros();
+        ends.set_row(0, &(self.longer.transpose() * (b.axial / long)));
+        ends.set_row(3, &(self.twisted.transpose() * (b.twist / long)));
+        for (row, from, sign, of) in [
+            (1, 0, 1.0, &upright.1),
+            (2, 2, 1.0, &upright.1),
+            (4, 1, 1.0, &upright.1),
+            (5, 3, -1.0, &upright.1),
+            (6, 1, 1.0, &level.1),
+            (7, 3, -1.0, &level.1),
+        ] {
+            ends.set_row(row, &(of.row(from) * sign));
+        }
+        (upright.0 + level.0 + along + twist, ends)
+    }
+
     fn forces(&self, b: &Beam, q: &Row) -> Forces {
         let long = b.length();
         let aside = SVector::<f64, 4>::from_fn(|i, _| self.aside[i].dot(q));
@@ -924,7 +954,31 @@ pub(crate) struct Warm {
     from: V,
 }
 
+/// The forces of the four beams per movement of the corners, eight each: the
+/// axial force, the shear at both ends, the twist, the upright moment at both
+/// ends and the level one at both.
+pub(crate) type InBeams = SMatrix<f64, 32, 24>;
+
 impl Frame {
+    /// The stiffness of its beams between the corners' movements, and their
+    /// forces, in proportion: pressed on the ground wherever they lie on it.
+    pub(crate) fn beams_in_proportion(&self) -> Result<(K, InBeams), String> {
+        let (mut all, mut forces) = (K::zeros(), InBeams::zeros());
+        for (n, b) in self.beams.iter().enumerate() {
+            let (k, ends) = Between::new(b)?.in_proportion(b);
+            let at: [usize; 12] = std::array::from_fn(|i| 6 * b.ends[i / 6] + i % 6);
+            for (j, to) in at.into_iter().enumerate() {
+                for (i, from) in at.into_iter().enumerate() {
+                    all[(from, to)] += k[(i, j)];
+                }
+                for i in 0..8 {
+                    forces[(8 * n + i, to)] += ends[(i, j)];
+                }
+            }
+        }
+        Ok((all, forces))
+    }
+
     /// Its beams made ready, the corners where they stand without a load.
     pub(crate) fn warm(&self) -> Result<Warm, String> {
         Ok(Warm {
@@ -1122,9 +1176,6 @@ const NOT_FOUND: &str = "no equilibrium found for the frame";
 /// The turns ended before the answer.
 const NOT_SETTLED: &str = "the calculation of the frame did not settle within its rounds, though \
      every base presses: no answer, which says nothing of whether the ground holds it";
-
-#[cfg(test)]
-mod mixed;
 
 #[cfg(test)]
 mod tests {

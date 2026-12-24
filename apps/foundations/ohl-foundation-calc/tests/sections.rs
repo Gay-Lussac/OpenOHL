@@ -102,6 +102,7 @@ fn load(force: [f64; 3], moment: [f64; 3]) -> FootLoad {
 
 fn case(k: usize, load: FootLoad, feet: usize) -> CaseLoads {
     CaseLoads {
+        stands: None,
         case: format!("case {k}"),
         solve: String::new(),
         clause: String::new(),

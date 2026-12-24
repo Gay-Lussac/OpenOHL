@@ -42,7 +42,8 @@ const APART: f64 = 2e-4;
 /// state of the feet: the ground asked round by round. (The structure's own
 /// time stays that of one solve: only its springs change.)
 const LAW: f64 = 1e-4;
-/// The same of footings tied by beams, the frame solved in every round.
+/// The same of footings tied by beams, the frame solved in every round, and
+/// the search for the worst combinations shared among the states.
 const LAW_TIED: f64 = 3e-3;
 /// Seconds the first run of the program takes longer: the plugins' code is
 /// compiled then.
@@ -185,15 +186,16 @@ mod tests {
             (312, 100, 16, false, false, 5.7),
             (312, 100, 16, false, true, 5.8),
             (0, 75, 1, false, false, 0.024),
-            // Tied by beams, in 41.
-            (178, 21, 41, true, false, 2.3),
-            (178, 101, 41, true, false, 9.8),
-            (178, 101, 41, true, true, 16.0),
-            (312, 4, 41, true, false, 3.4),
-            (312, 20, 41, true, false, 7.0),
-            (312, 20, 41, true, true, 7.5),
-            (312, 100, 41, true, false, 25.9),
-            (312, 100, 41, true, true, 29.3),
+            // Tied by beams, in the ends and 40 more (2026-12-24; so many are
+            // estimated, 16 to 26 were solved).
+            (178, 21, 44, true, false, 2.3),
+            (178, 101, 44, true, false, 9.3),
+            (178, 101, 44, true, true, 14.2),
+            (312, 4, 44, true, false, 2.6),
+            (312, 20, 44, true, false, 6.6),
+            (312, 20, 44, true, true, 7.5),
+            (312, 100, 44, true, false, 29.2),
+            (312, 100, 44, true, true, 33.6),
         ] {
             let size = Size {
                 members,

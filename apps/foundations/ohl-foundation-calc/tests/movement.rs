@@ -63,6 +63,7 @@ fn run(pad: &str, ground: &str, feet: [([f64; 3], [f64; 3]); 4], limit: Option<f
             })
             .collect(),
         cases: vec![CaseLoads {
+            stands: None,
             case: "wind".into(),
             solve: String::new(),
             clause: String::new(),

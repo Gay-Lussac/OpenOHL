@@ -318,7 +318,8 @@ fn a_pylon_whose_tied_feet_nearly_lift() {
     let (l, on) = loads_and_giving(&ask, &default_budget()).unwrap();
     let on = on.unwrap();
     assert!(l.failed.is_empty(), "{:?}", l.failed);
-    assert_eq!(l.cases.len(), 42);
+    let found = on.searched.unwrap();
+    assert_eq!((found.cases, l.cases.len()), (1, 1 + 4 + found.solves));
     assert!(on.most_rounds < 40, "{}", on.most_rounds);
     let feet = |more: f64| {
         let mut on = l.cases[0].feet.clone();
@@ -337,7 +338,7 @@ fn a_pylon_whose_tied_feet_nearly_lift() {
     }
 }
 
-/// Footings tied by beams: in all 41 states the legs, on feet that move each
+/// Footings tied by beams: in the ends and the worst found the legs, on feet that move each
 /// other, meet at one top again, and the feet share the loads less
 /// differently than separate footings do. With beams as good as not there it
 /// is what comes of separate footings.
@@ -369,7 +370,10 @@ fn a_structure_on_footings_tied_by_beams() {
     };
     let (l, on) = solve(PYRAMID, Some(wind()), None, Some(&tied)).unwrap();
     let on = on.unwrap();
-    assert_eq!((l.cases.len(), l.failed.len()), (42, 0), "{:?}", l.failed);
+    let found = on.searched.unwrap();
+    assert!((1..=60).contains(&found.solves), "{found:?}");
+    let all = 1 + 4 + found.solves;
+    assert_eq!((l.cases.len(), l.failed.len()), (all, 0), "{:?}", l.failed);
     assert_eq!(l.cases[0], firm.cases[0]);
     for (c, m) in l.cases[1..].iter().zip(&on.moved) {
         assert!(c.solve.contains(", beams cracked") || c.solve.contains(", beams uncracked"));
@@ -387,9 +391,14 @@ fn a_structure_on_footings_tied_by_beams() {
     });
     assert!(far(&l) < apart.0 && far(&l) > 0.02 * apart.0, "{}", far(&l));
     // (A stiff separate footing is taken not to gape, one of a frame gapes.)
+    let mut same = 0;
     for a in &apart.1.cases[1..] {
         let named = format!("{}, beams uncracked", a.solve);
-        let b = (thin.1.cases.iter()).find(|b| b.solve == named).unwrap();
+        // (Of tied ones the ends, and what the search finds.)
+        let Some(b) = thin.1.cases.iter().find(|b| b.solve == named) else {
+            continue;
+        };
+        same += 1;
         let hair = if named.contains("all soft") { 1.0 } else { 1e3 };
         for (a, b) in a.feet.iter().zip(&b.feet) {
             assert!(
@@ -398,6 +407,7 @@ fn a_structure_on_footings_tied_by_beams() {
             );
         }
     }
+    assert_eq!(same, 2);
     let said = l.notes.join("\n");
     assert!(said.contains("solved together") && said.contains("cracked beams"));
 }

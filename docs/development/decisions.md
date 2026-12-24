@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (the worst of all combinations under tied feet)
+
+Built, in active development (not approved yet).
+
+- **Searched for the structure, not fixed.** Under tied feet the 41 fixed
+  combinations of the ends are gone. In a pylon of 312 members under 4 load
+  cases, on three grounds, the loads found by the search were at most 2.1 %
+  below theirs on every foot and up to 29 % above: they added nothing.
+- **In proportion alone is not enough.** Footings that rock and gape are much
+  softer than their springs: choosing by proportion only left up to 1.5 times the
+  largest force of a footing and 4 times that of a beam in invented frames. The
+  second step solves the frame as it is. A second search from springs taken after
+  gaping and sliding brought next to nothing beside it.
+- **What is left is measured, not proven**, and said with the result: `search/full.rs`
+  solves a seventh of all combinations in 50 frames, and all in three.
+- **The beams' own forces** are calculated on the ground the structure stood on
+  when it gave the loads (`CaseLoads::stands`), no longer on a ground at one
+  end everywhere.
+
 ## 2026-12-24 (what a check did not look at is said, and is no pass)
 
 Found in a review of the whole code: a check that could not look at

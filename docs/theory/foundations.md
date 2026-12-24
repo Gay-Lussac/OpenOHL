@@ -1107,11 +1107,15 @@ as the differences come out too large.
 footings](#footings-tied-by-beams) a load on one foot moves all four. The structure hands its four legs' loads
 to the frame, the frame says how the four feet move, and so on until both agree, as for separate footings.
 
-- **The frame** is that of the calculation, but each corner is soft or stiff by itself: 16 combinations. Each
-  half of a beam lies on the ground of the footing beside it, soft or stiff with it.
-- **The beams** are uncracked in one run and cracked in another (`cracked_share`): 32 states, and nine more
-  ([below](#what-the-states-of-tied-feet-cover)). Without `cracked_share` 16 with uncracked beams and those nine,
+- **The frame** is that of the calculation, but what gives under each corner is soft or stiff by itself:
+  settlement, tilt, shift, and the ground under the halves of the beams at it.
+- **The states.** Every load case is solved with all of it soft and all of it stiff, the beams uncracked and
+  cracked (`cracked_share`): four ends. From there [the worst of all combinations is
+  searched](#the-worst-under-tied-feet), and solved too. Without `cracked_share` with uncracked beams only,
   **NOT ON THE SAFE SIDE**, and said.
+- **The frame's own forces** come from the ground the structure stood on in that solve, one state for both: a
+  beam between a footing on soft and one on stiff ground is bent by what they settle apart. (Loads from feet
+  that do not move go through [all states of the frame](#footings-tied-by-beams), as always.)
 - **Sideways** a base gives by \\(K_{long}\\), \\(K_{short}\\) above, over the part still pressed, up to the friction of
   what presses there; what it no longer holds the beams hand on. *Conservative:* the ground beside is left out.
   With friction the frame can stand at several places close together (2 to 4 µm apart in an example that moves by
@@ -1135,52 +1139,62 @@ to the frame, the frame says how the four feet move, and so on until both agree,
   that the slab bends, and that the ground can be softer under one side than under the other. Safe with the slab
   calculated as a plate on ground that is soft under one side, and its movements given as measured ones.
 
-#### What the states of tied feet cover
+#### The worst under tied feet
 
-**Proven:** with everything under a footing at one end, soft or stiff, the 32 states have the worst over how each
-footing settles and rises, for the beams uncracked and for the beams cracked. **Not proven:** beams in between or
-cracked on one side alone; and settlement, tilt, shift and the ground under the beams each at an end of its own.
+Each corner has four things that give, each soft or stiff, and the beams are cracked or not: 2 · 2¹⁶ = 131 072
+combinations. No proof says which is the worst: [the one for separate feet](#soft-under-one-foot-stiff-under-another)
+holds for one stiffness per foot, and the corners' come together in what the beams hand on. So the worst is searched
+for every load case, in three steps (own method, no published source):
 
-All 2 · 2¹⁶ combinations of those were calculated in 50 invented frames (own calculation, in proportion, nothing gaping
-or sliding): on weak, middling and strong ground, with short, long and slender beams, on slopes, on small, large and deep pads, under
-stiff and flexible structures on legs that lean more or less; under the weight, wind over a side and over a corner, and a
-twist. What a force on a foot, level or upright, can be larger by, over the largest force on a foot in that load:
+1. **All of them in proportion**, with the structure's own stiffness at its feet.
+2. **From there with the frame as it is**, gaping, sliding and pulled along its measured curve, the structure still in
+   proportion: from every combination a force is worst in, one or two of the seventeen things are changed at a time, as
+   far as that brings more.
+3. **The fewest that bring every force near its worst** are solved in full, second-order effects and all; and one in
+   which the ground does not hold a footing, where there is one: that load case then has no result, and no pass. Of
+   those without a balance in step 2 at most four are solved; that there are more is said, NOT ON THE SAFE SIDE.
 
-| Stiff end of the ground over the soft one | the 32 states | with the nine below |
-|---|---|---|
-| up to 3 times | 13 % | 6.3 % |
-| up to 10 times | 18 % | 9.0 % |
-| no highest stiffness given (1 000 times) | 41 % | 17.5 % |
+**In proportion.** The structure answers its feet with its stiffness \\(S\\) (each foot moved by itself, nothing
+else loaded, second-order effects left out). With \\(F_0\\) the loads on feet that do not move, \\(T\\) from the
+movements of the frame's corners to those of the feet, \\(K_b\\) the beams with the ground under them and
+\\(k\\) the ground under the corners:
 
-That much on weak ground (shear modulus 3 MPa) or under a very stiff structure. Under the ordinary one it was
-5.2 % at the most on ground of 20 MPa with a stiff end up to 10 times that, 2.0 % on 100 MPa.
+\\[ (K_b + \operatorname{diag} k + T^{\mathsf T} S\,T)\,q = T^{\mathsf T} F_0, \qquad F = F_0 - S\,T q \\]
 
-The first frame calculated gave 4.6 % over a corner; others gave less and much more. A margin on the forces does not cover that:
-where the 32 states hardly change a force, some mixed one does, and one and a half times the change still left
-7 %. So **nine mixed states are calculated too**, those that took most off it, found one after
-the other over 21 of the frames:
+- \\(k\\) is what the ground gave where the structure was solved in full: force over movement, corner by corner, at
+  the soft end from the solve with all of it soft, at the stiff end from that with all of it stiff. What gaped, slid
+  or was pulled there is softer here too.
+- \\(F_0\\) is taken from those solves too, \\(F + S u\\), so that they come out exactly.
 
-- all footings on soft ground, the beams on stiff ground (cracked);
-- for each footing: it hardly settles and tilts easily, the others the other way round, and the one opposite hardly
-  shifts (cracked);
-- for each footing: it settles and hardly shifts, the others do not settle, and the one opposite hardly tilts
-  (uncracked).
+**What is looked for,** each at its worst over all combinations:
 
-What is left is **NOT ON THE SAFE SIDE**, and said. The table is of any one force. What a footing is held against has the
-upright and the level force of a foot at once, and the beams have what all four hand on. In the same frames, beyond the 41 states:
+| Where | What |
+|---|---|
+| Each foot | pull; push; level force; pull with level force and push with level force |
+| Each footing, at its underside | push; the least that presses; level force; moment; and those together as they count for sliding, for tipping, for the pressure at an edge and for a load that leans |
+| The beams, of all four the largest (they are alike) | axial force pulled and pressed; shear; twist; upright moment both ways; level moment; moment with axial force |
+| Each member of the structure | its pull and its push, over what it resists |
 
-| Stiff end over the soft one | more on every foot, upright and level at once | more in the beams, over the largest of its kind |
-|---|---|---|
-| up to 3 times | 10.5 % of the largest force on a foot | 39 % |
-| up to 10 times | 17.8 % | 50 % |
-| no highest stiffness given | 25.7 % | 98 % |
+**Near its worst** is within **2 %** of the largest force of that kind in the load case; of a member, of its
+resistance. In a pylon of 312 members on four feet that was 26 to 35 solves for a load case at the most.
 
-So it is safe with 12, 20 and 30 % of the largest force on a foot more on each, pulled and pressed, and level too, and with 45,
-60 and 110 % more in the beams. For the plain frame it is 4.5 and 23 %. A highest stiffness of the ground makes it small.
+**What is left** is **NOT ON THE SAFE SIDE**, and said: those 2 %, and a worse one the second step does not reach.
+Measured (2026-12-24) in 50 invented frames under 5 load cases, on weak to strong ground, with short, long and slender
+beams, under stiff and flexible structures: a seventh of all combinations solved with the frame as it is, by how far the
+largest force found so was beyond the calculated ones, at the most:
 
-**Not added to the loads by itself.** Tried on the tutorial's pylon on tied footings in gravel (stiff end 3 times the soft one): the
-pull of the chimney's bars grew by 40 %, the ratio of the uplift by 9 %, and for a pulled footing the pull added took nearly all that still
-pressed on its base: its ratio for tipping went from 1 to 46. It would be the worst of 50 frames on every one, and the beams would still be without it.
+| | On a foot | Under a footing | In the beams | In a member |
+|---|---|---|---|---|
+| In shares of | the largest on a foot | the largest under one | the largest of its kind | what it resists |
+| Stiff end of the ground up to 3 times the soft one | 5 % | 11 % | 19 % | 14 % |
+| up to 10 times | 5 % | 8 % | 19 % | 9 % |
+| no highest stiffness given | 11 % | 29 % | 41 % | 11 % |
+| nine in ten load cases below, in the same order | 2, 3, 5 % | 4, 4, 12 % | 3, 7, 19 % | 5, 4, 7 % |
+
+In three of the frames all 131 072 were solved under one load case: 2 to 3 % were left, in the beams of one 6 %. These
+are measured, not proven: another frame can have more. As far as measured it is safe with those shares more on
+every foot, under the footings, in the beams and in the members; a highest stiffness (`stiffness_upper`) close to the
+lowest makes them small.
 
 ### A foundation at its resistance
 
@@ -1363,7 +1377,8 @@ ground that gives way in one place hands its load on.
   soft and a stiff value far enough apart.
 - **NOT ON THE SAFE SIDE:** the ground under all four is soft in one state and stiff in the other, never soft
   under one alone, though boreholes may give each its own layers. One that settles more than the others
-  bends the beams with no load on the structure. Safe once that settlement is put on the beams too.
+  bends the beams with no load on the structure. Safe once the structure is solved on feet that give: those solves
+  have the frame on [the ground each footing stood on](#tied-feet), soft under one and stiff under another.
 - **NOT ON THE SAFE SIDE:** shrinkage and creep of the beams.
 - The ground beside the footings, which beams partly take the place of, is not counted. *Conservative:*
   against a pull no friction on the pad's sides over the width of the beams, at any depth.

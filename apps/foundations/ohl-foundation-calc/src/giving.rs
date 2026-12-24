@@ -33,13 +33,14 @@ use std::borrow::Cow;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 pub use ohl_foundation_model::loads::ON_GIVING;
-use ohl_foundation_model::loads::{CaseLoads, Foot, FootLoad, SupportLoads};
+use ohl_foundation_model::loads::{CaseLoads, Foot, FootLoad, StandsOn, SupportLoads};
 
 use crate::column::Column;
 use crate::footings::{AtBase, Carries, Held};
 use crate::methods;
 use crate::movement::{HalfSpace, gaping, rise, sides};
 use crate::result::Kind;
+use crate::search::{Case, Search, Structure, Worst};
 use crate::site::Site;
 use crate::springs::{Body, Load};
 use crate::tied::Ties;
@@ -84,73 +85,20 @@ pub struct State {
     /// The beams between the footings are cracked.
     pub cracked: bool,
     /// Under footings that beams tie: not all that gives is at the end `soft`
-    /// says.
-    pub unlike: Option<Unlike>,
+    /// says; that is then of settling and rising alone.
+    pub apart: Option<Apart>,
 }
 
-/// The states of a frame in which settlement, tilt, shift and the ground under
-/// the beams are not at the same end under a footing. No proof says which of
-/// those 2¹⁶ combinations is the worst; these nine take most off what all of
-/// them put on a structure beyond the 32 with one end for each footing
-/// (searched in 21 frames, one after the other, `frame/mixed.rs`). Corners are
-/// counted round the frame.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Unlike {
-    /// All footings on soft ground, the beams on stiff ground.
-    Beams,
-    /// One footing hardly settles, and is the one that tilts easily; the
-    /// others the other way round; the opposite one hardly shifts.
-    Firm(usize),
-    /// One footing settles, and hardly shifts; the opposite one hardly tilts.
-    Sinks(usize),
-}
-
-impl Unlike {
-    pub(crate) const ALL: [Self; 9] = [
-        Self::Beams,
-        Self::Firm(0),
-        Self::Firm(1),
-        Self::Firm(2),
-        Self::Firm(3),
-        Self::Sinks(0),
-        Self::Sinks(1),
-        Self::Sinks(2),
-        Self::Sinks(3),
-    ];
-
-    /// Per corner whether its settlement, its tilt, its shift and the ground
-    /// under its halves of the beams give as much as they can.
-    pub(crate) fn soft(self) -> [[bool; 4]; 4] {
-        let only = |k: usize| std::array::from_fn(|c| c == k % 4);
-        let but = |k: usize| std::array::from_fn(|c| c != k % 4);
-        match self {
-            Self::Beams => [[true; 4], [true; 4], [true; 4], [false; 4]],
-            Self::Firm(k) => [but(k), only(k), but(k + 2), [true; 4]],
-            Self::Sinks(k) => [only(k), but(k + 2), but(k), [true; 4]],
-        }
-    }
-
-    /// The beams' end it strains the structure more with.
-    pub(crate) fn cracked(self) -> bool {
-        !matches!(self, Self::Sinks(_))
-    }
-
-    /// Its place in [`Self::ALL`].
-    pub(crate) fn number(self) -> usize {
-        match self {
-            Self::Beams => 0,
-            Self::Firm(k) => 1 + k,
-            Self::Sinks(k) => 5 + k,
-        }
-    }
-
-    /// In words, after those of the feet and the beams.
-    pub fn words(self) -> &'static str {
-        match self {
-            Self::Beams => "stiff ground under the beams",
-            _ => "tilt and shift apart",
-        }
-    }
+/// Per foot whether its tilt, its shift and the ground under the halves of
+/// the beams at it give as much as they can.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Apart {
+    /// It tilts easily.
+    pub tilts: Vec<bool>,
+    /// It is easily pushed aside.
+    pub shifts: Vec<bool>,
+    /// The beams at it are on soft ground.
+    pub beams: Vec<bool>,
 }
 
 impl State {
@@ -159,42 +107,103 @@ impl State {
         Self {
             soft: soft.to_vec(),
             cracked: false,
-            unlike: None,
+            apart: None,
+        }
+    }
+
+    /// The same as the loads of a solve say it.
+    pub fn stands(&self) -> StandsOn {
+        let of = |f: fn(&Apart) -> &Vec<bool>| (self.apart.as_ref().map_or(&self.soft, f)).clone();
+        StandsOn {
+            settles: self.soft.clone(),
+            tilts: of(|a| &a.tilts),
+            shifts: of(|a| &a.shifts),
+            beams: of(|a| &a.beams),
+            cracked: self.cracked,
+        }
+    }
+}
+
+impl From<&StandsOn> for State {
+    fn from(s: &StandsOn) -> Self {
+        let alike = [&s.tilts, &s.shifts, &s.beams]
+            .iter()
+            .all(|v| **v == s.settles);
+        Self {
+            soft: s.settles.clone(),
+            cracked: s.cracked,
+            apart: (!alike).then(|| Apart {
+                tilts: s.tilts.clone(),
+                shifts: s.shifts.clone(),
+                beams: s.beams.clone(),
+            }),
         }
     }
 }
 
 /// How many states a structure on `feet` feet is solved in on `foundation`;
-/// `stiffest`: a highest stiffness of the ground is given.
+/// `stiffest`: a highest stiffness of the ground is given. Of footings that
+/// beams tie those of [`Law::states`] and [`SEARCHED`].
 pub fn states_to_solve(foundation: &FoundationType, feet: usize, stiffest: bool) -> usize {
     if foundation.slab.is_some() {
         return 1;
     }
-    let unlike = if foundation.frame.is_some() {
-        Unlike::ALL.len()
+    let one = solved_in(
+        feet,
+        stiffest,
+        foundation.frame.as_ref().map(|f| f.cracked_share.is_some()),
+    );
+    one.len()
+        + if foundation.frame.is_some() {
+            SEARCHED
+        } else {
+            0
+        }
+}
+
+/// So many of all combinations a load case on tied footings is solved in
+/// besides its ends: what the time before a run is said with. Measured at most
+/// 35 for the load cases of a pylon of 312 members, 50 on the mean in 50
+/// invented frames (`search/full.rs`); how many it was, the run says.
+pub const SEARCHED: usize = 40;
+
+/// `ties`: beams tie the footings, and whether they are calculated cracked
+/// too. Then the ends of all of them, from where the worst is searched.
+fn solved_in(feet: usize, stiffest: bool, ties: Option<bool>) -> Vec<State> {
+    let all = if ties.is_some() {
+        vec![vec![true; feet], vec![false; feet]]
     } else {
-        0
+        states(feet)
     };
-    solved_in(feet, stiffest, cracks(foundation)).len() + unlike
-}
-
-fn cracks(foundation: &FoundationType) -> bool {
-    (foundation.frame.as_ref()).is_some_and(|f| f.cracked_share.is_some())
-}
-
-fn solved_in(feet: usize, stiffest: bool, cracks: bool) -> Vec<State> {
-    (states(feet).into_iter())
+    (all.into_iter())
         // (Stiff feet that do not move at all are those calculated already.)
         .filter(|s| stiffest || s.contains(&true))
         .flat_map(|soft| {
             let whole = State::of(&soft);
-            let cracked = cracks.then_some(State {
+            let cracked = (ties == Some(true)).then_some(State {
                 cracked: true,
                 ..State::of(&soft)
             });
             [Some(whole), cracked].into_iter().flatten()
         })
         .collect()
+}
+
+/// A structure on tied footings, ready to be searched.
+pub struct Searches<'l>(pub(crate) Search<'l, 'l>);
+
+impl Searches<'_> {
+    /// Per load case the states to solve in full beside those it is solved in.
+    pub fn worst(&self, cases: &[Case]) -> Vec<Vec<Worst>> {
+        self.0.worst(cases)
+    }
+
+    /// About what is on the feet of `case` in `state` once structure and
+    /// ground agree, the structure taken in proportion, with `alone` on feet
+    /// that do not move in place of its own loads. None: not found.
+    pub fn settled(&self, case: &Case, state: &State, alone: &[FootLoad]) -> Option<Vec<FootLoad>> {
+        self.0.settled(case, state, alone)
+    }
 }
 
 /// Said for a structure on more feet than [`EVERY_STATE`].
@@ -314,6 +323,7 @@ fn loads_file(feet: &[Foot]) -> SupportLoads {
         structure: String::new(),
         feet: feet.to_vec(),
         cases: vec![CaseLoads {
+            stands: None,
             case: String::new(),
             solve: String::new(),
             clause: String::new(),
@@ -437,15 +447,26 @@ impl Law<'_> {
         if let Some(all) = &self.slab {
             return vec![State::of(&vec![true; all.feet.len()])];
         }
-        let ties = if let Of::Tied(_, _, t) = &self.of {
-            Some(t)
-        } else {
-            None
-        };
-        let cracks = ties.is_some_and(|t| t.cracks());
-        let mut out = solved_in(self.names.len(), self.stiffest_given(), cracks);
-        out.extend(ties.iter().flat_map(|t| t.unlike()));
-        out
+        let ties = self.ties().map(Ties::cracks);
+        solved_in(self.names.len(), self.stiffest_given(), ties)
+    }
+
+    fn ties(&self) -> Option<&Ties<'_>> {
+        match &self.of {
+            Of::Tied(_, _, t) => Some(t),
+            _ => None,
+        }
+    }
+
+    /// The worst combinations of what tied footings can stand on for a
+    /// structure ([`crate::search`]); none: nothing ties them.
+    ///
+    /// # Errors
+    ///
+    /// The structure is not one on four feet, or a beam has no stiffness.
+    pub fn search<'l>(&'l self, structure: Structure<'l>) -> Option<Result<Searches<'l>, String>> {
+        let ties = self.ties()?;
+        Some(Search::new(ties, &self.pushes, structure).map(Searches))
     }
 
     /// Whether beams tie the feet, so that a load on one moves the others
@@ -697,21 +718,21 @@ const ON_SLAB: &str = "the slab is one stiff footing under all feet, on the soft
 
 const SLIPPED_ALL: &str = "the ground has slipped: the slab stands on the strength that is left";
 
-const CRACKED: &str = "every state of the feet is calculated with uncracked and with cracked beams; no \
+const CRACKED: &str = "every state of the feet is looked at with uncracked and with cracked beams; no \
      proof covers beams in between, or cracked on one side alone";
 
 const WHOLE: &str = "NOT ON THE SAFE SIDE: the beams are calculated uncracked only, as no share of \
      their stiffness left once cracked is given (`cracked_share`); cracked ones let the feet move \
      more against each other; safe once it is given";
 
-pub(crate) const TOGETHER: &str = "nine states more have settlement, tilt, shift and the ground under the \
-     beams at different ends under some footings: those found to strain structures most in invented \
-     frames calculated in every combination. NOT ON THE SAFE SIDE: that nothing is worse is proven only \
-     for how a footing settles and rises with all the rest at the same end. In 50 such frames another \
-     combination put up to 6 % of the largest force on a foot more on one where the stiff end of the \
-     ground is up to 3 times the soft one, 9 % up to 10 times, 18 % with no highest stiffness given; \
-     safe with 12, 20 and 30 % of that force more on every foot, upright and level at once, and with 45, \
-     60 and 110 % more in the beams; a highest stiffness close to the lowest makes it small";
+pub(crate) const TOGETHER: &str = "under every footing settlement, tilt, shift and the ground under the \
+     beams are soft or stiff each by itself: of all 131 072 combinations the worst are searched for this \
+     structure in every load case and solved in full. NOT ON THE SAFE SIDE: a worse one can be left. In 50 \
+     invented frames, a seventh of all combinations solved, such a one put up to 5 % of the largest \
+     force on a foot more on one, 11 % with no highest stiffness of the ground given; up to 19 and 41 % \
+     more were under the footings and in the beams, 14 % of what it resists in a member. As far as that \
+     shows safe with 5 or 11 % of that force more on every foot, and those shares more there; a highest \
+     stiffness (`stiffness_upper`) close to the lowest makes it small";
 
 const TIED_LIMITS: &str = "a footing pulled with all it holds takes no more, and the beams hand the \
      rest to the others; the beams are taken to hold what that asks of them. NOT ON THE SAFE SIDE there: \

@@ -59,6 +59,7 @@ fn loads() -> SupportLoads {
         })
         .to_vec(),
         cases: vec![CaseLoads {
+            stands: None,
             case: "wind".into(),
             solve: String::new(),
             clause: "E 6".into(),
@@ -356,7 +357,10 @@ fn what_giving_feet_leave_out_is_of_this_foundation() {
         all[0].to_owned()
     };
     let margin = says(&of(&tied), "of that force more on every foot");
-    assert!(margin.contains("a highest stiffness close to the lowest makes it small"));
+    assert!(
+        margin
+            .contains("a highest stiffness (`stiffness_upper`) close to the lowest makes it small")
+    );
     let o = of(&slab);
     says(&o, "how the slab bends is not calculated");
     says(&o, "that the slab bends, and that the ground is softer");

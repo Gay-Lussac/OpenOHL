@@ -115,6 +115,30 @@ pub struct CaseLoads {
     /// What the solve says of itself.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
+    /// Of a structure solved on footings that beams tie and that give: what
+    /// each stood on. The frame then has these loads on that ground alone.
+    /// None: feet that do not move, or no beams.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stands: Option<StandsOn>,
+}
+
+/// What footings tied by beams stand on in one solve: per foot, in the order
+/// of [`SupportLoads::feet`], whether what gives does so as much as it can
+/// (true) or as little.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StandsOn {
+    /// The ground under the footing when it settles or rises.
+    pub settles: Vec<bool>,
+    /// … when it tilts.
+    pub tilts: Vec<bool>,
+    /// … when it is pushed sideways.
+    pub shifts: Vec<bool>,
+    /// The ground under the halves of the beams at it.
+    pub beams: Vec<bool>,
+    /// The beams are cracked.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cracked: bool,
 }
 
 /// What the solves of a structure on giving feet begin with in the loads.
@@ -295,6 +319,17 @@ impl SupportLoads {
                     f.case
                 ));
             }
+            let whole = |s: &StandsOn| {
+                ([&s.settles, &s.tilts, &s.shifts, &s.beams].iter())
+                    .all(|v| v.len() == self.feet.len())
+            };
+            if !c.stands.as_ref().is_none_or(whole) {
+                return Err(format!(
+                    "load case \"{}\": stands does not say of all {} feet what they stand on",
+                    c.case,
+                    self.feet.len()
+                ));
+            }
             if self.cases[..k]
                 .iter()
                 .any(|d| (&d.case, &d.solve) == (&c.case, &c.solve))
@@ -357,6 +392,7 @@ mod tests {
                 bending_stiffness: Some(4e6),
             }],
             cases: vec![CaseLoads {
+                stands: None,
                 case: "wind".into(),
                 solve: String::new(),
                 clause: "clause of the single-wire case (invented)".into(),
@@ -422,6 +458,18 @@ mod tests {
         let more = l.cases[0].of_weight[0];
         l.cases[0].of_weight.push(more);
         assert!(l.check().unwrap_err().contains("of_weight has 2 feet of 1"));
+        // What a foot stands on: said of every foot, and kept.
+        let mut l = loads();
+        l.cases[0].stands = Some(StandsOn::default());
+        assert!(l.check().unwrap_err().contains("stands does not say"));
+        l.cases[0].stands = Some(StandsOn {
+            settles: vec![true],
+            tilts: vec![false],
+            shifts: vec![true],
+            beams: vec![false],
+            cracked: true,
+        });
+        assert_eq!(SupportLoads::parse(&l.to_json().unwrap()).unwrap(), l);
     }
 
     #[test]
