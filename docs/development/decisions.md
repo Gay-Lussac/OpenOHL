@@ -78,6 +78,19 @@ asked for exactly two. Built, in active development (not approved yet).
 
 From the same review. Built, in active development (not approved yet).
 
+- **What the wires' solve leaves out** was said by some checks and not by
+  others: the lists in each check had drifted apart. One function gives it
+  now to every check, window, report and command
+  ([the list](../theory/clearances.md#what-the-wires-solve-leaves-out)). New
+  in every result: a local ice factor below 1; the bimetallic model and the
+  rigid structures in the wire clearances, vegetation, safety volumes,
+  galloping, ice shedding and the distances between conductors; a wire type
+  without a law for creep at high temperature. New altogether: wires computed
+  before creep where the lowest wire counts (0.9 m and 25 °C on an invented
+  line; the default calculation is before creep, so most results say it); a
+  string whose insulator assembly is not in the library (its load 20 %
+  smaller on an invented line); a section on routes of different parameters
+  computed under one of them.
 - **A broken wire in every span, allowable loads**: the check took each
   force component's largest over the breaks, by size; an uplift smaller than
   another break's load down was lost, though it has an allowable value of

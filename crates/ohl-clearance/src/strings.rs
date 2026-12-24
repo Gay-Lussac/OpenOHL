@@ -759,7 +759,15 @@ pub fn check(
     rules: &[StringRule],
     filter: &ohl_weather::CaseFilter,
 ) -> StringReport {
-    let mut report = StringReport::default();
+    let mut report = StringReport {
+        notes: crate::solve_notes::of(
+            line,
+            None,
+            solved.iter().flat_map(|(_, _, shapes)| *shapes),
+            crate::solve_notes::Check::FORCES,
+        ),
+        ..StringReport::default()
+    };
     if posts.iter().any(|(_, _, p)| !p.is_empty()) {
         report
             .notes

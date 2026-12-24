@@ -959,6 +959,12 @@ pub fn check(
     }
     let mut noted = BTreeSet::new();
     report.notes.push(NOT_MEASURED_NOTE.to_owned());
+    report.notes.extend(crate::solve_notes::of(
+        line,
+        Some(library),
+        solved.iter().flat_map(|(_, _, shapes)| *shapes),
+        crate::solve_notes::Check::BETWEEN,
+    ));
     // The suspension strings the wire lifts (2026-12-17), one note.
     report.notes.extend(ohl_line::solve::lifted_notes(
         solved

@@ -114,7 +114,9 @@ impl Prepared {
         for o in &mut self.other_lines {
             let gives = ohl_line::local::has_local(o);
             let (other, said) = take(o.clone());
-            if gives {
+            let mut said = said;
+            said.extend(ohl_clearance::solve_notes::low_factors(&other));
+            if gives || !said.is_empty() {
                 notes.extend(said.into_iter().map(|n| format!("{}: {n}", other.name)));
             }
             *o = other;

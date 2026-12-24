@@ -1192,7 +1192,12 @@ pub fn check(
     budget: &ohl_core::budget::Budget,
 ) -> Result<InternalReport, String> {
     let mut report = InternalReport {
-        notes: vec![crate::rigid_structures(line)],
+        notes: crate::solve_notes::of(
+            line,
+            None,
+            solved.iter().flat_map(|c| c.sections),
+            crate::solve_notes::Check::BETWEEN,
+        ),
         ..InternalReport::default()
     };
     let potentials = line.potentials().map_err(|e| e.to_string())?;

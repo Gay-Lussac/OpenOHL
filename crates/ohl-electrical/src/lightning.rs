@@ -684,7 +684,15 @@ pub fn run(
     let ground: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)> =
         asked.given().then_some(&height as _);
     let mut solved: std::collections::HashMap<Key, Solved> = Default::default();
-    let mut report = Report::default();
+    let mut report = Report {
+        notes: ohl_clearance::solve_notes::of(
+            line,
+            Some(library),
+            [],
+            ohl_clearance::solve_notes::Check::BETWEEN,
+        ),
+        ..Report::default()
+    };
     let solve_once =
         |key: Key, solved: &mut std::collections::HashMap<Key, Solved>, report: &mut Report| {
             if solved.contains_key(&key) {

@@ -57,6 +57,30 @@ the spans next to flexible structures, or check those spans with the
 structures' deflection in hand ([Structure flexibility in the line
 solve](structure-flexibility.md)).
 
+### What the wires' solve leaves out
+
+Every check is as good as the wires it takes. What their solve leaves out
+is said with every result made of them, by one function
+(`ohl_clearance::solve_notes`), in OHL-Design, the commands, the reports
+and the server's checks alike:
+
+| Said | When | Where |
+|---|---|---|
+| the structures rigid | always | the clearance checks (above) |
+| the bimetallic model | a wire type with a core | every check ([Sag-tension](sagtension.md)) |
+| a local wind or ice factor below 1 | a span has one | every check, the spans named |
+| an insulator assembly not in the library | a string names one and has no weight or wind area of its own | every check: **NOT ON THE SAFE SIDE**, the string's weight and wind are left out of the loads and the swing |
+| wires before creep | a section's (or the rule's) calculation is *Initial* | the checks of the lowest wire: clearances below, vegetation, safety volumes, the temperature limit. **NOT ON THE SAFE SIDE**: with the years a wire stretches and hangs lower |
+| no creep data | the calculation is *Creep* or *Max Sag* and the wire type gives none | the same: the result is that before creep |
+| one parameter set only | a section is on routes of different parameters | every check that does not keep the worst over them (OHL-Design's wire clearances and structure loads do) |
+| what the solve says itself | creep at high temperature without a law, point loads left out, a wire strained beyond its curves | every check, the sections named |
+
+*Size, on invented lines:* two spans of 300 m strung at 25 kN and 10 °C,
+a wire whose creep is given as 25 °C: 22.92 m before creep, 22.01 m after;
+the temperature that keeps 21 m falls from 64.4 to 39.4 °C. A string of
+800 N and 4 m² whose assembly is missing, at 500 Pa: the load on its
+crossarm 20 % smaller across and 15 % smaller downwards.
+
 ## The two measures
 
 - **Vertical**: a target (a LiDAR point, the ground) within the zone's

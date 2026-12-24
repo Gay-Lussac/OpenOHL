@@ -1432,7 +1432,12 @@ impl PhaseDistanceWindow {
             let started = std::time::Instant::now();
             let mut notes = on.notes();
             notes.extend(local.rigid_notes());
-            notes.extend(crate::local_solve::low_wind_notes(local.line()));
+            notes.extend(ohl_clearance::solve_notes::of(
+                local.line(),
+                Some(&library),
+                [],
+                ohl_clearance::solve_notes::Check::BETWEEN,
+            ));
             notes.extend(replica_note);
             let mut outside = None;
             let mut rows = Vec::new();
@@ -1552,6 +1557,10 @@ impl PhaseDistanceWindow {
                     name.as_str(),
                     &solved.shapes[..],
                 )]));
+                ohl_clearance::solve_notes::add(
+                    &mut notes,
+                    ohl_clearance::solve_notes::of_shapes(&solved.shapes),
+                );
                 let cs = conductors(&line, &solved.shapes, &library);
                 outside = outside.or_else(|| on.outside(cs.iter().map(|c| &c.wire)));
                 // Exit clause: about a second for a 25 km line.

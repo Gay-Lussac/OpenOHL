@@ -517,7 +517,7 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         base.name,
         started.elapsed()
     );
-    for n in thermal_notes(&line, &library) {
+    for n in ohl_thermal::limit::line_notes(&line, &library) {
         println!("  {n}");
     }
     // What the limits leave out, not on the safe side: each note once.
@@ -728,7 +728,7 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         base.name,
         started.elapsed()
     );
-    for n in thermal_notes(&line, &library) {
+    for n in ohl_thermal::limit::line_notes(&line, &library) {
         println!("  {n}");
     }
     let mut not_checked = NotChecked::default();
@@ -830,20 +830,6 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         write_csv(path, &csv)?;
     }
     Ok(Verdict::of(failed, not + not_checked.entries().len()))
-}
-
-/// The notes of a thermal run on a line: what is not on the safe side
-/// (`ohl_thermal::sections::not_safe_notes`, the bimetallic models other
-/// than the default among them), then the default bimetallic model of
-/// the wire types that have it (hot states are where it acts).
-fn thermal_notes(line: &ohl_line::Line, library: &ohl_cables::Library) -> Vec<String> {
-    let mut notes = ohl_thermal::sections::not_safe_notes(line, library);
-    for n in ohl_line::bimetallic_notes(line, library) {
-        if !notes.contains(&n) {
-            notes.push(n);
-        }
-    }
-    notes
 }
 
 #[cfg(test)]

@@ -1446,10 +1446,18 @@ impl LoadsPage {
                     },
                 );
             }
-            // A local wind below 1 on a span lowers the loads: said
-            // (help review 2026-12-06, D7-3).
+            // What the wires' solve leaves out: said (the worst over the
+            // routes' parameters is kept).
             let mut notes = local.notes();
-            notes.extend(crate::local_solve::low_wind_notes(local.line()));
+            notes.extend(ohl_clearance::solve_notes::of(
+                local.line(),
+                Some(&inputs.library),
+                [],
+                ohl_clearance::solve_notes::Check {
+                    every_set: true,
+                    ..ohl_clearance::solve_notes::Check::FORCES
+                },
+            ));
             let _ = tx.send((r, notes));
             c.request_repaint();
         });

@@ -386,7 +386,16 @@ fn scoped_clearances_equal_the_whole_networks() {
                 "{code} {name}: {:?}",
                 scoped.not_all_checked
             );
-            assert!(scoped.notes.is_empty(), "{:?}", scoped.notes);
+            // (What the wires' solve leaves out, only.)
+            let of_the_solve = ["rigid", "knee point", "before creep"];
+            assert!(
+                scoped
+                    .notes
+                    .iter()
+                    .all(|n| of_the_solve.iter().any(|w| n.contains(w))),
+                "{:?}",
+                scoped.notes
+            );
             let crate::Reach::Wires { metres } = scoped.reach else {
                 panic!("a reach")
             };

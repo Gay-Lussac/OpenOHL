@@ -821,9 +821,6 @@ impl ZoneWindow {
             )
             .map(|mut rep| {
                 rep.zone.notes.splice(0..0, local.with_reference());
-                rep.zone
-                    .notes
-                    .splice(0..0, crate::local_solve::low_wind_notes(local.line()));
                 rep.zone.notes.splice(0..0, ground_notes);
                 rep.zone.notes.splice(0..0, worked);
                 rep.zone.notes.splice(0..0, parameters_note);

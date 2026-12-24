@@ -371,9 +371,11 @@ fn wire_clearances_run_every_case_of_the_rules() {
     assert!(rep.cases.iter().all(|c| *c != c1));
     assert!(!rep.findings.iter().any(|f| f.rule == "pair"));
     assert!(
-        rep.notes.iter().any(|n| n.contains("no case pair")),
+        rep.not_all_checked
+            .iter()
+            .any(|n| n.contains("\"pair\"") && n.contains("case")),
         "{:?}",
-        rep.notes
+        rep.not_all_checked
     );
 }
 
@@ -934,7 +936,14 @@ fn the_checks_menu_opens_the_galloping_window() {
             let rep = rep.as_ref().unwrap();
             // Two phases on T1–T5: four spans, two methods.
             assert_eq!(rep.rows.len(), 8);
-            assert!(rep.notes.is_empty(), "{:?}", rep.notes);
+            // (What the solve leaves out, only.)
+            assert!(
+                rep.notes
+                    .iter()
+                    .all(|n| n.contains("rigid") || n.contains("knee point")),
+                "{:?}",
+                rep.notes
+            );
             break;
         }
         assert!(started.elapsed().as_secs() < 60, "no report in 60 s");

@@ -1,0 +1,470 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! What the solve of the wires leaves out, said with every result made of
+//! it (2026-12-24): one function ([`of`]) for every check, window, report
+//! and command, instead of a list in each, which had drifted apart.
+//!
+//! - the structures taken as rigid ([`crate::rigid_structures`]), where the
+//!   check does not take the line's calculation level;
+//! - the model of the bimetallic wires ([`ohl_line::bimetallic_notes`]);
+//! - a local wind or ice factor below 1 ([`low_factors`]);
+//! - a string whose insulator assembly is not in the library
+//!   ([`missing_insulators`]);
+//! - wires before creep, or without creep data ([`before_creep`]), where
+//!   the check looks at the lowest wire;
+//! - sections on routes of different parameters solved under one set
+//!   ([`one_set_only`]), where the caller does not keep the worst;
+//! - what a solved section says of itself ([`of_shapes`]).
+
+use std::collections::BTreeMap;
+
+use ohl_line::Line;
+use ohl_line::condition::Condition;
+use ohl_line::solve::SectionShape;
+
+use crate::calculation::Calc;
+
+/// The most sections or strings a note names (the others: counted).
+const NAMED: usize = 8;
+
+/// What a check does with the wires' solve: which notes it needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Check<'a> {
+    /// It solves the wires with the structures rigid at every calculation
+    /// level (the clearance checks do).
+    pub rigid: bool,
+    /// The calculations it is solved by, when a lower wire is the worse one
+    /// (a clearance to the ground, a temperature limit): none otherwise.
+    pub lowest: Option<&'a [Calc]>,
+    /// It keeps the worst over the parameter sets of the routes a section is
+    /// on.
+    pub every_set: bool,
+}
+
+impl<'a> Check<'a> {
+    /// A clearance below the wires, solved by `calcs`.
+    pub fn below(calcs: &'a [Calc]) -> Self {
+        Self {
+            rigid: true,
+            lowest: Some(calcs),
+            every_set: false,
+        }
+    }
+
+    /// A distance between the wires, or to their structures.
+    pub const BETWEEN: Self = Self {
+        rigid: true,
+        lowest: None,
+        every_set: false,
+    };
+
+    /// A check of tensions, strings or loads: it takes the line's
+    /// calculation level.
+    pub const FORCES: Self = Self {
+        rigid: false,
+        lowest: None,
+        every_set: false,
+    };
+}
+
+/// What `check`'s results on `line` (as it was solved, with the local
+/// conditions taken) leave out, each once: see the module. `library`: the
+/// wire types (none: the caller says the bimetallic model). `shapes`: its
+/// solved sections, of every weather case.
+pub fn of<'a>(
+    line: &Line,
+    library: Option<&ohl_cables::Library>,
+    shapes: impl IntoIterator<Item = &'a SectionShape>,
+    check: Check<'_>,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    if check.rigid {
+        out.push(crate::rigid_structures(line));
+    }
+    if let Some(library) = library {
+        out.extend(ohl_line::bimetallic_notes(line, library));
+    }
+    out.extend(low_factors(line));
+    out.extend(missing_insulators(line));
+    if let (Some(calcs), Some(library)) = (check.lowest, library) {
+        out.extend(before_creep(line, library, calcs));
+    }
+    if !check.every_set {
+        out.extend(one_set_only(line));
+    }
+    out.extend(of_shapes(shapes));
+    out
+}
+
+/// Adds to `notes` those of `more` it does not hold yet.
+pub fn add(notes: &mut Vec<String>, more: impl IntoIterator<Item = String>) {
+    for n in more {
+        if !notes.contains(&n) {
+            notes.push(n);
+        }
+    }
+}
+
+/// "A, B and 3 more".
+fn named<S: AsRef<str>>(of: &[S]) -> String {
+    let mut out = of
+        .iter()
+        .take(NAMED)
+        .map(AsRef::as_ref)
+        .collect::<Vec<_>>()
+        .join(", ");
+    if of.len() > NAMED {
+        out.push_str(&format!(" and {} more", of.len() - NAMED));
+    }
+    out
+}
+
+/// What the solved sections `shapes` say of themselves that a result made of
+/// them must say too: every flag marked NOT ON THE SAFE SIDE, and a wire
+/// beyond its stress-strain curves; each once with its sections. (Not the
+/// spans past the knee point: the bimetallic note says it for the wire
+/// type; nor the lifted strings: [`ohl_line::solve::lifted_notes`] says them
+/// with their weather cases.)
+pub fn of_shapes<'a>(shapes: impl IntoIterator<Item = &'a SectionShape>) -> Vec<String> {
+    let mut by_words: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    for s in shapes {
+        for f in &s.flags {
+            // (The number of the span is not kept: its section is named.)
+            let words = match f.strip_prefix("span ").and_then(|r| r.split_once(": ")) {
+                Some((n, rest)) if n.parse::<usize>().is_ok() => rest,
+                _ => f.as_str(),
+            };
+            if words.starts_with(ohl_line::bimetallic::PAST_KNEE)
+                || s.lifted.iter().any(|l| l.flag() == *f)
+            {
+                continue;
+            }
+            let curves = words.starts_with("stress-strain ");
+            if !curves && !words.contains("NOT ON THE SAFE SIDE") {
+                continue;
+            }
+            let words = if curves { BEYOND_CURVES } else { words }.to_owned();
+            let of = by_words.entry(words).or_default();
+            if !of.contains(&s.section.as_str()) {
+                of.push(&s.section);
+            }
+        }
+    }
+    by_words
+        .into_iter()
+        .map(|(words, sections)| format!("{words} (section(s) {})", named(&sections)))
+        .collect()
+}
+
+/// Said of a section with a wire beyond its stress-strain curves.
+const BEYOND_CURVES: &str = "NOT ON THE SAFE SIDE: a wire strained beyond the range its \
+     stress-strain curves are given for: they are read on beyond it as they are, and the wire can \
+     hang lower or pull harder than computed. Safe: the maker's curves up to that strain";
+
+/// Every line naming the spans whose wind is lowered starts with this.
+pub const LOW_WIND_PREFIX: &str = "NOT ON THE SAFE SIDE (local wind)";
+
+/// Every line naming the spans whose ice is lowered starts with this.
+pub const LOW_ICE_PREFIX: &str = "NOT ON THE SAFE SIDE (local ice)";
+
+/// The spans of `line` whose local wind factor is below 1, in words:
+/// "S1 spans 2–3 × 0.7, 5 × 0" per section, spans counted from 1, a run
+/// of the same factor joined; at most `most` sections, then how many
+/// more; none without any.
+pub fn low_wind_spans(line: &Line, most: usize) -> Option<String> {
+    low_spans(line, |s| &s.wind_factors, most)
+}
+
+/// [`low_wind_spans`] of the factors `of` gives of a section.
+fn low_spans(
+    line: &Line,
+    of: impl Fn(&ohl_line::Section) -> &[ohl_line::SpanWind],
+    most: usize,
+) -> Option<String> {
+    let num = |f: f64| {
+        let t = format!("{f:.3}");
+        t.trim_end_matches('0').trim_end_matches('.').to_owned()
+    };
+    let mut parts: Vec<String> = Vec::new();
+    let mut more = 0;
+    for sec in &line.sections {
+        let mut low: Vec<(usize, f64)> = of(sec)
+            .iter()
+            .filter(|w| w.factor < 1.0)
+            .map(|w| (w.span, w.factor))
+            .collect();
+        if low.is_empty() {
+            continue;
+        }
+        if parts.len() >= most {
+            more += 1;
+            continue;
+        }
+        low.sort_by_key(|w| w.0);
+        // Runs of consecutive spans with the same factor: (first, last,
+        // factor).
+        let mut runs: Vec<(usize, usize, f64)> = Vec::new();
+        for (span, f) in low {
+            match runs.last_mut() {
+                Some(r) if r.1 + 1 == span && r.2 == f => r.1 = span,
+                _ => runs.push((span, span, f)),
+            }
+        }
+        let words: Vec<String> = runs
+            .iter()
+            .map(|&(a, b, f)| {
+                if a == b {
+                    format!("{} × {}", a + 1, num(f))
+                } else {
+                    format!("{}–{} × {}", a + 1, b + 1, num(f))
+                }
+            })
+            .collect();
+        let one = runs.len() == 1 && runs[0].0 == runs[0].1;
+        parts.push(format!(
+            "{} span{} {}",
+            sec.id,
+            if one { "" } else { "s" },
+            words.join(", ")
+        ));
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    let mut out = parts.join("; ");
+    if more > 0 {
+        out.push_str(&format!("; and {more} more section(s)"));
+    }
+    Some(out)
+}
+
+/// The notes of a check whose results a local wind or ice factor below 1
+/// lowers: the spans named, what is left out, why it can be unsafe, what
+/// makes it safe. `line` is the line the check computes on (with the
+/// structures' local conditions on its spans when they are used). Empty
+/// when no span has a factor below 1.
+pub fn low_factors(line: &Line) -> Vec<String> {
+    let wind = low_wind_spans(line, NAMED).map(|spans| {
+        format!(
+            "{LOW_WIND_PREFIX}: a local wind factor below 1 on {spans}. In every weather case \
+             with wind these spans take less than the case's wind, so their blowout, the wire \
+             tensions, the structure loads and the clearances are computed with the lower wind \
+             (left out: the case's full wind there). Unsafe if the shelter is not there for \
+             every wind direction and season, or is lost (trees felled, buildings removed). Safe \
+             where a wind study of the site or the design code's terrain factor gives the factor."
+        )
+    });
+    let ice = low_spans(line, |s| &s.ice_factors, NAMED).map(|spans| {
+        format!(
+            "{LOW_ICE_PREFIX}: a local ice factor below 1 on {spans}. In every weather case with \
+             ice or snow on the wires these spans take less than the case's, so their sag, the \
+             wire tensions, the structure loads and the clearances are computed with the lower \
+             ice (left out: the case's full ice there). Unsafe if the site can ice as much as \
+             the case, or if the design code allows no less. Safe where a study of the site \
+             gives the factor and the code allows it."
+        )
+    });
+    wind.into_iter().chain(ice).collect()
+}
+
+/// The strings of `line` (as resolved) naming an insulator assembly the
+/// library does not have, and without a weight or a wind area of their own:
+/// computed without them. (An assembly found gives every string a
+/// stiffness.)
+pub fn missing_insulators(line: &Line) -> Option<String> {
+    let mut strings = Vec::new();
+    let mut assemblies = std::collections::BTreeSet::new();
+    for s in &line.structures {
+        for x in &s.strings {
+            let Some(i) = x.insulator.as_deref().filter(|i| !i.is_empty()) else {
+                continue;
+            };
+            if x.stiffness.is_none() && (x.weight == 0.0 || x.wind_area == 0.0) {
+                strings.push(format!("{} {}", s.id, x.label));
+                assemblies.insert(i);
+            }
+        }
+    }
+    let assemblies: Vec<&str> = assemblies.into_iter().collect();
+    (!strings.is_empty()).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: insulator assembly {} not in the library: the string(s) {} are \
+             computed without its weight, its wind area and its ratings, so the loads on their \
+             structures are smaller than with them and their swing is another. Safe: the library \
+             with the assembly, or the values given at the strings",
+            named(&assemblies),
+            named(&strings)
+        )
+    })
+}
+
+/// Whether wire type `cable` stretches with time in the model it is
+/// computed with (the condition after creep is not its initial one).
+fn creeps(cable: &ohl_cables::Cable) -> bool {
+    match cable.model {
+        ohl_cables::CableModel::Nonlinear => std::iter::once(&cable.outer)
+            .chain(&cable.core)
+            .any(|c| c.stress_strain.as_ref().is_some_and(|p| p.creep.is_some())),
+        _ => cable.creep_temperature_shift.is_some_and(|t| t > 0.0),
+    }
+}
+
+/// The notes of a check of the lowest wire, solved by `calcs` (a rule's own
+/// calculation, or none: the sections'), on wires before creep, and on
+/// wires after creep whose type has no creep data (the same as before it).
+pub fn before_creep(line: &Line, library: &ohl_cables::Library, calcs: &[Calc]) -> Vec<String> {
+    let (mut initial, mut none) = (Vec::new(), Vec::new());
+    let mut types: Vec<&str> = Vec::new();
+    for s in &line.sections {
+        let asked = |c: &Calc| c.unwrap_or(s.calculation).condition;
+        if calcs.iter().any(|c| asked(c) == Condition::Initial) {
+            initial.push(s.id.as_str());
+        }
+        let creep = calcs
+            .iter()
+            .any(|c| matches!(asked(c), Condition::Creep | Condition::MaxSag));
+        if creep && library.get(&s.cable).is_some_and(|c| !creeps(c)) {
+            none.push(s.id.as_str());
+            if !types.contains(&s.cable.as_str()) {
+                types.push(&s.cable);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    if !initial.is_empty() {
+        out.push(format!(
+            "NOT ON THE SAFE SIDE: section(s) {} computed in the initial condition, before creep: \
+             with the years the wires stretch and hang lower. Safe: the calculation Max Sag or \
+             Creep for the section or the rule, with a wire type that gives its creep",
+            named(&initial)
+        ));
+    }
+    if !none.is_empty() {
+        out.push(format!(
+            "NOT ON THE SAFE SIDE: section(s) {} computed after creep, but wire type {} gives no \
+             creep data for its model: the same as before creep. Safe: the maker's creep data in \
+             the wire library",
+            named(&none),
+            named(&types)
+        ));
+    }
+    out
+}
+
+/// The note of the sections on routes of different parameters, solved under
+/// one set only.
+pub fn one_set_only(line: &Line) -> Option<String> {
+    if !line.has_route_parameters() {
+        return None;
+    }
+    let sets = line.parameter_sets();
+    let several: Vec<&str> = sets
+        .several()
+        .into_iter()
+        .map(|k| line.sections[k].id.as_str())
+        .collect();
+    (!several.is_empty()).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: section(s) {} are on routes of different parameters (Criteria › \
+             Parameters per route) and computed here under the first route's only: under another \
+             route's the result can be worse. Safe: OHL-Design's wire clearances and structure \
+             loads, which keep the worst, or the check once per route's parameters",
+            named(&several)
+        )
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ohl_line::condition::Calculation;
+
+    fn library() -> ohl_cables::Library {
+        ohl_cables::Library::load(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables"),
+        )
+        .unwrap()
+    }
+
+    /// Two level spans of 300 m on fixed wire points, the middle one on a
+    /// string of assembly "gone" (INVENTED).
+    fn line() -> Line {
+        Line::from_json(
+            r#"{
+  "format": "ohl-line", "version": 6, "name": "notes", "crs": "local",
+  "structures": [
+    {"id": "T1", "position": [0, 0, 0], "orientation_deg": -90,
+     "wires": [{"label": "W1", "position": [0, 0, 27], "set": 1}]},
+    {"id": "T2", "position": [300, 0, 0], "orientation_deg": -90,
+     "points": [{"label": "A1", "position": [300, 0, 30]}],
+     "strings": [{"label": "S1", "top": "A1", "wire": "W1", "length": 3.0,
+                  "insulator": "gone"}],
+     "wires": [{"label": "W1", "position": [300, 0, 27], "set": 1}]},
+    {"id": "T3", "position": [600, 0, 0], "orientation_deg": -90,
+     "wires": [{"label": "W1", "position": [600, 0, 27], "set": 1}]}
+  ],
+  "sections": [{"id": "S", "cable": "acsr-drake-26-7", "bundle": 1,
+    "points": [{"structure": "T1", "set": 1}, {"structure": "T2", "set": 1},
+               {"structure": "T3", "set": 1}],
+    "stringing": {"kind": "tension", "horizontal_tension": 20000.0, "temperature": 15.0}}]
+}"#,
+        )
+        .unwrap()
+    }
+
+    /// A string whose assembly the library does not have is said, until its
+    /// values are given (as the library gives them).
+    #[test]
+    fn a_string_without_its_assembly_is_said() {
+        let mut line = line();
+        let n = missing_insulators(&line).unwrap();
+        assert!(n.contains("NOT ON THE SAFE SIDE") && n.contains("gone") && n.contains("T2 S1"));
+        let x = &mut line.structures[1].strings[0];
+        (x.weight, x.wind_area, x.stiffness) = (800.0, 0.5, Some(5e7));
+        assert_eq!(missing_insulators(&line), None);
+    }
+
+    /// Before creep is said of a check of the lowest wire, by the section's
+    /// or the rule's calculation; after creep only of a wire type without
+    /// creep data.
+    #[test]
+    fn a_wire_before_creep_is_said() {
+        let (line, library) = (line(), library());
+        let initial = before_creep(&line, &library, &[None]);
+        assert_eq!(initial.len(), 1, "{initial:?}");
+        assert!(initial[0].contains("before creep"), "{initial:?}");
+        let crept = before_creep(&line, &library, &[Some(Calculation::CREEP_FE)]);
+        let has = creeps(library.get("acsr-drake-26-7").unwrap());
+        assert_eq!(crept.is_empty(), has, "{crept:?}");
+        // Not for a distance between wires.
+        let between = of(&line, Some(&library), [], Check::BETWEEN);
+        assert!(!between.iter().any(|n| n.contains("creep")), "{between:?}");
+        assert_eq!(between[0], crate::rigid_structures(&line));
+        assert_ne!(
+            of(&line, Some(&library), [], Check::FORCES).first(),
+            between.first()
+        );
+    }
+
+    /// A local factor below 1 on the ice is said as the wind's is.
+    #[test]
+    fn low_ice_is_said_as_low_wind_is() {
+        let mut line = line();
+        assert!(low_factors(&line).is_empty());
+        let half = ohl_line::SpanWind {
+            span: 1,
+            factor: 0.5,
+        };
+        line.sections[0].ice_factors = vec![half];
+        let n = low_factors(&line);
+        assert_eq!(n.len(), 1, "{n:?}");
+        assert!(
+            n[0].starts_with(LOW_ICE_PREFIX) && n[0].contains("S span 2 × 0.5"),
+            "{n:?}"
+        );
+        line.sections[0].wind_factors = vec![half];
+        assert!(low_factors(&line)[0].starts_with(LOW_WIND_PREFIX));
+    }
+}

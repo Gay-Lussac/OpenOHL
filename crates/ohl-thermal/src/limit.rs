@@ -7,8 +7,9 @@
 //! point (LiDAR) rule of the clearance rules.
 //!
 //! Each section is solved alone ([`ohl_line::solve::solve_one`]) in a base
-//! weather case (still air, or a case of the user's: ice, wind, creep
-//! state) with only its temperature changed, and checked with
+//! weather case (still air, or a case of the user's: ice, wind), by its own
+//! calculation (before or after creep: [`line_notes`]), with only its
+//! temperature changed, and checked with
 //! [`ohl_clearance::check_case`]:
 //!
 //! 1. at the lowest temperature of the range (fails: the section is below
@@ -96,6 +97,23 @@ impl LimitOptions {
         let bisect = (self.scan_step / self.tolerance).log2().ceil().max(0.0);
         2 + scan as u64 + bisect as u64
     }
+}
+
+/// What a clearance limit on `line` leaves out: the thermal calculation's
+/// notes ([`crate::sections::not_safe_notes`]) and those of the wires' solve
+/// ([`ohl_clearance::solve_notes::of`]: the limit is the lowest wire's).
+pub fn line_notes(line: &Line, library: &ohl_cables::Library) -> Vec<String> {
+    let mut notes = crate::sections::not_safe_notes(line, library);
+    ohl_clearance::solve_notes::add(
+        &mut notes,
+        ohl_clearance::solve_notes::of(
+            line,
+            Some(library),
+            [],
+            ohl_clearance::solve_notes::Check::below(&[None]),
+        ),
+    );
+    notes
 }
 
 /// Exit clauses for `sections` sections: every solution of the search

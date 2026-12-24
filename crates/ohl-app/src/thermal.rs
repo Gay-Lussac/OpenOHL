@@ -1231,9 +1231,10 @@ fn scope_ui(ui: &mut egui::Ui, w: &mut ThermalWindow, model: &Model) {
                         })
                         .response
                         .on_hover_text(
-                            "The loads on the wires (wind, ice, the creep state) while their \
-                             temperature is raised: usually still air. Its rules apply (a rule \
-                             limited to other cases is not checked)",
+                            "The loads on the wires (wind, ice) while their temperature is \
+                             raised: usually still air. Before or after creep is each section's \
+                             own calculation, not the case's. Its rules apply (a rule limited to \
+                             other cases is not checked)",
                         );
                 });
                 ui.end_row();
@@ -1808,7 +1809,12 @@ fn results(
     // What every thermal result leaves out, not on the safe side
     // (2026-11-08).
     let [r, g, b] = crate::loads::UsageMark::NotSafe.color();
-    for n in ohl_thermal::sections::not_safe_notes(&model.line, &model.library) {
+    let said = if w.page == Page::Clearance {
+        ohl_thermal::limit::line_notes(&model.line, &model.library)
+    } else {
+        ohl_thermal::sections::not_safe_notes(&model.line, &model.library)
+    };
+    for n in said {
         ui.label(
             egui::RichText::new(n)
                 .small()

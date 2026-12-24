@@ -290,8 +290,16 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
                         .then_some(a.model.file.as_path()),
                 },
             )?;
-            let (checked, _, local) = p.take_local(line, &chosen, a.local);
+            let (checked, _, mut local) = p.take_local(line, &chosen, a.local);
             let line = &checked;
+            local.extend(ohl_clearance::solve_notes::of(
+                line,
+                Some(library),
+                [],
+                ohl_clearance::solve_notes::Check::below(&ohl_clearance::calculation::of_rules(
+                    p.rules(),
+                )),
+            ));
             let mut c = crate::clearance_run::check_cases(line, library, &chosen, &mut p)?;
             for n in &local {
                 println!("note: {n}");
@@ -562,6 +570,15 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
                 println!("note: {n}");
             }
             s.lifted.splice(0..0, local);
+            ohl_clearance::solve_notes::add(
+                &mut s.lifted,
+                ohl_clearance::solve_notes::of(
+                    line,
+                    None,
+                    &shapes,
+                    ohl_clearance::solve_notes::Check::FORCES,
+                ),
+            );
             println!(
                 "summary: {} structures, {} sections, {} spans in the case",
                 s.structures.len(),

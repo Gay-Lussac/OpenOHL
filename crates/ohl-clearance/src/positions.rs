@@ -3480,6 +3480,13 @@ pub fn solve_positions(
                 )
             },
         )));
+    // What the solved sections say of themselves (2026-12-24).
+    out.notes.extend(crate::solve_notes::of_shapes(
+        by_case
+            .iter()
+            .flatten()
+            .flat_map(|&j| &solves.made[of_job[j]].sections.shapes),
+    ));
     if options.wind_steps.is_none()
         && let Some(n) = band_levels_note(&options.band_levels, band_gap)
     {

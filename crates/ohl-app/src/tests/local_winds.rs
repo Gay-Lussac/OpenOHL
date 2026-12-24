@@ -157,9 +157,9 @@ fn a_local_wind_below_one_is_said_in_the_checks() {
             factor: 1.2,
         },
     ];
-    let spans = crate::local_solve::low_wind_spans(&m.line, 8).unwrap();
+    let spans = ohl_clearance::solve_notes::low_wind_spans(&m.line, 8).unwrap();
     assert_eq!(spans, format!("{s1} spans 2–3 × 0.7"));
-    let notes = crate::local_solve::low_wind_notes(&m.line);
+    let notes = ohl_clearance::solve_notes::low_factors(&m.line);
     assert_eq!(notes.len(), 1);
     let n = &notes[0];
     for words in [
@@ -244,7 +244,7 @@ fn a_local_wind_below_one_is_said_in_the_checks() {
     };
     let said = |notes: &[String], spans: Option<&str>| {
         notes.iter().any(|x| {
-            x.starts_with(crate::local_solve::LOW_WIND_PREFIX)
+            x.starts_with(ohl_clearance::solve_notes::LOW_WIND_PREFIX)
                 && spans.is_none_or(|s| x.contains(s))
         })
     };

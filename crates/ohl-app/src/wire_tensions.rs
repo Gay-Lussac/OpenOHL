@@ -287,7 +287,6 @@ impl WireTensionsWindow {
             let line = local.line();
             let mut notes = on.notes();
             notes.extend(local.notes());
-            notes.extend(crate::local_solve::low_wind_notes(local.line()));
             // At level 3 or 4 the structures set up once for every case.
             let at = level.prepare(line, &library, &cases);
             let flexible = at.setup.is_some();

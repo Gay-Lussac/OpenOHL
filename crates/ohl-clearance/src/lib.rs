@@ -99,6 +99,7 @@ pub mod phase_distance;
 pub mod positions;
 pub mod rules;
 pub mod safety_volume;
+pub mod solve_notes;
 pub mod strings;
 #[cfg(test)]
 #[path = "../../../tools/test_temp_dirs.rs"]

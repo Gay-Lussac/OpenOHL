@@ -575,8 +575,8 @@ impl TensionReport {
 /// solved in it (`SectionShape::section` naming the section) — against
 /// `rules`, the RTS of each section's wire type from `library`. A wire
 /// type without an RTS (or not in the library) is not checked (a note).
-/// The notes start with the bimetallic model of the line's wire types
-/// ([`ohl_line::bimetallic_notes`]).
+/// The notes start with what the solve leaves out
+/// ([`crate::solve_notes::of`]).
 pub fn check(
     line: &Line,
     library: &ohl_cables::Library,
@@ -587,7 +587,12 @@ pub fn check(
     // The bimetallic model of the wire types (roadmap O22 item 1): above
     // the knee point the default's tension is the lowest of the models.
     let mut report = TensionReport {
-        notes: ohl_line::bimetallic_notes(line, library),
+        notes: crate::solve_notes::of(
+            line,
+            Some(library),
+            solved.iter().flat_map(|(_, _, shapes)| *shapes),
+            crate::solve_notes::Check::FORCES,
+        ),
         ..TensionReport::default()
     };
     // The suspension strings the wire lifts in the cases checked

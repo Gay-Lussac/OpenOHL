@@ -1141,7 +1141,16 @@ impl VegetationWindow {
                 &crate::lidar_edit::withheld_of(&spec),
                 |c| classes.contains(&c),
             ));
-            notes.extend(crate::local_solve::low_wind_notes(local.line()));
+            notes.extend(ohl_clearance::solve_notes::of(
+                local.line(),
+                Some(&library),
+                [],
+                ohl_clearance::solve_notes::Check {
+                    // (Said by the check itself.)
+                    rigid: false,
+                    ..ohl_clearance::solve_notes::Check::below(&[None])
+                },
+            ));
             if blowouts_only {
                 notes.push(BLOWOUTS_ONLY.to_owned());
             }

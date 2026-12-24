@@ -638,11 +638,17 @@ pub fn run_zone_check(
                     .notes
                     .push(crate::zone::RADIAL_POINTS_NOTE.to_owned());
             }
-            // The bimetallic model of the wire types (roadmap O22 item 1):
-            // the hot sags depend on it.
-            report
-                .notes
-                .extend(ohl_line::bimetallic_notes(line, library));
+            // What the wires' solve leaves out (2026-12-24: one function for
+            // every check).
+            crate::solve_notes::add(
+                &mut report.notes,
+                crate::solve_notes::of(
+                    line,
+                    Some(library),
+                    solved.shapes.iter().flatten(),
+                    crate::solve_notes::Check::below(&[None]),
+                ),
+            );
             let checking = started.elapsed();
             // The cross-sections at the findings, while the wires are
             // solved (roadmap O24 item 3): read only, no finding changed.

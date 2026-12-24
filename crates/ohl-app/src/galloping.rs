@@ -290,6 +290,12 @@ impl GallopingWindow {
                 case.as_str(),
                 &shapes[..],
             )]));
+            notes.extend(ohl_clearance::solve_notes::of(
+                line,
+                Some(&library),
+                &shapes,
+                ohl_clearance::solve_notes::Check::BETWEEN,
+            ));
             // Exit clause: well under a second for any line.
             let budget =
                 ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(300));

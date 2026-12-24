@@ -952,8 +952,6 @@ impl SafetyVolumeWindow {
                 &Default::default(),
             )?;
             v.notes.splice(0..0, local.with_reference());
-            v.notes
-                .splice(0..0, crate::local_solve::low_wind_notes(local.line()));
             on.exact_notes(&line, &mut v.notes);
             v.notes.splice(0..0, on.notes());
             local.finish(LOCAL.1, started.elapsed());

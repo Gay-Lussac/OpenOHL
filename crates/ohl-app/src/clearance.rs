@@ -1403,6 +1403,9 @@ fn run_one(input: &Input) -> Result<Report, String> {
                         .zip(s)
                         .map(|(state, (shapes, _))| (state.name.as_str(), &shapes[..])),
                 ));
+                notes.extend(ohl_clearance::solve_notes::of_shapes(
+                    s.iter().flat_map(|(shapes, _)| shapes),
+                ));
                 other_notes = notes;
                 s.clone()
             }
@@ -1421,6 +1424,9 @@ fn run_one(input: &Input) -> Result<Report, String> {
                 }
                 let mut notes = ohl_clearance::zone_run::other_still_of(states, &s);
                 notes.extend(ohl_clearance::zone_run::lifted_of(states, &s));
+                notes.extend(ohl_clearance::solve_notes::of_shapes(
+                    s.shapes.iter().flatten(),
+                ));
                 other_notes = notes;
                 s.shapes.into_iter().zip(s.jumpers).collect()
             }

@@ -2617,9 +2617,26 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         let mut rules_not_solved: Vec<String> = Vec::new();
         let mut extras = ohl_line::export::ViewerExtras::default();
         let mut failed = 0;
-        // The bimetallic model of its wire types, said once (roadmap
-        // O22 item 1); the spans past the knee point with each case.
-        for n in ohl_line::bimetallic_notes(&line, &library) {
+        // What the wires' solve leaves out, said once (the sections' own
+        // flags with each case).
+        let mut out = ohl_clearance::solve_notes::of(
+            &line,
+            Some(&library),
+            [],
+            ohl_clearance::solve_notes::Check::FORCES,
+        );
+        if !all_rules.is_empty() {
+            ohl_clearance::solve_notes::add(
+                &mut out,
+                ohl_clearance::solve_notes::of(
+                    &rules_line,
+                    Some(&library),
+                    [],
+                    ohl_clearance::solve_notes::Check::below(&groups),
+                ),
+            );
+        }
+        for n in out.iter().filter(|n| !local.contains(n)) {
             println!("note: {n}");
         }
         // The sections strung to a value after creep or after load, or by

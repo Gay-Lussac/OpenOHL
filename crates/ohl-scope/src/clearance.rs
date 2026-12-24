@@ -285,6 +285,12 @@ pub fn clearances(
     let library = net.library(&ws.model)?;
     let part = net.part(&ws.model, &[], &ws.sections)?;
     notes.extend(local_note(&ws.model, &part, case));
+    notes.extend(ohl_clearance::solve_notes::of(
+        &part,
+        Some(&library),
+        [],
+        ohl_clearance::solve_notes::Check::BETWEEN,
+    ));
     let solved = solve_wires(&part, &library, case, &ws_sections, Some(&ws_jumpers));
     // The jumpers of two shapes without wind are said where a rule of the
     // case takes jumpers (the rules to the ground and the points are not

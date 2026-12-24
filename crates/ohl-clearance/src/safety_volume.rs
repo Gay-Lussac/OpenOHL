@@ -923,6 +923,15 @@ pub fn run(
     positions.retain_cases(line, filter);
     let mut v = build(&positions, params, budget)?;
     v.notes.extend(safe_side_notes(line, cases, wind, steps));
+    crate::solve_notes::add(
+        &mut v.notes,
+        crate::solve_notes::of(
+            line,
+            Some(library),
+            [],
+            crate::solve_notes::Check::below(&[None]),
+        ),
+    );
     Ok(v)
 }
 

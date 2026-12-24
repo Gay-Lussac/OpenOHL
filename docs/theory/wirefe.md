@@ -204,7 +204,8 @@ results it lowers says so in its results, naming the spans with a factor
 below 1 (the clearances, the clearance zones and safety volumes, the
 vegetation check, the distance between wires, the string and tension
 checks, the internal clearances and the structure loads; **Decision
-(2026-12-07):** "go ahead with recommendations"). The input range is
+(2026-12-07):** "go ahead with recommendations"); the ice factors below 1
+the same way ([what a solve leaves out](clearances.md#what-the-wires-solve-leaves-out)). The input range is
 kept: a factor below 1 stays possible where the evidence gives one.
 
 **Simplification:** one factor for every weather case with wind, the same

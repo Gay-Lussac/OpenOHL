@@ -97,46 +97,19 @@ pub(crate) fn conditions(
         }
         line
     };
-    notes.extend(low(&line, wind, ice));
     (line, notes)
 }
 
-/// [`conditions`] of a command that never takes them: what to say.
+/// [`conditions`] of a command that never takes them: what to say, with the
+/// spans' own factors below 1 ([`ohl_clearance::solve_notes::low_factors`]:
+/// the checks say them themselves).
 pub(crate) fn ignored(
     line: &Line,
     purpose: Purpose,
     cases: &[WeatherCase],
     to_take: &str,
 ) -> Vec<String> {
-    conditions(line.clone(), purpose, cases, false, to_take).1
-}
-
-/// The spans of the line computed on that take less than the case.
-fn low(line: &Line, wind: bool, ice: bool) -> Vec<String> {
-    let mut notes = Vec::new();
-    for (what, load, pick, on) in [
-        ("wind", "wind", 0, wind),
-        ("ice", "ice or snow on the wires", 1, ice),
-    ] {
-        if !on {
-            continue;
-        }
-        let factors = line
-            .sections
-            .iter()
-            .flat_map(|s| [&s.wind_factors, &s.ice_factors][pick].iter())
-            .map(|f| f.factor)
-            .filter(|f| *f < 1.0);
-        let (n, least) = factors.fold((0, 1.0_f64), |(n, l), f| (n + 1, l.min(f)));
-        if n > 0 {
-            notes.push(format!(
-                "NOT ON THE SAFE SIDE (local {what}): a factor below 1 on {n} span(s), the \
-                 smallest {least}: they take less than the weather case's {load}. Unsafe if the \
-                 shelter is not there for every direction and season, or is lost, or if the \
-                 design code allows no less than the case. Safe where a study of the site gives \
-                 the factor and the code allows it"
-            ));
-        }
-    }
+    let mut notes = conditions(line.clone(), purpose, cases, false, to_take).1;
+    notes.extend(ohl_clearance::solve_notes::low_factors(line));
     notes
 }

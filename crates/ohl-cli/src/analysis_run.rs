@@ -612,7 +612,24 @@ fn solve(line: &Line, library: &ohl_cables::Library, case: &WeatherCase) -> Vec<
     for n in ohl_line::solve::lifted_notes([(case.name.as_str(), &shapes[..])]) {
         println!("  {n}");
     }
+    for n in ohl_clearance::solve_notes::of_shapes(&shapes) {
+        println!("  {n}");
+    }
     shapes
+}
+
+/// Prints `notes` (the local conditions') and what the wires' solve leaves
+/// out for `check`.
+fn say(
+    notes: &[String],
+    line: &Line,
+    library: &ohl_cables::Library,
+    check: ohl_clearance::solve_notes::Check<'_>,
+) {
+    let of = ohl_clearance::solve_notes::of(line, Some(library), [], check);
+    for n in notes.iter().chain(&of) {
+        println!("note: {n}");
+    }
 }
 
 fn wire_name(w: &Wire) -> String {
@@ -643,9 +660,12 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
                 case_args.local,
                 crate::local::TO_TAKE_FLAG,
             );
-            for n in &local {
-                println!("note: {n}");
-            }
+            say(
+                &local,
+                &line,
+                &library,
+                ohl_clearance::solve_notes::Check::BETWEEN,
+            );
             let params = GallopingParams::load(&params)?;
             println!(
                 "galloping: {} — {} methods",
@@ -770,9 +790,12 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
                 case_args.local,
                 crate::local::TO_TAKE_FLAG,
             );
-            for n in &local {
-                println!("note: {n}");
-            }
+            say(
+                &local,
+                &line,
+                &library,
+                ohl_clearance::solve_notes::Check::BETWEEN,
+            );
             let (left, right) = (left.unwrap_or(half_width), right.unwrap_or(half_width));
             let centres = ohl_clearance::blowout::centrelines(&line);
             let mut rows = String::from(
@@ -1037,9 +1060,16 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         a.cases.local,
         crate::local::TO_TAKE_FLAG,
     );
-    for n in &local {
-        println!("note: {n}");
-    }
+    say(
+        &local,
+        &line,
+        &library,
+        ohl_clearance::solve_notes::Check {
+            // (Said by the check itself.)
+            rigid: false,
+            ..ohl_clearance::solve_notes::Check::below(&[None])
+        },
+    );
     let (source, scheme) = source(&a.points)?;
     let classes = if a.classes.is_empty() {
         classes_of(&scheme, &a.role, &["vegetation"])?
