@@ -20,7 +20,7 @@ use ohl_line::{GroundConfirmed, StructureFoundation};
 
 use crate::app::App;
 use crate::editors::StructureForm;
-use crate::model::{FOUNDATIONS, GROUNDS, Model};
+use crate::model::{FOUNDATION_PARTS, FOUNDATIONS, GROUNDS, Model};
 use crate::stands_on::{CONFIRMED_WITHIN, Confirmed, confirmed, placed, table_words};
 use crate::tables::{TableKind, TablePage};
 
@@ -552,4 +552,39 @@ fn a_copy_takes_the_foundation_not_the_ground() {
     f.foundation_type = None;
     stand(&mut m, "T3", f);
     assert_eq!(copy(&m).foundation, None);
+}
+
+/// A foundation that names entries of the project's library is the one with
+/// their values, and no result of the line gets out of date by an entry.
+#[test]
+fn a_foundation_takes_its_entries_from_the_project() {
+    let mut m = project("foundation-parts");
+    let revision = m.revision();
+    let named = example("pad-on-named-micropiles.ohlfo");
+    put(&mut m, FOUNDATIONS, "named.ohlfo", named);
+    let of = |m: &Model| {
+        let library = crate::stands_on::Library::of(m);
+        library.foundation("pad-2.0-piles-named").cloned()
+    };
+    assert!(of(&m).unwrap_err().contains("nothing taken"));
+    let parts = example("FoundationParts/example-parts.ohlfparts");
+    put(&mut m, FOUNDATION_PARTS, "a.ohlfparts", parts.clone());
+    let f = of(&m).unwrap();
+    assert_eq!(f.taken.len(), 6);
+    // Its values are invented: said in the Structures table. A data sheet's
+    // are not.
+    stand(&mut m, "T3", on("pad-2.0-piles-named", "gravel"));
+    let said = words(&m, "T3");
+    assert!(
+        said.starts_with("values nobody has confirmed: concrete example-concrete-25 (an example")
+            && said.contains("micropile example-pile-180"),
+        "{said}"
+    );
+    let sheet = parts.replace("origin = \"example\"", "origin = \"maker\"");
+    put(&mut m, FOUNDATION_PARTS, "a.ohlfparts", sheet);
+    assert!(!words(&m, "T3").contains("nobody has confirmed"));
+    let thinner = parts.replace("wall = \"8 mm\"", "wall = \"7 mm\"");
+    put(&mut m, FOUNDATION_PARTS, "a.ohlfparts", thinner);
+    assert_ne!(of(&m).unwrap().footing, f.footing);
+    assert_eq!(m.revision(), revision);
 }

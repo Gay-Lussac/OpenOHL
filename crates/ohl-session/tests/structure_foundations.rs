@@ -193,14 +193,18 @@ fn their_files_have_no_impact_on_the_line() {
         time_limit: std::time::Duration::from_secs(30),
     };
     let before = s.working_state().unwrap();
-    for (kind, file) in [("foundations", "pad.ohlfo"), ("grounds", "bh-3.ohlgr")] {
+    for (kind, file) in [
+        ("foundations", "pad.ohlfo"),
+        ("grounds", "bh-3.ohlgr"),
+        ("foundation-parts", "a.ohlfparts"),
+    ] {
         s.put_library_file("ana", kind, file, "id = \"x\"\n")
             .unwrap();
     }
     stand(&mut s, "T3", Some(link("x", "x")));
     let after = s.working_state().unwrap();
     let d = diff(&before, &after);
-    assert_eq!((d.libraries.len(), d.objects.len()), (2, 1));
+    assert_eq!((d.libraries.len(), d.objects.len()), (3, 1));
     let none = ohl_session::impact::engineering_impact(&before, &after, &d, &options);
     assert!(none.sections.is_empty() && none.skipped == 0);
     // Another library's file still counts for every section.

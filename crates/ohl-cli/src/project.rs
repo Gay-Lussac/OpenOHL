@@ -1058,9 +1058,10 @@ pub fn open_read_only(path: &Path) -> Result<Session, String> {
 /// application's `PROJECT_LIBRARIES`), each written to its folder of the
 /// working copies: poles, structure models and load tables go with the
 /// structure types, bolt libraries into `Bolts/`, the plugins' parameter
-/// files into `Plugins/`, the foundations into `Foundations/` and the grounds
-/// into `Grounds/` beside them.
-const PROJECT_LIBRARY_KINDS: [(&str, &str); 19] = [
+/// files into `Plugins/`, the foundations into `Foundations/`, the grounds
+/// into `Grounds/` and the foundation parts into `FoundationParts/` beside
+/// them.
+const PROJECT_LIBRARY_KINDS: [(&str, &str); 20] = [
     ("cables", "cables"),
     ("structures", "structures"),
     ("insulators", "insulators"),
@@ -1080,6 +1081,7 @@ const PROJECT_LIBRARY_KINDS: [(&str, &str); 19] = [
     ("plugin-parameters", "structures/Plugins"),
     ("foundations", "structures/Foundations"),
     ("grounds", "structures/Grounds"),
+    ("foundation-parts", "structures/FoundationParts"),
 ];
 
 /// The libraries given on the command line (`None`: not given).
@@ -1200,7 +1202,8 @@ impl Libraries {
             (Some(p), _) => (p.to_path_buf(), given_text("structures", p, "--structures")),
             (None, Some((dir, mut t))) => {
                 // Poles, structure models, load tables, bolts, the plugins'
-                // parameter files, foundations and grounds beside them.
+                // parameter files, foundations, their parts and grounds
+                // beside them.
                 for kind in [
                     "poles",
                     "femodels",
@@ -1209,6 +1212,7 @@ impl Libraries {
                     "plugin-parameters",
                     "foundations",
                     "grounds",
+                    "foundation-parts",
                 ] {
                     if let Some(n) = held(kind) {
                         t.push_str(&format!(", {kind} {}", files(n)));

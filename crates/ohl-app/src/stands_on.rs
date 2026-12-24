@@ -12,17 +12,19 @@
 //! them.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 use eframe::egui;
 use ohl_foundation_model::choice::{Choice, StandsOn};
 use ohl_foundation_model::foundation::{FOUNDATION_FILE_EXTENSION, FoundationType};
 use ohl_foundation_model::ground::{GROUND_FILE_EXTENSION, GroundProfile};
 use ohl_foundation_model::library::{Named, the_one};
+use ohl_foundation_model::parts::{self, List, PARTS_FILE_EXTENSION, PARTS_FOLDER};
 use ohl_line::{GroundConfirmed, Structure, StructureFoundation};
 use ohl_structure_loads::{PlacedFoundation, PlacedSurface};
 
 use crate::editors::StructureForm;
-use crate::model::{FOUNDATIONS, GROUNDS, Model};
+use crate::model::{FOUNDATION_PARTS, FOUNDATIONS, GROUNDS, Model};
 
 /// How far, m, a structure may stand from where its ground was confirmed for
 /// it and still have it confirmed. Measured level: the height of its base
@@ -92,39 +94,61 @@ impl Library {
         Self::read(&Self::texts(model))
     }
 
-    /// Its files as they are: the foundations', then the grounds', by name.
-    pub fn texts(model: &Model) -> [Vec<(String, String)>; 2] {
-        let files = |kind: &str, folder: &str, extension: &str| match model.session() {
+    /// Its files as they are: the foundations', the grounds', then the
+    /// libraries' the foundations name entries of, by name.
+    pub fn texts(model: &Model) -> [Vec<(String, String)>; 3] {
+        let files = |kind: &str, dir: PathBuf, extension: &str| match model.session() {
             Some(s) => s.library_files(kind).unwrap_or_default(),
-            None => {
-                let dir = crate::model::structures_dir(&model.sources).join(folder);
-                (ohl_core::files::files_with_extension(&dir, extension).into_iter())
-                    .filter_map(|f| {
-                        let name = f.file_name()?.to_string_lossy().into_owned();
-                        Some((name, std::fs::read_to_string(&f).ok()?))
-                    })
-                    .collect()
-            }
+            None => (ohl_core::files::files_with_extension(&dir, extension).into_iter())
+                .filter_map(|f| {
+                    let name = f.file_name()?.to_string_lossy().into_owned();
+                    Some((name, std::fs::read_to_string(&f).ok()?))
+                })
+                .collect(),
         };
-        [
-            files(FOUNDATIONS, "Foundations", FOUNDATION_FILE_EXTENSION),
-            files(GROUNDS, "Grounds", GROUND_FILE_EXTENSION),
-        ]
+        let beside = crate::model::structures_dir(&model.sources);
+        let foundations = files(
+            FOUNDATIONS,
+            beside.join("Foundations"),
+            FOUNDATION_FILE_EXTENSION,
+        );
+        // (Only libraries some foundation names an entry of.)
+        let named: Vec<List> = (foundations.iter())
+            .flat_map(|(_, t)| parts::named(t))
+            .collect();
+        let mut library = Vec::new();
+        if named.iter().any(|l| List::OWN.contains(l)) {
+            let dir = beside.join(PARTS_FOLDER);
+            library.extend(files(FOUNDATION_PARTS, dir, PARTS_FILE_EXTENSION));
+        }
+        if named.contains(&List::Bolt) {
+            let dir = beside.join(ohl_structures::bolts::BOLTS_FOLDER);
+            let extension = ohl_structures::bolts::BOLT_FILE_EXTENSION;
+            library.extend(files("bolts", dir, extension));
+        }
+        if named.contains(&List::Material) {
+            let extension = ohl_sections::SECTION_FILE_EXTENSION;
+            library.extend(files("sections", model.sections_folder(), extension));
+        }
+        let grounds = files(GROUNDS, beside.join("Grounds"), GROUND_FILE_EXTENSION);
+        [foundations, grounds, library]
     }
 
     /// What `texts` say. A file that says no id is left out: nothing can name
     /// it.
-    pub fn read([foundations, grounds]: &[Vec<(String, String)>; 2]) -> Self {
+    pub fn read([foundations, grounds, library]: &[Vec<(String, String)>; 3]) -> Self {
         fn all<T>(
             texts: &[(String, String)],
-            parse: fn(&str) -> Result<T, String>,
+            parse: impl Fn(&str) -> Result<T, String>,
         ) -> Vec<Read<T>> {
             (texts.iter())
                 .filter_map(|(f, text)| Some((f.clone(), Named::read(text)?, parse(text))))
                 .collect()
         }
+        let library = library.iter().map(|(f, t)| (f.clone(), Ok(t.clone())));
+        let parts = ohl_foundation_link::library::read_texts(library);
         Self {
-            foundations: all(foundations, FoundationType::parse),
+            foundations: all(foundations, |t| FoundationType::parse_with(t, &parts)),
             grounds: all(grounds, GroundProfile::parse),
         }
     }
@@ -146,7 +170,11 @@ impl Library {
             return String::new();
         };
         let mut out = Vec::new();
-        out.extend((f.foundation_type.as_deref()).and_then(|id| self.foundation(id).err()));
+        match f.foundation_type.as_deref().map(|id| self.foundation(id)) {
+            Some(Err(e)) => out.push(e),
+            Some(Ok(f)) => out.extend(entries_to_confirm(f)),
+            None => {}
+        }
         if let Some(id) = f.ground.as_deref() {
             match self.ground(id) {
                 Ok(g) => out.push(distance(g, s.position, crs)),
@@ -156,6 +184,15 @@ impl Library {
         }
         out.join("; ")
     }
+}
+
+/// The entries of the library `f` takes values from that are invented or that
+/// nobody has confirmed, in words.
+pub fn entries_to_confirm(f: &FoundationType) -> Option<String> {
+    let all: Vec<String> = (f.entries_to_confirm().iter())
+        .map(|(entry, o)| format!("{entry} ({})", o.words()))
+        .collect();
+    (!all.is_empty()).then(|| format!("values nobody has confirmed: {}", all.join("; ")))
 }
 
 /// The one of `all` with the id `id`, or why none is taken.
@@ -408,7 +445,11 @@ fn fields(ui: &mut egui::Ui, f: &mut StructureForm, library: &Library, crs: Opti
             let mut ground = f.foundation.ground.clone();
             pick(ui, "structure-ground", &mut ground, &grounds);
             ui.end_row();
-            problems.extend((foundation.as_deref()).and_then(|id| library.foundation(id).err()));
+            match foundation.as_deref().map(|id| library.foundation(id)) {
+                Some(Err(e)) => problems.push(e),
+                Some(Ok(f)) => problems.extend(entries_to_confirm(f)),
+                None => {}
+            }
             f.foundation = with_ids(&f.foundation, foundation, ground);
             let Some(id) = f.foundation.ground.clone() else {
                 return;

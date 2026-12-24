@@ -1610,7 +1610,9 @@ pub fn remember_weather(session: &ohl_session::Session, path: &Path) {
 /// [`GROUNDS`] (2026-12-23): what the structures stand on
 /// ([`ohl_line::Structure::foundation`]), in `Foundations/` and `Grounds/`
 /// beside the structure types, where OHL-Structure's foundation panel looks.
-pub const PROJECT_LIBRARIES: [(&str, &str); 19] = [
+/// [`FOUNDATION_PARTS`] (2026-12-24): the library the foundations name entries
+/// of, in `FoundationParts/` there.
+pub const PROJECT_LIBRARIES: [(&str, &str); 20] = [
     ("cables", ohl_cables::WIRE_FILE_EXTENSION),
     (
         "structures",
@@ -1645,6 +1647,10 @@ pub const PROJECT_LIBRARIES: [(&str, &str); 19] = [
         ohl_foundation_model::foundation::FOUNDATION_FILE_EXTENSION,
     ),
     (GROUNDS, ohl_foundation_model::ground::GROUND_FILE_EXTENSION),
+    (
+        FOUNDATION_PARTS,
+        ohl_foundation_model::parts::PARTS_FILE_EXTENSION,
+    ),
 ];
 
 /// The library kind of the foundation types.
@@ -1652,6 +1658,10 @@ pub const FOUNDATIONS: &str = ohl_session::country::FOUNDATION_KINDS[0];
 
 /// The library kind of the grounds.
 pub const GROUNDS: &str = ohl_session::country::FOUNDATION_KINDS[1];
+
+/// The library kind of what the foundations name entries of: concretes,
+/// reinforcing steels, micropiles, anchor bolts.
+pub const FOUNDATION_PARTS: &str = ohl_session::country::FOUNDATION_KINDS[2];
 
 /// The library kind of the plugins' parameter files.
 pub const PLUGIN_PARAMETERS: &str = "plugin-parameters";
@@ -1661,7 +1671,7 @@ pub const PLUGIN_PARAMETERS: &str = "plugin-parameters";
 /// structure types that name them, bolt libraries into `Bolts/` beside
 /// them (where a structure's bolts are read), the plugins' parameter files
 /// into `Plugins/`, the foundations into `Foundations/`, the grounds into
-/// `Grounds/`.
+/// `Grounds/`, the foundation parts into `FoundationParts/`.
 pub fn library_folder(kind: &str) -> &str {
     match kind {
         "poles" | "femodels" | "loads" => "structures",
@@ -1669,6 +1679,7 @@ pub fn library_folder(kind: &str) -> &str {
         PLUGIN_PARAMETERS => "structures/Plugins",
         FOUNDATIONS => "structures/Foundations",
         GROUNDS => "structures/Grounds",
+        FOUNDATION_PARTS => "structures/FoundationParts",
         _ => kind,
     }
 }
@@ -1776,7 +1787,7 @@ fn project_libraries(
             "loadcases" => sources.load_cases.is_some(),
             "weather" => sources.weather.is_some(),
             "poles" | "femodels" | "loads" | "bolts" | PLUGIN_PARAMETERS | FOUNDATIONS
-            | GROUNDS => structures_given,
+            | GROUNDS | FOUNDATION_PARTS => structures_given,
             _ => false,
         };
         let stored = session.library_files(kind).map_err(|e| e.to_string())?;
@@ -1809,6 +1820,8 @@ fn project_libraries(
                     own(structures_from.clone(), "structures").map(|d| d.join("Foundations"))
                 }
                 GROUNDS => own(structures_from.clone(), "structures").map(|d| d.join("Grounds")),
+                FOUNDATION_PARTS => own(structures_from.clone(), "structures")
+                    .map(|d| d.join(ohl_foundation_model::parts::PARTS_FOLDER)),
                 // The `Sections/` folder next to the project, else the
                 // files next to it.
                 "sections" => own(sections_dir(sources), "sections"),

@@ -27,7 +27,9 @@
 //! jumper's wire (`cables`), a structure's type (`structures`), a string's
 //! and a spacer's insulator assembly (`insulators`), a span point's body
 //! and a spread object's type (`objects`), a structure's foundation type
-//! and ground (`foundations`, `grounds`). The other kinds (weather and
+//! and ground (`foundations`, `grounds`). A foundation names entries too
+//! ([`named_in`]): its concrete, steel and micropiles (`foundation-parts`).
+//! The other kinds (weather and
 //! load cases, rules, costs, …) are picked by the line as a whole: a line
 //! holding such a file is counted as using every entry of it (the safe
 //! side).
@@ -48,20 +50,22 @@ use crate::Kind;
 /// The library kinds whose entries an object names by id: an entry's id
 /// is unique across the kind's files (the engine reads them as one
 /// library).
-pub const REFERENCED_KINDS: [&str; 6] = [
+pub const REFERENCED_KINDS: [&str; 7] = [
     "cables",
     "structures",
     "insulators",
     "objects",
     "foundations",
     "grounds",
+    "foundation-parts",
 ];
 
 /// The kinds of what the structures stand on
-/// ([`ohl_line::Structure::foundation`]; decided 2026-12-23): no wire,
+/// ([`ohl_line::Structure::foundation`]; decided 2026-12-23) and of the
+/// library their foundations name entries of (2026-12-24): no wire,
 /// structure or clearance calculation reads their files, so a change of one
 /// makes nothing of the line out of date.
-pub const FOUNDATION_KINDS: [&str; 2] = ["foundations", "grounds"];
+pub const FOUNDATION_KINDS: [&str; 3] = ["foundations", "grounds", "foundation-parts"];
 
 /// The library kinds a computation reads, enforced for a network by
 /// default (O17, C3's question 6; question 12, decided 2026-12-10): locked
@@ -301,6 +305,37 @@ pub fn uses_of(kind: Kind, v: &Value) -> Vec<(&'static str, String)> {
         }
         Kind::Spacer => add("insulators", text(v, "insulator").as_deref()),
         _ => {}
+    }
+    out
+}
+
+/// The library entries the library file `text` of `kind` names: (library kind,
+/// entry id), each once, in order. A foundation names entries of the library
+/// of foundation parts, under the key `entry` in any of its tables.
+pub fn named_in(kind: &str, text: &str) -> Vec<(&'static str, String)> {
+    fn walk(v: &toml::Value, out: &mut Vec<(&'static str, String)>) {
+        match v {
+            toml::Value::Table(t) => {
+                for (key, v) in t {
+                    match v.as_str().map(str::trim) {
+                        Some(id) if key == "entry" && !id.is_empty() => {
+                            out.push((FOUNDATION_KINDS[2], id.to_owned()));
+                        }
+                        _ => walk(v, out),
+                    }
+                }
+            }
+            toml::Value::Array(all) => all.iter().for_each(|v| walk(v, out)),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    if kind == FOUNDATION_KINDS[0]
+        && let Ok(t) = toml::from_str::<toml::Table>(text)
+    {
+        walk(&toml::Value::Table(t), &mut out);
+        let mut seen = BTreeSet::new();
+        out.retain(|x| seen.insert(x.clone()));
     }
     out
 }
@@ -772,6 +807,24 @@ diameter = "12 mm"
             ]
         );
         assert!(uses_of(Kind::Route, &t).is_empty());
+    }
+
+    #[test]
+    fn a_foundation_names_entries() {
+        let text = "id = \"pad\"\n[concrete]\nentry = \"c-25\"\n[footing.pad_bars]\nentry = \
+                    \"steel\"\n[[footing.pile]]\nentry = \"p\"\n[[footing.pile]]\nentry = \"p\"\n";
+        let mut all = named_in("foundations", text);
+        all.sort();
+        let of = |id: &str| ("foundation-parts", id.to_owned());
+        assert_eq!(all, [of("c-25"), of("p"), of("steel")]);
+        assert!(named_in("grounds", text).is_empty());
+        assert!(named_in("foundations", "not toml [").is_empty());
+        // Its library: four lists in one file, an entry each.
+        let parts = "[[concrete]]\nid = \"c-25\"\n[[micropile]]\nid = \"p\"\n";
+        let ids: Vec<String> = (entries("a.ohlfparts", parts).unwrap().into_iter())
+            .map(|e| format!("{}:{}", e.list.unwrap(), e.id))
+            .collect();
+        assert_eq!(ids, ["concrete:c-25", "micropile:p"]);
     }
 
     #[test]

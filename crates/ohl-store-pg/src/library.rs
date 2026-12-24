@@ -2333,10 +2333,20 @@ impl Network {
 const BATCH: usize = 2000;
 
 /// The use rows of the files a line holds of the kinds it picks as a
-/// whole (not named by id): each entry of each file.
+/// whole (not named by id): each entry of each file; and of those that name
+/// entries themselves ([`country::named_in`]): each of those entries.
 pub fn uses_of_files(files: &[(String, String, String)]) -> Vec<UseRow> {
     let mut out = Vec::new();
     for (kind, name, text) in files {
+        for (lib, entry) in country::named_in(kind, text) {
+            out.push(UseRow {
+                object_kind: "library".into(),
+                object: format!("{kind}/{name}"),
+                kind: lib.to_owned(),
+                file: String::new(),
+                entry,
+            });
+        }
         if REFERENCED_KINDS.contains(&kind.as_str()) {
             continue;
         }
@@ -2453,6 +2463,16 @@ pub fn plan_pins(
                     .entry(entry)
                     .or_default()
                     .push((*k, id.clone()));
+            }
+        }
+    }
+    for of in country::FOUNDATION_KINDS {
+        for (f, text) in session.library_files(of)? {
+            for (lib, entry) in country::named_in(of, &text) {
+                (used.entry(lib.to_owned()).or_default())
+                    .entry(entry)
+                    .or_default()
+                    .push((Kind::Library, format!("{of}/{f}")));
             }
         }
     }

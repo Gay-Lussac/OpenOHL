@@ -434,7 +434,7 @@ struct Watched {
     libraries: (Vec<PathBuf>, u64),
     /// The folders of the foundations and grounds beside the structure
     /// file, and what was in them.
-    foundations: ([PathBuf; 2], u64),
+    foundations: ([PathBuf; 3], u64),
 }
 
 /// The library files the structure application imports (its
@@ -444,10 +444,21 @@ pub const LIBRARY_EXTENSIONS: [&str; 7] =
     ["ohlsec", "ohli", "ohlp", "ohlfe", "ohlslc", "ohlpt", "ohlb"];
 
 /// The foundations and grounds its Foundation panel saves.
-const FOUNDATION_EXTENSIONS: [&str; 2] = [
+const FOUNDATION_EXTENSIONS: [&str; 3] = [
     ohl_foundation_model::foundation::FOUNDATION_FILE_EXTENSION,
     ohl_foundation_model::ground::GROUND_FILE_EXTENSION,
+    ohl_foundation_model::parts::PARTS_FILE_EXTENSION,
 ];
+
+/// The folders of what structures stand on, beside those of the folder `dir`.
+pub(crate) fn foundation_folders(dir: &Path) -> [PathBuf; 3] {
+    [
+        "Foundations",
+        "Grounds",
+        ohl_foundation_model::parts::PARTS_FOLDER,
+    ]
+    .map(|d| dir.join(d))
+}
 
 /// What the library files in `dirs` are: their names, sizes and times
 /// hashed (a file added, changed or removed changes it).
@@ -759,7 +770,7 @@ impl StructureApps {
         }
         let found = library_signature(&dirs);
         let beside = path.parent().unwrap_or(Path::new("."));
-        let foundations = ["Foundations", "Grounds"].map(|d| beside.join(d));
+        let foundations = foundation_folders(beside);
         let stand_on = signature(&foundations, &FOUNDATION_EXTENSIONS);
         let (modified, text) = read(path);
         let at = placed.as_ref().map_or_else(

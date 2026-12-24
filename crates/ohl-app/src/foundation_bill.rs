@@ -35,7 +35,7 @@ use crate::job::Job;
 use crate::model::Model;
 use crate::revision::{Asked, Uses};
 use crate::selection::Selection;
-use crate::stands_on::{Library, crs_of};
+use crate::stands_on::{Library, crs_of, entries_to_confirm};
 
 /// The page and section of the user guide.
 pub const HELP: (&str, &str) = ("user-guide/bom-and-cost", "foundations");
@@ -63,6 +63,9 @@ pub struct Counted {
     pub takes: Arc<Quantities>,
     /// What is not in it, in words, beside what that says itself.
     pub said: Vec<String>,
+    /// The entries of the library it takes values from (a density, a bar)
+    /// that nobody has confirmed, in words.
+    pub to_confirm: Option<String>,
 }
 
 impl Counted {
@@ -223,7 +226,10 @@ impl Bill {
         let not_in = (self.open.iter()).map(|(s, e)| (format!("Not in the bill: {e}"), s));
         let not_counted = (self.rows.iter())
             .flat_map(|r| (r.not_counted()).map(|n| (not_counted(n), &r.structure)));
-        for (text, s) in not_in.chain(not_counted) {
+        let to_confirm = (self.rows.iter())
+            .filter_map(|r| Some((r.to_confirm.as_ref()?, &r.structure)))
+            .map(|(e, s)| (format!("Counted with {e}"), s));
+        for (text, s) in not_in.chain(not_counted).chain(to_confirm) {
             match why.iter_mut().find(|w| w.0 == text) {
                 Some(w) => w.1.push(s),
                 None => why.push((text, vec![s])),
@@ -340,6 +346,7 @@ impl Inputs {
                     foundation: id.clone(),
                     takes,
                     said,
+                    to_confirm: entries_to_confirm(f),
                 })
             };
             match counted() {
