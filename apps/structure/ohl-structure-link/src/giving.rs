@@ -45,7 +45,7 @@ use ohl_loads::pole::PoleCase;
 use ohl_structures_fe::pole::{
     PoleLoading, ShaftAnswer, ShaftCode, ShaftInput, ShaftResult, pole_checks, pole_demand,
 };
-use ohl_structures_fe::{Loads, Model, Options, Pole, Prescribed, Solution, solve};
+use ohl_structures_fe::{Loads, MemberKind, Model, Options, Pole, Prescribed, Solution, solve};
 
 use crate::support_solves::{GroundForces, ground_forces};
 
@@ -86,6 +86,13 @@ pub trait GivingGround: Sync {
     /// Whether no foot's load moves another foot.
     fn apart(&self) -> bool {
         false
+    }
+
+    /// The loads the rounds begin with, where they are known nearly: fewer
+    /// rounds, and settled is what agrees as without them. None: those on
+    /// feet that do not move.
+    fn begins(&self) -> Option<Vec<[f64; 6]>> {
+        None
     }
 }
 
@@ -248,6 +255,88 @@ fn compliance(
 
 /// So many rounds are looked back on.
 const BACK: usize = 8;
+
+/// What a structure does when one foot after the other is moved, without any
+/// loads and in proportion ([`feet_moved`]).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct FeetMoved {
+    /// Per foot moved, six each (by 1 m along x, y, z, by 1 rad about them),
+    /// what every foot then puts on the ground, N and N·m. A direction no
+    /// support holds: nothing.
+    pub loads: Vec<Vec<[f64; 6]>>,
+    /// The members.
+    pub members: Vec<String>,
+    /// Per foot moved as `loads` the axial force in each, N (pulled: above 0).
+    pub axial: Vec<Vec<f64>>,
+}
+
+/// What the structure of `input` does when its supports `feet` are moved one
+/// by one: its stiffness as its foundation meets it. Second-order effects are
+/// left out; a member that takes a pull alone counts as one that takes both.
+///
+/// # Errors
+///
+/// The model does not build or solve, or has no joint of a foot's name.
+pub fn feet_moved(
+    input: &crate::RunInput,
+    feet: &[String],
+    options: crate::JointOptions,
+    budget: &Budget,
+) -> Result<FeetMoved, String> {
+    let mut model = crate::run::model_on(input).0?;
+    if options.any() {
+        model.analysis.end_releases = options.end_releases;
+        model.analysis.bolt_slip = options.bolt_slip;
+        ohl_structures_fe::joint_stiffness::apply(&mut model);
+    }
+    let nodes = (feet.iter())
+        .map(|f| {
+            (model.nodes.iter().position(|n| n.id == *f))
+                .ok_or_else(|| format!("foot {f}: no joint of that name in the model"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let of = Options {
+        nonlinear: false,
+        stabilise: model.analysis.stabilise,
+        ..Options::default()
+    };
+    for m in &mut model.members {
+        if m.kind == MemberKind::Tension {
+            m.kind = MemberKind::Truss;
+        }
+    }
+    let none = || (vec![[0.0; 6]; feet.len()], vec![0.0; model.members.len()]);
+    let moved = crate::in_case_order(6 * feet.len(), crate::threads(6 * feet.len()), |k| {
+        let (node, dof) = (nodes[k / 6], k % 6);
+        if !model.nodes[node].fixed[dof] || (dof >= 3 && !model.frame_at(node)) {
+            return Ok(none());
+        }
+        // (A small step, taken as so much of the whole: no joint is moved
+        // farther than such a model may be.)
+        let step = 1e-3;
+        let mut displacement = [0.0; 6];
+        displacement[dof] = step;
+        let loads = Loads {
+            prescribed: vec![Prescribed { node, displacement }],
+            ..Loads::default()
+        };
+        let s = solve(&model, &loads, &of, budget)
+            .map_err(|e| ohl_structures_fe::refusal_text(&model, &e))?;
+        let on = (on_ground(&s, &nodes).into_iter())
+            .map(|l| l.map(|v| v / step))
+            .collect();
+        Ok((on, s.members.iter().map(|m| m.axial / step).collect()))
+    });
+    let (loads, axial) = (moved.into_iter())
+        .collect::<Result<Vec<_>, String>>()?
+        .into_iter()
+        .unzip();
+    Ok(FeetMoved {
+        loads,
+        members: model.members.iter().map(|m| m.id.clone()).collect(),
+        axial,
+    })
+}
 
 /// Where rounds of loads on the feet end, from what the last ones made of
 /// the loads they began with (the mixing that goes by the name of Anderson).
@@ -474,7 +563,10 @@ impl<'a> Settling<'a> {
         let (nodes, held) = (&self.nodes, &self.held);
         let mut flat: Vec<Option<Flat>> = vec![None; held.len()];
         // Once on feet that do not move.
-        let mut on = on_ground(&self.solved(self.model, loads)?, nodes);
+        let mut on = match self.ground.begins() {
+            Some(on) => on,
+            None => on_ground(&self.solved(self.model, loads)?, nodes),
+        };
         self.reached(&on, &mut flat, None)?;
         let (mut moved, _) = self.limit(&mut on, &mut flat, None)?;
         let mut on_springs = self.model.clone();

@@ -24,7 +24,10 @@ use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::inside::Profiles;
 use ohl_foundation_model::loads::{CaseLoads, FootLoad, SupportLoads};
+use ohl_structure_link::giving::{Giving as Under, GivingGround, Moved, feet_moved};
+use ohl_structure_link::{CaseToRun, RunInput, analyse_structure_on};
 use ohl_structure_loads::{At, LoadRow, Source};
+use ohl_structures::{LibraryItem as _, StructureType};
 
 mod example_plugin;
 use example_plugin::{NAME, folder, judged_by};
@@ -397,6 +400,101 @@ fn a_structure_on_footings_tied_by_beams() {
     }
     let said = l.notes.join("\n");
     assert!(said.contains("solved together") && said.contains("cracked beams"));
+}
+
+/// Ground of springs in every direction, m/N, and what its rounds begin with.
+struct Springs(f64, Option<Vec<[f64; 6]>>);
+
+impl GivingGround for Springs {
+    fn moves(&self, loads: &[[f64; 6]]) -> Result<Moved, String> {
+        Ok(Moved {
+            feet: loads.iter().map(|l| l.map(|v| self.0 * v)).collect(),
+            beyond: None,
+        })
+    }
+
+    fn begins(&self) -> Option<Vec<[f64; 6]>> {
+        self.1.clone()
+    }
+}
+
+/// One foot of the pyramid moved: its four legs have one way to be strained
+/// without a load, N, −N, N, −N, as their directions add up so. By hand: moved
+/// by d along the leg's direction u, 4 N L / E A = −d · u with the leg's sign.
+/// And the rounds with a ground end where they do whatever they begin with.
+#[test]
+fn a_structure_as_its_feet_meet_it() {
+    let t = StructureType::parse(Path::new("structure.ohls"), PYRAMID).unwrap();
+    let table = LoadTable {
+        rows: vec![row("wind", "top", [60e3, 10e3, 200e3])],
+    };
+    let cases = [CaseToRun {
+        name: "wind".into(),
+        strength: 1.0,
+        self_weight: 0.0,
+    }];
+    let input = RunInput {
+        structure: &t,
+        text: PYRAMID,
+        dir: None,
+        sections: &SectionLibrary::default(),
+        table: &table,
+        recipes: &[],
+        cases: &cases,
+        extension: None,
+        bolts: None,
+        feet: None,
+        legs: None,
+    };
+    let feet = ["bl", "br", "ar", "al"].map(str::to_owned);
+    let of = JointOptions::default();
+    let m = feet_moved(&input, &feet, of, &default_budget()).unwrap();
+    assert_eq!((m.members.join(" "), m.loads.len()), ("1 2 3 4".into(), 24));
+    let long = 24.0_f64.sqrt();
+    let u = [[2.0, 2.0], [-2.0, 2.0], [-2.0, -2.0], [2.0, -2.0]]
+        .map(|[x, y]| [x, y, 4.0].map(|v| v / long));
+    let sign = [1.0, -1.0, 1.0, -1.0];
+    for foot in 0..4 {
+        for dof in 0..6 {
+            let d = if dof < 3 { u[foot][dof] } else { 0.0 };
+            for leg in 0..4 {
+                let n = 0.0 - sign[foot] * d * E * AREA / (4.0 * long);
+                let (axial, on) = (m.axial[6 * foot + dof][leg], m.loads[6 * foot + dof][leg]);
+                assert!((axial - sign[leg] * n).abs() < 1e-6 * E * AREA, "{axial}");
+                // (A leg pulled pulls its foot towards the top.)
+                for i in 0..3 {
+                    assert!((on[i] - sign[leg] * n * u[leg][i]).abs() < 1e-6 * E * AREA);
+                }
+            }
+        }
+    }
+    let settled = |begins: Option<Vec<[f64; 6]>>| {
+        let ground = Springs(1e-8, begins);
+        let run = analyse_structure_on(
+            &input,
+            &Under {
+                feet: &feet,
+                under: &[Some(&ground)],
+            },
+            &default_budget(),
+            of,
+        )
+        .unwrap();
+        run.cases[0].fe.clone().unwrap().unwrap().settled.unwrap()
+    };
+    let plain = settled(None);
+    let there: Vec<[f64; 6]> = plain.feet.iter().map(|f| f.map(|v| v / 1e-8)).collect();
+    let near = settled(Some(there));
+    let off = settled(Some(vec![[1e5, -3e5, 2e5, 0.0, 0.0, 0.0]; 4]));
+    assert!(near.rounds < plain.rounds || plain.rounds == 1, "{near:?}");
+    for (a, b) in [&near, &off]
+        .iter()
+        .flat_map(|s| s.feet.iter().zip(&plain.feet))
+    {
+        for (a, b) in a.iter().zip(b) {
+            assert!((a - b).abs() < 2e-5, "{a} {b}");
+        }
+    }
 }
 
 /// One foot settled by 20 mm: the legs strained as they have to be; both

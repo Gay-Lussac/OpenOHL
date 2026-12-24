@@ -472,7 +472,7 @@ fn legs_left_out_note(file: &str, legs: &ohl_structures::LegChoice) -> String {
 
 /// The model of `input`'s structure on its extension (with its placed
 /// legs, [`RunInput::legs`]), with what applies to every case.
-fn model_on(input: &RunInput) -> (Result<Model, String>, Vec<String>) {
+pub(crate) fn model_on(input: &RunInput) -> (Result<Model, String>, Vec<String>) {
     let s = input.structure;
     let mut notes = Vec::new();
     let legs = legs_chosen(input);
