@@ -43,11 +43,14 @@
 //! does not run straight between the boreholes the layers can follow it or
 //! not. Two layers of which none is the weaker in every value are taken as
 //! one with the lower of each; a value one of them does not have is missing.
+//! The highest stiffness of the layers not taken is kept beside
+//! ([`Layer::instead`]): where feet are to differ as much as they can, the
+//! ground under one of them is as stiff as any of them.
 
 use ohl_core::units::Length;
 use serde::{Deserialize, Serialize};
 
-use crate::ground::{GroundProfile, Layer, Water};
+use crate::ground::{GroundProfile, Instead, Layer, Water};
 use crate::origin::{Given, Origin};
 use crate::problem::Problems;
 
@@ -384,6 +387,7 @@ fn either(a: &Layer, b: &Layer) -> Layer {
         subgrade_constant: lower(&a.subgrade_constant, &b.subgrade_constant),
         rock_strength: lower(&a.rock_strength, &b.rock_strength),
         bond_strength: lower(&a.bond_strength, &b.bond_strength),
+        instead: a.instead.clone(),
     }
 }
 
@@ -667,13 +671,33 @@ impl GroundProfile {
                     .iter()
                     .fold(layers[k].clone(), |l, b| either(&l, of(*b)));
             }
-            if can.len() > 1 && end - top > 0.005 && (least != Some(first) || k != first) {
+            if end - top > 0.005 {
+                // (Deeper with every step down the column.)
+                let all = &mut layers[k].instead;
+                for of in can.iter().filter(|c| **c != k).map(|c| of(*c)) {
+                    all.retain(|i| i.name != of.name);
+                    all.push(Instead {
+                        name: of.name.clone(),
+                        to: end,
+                        stiffness_upper: of.stiffness_upper.clone(),
+                        poisson_ratio: of.poisson_ratio.clone(),
+                    });
+                }
+            }
+            // (Said too where the weaker one is the one straight between, once
+            // another counts for a stiff foot.)
+            let stiffer = (can.iter()).any(|c| *c != k && of(*c).stiffness_upper.is_some());
+            let other = least != Some(first) || k != first || stiffer;
+            if can.len() > 1 && end - top > 0.005 && other {
                 let names: Vec<&str> = can.iter().map(|k| of(*k).name.as_str()).collect();
                 let which = match least.filter(|l| *l == k) {
                     Some(l) => format!("{}, the weakest", of(l).name),
                     None => "the worse of each value, none where only one of them has it".into(),
                 };
-                let text = format!("{} can be there, taken: {which}", names.join(" or "));
+                let mut text = format!("{} can be there, taken: {which}", names.join(" or "));
+                if stiffer {
+                    text += "; for a foot on stiff ground the stiffest of them";
+                }
                 if !taken.contains(&text) {
                     taken.push(text);
                 }
@@ -1050,6 +1074,50 @@ mod tests {
         ];
         let g = ground(&g.concat()).unwrap();
         assert_eq!(depths(&g, [5.0, 0.0]).0[0], Some(0.7));
+    }
+
+    /// The weaker layer is taken, and the highest stiffness of the one that is
+    /// not is kept, as deep as that one can be: under B's end for good, beside
+    /// a lens down to its underside. Where all agree nothing is.
+    #[test]
+    fn the_stiffness_of_a_layer_not_taken_is_kept() {
+        let stiff = |mut g: GroundProfile| {
+            for l in g.layers.iter_mut().filter(|l| l.name == "Gravel") {
+                l.stiffness_upper = Some(Given {
+                    value: ohl_core::units::Stress::from_si(180e6),
+                    origin: Some(Origin::Report),
+                    source: String::new(),
+                });
+            }
+            g
+        };
+        let kept = |g: &GroundProfile, at: [f64; 2]| -> Vec<(String, String, f64)> {
+            let layers = g.under(at).unwrap().layers;
+            (layers.iter())
+                .flat_map(|l| l.instead.iter().map(move |i| (l, i)))
+                .filter(|(_, i)| i.stiffness_upper.is_some())
+                .map(|(l, i)| (l.name.clone(), i.name.clone(), i.to))
+                .collect()
+        };
+        let clay = |of: &str, to: f64| ("Clay".to_owned(), of.to_owned(), to);
+        // B ended in clay at 2 m.
+        let ended = [
+            hole("A", [0.0, 0.0], &ALL, ""),
+            hole("B", [10.0, 0.0], &[("Loam", 1.0), ("Clay", 2.0)], ""),
+        ];
+        let g = stiff(ground(&ended.concat()).unwrap());
+        assert_eq!(kept(&g, [5.0, 0.0]), [clay("Gravel", f64::INFINITY)]);
+        assert!(kept(&g, [0.0, 0.0]).is_empty());
+        // None in B: clay from 1 to 3 m in the middle, gravel can be there.
+        let ends = [
+            hole("A", [0.0, 0.0], &ALL, ""),
+            hole("B", [10.0, 0.0], &[("Loam", 2.0), ("Gravel", 9.0)], ""),
+        ];
+        let g = stiff(ground(&ends.concat()).unwrap());
+        assert_eq!(kept(&g, [5.0, 0.0]), [clay("Gravel", 3.0)]);
+        // In no file.
+        let column = g.under([5.0, 0.0]).unwrap();
+        assert!(!toml::to_string(&column).unwrap().contains("instead"));
     }
 
     #[test]

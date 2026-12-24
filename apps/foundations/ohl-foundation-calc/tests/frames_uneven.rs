@@ -263,3 +263,83 @@ fn a_frame_on_the_ground_the_structure_stood_on() {
     let one = on([false, true, false, false], false);
     assert!(one > 1.1 * every, "{one} {every}");
 }
+
+/// Clay over gravel, the right borehole ended in the clay: it can go on under
+/// every foot, and is taken as the weaker one; under one of them there can be
+/// the gravel all the same. By hand, per foot of 2.4 × 2.4 m with ν = 0.3:
+/// G = 0.4 M / 1.4, E / (1 − ν²) = 2 G · 1.3 / 0.91, times 2.4 m and 1.08:
+/// with M = 180 MPa 380.9 MN/m, with the clay's highest, 20 MPa, 42.3.
+#[test]
+fn a_foot_can_stand_on_the_stiffer_of_two_layers() {
+    let ground = |gravel: &str| {
+        let layer = |name: &str, weight: u32, angle: u32, low: u32, high: &str| {
+            format!(
+                "[[layer]]\nname = \"{name}\"\nweight = \"{weight} kN/m3\"\nweight_saturated = \
+                 \"{} kN/m3\"\nfriction_angle = \"{angle} deg\"\nstiffness = \"{low} \
+                 MPa\"\n{high}\npoisson_ratio = 0.3\n",
+                weight + 1
+            )
+        };
+        let hole = |name: &str, x: f64, layers: &str| {
+            format!(
+                "[[borehole]]\nname = \"{name}\"\nat = [{x:?}, 0.0]\nno_water_to = \"9 \
+                 m\"\nlayer = [{layers}]\n"
+            )
+        };
+        [
+            "id = \"G\"\norigin = \"test\"\nslope = \"0 deg\"\n".to_owned(),
+            layer("Clay", 18, 24, 8, "stiffness_upper = \"20 MPa\""),
+            layer("Gravel", 20, 35, 60, gravel),
+            hole(
+                "A",
+                -9.0,
+                "{ name = \"Clay\", to = \"1 m\" }, { name = \"Gravel\", to = \"9 m\" }",
+            ),
+            hole("B", 9.0, "{ name = \"Clay\", to = \"4 m\" }"),
+        ]
+        .concat()
+    };
+    let tied = format!("{PAD}{TIED}");
+    let stiff = |r: &Results| -> Option<f64> {
+        let all = r.feet.iter().flat_map(|f| &f.methods).chain(r.together());
+        let mut inputs = all.flat_map(|m| &m.inputs);
+        let v = inputs.find(|v| v.name == "load per settlement of a footing, stiff ground")?;
+        Some(v.value / 1e6)
+    };
+    let r = run(
+        &tied,
+        &ground("stiffness_upper = \"180 MPa\""),
+        &[0, 1, 2, 3],
+    )
+    .unwrap();
+    let plane: f64 = 2.0 * (0.4 / 1.4 * 180.0) * 1.3 / 0.91;
+    let by_hand = plane * 2.4 * 1.08;
+    assert!((by_hand - 380.9).abs() < 0.1);
+    let found = stiff(&r).unwrap();
+    assert!((found - by_hand).abs() < 1e-6 * by_hand, "{found}");
+    // The soft end, what holds and what settles: the clay's.
+    assert!(
+        r.notes
+            .iter()
+            .any(|n| n.contains("Clay, the weakest; for a foot on stiff ground")),
+        "{:?}",
+        r.notes
+    );
+    // The gravel at most as stiff as at least, 60 MPa: a third.
+    let less = run(
+        &tied,
+        &ground("stiffness_upper = \"60 MPa\""),
+        &[0, 1, 2, 3],
+    )
+    .unwrap();
+    assert!((stiff(&less).unwrap() - by_hand / 3.0).abs() < 1e-6 * by_hand);
+    // Not known how stiff the gravel can be: no stiff end, and said.
+    let r = run(&tied, &ground(""), &[0, 1, 2, 3]).unwrap();
+    assert_eq!(stiff(&r), None);
+    let said = serde_json::to_string(&r).unwrap();
+    assert!(
+        said.contains("highest stiffness to be expected") && said.contains("layer Gravel"),
+        "{:?}",
+        r.notes
+    );
+}

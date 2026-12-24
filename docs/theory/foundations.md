@@ -136,6 +136,14 @@ they leave more than one reading open:
 - A layer is **weaker** when no value of it is above the other's and it lacks none the other has: weight,
   friction angle, cohesion, undrained strength, stiffness, subgrade modulus, rock and bond strength. Of
   two where neither is, the lower of each value is taken, and one that only one of them has is missing.
+- **The weaker layer for strength and settlement, the stiffest for differences.** The layers not taken are
+  not there for what holds or how far a foot settles. How stiff they can be is kept: the [stiff
+  end](#soft-under-one-foot-stiff-under-another) of a foot, and of a footing [tied to others by beams](#footings-tied-by-beams), has
+  the highest \\(G\\) and \\(K\\) of *every* layer that can be there below the base, each from its own
+  `stiffness_upper` and \\(\nu\\). *Conservative:* what a structure and beams get from feet that move
+  unequally grows with the difference between a soft foot and a stiff one, and one foot can stand on the clay
+  while the next stands on the gravel. The weaker layer at both ends would make that difference too small. One
+  of them without `stiffness_upper`: as if the layer taken had none.
 - **NOT ON THE SAFE SIDE** outside the boreholes and beside the line between two: the nearest place
   between them carried on level, with the distance said. Safe with a borehole at the foot, or all round.
 - **NOT ON THE SAFE SIDE** below the end of a borehole: its lowest layer goes on. Said where the ground
@@ -1097,9 +1105,10 @@ answer in proportion as the structure does, and count as a part of it.
   same ground under every foot.
 
 **The soft end** has the lowest stiffness of the layers under the base, gapes, and rises by the measured
-curve. **The stiff end** has the highest (`stiffness_upper` in the ground's file), and rises, pulled, as
-little as it would settle. Where no highest is given a stiff foot does not move at all: *conservative*,
-as the differences come out too large.
+curve. **The stiff end** has the highest (`stiffness_upper` in the ground's file), between
+boreholes that of [every layer that can be there](#what-is-calculated), and rises, pulled, as little as it
+would settle. Where no highest is given a stiff foot does not move at all: *conservative*, as the
+differences come out too large.
 
 ### Feet on micropiles
 
@@ -1390,7 +1399,7 @@ for each result the worst counts, named with it:
 
 | | One end | The other |
 |---|---|---|
-| Ground | `stiffness`, the lowest; a pulled footing rises by the softest measured curve | `stiffness_upper`, the highest \\(G\\) and \\(K\\) of any layer; a pulled footing rises as stiffly as it settles |
+| Ground | `stiffness`, the lowest; a pulled footing rises by the softest measured curve | `stiffness_upper`, the highest \\(G\\) and \\(K\\) of any layer (between boreholes: that can be there); a pulled footing rises as stiffly as it settles |
 | Beams | uncracked: \\(EI\\) whole, against twist half of \\(E\\) times the torsion constant | cracked: `cracked_share` of \\(EI\\) and \\(EA\\), nothing against twist |
 | Base sideways | the frame slides, and its beams share the horizontal force out by what presses on each base | no base moves, each holds its own as far as its friction does |
 | Water | at its highest | down at the underside |

@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (between boreholes, the stiffer layer counts for a stiff foot)
+
+Built, in active development (not approved yet).
+
+- **What was wrong:** where boreholes leave two layers open, the weaker one was taken with its own highest
+  stiffness, and that of the stiffer one was lost. The difference between a foot on soft and one on stiff
+  ground came out too small, and with it the forces of feet that move unequally: not on the safe side, unsaid.
+- **The whole span counts now:** the weaker layer for strength and settlement, the stiffest of all that can be
+  there for the stiff end of each foot ([theory](../theory/foundations.md#what-is-calculated)).
+- **What it changes**, on an invented ground with three boreholes of which one ends in the clay (highest stiffness
+  15 MPa; the gravel's 180 MPa), under the tutorial's pylon on pads of 3.4 m tied by beams: the most used bracing
+  goes from 59 to 111 %, the pressure under the pads from 0.64 to 1.48 times what the ground holds. On separate
+  pads, 3.4 by 2.8 m, the largest difference between two feet goes from 104 to 153 mm, as on the
+  same ground where the third borehole reaches the gravel. More states of the feet have no equilibrium (tied:
+  10 of 175, before none), which each result says.
+- **One of the layers without a highest stiffness**: as before for a layer in the column. A stiff foot of a
+  structure that gives then does not move at all (safe side); a frame is calculated on soft ground only, said as
+  not on the safe side, with the layer to give the value for.
+- No file changes: what is kept is in the column under a foot only.
+
 ## 2026-12-24 (a library of foundation parts)
 
 Built, in active development (not approved yet).

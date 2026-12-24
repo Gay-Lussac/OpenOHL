@@ -501,7 +501,8 @@ layer = [
   distance in the result.
 - **Where the boreholes leave it open** which layer is there, the weaker one is taken, and the result
   names both ([how](../theory/foundations.md#what-is-calculated)). Give each layer the same kinds of
-  values: a value that only one of two has is missing where either can be.
+  values: a value that only one of two has is missing where either can be. For a foot on *stiff* ground, which
+  makes the feet move unequally, the stiffest of them counts: its `stiffness_upper`.
 - **Water** not said in a borehole is not known round it: taken at the surface.
 - **A dry hole counts as wet from its end down.** With `no_water_to = "8 m"` the water is taken to stand 8 m deep there. Nobody
   saw what is below, and water makes ground lighter and weaker: the safe side. Drilled deeper and still dry, give the

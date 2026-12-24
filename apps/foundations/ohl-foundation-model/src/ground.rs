@@ -255,6 +255,24 @@ pub struct Layer {
     /// the drilled hole's side.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bond_strength: Option<Given<Stress>>,
+    /// In a column between boreholes: the other layers that can be there,
+    /// where this one is taken as the weaker. In no file.
+    #[serde(skip)]
+    pub instead: Vec<Instead>,
+}
+
+/// A layer that can be there in place of the weaker one that is taken: how
+/// stiff the ground can be all the same.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Instead {
+    /// Its name.
+    pub name: String,
+    /// Down to where it can be, m deep; infinite: nobody saw its end.
+    pub to: f64,
+    /// Its [`Layer::stiffness_upper`].
+    pub stiffness_upper: Option<Given<Stress>>,
+    /// Its [`Layer::poisson_ratio`].
+    pub poisson_ratio: Option<Given<f64>>,
 }
 
 impl Layer {

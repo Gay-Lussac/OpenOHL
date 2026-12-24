@@ -515,21 +515,35 @@ impl<'a> Site<'a> {
     }
 
     /// The same by the highest moduli of all layers, from the highest
-    /// stiffness to be expected.
+    /// stiffness to be expected; between boreholes of every layer that can be
+    /// there, not only of the weaker one taken: this is the end that makes
+    /// feet differ, and the weaker one is soft.
     pub fn stiffest(&self, depth: f64) -> Result<HalfSpace, Missing> {
         let mut out: Option<HalfSpace> = None;
         for (k, _, _) in self.layers_between(depth, f64::INFINITY) {
             let layer = &self.ground.layers[k];
-            let missing = |what: &str| Missing {
-                what: what.into(),
-                of: self.ground.layer_name(k),
-            };
-            let upper = (layer.stiffness_upper.as_ref())
-                .ok_or_else(|| missing("highest stiffness to be expected (`stiffness_upper`)"))?;
-            let poisson =
-                (layer.poisson_ratio.as_ref()).ok_or_else(|| missing("Poisson's ratio"))?;
-            let own = HalfSpace::new(upper.value.si(), poisson.value);
-            out = Some(out.map_or(own, |all| all.stiffer(own)));
+            let own = (&layer.stiffness_upper, &layer.poisson_ratio);
+            let own = std::iter::once((self.ground.layer_name(k), own));
+            let instead = (layer.instead.iter())
+                .filter(|i| i.to > self.top + depth)
+                .map(|i| {
+                    (
+                        format!("layer {}", i.name),
+                        (&i.stiffness_upper, &i.poisson_ratio),
+                    )
+                });
+            for (of, (upper, poisson)) in own.chain(instead) {
+                let missing = |what: &str| Missing {
+                    what: what.into(),
+                    of: of.clone(),
+                };
+                let upper = (upper.as_ref()).ok_or_else(|| {
+                    missing("highest stiffness to be expected (`stiffness_upper`)")
+                })?;
+                let poisson = (poisson.as_ref()).ok_or_else(|| missing("Poisson's ratio"))?;
+                let own = HalfSpace::new(upper.value.si(), poisson.value);
+                out = Some(out.map_or(own, |all| all.stiffer(own)));
+            }
         }
         out.ok_or_else(|| Missing {
             what: "layer".into(),
