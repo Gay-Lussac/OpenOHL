@@ -80,6 +80,43 @@ fn bill(m: &model::Model) -> Bill {
         .unwrap()
 }
 
+/// A foundation with invented entries of the library is counted, and named with
+/// them; with the ones of a data sheet it is only counted.
+#[test]
+fn the_bill_says_which_entries_nobody_has_confirmed() {
+    for (origin, said) in [("example", true), ("maker", false)] {
+        let m = typed_project_edited(
+            &format!("foundation-bill-entries-{origin}"),
+            |structures| {
+                for (folder, file) in [
+                    ("Foundations", "pad-on-named-micropiles.ohlfo"),
+                    ("FoundationParts", "example-parts.ohlfparts"),
+                ] {
+                    let dir = structures.join(folder);
+                    std::fs::create_dir_all(&dir).unwrap();
+                    let from = match folder {
+                        "Foundations" => file.to_owned(),
+                        _ => format!("{folder}/{file}"),
+                    };
+                    let of = format!("origin = \"{origin}\"");
+                    let text = example(&from).replace("origin = \"example\"", &of);
+                    std::fs::write(dir.join(file), text).unwrap();
+                }
+            },
+            |line| stand(line, "T2", "pad-2.0-piles-named", None),
+        );
+        let b = bill(&m);
+        assert_eq!(b.rows.len(), 1, "{:?}", b.open);
+        let all = b.missing();
+        let of = all.iter().find(|w| w.contains("nobody has confirmed"));
+        assert_eq!(of.is_some(), said, "{all:?}");
+        if let Some(w) = of {
+            let entry = "Counted with values nobody has confirmed: concrete example-concrete-25";
+            assert!(w.starts_with(entry) && w.ends_with("[structure T2]"), "{w}");
+        }
+    }
+}
+
 /// By hand, per foot of `pad-2.8`: the pad 2.8 · 2.8 · 0.5 = 3.92 m³ and
 /// 4 · 2.8 · 0.5 = 5.6 m², the chimney 0.6 · 0.6 · (2.5 − 0.5 + 0.3) =
 /// 0.828 m³ and 4 · 0.6 · 2.3 = 5.52 m². The two feet ahead of T2 stand
