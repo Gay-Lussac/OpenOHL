@@ -10,7 +10,7 @@ of Parts A, B and C).
 
 ## 2026-12-24 (the check before publishing says what it did not check)
 
-A review of the whole code found four places where `tools/check.sh` ended with "check-ok" although
+A review of the whole code found five places where `tools/check.sh` ended with "check-ok" although
 something had not been checked, or had failed. Now:
 
 - **A test that fails stops the check.** For the plugins outside the workspace the exit of the last
@@ -20,6 +20,11 @@ something had not been checked, or had failed. Now:
   and a worktree without it went on in silence. The script finds the main checkout. Where there is
   no list, `scan-SKIPPED` stands in a line of its own at the start and again at the end. An
   expression that does not read, or a base that is not there, is a failure and not "nothing found".
+- **Every commit is searched, not only the last state** (`tools/scan-private.sh`). Only the
+  difference between the public state and the end was, so a name that one commit added and a later
+  one took out would have been published with the first. Now also the message of each commit and the
+  names of the files; a line a commit only takes out was public before and does not count. A hit
+  names the commit, the file and the words found.
 - **The tests of the shared store need PostgreSQL's programs**, and passed without testing anything
   where there are none. The script says so at its start and stops.
 - **The plugins' own tests run**, of every plugin crate that has some, also in the workflow. Until

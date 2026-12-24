@@ -32,11 +32,12 @@
 #   wasm32-wasip2, tested and linted;
 # - local-data/check/scan.txt: extended regular expressions (one per
 #   line, `#` comments) that must not appear in what is pushed (names of
-#   real lines, persons, companies): the diff from BASE (default
-#   origin/main) to TREE's working tree (committed and uncommitted) and
-#   the untracked files are searched; local-data/check/scan-ok.txt
-#   the same for the lines to let through. Without the file the check
-#   says `scan-SKIPPED` in a line of its own, and again at its end.
+#   real lines, persons, companies): every commit from BASE (default
+#   origin/main) to HEAD with its message, the uncommitted changes, the new
+#   files and the files' names are searched (tools/scan-private.sh);
+#   local-data/check/scan-ok.txt the same for the lines to let through.
+#   Without the file the check says `scan-SKIPPED` in a line of its own,
+#   and again at its end.
 # Build folders are pruned at the end (tools/prune-target.sh).
 set -e
 # No debug information in the check's builds (decided 2026-10-29: no
@@ -101,36 +102,7 @@ export OHL_REQUIRE_PG_TESTS=1
 # The real-line scan first: nothing else matters if it fails.
 SKIPPED=
 if [ -f "$PRIVATE/scan.txt" ]; then
-    BASE=${BASE:-origin/main}
-    PAT=$(grep -v '^#' "$PRIVATE/scan.txt" | grep -v '^$' | paste -sd '|' -)
-    OK='^[0-9]*:@@'
-    [ -f "$PRIVATE/scan-ok.txt" ] && OK="$OK|$(grep -v '^#' "$PRIVATE/scan-ok.txt" | grep -v '^$' | paste -sd '|' -)"
-    # The lines added only: a line removed (a leak taken out) is already
-    # public and is not pushed again.
-    # The committed AND the uncommitted changes (the working tree against
-    # BASE): a check run before the commit must see what will be
-    # committed (2026-11-16: a name in an uncommitted edit got through).
-    # The diff and the expressions are tried first: in the pipe below a
-    # base that is not there or an expression that does not read would
-    # find nothing, and pass.
-    git diff "$BASE" > "$OUT/check-scan.diff" || { echo "scan-FAILED (no diff from $BASE)"; exit 1; }
-    for e in "$PAT" "$OK"; do
-        CODE=0
-        echo | grep -E "$e" > /dev/null || CODE=$?
-        [ "$CODE" -le 1 ] || { echo "scan-FAILED (an expression of $PRIVATE does not read)"; exit 1; }
-    done
-    HITS=$(grep -a -n -i -E "$PAT" "$OUT/check-scan.diff" | grep -a -E '^[0-9]+:\+' | grep -v -E '^[0-9]+:\+\+\+ ' | grep -v -E "$OK" || true)
-    # New files not yet added are searched whole.
-    NEW=$(git ls-files --others --exclude-standard)
-    if [ -n "$NEW" ]; then
-        UNTRACKED=$(echo "$NEW" | while IFS= read -r f; do [ -f "$f" ] && grep -n -i -E "$PAT" "$f" /dev/null; done | grep -v -E "$OK" || true)
-        [ -n "$UNTRACKED" ] && HITS=$(printf '%s\n%s' "$HITS" "$UNTRACKED")
-    fi
-    if [ -n "$HITS" ]; then
-        echo "$HITS" | head -20
-        echo scan-FAILED
-        exit 1
-    fi
+    sh "$HERE/tools/scan-private.sh" "${BASE:-origin/main}" "$PRIVATE" "$OUT"
     ok scan-ok
 else
     SKIPPED="scan-SKIPPED (no local-data/check/scan.txt: private names NOT searched)"
