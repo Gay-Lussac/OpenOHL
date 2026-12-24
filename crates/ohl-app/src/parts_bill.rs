@@ -57,11 +57,20 @@ renumbered; smaller: more as moved, new and removed. No effect on the time.";
 pub const ANGLE_HELP: &str = "A structure turned by more than this is moved (its parts \
 re-used, taken down and put up again); less: existing. No effect on the time.";
 
+/// What *Show: Foundations* does, on hover.
+const FOUNDATIONS_HELP: &str = "The concrete, formwork and steel of the foundations the structures \
+stand on, from the foundations' files (no parts library needed). Not in the exchange file and not \
+compared with another line.";
+
 /// The Bill of materials: parts window.
 #[derive(Default)]
 pub struct PartsWindow {
     /// Shown.
     pub open: bool,
+    /// The foundations' bill shown in place of the parts'.
+    pub show_foundations: bool,
+    /// The foundations' bill.
+    pub foundations: crate::foundation_bill::FoundationBill,
     /// The line's bill (or why there is none).
     pub result: Option<Result<PartsBill, String>>,
     /// Where the library was read from, in words.
@@ -345,6 +354,10 @@ impl PartsWindow {
             |ui| {
                 go = crate::check_ui::results_area(ui, "parts-window", |ui| self.ui(ui, model));
                 help::footer(ui, "parts-window", |ui| {
+                    if self.show_foundations {
+                        self.foundations.footer(ui, model);
+                        return;
+                    }
                     let f = crate::check_ui::RunFooter {
                         running: None,
                         hover: "From the line, the parts library and the line compared with \
@@ -362,6 +375,41 @@ impl PartsWindow {
         go
     }
 
+    /// The route the bill is of.
+    fn route_ui(&mut self, ui: &mut egui::Ui, model: &Model) {
+        ui.label("Bill of:");
+        let name = |r: &Option<String>| match r {
+            None => "the whole line".to_owned(),
+            Some(id) => model
+                .line
+                .routes
+                .iter()
+                .find(|x| x.id == *id)
+                .map_or(format!("route {id}"), |x| {
+                    format!("route {} — {}", x.id, x.name)
+                }),
+        };
+        let before = self.route.clone();
+        let rows = model.object_rows(crate::object_list::Kind::Routes);
+        let how = crate::object_list::Choose {
+            current: Some(self.route.as_deref().unwrap_or("")),
+            first: &[("", "the whole line")],
+            ..Default::default()
+        };
+        let text = name(&self.route);
+        let (picked, r) = crate::object_list::combo(ui, "parts-route", &rows, text, None, how);
+        if let Some(id) = picked {
+            self.route = (!id.is_empty()).then_some(id);
+        }
+        r.on_hover_text(
+            "A route's bill holds the structures on it; a structure on several routes \
+                     is in each route's bill, once in the line's",
+        );
+        if self.route != before {
+            self.scope(model);
+        }
+    }
+
     /// The choices: the library, the scope, the line compared with, the
     /// status shown, the exports and the options.
     fn choices(&mut self, ui: &mut egui::Ui, model: &Model) {
@@ -377,37 +425,7 @@ impl PartsWindow {
             }
         });
         ui.horizontal(|ui| {
-            ui.label("Bill of:");
-            let name = |r: &Option<String>| match r {
-                None => "the whole line".to_owned(),
-                Some(id) => model
-                    .line
-                    .routes
-                    .iter()
-                    .find(|x| x.id == *id)
-                    .map_or(format!("route {id}"), |x| {
-                        format!("route {} — {}", x.id, x.name)
-                    }),
-            };
-            let before = self.route.clone();
-            let rows = model.object_rows(crate::object_list::Kind::Routes);
-            let how = crate::object_list::Choose {
-                current: Some(self.route.as_deref().unwrap_or("")),
-                first: &[("", "the whole line")],
-                ..Default::default()
-            };
-            let text = name(&self.route);
-            let (picked, r) = crate::object_list::combo(ui, "parts-route", &rows, text, None, how);
-            if let Some(id) = picked {
-                self.route = (!id.is_empty()).then_some(id);
-            }
-            r.on_hover_text(
-                "A route's bill holds the structures on it; a structure on several routes \
-                     is in each route's bill, once in the line's",
-            );
-            if self.route != before {
-                self.scope(model);
-            }
+            self.route_ui(ui, model);
             ui.separator();
             ui.label("Compared with:");
             let offered = offered(model);
@@ -565,7 +583,29 @@ impl PartsWindow {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, model: &Model) -> Option<Vec<Selection>> {
-        crate::help::guide_button(ui, "Bill of materials", HELP);
+        let guide = if self.show_foundations {
+            crate::foundation_bill::HELP
+        } else {
+            HELP
+        };
+        crate::help::guide_button(ui, "Bill of materials", guide);
+        ui.horizontal(|ui| {
+            ui.label("Show:");
+            ui.radio_value(&mut self.show_foundations, false, "Parts");
+            ui.radio_value(&mut self.show_foundations, true, "Foundations")
+                .on_hover_text(FOUNDATIONS_HELP);
+        });
+        if self.show_foundations {
+            ui.horizontal(|ui| {
+                self.route_ui(ui, model);
+                ui.separator();
+                ui.checkbox(&mut self.per_structure, "Per structure")
+                    .on_hover_text("One row per structure; else one per item over all of them");
+            });
+            ui.separator();
+            let route = self.route.clone();
+            return (self.foundations).ui(ui, model, route.as_deref(), self.per_structure);
+        }
         self.choices(ui, model);
         ui.separator();
         if let Some(what) = self.out_of_date(model)

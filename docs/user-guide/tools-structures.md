@@ -102,6 +102,9 @@ All structures of the line in one table, to see what is missing, to choose for s
 to run them together:
 [Foundations of every structure…](foundations-of-a-line.md).
 
+They can be [drawn under the structures](foundations-of-a-line.md#in-the-3d-view-and-the-bill-of-ohl-design)
+in the 3D view, and their concrete, formwork and steel [added up](bom-and-cost.md#foundations).
+
 Or pick them here, where they are made already:
 
 1. Pick the **foundation** and the **ground**. The grounds stand with the nearest first.

@@ -132,6 +132,18 @@ impl RigidLink {
     }
 }
 
+/// The feet of `t` standing as `geometry` has it, m: where its
+/// foundations meet it.
+pub fn feet_of(t: &StructureType, geometry: &Geometry) -> Vec<[f64; 3]> {
+    if t.pole.is_some() || t.kind == ohl_structures::structures::StructureKind::Pole {
+        return vec![[0.0, 0.0, t.foot_level()]];
+    }
+    (geometry.joints.iter())
+        .filter(|j| j.2)
+        .map(|j| j.1)
+        .collect()
+}
+
 /// The geometry of `t` in its axes; strings placed with `insulators`.
 pub fn geometry(t: &StructureType, insulators: &InsulatorLibrary) -> Geometry {
     geometry_with(t, insulators, None)

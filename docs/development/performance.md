@@ -35,6 +35,28 @@ Apple M-series, release, 1600 × 1000 window, median frame (other builds running
 
 Every view settled in 4 frames. The frame time does not depend on the distance here: a few lattice towers' solids are well within the 16 ms of a 60 Hz frame (the lines and the rest of the view cost the same at every distance). So the default is set by **what can be seen**, not by the frame time: at 1000 px for a 45° field of view a metre at distance *d* covers about 1200 / *d* px, so a single 60–100 mm angle is under a pixel beyond some 70–120 m (a lattice tower's many members together still read as a lit mass a few hundred metres off) and a pole of 300–700 mm is 1–2 px at 400 m. Beyond that the solids only add triangles, GPU memory and chunk builds (their number grows with the distance: 5 lattice towers at 2 km down a line of 400 m spans, many more on a line with short spans or several circuits side by side) for nothing seen, the lines drawn over them giving the shape. 400 m keeps the structure in front and its neighbour at usual spans (300–400 m) solid, where the profile and the pole's taper can be seen; the user raises it in the Level of detail page for close-up work along a line, or sets 0 for none. Display only: no computed number depends on it.
 
+### Foundations under the structures
+
+The foundations drawn with their structures within the solids distance (`foundations_under`, on by default), and
+the bill of them (`foundation_bill`); the drawing is made with the structures' chunks, off the window's thread:
+
+```bash
+OHL_REQUIRE_GPU_TESTS=1 cargo test --release -p ohl-app foundations_benchmark -- --ignored --nocapture
+```
+
+M1 Max, release, 1600 × 1000 window, 2026-12-24, 5000 invented lattice towers on tied pads, median frame (slowest) of 60,
+flown along of 600, the second of two rounds:
+
+| Towers apart | View | Without | With |
+|---|---|---|---|
+| 400 m | 80 m from a structure | 0.34 ms (0.48), 3 560 triangles | 0.35 ms (0.46), 3 704 |
+| 400 m | flown along, 10 m a frame | 0.64 ms (1.29) | 0.64 ms (1.29) |
+| 50 m | 80 m from a structure | 0.38 ms (0.44), 17 800 triangles | 0.39 ms (0.44), 18 520 |
+| 50 m | flown along, 10 m a frame | 0.67 ms (1.99) | 0.68 ms (2.03) |
+
+The whole line and a structure from 600 m draw none. The bill of the 5000 takes 6 ms: all alike, so counted once;
+each other structure type or foundation, and each other slope under separate footings, is counted of its own.
+
 ### DXF drawings
 
 A drawing is indexed once into the 256 m chunks (lines cut where they cross tiles) and each chunk built at its level on the GPU when the view needs it, like the other chunked layers (`chunks::ChunkIndex`, `ohl_render::lod::ChunkSet`); its texts are written in the plan only. The benchmark `bench::drawing_benchmark` adds an invented drawing (`bench::large_drawing`) to the synthetic example — 28 km along the line, parcels of 40 m with a number each, 300 buildings, 600 boundary marks (circles of 73 points) and 300 points a km², contour lines 30 m apart with a vertex every 2 m — as a 1.2 km corridor (51 000 lines, 2.2 million vertices, 31 000 texts) and as a 9 km wide sheet (385 000 lines, 16.8 million vertices, 233 000 texts), and flies 10 km along it (the frame timed until the GPU has drawn it):

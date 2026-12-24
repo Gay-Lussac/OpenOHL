@@ -74,7 +74,7 @@ fn typed_with(dir: &Path, sections: Option<&str>) -> Model {
     .unwrap()
 }
 
-fn scratch(name: &str) -> PathBuf {
+pub(crate) fn scratch(name: &str) -> PathBuf {
     let d = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-design-{name}-{}", std::process::id())),
     );
@@ -422,7 +422,7 @@ fn many_lattice_towers_stay_fast() {
 
 /// A line of `n` type-02 towers `spacing` m apart, every member a library
 /// angle (178 solids of 20 triangles each per tower).
-fn tower_line(dir: &Path, n: u32, spacing: f64) -> Model {
+pub(crate) fn tower_line(dir: &Path, n: u32, spacing: f64) -> Model {
     tower_line_with(dir, n, spacing, true)
 }
 

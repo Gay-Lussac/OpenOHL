@@ -148,8 +148,11 @@ fn quantities_of_a_footing_by_hand() {
     assert_eq!(by[0].bends, 4 * 13 * 4);
     // (1 m of 16 mm weighs 1.578 kg.)
     assert!((kg(0.016, 1.0) - 1.578).abs() < 5e-4);
-    assert!(q.not_counted.is_empty(), "{:?}", q.not_counted);
+    // (Bars, and nothing said of how the leg is held.)
+    assert_eq!(q.not_counted, [NO_HOLD]);
 }
+
+const NO_HOLD: &str = "the leg's or pole's hold: no stub, plate or bolts";
 
 #[test]
 fn what_is_not_given_is_said_and_never_filled_in() {
@@ -175,7 +178,8 @@ fn what_is_not_given_is_said_and_never_filled_in() {
     let q = (FoundationType::parse(&text).unwrap()).quantities(&feet(), &Profiles::default());
     near(q.bars[0].each, 2.36);
     assert_eq!((q.bars[0].not_closed, q.bars[0].mass), (true, None));
-    assert_eq!(q.not_counted.len(), 3, "{:?}", q.not_counted);
+    assert_eq!(q.not_counted.len(), 4, "{:?}", q.not_counted);
+    assert_eq!(q.not_counted[3], NO_HOLD);
 }
 
 const STUB: &str = r#"

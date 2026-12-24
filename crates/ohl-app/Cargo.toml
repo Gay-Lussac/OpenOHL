@@ -41,8 +41,10 @@ ohl-structure-edit.workspace = true
 ohl-structure-loads.workspace = true
 ohl-structure-link.workspace = true
 # The foundations and grounds the structures stand on: their files read
-# (data only, nothing calculated here).
+# (data only, nothing calculated here); the leg profiles and the quantities
+# from the link crate, so that every program counts the same.
 ohl-foundation-model.workspace = true
+ohl-foundation-link.workspace = true
 ohl-sections.workspace = true
 ohl-thermal.workspace = true
 ohl-electrical.workspace = true

@@ -15,7 +15,7 @@ use std::collections::HashMap;
 
 use eframe::egui;
 use ohl_foundation_model::choice::{Choice, StandsOn};
-use ohl_foundation_model::foundation::FOUNDATION_FILE_EXTENSION;
+use ohl_foundation_model::foundation::{FOUNDATION_FILE_EXTENSION, FoundationType};
 use ohl_foundation_model::ground::{GROUND_FILE_EXTENSION, GroundProfile};
 use ohl_foundation_model::library::{Named, the_one};
 use ohl_line::{GroundConfirmed, Structure, StructureFoundation};
@@ -74,18 +74,26 @@ impl Confirmed {
     }
 }
 
-/// The project's foundations and grounds: file name, what it says it is and,
-/// of a ground, its values (why not, when it does not read).
+/// A file of the project: its name, what it says it is, its values (why not,
+/// when it does not read).
+type Read<T> = (String, Named, Result<T, String>);
+
+/// The project's foundations and grounds.
 #[derive(Debug, Default)]
 pub struct Library {
-    foundations: Vec<(String, Named)>,
-    grounds: Vec<(String, Named, Result<GroundProfile, String>)>,
+    foundations: Vec<Read<FoundationType>>,
+    grounds: Vec<Read<GroundProfile>>,
 }
 
 impl Library {
     /// Those of the project's files (a line file: beside its structure
-    /// types). A file that says no id is left out: nothing can name it.
+    /// types).
     pub fn of(model: &Model) -> Self {
+        Self::read(&Self::texts(model))
+    }
+
+    /// Its files as they are: the foundations', then the grounds', by name.
+    pub fn texts(model: &Model) -> [Vec<(String, String)>; 2] {
         let files = |kind: &str, folder: &str, extension: &str| match model.session() {
             Some(s) => s.library_files(kind).unwrap_or_default(),
             None => {
@@ -98,32 +106,37 @@ impl Library {
                     .collect()
             }
         };
-        let foundations = files(FOUNDATIONS, "Foundations", FOUNDATION_FILE_EXTENSION);
-        let grounds = files(GROUNDS, "Grounds", GROUND_FILE_EXTENSION);
+        [
+            files(FOUNDATIONS, "Foundations", FOUNDATION_FILE_EXTENSION),
+            files(GROUNDS, "Grounds", GROUND_FILE_EXTENSION),
+        ]
+    }
+
+    /// What `texts` say. A file that says no id is left out: nothing can name
+    /// it.
+    pub fn read([foundations, grounds]: &[Vec<(String, String)>; 2]) -> Self {
+        fn all<T>(
+            texts: &[(String, String)],
+            parse: fn(&str) -> Result<T, String>,
+        ) -> Vec<Read<T>> {
+            (texts.iter())
+                .filter_map(|(f, text)| Some((f.clone(), Named::read(text)?, parse(text))))
+                .collect()
+        }
         Self {
-            foundations: (foundations.into_iter())
-                .filter_map(|(f, text)| Some((f, Named::read(&text)?)))
-                .collect(),
-            grounds: (grounds.into_iter())
-                .filter_map(|(f, text)| {
-                    let read = GroundProfile::parse(&text);
-                    Some((f, Named::read(&text)?, read))
-                })
-                .collect(),
+            foundations: all(foundations, FoundationType::parse),
+            grounds: all(grounds, GroundProfile::parse),
         }
     }
 
-    /// Why no foundation is taken for the id `id` (none: one file says it).
-    fn no_foundation(&self, id: &str) -> Option<String> {
-        let files = self.foundations.iter().map(|(f, n)| (f.as_str(), n, ()));
-        (the_one(files, id).err()).map(|e| e.words("foundation", id))
+    /// The foundation with the id `id`, or why none is taken.
+    pub fn foundation(&self, id: &str) -> Result<&FoundationType, String> {
+        one(&self.foundations, "foundation", id)
     }
 
     /// The ground with the id `id`, or why none is taken.
-    fn ground(&self, id: &str) -> Result<&GroundProfile, String> {
-        let files = self.grounds.iter().map(|(f, n, g)| (f.as_str(), n, g));
-        let g = the_one(files, id).map_err(|e| e.words("ground", id))?;
-        (g.as_ref()).map_err(|e| format!("ground {id} does not read: {e}"))
+    pub fn ground(&self, id: &str) -> Result<&GroundProfile, String> {
+        one(&self.grounds, "ground", id)
     }
 
     /// The Structures table's words on what `s` stands on: what is wrong
@@ -133,7 +146,7 @@ impl Library {
             return String::new();
         };
         let mut out = Vec::new();
-        out.extend((f.foundation_type.as_deref()).and_then(|id| self.no_foundation(id)));
+        out.extend((f.foundation_type.as_deref()).and_then(|id| self.foundation(id).err()));
         if let Some(id) = f.ground.as_deref() {
             match self.ground(id) {
                 Ok(g) => out.push(distance(g, s.position, crs)),
@@ -143,6 +156,13 @@ impl Library {
         }
         out.join("; ")
     }
+}
+
+/// The one of `all` with the id `id`, or why none is taken.
+fn one<'a, T>(all: &'a [Read<T>], what: &str, id: &str) -> Result<&'a T, String> {
+    let files = all.iter().map(|(f, n, t)| (f.as_str(), n, t));
+    let t = the_one(files, id).map_err(|e| e.words(what, id))?;
+    (t.as_ref()).map_err(|e| format!("{what} {id} does not read: {e}"))
 }
 
 /// How far from `at` the ground was taken, in words.
@@ -155,7 +175,7 @@ fn distance(g: &GroundProfile, at: [f64; 3], crs: Option<&str>) -> String {
 
 /// The line's coordinate system as its grounds are compared with it (none:
 /// not said).
-fn crs_of(line: &ohl_line::Line) -> Option<&str> {
+pub fn crs_of(line: &ohl_line::Line) -> Option<&str> {
     Some(line.crs.trim()).filter(|c| !c.is_empty())
 }
 
@@ -163,21 +183,23 @@ fn crs_of(line: &ohl_line::Line) -> Option<&str> {
 pub fn placed(model: &Model) -> HashMap<String, PlacedFoundation> {
     let line = &model.line;
     (line.structures.iter())
-        .map(|s| {
-            let f = stands_on(s);
-            let p = PlacedFoundation {
-                foundation_type: f.foundation,
-                ground: f.ground,
-                confirmed: f.confirmed,
-                at: s.position,
-                crs: crs_of(line).map(str::to_owned),
-                right_deg: Some(s.orientation_deg),
-                // (Of the structures handed over only: [`surface`].)
-                surface: None,
-            };
-            (s.id.clone(), p)
-        })
+        .map(|s| (s.id.clone(), placed_one(s, crs_of(line))))
         .collect()
+}
+
+/// The same of `s` alone, without its [`surface`]: that is looked at for the
+/// structures handed over only.
+pub fn placed_one(s: &Structure, crs: Option<&str>) -> PlacedFoundation {
+    let f = stands_on(s);
+    PlacedFoundation {
+        foundation_type: f.foundation,
+        ground: f.ground,
+        confirmed: f.confirmed,
+        at: s.position,
+        crs: crs.map(str::to_owned),
+        right_deg: Some(s.orientation_deg),
+        surface: None,
+    }
 }
 
 /// How far round a structure's middle the terrain is looked at, m: about
@@ -361,7 +383,7 @@ fn fields(ui: &mut egui::Ui, f: &mut StructureForm, library: &Library, crs: Opti
         false => format!("{} \u{2014} {}", n.id, n.name),
     };
     let foundations: Vec<(String, String)> = (library.foundations.iter())
-        .map(|(_, n)| (n.id.clone(), title(n)))
+        .map(|(_, n, _)| (n.id.clone(), title(n)))
         .collect();
     // (The nearest first, those whose distance is not known last.)
     let mut grounds: Vec<(f64, String, String)> = (library.grounds.iter())
@@ -386,7 +408,7 @@ fn fields(ui: &mut egui::Ui, f: &mut StructureForm, library: &Library, crs: Opti
             let mut ground = f.foundation.ground.clone();
             pick(ui, "structure-ground", &mut ground, &grounds);
             ui.end_row();
-            problems.extend((foundation.as_deref()).and_then(|id| library.no_foundation(id)));
+            problems.extend((foundation.as_deref()).and_then(|id| library.foundation(id).err()));
             f.foundation = with_ids(&f.foundation, foundation, ground);
             let Some(id) = f.foundation.ground.clone() else {
                 return;

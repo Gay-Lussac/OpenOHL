@@ -273,6 +273,7 @@ out of the library on purpose, and said.*
 | Control | Default | What it does — and what it changes |
 |---|---|---|
 | **Bill of materials: user guide ↗** | — | Opens this section. |
+| **Show: Parts, Foundations** | Parts | The bill of the parts, or [of the foundations](#foundations). |
 | **Parts library:** *files* | the project's own, else the `.ohlparts` files next to the line | Where the parts come from (*(the project's)* or *(next to the line)*). Without one the window says how to make one. |
 | **Parts library…** | — | Opens Project › Structures › [Parts library](library-editors.md#the-parts-library) to edit it; saved, the window says the bill is out of date. |
 | **Bill of:** | the whole line | A route instead: the structures on it (a structure on several routes is in each route's bill, once in the line's). The notes kept are those of its structures and the library's. |
@@ -297,6 +298,60 @@ out of the library on purpose, and said.*
 
 Under the table: the **mass** of the bill (in t; the parts without a mass
 named), the **notes**, and the parts library's references not found.
+
+### Foundations
+
+*Built, in active development (not approved yet).* **Show: Foundations** at
+the top of the window lists the concrete, the formwork and the steel of the
+foundations the structures stand on. A structure says its foundation in the
+line ([the structure's window](tools-structures.md#foundation-and-ground), or
+[many at once](foundations-of-a-line.md#choose-for-the-ticked)). No parts
+library is needed.
+
+![The window Bill of materials: parts showing the foundations of an invented line: concrete by part, formwork, bars by diameter, the line In all, and what is not in the bill with its structures](../images/structures/bom-foundations.png)
+
+*An invented line on invented foundations.*
+
+| Control | Default | What it does |
+|---|---|---|
+| **Show: Parts, Foundations** | Parts | Which bill the window shows. |
+| **Bill of:** | the whole line | A route instead, as for the parts. Nothing is counted again for it. |
+| **Per structure** | off | One row per structure; else one per item over all of them. |
+| **Run** | — | Counts the foundations of the whole line from their files. The line is not solved and not changed. 5000 foundations take well under a second. |
+| **Stop** | — | Ends a count under way; the bill before stays. |
+| **Export CSV…** | — | The rows shown. Per structure the file also names what is not counted (`not_counted_words`). |
+| a **row** | — | Selects its structures and brings the views to them. |
+| the banner *Out of date* | — | The line, its terrain, a foundation or a ground changed since: **Run again**. |
+
+| Item | How it is counted |
+|---|---|
+| **Foundations** | One per structure, by the foundation's id. |
+| **Concrete** | m³ by part (pad, chimney, beam…): the outer volume; the steel in it is not taken off. |
+| **Formwork** | m² by part: every upright face, those against the ground too. |
+| **Bars** | m and kg by diameter and grade, along the middle of each bar with its bends and laps. |
+| **Other steel** | Stubs, cleats, plates and anchor bolts: pieces and kg. A stub or cleat like the leg takes the leg's profile from the structure type and the section library. |
+| **Grout** | m³ under base plates. |
+
+These are the quantities of [the steel inside](foundations-app.md#the-steel-inside)
+in OHL-Foundations: both programs count with the same code. Of separate
+footings down a slope the [longer chimneys](foundations-app.md#make-or-edit-a-foundation)
+are counted, by the slope in the ground's file, else by the line's terrain.
+
+Under the table **In all** adds everything up. Below it stands, with the
+structures it is about:
+
+- **Not in the bill**: a structure whose foundation cannot be counted, and why:
+  no file or two files say its id, the file does not read, its structure type
+  has no supports;
+- **Not counted**: what is left out of a foundation that is in the bill, such as
+  a profile the section library does not have, or longer chimneys where nothing
+  says how the surface falls. A weight that is not known is shown as `-`, never as 0;
+- **Without a foundation in the line**: the structures that name none.
+
+Never counted: excavation, blinding concrete, fill, waste, and micropiles with
+their steel and grout. The comparison with another line, the exchange file and
+`ohl parts` hold no foundations. Whether a foundation holds its structure,
+only [OHL-Foundations](foundations-app.md) says.
 
 ### Compared with another line: what to order, dismantle and re-use
 

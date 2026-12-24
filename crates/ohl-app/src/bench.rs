@@ -779,15 +779,15 @@ pub fn large_drawing(width: f64) -> crate::backgrounds::LoadedDrawing {
 }
 
 /// What a flight measured ([`fly`]).
-struct Flight {
+pub(crate) struct Flight {
     /// Median frame, ms.
-    median: f64,
+    pub median: f64,
     /// Slowest frame, ms.
-    max: f64,
+    pub max: f64,
     /// Mean time per frame of each phase, ms.
     phases: Vec<(&'static str, f64)>,
     /// Segments, points, triangles drawn in the last frame.
-    drawn: [u64; 3],
+    pub drawn: [u64; 3],
     /// Segments, points, triangles the chunks hold on the GPU.
     held: [u64; 3],
 }
@@ -798,7 +798,7 @@ struct Flight {
 /// time per frame of each phase, what the 3D view drew last and what its
 /// chunks hold on the GPU then. A frame is timed until the GPU has drawn
 /// it.
-fn fly(model: Model, distance: f64, step: f64, frames: usize) -> Flight {
+pub(crate) fn fly(model: Model, distance: f64, step: f64, frames: usize) -> Flight {
     let state: std::rc::Rc<std::cell::RefCell<Option<eframe::egui_wgpu::RenderState>>> =
         Default::default();
     let keep = state.clone();

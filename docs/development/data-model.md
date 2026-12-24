@@ -4304,7 +4304,9 @@ keeps the paths picked per structure and place in its settings
 last runs), in no file of the line. What is *used* for a structure goes into the
 **choice file** beside the structure (`ohl-foundation-choice`, TOML, version 1,
 `ohl_foundation_model::choice::Choice`: [its keys and who takes it](foundations-app.md#the-choice-on-its-way-into-the-line)), which OHL-Design takes into `Structure.foundation`
-as one edit. OHL-Structure reads both kinds of files to show them (`Seen`). OHL-Foundations writes both files too (2026-12-23): only
+as one edit. OHL-Structure reads both kinds of files to show them (`Seen`). So does OHL-Design
+(2026-12-24; `stands_on::Library`): their bodies in 3D unless hidden with the display option `SectionDisplay.hide_foundations` (of the
+user's views), the bill of foundations; it keeps nothing of either in a file. OHL-Foundations writes both files too (2026-12-23): only
 what was changed, comments and unknown keys kept, a file without all it needs as well
 (it does not read then). A `Given<T>` is a value with a unit, or `{ value, origin?,
 source? }` (`origin`: `test`, `report`, `records`, `map`, `typical`,

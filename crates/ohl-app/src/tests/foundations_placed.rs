@@ -1,0 +1,458 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The foundations under the structures of a line: drawn in 3D and in the
+//! bill of materials, with numbers calculated by hand. T2 and T4 of the
+//! synthetic line are of one type, four feet at ±2.5 m; the foundations, the
+//! grounds and the terrain are INVENTED.
+
+use std::sync::Arc;
+use std::sync::atomic::AtomicUsize;
+use std::time::Duration;
+
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use ohl_line::StructureFoundation;
+
+use super::types_drawings::typed_project_edited;
+use super::*;
+use crate::app::App;
+use crate::foundation_bill::{Bill, Inputs};
+use crate::scene::{Detail, Layer, Prim, StructureMaker, Structures};
+
+fn example(file: &str) -> String {
+    std::fs::read_to_string(root().join("examples/foundations").join(file)).unwrap()
+}
+
+/// What structure `id` stands on.
+fn stand(line: &mut ohl_line::Line, id: &str, foundation: &str, ground: Option<&str>) {
+    let s = line.structures.iter_mut().find(|s| s.id == id).unwrap();
+    s.foundation = Some(Box::new(StructureFoundation {
+        foundation_type: Some(foundation.into()),
+        ground: ground.map(str::to_owned),
+        confirmed: None,
+    }));
+}
+
+/// The typed example as a project: T2 on pads in a ground whose surface the
+/// terrain gives, T4 on tied pads with their bars, T3 (a type without
+/// supports) and T5 (a foundation nothing says) on something that cannot be
+/// counted, the others on nothing.
+fn project(name: &str) -> model::Model {
+    typed_project_edited(
+        name,
+        |structures| {
+            for (folder, file) in [
+                ("Foundations", "pad-footing.ohlfo"),
+                ("Foundations", "pad-with-stub.ohlfo"),
+                ("Foundations", "tie-beams-with-bars.ohlfo"),
+                ("Grounds", "gravel.ohlgr"),
+            ] {
+                let dir = structures.join(folder);
+                std::fs::create_dir_all(&dir).unwrap();
+                let text = example(file).replace("slope = \"0 deg\"\n", "");
+                std::fs::write(dir.join(file), text).unwrap();
+            }
+        },
+        |line| {
+            stand(line, "T2", "pad-2.8", Some("gravel"));
+            stand(line, "T4", "tied-2.4-bars", None);
+            stand(line, "T3", "pad-2.8", None);
+            stand(line, "T5", "nowhere", None);
+        },
+    )
+}
+
+/// A terrain through T2's place falling 1 in 10 to the east, ahead of it.
+fn falls_ahead(m: &mut model::Model) {
+    let [x, y, z] = m.line.structure("T2").unwrap().position;
+    let corners = [(-50.0, -50.0), (50.0, -50.0), (50.0, 50.0), (-50.0, 50.0)]
+        .map(|(a, b)| [x + a, y + b, z - 0.1 * a]);
+    m.ground = Some(Arc::new(
+        ohl_terrain::Terrain::from_xyz(&corners, None).unwrap(),
+    ));
+}
+
+fn bill(m: &model::Model) -> Bill {
+    let i = Inputs::of(m, m.foundations_read());
+    i.bill(&ohl_core::budget::CancelToken::new(), &AtomicUsize::new(0))
+        .unwrap()
+}
+
+/// By hand, per foot of `pad-2.8`: the pad 2.8 · 2.8 · 0.5 = 3.92 m³ and
+/// 4 · 2.8 · 0.5 = 5.6 m², the chimney 0.6 · 0.6 · (2.5 − 0.5 + 0.3) =
+/// 0.828 m³ and 4 · 0.6 · 2.3 = 5.52 m². The two feet ahead of T2 stand
+/// 5 · 0.1 = 0.5 m higher above the surface than the two behind: 2 · 0.5 m of
+/// chimney more, 0.36 m³ and 2.4 m².
+#[test]
+fn the_bill_counts_as_by_hand() {
+    let mut m = project("foundation-bill");
+    let level = bill(&m);
+    falls_ahead(&mut m);
+    let falls = bill(&m);
+    let of = |b: &Bill, id: &str| b.rows.iter().find(|r| r.structure == id).unwrap().clone();
+    let (a, b) = (of(&level, "T2"), of(&falls, "T2"));
+    assert!((a.takes.volume() - 4.0 * 4.748).abs() < 1e-9);
+    assert!((a.takes.formwork() - 4.0 * 11.12).abs() < 1e-9);
+    assert!((b.takes.volume() - 4.0 * 4.748 - 0.36).abs() < 1e-6);
+    assert!((b.takes.formwork() - 4.0 * 11.12 - 2.4).abs() < 1e-6);
+    // Nothing says how the surface falls: said, no longer with the terrain.
+    let says = |b: &Bill, words: &str| b.missing().iter().any(|w| w.contains(words));
+    assert!(says(
+        &level,
+        "neither the ground's file nor the line's terrain"
+    ));
+    assert!(!says(&falls, "neither the ground's file"));
+    // Bars without what holds the leg: said.
+    assert!(says(&level, "no stub, plate or bolts [structure T4]"));
+    // Beams tie T4's: as given, on whatever the ground does.
+    let (c, d) = (of(&level, "T4"), of(&falls, "T4"));
+    assert_eq!(c.takes, d.takes);
+    assert!(c.takes.bar_mass().is_some_and(|kg| kg > 500.0));
+    // What cannot be counted is named, each with its reason.
+    assert_eq!(falls.none, ["T1", "T6", "T7"]);
+    let why: Vec<&str> = falls.open.iter().map(|(s, _)| s.as_str()).collect();
+    assert_eq!(why, ["T3", "T5"]);
+    assert!(says(&falls, "type-03 has no supports") && says(&falls, "[structure T5]"));
+    assert!(says(
+        &falls,
+        "Without a foundation in the line [structures T1, T6, T7]"
+    ));
+    // Item by item it adds up to the same.
+    let totals = falls.totals();
+    let sum = |kind: &str| -> f64 {
+        let all = totals.iter().filter(|t| t.kind == kind);
+        all.map(|t| t.quantity).sum()
+    };
+    assert_eq!(sum("Foundations"), 2.0);
+    assert!((sum("Concrete") - b.takes.volume() - d.takes.volume()).abs() < 1e-9);
+    assert!((sum("Formwork") - b.takes.formwork() - d.takes.formwork()).abs() < 1e-9);
+    let kg: Option<f64> = (totals.iter().filter(|t| t.kind == "Bars"))
+        .map(|t| t.mass)
+        .sum();
+    assert!((kg.unwrap() - d.takes.bar_mass().unwrap()).abs() < 1e-6);
+    let pads = totals.iter().find(|t| t.what == "pad" && t.unit == "m³");
+    assert_eq!(pads.unwrap().structures, ["T2", "T4"]);
+    let volume = b.takes.volume() + d.takes.volume();
+    assert!(falls.in_all().contains(&format!("concrete {volume:.1} m³")));
+    // A part of the line has its own only.
+    let one = falls.only(|s| s == "T4" || s == "T5");
+    assert_eq!((one.rows.len(), one.open.len(), one.none.len()), (1, 1, 0));
+}
+
+/// What OHL-Foundations shows of the same foundation under the same structure.
+#[test]
+fn both_programs_count_the_same() {
+    use crate::foundations_under::{Feet, standing};
+    let m = project("foundation-bill-same");
+    let b = bill(&m);
+    let s = m.line.structure("T4").unwrap();
+    let types = &m.types.as_ref().unwrap().0;
+    let feet = Feet::of(Some(types), &standing(s).unwrap()).unwrap().at;
+    assert_eq!(feet.len(), 4);
+    assert!(feet.iter().all(|f| f[0].abs() == 2.5 && f[1].abs() == 2.5));
+    let library = m.foundations_read();
+    let text = std::fs::read_to_string(types.path("type-02").unwrap()).unwrap();
+    let sections = m.section_library().unwrap_or_default();
+    let profiles = ohl_foundation_link::profiles::profiles(&text, &sections, None, &s.legs, &feet);
+    let there = ohl_foundation_link::steel::SteelInside::of(
+        library.foundation("tied-2.4-bars").unwrap(),
+        &feet,
+        None,
+        &profiles,
+    )
+    .unwrap();
+    let here = b.rows.iter().find(|r| r.structure == "T4").unwrap();
+    assert_eq!(*here.takes, there.quantities);
+}
+
+/// The filled bodies drawn of structure `id`.
+fn drawn(m: &model::Model, id: &str) -> (Vec<Prim>, Option<ohl_render::Bounds>) {
+    let all = Structures::new(m, &m.line, &m.cases, 0, None);
+    let k = m.line.structures.iter().position(|s| s.id == id).unwrap();
+    let maker = StructureMaker::new(m, &m.line, &m.cases, None, &all);
+    let mut out = Vec::new();
+    maker.make(&mut out, &all.items[k], Detail::Near);
+    (out, all.items[k].near)
+}
+
+/// By default: pads and chimneys where the structure stands, turned
+/// with it, 2.5 m deep below each foot's own surface; only of the routes
+/// worked on; nothing of the line solved or changed.
+#[test]
+fn drawn_where_they_stand() {
+    let mut m = project("foundations-drawn");
+    falls_ahead(&mut m);
+    let revision = m.revision();
+    m.section_display.hide_foundations = true;
+    let (before, _) = drawn(&m, "T2");
+    m.section_display.hide_foundations = false;
+    let (after, near) = drawn(&m, "T2");
+    let concrete = &after[before.len()..];
+    // (One colour: 4 pads and 4 chimneys of 12 triangles.)
+    assert_eq!(concrete.len(), 1);
+    assert_eq!(concrete[0].points.len(), 8 * 12 * 3);
+    assert!(concrete[0].near && concrete[0].filled);
+    let [x, y, z] = m.line.structure("T2").unwrap().position;
+    let reach = |i: usize| {
+        let all = concrete[0].points.iter().map(|p| p[i]);
+        all.fold([f64::MAX, f64::MIN], |[a, b], v| [a.min(v), b.max(v)])
+    };
+    let is = |i: usize, want: [f64; 2]| {
+        let got = reach(i);
+        assert!(
+            (0..2).all(|k| (got[k] - want[k]).abs() < 1e-6),
+            "{got:?} {want:?}"
+        );
+    };
+    // (2.5 m to the foot, 1.4 m of pad.)
+    is(0, [x - 3.9, x + 3.9]);
+    is(1, [y - 3.9, y + 3.9]);
+    // Under the feet ahead: 2.5 + 0.3 − … below the foot, 0.5 m lower.
+    is(2, [z - 2.8 - 0.5, z]);
+    // What it lies within holds all of it.
+    let near = near.unwrap();
+    for p in &concrete[0].points {
+        assert!((0..3).all(|i| near.min[i] - 1e-9 <= p[i] && p[i] <= near.max[i] + 1e-9));
+    }
+    // T3's type says no feet, T1 has none: nothing, and no error.
+    assert_eq!(drawn(&m, "T3").0.len(), 0);
+    assert_eq!(drawn(&m, "T1").0.len(), 0);
+    // The copy a thread draws from has them too.
+    assert_eq!(drawn(&m.shared_copy(), "T2").0.len(), after.len());
+    // The whole layer: near only, and the view fitted as without them.
+    let count = |m: &model::Model| {
+        let all = crate::scene::prims(m, Layer::Structures, 0);
+        all.iter().filter(|p| p.filled).count()
+    };
+    let with = count(&m);
+    let fitted = format!("{:?}", crate::scene::structures_bounds(&m, 0));
+    m.section_display.hide_foundations = true;
+    assert_eq!(
+        fitted,
+        format!("{:?}", crate::scene::structures_bounds(&m, 0))
+    );
+    // (T2: concrete; T4: concrete and beams.)
+    assert_eq!(with - count(&m), 3);
+    assert_eq!(m.revision(), revision);
+}
+
+/// The routes not worked on have theirs not drawn.
+#[test]
+fn only_the_routes_worked_on() {
+    let mut m = project("foundations-route");
+    let concrete = |m: &model::Model, id: &str| {
+        let all = drawn(m, id).0;
+        all.iter().filter(|p| p.filled).count()
+    };
+    assert_eq!((concrete(&m, "T2"), concrete(&m, "T4")), (1, 2));
+    // (T2 and T4 stand on the main route only.)
+    m.set_work_routes(["main".to_owned()].into());
+    assert_eq!((concrete(&m, "T2"), concrete(&m, "T4")), (1, 2));
+    m.set_work_routes(["branch".to_owned()].into());
+    assert_eq!((concrete(&m, "T2"), concrete(&m, "T4")), (0, 0));
+}
+
+fn until(h: &mut Harness<'static, App>, done: impl Fn(&mut crate::app::Ready) -> bool) {
+    let from = std::time::Instant::now();
+    while !done(h.state_mut().ready().unwrap()) {
+        assert!(from.elapsed() < Duration::from_secs(60));
+        std::thread::sleep(Duration::from_millis(10));
+        h.step();
+    }
+    h.run_steps(3);
+}
+
+/// The window: counted at Run only, per item and per structure; a foundation
+/// changed is said, and counted again; no parts library is needed.
+#[test]
+fn the_window_shows_the_bill() {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 1000.0))
+        .build_eframe(|_| App::with_model(project("foundation-bill-window"), None));
+    h.run_steps(4);
+    let r = h.state_mut().ready().unwrap();
+    r.parts.open(&r.model);
+    h.run_steps(3);
+    h.get_by_label("Foundations").click();
+    h.run_steps(3);
+    assert!(h.query_by_label("Not counted yet: Run.").is_some());
+    let ctx = h.ctx.clone();
+    let r = h.state_mut().ready().unwrap();
+    r.parts.foundations.run(&r.model, &ctx);
+    until(&mut h, |r| r.parts.foundations.job.generation == 1);
+    let has = |h: &Harness<'static, App>, text: &str| {
+        h.query_all_by_label_contains(text).next().is_some()
+    };
+    assert!(has(&h, "In all: 2 foundations; concrete"));
+    assert!(has(&h, "Without a foundation in the line"));
+    assert!(has(&h, "Ø 14 mm B500B"));
+    h.get_by_label("Per structure").click();
+    h.run_steps(3);
+    assert!(has(&h, "tied-2.4-bars") && has(&h, "Formwork [m²]"));
+    // Another pad saved: said, and counted again on a click.
+    let r = h.state_mut().ready().unwrap();
+    assert!(r.parts.foundations.out_of_date(&r.model).is_none());
+    let work = r.model.library_dir.clone().unwrap();
+    let at = (work.join(crate::model::library_folder(crate::model::FOUNDATIONS)))
+        .join("pad-footing.ohlfo");
+    let text = std::fs::read_to_string(&at).unwrap();
+    std::fs::write(
+        &at,
+        text.replace("pad_height = \"0.5 m\"", "pad_height = \"0.6 m\""),
+    )
+    .unwrap();
+    r.foundations_saved("T2");
+    let said = r.parts.foundations.out_of_date(&r.model);
+    assert_eq!(said.as_deref(), Some("the foundations or grounds"));
+    let before = r.parts.foundations.shown(&r.model, None).unwrap().rows[0].clone();
+    r.parts.foundations.run(&r.model, &ctx);
+    until(&mut h, |r| r.parts.foundations.job.generation == 2);
+    let r = h.state_mut().ready().unwrap();
+    let after = r.parts.foundations.shown(&r.model, None).unwrap().rows[0].clone();
+    // (0.1 m more of pad, less of chimney.)
+    let more = after.takes.volume() - before.takes.volume();
+    assert!((more - 4.0 * 0.1 * (2.8 * 2.8 - 0.36)).abs() < 1e-9);
+    assert!(r.parts.foundations.out_of_date(&r.model).is_none());
+    // Another structure stands on it: no result of the line changes, the bill
+    // does.
+    let mut form = crate::editors::StructureForm::of(&r.model, "T6").unwrap();
+    form.foundation.foundation_type = Some("pad-2.8".into());
+    let (what, command) = form.command(r.model.stored_line()).unwrap();
+    assert!(r.perform(crate::edit::Action::Command { what, command }));
+    let said = r.parts.foundations.out_of_date(&r.model);
+    assert_eq!(said.as_deref(), Some("the foundations or grounds"));
+}
+
+/// `n` lattice towers `spacing` m apart, each on tied pads,
+/// drawn (`shown`) or not.
+fn towers(n: u32, spacing: f64, shown: bool) -> model::Model {
+    let dir = crate::member_tests::scratch(&format!("foundations-{n}-{spacing}-{shown}"));
+    let folder = dir.join("Structures/Foundations");
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = "tie-beams-with-bars.ohlfo";
+    std::fs::write(folder.join(file), example(file)).unwrap();
+    let mut m = crate::member_tests::tower_line(&dir, n, spacing);
+    let mut line = m.line.clone();
+    for s in &mut line.structures {
+        let on = StructureFoundation {
+            foundation_type: Some("tied-2.4-bars".into()),
+            ..Default::default()
+        };
+        s.foundation = Some(Box::new(on));
+    }
+    m.line = line;
+    m.section_display.hide_foundations = !shown;
+    m
+}
+
+/// What the option costs on a line of thousands, the views still and flown
+/// along, and what the bill takes (docs/development/performance.md).
+///
+/// ```bash
+/// OHL_REQUIRE_GPU_TESTS=1 cargo test --release -p ohl-app foundations_benchmark -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "benchmark: run in release with --ignored --nocapture"]
+fn foundations_benchmark() {
+    use crate::bench::Look;
+    if !crate::bench::gpu() {
+        return;
+    }
+    for (n, spacing) in [(5000, 400.0), (5000, 50.0)] {
+        let m = towers(n, spacing, true);
+        let from = std::time::Instant::now();
+        let all = Structures::new(&m, &m.line, &m.cases, 0, None);
+        eprintln!("{n} every {spacing} m: listed in {:.2?}", from.elapsed());
+        drop(all);
+        let from = std::time::Instant::now();
+        let b = bill(&m);
+        assert_eq!(b.rows.len(), n as usize, "{:?}", b.missing());
+        eprintln!("  the bill in {:.2?}: {}", from.elapsed(), b.in_all());
+        drop(m);
+        for round in 0..2 {
+            for shown in [false, true] {
+                let looks = [Look::Near3d(80.0), Look::Near3d(600.0), Look::Whole3d];
+                for r in crate::bench::measure_with(towers(n, spacing, shown), &looks, 60, |_| {}) {
+                    eprintln!(
+                        "  {round} shown {shown:<5} {:<14} frame {:>6.2} ms (max {:>6.2}), {} triangles",
+                        format!("{:?}", r.look),
+                        r.frame_ms,
+                        r.max_ms,
+                        r.drawn[2],
+                    );
+                }
+                let f = crate::bench::fly(towers(n, spacing, shown), 80.0, 10.0, 600);
+                eprintln!(
+                    "  {round} shown {shown:<5} flown along    frame {:>6.2} ms (max {:>6.2}), {} triangles",
+                    f.median, f.max, f.drawn[2],
+                );
+            }
+        }
+    }
+}
+
+/// Pictures for the guide (`OHL_RENDER_PNG`, USER=tester, a GPU): an invented
+/// tower on its footings with the ground hidden, and the bill.
+#[test]
+fn pictures_of_the_foundations() {
+    let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG").filter(|_| crate::bench::gpu()) else {
+        return;
+    };
+    assert_eq!(crate::files::user(), "tester", "made with USER=tester");
+    let save = |image: &image::RgbaImage, name: &str| {
+        let path = std::path::PathBuf::from(&dir).join(format!("{name}.png"));
+        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+    };
+    let app = |m: model::Model| {
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(1500.0, 1000.0))
+            .with_max_steps(10_000)
+            .wgpu()
+            .build_eframe(|cc| App::with_model(m, cc.wgpu_render_state.clone()));
+        h.run_steps(4);
+        h
+    };
+    let mut m = project("foundations-pictures");
+    falls_ahead(&mut m);
+    let at = m.line.structure("T2").unwrap().position;
+    let mut h = app(m);
+    h.state_mut().show_tab(crate::app::Tab::View3d);
+    let r = h.state_mut().ready().unwrap();
+    r.visible.retain(|l| *l != Layer::Ground);
+    r.view3d.camera = Some(ohl_render::Camera {
+        target: [at[0], at[1], at[2] + 1.0],
+        distance: 26.0,
+        yaw: 0.6,
+        pitch: 12f64.to_radians(),
+        fov_y: 45f64.to_radians(),
+        exaggeration: 1.0,
+        ortho: false,
+    });
+    for _ in 0..200 {
+        h.step();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(h.state_mut().ready().unwrap().view3d.pending(), 0);
+    save(&h.render().unwrap(), "foundations-in-3d");
+    let mut m = project("foundations-pictures-bill");
+    let mut line = m.line.clone();
+    stand(&mut line, "T2", "pad-2.8-stub", Some("gravel"));
+    m.line = line;
+    let mut h = app(m);
+    let ctx = h.ctx.clone();
+    let r = h.state_mut().ready().unwrap();
+    r.parts.open(&r.model);
+    r.parts.show_foundations = true;
+    r.parts.foundations.run(&r.model, &ctx);
+    until(&mut h, |r| r.parts.foundations.job.generation == 1);
+    let title = "Bill of materials: parts";
+    let rect = crate::tests::tool_shots::window_rect(&h, title).unwrap();
+    let image = h.render().unwrap();
+    let ppp = image.width() as f32 / 1500.0;
+    save(
+        &crate::tests::tool_shots::crop(&image, rect, ppp),
+        "bom-foundations",
+    );
+}

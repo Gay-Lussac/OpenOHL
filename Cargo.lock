@@ -4333,6 +4333,7 @@ dependencies = [
  "ohl-document",
  "ohl-drawing",
  "ohl-electrical",
+ "ohl-foundation-link",
  "ohl-foundation-model",
  "ohl-io",
  "ohl-lidar",

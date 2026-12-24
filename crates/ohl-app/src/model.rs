@@ -946,6 +946,9 @@ pub struct Model {
         ohl_structures::StructureLibrary,
         ohl_structures::InsulatorLibrary,
     )>,
+    /// The project's foundations and grounds, in a copy of the model that
+    /// draws them ([`Model::foundations_read`]; else none).
+    foundations_copied: Option<std::sync::Arc<crate::stands_on::Library>>,
     /// What the lists show of the types (their id, name, kind, level…),
     /// without reading them: made with `types` ([`Model::set_types`]).
     pub type_index: std::sync::Arc<crate::type_index::TypeIndex>,
@@ -1392,6 +1395,28 @@ impl Model {
             .map(|(t, i)| std::sync::Arc::new(crate::type_index::TypeIndex::of(t, i)))
             .unwrap_or_default();
         self.types = types.map(light_types);
+    }
+
+    /// Whether the 3D view draws foundations: some structure has one, and they
+    /// are not hidden.
+    pub fn foundations_shown(&self) -> bool {
+        !self.section_display.hide_foundations
+            && (self.line.structures.iter()).any(ohl_line::Structure::has_foundation)
+    }
+
+    /// The project's foundations and grounds: their texts looked at, read
+    /// again only where one is another.
+    pub fn foundations_read(&self) -> std::sync::Arc<crate::stands_on::Library> {
+        if let Some(l) = &self.foundations_copied {
+            return l.clone();
+        }
+        let texts = crate::stands_on::Library::texts(self);
+        let mut h = std::hash::DefaultHasher::new();
+        std::hash::Hash::hash(&texts, &mut h);
+        let key = std::hash::Hasher::finish(&h);
+        (self.kept.foundations_read).get(key, || {
+            std::sync::Arc::new(crate::stands_on::Library::read(&texts))
+        })
     }
 
     /// The types read since the last time let go when they are many
@@ -2052,6 +2077,9 @@ pub struct ModelKept {
         crate::kept::Same<ohl_structures_fe::drawn::Bodies>,
         std::sync::Arc<std::sync::Mutex<crate::selection::BodyBoxes>>,
     >,
+    /// The project's foundations and grounds as read, by their texts
+    /// ([`Model::foundations_read`]).
+    foundations_read: crate::kept::Kept<u64, std::sync::Arc<crate::stands_on::Library>>,
     /// The rigid links drawn, by the line's version and the libraries'
     /// revision ([`crate::link_tool::drawn_links`]).
     pub rigid_links: crate::kept::Kept<(u64, u64), std::sync::Arc<[crate::link_tool::DrawnLink]>>,
@@ -2903,8 +2931,8 @@ impl Model {
     /// What the display does not read is left empty: the session and
     /// editing, the solves under way, the project lines shown, the log,
     /// the other surfaces, the plugins' columns and checks; the structure
-    /// types only with the volumes on the strings shown (the one drawing
-    /// that reads them).
+    /// types only with the volumes on the strings or the foundations shown
+    /// (the drawings that read them).
     ///
     /// Expected cost: well under a millisecond (no copy of the line or
     /// of a solution).
@@ -2936,11 +2964,12 @@ impl Model {
             survey: self.survey.clone(),
             log: Vec::new(),
             library: self.library.clone(),
-            types: if self.section_display.string_volumes {
+            types: if self.section_display.string_volumes || self.foundations_shown() {
                 self.types.clone()
             } else {
                 None
             },
+            foundations_copied: (self.foundations_shown()).then(|| self.foundations_read()),
             type_index: self.type_index.clone(),
             bodies: self.bodies.clone(),
             model_files: self.model_files.clone(),
@@ -5356,6 +5385,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         .map(|t| std::sync::Arc::try_unwrap(t).unwrap_or_else(|t| (*t).clone()))
         .map(light_types);
     let mut model = Model {
+        foundations_copied: None,
         plugin_columns: Vec::new(),
         check_plugins: Vec::new(),
         checks: Vec::new(),

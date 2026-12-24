@@ -764,7 +764,7 @@ pub struct Prim {
 }
 
 impl Prim {
-    fn new(anchor: [f64; 3], points: Vec<[f64; 3]>, color: [u8; 4], width: f32) -> Self {
+    pub(crate) fn new(anchor: [f64; 3], points: Vec<[f64; 3]>, color: [u8; 4], width: f32) -> Self {
         Self {
             anchor: [anchor[0], anchor[1]],
             points,
@@ -778,7 +778,7 @@ impl Prim {
         }
     }
 
-    fn at(mut self, lo: usize, hi: usize) -> Self {
+    pub(crate) fn at(mut self, lo: usize, hi: usize) -> Self {
         self.levels = (lo, hi);
         self
     }
@@ -863,6 +863,8 @@ pub struct Structures {
     strings: Vec<StringsAt>,
     /// The volumes on the strings (a display option), by structure.
     volumes: std::collections::HashMap<u32, Vec<Prim>>,
+    /// The foundations (a display option).
+    foundations: crate::foundations_under::Drawn,
 }
 
 impl Structures {
@@ -987,6 +989,7 @@ impl Structures {
             items: Vec::with_capacity(line.structures.len()),
             strings: found.iter().map(|f| f.1).collect(),
             volumes: Default::default(),
+            foundations: Default::default(),
         };
         let maker = StructureMaker {
             model,
@@ -1016,6 +1019,12 @@ impl Structures {
                 )
             })
             .collect();
+        // (Of the routes worked on only.)
+        let foundations = if model.foundations_shown() && tint.is_none() {
+            crate::foundations_under::Drawn::of(model, line, |st| !maker.faded(st))
+        } else {
+            Default::default()
+        };
         // What each reaches but its strings as solved: kept for the
         // model's line.
         let _given = crate::perf::span("structures: reach given");
@@ -1079,6 +1088,7 @@ impl Structures {
             {
                 grow(&mut near, *p);
             }
+            foundations.reach(k, st, &mut near);
             items.push(StructureItem {
                 index: k,
                 strings,
@@ -1089,6 +1099,7 @@ impl Structures {
         }
         out.items = items;
         out.volumes = volumes;
+        out.foundations = foundations;
         out
     }
 }
@@ -1381,6 +1392,11 @@ impl<'a> StructureMaker<'a> {
             && let Some(v) = self.of.volumes.get(&item.index)
         {
             out.extend(v.iter().cloned());
+        }
+        // (The view is fitted on what stands above the ground.)
+        if detail.near() && !self.known_only {
+            let (crs, terrain) = (crate::stands_on::crs_of(self.line), model.ground.as_deref());
+            (self.of.foundations).make(item.index, st, crs, terrain, out);
         }
         if !detail.at(0, 1) {
             return;

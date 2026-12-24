@@ -233,14 +233,19 @@ impl Ready {
     /// Foundations or grounds saved beside the structure file of `whose`:
     /// kept in the project.
     pub(crate) fn foundations_saved(&mut self, whose: &str) {
-        self.status = Some(match self.model.store_libraries() {
+        let stored = self.model.store_libraries();
+        // (What was read of them, drawn or counted: looked at again.)
+        self.model.revisions.libraries += 1;
+        if self.model.foundations_shown() {
+            self.refresh_views();
+        }
+        self.status = Some(match stored {
             Ok(n) if n > 0 => (
                 format!("foundations and grounds saved for {whose} kept in the project"),
                 false,
             ),
             // (A line file: read from there again.)
             Ok(_) => {
-                self.model.revisions.libraries += 1;
                 let said = format!("foundations and grounds of {whose} saved beside its file");
                 (said, false)
             }

@@ -165,6 +165,30 @@ it; the next run puts it aside under another name and begins a new one.
 The file of the structures holds the values of all of them; the table reads those of a structure
 only when it is run or opened, so a line of thousands opens as fast as a short one.
 
+## In the 3D view and the bill of OHL-Design
+
+Project › Structures › Display options › **Foundations (3D)** (on by default) draws the
+foundations under their structures: concrete, beams, slab, piles, each where the structure
+stands and turned with it. Of separate footings down a slope the chimneys are as much longer as
+the ground's file or the line's terrain says.
+
+![An invented lattice tower in the 3D view with the ground hidden: its four pads and chimneys under the feet](../images/foundations-in-3d.png)
+
+- They stand in the ground: untick **Ground** on the Model page to see all of them.
+- Drawn for the routes worked on, and within the **solids distance** (View › Advanced › Level of
+  detail; 400 m unless you change it).
+- The bars and the steel in the concrete are drawn in OHL-Foundations only. A foundation cannot be
+  clicked; click its structure.
+- A structure whose foundation's file is missing or does not read has nothing drawn. Why, the
+  structure's window and the bill say.
+
+It is a drawing. OHL-Design calculates no foundation, and no result of the line changes with it.
+It costs no time that could be measured: on 5000 invented lattice towers, 400 m or 50 m apart, a
+frame took as long with it as without, standing still and flown along the line.
+
+Plans & sheets › Bill of materials › Parts… › **Show: Foundations** adds up
+[concrete, formwork and steel](bom-and-cost.md#foundations) for each structure and in all.
+
 ## Not yet
 
 - A structure opened from the table cannot be opened from there in OHL-Structure: open it from

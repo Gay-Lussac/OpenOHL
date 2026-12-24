@@ -8,7 +8,7 @@ the core and from the structure application.
 | Crate | What | Depends on |
 |---|---|---|
 | `ohl-foundation-model` | The data: the ground at a site (`.ohlgr`), foundation types (`.ohlfo`), the loads of a structure on its foundations (`ohl-support-loads`, JSON), where each value comes from; the one file of several that says an id (`library`) | `ohl-core`. `ohl-app` uses it for the ids and distances of [a structure's foundation and ground](data-model.md#structure-librs-assemblyrs) and the choice made in OHL-Foundations, for nothing else |
-| `ohl-foundation-link` | **The boundary**: the one crate that meets OpenOHL. A structure file with its load cases becomes `SupportLoads`; a norm plugin judges the results (`check`) | `ohl-structure-link`, `ohl-plugins`, the model and format crates, the calculator |
+| `ohl-foundation-link` | **The boundary**: the one crate that meets OpenOHL. A structure file with its load cases becomes `SupportLoads`; a norm plugin judges the results (`check`). `ohl-app` uses it [to show foundations](#what-ohl-design-shows-of-it) | `ohl-structure-link`, `ohl-plugins`, the model and format crates, the calculator |
 | `ohl-foundation-calc` | The calculator: the methods ([theory](../theory/foundations.md)), the results (`ohl-foundation-results`, JSON), the report | the model, `ohl-document` |
 | `ohl-foundation-ui` | The panel ([user page](../user-guide/foundations-app.md), [below](#the-panel)): files picked, made and edited, bodies in 3D and in a cut, a run on a thread, the answer; what another program shows of it (`Seen`) | the three above, `ohl-render`, `ohl-ui`; no application |
 | `ohl-foundation-app` | The program `ohl-foundations`, **OHL-Foundations** ([user page](../user-guide/foundations-app.md), [below](#the-program)): its window around the panel, the structure read and drawn | `ohl-foundation-ui`, `ohl-structure-edit`, `-loads`, `-link`, `-scene`, `ohl-render`, `ohl-ui`; never `ohl-structure-app` |
@@ -189,6 +189,26 @@ Nothing goes back into the structure's file or the line.
   it from there, once (`taken_times`).
 - Not built: micropiles on giving ground, the line solved on the
   leaning structure.
+
+### What OHL-Design shows of it
+
+*Built 2026-12-24, in active development (not approved yet).* **OHL-Design calculates no
+foundation.** `ohl-app` depends on `ohl-foundation-link` for three things, so that both programs
+have the same: the legs' profiles (`profiles`), the quantities (`steel::quantities`) and how much
+higher a foot stands down a slope (`steel::feet_higher`, `on_line`). No load, no method and no
+plugin of the foundations is called from it; what a foundation does under its loads is worked out
+in OHL-Foundations only.
+
+- **3D** (`foundations_under.rs`, `scene::Structures`): the model's `bodies`, each `Shape::faces`
+  (the one list of triangles, also OHL-Foundations' own), placed with the structure. Made with the
+  structure's near level only, off the window's thread, for the routes worked on. Pads and
+  chimneys are left out of what the view is fitted to.
+- **The bill** (`foundation_bill.rs`): made at *Run* on a thread of its own from a copy of what it
+  needs. The feet and profiles are read once per type, extension and legs, a foundation is counted once
+  per such feet and heights. `Revision` leaves out the files of foundations and grounds and which structure
+  stands on which, as they change no result of the line; the bill compares both itself (`StoodOn`).
+- **Built with it** (M1 Max, release, 2026-12-24, one build each): `ohl-app` alone again in 440 s,
+  423 s before; everything in 568 s, 543 s before; `ohl-design` 119.7 MB, 118.9 MB before.
 
 ## Rules of the data
 

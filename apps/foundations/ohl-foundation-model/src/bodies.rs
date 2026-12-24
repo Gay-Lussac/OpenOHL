@@ -52,6 +52,182 @@ pub enum Shape {
     },
 }
 
+impl Part {
+    /// The colour every drawing has it in, red, green, blue, opaque: 255.
+    /// (Concrete round a pole is seen through: the pole stands in it.)
+    pub fn colour(self) -> [u8; 4] {
+        match self {
+            Self::Block | Self::Pad | Self::Slab | Self::Chimney => [178, 172, 160, 255],
+            Self::Beam => [160, 154, 146, 255],
+            Self::Pole => [150, 120, 85, 255],
+            Self::Fill(true) => [178, 172, 160, 110],
+            Self::Fill(false) => [150, 135, 100, 90],
+            Self::Pile => [110, 130, 150, 255],
+        }
+    }
+}
+
+/// A flat face of a body.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Face {
+    /// Its corners, counter-clockwise seen from outside.
+    pub corners: Vec<[f64; 3]>,
+    /// The way it looks, 1 long; of a round side that of the body there.
+    pub normal: [f64; 3],
+}
+
+impl Face {
+    /// The same in triangles, turned alike.
+    pub fn triangles(&self) -> impl Iterator<Item = [[f64; 3]; 3]> + '_ {
+        let first = self.corners.first().copied().unwrap_or_default();
+        let rest = self.corners.get(1..).unwrap_or_default();
+        rest.windows(2).map(move |w| [first, w[0], w[1]])
+    }
+}
+
+fn unit(v: [f64; 3]) -> Option<[f64; 3]> {
+    let n = v.iter().map(|x| x * x).sum::<f64>().sqrt();
+    (n > 1e-12).then(|| v.map(|x| x / n))
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [0, 1, 2].map(|i| {
+        let (j, k) = ((i + 1) % 3, (i + 2) % 3);
+        a[j] * b[k] - a[k] * b[j]
+    })
+}
+
+impl Shape {
+    /// Its faces, a round one with `sides` sides: what a drawing fills.
+    pub fn faces(&self, sides: usize) -> Vec<Face> {
+        match *self {
+            Self::Box { min, max } => box_faces(min, max),
+            Self::Round { from, to, diameter } => {
+                let rings = Self::rings(from, to, diameter, sides);
+                rings.map_or(Vec::new(), |(rings, out)| {
+                    round_faces([from, to], &rings, &out)
+                })
+            }
+        }
+    }
+
+    /// The corners of the two ends of a round body, and the way out at each;
+    /// none: it has no length.
+    #[allow(clippy::type_complexity, clippy::cast_precision_loss)]
+    fn rings(
+        from: [f64; 3],
+        to: [f64; 3],
+        diameter: f64,
+        sides: usize,
+    ) -> Option<([Vec<[f64; 3]>; 2], Vec<[f64; 3]>)> {
+        let along = unit([0, 1, 2].map(|i| to[i] - from[i]))?;
+        let off = if along[2].abs() > 0.9 {
+            [1.0, 0.0, 0.0]
+        } else {
+            [0.0, 0.0, 1.0]
+        };
+        let u = unit(cross(along, off))?;
+        let v = cross(along, u);
+        let out: Vec<[f64; 3]> = (0..sides)
+            .map(|k| {
+                let (sin, cos) = (k as f64 / sides as f64 * std::f64::consts::TAU).sin_cos();
+                [0, 1, 2].map(|i| cos * u[i] + sin * v[i])
+            })
+            .collect();
+        let ring = |end: [f64; 3]| -> Vec<[f64; 3]> {
+            (out.iter())
+                .map(|n| [0, 1, 2].map(|i| end[i] + diameter / 2.0 * n[i]))
+                .collect()
+        };
+        Some(([ring(from), ring(to)], out))
+    }
+
+    /// Its edges as lines: the twelve of a box, the two rings of a round one.
+    pub fn edges(&self, sides: usize) -> Vec<Vec<[f64; 3]>> {
+        match *self {
+            Self::Box { min, max } => {
+                let at = |k: [usize; 3]| [0, 1, 2].map(|i| if k[i] == 0 { min[i] } else { max[i] });
+                let mut out = Vec::with_capacity(12);
+                for i in 0..3 {
+                    let (u, v) = ((i + 1) % 3, (i + 2) % 3);
+                    for (a, b) in [(0, 0), (1, 0), (1, 1), (0, 1)] {
+                        let end = |e: usize| {
+                            let mut k = [0; 3];
+                            (k[i], k[u], k[v]) = (e, a, b);
+                            at(k)
+                        };
+                        out.push(vec![end(0), end(1)]);
+                    }
+                }
+                out
+            }
+            Self::Round { from, to, diameter } => {
+                let rings = Self::rings(from, to, diameter, sides);
+                rings.map_or(Vec::new(), |(rings, _)| {
+                    (rings.into_iter())
+                        .map(|mut r| {
+                            r.extend(r.first().copied());
+                            r
+                        })
+                        .collect()
+                })
+            }
+        }
+    }
+}
+
+fn box_faces(min: [f64; 3], max: [f64; 3]) -> Vec<Face> {
+    let at = |k: [usize; 3]| [0, 1, 2].map(|i| if k[i] == 0 { min[i] } else { max[i] });
+    let mut out = Vec::with_capacity(6);
+    for i in 0..3 {
+        let (u, v) = ((i + 1) % 3, (i + 2) % 3);
+        for side in [0, 1] {
+            let corner = |(a, b): (usize, usize)| {
+                let mut k = [0; 3];
+                (k[i], k[u], k[v]) = (side, a, b);
+                at(k)
+            };
+            let mut normal = [0.0; 3];
+            normal[i] = if side == 0 { -1.0 } else { 1.0 };
+            let round = if side == 0 {
+                [(0, 0), (0, 1), (1, 1), (1, 0)]
+            } else {
+                [(0, 0), (1, 0), (1, 1), (0, 1)]
+            };
+            out.push(Face {
+                corners: round.map(corner).to_vec(),
+                normal,
+            });
+        }
+    }
+    out
+}
+
+fn round_faces(ends: [[f64; 3]; 2], rings: &[Vec<[f64; 3]>; 2], out: &[[f64; 3]]) -> Vec<Face> {
+    let [from, to] = rings;
+    let n = out.len();
+    let mut faces: Vec<Face> = (0..n)
+        .map(|k| {
+            let next = (k + 1) % n;
+            Face {
+                corners: vec![from[k], from[next], to[next], to[k]],
+                normal: out[k],
+            }
+        })
+        .collect();
+    let along = unit([0, 1, 2].map(|i| ends[1][i] - ends[0][i])).unwrap_or_default();
+    let back: Vec<[f64; 3]> = from.iter().rev().copied().collect();
+    faces.push(Face {
+        corners: back,
+        normal: along.map(|x| -x),
+    });
+    faces.push(Face {
+        corners: to.clone(),
+        normal: along,
+    });
+    faces
+}
+
 /// A body of a foundation.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Body {
@@ -454,5 +630,44 @@ mod tests {
             |pole| -> Vec<Part> { (f.bodies(&feet, pole).iter()).map(|b| b.part).collect() };
         assert_eq!(parts(Some(0.35)), [Part::Pole, Part::Fill(true)]);
         assert_eq!(parts(None), [Part::Fill(true)]);
+    }
+
+    /// The faces close and look outwards: the volume they enclose is the
+    /// body's (of a round one that of the prism with so many sides), whichever
+    /// way a round one lies.
+    #[test]
+    fn the_faces_enclose_the_body() {
+        let volume = |s: Shape, sides: usize| -> f64 {
+            let mut sum = 0.0;
+            for f in s.faces(sides) {
+                for [a, b, c] in f.triangles() {
+                    let n = cross(
+                        [0, 1, 2].map(|i| b[i] - a[i]),
+                        [0, 1, 2].map(|i| c[i] - a[i]),
+                    );
+                    sum += (0..3).map(|i| a[i] * n[i]).sum::<f64>() / 6.0;
+                    // (Of a round side the normal is that of one of its edges.)
+                    let along = (0..3).map(|i| n[i] * f.normal[i]).sum::<f64>();
+                    assert!(along > 0.0, "{f:?}");
+                }
+            }
+            sum
+        };
+        let b = Shape::Box {
+            min: [1.0, 2.0, -3.0],
+            max: [2.5, 4.0, -1.0],
+        };
+        assert!((volume(b, 12) - 1.5 * 2.0 * 2.0).abs() < 1e-12);
+        assert_eq!((b.faces(12).len(), b.edges(12).len()), (6, 12));
+        // 12 triangles from the middle: 12 / 2 · r² · sin 30°.
+        for to in [[0.0, 0.0, -5.0], [5.0, 0.0, 0.0], [0.0, 3.0, -4.0]] {
+            let r = Shape::Round {
+                from: [0.0; 3],
+                to,
+                diameter: 0.4,
+            };
+            assert!((volume(r, 12) - 12.0 / 2.0 * 0.04 * 0.5 * 5.0).abs() < 1e-12);
+            assert_eq!((r.faces(12).len(), r.edges(12).len()), (14, 2));
+        }
     }
 }

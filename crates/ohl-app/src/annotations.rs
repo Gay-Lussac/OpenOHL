@@ -94,6 +94,11 @@ pub struct SectionDisplay {
     /// triangles on a long line).
     #[serde(default)]
     pub string_volumes: bool,
+    /// The foundations the structures stand on not drawn in 3D
+    /// ([`crate::foundations_under`]; drawn by default, within the solids
+    /// distance: no frame got longer by it on 5000 structures).
+    #[serde(default)]
+    pub hide_foundations: bool,
 }
 
 /// In 3D, labels are written within this distance of the eye, m, unless
@@ -182,6 +187,17 @@ impl SectionDisplay {
                  shown: grounded grey, electrified orange, insulated pale; drawn within the \
                  solids distance (View › Advanced › Level of detail)",
             );
+        changed |= r.changed();
+        let mut foundations = !self.hide_foundations;
+        let r = ui
+            .checkbox(&mut foundations, "Foundations (3D)")
+            .on_hover_text(
+                "The foundations the structures of the routes worked on stand on, from their \
+                 files: concrete, beams, piles; drawn within the solids distance (View › Advanced \
+                 › Level of detail). A drawing only: OHL-Design calculates no foundation, no \
+                 result changes. They stand in the ground: hide the ground to see all of them",
+            );
+        self.hide_foundations = !foundations;
         changed |= r.changed();
         changed
     }

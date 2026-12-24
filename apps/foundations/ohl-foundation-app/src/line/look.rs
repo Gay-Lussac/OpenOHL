@@ -19,6 +19,7 @@ use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::library::Named;
 use ohl_foundation_ui::{Meant, Size, states_on};
 use ohl_structure_edit::StructureFile;
+use ohl_structure_edit::geometry::{feet_of, geometry_placed};
 use ohl_structure_link::line_file::{LineFile, PlaceHead};
 use ohl_structure_link::made_cases::MadeCases;
 use ohl_structure_link::plugin_check;
@@ -26,7 +27,7 @@ use ohl_structure_loads::{made_cases_path, overrides_path};
 use ohl_structures::InsulatorLibrary;
 
 use crate::line::kept::{Asked, Prints};
-use crate::opened::{Place, feet_of};
+use crate::opened::Place;
 
 /// A structure as its files are now.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -231,12 +232,7 @@ fn structure_says(path: &Path) -> Says {
                     .to_owned(),
             );
         }
-        let g = ohl_structure_edit::geometry::geometry_placed(
-            t,
-            &InsulatorLibrary::default(),
-            None,
-            &BTreeMap::new(),
-        );
+        let g = geometry_placed(t, &InsulatorLibrary::default(), None, &BTreeMap::new());
         let own = ohl_structure_loads::StructureLoadCases::from_structure(t).map_or(0, |c| c.len());
         Ok((g.members.len(), feet_of(t, &g).len(), own))
     };

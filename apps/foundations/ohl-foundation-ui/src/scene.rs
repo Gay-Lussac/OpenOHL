@@ -15,13 +15,6 @@ use ohl_render::Scene;
 
 use crate::lie::Lie;
 
-const CONCRETE: [u8; 4] = [178, 172, 160, 255];
-const BEAM: [u8; 4] = [160, 154, 146, 255];
-const POLE: [u8; 4] = [150, 120, 85, 255];
-/// (Seen through: the pole stands in it.)
-const FILL: [u8; 4] = [178, 172, 160, 110];
-const LOOSE: [u8; 4] = [150, 135, 100, 90];
-const PILE: [u8; 4] = [110, 130, 150, 255];
 /// The place of the row clicked.
 const PICKED: [u8; 4] = [255, 215, 80, 255];
 const SURFACE: [u8; 4] = [165, 130, 85, 255];
@@ -147,19 +140,11 @@ fn steel(s: &mut Scene, f: &SteelInside, governs: &[Marked]) {
                 c,
                 if governs { 4.0 } else { 1.0 },
             ),
-            Solid::Rod { from, to, diameter } => round(s, *from, *to, *diameter, c),
+            Solid::Rod { from, to, diameter } => {
+                let (from, to, diameter) = (*from, *to, *diameter);
+                body(s, &Shape::Round { from, to, diameter }, c);
+            }
         }
-    }
-}
-
-fn colour(part: Part) -> [u8; 4] {
-    match part {
-        Part::Block | Part::Pad | Part::Slab | Part::Chimney => CONCRETE,
-        Part::Beam => BEAM,
-        Part::Pole => POLE,
-        Part::Fill(true) => FILL,
-        Part::Fill(false) => LOOSE,
-        Part::Pile => PILE,
     }
 }
 
@@ -177,34 +162,15 @@ fn quad(s: &mut Scene, p: [[f64; 3]; 4], normal: [f64; 3], colour: [u8; 4]) {
     s.triangle([p[0], p[2], p[3]], [c; 3]);
 }
 
-fn boxed(s: &mut Scene, min: [f64; 3], max: [f64; 3], colour: [u8; 4]) {
-    let at = |k: [usize; 3]| [0, 1, 2].map(|i| if k[i] == 0 { min[i] } else { max[i] });
-    for i in 0..3 {
-        let (u, v) = ((i + 1) % 3, (i + 2) % 3);
-        for side in [0, 1] {
-            let corner = |a: usize, b: usize| {
-                let mut k = [0; 3];
-                (k[i], k[u], k[v]) = (side, a, b);
-                at(k)
-            };
-            let mut normal = [0.0; 3];
-            normal[i] = if side == 0 { -1.0 } else { 1.0 };
-            let face = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)];
-            quad(s, face, normal, colour);
-        }
+/// A body, its edges drawn so that bodies of one colour stand apart.
+fn body(s: &mut Scene, shape: &Shape, colour: [u8; 4]) {
+    for f in shape.faces(SIDES) {
+        let c = lit(colour, f.normal);
+        f.triangles().for_each(|t| s.triangle(t, [c; 3]));
     }
-    // Its edges, so that bodies of one colour stand apart.
     let edge = lit(colour, [0.0; 3]);
-    for i in 0..3 {
-        let (u, v) = ((i + 1) % 3, (i + 2) % 3);
-        for (a, b) in [(0, 0), (1, 0), (1, 1), (0, 1)] {
-            let end = |e: usize| {
-                let mut k = [0; 3];
-                (k[i], k[u], k[v]) = (e, a, b);
-                at(k)
-            };
-            s.polyline(&[end(0), end(1)], edge, 1.2);
-        }
+    for line in shape.edges(SIDES) {
+        s.polyline(&line, edge, 1.2);
     }
 }
 
@@ -229,31 +195,6 @@ fn across(along: [f64; 3]) -> [[f64; 3]; 2] {
     };
     let u = unit(cross(along, off)).unwrap_or([1.0, 0.0, 0.0]);
     [u, cross(along, u)]
-}
-
-fn round(s: &mut Scene, from: [f64; 3], to: [f64; 3], diameter: f64, colour: [u8; 4]) {
-    let Some(along) = unit([0, 1, 2].map(|i| to[i] - from[i])) else {
-        return;
-    };
-    let [u, v] = across(along);
-    let out = |k: usize| {
-        let (sin, cos) = (k as f64 / SIDES as f64 * std::f64::consts::TAU).sin_cos();
-        [0, 1, 2].map(|i| cos * u[i] + sin * v[i])
-    };
-    let on = |end: [f64; 3], n: [f64; 3]| [0, 1, 2].map(|i| end[i] + diameter / 2.0 * n[i]);
-    for k in 0..SIDES {
-        let (a, b, middle) = (out(k), out(k + 1), out(k));
-        let side = [on(from, a), on(from, b), on(to, b), on(to, a)];
-        quad(s, side, middle, colour);
-        for (end, normal) in [(from, along.map(|x| -x)), (to, along)] {
-            s.triangle([end, on(end, a), on(end, b)], [lit(colour, normal); 3]);
-        }
-    }
-    let edge = lit(colour, [0.0; 3]);
-    for end in [from, to] {
-        let ring: Vec<_> = (0..=SIDES).map(|k| on(end, out(k))).collect();
-        s.polyline(&ring, edge, 1.2);
-    }
 }
 
 /// An arrow for `v` at `p`: one that pushes down or level ends there, one
@@ -375,16 +316,13 @@ pub(crate) fn scene(d: &Drawn) -> Scene {
         let c = match (picked, b.part) {
             (true, Part::Fill(_)) => [PICKED[0], PICKED[1], PICKED[2], 110],
             (true, _) => PICKED,
-            (false, p) => colour(p),
+            (false, p) => p.colour(),
         };
         let mut c = c;
         if d.inside.is_some() && b.part != Part::Pole {
             c[3] = c[3].min(SEEN_THROUGH);
         }
-        match b.shape {
-            Shape::Box { min, max } => boxed(&mut s, min, max, c),
-            Shape::Round { from, to, diameter } => round(&mut s, from, to, diameter, c),
-        }
+        body(&mut s, &b.shape, c);
     }
     if let Some(f) = d.inside {
         steel(&mut s, f, d.governs);
@@ -409,12 +347,21 @@ mod tests {
     #[test]
     fn a_box_and_a_pile_stay_within_their_measures() {
         let mut s = Scene::new([0.0; 3]);
-        boxed(&mut s, [-1.0, -2.0, -3.0], [1.0, 2.0, 0.0], CONCRETE);
+        let pad = Shape::Box {
+            min: [-1.0, -2.0, -3.0],
+            max: [1.0, 2.0, 0.0],
+        };
+        body(&mut s, &pad, Part::Pad.colour());
         let b = s.bounds().unwrap();
         assert_eq!((b.min, b.max), ([-1.0, -2.0, -3.0], [1.0, 2.0, 0.0]));
         assert_eq!(s.counts(), (12, 0, 12));
         let mut s = Scene::new([0.0; 3]);
-        round(&mut s, [0.0, 0.0, -1.0], [0.0, 0.0, -5.0], 0.4, PILE);
+        let pile = Shape::Round {
+            from: [0.0, 0.0, -1.0],
+            to: [0.0, 0.0, -5.0],
+            diameter: 0.4,
+        };
+        body(&mut s, &pile, Part::Pile.colour());
         let b = s.bounds().unwrap();
         assert!((b.max[0] - 0.2).abs() < 1e-12 && (b.min[2] + 5.0).abs() < 1e-12);
     }

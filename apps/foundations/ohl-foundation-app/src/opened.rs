@@ -17,6 +17,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
 use ohl_foundation_ui::{ChoiceAt, Loads, OfLine, Profiles, Size, Structure, profiles};
+use ohl_structure_edit::geometry::feet_of;
 use ohl_structure_edit::{Geometry, StructureFile};
 use ohl_structure_link::line_file;
 use ohl_structure_link::made_cases::{self, MadeCases};
@@ -666,17 +667,6 @@ impl Read {
     fn cases(&self) -> usize {
         (self.made.as_ref()).map_or_else(|| self.loads.table.cases().len(), |m| m.cases.len())
     }
-}
-
-/// The feet of `t` as it is drawn, m.
-pub fn feet_of(t: &StructureType, geometry: &Geometry) -> Vec<[f64; 3]> {
-    if t.pole.is_some() || t.kind == ohl_structures::structures::StructureKind::Pole {
-        return vec![[0.0, 0.0, t.foot_level()]];
-    }
-    (geometry.joints.iter())
-        .filter(|j| j.2)
-        .map(|j| j.1)
-        .collect()
 }
 
 /// The library files as a number: their times, without the structure's own

@@ -139,22 +139,23 @@ impl Quantities {
 
     /// The weight of all bars, kg (none: of one it is not known).
     pub fn bar_mass(&self) -> Option<f64> {
-        self.bars.iter().map(|b| b.mass).sum()
+        // (No bars: 0, not the −0 of an empty sum.)
+        (self.bars.iter().map(|b| b.mass).sum::<Option<f64>>()).map(|kg| kg + 0.0)
     }
 
     /// The weight of the other steel, kg.
     pub fn piece_mass(&self) -> Option<f64> {
-        self.pieces.iter().map(|p| p.mass).sum()
+        (self.pieces.iter().map(|p| p.mass).sum::<Option<f64>>()).map(|kg| kg + 0.0)
     }
 
     /// The volume of the concrete, m³.
     pub fn volume(&self) -> f64 {
-        self.concrete.iter().map(|c| c.volume).sum()
+        self.concrete.iter().map(|c| c.volume).sum::<f64>() + 0.0
     }
 
     /// The formwork, m².
     pub fn formwork(&self) -> f64 {
-        self.concrete.iter().map(|c| c.formwork).sum()
+        self.concrete.iter().map(|c| c.formwork).sum::<f64>() + 0.0
     }
 }
 
@@ -297,6 +298,9 @@ impl FoundationType {
         if (self.slab.is_some() || self.frame.is_some()) && !on_corners {
             out.lacks("the slab or the beams: the feet are not on the corners of a rectangle");
         }
+        if bodies.iter().any(|b| b.part == Part::Pile) {
+            out.lacks("the micropiles, their steel and their grout");
+        }
         if out.bars.iter().any(|b| b.not_closed) {
             out.lacks("what closes the links and rings, hooks or a lap: its length is not given");
         }
@@ -318,8 +322,17 @@ impl FoundationType {
                 out.lacks(&o.text);
             }
         }
-        if !self.has_inside() && self.embedded.is_none() {
-            out.lacks("reinforcement and the leg's or pole's hold: nothing of them is given");
+        if self.embedded.is_none() {
+            // (A pole set in a block is held without steel.)
+            let set_in = self.block.as_ref().is_some_and(|b| b.socket.is_some());
+            let p = self.inside_parts();
+            if !self.has_inside() {
+                out.lacks("reinforcement and the leg's or pole's hold: nothing of them is given");
+            } else if p.cage.is_none() && p.pad.is_none() && p.beams.is_none() {
+                out.lacks("reinforcement: no bars");
+            } else if p.stub.is_none() && p.base_plate.is_none() && !set_in {
+                out.lacks("the leg's or pole's hold: no stub, plate or bolts");
+            }
         }
         out
     }

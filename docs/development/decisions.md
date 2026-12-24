@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (the foundations in the line: 3D view and bill)
+
+**Decision (2026-12-23):** "I would like to be able to see the foundations in the structure app but
+all the designs and calculations should be made on a separate app". So OHL-Design draws and counts
+them, and calculates none. Built, in active development (not approved yet).
+[Guide](../user-guide/foundations-of-a-line.md#in-the-3d-view-and-the-bill-of-ohl-design),
+[bill](../user-guide/bom-and-cost.md#foundations).
+
+- **One code counts**: OHL-Design calls the quantities of OHL-Foundations; a test holds both
+  against each other and against numbers by hand.
+- **What is not in the bill is said** with its structures: no foundation, a file missing or twice,
+  no supports, a profile not found, a slope nobody gives. A sum never hides a gap.
+- **On by default in 3D**, near the eye and for the routes worked on only: no frame got longer by
+  it on 5000 structures. They stand in the ground, which hides them.
+- **The bill runs when asked**, not as the window opens: it reads files.
+- **In the bill of parts, not of materials**: prices and the exchange file do not hold foundations.
+
 ## 2026-12-24 (a foundation for many structures at once)
 
 In the table of a line: a foundation, a ground and whether it is confirmed for the ticked structures.

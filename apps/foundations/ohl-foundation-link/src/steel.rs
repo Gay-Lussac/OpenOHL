@@ -10,7 +10,8 @@
 use std::collections::HashSet;
 
 use ohl_document::{Column, Document, Table};
-use ohl_foundation_calc::column::feet_higher;
+pub use ohl_foundation_calc::column::feet_higher;
+use ohl_foundation_model::bodies::Body;
 use ohl_foundation_model::clash::{Clash, Clashes, Cover, alike};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -118,6 +119,30 @@ pub fn clash_words(c: &Clashes, feet: usize) -> String {
     )
 }
 
+/// What `f` takes under `feet`, each `higher` above its surface than given
+/// ([`feet_higher`]), as every program of OpenOHL counts it.
+pub fn quantities(
+    f: &FoundationType,
+    feet: &[[f64; 3]],
+    higher: &[f64],
+    profiles: &Profiles,
+) -> Quantities {
+    taken(f, feet, higher, profiles).2
+}
+
+/// Its bodies, the steel inside them and what all of it comes to.
+fn taken(
+    f: &FoundationType,
+    feet: &[[f64; 3]],
+    higher: &[f64],
+    profiles: &Profiles,
+) -> (Vec<Body>, Inside, Quantities) {
+    let bodies = f.bodies_higher(feet, higher, None);
+    let inside = f.inside_of(feet, &bodies, profiles);
+    let quantities = f.quantities_of(feet.len(), &bodies, &inside);
+    (bodies, inside, quantities)
+}
+
 impl SteelInside {
     /// What `f` comes to under `feet` in `ground`, where a chimney down a slope
     /// is longer (none: nothing of the steel is given).
@@ -130,11 +155,10 @@ impl SteelInside {
         if !f.has_inside() || feet.is_empty() {
             return None;
         }
-        let bodies = f.bodies_higher(feet, &feet_higher(f, ground, feet), None);
-        let inside = f.inside_of(feet, &bodies, profiles);
+        let higher = feet_higher(f, ground, feet);
+        let (bodies, inside, quantities) = taken(f, feet, &higher, profiles);
         let all: Vec<Clash> = inside.clashes();
         let covers = inside.covers(&bodies);
-        let quantities = f.quantities_of(feet.len(), &bodies, &inside);
         let clashes = alike(&all);
         let p = f.inside_parts();
         let mut said = Vec::new();
