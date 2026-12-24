@@ -171,9 +171,9 @@ pub struct TileRange {
 }
 
 impl TileRange {
-    /// Number of tiles.
+    /// Number of tiles (of a range past all counting: the largest number).
     pub fn len(&self) -> u64 {
-        ((self.x[1] - self.x[0] + 1) as u64) * ((self.y[1] - self.y[0] + 1) as u64)
+        numbers(self.x).saturating_mul(numbers(self.y))
     }
 
     /// Never empty (a range holds at least one tile).
@@ -198,6 +198,12 @@ impl TileRange {
             })
         })
     }
+}
+
+/// How many whole numbers a range holds, its first and last given (the
+/// last not before the first).
+fn numbers([first, last]: [i64; 2]) -> u64 {
+    last.abs_diff(first).saturating_add(1)
 }
 
 /// The grid of a project.
@@ -363,6 +369,9 @@ mod tests {
         let area = Bounds::new([0.0, 0.0], [300.0, 300.0]);
         assert_eq!(g.query(&area, 0).len(), 9);
         assert_eq!(g.covering(&area, 0).len(), 4);
+        // An area no ground has: counted, not overflowed.
+        let all = Bounds::new([-1e300, -1e300], [1e300, 1e300]);
+        assert_eq!(g.covering(&all, 0).len(), u64::MAX);
     }
 
     #[test]

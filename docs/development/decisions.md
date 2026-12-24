@@ -31,6 +31,10 @@ changes; what was refused or never ended before is said.
   that every plugin already built loads; a plugin may still read the clock.
 - **A structure type's model or pole is a file beside the type's** in the calculating core as well
   (`ohl_structures::file_beside`): the pole says so, the drawn model is left out.
+- **A span has a longest length, 100 km** (`ohl_line::LONGEST_SPAN`): a section with a longer one is
+  not solved and names the two structures, as the typing error in a coordinate it is. A command that
+  makes one is refused already; this is for older files. Tiles of an area are counted without
+  running over.
 
 ## 2026-12-24 (what a file may do that comes from somebody else)
 

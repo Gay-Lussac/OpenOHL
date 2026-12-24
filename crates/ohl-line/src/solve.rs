@@ -1348,7 +1348,7 @@ fn holders_of(line: &Line, section: &Section) -> Result<Vec<Holder>, LineError> 
     let n = section.points.len();
     let bundle = f64::from(section.bundle.max(1));
     let invalid = |m: String| LineError::Invalid(format!("section {}: {m}", section.id));
-    section
+    let holders: Vec<Holder> = section
         .points
         .iter()
         .enumerate()
@@ -1569,7 +1569,21 @@ fn holders_of(line: &Line, section: &Section) -> Result<Vec<Holder>, LineError> 
                 friction,
             })
         })
-        .collect()
+        .collect::<Result<_, _>>()?;
+    // A place far away is no span ([`crate::LONGEST_SPAN`]).
+    for (w, p) in holders.windows(2).zip(section.points.windows(2)) {
+        let long = (plumb(&w[1]) - plumb(&w[0])).xy().norm();
+        if long > crate::LONGEST_SPAN {
+            return Err(invalid(format!(
+                "{} and {} are {:.0} km apart: check the coordinates of both (east and north \
+                 swapped?)",
+                p[0].structure,
+                p[1].structure,
+                long / 1000.0
+            )));
+        }
+    }
+    Ok(holders)
 }
 
 /// The holders as coupled: where the section solves a shared assembly

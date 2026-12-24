@@ -216,6 +216,11 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// drop the link unseen).
 pub const LINE_FILE_VERSION: u32 = 31;
 
+/// The longest span worked out, m in the plan (100 km, 2026-12-24; the
+/// longest built are some 5 km): what lies farther apart is a typing error
+/// in a coordinate, and is said as one instead of solved.
+pub const LONGEST_SPAN: f64 = 1e5;
+
 /// The version before the foundation and the ground of a structure
 /// (`foundation`; decided 2026-12-23): what a line without them is written
 /// as (when its reference state says what the weather of the creep and

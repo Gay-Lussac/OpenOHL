@@ -207,7 +207,7 @@ pub const FARTHEST: f64 = 1e8;
 
 /// How wide a structure, a section, a jumper or a spacer may be made in
 /// the plan, m (100 km: the longest sections are some 10 km).
-pub const WIDEST: f64 = 1e5;
+pub const WIDEST: f64 = ohl_line::LONGEST_SPAN;
 
 /// Whether [`check_places`] is asked for a log entry of `kind`: a user's
 /// command. (Undoing and redoing bring back what was; an import asks by

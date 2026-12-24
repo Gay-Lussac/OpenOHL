@@ -29,6 +29,31 @@ fn synthetic_line_solves_and_shapes_end_on_clamps() {
     }
 }
 
+/// A structure left at another country's coordinates: its sections say so
+/// instead of being solved (2026-12-24), the others are solved.
+#[test]
+fn a_span_across_a_continent_is_not_solved() {
+    let mut line = crate::tests::example();
+    let s = line.structures.iter_mut().find(|s| s.id == "T7").unwrap();
+    let away = |p: &mut crate::Point| *p = [p[0] + 2.6e6, p[1] + 1.2e6, p[2]];
+    away(&mut s.position);
+    s.points.iter_mut().for_each(|p| away(&mut p.position));
+    s.wires.iter_mut().for_each(|w| away(&mut w.position));
+    let case = WeatherCase::still("15 °C", Temperature::from_celsius(15.0));
+    let solved = solve_line(&line, &library(), &case);
+    for (section, result) in line.sections.iter().zip(&solved) {
+        let on = section.points.iter().any(|p| p.structure == "T7");
+        match result {
+            Ok(_) => assert!(!on, "{}", section.id),
+            Err(e) => {
+                let e = e.to_string();
+                assert!(on && e.contains("T7 are 2864 km apart"), "{e}");
+            }
+        }
+    }
+    assert!(solved.iter().any(Result::is_err) && solved.iter().any(Result::is_ok));
+}
+
 #[test]
 fn heat_increases_sag_and_wind_blows_out() {
     let line = crate::tests::example();
