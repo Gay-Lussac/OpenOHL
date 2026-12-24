@@ -19,7 +19,7 @@ table of OHL-Design compared the build. Now one rule answers for all of them
 another build, or not to be known, because the plugin is not here.
 
 - Another build: OHL-Structure says NOT ON THE SAFE SIDE and waits for Create; OHL-Foundations does
-  not calculate with them.
+  not calculate with them, and a result in its table of a line counts no more.
 - No plugin here: both calculate and say that it cannot be known, also NOT ON THE SAFE SIDE.
 
 ## 2026-12-24 (a result is out of date when its settings changed too)
@@ -61,9 +61,9 @@ something had not been checked, or had failed. Now:
   expression that does not read, or a base that is not there, is a failure and not "nothing found".
 - **Every commit is searched, not only the last state** (`tools/scan-private.sh`). Only the
   difference between the public state and the end was, so a name that one commit added and a later
-  one took out would have been published with the first. Now also the message of each commit and the
-  names of the files; a line a commit only takes out was public before and does not count. A hit
-  names the commit, the file and the words found.
+  one took out would have been published with the first. Now also the message of each commit, its
+  author and committer with their addresses, and the names of the files; a line a commit only takes
+  out was public before and does not count. A hit names the commit, the file and the words found.
 - **The tests of the shared store need PostgreSQL's programs**, and passed without testing anything
   where there are none. The script says so at its start and stops.
 - **The plugins' own tests run**, of every plugin crate that has some, also in the workflow. Until

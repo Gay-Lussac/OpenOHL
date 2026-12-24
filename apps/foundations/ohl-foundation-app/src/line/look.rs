@@ -21,7 +21,7 @@ use ohl_foundation_ui::{Meant, Size, states_on};
 use ohl_structure_edit::StructureFile;
 use ohl_structure_edit::geometry::{feet_of, geometry_placed};
 use ohl_structure_link::line_file::{LineFile, PlaceHead};
-use ohl_structure_link::made_cases::MadeCases;
+use ohl_structure_link::made_cases::{MadeBy, MadeCases};
 use ohl_structure_link::plugin_check;
 use ohl_structure_loads::{made_cases_path, overrides_path};
 use ohl_structures::InsulatorLibrary;
@@ -57,8 +57,8 @@ enum Says {
     Structure(Result<(usize, usize, usize), String>),
     Foundation(Result<Arc<FoundationType>, String>),
     Ground(Result<Arc<GroundProfile>, String>),
-    /// Load cases a design code made: how many.
-    Made(usize),
+    /// Load cases a design code made: how many, by which plugin.
+    Made(usize, String),
     Nothing,
 }
 
@@ -113,6 +113,7 @@ struct Round<'a> {
     folders: HashMap<Vec<PathBuf>, String>,
     ids: HashMap<(PathBuf, bool, String), Result<PathBuf, String>>,
     checks: HashMap<Vec<PathBuf>, String>,
+    builds: HashMap<(String, PathBuf), String>,
 }
 
 impl Round<'_> {
@@ -197,6 +198,22 @@ impl Round<'_> {
         };
         self.checks.insert(folders.to_vec(), p.clone());
         p
+    }
+
+    /// The build of the plugin `by` that made load cases for a structure in
+    /// `dir`, looked for as a run does: its cases are refused where another
+    /// one is there now (2026-12-24: a result stayed current).
+    ///
+    /// Expected cost: every file of its folder hashed, some ms per MB, once a
+    /// round.
+    fn build(&mut self, by: &str, dir: &Path) -> String {
+        (self.builds)
+            .entry((by.to_owned(), dir.to_path_buf()))
+            .or_insert_with(|| match MadeBy::found_beside(by, &[dir]) {
+                Ok(m) => format!("{} {}", m.version, m.hash),
+                Err(_) => String::new(),
+            })
+            .clone()
     }
 }
 
@@ -299,6 +316,7 @@ impl Looker {
             folders: HashMap::new(),
             ids: HashMap::new(),
             checks: HashMap::new(),
+            builds: HashMap::new(),
         };
         (file.places[which].iter())
             .map(|p| {
@@ -330,9 +348,15 @@ impl Round<'_> {
         let made_at = made_cases_path(&place.file, &p.structure);
         let made = self.file(&made_at, |_| {
             let cases = MadeCases::load(&made_at).ok().flatten();
-            Says::Made(cases.map_or(0, |m| m.cases.len()))
+            cases.map_or(Says::Made(0, String::new()), |m| {
+                Says::Made(m.cases.len(), m.made_by.plugin)
+            })
         });
-        now.prints.loads = print(format!("{} {typed} {made}", p.loads).as_bytes());
+        let build = match self.says(&made_at) {
+            Says::Made(_, by) if !made.is_empty() => self.build(&by.clone(), &dir),
+            _ => String::new(),
+        };
+        now.prints.loads = print(format!("{} {typed} {made} {build}", p.loads).as_bytes());
         // (Their plugins' parameters are among the plugins' folder beside.)
         now.prints.libraries = self.folders(vec![
             (dir.clone(), &["ohlsec", "ohli", "ohlp", "ohlfe", "ohlb"]),
@@ -356,7 +380,7 @@ impl Round<'_> {
             _ => now.not_ready = Some(format!("{}: not to be read", place.file.display())),
         }
         (now.size.cases, now.size.again) = match self.says(&made_at) {
-            Says::Made(n) if !made.is_empty() => (*n, true),
+            Says::Made(n, _) if !made.is_empty() => (*n, true),
             _ => (p.cases + own, false),
         };
         if now.size.cases == 0 {

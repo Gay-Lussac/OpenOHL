@@ -850,6 +850,63 @@ fn a_foundation_is_chosen_for_the_ticked() {
 
 /// A result counts only with every part the same; each part that is another
 /// one, or cannot be read, is named.
+/// The load cases a plugin made, and that plugin replaced by another build of
+/// it (2026-12-24: the result stayed current until it was run again, and the
+/// run then refused the cases): the loads are others; the first build there
+/// again, they are those of before.
+#[test]
+fn another_build_of_the_plugin_that_made_the_loads_is_seen() {
+    use ohl_structure_link::made_cases::{
+        MADE_CASES_FILE_FORMAT, MADE_CASES_FILE_VERSION, MadeBy, MadeCases, MadeEntries,
+    };
+    let l = line("build");
+    let file = LineFile::open(&l.file).unwrap();
+    let k = file.find("T3").unwrap();
+    let place = crate::line::look::place_of(&file, &file.places[k]).unwrap();
+    let made = MadeCases {
+        format: MADE_CASES_FILE_FORMAT.into(),
+        version: MADE_CASES_FILE_VERSION,
+        structure: "T3".into(),
+        sent: String::new(),
+        notes: Vec::new(),
+        replaces: Vec::new(),
+        lapsed: None,
+        made_by: MadeBy {
+            plugin: "invented-code".into(),
+            ..MadeBy::default()
+        },
+        entries: MadeEntries::default(),
+        confirmed: None,
+        cases: Vec::new(),
+    };
+    made.save(&made_cases_path(&place.file, "T3")).unwrap();
+    let mut looker = crate::line::look::Looker::default();
+    let mut loads = |id: &str| {
+        let k = file.find(id).unwrap();
+        let mut now = looker.look_at(&file, k..k + 1, &kept::Asked::default());
+        now.remove(0).prints.loads
+    };
+    let (none, other) = (loads("T3"), loads("T4"));
+    let plugin = place.dir().join("Plugins/invented-code");
+    std::fs::create_dir_all(&plugin).unwrap();
+    let from = examples().join("../plugins/examples/structure-load-cases-example");
+    let manifest = std::fs::read_to_string(ohl_plugins::manifest_path(&from)).unwrap();
+    std::fs::write(
+        ohl_plugins::manifest_path(&plugin),
+        manifest.replacen("structure-load-cases-example", "invented-code", 1),
+    )
+    .unwrap();
+    let first = loads("T3");
+    assert_ne!(first, none, "the plugin is there now");
+    let more = plugin.join("data");
+    std::fs::create_dir_all(&more).unwrap();
+    std::fs::write(more.join("table.txt"), "invented").unwrap();
+    assert_ne!(loads("T3"), first, "another build");
+    std::fs::remove_dir_all(&more).unwrap();
+    assert_eq!(loads("T3"), first, "the first one again");
+    assert_eq!(loads("T4"), other, "it made none for T4");
+}
+
 #[test]
 fn every_part_of_a_result_is_compared() {
     let of = |x: &str| kept::Prints {

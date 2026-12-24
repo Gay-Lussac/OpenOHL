@@ -176,8 +176,8 @@ Foundation panel saves: every input with its source, every method, every load ca
 A result is kept with what it was worked out from. As soon as one of these is another one, the
 row says which, and shows **neither outcome nor ratio**:
 
-- the loads: the line's values there, load cases made by a design code, values typed over the
-  load table;
+- the loads: the line's values there, load cases made by a design code, the plugin that made them
+  (another build of it, or none there now), values typed over the load table;
 - the structure file; the cross-sections, insulators, poles or bolts beside it;
 - where it stands, or how the terrain falls there;
 - the foundation's file, the ground's file;
