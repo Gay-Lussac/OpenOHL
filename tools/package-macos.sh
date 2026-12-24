@@ -155,6 +155,8 @@ for p in $BUNDLED_PLUGINS; do
     mkdir -p "$PLUGINS/codes/$p/$(dirname "$entry")"
     cp "plugins/codes/$p/ohl-plugin.toml" "$PLUGINS/codes/$p/"
     cp "plugins/codes/$p/$entry" "$PLUGINS/codes/$p/$entry"
+    # The foundation parts it offers (OHL-Foundations, Foundation parts).
+    find "plugins/codes/$p" -maxdepth 1 -name '*.ohlfparts' -exec cp {} "$PLUGINS/codes/$p/" \;
 done
 
 # The manual as the applications open it (Help, the windows' user guide

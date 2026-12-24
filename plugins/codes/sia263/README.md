@@ -44,6 +44,13 @@ for them: the user's own values are in the structure, the section library's
 | `structure-load-values` | **SIA 261:2014** (*Actions sur les structures porteuses*; `src/sia261.rs`, 2026-12-22, roadmap O4 stage 2), data OpenOHL takes for every structure whose user gives none, whatever code checks it: the wind's force coefficients per profile shape (Tableaux 71 and 72, the largest over the wind's angle), a gusset plate's, the inclination factors (Tableau 74), a pole shaft's coefficient; the snow on the ground (10) and μ, C_e, C_T (5.3.4, 5.2.4, 5.2.5). Theory: `docs/theory/structure-wind.md` |
 | `layout-practice` | none: OpenOHL's default detailing practice applies (the export comes with the plugin's world) |
 
+## Concrete and reinforcing steel for foundations
+
+`sia262-concrete.ohlfparts` has the classes of **SIA 262:2013** (table 3: C12/15 to C50/60; table 5:
+B500A, B500B, B500C, B700B) with their characteristic strengths. OHL-Foundations offers them under
+*Foundation parts…*, to be taken into a project (2026-12-24; built, in active development, not
+approved yet). No check of concrete by SIA 262 is in this plugin.
+
 ## Parameters
 
 `Plugins/sia263.toml` beside a structure file (the design-code plugins'

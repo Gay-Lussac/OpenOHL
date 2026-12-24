@@ -22,9 +22,10 @@ use eframe::egui;
 use ohl_core::budget::CancelToken;
 use ohl_document::{Column, Document, Table};
 use ohl_foundation_link::check::parameters_file;
-use ohl_foundation_link::check_report::today;
+use ohl_foundation_link::check_report::{today, without_home};
+use ohl_foundation_link::library;
 use ohl_foundation_ui::open::{HERE, METHOD, Open, Point, SETTLE, across};
-use ohl_foundation_ui::{Size, Times, about_words};
+use ohl_foundation_ui::{LoadCases, Size, Times, about_words};
 use ohl_structure_link::line_file::LineFile;
 use ohl_ui::tool_window;
 
@@ -38,6 +39,8 @@ use super::{LineTable, State};
 pub struct Report {
     /// The full report of each ticked structure too.
     pub full: bool,
+    /// Its load cases.
+    pub cases: LoadCases,
     step: Step,
 }
 
@@ -125,15 +128,23 @@ impl Report {
 const ROWS_A_PAGE: f64 = 10.5;
 const POINTS_A_PAGE: f64 = 9.0;
 
+/// How many load cases a report of the governing ones has, about, where the
+/// ground holds.
+const GOVERNING: usize = 4;
+
 /// Pages of the full report of a structure of `size`, about; `frame`: its
 /// feet tied.
 ///
 /// Measured, 2026-12-24: 27, 68 and 272 pages of separate pads under 4, 20
 /// and 100 load cases (28, 70 and 278 here), 61, 150 and 597 tied (56, 139
 /// and 555), 8, 16 and 58 of a pole with 3, 15 and 75 (11, 18 and 57).
-fn full_pages(size: Size, frame: bool) -> f64 {
+fn full_pages(size: Size, frame: bool, cases: LoadCases) -> f64 {
     let feet = if size.members == 0 { 1.0 } else { 4.0 };
-    let each = 5.5 + feet * (3.0 + 0.65 * size.cases as f64);
+    let shown = match cases {
+        LoadCases::All => size.cases,
+        LoadCases::Governing => size.cases.min(GOVERNING),
+    };
+    let each = 5.5 + feet * (3.0 + 0.65 * shown as f64);
     if frame { 2.0 * each } else { each }
 }
 
@@ -251,7 +262,7 @@ impl LineTable {
             };
         } else {
             self.report.step = Step::Runs(asked);
-            self.start(&which, true, times, ctx);
+            self.start(&which, Some(self.report.cases), times, ctx);
         }
         ctx.request_repaint();
     }
@@ -321,7 +332,7 @@ impl LineTable {
         let (which, _) = self.to_run();
         let full: f64 = which
             .iter()
-            .map(|k| full_pages(self.now[*k].size, self.now[*k].frame))
+            .map(|k| full_pages(self.now[*k].size, self.now[*k].frame, self.report.cases))
             .sum();
         (pages + full, self.estimate(&which, times).0)
     }
@@ -384,6 +395,23 @@ impl LineTable {
                     ),
                 ),
             );
+            let mut few = self.report.cases == LoadCases::Governing;
+            let b = egui::Checkbox::new(&mut few, "Governing load cases only");
+            let r = ui
+                .add_enabled(free && self.report.full, b)
+                .on_hover_text(
+                    "In the full reports, of each method the load case that governs, and each one \
+                     above the limit or without an answer, with their loads; the rest is \
+                     calculated all the same and left out of the paper. The verdicts of a design \
+                     code stay whole",
+                )
+                .on_disabled_hover_text("Of the full reports");
+            if r.changed() {
+                self.report.cases = match few {
+                    true => LoadCases::Governing,
+                    false => LoadCases::All,
+                };
+            }
             tool_window::question(
                 ui,
                 "The report the Foundation panel saves of a structure, of each ticked one behind \
@@ -469,8 +497,10 @@ fn names(rows: &[Row], of: &BTreeSet<usize>, all: &[usize], what: &str) -> Strin
 
 /// `path` from `folder`, where it is in it.
 fn from(folder: &Path, path: &Path) -> String {
-    let short = path.strip_prefix(folder).unwrap_or(path);
-    short.display().to_string()
+    match path.strip_prefix(folder) {
+        Ok(short) => short.display().to_string(),
+        Err(_) => without_home(path),
+    }
 }
 
 /// How a row came out, in words, and whether it is marked.
@@ -574,13 +604,21 @@ fn table(rows: &[Row]) -> Table {
 /// The files the line's structures are made of, by kind, from `folder`.
 fn files(made: &Made, folder: &Path) -> Vec<String> {
     let f = &made.file;
-    let mut all: [BTreeSet<PathBuf>; 4] = Default::default();
+    let mut all: [BTreeSet<PathBuf>; 5] = Default::default();
+    let mut read = BTreeSet::new();
     let mut asked = BTreeSet::new();
     let plugin = (made.norm.as_ref()).map(|(a, _)| a.split('/').next().unwrap_or(a));
     for (p, now) in f.places.iter().zip(&made.now) {
         all[0].extend(p.file.clone());
         let foundation = now.foundation.iter().flatten().next();
         all[1].extend(foundation.cloned());
+        if let Some(at) = foundation
+            && now.prints.named.is_some()
+            && read.insert(at)
+            && let Ok(text) = std::fs::read_to_string(at)
+        {
+            all[4].extend(library::files(&library::folders_of(at), &text));
+        }
         all[2].extend(now.ground.iter().flatten().cloned());
         if let (Some(plugin), Some(at), Some(place)) = (plugin, foundation, place_of(f, p)) {
             let folders = plugin_folders(at, &place);
@@ -591,7 +629,7 @@ fn files(made: &Made, folder: &Path) -> Vec<String> {
         }
     }
     let mut out = vec![
-        format!("Folder: {}", folder.display()),
+        format!("Folder: {}", without_home(folder)),
         format!("Line: {}", from(folder, &f.head.source)),
         format!("Its structures with their loads: {}", from(folder, &f.path)),
         format!("Results: {}", from(folder, &f.head.results)),
@@ -601,6 +639,7 @@ fn files(made: &Made, folder: &Path) -> Vec<String> {
         "Foundations",
         "Grounds",
         "Values of the design code",
+        "Libraries the foundations take values from",
     ]
     .iter()
     .zip(all)

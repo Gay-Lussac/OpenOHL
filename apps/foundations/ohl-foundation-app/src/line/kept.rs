@@ -45,14 +45,46 @@ pub struct Prints {
     pub libraries: String,
     /// Where it stands and how the terrain falls there.
     pub place: String,
-    /// The foundation's file.
+    /// The foundation: its file and what it takes from the library.
     pub foundation: String,
+    /// The file alone, where it names entries of the library, and each of
+    /// these.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub named: Option<Named>,
     /// The ground's file.
     pub ground: String,
     /// The design code's plugin and its parameters.
     pub check: String,
     /// The program itself: another build can calculate otherwise.
     pub program: String,
+}
+
+/// A foundation that names entries of the library.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Named {
+    /// Its file.
+    pub file: String,
+    /// Each entry, by its list and id in words.
+    pub entries: BTreeMap<String, String>,
+}
+
+const FOUNDATION: &str = "the foundation";
+
+/// What of the foundation is another one: the entries of the library, where
+/// its file is the same.
+fn of_foundation(was: &Prints, now: &Prints) -> Vec<String> {
+    let whole = || vec![FOUNDATION.to_owned()];
+    let (Some(a), Some(b)) = (&was.named, &now.named) else {
+        return whole();
+    };
+    if a.file != b.file {
+        return whole();
+    }
+    let other = |k: &&String| a.entries.get(*k) != b.entries.get(*k);
+    let entries: Vec<String> = (b.entries.keys().filter(other))
+        .map(|k| format!("{k} of the library"))
+        .collect();
+    if entries.is_empty() { whole() } else { entries }
 }
 
 /// How a structure's foundation came out.
@@ -197,7 +229,7 @@ impl Kept {
 
     /// What is another one now than it was worked out from, in words: the
     /// parts of `now`, and what would be asked. Empty: it counts.
-    pub fn changed(&self, now: &Prints, asked: &Asked) -> Vec<&'static str> {
+    pub fn changed(&self, now: &Prints, asked: &Asked) -> Vec<String> {
         let was = &self.of;
         // (A part that cannot be read has no print: that is no match.)
         let differs = |a: &str, b: &str| a != b || b.is_empty();
@@ -213,7 +245,7 @@ impl Kept {
                 differs(&was.place, &now.place),
                 "where it stands or the terrain there",
             ),
-            (differs(&was.foundation, &now.foundation), "the foundation"),
+            (differs(&was.foundation, &now.foundation), FOUNDATION),
             (differs(&was.ground, &now.ground), "the ground"),
             (self.norm != asked.norm, "the design code asked"),
             (
@@ -226,8 +258,10 @@ impl Kept {
                 "the program (another build can calculate otherwise)",
             ),
         ] {
-            if differs {
-                out.push(what);
+            if differs && what == FOUNDATION {
+                out.extend(of_foundation(was, now));
+            } else if differs {
+                out.push(what.to_owned());
             }
         }
         out

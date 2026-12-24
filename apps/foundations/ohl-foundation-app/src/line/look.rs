@@ -14,9 +14,11 @@ use std::time::SystemTime;
 
 use ohl_core::text::fnv1a;
 use ohl_foundation_link::check::{Offered, code, offered, parameters_file, plugin_folder};
+use ohl_foundation_link::library;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::library::Named;
+use ohl_foundation_model::parts;
 use ohl_foundation_ui::{Meant, Size, states_on};
 use ohl_structure_edit::StructureFile;
 use ohl_structure_edit::geometry::{feet_of, geometry_placed};
@@ -26,7 +28,7 @@ use ohl_structure_link::placed_loads::typed_file;
 use ohl_structure_link::plugin_check;
 use ohl_structures::InsulatorLibrary;
 
-use crate::line::kept::{Asked, Prints};
+use crate::line::kept::{self, Asked, Prints};
 use crate::opened::Place;
 
 /// A structure as its files are now.
@@ -49,13 +51,21 @@ pub struct Now {
     pub frame: bool,
 }
 
+/// A foundation read, or why it does not.
+type Foundation = Result<Arc<FoundationType>, String>;
+
+/// The print of a foundation, and of its parts where it names entries.
+type Print = (String, Option<kept::Named>);
+
 /// What a file says that a row needs.
 #[derive(Debug, Clone)]
 enum Says {
     /// A structure: its members, its feet, its own load cases; or why it
     /// cannot be solved.
     Structure(Result<(usize, usize, usize), String>),
-    Foundation(Result<Arc<FoundationType>, String>),
+    Foundation(Foundation),
+    /// A foundation that names entries of a library: its text.
+    Names(Arc<str>),
     Ground(Result<Arc<GroundProfile>, String>),
     /// Load cases a design code made: how many, by which plugin.
     Made(usize, String),
@@ -73,6 +83,9 @@ struct File {
 #[derive(Default)]
 pub struct Looker {
     files: HashMap<PathBuf, File>,
+    /// The foundations that name entries: what they were read from, their
+    /// print, what they are.
+    named: HashMap<PathBuf, (String, Print, Foundation)>,
     meant: Meant,
     /// This program's own file.
     program: Option<String>,
@@ -114,6 +127,7 @@ struct Round<'a> {
     ids: HashMap<(PathBuf, bool, String), Result<PathBuf, String>>,
     checks: HashMap<Vec<PathBuf>, String>,
     builds: HashMap<(String, PathBuf), String>,
+    named: HashMap<PathBuf, (Print, Foundation)>,
 }
 
 impl Round<'_> {
@@ -146,6 +160,45 @@ impl Round<'_> {
 
     fn says(&self, path: &Path) -> &Says {
         self.of.files.get(path).map_or(&Says::Nothing, |f| &f.says)
+    }
+
+    /// The print of the foundation in `f` and what it is, with the entries it
+    /// names: another value in one of those is another foundation, a change of
+    /// any other entry is none.
+    fn foundation(&mut self, f: &Path) -> (Print, Foundation) {
+        let own = self.file(f, foundation_says);
+        let text = match self.says(f) {
+            Says::Foundation(read) => return ((own, None), read.clone()),
+            Says::Names(text) => text.clone(),
+            _ => return ((own, None), Err("not to be read".into())),
+        };
+        if let Some(n) = self.named.get(f) {
+            return n.clone();
+        }
+        let files = library::files(&library::folders_of(f), &text);
+        let mut from = own.clone();
+        for l in &files {
+            from += &format!("\n{} {:?}", l.display(), stamp(l));
+        }
+        let known = (self.of.named.get(f)).filter(|n| n.0 == from);
+        let now = match known {
+            Some((_, print, read)) => (print.clone(), read.clone()),
+            None => {
+                let parts = library::read_files(&files);
+                let all = format!("{text}\n{}", parts::state(&text, &parts));
+                let read = FoundationType::parse_with(&text, &parts).map(Arc::new);
+                let entries = (parts::states(&text, &parts).into_iter())
+                    .map(|(name, says)| (name, print(says.as_bytes())))
+                    .collect();
+                let named = kept::Named { file: own, entries };
+                let now = ((print(all.as_bytes()), Some(named)), read);
+                let kept = (from, now.0.clone(), now.1.clone());
+                self.of.named.insert(f.to_path_buf(), kept);
+                now
+            }
+        };
+        self.named.insert(f.to_path_buf(), now.clone());
+        now
     }
 
     /// The print of all files in `folders`.
@@ -256,6 +309,13 @@ fn structure_says(path: &Path) -> Says {
     Says::Structure(read())
 }
 
+fn foundation_says(bytes: &[u8]) -> Says {
+    match std::str::from_utf8(bytes) {
+        Ok(t) if !parts::named(t).is_empty() => Says::Names(t.into()),
+        _ => Says::Foundation(text_says(bytes, FoundationType::parse)),
+    }
+}
+
 fn text_says<T>(bytes: &[u8], parse: impl Fn(&str) -> Result<T, String>) -> Result<Arc<T>, String> {
     let text = std::str::from_utf8(bytes).map_err(|e| e.to_string())?;
     parse(text).map(Arc::new)
@@ -317,6 +377,7 @@ impl Looker {
             ids: HashMap::new(),
             checks: HashMap::new(),
             builds: HashMap::new(),
+            named: HashMap::new(),
         };
         (file.places[which].iter())
             .map(|p| {
@@ -408,15 +469,14 @@ impl Round<'_> {
                         now.not_ready.get_or_insert(e.clone());
                     }
                     Ok(f) => {
-                        now.prints.foundation =
-                            self.file(f, |b| Says::Foundation(text_says(b, FoundationType::parse)));
-                        match self.says(f) {
-                            Says::Foundation(Ok(f)) => foundation = Some(f.clone()),
-                            Says::Foundation(Err(e)) => {
+                        let (print, read) = self.foundation(f);
+                        (now.prints.foundation, now.prints.named) = print;
+                        match read {
+                            Ok(f) => foundation = Some(f),
+                            Err(e) => {
                                 (now.not_ready)
                                     .get_or_insert(format!("foundation {id} does not read: {e}"));
                             }
-                            _ => {}
                         }
                         if let Some(asked) = &asked.norm {
                             let folders = plugin_folders(f, &place);

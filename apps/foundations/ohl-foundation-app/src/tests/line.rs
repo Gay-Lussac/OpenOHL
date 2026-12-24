@@ -330,7 +330,10 @@ fn a_line_is_shown_run_and_found_out_of_date() {
     looked(&mut h, "T3 changed", |h| {
         state(h, "T3") != State::Current(CameTo::Calculated)
     });
-    assert_eq!(state(&h, "T3"), State::Changed(vec!["the foundation"]));
+    assert_eq!(
+        state(&h, "T3"),
+        State::Changed(vec!["the foundation".into()])
+    );
     assert!(table(&h).current(index(&h, "T3")).is_none());
     assert_eq!(state(&h, "T4"), State::Current(CameTo::Calculated));
     h.run_steps(2);
@@ -347,7 +350,7 @@ fn a_line_is_shown_run_and_found_out_of_date() {
         looked(&mut h, "asked", |_| true);
         assert_eq!(
             state(&h, "T3"),
-            State::Changed(vec!["the design code asked"])
+            State::Changed(vec!["the design code asked".into()])
         );
         let ids: Vec<String> = (2..N).map(|k| format!("T{k}")).collect();
         let ids: Vec<&str> = (ids.iter().map(String::as_str))
@@ -367,7 +370,7 @@ fn a_line_is_shown_run_and_found_out_of_date() {
         let clay = std::fs::read_to_string(&at).unwrap();
         std::fs::write(&at, format!("{clay}\n# read again\n")).unwrap();
         looked(&mut h, "the clay changed", |h| {
-            state(h, "T4") == State::Changed(vec!["the ground"])
+            state(h, "T4") == State::Changed(vec!["the ground".into()])
         });
         table_mut(&mut h).ticked = ["T4", "T7", "T10"].map(String::from).into();
         table_mut(&mut h).picked = Some("T3".into());
@@ -915,6 +918,7 @@ fn every_part_of_a_result_is_compared() {
         libraries: format!("b{x}"),
         place: format!("p{x}"),
         foundation: format!("f{x}"),
+        named: None,
         ground: format!("g{x}"),
         check: format!("c{x}"),
         program: format!("v{x}"),
@@ -924,7 +928,7 @@ fn every_part_of_a_result_is_compared() {
         feet_give: false,
     };
     let k = Kept::of(Err("why".into()), &asked, of("1"), "2026-12-24");
-    assert_eq!(k.changed(&of("1"), &asked), [""; 0]);
+    assert_eq!(k.changed(&of("1"), &asked), Vec::<String>::new());
     assert_eq!(k.changed(&of("2"), &asked).len(), 8);
     let one = kept::Prints {
         program: "v2".into(),
@@ -935,6 +939,26 @@ fn every_part_of_a_result_is_compared() {
         said.len() == 1 && said[0].contains("the program"),
         "{said:?}"
     );
+    // Of a foundation that names entries, which of them; its own file too.
+    let of_library = |file: &str, a: &str, b: &str| kept::Prints {
+        foundation: format!("{file}{a}{b}"),
+        named: Some(kept::Named {
+            file: file.into(),
+            entries: [("concrete a", a), ("micropile b", b)]
+                .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                .into(),
+        }),
+        ..of("1")
+    };
+    let with = Kept {
+        of: of_library("f", "1", "1"),
+        ..k.clone()
+    };
+    assert!(with.changed(&of_library("f", "1", "1"), &asked).is_empty());
+    let said = with.changed(&of_library("f", "2", "1"), &asked);
+    assert_eq!(said, ["concrete a of the library"]);
+    let said = with.changed(&of_library("g", "2", "1"), &asked);
+    assert_eq!(said, ["the foundation"]);
     // (No print is no match, not even of none.)
     let none = kept::Prints {
         ground: String::new(),

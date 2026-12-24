@@ -32,10 +32,10 @@ use eframe::egui;
 use ohl_document::Document;
 use ohl_foundation_link::check::Offered;
 use ohl_foundation_link::check_report::today;
-use ohl_foundation_model::foundation::FoundationType;
+use ohl_foundation_link::library;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::library::Named;
-use ohl_foundation_ui::{Brief, OfLine, Question, Times, in_brief_and_full};
+use ohl_foundation_ui::{Brief, LoadCases, OfLine, Question, Times, in_brief_and_full};
 use ohl_structure_link::JointOptions;
 use ohl_structure_link::line_cases::{SIDE_BY_SIDE, bytes_of};
 use ohl_structure_link::line_file::{LineFile, older_path, stand_on_path, written_since};
@@ -69,7 +69,7 @@ pub enum State {
     /// Worked out, and it counts.
     Current(CameTo),
     /// Worked out before one of these changed: it counts no more.
-    Changed(Vec<&'static str>),
+    Changed(Vec<String>),
     /// Never worked out.
     NotRun,
 }
@@ -242,7 +242,7 @@ impl LineTable {
         };
         let mut changed = kept.changed(&now.prints, &self.asked);
         if self.older.is_some() {
-            changed.insert(0, "the line in OHL-Design");
+            changed.insert(0, "the line in OHL-Design".to_owned());
         }
         if changed.is_empty() {
             State::Current(kept.came_to)
@@ -412,11 +412,18 @@ impl LineTable {
 
     /// Runs structures `which` as the panel would run each.
     pub fn run(&mut self, which: &[usize], times: &Times, ctx: &egui::Context) {
-        self.start(which, false, times, ctx);
+        self.start(which, None, times, ctx);
     }
 
-    /// The same; `full`: the full report of each made with it.
-    fn start(&mut self, which: &[usize], full: bool, times: &Times, ctx: &egui::Context) {
+    /// The same; `full`: the full report of each made with it, with these load
+    /// cases.
+    fn start(
+        &mut self,
+        which: &[usize],
+        full: Option<LoadCases>,
+        times: &Times,
+        ctx: &egui::Context,
+    ) {
         let Some(file) = self.line().cloned() else {
             return;
         };
@@ -534,7 +541,7 @@ fn run_all(
     file: &LineFile,
     rows: &[(usize, Now)],
     asked: &Asked,
-    full: bool,
+    full: Option<LoadCases>,
     progress: &ManyProgress,
     one: impl Fn(String, Kept, Option<Document>) + Send,
 ) -> Result<Option<PathBuf>, String> {
@@ -620,7 +627,7 @@ fn worked_out(
     k: usize,
     now: &Now,
     asked: &Asked,
-    full: bool,
+    full: Option<LoadCases>,
     with: &HashMap<PathBuf, Libraries>,
     progress: &ManyProgress,
 ) -> Result<(Brief, Option<Document>), String> {
@@ -632,16 +639,14 @@ fn worked_out(
     if let Some(why) = read.not_ready() {
         return Err(why.to_owned());
     }
-    let text = |f: &Option<Result<PathBuf, String>>| -> Result<(PathBuf, String), String> {
-        let f = f
-            .clone()
-            .ok_or("the line does not say what it stands on")??;
-        let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
-        Ok((f, text))
+    let found = |f: &Option<Result<PathBuf, String>>| -> Result<PathBuf, String> {
+        f.clone().ok_or("the line does not say what it stands on")?
     };
-    let (at, foundation) = text(&now.foundation)?;
-    let foundation = FoundationType::parse(&foundation).map_err(|e| format!("foundation: {e}"))?;
-    let (_, ground) = text(&now.ground)?;
+    let at = found(&now.foundation)?;
+    let foundation = library::read(&at).map_err(|e| format!("foundation {}: {e}", at.display()))?;
+    let ground = found(&now.ground)?;
+    let ground =
+        std::fs::read_to_string(&ground).map_err(|e| format!("{}: {e}", ground.display()))?;
     let ground = GroundProfile::parse(&ground).map_err(|e| format!("ground: {e}"))?;
     let q = Question {
         structure: read.taken(place.dir(), JointOptions::default()),

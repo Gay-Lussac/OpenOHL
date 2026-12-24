@@ -1,0 +1,126 @@
+# Concrete and reinforcing steel classes of SIA 262:2013 (Construction en
+# béton), offered by OHL-Foundations to be taken into a project. Read in the
+# standard on 2026-12-24.
+#
+# Characteristic values, as the standard's tables have them: every partial
+# factor and every reduction is the design code's to put on, none is in here.
+#
+# Left out, and asked for in the foundation:
+# - the stiffness of concrete: the standard makes it depend on the aggregate
+#   (3.1.2.3.3), a class alone does not say it;
+# - the density and the largest aggregate: no part of a class;
+# - the tensile strength of bars: table 5 gives its least ratio to the yield
+#   strength only (1.05, 1.08, 1.15, 1.08);
+# - light concrete (LC): it weighs less, which counts against uplift, and its
+#   tensile strength is reduced (3.1.2.2.7).
+format = "ohl-foundation-parts"
+version = 1
+
+[[concrete]]
+id = "sia262-c12-15"
+name = "C12/15"
+origin = "standard"
+source = "SIA 262:2013, 3.1.2.2.1, table 3"
+class = "C12/15"
+strength = "12 MPa"
+
+[[concrete]]
+id = "sia262-c16-20"
+name = "C16/20"
+origin = "standard"
+source = "SIA 262:2013, 3.1.2.2.1, table 3"
+class = "C16/20"
+strength = "16 MPa"
+
+[[concrete]]
+id = "sia262-c20-25"
+name = "C20/25"
+origin = "standard"
+source = "SIA 262:2013, 3.1.2.2.1, table 3"
+class = "C20/25"
+strength = "20 MPa"
+
+[[concrete]]
+id = "sia262-c25-30"
+name = "C25/30"
+origin = "standard"
+source = "SIA 262:2013, 3.1.2.2.1, table 3"
+class = "C25/30"
+strength = "25 MPa"
+
+[[concrete]]
+id = "sia262-c30-37"
+name = "C30/37"
+origin = "standard"
+source = "SIA 262:2013, 3.1.2.2.1, table 3"
+class = "C30/37"
+strength = "30 MPa"
+
+[[concrete]]
+id = "sia262-c35-45"
+name = "C35/45"
+origin = "standard"
+source = "SIA 262:2013, 3.1.2.2.1, table 3"
+class = "C35/45"
+strength = "35 MPa"
+
+[[concrete]]
+id = "sia262-c40-50"
+name = "C40/50"
+origin = "standard"
+source = "SIA 262:2013, 3.1.2.2.1, table 3"
+class = "C40/50"
+strength = "40 MPa"
+
+[[concrete]]
+id = "sia262-c45-55"
+name = "C45/55"
+origin = "standard"
+source = "SIA 262:2013, 3.1.2.2.1, table 3"
+class = "C45/55"
+strength = "45 MPa"
+
+[[concrete]]
+id = "sia262-c50-60"
+name = "C50/60"
+origin = "standard"
+source = "SIA 262:2013, 3.1.2.2.1, table 3"
+class = "C50/60"
+strength = "50 MPa"
+
+[[reinforcement]]
+id = "sia262-b500a"
+name = "B500A"
+origin = "standard"
+source = "SIA 262:2013, 3.2.2.2 and 3.2.2.4, table 5"
+note = "Coils and welded mesh, no straight bars"
+grade = "B500A"
+yield_strength = "500 MPa"
+elasticity = "205 GPa"
+
+[[reinforcement]]
+id = "sia262-b500b"
+name = "B500B"
+origin = "standard"
+source = "SIA 262:2013, 3.2.2.2 and 3.2.2.4, table 5"
+grade = "B500B"
+yield_strength = "500 MPa"
+elasticity = "205 GPa"
+
+[[reinforcement]]
+id = "sia262-b500c"
+name = "B500C"
+origin = "standard"
+source = "SIA 262:2013, 3.2.2.2 and 3.2.2.4, table 5"
+grade = "B500C"
+yield_strength = "500 MPa"
+elasticity = "205 GPa"
+
+[[reinforcement]]
+id = "sia262-b700b"
+name = "B700B"
+origin = "standard"
+source = "SIA 262:2013, 3.2.2.2 and 3.2.2.4, table 5"
+grade = "B700B"
+yield_strength = "700 MPa"
+elasticity = "205 GPa"
