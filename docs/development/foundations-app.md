@@ -201,7 +201,9 @@ in OHL-Foundations only.
 
 - **3D** (`foundations_under.rs`, `scene::Structures`): the model's `bodies`, each `Shape::faces`
   (the one list of triangles, also OHL-Foundations' own), placed with the structure. Made with the
-  structure's near level only, off the window's thread, for the routes worked on. Pads and
+  structure's near level only, off the window's thread, for the routes worked on. Picked by the ray
+  under the pointer (`View3d::foundation_at`): the solids drawn in the last frame, then the ground and the other
+  surfaces followed back to the eye (`hidden_by`); it gives way to every line within the snap distance. Pads and
   chimneys are left out of what the view is fitted to.
 - **The bill** (`foundation_bill.rs`): made at *Run* on a thread of its own from a copy of what it
   needs. The feet and profiles are read once per type, extension and legs, a foundation is counted once

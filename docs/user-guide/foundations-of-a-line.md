@@ -177,8 +177,10 @@ the ground's file or the line's terrain says.
 - They stand in the ground: untick **Ground** on the Model page to see all of them.
 - Drawn for the routes worked on, and within the **solids distance** (View › Advanced › Level of
   detail; 400 m unless you change it).
-- The bars and the steel in the concrete are drawn in OHL-Foundations only. A foundation cannot be
-  clicked; click its structure.
+- A click on a foundation selects its structure, as a click on one of its members does. A wire or a
+  member near the pointer is taken first, and so is a point in front of the foundation. Where the ground
+  or another surface drawn covers the foundation, the click is not for it: hide the layer *Ground*.
+- The bars and the steel in the concrete are drawn in OHL-Foundations only.
 - A structure whose foundation's file is missing or does not read has nothing drawn. Why, the
   structure's window and the bill say.
 

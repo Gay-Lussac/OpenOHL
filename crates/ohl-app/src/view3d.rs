@@ -793,6 +793,38 @@ impl View3d {
         out
     }
 
+    /// The structure whose foundation, drawn in the last frame, is seen at
+    /// `at` (pixels from the view's top left, a view of `size`): the ground and
+    /// the other surfaces drawn before it hide it.
+    fn foundation_at(
+        chunks: &HashMap<Layer, Chunked>,
+        model: &Model,
+        visible: &HashSet<Layer>,
+        (camera, size, clip): (&Camera, [f64; 2], Option<Clip>),
+        at: [f64; 2],
+    ) -> Option<selection::Front> {
+        if !visible.contains(&Layer::Structures) || !model.foundations_shown() {
+            return None;
+        }
+        let c = chunks.get(&Layer::Structures)?;
+        let (from, along) = camera.ray(at, size)?;
+        let shows = |p: [f64; 3]| clip.is_none_or(|c| c.contains(p));
+        let tiles = c.near.shown().map(|(t, _)| t);
+        let (far, structure) = (c.index).foundation_hit(model, tiles, from, along, &shows)?;
+        let hidden = |g: &ohl_terrain::Terrain| {
+            crate::foundations_under::hidden_by(&|x, y| g.height(x, y), from, along, far, &shows)
+        };
+        if visible.contains(&Layer::Ground) && model.ground_drawn().is_some_and(|g| hidden(&g))
+            || visible.contains(&Layer::Surfaces)
+                && model.other_surfaces.iter().any(|o| hidden(&o.terrain))
+        {
+            return None;
+        }
+        let point = [0, 1, 2].map(|i| from[i] + far * along[i]);
+        let (_, depth) = camera.projector(size)(point)?;
+        Some(selection::Front { structure, depth })
+    }
+
     /// What a click at `at` (pixels from the view's top left, a view of
     /// `size`) picks: [`selection::pick_shown`] with the LiDAR points drawn
     /// in the last frame.
@@ -811,7 +843,14 @@ impl View3d {
     ) -> (Selection, Option<usize>) {
         let project = clipped_projector(camera, size, self.clip);
         let lidar = Self::lidar_shown(&self.points, &self.chunks, model, visible);
-        selection::pick_shown(model, case, snaps, at, radius, &project, &lidar)
+        let front =
+            Self::foundation_at(&self.chunks, model, visible, (camera, size, self.clip), at);
+        let sees = |_, _| true;
+        let front = front.as_ref();
+        let (s, c, _) = selection::pick_seen_at(
+            model, case, snaps, at, radius, &project, &sees, front, &lidar,
+        );
+        (s, c)
     }
 
     /// What a chunked layer drew in the last frame.
@@ -1984,12 +2023,21 @@ impl View3d {
                 clip,
             })
         };
+        // What is at `at` (view pixels): for a click, a tool, the marker.
+        let chunks = &self.chunks;
+        let seen_at = |at: [f64; 2]| {
+            let project = clipped_projector(&eye, size, clip);
+            let front = Self::foundation_at(chunks, model, visible, (&eye, size, clip), at);
+            let front = front.as_ref();
+            selection::pick_seen_at(
+                model, case, snaps, at, radius, &project, &sees, front, &lidar,
+            )
+        };
         // What the tool button at `at` (view pixels) finds, and the point
         // it snapped to (view pixels); the ground under it is asked apart.
         let use_point = |at: [f64; 2]| {
             let project = clipped_projector(camera, size, clip);
-            let (target, _, snapped) =
-                selection::pick_seen_at(model, case, snaps, at, radius, &project, &sees, &lidar);
+            let (target, _, snapped) = seen_at(at);
             let on = selection::on_span(model, case, &target, at, |p| project(p).map(|(q, _)| q));
             let at = None;
             (selection::Use { target, at, on }, snapped)
@@ -2089,11 +2137,7 @@ impl View3d {
                     // One search for the marker and the measuring hover.
                     let snapped = hover_found.unwrap_or_else(|| {
                         let started = std::time::Instant::now();
-                        let project = clipped_projector(camera, size, clip);
-                        let s = selection::pick_seen_at(
-                            model, case, snaps, at, radius, &project, &sees, &lidar,
-                        )
-                        .2;
+                        let s = seen_at(at).2;
                         log::trace!("3D view: snap marker in {:.1?}", started.elapsed());
                         s
                     });
@@ -2106,8 +2150,7 @@ impl View3d {
             let cam = *camera;
             let project = clipped_projector(&cam, size, clip);
             let started = std::time::Instant::now();
-            let (picked, picked_case, _) =
-                selection::pick_seen_at(model, case, snaps, at, radius, &project, &sees, &lidar);
+            let (picked, picked_case, _) = seen_at(at);
             // Nothing there but a cut's outline: its panel comes forward.
             if picked == Selection::None {
                 self.picked_cut = Self::outline_at(&self.cut_outlines, at, radius, &project);

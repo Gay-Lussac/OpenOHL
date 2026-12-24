@@ -54,6 +54,10 @@ flown along of 600, the second of two rounds:
 | 50 m | 80 m from a structure | 0.38 ms (0.44), 17 800 triangles | 0.39 ms (0.44), 18 520 |
 | 50 m | flown along, 10 m a frame | 0.67 ms (1.99) | 0.68 ms (2.03) |
 
+A click or the mouse resting (`foundation_hit`, only when nothing else is near the mouse) looks at the foundations of
+the chunks close enough to draw them: 2.94 ms a pick without and 2.95 ms with them 400 m apart, 2.93 ms both ways 50 m
+apart, 400 picks spread over the picture. A frame with the mouse resting measured the same as before.
+
 The whole line and a structure from 600 m draw none. The bill of the 5000 takes 6 ms: all alike, so counted once;
 each other structure type or foundation, and each other slope under separate footings, is counted of its own.
 

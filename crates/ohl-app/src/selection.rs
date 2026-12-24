@@ -1703,14 +1703,27 @@ pub fn pick_shown_at(
         radius,
         project3,
         &|_, _| true,
+        None,
         lidar,
     )
+}
+
+/// A structure whose body the pointer is on and nothing hides: the foundation
+/// under it ([`crate::foundations_under::Drawn::hit`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Front {
+    /// The structure.
+    pub structure: String,
+    /// How deep in the view it is hit, as `project3` measures it.
+    pub depth: f64,
 }
 
 /// [`pick_shown_at`] told what can be seen at all: `sees` says whether
 /// anything in the box between two corners can project (the 3D view: not
 /// what lies wholly behind the camera, half a network when one looks at a
-/// pylon of it). The same pick.
+/// pylon of it). The same pick. `front` is the body under the pointer: its
+/// structure is picked where no line is near, before a survey or LiDAR point
+/// behind it.
 #[allow(clippy::too_many_arguments)]
 pub fn pick_seen_at(
     model: &Model,
@@ -1720,6 +1733,7 @@ pub fn pick_seen_at(
     radius: f64,
     project3: &dyn Fn([f64; 3]) -> Option<([f64; 2], f64)>,
     sees: &dyn Fn([f64; 3], [f64; 3]) -> bool,
+    front: Option<&Front>,
     lidar: &LidarShown<'_>,
 ) -> (Selection, Option<usize>, Option<[f64; 2]>) {
     let project = |p: [f64; 3]| project3(p).map(|q| q.0);
@@ -1756,6 +1770,15 @@ pub fn pick_seen_at(
     {
         best = Some((-Snap::Structure.priority(), Selection::Structure(id), at));
     }
+    // On a foundation, when no line is near.
+    let front = front.filter(|_| best.is_none() && snaps.on(Snap::Structure));
+    if let Some(f) = front {
+        let sel = Selection::Structure(f.structure.clone());
+        best = Some((-Snap::Structure.priority(), sel, at));
+    }
+    // (A point behind it is not seen there.)
+    let project3 = &|p: [f64; 3]| project3(p).filter(|(_, d)| front.is_none_or(|f| *d <= f.depth));
+    let project = |p: [f64; 3]| project3(p).map(|q| q.0);
     let found = best.as_ref().map(|b| b.1.clone());
     if snaps.on(Snap::SurveyPoint)
         && let Some(g) = model.ground_drawn()

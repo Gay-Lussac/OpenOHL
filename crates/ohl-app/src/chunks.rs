@@ -610,6 +610,46 @@ impl ChunkIndex {
         })
     }
 
+    /// The structure whose foundation the ray from `from` along the unit
+    /// direction `along` meets first among those of `tiles`, as their solids
+    /// are drawn ([`Self::build_near`]), and how far from `from`.
+    pub fn foundation_hit<'a>(
+        &self,
+        model: &Model,
+        tiles: impl Iterator<Item = &'a Tile>,
+        from: [f64; 3],
+        along: [f64; 3],
+        shows: &dyn Fn([f64; 3]) -> bool,
+    ) -> Option<(f64, String)> {
+        let net = self.net.as_ref().filter(|_| self.current(model))?;
+        let under = &net.structures.foundations;
+        if under.is_empty() {
+            return None;
+        }
+        let (crs, terrain) = (
+            crate::stands_on::crs_of(&model.line),
+            model.ground.as_deref(),
+        );
+        let mut first: Option<(f64, u32)> = None;
+        for t in tiles {
+            let Some((_, Content::Net { structures, .. })) = self.chunks.get(t) else {
+                continue;
+            };
+            for n in structures {
+                let k = net.structures.items[*n as usize].index;
+                let Some(s) = model.line.structures.get(k as usize) else {
+                    continue;
+                };
+                if let Some(d) = under.hit(k, s, crs, terrain, from, along, shows)
+                    && first.is_none_or(|x| d < x.0)
+                {
+                    first = Some((d, k));
+                }
+            }
+        }
+        first.map(|(d, k)| (d, model.line.structures[k as usize].id.clone()))
+    }
+
     /// The solids of chunk `tile` drawn within the solids distance
     /// ([`crate::scene::Prim::near`]), at their own level 0, of what the
     /// index holds (the structures', the other project lines'); empty

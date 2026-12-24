@@ -124,6 +124,7 @@ fn a_pick_near_the_pointer_is_the_pick_among_all() {
                             14.0,
                             &project,
                             &sees,
+                            None,
                             &LidarShown::Nothing,
                         )
                     };
@@ -879,7 +880,7 @@ fn with_ground(m: &mut model::Model, n: usize) {
 /// meanwhile, those of before not taken, draped again for the new one.
 #[test]
 fn alignments_draped_off_the_windows_thread_are_those_draped_here() {
-    let mut m = country("country-draped", 120);
+    let mut m = country("country-draped-off", 120);
     with_ground(&mut m, 120);
     let ctx = egui::Context::default();
     let mut view = crate::view3d::View3d::default();

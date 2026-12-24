@@ -192,6 +192,11 @@ impl Drawn {
         out
     }
 
+    /// Whether there is none.
+    pub fn is_empty(&self) -> bool {
+        self.under.is_empty()
+    }
+
     /// Grows `b` by what the foundation of structure `k` lies within, down a
     /// slope of up to 45° too.
     pub fn reach(&self, k: u32, s: &Structure, b: &mut Option<ohl_render::Bounds>) {
@@ -233,6 +238,45 @@ impl Drawn {
         foundation.bodies_higher(&feet.at, &higher, feet.pole)
     }
 
+    /// Where the ray from `from` along the unit direction `along` first meets
+    /// the foundation of structure `k` as it is drawn, m from `from`; only
+    /// points `shows` says are drawn (a cut's slab).
+    ///
+    /// Expected cost: a box; its bodies made only where the ray meets that.
+    #[allow(clippy::too_many_arguments)]
+    pub fn hit(
+        &self,
+        k: u32,
+        s: &Structure,
+        crs: Option<&str>,
+        terrain: Option<&Terrain>,
+        from: [f64; 3],
+        along: [f64; 3],
+        shows: &dyn Fn([f64; 3]) -> bool,
+    ) -> Option<f64> {
+        let mut lies = None;
+        self.reach(k, s, &mut lies);
+        if !meets_box(&lies?, from, along) {
+            return None;
+        }
+        let origin = type_origin(s);
+        let mut first: Option<f64> = None;
+        for b in self.bodies(k, s, crs, terrain) {
+            for f in b.shape.faces(SIDES) {
+                for t in f.triangles() {
+                    let t = t.map(|p| to_global(origin, s.orientation_deg, p));
+                    if let Some(d) = meets_triangle(&t, from, along)
+                        && first.is_none_or(|x| d < x)
+                        && shows([0, 1, 2].map(|i| from[i] + d * along[i]))
+                    {
+                        first = Some(d);
+                    }
+                }
+            }
+        }
+        first
+    }
+
     /// The foundation of structure `k` as it is drawn: filled, one of each
     /// colour, within the solids distance only.
     pub fn make(
@@ -270,4 +314,78 @@ impl Drawn {
             p
         }));
     }
+}
+
+/// Whether the ray from `from` along `along` meets the box `b`.
+fn meets_box(b: &ohl_render::Bounds, from: [f64; 3], along: [f64; 3]) -> bool {
+    let (mut near, mut far) = (0.0_f64, f64::INFINITY);
+    for i in 0..3 {
+        // (A millimetre wider, for rounding; a ray along a side divides by 0
+        // and stays right: both ends the same side of it, or without end.)
+        let a = (b.min[i] - 1e-3 - from[i]) / along[i];
+        let c = (b.max[i] + 1e-3 - from[i]) / along[i];
+        near = near.max(a.min(c));
+        far = far.min(a.max(c));
+    }
+    near <= far
+}
+
+/// How far from `from` along `along` the ray meets triangle `t` (Möller and
+/// Trumbore, 1997), from either side.
+fn meets_triangle(t: &[[f64; 3]; 3], from: [f64; 3], along: [f64; 3]) -> Option<f64> {
+    let less = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let cross = |a: [f64; 3], b: [f64; 3]| {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    };
+    let (e, f) = (less(t[1], t[0]), less(t[2], t[0]));
+    let p = cross(along, f);
+    let size = dot(e, p);
+    if size.abs() < 1e-12 {
+        return None;
+    }
+    let s = less(from, t[0]);
+    let u = dot(s, p) / size;
+    let q = cross(s, e);
+    let v = dot(along, q) / size;
+    let d = dot(f, q) / size;
+    // (A hair wider: no gap between two triangles of a face.)
+    let edge = -1e-9;
+    (u >= edge && v >= edge && u + v <= 1.0 - edge && d > 0.0).then_some(d)
+}
+
+/// Whether the surface of height `height` lies between `from` and the point
+/// `far` m along the unit direction `along`, where `shows` says it is drawn: a
+/// foundation there is hidden by it. From below the surface what stands in the
+/// ground is seen, what stands above it is not.
+///
+/// Followed back from the point in steps of 0.25 m, growing with the distance.
+pub fn hidden_by(
+    height: &dyn Fn(f64, f64) -> Option<f64>,
+    from: [f64; 3],
+    along: [f64; 3],
+    far: f64,
+    shows: &dyn Fn([f64; 3]) -> bool,
+) -> bool {
+    let below = |back: f64| {
+        let p = [0, 1, 2].map(|i| from[i] + (far - back) * along[i]);
+        shows(p).then(|| height(p[0], p[1]).map(|z| p[2] < z))?
+    };
+    let mut last = below(0.0);
+    let mut back = 0.0_f64;
+    while back < far {
+        back = (back + (0.01 * back).max(0.25)).min(far);
+        let now = below(back);
+        if let (Some(a), Some(b)) = (last, now)
+            && a != b
+        {
+            return true;
+        }
+        last = now;
+    }
+    false
 }

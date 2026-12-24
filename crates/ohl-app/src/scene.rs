@@ -841,7 +841,7 @@ struct StringsAt {
 /// [`Structures::strings`], whether it has solids, and where it is.
 #[derive(Debug, Clone)]
 pub struct StructureItem {
-    index: u32,
+    pub(crate) index: u32,
     strings: std::ops::Range<u32>,
     /// What its solids ([`Prim::near`]) lie within, when it has some: its
     /// body where it stands, not its points, which a line file may have
@@ -864,7 +864,7 @@ pub struct Structures {
     /// The volumes on the strings (a display option), by structure.
     volumes: std::collections::HashMap<u32, Vec<Prim>>,
     /// The foundations (a display option).
-    foundations: crate::foundations_under::Drawn,
+    pub(crate) foundations: crate::foundations_under::Drawn,
 }
 
 impl Structures {

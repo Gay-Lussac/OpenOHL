@@ -254,6 +254,202 @@ fn only_the_routes_worked_on() {
     assert_eq!((concrete(&m, "T2"), concrete(&m, "T4")), (0, 0));
 }
 
+/// The ray meets T2's nearest pad as by hand, and what hides it is the
+/// surface between the eye and it, not the one behind.
+#[test]
+fn a_ray_meets_the_foundation_drawn() {
+    use crate::foundations_under::hidden_by;
+    let m = project("foundations-ray");
+    let all = Structures::new(&m, &m.line, &m.cases, 0, None);
+    let k = m.line.structures.iter().position(|s| s.id == "T2").unwrap();
+    let s = &m.line.structures[k];
+    let [x, y, z] = s.position;
+    let hit = |from: [f64; 3], along: [f64; 3], shows: &dyn Fn([f64; 3]) -> bool| {
+        (all.foundations).hit(k as u32, s, None, None, from, along, shows)
+    };
+    let near = |got: Option<f64>, want: f64| {
+        assert!(
+            got.is_some_and(|d| (d - want).abs() < 1e-6),
+            "{got:?} {want}"
+        );
+    };
+    // The pad under the foot at +2.5 m reaches 1.4 m farther, from 2.8 to
+    // 2.3 m below the foot; seen from the east, 100 m away.
+    let every = |_: [f64; 3]| true;
+    let west = [-1.0, 0.0, 0.0];
+    let east = |up: f64| [x + 100.0, y + 2.5, z + up];
+    near(hit(east(-2.5), west, &every), 100.0 - 3.9);
+    // Over it the chimney, 0.6 m wide; beside that nothing.
+    near(hit(east(-1.0), west, &every), 100.0 - 2.8);
+    assert_eq!(hit([x + 100.0, y + 2.9, z - 1.0], west, &every), None);
+    assert_eq!(hit(east(0.1), west, &every), None);
+    assert_eq!(hit(east(-1.0), [1.0, 0.0, 0.0], &every), None);
+    // From above, on the pad beside the chimney.
+    near(
+        hit([x + 3.5, y + 2.5, z + 50.0], [0.0, 0.0, -1.0], &every),
+        50.0 + 2.3,
+    );
+    // Cut 0.5 m into the chimney: its far side, 0.6 m on.
+    let cut = |p: [f64; 3]| p[0] < x + 2.3;
+    near(hit(east(-1.0), west, &cut), 100.0 - 2.2);
+    // The surface at the foot hides what is under it from above, not from
+    // below; what stands over it the other way round.
+    let level = |_: f64, _: f64| Some(z);
+    let down = [0.0, -0.6, -0.8];
+    let above = [x, y, z + 40.0];
+    assert!(hidden_by(&level, above, down, 50.1, &every));
+    assert!(!hidden_by(&level, above, down, 49.9, &every));
+    let under = [x, y, z - 30.0];
+    assert!(!hidden_by(&level, under, [0.0, 0.0, 1.0], 29.0, &every));
+    assert!(hidden_by(&level, under, [0.0, 0.0, 1.0], 31.0, &every));
+    // Drawn only behind the eye, or nowhere there: it hides nothing.
+    assert!(!hidden_by(&level, above, down, 50.1, &|p| p[2] < z));
+    assert!(!hidden_by(&|_, _| None, above, down, 50.1, &every));
+}
+
+/// The app with T2 seen from beside, its foundation drawn, on the terrain
+/// through its place.
+fn beside_t2(name: &str) -> Harness<'static, App> {
+    let mut m = project(name);
+    falls_ahead(&mut m);
+    let at = m.line.structure("T2").unwrap().position;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 1000.0))
+        .with_max_steps(10_000)
+        .wgpu()
+        .build_eframe(|cc| App::with_model(m, cc.wgpu_render_state.clone()));
+    h.run_steps(4);
+    h.state_mut().show_tab(crate::app::Tab::View3d);
+    let r = h.state_mut().ready().unwrap();
+    r.view3d.camera = Some(ohl_render::Camera {
+        target: [at[0], at[1], at[2] + 1.0],
+        distance: 26.0,
+        yaw: 0.6,
+        pitch: 12f64.to_radians(),
+        fov_y: 45f64.to_radians(),
+        exaggeration: 1.0,
+        ortho: false,
+    });
+    drawn_now(&mut h);
+    h
+}
+
+/// Steps until nothing is left to be drawn.
+fn drawn_now(h: &mut Harness<'static, App>) {
+    for _ in 0..200 {
+        h.step();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(h.state_mut().ready().unwrap().view3d.pending(), 0);
+}
+
+/// A click on a pad selects its structure, as one on a member does, and the
+/// marker sits on the pointer; under the ground drawn, or not drawn itself, it
+/// is not there for a click.
+#[test]
+fn a_click_on_a_foundation_selects_its_structure() {
+    use crate::selection::{Selection, Snap};
+    if !crate::bench::gpu() {
+        return;
+    }
+    let mut h = beside_t2("foundations-click");
+    let r = h.state_mut().ready().unwrap();
+    let [x, y, z] = r.model.line.structure("T2").unwrap().position;
+    let rect = r.view3d.rect.unwrap();
+    let size = [f64::from(rect.width()), f64::from(rect.height())];
+    let camera = r.view3d.camera.unwrap();
+    let project = camera.projector(size);
+    // The middle of a pad's top, beside its chimney, of each foot.
+    let on_pads: Vec<[f64; 2]> = [(2.5, 2.5), (2.5, -2.5), (-2.5, 2.5), (-2.5, -2.5)]
+        .into_iter()
+        .map(|(a, b)| {
+            let down = if a > 0.0 { 2.8 } else { 2.3 };
+            let out = |v: f64| v + 0.9 * f64::signum(v);
+            project([x + out(a), y + out(b), z - down]).unwrap().0
+        })
+        .collect();
+    let snaps = r.effective_snaps();
+    let pick = |r: &crate::app::Ready, visible: &std::collections::HashSet<Layer>, at| {
+        let v = &r.view3d;
+        v.pick(&camera, size, &r.model, r.case, &snaps, visible, at, 10.0)
+            .0
+    };
+    let t2 = Selection::Structure("T2".into());
+    let mut open = r.visible.clone();
+    open.retain(|l| !matches!(l, Layer::Ground));
+    for at in &on_pads {
+        assert_eq!(pick(r, &open, *at), t2);
+        // Under the ground: not the foundation.
+        assert_eq!(pick(r, &r.visible, *at), Selection::None);
+    }
+    // Its layer hidden, structures not among what is clicked: nothing.
+    let mut none = open.clone();
+    none.remove(&Layer::Structures);
+    assert_eq!(pick(r, &none, on_pads[0]), Selection::None);
+    let mut others = snaps.clone();
+    others.0.remove(&Snap::Structure);
+    let v = &r.view3d;
+    let (picked, _) = v.pick(
+        &camera, size, &r.model, r.case, &others, &open, on_pads[0], 10.0,
+    );
+    assert_eq!(picked, Selection::None);
+    // The pointer itself: the marker, then the click.
+    r.visible = open;
+    drawn_now(&mut h);
+    let at = egui::pos2(
+        rect.min.x + on_pads[0][0] as f32,
+        rect.min.y + on_pads[0][1] as f32,
+    );
+    h.hover_at(at);
+    drawn_now(&mut h);
+    let button = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    h.event(button(true));
+    h.step();
+    h.event(button(false));
+    h.run_steps(3);
+    assert_eq!(h.state_mut().ready().unwrap().selection, t2);
+    // Hidden by its option: nothing there any more.
+    let r = h.state_mut().ready().unwrap();
+    r.model.section_display.hide_foundations = true;
+    r.refresh_views();
+    drawn_now(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    assert_eq!(pick(r, &r.visible, on_pads[0]), Selection::None);
+}
+
+/// A LiDAR point before the foundation is picked, one behind it is not.
+#[test]
+fn points_before_and_behind_a_foundation() {
+    use crate::selection::{Front, LidarShown, Selection, Snap, pick_seen_at};
+    let mut m = project("foundations-points");
+    // (Away from every structure and wire.)
+    let q = [7_000, 9_000, 11_000];
+    *m.points = vec![(q, 2)];
+    let p = crate::selection::lidar_xyz(&m, &q);
+    let mut snaps = crate::selection::Snaps::default();
+    snaps.0.extend([Snap::LidarPoint, Snap::Structure]);
+    let front = |depth| Front {
+        structure: "T2".into(),
+        depth,
+    };
+    // (The point 10 m deep, on the pointer; nothing else in the view.)
+    let project = |q: [f64; 3]| (q == p).then_some(([5.0, 5.0], 10.0));
+    let pick = |f: Option<&Front>| {
+        let sees = |_, _| true;
+        let all = &LidarShown::Loaded;
+        pick_seen_at(&m, 0, &snaps, [5.0, 5.0], 8.0, &project, &sees, f, all).0
+    };
+    let point = Selection::LidarPoint((q, 2));
+    assert_eq!(pick(None), point);
+    assert_eq!(pick(Some(&front(12.0))), point);
+    assert_eq!(pick(Some(&front(9.0))), Selection::Structure("T2".into()));
+}
+
 fn until(h: &mut Harness<'static, App>, done: impl Fn(&mut crate::app::Ready) -> bool) {
     let from = std::time::Instant::now();
     while !done(h.state_mut().ready().unwrap()) {
@@ -347,6 +543,57 @@ fn towers(n: u32, spacing: f64, shown: bool) -> model::Model {
     m
 }
 
+/// Times 400 picks spread over the view 80 m from the middle tower.
+fn clicks(m: model::Model) -> String {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1600.0, 1000.0))
+        .with_max_steps(10_000)
+        .wgpu()
+        .build_eframe(|cc| App::with_model(m, cc.wgpu_render_state.clone()));
+    h.step();
+    h.state_mut().show_tab(crate::app::Tab::View3d);
+    let r = h.state_mut().ready().unwrap();
+    let all = &r.model.line.structures;
+    let mid = all[all.len() / 2].position;
+    r.visible.remove(&Layer::Ground);
+    r.view3d.camera = Some(ohl_render::Camera {
+        target: mid,
+        distance: 80.0,
+        yaw: 2.0,
+        pitch: 0.3,
+        fov_y: 45f64.to_radians(),
+        exaggeration: 1.0,
+        ortho: false,
+    });
+    drawn_now(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    let (camera, rect) = (r.view3d.camera.unwrap(), r.view3d.rect.unwrap());
+    let size = [f64::from(rect.width()), f64::from(rect.height())];
+    let (snaps, mut times, mut found) = (r.effective_snaps(), Vec::new(), 0);
+    for k in 0..401 {
+        let at = [
+            size[0] * (0.3 + 0.4 * f64::from(k % 20) / 19.0),
+            size[1] * (0.3 + 0.4 * f64::from(k / 20) / 20.0),
+        ];
+        let from = std::time::Instant::now();
+        let v = &r.view3d;
+        let (s, _) = v.pick(
+            &camera, size, &r.model, r.case, &snaps, &r.visible, at, 10.0,
+        );
+        // (The first makes what can be clicked.)
+        if k > 0 {
+            times.push(from.elapsed().as_secs_f64() * 1e3);
+            found += usize::from(s != crate::selection::Selection::None);
+        }
+    }
+    times.sort_by(f64::total_cmp);
+    format!(
+        "a pick                  {:.3} ms (max {:.3}), {found} of 400 found something",
+        times[times.len() / 2],
+        times[times.len() - 1]
+    )
+}
+
 /// What the option costs on a line of thousands, the views still and flown
 /// along, and what the bill takes (docs/development/performance.md).
 ///
@@ -383,6 +630,10 @@ fn foundations_benchmark() {
                         r.drawn[2],
                     );
                 }
+                eprintln!(
+                    "  {round} shown {shown:<5} {}",
+                    clicks(towers(n, spacing, shown))
+                );
                 let f = crate::bench::fly(towers(n, spacing, shown), 80.0, 10.0, 600);
                 eprintln!(
                     "  {round} shown {shown:<5} flown along    frame {:>6.2} ms (max {:>6.2}), {} triangles",
@@ -414,27 +665,10 @@ fn pictures_of_the_foundations() {
         h.run_steps(4);
         h
     };
-    let mut m = project("foundations-pictures");
-    falls_ahead(&mut m);
-    let at = m.line.structure("T2").unwrap().position;
-    let mut h = app(m);
-    h.state_mut().show_tab(crate::app::Tab::View3d);
+    let mut h = beside_t2("foundations-pictures");
     let r = h.state_mut().ready().unwrap();
     r.visible.retain(|l| *l != Layer::Ground);
-    r.view3d.camera = Some(ohl_render::Camera {
-        target: [at[0], at[1], at[2] + 1.0],
-        distance: 26.0,
-        yaw: 0.6,
-        pitch: 12f64.to_radians(),
-        fov_y: 45f64.to_radians(),
-        exaggeration: 1.0,
-        ortho: false,
-    });
-    for _ in 0..200 {
-        h.step();
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    assert_eq!(h.state_mut().ready().unwrap().view3d.pending(), 0);
+    drawn_now(&mut h);
     save(&h.render().unwrap(), "foundations-in-3d");
     let mut m = project("foundations-pictures-bill");
     let mut line = m.line.clone();

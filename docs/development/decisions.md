@@ -22,6 +22,8 @@ them, and calculates none. Built, in active development (not approved yet).
   no supports, a profile not found, a slope nobody gives. A sum never hides a gap.
 - **On by default in 3D**, near the eye and for the routes worked on only: no frame got longer by
   it on 5000 structures. They stand in the ground, which hides them.
+- **A click on one selects its structure**; it is no object of its own. A wire or a member near the
+  pointer goes first, and the ground or a surface drawn over it keeps the click.
 - **The bill runs when asked**, not as the window opens: it reads files.
 - **In the bill of parts, not of materials**: prices and the exchange file do not hold foundations.
 
