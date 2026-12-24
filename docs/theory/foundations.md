@@ -1125,13 +1125,24 @@ to the frame, the frame says how the four feet move, and so on until both agree,
 - **Water** *(conservative)*: each footing has the least weight and the least resistance of the highest and the lowest.
 - **The beams' own weight** bends them before the structure stands. How the feet moved under it is taken off.
 - **A stiff corner without `stiffness_upper`** counts 1 000 times as stiff as the soft one. *Conservative:* it draws
-  more load and moment than ground does, up to where the ground does not carry it and the case has no result,
-  though it might with the value given.
+  more load and moment than ground does, up to all the ground under it carries.
 - **A stiff corner gapes** where too little presses on it; a stiff separate footing is taken not to.
 - **Pulled with all it holds** a footing takes no more, and the beams hand the rest to the others inside the
   frame. It is no failure and is not listed among the feet at their resistance; the check of the footings
   shows it with a ratio of 1. The beams are taken to hold what that asks of them.
-- **No result, and said:** a footing pressed beyond what its ground carries, all bases sliding at once, a frame
+- **Pressed with all its ground carries** a footing takes no more either: it goes on down, and the beams hand the
+  rest to the others. Its weights with its load, and its moment, get less by the same share until the ground carries
+  them beside its sideways force (without any factor, [Ground under the pad](#ground-under-the-pad)), so that it is
+  pressed as far off its middle as before, and what resists its tilt gets as much softer. As it goes on down the beams
+  tip it farther, and from then on it takes less of the moment alone. In turns, each time less, never more again
+  (*conservative* for the others, which get what it leaves). It takes 0.99 of that at once, and past
+  it a thousandth of what it would have, so that the frame still has a movement, never more than all of it. Nothing
+  is then beyond what it carries, and all is in balance; which of several such balances ground that gives way comes
+  to is not known. The load case is listed with the foot, its load and how far it moves on, and is no pass.
+  **NOT ON THE SAFE SIDE** there: the others can get more than in this balance, and ground giving way can lose
+  strength and creeps. Safe with every footing under its resistance.
+- **No result, and said:** a footing that would sink on by about ten times what it had settled when its ground gave
+  way, one whose sideways force is too much whatever presses on it, all bases sliding at once, a frame
   that lifts off or tips over. Whether the structure stands then is not known; for separate footings
   [statics](#a-foundation-at-its-resistance) says it, here it cannot, as beams hand moments on too.
 - **A slab under all legs** is one footing, on the soft end of its ground: it sinks and leans, and all
@@ -1360,7 +1371,12 @@ moves would slide; there the sliding state counts for it.
 | Chimney, leg in the concrete | the load of **its own leg**; not calculated here |
 
 **A footing that is pulled holds its resistance and no more;** what its leg pulls beyond that the beams
-hand to the others. *Pulled up* then stands at a ratio of 1 however large the pull, and the result says so,
+hand to the others. **One pressed with more than its ground carries fails** by its own ratio. The beams and the
+other footings are then calculated a second time in that state, with the footing at [all its ground
+carries](#tied-feet): what it does not take they get, and the worse of the two counts for each. Where they do not
+bring it to the others the structure goes over or down there: that footing has failed, the movements have no answer,
+and with the beams and the others it is said, **NOT ON THE SAFE SIDE**, that theirs is not calculated; safe once
+every footing is under its resistance. *Pulled up* then stands at a ratio of 1 however large the pull, and the result says so,
 **NOT ON THE SAFE SIDE**. Look at the structure as a whole for the margin that is left. A check by a
 norm plugin lists such a footing as not judged, so a rule content with 1 gives no pass. A load case for
 which one state finds no equilibrium has no answer, unless another state is over its limit already; nor has
@@ -2183,6 +2199,7 @@ with its feet's movements, its loads and the ground's stiffness was found.
 | Stiff table, 100 kN over a corner whose foot carries 60 kN | there at 0.80 of the load; then 60, 40, −40, 40 kN | at 0.79 to 0.80; within 0.2 kN |
 | The same, pushed with 200 kN at 2 m, one foot holding 20 kN pulled | there at 0.40; then 20, −20, −80, 80 kN | at 0.39 to 0.40; within 0.4 kN |
 | Statics of four feet 4 m apart, 60 kN pressed and 50 kN pulled each: a load over a corner, over a side | up to 110 kN; up to 400 kN·m | the same to 10⁻⁹ |
+| Four tied corners, one on ground that carries less than it is asked for: what its neighbours get more, the one across less | the same force, by statics | within 0.1 kN of 900 |
 | What strains a stiff body on four feet, in all 16 states | the table [above](#soft-under-one-foot-stiff-under-another) | the same |
 
 ### Beams between footings against another program and a measured frame

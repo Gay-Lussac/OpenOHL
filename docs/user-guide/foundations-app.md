@@ -163,7 +163,7 @@ give**, then **Run**.
   All of them are calculated in proportion for every load case; the four ends (all soft, all stiff, beams uncracked
   and cracked) and those in which a foot, a footing, a beam or a member of the structure has its worst are then
   solved in full ([how, and what it leaves](../theory/foundations.md#the-worst-under-tied-feet)). A footing pulled
-  with all it holds hands the rest to the others through the beams.
+  with all it holds, or pressed with all its ground carries, hands the rest to the others through the beams.
 - **The beams' own forces** come from the ground the structure stood on in that solve: a footing that settles more
   than its neighbours bends them.
 - **A slab** sinks and leans as one body, the structure with it. That it bends is left out: NOT ON THE SAFE SIDE.
@@ -227,7 +227,9 @@ Without any factor, by the calculator's own resistances. What is said:
 
 - **Which foot gets there first depends on the ground values assumed:** it is no prediction of which one
   gives way.
-- A foot at its resistance is solved with its base as before, held sideways and sliding; the worst counts.
+- A foot at its resistance is solved with its base as before, held sideways and sliding; the worst counts. A footing
+  tied by beams keeps its base as before, and only one pressed with all its ground carries is listed here; one pulled
+  with all it holds shows in the footing's own check, at a ratio of 1.
 - **NOT ON THE SAFE SIDE** there: strength lost after the peak, creep, loads that come and go. Safe with
   every foot under its resistance.
 

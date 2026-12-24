@@ -326,3 +326,50 @@ fn a_slab_moves_all_feet_as_one_body() {
         assert!(over.beyond.unwrap().contains("foot F0+F1+F2+F3: pressed"));
     });
 }
+
+/// The sand with so much cohesion that it carries any footing here.
+fn firm() -> String {
+    SAND.replace(
+        "friction_angle = \"33 deg\"",
+        "friction_angle = \"33 deg\"\n    cohesion = \"500 kPa\"",
+    )
+}
+
+/// One pressed with more than its ground carries takes no more than that and
+/// goes on down; the beams hand the rest to the others, which go down more
+/// too. Ground that is asked for less gives as if it carried anything.
+#[test]
+fn a_footing_its_ground_does_not_carry_hands_its_load_on() {
+    let small = PAD.replace("2.4 m", "1.6 m");
+    let foundation = FoundationType::parse(&format!("{small}{TIED}")).unwrap();
+    let state = State::of(&[true; 4]);
+    let of = |ground: &str, loads: [f64; 4]| {
+        let ground = GroundProfile::parse(ground).unwrap();
+        let on = loads.map(|down| [0.0, 0.0, 0.0 - down]);
+        with_law(&foundation, &ground, &feet(), |l| moved(l, &state, on)).unwrap()
+    };
+    let pressed = |down: f64| [1000e3, down, 1000e3, 1000e3];
+    let (weak, strong) = (of(SAND, pressed(4500e3)), of(&firm(), pressed(4500e3)));
+    assert!(weak.full.is_empty() && weak.feet == strong.feet);
+    let mut before = 0.0;
+    for down in [5300e3, 5400e3, 5500e3] {
+        let (weak, strong) = (of(SAND, pressed(down)), of(&firm(), pressed(down)));
+        assert!(strong.beyond.is_none() && strong.full.is_empty());
+        assert!(weak.beyond.is_none(), "{down}: {:?}", weak.beyond);
+        let [f] = weak.full[..] else {
+            panic!("{down}: {:?}", weak.full)
+        };
+        assert_eq!(f.foot, 1);
+        assert!(f.load > 0.8 * down && f.load < down, "{f:?}");
+        assert!(f.on > before && f.on < 0.1, "{f:?} {before}");
+        before = f.on;
+        for k in [0, 1, 2] {
+            assert!(weak.feet[k][2] < strong.feet[k][2], "{down} {k}");
+        }
+        assert!(weak.feet[3][2] > strong.feet[3][2]);
+        assert_eq!(of(SAND, pressed(down)).feet, weak.feet);
+    }
+    // More than all four carry: no result, whatever the beams do.
+    let all = of(SAND, [7000e3; 4]);
+    assert!(all.beyond.unwrap().contains("pressed on the ground with"));
+}

@@ -10,7 +10,9 @@
 //! **The corners' law is the one of a separate footing** (`movement`):
 //! pressed it settles by its load per settlement; pulled it rises by the
 //! curve of the measured footings, or as stiff as when pressed, and never
-//! holds more than its resistance; it tips by its moment per tilt, more
+//! holds more than its resistance; pressed with more than its ground carries
+//! ([`Corner::carries`], where given) it goes on down under that; it tips by
+//! its moment per tilt, more
 //! where its base gapes, and with nothing pressing it holds no moment. So
 //! without beams the corners are today's separate footings.
 //!
@@ -97,6 +99,9 @@ pub struct Corner {
     pub weight: f64,
     /// What it holds against a pull, those weights with it, N.
     pub holds: f64,
+    /// The most that can press on it besides those weights, N: from there on it
+    /// goes down under that ([`HARDENS`]). Infinite: any load.
+    pub carries: f64,
     /// Its depth, m.
     pub depth: f64,
     /// How it answers a pull.
@@ -503,6 +508,10 @@ impl Upright {
     }
 }
 
+/// What a footing pressed with all its ground carries still takes of what it
+/// would beyond that: so that a frame that sinks still has a movement.
+const HARDENS: f64 = 1e-3;
+
 /// What a corner hands to the ground, and what it grows by, for the
 /// settlement and the tips right and ahead.
 struct Answer {
@@ -512,6 +521,16 @@ struct Answer {
 }
 
 impl Corner {
+    /// How far down it is under `load`, N, over where its ground began to give
+    /// way.
+    pub(crate) fn far(&self, load: f64) -> f64 {
+        if load <= self.carries {
+            1.0
+        } else {
+            1.0 + (load / self.carries - 1.0) / HARDENS
+        }
+    }
+
     fn outline(&self) -> [[f64; 2]; 4] {
         let [x, y] = self.sides.map(|s| s / 2.0);
         [[-x, -y], [x, -y], [x, y], [-x, y]]
@@ -521,7 +540,14 @@ impl Corner {
     /// by.
     fn upright(&self, settles: f64) -> (f64, f64) {
         if settles >= 0.0 {
-            return (self.upright * settles, self.upright);
+            let load = self.upright * settles;
+            if load <= self.carries {
+                return (load, self.upright);
+            }
+            return (
+                self.carries + HARDENS * (load - self.carries),
+                HARDENS * self.upright,
+            );
         }
         match self.pulled {
             Pulled::AsPressed => {
@@ -1196,6 +1222,7 @@ mod tests {
             turning: [1.8e8; 2],
             weight: 400e3,
             holds: 900e3,
+            carries: f64::INFINITY,
             depth: 2.5,
             pulled: Pulled::AsPressed,
             rough: 0.7,
@@ -1283,6 +1310,42 @@ mod tests {
             }
         }
         sum
+    }
+
+    /// One of four pressed with more than its ground carries, the bases as
+    /// good as free to tilt: statics alone says what the others get. The four
+    /// upright forces have to give the loads' sum and moments, so what one has
+    /// less (X) its neighbours have more, and the one across less.
+    #[test]
+    fn what_the_ground_does_not_carry_goes_round_the_frame() {
+        let mut f = frame([4e8; 2], 1e-3, 5e9, free(0.0, 0.0));
+        for c in &mut f.corners {
+            c.turning = [1.0; 2];
+        }
+        let loads = [300e3, 900e3, 300e3, 600e3].map(|down| Load {
+            down,
+            ..Load::default()
+        });
+        let of = |f: &Frame| f.solve(&loads, Base::Holds).unwrap();
+        let elastic = of(&f);
+        assert!(elastic.corners[1].load.down > 600e3);
+        // (More than it is asked for: nothing changes, to the last digit.)
+        f.corners[1].carries = 900e3;
+        assert_eq!(of(&f), elastic);
+        f.corners[1].carries = 500e3;
+        let s = of(&f);
+        let took = s.corners[1].load.down;
+        let on = s.corners[1].movement[2] - 500e3 / 2.0e8;
+        assert!(on > 0.0, "{on}");
+        near(took, 500e3 + HARDENS * 2.0e8 * on, 1.0);
+        let x = 900e3 - took;
+        for (c, v) in [(0, 300e3 + x), (2, 300e3 + x), (3, 600e3 - x)] {
+            near(s.corners[c].load.down, v, 100.0);
+        }
+        let bends = |s: &Solved| {
+            (s.beams.iter().flat_map(|b| &b.stations)).fold(0.0, |a: f64, s| a.max(s.moment.abs()))
+        };
+        assert!(bends(&s) > 1.1 * bends(&elastic));
     }
 
     /// Without beams worth the name every corner keeps its own load.

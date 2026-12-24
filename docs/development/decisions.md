@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (a tied footing pressed beyond what its ground carries)
+
+Built, in active development (not approved yet).
+
+- **It hands on what it does not take**, as a pulled one did already; before, such a load case had no result.
+  The members, the other footings and the beams get their loads from it.
+- **It stays no pass:** the footing's own ratio is over 1 in the state without it, and the load case is listed.
+- **What it takes only ever falls** while its sideways force and moment settle, so that the same loads always end at
+  the same place, and never on the side of the footing.
+- **An end to it:** sinking on by about ten times what it had settled has no result. Movements that
+  large are no small ones any more, and the ground beside would have a say.
+
 ## 2026-12-24 (the worst of all combinations under tied feet)
 
 Built, in active development (not approved yet).

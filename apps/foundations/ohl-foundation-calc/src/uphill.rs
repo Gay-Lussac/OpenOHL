@@ -852,6 +852,7 @@ mod tests {
                             turning: [1.8e8; 2],
                             weight: 1e9,
                             holds: 2e9,
+                            carries: f64::INFINITY,
                             depth: 2.5,
                             pulled: Pulled::AsPressed,
                             rough: 0.7,

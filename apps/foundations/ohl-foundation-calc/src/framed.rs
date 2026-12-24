@@ -16,6 +16,7 @@ use ohl_foundation_model::loads::{CaseLoads, FootLoad, StandsOn, SupportLoads};
 use ohl_foundation_model::origin::Missing;
 use ohl_foundation_model::units::WATER;
 
+use crate::carried::{Lowered, Strength};
 use crate::footings::{self, Held};
 use crate::frame::{Base, Beam, Bed, Corner, Forces, Frame, Load, Pulled, Solved, Station};
 use crate::methods::{Method, neutral, not_safe, safe};
@@ -57,6 +58,9 @@ struct State {
     /// Not all of the ground at one end, but as the structure stood on it when
     /// it gave these loads ([`CaseLoads::stands`]).
     own: bool,
+    /// The footings that would press more on their ground than it carries at
+    /// what it does, and the beams handing the rest to the others.
+    full: bool,
 }
 
 impl State {
@@ -79,9 +83,12 @@ impl State {
             } else {
                 "at its highest"
             }
-        )
+        ) + if self.full { FULL } else { "" }
     }
 }
+
+/// Said of a state in which one gives way to the ground's resistance.
+const FULL: &str = ", a footing at all its ground carries, the beams handing on the rest";
 
 /// A state with what came out of it: per foot of the loads its share.
 struct Done {
@@ -92,6 +99,9 @@ struct Done {
     /// Per foot whether its base holds sideways in this state (always, where
     /// the frame slides).
     holds: Vec<bool>,
+    /// A footing presses more on its ground than that carries, and nothing
+    /// takes over from it.
+    alone: bool,
 }
 
 /// Every state of one load case; the error says why one has no answer.
@@ -101,6 +111,8 @@ type Case = (Vec<Done>, Option<String>);
 struct Tied<'s, 'a> {
     /// The sites by the state of the water.
     waters: Vec<Vec<&'s Site<'a>>>,
+    /// What the ground under each carries.
+    strengths: Vec<Vec<Strength>>,
     /// Per corner the foot on it.
     feet: [usize; 4],
     frames: Vec<(State, Frame)>,
@@ -458,6 +470,7 @@ impl<'s, 'a> Tied<'s, 'a> {
                                 turning: ground.turning(site.plan),
                                 weight: held[k].weight(),
                                 holds: held[k].uplift(),
+                                carries: f64::INFINITY,
                                 depth: site.top + site.depth,
                                 pulled: if stiff {
                                     Pulled::AsPressed
@@ -481,6 +494,7 @@ impl<'s, 'a> Tied<'s, 'a> {
                             cracked: share.is_some(),
                             base,
                             own: false,
+                            full: false,
                         };
                         frames.push((state, frame.clone()));
                     }
@@ -540,8 +554,16 @@ impl<'s, 'a> Tied<'s, 'a> {
             let stiffest = frame.corners.iter().map(|c| c.upright);
             inputs.push(value(what, "", stiffest.fold(0.0, f64::max), "N/m"));
         }
+        let strengths = (waters.iter())
+            .map(|at| {
+                (at.iter())
+                    .map(|s| Strength::of(std::iter::once(*s)).unwrap_or_default())
+                    .collect()
+            })
+            .collect();
         let mut out = Self {
             waters,
+            strengths,
             feet,
             frames,
             ties: (loads.cases.iter().any(|c| c.stands.is_some()))
@@ -627,21 +649,77 @@ impl<'s, 'a> Tied<'s, 'a> {
                     continue;
                 }
             };
-            let mut shares = vec![FootLoad::default(); 4];
-            let mut holds = vec![true; 4];
-            for (corner, k) in self.feet.into_iter().enumerate() {
-                shares[k] = at_foot(sites[k], &solved.corners[corner].load);
-                holds[k] = state.base == Base::Slides
-                    || footings::holds_sideways(sites[k], &shares[k], SLIPS)?;
+            let one = self.shared(*state, solved)?;
+            let handed = self.handed_on(frame, &loads, &one);
+            let last = done.len();
+            done.push(one);
+            // (One that is pressed too much fails in the state before; this one
+            // is what the others and the beams get then.)
+            let full = State {
+                full: true,
+                ..*state
+            };
+            match handed {
+                None => {}
+                Some(Ok(solved)) => done.push(self.shared(full, solved)?),
+                // (That footing fails by its own ratio.)
+                Some(Err(_)) => done[last].alone = true,
             }
-            done.push(Done {
-                state: *state,
-                solved,
-                shares,
-                holds,
-            });
         }
         Ok((done, open))
+    }
+
+    /// What each footing gets in a state.
+    fn shared(&self, state: State, solved: Solved) -> Result<Done, Missing> {
+        let sites = &self.waters[usize::from(state.low)];
+        let mut shares = vec![FootLoad::default(); 4];
+        let mut holds = vec![true; 4];
+        for (corner, k) in self.feet.into_iter().enumerate() {
+            shares[k] = at_foot(sites[k], &solved.corners[corner].load);
+            holds[k] = state.base == Base::Slides
+                || footings::holds_sideways(sites[k], &shares[k], SLIPS)?;
+        }
+        Ok(Done {
+            state,
+            solved,
+            shares,
+            holds,
+            alone: false,
+        })
+    }
+
+    /// The frame where the footings that press more on their ground in `one`
+    /// than it carries take what it does; none: no footing does. The error
+    /// says why there is no equilibrium then.
+    fn handed_on(
+        &self,
+        frame: &Frame,
+        loads: &[Load; 4],
+        one: &Done,
+    ) -> Option<Result<Solved, String>> {
+        let low = usize::from(one.state.low);
+        let (sites, strengths) = (&self.waters[low], &self.strengths[low]);
+        let mut frame = frame.clone();
+        let mut last: Option<Solved> = None;
+        for _ in 0..TURNS {
+            let now = last.as_ref().unwrap_or(&one.solved);
+            let mut less = false;
+            for (c, k) in self.feet.into_iter().enumerate() {
+                match strengths[k].lowers(sites[k], &mut frame.corners[c], &now.corners[c].load) {
+                    Lowered::No => {}
+                    Lowered::Less => less = true,
+                    Lowered::Lost => return Some(Err(NO_OTHER.into())),
+                }
+            }
+            if !less {
+                return last.map(Ok);
+            }
+            match frame.solve(loads, one.state.base) {
+                Ok(s) => last = Some(s),
+                Err(why) => return Some(Err(why)),
+            }
+        }
+        Some(Err(NO_OTHER.into()))
     }
 
     /// The corner a foot is on.
@@ -654,12 +732,28 @@ impl<'s, 'a> Tied<'s, 'a> {
 /// its bases holds, by what presses on them in the last of `done`.
 fn slides(frame: &Frame, done: &[Done], loads: &[Load; 4]) -> bool {
     let along = [0, 1].map(|i| loads.iter().map(|l| l.force[i]).sum::<f64>());
-    let most: f64 = done.last().map_or(0.0, |d| {
+    let most: f64 = done.iter().rfind(|d| !d.state.full).map_or(0.0, |d| {
         (frame.corners.iter().zip(&d.solved.corners))
             .map(|(c, s)| c.rough * (c.weight + s.load.down).max(0.0))
             .sum()
     });
     along[0].hypot(along[1]) >= SLIPS * most
+}
+
+/// Turns of finding what the ground carries under each footing.
+const TURNS: usize = 60;
+/// Where the beams find nothing that takes over from a footing.
+const NO_OTHER: &str = "a footing presses more on its ground than that carries, and the beams do not \
+                        bring the rest to the others";
+/// Said then of everything else in the frame.
+const LEFT_ALONE: &str = "NOT ON THE SAFE SIDE: a footing presses more on its ground than that \
+     carries, and the beams do not bring the rest to the others: the structure goes over or down \
+     there, and what the other footings and the beams get then is not calculated; safe once every \
+     footing is under its resistance";
+
+/// What is said of a load case where nothing takes over from a footing.
+fn left_alone(done: &[Done]) -> Option<String> {
+    done.iter().any(|d| d.alone).then(|| LEFT_ALONE.to_owned())
 }
 
 /// A base that takes this share of its friction slips already.
@@ -776,6 +870,7 @@ fn worst(
                     }
                     c.notes
                         .push(format!("the worst of {n} states: {}", state.words()));
+                    c.notes.extend(left_alone(&tied.cases[k].0));
                     c.base = std::mem::take(&mut base[k]);
                     c
                 }
@@ -977,6 +1072,13 @@ fn by_others(tied: &Tied, input: &Input, foot: usize, d: &Done) -> Option<f64> {
     )
 }
 
+/// Why the movements of a load case are open: `open`, or a footing goes on down
+/// with nothing taking over.
+fn no_other(done: &[Done], open: &Option<String>) -> Option<String> {
+    let alone = done.iter().any(|d| d.alone);
+    open.clone().or_else(|| alone.then(|| NO_OTHER.to_owned()))
+}
+
 /// How far each footing settles and tilts in the frame.
 fn movement_of(tied: &Tied, input: &Input, foot: usize) -> MethodResult {
     let site = tied.waters[0][foot];
@@ -985,6 +1087,7 @@ fn movement_of(tied: &Tied, input: &Input, foot: usize) -> MethodResult {
         let cases = (tied.cases.iter().enumerate())
             .map(|(k, (done, open))| {
                 let soft: Vec<&Done> = done.iter().filter(|d| !d.state.stiff).collect();
+                let open = &no_other(done, open);
                 if open.is_some() || soft.is_empty() {
                     return without(site, input, k, open.as_ref());
                 }
@@ -1034,6 +1137,7 @@ fn structure(tied: &Tied, input: &Input) -> MethodResult {
             .map(|(k, (done, open))| {
                 let mut r = movement::of_all(input.loads, k);
                 let soft: Vec<&Done> = done.iter().filter(|d| !d.state.stiff).collect();
+                let open = &no_other(done, open);
                 if open.is_some() || soft.is_empty() {
                     r.open = Some(
                         (open.clone()).unwrap_or("no state of the frame has an answer".into()),
@@ -1092,6 +1196,12 @@ fn forces_method() -> Method {
                  none against twist; uncracked ones have half their elasticity against twist, the \
                  most concrete can have",
             ),
+            not_safe(
+                "a footing that presses more on its ground than that carries, without any factor, \
+                 fails; the beams and the other footings are calculated with it at all it carries as \
+                 well, the beams handing on the rest: left out is that it can hold less once the \
+                 ground has given way; safe with every footing under its resistance",
+            ),
             safe(
                 "what the beams' shear deformation gives way is not counted: up to a tenth of the \
                   stiffness of a short one, less than the range between cracked and uncracked",
@@ -1137,6 +1247,7 @@ fn forces(tied: &Tied, input: &Input) -> MethodResult {
             .map(|(k, (done, open))| {
                 let mut r = movement::of_all(loads, k);
                 r.open.clone_from(open);
+                r.notes.extend(left_alone(done));
                 // Moment below and above, shear, pulled, pushed, twist, level.
                 let mut most: [Most; 7] = Default::default();
                 let mut drawn: Option<(f64, &Done)> = None;
@@ -1386,6 +1497,7 @@ fn bearing(tied: &Tied, input: &Input) -> MethodResult {
                             ]);
                             r.notes
                                 .push(format!("the worst of the states: {}", state.words()));
+                            r.notes.extend(left_alone(done));
                         }
                         _ => {
                             r.open = Some(open.clone().unwrap_or("no answer".into()));

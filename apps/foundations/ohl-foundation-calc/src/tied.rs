@@ -14,12 +14,13 @@ use nalgebra::{SMatrix, SVector};
 use ohl_foundation_model::loads::FootLoad;
 
 use crate::Input;
+use crate::carried::{Lowered, Strength};
 use crate::footings::Held;
 use crate::frame::{Base, Bed, Corner, Frame, InBeams, Load, Pulled, Solved, Warm};
 use crate::framed::{
     BEAMS, Sections, at_foot, at_underside, beds_of, between, friction, on_corners,
 };
-use crate::giving::{Apart, Movement, State};
+use crate::giving::{Apart, Full, Movement, State};
 use crate::movement::HalfSpace;
 use crate::site::Site;
 
@@ -40,6 +41,8 @@ struct Stands<'a> {
     site: Site<'a>,
     ground: HalfSpace,
     corner: Corner,
+    /// Of the ground under it.
+    strength: Strength,
 }
 
 /// Of the ground under a footing the beds of the two beams at it, across the
@@ -99,6 +102,16 @@ pub(crate) struct Rests {
     pub shares: Vec<FootLoad>,
     /// Every base has slid.
     pub slides: bool,
+    /// Those pressed with all their ground carries.
+    pub full: Vec<Full>,
+}
+
+/// How the bases of a frame at rest hold it.
+pub(crate) struct Bases {
+    /// Every one has slid.
+    pub slides: bool,
+    /// Per corner what it was let take, N ([`Corner::carries`]).
+    carries: [f64; 4],
 }
 
 impl<'a> Ties<'a> {
@@ -132,6 +145,7 @@ impl<'a> Ties<'a> {
                 turning: ground.turning(site.plan).map(|v| times * v),
                 weight: least(Held::weight),
                 holds: least(Held::uplift),
+                carries: f64::INFINITY,
                 depth: site.top + site.depth,
                 pulled: if soft {
                     Pulled::Measured
@@ -150,6 +164,7 @@ impl<'a> Ties<'a> {
                     site: site.clone(),
                     ground,
                     corner,
+                    strength: Strength::of(site.waters()).unwrap_or_default(),
                 },
                 beds,
             ))
@@ -241,15 +256,16 @@ impl<'a> Ties<'a> {
         }
     }
 
-    /// The frame in equilibrium under `loads`, one per corner; and whether
-    /// every base slides.
+    /// The frame in equilibrium under `loads`, one per corner, its ends soft
+    /// or stiff as in `ends`; a corner pressed with more than its ground
+    /// carries takes no more, and the beams hand on the rest.
     fn solve(
         &self,
         mut frame: Frame,
         mut warm: Warm,
-        aside: [bool; 4],
+        [down, _, aside, _]: Ends,
         loads: &[Load; 4],
-    ) -> Result<(Solved, bool), String> {
+    ) -> Result<(Solved, Bases), String> {
         let mut most = [f64::INFINITY; 4];
         for _ in 0..TURNS {
             let s = frame.solve_from(&mut warm, loads, Base::Gives(most))?;
@@ -273,6 +289,16 @@ impl<'a> Ties<'a> {
                         less = true;
                     }
                 }
+                let stands = self.stand(c, down);
+                match (stands.strength).lowers(&stands.site, corner, l) {
+                    Lowered::No => {}
+                    Lowered::Less => less = true,
+                    // (More than it carries as it is: that is said of it.)
+                    Lowered::Lost => {
+                        let carries = frame.corners.map(|c| c.carries);
+                        return Ok((s, Bases { slides, carries }));
+                    }
+                }
                 if !aside[c] || presses <= 0.0 {
                     continue;
                 }
@@ -291,7 +317,8 @@ impl<'a> Ties<'a> {
                 }
             }
             if !less {
-                return Ok((s, slides));
+                let carries = frame.corners.map(|c| c.carries);
+                return Ok((s, Bases { slides, carries }));
             }
         }
         Err("what of the bases under the frame is still pressed is not found".into())
@@ -317,16 +344,21 @@ impl<'a> Ties<'a> {
             let frame = self.frame(ends, state.cracked);
             let warm = frame.warm()?;
             let none = [Load::default(); 4];
-            let (alone, _) = self.solve(frame.clone(), warm.clone(), ends[2], &none)?;
+            let (alone, _) = self.solve(frame.clone(), warm.clone(), ends, &none)?;
             Ok(Ready { frame, warm, alone })
         });
         one
     }
 
     /// The corners in a state under `loads` on the feet, and with the beams'
-    /// weight alone; whether every base slides.
-    pub fn solved(&self, state: &State, loads: &[FootLoad]) -> Result<([Solved; 2], bool), String> {
-        let [down, _, aside, _] = self.ends(state);
+    /// weight alone; how the bases hold.
+    pub fn solved(
+        &self,
+        state: &State,
+        loads: &[FootLoad],
+    ) -> Result<([Solved; 2], Bases), String> {
+        let ends = self.ends(state);
+        let down = ends[0];
         let ready = self.ready(state);
         let Some(Ok(Ready { frame, warm, alone })) = ready.get() else {
             return Err(match ready.get() {
@@ -336,24 +368,34 @@ impl<'a> Ties<'a> {
         };
         let on =
             std::array::from_fn(|c| at_underside(&self.stand(c, down).site, &loads[self.feet[c]]));
-        let (s, slides) = self.solve(frame.clone(), warm.clone(), aside, &on)?;
-        Ok(([s, alone.clone()], slides))
+        let (s, bases) = self.solve(frame.clone(), warm.clone(), ends, &on)?;
+        Ok(([s, alone.clone()], bases))
     }
 
     /// The feet under `loads` on them, counted from how they stand with the
     /// beams' weight alone.
     pub fn rests(&self, state: &State, loads: &[FootLoad]) -> Result<Rests, String> {
         let [down, ..] = self.ends(state);
-        let ([s, alone], slides) = self.solved(state, loads)?;
+        let ([s, alone], bases) = self.solved(state, loads)?;
         let (moved, before) = (self.moved(&s), self.moved(&alone));
         let mut out = Rests {
             feet: vec![[0.0; 6]; 4],
             shares: vec![FootLoad::default(); 4],
-            slides,
+            slides: bases.slides,
+            full: Vec::new(),
         };
         for (c, k) in self.feet.into_iter().enumerate() {
             out.feet[k] = std::array::from_fn(|i| moved[c][i] - before[c][i]);
-            out.shares[k] = at_foot(&self.stand(c, down).site, &s.corners[c].load);
+            let share = &s.corners[c];
+            let stands = self.stand(c, down);
+            out.shares[k] = at_foot(&stands.site, &share.load);
+            if bases.carries[c].is_finite() {
+                out.full.push(Full {
+                    foot: k,
+                    load: share.load.down,
+                    on: (share.movement[2] - share.load.down / stands.corner.upright).max(0.0),
+                });
+            }
         }
         Ok(out)
     }

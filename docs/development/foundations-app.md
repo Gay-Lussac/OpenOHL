@@ -195,7 +195,8 @@ Nothing goes back into the structure's file or the line.
   plugin that a foot is at its resistance; today it reads the case as failed.
 - **Feet tied by beams** move each other (`GivingGround::apart` is false). Their springs alone come to rest slowly;
   `Ahead` begins each round where the ones before say it ends. A footing at its resistance is flat inside the
-  frame, so `Law::holds` and `Law::upright` give nothing, and a case without a result is said and not solved
+  frame, pulled (`Corner::holds`) and pressed (`Corner::carries`, lowered in turns by
+  `carried::Strength`), so `Law::holds` and `Law::upright` give nothing, and a case without a result is said and not solved
   further. `tied::Ties` keeps each state's beams made ready.
 - **Ground that has slipped** (`GroundProfile::strength_left`): `ohl_foundation_calc::slipped` gives the
   foundation and ground with what is left; `calculate`, `with_law` and what a plugin is sent all take

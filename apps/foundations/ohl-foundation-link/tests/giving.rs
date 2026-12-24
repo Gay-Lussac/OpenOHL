@@ -23,7 +23,7 @@ use ohl_foundation_link::{
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::inside::Profiles;
-use ohl_foundation_model::loads::{CaseLoads, FootLoad, SupportLoads};
+use ohl_foundation_model::loads::{CaseLoads, FailedCase, FootLoad, SupportLoads};
 use ohl_structure_link::giving::{Giving as Under, GivingGround, Moved, feet_moved};
 use ohl_structure_link::{CaseToRun, RunInput, analyse_structure_on};
 use ohl_structure_loads::{At, LoadRow, Source};
@@ -410,6 +410,95 @@ fn a_structure_on_footings_tied_by_beams() {
     assert_eq!(same, 2);
     let said = l.notes.join("\n");
     assert!(said.contains("solved together") && said.contains("cracked beams"));
+}
+
+/// How long the feet that give take under the tutorial pylon, for `cargo test
+/// --release -- --ignored how_long --nocapture`.
+#[test]
+#[ignore = "measures time"]
+fn how_long() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/tutorial-structures");
+    let text = std::fs::read_to_string(dir.join("tutorial-pylon.ohls")).unwrap();
+    let sections = SectionLibrary::load(&dir.join("Sections")).unwrap();
+    for (foundation, ground, weak) in [
+        ("pad-footing", "gravel", ""),
+        ("pad-with-tie-beams", "gravel", ""),
+        ("pad-with-tie-beams", "gravel", "18 deg"),
+    ] {
+        let of = FoundationType::parse(&example(&format!("{foundation}.ohlfo"))).unwrap();
+        let mut on = example(&format!("{ground}.ohlgr"));
+        if !weak.is_empty() {
+            on = on.replace("33 deg", weak);
+        }
+        let on = GroundProfile::parse(&on).unwrap();
+        let ask = Ask {
+            text: &text,
+            dir: Some(&dir),
+            sections: &sections,
+            table: None,
+            behind: None,
+            made: None,
+            extension: None,
+            case: None,
+            options: JointOptions::default(),
+            stands: Stands {
+                moved: None,
+                giving: Some(Giving {
+                    foundation: &of,
+                    ground: &on,
+                    progress: None,
+                }),
+            },
+            software: "test",
+        };
+        let (l, on) = loads_and_giving(&ask, &default_budget()).unwrap();
+        let on = on.unwrap();
+        println!(
+            "{foundation} on {ground} {weak}: {} cases, {:.2?}; {} loads, {} failed, {} at their limit",
+            on.cases,
+            on.took,
+            l.cases.len(),
+            l.failed.len(),
+            on.limits.len()
+        );
+    }
+}
+
+/// Pressed with more than the ground carries a tied footing goes on down and
+/// the others take the rest: the case has its results, the legs still meet at
+/// one top, and it is no pass.
+#[test]
+fn a_tied_footing_its_ground_does_not_carry() {
+    let site = Site::new(
+        &example("pad-with-tie-beams.ohlfo"),
+        &example("gravel.ohlgr"),
+    );
+    // Pressed down over one corner.
+    let of = |down: f64| {
+        let rows = vec![row("wind", "top", [0.3 * down, 0.3 * down, down])];
+        let (l, on) = solve(PYRAMID, Some(rows), None, Some(&site)).unwrap();
+        (l, on.unwrap())
+    };
+    let (l, on) = of(1000e3);
+    assert!(on.limits.is_empty() && l.failed.is_empty(), "{l:?}");
+    let (l, on) = of(2400e3);
+    assert!(!on.limits.is_empty(), "{:?}", l.failed);
+    for a in &on.limits {
+        assert!(a.way == Way::Pressed && a.first.is_none(), "{a:?}");
+        assert!(a.on >= 0.0 && a.on < 0.5, "{a:?}");
+        // Among the loads the footings and the beams are held against.
+        let c = (l.cases.iter()).find(|c| (&c.case, &c.solve) == (&a.case, &a.state));
+        let c = c.unwrap();
+        let m = on.moved.iter().find(|m| m.state == a.state).unwrap();
+        let g = gap(&l, c, &first3(&m.feet));
+        assert!(c.stands.is_some() && g.abs() < 1e-4, "{}: {g}", a.state);
+    }
+    let of_it = |f: &&FailedCase| f.case == "wind (on giving feet)";
+    let whys: Vec<&str> = (l.failed.iter().filter(of_it))
+        .map(|f| f.why.as_str())
+        .collect();
+    let why = (whys.iter()).find(|w| w.contains("pressed with all the ground carries"));
+    assert!(why.unwrap().contains("load case is no pass"), "{whys:?}");
 }
 
 /// Ground of springs in every direction, m/N, and what its rounds begin with.

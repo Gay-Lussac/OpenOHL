@@ -1083,6 +1083,7 @@ fn states_of(
                 stood.put(c, asked.self_weight, &state, true, out, &mut done);
                 if law.tied() {
                     ends.extend(End::of(c, of, feet));
+                    stood.pressed_full(law, of, c, feet, &mut done);
                 }
             }
             stood.past(&run, &mut ground, out, &mut usage, &mut done)?;
@@ -1121,10 +1122,11 @@ fn states_of(
             why: f.words(done.states_of(&f.case)),
         });
     }
+    let judged = if law.tied() { JUDGED } else { NOT_JUDGED };
     for c in done.at_limits() {
         out.failed.push(FailedCase {
             case: on(c.case),
-            why: format!("{}. {NOT_JUDGED}", c.words(done.states_of(c.case))),
+            why: format!("{}. {judged}", c.words(done.states_of(c.case))),
         });
     }
     Ok(done)
@@ -1481,6 +1483,7 @@ impl<'s> Searching<'s, '_, '_> {
                 alone,
             };
             stood.put(c, asked.self_weight, &state, true, out, done);
+            stood.pressed_full(self.law, &worst.state, c, self.feet, done);
             if worst.loads.is_none() && worst.others > 0 {
                 let why = unsettled(&c.name, worst.others);
                 if !out.notes.contains(&why) {
@@ -1501,6 +1504,12 @@ const NOT_JUDGED: &str = "The members count these solves. The foundation is not 
      foot at its resistance uses all of it, whatever is asked for beside; the loads on feet that \
      do not move are judged. Which foot gets there first depends on the ground values: it is no \
      prediction of which one gives way. Safe once no foot gets there";
+
+/// The same of tied footings, whose loads do.
+const JUDGED: &str = "The members, the footings and the beams between them count these solves, but the \
+     load case is no pass: a footing at its resistance uses all of it, whatever is asked for beside. \
+     Which one gets there depends on the ground values: it is no prediction of which one gives way. \
+     Safe once no footing gets there";
 
 /// One foot: nothing takes over what it cannot.
 const ALONE: &str = "It has one foot, and no other can take over. What can be done: set it deeper or \
@@ -1819,6 +1828,32 @@ impl Stood<'_, '_, '_> {
             most(1),
             most(0)
         ))
+    }
+
+    /// The tied footings pressed with all their ground carries in the settled
+    /// case `c`, solved with the ground of `state`.
+    fn pressed_full(
+        &self,
+        law: &Law,
+        state: &State,
+        c: &StructureCase,
+        feet: &[Foot],
+        done: &mut OnGiving,
+    ) {
+        let first = (solves(c, feet).ok()).and_then(|s| s.into_iter().next());
+        let Some(Ok(moved)) = first.map(|(_, loads, _)| law.moves(state, &loads, None)) else {
+            return;
+        };
+        done.limits.extend(moved.full.iter().map(|f| AtLimit {
+            case: c.name.clone(),
+            state: self.state.to_owned(),
+            foot: self.names[f.foot].clone(),
+            way: Way::Pressed,
+            load: f.load,
+            on: f.on,
+            first: None,
+            until: f64::INFINITY,
+        }));
     }
 
     /// The feet at their resistance in the load case `case`.

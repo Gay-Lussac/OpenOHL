@@ -330,6 +330,51 @@ fn a_footing_at_its_resistance_says_so() {
     assert!(note.starts_with("NOT ON THE SAFE SIDE"), "{note}");
 }
 
+/// One pressed with more than its ground carries fails by its own ratio; the
+/// beams are calculated with it at what the ground does carry as well, and
+/// get more than where the ground carries anything.
+#[test]
+fn beams_take_what_the_ground_does_not_carry() {
+    let tied = format!("{PAD}{TIED}");
+    let firm = SAND.replace(
+        "friction_angle = \"33 deg\"",
+        "friction_angle = \"33 deg\"\n    cohesion = \"500 kPa\"",
+    );
+    let pressed = |down: f64| {
+        let mut on = [[0.0, 0.0, -200e3]; 4];
+        on[1][2] = 0.0 - down;
+        on
+    };
+    let ratio = |r: &Results| method(r, 1, "footing-bearing").cases[0].ratio.unwrap();
+    let bends = |r: &Results| whole(r, FORCES).value("M").unwrap();
+    let says = |r: &Results| (whole(r, FORCES).notes.iter()).any(|n| n.contains("handing on"));
+    let below = [SAND, &firm].map(|g| run(&tied, g, &[pressed(400e3)]));
+    assert!(ratio(&below[0]) < 1.0 && !says(&below[0]));
+    assert_eq!(bends(&below[0]), bends(&below[1]));
+    let over = (2..60)
+        .map(|k| pressed(200e3 * f64::from(k)))
+        .find(|on| ratio(&run(&tied, SAND, &[*on])) > 1.1)
+        .unwrap();
+    let [weak, strong] = [SAND, &firm].map(|g| run(&tied, g, &[over]));
+    assert!(ratio(&weak) > 1.1 && ratio(&strong) < 1.0);
+    assert!(says(&weak) && !says(&strong));
+    assert!(
+        bends(&weak) > 1.02 * bends(&strong),
+        "{} {}",
+        bends(&weak),
+        bends(&strong)
+    );
+    // Four such: nothing takes over. They fail, and with the beams it is said
+    // that theirs is not calculated; how far all goes down has no answer.
+    let all = run(&tied, SAND, &[[over[1].map(|f| 1.5 * f); 4]]);
+    assert!(ratio(&all) > 1.0);
+    let notes = &whole(&all, FORCES).notes;
+    let said = |n: &&String| n.starts_with("NOT ON THE SAFE SIDE") && n.contains("do not bring");
+    assert_eq!(notes.iter().filter(said).count(), 1, "{notes:?}");
+    let why = whole(&all, "structure-movement").open.clone().unwrap();
+    assert!(why.contains("do not bring the rest"), "{why}");
+}
+
 /// Beams on the ground carry a part, and the ground below them is looked at.
 #[test]
 fn a_closed_frame_bears_on_its_beams() {
@@ -475,6 +520,7 @@ fn the_structures_program_gives_the_same() {
                 turning,
                 weight: 5e6,
                 holds: 6e6,
+                carries: f64::INFINITY,
                 depth: 2.5,
                 pulled: Pulled::AsPressed,
                 rough: 1.0,
@@ -669,6 +715,7 @@ fn tilts_of_the_full_scale_frame(rises: f64, settles: f64) -> [f64; 2] {
                     // (Piles pull too: nothing lifts or gapes.)
                     weight: 1e9,
                     holds: 2e9,
+                    carries: f64::INFINITY,
                     depth: 1.0,
                     pulled: Pulled::AsPressed,
                     rough: 1.0,

@@ -35,8 +35,9 @@ use ohl_foundation_model::ground::GroundProfile;
 pub use ohl_foundation_model::loads::ON_GIVING;
 use ohl_foundation_model::loads::{CaseLoads, Foot, FootLoad, StandsOn, SupportLoads};
 
+use crate::carried::Strength;
 use crate::column::Column;
-use crate::footings::{AtBase, Carries, Held};
+use crate::footings::{AtBase, Held};
 use crate::methods;
 use crate::movement::{HalfSpace, gaping, rise, sides};
 use crate::result::Kind;
@@ -227,7 +228,7 @@ struct Pad<'a> {
     holds: f64,
     /// Per state of the water its weight and what the ground carries; empty:
     /// no strength given.
-    ground: Vec<(f64, Carries)>,
+    ground: Strength,
     /// The ground beside, where the base holds nothing: the words say why
     /// there is none.
     beside: Result<Body, String>,
@@ -293,6 +294,20 @@ pub struct Moved {
     /// A foot is loaded beyond what its ground holds: the movements go on
     /// as if it held, and are no answer.
     pub beyond: Option<String>,
+    /// The tied footings pressed with all their ground carries: the beams hand
+    /// the rest to the others.
+    pub full: Vec<Full>,
+}
+
+/// A tied footing pressed with all its ground carries.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Full {
+    /// The place of its foot.
+    pub foot: usize,
+    /// What it takes besides its weight, N, without any factor.
+    pub load: f64,
+    /// How far it goes down from where it reached that, m.
+    pub on: f64,
 }
 
 /// Hands the law of `foundation` in `ground` under `feet` to `f`. The error
@@ -548,6 +563,7 @@ impl Law<'_> {
             return Ok(Moved {
                 feet: vec![leans(site, &input)?],
                 beyond: None,
+                full: Vec::new(),
             });
         }
         self.each_moves(soft, loads, at_limits)
@@ -581,6 +597,7 @@ impl Law<'_> {
         Ok(Moved {
             feet,
             beyond: (!beyond.is_empty()).then(|| beyond.join("; ")),
+            full: Vec::new(),
         })
     }
 
@@ -589,7 +606,9 @@ impl Law<'_> {
         let rests = ties.rests(state, loads)?;
         let mut beyond: Vec<String> = (rests.shares.iter().zip(&state.soft).enumerate())
             .filter_map(|(k, (share, soft))| {
-                // (Pulled with all it holds, the beams have the rest.)
+                // (Pulled with all it holds or pressed with all its ground
+                // carries, the beams have the rest: what is left is too much of
+                // that, or a sideways force and a moment nothing holds.)
                 let why = (self.pad(k, *soft)?)
                     .beyond(share)
                     .filter(|_| share.uplift() <= 0.0)?;
@@ -609,6 +628,7 @@ impl Law<'_> {
         Ok(Moved {
             feet: rests.feet,
             beyond: (!beyond.is_empty()).then(|| beyond.join("; ")),
+            full: rests.full,
         })
     }
 
@@ -651,7 +671,7 @@ impl Law<'_> {
         (soft.iter().enumerate())
             .map(|(k, soft)| {
                 let pad = self.pad(k, *soft)?;
-                Some([0.0 - pad.pressed_evenly(), pad.holds])
+                Some([0.0 - pad.ground.evenly(&pad.site), pad.holds])
             })
             .collect()
     }
@@ -670,7 +690,11 @@ impl Law<'_> {
                     _ if self.slab.is_some() => {
                         let mut out = vec![PADS, ON_SLAB];
                         out.extend(whole.is_some().then_some(SLIPPED_ALL));
-                        out.extend(p.iter().any(|p| p.ground.is_empty()).then_some(NO_STRENGTH));
+                        out.extend(
+                            p.iter()
+                                .any(|p| p.ground.0.is_empty())
+                                .then_some(NO_STRENGTH),
+                        );
                         return out.into_iter().chain(uphill).collect();
                     }
                     _ => vec![PADS, NEIGHBOURS, AT_LIMITS],
@@ -679,7 +703,7 @@ impl Law<'_> {
                     out.push(SLIPPED);
                 }
                 out.push(if self.stiffest_given() { STIFF } else { HELD });
-                if p.iter().any(|p| p.ground.is_empty()) {
+                if p.iter().any(|p| p.ground.0.is_empty()) {
                     out.push(NO_STRENGTH);
                 }
                 out
@@ -734,11 +758,13 @@ pub(crate) const TOGETHER: &str = "under every footing settlement, tilt, shift a
      shows safe with 5 or 11 % of that force more on every foot, and those shares more there; a highest \
      stiffness (`stiffness_upper`) close to the lowest makes it small";
 
-const TIED_LIMITS: &str = "a footing pulled with all it holds takes no more, and the beams hand the \
+const TIED_LIMITS: &str = "a footing pulled with all it holds, or pressed with all the ground under it \
+     carries (the calculator's resistances, without any factor), takes no more, and the beams hand the \
      rest to the others; the beams are taken to hold what that asks of them. NOT ON THE SAFE SIDE there: \
-     left out are strength lost after the peak, creep, loads that come and go; each of them lets the \
-     footing hold less; safe with every footing under its resistance. One pressed beyond what the \
-     ground carries has no result: how the beams take over from it is not calculated";
+     left out are strength lost after the peak, creep, loads that come and go, and that a footing whose \
+     ground gives way can also stand with less on it than calculated; each of them lets it move farther \
+     or hands the others more; safe with every footing under its resistance. One that would sink on by about \
+     ten times what it had settled up to there has no result";
 
 const NEIGHBOURS: &str = "what the feet settle each other by is left out: it evens them out, and a \
      structure on a square base leans less by it (safe side); one whose feet stand much closer in \
@@ -895,10 +921,7 @@ impl<'a> Pad<'a> {
         let held = (site.waters().map(Held::of)).collect::<Result<Vec<_>, _>>();
         let held = held.map_err(words)?;
         let least = |f: fn(&Held) -> f64| held.iter().map(f).fold(f64::INFINITY, f64::min);
-        let ground = (site.waters().zip(&held))
-            .map(|(s, h)| Ok((h.weight(), Carries::of(s)?.0)))
-            .collect::<Result<_, ohl_foundation_model::origin::Missing>>()
-            .unwrap_or_default();
+        let ground = Strength::of(site.waters()).unwrap_or_default();
         Ok(Self {
             height: site.foot + site.top + site.depth,
             deep: site.top + site.depth,
@@ -950,7 +973,7 @@ impl<'a> Pad<'a> {
         let far = |m: &Movement| m[0].hypot(m[1]);
         // (What of a pulled foot's weights still presses can be too much for
         // the ground there: the ground beside is left to hold it then.)
-        let gives_way = pull > 0.0 && self.too_much(load).is_some();
+        let gives_way = pull > 0.0 && self.ground.too_much(&self.site, load).is_some();
         let on_base = (self.on_base(&b).filter(|_| !gives_way)).map(|(s, t)| self.foot(s, t, up));
         let beside = self.between(load).map(|(s, t)| self.foot(s, t, up));
         match (on_base, beside) {
@@ -969,7 +992,7 @@ impl<'a> Pad<'a> {
     fn on_base(&self, b: &AtBase) -> Option<([f64; 2], [f64; 2])> {
         let plan = self.site.plan;
         let along = b.push[0].hypot(b.push[1]);
-        let slides = || (self.ground.iter()).any(|(_, g)| along > g.along(plan, b));
+        let slides = || (self.ground.0.iter()).any(|(_, g)| along > g.along(plan, b));
         if b.down <= 0.0 || slides() {
             return None;
         }
@@ -1044,12 +1067,13 @@ impl<'a> Pad<'a> {
     /// `load`.
     fn limits(&self, load: &FootLoad, how: Sideways) -> [[f64; 2]; 6] {
         let mut out = [[f64::NEG_INFINITY, f64::INFINITY]; 6];
-        let pressed = (self.pressed(load)).unwrap_or_else(|| self.pressed_evenly());
+        let pressed = (self.ground.pressed(&self.site, load))
+            .unwrap_or_else(|| self.ground.evenly(&self.site));
         out[2] = [0.0 - pressed, self.holds];
-        if how == Sideways::Slides && self.beside.is_err() && !self.ground.is_empty() {
+        if how == Sideways::Slides && self.beside.is_err() && !self.ground.0.is_empty() {
             let mut there = *load;
             there.force[2] = load.force[2].clamp(out[2][0], out[2][1]);
-            let friction = (self.ground.iter())
+            let friction = (self.ground.0.iter())
                 .map(|(weight, ground)| {
                     let b = AtBase::new(&self.site, &there, *weight);
                     if b.down > 0.0 {
@@ -1073,60 +1097,10 @@ impl<'a> Pad<'a> {
         out
     }
 
-    /// The most that can press on it in its middle, not pushed sideways, N.
-    fn pressed_evenly(&self) -> f64 {
-        let even = AtBase {
-            down: 1.0,
-            push: [0.0; 2],
-            moment: [0.0; 2],
-        };
-        (self.ground.iter())
-            .map(|(weight, ground)| ground.most(self.site.plan, &even) - weight)
-            .fold(f64::INFINITY, f64::min)
-            .max(0.0)
-    }
-
-    /// The most that can press on it beside the sideways force and the
-    /// moment of `load`, N; none: those are too much whatever presses.
-    fn pressed(&self, load: &FootLoad) -> Option<f64> {
-        const STEPS: u32 = 60;
-        let most = self.pressed_evenly();
-        if !most.is_finite() {
-            return Some(most);
-        }
-        let holds = |down: f64| {
-            let mut l = *load;
-            l.force[2] = 0.0 - down;
-            self.too_much(&l).is_none()
-        };
-        if holds(most) {
-            return Some(most);
-        }
-        let (mut low, step) = (most, most / f64::from(STEPS));
-        // (Pressed less it tips, pressed more the ground gives way: the
-        // upper end of what lies between.)
-        for _ in 0..STEPS {
-            low = (low - step).max(0.0);
-            if holds(low) {
-                let mut high = low + step;
-                for _ in 0..40 {
-                    let mid = 0.5 * (low + high);
-                    if holds(mid) {
-                        low = mid;
-                    } else {
-                        high = mid;
-                    }
-                }
-                return Some(low);
-            }
-        }
-        None
-    }
-
     /// Why no push down at all holds it under the sideways force and the
     /// moment of a pressed foot.
     fn tips(&self, load: &FootLoad) -> Option<String> {
-        (load.compression() > 0.0 && self.pressed(load).is_none()).then(|| {
+        (load.compression() > 0.0 && self.ground.pressed(&self.site, load).is_none()).then(|| {
             "it tips or its edge gives way under its sideways force and moment, whatever presses \
              on it; how the structure holds it back then is not calculated"
                 .to_owned()
@@ -1147,22 +1121,12 @@ impl<'a> Pad<'a> {
         if pull > 0.0 {
             return None;
         }
-        self.too_much(load).map(|[down, most]| {
+        self.ground.too_much(&self.site, load).map(|[down, most]| {
             format!(
                 "pressed on the ground with {:.0} kN, which carries {:.0} kN there",
                 down / 1e3,
                 most / 1e3
             )
-        })
-    }
-
-    /// The push on the ground under it and what that carries, where the push
-    /// is the larger, N.
-    fn too_much(&self, load: &FootLoad) -> Option<[f64; 2]> {
-        self.ground.iter().find_map(|(weight, ground)| {
-            let b = AtBase::new(&self.site, load, *weight);
-            let most = ground.most(self.site.plan, &b);
-            (b.down > 0.0 && b.down > most).then(|| [b.down, most.max(0.0)])
         })
     }
 }
