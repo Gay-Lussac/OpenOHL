@@ -185,8 +185,10 @@ pub fn compared_line(
         } else {
             let stored = state.line().map_err(|e| e.to_string())?;
             match &model.types {
-                Some((s, i)) if stored.structures.iter().any(|x| x.structure_type.is_some()) => {
-                    said.push("keeps no structure types of its own: this line's used".into());
+                Some((s, i)) if ohl_session::libraries::needed(&stored) => {
+                    if stored.structures.iter().any(|x| x.structure_type.is_some()) {
+                        said.push("keeps no structure types of its own: this line's used".into());
+                    }
                     stored.resolve(s, i).map_err(|e| e.to_string())?
                 }
                 _ => stored,

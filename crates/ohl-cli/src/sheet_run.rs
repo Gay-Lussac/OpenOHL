@@ -307,13 +307,7 @@ pub fn version_line(
     if crate::project::is_project(project) {
         let session = crate::project::open_read_only(project)?;
         if let Ok(line) = session.line_named(name) {
-            let types = if line.structures.iter().any(|s| s.structure_type.is_some()) {
-                ohl_structures::StructureLibrary::load_dir(structures).map_err(|e| e.to_string())?
-            } else {
-                ohl_structures::StructureLibrary::default()
-            };
-            let assemblies = ohl_structures::InsulatorLibrary::load_dir(insulators)
-                .map_err(|e| e.to_string())?;
+            let (types, assemblies) = ohl_session::libraries::read(line, structures, insulators)?;
             return line
                 .resolve(&types, &assemblies)
                 .map_err(|e| format!("project line {name}: {e}"));

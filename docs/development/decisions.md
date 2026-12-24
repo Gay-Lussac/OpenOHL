@@ -8,6 +8,27 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (a string's insulator assembly, read on every line)
+
+A string without a weight of its own takes its weight, wind area,
+stiffness and ratings from the insulator assembly it names. Several
+readers opened the insulator library only when a structure of the line had
+a structure type; on a line without types such a string then had no weight
+and no wind, unsaid until the note of the same day. Built, in active
+development (not approved yet).
+
+- **Read now wherever a line is solved**: the tension, string, lightning,
+  ice shedding, internal clearance and thermal commands, the other lines of
+  a clearance check, the bills; the web page, the network's checks and the
+  offline copies of OHL-Server; OHL-Design for a line file next to no
+  `Structures` folder (a project was read rightly).
+  `ohl line` read it already.
+- **Versions**: the effect of a change and the check of a merge take the
+  assemblies too, and the shipped ones for a project that keeps no
+  insulators, as OHL-Server and `ohl` do.
+- **One question for all**, whether a line needs the libraries, instead of
+  ten copies of a narrower one.
+
 ## 2026-12-24 (micropiles that give under the structure)
 
 Built, in active development (not approved yet).

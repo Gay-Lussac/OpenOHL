@@ -164,6 +164,10 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
             &structures,
             &sections,
         );
+    } else if ohl_session::libraries::needed(&line) {
+        line = line
+            .resolve(&Default::default(), &insulators)
+            .map_err(|e| e.to_string())?;
     }
     let library = crate::wires::load(&libs.cables)?;
     let chosen = cases(&a.cases, &mut line)?;

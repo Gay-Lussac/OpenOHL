@@ -67,6 +67,7 @@ mod sheet_annotations;
 mod sheet_tables;
 mod snap_marker;
 mod staking_legs;
+mod string_assemblies;
 mod string_builder;
 mod string_library;
 mod stringing;

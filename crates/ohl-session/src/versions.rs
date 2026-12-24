@@ -1287,7 +1287,8 @@ fn one_side(choice: Option<&Side>) -> Option<Side> {
 ///   **with its libraries** (one side takes a set off a structure type or
 ///   deletes the type's file, the other strings a section there; each line
 ///   is valid, the merged one resolved is not, and failed to solve only
-///   later). A problem with the libraries that `ours` has already is not
+///   later); a string's insulator assembly the same way, also without a
+///   typed structure. A problem with the libraries that `ours` has already is not
 ///   the merge's (a project keeping its types in a folder, not in the
 ///   file): not reported.
 pub(crate) fn settle_merged(
@@ -1316,7 +1317,7 @@ pub(crate) fn settle_merged(
             "note {id}: what it was put on is not in the merged line — not taken"
         ));
     }
-    if !line.structures.iter().any(|s| s.structure_type.is_some()) {
+    if !crate::libraries::needed(&line) {
         return None;
     }
     let resolved = |s: &State| {
@@ -3303,12 +3304,14 @@ impl Session {
     }
 }
 
-/// The line of `state` with its structure types placed from its own
-/// libraries (`structures`, `insulators`): the line as solved.
+/// The line of `state` with its structure types placed and its strings'
+/// insulator assemblies from its own libraries (`structures`,
+/// `insulators`; one that keeps no insulators takes the shipped ones, as
+/// OHL-Server and `ohl` do): the line as solved.
 pub fn resolved_line(state: &State) -> Result<Line, String> {
     use ohl_structures::LibraryItem;
     let line = state.line().map_err(|e| e.to_string())?;
-    if !line.structures.iter().any(|s| s.structure_type.is_some()) {
+    if !crate::libraries::needed(&line) {
         return Ok(line);
     }
     let mut structures = ohl_structures::StructureLibrary::default();
@@ -3317,8 +3320,17 @@ pub fn resolved_line(state: &State) -> Result<Line, String> {
         let item = ohl_structures::StructureType::parse(path, text).map_err(|e| e.to_string())?;
         structures.insert(path, item).map_err(|e| e.to_string())?;
     }
+    let files = state.library_files("insulators");
+    if files.is_empty() {
+        let shipped = ohl_core::files::shipped_library("insulators");
+        let insulators =
+            ohl_structures::InsulatorLibrary::load_dir(&shipped).map_err(|e| e.to_string())?;
+        return line
+            .resolve(&structures, &insulators)
+            .map_err(|e| e.to_string());
+    }
     let mut insulators = ohl_structures::InsulatorLibrary::default();
-    for (name, text) in state.library_files("insulators") {
+    for (name, text) in files {
         let path = std::path::Path::new(name);
         let item =
             ohl_structures::InsulatorAssembly::parse(path, text).map_err(|e| e.to_string())?;

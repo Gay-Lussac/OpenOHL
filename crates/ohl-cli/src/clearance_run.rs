@@ -480,17 +480,8 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
     }
     let mut other_lines = Vec::new();
     for path in o.other_lines {
-        let mut other = crate::project::load_line(path)?;
-        if other.structures.iter().any(|s| s.structure_type.is_some()) {
-            let structures = ohl_structures::StructureLibrary::load_dir(o.structures)
-                .map_err(|e| e.to_string())?;
-            let insulators = ohl_structures::InsulatorLibrary::load_dir(o.insulators)
-                .map_err(|e| e.to_string())?;
-            other = other
-                .resolve(&structures, &insulators)
-                .map_err(|e| e.to_string())?;
-        }
-        other_lines.push(other);
+        let other = crate::project::load_line(path)?;
+        other_lines.push(ohl_session::libraries::resolved(other, o.structures, o.insulators)?.0);
     }
     // Voltages: every rule must have a requirement for each one it meets.
     let voltages = ohl_clearance::voltages_of(line)?;

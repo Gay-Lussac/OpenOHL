@@ -123,13 +123,11 @@ impl Session {
         ohl_line::part::part_of(&self.line, index, structures, sections, alignments, near)
     }
 
-    /// Whether a structure of the line worked on has a type (its drawing
-    /// then needs the structure libraries).
+    /// Whether the line worked on takes anything from the structure
+    /// libraries ([`crate::libraries::needed`]): a structure with a type,
+    /// or a string that names an insulator assembly.
     pub fn any_typed(&self) -> bool {
-        self.line
-            .structures
-            .iter()
-            .any(|s| s.structure_type.is_some())
+        crate::libraries::needed(&self.line)
     }
 }
 

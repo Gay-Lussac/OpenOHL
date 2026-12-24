@@ -371,7 +371,7 @@ struct Inputs {
 /// The [`Inputs`] `a` asks for; the base case without `--weather` is
 /// still air at `still` °C (its temperature is replaced).
 fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
-    let mut line = crate::project::load_line(&a.file)?;
+    let line = crate::project::load_line(&a.file)?;
     let insulators = a
         .insulators
         .clone()
@@ -380,13 +380,7 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
         .structures
         .clone()
         .unwrap_or_else(|| ohl_core::files::dir_of(&a.file).join("Structures"));
-    if line.structures.iter().any(|s| s.structure_type.is_some()) {
-        let types =
-            ohl_structures::StructureLibrary::load_dir(&structures).map_err(|e| e.to_string())?;
-        let ins =
-            ohl_structures::InsulatorLibrary::load_dir(&insulators).map_err(|e| e.to_string())?;
-        line = line.resolve(&types, &ins).map_err(|e| e.to_string())?;
-    }
+    let mut line = ohl_session::libraries::resolved(line, &structures, &insulators)?.0;
     let library = crate::wires::load(
         &a.library
             .clone()

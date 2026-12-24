@@ -1375,13 +1375,7 @@ pub fn load_resolved(
     let line = load_line(file)?;
     // Resolved also without typed structures, as the app does: the strings'
     // weights, stiffnesses and wind areas come from their insulators.
-    let types = if line.structures.iter().any(|s| s.structure_type.is_some()) {
-        ohl_structures::StructureLibrary::load_dir(structures).map_err(|e| e.to_string())?
-    } else {
-        ohl_structures::StructureLibrary::default()
-    };
-    let assemblies =
-        ohl_structures::InsulatorLibrary::load_dir(insulators).map_err(|e| e.to_string())?;
+    let (types, assemblies) = ohl_session::libraries::read(&line, structures, insulators)?;
     let line = line
         .resolve(&types, &assemblies)
         .map_err(|e| e.to_string())?;

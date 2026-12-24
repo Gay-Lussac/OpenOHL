@@ -198,7 +198,7 @@ fn cables(library: Option<&PathBuf>) -> Result<ohl_cables::Library, String> {
 /// `ohl bom`.
 pub fn bom(args: &BomArgs) -> Result<(), String> {
     let mut line = crate::project::load_line(&args.file)?;
-    if line.structures.iter().any(|s| s.structure_type.is_some()) {
+    if ohl_session::libraries::needed(&line) {
         let (types, ins) = libraries(
             &args.file,
             args.structures.as_ref(),

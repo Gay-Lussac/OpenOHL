@@ -1396,12 +1396,9 @@ fn check_libraries(
         ));
     }
     let (types, insulators, _) = towers::libraries(&after);
-    let typed = out
-        .line
-        .structures
-        .iter()
-        .any(|s| s.structure_type.is_some());
-    if typed && let Err(e) = out.line.resolve(&types, &insulators) {
+    if ohl_session::libraries::needed(&out.line)
+        && let Err(e) = out.line.resolve(&types, &insulators)
+    {
         out.notes.push(format!(
             "the merged line does not resolve with the libraries after the import: {e}"
         ));

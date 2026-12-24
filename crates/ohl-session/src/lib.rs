@@ -5341,6 +5341,7 @@ pub mod interest;
 pub mod join;
 #[cfg(test)]
 mod join_tests;
+pub mod libraries;
 pub mod library_merge;
 pub mod lines;
 pub mod live;

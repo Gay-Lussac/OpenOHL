@@ -1237,26 +1237,25 @@ pub fn model_dir(sources: &Sources) -> PathBuf {
     dir_of(&sources.file)
 }
 
-/// Structure and insulator libraries: when the line has typed structures,
-/// or there are types to add. The types as read, whole; those whose file
-/// holds the text `session` holds of it can be let go and read again from
-/// that text ([`Model::set_types`]; a file read otherwise is kept).
+/// Structure and insulator libraries, for every line (2026-12-24: a line
+/// without typed structures next to no `Structures` folder had none, so
+/// that a string naming an insulator assembly was solved without its weight
+/// and wind, and the string editor offered no assembly). The types as read,
+/// whole; those whose file holds the text `session` holds of it can be let
+/// go and read again from that text ([`Model::set_types`]; a file read
+/// otherwise is kept).
 #[allow(clippy::type_complexity)]
 fn load_types(
     sources: &Sources,
-    line: &Line,
     session: Option<&ohl_session::Session>,
 ) -> Result<
-    Option<(
+    (
         ohl_structures::StructureLibrary,
         ohl_structures::InsulatorLibrary,
-    )>,
+    ),
     String,
 > {
     let dir = structures_dir(sources);
-    if !(line.structures.iter().any(|s| s.structure_type.is_some()) || dir.is_dir()) {
-        return Ok(None);
-    }
     let texts = session.map(|s| s.library_texts("structures"));
     let held = |path: &Path| -> Option<std::sync::Arc<dyn ohl_structures::ItemText>> {
         let text = texts.as_ref()?.get(path.file_name()?.to_str()?)?;
@@ -1266,7 +1265,7 @@ fn load_types(
         ohl_structures::StructureLibrary::load_dir_held(&dir, &held).map_err(|e| e.to_string())?;
     let insulators = ohl_structures::InsulatorLibrary::load_dir(&insulators_dir(sources))
         .map_err(|e| e.to_string())?;
-    Ok(Some((structures, insulators)))
+    Ok((structures, insulators))
 }
 
 /// The structure types' bodies as drawn in the 3D view and the drawings
@@ -4500,7 +4499,7 @@ impl Model {
             Some(s) => s.export(),
             None => load_line(&self.sources.file, None)?.0,
         };
-        let types = load_types(&self.sources, &stored, self.session())?;
+        let types = Some(load_types(&self.sources, self.session())?);
         // (The structures merged with their types kept for the next edits,
         // as when the project opens.)
         let resolve_cache = ohl_line::library::ResolveCache::default();
@@ -5007,7 +5006,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         }
         None => Default::default(),
     };
-    let types = load_types(&sources, &line, session.as_ref())?.map(std::sync::Arc::new);
+    let types = Some(std::sync::Arc::new(load_types(&sources, session.as_ref())?));
     // The types' bodies as drawn, their profiles from the section library
     // the structure models read ([`Model::sections_folder`]), made on a
     // thread meanwhile (2026-12-19: 3.9 s after the rest on a country
@@ -5031,6 +5030,10 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         let dir = structures_dir(&sources);
         step(
             match &library_dir {
+                _ if !dir.is_dir() => format!(
+                    "no structure library; the insulators from {}",
+                    insulators_dir(&sources).display()
+                ),
                 Some(w) if dir.starts_with(w) => {
                     "the structure library from the project".to_owned()
                 }

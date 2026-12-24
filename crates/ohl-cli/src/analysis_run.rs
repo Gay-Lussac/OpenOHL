@@ -428,16 +428,7 @@ pub(crate) fn load_with_structures(m: &ModelArgs) -> Result<Loaded, String> {
     if let Some(s) = m.structures_as {
         line.solver.structures = s;
     }
-    let mut types = ohl_structures::StructureLibrary::default();
-    if line.structures.iter().any(|s| s.structure_type.is_some()) {
-        types = ohl_structures::StructureLibrary::load_dir(&libs.structures)
-            .map_err(|e| e.to_string())?;
-        let insulators = ohl_structures::InsulatorLibrary::load_dir(&libs.insulators)
-            .map_err(|e| e.to_string())?;
-        line = line
-            .resolve(&types, &insulators)
-            .map_err(|e| e.to_string())?;
-    }
+    let (line, types) = ohl_session::libraries::resolved(line, &libs.structures, &libs.insulators)?;
     let sections = match &libs.sections {
         Some(p)
             if !line.solver.structures.is_default()

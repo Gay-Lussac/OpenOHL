@@ -911,3 +911,38 @@ fn a_scene_says_the_wire_types_left_out() {
     assert!(mended.wires[1].error.is_none());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The scene of a line without structure types gives its strings their
+/// insulator assemblies (2026-12-24: only a typed line's were read): T2's
+/// string S1 weighs what its assembly does, shipped or the project's own.
+#[test]
+fn a_scene_reads_the_strings_assemblies_without_types() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut line =
+        ohl_line::Line::load(&repo.join("examples/synthetic-line/synthetic-line.ohl.json"))
+            .unwrap();
+    let string = &mut line.structures[1].strings[0];
+    string.weight = 0.0;
+    string.insulator = Some("example-220-i".into());
+    let shipped = ohl_core::files::shipped_library("insulators").join("example-suspension.ohli");
+    let own = std::fs::read_to_string(shipped)
+        .unwrap()
+        .replace("weight = \"450 N\"", "weight = \"500 N\"");
+    let dir = temp("web-assemblies");
+    for (files, weight) in [(vec![], 450.0), (vec![("own.ohli".to_owned(), own)], 500.0)] {
+        let source = crate::server::SceneSource {
+            revision: 1,
+            seq: 1,
+            line: line.clone(),
+            libraries: [("insulators".to_owned(), files)].into(),
+        };
+        let (s, _) = super::scene(source, &dir);
+        assert_eq!(
+            s.line.structures[1].strings[0].weight, weight,
+            "{:?}",
+            s.notes
+        );
+        assert!(s.wires.iter().all(|w| w.error.is_none()));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

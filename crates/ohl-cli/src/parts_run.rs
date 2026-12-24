@@ -119,7 +119,7 @@ pub fn parts(args: &PartsArgs) -> Result<(), String> {
         },
     )?;
     let mut line = crate::project::load_line(&args.file)?;
-    if line.structures.iter().any(|s| s.structure_type.is_some()) {
+    if ohl_session::libraries::needed(&line) {
         libs.print(&["structures", "insulators"]);
         let types = ohl_structures::StructureLibrary::load_dir(&libs.structures)
             .map_err(|e| e.to_string())?;
@@ -400,9 +400,10 @@ fn resolve_compared(
     said: &mut Vec<String>,
 ) -> Result<ohl_line::Line, String> {
     use ohl_structures::LibraryItem;
-    if !line.structures.iter().any(|s| s.structure_type.is_some()) {
+    if !ohl_session::libraries::needed(&line) {
         return Ok(line);
     }
+    let typed = line.structures.iter().any(|s| s.structure_type.is_some());
     let structures = match files.map(|f| &f.structures) {
         Some(own) if !own.is_empty() => {
             let mut lib = ohl_structures::StructureLibrary::default();
@@ -415,7 +416,7 @@ fn resolve_compared(
             lib
         }
         _ => {
-            if files.is_some() {
+            if typed && files.is_some() {
                 said.push("keeps no structure types of its own: the planned line's used".into());
             }
             ohl_structures::StructureLibrary::load_dir(&libs.structures)

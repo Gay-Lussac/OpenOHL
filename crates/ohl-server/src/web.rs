@@ -888,9 +888,10 @@ pub(crate) fn scene(source: SceneSource, work: &Path) -> (Scene, Vec<String>) {
     }
     let left_out = wires_left_out(&cables);
     notes.extend(left_out.iter().cloned());
-    // Typed structures get their attachments from the structure types.
+    // Typed structures get their attachments from the structure types,
+    // strings their weight and wind area from their insulator assemblies.
     let mut line = source.line;
-    if line.structures.iter().any(|s| s.structure_type.is_some()) {
+    if ohl_session::libraries::needed(&line) {
         let resolved = (|| -> Result<ohl_line::Line, String> {
             let dir =
                 |kind: &str| -> Result<PathBuf, String> {
