@@ -254,7 +254,7 @@ fn beyond_centre(m: &Member, kl_r: f64, fy: f64) -> Option<BeyondCentre> {
     Some(BeyondCentre {
         e,
         stress_per_newton: ev.abs() / wu + eu.abs() / wv,
-        euler: std::f64::consts::PI.powi(2) * s.e * s.area / (kl_r * kl_r),
+        euler: std::f64::consts::PI.powi(2) * modulus(s.e) * s.area / (kl_r * kl_r),
         fy,
         at: format!("at {} {:.0} mm", m.joints[end], e * 1e3),
     })
@@ -293,6 +293,17 @@ pub fn local_buckling_stress(fy: f64, e: f64, w_t: f64) -> f64 {
     } else {
         0.0332 * std::f64::consts::PI.powi(2) * e / (w_t * w_t)
     }
+}
+
+/// The modulus of elasticity of steel in ASCE 10-97's formulas (its
+/// notation, 200 GPa = 29 000 ksi), Pa.
+pub const E_STEEL: f64 = 200e9;
+
+/// The modulus the capacities take: the material's, at most the standard's
+/// (2026-12-24; before, the material's: 210 GPa gave a slender member up to
+/// 5 % more than the standard).
+pub fn modulus(e: f64) -> f64 {
+    e.min(E_STEEL)
 }
 
 /// The design compressive stress F_a, Pa, at effective slenderness `kl_r`
@@ -360,7 +371,7 @@ fn capacity_of(m: &Member, partner_in_tension: Option<bool>, worked: Option<&Wor
     let Some(fy) = s.yield_strength else {
         return out;
     };
-    let e = s.e;
+    let e = modulus(s.e);
     let a = s.area;
     let mut assumed: Vec<String> = Vec::new();
     // Slenderness.
@@ -1221,7 +1232,7 @@ pub fn force_without_analysis(
 
 /// Block shear (ASCE 10-97 Eq. 3.10-1): P = 0.60 A_v f_u + A_t f_y, A_v =
 /// t (e + (n − 1) s − (n − ½) d_h) along a bolt line of n bolts (the
-/// bolts shared out over the gauge lines), A_t = t (c − ½ d_h) from the
+/// bolts shared out over the gauge lines, rounded down), A_t = t (c − ½ d_h) from the
 /// line nearest the toe to the toe. The end distance and pitch from the
 /// end's connection, else the member's; the distance to the toe from the
 /// connection's gauges (the leg's width less the largest), else the edge
@@ -1248,7 +1259,9 @@ fn block_shear(
         .or(d.end_distance)
         .ok_or("no end distance")?;
     let lines = b.holes.unwrap_or(1).max(1);
-    let n = b.count.div_ceil(lines).max(1);
+    // The fewest bolts a line can have: which line the odd bolt is on is
+    // not known (2026-12-24; before, the most: a longer shear plane).
+    let n = (b.count / lines).max(1);
     let pitch = if n > 1 {
         end.and_then(|e| e.pitch).or(d.spacing).ok_or("no pitch")?
     } else {

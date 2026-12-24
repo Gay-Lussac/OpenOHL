@@ -845,7 +845,8 @@ fn bolts_beyond_the_legs_centre_line_bend_the_angle() {
     let (eu, ev) = (0.015 * th.cos(), -0.015 * th.sin());
     let per_n = ev.abs() / q.wel_u.unwrap() + eu.abs() / q.wel_v.unwrap();
     let kl_r = c.kl_r.unwrap();
-    let pe = std::f64::consts::PI.powi(2) * E * q.area / (kl_r * kl_r);
+    // (The standard's 200 GPa: 2026-12-24, before the steel's 210.)
+    let pe = std::f64::consts::PI.powi(2) * 200e9 * q.area / (kl_r * kl_r);
     assert!((b.euler - pe).abs() < 1e-6 * pe, "{b:?} {pe}");
     let bend = 40e3 * per_n / ((1.0 - 40e3 / pe) * 355e6);
     let u = member_usage(&a, &beyond, &f, None, false, 1.0, None, None);
@@ -1056,4 +1057,196 @@ fn compression_without_a_yield_strength_is_marked() {
         "{}",
         u.governs
     );
+}
+
+/// The column's modulus is ASCE 10-97's 200 GPa where the material gives
+/// more (2026-12-24; before, the material's 210), by hand: L 100×10 (no
+/// root radius), S 355, 3 m, concentric: A = 1 900 mm², r_v = 19.66 mm, KL/r
+/// = 152.6 above C_c = π √(2 × 200 000/355) = 105.45: F_a = π² × 200 000 /
+/// 152.6² = 84.8 MPa, 5 % below that of 210 GPa.
+#[test]
+fn the_standards_modulus_of_elasticity() {
+    let (mut s, q) = profiled(ohl_sections::Shape::EqualAngle {
+        h: 0.1,
+        t: 0.010,
+        r: 0.0,
+    });
+    let of = |s: &Section| {
+        let m = member(
+            "c",
+            s.clone(),
+            3.0,
+            MemberDesign {
+                length_ratios: Some([1.0; 3]),
+                ..MemberDesign::default()
+            },
+            Some(Ends::None),
+        );
+        capacity(&m, None).compression.unwrap().0
+    };
+    let kl = 3.0 / (q.iv / q.area).sqrt();
+    let want = std::f64::consts::PI.powi(2) * 200e9 / (kl * kl) * q.area;
+    assert!((kl - 152.6).abs() < 0.1, "{kl}");
+    assert!((of(&s) - want).abs() < 1e-6 * want, "{} {want}", of(&s));
+    // A softer material keeps its own.
+    s.e = 190e9;
+    assert!((of(&s) - 0.95 * want).abs() < 1e-6 * want);
+}
+
+/// Five bolts in two gauge lines: the shear plane of the line with two
+/// (which line has the third is not known; before, three), by hand: an L
+/// 100×10 bolted by one leg, M16 in holes taken as 17.6 + 1.6 = 19.2 mm,
+/// end distance 35, pitch 50, edge 30 mm, f_u 490, f_y 355 MPa: A_v = 10
+/// (35 + 50 − 1.5 × 19.2) = 562 mm², A_t = 10 (30 − 9.6) = 204 mm²: 0.60 ×
+/// 562 × 490 + 204 × 355 = 237.65 kN (with three on the line 328.2 kN).
+#[test]
+fn block_shear_of_an_odd_number_of_bolts() {
+    let (mut s, _) = profiled(ohl_sections::Shape::EqualAngle {
+        h: 0.1,
+        t: 0.010,
+        r: 0.0,
+    });
+    s.ultimate = Some(490e6);
+    let m = member(
+        "b",
+        s,
+        2.0,
+        MemberDesign {
+            connected_leg: Some(ConnectedLeg::Long),
+            end_distance: Some(0.035),
+            spacing: Some(0.050),
+            edge_distance: Some(0.030),
+            bolts: Some(Bolts {
+                diameter: 0.016,
+                hole: None,
+                count: 5,
+                shear_planes: 1,
+                shear_capacity: Some(1e6),
+                ultimate: Some(800e6),
+                holes: Some(2),
+                grade: None,
+            }),
+            ..MemberDesign::default()
+        },
+        None,
+    );
+    let (t, what) = capacity(&m, None).tension.unwrap();
+    assert_eq!(what, "block shear");
+    assert!((t - 237.648e3).abs() < 1.0, "{t}");
+}
+
+/// The nominal force of a redundant crossing member asks its partner for 20
+/// % of that force, not of the member's own (2026-12-24): own compression
+/// 1 kN, the partner in 0.5 kN of tension holds it (50 %); its nominal force
+/// 2.5 % of 400 kN = 10 kN is not held (5 %).
+#[test]
+fn a_nominal_force_asks_its_partner_too() {
+    let (s, _) = profiled(ohl_sections::Shape::EqualAngle {
+        h: 0.06,
+        t: 0.006,
+        r: 0.0,
+    });
+    let m = member(
+        "x",
+        s,
+        3.0,
+        MemberDesign {
+            class: Some(MemberClass::Crossing),
+            length_ratios: Some([0.5; 3]),
+            ..MemberDesign::default()
+        },
+        Some(Ends::None),
+    );
+    let a = crate::model::Analysis {
+        single_angle_moments: false,
+        no_compression: false,
+        redundant_force: Some(0.025),
+    };
+    let u = |partner: f64| {
+        crate::check::member_usage(
+            &a,
+            &m,
+            &axial(-1e3, 3.0),
+            Some(partner),
+            false,
+            1.0,
+            Some(Ok(crate::model::Supported {
+                member: "leg".into(),
+                joint: "j".into(),
+                force: 400e3,
+                via_redundant: false,
+            })),
+            None,
+        )
+        .usage
+        .unwrap()
+    };
+    let alone = capacity(&m, Some(false)).compression.unwrap().0;
+    let held = capacity(&m, Some(true)).compression.unwrap().0;
+    assert!(held > 1.1 * alone);
+    assert!((u(0.5e3) - 10e3 / alone).abs() < 1e-9);
+    assert!((u(2e3) - 10e3 / held).abs() < 1e-9);
+}
+
+/// Over 2 000 invented bars with bending: the usage does not jump where
+/// the axial force changes its sign, and grows with it either way.
+#[test]
+fn nothing_jumps_where_the_axial_force_changes_sign() {
+    let mut seed = 20_261_224u64;
+    let mut next = |from: f64, to: f64| {
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        from + (to - from) * ((seed >> 11) as f64 / (1u64 << 53) as f64)
+    };
+    let a = crate::model::Analysis {
+        single_angle_moments: true,
+        no_compression: false,
+        redundant_force: None,
+    };
+    for k in 0..2000 {
+        let h = next(0.05, 0.4);
+        let b = h * next(0.4, 1.0);
+        let t = h * next(0.045, 0.09);
+        let (mut s, q) = profiled(match k % 4 {
+            0 => ohl_sections::Shape::ISection {
+                h,
+                b,
+                tw: t,
+                tf: 1.5 * t,
+                r: 0.0,
+            },
+            1 => ohl_sections::Shape::RectangularHollow { h, b, t },
+            2 => ohl_sections::Shape::EqualAngle { h, t, r: 0.0 },
+            _ => ohl_sections::Shape::UnequalAngle { h, b, t, r: 0.0 },
+        });
+        s.wy = q.wel_y;
+        s.wz = q.wel_z;
+        let l = next(0.5, 6.0);
+        let mut m = member("f", s, l, MemberDesign::default(), None);
+        m.kind = MemberKind::Frame;
+        m.frame = true;
+        let mut f = axial(0.0, l);
+        for (i, w) in [(4, q.wel_y), (5, q.wel_z), (10, q.wel_y), (11, q.wel_z)] {
+            f.end_forces[i] = next(-1.0, 1.0) * w.unwrap() * 355e6;
+        }
+        let at = |n: f64| {
+            let mut f = f.clone();
+            f.axial = n;
+            crate::check::member_usage(&a, &m, &f, None, false, 1.0, None, None)
+                .usage
+                .unwrap()
+        };
+        let i = m.section.i_min;
+        let small = 1e-7 * (m.section.area * 355e6).min(E * i / (l * l));
+        let u0 = at(0.0);
+        for n in [-small, small] {
+            assert!(
+                (at(n) - u0).abs() < 1e-4 * (1.0 + u0),
+                "{k} {n} {} {u0}",
+                at(n)
+            );
+            assert!(at(1e5 * n) >= at(n));
+        }
+    }
 }

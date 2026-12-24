@@ -214,7 +214,7 @@ each time; it is never decoration.
 
 1. Click **Next: Calculate**.
 2. Read the first line under **Check**: the largest usage of the members,
-   the case, and what governs: 82 % in *ice*. **Under 100 % passes.**
+   the case, and what governs: 84 % in *ice*. **Under 100 % passes.**
 3. Click a case in the list: the view shows the pylon bent by it and the
    forces at the feet.
 4. Click a member: the Inspector says its force and its strength.

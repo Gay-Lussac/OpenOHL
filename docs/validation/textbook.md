@@ -481,8 +481,9 @@ with all its inputs were compared yet.
 ### Member capacities by ASCE 10-97 (`benchmarks/structures-fe/asce10.toml`)
 
 Calculation `structures.fe` (output `usage_m`), on invented single bars
-(10 cm², \\( r = 2.236 \\) cm, \\( r_v = 1.414 \\) cm, E = 210 GPa,
-strength factor 1). The expected usages are the force over the capacity
+(10 cm², \\( r = 2.236 \\) cm, \\( r_v = 1.414 \\) cm, their steel given with 210 GPa,
+strength factor 1; the capacities with the standard's own 200 GPa, since
+2026-12-24). The expected usages are the force over the capacity
 computed by hand from the published member formulas of ASCE 10-97,
 *Design of Latticed Steel Transmission Structures* (ASCE), metric form
 ([theory](../theory/asce10.md)); each case's

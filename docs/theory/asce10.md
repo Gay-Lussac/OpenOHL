@@ -47,7 +47,7 @@ this method ([structure analysis](structures-fe.md#member-usage)).
 | Input | From | Used for |
 |---|---|---|
 | \\( A, I_y, I_z, I_v \\) (minor principal) | the cross-section (library profile or `[[section]]` table) | radii of gyration \\( r = \sqrt{I/A} \\) |
-| \\( E, f_y, f_u \\) | the material | column curve, local buckling, net section, bearing |
+| \\( E, f_y, f_u \\) | the material; \\( E \\) at most the standard's 200 GPa (2026-12-24; before, the material's: a slender member of 210 GPa got up to 5 % too much, not on the safe side) | column curve, local buckling, net section, bearing |
 | shape and dimensions | the library profile | \\( w/t \\), shear centre, \\( C_w \\), \\( J \\), symmetry |
 | \\( L \\) | the member's `lk` when given, else its length between its joints | slenderness |
 | length ratios \\( \rho_y, \rho_z, \rho_v \\) | `[member.design] length_ratios`, else the member's `k` (or `lk`) on all three; none of them given: **worked out from what braces the member** ([below](#buckling-lengths-from-what-braces-the-member)) | \\( L/r \\) per axis |
@@ -86,6 +86,8 @@ in tension of **at least 20 % of the member's compression** in the load
 case (Example 7: "If the member in tension has a force of not less than
 20% of the force in the compression member, the crossover point provides
 support resisting out-of-plane buckling"; before 2026-11-19 any tension).
+A redundant member's nominal force asks the partner for 20 % of that force
+(2026-12-24; before, of the member's own).
 Otherwise its \\( L/r \\) is at least its whole length over the smaller
 geometric radius \\( \min(r_y, r_z) \\): it may buckle out of its plane
 over its full length. **Conservative:** a partner compressed less than
@@ -341,7 +343,7 @@ eccentric end gives its gauges (`asce10::beyond_centre`):
   **on the safe side**; at or above \( P_e \) the usage is infinite.
 - **NOT ON THE SAFE SIDE, said on the member**: lateral-torsional
   buckling of the angle under this moment is not checked — ASCE 10-97
-  3.14 gives no rule for angles — so a long angle's bending capacity about
+  3.14.8 gives a rule for equal legs, not built — so a long angle's bending capacity about
   its major axis can be lower than \\( F_y W_u \\) and its usage higher than
   shown; check such a member by hand (or give the gauge within the
   centre line). The member reads `[not on the safe side: lateral-torsional
@@ -423,7 +425,10 @@ The tension capacity is the least, at the weaker end, of:
   \\( A_t = t\,(c - \tfrac12 d_h) \\) the net area in tension from the hole to
   the toe. \\( e \\) is the end distance (`end_distance`), \\( s \\) the pitch
   (the connection's `pitch`, else the member's `spacing`), \\( n \\) the
-  bolts of one line (the bolts shared out over the gauge lines),
+  bolts of one line (the bolts shared out over the gauge lines, rounded
+  down: which line has an odd bolt is not known, **conservative**;
+  2026-12-24 — before, rounded up, not on the safe side: five bolts in two
+  lines were given the shear plane of three),
   \\( c \\) the distance from the line nearest the toe to the toe: the
   connected leg's width less the largest gauge, else the `edge_distance`
   (taken to the toe). **Conservative:** the standard asks for it when the
@@ -828,7 +833,9 @@ by hand]` with the clause, and never shown as passing:
   1 % or more: *compression with bending by the linear sum, without the
   amplification and C_m (ASCE 10-97 3.12, 3.13)*; an I section, channel
   or two channels whose major-axis moment adds 1 % or more:
-  *lateral-torsional buckling not checked (ASCE 10-97 3.14)*;
+  *lateral-torsional buckling not checked (ASCE 10-97 3.14)*, since
+  2026-12-24 also of angles (3.14.8 gives a rule for equal legs, not
+  built), their built-ups and a section whose shape is not known;
 - a frame whose shear reaches 1 % of \\( A f_y/\sqrt3 \\): *shear … and
   torsion … not checked (ASCE 10-97 3.15)* (the torsion is given with the
   shear, not screened alone).

@@ -263,4 +263,30 @@ mod tests {
         };
         assert!((w_t(&bent) - (0.484 - 2.0 * 0.032) * half.tan() / 0.008).abs() < 1e-9);
     }
+
+    /// Nothing jumps where the axial force changes its sign.
+    #[test]
+    fn a_shafts_usage_at_no_axial_force() {
+        for k in 0..400 {
+            let x = |m: u32| f64::from((k * 37 + 11) % m) / f64::from(m);
+            let s = Shaft {
+                sides: [None, Some(8), Some(12), Some(16)][k as usize % 4],
+                d: 0.2 + 0.8 * x(101),
+                t: 0.006 + 0.014 * x(53),
+                bend_radius: None,
+            };
+            let (a, i) = s.area_inertia();
+            let m = 1.5 * 345e6 * i / s.reach() * x(97);
+            let (v, t) = (0.05 * a * 345e6 * x(31), 0.2 * m * x(29));
+            let at = |n: f64| usage(&s, n, m, v, t, 345e6, 1.0).0;
+            let (u0, small) = (at(0.0), 1e-7 * a * 345e6);
+            for n in [-small, small] {
+                assert!(
+                    at(n) == u0 || (at(n) - u0).abs() < 1e-5 * (1.0 + u0),
+                    "{k} {s:?} {} {u0}",
+                    at(n)
+                );
+            }
+        }
+    }
 }

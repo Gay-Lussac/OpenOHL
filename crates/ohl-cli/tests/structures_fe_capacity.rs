@@ -70,7 +70,7 @@ fn each_capacity_method_is_used_and_said() {
     let asce = run("asce", &[]);
     assert!(asce.contains("member capacities: ASCE 10-97"), "{asce}");
     assert!(
-        asce.contains("compression 20.0 kN of 162.2 kN (KL/r 113) [assumed: length ratios 1, both ends eccentric"),
+        asce.contains("compression 20.0 kN of 154.5 kN (KL/r 113) [assumed: length ratios 1, both ends eccentric"),
         "{asce}"
     );
     let simple = run("simple", &["--capacity", "simple"]);

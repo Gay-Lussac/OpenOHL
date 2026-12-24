@@ -267,8 +267,7 @@ pub fn moment_factor(g: &BoltGroup) -> f64 {
     f64::from(g.count) * rmax / sum
 }
 
-/// ASCE 10-97's modulus of elasticity of steel, 200 000 MPa (Appendix A).
-const E_STEEL: f64 = 200e9;
+use crate::asce10::E_STEEL;
 
 /// A plate in compression as a strut (2026-11-18): neither ASCE 10-97 nor
 /// SIA 263 gives a rule for a gusset plate's buckling — an assumption on

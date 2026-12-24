@@ -211,7 +211,9 @@ format. **Usages of structures checked before can be higher now.**
 - **SIA 263, lateral-torsional buckling whatever the axial force** (4.5.2.1). Before, only beside a
   compression. An I section of 300 mm, 6 m, with 90 kN m at N = 0: 75 % before, 120 % now. What a pull
   helps is left out (safe side). Said as not checked where a section has no values for it.
-- **SIA 263, loads along a compressed bar**: their moment counts as uniform (5.1.9.1); a section with
+- **SIA 263, loads along a compressed bar**: their moment counts as uniform (5.1.9.1), its end moments
+  by ω as without them (before, all of it uniform where it is bent most between its joints: such a bar
+  can read a little lower now, never below the section bent most); a section with
   given values only has its stability with bending checked too, class 3 and curve d.
 - **SIA 263, an angle of class 4** (thin legs): its effective centre moves to the heel, away from the
   bolts; the shift had the wrong sign. An L 100 × 6 in S 355, 1.5 m, 50 kN: 107.5 % before, 129.3 % now.
@@ -223,7 +225,8 @@ format. **Usages of structures checked before can be higher now.**
 - **SIA 263, long joints in shear and tension** (78): the shear resistance lowered for the joint's
   length and its packings there too, not in the shear row alone.
 - **ASCE 10-97 with its own modulus of elasticity**, 200 GPa (29 000 ksi), where a material gives more:
-  its curves are written for it. Slender bars of steel given with 210 GPa lose up to 5 %.
+  its curves are written for it. Slender bars of steel given with 210 GPa lose up to 5 %. The
+  validation cases asce10-001 to 004 and 007 were worked out with 210 GPa: evaluated again by hand.
 - **Block shear with an odd number of bolts on two lines**: the line with the fewer bolts counts, in
   both codes; before, the one with the more.
 - **Load cases of ice with wind** (EN 50341-1, ASCE MOP 74): a load case has one factor for each

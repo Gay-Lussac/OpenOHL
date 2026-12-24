@@ -179,9 +179,10 @@ fn model(extra: &str, bolts: &BoltLibrary) -> Model {
 
 const D1: usize = 2;
 
-/// Euler's column capacity of D1 at `kl_r`, N (KL/r above C_c).
+/// Euler's column capacity of D1 at `kl_r`, N (KL/r above C_c), with the
+/// standard's own E, 200 GPa (since 2026-12-24; the steel's 210 before).
 fn column(kl_r: f64) -> f64 {
-    std::f64::consts::PI.powi(2) * 210e9 / (kl_r * kl_r) * 10e-4
+    std::f64::consts::PI.powi(2) * 200e9 / (kl_r * kl_r) * 10e-4
 }
 
 /// Two bolts into the leg at N2 only (its stiffness I/L five times D1's,

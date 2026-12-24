@@ -65,14 +65,15 @@ pub fn member_usage(
     // The crossing partner holds it out of its plane while in tension of
     // at least 20 % of its compression in this case (Appendix B, Example
     // 7; 2026-11-19, before: any tension).
-    let partner = partner_axial.map(|a| partner_holds(a, f.axial));
-    let own = usage_of(analysis, m, f, partner, kept_active, strength, worked);
+    // It is asked of the nominal force of a redundant member too, against
+    // that force (2026-12-24; before, as of the member's own).
+    let own = usage_of(analysis, m, f, partner_axial, kept_active, strength, worked);
     match analysis.redundant_force {
         Some(share) => with_redundant_force(
             analysis,
             m,
             f,
-            partner,
+            partner_axial,
             kept_active,
             strength,
             share,
@@ -107,7 +108,7 @@ fn with_redundant_force(
     analysis: &Analysis,
     m: &Member,
     f: &MemberForces,
-    partner: Option<bool>,
+    partner_axial: Option<f64>,
     kept_active: bool,
     strength: f64,
     share: f64,
@@ -159,7 +160,7 @@ fn with_redundant_force(
         analysis,
         m,
         &pieces(nominal),
-        partner,
+        partner_axial,
         kept_active,
         strength,
         worked,
@@ -169,7 +170,7 @@ fn with_redundant_force(
             analysis,
             m,
             &pieces(-nominal),
-            partner,
+            partner_axial,
             kept_active,
             strength,
             worked,
@@ -222,7 +223,7 @@ fn usage_of(
     analysis: &Analysis,
     m: &Member,
     f: &MemberForces,
-    partner: Option<bool>,
+    partner_axial: Option<f64>,
     kept_active: bool,
     strength: f64,
     worked: Option<&Worked>,
@@ -240,6 +241,7 @@ fn usage_of(
     }
     let n = f.axial;
     let kn = |x: f64| x / 1000.0;
+    let partner = partner_axial.map(|p| partner_holds(p, n));
     // The design method's capacities (none: the simple check).
     let asce = s
         .yield_strength
@@ -358,8 +360,8 @@ fn usage_of(
                 let bend = b.usage(-n, strength);
                 beyond_said = Some(
                     "lateral-torsional buckling of the angle under the bending of its bolts \
-                     beyond the leg's centre line not checked (ASCE 10-97 3.14 gives no rule \
-                     for angles), so a long angle's bending capacity can be lower than F_y·W"
+                     beyond the leg's centre line not checked (ASCE 10-97 3.14.8, a \
+                     rule for equal legs, not built), so a long angle's bending capacity can be lower than F_y·W"
                         .to_owned(),
                 );
                 Some((
@@ -599,12 +601,39 @@ fn uncovered_clauses(
                 .to_owned(),
         );
     }
-    if matches!(
-        shape,
+    // An open section bent about an axis it can buckle sideways from
+    // (2026-12-24: angles, their built-ups, sections of given values too,
+    // and about z where that is the major axis; before, not said).
+    let major = if s.iy >= s.iz {
+        share(my, cap_y)
+    } else {
+        share(mz, cap_z)
+    };
+    match shape {
         Some(Shape::ISection { .. } | Shape::Channel { .. } | Shape::DoubleChannel { .. })
-    ) && share(my, cap_y) >= ANGLE_MOMENTS_SAID
-    {
-        out.push("lateral-torsional buckling not checked (ASCE 10-97 3.14)".to_owned());
+            if major >= ANGLE_MOMENTS_SAID =>
+        {
+            out.push("lateral-torsional buckling not checked (ASCE 10-97 3.14)".to_owned());
+        }
+        Some(Shape::EqualAngle { .. } | Shape::UnequalAngle { .. })
+            if share(my, cap_y) + share(mz, cap_z) >= ANGLE_MOMENTS_SAID =>
+        {
+            out.push(
+                "lateral-torsional buckling not checked (ASCE 10-97 3.14; 3.14.8 for equal legs)"
+                    .to_owned(),
+            );
+        }
+        Some(Shape::DoubleAngle { .. } | Shape::StarAngle { .. } | Shape::CrossAngle { .. })
+            if major >= ANGLE_MOMENTS_SAID =>
+        {
+            out.push("lateral-torsional buckling not checked (ASCE 10-97 3.14)".to_owned());
+        }
+        None | Some(Shape::General { .. }) if major >= ANGLE_MOMENTS_SAID => out.push(
+            "lateral-torsional buckling not checked (the section's shape not known; ASCE 10-97 \
+             3.14)"
+                .to_owned(),
+        ),
+        _ => {}
     }
     let e = &f.end_forces;
     let shear = e[1].hypot(e[2]).max(e[7].hypot(e[8]));

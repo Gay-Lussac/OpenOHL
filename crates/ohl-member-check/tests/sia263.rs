@@ -293,6 +293,11 @@ fn the_examples_give_the_cores_numbers() {
 /// (3.10.5): 126.9 kN instead of 137.1 kN by its yield strength (12 lines);
 /// with both put back the lines hash to the value before
 /// (0x4eb6_d8c7_3094_00cc), so every other usage's bits are the same.
+/// Recorded again 2026-12-24 (the standard's own E, 200 GPa, where the
+/// steel gives 210): 1 045 usages higher, by up to 5.0 %, every one a
+/// compression by its column; none lower; m53 of `type-02.ohls` in case D
+/// (without its buckling lengths, as here) from 99.8 to 104.8 %. One line in
+/// words only.
 #[test]
 fn the_examples_keep_the_cores_asce10_numbers() {
     if !built() {
@@ -307,7 +312,7 @@ fn the_examples_keep_the_cores_asce10_numbers() {
         lines(&repo().join(f), &sections, "asce10-97", &mut out);
     }
     assert_eq!(out.lines().count(), 2256);
-    assert_eq!(fnv(&out), 0xc5d5_c6ad_164b_3817, "{out}");
+    assert_eq!(fnv(&out), 0x9b67_44c5_ab53_13f0, "{out}");
 }
 
 fn library() -> ohl_sections::SectionLibrary {
