@@ -362,6 +362,28 @@ What it is now:
   copy it had kept in its temporary folder: cleaned there, nobody could join
   until the next edit. It is now made again.
 
+## 2026-12-24 (whose loads a file holds)
+
+The loads typed for one structure of a line, and the load cases made for it by a design code, are
+files with its name in theirs. Two structures could end up with one file. Built, in active
+development (not approved yet). [Data model](data-model.md#library-files).
+
+- **Every structure has a file name of its own** (`ohl_structures::placed_files::file_part`), also
+  where a disk does not tell capitals apart: `T2` stays `T2`; "T1/2" is `T1_2+` and eight digits, so
+  that "T1.2" is another one.
+- **The file says whose it is**: a column `structure` in the typed loads, `structure` in the made
+  cases. A file of another structure is refused, saying whose it is.
+- **An older file is still found** where it can only be of one structure. Where it can be of two, it
+  is taken for neither, and the program names both: a load of the wrong tower is worse than none
+  that is said to be missing. It is set aside, not deleted.
+- **They go where the structure goes**, in the same command and the same undo: renamed with it,
+  deleted with it (the command says so). A new structure never takes what an earlier one of its name
+  left. Who may rename a structure may rename its files; that gives no right on other libraries.
+- **A merge says which loads have no structure any more** (one side renamed it, the other typed for
+  it): nothing is guessed.
+- The line's values and the foundation chosen, which are written anew each time, take the new names
+  only.
+
 ## 2026-12-24 (the report of a whole line's foundations)
 
 The table of a line in one page to print, with the full reports of ticked structures behind it.

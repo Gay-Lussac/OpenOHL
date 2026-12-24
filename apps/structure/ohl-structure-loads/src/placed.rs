@@ -120,6 +120,9 @@
 
 use std::path::{Path, PathBuf};
 
+use ohl_structures::placed_files::{
+    LOADS_SUFFIX, MADE_CASES_SUFFIX, file_part, older_file_part, set_aside_part,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::recipe::{LineQuantity, LoadCaseRecipe};
@@ -137,11 +140,14 @@ pub const LINE_VALUES_FILE_FORMAT: &str = "ohl-structure-line-values";
 /// 2026-11-16; 12: the placed structure's legs chosen one by one,
 /// 2026-12-13; 13: the wire ends, 2026-12-22; 14: what the placed
 /// structure stands on, 2026-12-23; 15: how the terrain falls there,
-/// 2026-12-23; 16: the way it looks, 2026-12-23; older files are read
-/// too).
+/// 2026-12-23; 16: the way it looks, 2026-12-23; 17: the structures
+/// whose files were named alike, 2026-12-24; older files are read too).
 /// The newest version read; a file is written at the lowest its values
 /// need ([`PlacedValues::needed_version`]).
-pub const LINE_VALUES_FILE_VERSION: u32 = 16;
+pub const LINE_VALUES_FILE_VERSION: u32 = 17;
+/// The version of a file that names no structure whose files were named
+/// alike ([`PlacedValues::named_alike`]).
+pub const LINE_VALUES_FILE_VERSION_WITHOUT_ALIKE: u32 = 16;
 /// The version before the way the placed structure looks (what a file without
 /// it is written as at most).
 pub const LINE_VALUES_FILE_VERSION_WITHOUT_DIRECTION: u32 = 15;
@@ -746,6 +752,10 @@ pub struct PlacedValues {
     /// older file).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub foundation: Option<PlacedFoundation>,
+    /// The other structures of its file in the line whose files beside it
+    /// had this one's name before 2026-12-24 (version 17; [`named_alike`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub named_alike: Vec<String>,
 }
 
 impl PlacedValues {
@@ -798,6 +808,7 @@ impl PlacedValues {
             local_wind: None,
             extension: None,
             foundation: None,
+            named_alike: Vec::new(),
         }
     }
 
@@ -821,8 +832,12 @@ impl PlacedValues {
         let moments = !self.values.moments.is_empty()
             || self.others.iter().any(|o| !o.values.moments.is_empty());
         let stands = self.foundation.as_ref();
-        if stands.is_some_and(|f| f.right_deg.is_some() || f.surface.is_some_and(|s| s.up != 0.0)) {
+        if !self.named_alike.is_empty() {
             LINE_VALUES_FILE_VERSION
+        } else if stands
+            .is_some_and(|f| f.right_deg.is_some() || f.surface.is_some_and(|s| s.up != 0.0))
+        {
+            LINE_VALUES_FILE_VERSION_WITHOUT_ALIKE
         } else if stands.is_some_and(|f| f.surface.is_some()) {
             LINE_VALUES_FILE_VERSION_WITHOUT_DIRECTION
         } else if self.foundation.is_some() {
@@ -971,20 +986,6 @@ impl LineValues {
     }
 }
 
-/// A placed structure's id as a part of a file name: letters, digits, `-`
-/// and `_` kept, anything else `_`.
-pub fn file_part(id: &str) -> String {
-    id.chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect()
-}
-
 fn beside(structure_file: &Path, suffix: &str) -> PathBuf {
     let stem = structure_file
         .file_stem()
@@ -994,12 +995,17 @@ fn beside(structure_file: &Path, suffix: &str) -> PathBuf {
 
 /// Where the load cases a design-code plugin made for placed structure
 /// `placed` are kept, beside the structure file:
-/// `<stem>.<placed structure>.made-cases.toml`.
+/// `<stem>.<placed structure>.made-cases.toml` ([`file_part`]).
 pub fn made_cases_path(structure_file: &Path, placed: &str) -> PathBuf {
-    beside(
-        structure_file,
-        &format!(".{}{MADE_CASES_SUFFIX}", file_part(placed)),
-    )
+    let part = file_part(placed);
+    beside(structure_file, &format!(".{part}{MADE_CASES_SUFFIX}"))
+}
+
+/// Where they were kept before 2026-12-24; none: at the same place.
+pub fn older_made_cases_path(structure_file: &Path, placed: &str) -> Option<PathBuf> {
+    let part = older_file_part(placed);
+    let at = beside(structure_file, &format!(".{part}{MADE_CASES_SUFFIX}"));
+    (part != file_part(placed)).then_some(at)
 }
 
 /// Where what OHL-Foundations chose for a structure to stand on is handed
@@ -1011,17 +1017,32 @@ pub fn foundation_choice_path(structure_file: &Path, placed: Option<&str>) -> Pa
     beside(structure_file, &format!("{placed}.foundation-choice.toml"))
 }
 
-/// How the file names of [`made_cases_path`] end.
-pub const MADE_CASES_SUFFIX: &str = ".made-cases.toml";
-
 /// Where the values typed over the load table are kept, beside the
 /// structure file: `<stem>.loads.csv` for the structure on its own,
-/// `<stem>.<placed structure>.loads.csv` for one placed structure.
+/// `<stem>.<placed structure>.loads.csv` for one placed structure
+/// ([`file_part`]).
 pub fn overrides_path(structure_file: &Path, placed: Option<&str>) -> PathBuf {
     match placed {
-        None => beside(structure_file, ".loads.csv"),
-        Some(id) => beside(structure_file, &format!(".{}.loads.csv", file_part(id))),
+        None => beside(structure_file, LOADS_SUFFIX),
+        Some(id) => beside(structure_file, &format!(".{}{LOADS_SUFFIX}", file_part(id))),
     }
+}
+
+/// Where they were kept before 2026-12-24 for placed structure `placed`;
+/// none: at the same place.
+pub fn older_overrides_path(structure_file: &Path, placed: &str) -> Option<PathBuf> {
+    let part = older_file_part(placed);
+    let at = beside(structure_file, &format!(".{part}{LOADS_SUFFIX}"));
+    (part != file_part(placed)).then_some(at)
+}
+
+/// Where a file at [`overrides_path`] goes that could be of two structures,
+/// before one of them writes its own there.
+pub fn set_aside_path(structure_file: &Path, placed: &str) -> PathBuf {
+    beside(
+        structure_file,
+        &format!(".{}{LOADS_SUFFIX}", set_aside_part(placed)),
+    )
 }
 
 /// Where the line application writes a placed structure's line values,

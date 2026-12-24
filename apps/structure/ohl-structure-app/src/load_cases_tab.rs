@@ -98,6 +98,9 @@ pub struct LoadCasesTab {
     pub made_problem: Option<String>,
     /// Overrides changed since the file was saved.
     pub overrides_dirty: bool,
+    /// The file of the typed loads was not taken (not readable, or it can
+    /// be of two structures).
+    not_taken: bool,
     /// Arrows drawn in the view.
     pub arrows: bool,
     /// Arrow length per kN, m.
@@ -125,6 +128,7 @@ impl Default for LoadCasesTab {
             made: None,
             made_problem: None,
             overrides_dirty: false,
+            not_taken: false,
             arrows: true,
             arrow_scale: 0.5,
             generation: 0,
@@ -150,27 +154,41 @@ impl LoadCasesTab {
         *self = kept;
         // Before the typed values: an error of theirs is not to lose them.
         if let Some(id) = self.placed.clone() {
-            let at = ohl_structure_loads::made_cases_path(path, &id);
-            self.made = ohl_structure_link::made_cases::MadeCases::load(&at)?;
+            self.made = ohl_structure_link::made_cases::MadeCases::of_placed(path, &id)?;
         }
-        self.overrides =
-            ohl_structure_link::placed_loads::typed_values(path, self.placed.as_deref())?;
+        // (Not taken: saving then writes what the table shows, also when
+        // nothing is typed in it, as the refusal says.)
+        self.not_taken = true;
+        self.overrides = ohl_structure_link::placed_loads::typed_values(
+            path,
+            self.placed.as_deref(),
+            self.alike(),
+        )?;
+        self.not_taken = false;
         Ok(())
     }
 
     /// The file saved to `path`: the overrides written beside it (when
     /// there are some, or a file of them is there already).
     pub fn saved(&mut self, path: &Path) -> Result<(), String> {
-        let at = ohl_structure_loads::overrides_path(path, self.placed.as_deref());
-        if !self.overrides.is_empty() || at.exists() {
-            ohl_structure_edit::write_whole(
-                &at,
-                Override::table(&self.overrides).to_csv().as_bytes(),
-            )
-            .map_err(|e| format!("{}: {e}", at.display()))?;
+        let placed = self.placed.as_deref();
+        let there = ohl_structure_link::placed_loads::typed_file(path, placed).exists();
+        if !self.overrides.is_empty() || there || self.not_taken {
+            ohl_structure_link::placed_loads::keep_typed(
+                path,
+                placed,
+                self.alike(),
+                &self.overrides,
+            )?;
         }
-        self.overrides_dirty = false;
+        (self.overrides_dirty, self.not_taken) = (false, false);
         Ok(())
+    }
+
+    /// The structures of the line that a file of typed loads of before
+    /// 2026-12-24 can be of as well (none: no line to ask).
+    fn alike(&self) -> Option<&[String]> {
+        self.info.as_ref().map(|i| i.named_alike.as_slice())
     }
 
     /// Evaluates the recipes again when the file or the overrides changed.

@@ -1051,6 +1051,18 @@ pub fn placed_values(
     values_of(loads, line, structure, line_name, true)
 }
 
+/// The other structures of `line` of the type of `structure` whose files
+/// beside the structure file had one name with its own before 2026-12-24
+/// ([`ohl_structure_loads::named_alike`]).
+pub fn named_alike(line: &Line, structure: &str) -> Vec<String> {
+    let of = |id: &str| (line.structure(id)).and_then(|s| s.structure_type.as_deref());
+    let Some(t) = of(structure) else {
+        return Vec::new();
+    };
+    let same = (line.structures.iter()).filter(|s| s.structure_type.as_deref() == Some(t));
+    ohl_structure_loads::named_alike(structure, same.map(|s| s.id.as_str()))
+}
+
 /// [`placed_values`]; not `others`: without the other places of its type.
 fn values_of(
     loads: &[CaseLoads],
@@ -1119,6 +1131,7 @@ fn values_of(
             .and_then(|s| s.local.wind_static)
             .filter(|f| *f != 1.0),
         extension: line.structure(structure).and_then(|s| s.extension.clone()),
+        named_alike: named_alike(line, structure),
         ..PlacedValues::pending(structure, line_name, &structure_type, "")
     }
     // Version 7 only with a set's part of a point's pulls among them.
@@ -1887,6 +1900,18 @@ pub(crate) fn model_of(
     model_on_extension(structure, text, dir, sections, None)
 }
 
+/// The model file `file` a structure names, beside the structure's (in
+/// `dir`; [`ohl_structures::file_beside`]).
+pub(crate) fn model_beside(
+    dir: Option<&Path>,
+    file: &str,
+    sections: &SectionLibrary,
+) -> Result<Model, String> {
+    let path = ohl_structures::file_beside(dir.unwrap_or(Path::new(".")), file)
+        .map_err(|e| format!("model {e}"))?;
+    Model::load_with(&path, sections)
+}
+
 /// [`model_of`] standing on height extension `extension` (none: as
 /// written): its piece's joints and members with the body's, the body's
 /// joints it reaches no longer supported, its legs lowered
@@ -1900,18 +1925,6 @@ pub(crate) fn model_on_extension(
     sections: &SectionLibrary,
     extension: Option<&str>,
 ) -> Result<Model, String> {
-/// The model file `file` a structure names, beside the structure's (in
-/// `dir`; [`ohl_structures::file_beside`]).
-pub(crate) fn model_beside(
-    dir: Option<&Path>,
-    file: &str,
-    sections: &SectionLibrary,
-) -> Result<Model, String> {
-    let path = ohl_structures::file_beside(dir.unwrap_or(Path::new(".")), file)
-        .map_err(|e| format!("model {e}"))?;
-    Model::load_with(&path, sections)
-}
-
     match &structure.model {
         Some(file) => model_beside(dir, file, sections),
         None => {

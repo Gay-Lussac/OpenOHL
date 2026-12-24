@@ -724,3 +724,72 @@ fn the_placed_structures_links_go_with_its_values() {
         ["T7: point A1 linked as its type links it again"]
     );
 }
+
+/// Every id has a file name of its own, also where a disk does not tell
+/// capitals apart; an id of capitals, digits and `-` keeps the name it had.
+#[test]
+fn every_id_has_a_file_name_of_its_own() {
+    use crate::{file_part, named_alike, older_file_part};
+    let ids = [
+        "T1/2",
+        "T1.2",
+        "T1_2",
+        "T1 2",
+        "T1\u{b7}2",
+        "T12",
+        "T1-2",
+        "\u{3a0}1",
+        "\u{394}1",
+        "_1",
+        "t12",
+        "T1/2 ",
+        "",
+        "Tour-\u{e9}1",
+        "Tour-\u{e8}1",
+        "a",
+        "A",
+    ];
+    let mut names: Vec<String> = ids
+        .iter()
+        .map(|id| file_part(id).to_ascii_lowercase())
+        .collect();
+    names.sort();
+    names.dedup();
+    assert_eq!(names.len(), ids.len(), "{names:?}");
+    // The usual ones as before, the others readable.
+    assert_eq!(file_part("T2"), "T2");
+    assert_eq!(file_part("T1-2"), "T1-2");
+    assert!(file_part("T1/2").starts_with("T1_2+"));
+    assert!(file_part("north-T2").starts_with("north-T2+"));
+    let long = "T".repeat(5000);
+    assert!(file_part(&long).len() < 80);
+    // Which of them shared one before.
+    assert_eq!(older_file_part("T1/2"), older_file_part("T1.2"));
+    assert_eq!(
+        named_alike("T1/2", ids),
+        ["T1.2", "T1_2", "T1 2", "T1\u{b7}2"]
+    );
+    assert_eq!(named_alike("T12", ids), ["t12"]);
+    assert!(named_alike("T1-2", ids).is_empty());
+}
+
+/// A file of typed loads says whose they are; a table without the column
+/// says nothing, one of two structures is refused.
+#[test]
+fn a_table_of_typed_loads_says_whose_it_is() {
+    let typed = [Override {
+        case: "wind".into(),
+        load: None,
+        at: At::Point,
+        label: "A1".into(),
+        force: [1.0, 2.0, 3.0],
+    }];
+    let table = Override::table(&typed);
+    let text = table.to_csv_of("T1, \"2\"");
+    assert_eq!(LoadTable::csv_of(&text).unwrap().unwrap(), "T1, \"2\"");
+    assert_eq!(LoadTable::from_csv(&text).unwrap(), table);
+    assert_eq!(LoadTable::csv_of(&table.to_csv()), Ok(None));
+    let row = text.lines().nth(1).unwrap().replace("T1", "T9");
+    let two = format!("{text}{row}\n");
+    assert!(LoadTable::csv_of(&two).unwrap_err().contains("two"));
+}

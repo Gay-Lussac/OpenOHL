@@ -488,6 +488,10 @@ impl Session {
             if matches!(key.0, Kind::Report | Kind::Annotation) {
                 continue;
             }
+            // A structure's own files go where it goes.
+            if self.files_following.contains(key) {
+                continue;
+            }
             if key.0 == Kind::AlignmentPoint
                 && let Some((old, new)) = points
                 && crate::collab::follows_structures(old, new, &key.1, changed)
@@ -544,7 +548,9 @@ impl Session {
         routes: &[BTreeSet<String>],
     ) -> Result<(), SessionError> {
         for (key, on) in keys.iter().zip(routes) {
-            if matches!(key.0, Kind::Report | Kind::Annotation) {
+            if matches!(key.0, Kind::Report | Kind::Annotation)
+                || self.files_following.contains(key)
+            {
                 continue;
             }
             // (An alignment point tied to a structure follows it: the

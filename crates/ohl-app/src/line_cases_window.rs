@@ -112,8 +112,8 @@ impl Files {
     fn paths(p: &Place) -> [PathBuf; 3] {
         [
             p.file.clone(),
-            ohl_structure_loads::overrides_path(&p.file, Some(p.structure())),
-            ohl_structure_loads::made_cases_path(&p.file, p.structure()),
+            ohl_structure_link::placed_loads::typed_file(&p.file, Some(p.structure())),
+            MadeCases::file_of(&p.file, p.structure()),
         ]
     }
 
@@ -541,7 +541,7 @@ impl LineCasesWindow {
                 }
             }
             if now[2] != f.written[2] {
-                let (kept, problem) = match MadeCases::load(&paths[2]) {
+                let (kept, problem) = match MadeCases::of_placed(&p.file, p.structure()) {
                     Ok(m) => (m, None),
                     Err(e) => (None, Some(e)),
                 };
@@ -687,7 +687,7 @@ pub fn not_in_structure_loads(model: &Model, ids: &[String]) -> Option<String> {
         .filter(|id| {
             let t = (model.line.structure(id)).and_then(|s| s.structure_type.as_deref());
             t.and_then(|t| types.path(t))
-                .is_some_and(|f| ohl_structure_loads::made_cases_path(f, id).is_file())
+                .is_some_and(|f| MadeCases::file_of(f, id).is_file())
         })
         .count();
     (n > 0).then(|| {

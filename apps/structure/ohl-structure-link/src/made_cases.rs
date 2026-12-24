@@ -22,7 +22,8 @@ use std::path::{Path, PathBuf};
 use ohl_plugins::structure_load_cases as plugin;
 use ohl_structure_loads::{
     BodyWindLoad, Direction, LineForces, LoadCaseRecipe, OwnLoads, Pick, PlacedValues, PointLoad,
-    PressureAbove, SpanSide, WindFrom, WireAttachment, WirePull,
+    PressureAbove, SpanSide, WindFrom, WireAttachment, WirePull, made_cases_path,
+    older_made_cases_path,
 };
 use ohl_structures::StructureType;
 use serde::{Deserialize, Serialize};
@@ -430,6 +431,42 @@ impl MadeCases {
         Self::parse(&text)
             .map(Some)
             .map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// Those kept for placed structure `placed` of `structure_file` (none:
+    /// it has none). A file at the name of before 2026-12-24 is read while
+    /// there is no other, and only when it is this structure's: the file
+    /// says whose.
+    pub fn of_placed(structure_file: &Path, placed: &str) -> Result<Option<Self>, String> {
+        let at = made_cases_path(structure_file, placed);
+        if let Some(m) = Self::load(&at)? {
+            return if m.structure == placed {
+                Ok(Some(m))
+            } else {
+                Err(format!(
+                    "{}: these load cases are of {}, not of {placed}: make them again",
+                    at.display(),
+                    m.structure
+                ))
+            };
+        }
+        let older = match older_made_cases_path(structure_file, placed) {
+            Some(p) => Self::load(&p)?,
+            None => None,
+        };
+        Ok(older.filter(|m| m.structure == placed))
+    }
+
+    /// The file [`MadeCases::of_placed`] reads: where they are written,
+    /// else the one of before 2026-12-24 while it alone is there.
+    pub fn file_of(structure_file: &Path, placed: &str) -> PathBuf {
+        let at = made_cases_path(structure_file, placed);
+        if at.exists() {
+            return at;
+        }
+        (older_made_cases_path(structure_file, placed))
+            .filter(|p| matches!(Self::load(p), Ok(Some(m)) if m.structure == placed))
+            .unwrap_or(at)
     }
 
     /// The file's text.

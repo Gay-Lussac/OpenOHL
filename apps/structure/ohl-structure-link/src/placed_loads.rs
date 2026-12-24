@@ -10,12 +10,12 @@
 //! plugin made ([`crate::made_cases`]) and the values typed over the table:
 //! the load table and the recipes a run takes ([`PlacedLoads`]).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ohl_structure_loads::{
     At, LineQuantity, LineValues, LoadCaseRecipe, LoadRecipe, LoadRow, LoadTable, MissingWire,
     Override, Pick, PlacedValues, Source, StructureLoadCases, evaluate_with_areas, incomplete_text,
-    resolve_line_pressures,
+    older_file_part, older_overrides_path, overrides_path, resolve_line_pressures, set_aside_path,
 };
 use ohl_structures::StructureType;
 
@@ -69,16 +69,128 @@ pub struct PlacedLoads {
     pub stray: Vec<Override>,
 }
 
-/// The values typed over the load table of placed structure `placed` (none:
-/// the structure on its own), kept beside its structure file.
-pub fn typed_values(structure_file: &Path, placed: Option<&str>) -> Result<Vec<Override>, String> {
-    let at = ohl_structure_loads::overrides_path(structure_file, placed);
-    if !at.exists() {
-        return Ok(Vec::new());
+/// The file the typed values of placed structure `placed` are read from:
+/// where they are written ([`overrides_path`]), else, while nothing is
+/// there, where they were before 2026-12-24.
+pub fn typed_file(structure_file: &Path, placed: Option<&str>) -> PathBuf {
+    let at = overrides_path(structure_file, placed);
+    if at.exists() {
+        return at;
     }
-    let text = std::fs::read_to_string(&at).map_err(|e| format!("{}: {e}", at.display()))?;
-    let table = LoadTable::from_csv(&text).map_err(|e| format!("{}: {e}", at.display()))?;
-    Ok(table.rows.iter().map(Override::of).collect())
+    (placed.and_then(|id| older_overrides_path(structure_file, id)))
+        .filter(|older| older.exists())
+        .unwrap_or(at)
+}
+
+/// Rows typed over a load table, and the placed structure the file says
+/// they are of.
+type Rows = (Vec<Override>, Option<String>);
+
+/// What the file of typed values at `at` holds; none: no such file.
+fn typed_in(at: &Path) -> Result<Option<Rows>, String> {
+    if !at.exists() {
+        return Ok(None);
+    }
+    let named = |e: String| format!("{}: {e}", at.display());
+    let text = std::fs::read_to_string(at).map_err(|e| named(e.to_string()))?;
+    let table = LoadTable::from_csv(&text).map_err(named)?;
+    let of = LoadTable::csv_of(&text).map_err(named)?;
+    Ok(Some((table.rows.iter().map(Override::of).collect(), of)))
+}
+
+/// Why the typed values in `at`, which do not say whose they are, are not
+/// taken for `id`: they can be of `others` as well.
+fn of_two(at: &Path, id: &str, others: &[String]) -> String {
+    let whose = if others.is_empty() {
+        format!(
+            "{id} or of another structure of its type (opened without the line, nobody can say)"
+        )
+    } else {
+        format!("{id} or of {}", others.join(", "))
+    };
+    format!(
+        "{}: the loads typed by hand in it are of {whose}: the file, written before 2026-12-24, \
+         does not say of which. They are taken for NONE of them. Where they are of {id}, take \
+         them over in OHL-Structure (Load cases \u{203a} Import table\u{2026}) and save; saved \
+         without them, {id} has none",
+        at.display()
+    )
+}
+
+/// The values typed over the load table of placed structure `placed` (none:
+/// the structure on its own), kept beside its structure file. `alike`: the
+/// other structures of the line that a file written before 2026-12-24 can be
+/// of ([`PlacedValues::named_alike`]; none: not known).
+///
+/// Refused: a file that says it is of another structure, and one that does
+/// not say whose it is and can be of two (which, in the error).
+pub fn typed_values(
+    structure_file: &Path,
+    placed: Option<&str>,
+    alike: Option<&[String]>,
+) -> Result<Vec<Override>, String> {
+    let at = overrides_path(structure_file, placed);
+    let Some(id) = placed else {
+        return match typed_in(&at)? {
+            Some((_, Some(of))) => Err(format!(
+                "{}: the loads typed by hand in it are of {of}, not of the structure on its own",
+                at.display()
+            )),
+            found => Ok(found.map(|f| f.0).unwrap_or_default()),
+        };
+    };
+    // Whether a file that does not say whose it is can be of another one.
+    let doubt = || match alike {
+        Some(others) => (!others.is_empty()).then_some(others),
+        None => older_file_part(id).contains('_').then_some(&[][..]),
+    };
+    if let Some((rows, of)) = typed_in(&at)? {
+        return match of {
+            Some(of) if of != id => Err(format!(
+                "{}: the loads typed by hand in it are of {of}, not of {id}",
+                at.display()
+            )),
+            None if !rows.is_empty() => doubt().map_or(Ok(rows), |o| Err(of_two(&at, id, o))),
+            _ => Ok(rows),
+        };
+    }
+    if let Some(older) = older_overrides_path(structure_file, id)
+        && let Some((rows, None)) = typed_in(&older)?
+        && !rows.is_empty()
+    {
+        return doubt().map_or(Ok(rows), |o| Err(of_two(&older, id, o)));
+    }
+    let aside = set_aside_path(structure_file, id);
+    if aside.exists() {
+        return Err(of_two(&aside, id, alike.unwrap_or_default()));
+    }
+    Ok(Vec::new())
+}
+
+/// Writes the values typed over the load table of placed structure `placed`
+/// (none: the structure on its own) to its own file, which says whose they
+/// are. A file there that can be of two structures goes aside first
+/// ([`set_aside_path`]): what was typed stays.
+pub fn keep_typed(
+    structure_file: &Path,
+    placed: Option<&str>,
+    alike: Option<&[String]>,
+    typed: &[Override],
+) -> Result<(), String> {
+    let at = overrides_path(structure_file, placed);
+    let table = Override::table(typed);
+    let text = placed.map_or_else(|| table.to_csv(), |id| table.to_csv_of(id));
+    if let Some(id) = placed
+        && alike.is_some_and(|o| !o.is_empty())
+        && matches!(typed_in(&at), Ok(Some((rows, None))) if !rows.is_empty())
+    {
+        let aside = set_aside_path(structure_file, id);
+        if !aside.exists() {
+            std::fs::rename(&at, &aside).map_err(|e| format!("{}: {e}", aside.display()))?;
+        }
+    }
+    ohl_structure_edit::write_whole(&at, text.as_bytes())
+        .map_err(|e| format!("{}: {e}", at.display()))
 }
 
 impl PlacedLoads {

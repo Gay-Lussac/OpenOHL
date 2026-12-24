@@ -397,7 +397,9 @@ the review of the menus aligned with OHL-Design's):
   `<stem>.loads.csv` (the table's CSV with the typed rows only), written
   on Save (also Save as, beside the new file) and read on open; unsaved
   typed values count as unsaved changes. Started for a placed structure
-  (`--structure T2`), they are `<stem>.<id>.loads.csv` instead, and the
+  (`--structure T2`), they are `<stem>.<id>.loads.csv` instead, with the id in a column
+  `structure` ([its name in the file name](data-model.md#library-files);
+  a file of another structure is refused), and the
   line application keeps them in the project (library kind `loads`,
   per project line; spec §4.1). A table
   imported as CSV becomes the overrides of what it has beyond the

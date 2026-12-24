@@ -121,6 +121,9 @@ mod recipe;
 mod table;
 
 pub use by_hand::{Pull, STORED_FROM_LINE, TYPED_BY_HAND, WireLoad, parse_sets, typed_by_hand};
+pub use ohl_structures::placed_files::{
+    MADE_CASES_SUFFIX, file_part, named_alike, older_file_part,
+};
 pub use parts::{
     AcrossLoad, BodyWindLoad, Converted, ICE_DENSITY_LOW, IceLoad, LineForces, Mirrored, OwnLoads,
     PART_BLOCK, Part, PointLoad, PressureAbove, SPAN_SHARE_ASSUMPTION, SnowLoad, WindFrom,
@@ -129,14 +132,15 @@ pub use parts::{
 };
 pub use placed::{
     CaseSource, EndPull, Governing, LINE_VALUES_FILE_FORMAT, LINE_VALUES_FILE_VERSION,
-    LINE_VALUES_FILE_VERSION_WITHOUT_DIRECTION, LINE_VALUES_FILE_VERSION_WITHOUT_FEET,
-    LINE_VALUES_FILE_VERSION_WITHOUT_FOUNDATION, LINE_VALUES_FILE_VERSION_WITHOUT_LEVELS,
-    LINE_VALUES_FILE_VERSION_WITHOUT_LINKS, LINE_VALUES_FILE_VERSION_WITHOUT_MOMENTS,
-    LINE_VALUES_FILE_VERSION_WITHOUT_SET_PARTS, LINE_VALUES_FILE_VERSION_WITHOUT_SURFACE,
-    LINE_VALUES_FILE_VERSION_WITHOUT_WIRE_ENDS, MADE_CASES_SUFFIX, MissingWire, NO_LOAD_CASE_FILE,
-    OtherPlace, PlacedFeet, PlacedFoot, PlacedFoundation, PlacedLink, PlacedSurface, PlacedValues,
-    SpanSide, StringArea, WireAttachment, WireEnd, file_part, foundation_choice_path,
-    incomplete_text, line_values_path, links_changed, made_cases_path, overrides_path,
+    LINE_VALUES_FILE_VERSION_WITHOUT_ALIKE, LINE_VALUES_FILE_VERSION_WITHOUT_DIRECTION,
+    LINE_VALUES_FILE_VERSION_WITHOUT_FEET, LINE_VALUES_FILE_VERSION_WITHOUT_FOUNDATION,
+    LINE_VALUES_FILE_VERSION_WITHOUT_LEVELS, LINE_VALUES_FILE_VERSION_WITHOUT_LINKS,
+    LINE_VALUES_FILE_VERSION_WITHOUT_MOMENTS, LINE_VALUES_FILE_VERSION_WITHOUT_SET_PARTS,
+    LINE_VALUES_FILE_VERSION_WITHOUT_SURFACE, LINE_VALUES_FILE_VERSION_WITHOUT_WIRE_ENDS,
+    MissingWire, NO_LOAD_CASE_FILE, OtherPlace, PlacedFeet, PlacedFoot, PlacedFoundation,
+    PlacedLink, PlacedSurface, PlacedValues, SpanSide, StringArea, WireAttachment, WireEnd,
+    foundation_choice_path, incomplete_text, line_values_path, links_changed, made_cases_path,
+    older_made_cases_path, older_overrides_path, overrides_path, set_aside_path,
 };
 pub use pulls::{WirePull, wire_pull_text, wire_pulls_text};
 pub use recipe::{

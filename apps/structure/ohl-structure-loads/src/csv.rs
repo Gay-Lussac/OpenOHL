@@ -12,6 +12,7 @@
 use std::fmt::Write as _;
 
 use ohl_core::text::csv_field;
+use ohl_structures::placed_files::{TABLE_OF, csv_records as records, table_of};
 
 use crate::recipe::{
     Direction, LineQuantity, LoadCaseRecipe, LoadRecipe, Pick, Side, StructureLoadCases,
@@ -30,33 +31,6 @@ const TABLE_OPTIONAL: &str = "area,moment_right,moment_ahead,moment_up";
 /// Columns of the recipes.
 const RECIPE_HEADER: &str = "case,description,line_case,strength,self_weight,load,what,value,\
 pressure,load_line_case,factor,one_sided,side,direction,points,sets,phases,members,note";
-
-/// The records of a CSV text (fields may be quoted, also over lines).
-fn records(text: &str) -> Vec<Vec<String>> {
-    let mut out = Vec::new();
-    let mut record = vec![String::new()];
-    let mut quoted = false;
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        let field = record.last_mut().expect("one field");
-        match (c, quoted) {
-            ('"', true) if chars.peek() == Some(&'"') => {
-                chars.next();
-                field.push('"');
-            }
-            ('"', _) => quoted = !quoted,
-            (',', false) => record.push(String::new()),
-            ('\r', false) => {}
-            ('\n', false) => {
-                out.push(std::mem::replace(&mut record, vec![String::new()]));
-            }
-            (c, _) => field.push(c),
-        }
-    }
-    out.push(record);
-    out.retain(|r| !(r.len() == 1 && r[0].trim().is_empty()));
-    out
-}
 
 /// A record's fields by column name.
 struct Columns(Vec<String>);
@@ -139,10 +113,25 @@ fn opt<T: ToString>(v: Option<T>) -> String {
 impl LoadTable {
     /// The table as CSV: one row per case, load and place; forces in N.
     pub fn to_csv(&self) -> String {
-        let mut out = format!("{TABLE_HEADER},{TABLE_OPTIONAL}\n");
+        self.written(None)
+    }
+
+    /// The table with placed structure `structure` in every row: whose it
+    /// is ([`LoadTable::csv_of`]).
+    pub fn to_csv_of(&self, structure: &str) -> String {
+        self.written(Some(structure))
+    }
+
+    fn written(&self, of: Option<&str>) -> String {
+        let mut out = format!("{TABLE_HEADER},{TABLE_OPTIONAL}");
+        if of.is_some() {
+            out.push(',');
+            out.push_str(TABLE_OF);
+        }
+        out.push('\n');
         for r in &self.rows {
             let e = r.evaluated.map(|e| e.map(|x| x.to_string()));
-            let _ = writeln!(
+            let _ = write!(
                 out,
                 "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
                 csv_field(&r.case),
@@ -163,8 +152,18 @@ impl LoadTable {
                 r.moment[1],
                 r.moment[2],
             );
+            if let Some(id) = of {
+                let _ = write!(out, ",{}", csv_field(id));
+            }
+            out.push('\n');
         }
         out
+    }
+
+    /// Whose rows the table `text` holds: the placed structure its column
+    /// `structure` names in every row; none where the file does not say.
+    pub fn csv_of(text: &str) -> Result<Option<String>, String> {
+        table_of(text)
     }
 
     /// Reads a table written by [`LoadTable::to_csv`] (or typed in a
@@ -172,7 +171,8 @@ impl LoadTable {
     pub fn from_csv(text: &str) -> Result<Self, String> {
         let mut recs = records(text).into_iter();
         let header = recs.next().ok_or("an empty table")?;
-        let cols = Columns::with_optional(&header, TABLE_HEADER, TABLE_OPTIONAL)?;
+        let optional = format!("{TABLE_OPTIONAL},{TABLE_OF}");
+        let cols = Columns::with_optional(&header, TABLE_HEADER, &optional)?;
         let mut rows = Vec::new();
         for (k, rec) in recs.enumerate() {
             let at_line = |e: String| format!("row {}: {e}", k + 2);

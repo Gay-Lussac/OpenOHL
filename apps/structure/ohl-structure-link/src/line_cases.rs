@@ -24,7 +24,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use ohl_plugins::structure_load_cases as plugin;
-use ohl_structure_loads::{PlacedValues, made_cases_path};
+use ohl_structure_loads::PlacedValues;
 use ohl_structures_fe::check::usage_order;
 
 use crate::StructureCaseLoads;
@@ -193,11 +193,10 @@ impl LineRow {
     pub fn read(many: &ManyPlaced, k: usize, chosen: Option<&Chosen>) -> Self {
         let place = &many.places()[k];
         let name = |id: &str| kind_name(&many.offer().offered, id).to_owned();
-        let (kept, kept_problem) =
-            match MadeCases::load(&made_cases_path(&place.file, place.structure())) {
-                Ok(m) => (m, None),
-                Err(e) => (None, Some(e)),
-            };
+        let (kept, kept_problem) = match MadeCases::of_placed(&place.file, place.structure()) {
+            Ok(m) => (m, None),
+            Err(e) => (None, Some(e)),
+        };
         // Cases of another plugin are not this one's entries.
         let mine = (kept.as_ref()).filter(|m| m.made_by.plugin == many.offer().by.plugin);
         let mut row = Self {

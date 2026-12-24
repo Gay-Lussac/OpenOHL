@@ -215,6 +215,12 @@ ohl-structure Structures/type-02.ohls --structure T2 \
   file in the project with T2 (project library kind `loads`, per project
   line), so it is there the next time T2 is opened. Opened alone, the
   structure keeps using `<name>.loads.csv`.
+- **They stay T2's**: rename T2 in OHL-Design and its loads go with it;
+  delete it and they are deleted too, and Undo brings both back. A new
+  structure called T2 starts without. A file written before 2026-12-24
+  does not say whose it is: where its name could mean two structures of
+  the line (T1/2 and T1.2), it is taken for neither, and the program says
+  so. Import it for the right one with **Load cases › Import table…**.
 
 The structure file itself is the type's: saved here, every structure of
 the type follows in the line.

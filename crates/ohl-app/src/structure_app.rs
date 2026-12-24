@@ -103,6 +103,9 @@ pub struct Placed {
     pub values: PathBuf,
     /// The values typed over its load table (written by the application).
     pub overrides: PathBuf,
+    /// The structures of the line whose files were named as its own once
+    /// ([`PlacedValues::named_alike`]).
+    pub alike: Vec<String>,
 }
 
 impl Placed {
@@ -115,14 +118,23 @@ impl Placed {
             structure_type: structure_type.to_owned(),
             values: ohl_structure_loads::line_values_path(file, structure),
             overrides: ohl_structure_loads::overrides_path(file, Some(structure)),
+            alike: Vec::new(),
         }
+    }
+
+    /// The same, a structure of `line`.
+    pub fn among(mut self, line: &ohl_line::Line) -> Self {
+        self.alike = ohl_structure_link::named_alike(line, &self.structure);
+        self
     }
 
     /// Before the application starts: a line-values file saying the
     /// values are being computed, unless one is there (its values shown
     /// until the new ones are written).
     pub fn prepare(&self) -> Result<(), String> {
-        if self.values.is_file() {
+        // (One that does not know the structures named alike: not kept.)
+        let there = PlacedValues::load(&self.values).ok();
+        if there.is_some_and(|v| v.structure == self.structure && v.named_alike == self.alike) {
             return Ok(());
         }
         self.pending("the line's values are being computed…")
@@ -147,6 +159,7 @@ impl Placed {
         v.links = links.to_vec();
         v.feet = feet;
         v.foundation = foundation;
+        v.named_alike.clone_from(&self.alike);
         v.at_needed_version().save(&self.values)
     }
 }
@@ -286,7 +299,7 @@ pub fn prepare_edit(
         .and_then(|(t, _)| t.path(id))
         .map(Path::to_path_buf)
         .ok_or_else(|| format!("structure type {id}: no file read"))?;
-    let placed = placed.map(|s| Placed::new(&path, s, &line_name(model), id));
+    let placed = placed.map(|s| Placed::new(&path, s, &line_name(model), id).among(&model.line));
     Ok((path, placed))
 }
 

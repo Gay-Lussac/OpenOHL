@@ -69,6 +69,7 @@ use std::sync::Arc;
 
 use ohl_core::grid::{Bounds, Grid, Tile};
 use ohl_line::{Jumper, Line, Point, Route, Section, Stringing, Structure};
+#[cfg(test)]
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -1044,7 +1045,8 @@ pub struct Applied {
     pub points: Vec<(String, Vec<points::PointChange>)>,
     /// Routes outside the user's working set whose results the command
     /// made out of date, in words ([`shared`]; none without a working
-    /// set).
+    /// set), and typed loads that no structure has any more with it
+    /// ([`placed_files`]).
     pub notice: Option<String>,
     /// The command went the whole way (the line made again from every
     /// object: the import, a settings change, objects of older forms):
@@ -1338,6 +1340,10 @@ pub struct Session {
     /// The stale marks of the command being applied, written with its log
     /// entry ([`shared`]).
     shared_pending: std::sync::Mutex<Option<BTreeMap<String, String>>>,
+    /// The library files the command being applied changes because the
+    /// structure they are of is renamed or deleted ([`placed_files`]): who
+    /// may do that may do this.
+    files_following: BTreeSet<(Kind, String)>,
     /// The number the next log entry takes, when given
     /// ([`Session::set_next_seq`]).
     next_seq: std::sync::Mutex<Option<i64>>,
@@ -2379,6 +2385,7 @@ impl Session {
             working_sets: BTreeMap::new(),
             part_users: BTreeMap::new(),
             shared_pending: std::sync::Mutex::new(None),
+            files_following: BTreeSet::new(),
             next_seq: std::sync::Mutex::new(None),
             lean_import: std::sync::atomic::AtomicBool::new(false),
             role_source: None,
@@ -3030,6 +3037,7 @@ impl Session {
             self.set_user(user, user, Role::Admin)?;
         }
         self.require(user, Role::Designer)?;
+        spatial::check_places(&spatial::object_bounds(line), |_| None)?;
         let commands = objects_of(line)
             .into_iter()
             .map(|(kind, id, value)| Command::Put {
@@ -3037,7 +3045,6 @@ impl Session {
                 id,
                 value,
                 ord: None,
-        spatial::check_places(&spatial::object_bounds(line), |_| None)?;
             })
             .collect();
         self.apply_as(
@@ -4597,12 +4604,21 @@ impl Session {
     ) -> Result<Applied, SessionError> {
         let mut prims = Vec::new();
         let mut notes = Vec::new();
+        let mut renamed = Vec::new();
+        placed_files::structures_renamed(&command, &mut renamed);
         self.primitives(command, &mut prims, &mut notes, cascade)?;
+        let mut following = placed_files::Following::default();
         if cascade {
             deleted_once(&mut prims);
             self.starts_follow(&mut prims);
             self.check_part_objects(&prims)?;
+            if !import {
+                following = self.placed_files_follow(&renamed, &mut prims);
+            }
+        } else if undoes.is_some() {
+            following.keys = placed_files::files_with_their_structure(&prims);
         }
+        notes.extend(following.notes.iter().cloned());
         // The settings rows kept as objects (session schema 7).
         let mut prims = self.setting_objects(prims, cascade);
         // Settings rows unchanged are left out: a setting changed touches
@@ -4640,11 +4656,17 @@ impl Session {
             .as_ref()
             .filter(|o| !o.notices.is_empty())
             .map(|o| o.notices.clone());
+        self.files_following = following.keys;
         let applied = self.apply_prims(user, prims, note, entry_kind, undoes, import, cascade);
+        self.files_following.clear();
         self.shared_pending.lock().expect("not poisoned").take();
         match (applied, shared) {
             (Ok(mut a), shared) => {
-                a.notice = shared.as_ref().and_then(shared::Outcome::note);
+                let said: Vec<String> = (shared.as_ref().and_then(shared::Outcome::note))
+                    .into_iter()
+                    .chain(following.not_taken)
+                    .collect();
+                a.notice = (!said.is_empty()).then(|| said.join("; "));
                 Ok(a)
             }
             (Err(e), Some(o)) => Err(o.decorate(e)),
@@ -4812,6 +4834,15 @@ impl Session {
         }
         changed.sort();
         changed.dedup();
+        // Moved structures move their sections, jumpers and routes too:
+        // the index is recomputed from the line, only differences written.
+        // (Before the sections: working them out takes the spans' lengths.)
+        let spatial = spatial::entries(&line, &self.grid);
+        if spatial::places_checked(entry_kind) {
+            spatial::check_places(spatial.iter().map(|(k, e)| (k, &e.bounds)), |k| {
+                self.spatial.get(k).map(|e| e.bounds)
+            })?;
+        }
         let sections = if import {
             line.sections.iter().map(|s| s.id.clone()).collect()
         } else {
@@ -4831,15 +4862,6 @@ impl Session {
                     .filter(|(k, _)| *k == Kind::AlignmentPoint)
                     .filter_map(|(_, id)| Some((id.clone(), l.alignment_point(id)?.clone())))
                     .collect()
-        // Moved structures move their sections, jumpers and routes too:
-        // the index is recomputed from the line, only differences written.
-        // (Before the sections: working them out takes the spans' lengths.)
-        let spatial = spatial::entries(&line, &self.grid);
-        if spatial::places_checked(entry_kind) {
-            spatial::check_places(spatial.iter().map(|(k, e)| (k, &e.bounds)), |k| {
-                self.spatial.get(k).map(|e| e.bounds)
-            })?;
-        }
             };
             let (before, after) = (points(&self.line), points(&line));
             self.check_edit(
@@ -5347,6 +5369,7 @@ pub mod packing;
 pub mod part;
 #[cfg(test)]
 mod part_tests;
+pub mod placed_files;
 pub mod places;
 #[cfg(test)]
 mod places_tests;

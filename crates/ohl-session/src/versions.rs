@@ -2789,6 +2789,12 @@ impl Session {
                 Some(keys) => settle_local(&mut plan.merged, keys, &mut plan.notes),
                 None => settle_merged(&mut plan.merged, &working, &mut plan.notes),
             };
+            if plan.local.is_none() {
+                (plan.notes).extend(crate::placed_files::without_structure(
+                    &plan.merged,
+                    &working,
+                ));
+            }
         }
         plan.changes = match &plan.local {
             // Only what may differ: the rest is the working state's.

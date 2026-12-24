@@ -302,6 +302,7 @@ pub fn plan(
     };
     let existing = &ours;
     let mut scratch = Scratch::new(&imported.line)?;
+    scratch.take_loads(&imported.libraries)?;
     // Ids taken in the project and given out so far.
     let mut taken: BTreeMap<&'static str, BTreeSet<String>> = BTreeMap::new();
     // The structures as they are in effect, each line with its own
@@ -849,7 +850,11 @@ pub fn plan(
 
     // Library files: by kind and name (wire and structure type files
     // above, by what they hold).
-    for (kind, name, text) in &imported.libraries {
+    let loads = loads_of_import(&scratch, existing_libs, &settled, &mut out)?;
+    for (kind, name, text) in (imported.libraries.iter())
+        .filter(|(k, ..)| k != LOADS)
+        .chain(&loads)
+    {
         if handled.contains(&(kind.clone(), name.clone())) {
             continue;
         }
@@ -1894,51 +1899,82 @@ fn merge_into<T>(
     }
 }
 
+/// The library kind of the loads typed or made for a structure.
+const LOADS: &str = "loads";
+
+/// The import's files of loads as they come into the project: each under
+/// the id its structure has there. Those of a structure of which the
+/// project's is kept stay out: they were typed for the imported one.
+fn loads_of_import(
+    scratch: &Scratch,
+    existing_libs: &[(String, String, String)],
+    settled: &BTreeMap<(&'static str, String), Resolution>,
+    out: &mut ImportPlan,
+) -> Result<Vec<(String, String, String)>, String> {
+    let files = (scratch.session.library_files(LOADS)).map_err(|e| e.to_string())?;
+    let mut taken = Vec::new();
+    for (name, text) in files {
+        let same = |(k, n, t): &(String, String, String)| (k == LOADS) && *n == name && *t == text;
+        if existing_libs.iter().any(same) {
+            taken.push((LOADS.to_owned(), name, text));
+            continue;
+        }
+        let kept = ohl_session::placed_files::owner(&name, &text).filter(|of| {
+            let theirs = (out.shared.iter())
+                .any(|t| t.existing == *of && t.resolution == Resolution::TakeImported);
+            !theirs && settled.get(&("structure", of.clone())) == Some(&Resolution::KeepExisting)
+        });
+        match kept {
+            Some(of) => out.notes.push(format!(
+                "the import's loads in {name} are left out: they are of its structure {of}, and \
+                 the project's is kept"
+            )),
+            None => taken.push((LOADS.to_owned(), name, text)),
+        }
+    }
+    Ok(taken)
+}
+
 /// The imported line in a session of its own (a file in the temporary
 /// folder, removed when done), to rename with the project's commands.
 struct Scratch {
     session: Session,
-    /// Dropped after the session is closed: the file and its journal
-    /// files removed (2026-12-15: removed while the session was still
+    /// The folder of its own the file is in, which nobody else may enter.
+    /// Dropped after the session is closed: removed with the file and its
+    /// journal files (2026-12-15: removed while the session was still
     /// open, the `-wal` and `-shm` files stayed behind, two per import).
-    _file: ScratchFile,
-}
-
-/// A project file in the temporary folder, removed with its journal
-/// files (`-wal`, `-shm`) when dropped.
-struct ScratchFile(std::path::PathBuf);
-
-impl ScratchFile {
-    fn clear(&self) {
-        for ext in ["", "-wal", "-shm"] {
-            let _ = std::fs::remove_file(format!("{}{ext}", self.0.display()));
-        }
-    }
-}
-
-impl Drop for ScratchFile {
-    fn drop(&mut self) {
-        self.clear();
-    }
+    _folder: tempfile::TempDir,
 }
 
 impl Scratch {
     fn new(line: &Line) -> Result<Self, String> {
-        static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let path = std::env::temp_dir().join(format!(
-            "ohl-import-{}-{}.{}",
-            std::process::id(),
-            N.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
-            ohl_core::files::PROJECT_EXTENSION
-        ));
-        let file = ScratchFile(path);
-        file.clear();
-        let mut session = Session::open(&file.0).map_err(|e| e.to_string())?;
+        let folder = crate::own_folder("ohl-import-")?;
+        let path = folder
+            .path()
+            .join("line")
+            .with_extension(ohl_core::files::PROJECT_EXTENSION);
+        let mut session = Session::open(&path).map_err(|e| e.to_string())?;
         session.import(line, USER).map_err(|e| e.to_string())?;
         Ok(Self {
             session,
-            _file: file,
+            _folder: folder,
         })
+    }
+
+    /// The import's files of loads typed or made for one structure, to go
+    /// where their structure goes ([`ohl_session::placed_files`]).
+    fn take_loads(&mut self, libraries: &[(String, String, String)]) -> Result<(), String> {
+        let files: Vec<(String, String, Option<String>)> = libraries
+            .iter()
+            .filter(|(k, ..)| k == LOADS)
+            .map(|(k, name, text)| {
+                let ids = self.line().structures.iter().map(|s| s.id.as_str());
+                let (name, text) = ohl_session::placed_files::said_whose(name, text, ids)
+                    .unwrap_or_else(|| (name.clone(), text.clone()));
+                (k.clone(), name, Some(text))
+            })
+            .collect();
+        (self.session.keep_library_files(USER, &files)).map_err(|e| e.to_string())
     }
 
     fn line(&self) -> &Line {

@@ -1600,3 +1600,45 @@ fn a_reimport_on_a_branch_reaches_only_the_route_it_touches() {
     );
     assert!(page.reached.is_empty());
 }
+
+/// The loads typed for a tower come in with the tower: under the id it gets
+/// in the project, and not at all where the project's tower is kept.
+#[test]
+fn typed_loads_come_with_their_tower() {
+    let line = example();
+    let table = |n: u32, of: &str| format!("case,transverse,structure\nwind,{n},{of}\n");
+    let file = |name: &str, text: String| ("loads".to_owned(), name.to_owned(), text);
+    // The same line 500 m to the east: every tower another one.
+    let mut far = line.clone();
+    for s in &mut far.structures {
+        s.position[0] += 500.0;
+    }
+    for p in &mut far.alignment_points {
+        p.position[0] += 500.0;
+    }
+    let mut theirs = imported(far);
+    theirs.libraries = vec![
+        file("a.T3.loads.csv", table(3, "T3")),
+        // One that does not say whose it is, and can only be of T2.
+        file("a.T2.loads.csv", "case,transverse\nwind,2\n".into()),
+    ];
+    let p = plan(&line, &[], &theirs, &add()).unwrap();
+    let to = |id: &str| {
+        (p.renamed.iter())
+            .find(|(k, from, _)| *k == "structure" && from == id)
+            .map(|(.., to)| to.clone())
+            .unwrap()
+    };
+    assert_eq!(p.libraries.len(), 2, "{:?}", p.libraries);
+    for (id, n) in [("T2", 2), ("T3", 3)] {
+        let new = to(id);
+        assert_ne!(new, id);
+        assert!(p.libraries.iter().any(|(_, _, t)| *t == table(n, &new)));
+    }
+    // The same line: its towers are the project's, and so are their loads.
+    let mut again = imported(line.clone());
+    again.libraries = theirs.libraries.clone();
+    let p = plan(&line, &[], &again, &add()).unwrap();
+    assert!(p.libraries.is_empty(), "{:?}", p.libraries);
+    assert!(p.notes.iter().any(|n| n.contains("a.T3.loads.csv")));
+}

@@ -22,8 +22,8 @@ use ohl_structure_edit::StructureFile;
 use ohl_structure_edit::geometry::{feet_of, geometry_placed};
 use ohl_structure_link::line_file::{LineFile, PlaceHead};
 use ohl_structure_link::made_cases::{MadeBy, MadeCases};
+use ohl_structure_link::placed_loads::typed_file;
 use ohl_structure_link::plugin_check;
-use ohl_structure_loads::{made_cases_path, overrides_path};
 use ohl_structures::InsulatorLibrary;
 
 use crate::line::kept::{Asked, Prints};
@@ -342,12 +342,14 @@ impl Round<'_> {
         let dir = place.dir().to_path_buf();
         // The structure and its loads.
         now.prints.structure = self.file(&place.file, |_| structure_says(&place.file));
-        let typed = self.file(&overrides_path(&place.file, Some(&p.structure)), |_| {
+        let typed = self.file(&typed_file(&place.file, Some(&p.structure)), |_| {
             Says::Nothing
         });
-        let made_at = made_cases_path(&place.file, &p.structure);
+        let made_at = MadeCases::file_of(&place.file, &p.structure);
         let made = self.file(&made_at, |_| {
-            let cases = MadeCases::load(&made_at).ok().flatten();
+            let cases = MadeCases::of_placed(&place.file, &p.structure)
+                .ok()
+                .flatten();
             cases.map_or(Says::Made(0, String::new()), |m| {
                 Says::Made(m.cases.len(), m.made_by.plugin)
             })

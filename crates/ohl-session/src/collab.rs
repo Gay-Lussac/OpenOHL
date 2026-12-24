@@ -391,6 +391,10 @@ impl Session {
             if matches!(key.0, Kind::Report | Kind::Annotation) {
                 continue;
             }
+            // A structure's own files go where it goes.
+            if self.files_following.contains(key) {
+                continue;
+            }
             // Library files: by the "library" grant.
             if key.0 == Kind::Library {
                 self.check_library_edit(user)?;

@@ -58,7 +58,7 @@ impl Place {
         let values = PlacedValues::parse(&values.at_needed_version().to_json())?;
         Ok(Self {
             file: file.to_path_buf(),
-            typed: typed_values(file, Some(&values.structure)),
+            typed: typed_values(file, Some(&values.structure), Some(&values.named_alike)),
             values,
         })
     }

@@ -21,11 +21,9 @@ use ohl_structure_edit::geometry::feet_of;
 use ohl_structure_edit::{Geometry, StructureFile};
 use ohl_structure_link::line_file;
 use ohl_structure_link::made_cases::{self, MadeBy, MadeCases, Stand};
-use ohl_structure_link::placed_loads::{LoadsFrom, PlacedLoads, typed_values};
+use ohl_structure_link::placed_loads::{LoadsFrom, PlacedLoads, typed_file, typed_values};
 use ohl_structure_link::{JointOptions, SectionLibrary, plugin_check};
-use ohl_structure_loads::{
-    LineValues, PlacedValues, foundation_choice_path, made_cases_path, overrides_path,
-};
+use ohl_structure_loads::{LineValues, PlacedValues, foundation_choice_path};
 use ohl_structures::{InsulatorLibrary, PoleRef, StructureType};
 
 /// How often the files are looked at.
@@ -83,9 +81,9 @@ impl Place {
             (p, m.map(|m| m.len()), at).hash(&mut h);
         };
         one(&self.file);
-        one(&overrides_path(&self.file, self.placed.as_deref()));
+        one(&typed_file(&self.file, self.placed.as_deref()));
         if let Some(p) = &self.placed {
-            one(&made_cases_path(&self.file, p));
+            one(&MadeCases::file_of(&self.file, p));
         }
         if let Some(v) = &self.line_values {
             one(v);
@@ -250,16 +248,17 @@ fn read_with(
         let why = why.strip_prefix("no values from the line: ").unwrap_or(why);
         not_ready = Some(format!("No values from the line: {why}"));
     }
-    let made_path = (place.placed.as_deref()).map(|p| made_cases_path(&place.file, p));
-    let made = match &made_path {
+    let made_path = (place.placed.as_deref()).map(|p| MadeCases::file_of(&place.file, p));
+    let made = match &place.placed {
         None => None,
-        Some(p) => MadeCases::load(p).unwrap_or_else(|e| {
+        Some(p) => MadeCases::of_placed(&place.file, p).unwrap_or_else(|e| {
             not_ready = Some(e);
             None
         }),
     };
-    let typed_path = overrides_path(&place.file, place.placed.as_deref());
-    let typed = typed_values(&place.file, place.placed.as_deref()).unwrap_or_else(|e| {
+    let typed_path = typed_file(&place.file, place.placed.as_deref());
+    let alike = line.as_ref().map(|v| v.named_alike.as_slice());
+    let typed = typed_values(&place.file, place.placed.as_deref(), alike).unwrap_or_else(|e| {
         not_ready = Some(e);
         Vec::new()
     });

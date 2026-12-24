@@ -277,6 +277,12 @@ impl StructureApp {
         Some(made_cases_path(at, self.loads.placed.as_deref()?))
     }
 
+    /// Where they are read from.
+    fn made_file(&self) -> Option<PathBuf> {
+        let at = self.file.as_ref()?.path()?;
+        Some(MadeCases::file_of(at, self.loads.placed.as_deref()?))
+    }
+
     /// `m` kept beside the structure file and run from now on; what was
     /// done.
     pub(crate) fn keep_made(&mut self, m: MadeCases) -> Result<(), String> {
@@ -290,7 +296,8 @@ impl StructureApp {
 
     /// The made cases deleted (their file too).
     fn drop_made(&mut self) -> Result<(), String> {
-        if let Some(at) = self.made_path().filter(|p| p.exists()) {
+        // (Also the one of before 2026-12-24, else it is found again.)
+        while let Some(at) = self.made_file().filter(|p| p.exists()) {
             ohl_structure_edit::working_copy::remove_file(&at)
                 .map_err(|e| format!("{}: {e}", at.display()))?;
         }
@@ -302,18 +309,20 @@ impl StructureApp {
     /// (OHL-Design's table of every structure, an undo there): what is here
     /// follows, so that it is not written over with what was here before.
     fn follow_made_file(&mut self) {
-        let Some(at) = self.made_path() else {
+        let file = self.file.as_ref().and_then(|f| f.path());
+        let Some((file, id)) = file.zip(self.loads.placed.as_deref()) else {
             return;
         };
         if (self.followed.seen).is_some_and(|(_, when)| when.elapsed() < MADE_POLL) {
             return;
         }
+        let at = made_cases_path(file, id);
         let written = std::fs::metadata(&at).and_then(|m| m.modified()).ok();
         let before = self.followed.seen.replace((written, Instant::now()));
         if before.is_some_and(|(w, _)| w == written) {
             return;
         }
-        match MadeCases::load(&at) {
+        match MadeCases::of_placed(file, id) {
             Ok(now) if now == self.loads.made => {}
             Ok(now) => {
                 let words = match &now {

@@ -37,6 +37,7 @@ pub mod derive;
 pub mod extensions;
 pub mod insulators;
 pub mod on_members;
+pub mod placed_files;
 pub mod pole;
 pub mod stick;
 pub mod string_volumes;
@@ -58,8 +59,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-pub use extensions::{ExtendedBody, Extension, LegChoice, LegExtension, LegLength};
 pub use beside::file_beside;
+pub use extensions::{ExtendedBody, Extension, LegChoice, LegExtension, LegLength};
 pub use insulators::{
     AssemblyKind, InsulatorAssembly, InsulatorLibrary, InsulatorLimits, RatingKind,
 };

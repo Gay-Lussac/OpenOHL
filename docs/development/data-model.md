@@ -1520,7 +1520,7 @@ One directory per kind; TOML with units in the values. Each item has an
 | (cross-section library: project kind `sections`; shipped example `libraries/sections`, never copied into a project) | `.ohlsec` | `ohl-sections` | several (`[[section]]`, `[[material]]`) | `ohl_sections::Section`, `ohl_sections::Material` (crate `ohl-sections`) | [Cross-section library](../user-guide/section-library.md) |
 | (structure application; not a library kind yet) | `.ohlslc` | `ohl-structure-load-cases` | several (`[[load_case]]`) | `ohl_structure_loads::LoadCaseRecipe` | [Structure load cases](../user-guide/structure-load-cases.md) |
 | (foundations and grounds; project kinds `foundations`, `grounds`, beside the structure types, 2026-12-23) | `.ohlfo`, `.ohlgr` | `ohl-foundation`, `ohl-ground` | one (`ohl-foundation` 2 with the steel inside) | `ohl_foundation_model::{foundation::FoundationType, ground::GroundProfile}` | [Foundations](../user-guide/foundations.md), [below](#foundations-appsfoundations-ohl-foundation-model-in-active-development) |
-| (structure application: typed loads; project kind `loads`, beside the structure types) | `*.loads.csv` | CSV, the load table's columns | typed rows (`Override`) of one structure type or one placed structure | `ohl_structure_loads::LoadTable` | [Structure load cases](../user-guide/structure-load-cases.md#the-load-table) |
+| (structure application: typed loads; project kind `loads`, beside the structure types) | `*.loads.csv` | CSV, the load table's columns | typed rows (`Override`) of one structure type or one placed structure (column `structure`, 2026-12-24) | `ohl_structure_loads::LoadTable` | [Structure load cases](../user-guide/structure-load-cases.md#the-load-table) |
 | (structure application: the load cases a design-code plugin made; project kind `loads`, beside the structure types, 2026-12-22) | `*.made-cases.toml` | `ohl-made-load-cases` (version 2 since 2026-12-23; 1 read: no `[confirmed]`) | the cases of one placed structure: `structure`, `sent` (fingerprint of what the plugin was sent), `notes`, `replaces` (names of the line's load cases), `[made_by]` (`plugin`, `version`, `hash`, `code`), `[entries]` (`kind`, `top_earth_sets`, `groups_off`, `options`, `[[entries.stage]]` `name`, `sets`), `[confirmed]?` (version 2: the kind confirmed by the user — `proposed`, the kind the plugin proposed then; `[confirmed.wires]`, the counts the cases rest on: `sides`, `systems`, `conductors`, `subconductors`, `top_earth_wires`, `other_earth_wires`; either different now, and the confirmation is gone: `Confirmation::lapsed`), `lapsed?` (version 2: why it was gone when the cases were made again with the user's kind; every use of the cases then says NOT ON THE SAFE SIDE: `MadeCases::kind_words`), `[[case]]` (`clause`, `groups`, `stage?`, `twin_of?`, `factor`, `factor_from`, `notes`, `[case.load_case]` a `LoadCaseRecipe`) | `ohl_structure_link::made_cases::MadeCases`; written by OHL-Structure for one place and by OHL-Design for every structure of a line (`ohl_structure_link::line_cases`) | [Load cases by a design code](../user-guide/structure-made-cases.md) |
 | (the plugins' parameter files; project kind `plugin-parameters`, in `Plugins/` beside the structure types, 2026-12-22; `ohl_app::model::PLUGIN_PARAMETERS`) | `<plugin>.toml` | each plugin's own | the values the user gives a plugin; written by Project › Criteria › Design code › Generate (`codes::apply`), read by the member checks and OHL-Structure (`ohl_member_check::parameters`) | [Design codes](../user-guide/design-codes.md#the-parameter-file-in-both-applications) |
 | (line application → structure application, derived, not kept) | `*.line-values.json` | `ohl-structure-line-values` (JSON) | one placed structure | `ohl_structure_loads::PlacedValues` | [Structure application](../user-guide/structure-app.md#started-for-a-placed-structure) |
@@ -3953,9 +3953,19 @@ values (`Override`: case, load, at, label, force) are kept by the
 structure application beside the structure file as **`<stem>.loads.csv`**
 (the table's CSV, typed rows only; the structure on its own) or
 **`<stem>.<placed structure>.loads.csv`** (started for a placed
-structure, `--structure`; the id with characters other than letters,
-digits, `-`, `_` as `_`), written on Save and read on open
-(`ohl_structure_loads::overrides_path`). In a project the line
+structure, `--structure`), written on Save and read on open
+(`ohl_structure_loads::overrides_path`). The placed structure's part of
+the name (`ohl_structures::placed_files::file_part`, since 2026-12-24
+another one for every id): an id of capitals, digits and `-` as it is,
+any other with what is no letter, digit, `-` or `_` as `_`, then `+` and
+eight hexadecimal digits of the whole id's FNV-1a hash. The table then
+has a column **`structure`** with the id in every row: a file of another
+structure is refused. An older file (`_` alone, no column) is read while
+there is no new one and it can be of one structure only
+(`placed_files::named_alike`); else it is taken for neither, said, and
+kept as `<stem>.<PART>.of-two.loads.csv`. **In a project the files of kind
+`loads` follow their structure** in its command (`ohl_session::placed_files`):
+renamed with it, deleted with it; a new structure takes none. In a project the line
 application keeps both in the project as library kind **`loads`** (beside
 the structure types in the working folder; only `*.loads.csv`), so the
 values typed for a placed structure are stored with it per project line
@@ -4104,8 +4114,10 @@ OHL-Structure: Design › Weight & quantities (`Panel::Quantities`,
 
 **Line-values file** (`<stem>.<placed structure>.line-values.json`
 beside the structure file, `ohl_structure_loads::PlacedValues`, JSON,
-`format = "ohl-structure-line-values"`, version 6 to 16; versions 1
-to 5 are read too; 16 (2026-12-23) adds `right_deg` to `foundation` (the way the structure's right points,
+`format = "ohl-structure-line-values"`, version 6 to 17; versions 1
+to 5 are read too; 17 (2026-12-24) adds `named_alike` (the ids of the other structures of the type in
+the line whose files had this one's name before that day; written only when there are any,
+`LINE_VALUES_FILE_VERSION_WITHOUT_ALIKE` 16) —; 16 (2026-12-23) adds `right_deg` to `foundation` (the way the structure's right points,
 degrees from east, counter-clockwise: its `orientation_deg`) and `up` to its `surface` (how much higher than
 `at` the terrain lies in the structure's middle, m; none: 0), for boreholes with coordinates
 (`LINE_VALUES_FILE_VERSION_WITHOUT_DIRECTION` 15) —; 15 (2026-12-23) adds `surface` to `foundation` — `PlacedSurface`:
