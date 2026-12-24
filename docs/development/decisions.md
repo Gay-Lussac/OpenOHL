@@ -8,6 +8,32 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (what a file may do that comes from somebody else)
+
+A review of the code asked of every file the programs open: what if it was not written by OpenOHL?
+Built, in active development (not approved yet).
+
+- **A project file holds tables, nothing that computes** (`ohl-project-file`, one way of opening for
+  the model, the point clouds and the images). Views, virtual tables, generated columns and unknown
+  triggers are refused with their name. **Tables this version does not know are left alone**: a
+  later version's file, or one another program keeps something in, opens and loses nothing; a plain
+  table does nothing by itself and is never read. A later version's *trigger* is refused: it would
+  run at every write, and nobody here can say what it does. The check reads the list of tables
+  only, so it takes the same time for a file of any size.
+- **A compressed value says how large it may become** before it is unpacked; the sizes of images,
+  height models and point clouds are checked before anything is worked out of them.
+- **A place has an end**: an object more than 100 000 km from the origin, or wider than 100 km, is
+  refused as a typing error in coordinates. Undo and a rollback are not checked: they only bring
+  back what was there.
+- **A file named inside a file lies beside it** (`ohl_structures::beside`): a structure type's
+  model or pole, a field plan's logo, a sheet template's image, in the same folder or one in it. A
+  full path or `..` is refused. Pictures an SVG names by a path are left out.
+- **The weather case file used last is one of the project's own** for `ohl zones`: one named by a
+  path is not read, the answer says how to give it (`--weather`).
+- **Copies in the temporary folder** go into a new folder that nobody else may enter.
+- A history whose entries name each other in a circle, and a cloud file whose table of contents
+  does, are refused.
+
 ## 2026-12-24 (libraries with a corrected version)
 
 The list of known faults in Rust libraries was gone through for the main program. Each library with

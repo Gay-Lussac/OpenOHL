@@ -1152,8 +1152,7 @@ impl Libraries {
                 }
             }
             if !held.is_empty() {
-                let dir = working_folder(file);
-                let _ = std::fs::remove_dir_all(&dir);
+                let dir = working_folder(file)?;
                 // Removed on drop from here on, also when writing fails.
                 work = Some(dir.clone());
                 let write = || -> Result<(), String> {
@@ -1325,18 +1324,13 @@ impl Libraries {
     }
 }
 
-/// A working folder of its own for the libraries of project `file`.
-fn working_folder(file: &Path) -> PathBuf {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    static N: AtomicUsize = AtomicUsize::new(0);
+/// A new working folder for the libraries of project `file`, which nobody
+/// else may enter.
+fn working_folder(file: &Path) -> Result<PathBuf, String> {
     let stem = file
         .file_stem()
         .map_or("project".into(), |s| s.to_string_lossy().into_owned());
-    std::env::temp_dir().join(format!(
-        "ohl-cli-libraries-{stem}-{}-{}",
-        std::process::id(),
-        N.fetch_add(1, Ordering::Relaxed)
-    ))
+    ohl_io::own_folder(&format!("ohl-cli-libraries-{stem}-")).map(tempfile::TempDir::keep)
 }
 
 /// Loads a line from a line file or a project file (`.ohl`).

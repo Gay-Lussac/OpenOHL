@@ -15,8 +15,6 @@
 //! (−1). No spatial index (optional in the standard). Linear in the
 //! number of features.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
-
 use rusqlite::{Connection, params};
 
 use crate::gis::{Geometry, Kind, Layer, Output};
@@ -207,8 +205,6 @@ pub fn write(conn: &Connection, layers: &[Layer], out: &Output) -> Result<(), St
     Ok(())
 }
 
-static FILES: AtomicUsize = AtomicUsize::new(0);
-
 /// GeoPackage: structures, routes and wires as feature tables.
 pub struct GeoPackage;
 
@@ -226,21 +222,13 @@ impl Exporter for GeoPackage {
         let out = crate::gis::output(model, options, false)?;
         let layers = crate::gis::layers(model, options, &out, true)?;
         // SQLite writes to a file: a temporary one, read back and removed.
-        let path = std::env::temp_dir().join(format!(
-            "ohl-export-{}-{}.gpkg",
-            std::process::id(),
-            FILES.fetch_add(1, Ordering::Relaxed)
-        ));
-        let _ = std::fs::remove_file(&path);
-        let result = (|| {
-            let conn = Connection::open(&path).map_err(sql)?;
-            conn.execute_batch("BEGIN").map_err(sql)?;
-            write(&conn, &layers, &out)?;
-            conn.execute_batch("COMMIT").map_err(sql)?;
-            conn.close().map_err(|(_, e)| sql(e))?;
-            std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))
-        })();
-        let _ = std::fs::remove_file(&path);
-        result
+        let folder = crate::own_folder("ohl-export-")?;
+        let path = folder.path().join("line.gpkg");
+        let conn = Connection::open(&path).map_err(sql)?;
+        conn.execute_batch("BEGIN").map_err(sql)?;
+        write(&conn, &layers, &out)?;
+        conn.execute_batch("COMMIT").map_err(sql)?;
+        conn.close().map_err(|(_, e)| sql(e))?;
+        std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))
     }
 }

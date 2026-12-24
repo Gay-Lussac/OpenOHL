@@ -1716,11 +1716,10 @@ pub(crate) fn preset_cases(
     let stem = ohl_io::codes::rule_preset_stem(plugin, name);
     let m = match r.model.sources.weather.clone() {
         Some(to) => {
-            let tmp = std::env::temp_dir().join(format!("{stem}-{}.ohlwc", std::process::id()));
+            let folder = ohl_io::own_folder("ohl-cases-")?;
+            let tmp = folder.path().join(format!("{stem}.ohlwc"));
             std::fs::write(&tmp, text).map_err(|e| format!("{}: {e}", tmp.display()))?;
-            let added = crate::clearance_zones::add_missing_cases(&to, &tmp, &have);
-            let _ = std::fs::remove_file(&tmp);
-            let added = added?;
+            let added = crate::clearance_zones::add_missing_cases(&to, &tmp, &have)?;
             out.weather_saved = Some(to);
             format!("weather cases added to the model: {}", added.join(", "))
         }

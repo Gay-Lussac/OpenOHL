@@ -36,6 +36,7 @@ sha2 = "0.10"
 sha2-hw = { package = "sha2", version = "0.11" }
 toml.workspace = true
 zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+tempfile.workspace = true
 
 [lints]
 workspace = true

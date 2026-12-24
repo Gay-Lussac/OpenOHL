@@ -259,3 +259,37 @@ fn line_says_the_wire_types_left_out() {
     );
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// A project names the weather case file used last. One outside the project
+/// is not read from this computer: the project's own are taken, and the
+/// line says where to give the other.
+#[test]
+fn zones_read_no_file_the_project_names_by_its_path() {
+    let s = setup("zones-path");
+    let other = s.dir.join("other.ohlwc");
+    std::fs::write(&other, "not weather cases: invented-text").unwrap();
+    let session = ohl_session::Session::open(&s.project).unwrap();
+    session
+        .set_setting("app.weather", Some(other.to_str().unwrap()))
+        .unwrap();
+    drop(session);
+    let rules = s.dir.join("zone.ohlr");
+    std::fs::write(&rules, RULES).unwrap();
+    let out = ohl(
+        &s.dir,
+        &[
+            "zones",
+            &s.project.display().to_string(),
+            "--rules",
+            &rules.display().to_string(),
+        ],
+    );
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!said.contains("invented-text"), "{said}");
+    assert!(said.contains("not in the project"), "{said}");
+    assert!(said.contains("cases.ohlwc"), "{said}");
+}

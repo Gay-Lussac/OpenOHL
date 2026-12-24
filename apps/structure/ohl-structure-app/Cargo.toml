@@ -45,6 +45,7 @@ toml_edit = "0.25"
 rfd = "0.17"
 log = "0.4"
 env_logger = "0.11"
+tempfile.workspace = true
 
 [dev-dependencies]
 # What was chosen in OHL-Foundations, as it is written there.

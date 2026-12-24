@@ -666,7 +666,9 @@ pub fn import_images(
     store
         .set_layer_kind(layer, kind)
         .map_err(|e| e.to_string())?;
-    let scratch = std::env::temp_dir().join(format!("ohl-ecw-{}", std::process::id()));
+    // Converted images: in a folder of their own nobody else may enter,
+    // made with the first, removed at the end.
+    let mut scratch: Option<tempfile::TempDir> = None;
     let budget = ohl_core::budget::Budget::new();
     let mut done = 0;
     // Files that failed, by reason (one line per reason).
@@ -680,7 +682,7 @@ pub fn import_images(
             format!("{} ({} of {})", f.display(), k + 1, files.len()),
             k as f32 * share,
         );
-        let result = (|| -> Result<(), String> {
+        let mut import = || -> Result<(), String> {
             let (path, georef) = if is_ecw(f) {
                 if converter.trim().is_empty() {
                     return Err(
@@ -689,11 +691,14 @@ pub fn import_images(
                             .into(),
                     );
                 }
-                std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
+                let scratch = match &scratch {
+                    Some(s) => s.path(),
+                    None => scratch.insert(ohl_io::own_folder("ohl-ecw-")?).path(),
+                };
                 let tif = ohl_background::convert_with(
                     Path::new(converter.trim()),
                     f,
-                    &scratch,
+                    scratch,
                     std::time::Duration::from_secs(1800),
                 )?;
                 // The converted file's own georeferencing, else the ECW's
@@ -732,8 +737,8 @@ pub fn import_images(
                 let _ = std::fs::remove_file(&path);
             }
             Ok(())
-        })();
-        match result {
+        };
+        match import() {
             Ok(()) => done += 1,
             Err(e) => {
                 let file = f.file_name().map_or_else(
@@ -747,7 +752,7 @@ pub fn import_images(
             }
         }
     }
-    let _ = std::fs::remove_dir_all(&scratch);
+    drop(scratch);
     let lines: Vec<String> = failed
         .iter()
         .map(|(why, files)| {

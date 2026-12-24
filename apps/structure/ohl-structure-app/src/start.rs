@@ -470,20 +470,24 @@ impl StructureApp {
             self.open_error = Some(format!("the example ({EXAMPLE}) is not on this computer"));
             return;
         };
-        let mut k = 1;
-        let dir = loop {
-            let d = std::env::temp_dir().join(format!("ohl-structure-example-{k}"));
-            if !d.exists() {
-                break d;
+        // (Which nobody else may enter, and stays: the copy is worked on.)
+        let mut new = tempfile::Builder::new();
+        new.prefix("ohl-structure-example-");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            new.permissions(std::fs::Permissions::from_mode(0o700));
+        }
+        let dir = match new.tempdir() {
+            Ok(d) => d.keep(),
+            Err(e) => {
+                self.open_error = Some(format!("{}: {e}", std::env::temp_dir().display()));
+                return;
             }
-            k += 1;
         };
         let to = dir.join(from.file_name().unwrap_or_default());
-        let copied = std::fs::create_dir_all(&dir)
-            .and_then(|()| std::fs::copy(&from, &to))
-            .map_err(|e| format!("{}: {e}", to.display()));
-        if let Err(e) = copied {
-            self.open_error = Some(e);
+        if let Err(e) = std::fs::copy(&from, &to) {
+            self.open_error = Some(format!("{}: {e}", to.display()));
             return;
         }
         // Its insulator assemblies beside it, as in the example line.

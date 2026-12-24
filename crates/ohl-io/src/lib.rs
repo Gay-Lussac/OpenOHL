@@ -68,6 +68,28 @@ pub fn parse_options(text: &str) -> Result<Options, String> {
         .collect()
 }
 
+/// A new folder under the system's temporary folder, its name `prefix` and
+/// random letters: never one that is there already, and on macOS and Linux
+/// nobody else may enter it (the temporary folder is shared by the users
+/// of a computer; on Windows each has their own). Removed with what is in
+/// it when dropped ([`tempfile::TempDir::keep`]: not).
+pub fn own_folder(prefix: &str) -> Result<tempfile::TempDir, String> {
+    let mut new = tempfile::Builder::new();
+    new.prefix(prefix);
+    // (Without this it is made as any folder is: others may look in.)
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        new.permissions(std::fs::Permissions::from_mode(0o700));
+    }
+    new.tempdir().map_err(|e| {
+        format!(
+            "no folder can be made in {}: {e}",
+            std::env::temp_dir().display()
+        )
+    })
+}
+
 /// The format of a file to read: `format` if given, else its extension
 /// (lower case).
 pub fn format_of(path: &std::path::Path, format: Option<&str>) -> String {

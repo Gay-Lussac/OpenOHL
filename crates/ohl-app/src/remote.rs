@@ -807,11 +807,22 @@ pub fn joined_file(dir: &Path, invitation: &Invitation, user: &str) -> PathBuf {
     ))
 }
 
-/// The default folder of joined projects.
+/// The default folder of joined projects (on a computer without a folder
+/// for the program's own files: one of this run, which nobody else may
+/// enter).
 pub fn default_joined_dir() -> PathBuf {
-    eframe::storage_dir(crate::STORAGE_ID)
-        .map(|d| d.join("joined"))
-        .unwrap_or_else(|| std::env::temp_dir().join("ohl-design-joined"))
+    static OF_THIS_RUN: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    match eframe::storage_dir(crate::STORAGE_ID) {
+        Some(d) => d.join("joined"),
+        None => OF_THIS_RUN
+            .get_or_init(|| {
+                ohl_io::own_folder("ohl-design-joined-")
+                    .map(tempfile::TempDir::keep)
+                    // (No folder can be made: joining will say so.)
+                    .unwrap_or_default()
+            })
+            .clone(),
+    }
 }
 
 /// A join running in the background.

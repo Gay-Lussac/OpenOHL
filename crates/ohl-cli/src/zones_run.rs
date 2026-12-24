@@ -241,7 +241,9 @@ fn session_of(file: &Path) -> Result<Option<ohl_session::Session>, String> {
 
 /// The weather cases: given, the preset's (same name as the rule file),
 /// else the project's used last, else the project's first weather case
-/// file; with where they come from.
+/// file; with where they come from. A project is a file from anybody: the
+/// file it names as used last is one of its own, never one of this
+/// computer's by its path (that one is said, to give it with `--weather`).
 fn weather_cases(
     args: &ZonesArgs,
     session: Option<&ohl_session::Session>,
@@ -259,24 +261,27 @@ fn weather_cases(
             }
         }
     }
+    let mut outside = String::new();
     if let Some(s) = session
         && let Ok(Some(used)) = s.setting(WEATHER_SETTING)
     {
-        let p = PathBuf::from(&used);
-        if p.is_absolute() && p.is_file() {
-            return Ok((WeatherCases::load(&p)?, p.display().to_string()));
-        }
         // One of the project's own weather case files.
         let own = s.library_files("weather").map_err(|e| e.to_string())?;
         if let Some((name, text)) = own.iter().find(|(n, _)| *n == used) {
             let set = WeatherCases::parse(text).map_err(|e| format!("{name}: {e}"))?;
             return Ok((set, format!("{name} (the project's)")));
         }
+        let shown: String = used.chars().take(200).collect();
+        outside = format!(
+            "; those used last are not in the project ({shown:?}): to take them, give the file \
+             with --weather"
+        );
     }
     if let Some(p) = libs.first("weather") {
-        return Ok((WeatherCases::load(&p)?, libs.describe(&p)));
+        let from = libs.describe(&p);
+        return Ok((WeatherCases::load(&p)?, format!("{from}{outside}")));
     }
-    Err("no weather case file: give --weather".into())
+    Err(format!("no weather case file: give --weather{outside}"))
 }
 
 /// The point cloud: given, else the project's own (if it holds one).

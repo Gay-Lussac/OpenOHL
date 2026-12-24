@@ -958,3 +958,22 @@ fn surface_import_progress_and_stop() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A folder for a project's copies is new, its owner's alone, and gone
+/// when it is no longer used.
+#[test]
+fn a_folder_of_our_own_is_new_and_private() {
+    let a = super::own_folder("ohl-own-folder-test-").unwrap();
+    let b = super::own_folder("ohl-own-folder-test-").unwrap();
+    assert_ne!(a.path(), b.path());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode = std::fs::metadata(a.path()).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+    }
+    let path = a.path().to_owned();
+    std::fs::write(path.join("line.ohl"), "x").unwrap();
+    drop(a);
+    assert!(!path.exists());
+}
