@@ -553,7 +553,11 @@ pub fn resolve(
             },
             |(_, t, _)| t.clone(),
         ),
-        "file" => SheetTemplate::load(std::path::Path::new(name)).map(Arc::new),
+        // Only a file the user loaded, or one beside the project.
+        "file" => crate::named_files::of_project(&model.sources.file, name)
+            .map_err(|e| format!("the sheet template {e}: not read. Load it again with Load file…"))
+            .and_then(|p| SheetTemplate::load(&p))
+            .map(Arc::new),
         _ => Err(format!("sheet template \"{key}\": not known")),
     }
 }
@@ -712,6 +716,7 @@ pub fn template_action(
     match action {
         Action::Load(path) => {
             let t = SheetTemplate::load(&path)?;
+            crate::named_files::give(&path);
             let stem = path
                 .file_stem()
                 .map_or("template".to_owned(), |s| s.to_string_lossy().into_owned());

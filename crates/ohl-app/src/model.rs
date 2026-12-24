@@ -937,6 +937,9 @@ pub struct Model {
     pub survey: Option<std::sync::Arc<Survey>>,
     /// What was loaded, for the status panel.
     pub log: Vec<String>,
+    /// What the project names and was not read when it was opened, said
+    /// once in the status line ([`crate::named_files`]; also in the log).
+    pub not_read: Option<String>,
     /// Wire library (for re-solving after edits).
     pub library: ohl_cables::Library,
     /// Structure and insulator libraries, when the line uses types. The
@@ -1526,6 +1529,47 @@ pub const WEATHER_SETTING: &str = "app.weather";
 /// opens (it starts empty; files come in from the library editors).
 pub const OWN_LIBRARIES_SETTING: &str = "app.own-libraries";
 
+/// The weather case file `named` by the project at `project` as the one
+/// used last, where it may be read ([`crate::named_files`]); an error in
+/// words: why not.
+fn remembered_weather(project: &Path, named: &str) -> Result<PathBuf, String> {
+    let p = crate::named_files::of_project(project, named)?;
+    let kind = ohl_weather::WEATHER_FILE_EXTENSION;
+    if p.extension().is_none_or(|e| !e.eq_ignore_ascii_case(kind)) {
+        let named = crate::named_files::shown(named);
+        return Err(format!("{named} is no weather case file (.{kind})"));
+    }
+    if !p.is_file() {
+        return Err(format!("{} is not there", p.display()));
+    }
+    Ok(p)
+}
+
+/// What is said when the weather case file `named` by the project at
+/// `project` is not the one `used`: which it was, why it is not read, what
+/// is taken instead and how to have it (none: it is the one used).
+fn weather_not_read(project: &Path, named: &str, used: Option<&Path>) -> Option<String> {
+    let used = used
+        .and_then(Path::file_name)
+        .map(|n| n.to_string_lossy().into_owned());
+    if used.as_deref() == named.rsplit(['/', '\\']).next() {
+        return None;
+    }
+    let why = match remembered_weather(project, named) {
+        Err(e) => e,
+        Ok(p) => format!("{} is not among its own", p.display()),
+    };
+    let instead = match used {
+        Some(u) => format!("those of {u} are taken"),
+        None => "the wires are shown at 15 °C in still air only".to_owned(),
+    };
+    Some(format!(
+        "The weather cases this project used last are not read: {why}. Instead {instead}. To have \
+         them: Project › Criteria › Weather cases library, Browse… for the file, then Use for the \
+         model"
+    ))
+}
+
 /// Keeps the weather case file in the project's settings: its name when
 /// it is one of the project's own files (in the libraries' working
 /// folder), else its absolute path.
@@ -1703,7 +1747,8 @@ fn project_libraries(
     log: &mut dyn FnMut(String),
 ) -> Result<(PathBuf, crate::library_copies::Known), String> {
     let user = sources.user.clone().unwrap_or_else(crate::files::user);
-    // The weather file used last, when none is given and it is a file.
+    // The weather file used last, when none is given and it may be read
+    // ([`remembered_weather`]; else [`load`] says so).
     let remembered = session.setting(WEATHER_SETTING).ok().flatten();
     let own = session
         .setting(OWN_LIBRARIES_SETTING)
@@ -1748,10 +1793,8 @@ fn project_libraries(
                         .next()
                 }),
                 "weather" => sources.weather.clone().or_else(|| {
-                    remembered
-                        .as_deref()
-                        .map(PathBuf::from)
-                        .filter(|p| p.is_absolute() && p.is_file())
+                    let named = remembered.as_deref()?;
+                    remembered_weather(&sources.file, named).ok()
                 }),
                 "poles" | "femodels" | "loads" => own(structures_from.clone(), "structures"),
                 // The `Bolts/` folder beside the structure types.
@@ -2964,6 +3007,7 @@ impl Model {
             scheme: self.scheme.clone(),
             survey: self.survey.clone(),
             log: Vec::new(),
+            not_read: None,
             library: self.library.clone(),
             types: if self.section_display.string_volumes || self.foundations_shown() {
                 self.types.clone()
@@ -5001,6 +5045,15 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         ),
         &mut log,
     );
+    // The weather case file: given by the user, else the one the project
+    // used last (looked at below).
+    if let Some(w) = &sources.weather {
+        crate::named_files::give(w);
+    }
+    let named_weather = match (&sources.weather, &session) {
+        (None, Some(s)) => s.setting(WEATHER_SETTING).ok().flatten(),
+        _ => None,
+    };
     // The project's own libraries.
     let (library_dir, library_copy) = match &mut session {
         Some(s) => {
@@ -5060,22 +5113,20 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
     );
     // The weather case file the project used last, when none is given.
     if sources.weather.is_none()
-        && let Some(s) = &session
-        && let Ok(Some(p)) = s.setting(WEATHER_SETTING)
+        && let Some(named) = &named_weather
+        && let Ok(p) = remembered_weather(&sources.file, named)
     {
-        let p = PathBuf::from(p);
-        if p.is_file() {
-            step(
-                format!("weather cases from {} (used last)", p.display()),
-                &mut log,
-            );
-            sources.weather = Some(p);
-        } else {
-            step(
-                format!("weather case file used last not found: {}", p.display()),
-                &mut log,
-            );
-        }
+        step(
+            format!("weather cases from {} (used last)", p.display()),
+            &mut log,
+        );
+        sources.weather = Some(p);
+    }
+    // Another than the project names: said, as the results are others.
+    let not_read =
+        named_weather.and_then(|n| weather_not_read(&sources.file, &n, sources.weather.as_deref()));
+    if let Some(said) = &not_read {
+        step(said.clone(), &mut log);
     }
     let cases = load_cases(&sources)?;
     // The creep-stretch weather cases, for sections after creep or load.
@@ -5481,6 +5532,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         scheme,
         survey,
         log,
+        not_read,
         library,
         bodies,
         model_files,

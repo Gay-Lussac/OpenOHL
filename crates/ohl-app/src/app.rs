@@ -2603,6 +2603,7 @@ impl eframe::App for App {
         crate::style::save_scale(storage, self.ui_scale);
         self.snap_marker.save(storage, SNAP_MARKER_KEY);
         self.layer_groups.save(storage);
+        crate::named_files::save(storage);
         storage.set_string("ecw-converter", crate::backgrounds::converter());
         storage.set_string(
             "class-scheme",
@@ -2735,6 +2736,11 @@ impl App {
                         model.attach(*remote);
                     }
                     let mut ready = Ready::new(*model);
+                    // What the project names and is not read: said, as its
+                    // results are others without it.
+                    if let Some(said) = &ready.model.not_read {
+                        ready.status = Some((said.clone(), true));
+                    }
                     // The copy of the last join kept (V1-3): said.
                     if let Some(k) = kept {
                         log::warn!("{}", k.message());

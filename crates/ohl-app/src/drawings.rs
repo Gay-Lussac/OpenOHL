@@ -1456,7 +1456,10 @@ impl Input {
         let logos = w
             .logos
             .iter()
-            .map(|(file, width)| ohl_drawing::Logo::from_file(file, *width))
+            .map(|(file, width)| {
+                let file = crate::named_files::logo(&model.sources.file, file)?;
+                ohl_drawing::Logo::from_file(&file, *width)
+            })
             .collect::<Result<Vec<_>, _>>()?;
         let ground_rules = chosen_ground_rules(&w.ground_rules, w.ground_rule.as_deref());
         let clearance = match ground_rule_clearance(&ground_rules, &model.line) {
@@ -3304,6 +3307,7 @@ impl DrawingsWindow {
                             .add_filter("Images", &["svg", "png", "jpg", "jpeg"])
                             .pick_file()
                     {
+                        crate::named_files::give_logo(&file);
                         self.logos.push((file, 30.0));
                     }
                 });

@@ -500,6 +500,122 @@ fn the_project_keeps_its_libraries() {
     assert_solved_fully(&again);
 }
 
+/// A project names the weather case file it used last. One lying elsewhere
+/// on the computer is neither read nor copied into the project, and that is
+/// said with how to have it; one beside the project is taken, and one the
+/// user gives.
+#[test]
+fn a_weather_file_the_project_names_is_read_beside_it_only() {
+    let ex = root().join("examples/synthetic-line");
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-weather-named-{}", std::process::id())),
+    );
+    let (inside, elsewhere) = (dir.join("project"), dir.join("elsewhere"));
+    for d in [&inside, &elsewhere] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    let outside = elsewhere.join("private.ohlwc");
+    std::fs::copy(ex.join("weather-cases.ohlwc"), &outside).unwrap();
+    let line = ohl_line::Line::load(&ex.join("synthetic-line.ohl.json")).unwrap();
+    // A new project file naming `named`, opened with `weather` given.
+    let opened = |file: &str, named: &std::path::Path, weather: Option<std::path::PathBuf>| {
+        let path = inside.join(file);
+        let mut s = ohl_session::Session::open(&path).unwrap();
+        s.import(&line, "tester").unwrap();
+        s.set_setting(model::WEATHER_SETTING, Some(&named.to_string_lossy()))
+            .unwrap();
+        drop(s);
+        let m = model::load(
+            Sources {
+                file: path,
+                library: Some(root().join("libraries/cables")),
+                weather,
+                point_budget: 0,
+                corridor: 60.0,
+                user: Some("tester".into()),
+                ..Sources::default()
+            },
+            &|_| {},
+        )
+        .unwrap();
+        let kept = m.session().unwrap().library_files("weather").unwrap();
+        (m, kept)
+    };
+    let (m, kept) = opened("a.ohl", &outside, None);
+    assert!(kept.is_empty(), "copied into the project");
+    assert_eq!((m.sources.weather.clone(), m.cases.len()), (None, 1));
+    let said = m.not_read.clone().unwrap();
+    for part in [
+        "private.ohlwc",
+        "not beside the project",
+        "15 °C",
+        "Browse…",
+    ] {
+        assert!(said.contains(part), "{part}: {said}");
+    }
+    assert!(m.log.contains(&said));
+    // Another kind of file is no weather case file, wherever it lies.
+    let notes = inside.join("notes.txt");
+    std::fs::write(&notes, "private").unwrap();
+    let (m, kept) = opened("b.ohl", &notes, None);
+    assert!(kept.is_empty() && m.not_read.is_some());
+    // Beside the project: taken, and kept in it.
+    let beside = inside.join("cases.ohlwc");
+    std::fs::copy(&outside, &beside).unwrap();
+    let (m, kept) = opened("c.ohl", &beside, None);
+    assert_eq!((kept.len(), kept[0].0.as_str()), (1, "cases.ohlwc"));
+    assert!(
+        m.cases.len() > 1 && m.not_read.is_none(),
+        "{:?}",
+        m.not_read
+    );
+    // The project's own cases under another name: taken, and said.
+    let session = &m.editing.as_ref().unwrap().session;
+    session
+        .set_setting(model::WEATHER_SETTING, Some(&outside.to_string_lossy()))
+        .unwrap();
+    let sources = Sources {
+        file: m.sources.file.clone(),
+        corridor: 60.0,
+        user: Some("tester".into()),
+        ..Sources::default()
+    };
+    drop(m);
+    let m = model::load(sources, &|_| {}).unwrap();
+    let said = m.not_read.clone().unwrap();
+    assert!(said.contains("those of cases.ohlwc are taken"), "{said}");
+    drop(m);
+    // Given by the user: read from where it is.
+    let (m, kept) = opened("d.ohl", &outside, Some(outside.clone()));
+    assert_eq!(kept.len(), 1);
+    assert!(m.cases.len() > 1 && m.not_read.is_none());
+}
+
+/// A sheet template used from its file (`file:` and its path, kept with
+/// the drawing settings): one the project names is read beside the project
+/// or where the user loaded it, no other.
+#[test]
+fn a_sheet_template_file_the_project_names_is_read_beside_it_only() {
+    let m = synthetic_project("sheet-template-named");
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-sheet-named-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = ohl_drawing::SheetTemplate::builtin().embedded();
+    let outside = dir.join("a.ohlsheet");
+    std::fs::write(&outside, &text).unwrap();
+    let read = |p: &std::path::Path| {
+        crate::sheet_ui::resolve(&m, &format!("file:{}", p.display()), &Default::default())
+    };
+    let e = read(&outside).err().unwrap();
+    assert!(e.contains("not beside the project"), "{e}");
+    let beside = m.sources.file.with_file_name("a.ohlsheet");
+    std::fs::write(&beside, &text).unwrap();
+    assert!(read(&beside).is_ok(), "{:?}", read(&beside).err());
+    crate::named_files::give(&outside);
+    assert!(read(&outside).is_ok());
+}
+
 /// Clearance rules, galloping, ambient cases, unit costs, poles and
 /// structure models next to the project are copied into it when it opens
 /// (poles and models from its structure folder, written next to the

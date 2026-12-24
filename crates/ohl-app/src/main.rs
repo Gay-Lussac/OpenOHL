@@ -110,6 +110,7 @@ mod merge_describe;
 mod merge_plan;
 mod model;
 mod model_files;
+mod named_files;
 mod network_offline;
 mod network_window;
 mod next_steps;
@@ -422,6 +423,7 @@ fn main() -> std::process::ExitCode {
                 app.recent = files::Recent::load(st);
                 app.view_prefs = model::ViewPrefsStore::load(st);
                 app.palette = color_tool::Palette::load(st);
+                named_files::load(st);
                 app.ahead_alone = st
                     .get_string("ahead-alone")
                     .and_then(|s| s.parse().ok())

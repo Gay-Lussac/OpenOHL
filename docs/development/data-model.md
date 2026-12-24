@@ -4989,7 +4989,7 @@ once, the server logs who changed which key).
 
 | Key | Written by | Value |
 |---|---|---|
-| `app.weather` | `ohl-design` (the weather case file chosen) | the file's name when it is one of the project's own files, else its path; read by `ohl zones` too, by name only |
+| `app.weather` | `ohl-design` (the weather case file chosen) | the file's name when it is one of the project's own files, else its path; read by path only where that lies beside the project (`crates/ohl-app/src/named_files.rs`); read by `ohl zones` too, by name only |
 | `app.own-libraries` | `ohl-design`, when a new project is made (File › New project) | `1`: nothing is copied in from files next to the project |
 | `app.check_surface` | `ohl-design` (Terrain menu: the surface of the checks) | a surface's name: the ground every user's checks use; read by `ohl zones` and by the engineering impact of `ohl project` diffs and merges |
 | `app.drawings.<project line>` | `ohl-design` (Plans & sheets › Profile sheets…) | JSON, below |

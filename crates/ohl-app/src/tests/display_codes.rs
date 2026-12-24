@@ -1077,6 +1077,11 @@ fn drawings_draw_every_case_from_its_own_solution() {
         markers: std::sync::Arc::new(vec![([150.0, 0.0, 500.0], "test".into())]),
         ..Default::default()
     };
+    // A logo the project names, not beside it nor added here: not read,
+    // and said. Added by the user: drawn.
+    let e = crate::drawings::Input::new(&m, 0, &w).err().unwrap();
+    assert!(e.contains("is not beside the project"), "{e}");
+    crate::named_files::give_logo(&logo);
     let input = crate::drawings::Input::new(&m, 0, &w).unwrap();
     assert_eq!(input.options.clearance, Some(6.5));
     assert_eq!(input.options.side_offsets, [-10.0, 10.0]);
