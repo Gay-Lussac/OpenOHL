@@ -2374,6 +2374,9 @@ pub(crate) struct RouteGrid {
     /// Every segment with a length, in the routes' order.
     segments: Vec<Segment>,
     cells: std::collections::HashMap<(i64, i64), Vec<usize>>,
+    /// The segments longer than [`RouteGrid::LONG`], in no cell: every
+    /// search looks at them.
+    long: Vec<usize>,
     /// The cells holding segments: lowest and highest.
     lo: (i64, i64),
     hi: (i64, i64),
@@ -2398,11 +2401,16 @@ struct Segment {
 impl RouteGrid {
     /// Cell size, m.
     const SIZE: f64 = 200.0;
+    /// A segment longer than this, m (one point of a route left in another
+    /// country), is always looked at instead of being entered in the
+    /// thousands of cells it passes through (2026-12-24).
+    const LONG: f64 = 1e5;
 
     pub(crate) fn of(views: &[AlignmentView]) -> Self {
         let mut grid = Self {
             segments: Vec::new(),
             cells: Default::default(),
+            long: Vec::new(),
             lo: (i64::MAX, i64::MAX),
             hi: (i64::MIN, i64::MIN),
             searched: false,
@@ -2438,6 +2446,10 @@ impl RouteGrid {
             }
         }
         for (n, s) in grid.segments.iter().enumerate() {
+            if s.len > Self::LONG {
+                grid.long.push(n);
+                continue;
+            }
             // The cells it passes through: those of points along it at
             // most half a cell apart, and their neighbours.
             let steps = (s.len / (Self::SIZE / 2.0)).ceil().max(1.0) as usize;
@@ -2479,10 +2491,10 @@ impl RouteGrid {
         let c = Self::cell(at[0], at[1]);
         // Beyond this many rings every cell holding segments was seen.
         let rings = [
-            (c.0 - self.lo.0).abs(),
-            (self.hi.0 - c.0).abs(),
-            (c.1 - self.lo.1).abs(),
-            (self.hi.1 - c.1).abs(),
+            c.0.saturating_sub(self.lo.0).saturating_abs(),
+            self.hi.0.saturating_sub(c.0).saturating_abs(),
+            c.1.saturating_sub(self.lo.1).saturating_abs(),
+            self.hi.1.saturating_sub(c.1).saturating_abs(),
         ]
         .into_iter()
         .max()
@@ -2498,15 +2510,21 @@ impl RouteGrid {
                 *best = Some((dist, n));
             }
         };
+        for &n in &self.long {
+            look(n, &mut best);
+        }
+        let mut looked = 0;
         for r in 0..=rings {
-            for i in (c.0 - r)..=(c.0 + r) {
-                for j in (c.1 - r)..=(c.1 + r) {
-                    if (i - c.0).abs() != r && (j - c.1).abs() != r {
-                        continue;
-                    }
-                    for &n in self.cells.get(&(i, j)).into_iter().flatten() {
-                        look(n, &mut best);
-                    }
+            // More cells looked at than there are segments (a place far
+            // from every route): every segment looked at instead.
+            if looked > self.segments.len() {
+                (0..self.segments.len()).for_each(|n| look(n, &mut best));
+                break;
+            }
+            looked += 1 + 8 * r as usize;
+            for c in ohl_core::grid::ring(c, r) {
+                for &n in self.cells.get(&c).into_iter().flatten() {
+                    look(n, &mut best);
                 }
             }
             // A segment not seen yet lies outside the rings looked at: at
@@ -2645,8 +2663,16 @@ mod tests {
         for p in &mut twin.alignment {
             p.position[0] *= 7.0;
         }
+        // One with its last point in another country (2026-12-24): in no
+        // cell, looked at every time.
+        let mut far = twin.clone();
+        let p = far.alignment.last_mut().unwrap();
+        p.position = [2.6e7, 1.2e7, p.position[2]];
         views.push(twin);
+        views.push(far);
         let grid = RouteGrid::of(&views);
+        assert_eq!(grid.long.len(), 1);
+        assert!(grid.cells.len() < 10_000, "{}", grid.cells.len());
         let mut at: Vec<[f64; 2]> = views
             .iter()
             .flat_map(|v| v.alignment.iter().map(|p| [p.position[0], p.position[1]]))
@@ -2663,6 +2689,8 @@ mod tests {
             let r = [10.0, 300.0, 5_000.0, 80_000.0][(next() * 4.0) as usize % 4];
             at.push([x0 + (next() - 0.5) * r, y0 + (next() - 0.5) * r]);
         }
+        // Places far from every route: no search ring by ring to there.
+        at.extend([[-3e7, 5e6], [2.6e7, -1.2e7], [1e15, 1e15], [-1e300, 1e300]]);
         for p in at {
             assert_eq!(
                 format!("{:?}", grid.nearest(p)),

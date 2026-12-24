@@ -200,6 +200,62 @@ impl TileRange {
     }
 }
 
+/// The square cells a plan box touches, for looking up elements by place
+/// ([`Cells::touched`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Cells {
+    /// First and last column.
+    pub x: [i64; 2],
+    /// First and last row.
+    pub y: [i64; 2],
+}
+
+impl Cells {
+    /// The cells of side `side` that the box `min`–`max` touches, or none
+    /// when they are more than `most` or the box is none (a bound not a
+    /// number, its lowest above its highest).
+    ///
+    /// None is the answer for an element far too large for its cells, e.g.
+    /// a route with one point in another country: an index keeps such an
+    /// element in a list every search goes through, which costs one
+    /// comparison instead of millions of cells (2026-12-24).
+    pub fn touched(min: [f64; 2], max: [f64; 2], side: f64, most: u64) -> Option<Self> {
+        let all = min.iter().chain(&max).all(|v| v.is_finite());
+        if !(all && min[0] <= max[0] && min[1] <= max[1]) {
+            return None;
+        }
+        let at = |v: f64| (v / side).floor() as i64;
+        let cells = Self {
+            x: [at(min[0]), at(max[0])],
+            y: [at(min[1]), at(max[1])],
+        };
+        (cells.count() <= most).then_some(cells)
+    }
+
+    /// How many cells (past all counting: the largest number).
+    pub fn count(&self) -> u64 {
+        numbers(self.x).saturating_mul(numbers(self.y))
+    }
+
+    /// The cells (column, row), column by column.
+    pub fn iter(&self) -> impl Iterator<Item = (i64, i64)> + use<> {
+        let Self { x, y } = *self;
+        (x[0]..=x[1]).flat_map(move |i| (y[0]..=y[1]).map(move |j| (i, j)))
+    }
+}
+
+/// The cells `r` columns or rows from cell `c`: the ring around it (0: the
+/// cell itself). A search for the nearest goes outwards ring by ring.
+pub fn ring(c: (i64, i64), r: i64) -> impl Iterator<Item = (i64, i64)> {
+    let side = move |v: i64| v.saturating_sub(r)..=v.saturating_add(r);
+    side(c.0).flat_map(move |i| {
+        // The first and last column whole, of the others the two ends.
+        let whole = r == 0 || i.abs_diff(c.0) == r.unsigned_abs();
+        let step = if whole { 1 } else { 2 * r as usize };
+        side(c.1).step_by(step).map(move |j| (i, j))
+    })
+}
+
 /// How many whole numbers a range holds, its first and last given (the
 /// last not before the first).
 fn numbers([first, last]: [i64; 2]) -> u64 {
@@ -372,6 +428,42 @@ mod tests {
         // An area no ground has: counted, not overflowed.
         let all = Bounds::new([-1e300, -1e300], [1e300, 1e300]);
         assert_eq!(g.covering(&all, 0).len(), u64::MAX);
+    }
+
+    #[test]
+    fn cells_of_a_box_are_counted_before_they_are_listed() {
+        let of = |min, max| Cells::touched(min, max, 10.0, 12);
+        let c = of([-5.0, 0.0], [19.0, 29.9]).unwrap();
+        assert_eq!((c.x, c.y, c.count()), ([-1, 1], [0, 2], 9));
+        let listed: Vec<(i64, i64)> = c.iter().collect();
+        assert_eq!(listed.len(), 9);
+        assert_eq!(
+            (listed[0], listed[1], listed[8]),
+            ((-1, 0), (-1, 1), (1, 2))
+        );
+        assert_eq!(of([0.0, 0.0], [39.0, 29.0]).unwrap().count(), 12);
+        for (min, max) in [
+            ([0.0, 0.0], [40.0, 29.0]),
+            ([-1e300, -1e300], [1e300, 1e300]),
+            ([0.0, f64::NAN], [1.0, 1.0]),
+            ([0.0, 0.0], [f64::INFINITY, 1.0]),
+            ([2.0, 0.0], [1.0, 1.0]),
+        ] {
+            assert_eq!(of(min, max), None, "{min:?} {max:?}");
+        }
+    }
+
+    #[test]
+    fn rings_are_every_cell_once() {
+        let mut seen = std::collections::BTreeSet::new();
+        for r in 0..=4 {
+            for c in ring((3, -2), r) {
+                assert_eq!((c.0 - 3).abs().max((c.1 + 2).abs()), r);
+                assert!(seen.insert(c), "{c:?} twice");
+            }
+            assert_eq!(seen.len() as i64, (2 * r + 1) * (2 * r + 1));
+        }
+        assert_eq!(ring((i64::MAX, 0), 1).next(), Some((i64::MAX - 1, -1)));
     }
 
     #[test]

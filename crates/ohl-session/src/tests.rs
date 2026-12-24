@@ -2929,6 +2929,36 @@ fn a_session_is_measured_part_by_part() {
     assert_eq!(s.objects_measured(), (0, 0));
 }
 
+/// A route's point with a digit too many (2026-12-24): the project opens,
+/// at once and in little memory, and the point is put right.
+#[test]
+fn a_project_with_a_route_point_far_away_opens() {
+    let (path, s) = project("far-route");
+    drop(s);
+    let mut line = example();
+    let points = &mut line.alignment_points;
+    let p = points.iter_mut().find(|p| p.id == "P3").unwrap();
+    let right = p.position;
+    p.position = [2.6e7, 1.2e7, right[2]];
+    let empty = path.with_file_name("far.ohl");
+    std::fs::remove_file(&empty).ok();
+    let started = std::time::Instant::now();
+    Session::open(&empty).unwrap().import(&line, "ana").unwrap();
+    let mut s = Session::open(&empty).unwrap();
+    assert_eq!(s.export(), line);
+    s.apply(
+        "ana",
+        Command::MoveAlignmentPoint {
+            route: "main".into(),
+            index: 2,
+            position: right,
+        },
+    )
+    .unwrap();
+    assert_eq!(s.export(), example());
+    assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+}
+
 /// A structure put where none can be is refused with its name — both ways
 /// a command is applied (in place, on a copy) and by an import; what lies
 /// so already can be put right.

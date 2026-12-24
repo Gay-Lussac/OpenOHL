@@ -35,6 +35,15 @@ changes; what was refused or never ended before is said.
   not solved and names the two structures, as the typing error in a coordinate it is. A command that
   makes one is refused already; this is for older files. Tiles of an area are counted without
   running over.
+- **An element far too large for its cells is in none of them** (`ohl_core::grid::Cells`): a route
+  with one point in another country crosses millions of cells of a square kilometre. Such a segment
+  is kept in a list every search goes through, one comparison each. Used wherever segments are looked
+  up by place: the sides of the sections, the nearest route, the corridor of the point clouds, the
+  spans near vegetation, the wires of a check's part of the line, the histories of routes.
+- **The search for the nearest route ends** when it has looked at more cells than there are
+  segments: then every segment is measured, with the same answer. (Ring after ring to a place 2 000 km
+  away were billions of cells.)
+  Opening, checking and editing an invented country (12 000 pylons) takes the time it did.
 
 ## 2026-12-24 (what a file may do that comes from somebody else)
 

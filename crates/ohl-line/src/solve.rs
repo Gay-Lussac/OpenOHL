@@ -43,6 +43,7 @@
 use nalgebra::Vector3;
 use ohl_cables::Cable;
 use ohl_core::budget::Budget;
+use ohl_core::grid::{Cells, ring};
 use ohl_weather::WeatherCase;
 use ohl_wirefe::catenary_element::default_element_budget;
 use ohl_wirefe::{CableElement, CableProperties, Model, Node, TrussElement, default_fe_budget};
@@ -5052,24 +5053,30 @@ impl Sides {
                 .collect();
             if !changed.is_empty() {
                 todo.extend(self.far.iter().cloned());
-                let cell = self.grid.cell;
-                let at = |x: f64| (x / cell).floor() as i64;
                 for (w0, [dx, dy], len2) in changed {
-                    let (x0, x1) = (w0[0].min(w0[0] + dx), w0[0].max(w0[0] + dx));
-                    let (y0, y1) = (w0[1].min(w0[1] + dy), w0[1].max(w0[1] + dy));
-                    for x in at(x0 - self.reach)..=at(x1 + self.reach) {
-                        for y in at(y0 - self.reach)..=at(y1 + self.reach) {
-                            for id in self.mids.get(&(x, y)).into_iter().flatten() {
-                                let side = self.of[id];
-                                let Some(m) = side.mid else { continue };
-                                let t = (((m[0] - w0[0]) * dx + (m[1] - w0[1]) * dy) / len2)
-                                    .clamp(0.0, 1.0);
-                                let dist = (m[0] - w0[0] - t * dx).hypot(m[1] - w0[1] - t * dy);
-                                if dist <= side.dist {
-                                    todo.insert(id.clone());
-                                }
-                            }
+                    let mut near = |id: &String| {
+                        let side = self.of[id];
+                        let Some(m) = side.mid else { return };
+                        let t =
+                            (((m[0] - w0[0]) * dx + (m[1] - w0[1]) * dy) / len2).clamp(0.0, 1.0);
+                        let dist = (m[0] - w0[0] - t * dx).hypot(m[1] - w0[1] - t * dy);
+                        if dist <= side.dist {
+                            todo.insert(id.clone());
                         }
+                    };
+                    let (w1, r) = ([w0[0] + dx, w0[1] + dy], self.reach);
+                    let lo = [0, 1].map(|k| w0[k].min(w1[k]) - r);
+                    let hi = [0, 1].map(|k| w0[k].max(w1[k]) + r);
+                    // The sections in the cells around it, or every one
+                    // where that is less to look at.
+                    let most = self.mids.len() as u64;
+                    match Cells::touched(lo, hi, self.grid.cell, most) {
+                        Some(cells) => cells
+                            .iter()
+                            .filter_map(|c| self.mids.get(&c))
+                            .flatten()
+                            .for_each(&mut near),
+                        None => self.mids.values().flatten().for_each(&mut near),
                     }
                 }
             }
@@ -5342,6 +5349,9 @@ struct SegmentGrid {
     /// The alignments without a segment or with a point not a finite
     /// number ([`SegmentGrid::alignments_near`] gives them always).
     bare: Vec<usize>,
+    /// The segments of more than [`SegmentGrid::MOST`] cells, in none of
+    /// them: every search looks at them.
+    long: Vec<u32>,
     cell: f64,
     cells: std::collections::HashMap<(i64, i64), Vec<u32>>,
     /// The cells' range.
@@ -5352,6 +5362,10 @@ struct SegmentGrid {
 impl SegmentGrid {
     /// Cell side, m.
     const CELL: f64 = 1000.0;
+    /// The most cells a segment is entered in: a longer one (some 60 km
+    /// slantwise; one point left in another country: millions of cells) is
+    /// always looked at instead (2026-12-24).
+    const MOST: u64 = 4096;
 
     fn of(line: &Line) -> Self {
         let mut points: std::collections::HashMap<&str, &crate::AlignmentPoint> =
@@ -5359,12 +5373,11 @@ impl SegmentGrid {
         for p in &line.alignment_points {
             points.entry(p.id.as_str()).or_insert(p);
         }
-        let cell = Self::CELL;
-        let at = |x: f64| (x / cell).floor() as i64;
         let mut grid = Self {
             segments: Vec::new(),
             bare: Vec::new(),
-            cell,
+            long: Vec::new(),
+            cell: Self::CELL,
             cells: Default::default(),
             min: (i64::MAX, i64::MAX),
             max: (i64::MIN, i64::MIN),
@@ -5385,14 +5398,16 @@ impl SegmentGrid {
                 let n = grid.segments.len() as u32;
                 grid.segments
                     .push(((k, j), [w[0][0], w[0][1]], [dx, dy], len2, len2.sqrt()));
-                let (x0, x1) = (at(w[0][0].min(w[1][0])), at(w[0][0].max(w[1][0])));
-                let (y0, y1) = (at(w[0][1].min(w[1][1])), at(w[0][1].max(w[1][1])));
-                grid.min = (grid.min.0.min(x0), grid.min.1.min(y0));
-                grid.max = (grid.max.0.max(x1), grid.max.1.max(y1));
-                for x in x0..=x1 {
-                    for y in y0..=y1 {
-                        grid.cells.entry((x, y)).or_default().push(n);
-                    }
+                let lo = [w[0][0].min(w[1][0]), w[0][1].min(w[1][1])];
+                let hi = [w[0][0].max(w[1][0]), w[0][1].max(w[1][1])];
+                let Some(cells) = Cells::touched(lo, hi, grid.cell, Self::MOST) else {
+                    grid.long.push(n);
+                    continue;
+                };
+                grid.min = (grid.min.0.min(cells.x[0]), grid.min.1.min(cells.y[0]));
+                grid.max = (grid.max.0.max(cells.x[1]), grid.max.1.max(cells.y[1]));
+                for c in cells.iter() {
+                    grid.cells.entry(c).or_default().push(n);
                 }
             }
             if grid.segments.len() == first
@@ -5409,13 +5424,16 @@ impl SegmentGrid {
     /// finite number: every alignment within `reach` of `at` among them.
     fn alignments_near(&self, at: [f64; 3], reach: f64) -> std::collections::BTreeSet<usize> {
         let mut out: std::collections::BTreeSet<usize> = self.bare.iter().copied().collect();
-        let c = |x: f64| (x / self.cell).floor() as i64;
-        for x in c(at[0] - reach)..=c(at[0] + reach) {
-            for y in c(at[1] - reach)..=c(at[1] + reach) {
-                for &n in self.cells.get(&(x, y)).into_iter().flatten() {
-                    out.insert(self.segments[n as usize].0.0);
+        let alignment = |n: &u32| self.segments[*n as usize].0.0;
+        out.extend(self.long.iter().map(alignment));
+        let (lo, hi) = (at.map(|x| x - reach), at.map(|x| x + reach));
+        match Cells::touched([lo[0], lo[1]], [hi[0], hi[1]], self.cell, Self::MOST) {
+            Some(cells) => {
+                for ns in cells.iter().filter_map(|c| self.cells.get(&c)) {
+                    out.extend(ns.iter().map(alignment));
                 }
             }
+            None => out.extend(self.segments.iter().map(|s| s.0.0)),
         }
         out
     }
@@ -5432,36 +5450,47 @@ impl SegmentGrid {
             (at[0] / self.cell).floor() as i64,
             (at[1] / self.cell).floor() as i64,
         );
+        type Best = Option<(f64, (usize, usize), usize)>;
+        let mut best: Best = None;
+        let measure = |n: usize, best: &mut Best| {
+            let (order, w0, [dx, dy], len2, _) = self.segments[n];
+            if only.is_some_and(|k| order.0 != k) {
+                return;
+            }
+            let t = (((at[0] - w0[0]) * dx + (at[1] - w0[1]) * dy) / len2).clamp(0.0, 1.0);
+            let dist = (at[0] - w0[0] - t * dx).hypot(at[1] - w0[1] - t * dy);
+            if best.is_none_or(|b| dist < b.0 || (dist == b.0 && order < b.1)) {
+                *best = Some((dist, order, n));
+            }
+        };
+        for &n in &self.long {
+            measure(n as usize, &mut best);
+        }
         // Rings of cells around `at` until nothing farther can be nearer.
         let reach = [
-            c.0 - self.min.0,
-            self.max.0 - c.0,
-            c.1 - self.min.1,
-            self.max.1 - c.1,
+            c.0.saturating_sub(self.min.0),
+            self.max.0.saturating_sub(c.0),
+            c.1.saturating_sub(self.min.1),
+            self.max.1.saturating_sub(c.1),
         ]
         .into_iter()
         .max()
         .unwrap_or(0)
         .max(0);
-        let mut best: Option<(f64, (usize, usize), usize)> = None;
+        let mut looked = 0;
         for r in 0..=reach {
-            for x in c.0 - r..=c.0 + r {
-                for y in c.1 - r..=c.1 + r {
-                    if (x - c.0).abs() != r && (y - c.1).abs() != r {
-                        continue;
-                    }
-                    for &n in self.cells.get(&(x, y)).into_iter().flatten() {
-                        let (order, w0, [dx, dy], len2, _) = self.segments[n as usize];
-                        if only.is_some_and(|k| order.0 != k) {
-                            continue;
-                        }
-                        let t =
-                            (((at[0] - w0[0]) * dx + (at[1] - w0[1]) * dy) / len2).clamp(0.0, 1.0);
-                        let dist = (at[0] - w0[0] - t * dx).hypot(at[1] - w0[1] - t * dy);
-                        if best.is_none_or(|b| dist < b.0 || (dist == b.0 && order < b.1)) {
-                            best = Some((dist, order, n as usize));
-                        }
-                    }
+            // More cells looked at than there are segments (a place far
+            // from the one asked for): every segment measured instead.
+            if looked > self.segments.len() {
+                for n in 0..self.segments.len() {
+                    measure(n, &mut best);
+                }
+                break;
+            }
+            looked += 1 + 8 * r as usize;
+            for c in ring(c, r) {
+                for &n in self.cells.get(&c).into_iter().flatten() {
+                    measure(n as usize, &mut best);
                 }
             }
             // A segment not seen has its nearest point (and the cell it
@@ -5470,10 +5499,10 @@ impl SegmentGrid {
             // numbers). Nearer than that, the nearest and every one as
             // near are known.
             let border = [
-                at[0] - (c.0 - r) as f64 * self.cell,
-                (c.0 + r + 1) as f64 * self.cell - at[0],
-                at[1] - (c.1 - r) as f64 * self.cell,
-                (c.1 + r + 1) as f64 * self.cell - at[1],
+                at[0] - (c.0 as f64 - r as f64) * self.cell,
+                (c.0 as f64 + (r + 1) as f64) * self.cell - at[0],
+                at[1] - (c.1 as f64 - r as f64) * self.cell,
+                (c.1 as f64 + (r + 1) as f64) * self.cell - at[1],
             ]
             .into_iter()
             .fold(f64::INFINITY, f64::min)

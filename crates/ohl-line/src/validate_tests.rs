@@ -648,6 +648,49 @@ fn kept_sides_work_the_alignments_out_again_after_a_place_edit_only() {
     assert_eq!(sides.against(), crate::solve::Sides::of(&place).against());
 }
 
+/// One point of a route in another country, or with a digit too many
+/// (2026-12-24): the sides are worked out as the search does, at once, also
+/// when the point is put right and wrong again.
+#[test]
+fn the_sides_of_a_line_with_a_point_far_away() {
+    let line = Line::load(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/synthetic-line/synthetic-line-typed.ohl.json"),
+    )
+    .unwrap();
+    let index = LineIndex::of(&line);
+    let k = index.position(Of::AlignmentPoint, "P3").unwrap();
+    let started = std::time::Instant::now();
+    let mut line = line;
+    let mut sides = crate::solve::Sides::of(&line);
+    for at in [
+        [2.6e6, 1.2e6],
+        [2.6e7, 1.2e7],
+        [1250.0, 107.0],
+        [-9e7, 9e7],
+        [1250.0, 107.0],
+    ] {
+        let was = index.get(&line, Of::AlignmentPoint, "P3").unwrap();
+        let mut after = line.clone();
+        after.alignment_points[k].position = [at[0], at[1], 500.0];
+        sides.update(
+            &after,
+            &index,
+            &Default::default(),
+            [(Of::AlignmentPoint, "P3", Some((&was, k)))],
+        );
+        let reference = crate::solve::sections_against_the_line_reference(&after);
+        assert_eq!(
+            crate::solve::Sides::of(&after).against(),
+            reference,
+            "{at:?}"
+        );
+        assert_eq!(sides.against(), reference, "kept, {at:?}");
+        line = after;
+    }
+    assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+}
+
 /// One random edit of `line` touching what the route views are made of
 /// (ids kept unique; the line may become invalid): structures moved
 /// beside, onto and off alignments (near another alignment's point, a few

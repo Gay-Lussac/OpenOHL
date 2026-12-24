@@ -43,6 +43,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use ohl_core::budget::Budget;
+use ohl_core::grid::Cells;
 use ohl_terrain::Terrain;
 
 use crate::checks::Wire;
@@ -383,38 +384,48 @@ impl WireVegetation {
 pub struct SpanIndex {
     cell: f64,
     cells: HashMap<(i64, i64), Vec<u32>>,
+    /// The spans of more than [`SpanIndex::MOST`] cells, in none of them:
+    /// near every place.
+    long: Vec<u32>,
 }
 
 impl SpanIndex {
+    /// The most cells looked through for one span (cells of 10 m: 10 km
+    /// slantwise).
+    const MOST: u64 = 1 << 20;
+
     /// Indexes the spans of `positions` for points up to `reach` (m) from
     /// their capsules, on cells of `cell` m.
     pub fn new(positions: &Positions, reach: f64, cell: f64) -> Self {
         let mut cells: HashMap<(i64, i64), Vec<u32>> = HashMap::new();
-        let at = |v: f64| (v / cell).floor() as i64;
+        let mut long = Vec::new();
         for (k, s) in positions.spans.iter().enumerate() {
             let r = s.capsule + reach;
             let (a, b) = (s.axis.a1, s.axis.a2);
             let (x0, x1) = (a[0].min(b[0]) - r, a[0].max(b[0]) + r);
             let (y0, y1) = (a[1].min(b[1]) - r, a[1].max(b[1]) + r);
             // Cells within r of the axis in plan.
-            for i in at(x0)..=at(x1) {
-                for j in at(y0)..=at(y1) {
-                    let (cx, cy) = ((i as f64 + 0.5) * cell, (j as f64 + 0.5) * cell);
-                    let (q, _) =
-                        closest_on_segment([cx, cy, 0.0], [a[0], a[1], 0.0], [b[0], b[1], 0.0]);
-                    if (q[0] - cx).hypot(q[1] - cy) <= r + cell * std::f64::consts::FRAC_1_SQRT_2 {
-                        cells.entry((i, j)).or_default().push(k as u32);
-                    }
+            let Some(around) = Cells::touched([x0, y0], [x1, y1], cell, Self::MOST) else {
+                long.push(k as u32);
+                continue;
+            };
+            for (i, j) in around.iter() {
+                let (cx, cy) = ((i as f64 + 0.5) * cell, (j as f64 + 0.5) * cell);
+                let (q, _) =
+                    closest_on_segment([cx, cy, 0.0], [a[0], a[1], 0.0], [b[0], b[1], 0.0]);
+                if (q[0] - cx).hypot(q[1] - cy) <= r + cell * std::f64::consts::FRAC_1_SQRT_2 {
+                    cells.entry((i, j)).or_default().push(k as u32);
                 }
             }
         }
-        Self { cell, cells }
+        Self { cell, cells, long }
     }
 
     /// The spans that may be within reach of plan position (x, y).
-    pub fn near(&self, x: f64, y: f64) -> &[u32] {
+    pub fn near(&self, x: f64, y: f64) -> impl Iterator<Item = u32> {
         let at = |v: f64| (v / self.cell).floor() as i64;
-        self.cells.get(&(at(x), at(y))).map_or(&[], Vec::as_slice)
+        let cell = self.cells.get(&(at(x), at(y)));
+        cell.into_iter().flatten().chain(&self.long).copied()
     }
 }
 
@@ -429,7 +440,7 @@ pub fn spans_near(
     let index = SpanIndex::new(positions, reach, 10f64.max(reach / 4.0));
     let mut near = vec![false; positions.spans.len()];
     for p in points {
-        for &s in index.near(p[0], p[1]) {
+        for s in index.near(p[0], p[1]) {
             let s = s as usize;
             if near[s] {
                 continue;
@@ -457,8 +468,7 @@ fn nearest_span_in_plan(
 ) -> Option<(usize, f64)> {
     index
         .near(x, y)
-        .iter()
-        .map(|&s| {
+        .map(|s| {
             let sp = &positions.spans[s as usize];
             let (a, b) = (sp.axis.a1, sp.axis.a2);
             let (q, _) = closest_on_segment([x, y, 0.0], [a[0], a[1], 0.0], [b[0], b[1], 0.0]);
@@ -1134,7 +1144,7 @@ impl VegetationCheck {
         let fall_reach = params.fall_reach();
         let mut touched = std::mem::take(&mut self.touched);
         touched.clear();
-        for &sp in index.near(x, y) {
+        for sp in index.near(x, y) {
             let sp = sp as usize;
             self.work.pairs += 1;
             let s = &geo.spans[sp];

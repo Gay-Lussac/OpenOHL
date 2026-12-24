@@ -474,22 +474,15 @@ pub(crate) fn update_members(
         let cell = |v: f64| (v / CELL).floor() as i64;
         let mut cells: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
         for (k, b) in boxes.iter().enumerate() {
-            let (x0, y0, x1, y1) = (
-                cell(b[0] - reach),
-                cell(b[1] - reach),
-                cell(b[2] + reach),
-                cell(b[3] + reach),
-            );
-            if (x1 - x0 + 1).saturating_mul(y1 - y0 + 1) > 4096 {
+            let (lo, hi) = ([b[0] - reach, b[1] - reach], [b[2] + reach, b[3] + reach]);
+            let Some(mine) = ohl_core::grid::Cells::touched(lo, hi, CELL, 4096) else {
                 // (A piece across a country: every structure looked at.)
                 cells.clear();
                 cells.insert((i64::MIN, i64::MIN), (0..boxes.len()).collect());
                 break;
-            }
-            for x in x0..=x1 {
-                for y in y0..=y1 {
-                    cells.entry((x, y)).or_default().push(k);
-                }
+            };
+            for c in mine.iter() {
+                cells.entry(c).or_default().push(k);
             }
         }
         let every = cells.get(&(i64::MIN, i64::MIN)).cloned();

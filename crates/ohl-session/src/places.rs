@@ -42,6 +42,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use ohl_core::grid::Cells;
 use ohl_line::Line;
 use ohl_line::index::{LineIndex, Of};
 
@@ -183,13 +184,10 @@ impl PlaceIndex {
     /// The structures in the cells meeting bounds `b` (x0, y0, x1, y1)
     /// grown by `grow` m: candidates, each tested by the caller.
     pub(crate) fn structures_near(&self, b: [f64; 4], grow: f64) -> BTreeSet<&String> {
-        let (lo, hi) = (
-            self.cell_of([b[0] - grow, b[1] - grow]),
-            self.cell_of([b[2] + grow, b[3] + grow]),
-        );
+        let (lo, hi) = ([b[0] - grow, b[1] - grow], [b[2] + grow, b[3] + grow]);
         let mut out = BTreeSet::new();
-        let cells = (hi.0 - lo.0 + 1).saturating_mul(hi.1 - lo.1 + 1);
-        if cells < 0 || cells as usize > self.cells.len() {
+        let Some(cells) = Cells::touched(lo, hi, self.cell, self.cells.len() as u64) else {
+            let (lo, hi) = (self.cell_of(lo), self.cell_of(hi));
             // Fewer cells held than asked: every held cell looked at.
             for (c, ids) in &self.cells {
                 if (lo.0..=hi.0).contains(&c.0) && (lo.1..=hi.1).contains(&c.1) {
@@ -197,13 +195,9 @@ impl PlaceIndex {
                 }
             }
             return out;
-        }
-        for x in lo.0..=hi.0 {
-            for y in lo.1..=hi.1 {
-                if let Some(ids) = self.cells.get(&(x, y)) {
-                    out.extend(ids.iter());
-                }
-            }
+        };
+        for ids in cells.iter().filter_map(|c| self.cells.get(&c)) {
+            out.extend(ids.iter());
         }
         out
     }

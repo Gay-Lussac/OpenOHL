@@ -19,6 +19,7 @@
 //! ([`SpanChord::holds`]); a wire outside it makes the result say NOT ON
 //! THE SAFE SIDE.
 
+use ohl_core::grid::Cells;
 use ohl_line::{Line, Point, Section, Structure};
 use serde::{Deserialize, Serialize};
 
@@ -200,9 +201,16 @@ pub struct SegmentGrid {
     cell: f64,
     cells: std::collections::HashMap<(i64, i64), Vec<usize>>,
     segments: Vec<([f64; 2], [f64; 2])>,
+    /// The segments of more than [`SegmentGrid::MOST`] cells, in none of
+    /// them: every search looks at them.
+    long: Vec<usize>,
 }
 
 impl SegmentGrid {
+    /// The most cells a segment is entered in (cells of 50 m: 3 km
+    /// slantwise).
+    const MOST: u64 = 4096;
+
     /// An empty grid of cells `cell` m wide.
     pub fn new(cell: f64) -> Self {
         Self {
@@ -228,15 +236,14 @@ impl SegmentGrid {
         self.segments.push((a, b));
         let (x0, x1) = (a[0].min(b[0]), a[0].max(b[0]));
         let (y0, y1) = (a[1].min(b[1]), a[1].max(b[1]));
-        for i in self.at(x0)..=self.at(x1) {
-            for j in self.at(y0)..=self.at(y1) {
-                self.cells.entry((i, j)).or_default().push(k);
+        match Cells::touched([x0, y0], [x1, y1], self.cell, Self::MOST) {
+            Some(cells) => {
+                for c in cells.iter() {
+                    self.cells.entry(c).or_default().push(k);
+                }
             }
+            None => self.long.push(k),
         }
-    }
-
-    fn at(&self, v: f64) -> i64 {
-        (v / self.cell).floor() as i64
     }
 
     /// Whether the grid holds nothing.
@@ -260,19 +267,22 @@ impl SegmentGrid {
         let (x0, x1) = (a[0].min(b[0]) - within, a[0].max(b[0]) + within);
         let (y0, y1) = (a[1].min(b[1]) - within, a[1].max(b[1]) + within);
         let mut best: Option<f64> = None;
+        let mut measure = |k: usize| {
+            let (c, d) = self.segments[k];
+            let dist = segment_distance(a, b, c, d);
+            if dist <= within && best.is_none_or(|x| dist < x) {
+                best = Some(dist);
+            }
+        };
+        let Some(cells) = Cells::touched([x0, y0], [x1, y1], self.cell, Self::MOST) else {
+            (0..self.segments.len()).for_each(measure);
+            return best;
+        };
+        self.long.iter().for_each(|&k| measure(k));
         let mut seen = std::collections::HashSet::new();
-        for i in self.at(x0)..=self.at(x1) {
-            for j in self.at(y0)..=self.at(y1) {
-                for &k in self.cells.get(&(i, j)).into_iter().flatten() {
-                    if !seen.insert(k) {
-                        continue;
-                    }
-                    let (c, d) = self.segments[k];
-                    let dist = segment_distance(a, b, c, d);
-                    if dist <= within && best.is_none_or(|x| dist < x) {
-                        best = Some(dist);
-                    }
-                }
+        for &k in cells.iter().filter_map(|c| self.cells.get(&c)).flatten() {
+            if seen.insert(k) {
+                measure(k);
             }
         }
         best
@@ -325,5 +335,13 @@ mod tests {
         assert_eq!(g.nearest([50.0, 30.0], [50.0, 40.0], 29.0), None);
         assert!((g.nearest([50.0, 30.0], [50.0, 40.0], 31.0).unwrap() - 30.0).abs() < 1e-12);
         assert!(g.nearest([0.0, -500.0], [0.0, 500.0], 1.0).is_some());
+        // One end in another country (2026-12-24): in no cell, found all
+        // the same; and a search as wide as that.
+        let before = g.cells.len();
+        g.add([200.0, 50.0], [2.6e7, 50.0]);
+        assert_eq!((g.long.len(), g.cells.len()), (1, before));
+        assert_eq!(g.nearest([9e6, 40.0], [9e6, 45.0], 6.0), Some(5.0));
+        assert_eq!(g.nearest([9e6, 40.0], [9e6, 45.0], 4.0), None);
+        assert_eq!(g.nearest([-9e6, 0.0], [-9e6, 9.0], 1e7), Some(9e6));
     }
 }

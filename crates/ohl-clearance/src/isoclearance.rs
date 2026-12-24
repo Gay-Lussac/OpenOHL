@@ -103,7 +103,7 @@ pub struct Isoclearance {
 /// `reach` (infinite beyond).
 pub fn clearance_at(positions: &Positions, index: &SpanIndex, g: P3, reach: f64) -> f64 {
     let mut best = f64::INFINITY;
-    for &sp in index.near(g[0], g[1]) {
+    for sp in index.near(g[0], g[1]) {
         let s = &positions.spans[sp as usize];
         let ad = s.axis.distance(g);
         if ad - s.capsule > reach.min(best) {

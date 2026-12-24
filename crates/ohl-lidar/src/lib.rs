@@ -39,6 +39,7 @@ use std::path::{Path, PathBuf};
 
 use las::{PointDataBuilder, Reader};
 use ohl_core::budget::Budget;
+use ohl_core::grid::Cells;
 use ohl_terrain::{Terrain, TerrainError};
 #[cfg(test)]
 #[path = "../../../tools/test_temp_dirs.rs"]
@@ -136,6 +137,9 @@ pub struct Corridor {
     /// none for a local part: its fine grid answers in its box, its
     /// segments one by one outside it).
     cells: HashMap<(i64, i64), Vec<u32>>,
+    /// The segments of more than [`Corridor::MOST`] cells, in none of them
+    /// (one end left in another country): always looked at.
+    long: Vec<u32>,
     /// A fine grid over a local corridor's box ([`Corridor::local`]).
     fine: Option<Fine>,
 }
@@ -284,6 +288,10 @@ impl Fine {
 }
 
 impl Corridor {
+    /// The most cells a segment is entered in (cells of 25 m: 6 km
+    /// slantwise).
+    const MOST: u64 = 1 << 16;
+
     /// Corridor around the chords of a line's spans (attachment to
     /// attachment, in plan).
     ///
@@ -328,8 +336,8 @@ impl Corridor {
     fn from_segments(segments: Vec<[[f64; 2]; 2]>, half_width: f64) -> Self {
         let cell = (2.0 * half_width).max(25.0);
         let mut cells: HashMap<(i64, i64), Vec<u32>> = HashMap::new();
+        let mut long = Vec::new();
         for (k, s) in segments.iter().enumerate() {
-            let key = |v: f64| (v / cell).floor() as i64;
             let (x0, x1) = (
                 s[0][0].min(s[1][0]) - half_width,
                 s[0][0].max(s[1][0]) + half_width,
@@ -338,10 +346,13 @@ impl Corridor {
                 s[0][1].min(s[1][1]) - half_width,
                 s[0][1].max(s[1][1]) + half_width,
             );
-            for i in key(x0)..=key(x1) {
-                for j in key(y0)..=key(y1) {
-                    cells.entry((i, j)).or_default().push(k as u32);
+            match Cells::touched([x0, y0], [x1, y1], cell, Self::MOST) {
+                Some(mine) => {
+                    for c in mine.iter() {
+                        cells.entry(c).or_default().push(k as u32);
+                    }
                 }
+                None => long.push(k as u32),
             }
         }
         // The lists as long as they are (grown one by one: up to twice).
@@ -354,6 +365,7 @@ impl Corridor {
             half_width,
             cell,
             cells,
+            long,
             fine: None,
         }
     }
@@ -404,6 +416,7 @@ impl Corridor {
         self.cells
             .get(&key)
             .is_some_and(|ids| self.any_within(ids, x, y))
+            || self.any_within(&self.long, x, y)
     }
 
     /// Plan bounds of the corridor (`min`, `max`); `None` without
@@ -440,14 +453,13 @@ impl Corridor {
         if let Some(ids) = &self.ids {
             return ids.iter().copied().filter(reaches).collect();
         }
-        let key = |v: f64| (v / self.cell).floor() as i64;
-        let mut ids: Vec<u32> = Vec::new();
-        for i in key(min[0])..=key(max[0]) {
-            for j in key(min[1])..=key(max[1]) {
-                if let Some(cell) = self.cells.get(&(i, j)) {
-                    ids.extend(cell.iter().copied().filter(reaches));
-                }
-            }
+        let Some(cells) = Cells::touched(min, max, self.cell, Self::MOST) else {
+            // (A box larger than any tile: every segment looked at.)
+            return self.held().filter(reaches).collect();
+        };
+        let mut ids: Vec<u32> = self.long.iter().copied().filter(reaches).collect();
+        for cell in cells.iter().filter_map(|c| self.cells.get(&c)) {
+            ids.extend(cell.iter().copied().filter(reaches));
         }
         ids.sort_unstable();
         ids.dedup();
@@ -470,6 +482,7 @@ impl Corridor {
             half_width: self.half_width,
             cell: self.cell,
             cells: HashMap::new(),
+            long: Vec::new(),
             fine,
         }
     }
@@ -992,6 +1005,31 @@ mod tests {
     use super::*;
     use las::point::Classification;
     use las::{Builder, Point, Writer};
+
+    /// A segment with one end in another country (2026-12-24) is in no
+    /// cell, and inside and outside are told as with every other.
+    #[test]
+    fn a_segment_across_a_continent_is_in_no_cell() {
+        let near = [[0.0, 0.0], [300.0, 40.0]];
+        let far = [[300.0, 40.0], [2.6e6, 1.2e6]];
+        let c = Corridor::new(&[vec![near[0], near[1], far[1]]], 20.0);
+        assert_eq!(c.long, [1]);
+        assert!(c.cells.len() < 100, "{}", c.cells.len());
+        let mid = [0.5 * (far[0][0] + far[1][0]), 0.5 * (far[0][1] + far[1][1])];
+        let world = ([-1e300, -1e300], [1e300, 1e300]);
+        assert_eq!(c.near_box(world.0, world.1), [0, 1]);
+        for (p, inside) in [
+            ([150.0, 25.0], true),
+            ([150.0, 60.0], false),
+            (mid, true),
+            ([mid[0], mid[1] + 30.0], false),
+        ] {
+            assert_eq!(c.contains(p[0], p[1]), inside, "{p:?}");
+            let (lo, hi) = (p.map(|v| v - 5.0), p.map(|v| v + 5.0));
+            assert_eq!(c.local(lo, hi).contains(p[0], p[1]), inside, "{p:?}");
+        }
+        assert_eq!(c.near_box([100.0, 0.0], [200.0, 50.0]), [0]);
+    }
 
     /// A local corridor's fine grid gives the answers of the test against
     /// every segment (2026-11-04), on many points, near the edge too:
