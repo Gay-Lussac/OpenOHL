@@ -50,10 +50,12 @@
 
 use crate::lengths::Worked;
 use crate::model::{
-    Bolts, ConnectedLeg, EndDesign, Member, MemberClass, MemberDesign, Section, Source,
+    Bolts, ConnectedLeg, EndDesign, Member, MemberClass, MemberDesign, MemberForces, Section,
+    Source,
 };
 pub use crate::params::{gamma_m1, gamma_m2};
 use crate::shared::Capacity;
+use ohl_lattice_common::check::moments_along;
 
 /// The method's name in files and results.
 pub const NAME: &str = "sia263-2013";
@@ -366,15 +368,15 @@ pub struct Axis {
 /// What the stability check of a member under N and bending needs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stability {
-    /// Class 4: formulas (62)/(63), else (50).
-    pub class4: bool,
+    /// The section class (4: formulas (62)/(63), else (50)).
+    pub class: u8,
     /// The axes: major (strong) first.
     pub axes: [Axis; 2],
     /// N_K,Rd (least over the axes), N.
     pub n_k: f64,
     /// The tension resistance of the member (5.1.2), N.
     pub n_t: f64,
-    /// The effective area (class 4), m².
+    /// The area, m² (class 4: the effective one).
     pub a_eff: f64,
     /// f_y, Pa.
     pub fy: f64,
@@ -383,56 +385,229 @@ pub struct Stability {
     pub eccentric: bool,
 }
 
-impl Stability {
-    /// The usage under axial force `n` (tension positive) and the frame's
-    /// end moments `[[M_i, M_j]; 2]` about the two axes as internal
-    /// moments with signs (zero for an axial member), with the load
-    /// case's strength factor: formula (50) in compression (classes 1–3),
-    /// (62)/(63) for class 4, the linear sum N/N_Rd + ΣM/M_Rd in tension.
-    pub fn usage(&self, n: f64, moments: [[f64; 2]; 2], strength: f64) -> (f64, String) {
-        let kn = |x: f64| x / 1000.0;
-        let comp = (-n).max(0.0);
-        let tens = n.max(0.0);
-        // The largest moment and ψ per axis.
-        let ends = |a: usize| {
-            let [mi, mj] = moments[a];
-            let (big, small) = if mi.abs() >= mj.abs() {
-                (mi, mj)
-            } else {
-                (mj, mi)
-            };
-            let psi = if big == 0.0 { 1.0 } else { small / big };
-            (big.abs(), psi)
-        };
-        if tens > 0.0 || comp == 0.0 {
-            let mut u = tens / (strength * self.n_t);
-            let mut words = vec![format!(
-                "tension {:.1} kN of {:.1} kN",
-                kn(tens),
-                kn(self.n_t)
-            )];
-            for (a, ax) in self.axes.iter().enumerate() {
-                let (m, _) = ends(a);
-                if m > 0.0 && ax.m_rd > 0.0 {
-                    u += m / (strength * ax.m_rd);
-                    words.push(format!(
-                        "M{} {:.2} kN m of {:.2}",
-                        ax.name,
-                        kn(m),
-                        kn(ax.m_rd)
-                    ));
-                }
-            }
-            return (u, words.join(" + "));
+/// The bending moments of a member about the two axes of [`Stability`]
+/// (major first), N·m.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Moments {
+    /// At its ends, `[M_i, M_j]`, as internal moments with signs.
+    pub ends: [[f64; 2]; 2],
+    /// The largest size anywhere along it (at least its ends').
+    pub largest: [f64; 2],
+    /// The most the loads between its ends bend it away from the straight
+    /// line between the end moments (q L²/8).
+    pub between: [f64; 2],
+}
+
+impl From<[[f64; 2]; 2]> for Moments {
+    /// Of end moments alone: a straight line between them.
+    fn from(ends: [[f64; 2]; 2]) -> Self {
+        Self {
+            ends,
+            largest: ends.map(|[i, j]| i.abs().max(j.abs())),
+            between: [0.0; 2],
         }
-        if self.class4 {
+    }
+}
+
+impl Axis {
+    /// The bending resistance against lateral-torsional buckling with the
+    /// end moments in the ratio `psi` (4.5.2.2, formula 9), N·m; `m_rd`
+    /// where the axis does not buckle so.
+    fn m_d(&self, psi: f64, fy: f64) -> f64 {
+        self.lt.map_or(self.m_rd, |(sigma0, alpha)| {
+            let sigma = eta(psi) * sigma0;
+            let lb = (fy / sigma * self.w / self.w_el.max(f64::MIN_POSITIVE)).sqrt();
+            chi_lt(lb, alpha) * self.m_rd
+        })
+    }
+}
+
+impl Stability {
+    /// The same with a compression (`true`) or tension resistance given on
+    /// the member in place of the code's, N: it has the connection's
+    /// eccentricity in it.
+    pub fn with_given(&self, compression: bool, resistance: f64) -> Self {
+        let mut s = self.clone();
+        if compression {
+            s.n_k = resistance;
+        } else {
+            s.n_t = resistance;
+        }
+        // (Its moments stay uniform, as without an axial force: nothing jumps
+        // at N = 0.)
+        if s.eccentric {
+            for a in &mut s.axes {
+                a.e = 0.0;
+            }
+        }
+        s
+    }
+
+    /// The usage under axial force `n` (tension positive) and bending, with
+    /// the load case's strength factor: the largest of
+    ///
+    /// - the **section** where it is bent most (Table 7, "résistance"):
+    ///   N/N_Rd + ΣM/M_Rd, (44) for classes 1 and 2, (54) for 3, (60) for 4;
+    /// - **lateral-torsional buckling** (4.5.2.1, 5.6.2.1): M/M_D,Rd about
+    ///   the major axis + M/M_Rd about the minor one, whatever the axial
+    ///   force; a tension would hold the compressed flange: left out, on the
+    ///   safe side;
+    /// - in compression the **stability** with both: (50), class 4 (62) and
+    ///   (63).
+    ///
+    /// Formula (50) lowers a moment that is not uniform by ω, so it does
+    /// not hold the bar's ends: the section does (2026-12-24; before,
+    /// (50) alone in compression, and no lateral-torsional buckling without
+    /// a compression).
+    pub fn usage(&self, n: f64, moments: impl Into<Moments>, strength: f64) -> (f64, String) {
+        let b: Moments = moments.into();
+        if n.is_nan() || b.ends.iter().flatten().any(|m| m.is_nan()) {
+            return (f64::NAN, "forces that are not numbers".into());
+        }
+        let section = self.section_usage(n, &b, strength);
+        let bending = self.bending_usage(n, &b, strength);
+        let mut worst = if n < 0.0 {
+            self.compressed_usage(-n, &b, strength)
+        } else {
+            section.clone()
+        };
+        for u in [section, bending] {
+            // (Beyond rounding: formula (50) says more.)
+            if u.0 > worst.0 * (1.0 + 1e-12) {
+                worst = u;
+            }
+        }
+        worst
+    }
+
+    /// The largest moment about axis `a`, N·m, and ψ of its ends.
+    fn largest(b: &Moments, a: usize) -> (f64, f64) {
+        let [mi, mj] = b.ends[a];
+        let (big, small) = if mi.abs() >= mj.abs() {
+            (mi, mj)
+        } else {
+            (mj, mi)
+        };
+        let psi = if big == 0.0 { 1.0 } else { small / big };
+        (b.largest[a].max(big.abs()), psi)
+    }
+
+    /// The section where it is bent most (44), (54), (60).
+    fn section_usage(&self, n: f64, b: &Moments, strength: f64) -> (f64, String) {
+        let kn = |x: f64| x / 1000.0;
+        let (what, n_rd) = if n < 0.0 {
+            // (A resistance given on the member may be above the code's.)
+            let squash = self.a_eff * self.fy / gamma_m1();
+            ("compression", squash.max(self.n_k))
+        } else {
+            ("tension", self.n_t)
+        };
+        let mut u = n.abs() / (strength * n_rd);
+        let mut words = vec![format!(
+            "{what} {:.1} kN of {:.1} kN",
+            kn(n.abs()),
+            kn(n_rd)
+        )];
+        for (a, ax) in self.axes.iter().enumerate() {
+            let (m, _) = Self::largest(b, a);
+            if m > 0.0 && ax.m_rd > 0.0 {
+                u += m / (strength * ax.m_rd);
+                words.push(format!(
+                    "M{} {:.2} kN m of {:.2}",
+                    ax.name,
+                    kn(m),
+                    kn(ax.m_rd)
+                ));
+            }
+        }
+        let mut words = words.join(" + ");
+        if n < 0.0 {
+            words.push_str(&format!(
+                " (the section bent most, formula {})",
+                match self.class {
+                    4 => 60,
+                    3 => 54,
+                    _ => 44,
+                }
+            ));
+        }
+        (u, words)
+    }
+
+    /// Lateral-torsional buckling by the bending alone (4.5.2.1), with the
+    /// moment an eccentric compression makes.
+    fn bending_usage(&self, n: f64, b: &Moments, strength: f64) -> (f64, String) {
+        if self.axes[0].lt.is_none() {
+            return (0.0, String::new());
+        }
+        let kn = |x: f64| x / 1000.0;
+        let mut u = 0.0;
+        let mut words = Vec::new();
+        for (a, ax) in self.axes.iter().enumerate() {
+            let (m, psi, between) = self.bent(n, b, a);
+            if (m == 0.0 && between == 0.0) || ax.m_rd <= 0.0 {
+                continue;
+            }
+            let (share, m_d) = self.reduced(a, m, psi, between, b.largest[a], 1.0);
+            u += share / strength;
+            words.push(format!(
+                "M{} {:.2} kN m of {:.2}",
+                ax.name,
+                kn(m.max(b.largest[a])),
+                kn(m_d)
+            ));
+        }
+        (
+            u,
+            format!("{} (lateral-torsional buckling, 4.5.2)", words.join(" + ")),
+        )
+    }
+
+    /// The moment about axis `a`, ψ, and what the loads between the ends
+    /// add: an eccentric connection's N·e, and with it (2026-11-18; before,
+    /// left out) the moments OpenOHL sends — a frame's, a shift's where
+    /// only bars meet — added by size, uniform (on the safe side).
+    fn bent(&self, n: f64, b: &Moments, a: usize) -> (f64, f64, f64) {
+        let (m, psi) = Self::largest(b, a);
+        if self.eccentric || self.axes[a].e != 0.0 {
+            ((-n).max(0.0) * self.axes[a].e.abs() + m, 1.0, 0.0)
+        } else {
+            let end = b.ends[a][0].abs().max(b.ends[a][1].abs());
+            (end, psi, b.between[a])
+        }
+    }
+
+    /// The share of the bending resistance of axis `a` a moment takes: the
+    /// end moment `m` (times ω) with their ψ and the loads between them
+    /// (`between`) as a uniform moment; never more than the `largest`
+    /// moment taken as uniform (5.1.9.1: ω = 1 for a bar loaded across).
+    /// With the resistance taken for `m`.
+    fn reduced(
+        &self,
+        a: usize,
+        m: f64,
+        psi: f64,
+        between: f64,
+        largest: f64,
+        omega: f64,
+    ) -> (f64, f64) {
+        let ax = &self.axes[a];
+        let (own, uniform) = (ax.m_d(psi, self.fy), ax.m_d(1.0, self.fy));
+        let parts = omega * m / own + between / uniform;
+        (parts.min(largest.max(m) / uniform), own)
+    }
+
+    /// The stability under a compression `comp`: (50), class 4 (62), (63).
+    fn compressed_usage(&self, comp: f64, b: &Moments, strength: f64) -> (f64, String) {
+        let kn = |x: f64| x / 1000.0;
+        if self.class == 4 {
             // (62), (63): σ = N/A_eff + amplified about one axis.
             let fyd = strength * self.fy / gamma_m1();
             let mut worst = (0.0f64, String::new());
             for k in 0..2 {
                 let mut sigma = comp / self.a_eff;
                 for (a, ax) in self.axes.iter().enumerate() {
-                    let (m, _) = ends(a);
+                    let (m, _) = Self::largest(b, a);
                     let m = m + comp * (ax.e.abs() + ax.w0);
                     let amp = if a == k {
                         if comp >= ax.n_cr {
@@ -470,36 +645,19 @@ impl Stability {
             kn(self.n_k)
         )];
         for (a, ax) in self.axes.iter().enumerate() {
-            let (m, psi) = ends(a);
-            // An eccentric connection's N·e, and with it (2026-11-18;
-            // before, left out) the moments OpenOHL sends — a frame's, a
-            // shift's where only bars meet — added by size, uniform (on
-            // the safe side).
-            let (m, psi) = if self.eccentric {
-                (comp * ax.e.abs() + m, 1.0)
-            } else {
-                (m, psi)
-            };
-            if m == 0.0 {
+            let (m, psi, between) = self.bent(-comp, b, a);
+            if (m == 0.0 && between == 0.0) || ax.m_rd <= 0.0 {
                 continue;
             }
             if comp >= ax.n_cr {
                 return (f64::INFINITY, format!("N at N_cr,{} (formula 50)", ax.name));
             }
-            let mrd = match ax.lt {
-                Some((sigma0, alpha)) => {
-                    let sigma = eta(psi) * sigma0;
-                    let lb = (self.fy / sigma * ax.w / ax.w_el.max(f64::MIN_POSITIVE)).sqrt();
-                    chi_lt(lb, alpha) * ax.m_rd
-                }
-                None => ax.m_rd,
-            };
-            let term = omega(psi) / (1.0 - comp / ax.n_cr) * m / (strength * mrd);
-            u += term;
+            let (share, mrd) = self.reduced(a, m, psi, between, b.largest[a], omega(psi));
+            u += share / (1.0 - comp / ax.n_cr) / strength;
             words.push(format!(
                 "M{} {:.2} kN m of {:.2}{}",
                 ax.name,
-                kn(m),
+                kn(m.max(b.largest[a])),
                 kn(mrd),
                 if ax.lt.is_some() && mrd < ax.m_rd {
                     " (lateral-torsional)"
@@ -1048,7 +1206,9 @@ fn angle_connection(
     fu: f64,
 ) -> Result<(f64, &'static str, Option<&'static str>), &'static str> {
     let lines = b.holes.unwrap_or(1).max(1);
-    let n = b.count.div_ceil(lines).max(1);
+    // The fewest bolts a line can have: which line the odd bolt is on is
+    // not known (2026-12-24; before, the most).
+    let n = (b.count / lines).max(1);
     let gauges = end.map(|e| e.gauges.as_slice()).unwrap_or(&[]);
     let toe = match gauges.iter().copied().reduce(f64::max) {
         Some(g) => width - g,
@@ -1214,7 +1374,9 @@ fn capacity_of(
         if geometric > 0.0 {
             axes.push(("out of plane", geometric, m.length, weak_curve));
             assumed.push(if partner_in_tension.is_some() {
-                "crossing partner not in tension: unbraced out of plane".into()
+                "crossing partner not in as much tension as this compression (Table 13, note 2): \
+                 unbraced out of plane"
+                    .into()
             } else {
                 "crossing diagonal without a partner: unbraced out of plane".into()
             });
@@ -1374,7 +1536,12 @@ fn capacity_of(
     }
     // The stability check with bending: the axes' N_cr, M_Rd, the
     // eccentricity of an angle bolted by one leg, the bow.
-    let stability = props.as_ref().map(|q| {
+    // Without a library profile: its given values, bent about y and z (its
+    // allowable moments as given); its lateral-torsional buckling is said
+    // not checked ([`crate::check`]).
+    let own = own_values(s);
+    let of = props.as_ref().or(own.as_ref().filter(|_| shape.is_none()));
+    let stability = of.map(|q| {
         let pair = if single_angle || crossed {
             [("u", q.iu, q.wel_u), ("v", q.iv, q.wel_v)]
         } else if s.iy >= s.iz {
@@ -1424,24 +1591,24 @@ fn capacity_of(
         let lk_of = |n: &str| axes.iter().find(|a| a.0 == n).map_or(length, |a| a.2);
         // The eccentricity of an angle bolted by one leg (5.4.1.2): the
         // force on the back of the bolted leg at its gauge line.
-        let mut e = [0.0f64; 2];
+        let mut offsets: Vec<[f64; 2]> = Vec::new();
         let mut ecc_used = false;
         if single_angle && eccentric {
-            if let Some(Ok((dy, dz, said))) = angle_offset(m, q) {
-                let th = q.principal_angle;
-                let eu = dy * th.cos() + dz * th.sin();
-                let ev = -dy * th.sin() + dz * th.cos();
-                // About u: the offset along v; about v: along u.
-                e = [ev, eu];
-                ecc_used = true;
-                if let Some(w) = said {
-                    assumed.push(w);
-                }
-            } else {
+            for (o, said) in angle_offsets(m, q) {
+                offsets.push(o);
+                assumed.extend(said.filter(|w| !assumed.contains(w)));
+            }
+            ecc_used = !offsets.is_empty();
+            if offsets.is_empty() {
                 assumed.push("eccentricity of the connection not known: left out".into());
             }
         }
-        // Class 4: the effective section's moduli and centroid shift.
+        if offsets.is_empty() {
+            offsets.push([0.0; 2]);
+        }
+        // Class 4: the effective section's moduli, and its centroid: moved
+        // by `shift` towards the heel, the force is that much farther from
+        // it (5.3.1.3; 2026-12-24, before: nearer).
         let mut w_factor = classed.rho_min;
         if class4
             && let Some((shift, w)) = crate::memo::effective(
@@ -1451,10 +1618,25 @@ fn capacity_of(
                 || effective_angle(s, fy, q),
             )
         {
-            let th = q.principal_angle;
-            e[0] += -shift[0] * th.sin() + shift[1] * th.cos();
-            e[1] += shift[0] * th.cos() + shift[1] * th.sin();
+            for o in &mut offsets {
+                *o = [o[0] - shift[0], o[1] - shift[1]];
+            }
             w_factor = w;
+        }
+        // Into the principal axes: about u the offset along v, about v that
+        // along u; the larger of the two ends about each.
+        let th = q.principal_angle;
+        let mut e = [0.0f64; 2];
+        for [dy, dz] in offsets {
+            let about = [
+                -dy * th.sin() + dz * th.cos(),
+                dy * th.cos() + dz * th.sin(),
+            ];
+            for (e, x) in e.iter_mut().zip(about) {
+                if x.abs() > e.abs() {
+                    *e = x;
+                }
+            }
         }
         let ltb = lateral_torsional(s, q, pair[1].1, ratios, length, single_angle);
         if let Some(w) = ltb.1 {
@@ -1470,6 +1652,11 @@ fn capacity_of(
             let (name, i, w) = pair[k];
             let w_el = elastic(name).unwrap_or(0.0);
             let w = w.unwrap_or(0.0) * if class4 { w_factor } else { 1.0 };
+            let given = match name {
+                "y" => s.moment_y,
+                "z" => s.moment_z,
+                _ => None,
+            };
             let lk = lk_of(name);
             let c = if k == 0 { strong_curve } else { weak_curve };
             Axis {
@@ -1479,7 +1666,7 @@ fn capacity_of(
                 } else {
                     f64::INFINITY
                 },
-                m_rd: fy * w / gamma_m1(),
+                m_rd: given.unwrap_or(fy * w / gamma_m1()),
                 w,
                 w_el,
                 e: e[k],
@@ -1493,7 +1680,7 @@ fn capacity_of(
             }
         };
         Stability {
-            class4,
+            class: classed.class,
             axes: [axis(0, ltb.0), axis(1, None)],
             n_k,
             n_t: tension.0,
@@ -1531,64 +1718,89 @@ fn capacity_of(
     (out, stability.filter(|_| !outside))
 }
 
-/// The offset (Δy, Δz) of the bolts' force on an angle bolted by one leg
-/// from its centroid, in the profile's axes (heel at the origin, leg h
-/// along z, leg b along y), m: on the back of the bolted leg, at its gauge
-/// line(s) (their mean), else the farthest gauge Table 17 allows (the leg
-/// less the minimum edge distance; on the safe side), else the middle of
-/// the leg's flat; with what was assumed.
-#[allow(clippy::type_complexity)]
-fn angle_offset(
-    m: &Member,
-    q: &ohl_sections::Properties,
-) -> Option<Result<(f64, f64, Option<String>), ()>> {
-    let s = &m.section;
+/// The given values of a section without a library profile, as far as the
+/// stability check reads them (its axes y and z; no plastic moduli).
+fn own_values(s: &Section) -> Option<ohl_sections::Properties> {
+    (s.iy > 0.0 && s.iz > 0.0).then(|| ohl_sections::Properties {
+        area: s.area,
+        centroid: [0.0; 2],
+        width: 0.0,
+        depth: 0.0,
+        iy: s.iy,
+        iz: s.iz,
+        iyz: 0.0,
+        iu: s.iy.max(s.iz),
+        iv: s.i_min,
+        principal_angle: 0.0,
+        it: Some(s.j),
+        shear_centre: None,
+        warping: None,
+        wel_y: s.wy,
+        wel_z: s.wz,
+        wel_u: None,
+        wel_v: None,
+        wpl_y: None,
+        wpl_z: None,
+        gyration_y: 0.0,
+        gyration_z: 0.0,
+        gyration_u: 0.0,
+        gyration_v: 0.0,
+        shear_area_y: None,
+        shear_area_z: None,
+    })
+}
+
+/// The offsets (Δy, Δz) of the bolts' force on an angle bolted by one leg
+/// from its centroid, one per end not connected concentrically
+/// (2026-12-24; before, the first end's alone), in the profile's axes (heel
+/// at the origin, leg h along z, leg b along y), m: on the back of the
+/// bolted leg, at its gauge line(s) (their mean), else the farthest gauge
+/// Table 17 allows (the leg less the minimum edge distance; on the safe
+/// side), else the middle of the leg's flat; with what was assumed.
+fn angle_offsets(m: &Member, q: &ohl_sections::Properties) -> Vec<([f64; 2], Option<String>)> {
     let d = &m.design;
-    let (h, b, t, r) = match s.profile.as_ref()?.shape {
-        ohl_sections::Shape::EqualAngle { h, t, r } => (h, h, t, r),
-        ohl_sections::Shape::UnequalAngle { h, b, t, r } => (h, b, t, r),
-        _ => return None,
+    let Some((h, b, t, r)) = m.section.profile.as_ref().and_then(|p| match p.shape {
+        ohl_sections::Shape::EqualAngle { h, t, r } => Some((h, h, t, r)),
+        ohl_sections::Shape::UnequalAngle { h, b, t, r } => Some((h, b, t, r)),
+        _ => None,
+    }) else {
+        return Vec::new();
     };
-    let end = d.ends.iter().flatten().next();
-    let leg = end.and_then(|e| e.leg).or(d.connected_leg);
-    // The leg along y (width b) or along z (width h).
-    let along_y = match leg {
-        Some(ConnectedLeg::Long) => b >= h,
-        Some(ConnectedLeg::Short) => b < h || h == b,
-        _ => b <= h,
-    };
-    let width = if along_y { b } else { h };
-    let gauges: Vec<f64> = d
-        .ends
-        .iter()
-        .flatten()
-        .map(|e| e.gauges.clone())
-        .find(|g| !g.is_empty())
-        .unwrap_or_default();
-    let mut said = None;
-    let g = if gauges.is_empty() {
+    let (cy, cz) = (q.centroid[0], q.centroid[1]);
+    let one = |end: Option<&EndDesign>| {
+        let leg = end.and_then(|e| e.leg).or(d.connected_leg);
+        // The leg along y (width b) or along z (width h).
+        let along_y = match leg {
+            Some(ConnectedLeg::Long) => b >= h,
+            Some(ConnectedLeg::Short) => b < h || h == b,
+            _ => b <= h,
+        };
+        let width = if along_y { b } else { h };
+        let gauges = end.map_or(&[][..], |e| &e.gauges);
         let dia = end
             .and_then(|e| e.bolts.and_then(|b| b.diameter))
             .or(d.bolts.map(|b| b.diameter));
-        match dia.and_then(bolt_minimums) {
-            Some([_, _, e2]) => {
-                said = Some("gauge the farthest Table 17 allows".to_owned());
-                width - e2
-            }
-            None => {
-                said = Some("gauge the middle of the leg's flat".to_owned());
-                (t + r + width) / 2.0
-            }
-        }
-    } else {
-        gauges.iter().sum::<f64>() / gauges.len() as f64
+        let (g, said) = if !gauges.is_empty() {
+            (gauges.iter().sum::<f64>() / gauges.len() as f64, None)
+        } else if let Some([_, _, e2]) = dia.and_then(bolt_minimums) {
+            (width - e2, Some("gauge the farthest Table 17 allows"))
+        } else {
+            (
+                (t + r + width) / 2.0,
+                Some("gauge the middle of the leg's flat"),
+            )
+        };
+        let offset = if along_y {
+            [g - cy, -cz]
+        } else {
+            [-cy, g - cz]
+        };
+        (offset, said.map(str::to_owned))
     };
-    let (cy, cz) = (q.centroid[0], q.centroid[1]);
-    Some(Ok(if along_y {
-        (g - cy, -cz, said)
-    } else {
-        (-cy, g - cz, said)
-    }))
+    (0..2)
+        .filter(|&k| m.conditions.eccentric[k].value != Some(false))
+        .map(|k| one(d.ends[k].as_ref()))
+        .collect()
 }
 
 /// A class 4 angle's effective section (its legs b_eff = ρ b from the
@@ -1684,21 +1896,48 @@ fn lateral_torsional(
     }
 }
 
-/// The internal end moments `[[M_i, M_j]; 2]` of a frame member about the
-/// stability check's two axes (major first), from its end forces in
-/// local axes (`[.., M_y,i (4), M_z,i (5), .., M_y,j (10), M_z,j (11)]`).
+/// The internal moments of a member about the stability check's two axes
+/// (major first), from its end forces in local axes (`[.., M_y,i (4),
+/// M_z,i (5), .., M_y,j (10), M_z,j (11)]`) and the loads along it.
 /// Principal axes u, v (an angle; 2026-11-18 — before, an angle's moments
 /// about its geometric axes were dropped here, not on the safe side): the
 /// moment about either is at most |M_y| + |M_z| whatever the axes' angle,
 /// taken about each, uniform at the larger end's (on the safe side: the
-/// largest size, ψ = 1).
-pub fn frame_moments(st: &Stability, end_forces: &[f64; 12]) -> [[f64; 2]; 2] {
-    let my = [-end_forces[4], end_forces[10]];
-    let mz = [-end_forces[5], end_forces[11]];
+/// largest size, ψ = 1); the same of the moments along it (2026-12-24;
+/// before, an angle's at its ends only).
+pub fn frame_moments(st: &Stability, f: &MemberForces) -> Moments {
+    let e = &f.end_forces;
+    let my = [-e[4], e[10]];
+    let mz = [-e[5], e[11]];
     let bound = (my[0].abs() + mz[0].abs()).max(my[1].abs() + mz[1].abs());
-    st.axes.each_ref().map(|a| match a.name {
+    let along = moments_along(f);
+    let l2 = f.length * f.length / 8.0;
+    let between = [2, 1].map(|k: usize| (f.span_load[k].abs() + f.lumped_load[k].abs()) * l2);
+    let pick = |v: [f64; 2]| {
+        st.axes.each_ref().map(|a| match a.name {
+            "y" => v[0],
+            "z" => v[1],
+            _ => v[0] + v[1],
+        })
+    };
+    let ends = st.axes.each_ref().map(|a| match a.name {
         "y" => my,
         "z" => mz,
         _ => [bound, bound],
-    })
+    });
+    let mut largest = pick(along);
+    for (l, [i, j]) in largest.iter_mut().zip(&ends) {
+        *l = l.max(i.abs()).max(j.abs());
+    }
+    Moments {
+        ends,
+        largest,
+        between: pick(between),
+    }
+}
+
+/// The class of a section (none: outside the code's tables, or no library
+/// profile).
+pub fn class_of(s: &Section, fy: f64) -> Option<u8> {
+    classify(s, fy).map(|c| c.class)
 }

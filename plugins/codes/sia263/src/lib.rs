@@ -69,5 +69,8 @@ pub mod sia263;
 pub mod sia265;
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod bending_tests;
 #[cfg(target_arch = "wasm32")]
 mod wasm;

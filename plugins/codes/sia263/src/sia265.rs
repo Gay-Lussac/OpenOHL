@@ -341,4 +341,23 @@ mod tests {
         assert!((u - want).abs() < 1e-12, "{u} {want} {words}");
         assert!(words.contains("(21)"), "{words}");
     }
+
+    /// Nothing jumps where the axial force changes its sign.
+    #[test]
+    fn a_round_poles_usage_at_no_axial_force() {
+        for c in classes() {
+            for k in 1..60 {
+                let d = 0.1 + 0.005 * f64::from(k);
+                let w = std::f64::consts::PI * d.powi(3) / 32.0;
+                let m = w * c.fm_d * f64::from(k % 13) / 8.0;
+                let at = |n: f64| round_usage(d, n, m, 100.0, 5.0, 0.3, c, 0.8, 1.0).0;
+                for n in [-1e-2, 1e-2] {
+                    // (C16 is not admitted in tension at all, note 2.)
+                    if at(n).is_finite() {
+                        assert!((at(n) - at(0.0)).abs() < 1e-4, "{} {k}", c.name);
+                    }
+                }
+            }
+        }
+    }
 }

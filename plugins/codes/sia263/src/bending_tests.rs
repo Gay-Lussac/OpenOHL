@@ -1,0 +1,518 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Bending with axial force by hand (2026-12-24): the section where a bar
+//! is bent most beside the stability formula (Table 7), lateral-torsional
+//! buckling whatever the axial force (4.5.2.1), a class 4 angle's
+//! eccentricity to its effective section, a crossing partner in as much
+//! tension as the compression (Table 13, note 2), each end's own gauge;
+//! and over many sections, that nothing jumps where the axial force
+//! changes its sign.
+
+use crate::check::{MemberUsage, member_usage, partner_holds};
+use crate::model::{
+    Analysis, Condition, EndConditions, EndDesign, Member, MemberClass, MemberDesign, MemberForces,
+    MemberKind, Section, Source,
+};
+use crate::sia263;
+use ohl_sections::Shape;
+
+const E: f64 = 210e9;
+
+/// A bar of `shape` (none: a section of given values alone, `like`'s), a
+/// frame checked with its bending, `length` m, held at its ends.
+fn bar(shape: Shape, fy: f64, length: f64) -> Member {
+    let p = ohl_sections::Section {
+        id: format!("{shape:?}"),
+        name: String::new(),
+        description: String::new(),
+        shape,
+        material: None,
+        given: ohl_sections::Given::default(),
+    };
+    let q = p.properties();
+    let c = Condition {
+        value: Some(false),
+        source: Source::Member,
+        why: None,
+    };
+    Member {
+        id: "B".into(),
+        kind: MemberKind::Frame,
+        frame: true,
+        design: MemberDesign {
+            length_ratios: Some([1.0; 3]),
+            ..MemberDesign::default()
+        },
+        section: Section {
+            area: q.area,
+            iy: q.iy,
+            iz: q.iz,
+            j: q.it.unwrap_or(0.0),
+            i_min: q.iv,
+            wy: q.wel_y,
+            wz: q.wel_z,
+            e: E,
+            g: E / 2.6,
+            yield_strength: Some(fy),
+            ultimate: Some(510e6),
+            tension: None,
+            compression: None,
+            moment_y: None,
+            moment_z: None,
+            properties: Some(q),
+            profile: Some(p),
+        },
+        length,
+        k: 1.0,
+        lk: None,
+        capacity_tension: None,
+        capacity_compression: None,
+        joints: ["a".into(), "b".into()],
+        conditions: EndConditions {
+            eccentric: [c.clone(), c],
+            connected: [false; 2],
+        },
+        onto: [None, None],
+    }
+}
+
+/// Its forces: axial `n`, the internal moments at its ends about y and z.
+fn forces(n: f64, my: [f64; 2], mz: [f64; 2], length: f64) -> MemberForces {
+    let mut e = [0.0; 12];
+    e[0] = -n;
+    e[6] = n;
+    // In balance: M_y(x) = M_y,i + x F_z,i, M_z(x) = M_z,i − x F_y,i.
+    e[4] = -my[0];
+    e[10] = my[1];
+    e[2] = (my[0] - my[1]) / length;
+    e[8] = -e[2];
+    e[5] = -mz[0];
+    e[11] = mz[1];
+    e[1] = (mz[1] - mz[0]) / length;
+    e[7] = -e[1];
+    MemberForces {
+        axial: n,
+        end_forces: e,
+        slack: false,
+        bowed: false,
+        length,
+        span_load: [0.0; 3],
+        lumped_load: [0.0; 3],
+    }
+}
+
+fn used(m: &Member, f: &MemberForces, partner: Option<f64>) -> MemberUsage {
+    crate::params::set(crate::params::Params::default());
+    let a = Analysis {
+        single_angle_moments: true,
+        no_compression: false,
+        redundant_force: None,
+    };
+    member_usage(&a, m, f, partner, false, 1.0, None, None)
+}
+
+fn share(m: &Member, f: &MemberForces) -> f64 {
+    used(m, f, None).usage.expect("a usage")
+}
+
+/// A square tube 200×200×8 (sharp corners), S 235, 4 m, bent the two ways
+/// at its ends by 140 kN m, by hand: W_pl = (200³ − 184³)/4 = 442 624 mm³,
+/// M_Rd = 235 × 442 624 / 1.05 = 99.063 kN m (40), A = 200² − 184² = 6 144
+/// mm², N_Rd = 1 375.1 kN. The section at the ends (44), class 1: 20 /
+/// 1 375.1 + 140 / 99.063 = 1.4278 under a compression of 20 kN, and
+/// 140/99.063 = 1.4132 without one. (50) alone, with ω = 0.4, gives 0.585:
+/// what was shown before.
+#[test]
+fn the_section_at_the_ends_of_a_bar_bent_two_ways() {
+    let m = bar(
+        Shape::RectangularHollow {
+            h: 0.2,
+            b: 0.2,
+            t: 0.008,
+        },
+        235e6,
+        4.0,
+    );
+    for (n, want) in [(-20e3, 1.427787), (0.0, 1.413242), (20e3, 1.427787)] {
+        let f = forces(n, [140e3, -140e3], [0.0; 2], 4.0);
+        let u = used(&m, &f, None);
+        assert!((u.usage.unwrap() - want).abs() < 1e-5, "{n} {u:?}");
+        if n < 0.0 {
+            assert!(u.governs.contains("formula 44"), "{}", u.governs);
+        }
+    }
+    // Bent one way (ψ = 1) the stability formula governs.
+    let f = forces(-200e3, [50e3, 50e3], [0.0; 2], 4.0);
+    let u = used(&m, &f, None);
+    assert!(u.governs.contains("formula 50"), "{}", u.governs);
+}
+
+/// An I section 300×150×7.1×10.7 (no root radius), S 235, 6 m, 90 kN m at
+/// one end and none at the other, without axial force, by hand (Annex B):
+/// class 3, W_el = 533 266 mm³, η = 1.75 (ψ = 0), σ_cr,D from (91)–(93),
+/// M_D,Rd = 75.1 kN m by (9) and (10) with α_D 0.49, far below M_Rd =
+/// 119.35 kN m: 119.8 %. Without a compression and under a tension alike
+/// (4.5.2.1); before, 90/119.35 = 75.4 %.
+#[test]
+fn lateral_torsional_buckling_without_a_compression() {
+    let (h, b, tw, tf, l, fy) = (0.3, 0.15, 0.0071, 0.0107, 6.0, 235e6);
+    let m = bar(
+        Shape::ISection {
+            h,
+            b,
+            tw,
+            tf,
+            r: 0.0,
+        },
+        fy,
+        l,
+    );
+    let q = m.section.properties.clone().unwrap();
+    let hw: f64 = h - 2.0 * tf;
+    let iy = (b * h.powi(3) - (b - tw) * hw.powi(3)) / 12.0;
+    let iz = (2.0 * tf * b.powi(3) + hw * tw.powi(3)) / 12.0;
+    // Class 3: the web taken as compressed all over, 278.6/7.1 = 39.2, above
+    // class 2's 38 (elastic modulus).
+    let wel = iy / (h / 2.0);
+    assert!((wel - 533_265.8e-9).abs() < 1e-10, "{wel}");
+    let pi = std::f64::consts::PI;
+    let sv = pi / (l * wel) * (E / 2.6 * q.it.unwrap() * E * iz).sqrt();
+    let af = b * tf + tw * hw / 6.0;
+    let i2 = (tf * b.powi(3) + hw / 6.0 * tw.powi(3)) / 12.0 / af;
+    let sw = pi * pi * E * i2 / (l * l);
+    let sigma = 1.75 * sv.hypot(sw);
+    let lb = (fy / sigma).sqrt();
+    let phi = 0.5 * (1.0 + 0.49 * (lb - 0.4) + lb * lb);
+    let m_d = wel * fy / 1.05 / (phi + (phi * phi - lb * lb).sqrt());
+    assert!((m_d - 75.13e3).abs() < 0.5e3, "{m_d}");
+    let want = 90e3 / m_d;
+    assert!(want > 1.1, "{want}");
+    for n in [-1.0, 0.0, 1.0, 100.0, 50e3] {
+        let u = used(&m, &forces(n, [90e3, 0.0], [0.0; 2], l), None);
+        assert!((u.usage.unwrap() - want).abs() < 1e-4, "{n} {want} {u:?}");
+        assert!(u.governs.contains("lateral-torsional"), "{n} {}", u.governs);
+    }
+}
+
+/// A moment larger between the ends than at them: the section is checked
+/// there. The tube above, 6 m, 20 kN/m along it, no end moments: q L²/8 =
+/// 90 kN m of 99.063, N 50 of 1 375.1 kN.
+#[test]
+fn the_section_where_the_moment_is_largest() {
+    let m = bar(
+        Shape::RectangularHollow {
+            h: 0.2,
+            b: 0.2,
+            t: 0.008,
+        },
+        235e6,
+        6.0,
+    );
+    let mut f = forces(50e3, [0.0; 2], [0.0; 2], 6.0);
+    f.lumped_load[2] = -20e3;
+    let want = 50.0 / 1375.0857 + 90.0 / 99.06347;
+    assert!((share(&m, &f) - want).abs() < 1e-6, "{want}");
+    // In compression more: the moment grows with the bow (ω = 1).
+    f.axial = -50e3;
+    assert!(share(&m, &f) > want + 0.01);
+    // A small load along a bar bent the two ways at its ends does not make
+    // its end moment uniform: 0.4 × 60 + 0.9 of the load, not 60.
+    let mut f = forces(-300e3, [60e3, -60e3], [0.0; 2], 6.0);
+    f.lumped_load[2] = -200.0;
+    let (_, st) = sia263::capacity(&m, None);
+    let st = st.unwrap();
+    let b = sia263::frame_moments(&st, &f);
+    assert!((b.between[0].max(b.between[1]) - 900.0).abs() < 1e-9);
+    let ax = &st.axes[0];
+    let amp = 1.0 / (1.0 - 300e3 / ax.n_cr);
+    let want50 = 300e3 / st.n_k + amp * (0.4 * 60e3 + 900.0) / ax.m_rd;
+    let want44 = 300e3 / (6144e-6 * 235e6 / 1.05) + b.largest[0].max(b.largest[1]) / ax.m_rd;
+    assert!((share(&m, &f) - want50.max(want44)).abs() < 1e-9);
+}
+
+/// A class 4 angle's eccentricity by hand: L 100×6 (no root radius), S
+/// 355, bolted by one leg at 80 mm from the heel. b/t = 97/6 = 16.17, λ̄_P =
+/// 16.17/(28.4 × 0.8136 × √0.426) = 1.0720, ρ = 0.9/1.0720 = 0.8396: legs
+/// of 3 + 0.8396 × 97 = 84.44 mm, their centroid 23.33 mm from the heel
+/// (the whole section's: 27.23). About v: (80 − 2 × 23.33)/√2 = 23.57 mm
+/// (before, 12.55: the centroid moved the wrong way); about u, the axis of
+/// symmetry: 80/√2 = 56.57 mm, whatever the centroid.
+#[test]
+fn a_class_4_angles_eccentricity_by_hand() {
+    let mut m = bar(
+        Shape::EqualAngle {
+            h: 0.1,
+            t: 0.006,
+            r: 0.0,
+        },
+        355e6,
+        1.5,
+    );
+    m.conditions
+        .eccentric
+        .iter_mut()
+        .for_each(|c| c.value = Some(true));
+    m.design.ends[0] = Some(EndDesign {
+        gauges: vec![0.080],
+        ..EndDesign::default()
+    });
+    m.design.ends[1] = m.design.ends[0].clone();
+    let (_, st) = sia263::capacity(&m, None);
+    let st = st.unwrap();
+    assert_eq!(st.class, 4);
+    let rho = 0.9 / ((97.0 / 6.0) / (28.4 * (235.0f64 / 355.0).sqrt() * 0.426f64.sqrt()));
+    let he = 3.0 + rho * 97.0;
+    let c = (he * 6.0 * he / 2.0 + (he - 6.0) * 6.0 * 3.0) / (6.0 * (2.0 * he - 6.0));
+    assert!((c - 23.33).abs() < 0.01, "{c}");
+    let e = (80.0 - 2.0 * c) / 2f64.sqrt() / 1000.0;
+    assert!((e - 0.02357).abs() < 1e-5, "{e}");
+    assert!((st.axes[1].e.abs() - e).abs() < 1e-9, "{:?}", st.axes[1]);
+    assert!((st.axes[0].e.abs() - 0.080 / 2f64.sqrt()).abs() < 1e-9);
+}
+
+/// Each end bolted at its own gauge: the larger eccentricity counts,
+/// whichever end has it (before, the first end's). L 100×10 (class 3), one
+/// end at 45 mm, the other at 65 mm from the heel: about u 65/√2 = 45.96
+/// mm.
+#[test]
+fn the_farther_gauge_of_the_two_ends() {
+    let mut m = bar(
+        Shape::EqualAngle {
+            h: 0.1,
+            t: 0.010,
+            r: 0.0,
+        },
+        355e6,
+        1.5,
+    );
+    m.conditions
+        .eccentric
+        .iter_mut()
+        .for_each(|c| c.value = Some(true));
+    let end = |g: f64| {
+        Some(EndDesign {
+            gauges: vec![g],
+            ..EndDesign::default()
+        })
+    };
+    let e = |m: &Member| {
+        let (_, st) = sia263::capacity(m, None);
+        st.unwrap().axes.map(|a| a.e.abs())
+    };
+    m.design.ends = [end(0.065), end(0.045)];
+    let first = e(&m);
+    m.design.ends = [end(0.045), end(0.065)];
+    assert_eq!(first, e(&m));
+    assert!((first[0] - 0.065 / 2f64.sqrt()).abs() < 1e-9, "{first:?}");
+    // An end connected concentrically has no eccentricity.
+    m.conditions.eccentric[1].value = Some(false);
+    assert!((e(&m)[0] - 0.045 / 2f64.sqrt()).abs() < 1e-9);
+}
+
+/// A crossing diagonal is held out of the plane only by a partner in at
+/// least as much tension (Table 13, note 2: "barres comprimées et tendues
+/// identiques"); before, by any tension.
+#[test]
+fn a_crossing_partner_in_as_much_tension() {
+    assert!(partner_holds(50e3, -50e3) && !partner_holds(49.9e3, -50e3));
+    assert!(!partner_holds(0.0, 0.0) && !partner_holds(-1.0, -50e3));
+    let mut m = bar(
+        Shape::EqualAngle {
+            h: 0.06,
+            t: 0.006,
+            r: 0.0,
+        },
+        355e6,
+        3.0,
+    );
+    m.kind = MemberKind::Truss;
+    m.frame = false;
+    m.design.class = Some(MemberClass::Crossing);
+    m.design.length_ratios = Some([0.5; 3]);
+    let f = forces(-50e3, [0.0; 2], [0.0; 2], 3.0);
+    let u = |p| used(&m, &f, p).usage.unwrap();
+    // Unbraced over 3 m about its leg's axis: A 684 mm², I = 233 000 mm⁴.
+    let (_, st) = sia263::capacity(&m, Some(false));
+    let nk = st.unwrap().n_k;
+    assert!((u(None) - 50e3 / nk).abs() < 1e-9);
+    assert_eq!(u(Some(1e3)), u(None));
+    assert_eq!(u(Some(49e3)), u(None));
+    assert!(
+        u(Some(50e3)) < 0.9 * u(None),
+        "{} {}",
+        u(Some(50e3)),
+        u(None)
+    );
+}
+
+/// A section of given values without a library profile: f_y W / γ_M1 and
+/// the amplified moments of (50), as any other; what cannot be looked at is
+/// said. W 100 cm³, S 235: 235 × 100 / 1.05 = 22.381 kN m; 10 kN m: 44.68 %
+/// (before 42.55 %, without γ_M1).
+#[test]
+fn a_section_of_given_values_in_bending() {
+    let mut m = bar(
+        Shape::RectangularHollow {
+            h: 0.2,
+            b: 0.2,
+            t: 0.008,
+        },
+        235e6,
+        4.0,
+    );
+    m.section.profile = None;
+    m.section.properties = None;
+    m.section.wy = Some(100e-6);
+    m.section.wz = Some(100e-6);
+    let u = used(&m, &forces(0.0, [10e3, 10e3], [0.0; 2], 4.0), None);
+    assert!((u.usage.unwrap() - 10.0 / 22.38095).abs() < 1e-6, "{u:?}");
+    assert!(
+        u.governs.contains("not on the safe side")
+            && u.governs.contains("lateral-torsional buckling not checked"),
+        "{}",
+        u.governs
+    );
+    let u = share(&m, &forces(-400e3, [10e3, 10e3], [0.0; 2], 4.0));
+    let (_, st) = sia263::capacity(&m, None);
+    let st = st.unwrap();
+    let want = 400e3 / st.n_k + 10.0 / 22.38095 / (1.0 - 400e3 / st.axes[0].n_cr);
+    assert!((u - want).abs() < 1e-6, "{u} {want}");
+    // Without a modulus its bending is said not checked.
+    m.section.wy = None;
+    let u = used(&m, &forces(0.0, [10e3, 10e3], [0.0; 2], 4.0), None);
+    assert!(
+        u.governs
+            .contains("its bending about y (10.00 kN m) not checked"),
+        "{}",
+        u.governs
+    );
+}
+
+/// A resistance given on a bent member takes the place of the code's in the
+/// same formulas: 500 kN given, 100 kN and 40 kN m uniform on the tube.
+#[test]
+fn a_given_resistance_with_bending() {
+    let mut m = bar(
+        Shape::RectangularHollow {
+            h: 0.2,
+            b: 0.2,
+            t: 0.008,
+        },
+        235e6,
+        4.0,
+    );
+    m.capacity_compression = Some(500e3);
+    let (_, st) = sia263::capacity(&m, None);
+    let ax = st.unwrap().axes[0].clone();
+    let want = 100.0 / 500.0 + 40.0 / 99.06347 / (1.0 - 100e3 / ax.n_cr);
+    let u = share(&m, &forces(-100e3, [40e3, 40e3], [0.0; 2], 4.0));
+    assert!((u - want).abs() < 1e-6, "{u} {want}");
+    m.capacity_tension = Some(200e3);
+    let u = share(&m, &forces(100e3, [40e3, 40e3], [0.0; 2], 4.0));
+    assert!((u - (0.5 + 40.0 / 99.06347)).abs() < 1e-6, "{u}");
+}
+
+/// Numbers that look random, the same every run (a linear congruence).
+struct Dice(u64);
+
+impl Dice {
+    fn next(&mut self, from: f64, to: f64) -> f64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        from + (to - from) * ((self.0 >> 11) as f64 / (1u64 << 53) as f64)
+    }
+}
+
+/// Over 500 invented bars: the usage does not jump where the axial force
+/// changes its sign (SIA 263 asks nothing there), is never below the
+/// section's own at its ends (Table 7), and grows with the moments.
+#[test]
+fn nothing_jumps_where_the_axial_force_changes_sign() {
+    let mut d = Dice(20_261_224);
+    for k in 0..500 {
+        let h = d.next(0.05, 0.4);
+        let b = h * d.next(0.4, 1.0);
+        let t = h * d.next(0.02, 0.09);
+        let shape = match k % 6 {
+            0 => Shape::ISection {
+                h,
+                b,
+                tw: t,
+                tf: 1.5 * t,
+                r: 0.0,
+            },
+            1 => Shape::RectangularHollow { h, b, t },
+            2 => Shape::Channel {
+                h,
+                b,
+                tw: t,
+                tf: 1.5 * t,
+                r: 0.0,
+            },
+            3 => Shape::EqualAngle { h, t, r: 0.0 },
+            4 => Shape::UnequalAngle { h, b, t, r: 0.0 },
+            _ => Shape::RoundBar { d: b / 3.0 },
+        };
+        let l = d.next(0.5, 8.0);
+        let mut m = bar(shape, d.next(235e6, 460e6), l);
+        if k % 5 == 0 {
+            m.section.profile = None;
+            m.section.properties = None;
+        }
+        if k % 7 == 0 {
+            m.conditions
+                .eccentric
+                .iter_mut()
+                .for_each(|c| c.value = Some(true));
+        }
+        if k % 11 == 0 {
+            m.capacity_compression = Some(0.3 * m.section.area * 235e6);
+        }
+        let fy = m.section.yield_strength.unwrap();
+        let (mut ry, mut rz) = (
+            m.section.wy.unwrap() * fy / 1.05,
+            m.section.wz.unwrap() * fy / 1.05,
+        );
+        let my = [d.next(-1.0, 1.0) * ry, d.next(-1.0, 1.0) * ry];
+        let mz = [d.next(-1.0, 1.0) * rz, d.next(-1.0, 1.0) * rz];
+        let mut f = forces(0.0, my, mz, l);
+        if k % 3 == 0 {
+            f.lumped_load[2] = d.next(-1.0, 1.0) * ry * 8.0 / (l * l);
+        }
+        let at = |n: f64, f: &MemberForces| {
+            let mut f = f.clone();
+            f.axial = n;
+            share(&m, &f)
+        };
+        let squash = m.section.area * fy;
+        let u0 = at(0.0, &f);
+        // (The bar's own scale: its critical load may be far below A f_y.)
+        let i = m.section.i_min.max(1e-12);
+        let small = 1e-7 * squash.min(E * i / (l * l));
+        for n in [-small, small] {
+            let u = at(n, &f);
+            assert!((u - u0).abs() < 1e-3 * (1.0 + u0), "{k} {n} {u} {u0} {m:?}");
+        }
+        // The section at either end, with W no more than twice elastic.
+        (ry, rz) = (2.0 * ry, 2.0 * rz);
+        let n = -d.next(0.0, 0.5) * squash.min(5.0 * E * i / (l * l));
+        let ends = (0..2)
+            .map(|e| my[e].abs() / ry + mz[e].abs() / rz)
+            .fold(0.0, f64::max);
+        let u = at(n, &f);
+        assert!(u >= ends + n.abs() / squash - 1e-9, "{k} {u} {ends}");
+        // (Rising with the axial force, either way.)
+        assert!(at(2.0 * n, &f) >= u && at(-2.0 * n, &f) >= at(-n, &f));
+        assert!(at(-n, &f) >= u0 - 1e-9);
+        // Larger moments, no smaller usage.
+        let mut more = f.clone();
+        for j in [1, 2, 4, 5, 7, 8, 10, 11] {
+            more.end_forces[j] *= 1.1;
+        }
+        assert!(at(n, &more) >= u - 1e-9, "{k}");
+    }
+}

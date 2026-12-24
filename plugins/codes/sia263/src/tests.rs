@@ -113,7 +113,7 @@ fn eccentric_single_angle_by_hand() {
     let lb = lk_v / (q.iv / q.area).sqrt() / (std::f64::consts::PI * (E / fy).sqrt());
     let nk = chi(lb, 0.49) * fy * q.area / GAMMA_M1;
     assert!((st.n_k - nk).abs() < 1e-6 * nk, "{} {nk}", st.n_k);
-    assert!(!st.class4);
+    assert!(st.class != 4);
     let a16 = std::f64::consts::PI * 0.016f64.powi(2) / 4.0;
     let shear = 0.6 * 800e6 * 0.6 * a16 / GAMMA_M2;
     let bearing = f64::min(
@@ -181,7 +181,7 @@ fn class_4_angle_by_hand() {
     let (m, q) = angle(h, t, fy, 2.0);
     let (c, st) = sia263::capacity(&m, None);
     let st = st.unwrap();
-    assert!(st.class4, "{c:?}");
+    assert!(st.class == 4, "{c:?}");
     let b = h - t / 2.0;
     let r = rho(b / t, 0.426, fy);
     assert!(r < 1.0);

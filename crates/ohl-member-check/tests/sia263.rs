@@ -250,7 +250,15 @@ fn fnv(text: &str) -> u64 {
 /// with their slenderness in the mark `[limit exceeded: …]`, 12 (the
 /// cable m-RB of `every-profile.ohls`) with the mark of a cable; with the
 /// words put back the lines hash to the value before
-/// (0x92a0_86a0_4e77_2a3a), every usage's bits the same.
+/// (0x92a0_86a0_4e77_2a3a), every usage's bits the same. Recorded again
+/// 2026-12-24 (the bar's ends beside (50), lateral-torsional buckling at any
+/// axial force): 54 lines, all of `every-profile.ohls`. 24 usages higher:
+/// the I beam m-IS in cases A, B, C (8.5, 8.2, 6.0 % to 11.2, 11.0, 9.6 %)
+/// and, with `single_angle_moments`, m-UA (14.7, 13.8, 14.6 % to 42.4,
+/// 40.6, 18.6 %), all by 4.5.2, and m-CH and m-EA-2 in the fourth digit; 9
+/// lower: m-POLE in A, B by 0.7, 0.5 % of its 1 % (its end
+/// moments not uniform any more beside its own weight's), m-EA-2 in the last
+/// bit; the rest in words.
 #[test]
 fn the_examples_give_the_cores_numbers() {
     if !built() {
@@ -265,7 +273,7 @@ fn the_examples_give_the_cores_numbers() {
         lines(&repo().join(f), &sections, "sia263-2013", &mut out);
     }
     assert_eq!(out.lines().count(), 2256);
-    assert_eq!(fnv(&out), 0xefd4_6d42_5397_7cbe, "{out}");
+    assert_eq!(fnv(&out), 0x91c2_4e85_6629_0bcb, "{out}");
 }
 
 /// The same examples by ASCE 10-97 (the default), now its bundled plugin

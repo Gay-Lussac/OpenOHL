@@ -24,7 +24,7 @@
 
 use crate::lengths::Worked;
 use crate::model::{Analysis, Member, MemberForces, MemberKind, Supported};
-use crate::sia263;
+use crate::sia263::{self, Moments};
 use ohl_lattice_common::check::unchecked_note;
 pub use ohl_lattice_common::check::{
     ANGLE_MOMENTS_SAID, ASSUMED, BOWED, JOINTS, LIMIT_EXCEEDED, MemberUsage, NO_YIELD,
@@ -57,15 +57,13 @@ pub fn member_usage(
     supported: Option<Result<Supported, String>>,
     worked: Option<&Worked>,
 ) -> MemberUsage {
-    // The crossing partner in tension in this case (as the core took it).
-    let partner = partner_axial.map(|a| a > 0.0);
-    let own = usage_of(analysis, m, f, partner, kept_active, strength, worked);
+    let own = usage_of(analysis, m, f, partner_axial, kept_active, strength, worked);
     match analysis.redundant_force {
         Some(share) => with_redundant_force(
             analysis,
             m,
             f,
-            partner,
+            partner_axial,
             kept_active,
             strength,
             share,
@@ -91,7 +89,7 @@ fn with_redundant_force(
     analysis: &Analysis,
     m: &Member,
     f: &MemberForces,
-    partner: Option<bool>,
+    partner_axial: Option<f64>,
     kept_active: bool,
     strength: f64,
     share: f64,
@@ -143,7 +141,7 @@ fn with_redundant_force(
         analysis,
         m,
         &pieces(nominal),
-        partner,
+        partner_axial,
         kept_active,
         strength,
         worked,
@@ -153,7 +151,7 @@ fn with_redundant_force(
             analysis,
             m,
             &pieces(-nominal),
-            partner,
+            partner_axial,
             kept_active,
             strength,
             worked,
@@ -201,12 +199,21 @@ fn with_redundant_force(
     }
 }
 
+/// Whether a crossing partner with the axial force `partner` holds a member
+/// with the axial force `own` out of the plane (N, tension positive):
+/// Table 13's 0.5 L is "valable seulement dans le cas de barres comprimées
+/// et tendues identiques" (its note 2), so the partner's tension is at
+/// least the member's compression (2026-12-24; before, any tension).
+pub fn partner_holds(partner: f64, own: f64) -> bool {
+    partner > 0.0 && partner >= -own
+}
+
 /// Usage of member `m` under forces `f` (its own, or a piece's).
 fn usage_of(
     analysis: &Analysis,
     m: &Member,
     f: &MemberForces,
-    partner: Option<bool>,
+    partner_axial: Option<f64>,
     kept_active: bool,
     strength: f64,
     worked: Option<&Worked>,
@@ -224,6 +231,7 @@ fn usage_of(
     }
     let n = f.axial;
     let kn = |x: f64| x / 1000.0;
+    let partner = partner_axial.map(|p| partner_holds(p, n));
     // The design method's capacities (none: the simple check).
     let mut stability = None;
     let asce = match s.yield_strength {
@@ -380,9 +388,7 @@ fn usage_of(
         !shifted(m, f) && (!m.is_frame() || (axial_member(m) && !analysis.single_angle_moments));
     if axial_only && m.kind != MemberKind::Cable {
         let [my, mz] = moments_along(f);
-        let fy = s.yield_strength;
-        let cap_y = s.moment_y.or(s.wy.zip(fy).map(|(w, y)| w * y));
-        let cap_z = s.moment_z.or(s.wz.zip(fy).map(|(w, y)| w * y));
+        let [cap_y, cap_z] = moment_resistances(s);
         let add =
             cap_y.map_or(0.0, |c| my / (strength * c)) + cap_z.map_or(0.0, |c| mz / (strength * c));
         if add >= ANGLE_MOMENTS_SAID {
@@ -427,42 +433,30 @@ fn usage_of(
         ));
     }
     // SIA 263: compression with the bending of an eccentric connection,
-    // class 4 and frames by the stability check (formulas 50, 62, 63), the
-    // larger of it and the axial one (the connection's).
+    // class 4 and frames by the stability check (formulas 50, 62, 63) and
+    // the section's (44, 54, 60), the larger of it and the axial one (the
+    // connection's). A resistance given on the member takes the place of
+    // the code's in it (2026-12-24; before, the plain sum below).
     if let Some(st) = &stability {
-        let frame =
-            shifted(m, f) || (m.is_frame() && !(axial_member(m) && !analysis.single_angle_moments));
-        let given_cap = if n < 0.0 {
-            m.capacity_compression.is_some()
+        let given = if n < 0.0 {
+            m.capacity_compression
         } else {
-            m.capacity_tension.is_some()
+            m.capacity_tension
         };
-        if !given_cap && (frame || (n < 0.0 && (st.eccentric || st.class4))) {
-            let moments = if frame {
-                // A moment larger between the joints: as a uniform moment
-                // that large (on the safe side).
-                let mut mm = sia263::frame_moments(st, &f.end_forces);
-                let [my, mz] = moments_along(f);
-                for (k, a) in st.axes.iter().enumerate() {
-                    let along = match a.name {
-                        "y" => my,
-                        "z" => mz,
-                        _ => 0.0,
-                    };
-                    if along > mm[k][0].abs().max(mm[k][1].abs()) + 1e-9 {
-                        mm[k] = [along, along];
-                    }
-                }
-                mm
+        if bent(analysis, m, f) || (n < 0.0 && given.is_none() && (st.eccentric || st.class == 4)) {
+            let moments = if bent(analysis, m, f) {
+                sia263::frame_moments(st, f)
             } else {
-                [[0.0; 2]; 2]
+                Moments::default()
             };
-            let (u, words) = st.usage(n, moments, strength);
-            let (u, words) = match &axial {
-                Some((ua, wa)) if *ua > u || u.is_nan() && !ua.is_nan() => (*ua, wa.clone()),
+            let (u, words) = match given {
+                Some(cap) => st.with_given(n < 0.0, cap).usage(n, moments, strength),
+                None => st.usage(n, moments, strength),
+            };
+            let (u, mut words) = match &axial {
+                Some((ua, wa)) if *ua >= u || u.is_nan() && !ua.is_nan() => (*ua, wa.clone()),
                 _ => (u, words),
             };
-            let mut words = words;
             words.push_str(&suffix);
             return MemberUsage {
                 usage: Some(u),
@@ -480,11 +474,11 @@ fn usage_of(
             governs: axial.map(|a| a.1).unwrap_or_default(),
         };
     }
-    // The largest moments along it, not only at its ends.
+    // Left: no yield strength, no second moments, or a round tube of class
+    // 4. The largest moments along it, not only at its ends, against f_y W /
+    // γ_M1 (2026-12-24; before, without γ_M1).
     let [my, mz] = moments_along(f);
-    let fy = s.yield_strength;
-    let cap_y = s.moment_y.or(s.wy.zip(fy).map(|(w, y)| w * y));
-    let cap_z = s.moment_z.or(s.wz.zip(fy).map(|(w, y)| w * y));
+    let [cap_y, cap_z] = moment_resistances(s);
     let mut parts: Vec<(f64, String)> = Vec::new();
     if let Some(a) = axial {
         parts.push(a);
@@ -562,10 +556,53 @@ fn uncovered_clauses(
             "battens and connectors of the built-up member not checked (SIA 263 5.5)".to_owned(),
         );
     }
-    let frame =
-        shifted(m, f) || (m.is_frame() && !(axial_member(m) && !analysis.single_angle_moments));
-    if !frame {
+    if !bent(analysis, m, f) {
         return out;
+    }
+    // Its bending: what has no resistance to compare with, and what the
+    // stability check leaves out (2026-12-24; before, not said).
+    let moments = moments_along(f);
+    let caps = moment_resistances(s);
+    for (k, axis) in ["y", "z"].iter().enumerate() {
+        if moments[k] > 1.0 && caps[k].is_none_or(|c| c <= 0.0) {
+            out.push(format!(
+                "its bending about {axis} ({:.2} kN m) not checked (no section modulus or no \
+                 yield strength)",
+                moments[k] / 1000.0
+            ));
+        }
+    }
+    let major = usize::from(s.iy < s.iz);
+    let share = caps[major].map_or(0.0, |c| moments[major] / (strength * c));
+    if share >= ANGLE_MOMENTS_SAID {
+        match shape {
+            None => out.push(
+                "lateral-torsional buckling not checked (no library profile: its shape not \
+                 known; SIA 263 4.5.2)"
+                    .to_owned(),
+            ),
+            Some(
+                Shape::DoubleAngle { .. }
+                | Shape::StarAngle { .. }
+                | Shape::CrossAngle { .. }
+                | Shape::DoubleChannel { .. }
+                | Shape::General { .. },
+            ) => out.push(
+                "lateral-torsional buckling not checked (no rule for this profile; SIA 263 4.5.2)"
+                    .to_owned(),
+            ),
+            Some(Shape::CircularHollow { .. })
+                if s.yield_strength
+                    .is_some_and(|fy| sia263::class_of(s, fy).is_none()) =>
+            {
+                out.push(
+                    "bending of a round tube of class 4: no resistance by SIA 263, compared with \
+                     its elastic one"
+                        .to_owned(),
+                );
+            }
+            Some(_) => {}
+        }
     }
     let fy = s.yield_strength;
     let e = &f.end_forces;
@@ -582,6 +619,24 @@ fn uncovered_clauses(
         }
     }
     out
+}
+
+/// The bending resistances of a section about y and z by its given values,
+/// N·m: its allowable moment, else f_y W_el / γ_M1 (4.1.3).
+fn moment_resistances(s: &crate::model::Section) -> [Option<f64>; 2] {
+    let of = |given: Option<f64>, w: Option<f64>| {
+        given.or(w
+            .zip(s.yield_strength)
+            .map(|(w, fy)| w * fy / crate::params::gamma_m1()))
+    };
+    [of(s.moment_y, s.wy), of(s.moment_z, s.wz)]
+}
+
+/// Whether a member is checked with its bending moments: a frame (but one
+/// checked for its axial force only, [`axial_member`]), or a truss with the
+/// moments of its shift ([`shifted`]).
+fn bent(analysis: &Analysis, m: &Member, f: &MemberForces) -> bool {
+    shifted(m, f) || (m.is_frame() && (!axial_member(m) || analysis.single_angle_moments))
 }
 
 /// Whether a truss (or tension-only) member's forces carry end moments:

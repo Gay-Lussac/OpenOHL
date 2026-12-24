@@ -673,7 +673,7 @@ parameter file for the plugin may change it).
 | bearing on the ply | \\( F_{b,Rd} = \min(0.85\,e_1/d_0,\ 2.4)\, f_u\, d\, t / \gamma_{M2} \\), \\( e_1 \\) along the bolt's force (no edge: 2.4); a hole ahead nearer than \\( e_1 + d_0/2 \\): \\( e_1 = p_1 - d_0/2 \\) | Table 16, (76) |
 | end, spacing and edge distances | \\( e_1 \\), \\( p_1 \\) along the force and \\( e_2 \\) square to it ≥ Table 17's minimums | Table 17, Figure 31 |
 | bolt tension (2026-11-19) | the pull with its prying ≤ \\( F_{t,Rd} = 0.9 f_{ub} A_s/\gamma_{M2} \\), \\( A_s \\) taken as 0.6 of the gross area; a library's tension capacity (its \\( f_{ub} A_s \\)): 0.9 of it over \\( \gamma_{M2} \\) | Table 16, (77); 6.2.2.4 (prying) |
-| shear and tension together | \\( (F_{v,Ed}/F_{v,Rd})^2 + (F_{t,Ed}/F_{t,Rd})^2 \le 1 \\), its square root as the usage | 6.2.2.6, (78) |
+| shear and tension together | \\( (F_{v,Ed}/F_{v,Rd})^2 + (F_{t,Ed}/F_{t,Rd})^2 \le 1 \\), its square root as the usage; \\( F_{v,Rd} \\) with the reductions of a long joint and of packings (2026-12-24; before, without them, not on the safe side) | 6.2.2.6, (78) |
 | the flange's bending under the pull | \\( T b' \le (1+\delta) w t^2 f_y/(4\gamma_{M1}) \\) (the prying model's mechanism; SIA 263 gives no rule) | — |
 | a gusset plate's bending under the pull (2026-11-19) | \\( T b' \le \delta w t^2 f_y/(4\gamma_{M1}) \\) (a flange without a web: the moment at the bolt line; SIA 263 gives no rule) | — |
 

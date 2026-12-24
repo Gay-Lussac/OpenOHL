@@ -228,7 +228,13 @@ pub fn plate_prying(
 /// `v` (N) by SIA 263: the prying force from its flanges ([`prying`];
 /// 6.2.2.4), its tension (Table 16, (77)) and its shear and tension
 /// together (6.2.2.6, (78)).
-pub fn tension_checks(b: &Bolt, bt: &BoltTension, t: f64, v: f64) -> Checked {
+pub fn tension_checks(
+    b: &Bolt,
+    bt: &BoltTension,
+    t: f64,
+    v: f64,
+    reduce: &(f64, String),
+) -> Checked {
     let mut out = Checked::default();
     let d = b.diameter;
     let d0 = b
@@ -305,14 +311,20 @@ pub fn tension_checks(b: &Bolt, bt: &BoltTension, t: f64, v: f64) -> Checked {
         b.threads_in,
         b.ultimate,
         grade,
-    ) && rv > 0.0
+    ) && rv * reduce.0 > 0.0
         && v > 0.0
     {
+        let rv = rv * reduce.0;
+        let words = if reduce.1.is_empty() {
+            String::new()
+        } else {
+            format!("; F_v,Rd {}", reduce.1)
+        };
         let x = ((pull / rt).powi(2) + (v / rv).powi(2)).sqrt();
         out.checks.push(PlateCheck {
             what: format!(
                 "bolt shear and tension together {:.1} and {:.1} kN (SIA 263 6.2.2.6, (78): \
-                 (F_v,Ed/F_v,Rd)² + (F_t,Ed/F_t,Rd)² ≤ 1, its square root shown)",
+                 (F_v,Ed/F_v,Rd)² + (F_t,Ed/F_t,Rd)² ≤ 1, its square root shown{words})",
                 v / 1000.0,
                 pull / 1000.0
             ),
@@ -605,7 +617,7 @@ pub fn check_group(g: &Group, strengths: &[f64], tension: Option<&GroupTension>)
                 && t > 0.0
                 && let Some(bt) = gt.bolts.get(k)
             {
-                let mut x = tension_checks(b, bt, t, l.force);
+                let mut x = tension_checks(b, bt, t, l.force, reduce.get(k).unwrap_or(&one));
                 // What is not worked out matters where the pull is 1 %
                 // or more of the shear (the core's rule).
                 if t < 0.01 * l.force || t < 1.0 {
@@ -748,7 +760,7 @@ mod tests {
             }],
             unknown: Vec::new(),
         };
-        let c = tension_checks(&m16(), &bt, 20e3, 0.0);
+        let c = tension_checks(&m16(), &bt, 20e3, 0.0, &(1.0, String::new()));
         let find = |w: &str| c.checks.iter().find(|x| x.what.starts_with(w)).unwrap();
         let q = 20e3 * 0.052 / 0.048;
         let area = std::f64::consts::PI * 0.016f64.powi(2) / 4.0;
@@ -783,7 +795,7 @@ mod tests {
             plates: Vec::new(),
             unknown: Vec::new(),
         };
-        let c = tension_checks(&m16(), &bt, 20e3, 30e3);
+        let c = tension_checks(&m16(), &bt, 20e3, 30e3, &(1.0, String::new()));
         let find = |w: &str| c.checks.iter().find(|x| x.what.starts_with(w)).unwrap();
         let q = 20e3 * 0.016 / (2.0 * 0.038);
         let area = std::f64::consts::PI * 0.016f64.powi(2) / 4.0;
@@ -879,6 +891,30 @@ mod tests {
         assert_eq!(sia263::packing_factor(0.016 / 3.0, 0.016), 1.0);
         assert_eq!(sia263::long_joint(0.240, 0.016), 1.0);
         assert_eq!(sia263::long_joint(2.0, 0.016), 0.75);
+    }
+
+    /// The reductions count beside a pull too (2026-12-24; before, the whole
+    /// shear resistance), by hand: the bolt of the test above, β_Lf β_p =
+    /// 0.98125 × 0.91139 = 0.89430, its shear resistance 46.325 × 0.89430 =
+    /// 41.428 kN; 30 kN with a pull of 40 kN (77: 69.487 kN): √((30/41.428)²
+    /// + (40/69.487)²) = 0.9251 (before, 0.8665).
+    #[test]
+    fn a_long_joint_counts_beside_a_pull() {
+        let bt = BoltTension {
+            capacity: None,
+            tees: Vec::new(),
+            plates: Vec::new(),
+            unknown: Vec::new(),
+        };
+        let reduce = (0.98125 * 144.0 / 158.0, "× β".to_owned());
+        let c = tension_checks(&m16(), &bt, 40e3, 30e3, &reduce);
+        let both = c
+            .checks
+            .iter()
+            .find(|x| x.what.starts_with("bolt shear and tension"))
+            .unwrap();
+        assert!((both.demand - 0.9251).abs() < 1e-4, "{both:?}");
+        assert!(both.what.contains("F_v,Rd × β"), "{}", both.what);
     }
 
     /// The next hole along the force nearer than e_1 + d_0/2: e_1 = p_1 −

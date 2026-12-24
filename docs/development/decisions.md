@@ -197,6 +197,46 @@ Built, in active development (not approved yet).
 - **Full reports are run for**, not kept: the forces of every load case are some MB a structure.
   Length and time are said before.
 
+## 2026-12-24 (the structure checks, a review of the physics)
+
+A review of the structure checks against the standards' clauses found the faults below; each has a
+test that failed before, with a number worked by hand. Built, in active development (not approved
+yet). Plugins sia263 0.2.0, asce10 0.2.0, en50341 0.3.0, asce-mop74 0.3.0; no file changes its
+format. **Usages of structures checked before can be higher now.**
+
+- **SIA 263, a bar compressed and bent: its ends are checked too** (Table 7: resistance and
+  stability). Before, only the stability formula (50), which takes a moment that changes sign along
+  the bar at 40 %. A square tube 200 × 8 mm of 4 m with ±140 kN m at its ends: 143 % with 20 kN of
+  tension, and 58.5 % with 20 kN of compression; now 143 % both ways.
+- **SIA 263, lateral-torsional buckling whatever the axial force** (4.5.2.1). Before, only beside a
+  compression. An I section of 300 mm, 6 m, with 90 kN m at N = 0: 75 % before, 120 % now. What a pull
+  helps is left out (safe side). Said as not checked where a section has no values for it.
+- **SIA 263, loads along a compressed bar**: their moment counts as uniform (5.1.9.1); a section with
+  given values only has its stability with bending checked too, class 3 and curve d.
+- **SIA 263, an angle of class 4** (thin legs): its effective centre moves to the heel, away from the
+  bolts; the shift had the wrong sign. An L 100 × 6 in S 355, 1.5 m, 50 kN: 107.5 % before, 129.3 % now.
+- **SIA 263, an angle bolted at different gauges at its two ends**: the larger eccentricity counts;
+  before, the first end's.
+- **Crossing diagonals: the partner has to pull as much as the bar is pushed** (SIA 263 Table 13 note
+  2, ASCE 10-97's 20 % of the force). SIA 263 took any pull before. A redundant's nominal force asks its
+  partner the same.
+- **SIA 263, long joints in shear and tension** (78): the shear resistance lowered for the joint's
+  length and its packings there too, not in the shear row alone.
+- **ASCE 10-97 with its own modulus of elasticity**, 200 GPa (29 000 ksi), where a material gives more:
+  its curves are written for it. Slender bars of steel given with 210 GPa lose up to 5 %.
+- **Block shear with an odd number of bolts on two lines**: the line with the fewer bolts counts, in
+  both codes; before, the one with the more.
+- **Load cases of ice with wind** (EN 50341-1, ASCE MOP 74): a load case has one factor for each
+  direction, on the wind and on the wires' pull at a line angle together; now the larger of the two
+  actions' factors. EN 3a had γ_W ψ_W on the pull of iced wires (0.6 for 1.3 in the example), EN 3b
+  γ_I ψ_I on the weight (0.52 for 1.0). Generate the cases of a project again to have them.
+- **On moved feet the plates, bolts and welds are checked with and without the movement**, the larger
+  counts, as each member's already did.
+- **On a height extension the joints of its piece are planned and checked** with the body's, and legs
+  made longer at their own angles. Before, the joints as written were, and nothing said so.
+- **Links of a foundation's tie beams**: the arm of the shear is between the outermost bars, as the
+  theory says; before, the links' own height, 6 % less pull in the example.
+
 ## 2026-12-24 (the foundations in the line: 3D view and bill)
 
 **Decision (2026-12-23):** "I would like to be able to see the foundations in the structure app but
