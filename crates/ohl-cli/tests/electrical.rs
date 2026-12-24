@@ -676,8 +676,9 @@ fn a_field_plan_drives_the_run() {
         let o = out_dir.to_str().unwrap().to_owned();
         let p = plugin.to_str().unwrap().to_owned();
         let out = run(&["--preset-plugin", p.as_str(), "--out", o.as_str()]);
+        // (The report is written; above the plan's limit as before.)
         assert!(
-            out.status.success(),
+            out.status.code() == Some(1),
             "{}",
             String::from_utf8_lossy(&out.stderr)
         );
