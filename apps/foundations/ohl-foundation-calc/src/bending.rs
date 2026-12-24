@@ -458,6 +458,73 @@ impl Across {
     }
 }
 
+/// Pad and piles where all that gives does so as much as it can: only the
+/// steel bends, the heads turn freely unless they are said to be held, and
+/// the ground beside each pile is as weak as in the others' shadow any way.
+pub(crate) struct Softest {
+    across: Across,
+    left: Vec<f64>,
+}
+
+impl Softest {
+    const WAY: Way = Way {
+        whole: false,
+        hinged: true,
+    };
+
+    /// `plan`: as for [`buckling`].
+    pub fn new(site: &Site, plan: &[([f64; 2], f64)]) -> Result<Self, Missing> {
+        Ok(Self {
+            across: Across::new(site)?,
+            left: any_way(plan),
+        })
+    }
+
+    /// Pad and piles in equilibrium; the error says why there is none.
+    pub fn moved(&self, group: &Group, load: &Load) -> Result<Shares, String> {
+        match self.across.bent(group, load, &self.left, Self::WAY) {
+            Ok(b) => Ok(b.shares),
+            Err(Falls::GivesWay) => {
+                Err("the ground beside its piles gives way, or they buckle".into())
+            }
+            Err(Falls::NotSettled) => Err(
+                "the calculation of its piles did not settle within its rounds: taken as not \
+                 held, on the safe side"
+                    .into(),
+            ),
+            Err(Falls::Held(why)) => Err(why),
+        }
+    }
+
+    /// The same with the ground beside the piles giving in proportion, however
+    /// large the load, and nothing that bends them further.
+    pub fn in_proportion(&self, group: &Group, load: &Load) -> Result<Shares, String> {
+        let mut group = group.clone();
+        for ((pile, row), left) in (group.piles.iter_mut())
+            .zip(&self.across.row)
+            .zip(&self.left)
+        {
+            let beam = self.across.beams[*row][0].weakened(*left);
+            let k = Yielding::new(&beam, self.across.bond[*row])
+                .answer()
+                .map_err(|_| "the ground beside its piles does not hold them".to_owned())?;
+            let fixed = self.across.fixed[*row] == Some(PileHead::Fixed);
+            pile.across = Some(if fixed { k } else { k.hinged() });
+        }
+        group.solve(load, Base::Slides)
+    }
+
+    /// Whether the piles of `group` hold any small load by themselves.
+    pub fn stands(&self, group: &Group) -> bool {
+        let any = Load {
+            force: [1e3, 1e3],
+            down: 1e3,
+            moment: [1e3; 3],
+        };
+        self.in_proportion(group, &any).is_ok()
+    }
+}
+
 /// The way a horizontal force and a moment push the pad: the force's; none:
 /// the way the moment tips it.
 fn towards(load: &Load) -> [f64; 2] {

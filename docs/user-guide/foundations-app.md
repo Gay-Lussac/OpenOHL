@@ -167,7 +167,11 @@ give**, then **Run**.
 - **The beams' own forces** come from the ground the structure stood on in that solve: a footing that settles more
   than its neighbours bends them.
 - **A slab** sinks and leans as one body, the structure with it. That it bends is left out: NOT ON THE SAFE SIDE.
-- **Not yet:** footings on micropiles. The panel says so before Run.
+- **Footings on micropiles** move with their piles, which bend in the ground; a stiff one does not move at all, so 15
+  combinations. They need what the check of the piles needs: elasticity and yield strength of the steel, the bond
+  strength or a load test, the subgrade modulus. What is missing the panel names before Run. A load case in which a
+  pile has more than it holds has no result on giving feet
+  ([how, and what is left out](../theory/foundations.md#feet-on-micropiles)).
 - **A foot at its resistance** takes no more and goes on moving, and the others take the rest
   ([below](#a-foot-at-its-resistance)).
 - **Creeping ground:** only the measured movement is in. It can go on after the survey.
@@ -189,6 +193,7 @@ runs. Measured (2026-12-23, tied feet 2026-12-24):
 | Pylon, 312 members, feet tied by beams | 4 | 0.06 s | 2.6 s |
 | | 20 | 0.1 s | 6.6 s |
 | | 100 | 0.4 s | 29 s |
+| Pylon, 178 members, feet on micropiles | 4 | 0.06 s | 2.1 s (separate footings: 0.9 s) |
 | Pole on a block | 75 | 0.01 s | 0.02 s |
 
 A load case with a foot at its resistance is solved up to three times more in that state, and again to find

@@ -609,11 +609,12 @@ fn the_feet_give() {
     h.set_size(egui::vec2(1500.0, 900.0));
     h.run_steps(4);
     // Kept with the structure; tied by beams they give too, those on
-    // micropiles are refused before Run.
+    // micropiles where the ground says what holds a pile: this one does not,
+    // which is said before Run.
     pick(&mut h, "pad-footing", "pad-with-tie-beams");
     until(&mut h, "taken", |h| !is_disabled(h, "Run"));
     pick(&mut h, "pad-with-tie-beams", "pad-on-micropiles");
-    assert!(has(&h, "a footing on micropiles"));
+    assert!(has(&h, "how its micropiles give is not known"));
     assert!(is_disabled(&h, "Run"));
     click(&mut h, GIVE);
     until(&mut h, "taken", |h| !is_disabled(h, "Run"));

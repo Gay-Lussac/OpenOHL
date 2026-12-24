@@ -1027,8 +1027,8 @@ give](#the-structure-on-feet-that-give) only.
 truth the ground gives under them: the structure sinks, leans and is strained, and its members and
 its other feet are loaded otherwise. With *The feet give*
 ([guide](../user-guide/foundations-app.md#feet-that-give)) every load case is solved on the foundation
-in its ground too. For a pole or a block, and for a footing under each leg, by itself or
-[tied by beams](#tied-feet), or a slab under all; footings on micropiles are refused and said.
+in its ground too. For a pole or a block, and for a footing under each leg, by itself,
+[on micropiles](#feet-on-micropiles) or [tied by beams](#tied-feet), or a slab under all.
 
 **What is judged.** The loads on feet that do not move always stay, and those on giving feet come
 beside them. A norm's plugin gets both. So a foundation that fails on feet that do not move can never
@@ -1100,6 +1100,46 @@ answer in proportion as the structure does, and count as a part of it.
 curve. **The stiff end** has the highest (`stiffness_upper` in the ground's file), and rises, pulled, as
 little as it would settle. Where no highest is given a stiff foot does not move at all: *conservative*,
 as the differences come out too large.
+
+### Feet on micropiles
+
+*Built 2026-12-24, in active development, not approved.* A footing on micropiles moves as the stiff pad on its piles
+of [axial force and bending together](#axial-force-and-bending-together): each pile a spring along its axis and a
+beam across it in ground that yields, all in one equilibrium. For four upright piles \\(a\\) off both axes, each
+with \\(k\\) along its axis and a head that turns freely, a pull \\(N\\) and a moment \\(M\\) move it by
+
+\\[ w = \frac{N}{4k}, \qquad \tan\alpha = \frac{M}{4 k a^2} \\]
+
+Counted from where the weights alone have it. The steel foot moves by the shift of the underside and by the tilt times
+its height above it.
+
+**A soft foot** gives as much as it can, all of it *conservative* for how far it goes:
+
+- only the piles' steel bends, the grout is cracked;
+- the heads turn freely in the pad, unless `head = "fixed"` says that they do not;
+- the ground beside every pile has what is left in the [shadow of the others](#axial-force-and-bending-together),
+  whichever way they move;
+- neither the ground under the pad nor that beside it holds anything, whatever `pad_carries` says. Where the piles alone
+  do not hold a footing upright (one pile, or one row with heads that turn) the ground under the pad is counted on
+  with its subgrade modulus: **NOT ON THE SAFE SIDE**, and said. Safe with two rows each way;
+- of the groundwater high and low each movement is the larger one.
+
+**A stiff foot does not move at all**: nothing says how stiff piles can be at most. *Conservative:* the differences
+between the feet come out too large. So 15 combinations are solved for four feet; the sixteenth is that on feet that do not
+move.
+
+- **NOT ON THE SAFE SIDE:** the ground the piles stand in settles when the group presses on it, a pile slips along its
+  grout before it gives way, steel that yields in bending bends on, and ground creeps. None of it is calculated, and
+  each moves a foot farther. Safe on rock with the piles under their resistance to
+  [axial force and bending together](#axial-force-and-bending-together), which is calculated for the loads on giving feet
+  too, or with a stiffness from a load test at that load and the group's settlement given as a movement of the feet.
+- **No result, and said:** a pile loaded beyond the least of what [the ground](#what-the-ground-holds-on-a-pile), its
+  [steel and grout](#steel-and-grout) and its [buckling](#buckling-in-the-ground) leave it, a foot pulled with more
+  than [all of it holds](#pulled-up-with-piles), ground beside the piles that gives way. How the other piles and the
+  other feet take over then is not calculated. Whether the feet could carry the load case at all
+  [statics](#a-foundation-at-its-resistance) says for them too, with all piles and the ground under the pad at their
+  most together: more than they do, so a fail is a fail.
+- Beams between footings on micropiles are not calculated yet.
 
 ### Tied feet
 
@@ -2196,6 +2236,8 @@ with its feet's movements, its loads and the ground's stiffness was found.
 | Stiff pole on ground that turns | \\(M_0/(1 - PH/K)\\) | within 0.3 %; none once \\(PH \ge K\\) |
 | Ground a million times stiffer than the structure | the structure on feet that do not move | within 10⁻⁵ of the load |
 | Four bars on four pads: do they still meet at one top, in each of the 16 states? | they do | within 0.03 mm |
+| Footing on four upright micropiles, pulled, pressed, tipped | \\(N/4k\\), \\(M/4ka^2\\) [above](#feet-on-micropiles) | within 10⁻³ |
+| Four bars on four footings with eight micropiles each: do they meet at one top, in each of the 15 states? | they do | within 0.03 mm |
 | Stiff table, 100 kN over a corner whose foot carries 60 kN | there at 0.80 of the load; then 60, 40, −40, 40 kN | at 0.79 to 0.80; within 0.2 kN |
 | The same, pushed with 200 kN at 2 m, one foot holding 20 kN pulled | there at 0.40; then 20, −20, −80, 80 kN | at 0.39 to 0.40; within 0.4 kN |
 | Statics of four feet 4 m apart, 60 kN pressed and 50 kN pulled each: a load over a corner, over a side | up to 110 kN; up to 400 kN·m | the same to 10⁻⁹ |

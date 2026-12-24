@@ -177,6 +177,7 @@ Nothing goes back into the structure's file or the line.
 | `analyse_structure_on` | The structure's run with a `GivingGround` per load case. Without one: `analyse_structure_with`, bit for bit (tested) |
 | `ohl-foundation-calc::giving` | `Law`: how a foundation moves in a `State` (soft or stiff per foot, beams cracked or not; of tied feet settlement, tilt, shift and the ground under the beams each by itself, `Apart`); `Law::states`: which to solve, of tied feet the ends the search starts from |
 | `ohl-foundation-calc::search` | The worst of all 131 072 combinations under tied feet for a structure (`FeetMoved` of `ohl-structure-link`), in proportion, and which to solve in full; `search/full.rs` measures what it leaves |
+| `ohl-foundation-calc::on_piles` | A footing on micropiles for that |
 | `ohl-foundation-calc::tied` | `Ties`: footings tied by beams for that, each corner of the frame with its own ground |
 | `ohl-foundation-link::stands` | Runs the states (of tied feet the ends, then what the search finds per load case), puts their loads beside those on firm feet (`solve` begins with `on giving feet`), and what changed (`OnGiving`) |
 
@@ -201,8 +202,9 @@ Nothing goes back into the structure's file or the line.
 - **Ground that has slipped** (`GroundProfile::strength_left`): `ohl_foundation_calc::slipped` gives the
   foundation and ground with what is left; `calculate`, `with_law` and what a plugin is sent all take
   it from there, once (`taken_times`).
-- Not built: micropiles on giving ground, the line solved on the
-  leaning structure.
+- **Feet on micropiles** (`on_piles::OnPiles`): the pad and its piles of `bending` at their softest
+  (`Softest`); a stiff one stands still. `Law::holds` gives nothing: beyond what a pile holds there is no result.
+- Not built: the line solved on the leaning structure.
 
 ### What OHL-Design shows of it
 

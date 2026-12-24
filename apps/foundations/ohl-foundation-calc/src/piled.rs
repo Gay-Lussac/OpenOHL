@@ -212,6 +212,27 @@ impl Piled {
         &self.group
     }
 
+    /// Per pile what the ground holds on it, pulled and pushed, N.
+    pub fn bonds(&self) -> impl Iterator<Item = [f64; 2]> {
+        self.piles.iter().map(|p| p.bond)
+    }
+
+    /// Which pile has more to hold than it can (`holds`: per pile pulled and
+    /// pushed, N), the one farthest beyond, in words.
+    pub fn beyond(&self, s: &Shares, holds: &[[f64; 2]]) -> Option<String> {
+        let (k, n, most) = (s.piles.iter().zip(holds).enumerate())
+            .map(|(k, (n, h))| (k, *n, h[usize::from(*n > 0.0)]))
+            .filter(|(_, n, most)| n.abs() > *most)
+            .max_by(|a, b| (a.1.abs() / a.2).total_cmp(&(b.1.abs() / b.2)))?;
+        Some(format!(
+            "{} is {} with {:.0} kN, and holds {:.0} kN",
+            self.title(k),
+            if n > 0.0 { "pushed" } else { "pulled" },
+            n.abs() / 1e3,
+            most / 1e3
+        ))
+    }
+
     /// "pile 2 of outer row".
     pub fn title(&self, pile: usize) -> &str {
         &self.piles[pile].title

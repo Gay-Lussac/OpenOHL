@@ -424,6 +424,7 @@ fn how_long() {
         ("pad-footing", "gravel", ""),
         ("pad-with-tie-beams", "gravel", ""),
         ("pad-with-tie-beams", "gravel", "18 deg"),
+        ("pad-on-micropiles", "clay-over-gravel", ""),
     ] {
         let of = FoundationType::parse(&example(&format!("{foundation}.ohlfo"))).unwrap();
         let mut on = example(&format!("{ground}.ohlgr"));

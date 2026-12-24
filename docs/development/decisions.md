@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (micropiles that give under the structure)
+
+Built, in active development (not approved yet).
+
+- **One end is calculated, the other stands still.** How far piles give at most follows from what is
+  known of them; how little they give at least nobody says, so a stiff foot does not move, on the safe side.
+- **The pad's ground is not counted on**, whatever the foundation says of it for its own check: it can settle away,
+  and the feet then move farther.
+- **Beyond what one pile holds there is no result.** Handing on from pile to pile is not built.
+
 ## 2026-12-24 (a tied footing pressed beyond what its ground carries)
 
 Built, in active development (not approved yet).

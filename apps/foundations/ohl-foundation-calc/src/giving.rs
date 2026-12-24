@@ -40,6 +40,7 @@ use crate::column::Column;
 use crate::footings::{AtBase, Held};
 use crate::methods;
 use crate::movement::{HalfSpace, gaping, rise, sides};
+use crate::on_piles::OnPiles;
 use crate::result::Kind;
 use crate::search::{Case, Search, Structure, Worst};
 use crate::site::Site;
@@ -149,9 +150,11 @@ pub fn states_to_solve(foundation: &FoundationType, feet: usize, stiffest: bool)
     if foundation.slab.is_some() {
         return 1;
     }
+    // (How stiff piles can be at most nothing says.)
+    let piles = (foundation.footing.as_ref()).is_some_and(|f| !f.piles.is_empty());
     let one = solved_in(
         feet,
-        stiffest,
+        stiffest && !piles,
         foundation.frame.as_ref().map(|f| f.cracked_share.is_some()),
     );
     one.len()
@@ -240,7 +243,9 @@ enum Of<'a> {
     /// The footings, and after a slip the same in ground that has not
     /// slipped.
     Pads(Vec<Pad<'a>>, Option<Vec<Pad<'a>>>),
-    /// The same, tied by beams.
+    /// Footings on micropiles, the same.
+    Piled(Vec<OnPiles<'a>>, Option<Vec<OnPiles<'a>>>),
+    /// Pads, tied by beams.
     Tied(Vec<Pad<'a>>, Option<Vec<Pad<'a>>>, Box<Ties<'a>>),
 }
 
@@ -364,12 +369,6 @@ fn law_of<T>(
 ) -> Result<T, String> {
     let feet = &loads.feet;
     let id = &foundation.id;
-    let later = |what: &str| {
-        Err(format!(
-            "foundation {id}: how {what} gives is not yet handed to the structure's calculation; \
-             solve the structure on feet that do not move"
-        ))
-    };
     let input = Input {
         foundation,
         ground,
@@ -400,9 +399,7 @@ fn law_of<T>(
         .map(|_| under(&input, &columns))
         .transpose()?;
     let mut sites = under(&after, columns_after.as_ref().unwrap_or(&columns))?;
-    if sites.iter().any(|s| !s.piles().is_empty()) {
-        return later("a footing on micropiles");
-    }
+    let on_piles = sites.iter().any(|s| !s.piles().is_empty());
     // (A pole in clay needs no weight of the ground but for this.)
     let (pushes, push_missing) = match uphill::pushes(&sites, &after) {
         Ok(all) => (all, false),
@@ -412,7 +409,15 @@ fn law_of<T>(
     let pushes = (feet.iter())
         .map(|f| pushes.iter().find(|p| p.foot == f.id).cloned())
         .collect();
-    let of = if foundation.footing.is_some() {
+    let of = if on_piles {
+        apart(&input)?;
+        fn piles(s: Vec<Site<'_>>) -> Result<Vec<OnPiles<'_>>, String> {
+            s.into_iter().map(OnPiles::new).collect()
+        }
+        let of = |e| format!("foundation {id}: how its micropiles give is not known: {e}");
+        let whole = whole.map(piles).transpose().map_err(of)?;
+        Of::Piled(piles(sites).map_err(of)?, whole)
+    } else if foundation.footing.is_some() {
         apart(&input)?;
         fn pads(s: Vec<Site<'_>>) -> Result<Vec<Pad<'_>>, String> {
             s.into_iter().map(Pad::new).collect()
@@ -451,6 +456,7 @@ impl Law<'_> {
     pub fn stiffest_given(&self) -> bool {
         match &self.of {
             Of::Leans(..) => true,
+            Of::Piled(..) => false,
             // (After a slip a stiff foot differs from one that does not give
             // in what it holds, too.)
             Of::Pads(p, _) | Of::Tied(p, ..) => p.iter().all(|p| p.stiff.is_some()),
@@ -498,7 +504,7 @@ impl Law<'_> {
     /// The footing under foot `k`, soft or stiff.
     fn pad(&self, k: usize, soft: bool) -> Option<&Pad<'_>> {
         match &self.of {
-            Of::Leans(..) => None,
+            Of::Leans(..) | Of::Piled(..) => None,
             Of::Pads(p, whole) | Of::Tied(p, whole, _) => {
                 (whole.as_ref().filter(|_| !soft)).unwrap_or(p).get(k)
             }
@@ -569,6 +575,14 @@ impl Law<'_> {
         self.each_moves(soft, loads, at_limits)
     }
 
+    /// The footing on micropiles under foot `k`, soft or stiff.
+    fn on_piles(&self, k: usize, soft: bool) -> Option<&OnPiles<'_>> {
+        match &self.of {
+            Of::Piled(p, whole) => (whole.as_ref().filter(|_| !soft)).unwrap_or(p).get(k),
+            _ => None,
+        }
+    }
+
     /// The same of separate footings, `loads` with the ground's push.
     fn each_moves(
         &self,
@@ -580,6 +594,13 @@ impl Law<'_> {
         let mut feet = Vec::with_capacity(loads.len());
         for (k, (load, soft)) in loads.iter().zip(soft).enumerate() {
             let named = |why: String| format!("foot {}: {why}", self.names[k]);
+            if let Some(p) = self.on_piles(k, *soft) {
+                let (moved, why) = p.moves(load).map_err(named)?;
+                // (A stiff one: how stiff piles can be is not known.)
+                feet.push(if *soft { moved } else { [0.0; 6] });
+                beyond.extend(why.map(|w| named(format!("{w}. {BEYOND}"))));
+                continue;
+            }
             let Some(pad) = self.pad(k, *soft) else {
                 return Err(named("no footing under it".into()));
             };
@@ -635,14 +656,15 @@ impl Law<'_> {
     /// The least and the most each foot takes per direction with `loads` on
     /// the feet, on the ground, x right of the line, y ahead, z up; none: a
     /// foundation without other feet to take over (a pole, one block, a
-    /// slab), or whose beams do that ([`Law::tied`]).
+    /// slab), or whose beams do that ([`Law::tied`]); on micropiles, which
+    /// have no result beyond what they hold.
     pub fn holds(
         &self,
         soft: &[bool],
         loads: &[FootLoad],
         how: Sideways,
     ) -> Option<Vec<[[f64; 2]; 6]>> {
-        if self.together() {
+        if self.together() || matches!(self.of, Of::Piled(..)) {
             return None;
         }
         let pushed = self.pushed(loads);
@@ -663,13 +685,16 @@ impl Law<'_> {
 
     /// The most each foot can be pressed (below 0) and pulled, N, whatever
     /// else acts on it: pressed in its middle and not pushed sideways. None:
-    /// as for [`Law::holds`].
+    /// a pole, one block, a slab, feet tied by beams.
     pub fn upright(&self, soft: &[bool]) -> Option<Vec<[f64; 2]>> {
         if self.together() {
             return None;
         }
         (soft.iter().enumerate())
             .map(|(k, soft)| {
+                if let Some(p) = self.on_piles(k, *soft) {
+                    return Some([0.0 - p.pressed(), p.uplift]);
+                }
                 let pad = self.pad(k, *soft)?;
                 Some([0.0 - pad.ground.evenly(&pad.site), pad.holds])
             })
@@ -681,6 +706,17 @@ impl Law<'_> {
         let uphill = (self.pushes.iter().any(Option::is_some)).then_some(UPHILL);
         let of = match &self.of {
             Of::Leans(..) => vec![LEANS],
+            Of::Piled(p, whole) => {
+                let mut out = vec![PILED, PILES_SETTLE, PILES_HOLD];
+                out.push(if self.slab.is_some() {
+                    ON_SLAB
+                } else {
+                    PILES_STIFF
+                });
+                out.extend(p.iter().any(|p| p.on_bed).then_some(PILES_ON_BED));
+                out.extend(whole.is_some().then_some(SLIPPED));
+                out
+            }
             Of::Pads(p, whole) | Of::Tied(p, whole, _) => {
                 let mut out = match &self.of {
                     Of::Tied(_, _, ties) => {
@@ -718,6 +754,31 @@ const LEANS: &str = "the foundation leans by the largest tilt its methods give f
      put the way the overturning moment acts (safe side): the pole that bends in ground that gives \
      way, the stiff body on springs, a block as published too. How far it shifts sideways or \
      settles does nothing to a structure on one foot, and is left out";
+
+const PILED: &str = "each footing on micropiles moves as a stiff pad on its piles, each a spring along its \
+     axis and a beam in the ground across it that yields; the steel foot moves by the shift of the underside \
+     and by the tilt times its height above it. A soft foot gives as much as it can (safe side): only \
+     the piles' steel bends, their heads turn freely unless `head = \"fixed\"` says otherwise, the \
+     ground beside each has what is left in the shadow of the others whichever way they move, and \
+     neither the ground under the pad nor that beside it holds anything";
+
+const PILES_SETTLE: &str = "NOT ON THE SAFE SIDE: the ground the piles stand in settles when the group \
+     presses on it, a pile slips along its grout before it gives way, steel that yields in bending bends \
+     on, and ground creeps; none of it is calculated, and each moves a foot farther; safe on rock with \
+     the piles under their resistance to axial force and bending together, or with a stiffness from a \
+     load test at that load and the settlement of the group given as a movement of the feet";
+
+const PILES_HOLD: &str = "a foot with a pile loaded beyond what the ground, its steel or its grout holds, \
+     or pulled with more than all of them hold together, has no result: how the other piles and the \
+     other feet take over is not calculated";
+
+const PILES_STIFF: &str = "a stiff foot on micropiles does not move at all, as nothing says how stiff piles \
+     can be at most: safe side, the differences between the feet come out too large";
+
+const PILES_ON_BED: &str = "NOT ON THE SAFE SIDE: the piles alone do not hold a footing upright, so the \
+     ground under its pad is counted on with its subgrade modulus; ground that settles away leaves \
+     nothing there, and whether it carries its share is not looked at here; safe with piles in two rows \
+     each way, or with the lowest modulus expected and a check of the pad";
 
 const PADS: &str = "each footing settles, rises, tilts and shifts as a stiff body under its own \
      foot's loads; the steel foot moves by the shift of the underside and by the tilt times its \

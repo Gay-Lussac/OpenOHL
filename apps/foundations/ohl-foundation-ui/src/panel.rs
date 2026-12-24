@@ -72,9 +72,11 @@ const GIVE_MORE: &str = "Off: the feet do not move, whatever the loads. On: the 
      cracked beams, is calculated in proportion, and the worst of them for the feet, the beams and \
      the members are solved in full. The loads on feet that do not move stay \
      and are judged beside the others. For a pylon the members near the ground change most; for a pole \
-     the lean brings its own weight to act at a lever. Not for footings on micropiles yet. A foot at its resistance takes no more, and the others take \
-     the rest: it is said, and is no pass. Which foot gets there first depends on the ground values assumed: it is \
-     no prediction of which one gives way. Measured: 100 load cases of a pylon of 312 members \
+     the lean brings its own weight to act at a lever. A foot at its resistance takes no \
+     more, and the others take the rest; one on micropiles has no result beyond what its \
+     piles hold: it is said, and is no pass. Which foot gets there first depends on the \
+     ground values assumed: it is no prediction of which one gives way. Measured: 100 load \
+     cases of a pylon of 312 members \
      take 5.7 s instead of 0.3 s.";
 
 const NO_NORM: &str = "None: calculate only";
