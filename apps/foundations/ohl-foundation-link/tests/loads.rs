@@ -430,7 +430,7 @@ fn a_pole_s_foot_by_hand() {
             .any(|n| n.starts_with("NOT ON THE SAFE SIDE") && n.contains(w))
     };
     assert!(said(&l, "P-Delta"), "{:?} {:?}", l.notes, c.notes);
-    // With one: the bending larger by the lean, the torsion not.
+    // With one: the bending larger by the lean, and the torsion.
     let e = solve(
         &pole("elasticity = \"9 GPa\""),
         None,
@@ -450,7 +450,26 @@ fn a_pole_s_foot_by_hand() {
     let (x, y) = (m[0] / -10e3, m[1] / 23e3);
     assert!(alone(3e3) < x && x < alone(3e3 + weight), "{x}");
     assert!(x < y && y < x + 0.01, "{x} {y}");
-    assert!((m[2] - 1e3).abs() < 1e-6);
+    // The torsion (2026-12-24): what the pulls move the top by goes along
+    // them and twists nothing; the 3 kN on the arm move it e (1/cos kL − 1),
+    // e = 3 kN m/P, to the right, 43 to 46 mm, and 1 kN ahead there twists
+    // the foot by that much more than its 1 kN m.
+    let more = |p: f64| 1e3 * 3e3 / p * (1.0 / (10.0 * (p / ei).sqrt()).cos() - 1.0);
+    let twist = m[2] - 1e3;
+    assert!((more(3e3) - 43.4).abs() < 0.1, "{}", more(3e3));
+    assert!(more(3e3) < twist && twist < more(3e3 + weight), "{twist}");
+    assert!(
+        c.notes
+            .iter()
+            .all(|n| !n.contains("the twist at the ground line"))
+    );
+    let words = "the twist at the ground line 1.04 kN m with the pole bent under its loads, \
+                 1.00 kN m straight";
+    assert!(
+        e.cases[0].notes.iter().any(|n| n == words),
+        "{:?}",
+        e.cases[0].notes
+    );
     assert!(!said(&e, "no elasticity"));
     // Feet that do not move: said.
     assert!(said(&e, "feet that do not move"));

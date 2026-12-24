@@ -156,7 +156,8 @@ fn the_usage_is_the_one_with_that_torsion() {
     assert_eq!(c.height, 0.0);
     let words = "Invented code at 0.0 m, torsion about the bent pole: sum";
     assert!(c.governs.starts_with(words), "{}", c.governs);
-    assert!(!not_safe(&c.governs), "{}", c.governs);
+    // (Its own weight, not given, is said; of the torsion nothing is.)
+    assert!(!c.governs.contains("straight pole"), "{}", c.governs);
     // Mirrored loads, the same check.
     let mirrored = check(&elastic(), &loads(DOWN, [0.0, -PULL]), &code);
     assert!((c.usage - mirrored.usage).abs() < 1e-12);
