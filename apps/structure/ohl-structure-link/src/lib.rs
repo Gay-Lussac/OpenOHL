@@ -1060,8 +1060,8 @@ fn values_of(
     others: bool,
 ) -> PlacedValues {
     // A broken wire in every span: a case per break, as the structure's
-    // own checks combine the components (the line's envelope is for its
-    // allowable-loads check only; physics review 2026-10-26); at
+    // own checks combine the components (the line's envelope is no
+    // bound for them; physics review 2026-10-26); at
     // calculation level 3 the rigid and the flexible solve, each a case
     // with its level (2026-11-16).
     let levels: Vec<u8> = loads.iter().flat_map(CaseLoads::each_level).collect();

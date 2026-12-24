@@ -571,9 +571,9 @@ impl From<LoadCaseFile> for LoadCase {
 /// that span) unless `subconductors` says how many of them break (version
 /// 5, [`BrokenWire::subconductors`]). `span = "every"`: a case per span, one at a time, and for
 /// each structure point the largest of each force component (by size,
-/// its sign kept) with the span giving it — an envelope, conservative for
-/// the allowable-loads check only (the components may come from different
-/// spans); the finite-element and pole checks take each break on its own
+/// its sign kept) with the span giving it — an envelope, no bound for a
+/// check (the components may come from different spans, the smaller of a
+/// load down and an uplift is not kept): the checks take each break on its own
 /// ([`CaseLoads::broken_each`]).
 ///
 /// ```toml
@@ -1776,12 +1776,12 @@ pub struct CaseLoads {
     /// the loads of each break on its own, in the order of the spans
     /// (empty otherwise). [`CaseLoads::loads`] is then the envelope (per
     /// component the largest by size, the components possibly from
-    /// different breaks): conservative for the allowable-loads check
-    /// (Method 2), which takes each component on its own in both
-    /// directions, but not for a check combining the components (a member
-    /// force is `a·T + b·L + c·V`), so the finite-element and pole checks
+    /// different breaks): no bound for a check combining the components (a
+    /// member force is `a·T + b·L + c·V`), nor for one with an allowable
+    /// value of its own upwards and downwards (the smaller of the two loads
+    /// is not kept), so the finite-element, pole and allowable-loads checks
     /// take every break as its own load and keep the worst (physics
-    /// review 2026-10-26).
+    /// reviews 2026-10-26 and 2026-12-24).
     pub broken_each: Vec<BrokenLoads>,
     /// What the case assumed, in words (version 4: the wires' wind side,
     /// the local conditions, removed and broken wires, the per-pylon
@@ -2960,10 +2960,9 @@ fn without_removed(line: &Line, removed: &[RemovedWire], notes: &mut Vec<String>
 /// Keeps in `e` the larger of each force component of `e` and `l` (by
 /// size of the factored value, the sign kept; factored and unfactored
 /// together) with the span giving it, the force in line axes made again
-/// of the components kept (the envelope of a broken wire in every span:
-/// conservative for the allowable-loads check, which takes each component
-/// on its own; the components may come from different spans, so the
-/// finite-element and pole checks take each break on its own instead,
+/// of the components kept (the envelope of a broken wire in every span: the
+/// components may come from different spans and the smaller of a load down
+/// and an uplift is not kept, so the checks take each break on its own,
 /// [`CaseLoads::broken_each`]).
 fn envelope(e: &mut AttachmentLoad, l: &AttachmentLoad, line: &Line) {
     let mut kept = e.broken_span.unwrap_or_default();

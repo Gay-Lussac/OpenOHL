@@ -830,6 +830,55 @@ fn the_least_weight_span_is_taken_over_every_break() {
     );
 }
 
+/// The uplift of one break is held against the allowable uplift though
+/// another break's load down is larger by size (before 2026-12-24 it was
+/// lost with the smaller load: the type passed at the other break's share
+/// of its vertical load).
+#[test]
+fn an_uplift_of_one_break_is_checked_against_the_allowable_loads() {
+    let mut line = climbing_line();
+    line.structures[2].wires[0].position[2] += 60.0;
+    line.structures[1].structure_type = Some("t".into());
+    let weather = weather();
+    let of = |span: &str| {
+        cases(&format!(
+            "[[case]]\nname = \"broken\"\nweather = \"bare\"\n\
+             [case.broken]\nsection = \"S1\"\nspan = {span}\n"
+        ))
+        .remove(0)
+    };
+    let t: ohl_structures::StructureType = toml::from_str(
+        "id = \"t\"\nname = \"t\"\nkind = \"lattice\"\n[[capacity.attachment]]\n\
+         point = \"A1\"\nvertical = \"900 kN\"\nuplift = \"0.1 kN\"\n\
+         transverse = \"900 kN\"\nlongitudinal = \"900 kN\"\n",
+    )
+    .unwrap();
+    let mut types = ohl_structures::StructureLibrary::default();
+    types
+        .insert(&std::path::PathBuf::from("t.ohls"), t)
+        .unwrap();
+    let worst = |cases: &[LoadCase]| {
+        let r = run(&line, cases);
+        capacity::usage(&line, &types, &library(), &weather, &r)
+            .iter()
+            .flat_map(|u| &u.structures)
+            .filter(|s| s.structure == "T2")
+            .filter_map(|s| s.loads.clone())
+            .max_by(|a, b| a.usage.total_cmp(&b.usage))
+            .unwrap()
+    };
+    let (every, apart) = (worst(&[of("\"every\"")]), worst(&[of("1"), of("2")]));
+    assert!(apart.usage > 1.0, "{apart:?}");
+    assert!(
+        (every.usage - apart.usage).abs() < 1e-9,
+        "{every:?} {apart:?}"
+    );
+    assert!(
+        every.governs.contains("uplift") && every.governs.ends_with("(span 1 broken)"),
+        "{every:?}"
+    );
+}
+
 /// The load per metre of a span with some of its bundle broken: the wires
 /// left when the broken ones are gone, all of them when they hang in the
 /// spacers; of a whole phase broken, what hung there.

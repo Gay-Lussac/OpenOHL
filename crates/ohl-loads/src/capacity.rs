@@ -630,6 +630,25 @@ fn factored_at(loads: &[crate::AttachmentLoad], structure: &str) -> Vec<crate::a
         .collect()
 }
 
+/// The factored loads of `loads` (one structure's, at its points) summed
+/// per point.
+fn summed_at<'a>(
+    loads: impl Iterator<Item = &'a crate::AttachmentLoad>,
+) -> Vec<(String, [f64; 3])> {
+    let mut at: BTreeMap<&str, [f64; 3]> = BTreeMap::new();
+    for l in loads {
+        for (sum, f) in at
+            .entry(l.point.as_str())
+            .or_default()
+            .iter_mut()
+            .zip(l.factored)
+        {
+            *sum += f;
+        }
+    }
+    at.into_iter().map(|(k, f)| (k.to_owned(), f)).collect()
+}
+
 /// The worse of two checks (the larger usage, one that is not a number
 /// the worst; the first kept on a tie).
 fn worse(a: Option<Check>, b: Option<Check>) -> Option<Check> {
@@ -1017,13 +1036,31 @@ fn usage_pass(
             let mut left = |what: &'static str, label: &String, f: f64| {
                 if f.abs() >= 1.0 {
                     let e = open.entry(what).or_default();
-                    e.0.push(String::clone(label));
+                    if !e.0.contains(label) {
+                        e.0.push(String::clone(label));
+                    }
                     e.1 = e.1.max(f.abs());
                 }
             };
-            for (label, p) in points {
+            // The loads summed per point, each component its largest by
+            // size, and every solve of the case on its own (2026-12-24;
+            // before, the first only: an uplift smaller than another
+            // break's load down was lost, though it has its own allowable
+            // value).
+            let summed = points
+                .iter()
+                .map(|(label, p)| ((*label).clone(), p.factored));
+            let alone = solves.iter().filter(|s| !s.words.is_empty()).map(|s| {
+                let here = s.at.get(id).into_iter().flatten().copied();
+                (s.words.as_str(), summed_at(here))
+            });
+            for (words, label, factored) in std::iter::once(("", summed.collect::<Vec<_>>()))
+                .chain(alone)
+                .flat_map(|(w, at)| at.into_iter().map(move |(label, f)| (w, label, f)))
+            {
+                let label = &label;
                 let Some(cap) = type_def.and_then(|t| t.capacity_at(label)) else {
-                    let [t, l, v] = p.factored;
+                    let [t, l, v] = factored;
                     left(
                         "any direction (not in its load tree)",
                         label,
@@ -1031,7 +1068,7 @@ fn usage_pass(
                     );
                     continue;
                 };
-                let [t, l, v] = p.factored;
+                let [t, l, v] = factored;
                 // (ratio, direction, load, allowable), kN in words.
                 let mut ratios: Vec<(f64, &str, f64, f64)> = Vec::new();
                 if let Some(ct) = cap.transverse {
@@ -1085,6 +1122,10 @@ fn usage_pass(
                     ),
                 };
                 if usage > worst.0 || worst.1.is_empty() {
+                    let why = match words {
+                        "" => why,
+                        w => format!("{why} ({w})"),
+                    };
                     worst = (usage, why);
                 }
             }

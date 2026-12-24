@@ -282,12 +282,13 @@ groups set aside (the cases are those the loads took).
   finite-element and pole checks take **every combination of one break
   per line** as a variant of its own, the worst kept (a member force
   \( a\,T + b\,L + c\,V \) combines the components, so an envelope is
-  not a bound for it). The allowable loads take the lines' envelopes
-  added: per component \( \max_{	ext{combinations}}|\sum_m v_m| \le
-  \sum_m \max|v_m| \) — **conservative**. More than 256 combinations:
-  the first 256, **NOT ALL CHECKED** (said with why: a combination left
-  out can load a member more; a type checked by allowable loads alone is
-  checked whole).
+  not a bound for it). The allowable loads take those
+  variants and the lines' envelopes added: per component
+  \( \max_{\text{combinations}}|\sum_m v_m| \le \sum_m \max|v_m| \)
+  — **conservative**, but an uplift smaller than another break's load down
+  is in the variants only. More than 256 combinations: the first 256,
+  **NOT ALL CHECKED** (said with why: a combination left out can load a
+  member more, or pull a point up more).
 - **Allowable spans (Method 1)**: computed with the working set's line's
   conductor positions — at a point shared with another line its vertical
   load is the sum over the lines there over this line's weight per metre:

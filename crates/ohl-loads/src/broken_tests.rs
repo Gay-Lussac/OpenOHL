@@ -223,11 +223,10 @@ fn local_winds_change_the_loads_across_the_line() {
 
 /// The physics review's worked example (2026-10-26): break 1 gives
 /// (L, V) = (+10, 1) kN at a point, break 2 (−9, 5) kN. The envelope
-/// keeps (+10, 5): each component's largest, right for the
-/// allowable-loads check (each component on its own) but not a bound of
-/// a member force combining them — for L − V the envelope gives 5 kN,
+/// keeps (+10, 5): each component's largest, not a bound of a member force
+/// combining them — for L − V the envelope gives 5 kN,
 /// break 2 alone −14 kN. So the case keeps each break apart
-/// ([`CaseLoads::broken_each`]) for the finite-element and pole checks.
+/// ([`CaseLoads::broken_each`]) for the checks.
 #[test]
 fn the_envelope_of_the_breaks_is_no_bound_of_a_combination() {
     let line = three_spans();

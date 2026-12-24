@@ -461,20 +461,24 @@ a spacer or a jumper on a span point of the broken span.
 section in turn (`span = "every"`): a solve per span, and for each
 structure point the largest of each force component (transverse,
 longitudinal, vertical; by size, its sign kept) with the span that gave
-it. **Conservative for the allowable-loads check only** (Method 2, which
-takes each component on its own, in both directions): the components may
-come from different spans, so each is at least as large as that of any one
-break. It is **not** an upper bound of a force that combines the
+it. The components may come from different spans, each at least as large
+as that of any one break. That is **not** a bound of the uplift — an
+uplift smaller than another break's load down is not kept, and it has an
+allowable value of its own — nor of a force that combines the
 components — a member force \\( a\\,T + b\\,L + c\\,V \\) — nor does it keep
 both directions along the line. Example:
 break 1 gives \\( (L, V) = (+10, 1) \\) kN at a point, break 2
 \\( (-9, 5) \\) kN; the envelope is \\( (+10, 5) \\) kN, which for
 \\( L - V \\) gives 5 kN, while break 2 alone gives −14 kN. So the
-**finite-element and pole checks take every break as its own load case**
-(`CaseLoads::broken_each`) and keep the worst usage, the span named
-("… (span 2 broken)"); OHL-Structure gets the line's values of each break
-as cases of their own, `<case> (span k broken)`. Test:
-`every_span_broken_checks_each_break_on_its_own` (ohl-loads).
+**finite-element, pole and allowable-loads checks take every break as its
+own load case** (`CaseLoads::broken_each`) and keep the worst usage, the
+span named ("… (span 2 broken)"); the allowable loads take the envelope too
+(never less than before 2026-12-24, when they took it alone and an uplift
+could be lost). OHL-Structure gets the line's values of each break as cases
+of their own, `<case> (span k broken)`. Tests:
+`every_span_broken_checks_each_break_on_its_own`,
+`an_uplift_of_one_break_is_checked_against_the_allowable_loads`
+(ohl-loads).
 
 Checked against an independent evaluation (validation
 `brokenwire-001`…`003` (the whole phase; `004`…`007`: some

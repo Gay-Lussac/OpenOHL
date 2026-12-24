@@ -395,11 +395,11 @@ pub fn combine(
         if count > MAX_COMBINATIONS {
             not_all_checked.push(format!(
                 "structure {own_id}, line {x}'s case {}: the broken wires of the {} lines on it \
-                 make {count} combinations of one break per line; the finite-element and pole \
-                 checks take the first {MAX_COMBINATIONS} — a member force combines the load's \
-                 components, so a combination left out can load a member more; the allowable \
-                 loads take the lines' envelopes added (every combination within them), so a \
-                 type checked by allowable loads alone is checked whole",
+                 make {count} combinations of one break per line; the finite-element, pole \
+                 and allowable-loads checks take the first {MAX_COMBINATIONS} — a member force \
+                 combines the load's components, so a combination left out can load a member \
+                 more, or pull a point up more; the allowable loads take the lines' envelopes \
+                 added too, which hold every other load of every combination",
                 case.name,
                 twins.len()
             ));
