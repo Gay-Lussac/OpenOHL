@@ -100,7 +100,7 @@ pub struct Corner {
     /// What it holds against a pull, those weights with it, N.
     pub holds: f64,
     /// The most that can press on it besides those weights, N: from there on it
-    /// goes down under that ([`HARDENS`]). Infinite: any load.
+    /// goes down under that. Infinite: any load.
     pub carries: f64,
     /// Its depth, m.
     pub depth: f64,
