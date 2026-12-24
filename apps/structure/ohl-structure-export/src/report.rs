@@ -201,7 +201,7 @@ pub fn report_html(input: &ReportInput) -> String {
                 s.elasticity / 1e9,
                 s.yield_strength
                     .map_or("—".into(), |f| format!("{:.0}", f / 1e6)),
-                s.weight / 9.80665,
+                s.weight / ohl_core::units::STANDARD_GRAVITY,
                 s.members,
                 s.length
             );

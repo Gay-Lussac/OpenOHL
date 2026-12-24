@@ -137,7 +137,7 @@ pub const LEG_STEEP: f64 = crate::joint_order::LEG_STEEP;
 /// within this angle per joint, degrees (a taper change of a tower's leg is
 /// a few degrees; as Orient angles' in-line tolerance). The program's
 /// value, not a standard's.
-pub const LEG_IN_LINE_DEG: f64 = 10.0;
+pub const LEG_IN_LINE_DEG: f64 = crate::IN_LINE_DEG;
 
 /// Bracing lying within this of the horizontal is a horizontal, degrees
 /// (as the joint layout's secondary bracing). The program's value.

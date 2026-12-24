@@ -147,55 +147,12 @@ pub fn aci(c: Color) -> u8 {
         .filter(|&i| i != 7)
         .min_by(|&i, &j| {
             let d = |k: u8| {
-                let [x, y, z] = aci_rgb(k);
+                let [x, y, z] = ohl_background::dxf::aci(u16::from(k));
                 (f64::from(x) - r).powi(2) + (f64::from(y) - g).powi(2) + (f64::from(z) - b).powi(2)
             };
             d(i).total_cmp(&d(j))
         })
         .unwrap_or(7)
-}
-
-/// The RGB colour of ACI `i` (approximate: the standard 24 hues × 5 shades
-/// × 2 saturations, and greys).
-pub fn aci_rgb(i: u8) -> [u8; 3] {
-    match i {
-        1 => [255, 0, 0],
-        2 => [255, 255, 0],
-        3 => [0, 255, 0],
-        4 => [0, 255, 255],
-        5 => [0, 0, 255],
-        6 => [255, 0, 255],
-        0 | 7 => [255, 255, 255],
-        8 => [128, 128, 128],
-        9 => [192, 192, 192],
-        10..=249 => {
-            let hue = f64::from((i - 10) / 10) * 15.0;
-            let shade = (i - 10) % 10;
-            let value = [1.0, 0.65, 0.5, 0.3, 0.15][usize::from(shade / 2)];
-            let saturation = if shade.is_multiple_of(2) { 1.0 } else { 0.5 };
-            hsv(hue, saturation, value)
-        }
-        _ => {
-            let v = [51, 80, 105, 130, 190, 255][usize::from(i - 250)];
-            [v, v, v]
-        }
-    }
-}
-
-fn hsv(h: f64, s: f64, v: f64) -> [u8; 3] {
-    let c = v * s;
-    let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
-    let (r, g, b) = match (h / 60.0) as u32 {
-        0 => (c, x, 0.0),
-        1 => (x, c, 0.0),
-        2 => (0.0, c, x),
-        3 => (0.0, x, c),
-        4 => (x, 0.0, c),
-        _ => (c, 0.0, x),
-    };
-    let m = v - c;
-    let byte = |t: f64| ((t + m) * 255.0).round().clamp(0.0, 255.0) as u8;
-    [byte(r), byte(g), byte(b)]
 }
 
 /// The colour groups of `c` in R2010: the ACI and the true colour (none
@@ -1596,9 +1553,13 @@ mod tests {
         assert_eq!(aci(Color::BLACK), 7);
         assert_eq!(aci(Color(0x33, 0x33, 0x33)), 7);
         assert_eq!(aci(Color(0x80, 0x80, 0x80)), 8);
-        assert_eq!(aci_rgb(10), [255, 0, 0]);
-        assert_eq!(aci_rgb(11), [255, 128, 128]);
-        assert_eq!(aci_rgb(250), [51, 51, 51]);
+        // Every colour written reads back as itself, not as its neighbour
+        // (2026-12-24: reading had another table than writing).
+        for i in 1..=255 {
+            let [r, g, b] = ohl_background::dxf::aci(i);
+            let back = ohl_background::dxf::aci(u16::from(aci(Color(r, g, b))));
+            assert!(aci(Color(r, g, b)) == 7 || back == [r, g, b], "{i}");
+        }
     }
 
     #[test]

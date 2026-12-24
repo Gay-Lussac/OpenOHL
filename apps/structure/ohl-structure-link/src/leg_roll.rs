@@ -47,10 +47,6 @@ pub const IN_FACE_DEG: f64 = 15.0;
 /// flatness, so that two ends each flat within 2° agree).
 pub const SPREAD_DEG: f64 = 2.0 * FLAT_OFF;
 
-/// Pieces in line through a joint: within this of each other, degrees (as
-/// Orient angles takes legs running on, [`crate::IN_LINE_DEG`]).
-const IN_LINE_DEG: f64 = 10.0;
-
 /// One end's estimate of a leg piece's turn.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RollEstimate {
@@ -184,7 +180,7 @@ pub fn piece_rolls(
         let mut here: BTreeSet<(String, String)> = BTreeSet::new();
         for (i, a) in legs.iter().enumerate() {
             for b in legs.iter().skip(i + 1) {
-                if angle_deg(a.direction, neg(b.direction)) > IN_LINE_DEG {
+                if angle_deg(a.direction, neg(b.direction)) > crate::IN_LINE_DEG {
                     continue;
                 }
                 let (Some(pa), Some(pb)) = (&a.profile, &b.profile) else {
@@ -211,7 +207,7 @@ pub fn piece_rolls(
                 || legs.iter().any(|l| {
                     angle_deg(a.direction, l.direction)
                         .min(angle_deg(a.direction, neg(l.direction)))
-                        <= IN_LINE_DEG
+                        <= crate::IN_LINE_DEG
                 })
             {
                 continue;

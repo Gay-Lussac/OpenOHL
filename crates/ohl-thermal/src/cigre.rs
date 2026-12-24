@@ -26,12 +26,12 @@
 //! used. Reynolds numbers below 100 and Gr·Pr beyond 10⁶ use the nearest
 //! range of the tables (extrapolated).
 
+use ohl_core::units::STANDARD_GRAVITY;
+
 use crate::Convection;
 
 /// Specific heat of air used for the TB 601 Prandtl number, J/(kg·K).
 const AIR_SPECIFIC_HEAT: f64 = 1005.0;
-/// Standard gravity, m/s².
-const G: f64 = 9.806_65;
 /// Below this wind speed, m/s, the low-wind rules apply.
 pub const LOW_WIND: f64 = 0.5;
 
@@ -134,7 +134,7 @@ pub fn convection(
     } else {
         0.0
     };
-    let gr = G * d.powi(3) * dt / ((t_film + 273.0) * nu * nu);
+    let gr = STANDARD_GRAVITY * d.powi(3) * dt / ((t_film + 273.0) * nu * nu);
     let natural = nusselt_natural(gr * pr);
     let factor = std::f64::consts::PI * lambda * dt;
     if natural > forced.max(low_wind) {

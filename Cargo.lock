@@ -4598,7 +4598,6 @@ name = "ohl-foundation-cli"
 version = "0.0.4"
 dependencies = [
  "clap",
- "ohl-core",
  "ohl-foundation-calc",
  "ohl-foundation-link",
  "ohl-foundation-model",

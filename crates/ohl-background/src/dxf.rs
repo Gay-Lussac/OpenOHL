@@ -203,7 +203,12 @@ impl Drawing {
 
 /// The AutoCAD colour index (ACI) as RGB: the seven named colours, two
 /// greys, 240 hues in 24 steps of 15° (each at five brightnesses, full and
-/// pastel) and six greys.
+/// pastel) and six greys. The one table of the program: what is written into
+/// a DXF is the nearest of these, so that it reads back as it was drawn.
+///
+/// The brightnesses are those AutoCAD itself shows in its model space
+/// (165, 127, 76 and 38 of 255 under the full one). Published lists of the
+/// six greys differ among themselves; these are of the most common one.
 pub fn aci(index: u16) -> [u8; 3] {
     match index {
         1 => [255, 0, 0],
@@ -217,12 +222,12 @@ pub fn aci(index: u16) -> [u8; 3] {
         10..=249 => {
             let hue = f64::from((index - 10) / 10) * 15.0;
             let step = (index % 10) as usize;
-            let value = [1.0, 1.0, 0.8, 0.8, 0.6, 0.6, 0.5, 0.5, 0.3, 0.3][step];
+            let value = [255.0, 165.0, 127.0, 76.0, 38.0][step / 2] / 255.0;
             let saturation = if step.is_multiple_of(2) { 1.0 } else { 0.5 };
             hsv(hue, saturation, value)
         }
         250..=255 => {
-            let g = [51, 91, 132, 173, 214, 255][usize::from(index - 250)];
+            let g = [51, 80, 105, 130, 190, 255][usize::from(index - 250)];
             [g, g, g]
         }
         _ => [255, 255, 255],
@@ -241,7 +246,8 @@ fn hsv(h: f64, s: f64, v: f64) -> [u8; 3] {
         4 => (x, 0.0, c),
         _ => (c, 0.0, x),
     };
-    [r, g, b].map(|t| ((t + m) * 255.0).round() as u8)
+    // (Cut off, not rounded, as in AutoCAD's own table: half of 255 is 127.)
+    [r, g, b].map(|t| ((t + m) * 255.0 + 1e-6) as u8)
 }
 
 /// One record: an entity or table entry and its group codes.
@@ -1517,7 +1523,21 @@ mod tests {
         assert_eq!(aci(1), [255, 0, 0]);
         assert_eq!(aci(7), [255, 255, 255]);
         assert_eq!(aci(10), [255, 0, 0]);
-        assert_eq!(aci(11), [255, 128, 128]);
+        // As AutoCAD shows them (2026-12-24: the darker ones were read too
+        // light).
+        for (i, rgb) in [
+            (11, 0xFF_7F_7F),
+            (12, 0xA5_00_00),
+            (13, 0xA5_52_52),
+            (15, 0x7F_3F_3F),
+            (17, 0x4C_26_26),
+            (18, 0x26_00_00),
+            (20, 0xFF_3F_00),
+            (21, 0xFF_9F_7F),
+        ] {
+            let [_, r, g, b] = u32::to_be_bytes(rgb);
+            assert_eq!(aci(i), [r, g, b], "{i}");
+        }
         assert_eq!(aci(90), hsv(120.0, 1.0, 1.0));
         assert_eq!(aci(250), [51, 51, 51]);
     }

@@ -147,16 +147,13 @@ fn deg(turn: f64) -> String {
 /// piece in line with another there: a splice whose place may not be
 /// given): its steel is never pulled back by a fix.
 pub fn runs_on(j: &JointDetail, a: &Arrival) -> bool {
+    let in_line = crate::IN_LINE_DEG.to_radians().cos();
     a.class.as_deref() == Some("leg")
         || a.continuous.is_some()
         || j.arrivals
             .iter()
-            .any(|b| b.member != a.member && dot(a.direction, b.direction) <= -IN_LINE_COS)
+            .any(|b| b.member != a.member && dot(a.direction, b.direction) <= -in_line)
 }
-
-/// Two members run on in line through a joint where their directions lie
-/// within 10° of opposite (the cosine), as Orient angles takes them.
-const IN_LINE_COS: f64 = 0.984_807_753_012_208;
 
 /// The fixes to try for problem `p` of `a` (member end at joint `j`) of
 /// structure `t`.

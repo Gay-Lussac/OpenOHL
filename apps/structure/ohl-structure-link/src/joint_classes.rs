@@ -34,9 +34,7 @@ use crate::joint_order::Zone;
 use crate::joints::{Arrival, JointDetail};
 use ohl_core::geometry::vec3::dot;
 
-/// Two pieces run on in line through a joint within this, degrees (the
-/// tool's value, as Orient angles' in-line tolerance).
-pub const IN_LINE_DEG: f64 = 10.0;
+pub use crate::orient::IN_LINE_DEG;
 
 /// An end lies in a flange's plane within this, degrees: the decided 2°
 /// rule for a leg bolted flat ([`crate::FLAT_OFF`]).

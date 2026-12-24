@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (one colour table for DXF; constants typed once)
+
+A DXF gives a colour as a number of AutoCAD's index. Reading a background and writing a drawing had
+two tables for it, which differed in the four darker shades of every hue and in five greys: a drawing
+written and read back came back lighter. One is kept (`ohl_background::dxf::aci`), with the shades
+AutoCAD shows; the one of the backgrounds was wrong, so theirs in those shades are drawn darker than
+before. Published lists of the six greys differ among themselves; the most common one is taken.
+
+Typed once now, with the values they had: standard gravity in the thermal rating and in the structure
+report, the wind step of the conductor distance windows, and the 10° within which two members run on
+in line (`ohl_structure_link::IN_LINE_DEG`, five times before).
+
 ## 2026-12-24 (files a project names, and what builds the programs)
 
 The rest of the review's corrections outside the calculating core and the server. Built, in active

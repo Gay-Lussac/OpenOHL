@@ -61,7 +61,8 @@ use ohl_core::geometry::vec3::{add, cross, dot, norm, scale, sub};
 
 /// Two members running on in line through a joint: within this angle of
 /// each other, degrees (a taper change of a tower's leg is a few degrees;
-/// an assumption of this command, not a standard's).
+/// an assumption of the program, not a standard's). Every tool that asks
+/// whether a member runs on takes this value.
 pub const IN_LINE_DEG: f64 = 10.0;
 
 /// The legs and chords taken into a member's section of the tower: within

@@ -96,8 +96,7 @@ pub const UNEQUAL_WIND_CHECK_ID: &str = "unequal-wind";
 /// The unequal wind check in words (where its plugin gives none).
 pub const UNEQUAL_WIND_CHECK_TITLE: &str = "Distance between conductors under unequal wind";
 
-/// The wind step when none is set, Pa.
-pub const DEFAULT_WIND_STEP: f64 = 50.0;
+pub use ohl_clearance::rules::DEFAULT_WIND_STEP;
 
 /// The project setting holding the window's setup (per project line:
 /// `app.phase_distance.<line>`; decided 2026-10-27).

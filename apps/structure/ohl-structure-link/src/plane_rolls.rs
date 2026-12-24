@@ -72,10 +72,6 @@ pub const MIN_TURN_DEG: f64 = 0.05;
 /// flat on what it bolts onto afterwards).
 pub const OWN_WEIGHT: f64 = 1.0;
 
-/// Pieces in line through a joint: within this of each other, degrees (as
-/// Orient angles' and the leg-rotation check's).
-const IN_LINE_DEG: f64 = 10.0;
-
 /// How the ends weigh in the turn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Weighting {
@@ -388,7 +384,7 @@ pub fn runs_of(d: &JointDetails, pieces: &BTreeSet<String>) -> Vec<Vec<String>> 
             k = upup;
         }
     }
-    let cos = IN_LINE_DEG.to_radians().cos();
+    let cos = crate::IN_LINE_DEG.to_radians().cos();
     let alike = crate::FLAT_OFF.to_radians().cos();
     for j in &d.joints {
         let here: Vec<&Arrival> = j
