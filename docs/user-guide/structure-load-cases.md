@@ -417,6 +417,10 @@ exported and imported again is the same table.
 
 The table is written and read as CSV with these columns (numbers in N);
 a spreadsheet with the same columns reads back.
+Refused, with the line and what to mend (2026-12-24; before, loads could be
+missing without a word): a quotation mark that is opened and not closed, and
+a row with values beyond the last column, as a comma for the decimal point
+makes one (`1,5` is two values; write `1.5`).
 
 
 ## The `[[load]]` tables: case `model`

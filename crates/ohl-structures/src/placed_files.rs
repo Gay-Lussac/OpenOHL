@@ -84,20 +84,27 @@ pub fn taken_apart(name: &str) -> Option<(&str, &str, &str)> {
     (!stem.is_empty()).then_some((stem, part, ending))
 }
 
-/// The records of a CSV text (fields may be quoted, also over lines).
-pub fn csv_records(text: &str) -> Vec<Vec<String>> {
+/// The records of a CSV text (fields may be quoted, also over lines). Err: a
+/// quotation mark left open, which would take every row after it into one
+/// field (2026-12-24; before, those loads were gone without a word).
+pub fn csv_records(text: &str) -> Result<Vec<Vec<String>>, String> {
     let mut out = Vec::new();
     let mut record = vec![String::new()];
     let mut quoted = false;
+    let (mut line, mut opened) = (1, 1);
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
         let field = record.last_mut().expect("one field");
+        line += usize::from(c == '\n');
         match (c, quoted) {
             ('"', true) if chars.peek() == Some(&'"') => {
                 chars.next();
                 field.push('"');
             }
-            ('"', _) => quoted = !quoted,
+            ('"', _) => {
+                quoted = !quoted;
+                opened = line;
+            }
             (',', false) => record.push(String::new()),
             ('\r', false) => {}
             ('\n', false) => {
@@ -106,16 +113,22 @@ pub fn csv_records(text: &str) -> Vec<Vec<String>> {
             (c, _) => field.push(c),
         }
     }
+    if quoted {
+        return Err(format!(
+            "line {opened}: a quotation mark is opened and not closed, so the rows after it \
+             cannot be read; close it, or write it twice where it belongs to the text"
+        ));
+    }
     out.push(record);
     out.retain(|r| !(r.len() == 1 && r[0].trim().is_empty()));
-    out
+    Ok(out)
 }
 
 /// Whose rows the table of typed loads `text` holds: the placed structure
 /// its column [`TABLE_OF`] names in every row; none where the file does not
 /// say.
 pub fn table_of(text: &str) -> Result<Option<String>, String> {
-    let mut recs = csv_records(text).into_iter();
+    let mut recs = csv_records(text)?.into_iter();
     let header = recs.next().ok_or("an empty table")?;
     let Some(at) = header.iter().position(|h| h.trim() == TABLE_OF) else {
         return Ok(None);
@@ -133,7 +146,7 @@ pub fn table_of(text: &str) -> Result<Option<String>, String> {
 
 /// The table `text` as it is, but of placed structure `id` in every row.
 pub fn table_given_to(text: &str, id: &str) -> Result<String, String> {
-    let mut recs = csv_records(text);
+    let mut recs = csv_records(text)?;
     let header = recs.first_mut().ok_or("an empty table")?;
     let n = header.len();
     let at = match header.iter().position(|h| h.trim() == TABLE_OF) {

@@ -60,6 +60,21 @@ impl Columns {
         Ok(Self(names))
     }
 
+    /// Err: `record` has more in it than there are columns (a comma as the
+    /// decimal sign moves every value after it by one).
+    fn fits(&self, record: &[String]) -> Result<(), String> {
+        let beyond = record.iter().skip(self.0.len());
+        match beyond.map(|f| f.trim()).find(|f| !f.is_empty()) {
+            None => Ok(()),
+            Some(f) => Err(format!(
+                "{} values for {} columns (\"{f}\" is beyond the last): a comma in a number or \
+                 in a text without quotation marks?",
+                record.len(),
+                self.0.len()
+            )),
+        }
+    }
+
     fn get<'a>(&self, record: &'a [String], name: &str) -> &'a str {
         self.0
             .iter()
@@ -169,13 +184,14 @@ impl LoadTable {
     /// Reads a table written by [`LoadTable::to_csv`] (or typed in a
     /// spreadsheet with its columns).
     pub fn from_csv(text: &str) -> Result<Self, String> {
-        let mut recs = records(text).into_iter();
+        let mut recs = records(text)?.into_iter();
         let header = recs.next().ok_or("an empty table")?;
         let optional = format!("{TABLE_OPTIONAL},{TABLE_OF}");
         let cols = Columns::with_optional(&header, TABLE_HEADER, &optional)?;
         let mut rows = Vec::new();
         for (k, rec) in recs.enumerate() {
             let at_line = |e: String| format!("row {}: {e}", k + 2);
+            cols.fits(&rec).map_err(at_line)?;
             let g = |name: &str| cols.get(&rec, name);
             let force = |prefix: &str| -> Result<Option<[f64; 3]>, String> {
                 let v = ["transverse", "longitudinal", "vertical"]
@@ -290,13 +306,14 @@ impl StructureLoadCases {
     /// of one case follow each other; the case's columns are taken from its
     /// first row. Checked as a file is.
     pub fn cases_from_csv(text: &str) -> Result<Vec<LoadCaseRecipe>, String> {
-        let mut recs = records(text).into_iter();
+        let mut recs = records(text)?.into_iter();
         let header = recs.next().ok_or("an empty table")?;
         let cols = Columns::new(&header, RECIPE_HEADER)?;
         let mut cases: Vec<LoadCaseRecipe> = Vec::new();
         for (k, rec) in recs.enumerate() {
             let g = |name: &str| cols.get(&rec, name);
             let mut row = || -> Result<(), String> {
+                cols.fits(&rec)?;
                 let name = g("case");
                 if name.is_empty() {
                     return Err("no case".into());

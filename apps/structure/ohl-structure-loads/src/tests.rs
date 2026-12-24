@@ -793,3 +793,28 @@ fn a_table_of_typed_loads_says_whose_it_is() {
     let two = format!("{text}{row}\n");
     assert!(LoadTable::csv_of(&two).unwrap_err().contains("two"));
 }
+
+/// A quotation mark left open in the first row took the two rows after it
+/// into one note: 3 loads read as 1, unsaid. And a comma as the decimal sign
+/// moves the values of its row by one.
+#[test]
+fn a_csv_that_cannot_be_read_as_it_stands_is_refused() {
+    let head = "case,load,at,label,transverse,longitudinal,vertical,source,\
+                evaluated_transverse,evaluated_longitudinal,evaluated_vertical,missing,note";
+    let row = |v: &str, note: &str| format!("wind,,point,A,{v},0,-500,typed,,,,,{note}\n");
+    let good = format!("{head}\n{0}{0}{0}", row("1000", "\"a, b\""));
+    assert_eq!(LoadTable::from_csv(&good).unwrap().rows.len(), 3);
+    let open = format!(
+        "{head}\n{}{1}{1}",
+        row("1000", "\"as typed"),
+        row("1000", "")
+    );
+    let why = LoadTable::from_csv(&open).unwrap_err();
+    assert!(why.contains("line 2: a quotation mark"), "{why}");
+    let comma = format!("{head}\n{}", row("1,5", "as typed"));
+    let why = LoadTable::from_csv(&comma).unwrap_err();
+    assert!(why.contains("row 2: 14 values for 13 columns"), "{why}");
+    // (Empty columns after the last, as a spreadsheet writes them.)
+    let wide = format!("{head}\n{}", row("1000", ",,"));
+    assert_eq!(LoadTable::from_csv(&wide).unwrap().rows.len(), 1);
+}
