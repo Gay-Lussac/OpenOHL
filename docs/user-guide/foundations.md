@@ -633,7 +633,8 @@ end_thickness = "20 mm"
 - `anchorage` as a word goes on working; with `stub` or `base_plate` given it is not needed.
 - **Strengths** (`yield_strength`, `tensile_strength`, `bolt_…`, `strength`, `largest_aggregate`) are the numbers you
   give, not worked out from a grade. They go to a design code's plugin by these names; the calculation
-  reads only the `yield_strength` of a cleat.
+  reads only the `yield_strength` of a cleat. A stub or a cleat without one: the plugin gets the section
+  library's for its profile, as `library_yield_strength`.
 - `elasticity` and `strength` have no values filled in. The stresses in the bars need `elasticity` of
   both `[steel]` and `[concrete]`; without them the forces are given. A base plate pressed or lifted all
   over does not need them; where it opens on one side and they are missing, there is no answer.

@@ -303,6 +303,7 @@ On **Measures**, each part is added with **Add: …** and can be left out:
   **tensile strength** of bolts, and under **Concrete** its compressive strength and the **largest aggregate**. Give
   them as the grade's document says, or as tested: nothing is worked out from the grade's word. They go
   to [a design code's plugin](#judged-by-a-design-code) as they stand. The calculation itself reads only that of a cleat.
+  Where a stub or a cleat has none, the plugin gets the one its profile has in the section library, marked as the library's.
 - **Starter bars** stand out of the pad inside the upright bars, which then start on the pad: give how far up
   they go beside them.
 - **What cannot be is refused at its field**: a stub longer than the concrete is deep, a cleat

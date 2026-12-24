@@ -12,12 +12,14 @@ use ohl_foundation_calc::result::{self, Kind, Results, Side};
 use ohl_foundation_calc::{framed, movement};
 use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, FoundationType};
 use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::inside::Profiles;
 use ohl_foundation_model::loads::{FootLoad, SupportLoads};
 use ohl_foundation_model::origin::{Given, Origin};
 use ohl_foundation_model::units::ForcePerVolume;
 use ohl_plugins::foundation_check as wit;
 
 use crate::parts;
+use crate::profiles::library_yields;
 
 /// An origin as files write it.
 fn origin(o: Origin) -> &'static str {
@@ -329,7 +331,13 @@ fn named(v: &result::Value) -> wit::NamedValue {
 }
 
 /// What is checked. `results`: a calculation of it, with what is inside it.
-pub fn subject(input: &Input, results: &Results, parameters: &str) -> wit::Subject {
+/// `profiles`: those of its stub and cleats.
+pub fn subject(
+    input: &Input,
+    results: &Results,
+    profiles: &Profiles,
+    parameters: &str,
+) -> wit::Subject {
     // (A slab has one foot in the results: here too.)
     let one = (input.foundation.slab.as_ref()).and_then(|_| framed::on_one(input.loads).ok());
     let loads = one.as_ref().unwrap_or(input.loads);
@@ -343,6 +351,14 @@ pub fn subject(input: &Input, results: &Results, parameters: &str) -> wit::Subje
         site: site(&ground.as_in_the_middle()),
         shape: {
             let mut s = shape(foundation, input.loads);
+            // (Under a name of its own: not what the foundation's file says.)
+            let own = library_yields(foundation, profiles).into_iter();
+            s.values.extend(own.map(|(of, value)| wit::NamedValue {
+                name: format!("{of}.library_yield_strength"),
+                symbol: String::new(),
+                value,
+                unit: "Pa".into(),
+            }));
             // (What a situation can ask for by name.)
             let ids = parts::ids(results);
             if !ids.is_empty() {

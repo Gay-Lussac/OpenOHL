@@ -430,7 +430,7 @@ fn judge(
     inside: Inside,
     out: &mut Checked,
 ) -> Result<(), String> {
-    let mut subject = sent::subject(input, results, &norm.parameters);
+    let mut subject = sent::subject(input, results, inside.profiles, &norm.parameters);
     if !norm.method.shapes.contains(&subject.shape.kind) {
         return Err(format!(
             "{} is not for this kind of foundation ({}); it is for: {}",
@@ -464,6 +464,7 @@ fn judge(
                 ..*input
             },
             results,
+            inside.profiles,
             &norm.parameters,
         );
     }

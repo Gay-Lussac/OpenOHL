@@ -1326,7 +1326,12 @@ further optional export carries them:
   `bars.…`), `pad_bars.…`, `pile_head_bars.…`, `frame.bars.…`, `stub.bond`
   in Pa, as every value whose name ends in `_strength`
   (`chimney_bars.yield_strength`, `stub.cleat.1.bolt_tensile_strength`,
-  `base_plate.bolts.yield_strength`; only what was given); `concrete_strength`, `concrete_elasticity`,
+  `base_plate.bolts.yield_strength`; only what was given); where a stub or a cleat has no
+  `yield_strength` of its own, that of its profile in the section library as
+  `stub.library_yield_strength` and `stub.cleat.1.library_yield_strength` (2026-12-24;
+  a name of its own, since nobody gave it for this foundation: a check that takes it
+  says so; a stub that goes on from the legs: the lowest of them, none where one is not
+  known); `concrete_strength`, `concrete_elasticity`,
   `concrete_largest_aggregate`, `steel_elasticity`,
   `steel_density`; grades and profiles as words. **A verdict has to name the
   method it is of**, by its title or its id, in its title or its words, one

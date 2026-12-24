@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use ohl_foundation_link::profiles::profiles;
+use ohl_foundation_link::profiles::{library_yields, profiles};
 use ohl_foundation_link::steel::SteelInside;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
@@ -68,6 +68,50 @@ fn each_stub_is_its_leg_gone_on() {
             .any(|l| l.starts_with("all") && l.contains("20.19")),
         "{csv}"
     );
+}
+
+/// What the library says of a stub's and a cleat's steel, only where the
+/// foundation gives nothing itself: the leg's 355 and the cleat's 300 MPa here.
+#[test]
+fn the_librarys_yield_strength_stands_in_for_one_not_given() {
+    let mut library = library();
+    let leg = library
+        .sections
+        .iter()
+        .find(|s| s.id == "EA-131x12")
+        .unwrap();
+    let (mut cleat, id) = (leg.clone(), leg.material.clone().unwrap());
+    let mut steel = library
+        .materials
+        .iter()
+        .find(|m| m.id == id)
+        .unwrap()
+        .clone();
+    cleat.id = "cleat".into();
+    cleat.material = Some("other".into());
+    steel.id = "other".into();
+    steel.yield_strength = Some(300e6);
+    library.sections.push(cleat);
+    library.materials.push(steel);
+    for m in library.materials.iter_mut().filter(|m| m.id == id) {
+        m.yield_strength = Some(355e6);
+    }
+    let text = stub().replace("section = \"EA-131x12\"", "section = \"cleat\"");
+    let of = |text: &str, p: &Profiles| library_yields(&FoundationType::parse(text).unwrap(), p);
+    let p = legs(&library);
+    let cleat = ("stub.cleat.1".to_owned(), 300e6);
+    let both = [("stub".to_owned(), 355e6), cleat.clone()];
+    assert_eq!(of(&text, &p), both);
+    // One of its own: the library's is not sent beside it.
+    let own = text.replace(
+        "[footing.stub]",
+        "[footing.stub]\nyield_strength = \"235 MPa\"",
+    );
+    assert_eq!(of(&own, &p), std::slice::from_ref(&cleat));
+    // One leg not known: none for the stub of all four.
+    let mut some = p.clone();
+    some.legs[2] = None;
+    assert_eq!(of(&text, &some), [cleat]);
 }
 
 /// A leg whose section has no shape in the library: its slope is known, its

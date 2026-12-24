@@ -91,7 +91,8 @@ these things to be able to define them". Built, in active development (not appro
 - **The leg's profile and slope come from the structure**, so a foundation type fits several
   structures; a stub of its own profile can be named instead.
 - **Strengths are numbers the user gives**, beside the grade's word and never read out of it: a grade means other
-  numbers in other standards and thicknesses.
+  numbers in other standards and thicknesses. Of a stub or a cleat without one a design code's plugin gets
+  the section library's (2026-12-24), under another name, so that it is not taken for one given here.
 - **Bends are taken sharp until their radius is given**: a bar comes out a little too long, never too short,
   and no file changes its lengths. A hook without a radius has no width: it is not drawn, and that is said.
 - **A new foundation starts with the usual density of steel, 7850 kg/m3**, written into the file and
