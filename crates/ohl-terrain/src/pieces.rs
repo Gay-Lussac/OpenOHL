@@ -313,10 +313,15 @@ pub(crate) fn by_place(a: &P, b: &P) -> std::cmp::Ordering {
     a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1]))
 }
 
-/// The points in the order of x, then y; of those at one place the first
-/// given.
+/// The points in the order of x, then y; of those at one place the highest
+/// (a height before a mark for "no data", [`crate::is_height`]).
 pub(crate) fn in_order(points: &mut Vec<P>) {
-    points.sort_by(by_place);
+    let height = |p: &P| crate::is_height(p[2]);
+    points.sort_by(|a, b| {
+        by_place(a, b)
+            .then(height(b).cmp(&height(a)))
+            .then(b[2].total_cmp(&a[2]))
+    });
     points.dedup_by(|a, b| a[0] == b[0] && a[1] == b[1]);
 }
 

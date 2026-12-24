@@ -180,8 +180,9 @@ fn magnetic_field_of_the_example() {
         csv.to_str().unwrap(),
     ]);
     let text = String::from_utf8_lossy(&out.stdout);
+    // Above the limit of 1 µT: said, and a status of its own (2026-12-24).
     assert!(
-        out.status.success(),
+        out.status.code() == Some(1),
         "{text}{}",
         String::from_utf8_lossy(&out.stderr)
     );
@@ -194,6 +195,9 @@ fn magnetic_field_of_the_example() {
         2 * 201
     );
     assert!(table.lines().any(|l| l.starts_with("point,,,,house")));
+    // Below its limit everywhere: 0.
+    let out = magnetic(&["--current", "*=1000", "--limit", "1000"]);
+    assert_eq!(out.status.code(), Some(0));
     // The thermal rating of the example's wire as the currents, 2D.
     let ambient = root().join("examples/synthetic-line/thermal-ambient.ohlta");
     let out = magnetic(&[
@@ -623,8 +627,9 @@ fn a_field_plan_drives_the_run() {
     args.extend(["--json", j.as_str()]);
     let out = run(&args);
     let text = String::from_utf8_lossy(&out.stdout);
+    // (Above the plan's limit of 1 µT.)
     assert!(
-        out.status.success(),
+        out.status.code() == Some(1),
         "{text}{}",
         String::from_utf8_lossy(&out.stderr)
     );

@@ -3670,8 +3670,10 @@ pub fn parse_points(text: &str) -> Result<Vec<GivenPoint>, String> {
                 None => Ok(None),
                 Some(v) => v
                     .parse::<f64>()
+                    .ok()
+                    .filter(|v| v.is_finite())
                     .map(Some)
-                    .map_err(|_| format!("line {}: \"{v}\" is not a number", n + 1)),
+                    .ok_or_else(|| format!("line {}: \"{v}\" is not a number", n + 1)),
             }
         };
         let x = num(Some(cx))?.ok_or_else(|| format!("line {}: no x", n + 1))?;
@@ -3990,6 +3992,11 @@ mod tests {
     fn points_from_csv() {
         let p = parse_points("# houses\nname;x;y;height\nA;10;20;1.5\nB;11.5;-3;\n").unwrap_err();
         assert!(p.contains("line 4"), "{p}");
+        // "nan" and "inf" read as numbers: refused, naming the line.
+        for bad in ["A;nan;20", "A;10;inf", "A;10;20;NaN"] {
+            let p = parse_points(&format!("name;x;y;height\n{bad}\n")).unwrap_err();
+            assert!(p.contains("line 2"), "{bad}: {p}");
+        }
         let p = parse_points("x,y,z\n1,2,3\n").unwrap();
         assert_eq!(p[0].name, "P1");
         assert_eq!(p[0].z, Some(3.0));

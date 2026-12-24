@@ -113,8 +113,17 @@ pub fn line_notes(line: &Line, library: &ohl_cables::Library) -> Vec<String> {
             ohl_clearance::solve_notes::Check::below(&[None]),
         ),
     );
+    if !line.jumpers.is_empty() {
+        notes.push(NO_JUMPERS.to_owned());
+    }
     notes
 }
+
+/// Said where the line has jumpers.
+const NO_JUMPERS: &str = "NOT ON THE SAFE SIDE: the jumpers are not checked at the temperatures \
+     tried, only the wires of the spans: a jumper that hangs lower than its spans can come too \
+     near the ground first. Safe: the clearance check with the limit's temperature as a weather \
+     case";
 
 /// Exit clauses for `sections` sections: every solution of the search
 /// (plus slack), and 30 minutes.

@@ -238,14 +238,26 @@ impl StructureUsage {
     /// What its checks come to: incomplete whenever a wire is missing
     /// (even with no check, or one over 100 %: the loads are not all
     /// there), else not checked when its set names a case not in the
-    /// library (2026-11-14), else approximate when a check is, else not
-    /// checked, over or pass.
+    /// library (2026-11-14), else over when a check that is not approximate
+    /// is (2026-12-24; before, approximate), else approximate when a check
+    /// is, else not checked, over or pass.
     pub fn status(&self) -> UsageStatus {
         if self.is_incomplete() {
             return UsageStatus::Incomplete;
         }
         if !self.unknown_cases.is_empty() {
             return UsageStatus::NotChecked;
+        }
+        let over = [&self.spans, &self.loads, &self.fe, &self.pole]
+            .into_iter()
+            .flatten()
+            .filter(|c| !c.approximate)
+            .any(|c| {
+                ohl_structures_fe::check::classify_usage(c.usage)
+                    == ohl_structures_fe::check::UsageClass::Over
+            });
+        if over {
+            return UsageStatus::Over;
         }
         if self.is_approximate() {
             return UsageStatus::Approximate;

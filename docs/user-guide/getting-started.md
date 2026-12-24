@@ -126,7 +126,7 @@ What a command prints can be read by another program. One that stops reading ear
 
 ### What a check's exit status says
 
-The commands that check the line — `ohl zones`, `ohl line` with rules (`--rules`, `--clearance`), `ohl tensions`, `ohl strings`, `ohl internal`, `ohl lightning`, `ohl ice-shedding`, `ohl thermal clearance-limit` and `clearance-check` — end with the same four codes (since 2026-12-24, in active development, not approved yet):
+The commands that check the line — `ohl zones`, `ohl line` with rules (`--rules`, `--clearance`), `ohl tensions`, `ohl strings`, `ohl internal`, `ohl lightning`, `ohl ice-shedding`, `ohl thermal clearance-limit` and `clearance-check`, and `ohl electrical magnetic`, `electric` and `fields` with a limit (above it on a profile or at a given point: 1) — end with the same four codes (since 2026-12-24, in active development, not approved yet):
 
 | Status | Meaning |
 |---|---|

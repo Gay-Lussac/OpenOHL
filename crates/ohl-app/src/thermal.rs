@@ -1814,7 +1814,8 @@ fn results(
     } else {
         ohl_thermal::sections::not_safe_notes(&model.line, &model.library)
     };
-    for n in said {
+    let height = ohl_thermal::sections::elevation_note(&model.line, w.cases());
+    for n in said.into_iter().chain(height) {
         ui.label(
             egui::RichText::new(n)
                 .small()

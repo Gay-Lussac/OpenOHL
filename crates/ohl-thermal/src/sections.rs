@@ -213,6 +213,31 @@ fn not_safe_notes_read(line: &Line, library: &Library) -> Vec<String> {
     notes
 }
 
+/// The note of the ambient cases `ambient` lower than the line `line` they
+/// are used for by more than 100 m: thinner air cools less, and an ambient
+/// case without an elevation is computed at sea level.
+pub fn elevation_note(line: &Line, ambient: &[crate::Ambient]) -> Option<String> {
+    let highest = line
+        .structures
+        .iter()
+        .map(|s| s.position[2])
+        .fold(f64::NEG_INFINITY, f64::max);
+    let low: Vec<String> = ambient
+        .iter()
+        .filter(|a| highest - a.elevation > 100.0)
+        .map(|a| format!("\"{}\" ({:.0} m)", a.name, a.elevation))
+        .collect();
+    (!low.is_empty()).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: ambient case(s) {} computed lower than the line's highest \
+             structure ({highest:.0} m): thinner air cools less (at 1500 m the ampacity is about \
+             6 % smaller than at 0 m, the wire some 5 °C hotter). Safe: `elevation` in the \
+             ambient case, the line's highest",
+            low.join(", ")
+        )
+    })
+}
+
 /// [`not_safe_notes`] for one wire type rated alone: its uniform
 /// temperature, and the steel core's magnetic heating when it is
 /// steel-cored (ACSR, ACSS).
@@ -244,6 +269,38 @@ mod tests {
 
     fn root() -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    /// Ambient cases at sea level on a line 1500 m up are said, with the
+    /// line's height given they are not.
+    #[test]
+    fn an_ambient_case_far_below_the_line_is_said() {
+        let ex = root().join("examples/synthetic-line");
+        let mut line = Line::load(&ex.join("synthetic-line.ohl.json")).unwrap();
+        let mut ambient = crate::AmbientCases::load(&ex.join("thermal-ambient.ohlta"))
+            .unwrap()
+            .cases;
+        for a in &mut ambient {
+            a.elevation = 0.0;
+        }
+        let top = |line: &Line| {
+            let z = line.structures.iter().map(|s| s.position[2]);
+            z.fold(f64::NEG_INFINITY, f64::max)
+        };
+        let up = 1500.0 - top(&line);
+        for s in &mut line.structures {
+            s.position[2] += up;
+        }
+        let said = elevation_note(&line, &ambient).unwrap();
+        assert!(said.starts_with("NOT ON THE SAFE SIDE"), "{said}");
+        assert!(
+            said.contains(&ambient[0].name) && said.contains("1500 m"),
+            "{said}"
+        );
+        for a in &mut ambient {
+            a.elevation = 1450.0;
+        }
+        assert_eq!(elevation_note(&line, &ambient), None);
     }
 
     #[test]

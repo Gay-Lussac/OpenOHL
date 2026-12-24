@@ -16,6 +16,7 @@ use ohl_core::units::Temperature;
 use ohl_line::electrical::{EarthReturn, MeanHeight};
 
 use crate::analysis_run::{ModelArgs, load};
+use crate::verdict::Verdict;
 
 /// `ohl electrical …`.
 #[derive(Subcommand)]
@@ -502,14 +503,34 @@ pub struct ParametersArgs {
 }
 
 /// Runs `ohl electrical …`.
-pub fn run(command: ElectricalCommand) -> Result<(), String> {
+pub fn run(command: ElectricalCommand) -> std::process::ExitCode {
+    use crate::verdict::exit;
     match command {
-        ElectricalCommand::Parameters(a) => parameters(&a),
-        ElectricalCommand::Magnetic(a) => magnetic(&a),
-        ElectricalCommand::Electric(a) => electric(&a),
-        ElectricalCommand::Fields(a) => fields(&a),
-        ElectricalCommand::Gradient(a) => gradient(&a),
+        ElectricalCommand::Parameters(a) => crate::report(parameters(&a)),
+        ElectricalCommand::Magnetic(a) => exit(magnetic(&a)),
+        ElectricalCommand::Electric(a) => exit(electric(&a)),
+        ElectricalCommand::Fields(a) => exit(fields(&a)),
+        ElectricalCommand::Gradient(a) => crate::report(gradient(&a)),
     }
+}
+
+/// The profiles and given points of a field run above its `limit`.
+fn above(limit: Option<f64>, values: impl Iterator<Item = f64>) -> usize {
+    limit.map_or(0, |l| values.filter(|v| v.is_nan() || *v > l).count())
+}
+
+/// Where a magnetic field run is above its limit, and an electric one.
+fn above_magnetic(m: &ohl_electrical::magnetic::MagneticField) -> usize {
+    let profiles = m.profiles.iter().map(|p| p.max_ut);
+    above(m.limit_ut, profiles.chain(m.points.iter().map(|p| p.b_ut)))
+}
+
+fn above_electric(e: &ohl_electrical::electric::ElectricField) -> usize {
+    let profiles = e.profiles.iter().map(|p| p.max_kv_m);
+    above(
+        e.limit_kv_m,
+        profiles.chain(e.points.iter().map(|p| p.e_kv_m)),
+    )
 }
 
 /// `ohl electrical gradient`: the conductor surface gradients of the 2D
@@ -1637,12 +1658,12 @@ fn ground_of(
     move |x: f64, y: f64| terrain.as_ref().and_then(|t| t.height(x, y))
 }
 
-fn magnetic(a: &MagneticArgs) -> Result<(), String> {
+fn magnetic(a: &MagneticArgs) -> Result<Verdict, String> {
     use ohl_electrical::magnetic;
     let plan = read_plan(&a.common)?;
     let (line, library, case, per) = load_case(&a.common, plan.as_ref())?;
     let Some((currents, sources, ends)) = currents(&a.magnetic, &line, &library)? else {
-        return Ok(());
+        return Ok(Verdict::Kept);
     };
     let p = places(&a.common, ohl_electrical::magnetic::WIDTH, &line)?;
     let mut levels = levels(&a.level, !p.volumes.is_empty(), "--level µT")?;
@@ -1696,10 +1717,11 @@ fn magnetic(a: &MagneticArgs) -> Result<(), String> {
         t,
     );
     write_results(&a.common, &s.line.name, json, preset, plan.as_ref(), ground)?;
-    not_computed(&[&m.notes])
+    not_computed(&[&m.notes])?;
+    Ok(Verdict::of(above_magnetic(&m), 0))
 }
 
-fn electric(a: &ElectricArgs) -> Result<(), String> {
+fn electric(a: &ElectricArgs) -> Result<Verdict, String> {
     use ohl_electrical::electric;
     let plan = read_plan(&a.common)?;
     let (line, library, case, per) = load_case(&a.common, plan.as_ref())?;
@@ -1755,17 +1777,18 @@ fn electric(a: &ElectricArgs) -> Result<(), String> {
         t,
     );
     write_results(&a.common, &s.line.name, json, preset, plan.as_ref(), ground)?;
-    not_computed(&[&e.notes])
+    not_computed(&[&e.notes])?;
+    Ok(Verdict::of(above_electric(&e), 0))
 }
 
 /// `ohl electrical fields`: both fields on the same places and ground,
 /// one set of results, one report.
-fn fields(a: &FieldsArgs) -> Result<(), String> {
+fn fields(a: &FieldsArgs) -> Result<Verdict, String> {
     use ohl_electrical::{electric, field_results, magnetic};
     let plan = read_plan(&a.common)?;
     let (line, library, case, per) = load_case(&a.common, plan.as_ref())?;
     let Some((currents, sources, ends)) = currents(&a.magnetic, &line, &library)? else {
-        return Ok(());
+        return Ok(Verdict::Kept);
     };
     // Each field its own reach to either side (the magnetic field's
     // wider), unless --width says.
@@ -1845,7 +1868,8 @@ fn fields(a: &FieldsArgs) -> Result<(), String> {
         t,
     );
     write_results(&a.common, &s.line.name, json, preset, plan.as_ref(), ground)?;
-    not_computed(&[&m.notes, &e.notes])
+    not_computed(&[&m.notes, &e.notes])?;
+    Ok(Verdict::of(above_magnetic(&m) + above_electric(&e), 0))
 }
 
 /// A run that left something not computed (a cut that failed, the
@@ -2111,13 +2135,18 @@ fn print_electric(
     );
     for p in &m.profiles {
         println!(
-            "{:<16} {:>9.1} {:>10.4} {:>9.1} {:>12.2} {:>7}",
+            "{:<16} {:>9.1} {:>10.4} {:>9.1} {:>12.2} {:>7}{}",
             format!("{}–{}", p.from, p.to),
             p.at,
             p.max_kv_m,
             p.max_offset,
             p.ground_departure,
-            p.tiles.map_or(String::new(), |n| n.to_string())
+            p.tiles.map_or(String::new(), |n| n.to_string()),
+            if above(m.limit_kv_m, std::iter::once(p.max_kv_m)) > 0 {
+                "  ABOVE THE LIMIT"
+            } else {
+                ""
+            }
         );
         if all_points {
             for q in &p.points {

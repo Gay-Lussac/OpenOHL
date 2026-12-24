@@ -1545,7 +1545,7 @@ fn command() -> ExitCode {
         Some(Command::Code { command }) => report(code_run::run(command)),
         Some(Command::Surface { command }) => report(surface::run(command)),
         Some(Command::Thermal { command }) => thermal_run::run(command),
-        Some(Command::Electrical { command }) => report(electrical_run::run(command)),
+        Some(Command::Electrical { command }) => electrical_run::run(command),
         Some(Command::Serve {
             project,
             bind,

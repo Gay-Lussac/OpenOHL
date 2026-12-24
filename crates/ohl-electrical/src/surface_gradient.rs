@@ -468,8 +468,12 @@ pub fn run(src: &Sources<'_>, settings: &Settings) -> Result<SurfaceGradients, S
     };
     if settings.stations.is_empty() {
         for (i, s) in spans.iter().enumerate() {
-            let Ok(axis) = Axis::of(line, s) else {
-                continue;
+            let axis = match Axis::of(line, s) {
+                Ok(axis) => axis,
+                Err(e) => {
+                    notes.push(format!("span {}–{} left out: {e}", s.from, s.to));
+                    continue;
+                }
             };
             asked.push((i, magnetic::lowest_station(src, s, &axis), "lowest"));
             add_ends(i, &axis, &mut asked);

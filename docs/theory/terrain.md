@@ -104,6 +104,17 @@ before the triangulation, long triangles would have joined across the
 place and made up a ground there. **Not found**: a mark within the bounds
 (0, −99) cannot be told from a height.
 
+### Two points at one place
+
+A wall or a rock edge measured at its top and its foot gives two points at
+one \( (x, y) \) (to the last digit written). A TIN has one height at a
+place: **the highest is taken**, whatever the order of the points. *On the
+safe side* for a clearance to the ground; *not on the safe side* for the
+height of a tree standing at the foot, which is taken from the top. Points
+more than 1 cm apart in height are counted and said. The slope beside the
+wall runs from its top to the next point: its foot is not in the surface;
+measured a few centimetres apart in plan, both are.
+
 ### Contour lines
 
 The contour line of a level \( z_k = k\,\Delta \) (\( \Delta \) the

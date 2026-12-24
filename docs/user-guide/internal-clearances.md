@@ -311,6 +311,8 @@ Not on the safe side, and said in the results each time it applies:
   CHECKED, NOT ON THE SAFE SIDE: no internal rule for … (insulation
   high)*. A system's level given wrongly as low is measured against the
   smaller distance: the level is your statement about the line.
+- **A circuit whose voltage no rule takes**: *NOT CHECKED, NOT ON THE SAFE
+  SIDE: no internal rule takes the 110 kV of …* (since 2026-12-24).
 - **A part whose voltage a rule's table does not reach**: not checked,
   said per rule.
 - **A stiff jumper that can rest in two shapes without wind, in the

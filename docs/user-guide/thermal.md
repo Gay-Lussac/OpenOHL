@@ -65,7 +65,7 @@ solar_flux = "0 W/m²"     # instead of the sun's position: irradiance on the co
 |---|---|
 | `air_temperature`, `wind_speed` | required |
 | `wind_angle` | angle between wind and conductor axis, default 90 ° |
-| `elevation` | default 0 m |
+| `elevation` | default 0 m; thinner air cools less, so give the line's highest: a check of a line more than 100 m above it says **NOT ON THE SAFE SIDE** |
 | `latitude`, `date` or `day_of_year`, `time` | the sun's position (local **solar** time) |
 | `line_azimuth` | the conductor's direction from north; without it the sun shines across it |
 | `atmosphere` | `clear` (default) or `industrial` |
@@ -145,7 +145,7 @@ and the ampacity at the limit for every ambient case (`--ambient`,
 `--ambient-case`). `--step` (10 °C) sets the scan before the bisection. The
 CSV has one row per section: limit, status, governing rule, span (and
 its `from_structure` and `to_structure`, 2026-12-02), measure,
-clearance, requirement, then one ampacity column per ambient case.
+clearance, requirement, then one ampacity column per ambient case (A per phase, a bundle's subconductors together).
 
 **What was not checked** (2026-12-24): a section with no ground under a
 span has no limit found there. A section of which nothing was checked

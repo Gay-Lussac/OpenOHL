@@ -761,7 +761,9 @@ pub(crate) fn cross_section_charges(
 ) -> Vec<(f64, Vec<C>)> {
     let mut wires = Vec::new();
     let mut volts = Vec::new();
-    for w in &cs.wires {
+    // The places in the cross-section of the wires that have charges.
+    let mut places = Vec::new();
+    for (k, w) in cs.wires.iter().enumerate() {
         let r = 0.5 * w.wire.diameter;
         if w.height <= r {
             notes.push(format!(
@@ -769,8 +771,9 @@ pub(crate) fn cross_section_charges(
                 w.section,
                 w.span + 1
             ));
-            return Vec::new();
+            continue;
         }
+        places.push(k);
         let (_, radius) = matrices::bundle(w.bundle.count.max(1), w.bundle.spacing, r, r);
         wires.push(Wire {
             across: w.offset,
@@ -807,7 +810,11 @@ pub(crate) fn cross_section_charges(
             ));
             return Vec::new();
         };
-        out.push((f, q));
+        let mut each = vec![C::new(0.0, 0.0); cs.wires.len()];
+        for (k, q) in places.iter().zip(q) {
+            each[*k] = q;
+        }
+        out.push((f, each));
     }
     out
 }
@@ -2677,6 +2684,78 @@ pub fn csv(e: &ElectricField) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A wire at or below the ground takes no charge; the others keep the
+    /// one they have without it (2026-12-24: before, every wire of the
+    /// cross-section lost its charge, a field of 0).
+    #[test]
+    fn a_wire_below_the_ground_leaves_the_others_their_charge() {
+        use crate::cross_section::{
+            BundleData, CrossWire, Ground, PhaseData, Station, StationAt, WireData,
+        };
+        let wire = |offset: f64, height: f64| CrossWire {
+            section: format!("S{offset}"),
+            span: 0,
+            offset,
+            height,
+            elevation: height,
+            length: 300.0,
+            bundle: BundleData {
+                count: 1,
+                spacing: None,
+                rotation_deg: 0.0,
+            },
+            wire: WireData {
+                cable: "w".into(),
+                diameter: 0.028,
+                gmr: None,
+                resistance: None,
+                resistance_is_dc: false,
+                temperature_c: 20.0,
+            },
+            phase: Some(PhaseData {
+                system: "1".into(),
+                index: 0,
+                label: "A".into(),
+                circuit: String::new(),
+                kind: SystemKind::Ac,
+                voltage_kv: 110.0,
+                highest_kv: None,
+                frequency_hz: Some(50.0),
+                angle_deg: 0.0,
+            }),
+        };
+        let of = |wires: Vec<CrossWire>| {
+            let cs = CrossSection {
+                station: Station {
+                    from: "T1".into(),
+                    to: "T2".into(),
+                    span_length: 300.0,
+                    at: StationAt::Fraction(0.5),
+                },
+                ground: Ground {
+                    elevation: 0.0,
+                    slope_across: 0.0,
+                    soil_resistivity_ohm_m: 100.0,
+                    soil_resistivity_assumed: true,
+                },
+                wires,
+                other_lines: Vec::new(),
+                notes: Vec::new(),
+            };
+            let mut notes = Vec::new();
+            let q = cross_section_charges(&cs, &[], &mut BTreeMap::new(), &mut notes);
+            (q, notes)
+        };
+        let (alone, none) = of(vec![wire(0.0, 12.0)]);
+        let (both, notes) = of(vec![wire(5.0, -0.5), wire(0.0, 12.0)]);
+        assert!(none.is_empty() && notes.len() == 1, "{notes:?}");
+        assert!(notes[0].contains("S5 span 1"), "{notes:?}");
+        assert_eq!(both[0].1.len(), 2);
+        assert_eq!(both[0].1[0], C::new(0.0, 0.0));
+        assert!(alone[0].1[0].norm() > 0.0);
+        assert_eq!(both[0].1[1], alone[0].1[0]);
+    }
 
     /// Earthed steel solved with the floor (decided 2026-10-31): a long
     /// earthed bar parallel to a charged wire over flat ground takes the

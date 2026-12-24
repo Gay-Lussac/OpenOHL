@@ -21,6 +21,7 @@
 //! number of triangles crossed. The ground of a large point cloud (LiDAR) is
 //! made in [`pieces`], together the same surface.
 
+use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
@@ -73,6 +74,53 @@ pub fn no_height_words(n: usize) -> String {
         HEIGHTS.start(),
         HEIGHTS.end()
     )
+}
+
+/// Two survey points at one place in plan are said to have two heights from
+/// this difference on, m (less: one point measured twice).
+pub const DOUBLED: f64 = 0.01;
+
+/// What is said of `n` points left out for a higher one at their place
+/// ([`Terrain::doubled`]).
+pub fn doubled_words(n: usize) -> String {
+    format!(
+        "{n} survey point{} at the place of a higher one (a wall measured at its top and its \
+         foot): the higher is the ground there",
+        if n == 1 { "" } else { "s" }
+    )
+}
+
+/// A place in plan, to find the points at it.
+type Place = [u64; 2];
+
+fn place(p: &SurveyPoint) -> Place {
+    // (−0 and 0 are one place.)
+    [p.x + 0.0, p.y + 0.0].map(f64::to_bits)
+}
+
+/// The highest point at every place (a height before a mark for "no data",
+/// [`is_height`]) and how many points lie more than [`DOUBLED`] below it;
+/// nothing when no two points share a place.
+fn highest_at_each_place(points: &[SurveyPoint]) -> (HashMap<Place, f64>, usize) {
+    let mut at: HashMap<Place, f64> = HashMap::with_capacity(points.len());
+    for p in points {
+        at.entry(place(p))
+            .and_modify(|z| {
+                if (is_height(p.z), p.z) > (is_height(*z), *z) {
+                    *z = p.z;
+                }
+            })
+            .or_insert(p.z);
+    }
+    if at.len() == points.len() {
+        return (HashMap::new(), 0);
+    }
+    let lower = points.iter().filter(|p| {
+        let z = at[&place(p)];
+        is_height(p.z) && z - p.z > DOUBLED
+    });
+    let n = lower.count();
+    (at, n)
 }
 
 /// Errors reading or building terrain.
@@ -531,6 +579,7 @@ pub struct Terrain {
     all: Arc<std::sync::OnceLock<Mesh>>,
     skipped_breaklines: usize,
     no_heights: usize,
+    doubled: usize,
 }
 
 impl fmt::Debug for Terrain {
@@ -578,7 +627,10 @@ fn within(a: [f64; 2], b: [f64; 2], extent: ([f64; 2], [f64; 2])) -> Option<([f6
 
 impl Terrain {
     /// Triangulates survey points (constrained Delaunay). Points at the same
-    /// x, y are merged (the first one is kept). Breakline edges that would
+    /// x, y are merged: the highest is kept (2026-12-24, a wall measured at
+    /// its top and its foot: the safe side of a clearance to the ground;
+    /// before, one or the other by their order), and those more than
+    /// [`DOUBLED`] apart counted ([`Terrain::doubled`]). Breakline edges that would
     /// cross an earlier breakline are skipped and counted
     /// ([`Terrain::skipped_breaklines`]). With `max_edge`, triangles with a
     /// side longer than it (in plan) are left out — no ground across gaps
@@ -595,6 +647,14 @@ impl Terrain {
         let vertex = |p: &SurveyPoint| Vertex {
             position: Point2::new(p.x, p.y),
             z: p.z,
+        };
+        let (highest, doubled) = highest_at_each_place(points);
+        let vertex = |p: &SurveyPoint| {
+            let mut v = vertex(p);
+            if !highest.is_empty() {
+                v.z = highest[&place(p)];
+            }
+            v
         };
         let insert_error = |e: spade::InsertionError| TerrainError::Degenerate(format!("{e:?}"));
         let mut skipped_breaklines = 0;
@@ -632,6 +692,7 @@ impl Terrain {
         };
         let mut terrain = Self::from_triangulation(&tin, max_edge)?;
         terrain.skipped_breaklines = skipped_breaklines;
+        terrain.doubled = doubled;
         Ok(terrain)
     }
 
@@ -639,8 +700,8 @@ impl Terrain {
     /// e.g. LiDAR ground points — like [`Terrain::from_points`], but for
     /// one thing: where four points and more lie on one circle, the
     /// highest of the surfaces joining them is taken, whatever order the
-    /// points come in (2026-12-17). Of points at one place the first is
-    /// kept.
+    /// points come in (2026-12-17). Of points at one place the highest is
+    /// kept (2026-12-24; before, the first).
     ///
     /// With sides up to a quarter of [`pieces::SIDE`] it is made in
     /// [`pieces`], on every core: the one way a LiDAR ground is made.
@@ -666,6 +727,7 @@ impl Terrain {
             all: Arc::default(),
             skipped_breaklines: 0,
             no_heights: 0,
+            doubled: 0,
         }
     }
 
@@ -833,6 +895,12 @@ impl Terrain {
     /// hole at each.
     pub fn no_heights(&self) -> usize {
         self.no_heights
+    }
+
+    /// Survey points left out for a higher one at the same place in plan,
+    /// more than [`DOUBLED`] above ([`Terrain::from_points`]).
+    pub fn doubled(&self) -> usize {
+        self.doubled
     }
 
     /// Breakline edges skipped because they crossed earlier breaklines.
@@ -1215,6 +1283,43 @@ mod tests {
             }
         }
         points
+    }
+
+    /// Of two points at one place the higher is the ground, whatever their
+    /// order (2026-12-24: a wall under a phase, 17.42 m of clearance or the
+    /// true 9.42 m by the order of the file).
+    #[test]
+    fn of_two_points_at_one_place_the_higher_is_the_ground() {
+        let flat = grid(|_, _| 0.0, 6, 20.0);
+        let at = |z: f64| SurveyPoint {
+            z,
+            ..flat
+                .iter()
+                .find(|p| p.x == 40.0 && p.y == 40.0)
+                .unwrap()
+                .clone()
+        };
+        for (first, last) in [(8.0, 0.0), (0.0, 8.0), (8.0, -9999.0)] {
+            let mut points = vec![at(first)];
+            points.extend(flat.iter().filter(|p| p.x != 40.0 || p.y != 40.0).cloned());
+            points.push(at(last));
+            let xyz: Vec<[f64; 3]> = points.iter().map(|p| [p.x, p.y, p.z]).collect();
+            let survey = Terrain::from_points(&points, None).unwrap();
+            assert_eq!(survey.doubled(), usize::from(last > -1.0));
+            let mut lined = points.clone();
+            (lined[1].line, lined[2].line) = ("a".into(), "a".into());
+            for t in [
+                survey,
+                Terrain::from_points(&lined, None).unwrap(),
+                Terrain::from_xyz(&xyz, None).unwrap(),
+                Terrain::from_xyz(&xyz, Some(40.0)).unwrap(),
+            ] {
+                assert_eq!(t.height(40.0, 40.0), Some(8.0), "{first} {last}");
+            }
+        }
+        // Points twice at one height: nothing to say.
+        let twice: Vec<SurveyPoint> = flat.iter().chain(&flat).cloned().collect();
+        assert_eq!(Terrain::from_points(&twice, None).unwrap().doubled(), 0);
     }
 
     #[test]

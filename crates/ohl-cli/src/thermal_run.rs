@@ -517,7 +517,10 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         base.name,
         started.elapsed()
     );
-    for n in ohl_thermal::limit::line_notes(&line, &library) {
+    for n in ohl_thermal::limit::line_notes(&line, &library)
+        .into_iter()
+        .chain(ohl_thermal::sections::elevation_note(&line, &ambient))
+    {
         println!("  {n}");
     }
     // What the limits leave out, not on the safe side: each note once.
@@ -598,10 +601,17 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
         let conductor = library
             .get(&s.cable)
             .map(|c| Conductor::from_cable(c).map(|c| c.with_defaults(&line.defaults)));
+        // Per phase, as OHL-Design gives it (2026-12-24; before, per
+        // subconductor).
+        let bundle = line
+            .sections
+            .iter()
+            .find(|x| x.id == s.section)
+            .map_or(1.0, |x| f64::from(x.bundle.max(1)));
         for c in &ambient {
             let rating = match (limit, &conductor) {
                 (Some(t), Some(Ok(cond))) => ohl_thermal::ampacity(method, cond, c, t)
-                    .map(|b| b.current)
+                    .map(|b| b.current * bundle)
                     .map_err(|e| e.to_string()),
                 (_, Some(Err(e))) => Err(e.to_string()),
                 _ => Err("no limit".into()),
@@ -615,7 +625,7 @@ fn clearance_limit(l: &LimitArgs) -> Result<Verdict, String> {
                         ""
                     };
                     println!(
-                        "      {:<24} {at_least}{i:.0} A ({})",
+                        "      {:<24} {at_least}{i:.0} A per phase ({})",
                         c.name,
                         method.title()
                     );
@@ -728,7 +738,10 @@ fn clearance_check(c: &CheckArgs) -> Result<Verdict, String> {
         base.name,
         started.elapsed()
     );
-    for n in ohl_thermal::limit::line_notes(&line, &library) {
+    for n in ohl_thermal::limit::line_notes(&line, &library)
+        .into_iter()
+        .chain(ohl_thermal::sections::elevation_note(&line, &ambient))
+    {
         println!("  {n}");
     }
     let mut not_checked = NotChecked::default();

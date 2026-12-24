@@ -112,6 +112,24 @@ From the same review. Built, in active development (not approved yet).
 - **A calculation thread that fails** ends the lightning check, the import
   of heights and the reference state's solve with its error; its spans,
   tiles or jumpers were missing without a word (no case is known).
+- **Two survey points at one place in plan** (a wall's top and foot): which
+  height was the ground depended on the order of the file; 17.42 m of
+  clearance or the true 9.42 m. The higher is taken now, and counted.
+- **Ambient cases without an elevation** are computed at sea level: at
+  1500 m 6 % too much current, 5 °C too cold. The results on a line say it
+  where the line is more than 100 m above the case.
+- **The temperature limit from clearance** looks at the spans' wires only:
+  the jumpers left out are said. Its ampacities in the command are now per
+  phase, as in OHL-Design (before, per subconductor).
+- **Internal clearances**: a circuit whose voltage no rule takes is said,
+  as one whose insulation level no rule takes was.
+- **Field limits in the commands**: a profile above the electric limit is
+  marked, and a run above a limit ends with status 1.
+- **Electric field**: one wire at or below the ground took the charges of
+  every other wire of its cross-section with it (a field of 0); it alone is
+  left out now. A given point whose height is no number is refused.
+- **Structure usage**: over 100 % by an exact check is *over*, also when
+  another check of the structure is approximate.
 - **Rows of equal usage** at calculation level 3 (tensions, strings) keep
   their order from run to run.
 

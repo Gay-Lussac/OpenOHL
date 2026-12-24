@@ -1684,15 +1684,17 @@ pub fn check_zones(
         let Some(ground) = ground_of(&p.def.surface, targets.ground, targets.surfaces) else {
             continue;
         };
-        if ground.no_heights() > 0 {
-            let note = format!(
-                "ground{}: {}: there is no ground there",
-                p.def
-                    .surface
-                    .as_ref()
-                    .map_or(String::new(), |n| format!(" \"{n}\"")),
+        let name = p.def.surface.as_ref();
+        let name = name.map_or(String::new(), |n| format!(" \"{n}\""));
+        let none = (ground.no_heights() > 0).then(|| {
+            format!(
+                "{}: there is no ground there",
                 ohl_terrain::no_height_words(ground.no_heights())
-            );
+            )
+        });
+        let two = (ground.doubled() > 0).then(|| ohl_terrain::doubled_words(ground.doubled()));
+        for what in none.into_iter().chain(two) {
+            let note = format!("ground{name}: {what}");
             if !report.notes.contains(&note) {
                 report.notes.push(note);
             }

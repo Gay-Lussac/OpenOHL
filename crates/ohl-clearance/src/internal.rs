@@ -331,8 +331,9 @@ impl RawInternalRule {
 /// The circuits no rule takes because of the rules' insulation
 /// conditions (decided 2026-11-11): an electrified section whose voltage a
 /// rule takes, but only rules of the other insulation level — none
-/// without the condition, none of its own level. Not skipped silently:
-/// one note per circuit, "NOT CHECKED, NOT ON THE SAFE SIDE: …".
+/// without the condition, none of its own level — or whose voltage no rule
+/// takes at all (2026-12-24). Not skipped silently: one note per circuit,
+/// "NOT CHECKED, NOT ON THE SAFE SIDE: …".
 fn no_rule_for_insulation(
     line: &Line,
     rules: &[InternalRule],
@@ -340,8 +341,27 @@ fn no_rule_for_insulation(
     levels: &BTreeMap<String, ohl_line::electrical::InsulationLevel>,
 ) -> Vec<String> {
     let mut circuits: BTreeSet<(String, &'static str)> = BTreeSet::new();
+    let mut voltages: BTreeSet<(String, String)> = BTreeSet::new();
+    let usable = rules.iter().any(|r| r.problem().is_none());
     for section in &line.sections {
-        let (Some(kv), Some(level)) = (kv_of(&section.id), levels.get(&section.id)) else {
+        let Some(kv) = kv_of(&section.id).filter(|kv| usable && *kv > 0.0) else {
+            continue;
+        };
+        let circuit = || {
+            if section.circuit_name.is_empty() {
+                format!("section {}", section.id)
+            } else {
+                section.circuit_name.clone()
+            }
+        };
+        if !rules
+            .iter()
+            .any(|r| r.problem().is_none() && r.takes_voltage(kv))
+        {
+            voltages.insert((circuit(), format!("{kv}")));
+            continue;
+        }
+        let Some(level) = levels.get(&section.id) else {
             continue;
         };
         let of_voltage = || {
@@ -349,15 +369,16 @@ fn no_rule_for_insulation(
                 .iter()
                 .filter(|r| r.problem().is_none() && r.takes_voltage(kv))
         };
-        if of_voltage().next().is_some() && !of_voltage().any(|r| r.takes_insulation(*level)) {
-            let circuit = if section.circuit_name.is_empty() {
-                format!("section {}", section.id)
-            } else {
-                section.circuit_name.clone()
-            };
-            circuits.insert((circuit, level.as_str()));
+        if !of_voltage().any(|r| r.takes_insulation(*level)) {
+            circuits.insert((circuit(), level.as_str()));
         }
     }
+    let of_voltage = voltages.into_iter().map(|(circuit, kv)| {
+        format!(
+            "NOT CHECKED, NOT ON THE SAFE SIDE: no internal rule takes the {kv} kV of {circuit}: a \
+             distance too small for it would not be found; add an internal rule for this voltage"
+        )
+    });
     circuits
         .into_iter()
         .map(|(circuit, level)| {
@@ -368,6 +389,7 @@ fn no_rule_for_insulation(
                  insulation level"
             )
         })
+        .chain(of_voltage)
         .collect()
 }
 
@@ -1934,6 +1956,18 @@ mod tests {
                 "{c}: {said:?}"
             );
         }
+        // A rule for another voltage only: no part of any circuit is
+        // checked, and each is said (2026-12-24: before, nothing was).
+        let elsewhere = [InternalRule {
+            voltages: vec![12.5],
+            ..rule("other voltage", 1.0, None)
+        }];
+        let none = run(&line, &elsewhere);
+        assert!(none.rows.is_empty());
+        let elsewhere = none.notes.iter().filter(|n| {
+            n.starts_with("NOT CHECKED, NOT ON THE SAFE SIDE: no internal rule takes the ")
+        });
+        assert!(elsewhere.count() >= high_circuits.len(), "{:?}", none.notes);
         // Earthed wires have no system: not parts, not named.
         assert!(line.sections.iter().any(|s| s.system.is_none()));
         assert!(!said.iter().any(|n| n.contains("insulation low")));

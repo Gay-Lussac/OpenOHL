@@ -1310,6 +1310,10 @@ fn an_approximate_fe_check_is_never_a_plain_pass() {
     // either way), as an incomplete structure is incomplete.
     s.fe.as_mut().unwrap().usage = 1.5;
     assert_eq!(s.status(), capacity::UsageStatus::Approximate);
+    // Another, exact check over 100 %: over (2026-12-24; before,
+    // approximate).
+    s.spans.as_mut().unwrap().usage = 1.2;
+    assert_eq!(s.status(), capacity::UsageStatus::Over);
 }
 
 /// A load case's own values for the structures (`[case.structure]`,

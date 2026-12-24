@@ -761,7 +761,10 @@ the header `p,n,e,z,d`.
   ditches, road edges, embankment toes. Without them a triangle may cut
   across a ditch. A breakline edge that would cross an earlier breakline is
   skipped and counted in the output.
-- Points with the same x and y are merged (the first one is kept).
+- Points with the same x and y are merged: the **highest** is kept (since
+  2026-12-24, before by their order), and points more than 1 cm lower are
+  counted in the check's notes. To keep both top and foot of a wall, give
+  them a few centimetres apart in plan.
 - **Heights that no ground has** (since 2026-12-24): a height below
   −500 m or above 9000 m is no height but a mark for "no data" (−9999,
   −32768, 1e30 and others are in use; the ground of the Earth lies
