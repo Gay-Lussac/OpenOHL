@@ -33,7 +33,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 
@@ -58,8 +58,12 @@ pub use settings::{
     load_shared_consents, set_consents, shared_storage_dir, user_dir,
 };
 pub use structure_load_cases::STRUCTURE_LOAD_CASES_EXPORT;
-use wasmtime::component::{Component, Linker, ResourceTable};
+use wasmtime::component::{Component, HasSelf, Linker, Resource, ResourceTable};
 use wasmtime::{Config, Engine, ResourceLimiter, Store, Trap};
+use wasmtime_wasi::clocks::WasiClocksView as _;
+use wasmtime_wasi::p2::DynPollable;
+use wasmtime_wasi::p2::bindings::clocks::monotonic_clock::Host as _;
+use wasmtime_wasi::p2::bindings::sync::io::poll;
 use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 
 mod bindings {
@@ -1701,6 +1705,14 @@ impl Limits {
             .div_ceil(EPOCH_TICK.as_millis()) as u64
             + 1
     }
+
+    /// The time of one call of `store`'s plugin begins now: for its own
+    /// code (the epoch) and for the host functions it waits in
+    /// ([`HostState::until`]).
+    fn start(&self, store: &mut Store<HostState>) {
+        store.set_epoch_deadline(self.deadline_ticks());
+        store.data_mut().until = Instant::now() + self.call_timeout + EPOCH_TICK;
+    }
 }
 
 /// Background thread advancing the engine's epoch every [`EPOCH_TICK`];
@@ -1746,6 +1758,60 @@ struct HostState {
     wasi: WasiCtx,
     table: ResourceTable,
     limits: Budget,
+    /// When the call under way is to end ([`Limits::start`]).
+    until: Instant,
+}
+
+impl HostState {
+    /// A fully sandboxed guest's: no standard input and output, no
+    /// environment, file system or network.
+    fn new(limits: &Limits) -> Self {
+        Self {
+            wasi: WasiCtxBuilder::new().build(),
+            table: ResourceTable::new(),
+            limits: Budget::new(limits.max_memory_bytes),
+            until: Instant::now(),
+        }
+    }
+}
+
+/// Waiting, the one thing a plugin does outside its own code that takes
+/// time by itself (`std::thread::sleep`): the epoch does not act there, so
+/// each wait also ends with the call's time, and the plugin is stopped as
+/// one that computes for too long is (2026-12-24).
+impl poll::Host for HostState {
+    fn poll(&mut self, mut list: Vec<Resource<DynPollable>>) -> wasmtime::Result<Vec<u32>> {
+        let asked = list.len();
+        if asked == 0 {
+            return self.table.poll(list);
+        }
+        let left = self.until.saturating_duration_since(Instant::now());
+        let left = u64::try_from(left.as_nanos()).unwrap_or(u64::MAX);
+        let end = self.clocks().subscribe_duration(left)?;
+        list.push(Resource::new_borrow(end.rep()));
+        let ready = self.table.poll(list);
+        poll::HostPollable::drop(&mut self.table, end)?;
+        let mut ready = ready?;
+        ready.retain(|&i| (i as usize) < asked);
+        if ready.is_empty() {
+            return Err(Trap::Interrupt.into());
+        }
+        Ok(ready)
+    }
+}
+
+impl poll::HostPollable for HostState {
+    fn ready(&mut self, p: Resource<DynPollable>) -> wasmtime::Result<bool> {
+        poll::HostPollable::ready(&mut self.table, p)
+    }
+
+    fn block(&mut self, p: Resource<DynPollable>) -> wasmtime::Result<()> {
+        poll::Host::poll(self, vec![p]).map(|_| ())
+    }
+
+    fn drop(&mut self, p: Resource<DynPollable>) -> wasmtime::Result<()> {
+        poll::HostPollable::drop(&mut self.table, p)
+    }
 }
 
 /// Core instances a plugin's store may hold (a component is a few).
@@ -1851,6 +1917,10 @@ impl WasmHost {
         let engine = Engine::new(&config)?;
         let mut linker = Linker::new(&engine);
         wasmtime_wasi::p2::add_to_linker_sync(&mut linker)?;
+        // Waiting in its place, with an end.
+        linker.allow_shadowing(true);
+        poll::add_to_linker::<_, HasSelf<HostState>>(&mut linker, |state| state)?;
+        linker.allow_shadowing(false);
         let ticker = EpochTicker::start(&engine);
         Ok(Self {
             engine,
@@ -1952,15 +2022,9 @@ impl WasmHost {
             limits.max_memory_bytes = limits.max_memory_bytes.max(Limits::BUNDLED_MAX_MEMORY);
         }
         let component = self.component(&manifest.entry_path())?;
-        // No stdio, environment, file system or network: a fully sandboxed guest.
-        let state = HostState {
-            wasi: WasiCtxBuilder::new().build(),
-            table: ResourceTable::new(),
-            limits: Budget::new(limits.max_memory_bytes),
-        };
-        let mut store = Store::new(&self.engine, state);
+        let mut store = Store::new(&self.engine, HostState::new(&limits));
         store.limiter(|state| &mut state.limits);
-        store.set_epoch_deadline(limits.deadline_ticks());
+        limits.start(&mut store);
         // Files, models and surfaces cross between host and plugin: as
         // much as its memory may hold.
         store.set_hostcall_fuel(limits.max_memory_bytes);
@@ -2102,7 +2166,7 @@ impl WasmCodePlugin {
 
     /// Calls `describe`.
     pub fn describe(&mut self) -> Result<CodeInfo, PluginError> {
-        self.store.set_epoch_deadline(self.limits.deadline_ticks());
+        self.limits.start(&mut self.store);
         let limits = self.limits;
         match &self.instance {
             CodeInstance::Plain(i) => i.call_describe(&mut self.store),
@@ -2114,7 +2178,7 @@ impl WasmCodePlugin {
     /// Calls `generate` with a parameter file's text (inner `Err`: the
     /// plugin's own error, about the file).
     pub fn generate(&mut self, parameters: &str) -> Result<Result<Generated, String>, PluginError> {
-        self.store.set_epoch_deadline(self.limits.deadline_ticks());
+        self.limits.start(&mut self.store);
         let limits = self.limits;
         match &self.instance {
             CodeInstance::Plain(i) => i.call_generate(&mut self.store, parameters),
@@ -2141,7 +2205,7 @@ impl WasmCodePlugin {
         let CodeInstance::Wind(i) = &self.instance else {
             return Ok(Ok(None));
         };
-        self.store.set_epoch_deadline(self.limits.deadline_ticks());
+        self.limits.start(&mut self.store);
         let limits = self.limits;
         i.ohl_plugin_structure_wind()
             .call_structure_wind(&mut self.store, parameters)
@@ -2164,7 +2228,7 @@ impl WasmCodePlugin {
         let Some(i) = &self.rule_presets else {
             return Ok(Ok(Vec::new()));
         };
-        self.store.set_epoch_deadline(self.limits.deadline_ticks());
+        self.limits.start(&mut self.store);
         let limits = self.limits;
         i.ohl_plugin_rule_presets()
             .call_rule_presets(&mut self.store, parameters)
@@ -2235,14 +2299,9 @@ impl WasmHost {
     /// Another instance of check plugin `plugin` (its own store: one per
     /// thread), without compiling it again.
     pub fn another_check(&self, plugin: &WasmCheckPlugin) -> Result<WasmCheckPlugin, PluginError> {
-        let state = HostState {
-            wasi: WasiCtxBuilder::new().build(),
-            table: ResourceTable::new(),
-            limits: Budget::new(plugin.limits.max_memory_bytes),
-        };
-        let mut store = Store::new(&self.engine, state);
+        let mut store = Store::new(&self.engine, HostState::new(&plugin.limits));
         store.limiter(|state| &mut state.limits);
-        store.set_epoch_deadline(plugin.limits.deadline_ticks());
+        plugin.limits.start(&mut store);
         store.set_hostcall_fuel(plugin.limits.max_memory_bytes);
         self.check_instance(
             plugin.manifest.clone(),
@@ -2276,7 +2335,7 @@ impl WasmCheckPlugin {
             &mut Store<HostState>,
         ) -> wasmtime::Result<T>,
     ) -> Result<T, PluginError> {
-        self.store.set_epoch_deadline(self.limits.deadline_ticks());
+        self.limits.start(&mut self.store);
         let limits = self.limits;
         f(self.instance.ohl_plugin_check(), &mut self.store)
             .map_err(|e| classify(e, &self.manifest, function, limits))
@@ -2491,7 +2550,7 @@ impl WasmHost {
             .map_err(|e| fail(e, &p, "instantiation"))?;
         let export = sheet_templates_bindings::SheetTemplatesExport::new(&mut p.store, &instance)
             .map_err(|e| fail(e, &p, "instantiation"))?;
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .ohl_plugin_sheet_templates()
             .call_sheet_templates(&mut p.store)
@@ -2543,7 +2602,7 @@ impl WasmHost {
             .map_err(|e| fail(e, &p, "instantiation"))?;
         let export = wire_colours_bindings::WireColoursExport::new(&mut p.store, &instance)
             .map_err(|e| fail(e, &p, "instantiation"))?;
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .ohl_plugin_wire_colours()
             .call_wire_colours(&mut p.store, groups)
@@ -2595,7 +2654,7 @@ impl WasmHost {
             .map_err(|e| fail(e, &p, "instantiation"))?;
         let export = check_weather_bindings::CheckWeatherExport::new(&mut p.store, &instance)
             .map_err(|e| fail(e, &p, "instantiation"))?;
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let hint = export
             .ohl_plugin_check_weather()
             .call_check_weather(&mut p.store, check)
@@ -2649,7 +2708,7 @@ impl WasmHost {
             .map_err(|e| fail(e, &p, "instantiation"))?;
         let export = system_styles_bindings::SystemStylesExport::new(&mut p.store, &instance)
             .map_err(|e| fail(e, &p, "instantiation"))?;
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .ohl_plugin_system_styles()
             .call_system_styles(&mut p.store, systems)
@@ -2750,7 +2809,7 @@ impl WasmHost {
         let Some((mut p, export)) = self.member_check_export(dir)? else {
             return Ok(Vec::new());
         };
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         export
             .ohl_plugin_member_check()
             .call_methods(&mut p.store)
@@ -2779,7 +2838,7 @@ impl WasmHost {
             )));
         };
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .ohl_plugin_member_check()
             .call_check_members(&mut p.store, method, input)
@@ -2869,7 +2928,7 @@ impl WasmHost {
         let export = joint_check_bindings::JointCheckExport::new(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .ohl_plugin_joint_check()
             .call_check_joints(&mut p.store, method, input)
@@ -2907,7 +2966,7 @@ impl WasmHost {
         let export = joint_check_full_bindings::JointCheckFullExport::new(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .ohl_plugin_joint_check_full()
             .call_check_joints_full(&mut p.store, method, input)
@@ -2946,7 +3005,7 @@ impl WasmHost {
             joint_check_moments_bindings::JointCheckMomentsExport::new(&mut p.store, &instance)
                 .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .ohl_plugin_joint_check_moments()
             .call_check_joints_moments(&mut p.store, method, input)
@@ -2984,7 +3043,7 @@ impl WasmHost {
         let export = joint_check_groups_guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_check_joint_groups(&mut p.store, method, input)
             .map_err(|e| classify(e, &p.manifest, "joint-check-groups", p.limits))?
@@ -3025,7 +3084,7 @@ impl WasmHost {
         let export = joint_check_groups_tension_guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_check_joint_groups_tension(&mut p.store, method, input, tension)
             .map_err(|e| classify(e, &p.manifest, "joint-check-groups-tension", p.limits))?
@@ -3066,7 +3125,7 @@ impl WasmHost {
         let export = joint_check_groups_prying_guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_check_joint_groups_prying(&mut p.store, method, input, tension)
             .map_err(|e| classify(e, &p.manifest, "joint-check-groups-prying", p.limits))?
@@ -3109,7 +3168,7 @@ impl WasmHost {
         let export = joint_check_groups_packing_guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_check_joint_groups_packing(&mut p.store, method, input, tension, packings)
             .map_err(|e| classify(e, &p.manifest, "joint-check-groups-packing", p.limits))?
@@ -3151,7 +3210,7 @@ impl WasmHost {
         let export = joint_check_bends_eccentric_guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_check_bends_eccentric(&mut p.store, method, input, eccentric)
             .map_err(|e| classify(e, &p.manifest, "joint-check-bends-eccentric", p.limits))?
@@ -3187,7 +3246,7 @@ impl WasmHost {
         let export = joint_check_bends_guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_check_bends(&mut p.store, method, input)
             .map_err(|e| classify(e, &p.manifest, "joint-check-bends", p.limits))?
@@ -3224,7 +3283,7 @@ impl WasmHost {
         let export = joint_check_welds_guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_check_welds(&mut p.store, method, input)
             .map_err(|e| classify(e, &p.manifest, "joint-check-welds", p.limits))?
@@ -3268,7 +3327,7 @@ impl WasmHost {
         };
         let export = member_check_full_guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         export
             .call_parameters_template(&mut p.store, method)
             .map(Some)
@@ -3298,7 +3357,7 @@ impl WasmHost {
         let export = member_check_full_guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_check_members_full(&mut p.store, method, input)
             .map_err(|e| classify(e, &p.manifest, "member-check-full", p.limits))?
@@ -3338,7 +3397,7 @@ impl WasmHost {
         let export = member_check_bracing_guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_check_members_bracing(&mut p.store, method, input, bracing)
             .map_err(|e| classify(e, &p.manifest, "member-check-bracing", p.limits))?
@@ -3370,7 +3429,7 @@ impl WasmHost {
         let export = member_check_default_bolts_guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_check_members_default_bolts(&mut p.store, method, input, bracing, defaults)
             .map_err(|e| classify(e, &p.manifest, "member-check-default-bolts", p.limits))?
@@ -3398,7 +3457,7 @@ impl WasmHost {
         let export = member_limits_guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_member_limits(&mut p.store, method, input, bracing)
             .map_err(|e| classify(e, &p.manifest, "member-limits", p.limits))?
@@ -3424,7 +3483,7 @@ impl WasmHost {
         let export = bolt_distances_bindings::BoltDistancesExport::new(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .ohl_plugin_bolt_distances()
             .call_minimum_distances(&mut p.store, method, *input)
@@ -3468,7 +3527,7 @@ impl WasmHost {
             bolt_distances_full_bindings::BoltDistancesFullExport::new(&mut p.store, &instance)
                 .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .ohl_plugin_bolt_distances_full()
             .call_minimum_distances_full(&mut p.store, method, input)
@@ -3514,7 +3573,7 @@ impl WasmHost {
         let export = layout_practice_bindings::LayoutPracticeExport::new(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .ohl_plugin_layout_practice()
             .call_layout_practice(&mut p.store, method, parameters)
@@ -3544,7 +3603,7 @@ impl WasmHost {
         let Some((mut p, export)) = self.member_capacity_export(dir)? else {
             return Ok(Vec::new());
         };
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         export
             .ohl_plugin_member_capacity()
             .call_methods(&mut p.store)
@@ -3570,7 +3629,7 @@ impl WasmHost {
             )));
         };
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .ohl_plugin_member_capacity()
             .call_member_capacities(&mut p.store, method, strength, members)
@@ -3726,7 +3785,7 @@ impl WasmHost {
         let describe = instance
             .get_typed_func::<(), (PluginInfo,)>(&mut p.store, "describe")
             .map_err(|e| classify(e, &p.manifest, "describe", p.limits))?;
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let (info,) = describe
             .call(&mut p.store, ())
             .map_err(|e| classify(e, &p.manifest, "describe", p.limits))?;
@@ -3758,7 +3817,7 @@ impl WasmProjectPlugin {
 
     /// Calls `describe`.
     pub fn describe(&mut self) -> Result<PluginInfo, PluginError> {
-        self.store.set_epoch_deadline(self.limits.deadline_ticks());
+        self.limits.start(&mut self.store);
         let limits = self.limits;
         let info = self
             .instance
@@ -3774,7 +3833,7 @@ impl WasmProjectPlugin {
 
     /// Calls `formats` (their id, description, extension).
     pub fn formats(&mut self) -> Result<Vec<(String, String, String)>, PluginError> {
-        self.store.set_epoch_deadline(self.limits.deadline_ticks());
+        self.limits.start(&mut self.store);
         let limits = self.limits;
         let formats = self
             .instance
@@ -3793,7 +3852,7 @@ impl WasmProjectPlugin {
         data: &[u8],
         options: &[(String, String)],
     ) -> Result<Result<Project, String>, PluginError> {
-        self.store.set_epoch_deadline(self.limits.deadline_ticks());
+        self.limits.start(&mut self.store);
         let limits = self.limits;
         self.instance
             .call_import_project(&mut self.store, format, data, options)
@@ -3816,7 +3875,7 @@ impl WasmTerrainPlugin {
     }
 
     fn arm(&mut self) {
-        self.store.set_epoch_deadline(self.limits.deadline_ticks());
+        self.limits.start(&mut self.store);
     }
 
     /// Calls `describe`.
@@ -3892,7 +3951,7 @@ impl WasmIoPlugin {
     }
 
     fn arm(&mut self) {
-        self.store.set_epoch_deadline(self.limits.deadline_ticks());
+        self.limits.start(&mut self.store);
     }
 
     fn classify(&self, error: wasmtime::Error, function: &'static str) -> PluginError {
@@ -4009,7 +4068,7 @@ impl WasmPlugin {
 
     /// Resets the time limit before a call.
     fn arm(&mut self) {
-        self.store.set_epoch_deadline(self.limits.deadline_ticks());
+        self.limits.start(&mut self.store);
     }
 
     fn classify(&self, error: wasmtime::Error, function: &'static str) -> PluginError {
@@ -4540,6 +4599,44 @@ mod tests {
         // The host still works after the interruption.
         let mut other = host.load(&dir).unwrap();
         assert_eq!(other.describe().unwrap().name, "runaway");
+    }
+
+    /// The time limit holds while a plugin waits instead of computing; a
+    /// wait within it is one (2026-12-24).
+    #[test]
+    fn a_sleeping_plugin_is_stopped_at_its_limit() {
+        let Some(dir) = built_plugin("tests/runaway") else {
+            return;
+        };
+        let limits = Limits {
+            call_timeout: Duration::from_millis(400),
+            ..Limits::default()
+        };
+        let host = WasmHost::with_limits(limits).unwrap();
+        let mut plugin = host.load(&dir).unwrap();
+        // A negative span: sleeps that many seconds.
+        let started = Instant::now();
+        assert_eq!(plugin.span_load(2.5, -0.1).unwrap(), 2.5);
+        assert!(started.elapsed() >= Duration::from_millis(100));
+        // Each call has the whole time again: this one after the first.
+        let started = Instant::now();
+        assert_eq!(plugin.span_load(3.5, -0.3).unwrap(), 3.5);
+        assert!(started.elapsed() >= Duration::from_millis(300));
+        let started = Instant::now();
+        let error = plugin.span_load(1.0, -20.0).unwrap_err();
+        let elapsed = started.elapsed();
+        assert!(
+            matches!(
+                error,
+                PluginError::Timeout {
+                    function: "span-load",
+                    ..
+                }
+            ),
+            "{error}"
+        );
+        assert!(elapsed >= Duration::from_millis(400), "{elapsed:?}");
+        assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
     }
 
     /// A plugin suggests wire colours from its `wire-colours` export, one

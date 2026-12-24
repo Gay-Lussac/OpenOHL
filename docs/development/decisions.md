@@ -25,6 +25,10 @@ changes; what was refused or never ended before is said.
 - **A plugin's WebAssembly file has at most 32 MiB** (the largest shipped one: 0.74 MB): it is compiled
   before its first call, which no time limit stops. The plugins' own lists of libraries take
   `serde_json` 1.0.157, the smallest corrected version, as the programs do.
+- **The time limit holds while a plugin waits**, not only while it computes: each wait
+  (`std::thread::sleep`) ends with the call's time, and the plugin is stopped as one that computes
+  for too long is. A wait within the limit is one as before. All system interfaces stay there, so
+  that every plugin already built loads; a plugin may still read the clock.
 
 ## 2026-12-24 (what a file may do that comes from somebody else)
 

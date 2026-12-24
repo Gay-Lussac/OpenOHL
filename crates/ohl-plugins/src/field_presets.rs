@@ -364,7 +364,7 @@ impl WasmHost {
             .map_err(|e| fail(e, &p, "instantiation"))?;
         let export = bindings::FieldPresetsExport::new(&mut p.store, &instance)
             .map_err(|e| fail(e, &p, "instantiation"))?;
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         Ok(Some((p, export)))
     }
 
@@ -436,7 +436,7 @@ impl WasmHost {
         let mut files = Vec::new();
         let mut summaries = Vec::new();
         for (k, cut) in report.cuts.iter().enumerate() {
-            p.store.set_epoch_deadline(p.limits.deadline_ticks());
+            p.limits.start(&mut p.store);
             let r = export
                 .ohl_plugin_field_presets()
                 .call_report_cut(
@@ -452,7 +452,7 @@ impl WasmHost {
             summaries.push(r.summary);
             progress(k + 1, report.cuts.len());
         }
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let rest = export
             .ohl_plugin_field_presets()
             .call_report(
@@ -486,7 +486,7 @@ impl WasmHost {
             &self.linker,
         )
         .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let i = instance
             .call_describe(&mut p.store)
             .map_err(|e| classify(e, &p.manifest, "describe", p.limits))?;

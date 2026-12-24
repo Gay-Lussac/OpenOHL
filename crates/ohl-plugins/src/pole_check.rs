@@ -131,7 +131,7 @@ impl WasmHost {
         };
         let export = guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_pole_methods(&mut p.store)
             .map_err(|e| classify(e, &p.manifest, "pole-check", p.limits))?;
@@ -159,7 +159,7 @@ impl WasmHost {
         let export = guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_check_pole(&mut p.store, method, input)
             .map_err(|e| classify(e, &p.manifest, "pole-check", p.limits))?

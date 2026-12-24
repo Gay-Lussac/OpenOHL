@@ -254,7 +254,7 @@ entry        plugins/examples/geojson/target/wasm32-wasip2/release/geojson.wasm
   format geojson-structures: Structures from GeoJSON Point features (.geojson, importer)
 ```
 
-Plugins run sandboxed — no file system, network, environment variables or standard I/O — with **exit clauses** on every call: a time limit (default 5 s; a runaway plugin is interrupted and reported as a timeout; the design codes bundled with OpenOHL 120 s, 2026-11-18) and a memory cap (default 256 MiB; the bundled codes 4 GiB; for all the plugin's memories together, not each; since 2026-10-26 also at most 64 instances, 16 memories and 64 tables of at most 2^20 elements in its store). `plugins/tests/runaway` is a deliberately endless plugin used to test this.
+Plugins run sandboxed — no file system, network, environment variables or standard I/O — with **exit clauses** on every call: a time limit (default 5 s; a runaway plugin is interrupted and reported as a timeout, whether it computes or waits (`std::thread::sleep`), 2026-12-24; the design codes bundled with OpenOHL 120 s, 2026-11-18) and a memory cap (default 256 MiB; the bundled codes 4 GiB; for all the plugin's memories together, not each; since 2026-10-26 also at most 64 instances, 16 memories and 64 tables of at most 2^20 elements in its store). A plugin's WebAssembly file may have at most 32 MiB (2026-12-24: it is compiled before its first call, and the limit is some forty times the largest one shipped); data belongs into files beside the manifest. `plugins/tests/runaway` is a deliberately endless plugin used to test this.
 
 ## File-format plugins
 

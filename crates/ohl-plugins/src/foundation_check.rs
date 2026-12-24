@@ -242,7 +242,7 @@ impl WasmHost {
         };
         let export = guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_foundation_methods(&mut p.store)
             .map_err(|e| classify(e, &p.manifest, "foundation-check", p.limits))?;
@@ -266,7 +266,7 @@ impl WasmHost {
         let export = guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_basis(&mut p.store, method, subject)
             .map_err(|e| classify(e, &p.manifest, "foundation-check", p.limits))?
@@ -293,7 +293,7 @@ impl WasmHost {
         let export = guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
         let name = p.manifest.plugin.name.clone();
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let given = export
             .call_judge(&mut p.store, method, subject, basis, results)
             .map_err(|e| classify(e, &p.manifest, "foundation-check", p.limits))?

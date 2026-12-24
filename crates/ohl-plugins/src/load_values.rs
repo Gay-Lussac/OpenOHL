@@ -172,7 +172,7 @@ impl WasmHost {
         };
         let export = guest(&mut p.store, &instance)
             .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
-        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        p.limits.start(&mut p.store);
         let wind = export
             .call_wind(&mut p.store)
             .map_err(|e| classify(e, &p.manifest, "structure-load-values", p.limits))?;

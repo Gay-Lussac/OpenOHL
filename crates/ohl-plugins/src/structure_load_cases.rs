@@ -419,9 +419,7 @@ impl Call<'_> {
     }
 
     fn start(&mut self) {
-        self.p
-            .store
-            .set_epoch_deadline(self.p.limits.deadline_ticks());
+        self.p.limits.start(&mut self.p.store);
     }
 
     fn offer(&mut self) -> Result<Offered, Refused> {
