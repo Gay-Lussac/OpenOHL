@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (how a plugin is run, and places far away in the calculating core)
+
+**Decision (2026-12-24):** "Okay go ahead" (the changes to the calculating core that came out of
+the review of the code). Built, in active development (not approved yet). No result of a line
+changes; what was refused or never ended before is said.
+
+- **Plugins run on a version that is kept corrected**: `wasmtime` 48.0.12 instead of 49.0.5. Of its
+  versions only every twelfth is corrected for two years (24, 36, 48); the others for two months, and
+  49 no longer is. 48 asks for Rust 1.95 (the programs: 1.96) and for no change in our code; 52 would
+  ask for Rust 1.98 and be out of its two months soon. The next step is 60, or a corrected 48.
+  Compared before and after: the parameters, load cases and rules every design code of the repository
+  gives, two structures checked under ASCE 10-97 and SIA 263 (full precision) and the 322 validation
+  cases: the same to the last digit. The other plugins load and pass their tests. Loading all 25 takes
+  as long as before (6.8 s in a debug build).
+- **A plugin's WebAssembly file has at most 32 MiB** (the largest shipped one: 0.74 MB): it is compiled
+  before its first call, which no time limit stops. The plugins' own lists of libraries take
+  `serde_json` 1.0.157, the smallest corrected version, as the programs do.
+
 ## 2026-12-24 (what a file may do that comes from somebody else)
 
 A review of the code asked of every file the programs open: what if it was not written by OpenOHL?

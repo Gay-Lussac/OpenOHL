@@ -1601,6 +1601,12 @@ impl Limits {
     /// The most memory a manifest may ask for (WebAssembly 32-bit: 4 GiB).
     pub const MAX_MEMORY_BYTES: usize = 4 << 30;
 
+    /// The largest WebAssembly file taken as a plugin's program
+    /// (2026-12-24). It is compiled before its first call, which no time
+    /// limit stops, and compilers are written for programs people write:
+    /// the largest one shipped has 0.74 MB, this is some forty times that.
+    pub const MAX_ENTRY_BYTES: u64 = 32 << 20;
+
     /// These limits raised to what `manifest` asks for, as far as the user
     /// allowed it for this plugin version in the plugin manager
     /// ([`consent_for`]; nothing allowed: not raised) — a plugin does not
@@ -1900,6 +1906,17 @@ impl WasmHost {
             && *n0 == n
         {
             return Ok(c.clone());
+        }
+        if let Some((_, n)) = stamp
+            && n > Limits::MAX_ENTRY_BYTES
+        {
+            return Err(PluginError::Runtime(format!(
+                "{}: {} MB, more than the {} MB a plugin's program may have (build it with \
+                 `--release`, and keep data in files beside the manifest)",
+                entry.display(),
+                n.div_ceil(1 << 20),
+                Limits::MAX_ENTRY_BYTES >> 20,
+            )));
         }
         let c = Component::from_file(&self.engine, entry)?;
         if let Some((t, n)) = stamp {
@@ -4341,6 +4358,30 @@ mod tests {
         assert!(b.table_growing(0, MAX_TABLE_ELEMENTS, None).unwrap());
         assert!(!b.table_growing(0, MAX_TABLE_ELEMENTS + 1, None).unwrap());
         assert!(b.instances() <= 64 && b.memories() <= 16 && b.tables() <= 64);
+    }
+
+    /// A plugin's program has a largest size: a longer file is refused
+    /// before it is read (the file here has a length and no content).
+    #[test]
+    fn a_program_too_large_is_not_compiled() {
+        let dir = std::env::temp_dir().join(format!("ohl-plugin-size-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join(MANIFEST_FILE),
+            "[plugin]\nname=\"large\"\nversion=\"1\"\nsdk=\"0.3\"\ntier=\"wasm\"\nentry=\"x.wasm\"",
+        )
+        .unwrap();
+        let load = |bytes: u64| {
+            let f = std::fs::File::create(dir.join("x.wasm")).unwrap();
+            f.set_len(bytes).unwrap();
+            let host = WasmHost::new().unwrap();
+            host.load(&dir).err().unwrap().to_string()
+        };
+        let e = load(Limits::MAX_ENTRY_BYTES + 1);
+        assert!(e.contains("33 MB, more than the 32 MB"), "{e}");
+        let e = load(100);
+        assert!(!e.contains("more than"), "small, and no program: {e}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
