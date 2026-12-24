@@ -162,6 +162,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Routes table | OHL-Design | Tables menu / quick bar | [tables#the-routes-table](tables.md#the-routes-table) |
 | Safety volumes | OHL-Design | Checks › Safety volumes… | [safety-volumes](safety-volumes.md) |
 | Sagging (Properties of a section) | OHL-Design | select a section › Properties | [sagging#the-sagging-panel](sagging.md#the-sagging-panel) |
+| Saved after the project was closed | OHL-Design | opening a project, when there is something to take | [project-windows#saved-after-the-project-was-closed](project-windows.md#saved-after-the-project-was-closed) |
 | Section | OHL-Foundations | Foundation › Section; View | [foundations-app#the-section](foundations-app.md#the-section) |
 | Sections table | OHL-Design | Tables menu / quick bar | [tables#the-sections-table](tables.md#the-sections-table) |
 | Sheet preview (window; View › Sheet preview menu) | OHL-Design | Profile sheets › Preview sheet; View › Sheet preview | [profile-sheets#the-sheet-preview-window](profile-sheets.md#the-sheet-preview-window); the menu: [drawings#sheet-preview](drawings.md#sheet-preview) |

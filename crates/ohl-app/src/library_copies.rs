@@ -20,6 +20,11 @@
 //!   left is only removed a day after its last change ([`LEFT_AFTER`]);
 //! - a copy of a program before the locks tells nothing about its process:
 //!   a week after its last change ([`UNKNOWN_AFTER`]).
+//!
+//! What OHL-Structure or OHL-Foundations saves into a copy left (OHL-Design
+//! closed or crashed) is not in the project: it is offered when the project
+//! is open again ([`left_behind`]), and such a copy stays a month
+//! ([`UNTAKEN_AFTER`]).
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
@@ -38,6 +43,9 @@ const LEFT_AFTER: Duration = Duration::from_secs(24 * 3600);
 
 /// A copy without a lock file (of an earlier version) likewise.
 const UNKNOWN_AFTER: Duration = Duration::from_secs(7 * 24 * 3600);
+
+/// A copy holding files the project never took stays this long.
+const UNTAKEN_AFTER: Duration = Duration::from_secs(30 * 24 * 3600);
 
 /// The end of a process's lock file's name.
 const LOCK: &str = ".lock";
@@ -323,6 +331,11 @@ fn remove_left(root: &Path, own: u32, now: SystemTime) -> usize {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (None, UNKNOWN_AFTER),
             Err(_) => continue,
         };
+        let age = if untaken(&e.path()).is_empty() {
+            age
+        } else {
+            UNTAKEN_AFTER
+        };
         if old(&e.path(), age) && remove(&e.path()) {
             removed += 1;
         }
@@ -350,6 +363,127 @@ fn remove_left(root: &Path, own: u32, now: SystemTime) -> usize {
         }
     }
     removed
+}
+
+/// The project holds what is in the copy `work` as it was at `then`
+/// ([`left_behind`]: what is written there later, and never taken, is found
+/// by its time).
+pub fn in_step(work: &Path, then: SystemTime) {
+    let mark = File::options()
+        .write(true)
+        .open(work.join(working_copy::MARK));
+    if let Err(e) = mark.and_then(|f| f.set_modified(then)) {
+        log::warn!("{}: {e}", work.display());
+    }
+}
+
+/// The library files of the copy `work` written since the project took it
+/// last ([`in_step`]): kind, path, when.
+fn untaken(work: &Path) -> Vec<(&'static str, PathBuf, SystemTime)> {
+    let written = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    // (A copy of a version before 2026-12-24 tells nothing.)
+    let Some(taken) = written(&work.join(working_copy::MARK)) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (kind, ext) in PROJECT_LIBRARIES {
+        for f in crate::model::kind_files(&work.join(library_folder(kind)), kind, ext) {
+            if let Some(t) = written(&f).filter(|t| *t > taken) {
+                out.push((kind, f, t));
+            }
+        }
+    }
+    out
+}
+
+/// A library file saved into a copy after OHL-Design was closed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Left {
+    /// The copy.
+    pub work: PathBuf,
+    /// Its library kind.
+    pub kind: &'static str,
+    /// Its name.
+    pub name: String,
+    /// What it says.
+    pub text: String,
+    /// When it was saved.
+    pub at: SystemTime,
+}
+
+/// What was saved into the copies of the project whose copy is `work` left
+/// by processes that ended, and the project does not hold: the latest of
+/// each file, by kind and name.
+pub fn left_behind(work: &Path, session: &Session) -> Vec<Left> {
+    let Some((root, name)) = work.parent().zip(work.file_name().and_then(|n| n.to_str())) else {
+        return Vec::new();
+    };
+    let Some((project, own)) = name.rsplit_once('-') else {
+        return Vec::new();
+    };
+    let mut out: BTreeMap<(&str, String), Left> = BTreeMap::new();
+    for e in std::fs::read_dir(root).into_iter().flatten().flatten() {
+        let of = e.file_name();
+        let Some((_, pid)) = (of.to_str().and_then(|n| n.rsplit_once('-')))
+            .filter(|(p, pid)| *p == project && *pid != own)
+        else {
+            continue;
+        };
+        // (One still running takes its files itself.)
+        let ended = open_lock(&root.join(format!("{pid}{LOCK}")), false)
+            .map_or(true, |f| f.try_lock().is_ok());
+        if !ended {
+            continue;
+        }
+        for (kind, path, at) in untaken(&e.path()) {
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+            let Some((name, text)) = name.zip(std::fs::read_to_string(&path).ok()) else {
+                continue;
+            };
+            let left = Left {
+                work: e.path(),
+                kind,
+                name: name.clone(),
+                text,
+                at,
+            };
+            // (An older one of the same file is done with.)
+            let before = out.remove(&(kind, name.clone()));
+            let (last, older) = match before {
+                Some(b) if b.at >= at => (b, Some(left)),
+                b => (left, b),
+            };
+            if let Some(o) = older {
+                settled(&o);
+            }
+            out.insert((kind, name), last);
+        }
+    }
+    out.retain(|(kind, name), l| {
+        let held = session.library_texts(kind);
+        let taken = held.get(name).is_some_and(|t| t.text() == l.text);
+        // (Not offered once the project's has changed again, either.)
+        if taken {
+            settled(l);
+        }
+        !taken
+    });
+    out.into_values().collect()
+}
+
+/// File `l` of a copy left is done with: as old as what the project took,
+/// unless it was saved again since.
+fn settled(l: &Left) {
+    let at = l.work.join(library_folder(l.kind)).join(&l.name);
+    let written = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    if written(&at) == Some(l.at)
+        && let Some(taken) = written(&l.work.join(working_copy::MARK))
+    {
+        let file = File::options().write(true).open(&at);
+        if let Err(e) = file.and_then(|f| f.set_modified(taken)) {
+            log::warn!("{}: {e}", at.display());
+        }
+    }
 }
 
 /// The last change of anything in the folder (or of the file) `at`; none

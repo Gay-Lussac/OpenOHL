@@ -98,6 +98,12 @@ cloud.*; else:
 | **skip duplicates** | — | A point already stored exactly (same coordinates on the cloud's 1 mm scale, same class) is not added: the stored one, the first imported, stays. The others are added. |
 | **replace the area** | — | The stored points inside the files' footprints are withheld first (kept in the project, gone for every view and check), then every point added. NOT ON THE SAFE SIDE where a file does not cover its rectangle: old points there go from every check — the import says how many it withheld, and *restore withheld* in [Edit LiDAR points](tools-terrain.md#edit-lidar-points) brings them back. |
 
+If an import stops midway (a file that cannot be read, Stop), the files
+before are in the cloud, and with **replace the area** the stored points of
+**every** file's rectangle are withheld already. The message says which
+files are in and how many points are withheld: import the remaining files with
+**add all**, or restore the withheld points.
+
 When done, the import adds *n points already stored exactly not added*
 or *n stored points in the files' footprints withheld* to what it says.
 An import is not an undo step: points it withheld are restored with the

@@ -9,6 +9,7 @@
 //! `sqlite3 .dump`s). Its tables, schema 6, and the upgrades of older
 //! files (`SqliteStore::prepare`) are this store's own.
 
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -97,6 +98,12 @@ pub(crate) const COLLAB_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS edit_grant (
 /// through [`Store`].
 pub struct SqliteStore {
     conn: Connection,
+    /// The step that began the transaction under way, if any.
+    outer: RefCell<Option<String>>,
+    /// The project's last log entry as this store last read or wrote it
+    /// (none: not opened yet, or for reading only). Another one means that
+    /// another program changed the project since.
+    seen: Cell<Option<i64>>,
 }
 
 #[cfg(test)]
@@ -186,17 +193,57 @@ fn spatial_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SpatialRow> {
 }
 
 impl SqliteStore {
+    fn of(conn: Connection) -> Self {
+        Self {
+            conn,
+            outer: RefCell::new(None),
+            seen: Cell::new(None),
+        }
+    }
+
+    /// The transaction of the outermost step begun, as the one writer of the
+    /// file from here on: another one writing is waited for (some seconds; a
+    /// transaction that reads first and writes later is refused at once
+    /// instead). Refused where another program changed the project since it
+    /// was read: what this session holds is no longer what is in the file.
+    fn begin(&self) -> Result<(), SessionError> {
+        self.conn.execute_batch("BEGIN IMMEDIATE").map_err(|e| {
+            use rusqlite::ErrorCode::{DatabaseBusy, DatabaseLocked};
+            match e.sqlite_error_code() {
+                Some(DatabaseBusy | DatabaseLocked) => SessionError::Refused(
+                    "the project file is being written by something else (an import, another \
+                     program): nothing was changed, try again in a moment"
+                        .into(),
+                ),
+                _ => e.into(),
+            }
+        })?;
+        let same = self
+            .last_seq()
+            .map(|last| self.seen.get().is_none_or(|seen| seen == last));
+        if let Ok(true) = same {
+            return Ok(());
+        }
+        let _ = self.conn.execute_batch("ROLLBACK");
+        same?;
+        Err(SessionError::Refused(
+            "another program changed this project since it was opened here: nothing was \
+             changed. Close the project and open it again to go on"
+                .into(),
+        ))
+    }
+
     /// Opens the project file at `path` to write it (created if missing).
     pub fn open(path: &Path) -> Result<Self, SessionError> {
         let conn = ohl_project_file::open(path).map_err(SessionError::Store)?;
-        Ok(Self { conn })
+        Ok(Self::of(conn))
     }
 
     /// Opens the existing project file at `path` read-only (as immutable
     /// when no program has it open: no `-wal` beside it).
     pub fn open_read_only(path: &Path) -> Result<Self, SessionError> {
         let conn = ohl_project_file::open_read_only(path).map_err(SessionError::Store)?;
-        Ok(Self { conn })
+        Ok(Self::of(conn))
     }
 
     /// A copy in memory of the project file at `path` (read as
@@ -212,7 +259,7 @@ impl SqliteStore {
         )?;
         drop(from);
         let conn = ohl_project_file::take(copy).map_err(SessionError::Store)?;
-        Ok(Self { conn })
+        Ok(Self::of(conn))
     }
 
     /// Makes and upgrades the tables of a project file and returns its
@@ -488,7 +535,12 @@ impl SqliteStore {
 
 impl Store for SqliteStore {
     fn prepare(&self, label: &Path, writable: bool) -> Result<Grid, SessionError> {
-        self.prepare_file(label, writable)
+        let grid = self.prepare_file(label, writable)?;
+        // (Before the objects are read: what comes between is seen too.)
+        if writable {
+            self.seen.set(Some(self.last_seq()?));
+        }
+        Ok(grid)
     }
 
     fn mark_object_upgrades_done(&self) -> Result<(), SessionError> {
@@ -496,18 +548,37 @@ impl Store for SqliteStore {
     }
 
     fn savepoint(&self, name: &str) -> Result<(), SessionError> {
+        let outermost = self.conn.is_autocommit() && !self.conn.is_readonly("main")?;
+        if outermost {
+            self.begin()?;
+            *self.outer.borrow_mut() = Some(name.to_owned());
+        }
         self.conn.execute_batch(&format!("SAVEPOINT {name}"))?;
         Ok(())
     }
 
     fn release(&self, name: &str) -> Result<(), SessionError> {
-        self.conn.execute_batch(&format!("RELEASE {name}"))?;
+        if self.outer.borrow().as_deref() == Some(name) {
+            let last = self.last_seq()?;
+            // (Failed, it is still there to be rolled back.)
+            self.conn.execute_batch("COMMIT")?;
+            *self.outer.borrow_mut() = None;
+            self.seen.set(self.seen.get().map(|_| last));
+        } else {
+            self.conn.execute_batch(&format!("RELEASE {name}"))?;
+        }
         Ok(())
     }
 
     fn roll_back_to(&self, name: &str) -> Result<(), SessionError> {
-        self.conn
-            .execute_batch(&format!("ROLLBACK TO {name}; RELEASE {name}"))?;
+        let outermost = self.outer.borrow().as_deref() == Some(name);
+        if outermost {
+            *self.outer.borrow_mut() = None;
+            self.conn.execute_batch("ROLLBACK")?;
+        } else {
+            self.conn
+                .execute_batch(&format!("ROLLBACK TO {name}; RELEASE {name}"))?;
+        }
         Ok(())
     }
 

@@ -310,3 +310,73 @@ fn files_of_one_point_or_none_skip_their_duplicates() {
     let cloud = store.cloud(Some("c")).unwrap();
     assert_eq!(cloud.points, 400 + 4);
 }
+
+/// Two files replace an area and the second cannot be read any more when its
+/// turn comes (cut short while the first is taken): what is in, what
+/// is not and what is withheld is said, and the cloud's counts agree with it
+/// (code review 2026-12-24: only "cannot read" was said, and the points that
+/// the second file was to replace were silently gone).
+#[test]
+fn a_replacement_stopped_midway_says_what_it_left() {
+    let (db, mut store, b, _, pb) = setup("overlap-stopped");
+    let cut = db.with_file_name("cut.laz");
+    write_tile(&cut, 0.0, 30.0);
+    let whole = std::fs::read(&cut).unwrap();
+    let said = store
+        .import_tiles_with(
+            "c",
+            &[b, cut.clone()],
+            "",
+            None,
+            32.0,
+            0.001,
+            None,
+            Overlap::Replace,
+            &Budget::new(),
+            |_, _, _| std::fs::write(&cut, &whole[..whole.len() * 6 / 10]).unwrap(),
+        )
+        .unwrap_err()
+        .to_string();
+    let cloud = store.cloud(Some("c")).unwrap();
+    let withheld = store.withheld(&cloud).unwrap();
+    assert!(withheld > 0);
+    assert!(said.contains("stopped at cut.laz"), "{said}");
+    assert!(said.contains("in the cloud already: b.laz"), "{said}");
+    assert!(said.contains(&format!("{withheld} points")), "{said}");
+    let now = stored(&store);
+    assert!(pb.iter().map(mm).all(|p| now.binary_search(&p).is_ok()));
+    assert_eq!(cloud.points, now.len() as u64, "the summary agrees");
+}
+
+/// Points imported while the project file is edited beside: each waits for
+/// the other. A transaction that read first and wrote later was refused in
+/// the middle of the import, the edit having written between (code review
+/// 2026-12-24).
+#[test]
+fn an_import_waits_for_the_edits_of_the_project() {
+    let (db, mut store, b, _, pb) = setup("import-beside");
+    let before = store.cloud(Some("c")).unwrap().points;
+    let (told, began) = std::sync::mpsc::channel();
+    let beside = std::thread::spawn(move || {
+        let c = rusqlite::Connection::open(db).unwrap();
+        for k in 0..60 {
+            c.execute_batch("BEGIN IMMEDIATE").unwrap();
+            let _ = told.send(());
+            c.execute("CREATE TABLE IF NOT EXISTS beside (k)", [])
+                .unwrap();
+            c.execute("INSERT INTO beside VALUES (?1)", [k]).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            c.execute_batch("COMMIT").unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    });
+    began.recv().unwrap();
+    let mut times = 0;
+    while times == 0 || !beside.is_finished() {
+        import(&mut store, &b, Overlap::AddAll);
+        times += 1;
+    }
+    beside.join().unwrap();
+    let now = store.cloud(Some("c")).unwrap().points;
+    assert_eq!(now, before + times * pb.len() as u64);
+}

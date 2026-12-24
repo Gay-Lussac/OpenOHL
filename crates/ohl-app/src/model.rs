@@ -1120,6 +1120,9 @@ pub struct Model {
     pub library_dir: Option<PathBuf>,
     /// What is known of that folder ([`Model::restore_libraries`]).
     pub library_copy: std::sync::Arc<crate::library_copies::Known>,
+    /// Library files were saved while the project was lent to an action on
+    /// LiDAR points ([`Model::store_libraries`]).
+    pub store_owed: bool,
     /// What is written next to the wires in each view (Project › Sections › Display
     /// options; this user's choice).
     pub section_display: crate::annotations::SectionDisplay,
@@ -1672,7 +1675,7 @@ pub fn library_folder(kind: &str) -> &str {
 
 /// The files of library `kind` (extension `extension`) at `at`: for
 /// `loads` only the `*.loads.csv` files and the made load cases.
-fn kind_files(at: &Path, kind: &str, extension: &str) -> Vec<PathBuf> {
+pub(crate) fn kind_files(at: &Path, kind: &str, extension: &str) -> Vec<PathBuf> {
     let mut files = files_at(at, extension);
     if kind == "loads" {
         let ends = |f: &PathBuf, with: &str| {
@@ -1956,6 +1959,7 @@ fn project_libraries(
         }
         log(format!("{kind}: {} file(s) from the project", stored.len()));
     }
+    crate::library_copies::in_step(&work, std::time::SystemTime::now());
     Ok((work, known))
 }
 
@@ -3074,6 +3078,7 @@ impl Model {
             points_percent: self.points_percent,
             library_dir: self.library_dir.clone(),
             library_copy: self.library_copy.clone(),
+            store_owed: false,
             section_display: self.section_display.clone(),
             cases_shown: self.cases_shown,
             plugin_columns: Vec::new(),
@@ -3163,7 +3168,19 @@ impl Model {
     /// libraries read from their files.
     pub fn store_libraries(&mut self) -> Result<usize, String> {
         use ohl_structure_edit::working_copy;
+        // (The project is lent to an action on LiDAR points: what was saved
+        // is taken when it ends, [`crate::lidar_edit::frame`].)
+        if self.library_dir.is_some()
+            && matches!(&self.editing, Err(why) if why == crate::lidar_edit::BUSY)
+        {
+            self.store_owed = true;
+            return Err(format!(
+                "{}: the libraries saved meanwhile are kept in the project once it ends",
+                crate::lidar_edit::BUSY
+            ));
+        }
         self.restore_libraries()?;
+        let looked = std::time::SystemTime::now();
         let (Some(work), Ok(e)) = (&self.library_dir, &self.editing) else {
             return Ok(0);
         };
@@ -3232,6 +3249,7 @@ impl Model {
                 self.library_copy.as_kept(&work.join(of_copy));
             }
         }
+        crate::library_copies::in_step(&work, looked);
         Ok(n)
     }
 
@@ -5575,6 +5593,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         points_percent,
         library_dir,
         library_copy: std::sync::Arc::new(library_copy),
+        store_owed: false,
         section_display,
         cases_shown,
         viewer_session,

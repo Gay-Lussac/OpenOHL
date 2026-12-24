@@ -760,7 +760,7 @@ impl crate::Store {
         name: &str,
         changes: &[PointChange],
     ) -> Result<Vec<PointChange>, StoreError> {
-        let tx = self.conn.transaction()?;
+        let tx = crate::writing(&mut self.conn)?;
         let cloud = cloud_named(&tx, name)?;
         let applied = change_points(&tx, &cloud, changes, None)?;
         tx.commit()?;

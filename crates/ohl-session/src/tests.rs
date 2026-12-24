@@ -3004,3 +3004,64 @@ fn a_place_far_away_is_refused() {
     assert!(!check(3e8, None) && !check(3e8, Some(far(1.0))));
     assert!(check(2e8, Some(far(3e8))) && check(1.0, Some(far(3e8))));
 }
+
+/// Two programs on one project file: what the second one holds is no longer
+/// what is in the file once the first one changed it, so its edits are
+/// refused with nothing written, until it opens the project again.
+#[test]
+fn a_project_changed_by_another_program_refuses_the_edits_of_this_one() {
+    let (path, mut first) = project("two-programs");
+    let mut second = Session::open(&path).unwrap();
+    let [x, y, z] = position(&first, "T3");
+    let to = |x: f64| Command::MoveStructure {
+        id: "T3".into(),
+        position: [x, y, z],
+    };
+    // Each one after the other's reading only: nothing in the way.
+    first.apply("ana", to(x + 1.0)).unwrap();
+    let e = second.apply("ana", to(x + 2.0)).unwrap_err();
+    assert!(e.to_string().contains("another program changed"), "{e}");
+    assert_eq!(position(&second, "T3")[0], x, "nor in its memory");
+    let e = second.put_library_file("ana", "rules", "a.ohlr", "#");
+    assert!(e.is_err());
+    let entries = |s: &Session| s.last_seq().unwrap();
+    assert_eq!(entries(&Session::open(&path).unwrap()), entries(&first));
+    // The first one goes on, and the second one once it read the file again.
+    first.apply("ana", to(x + 3.0)).unwrap();
+    let mut second = Session::open(&path).unwrap();
+    assert_eq!(position(&second, "T3")[0], x + 3.0);
+    second.apply("ana", to(x + 4.0)).unwrap();
+    assert!(first.undo("ana").is_err());
+    let read = Session::open(&path).unwrap();
+    assert_eq!(position(&read, "T3")[0], x + 4.0);
+}
+
+/// An edit while something else writes in the project file (points
+/// imported) waits for it, also when it wrote after the edit began to read.
+#[test]
+fn an_edit_waits_for_what_else_writes_the_file() {
+    let (path, mut s) = project("writer-beside");
+    let [x, y, z] = position(&s, "T3");
+    let (told, began) = std::sync::mpsc::channel();
+    let beside = std::thread::spawn(move || {
+        let c = rusqlite::Connection::open(path).unwrap();
+        for k in 0..20 {
+            c.execute_batch("BEGIN IMMEDIATE").unwrap();
+            let _ = told.send(());
+            c.execute("CREATE TABLE IF NOT EXISTS beside (k)", [])
+                .unwrap();
+            c.execute("INSERT INTO beside VALUES (?1)", [k]).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            c.execute_batch("COMMIT").unwrap();
+        }
+    });
+    began.recv().unwrap();
+    for k in 1..=20 {
+        let position = [x + f64::from(k), y, z];
+        let id = "T3".into();
+        s.apply("ana", Command::MoveStructure { id, position })
+            .unwrap();
+    }
+    beside.join().unwrap();
+    assert_eq!(position(&s, "T3")[0], x + 20.0);
+}

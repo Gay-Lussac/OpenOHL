@@ -10,6 +10,14 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: every run started from this thread is stopped as it starts,
+    /// its answer waited for: one that never looks at its token gives a
+    /// result all the same.
+    pub static STOP_AT_ONCE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// A background computation and its last answer.
 pub struct Job<T> {
     running: Option<(Instant, Receiver<Result<T, String>>)>,
@@ -126,7 +134,14 @@ impl<T: Send + 'static> Job<T> {
     /// a computation that checks it (a budget's token) ends early.
     pub fn cancel_token(&mut self) -> ohl_core::budget::CancelToken {
         let token = ohl_core::budget::CancelToken::new();
-        self.cancel = Some(token.clone());
+        #[cfg(test)]
+        if STOP_AT_ONCE.get() {
+            token.cancel();
+        }
+        // (While one runs none is started: Stop keeps its token.)
+        if self.running.is_none() {
+            self.cancel = Some(token.clone());
+        }
         token
     }
 

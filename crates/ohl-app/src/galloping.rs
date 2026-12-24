@@ -248,6 +248,7 @@ impl GallopingWindow {
         });
         let weather = solved.case.clone();
         let case = solved.case.name.clone();
+        let cancel = self.job.cancel_token();
         let asked = self.asked(model);
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
@@ -300,8 +301,9 @@ impl GallopingWindow {
                 ohl_clearance::solve_notes::Check::BETWEEN,
             ));
             // Exit clause: well under a second for any line.
-            let budget =
-                ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(300));
+            let budget = ohl_core::budget::Budget::new()
+                .time_limit(std::time::Duration::from_secs(300))
+                .cancel_token(cancel.clone());
             let mut pairs = galloping::check(&params, &wires, &budget)?;
             let short = |p: &galloping::GallopingPair| p.distance - p.required.unwrap_or(0.0);
             pairs.sort_by(|a, b| short(a).total_cmp(&short(b)));

@@ -1422,6 +1422,7 @@ impl PhaseDistanceWindow {
         } else {
             Vec::new()
         };
+        let cancel = self.job.cancel_token();
         let asked = self.asked(model);
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
@@ -1465,8 +1466,9 @@ impl PhaseDistanceWindow {
                     .find_map(|l| on.outside(l.conductors.iter().map(|c| &c.wire)));
                 // Exit clause: the pairs of a 25 km line at about 20
                 // levels in seconds.
-                let budget =
-                    ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
+                let budget = ohl_core::budget::Budget::new()
+                    .time_limit(std::time::Duration::from_secs(600))
+                    .cancel_token(cancel.clone());
                 let pairs = ohl_io::checks::unequal_wind(
                     &host,
                     &check,
@@ -1559,8 +1561,9 @@ impl PhaseDistanceWindow {
                 let cs = conductors(&line, &solved.shapes, &library);
                 outside = outside.or_else(|| on.outside(cs.iter().map(|c| &c.wire)));
                 // Exit clause: about a second for a 25 km line.
-                let budget =
-                    ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(300));
+                let budget = ohl_core::budget::Budget::new()
+                    .time_limit(std::time::Duration::from_secs(300))
+                    .cancel_token(cancel.clone());
                 let pairs = ohl_io::checks::phase_distance(
                     &host,
                     &check,

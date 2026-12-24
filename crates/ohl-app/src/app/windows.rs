@@ -1584,6 +1584,7 @@ pub(super) fn escape_busy(ctx: &egui::Context, r: &Ready) -> bool {
         || r.view3d.area.is_some()
         || r.profile.area.is_some()
         || r.lidar_window.is_some()
+        || !r.left_behind.files.is_empty()
         || egui::Popup::is_any_open(ctx)
 }
 

@@ -276,6 +276,7 @@ impl WireTensionsWindow {
         };
         let (scope, ticked) = (self.scope.clone(), self.local);
         let _s = crate::perf::span("run: the revision taken, the job started");
+        let cancel = self.job.cancel_token();
         let asked = self.asked();
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
@@ -293,7 +294,7 @@ impl WireTensionsWindow {
             let flexible = at.setup.is_some();
             let tag = format!(" (level {})", at.level.number());
             let mut tally = ohl_loads::LevelTally::default();
-            let budget = ohl_loads::default_budget();
+            let budget = ohl_loads::default_budget().cancel_token(cancel.clone());
             // Each case once per calculation its rules ask (2026-11-01):
             // the rigid solve, and at level 3 the level-3 solve too.
             let mut solved = Vec::new();
@@ -306,6 +307,9 @@ impl WireTensionsWindow {
                 |r| r.calculation,
             );
             for (k, calc) in plan {
+                if cancel.is_cancelled() {
+                    return Err("cancelled".into());
+                }
                 let case = &cases[k];
                 let line = ohl_clearance::calculation::line_for(line, calc);
                 let label = ohl_clearance::calculation::label(&case.name, calc);

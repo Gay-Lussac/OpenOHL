@@ -885,6 +885,33 @@ fn run_frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
     if k > 1 {
         log::info!("{done} of {k} actions on LiDAR points applied");
     }
+    take_libraries_owed(r);
+}
+
+/// The library files saved while the project was lent to an action
+/// ([`Model::store_libraries`]) kept in it now, and read again.
+pub(crate) fn take_libraries_owed(r: &mut crate::app::Ready) {
+    let Some(dir) = r.model.library_dir.clone() else {
+        return;
+    };
+    if !std::mem::take(&mut r.model.store_owed) {
+        return;
+    }
+    let of_action = r.status.take();
+    r.library_saved(
+        crate::library::LibraryKind::StructureTypes,
+        crate::library::PageAction::Saved(dir),
+    );
+    let (kept, failed) = r.status.take().unwrap_or_default();
+    let kept = if failed {
+        kept
+    } else {
+        "the libraries saved meanwhile are kept in the project".to_owned()
+    };
+    r.status = Some(match of_action {
+        Some((m, e)) => (format!("{m}\n{kept}"), e || failed),
+        None => (kept, failed),
+    });
 }
 
 impl Model {

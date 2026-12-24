@@ -238,6 +238,7 @@ impl IceSheddingWindow {
         let rules = self.rules.clone();
         let targets = on.targets(&model.line);
         self.saving.stale = None;
+        let cancel = self.job.cancel_token();
         let asked = self.asked();
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
@@ -246,6 +247,9 @@ impl IceSheddingWindow {
             notes.splice(0..0, on.notes().into_iter().chain(local.rigid_notes()));
             let mut shapes = Vec::new();
             for (case, calc) in &plan {
+                if cancel.is_cancelled() {
+                    return Err("cancelled".into());
+                }
                 let l = ohl_clearance::calculation::line_for(line, *calc);
                 let (solved, failed) = on.exact_of(&l, local.sections(&l, &library, case));
                 for (id, e) in failed {
@@ -262,8 +266,9 @@ impl IceSheddingWindow {
                 .map(|((c, k), s)| (c, *k, s.as_slice()))
                 .collect();
             // Exit clause: seconds for a long line.
-            let budget =
-                ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
+            let budget = ohl_core::budget::Budget::new()
+                .time_limit(std::time::Duration::from_secs(600))
+                .cancel_token(cancel.clone());
             let mut report = engine::check(
                 line,
                 &library,

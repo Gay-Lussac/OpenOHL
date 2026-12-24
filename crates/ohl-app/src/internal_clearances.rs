@@ -621,6 +621,7 @@ impl InternalClearancesWindow {
             .notes
             .extend(group_study_note(&crate::case_groups::groups(model)));
         let base = (!study.at.is_empty()).then(|| on.line(&model.line).clone());
+        let cancel = self.job.cancel_token();
         let asked = self.asked();
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
@@ -641,6 +642,9 @@ impl InternalClearancesWindow {
             }
             notes.extend(study.notes.iter().cloned());
             for case in &cases {
+                if cancel.is_cancelled() {
+                    return Err("cancelled".into());
+                }
                 let s = scoped(local.solved(&library, case.clone()));
                 notes.extend(
                     s.failed
@@ -651,8 +655,9 @@ impl InternalClearancesWindow {
             }
             let views = views_of(&solved);
             // Exit clause: ten minutes is far beyond a line's structures.
-            let budget =
-                ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
+            let budget = ohl_core::budget::Budget::new()
+                .time_limit(std::time::Duration::from_secs(600))
+                .cancel_token(cancel.clone());
             let mut report =
                 internal::check(line, &views, &bodies, &fits, &rules, &filter, &budget)?;
             if on.reads_targets() {

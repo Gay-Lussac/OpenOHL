@@ -207,6 +207,7 @@ impl StringChecksWindow {
         let local = crate::local_solve::prepare(on.line(&model.line), self.local, LOCAL.0);
         let library = model.library.clone();
         let rules = self.rules.clone();
+        let cancel = self.job.cancel_token();
         let asked = self.asked();
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
@@ -217,7 +218,7 @@ impl StringChecksWindow {
             let at = level.prepare(line, &library, &cases);
             let flexible = at.setup.is_some();
             let mut tally = ohl_loads::LevelTally::default();
-            let budget = ohl_loads::default_budget();
+            let budget = ohl_loads::default_budget().cancel_token(cancel.clone());
             // Per solve (rigid, level 3): the sections and the fixed
             // posts' loads (their ratings) of each case and calculation.
             type Solved = Vec<(
@@ -236,6 +237,9 @@ impl StringChecksWindow {
                 |r| r.calculation,
             );
             for (k, calc) in plan {
+                if cancel.is_cancelled() {
+                    return Err("cancelled".into());
+                }
                 let case = &cases[k];
                 let line = ohl_clearance::calculation::line_for(line, calc);
                 let label = ohl_clearance::calculation::label(&case.name, calc);

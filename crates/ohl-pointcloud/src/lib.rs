@@ -148,6 +148,14 @@ impl From<rusqlite::Error> for StoreError {
     }
 }
 
+/// A transaction that writes, the file's one writer from its beginning: an
+/// edit of the project under way is waited for (some seconds). One that
+/// reads first and writes later is refused at once instead, when something
+/// was written between.
+pub(crate) fn writing(conn: &mut Connection) -> Result<rusqlite::Transaction<'_>, rusqlite::Error> {
+    conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+}
+
 fn err(m: impl Into<String>) -> StoreError {
     StoreError(m.into())
 }
@@ -1130,13 +1138,19 @@ impl Store {
         }
         let skip = overlap == overlap::Overlap::SkipDuplicates;
         for (k, tile) in tiles.iter().enumerate() {
-            let (pending, n) = read_tile(&cloud, tile, moved, budget)?;
-            self.write_pending(
-                &cloud,
-                pending,
-                Some((tile, n)),
-                skip.then_some(&mut done.skipped),
-            )?;
+            let taken = read_tile(&cloud, tile, moved, budget).and_then(|(pending, n)| {
+                self.write_pending(
+                    &cloud,
+                    pending,
+                    Some((tile, n)),
+                    skip.then_some(&mut done.skipped),
+                )?;
+                Ok(n)
+            });
+            let n = match taken {
+                Ok(n) => n,
+                Err(e) => return Err(self.stopped_midway(&cloud, tiles, k, &done, e)),
+            };
             stats.read += 1;
             stats.points_read += n;
             progress(k, tile, n);
@@ -1148,6 +1162,58 @@ impl Store {
         // now, once).
         self.index_blocks()?;
         Ok((self.cloud(Some(name))?, stats, done))
+    }
+
+    /// What an import that stopped at file `k` with `why` left in the cloud,
+    /// said: the files before it are in (one transaction each) and the
+    /// points replaced are withheld already. The cloud's summary, levels
+    /// and index are made to agree with that.
+    fn stopped_midway(
+        &mut self,
+        cloud: &CloudInfo,
+        tiles: &[PathBuf],
+        k: usize,
+        done: &overlap::Overlapped,
+        why: StoreError,
+    ) -> StoreError {
+        let withheld: u64 = done.withheld.values().sum();
+        if k == 0 && withheld == 0 {
+            return why;
+        }
+        let name = |t: &PathBuf| {
+            t.file_name()
+                .map_or_else(|| t.display().to_string(), |n| n.to_string_lossy().into())
+        };
+        let mut said = format!("{why}. The import stopped at {}: ", name(&tiles[k]));
+        if k == 0 {
+            said += "no file is in the cloud";
+        } else {
+            let list: Vec<String> = tiles[..k].iter().map(name).collect();
+            said += &format!("in the cloud already: {}", list.join(", "));
+        }
+        if withheld > 0 {
+            said += &format!(
+                "; {withheld} points stored before in the files' area are withheld, although not \
+                 every file that replaces them is in: import the remaining files with \"add all\", or \
+                 restore the withheld points"
+            );
+        }
+        // (A budget of its own: the import's may be what ran out.)
+        let after = self
+            .update_summary(cloud)
+            .and_then(|()| {
+                self.build_lod(
+                    cloud,
+                    &Budget::new().time_limit(std::time::Duration::from_secs(600)),
+                    |_, _| {},
+                )
+                .map(|_| ())
+            })
+            .and_then(|()| self.index_blocks().map(|_| ()));
+        if let Err(e) = after {
+            said += &format!("; the cloud's summary could not be made again: {e}");
+        }
+        err(said)
     }
 
     /// Imports points (e.g. read from a COPC file, or made up for a test)
@@ -1328,7 +1394,7 @@ impl Store {
             let _ = self.delete_cloud(&temp);
             return Err(e);
         }
-        let tx = self.conn.transaction()?;
+        let tx = crate::writing(&mut self.conn)?;
         tx.execute("DELETE FROM pointcloud WHERE id = ?1", params![cloud.id])?;
         tx.execute(
             "UPDATE pointcloud SET name = ?2 WHERE id = ?1",
@@ -1379,7 +1445,7 @@ impl Store {
         mut skip: Option<&mut std::collections::BTreeMap<u8, u64>>,
     ) -> Result<(), StoreError> {
         let units = (cloud.chunk_size / cloud.scale).round() as i64;
-        let tx = self.conn.transaction()?;
+        let tx = crate::writing(&mut self.conn)?;
         {
             for ((cx, cy, class), mut b) in pending {
                 // Merge with a block from an earlier tile (chunks across
@@ -1597,7 +1663,7 @@ impl Store {
                     .flat_map(|h| h.join().expect("level builder thread"))
                     .collect()
             });
-            let tx = self.conn.transaction()?;
+            let tx = crate::writing(&mut self.conn)?;
             for ((id, _), levels) in batch.iter().zip(built) {
                 let (top, levels, sha) = levels.map_err(err)?;
                 tx.execute(

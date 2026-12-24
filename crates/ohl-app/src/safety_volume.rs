@@ -934,12 +934,14 @@ impl SafetyVolumeWindow {
                 )
             })
             .collect();
+        let cancel = self.job.cancel_token();
         let asked = self.asked(model);
         self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
             // Exit clause: an hour is far beyond what a line needs.
-            let budget =
-                ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(3600));
+            let budget = ohl_core::budget::Budget::new()
+                .time_limit(std::time::Duration::from_secs(3600))
+                .cancel_token(cancel.clone());
             let mut v = ohl_clearance::safety_volume::run(
                 &line,
                 &library,

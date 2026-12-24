@@ -624,3 +624,136 @@ fn analysis_windows_rendered_for_review() {
         std::fs::write(dir.join(format!("{}-controls.txt", shot.name)), text).unwrap();
     }
 }
+
+/// Stop ends the calculation of every check window that has one longer than
+/// a moment: a run stopped as it starts gives no result (code review
+/// 2026-12-24: these ten ran on unseen to their end, whatever Stop said).
+#[test]
+fn stop_reaches_the_calculation_of_every_window() {
+    type Open = fn(&mut crate::app::Ready);
+    type Said = fn(&mut crate::app::Ready) -> Option<Result<(), String>>;
+    /// The answer of a window's job, without what it holds.
+    macro_rules! said {
+        ($($window:ident).+) => {
+            |r| {
+                let answer = r.$($window).+.job.result.as_ref()?;
+                Some(answer.as_ref().map(|_| ()).map_err(Clone::clone))
+            }
+        };
+    }
+    type Window = (&'static str, fn(&str) -> model::Model, Open, Said);
+    let windows: [Window; 10] = [
+        (
+            "Wire tensions",
+            synthetic_of,
+            |r| {
+                r.wire_tensions.show(&r.model);
+                r.wire_tensions.rules = vec![ohl_clearance::tension::TensionRule {
+                    factor: 0.2,
+                    ..ohl_clearance::tension::TensionRule::blank("invented 0.2")
+                }];
+            },
+            said!(wire_tensions),
+        ),
+        (
+            "String checks",
+            synthetic_of,
+            |r| r.string_checks.show(&r.model),
+            said!(string_checks),
+        ),
+        (
+            "Internal clearances",
+            crate::tests::typed_project,
+            |r| {
+                r.internal_clearances.show(&r.model);
+                r.internal_clearances.rules = vec![ohl_clearance::internal::InternalRule {
+                    distance: ohl_clearance::rules::Requirement::Fixed(3.0),
+                    ..ohl_clearance::internal::InternalRule::blank("invented 3 m")
+                }];
+            },
+            said!(internal_clearances),
+        ),
+        (
+            "Galloping ellipses",
+            synthetic_of,
+            |r| r.galloping.show(&r.model, r.case),
+            said!(galloping),
+        ),
+        (
+            "Ice shedding",
+            synthetic_project,
+            |r| {
+                r.ice_shedding.show(&r.model);
+                r.ice_shedding.rules = ice_rules();
+            },
+            said!(ice_shedding),
+        ),
+        (
+            "Safety volumes",
+            synthetic_of,
+            |r| {
+                r.safety_volume.show(r.case);
+                r.safety_volume.settings.distance = ohl_clearance::rules::Requirement::Fixed(3.0);
+            },
+            said!(safety_volume),
+        ),
+        (
+            "Distance between conductors",
+            synthetic_of,
+            |r| {
+                r.phase_distance.show(&r.model);
+                r.phase_distance.cases.insert(0);
+            },
+            said!(phase_distance),
+        ),
+        (
+            "Distance between conductors under unequal wind",
+            synthetic_of,
+            |r| {
+                r.unequal_wind.show(&r.model);
+                r.unequal_wind.wind_step = 200.0;
+            },
+            said!(unequal_wind),
+        ),
+        (
+            "As-built wires",
+            example_cloud,
+            |r| r.wirefit.open = true,
+            said!(wirefit),
+        ),
+        (
+            "Buildings (fields)",
+            cloud_of,
+            |r| r.building_fields.show(r.case),
+            said!(building_fields),
+        ),
+    ];
+    crate::job::STOP_AT_ONCE.set(true);
+    let mut ran_on = Vec::new();
+    for (title, project, open, said) in windows {
+        let name = title.to_lowercase().replace([' ', '(', ')'], "-");
+        let mut h = harness(project(&format!("stopped-{name}")));
+        let plugin = match title {
+            "Buildings (fields)" => Some("tests/field-presets"),
+            t if t.starts_with("Distance between") => Some("tests/check-distance"),
+            _ => None,
+        };
+        if plugin.is_some_and(|p| !test_plugin(&mut h, p)) {
+            continue;
+        }
+        open(h.state_mut().ready().unwrap());
+        h.run_steps(8);
+        crate::tests::run_in(&h, title).click_accesskit();
+        let started = std::time::Instant::now();
+        while said(h.state_mut().ready().unwrap()).is_none() && started.elapsed().as_secs() < 60 {
+            h.step();
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        match said(h.state_mut().ready().unwrap()) {
+            Some(Err(e)) if e.contains("cancelled") => {}
+            other => ran_on.push(format!("{title}: {other:?}")),
+        }
+    }
+    crate::job::STOP_AT_ONCE.set(false);
+    assert!(ran_on.is_empty(), "{ran_on:#?}");
+}

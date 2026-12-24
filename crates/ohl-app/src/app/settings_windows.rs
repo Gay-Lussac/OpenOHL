@@ -947,9 +947,11 @@ pub(super) fn survey_io_windows(ctx: &egui::Context, r: &mut Ready) {
     if let Some(job) = &mut r.survey_job
         && crate::survey_io::job_window(ctx, job)
     {
-        // An import succeeded: its points read again into the views, the
-        // project left open (decided 2026-11-14).
-        if job.refresh && matches!(job.done, Some(Ok(_))) {
+        // An import ended: the cloud's points read again into the views, the
+        // project left open (decided 2026-11-14). One that failed too: the
+        // files before the one that failed are in, and the points replaced
+        // are withheld.
+        if job.refresh && job.done.is_some() {
             crate::cloud_reload::start(ctx, r);
         }
         r.survey_job = None;

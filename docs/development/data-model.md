@@ -6083,7 +6083,10 @@ at the close or, left by a crash, by a later start (`crate::library_copies`,
 (`Model::restore_libraries`); a deletion is an empty file of the same path
 under `removed/`, written by `ohl_structure_edit::working_copy::remove_file`
 where the folder has a `working-copy.txt`, and only it becomes a
-`delete_library` (`Model::store_libraries`; 2026-12-24).
+`delete_library` (`Model::store_libraries`; 2026-12-24). The time of
+`working-copy.txt` is when the project last took what is there: a file
+written later in the copy of a process that ended is offered to the project
+(`library_copies::left_behind`), and keeps the copy for 30 days.
 Per-user view settings (`ViewPrefs`) stay
 on the computer, never in the project — since 2026-10-20 with
 `vegetation_colors` (the two colours of the vegetation layers, grow-in

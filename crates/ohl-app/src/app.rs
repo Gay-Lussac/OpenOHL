@@ -572,6 +572,11 @@ pub struct Ready {
     /// Why the working copies of the libraries could not be written, when
     /// last looked at ([`Ready::library_copies_frame`]).
     pub copies_failed: Option<String>,
+    /// What other programs saved after the project was closed.
+    pub left_behind: crate::left_behind::Offered,
+    /// The model's weather cases when what is ticked last followed them
+    /// ([`crate::case_ticks::follow`]).
+    pub cases_followed: Vec<ohl_weather::WeatherCase>,
     /// A menu was open last frame.
     pub menu_open: bool,
     /// Table pages opened.
@@ -770,6 +775,8 @@ impl Ready {
             model_files: Default::default(),
             types_looked: None,
             copies_failed: None,
+            left_behind: Default::default(),
+            cases_followed: Vec::new(),
             ground_lines: Default::default(),
             coord_dialog: None,
             route_choice: None,
@@ -1075,7 +1082,7 @@ impl App {
         }
     }
 
-    fn unsaved(&self) -> Vec<String> {
+    pub(crate) fn unsaved(&self) -> Vec<String> {
         if let State::Structure(d) = &self.state {
             return if d.dirty() {
                 vec![format!("{} (structure type)", d.path.display())]
@@ -1098,6 +1105,15 @@ impl App {
                 .filter(|(_, p)| p.pending() > 0)
                 .map(|(k, p)| format!("{} table: {} changes not applied", k.title(), p.pending())),
         );
+        // (Saved during an action on LiDAR points: put in the project when it
+        // ends, [`crate::lidar_edit::take_libraries_owed`].)
+        if r.model.store_owed {
+            out.push("libraries saved while an action on LiDAR points runs".to_owned());
+        }
+        // (The structure's own points, strings and members edited in place.)
+        if let Some(p) = r.placed.as_ref().filter(|p| p.dirty()) {
+            out.push(format!("structure {}: changes not applied", p.id));
+        }
         out
     }
 
@@ -1820,9 +1836,6 @@ impl Ready {
         match reloaded {
             Ok(report) => {
                 log::info!("{what}: {report}");
-                if previous.is_some() && self.case >= self.model.cases.len() {
-                    self.case = 0;
-                }
                 if let (Ok(e), Some(p)) = (&self.model.editing, &self.model.sources.weather) {
                     crate::model::remember_weather(&e.session, p);
                 }
@@ -1837,6 +1850,7 @@ impl Ready {
                     page.message = Some((format!("{what}; {report}"), false));
                 }
                 self.status = Some((format!("{what}; {report}"), false));
+                crate::case_ticks::follow(self);
             }
             Err(e) => {
                 if let Some(before) = previous {
@@ -2084,12 +2098,12 @@ impl Ready {
             self.status = Some((format!("{}: {e}", path.display()), true));
             return false;
         }
-        let shown = self.model.shown_cases.clone();
         self.library_saved(
             LibraryKind::WeatherCases,
             crate::library::PageAction::Saved(path.to_path_buf()),
         );
-        self.show_cases(shown);
+        // (The same cases as before: they followed their names.)
+        self.show_cases(self.model.shown_cases.clone());
         if let Some(page) = self.libraries.get_mut(&LibraryKind::WeatherCases)
             && page.file.as_deref() == Some(path)
             && !page.dirty()
@@ -2815,6 +2829,7 @@ impl App {
         ready.escape_busy = escape_busy(ui.ctx(), ready);
         let hooks = crate::perf::span("frame hooks");
         ready.remote_frame();
+        crate::case_ticks::follow(ready);
         // The line worked on and its uncommitted changes: counted
         // again only when the project changed.
         ready.line_status.refresh(&ready.model);
@@ -2823,6 +2838,7 @@ impl App {
             ready.solving_frame(ui.ctx());
         }
         ready.library_copies_frame();
+        crate::left_behind::frame(ready);
         ready.structure_apps_frame(ui.ctx());
         if ready
             .types_looked
@@ -2839,6 +2855,7 @@ impl App {
             ready.status = Some((text.to_owned(), false));
         }
         crate::structure_app::report_window(ui.ctx(), &mut ready.structure_apps);
+        crate::left_behind::window(ui.ctx(), ready);
         history_window(ui.ctx(), ready);
         crate::versions::window(ui.ctx(), ready);
         goto_key(ui.ctx(), ready);

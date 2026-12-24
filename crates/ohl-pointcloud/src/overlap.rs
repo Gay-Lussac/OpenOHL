@@ -317,7 +317,7 @@ impl Store {
                     })
                     .collect();
                 if !changes.is_empty() {
-                    let tx = self.conn.transaction()?;
+                    let tx = crate::writing(&mut self.conn)?;
                     edit::change_points(&tx, cloud, &changes, None)?;
                     tx.commit()?;
                     for (k, n) in counts.per_class {

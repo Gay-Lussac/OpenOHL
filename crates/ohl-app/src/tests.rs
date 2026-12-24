@@ -40,6 +40,7 @@ mod help_shots;
 mod in_place_line;
 mod join_routes;
 mod kept;
+mod kept_changes;
 mod lazy_cases;
 mod library_copies;
 mod lidar;
@@ -235,10 +236,11 @@ fn switch(m: &mut model::Model, name: &str) {
 
 /// The Run button of the check window titled `title` (in its footer, at
 /// the bottom left): of the Run buttons in the window (its accessible
-/// node is named by its title), the one nearest its bottom left corner
-/// (several check windows may be open, overlapping).
+/// node is named by its title, as a layer may be too), the one nearest its
+/// bottom left corner (several check windows may be open, overlapping).
 pub(crate) fn run_in<'h>(h: &'h Harness<'_, App>, title: &str) -> egui_kittest::Node<'h> {
-    let w = h.get_by_label(title).rect();
+    let window = egui::accesskit::Role::Window;
+    let w = h.get_by_role_and_label(window, title).rect();
     h.query_all_by_label("Run")
         .filter(|n| w.contains_rect(n.rect()))
         .min_by(|a, b| {

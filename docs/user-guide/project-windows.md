@@ -94,8 +94,11 @@ may edit it); again from **Next steps › Name the route…**.
 **What it is**: the question asked before the open project is closed or
 another file is opened (File › Open, Close, Quit, the window's **✕**,
 leaving a server) while a **library page** has changes not saved, or a
-**table** has changes not applied. It lists them, one line each (*Wires
-library page*, *Structures table: 3 changes not applied*). The window's
+**table** has changes not applied, or a **structure** edited on the
+structure page is not applied, or while a library was saved during an action
+on LiDAR points that still runs. It lists them, one line each (*Wires
+library page*, *Structures table: 3 changes not applied*, *structure T3:
+changes not applied*). The window's
 ✕ goes the way of File › Quit: with nothing unsaved and nothing hosted
 it closes at once; while hosting, [Stop hosting](server.md) is asked
 after this question (fixed 2026-12-08: before, the ✕ asked only while
@@ -106,6 +109,26 @@ hosting, and unsaved changes could be lost).
 | **Unsaved changes: user guide ↗** | This section. |
 | **Discard them** | Goes on: the listed changes are lost. Edits of the line itself are never lost: a project writes each one through as it is made. |
 | **Cancel** | Back to the project, nothing lost: save the library page, or apply the table. |
+
+## Saved after the project was closed
+
+**What it is**: OHL-Structure and OHL-Foundations opened from a project save
+into a working copy that OHL-Design takes into the project. When OHL-Design is
+closed (or stopped by a crash) while they stay open, what they save is not in
+the project. This window offers it when the project is open again, also while
+it is open. Copies of versions before 2026-12-24 are not looked at.
+
+| Control | What it does |
+|---|---|
+| **(?) more**, **User guide ↗** | The longer explanation; this section. |
+| a file's tick | Off at first. The file's name, how long ago it was saved, and whether it *takes the place of the project's* file of that name or is *new in the project*. Of a file saved in several such copies, the latest. |
+| **Tick all** | Ticks every file (shown with more than one). |
+| **Take into the project** | Puts the ticked files into the project, as if they had been saved now: one change, undoable. Greyed until one is ticked, and without the right to edit. A file that takes the place of the project's replaces what the project has now, also what was changed there since. The others stay offered. |
+| **Leave the project as it is** | None is taken, and it is not asked again. The files are deleted a day later. |
+| **Cancel** (Escape, **✕**) | Nothing changes. It asks again when the project is opened the next time; the files stay 30 days after their last change. |
+
+Nothing is taken by itself, and Enter does nothing here: the window opens
+while you may be typing something else.
 
 ## Properties
 

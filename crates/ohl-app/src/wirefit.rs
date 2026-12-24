@@ -273,6 +273,7 @@ impl WireFitWindow {
             sections.push(s.id.clone());
         }
         let covers = crate::run_on::covers(model, &self.scope);
+        let cancel = self.scan.cancel_token();
         self.scan.start(ctx, move || {
             let (file, name) = ohl_lidar::cloud_spec(&spec);
             let store = ohl_pointcloud::Store::open(file).map_err(|e| e.to_string())?;
@@ -291,8 +292,9 @@ impl WireFitWindow {
             }
             // Exit clause: every file read whole, ~1 min per 10⁸ points;
             // 30 min is far beyond a line's files.
-            let budget =
-                ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(1800));
+            let budget = ohl_core::budget::Budget::new()
+                .time_limit(std::time::Duration::from_secs(1800))
+                .cancel_token(cancel.clone());
             let read =
                 ohl_lidar::scan_time::scan_times(&tiles, &areas, Some(classes.as_slice()), &budget)
                     .map_err(|e| e.to_string())?;
@@ -384,6 +386,7 @@ impl WireFitWindow {
         let library = model.library.clone();
         let params = self.params.clone();
         let (t, estimate) = (self.temperature, self.estimate);
+        let cancel = self.job.cancel_token();
         let asked = self.asked();
         self.job.start_at(ctx, model.revision(), asked, move || {
             let case = ohl_weather::WeatherCase::still(
@@ -395,7 +398,7 @@ impl WireFitWindow {
                     &line,
                     &library,
                     cases,
-                    &ohl_loads::default_budget(),
+                    &ohl_loads::default_budget().cancel_token(cancel.clone()),
                 ),
                 None => ohl_line::solve::solve_line(&line, &library, &case),
             };
@@ -410,8 +413,9 @@ impl WireFitWindow {
                 ohl_pointcloud::CloudSource::open(file, name).map_err(|e| e.to_string())?;
             let corridor = ohl_lidar::Corridor::along_spans(&on.along(&line), params.lateral + 2.0);
             // Exit clause: ~1 s per 10⁷ points decoded; 10 min is far beyond.
-            let budget =
-                ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
+            let budget = ohl_core::budget::Budget::new()
+                .time_limit(std::time::Duration::from_secs(600))
+                .cancel_token(cancel.clone());
             ohl_pointcloud::PointSource::visit(
                 &source,
                 Some(&corridor),
@@ -419,7 +423,11 @@ impl WireFitWindow {
                 &budget,
                 &mut |x, y, z, k| c.visit(x, y, z, k),
             )?;
-            let fits = c.fit(&ohl_core::budget::Budget::new().max_iterations(500));
+            let fits = c.fit(
+                &ohl_core::budget::Budget::new()
+                    .max_iterations(500)
+                    .cancel_token(cancel.clone()),
+            );
             let mut rows = Vec::new();
             for (w, fit) in c.wires().iter().zip(fits) {
                 let mut temperature = None;
@@ -430,7 +438,9 @@ impl WireFitWindow {
                     && let Some(cable) = library.get(&id)
                 {
                     // Exit clause: about 6 section solves are usual.
-                    let budget = ohl_core::budget::Budget::new().max_iterations(60);
+                    let budget = ohl_core::budget::Budget::new()
+                        .max_iterations(60)
+                        .cancel_token(cancel.clone());
                     temperature = ohl_clearance::wirefit::estimate_temperature(
                         &line,
                         section,

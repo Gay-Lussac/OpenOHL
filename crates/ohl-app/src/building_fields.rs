@@ -275,6 +275,7 @@ impl BuildingFieldsWindow {
         let cloud = model.cloud.clone();
         let survey = model.sources.terrain.clone();
         let st = self.st.clone();
+        let cancel = self.job.cancel_token();
         let asked = self.asked(model);
         self.job.start_at(ctx, model.revision(), asked, move || {
             if unsolved {
@@ -303,6 +304,7 @@ impl BuildingFieldsWindow {
                 &jumpers,
                 cloud.as_deref(),
                 survey.as_deref(),
+                &cancel,
             )?;
             found.notes.splice(0..0, missing);
             Ok(found)
@@ -1142,6 +1144,7 @@ fn find(
     jumpers: &[ohl_line::jumper::JumperShape],
     cloud: Option<&str>,
     survey: Option<&Path>,
+    cancel: &ohl_core::budget::CancelToken,
 ) -> Result<Found, String> {
     let (name, dir) = plugin;
     let mut notes = Vec::new();
@@ -1174,7 +1177,9 @@ fn find(
         .as_deref()
         .map(|c| c as &dyn ohl_pointcloud::PointSource);
     // Exit clause: decoding is about 1 s per 10⁷ points.
-    let budget = ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
+    let budget = ohl_core::budget::Budget::new()
+        .time_limit(std::time::Duration::from_secs(600))
+        .cancel_token(cancel.clone());
     let mut table = manifest.field_input.clone().unwrap_or_default();
     // The survey codes ticked, from the survey file.
     let mut codes: Vec<String> = st.building_codes.clone();

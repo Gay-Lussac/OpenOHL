@@ -473,6 +473,36 @@ From the same review. Built, in active development (not approved yet).
 - **Rows of equal usage** at calculation level 3 (tensions, strings) keep
   their order from run to run.
 
+## 2026-12-24 (corrected: changes that were lost or mixed up without a word)
+
+Found in the code review of the same day; each has a test that failed before.
+
+- **A structure saved in OHL-Structure or OHL-Foundations after OHL-Design was
+  closed** went into a working copy that nobody read any more, and was deleted
+  with it a day later. Now it is offered when the project is open again
+  (**Saved after the project was closed**), file by file and nothing ticked:
+  taken, let be, or asked again at the next opening. Such a copy stays 30 days.
+- **A library saved while an action on LiDAR points runs** was not put in the
+  project, and the message did not say that it never would be. Now it is kept
+  when the action ends, and both are said.
+- **Two programs writing one project file**: the second to write went on from
+  the state it had read, over what the first had written since. Now a program
+  that finds the project changed by another refuses the change and says to open
+  the project again. Imports into the same file wait for their turn from the
+  start instead of failing in the middle.
+- **A structure edited in place on the structure page** was not among the
+  unsaved changes asked about at the close. Now it is.
+- **An import that replaces an area of LiDAR points and stops midway** said only
+  why. Now it says too which files are in and how many stored points are
+  withheld; the counts and the views agree with that.
+- **Stop did not stop**: the calculations of ten check windows were never told,
+  and ran on unseen to their end. Now they stop. Line parameters has nothing to
+  stop: it takes seconds.
+- **Weather cases ticked in a window were kept by their place in the list**: a
+  case removed or added before them made another one ticked, and a check ran
+  with it. Now they follow their names, a renamed one its weather; a case that
+  is gone is unticked, and that is said.
+
 ## 2026-12-24 (corrected: a library file missing in the working copy was deleted from the project)
 
 A project holds its libraries; OHL-Design reads them from a working copy it
