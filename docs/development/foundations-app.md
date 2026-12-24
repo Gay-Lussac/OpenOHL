@@ -487,3 +487,190 @@ Built 2026-12-23, in active development (not approved yet). No change of the int
 - **A foot at its resistance** (`OnGiving.at_limit`): the loads of that solve get the factors of their load
   case and are sent under it, with a note that says which state it was. They are not solved again under the
   factors, which is said like every factor put on what the structure gives.
+
+## A library of foundation parts
+
+**Planned, not built.** *Decision (2026-12-24):* to "do the foundation have libraries? Like for the
+micropiles, the reinforced steel for the concrete or the concrete types?" and the proposal of such a
+library: "Yes please". This part is the design; nothing of it is in the programs yet.
+
+Concretes, reinforcing steels, micropiles and anchor bolts are entries with an id. A foundation names
+the entry instead of repeating its values.
+
+### One file kind with four lists
+
+`.ohlfparts`, format `ohl-foundation-parts`, version 1, TOML, with `[[concrete]]`, `[[reinforcement]]`,
+`[[micropile]]` and `[[anchor_bolt]]`. Project kind `foundation-parts`, folder
+`structures/FoundationParts`; beside a foundation file: `FoundationParts/`.
+
+One kind and not four, because:
+
+- it is how it is done already: the cross-section library holds sections and materials in one file, the
+  parts library four lists;
+- a kind has to be known in about ten places (project, command line, session, server, working copies);
+  once is less to forget than four times;
+- a file can still hold one list only, so concretes and micropiles can be kept apart by whoever wants.
+
+An id is unique over the four lists (letters, digits, `-`, `_`, `.`).
+
+| List | Values |
+|---|---|
+| all | `id`, `name`, `origin` (where the values come from: `standard`, `maker`, `test`, `typical`, `assumed`, `example`), `source` (required, in words: which document, which date), `note` |
+| `concrete` | `class`, `strength` (cylinder), `elasticity`, `density`, `largest_aggregate` |
+| `reinforcement` | `grade`, `yield_strength`, `tensile_strength`, `elasticity`, `density`, `diameters` |
+| `micropile` | `drill_diameter`; `bar_area`, `bar_outside`, `bar_inside`, `bar_yield`, `bar_tensile`; `casing` (`diameter`, `wall`, `yield`, `threaded`); `elasticity`; `grout_strength`, `grout_elasticity`; `stated_load` |
+| `anchor_bolt` | `diameter`, `thread_area`, `grade`, `yield_strength`, `tensile_strength`, `end`, `end_size`, `end_thickness` |
+
+Only `id`, `origin` and `source` have to be there. A value an entry does not have is missing, as in the
+foundation itself: it is asked for there, never filled in.
+
+- **The area of a bar is the one of its data sheet**, never worked out from its diameters. Of threaded
+  hollow bars it is less: in the published values looked at up to 30 % less than the ring between the
+  nominal outer and inner diameters. A micropile with `bar_outside` and without `bar_area` is refused with that
+  reason. The diameters are for the drawing.
+- **`stated_load`** is a list: `what` (`yield`, `characteristic`, `permitted`), `pull`, `push`,
+  `condition` in words, `source`. Sheets give all three kinds, and an approval gives another load for
+  another cover of grout. So the kind and the condition stand with the number. It is shown beside the
+  calculated one and never takes its place: which of them counts is a design code's to say.
+- **`origin = "example"`** marks invented values. Every result with one says so first. `typical` and `assumed`
+  are listed as to be confirmed, as with the ground.
+
+### What has its library already
+
+- **Bolts of cleats** are the bolts of the structures: `.ohlb` gives diameter, grade and both strengths.
+  The cleat gets a key that names one; there is no second list of them.
+- **Stubs and cleats** name a profile of the cross-section library, which says its steel.
+- **Base plates, end plates, shear keys**: a key `material` names a material of the same library.
+
+### How a foundation names an entry
+
+One word everywhere, `entry`, in the table whose values it gives:
+
+```toml
+version = 3
+
+[concrete]
+entry = "example-concrete-30"
+
+[footing.pad_bars]
+entry = "example-steel-500"
+cover = "50 mm"
+
+[[footing.pile]]
+name = "corners"
+entry = "example-hollow-bar-40"
+length = "9 m"
+bond_length = "6 m"
+casing = { length = "3 m" }
+grout_strength = "25 MPa"   # this foundation's own
+```
+
+| Table | From the entry | Stays with the foundation |
+|---|---|---|
+| `[concrete]` | all its values | |
+| bars of chimney, block, pad, beams, pile heads | `grade`, both strengths | number, diameter, spacing, cover, bends |
+| `[steel]` | stiffness and density, where the reinforcement and anchor bolt entries used say the same | |
+| `[[footing.pile]]` | drill diameter, bar, casing, grout, stiffness, stated loads | name, places, length, bond length, angle, the casing's length, head, load test |
+| `base_plate.bolts` | diameter, thread area, grade, strengths, the end | pattern, length in the concrete |
+
+- **An own value wins**, for this foundation, and is said wherever the values are shown: "grout strength
+  25 MPa, this foundation's own; the entry says 30 MPa". Values that mean one thing go together: an own
+  `bar_diameter` takes the place of the entry's `bar_area` too.
+- **The entries' stiffnesses differ** and `[steel]` says none: refused, both named. One number is
+  used for all steel in a section, and which one nobody knows.
+- **An entry with a casing** and a row that does not say how long it is: refused.
+- **A bar diameter that the steel's `diameters` do not hold** is said as a problem; the calculation runs.
+- **A name nobody says**, a name in two files, a name of another list ("is an anchor bolt, not a
+  concrete"): refused with the name, the files and the place, by the rule of `library::the_one`. The other
+  entries of those files still count.
+- **Files of today** read as before and give the same numbers. `version = 3` is needed as soon as a name
+  stands in the file (`STEEL_SINCE_VERSION` is the pattern), so that an older program refuses it.
+  `tensile_strength` of bars and `thread_area` of anchor bolts are new and can be typed as own values too.
+- **Not a value of the library:** steel lost to rust over the life. The entry has the new
+  bar; the foundation's own `bar_area` and casing wall take the loss off, as today.
+
+### The values are laid in before the file is read
+
+`FoundationType::parse_with(text, &Parts)` puts the entry's values under those typed in the TOML table and
+gives the result to the reader of today. Three things follow:
+
+- every check, every calculation and every drawing sees the same foundation as if the values were typed; a
+  test compares the results of both, digit for digit;
+- required values (a pile's diameter) can come from an entry;
+- `FoundationType::parse(text)`, without a library, refuses a text with a name. A caller that forgets the
+  library gets an error, never a foundation with values missing.
+
+What was laid in stays with the foundation, not in its file (`FoundationType::taken`): place, entry, file,
+version, origin, source, and the own values beside the entry's. Report, panel and plugin read that.
+
+### Every place that follows
+
+| Place | What it needs |
+|---|---|
+| Calculation | nothing: it sees filled values |
+| Out of date | the fingerprint of a foundation becomes its text and the versions (SHA-256 of the values, as on the server) of the entries it names. A changed entry makes the results of the foundations that name it out of date, and no others. Panel, table of a line, OHL-Structure's panel and the file watchers take this one function |
+| OHL-Design | the kind in its list of project libraries, 3D and bill by `parse_with`; the bill's steel by the entry's grade. No line is solved again: it belongs to `FOUNDATION_KINDS` |
+| Who uses an entry | foundations that name it and the structures on them, on the library's page, before saving and before deleting |
+| Table of a line | "changed since: concrete example-concrete-30" as the reason of a row out of date |
+| Report | a table *Parts*: place, entry, its values, own values instead, origin, source, file. An example entry is said on the first page |
+| Norm plugin | the filled values under the names they have today, so a plugin needs no change. New names beside them: the entry, its origin and source, the tensile strengths, the thread area, the stated loads with their kind and condition. The lists of `foundation-check.wit` are open for that |
+| Command line | `FoundationParts/` beside the foundation, or `--parts <file or folder>`; `ohl-foundation parts` lists and checks a library; the kind in `ohl project` |
+| Merge of versions | entry by entry, nothing to add |
+| Server | entries with versions like every list. New: an entry is used by a structure *through* its foundation; without that step it would look unused, or used by everybody |
+| Joining projects | entries alike are taken once, new ones added, one with other values under the same id refused until it is settled, all as for wires. The kind joins `REFERENCED_KINDS`, so an entry is looked for in every file |
+| One foundation file opened from elsewhere | the entries it names are looked for beside it. Those the project lacks are offered to be taken along; one that differs is shown with both values and nothing is taken by itself |
+| Passing a foundation on alone | *Write the values in*: names out, values in, and the source as a comment |
+
+### The classes of a standard
+
+They come from the design code's plugin, and **need no change of an interface**. The plugin has a
+`.ohlfparts` file in its folder. Installing copies the whole folder and its content hash covers it, so a
+server hands it out with the plugin. `ohl_plugins::discover` gives the folder; OHL-Foundations looks there
+for files with that ending and lists the entries under the plugin's name, read only. **Take into the
+project** copies one with its source and the plugin's name and version. A foundation never names an entry
+of a plugin directly: else a project would change with the plugins of the computer it is opened on. A copy
+that differs from the plugin's entry of that id by now is marked on the page.
+
+Looked at and not taken: a table in the plugin's manifest (older programs would refuse the plugin, the
+manifest refuses what it does not know) and a function of the interface that gives the text (only needed
+if classes depend on a plugin's parameters).
+
+For SIA 262:2013 the classes are in 3.1.2.2.1 with table 3 (concrete) and 3.2.2.2 with table 5
+(reinforcing steel), its stiffness in 3.2.2.4. A class of concrete does not say its stiffness: 3.1.2.3.3
+makes it depend on the aggregate. Such an entry leaves the stiffness out, and it is asked for. Micropiles
+and anchor bolts have no classes there.
+
+### The windows
+
+- **Parts**, a page of OHL-Foundations, laid out like the other libraries: file, Save, New, Export on top;
+  left the four lists with a search and the entries of plugins and examples below, grey, with *Take into the
+  project*; right the fields of the entry, its origin and source first, who uses it, and a drawing. OHL-Design's
+  library menu opens it.
+- **The drawing**: a micropile cut across to scale (drilled hole, grout, casing, bar with its bore), an anchor
+  bolt from the side with its end. Of concrete and reinforcement none: there is nothing to see.
+- **In the foundation's pages** each table above has a row *Entry* on top: a list with names, the origin and
+  the main values; *none* is one of them. Below it the entry's values stand grey in their fields. Typing
+  makes an own value, marked, with *back to the entry's*.
+- **Take these values into a library entry** at the same place: id, name and source are asked for, the entry is
+  written, the foundation names it and its own values go. An entry with the same values already there is
+  offered instead.
+- **Example entries**: a file with one or two of each list, `origin = "example"`, invented, ids starting with
+  `example-`. It is offered, never copied into a project by itself.
+
+### Beside the library
+
+- **The thread of an anchor bolt.** The stress given today is the mean one of the shank, by its full diameter. In the
+  thread the area is smaller and the stress larger, and this is not said. **NOT ON THE SAFE SIDE** for a bolt
+  pulled through its thread; safe with `thread_area`. It is to be given beside the shank's, and said where the area is missing.
+- **Reports of many structures**: a choice *governing load cases only* for the full reports, the full form
+  staying the one set. The folder in a report is written with `~` for the home folder, so that no login name
+  goes out with it.
+
+### In steps
+
+1. The model: file, checks, `parse_with`, version 3, examples, tests against typed values.
+2. Command line, report, plugin values, fingerprint, the thread's stress.
+3. Project kind, session, server, joining, OHL-Design's 3D, bill and usage.
+4. The page *Parts*, the row *Entry*, taking values in and out, the drawing.
+5. Plugin files offered; table of a line; OHL-Structure's panel; the two points on reports; guide with
+   pictures, theory of the thread, data model.
