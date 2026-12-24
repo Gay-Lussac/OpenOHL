@@ -48,6 +48,7 @@ use ohl_weather::WeatherCase;
 
 use crate::job::Job;
 use crate::model::Model;
+use crate::revision::Asked;
 
 /// Why internal clearances keep the structures as drawn.
 pub const INTERNAL_AS_DRAWN: &str = "internal clearances keep the structures and their strings \
@@ -331,6 +332,9 @@ pub struct ReferenceTool {
     pub said: Option<(String, bool)>,
 }
 
+// (Its answer is kept with the line as it comes, with the state it was
+// solved in: nothing of it is shown that could get out of date here, so
+// its runs say they are asked nothing.)
 impl ReferenceTool {
     /// Starts the solve of case `case` on the model as it is.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context, case: &str) {
@@ -346,7 +350,8 @@ impl ReferenceTool {
         let case = case.to_owned();
         let token = self.job.cancel_token();
         self.said = None;
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = Asked::nothing();
+        self.job.start_at(ctx, model.revision(), asked, move || {
             ohl_loads::reference::solve_reference(
                 &line,
                 &library,
@@ -370,7 +375,9 @@ impl ReferenceTool {
         if let Some(solved) = model.own_solve() {
             let solved = (*solved).clone();
             self.said = None;
-            self.job.start_at(ctx, model.revision(), move || Ok(solved));
+            let asked = Asked::nothing();
+            self.job
+                .start_at(ctx, model.revision(), asked, move || Ok(solved));
             return;
         }
         let line = model.line.clone();
@@ -384,7 +391,8 @@ impl ReferenceTool {
         let own = conditions(model);
         let token = self.job.cancel_token();
         self.said = None;
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = Asked::nothing();
+        self.job.start_at(ctx, model.revision(), asked, move || {
             ohl_loads::reference::solve_reference_each_section(
                 &line,
                 &library,

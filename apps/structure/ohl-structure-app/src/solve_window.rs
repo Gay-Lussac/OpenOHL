@@ -55,6 +55,9 @@ pub struct SolveWindow {
     job: Option<(u64, Receiver<Result<Solved, String>>)>,
     /// Why there is none.
     pub error: Option<String>,
+    /// What the error is of: not asked again before that changes
+    /// (2026-12-24: a solve that failed started again without end).
+    failed: Option<u64>,
     /// The leg turn proposed that is ticked (an index into the solution's
     /// leg turns): applied instead of the solution chosen.
     pub leg: Option<usize>,
@@ -87,6 +90,12 @@ impl SolveWindow {
         }
     }
 
+    /// A solve is going on.
+    #[cfg(test)]
+    pub(crate) fn solving(&self) -> bool {
+        self.job.is_some()
+    }
+
     /// The usage's key: the solution's and what is applied.
     fn usage_key(&self) -> u64 {
         let k = self.solved.as_ref().map_or(0, |s| s.key);
@@ -103,6 +112,7 @@ impl StructureApp {
             solved: None,
             job: None,
             error: None,
+            failed: None,
             leg: None,
             views: {
                 let mut v: Box<(
@@ -142,7 +152,10 @@ impl StructureApp {
                                 w.error = None;
                                 w.leg = None;
                             }
-                            Err(e) => w.error = Some(e),
+                            Err(e) => {
+                                w.error = Some(e);
+                                w.failed = Some(key);
+                            }
                         }
                     }
                     w.job = None;
@@ -150,11 +163,19 @@ impl StructureApp {
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
                     ctx.request_repaint_after(std::time::Duration::from_millis(100));
                 }
-                Err(_) => w.job = None,
+                Err(_) => {
+                    w.error = Some("the solve stopped".into());
+                    w.failed = Some(*k);
+                    w.job = None;
+                }
             }
+        }
+        if w.failed.is_some_and(|k| k != key) {
+            (w.failed, w.error) = (None, None);
         }
         let fresh = w.solved.as_ref().is_some_and(|s| s.key == key);
         if !fresh
+            && w.failed.is_none()
             && w.job.as_ref().is_none_or(|(k, _)| *k != key)
             && let Some((settings, fields, leg_bolt)) = self.layout_settings_now()
         {
@@ -247,6 +268,9 @@ impl StructureApp {
                         ui.strong(format!("Joint {}", w.joint));
                         if let Some(e) = &w.error {
                             crate::app::error_label(ui, e.clone());
+                        }
+                        if w.failed.is_some() {
+                            return;
                         }
                         let Some(s) = w.solved.as_ref().filter(|s| s.key == key) else {
                             ui.horizontal(|ui| {

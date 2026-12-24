@@ -321,6 +321,12 @@ tab says what in orange, and the report opens with *NOT ON THE SAFE SIDE
 — the check is out of date* (what changed, why that can bring a wire
 closer, and to run the check again).
 
+**The report shown** gets out of date itself (**Run again**): when the line
+changed; for the summary and the heights also the ground, the scope, the
+weather case, the options or the height limit; for a report of a check when
+that check ran again or got out of date. Another report chosen in the list
+changes nothing before **Run**.
+
 ### Wire clearance report
 
 *Built 2026-12-12 (O34 part 3), in active development, not approved

@@ -196,6 +196,15 @@ impl SagToLimitsWindow {
         (!missing.is_empty()).then(|| format!("no section {}", missing.join(", ")))
     }
 
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]).
+    fn asked(&self) -> crate::revision::Asked {
+        crate::revision::Asked::nothing()
+            .the("the sections", &self.sections)
+            .the("the rules", &self.rules())
+            .the("the tick Use local conditions", &self.local)
+    }
+
     /// Runs it on the line as it is now, in the background.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
         if self.why_not(model).is_some() {
@@ -215,7 +224,8 @@ impl SagToLimitsWindow {
         let line_version = model.line_version;
         self.job.run_units = ids.len() * cases.len();
         let token = self.job.cancel_token();
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked();
+        self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
             let line = local.line();
             let budget = ohl_core::budget::Budget::new()
@@ -254,6 +264,11 @@ impl SagToLimitsWindow {
         };
         if found.line_version != model.line_version {
             return Err("the line changed since the run: Run again".into());
+        }
+        // (The weather cases, the wires, the rules and sections too.)
+        let uses = crate::revision::Uses::LINE;
+        if let Some(what) = self.job.out_of_date(model, uses, || self.asked()) {
+            return Err(format!("{what} changed since the run: Run again"));
         }
         let stored = model.stored_line().unwrap_or(&model.line);
         let mut commands = Vec::new();

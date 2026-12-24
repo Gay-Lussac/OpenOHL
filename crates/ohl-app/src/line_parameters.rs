@@ -81,10 +81,19 @@ impl LineParametersWindow {
         self.open = true;
     }
 
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]).
+    fn asked(&self, model: &Model) -> crate::revision::Asked {
+        crate::revision::Asked::nothing().the(
+            "the weather case",
+            &crate::revision::case_names(model, [self.case]),
+        )
+    }
+
     /// What the last run was computed from that changed since, in words
     /// (`None`: nothing, or no answer).
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
-        self.job.out_of_date(model, USES)
+        self.job.out_of_date(model, USES, || self.asked(model))
     }
 
     /// Starts a run: the parameters from the case's solved sections.
@@ -100,7 +109,8 @@ impl LineParametersWindow {
         let unsolved = !solved.solved_as_shown();
         let mut shapes = solved.shapes.clone();
         let case = solved.case.clone();
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked(model);
+        self.job.start_at(ctx, model.revision(), asked, move || {
             if unsolved {
                 shapes = crate::model::Solved::as_shown(&line, &library, case.clone()).shapes;
             }

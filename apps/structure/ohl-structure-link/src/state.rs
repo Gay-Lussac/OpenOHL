@@ -51,7 +51,7 @@ pub const NOT_SAFE_NOTE: &str = "NOT ON THE SAFE SIDE";
 pub const NOT_ALL_CHECKED_NOTE: &str = "NOT ALL CHECKED";
 
 /// Why a result older than the file is never a pass ([`State::outdated`]).
-pub const OUTDATED: &str = "the file or the load table changed since this run: run again";
+pub const OUTDATED: &str = "the file, the load table or what is run changed since: run again";
 
 /// How many parts of a [`Finding`] are named (the others counted).
 pub const NAMED: usize = 3;

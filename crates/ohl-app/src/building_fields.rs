@@ -112,6 +112,9 @@ pub struct BuildingFieldsWindow {
     pub open: bool,
     /// The weather case when the plan names none (index in the model's).
     pub case: usize,
+    /// The last search took the plan's weather case: the one chosen here
+    /// was no part of it.
+    case_of_plan: bool,
     st: Stored,
     kept: check_ui::Kept,
     /// A plugin's parameters template, by plugin name.
@@ -169,10 +172,21 @@ impl BuildingFieldsWindow {
         self.kept = kept;
     }
 
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]).
+    fn asked(&self, model: &Model) -> crate::revision::Asked {
+        crate::revision::Asked::nothing()
+            .the("the setup", &self.st)
+            .the(
+                "the weather case",
+                &(!self.case_of_plan).then(|| crate::revision::case_names(model, [self.case])),
+            )
+    }
+
     /// What the last search was computed from that changed since, in
     /// words.
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
-        self.job.out_of_date(model, USES)
+        self.job.out_of_date(model, USES, || self.asked(model))
     }
 
     /// The plugin chosen among `plugins` (name, folder): by name, else
@@ -243,6 +257,10 @@ impl BuildingFieldsWindow {
             }
         };
         let case = self.case_of(model, plan.as_ref().map(|p| &p.0));
+        self.case_of_plan = plan.as_ref().is_some_and(|p| {
+            let n = &p.0.weather.case;
+            !n.is_empty() && model.cases.iter().any(|c| &c.case.name == n)
+        });
         let Some(solved) = model.cases.get(case) else {
             self.job.result = Some(Err("no weather case in the model".into()));
             return;
@@ -257,7 +275,8 @@ impl BuildingFieldsWindow {
         let cloud = model.cloud.clone();
         let survey = model.sources.terrain.clone();
         let st = self.st.clone();
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked(model);
+        self.job.start_at(ctx, model.revision(), asked, move || {
             if unsolved {
                 let s = crate::model::Solved::as_shown(&line, &library, weather.clone());
                 shapes = s.shapes;

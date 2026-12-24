@@ -30,9 +30,6 @@ use crate::job::Job;
 use crate::model::Model;
 use crate::run_on::{Reads, RunOn};
 
-/// What its results are computed from ([`crate::revision`]).
-pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE;
-
 /// Its page of the user guide.
 pub const GUIDE: &str = "user-guide/reports";
 
@@ -106,6 +103,19 @@ impl Kind {
             self,
             Kind::Clearances | Kind::Wires | Kind::Internal | Kind::DesignCode
         )
+    }
+
+    /// What it is made from besides what the window is set to: the summary
+    /// and the heights are measured to the ground (2026-12-24: a new
+    /// ground left them current). Those made from a check follow the check
+    /// ([`ReportsWindow::asked`]).
+    pub(crate) fn uses(self) -> crate::revision::Uses {
+        match self {
+            Kind::Summary | Kind::Heights => crate::revision::Uses::LINE_GROUND,
+            Kind::Criteria | Kind::Clearances | Kind::Wires | Kind::Internal | Kind::DesignCode => {
+                crate::revision::Uses::LINE
+            }
+        }
     }
 
     /// Its name.
@@ -222,6 +232,24 @@ pub struct Checks<'a> {
     )>,
     /// The table of the load cases by a design code.
     pub design_code: Option<ohl_structure_link::line_report::LineReport<'a>>,
+    /// Which run of each they are.
+    pub runs: Runs,
+}
+
+/// Counts the runs of the checks a report can be made from: another
+/// count, another run than the report's.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Runs {
+    /// The Vertical clearances window's.
+    pub vertical: u64,
+    /// The Radial clearances window's.
+    pub radial: u64,
+    /// The Clearances window's.
+    pub wires: u64,
+    /// The Internal clearances window's.
+    pub internal: u64,
+    /// The table of the load cases by a design code: read, and changed.
+    pub design_code: (u64, u64),
 }
 
 impl<'a> Checks<'a> {
@@ -462,6 +490,68 @@ impl ReportsWindow {
         self.sections(model).err()
     }
 
+    /// What a report of `kind` is asked, besides the model
+    /// ([`crate::revision::Asked`]): of the setup only what that report
+    /// takes. The kind chosen is none of it: the report made stays shown,
+    /// under its own name, until another is made.
+    fn asked(&self, model: &Model, kind: Kind, checks: &Checks<'_>) -> crate::revision::Asked {
+        let names = |k: Option<usize>| crate::revision::case_names(model, k);
+        let a = crate::revision::Asked::nothing();
+        // Made from a check: another run of it, or that it got out of date
+        // itself (the points, its rules, its settings).
+        let check = |run: (u64, u64), stale: bool| {
+            crate::revision::Asked::nothing().the("the check it is made from", &(run, stale))
+        };
+        match kind {
+            Kind::Summary => a
+                .the("the scope", &self.scope)
+                .the("the options", &self.options)
+                .the("the weather case", &names(Some(self.case))),
+            Kind::Heights => a
+                .the("the scope", &self.scope)
+                .the("the height limit", &parse_limit(&self.limit))
+                .the(
+                    "the wires' weather case",
+                    &(!self.no_wires).then(|| names(self.wire_case(model))),
+                ),
+            Kind::Criteria => a,
+            Kind::Clearances => {
+                let run = if self.radial {
+                    checks.runs.radial
+                } else {
+                    checks.runs.vertical
+                };
+                let last = checks.of(self.radial);
+                check((run, 0), last.is_some_and(|c| c.1.is_some()))
+                    .the("the clearance check chosen", &self.radial)
+            }
+            Kind::Wires => check(
+                (checks.runs.wires, 0),
+                checks.wires.is_some_and(|c| c.1.is_some()),
+            ),
+            Kind::Internal => check(
+                (checks.runs.internal, 0),
+                checks.internal.is_some_and(|c| c.1.is_some()),
+            ),
+            Kind::DesignCode => check(
+                checks.runs.design_code,
+                checks.design_code.is_some_and(|t| t.outdated.is_some()),
+            ),
+        }
+    }
+
+    /// What the report shown was made from that changed since, or was
+    /// asked otherwise than the window is set now, in words (`None`:
+    /// nothing, or no report).
+    pub fn out_of_date(&self, model: &Model, checks: &Checks<'_>) -> Option<String> {
+        let Some(Ok(made)) = &self.job.result else {
+            return None;
+        };
+        self.job.out_of_date(model, made.kind.uses(), || {
+            self.asked(model, made.kind, checks)
+        })
+    }
+
     /// Runs the report of the model as it is now, in the background.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context, checks: &Checks<'_>) {
         if self.job.waits_for_ground(model) {
@@ -531,7 +621,8 @@ impl ReportsWindow {
             _ => 1,
         };
         let token = self.job.cancel_token();
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked(model, self.kind, checks);
+        self.job.start_at(ctx, model.revision(), asked, move || {
             let g = ground.as_deref().map(|t| Ground {
                 terrain: t,
                 words: &ground_words,
@@ -741,7 +832,8 @@ impl ReportsWindow {
         self.done = Arc::new(AtomicUsize::new(0));
         self.total = result.cuts.len();
         self.job.run_units = result.cuts.len().max(1);
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked(model, self.kind, checks);
+        self.job.start_at(ctx, model.revision(), asked, move || {
             let inp = ohl_reports::clearances::Inputs {
                 line: &line,
                 result: &result,
@@ -798,7 +890,8 @@ impl ReportsWindow {
         self.done = Arc::new(AtomicUsize::new(0));
         self.total = n;
         self.job.run_units = n.max(1);
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked(model, self.kind, checks);
+        self.job.start_at(ctx, model.revision(), asked, move || {
             let inp = ohl_reports::wire_clearances::Inputs {
                 line: &line,
                 findings: &findings,
@@ -843,7 +936,8 @@ impl ReportsWindow {
         self.done = Arc::new(AtomicUsize::new(0));
         self.total = run.views.len();
         self.job.run_units = run.views.len().max(1);
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked(model, self.kind, checks);
+        self.job.start_at(ctx, model.revision(), asked, move || {
             let inp = ohl_reports::internal::Inputs {
                 line: &line,
                 report: &run.report,
@@ -896,7 +990,9 @@ impl ReportsWindow {
         self.done = Arc::new(AtomicUsize::new(0));
         self.total = 1;
         self.job.run_units = 1;
-        self.job.start_at(ctx, model.revision(), move || Ok(made));
+        let asked = self.asked(model, self.kind, checks);
+        self.job
+            .start_at(ctx, model.revision(), asked, move || Ok(made));
     }
 
     /// The footer's words before Run: what a run computes and about how
@@ -952,7 +1048,7 @@ impl ReportsWindow {
         let mut run = false;
         let why = self.why_not(model, checks);
         let sections = self.sections(model);
-        let stale = self.job.out_of_date(model, USES);
+        let stale = self.out_of_date(model, checks);
         let mut guide: Option<&'static str> = None;
         help::window(
             ctx,

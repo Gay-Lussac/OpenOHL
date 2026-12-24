@@ -15,7 +15,8 @@ Magnetic field) has a row **Save in the library of performed checks as**
 — a name — and **Save in Performed checks** (a name already used: the
 button turns to **Replace it**, a second click replaces the report). The
 report keeps the check's parameters, its results and the state of the
-line it was made on; this window lists them.
+line it was made on; this window lists them. A run that is out of date is
+not saved (since 2026-12-24): run it again first.
 
 ![The Performed checks window with one saved ice shedding report selected: the explanation, the filter, check and status menus, Import…, the Selected row with Open, Export…, Delete…, its name, check, time, user, status menu, line state, result and note, the table below](../images/analyses/performed-checks-setup.png)
 

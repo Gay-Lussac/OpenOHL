@@ -459,6 +459,12 @@ mod tests {
             [("GND".to_owned(), 2880), ("ROAD".to_owned(), 80)]
         );
         let points = m.ground.as_ref().unwrap().num_points();
+        // A colour or a name is no other result; what the classes and codes
+        // mean is (2026-12-24: every check stayed current).
+        let asked = m.revision();
+        super::set_color(&mut m.scheme, 2, Some("#102030".into()));
+        m.scheme.classes[0].name = "another name".into();
+        assert_eq!(m.revision(), asked);
         let scheme = crate::tests::root().join("examples/synthetic-line/survey-codes.ohlc");
         m.use_class_scheme(Some(scheme)).unwrap();
         let s = m.survey.clone().unwrap();
@@ -467,6 +473,16 @@ mod tests {
         assert_eq!(roads.len(), 80);
         assert!(roads.iter().all(|t| t.class == 11 && t.height == 4.5));
         assert_eq!(m.ground.as_ref().unwrap().num_points(), points);
+        let uses = crate::revision::Uses::ALL;
+        let said = asked.changed(&m.revision(), uses).unwrap();
+        assert!(said.contains("the classes of the points"), "{said}");
+        let asked = m.revision();
+        // A target higher over its point: the unsafe side of a report kept.
+        m.scheme.survey_codes[0].height += 4.0;
+        let said = asked.changed(&m.revision(), uses).unwrap();
+        assert_eq!(said, "the classes of the points");
+        m.scheme.survey_codes[0].height -= 4.0;
+        assert_eq!(asked.changed(&m.revision(), uses), None);
         // ROAD* to the crossed-line class (not ground): out of the ground.
         let road = m
             .scheme
@@ -478,5 +494,8 @@ mod tests {
         assert!(m.apply_survey_codes().unwrap());
         assert_eq!(m.ground.as_ref().unwrap().num_points(), points - 80);
         assert_eq!(m.survey.as_ref().unwrap().split.left(), 80);
+        let ground = crate::revision::Uses::LINE_GROUND;
+        let said = asked.changed(&m.revision(), ground).unwrap();
+        assert!(said.contains("the ground"), "{said}");
     }
 }

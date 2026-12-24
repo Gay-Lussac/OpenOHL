@@ -283,10 +283,9 @@ pub struct ZoneWindow {
     running: Option<Running>,
     /// The last check's report.
     pub report: Option<Result<Report, String>>,
-    /// What it was computed from: the model's revision and a hash of the
-    /// window's rules and settings ([`crate::revision`]).
+    /// What it was computed from: the model's revision, the window's rules
+    /// and settings ([`crate::revision`]).
     stamp: crate::revision::Stamp,
-    rules_hash: (Option<u64>, Option<u64>),
     /// Reports arrived (a new one to draw).
     generation: u64,
     /// LiDAR points of the rules' classes in the cloud (for the time
@@ -438,7 +437,6 @@ impl ZoneWindow {
             running: None,
             report: None,
             stamp: Default::default(),
-            rules_hash: (None, None),
             generation: 0,
             #[cfg(test)]
             hold_report: false,
@@ -790,8 +788,7 @@ impl ZoneWindow {
         // window's rows stay as they are): what was taken is said.
         let mut rules = rules;
         let by_default = zone::default_to_ground(&mut rules, zone.measure, &terrain_classes(model));
-        self.stamp.started(model.revision());
-        self.rules_hash.0 = Some(self.settings_hash());
+        self.stamp.started(model.revision(), self.asked());
         #[cfg(test)]
         let hold = self.hold_report;
         std::thread::spawn(move || {
@@ -873,7 +870,6 @@ impl ZoneWindow {
         self.report = Some(report);
         self.arrived += 1;
         self.stamp.arrived();
-        self.rules_hash.1 = self.rules_hash.0.take();
         self.running = None;
         true
     }
@@ -908,7 +904,6 @@ impl ZoneWindow {
         if let Some(r) = self.running.take() {
             r.cancel.cancel();
             self.status = Some(("stopped: the previous results are kept".into(), false));
-            self.rules_hash.0 = None;
         }
     }
 
@@ -924,6 +919,16 @@ impl ZoneWindow {
         crate::revision::hash_debug(&(&self.rules, &self.zone, &self.wind, &self.check))
     }
 
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]).
+    fn asked(&self) -> crate::revision::Asked {
+        crate::revision::Asked::nothing()
+            .the("the rules", &self.rules)
+            .the("the zone", &self.zone)
+            .the("the wind steps", &self.wind)
+            .the("the scope and method", &self.check)
+    }
+
     /// What the last report was computed from that changed since, in
     /// words (`None`: nothing, or no report): the line, the LiDAR points,
     /// the ground, the window's rules and settings ([`crate::revision`]).
@@ -931,14 +936,12 @@ impl ZoneWindow {
         if !matches!(self.report, Some(Ok(_))) {
             return None;
         }
-        let model_changed = self.stamp.out_of_date(model, USES);
-        let rules_changed = self.rules_hash.1.is_some_and(|h| h != self.settings_hash());
-        match (model_changed, rules_changed) {
-            (None, false) => None,
-            (Some(m), false) => Some(m),
-            (None, true) => Some("the rules or settings of this window".into()),
-            (Some(m), true) => Some(format!("{m}, the rules or settings of this window")),
-        }
+        self.stamp.out_of_date(model, USES, || self.asked())
+    }
+
+    /// Counts the reports taken.
+    pub fn runs(&self) -> u64 {
+        self.arrived
     }
 
     /// The last report, and whether a check runs.

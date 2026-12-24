@@ -3389,6 +3389,7 @@ impl App {
             let mut open = true;
             let default = self.default_class_scheme.clone();
             let schemes = self.plugins.class_schemes();
+            let classes_was = crate::revision::scheme_hash(&ready.model.scheme);
             let action = w.ui(ctx, &mut open, &mut ready.model, default.as_ref(), &schemes);
             if let Some(a) = action {
                 use crate::class_colors::ClassAction;
@@ -3416,6 +3417,11 @@ impl App {
                     }
                 }
                 ready.view3d.recolor_points();
+                // What the classes and codes mean, not their colours: the
+                // rules' targets are others (2026-12-24).
+                if crate::revision::scheme_hash(&ready.model.scheme) != classes_was {
+                    ready.clearances.stale = true;
+                }
                 // The survey's ground sorted again by its codes (O28).
                 if ready.model.ground.as_ref().map(std::sync::Arc::as_ptr) != ground_was {
                     ready.view3d.dirty.insert(Layer::Ground);

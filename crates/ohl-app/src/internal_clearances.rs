@@ -621,7 +621,8 @@ impl InternalClearancesWindow {
             .notes
             .extend(group_study_note(&crate::case_groups::groups(model)));
         let base = (!study.at.is_empty()).then(|| on.line(&model.line).clone());
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked();
+        self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
             let line = local.line();
             let mut solved = Vec::new();
@@ -733,10 +734,22 @@ impl InternalClearancesWindow {
         });
     }
 
-    /// What the last check was computed from that changed since, in
-    /// words (`None`: nothing, or no report).
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]).
+    fn asked(&self) -> crate::revision::Asked {
+        crate::revision::Asked::nothing()
+            .the("the rules", &self.rules)
+            .the("the scope", &self.scope)
+            .the("the tick Use local conditions", &self.local)
+            .the("the least pressure of the wind study", &self.wind_study_min)
+            .the("the cases of the wind study", &self.wind_study_cases)
+    }
+
+    /// What the last check was computed from that changed since, or was
+    /// asked otherwise than the window is set now, in words (`None`:
+    /// nothing, or no report).
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
-        self.job.out_of_date(model, USES)
+        self.job.out_of_date(model, USES, || self.asked())
     }
 
     /// The marks to draw when what the views should show changed: the

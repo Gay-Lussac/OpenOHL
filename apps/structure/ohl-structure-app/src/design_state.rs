@@ -460,7 +460,7 @@ impl StructureApp {
         let run = match &self.results.results {
             None if names.is_empty() => return DesignState::NoLoads,
             None => return DesignState::NotCalculated { cases: names.len() },
-            Some(_) if self.results.ran_on != self.loads.key() => {
+            Some(_) if self.results.outdated(self.loads.key()) => {
                 return if names.is_empty() {
                     DesignState::NoLoads
                 } else {

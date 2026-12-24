@@ -3384,6 +3384,10 @@ impl Model {
             return Ok(false);
         }
         self.ground = Some(std::sync::Arc::new(ground));
+        // Another ground: every result on it is out of date (2026-12-24;
+        // what the codes make of the points is compared by itself,
+        // [`crate::revision::Revision::classes`]).
+        self.revisions.ground = crate::revision::fresh();
         Ok(true)
     }
 

@@ -5841,7 +5841,9 @@ used; absent in older runs), `wind_steps`, `wind_step`
 (Pa), `wind_sides`, `unbalanced_ice` (`off`, `case`, `thickness`,
 `extra`, `load`) and `unbalanced_ice_value`, `keep`, `calculation`
 (2026-11-01: the wires' calculation by its file name; absent: each
-section's own), `isoclearance`
+section's own), since 2026-12-24 `scope` and `local` (what was in scope
+and **Use local conditions**; absent in older runs: as the window is),
+`isoclearance`
 (`interval`, `max_level`, `spacing`; null: none) — and what the run read:
 `points_state` (`Session::points_state`: the last log entry that changed
 points and each cloud's name, count and creation time) and `ground` (the
@@ -5885,7 +5887,9 @@ vegetation's), `scope` (`systems`, `circuits` or `spans`,
 2026-10-21 `(no system)`, `safety_volume::NO_SYSTEM`, for the wires
 without a system) and `spans`
 (`SECTION:N`, N from 1) — the ticks of each list
-(only the scope's list is used), empty: all. Their `results`: `positions`, `notes`,
+(only the scope's list is used), empty: all; since 2026-12-24
+`whole_line` and `local` (absent in older runs: as the window is). Their
+`results`: `positions`, `notes`,
 `volumes` [{`name`, `circuit`, `phases`, `sections`, `kv` (null:
 earthed), `distance`, `margin`, `outer` (the largest conductor outer
 radius), `positions`, `arc_error`, `arc_error_median`, `allowance` (how
@@ -5913,7 +5917,8 @@ the calculation option differs from now.
 The ice shedding check (`check` `ohl.ice-shedding`, title "Ice
 shedding", 2026-11-02; `ohl-app` `ice_shedding`) keeps as `parameters`:
 `version` (1), `loads_per`, and `rules` — the rules checked as the text
-of a rule file (`RuleSet::to_toml`, `[[ice_shedding_rule]]` tables). Its
+of a rule file (`RuleSet::to_toml`, `[[ice_shedding_rule]]` tables) and,
+since 2026-12-24, `scope` and `local` as the vegetation's. Its
 `results`: `report` — the `IceSheddingReport` as serde writes it (rows,
 jumped spans, notes). Opened again, it is out of date when the line state
 or the calculation option differs from now.

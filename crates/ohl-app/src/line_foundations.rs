@@ -228,7 +228,9 @@ impl LineFoundations {
         let mut inputs = inputs_of(model, of.local, of.level);
         inputs.load_cases.truncate(1);
         let budget = ohl_loads::default_budget().cancel_token(self.one_case.cancel_token());
-        self.one_case.start_at(ctx, of.line, move || {
+        // (Compared by its own record: [`Self::measured`].)
+        let asked = crate::revision::Asked::nothing();
+        self.one_case.start_at(ctx, of.line, asked, move || {
             let from = Instant::now();
             only_worked_on(&mut inputs, on.as_ref(), of.level);
             inputs.compute_within(&budget)?;
@@ -279,7 +281,9 @@ impl LineFoundations {
         self.writes = wanted.len();
         self.status = None;
         let on = self.worked_on(model);
-        self.making.start_at(ctx, of.line, move || {
+        // (It writes a file, and shows nothing that could get out of date.)
+        let asked = crate::revision::Asked::nothing();
+        self.making.start_at(ctx, of.line, asked, move || {
             for (id, ..) in wanted.iter().filter(|_| terrain.is_some()) {
                 if token.is_cancelled() {
                     return Err("stopped".into());

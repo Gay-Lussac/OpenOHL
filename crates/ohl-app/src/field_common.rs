@@ -17,6 +17,7 @@ use crate::field_results::{self, FieldRequest};
 use crate::job::Job;
 use crate::magnetic_field::views::{PanelCuts, PieceStats, VolumeSetup};
 use crate::model::Model;
+use crate::revision::hashed;
 use crate::span_pick::{Columns, CutAt, SpanPick, span_name};
 
 /// What their results are computed from ([`crate::revision`]).
@@ -577,16 +578,100 @@ impl<A> FieldShared<A> {
         self.panel.done.len()
     }
 
-    /// What the last run was computed from that changed since, in words
+    /// What a run of `page` is asked by the inputs both windows have,
+    /// besides the model ([`crate::revision::Asked`]). The page shown is
+    /// none of it: a result stays as it is while another page is looked at
+    /// ([`FieldPage`]: a run makes one page), and is compared with what its
+    /// own page asks now. Shown only, so left out: `fill`, `hidden`,
+    /// `shown` and `in_cuts` (the panels' cuts are computed on their own).
+    pub(crate) fn asked(&self, model: &Model, page: FieldPage) -> crate::revision::Asked {
+        let pick = &self.span_pick;
+        let a = crate::revision::Asked::nothing()
+            .the(
+                "the weather case",
+                &crate::revision::case_names(model, [self.case]),
+            )
+            .the("the calculation", &self.calculation)
+            .the("the systems' own cases", &self.per_system)
+            .the("the ground chosen", &self.ground_from)
+            .the("the jumpers", &self.jumpers)
+            .the("the longest piece of a wire", &self.piece_length)
+            .the("the limit", &self.limit)
+            // (One no longer drawn is only not drawn.)
+            .each_of(
+                "the levels",
+                crate::field_overlay::shown(&self.levels)
+                    .iter()
+                    .map(|l| l.value)
+                    .chain(
+                        self.buildings
+                            .iter()
+                            .flat_map(|b| b.levels_ut.iter().chain(&b.levels_kv_m).copied()),
+                    ),
+            );
+        match page {
+            FieldPage::Profiles => a
+                .the("the method", &self.two_d)
+                .the("where the profiles are", &self.places())
+                .the(
+                    "the profiles' width, step and height",
+                    &(self.width, self.step, self.height),
+                )
+                .the(
+                    "the points",
+                    &self
+                        .points
+                        .as_ref()
+                        .map(|(name, p)| (name, p.len(), hashed(&self.points_text))),
+                ),
+            FieldPage::Cuts => a
+                .the(
+                    "the cuts",
+                    &(
+                        pick.cuts
+                            .iter()
+                            .filter(|(_, at)| !at.is_empty())
+                            .collect::<Vec<_>>(),
+                        (self.cut_width, self.cut_step, self.cut_above),
+                    ),
+                )
+                // (A place without a height is taken at the profiles'.)
+                .the(
+                    "the buildings",
+                    &self.buildings.as_ref().map(|b| (b, self.height)),
+                ),
+            FieldPage::Volumes => a.the(
+                "the volumes",
+                &(
+                    hashed(&pick.volume),
+                    self.volume.as_ref().map(|v| (v.step, v.width)),
+                ),
+            ),
+        }
+    }
+
+    /// Where the profiles are asked: the spans ticked, but for one span's.
+    pub(crate) fn places(&self) -> impl std::fmt::Debug + use<A> {
+        let ticked = (!matches!(self.stations, Stations::One { .. }))
+            .then(|| (hashed(&self.span_pick.off), hashed(&self.span_pick.on)));
+        (self.stations.clone(), ticked)
+    }
+
+    /// What the last run was computed from that changed since, or was
+    /// asked otherwise than the window is set now (`asked`), in words
     /// (`None`: nothing, or no answer).
-    pub fn out_of_date(&self, model: &Model) -> Option<String> {
+    pub fn out_of_date(
+        &self,
+        model: &Model,
+        asked: impl FnOnce() -> crate::revision::Asked,
+    ) -> Option<String> {
         if !matches!(self.job.result, Some(Ok(_))) {
             return None;
         }
         // A saved run: compared with the line by its own state.
         match &self.saving.stale {
             Some(s) => Some(s.clone()),
-            None => self.job.stamp.out_of_date(model, USES),
+            None => self.job.stamp.out_of_date(model, USES, asked),
         }
     }
 

@@ -156,6 +156,37 @@ fn results_follow_the_extension_chosen() {
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
 
+/// Bolt slip or End releases ticked after a run: its results are of
+/// another analysis (2026-12-24), said, not green, and no report of them.
+#[test]
+fn a_tick_after_a_run_makes_its_results_out_of_date() {
+    let path = written("col.ohls", COLUMN, "results-ticks");
+    let mut h = harness(&path);
+    menu(&mut h, "Results", "FE results");
+    h.get_by_label("▶ Run").click();
+    wait(&mut h);
+    assert!(h.state().can_write_report());
+    for tick in ["Bolt slip", "End releases from the bolts"] {
+        h.get_by_label(tick).click();
+        h.run();
+        let s = h.state();
+        assert!(s.results.outdated(s.loads.key()), "{tick}");
+        assert!(!s.can_write_report(), "{tick}");
+        h.get_by_label_contains("changed since: run again");
+        // Taken back: the results are those of the ticks again.
+        h.get_by_label(tick).click();
+        h.run();
+        assert!(h.state().can_write_report(), "{tick}");
+    }
+    // Run with it: up to date.
+    h.get_by_label("Bolt slip").click();
+    h.run();
+    h.get_by_label("▶ Run").click();
+    wait(&mut h);
+    assert!(h.state().can_write_report());
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
 /// The example pole structure (its .ohlp beside it) with a value typed
 /// at A1: the pole check in the panel, its usage per check, then the
 /// structure report written with the members' CSV beside it.

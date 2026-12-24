@@ -21,8 +21,16 @@ use crate::check_help as help;
 use crate::check_ui;
 use crate::model::Model;
 
-/// What its results are computed from ([`crate::revision`]).
-pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE_GROUND;
+/// What its results are computed from ([`crate::revision`]): with a rule
+/// file (`obstacles`) the LiDAR and survey points too, as its point rules'
+/// targets (2026-12-24: points changed left a proposal current).
+pub(crate) fn uses(obstacles: bool) -> crate::revision::Uses {
+    if obstacles {
+        crate::revision::Uses::ALL
+    } else {
+        crate::revision::Uses::LINE_GROUND
+    }
+}
 
 /// The still-air design condition's name in the window.
 const STILL_AIR: &str = "still air at the design temperature";
@@ -559,7 +567,7 @@ impl SpotWindow {
         let progress = shared.clone();
         let (tx, rx) = channel();
         let c = ctx.clone();
-        self.stamp.started(model.revision());
+        self.stamp.started(model.revision(), self.asked());
         let sampled = match &self.estimate.answer {
             Some(Ok((_, t))) if self.estimate.key == self.key(model) => *t,
             _ => None,
@@ -658,12 +666,42 @@ impl SpotWindow {
         self.running = None;
     }
 
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]).
+    fn asked(&self) -> crate::revision::Asked {
+        let file = |p: &Option<PathBuf>| {
+            p.as_ref()
+                .map(|p| (p.clone(), crate::revision::file_time(p)))
+        };
+        crate::revision::Asked::nothing()
+            .the("the route", &self.route)
+            .the("the cable and its tension", &(&self.cable, self.tension_kn))
+            .the(
+                "the design condition",
+                &(
+                    &self.condition,
+                    self.condition.is_none().then_some(self.temperature),
+                ),
+            )
+            .the("the weather cases kept", &self.cases)
+            .the("the uplift checked", &self.uplift)
+            .the("the ground clearance", &self.clearance)
+            .the("the step of the stations", &self.step)
+            .the("the longest span", &self.max_span)
+            .the("the structures pinned", &self.pins)
+            .the("the cost file", &file(&self.cost_path))
+            .the("the rule file", &file(&self.rules_path))
+    }
+
     /// What the last proposal was computed from that changed since, in
-    /// words (`None`: nothing, or none): the line, the ground
-    /// ([`crate::revision`]).
+    /// words (`None`: nothing, or none): the line, the ground, with a rule
+    /// file the points ([`uses`]), the window's settings.
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
         matches!(self.result, Some(Ok(_)))
-            .then(|| self.stamp.out_of_date(model, USES))
+            .then(|| {
+                self.stamp
+                    .out_of_date(model, uses(self.rules_path.is_some()), || self.asked())
+            })
             .flatten()
     }
 

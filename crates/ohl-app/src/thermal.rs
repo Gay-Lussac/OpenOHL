@@ -270,11 +270,12 @@ pub struct ThermalWindow {
     per_solve: Option<Duration>,
     job: Option<Job>,
     /// What the last search and check were computed from
-    /// ([`crate::revision`]), and their own inputs (a hash).
+    /// ([`crate::revision`]).
     stamp: crate::revision::Stamp,
     stamp_check: crate::revision::Stamp,
-    limit_inputs: u64,
-    check_inputs: u64,
+    /// The rules of the Clearances window as the page last had them, by
+    /// their content.
+    rules_hash: Option<u64>,
     /// Runs arrived (a new one opens Results and is drawn anew).
     generation: u64,
     /// The marks last drawn: (shown, mode, generation).
@@ -341,8 +342,7 @@ impl Default for ThermalWindow {
             job: None,
             stamp: Default::default(),
             stamp_check: Default::default(),
-            limit_inputs: 0,
-            check_inputs: 0,
+            rules_hash: None,
             generation: 0,
             drawn: None,
             ratings: Default::default(),
@@ -485,20 +485,30 @@ impl ThermalWindow {
         self.job = None;
     }
 
-    /// The inputs of the search besides the model (a hash).
-    fn limit_key(&self) -> u64 {
-        key_of(&[&self.base_case, &self.options])
+    /// What the Clearance page's run (its mode) is asked, besides the model
+    /// ([`crate::revision::Asked`]). The other pages are made as they are
+    /// shown.
+    fn asked(&self, model: &Model) -> crate::revision::Asked {
+        let a = crate::revision::Asked::nothing()
+            .the("the rules", &self.rules_hash)
+            .the("the scope", &self.scope)
+            .the(
+                "the weather case heated",
+                &crate::revision::case_names(model, [self.base_case]),
+            );
+        match self.mode {
+            ClearanceMode::Limit => a.the("the search range", &self.options),
+            ClearanceMode::AtCurrent => a
+                .the("the current", &self.current)
+                .the("the ambient cases", &(self.cases(), self.check_case))
+                .the("the method", &self.method),
+        }
     }
 
-    /// The inputs of the check at the current besides the model (a hash).
-    fn check_key(&self) -> u64 {
-        key_of(&[
-            &self.base_case,
-            &self.method,
-            &self.current,
-            &self.check_case,
-            &self.cases(),
-        ])
+    /// The rules of the Clearances window the page checks with now (none:
+    /// not read).
+    fn see_rules(&mut self, rules: Option<&[Rule]>) {
+        self.rules_hash = rules.map(|r| crate::revision::hash_debug(&r));
     }
 
     /// What the result of the Clearance page's mode was computed from
@@ -506,26 +516,16 @@ impl ThermalWindow {
     /// the line, the LiDAR points, the ground ([`crate::revision`]), or the
     /// page's own inputs.
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
-        match self.mode {
-            ClearanceMode::Limit => matches!(self.limits, Some(Ok(_)))
-                .then(|| {
-                    self.stamp.out_of_date(model, USES).or_else(|| {
-                        (self.limit_key() != self.limit_inputs)
-                            .then(|| "the weather case heated or the search range".to_owned())
-                    })
-                })
-                .flatten(),
-            ClearanceMode::AtCurrent => matches!(&self.checks, Some(c) if c.result.is_ok())
-                .then(|| {
-                    self.stamp_check.out_of_date(model, USES).or_else(|| {
-                        (self.check_key() != self.check_inputs).then(|| {
-                            "the current, the ambient cases, the method or the weather case"
-                                .to_owned()
-                        })
-                    })
-                })
-                .flatten(),
-        }
+        let (there, stamp) = match self.mode {
+            ClearanceMode::Limit => (matches!(self.limits, Some(Ok(_))), &self.stamp),
+            ClearanceMode::AtCurrent => (
+                matches!(&self.checks, Some(c) if c.result.is_ok()),
+                &self.stamp_check,
+            ),
+        };
+        there
+            .then(|| stamp.out_of_date(model, USES, || self.asked(model)))
+            .flatten()
     }
 
     /// The clearances the Clearance page found, to draw in the views
@@ -599,6 +599,7 @@ impl ThermalWindow {
         let Some(base) = model.cases.get(self.base_case).map(|c| c.case.clone()) else {
             return;
         };
+        self.see_rules(Some(&rules));
         let only = self.scope.keeps_on(model);
         let mode = self.mode;
         // The ground of the ground rules, named with the results as the
@@ -639,14 +640,14 @@ impl ThermalWindow {
                     cases,
                     result: Err("not run yet".into()),
                 });
-                self.check_inputs = self.check_key();
-                self.stamp_check.started(model.revision());
+                let asked = self.asked(model);
+                self.stamp_check.started(model.revision(), asked);
                 temps
             }
         };
         if mode == ClearanceMode::Limit {
-            self.limit_inputs = self.limit_key();
-            self.stamp.started(model.revision());
+            let asked = self.asked(model);
+            self.stamp.started(model.revision(), asked);
             self.limits = None;
         }
         // On the scope's sections (each section on its own).
@@ -993,6 +994,10 @@ pub fn window(
     rules: Option<&Result<Vec<Rule>, String>>,
 ) -> Out {
     w.poll();
+    w.see_rules(match rules {
+        Some(Ok(r)) => Some(r),
+        _ => None,
+    });
     let mut out = Out::default();
     if w.open {
         let mut open = true;

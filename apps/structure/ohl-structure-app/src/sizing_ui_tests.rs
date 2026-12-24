@@ -226,6 +226,32 @@ fn the_members_are_chosen_in_one_undo_step() {
     std::fs::remove_dir_all(dir).ok();
 }
 
+/// A proposal for other loads is not offered (2026-12-24): a load changed
+/// after the choice, with the file as it was, and Apply is gone.
+#[test]
+fn a_proposal_for_other_loads_is_not_applied() {
+    let (mut h, dir) = open("sizing-other-loads");
+    h.state_mut().open_sizing_window();
+    h.run_steps(2);
+    h.get_all_by_label("Choose the members")
+        .last()
+        .unwrap()
+        .click();
+    h.run_steps(2);
+    wait_result(&mut h);
+    assert!(h.query_all_by_label_contains("Apply (").next().is_some());
+    let revision = h.state().file.as_ref().unwrap().revision();
+    let row = h.state().loads.table().rows[0].clone();
+    h.state_mut()
+        .loads
+        .type_value(&row, row.force.map(|f| 1.2 * f));
+    h.run_steps(3);
+    assert_eq!(h.state().file.as_ref().unwrap().revision(), revision);
+    assert!(h.query_all_by_label_contains("Apply (").next().is_none());
+    h.get_by_label_contains("The structure, its loads or the settings changed since");
+    std::fs::remove_dir_all(dir).ok();
+}
+
 #[test]
 fn escape_closes_the_sizing_window_and_changes_nothing() {
     let (mut h, dir) = open("sizing-escape");

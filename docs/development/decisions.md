@@ -8,6 +8,31 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (a result is out of date when its settings changed too)
+
+A review of the whole code found results that were shown as current and were not. All of them could
+be on the unsafe side. Now:
+
+- **What a run was asked is kept with its answer** (`ohl-app` `revision::Asked`, given to
+  `Job::start_at`). Until now most windows compared the line, the points and the ground only: a
+  clearance of 5 m changed to 7 m left "nothing within reach" standing. Vertical and Radial
+  clearances, Thermal rating and Staking compared their settings, each in its own way; they use the
+  same now. A new window cannot leave it out: a run does not start without it. What only changes the
+  view (a tab, a filter, the case shown) is no part of it, which is written at each window.
+- **A run out of date is not saved in Performed checks.** It was saved with the settings and the
+  state of the line of that moment, not those it was made with. Saved runs of the vegetation, the
+  safety volumes and ice shedding now also keep the scope and **Use local conditions**.
+- **The classes of the points count** (`Revision::classes`): another class scheme, other roles, a
+  survey code with another class or height. No check window noticed.
+- **The heights above ground of a report follow the ground**, and a report made from a check follows
+  that check.
+- **A spotting proposal along a rule file follows the points** that the rules look at.
+- **OHL-Structure:** End releases and Bolt slip ticked after a run, or a load changed after Choose
+  the members, left the results green and Apply enabled. Both are part of what is compared.
+- **Solve the clashes** began a solve that failed again without end. It is made once.
+
+Where it is not clear whether a result is still right, it is out of date.
+
 ## 2026-12-24 (the check before publishing says what it did not check)
 
 A review of the whole code found five places where `tools/check.sh` ended with "check-ok" although

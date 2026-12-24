@@ -174,6 +174,11 @@ pub fn inputs<S: DeserializeOwned>(parameters: &Value) -> Option<S> {
     serde_json::from_value(parameters.get("inputs")?.clone()).ok()
 }
 
+/// One value of saved `parameters` (none: saved before it was kept).
+pub fn part<T: DeserializeOwned>(parameters: &Value, key: &str) -> Option<T> {
+    serde_json::from_value(parameters.get(key)?.clone()).ok()
+}
+
 /// A report named `name` of check `check`.
 pub fn report(
     model: &Model,

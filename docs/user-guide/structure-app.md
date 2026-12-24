@@ -309,7 +309,7 @@ click opens the panel where the next thing is done:
 | **no load case** | orange | the load table is empty: nothing can be calculated | Load case editor |
 | **not calculated** | orange | there are load cases, no run | FE results |
 | **calculating…** | orange | a run is going on | FE results |
-| **results out of date** | orange | the structure or its loads changed since the run | FE results |
+| **results out of date** | orange | the structure, its loads, **End releases** or **Bolt slip** changed since the run | FE results |
 | **calculation failed** | red | the last run did not start (why: the hover) | FE results |
 | **calculated: 3 members over 100 %** (or the pole, joints not passing, cases not solved) | red | something fails in a case | FE results |
 | **calculated: 87 %, not on the safe side** | violet | nothing fails, but a check is NOT ON THE SAFE SIDE, a part has no usage, or a case lacks a wire of the line: the usage may be too low | FE results |

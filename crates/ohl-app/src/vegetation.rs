@@ -1099,7 +1099,8 @@ impl VegetationWindow {
             && !settings.steps.stepped
             && cases.iter().any(|c| c.wind_pressure.si() > 0.0);
         let cancel = self.job.cancel_token();
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked(model);
+        self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
             // Exit clause: ~1 µs a point and position set; an hour is far
             // beyond what a line needs. Stop cancels it.
@@ -1245,30 +1246,45 @@ impl VegetationWindow {
         });
     }
 
-    /// What the report shown was computed from that changed since, in
-    /// words (`None`: nothing, or no report): the line, the LiDAR points,
-    /// the ground ([`crate::revision`]); a saved run: since it was saved.
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]). The colours of the layers and the
+    /// preset chosen are shown only.
+    fn asked(&self, model: &Model) -> crate::revision::Asked {
+        let mut rest = self.settings.clone();
+        let steps = std::mem::take(&mut rest.steps);
+        let a = crate::revision::Asked::nothing()
+            .the(
+                "the weather cases",
+                &crate::revision::case_names(model, self.cases.iter().copied()),
+            )
+            .the("the scope", &self.scope)
+            .the("the tick Use local conditions", &self.local)
+            .the("the settings", &rest)
+            .the(
+                "the wind steps",
+                &steps
+                    .stepped
+                    .then_some((steps.step, steps.sides, steps.arc)),
+            );
+        // The band's margin (2026-10-21) and levels (2026-11-16): with the
+        // arc on only.
+        if rest.arc {
+            a.the("the band margin", &steps.band_margin)
+                .the("the band levels", &steps.band_levels)
+        } else {
+            a
+        }
+    }
+
+    /// What the report shown was computed from that changed since, or was
+    /// asked otherwise than the panel is set now, in words (`None`:
+    /// nothing, or no report): the line, the LiDAR points, the ground
+    /// ([`crate::revision`]); a saved run: since it was saved.
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
-        let report = self.report()?;
-        let line = match &self.saved_stale {
+        self.report()?;
+        match &self.saved_stale {
             Some(s) => Some(s.clone()),
-            None => self.job.stamp.out_of_date(model, USES),
-        };
-        // The band's margin (2026-10-21) or levels (2026-11-16) changed
-        // since.
-        let (now, then) = (&self.settings.steps, &report.settings.steps);
-        let margin = match (
-            report.settings.arc && now.band_margin != then.band_margin,
-            report.settings.arc && now.band_levels != then.band_levels,
-        ) {
-            (true, true) => Some("the band margin and levels".to_owned()),
-            (true, false) => Some("the band margin".to_owned()),
-            (false, true) => Some("the band levels".to_owned()),
-            (false, false) => None,
-        };
-        match (line, margin) {
-            (Some(a), Some(b)) => Some(format!("{a}, {b}")),
-            (a, b) => a.or(b),
+            None => self.job.out_of_date(model, USES, || self.asked(model)),
         }
     }
 
@@ -1299,16 +1315,25 @@ impl VegetationWindow {
             [one] => Some(one.clone()),
             [first @ .., last] => Some(format!("{} and {last}", first.join(", "))),
         };
-        // Unchanged: tracked from now on, as a run.
-        self.job
-            .stamp
-            .set(crate::revision::saved_revision(&params, model));
         self.settings = report.settings.clone();
         self.cases = report
             .cases
             .iter()
             .filter_map(|n| model.cases.iter().position(|c| &c.case.name == n))
             .collect();
+        // The scope and the tick it was run with (saved since 2026-12-24;
+        // before, the panel's stay: its notes say what it covers).
+        if let Some(s) = crate::field_saved::part(&params, "scope") {
+            self.scope = s;
+        }
+        if let Some(l) = crate::field_saved::part(&params, "local") {
+            self.local = l;
+        }
+        // Unchanged: tracked from now on, as a run.
+        let asked = self.asked(model);
+        self.job
+            .stamp
+            .set(crate::revision::saved_revision(&params, model), asked);
         self.save_name = r.id.clone();
         self.job.result = Some(Ok(report));
         self.generation += 1;
@@ -1319,6 +1344,7 @@ impl VegetationWindow {
     /// The run shown as a report named `name` of the performed checks.
     fn to_check_report(&self, model: &Model, name: &str) -> Result<CheckReport, String> {
         let report = self.report().ok_or("run the check first")?;
+        crate::revision::refuse_to_save(self.out_of_date(model))?;
         let editing = model
             .editing
             .as_ref()
@@ -1327,6 +1353,9 @@ impl VegetationWindow {
         let mut parameters = report.settings.to_json(&report.cases);
         parameters["points_state"] = json!(s.points_state());
         parameters["ground"] = json!(ground_key(model));
+        // (The panel's are the run's: refused above otherwise.)
+        parameters["scope"] = json!(self.scope);
+        parameters["local"] = json!(self.local);
         // The parameters are as before: version 1 (the results' version
         // rises with the questionable points, `saved::results`).
         parameters["version"] = json!(BEFORE_QUESTIONABLE_VERSION);

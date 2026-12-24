@@ -224,7 +224,9 @@ impl GallopingWindow {
     }
 
     pub(crate) fn start(&mut self, model: &Model, ctx: &egui::Context) {
-        let Some(path) = self.file.clone() else {
+        // The file as it is now, checked and compared as this run read it.
+        self.read_params();
+        let Some((_, _, params)) = self.params.clone() else {
             self.job.result = Some(Err("choose a galloping parameter file (.ohlg)".into()));
             return;
         };
@@ -246,10 +248,11 @@ impl GallopingWindow {
         });
         let weather = solved.case.clone();
         let case = solved.case.name.clone();
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked(model);
+        self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
             let line = local.line();
-            let params = GallopingParams::load(&path)?;
+            let params = params?;
             let mut notes = run.notes();
             notes.extend(local.rigid_notes());
             let (mut shapes, failed) = match drawn {
@@ -327,11 +330,29 @@ impl GallopingWindow {
         });
     }
 
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]).
+    fn asked(&self, model: &Model) -> crate::revision::Asked {
+        crate::revision::Asked::nothing()
+            // (What the file holds, whatever its name and time.)
+            .the(
+                "the galloping parameters",
+                &self.params.as_ref().map(|(_, _, p)| p),
+            )
+            .the(
+                "the weather case",
+                &crate::revision::case_names(model, [self.case]),
+            )
+            .the("the scope", &self.scope)
+            .the("the tick Use local conditions", &self.local)
+    }
+
     /// What the last check was computed from that changed since, in
     /// words (`None`: nothing, or no report): the line, its weather cases
-    /// and files ([`crate::revision`]).
+    /// and files ([`crate::revision`]), the parameter file, the case and
+    /// the scope.
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
-        self.job.out_of_date(model, USES)
+        self.job.out_of_date(model, USES, || self.asked(model))
     }
 
     /// The window; returns a span to go to.

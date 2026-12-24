@@ -166,7 +166,8 @@ pub struct LightningWindow {
     pub(crate) job: Job<Arc<Report>>,
     /// The spans done, of how many (while it runs).
     progress: Option<(Arc<AtomicUsize>, usize, Arc<AtomicBool>)>,
-    /// The row whose cross-section is drawn (index in the rows).
+    /// The row whose cross-section is drawn (index in the rows): shown
+    /// only, not in what a run is asked.
     picked: Option<usize>,
     /// What the views draw: (shown, generation, stale).
     drawn: Option<(bool, u64, bool)>,
@@ -300,7 +301,8 @@ impl LightningWindow {
         let cancel = Arc::new(AtomicBool::new(false));
         self.progress = Some((done.clone(), (pairs * spans).max(1), cancel.clone()));
         self.picked = None;
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked();
+        self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
             let line = local.line();
             let height = |x: f64, y: f64| ground.as_ref().and_then(|t| t.height(x, y));
@@ -334,10 +336,19 @@ impl LightningWindow {
         });
     }
 
-    /// What the last check was computed from that changed since, in
-    /// words (`None`: nothing, or no report).
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]).
+    fn asked(&self) -> crate::revision::Asked {
+        crate::revision::Asked::nothing()
+            .the("the rules", &self.rules)
+            .the("the tick Use local conditions", &self.local)
+    }
+
+    /// What the last check was computed from that changed since, or was
+    /// asked otherwise than the window is set now, in words (`None`:
+    /// nothing, or no report).
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
-        self.job.out_of_date(model, USES)
+        self.job.out_of_date(model, USES, || self.asked())
     }
 
     /// The overlay to draw when what the views should show changed.

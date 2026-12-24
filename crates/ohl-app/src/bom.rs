@@ -95,7 +95,7 @@ impl BomWindow {
         let path = self.cost_path.clone();
         let (tx, rx) = channel();
         let c = ctx.clone();
-        self.stamp.started(model.revision());
+        self.stamp.started(model.revision(), self.asked());
         std::thread::spawn(move || {
             let r = path.as_deref().map(CostData::load).transpose().map(|cost| {
                 let hardware = cost
@@ -130,12 +130,22 @@ impl BomWindow {
         self.running = None;
     }
 
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]).
+    /// Lengths per section and Drums are views of one answer.
+    fn asked(&self) -> crate::revision::Asked {
+        crate::revision::Asked::nothing().the(
+            "the cost file",
+            &(self.cost_path.as_ref()).map(|p| (p, crate::revision::file_time(p))),
+        )
+    }
+
     /// What the last answer was computed from that changed since, in
     /// words (`None`: nothing, or no answer): the line and its files
     /// ([`crate::revision`]).
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
         matches!(self.result, Some(Ok(_)))
-            .then(|| self.stamp.out_of_date(model, USES))
+            .then(|| self.stamp.out_of_date(model, USES, || self.asked()))
             .flatten()
     }
 

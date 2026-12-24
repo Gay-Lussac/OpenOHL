@@ -250,7 +250,7 @@ impl PartsWindow {
     /// Makes the bill of the line as it is now, and its difference with
     /// the line compared with.
     pub fn make(&mut self, model: &Model) {
-        self.stamp.started(model.revision());
+        self.stamp.started(model.revision(), self.asked());
         let mut planned = None;
         self.result = Some(library(model).and_then(|(lib, from)| {
             self.from = from;
@@ -320,10 +320,21 @@ impl PartsWindow {
         };
     }
 
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]).
+    /// The route, the status and **Per structure** choose among
+    /// the rows made.
+    fn asked(&self) -> crate::revision::Asked {
+        crate::revision::Asked::nothing().the(
+            "the line compared with",
+            &(&self.against, self.against.as_ref().map(|_| self.tolerance)),
+        )
+    }
+
     /// What the bill was made from that changed since, in words.
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
         matches!(self.result, Some(Ok(_)))
-            .then(|| self.stamp.out_of_date(model, USES))
+            .then(|| self.stamp.out_of_date(model, USES, || self.asked()))
             .flatten()
     }
 

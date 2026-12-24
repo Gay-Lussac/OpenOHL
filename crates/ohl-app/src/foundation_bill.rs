@@ -33,7 +33,7 @@ use crate::check_ui::{Cell, Col, Row};
 use crate::foundations_under::{Feet, Standing, higher, standing};
 use crate::job::Job;
 use crate::model::Model;
-use crate::revision::Uses;
+use crate::revision::{Asked, Uses};
 use crate::selection::Selection;
 use crate::stands_on::{Library, crs_of};
 
@@ -411,7 +411,8 @@ pub struct FoundationBill {
 }
 
 impl FoundationBill {
-    /// Counts the line's as they are now, on a thread of its own.
+    /// Counts the line's as they are now, on a thread of its own. Nothing
+    /// is set for it: the route and the rows chosen are shown only.
     pub fn run(&mut self, model: &Model, ctx: &egui::Context) {
         if self.job.running() || self.job.waits_for_ground(model) {
             return;
@@ -422,13 +423,17 @@ impl FoundationBill {
         self.done = Arc::default();
         let (token, done) = (self.job.cancel_token(), self.done.clone());
         self.job.run_units = model.line.structures.len();
-        self.job
-            .start_at(ctx, model.revision(), move || inputs.bill(&token, &done));
+        let asked = Asked::nothing();
+        self.job.start_at(ctx, model.revision(), asked, move || {
+            inputs.bill(&token, &done)
+        });
     }
 
     /// What it was made from that changed since, in words.
     pub fn out_of_date(&mut self, model: &Model) -> Option<String> {
-        let what = self.job.out_of_date(model, Uses::LINE_GROUND);
+        let what = self
+            .job
+            .out_of_date(model, Uses::LINE_GROUND, Asked::nothing);
         let revision = [model.line_version, model.revisions.libraries];
         if self.now.as_ref().is_none_or(|(r, _)| *r != revision) {
             self.now = Some((revision, StoodOn::of(model)));

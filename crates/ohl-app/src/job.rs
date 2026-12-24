@@ -34,15 +34,17 @@ pub struct Job<T> {
 }
 
 impl<T> Job<T> {
-    /// What of `uses` changed since the last answer was computed, in words
-    /// (`None`: nothing, or no answer).
+    /// What of `uses`, or of what the window is set to (`asked`: what
+    /// [`Job::start_at`] was given, as it is now), changed since the last
+    /// answer was computed, in words (`None`: nothing, or no answer).
     pub fn out_of_date(
         &self,
         model: &crate::model::Model,
         uses: crate::revision::Uses,
+        asked: impl FnOnce() -> crate::revision::Asked,
     ) -> Option<String> {
         matches!(self.result, Some(Ok(_)))
-            .then(|| self.stamp.out_of_date(model, uses))
+            .then(|| self.stamp.out_of_date(model, uses, asked))
             .flatten()
     }
 }
@@ -89,18 +91,21 @@ impl<T: Send + 'static> Job<T> {
     }
 
     /// Runs `work` on its own thread (unless it runs already), on the
-    /// model at revision `now`: its answer is out of date once what it
-    /// uses changes ([`crate::revision::Stamp`]).
+    /// model at revision `now`, asked for `asked` (every setting of the
+    /// window the answer depends on, [`crate::revision::Asked`]): its
+    /// answer is out of date once either changes
+    /// ([`crate::revision::Stamp`]).
     pub fn start_at(
         &mut self,
         ctx: &egui::Context,
         now: crate::revision::Revision,
+        asked: crate::revision::Asked,
         work: impl FnOnce() -> Result<T, String> + Send + 'static,
     ) {
         if self.running.is_some() {
             return;
         }
-        self.stamp.started(now);
+        self.stamp.started(now, asked);
         self.start(ctx, work);
     }
 

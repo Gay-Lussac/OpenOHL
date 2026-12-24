@@ -399,6 +399,11 @@ impl LineCasesWindow {
         }
     }
 
+    /// Counts the tables read and the changes made in them.
+    pub fn runs(&self) -> (u64, u64) {
+        (self.table.generation, self.changes)
+    }
+
     fn changed(&mut self) {
         self.changes += 1;
     }
@@ -443,7 +448,10 @@ impl LineCasesWindow {
         self.status = None;
         let now = model.revision();
         self.started = Some(now);
-        self.table.start_at(ctx, now, move || read(inputs));
+        // (Compared by itself, [`Self::outdated`]: its own changes of the line
+        // leave the table as it is.)
+        let nothing = crate::revision::Asked::nothing();
+        self.table.start_at(ctx, now, nothing, move || read(inputs));
     }
 
     /// Takes the answers that came.

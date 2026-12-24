@@ -90,8 +90,6 @@ pub struct StakingWindow {
     pub stake_options: StakeOptions,
     /// The reveals asked.
     pub leg_options: LegOptions,
-    /// The settings of the last run.
-    made_with: Option<(StakeOptions, LegOptions)>,
     /// The sheets' first and last structure (empty: the first, the last).
     sheet_from: String,
     sheet_to: String,
@@ -139,7 +137,6 @@ impl StakingWindow {
             self.arrived += 1;
             return;
         }
-        self.made_with = Some((stake_options, leg_options));
         let done = Arc::new(AtomicUsize::new(0));
         let total = line
             .structures
@@ -147,7 +144,7 @@ impl StakingWindow {
             .filter(|s| s.structure_type.is_some())
             .count();
         let counted = done.clone();
-        self.stamp.started(model.revision());
+        self.stamp.started(model.revision(), self.asked());
         std::thread::spawn(move || {
             let t0 = Instant::now();
             let watch = crate::job::GroundWatch::begin();
@@ -228,11 +225,20 @@ impl StakingWindow {
         self.running = None;
     }
 
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]).
+    /// The sheets' first and last structure are asked when they are made.
+    fn asked(&self) -> crate::revision::Asked {
+        crate::revision::Asked::nothing()
+            .the("the reference stakes asked", &self.stake_options)
+            .the("the reveals asked", &self.leg_options)
+    }
+
     /// What the last answer was computed from that changed since, in
     /// words (`None`: nothing, or no answer).
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
         matches!(self.result, Some(Ok(_)))
-            .then(|| self.stamp.out_of_date(model, USES))
+            .then(|| self.stamp.out_of_date(model, USES, || self.asked()))
             .flatten()
     }
 
@@ -359,16 +365,6 @@ impl StakingWindow {
             && crate::revision::banner(ui, &what, !self.running())
         {
             self.start(model, ui.ctx());
-        }
-        if matches!(self.result, Some(Ok(_)))
-            && !self.running()
-            && self.made_with != Some((self.stake_options, self.leg_options))
-        {
-            ui.colored_label(
-                ui.visuals().warn_fg_color,
-                "The settings changed since these results: Run (bottom left) to make them \
-                 again.",
-            );
         }
         let s = match &self.result {
             None => {

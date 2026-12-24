@@ -484,29 +484,6 @@ impl Settings {
         ohl_clearance::safety_volume::wind_text(self.wind, self.steps.margins())
     }
 
-    /// What of `self` (the settings now) differs from `run`'s (a report's)
-    /// that the report does not show by itself: the bands' margins with
-    /// the arc on (the spans', the jumpers').
-    pub fn changed_since(&self, run: &Settings) -> Option<String> {
-        if !run.wind.arc() {
-            return None;
-        }
-        let span = self.steps.band_margin != run.steps.band_margin;
-        let jumper = self.steps.jumper_band_margin != run.steps.jumper_band_margin;
-        let margins = match (span, jumper) {
-            (true, true) => Some("the band margins"),
-            (true, false) => Some("the band margin"),
-            (false, true) => Some("the jumper band margin"),
-            (false, false) => None,
-        };
-        // The band's levels (2026-11-16).
-        let levels = (self.steps.band_levels != run.steps.band_levels).then_some("the band levels");
-        match (margins, levels) {
-            (Some(a), Some(b)) => Some(format!("{a} and {b}")),
-            (a, b) => a.or(b).map(str::to_owned),
-        }
-    }
-
     /// The distance and margin in words.
     pub fn distance_text(&self) -> String {
         if self.margin > 0.0 {
@@ -861,19 +838,40 @@ impl SafetyVolumeWindow {
         })
     }
 
-    /// What the report shown was computed from that changed since, in
-    /// words (`None`: nothing, or no report).
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]). The preset and rule chosen to fill the
+    /// distance and the formats of the export are no part of it.
+    pub(crate) fn asked(&self, model: &Model) -> crate::revision::Asked {
+        let mut rest = self.settings.clone();
+        let steps = std::mem::take(&mut rest.steps);
+        let a = crate::revision::Asked::nothing()
+            .the(
+                "the weather cases",
+                &crate::revision::case_names(model, self.cases.iter().copied()),
+            )
+            .the("the whole line ticked", &self.whole_line)
+            .the("the tick Use local conditions", &self.local)
+            .the("the settings", &rest)
+            .the("the wind steps", &(steps.step, steps.sides));
+        // The bands' margins (2026-10-21) and levels (2026-11-16): with the
+        // arc on only.
+        if rest.wind.arc() {
+            a.the("the band margin", &steps.band_margin)
+                .the("the jumper band margin", &steps.jumper_band_margin)
+                .the("the band levels", &steps.band_levels)
+        } else {
+            a
+        }
+    }
+
+    /// What the report shown was computed from that changed since, or was
+    /// asked otherwise than the panel is set now, in words (`None`:
+    /// nothing, or no report).
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
-        let report = self.report()?;
-        let line = match &self.saved_stale {
+        self.report()?;
+        match &self.saved_stale {
             Some(s) => Some(s.clone()),
-            None => self.job.stamp.out_of_date(model, USES),
-        };
-        // The band's margin changed since (2026-10-21).
-        let settings = self.settings.changed_since(&report.settings);
-        match (line, settings) {
-            (Some(a), Some(b)) => Some(format!("{a}, {b}")),
-            (a, b) => a.or(b),
+            None => self.job.out_of_date(model, USES, || self.asked(model)),
         }
     }
 
@@ -936,7 +934,8 @@ impl SafetyVolumeWindow {
                 )
             })
             .collect();
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked(model);
+        self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
             // Exit clause: an hour is far beyond what a line needs.
             let budget =
@@ -996,14 +995,23 @@ impl SafetyVolumeWindow {
                 None => o,
             });
         }
-        self.job
-            .stamp
-            .set(crate::revision::saved_revision(&r.parameters, model));
         self.settings = settings.clone();
         self.cases = cases
             .iter()
             .filter_map(|n| model.cases.iter().position(|c| &c.case.name == n))
             .collect();
+        // The ticks it was run with (saved since 2026-12-24; before, the
+        // panel's stay: its notes say what it covers).
+        if let Some(l) = crate::field_saved::part(&r.parameters, "local") {
+            self.local = l;
+        }
+        if let Some(w) = crate::field_saved::part(&r.parameters, "whole_line") {
+            self.whole_line = w;
+        }
+        let asked = self.asked(model);
+        self.job
+            .stamp
+            .set(crate::revision::saved_revision(&r.parameters, model), asked);
         self.save_name = r.id.clone();
         let colors = colors(model, &volumes);
         self.job.result = Some(Ok(Report {
@@ -1021,6 +1029,7 @@ impl SafetyVolumeWindow {
     /// The run shown as a report named `name` of the performed checks.
     fn to_check_report(&self, model: &Model, name: &str) -> Result<CheckReport, String> {
         let report = self.report().ok_or("run it first")?;
+        crate::revision::refuse_to_save(self.out_of_date(model))?;
         let editing = model
             .editing
             .as_ref()
@@ -1028,6 +1037,9 @@ impl SafetyVolumeWindow {
         let s = &editing.session;
         let mut parameters = report.settings.to_json(&report.volumes.cases);
         parameters["version"] = json!(SAVED_VERSION);
+        // (The panel's are the run's: refused above otherwise.)
+        parameters["local"] = json!(self.local);
+        parameters["whole_line"] = json!(self.whole_line);
         // The ice and wind per stretched or unstretched metre (2026-10-21).
         parameters["loads_per"] = json!(self.job.stamp.loads_per(model).as_str());
         let triangles: usize = report

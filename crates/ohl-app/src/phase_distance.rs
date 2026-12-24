@@ -978,12 +978,7 @@ thread_local! {
 impl KeptFile {
     /// The text of `file`, or why it does not read.
     fn text(&mut self, file: &std::path::Path) -> &Result<String, String> {
-        let stamp: FileStamp = (
-            file.to_path_buf(),
-            std::fs::metadata(file)
-                .and_then(|m| Ok((m.modified()?, m.len())))
-                .ok(),
-        );
+        let stamp: FileStamp = (file.to_path_buf(), crate::revision::file_time(file));
         if !self.0.as_ref().is_some_and(|(s, _)| *s == stamp) {
             #[cfg(test)]
             FILES_READ.with(|n| n.set(n.get() + 1));
@@ -1428,7 +1423,8 @@ impl PhaseDistanceWindow {
         } else {
             Vec::new()
         };
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked(model);
+        self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
             let mut notes = on.notes();
             notes.extend(local.rigid_notes());
@@ -1711,8 +1707,10 @@ impl PhaseDistanceWindow {
         self.comparison = None;
         self.ask = None;
         self.compared = true;
-        // A saved report: compared with the line by its own state.
-        self.job.stamp.clear();
+        // Its line's state is compared by itself ([`Self::since`]); from
+        // now on it is followed as a run is, the window as well.
+        let asked = self.asked(model);
+        self.job.stamp.set(model.revision(), asked);
         self.all_sent = None;
         // A report saved before 2026-12-01 kept no structures: those of
         // its spans in the line now.
@@ -2172,12 +2170,42 @@ impl PhaseDistanceWindow {
         out
     }
 
-    /// What the last run was computed from that changed since, in words
-    /// (`None`: nothing, no run, or a saved report — compared with the
-    /// line by its own state): the line, its cases and files
-    /// ([`crate::revision`]).
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]). The row picked and **Show all not
+    /// met** are shown only.
+    fn asked(&self, model: &Model) -> crate::revision::Asked {
+        // The values: a saved report's text, else the file chosen (as it
+        // is on disk, no byte read), else the project's (the line's
+        // library files) or the plugin's own.
+        let file = match (&self.values, &self.file) {
+            (None, Some(f)) => Some((f, crate::revision::file_time(f))),
+            _ => None,
+        };
+        crate::revision::Asked::nothing()
+            .the(
+                "the weather cases",
+                &crate::revision::case_names(model, self.cases.iter().copied()),
+            )
+            .the("the scope", &(&self.scope, &self.circuits))
+            .the("the settings", &self.settings)
+            .the("the choices of the plugin", &self.choices)
+            .the("the plugins", &model.check_plugins)
+            .the("the calculation", &self.calculation)
+            .the("the tick Use local conditions", &self.local)
+            .the("the values", &(self.values.as_ref().map(|v| &v.1), file))
+            .the(
+                "the wind steps",
+                &(self.kind == Kind::UnequalWind).then_some((self.wind_step, self.low_share)),
+            )
+    }
+
+    /// What the last run was computed from that changed since, or was
+    /// asked otherwise than the window is set now, in words (`None`:
+    /// nothing, or no run): the line, its cases and files
+    /// ([`crate::revision`]). A saved report: since it was opened (since
+    /// it was saved: said beside its name).
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
-        self.job.out_of_date(model, USES)
+        self.job.out_of_date(model, USES, || self.asked(model))
     }
 
     /// The saved report shown (its line's state now), the questions, and

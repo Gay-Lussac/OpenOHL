@@ -21,7 +21,8 @@
 //!   from them;
 //! - **the points**: a hash of the cloud's points as a set (the sum of a
 //!   hash of each stored point: a change adds the new point's and takes
-//!   off the old one's);
+//!   off the old one's), and what their classes mean (the roles and
+//!   survey codes of the class scheme in use);
 //! - **the ground**: the ground surface (the hash of its ground points
 //!   when built again from the cloud, else a new number whenever another
 //!   surface is used).
@@ -32,11 +33,15 @@
 //! give). A view setting (camera, layers, weather case or wind side shown,
 //! classes hidden) changes none of them.
 //!
-//! Each result keeps the revision it was computed from ([`Stamp`]); its
-//! window compares it with the model's ([`Model::revision`]) as it is
-//! drawn and shows a banner with **Run again** ([`banner`]); layers drawn
-//! from it are dimmed. Nothing is run again by itself and no result is
-//! dropped.
+//! Besides the model a result is computed from what its window was set to
+//! ([`Asked`], 2026-12-24): the rules, the scope, the weather cases, the
+//! limits typed. A setting that changes only what is shown is not in it.
+//!
+//! Each result keeps the revision it was computed from and what it was
+//! asked ([`Stamp`]); its window compares both with the model's
+//! ([`Model::revision`]) and its own as it is drawn and shows a banner with
+//! **Run again** ([`banner`]); layers drawn from it are dimmed. Nothing is
+//! run again by itself and no result is dropped.
 
 use std::cell::Cell;
 use std::hash::{Hash, Hasher};
@@ -52,6 +57,10 @@ pub struct Revision {
     pub line: u64,
     /// The point cloud's points.
     pub points: u64,
+    /// What the classes of the points mean: their roles in the class
+    /// scheme and the survey codes mapped to them (2026-12-24). Not their
+    /// names and colours.
+    pub classes: u64,
     /// The ground surface.
     pub ground: u64,
     /// Per what metre the ice and wind were carried (Project › Criteria ›
@@ -101,6 +110,11 @@ impl Revision {
     /// What of `uses` differs in `now`, in words ("the line and the LiDAR
     /// points"); `None`: nothing.
     pub fn changed(&self, now: &Revision, uses: Uses) -> Option<String> {
+        in_words(self.changes(now, uses))
+    }
+
+    /// What of `uses` differs in `now`, each in words.
+    fn changes(&self, now: &Revision, uses: Uses) -> Vec<String> {
         let mut what = Vec::new();
         if uses.line && self.line != now.line {
             what.push("the line".to_owned());
@@ -114,71 +128,183 @@ impl Revision {
         if uses.points && self.points != now.points {
             what.push("the LiDAR points".to_owned());
         }
+        if uses.points && self.classes != now.classes {
+            what.push("the classes of the points".to_owned());
+        }
         if uses.ground && self.ground != now.ground {
             what.push("the ground".to_owned());
         }
-        match what.as_slice() {
-            [] => None,
-            [one] => Some(one.clone()),
-            [first @ .., last] => Some(format!("{} and {last}", first.join(", "))),
+        what
+    }
+}
+
+/// "a", "a and b", "a, b and c"; none of nothing.
+fn in_words(what: Vec<String>) -> Option<String> {
+    match what.as_slice() {
+        [] => None,
+        [one] => Some(one.clone()),
+        [first @ .., last] => Some(format!("{} and {last}", first.join(", "))),
+    }
+}
+
+/// What a run was asked besides the model: each setting of its window that
+/// the result depends on, by its words ("the rules") and a hash of its
+/// value. A window writes it in one function (`asked`), taken when a run
+/// starts and again as the result is shown.
+///
+/// - A setting left out makes a result look current that is not. Where it
+///   is not clear whether a setting changes the result, it is in.
+/// - A setting that changes only what is shown (a column, a colour, the
+///   row picked) is left out, which is said at the field.
+/// - A weather case goes in by its name: its place in the list changes
+///   with the list, its content is the line's.
+/// - The routes worked on are not in it: every result says itself which
+///   part of the line it covers ([`crate::run_on`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Asked(Vec<(&'static str, Part)>);
+
+/// One setting of an [`Asked`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Part {
+    /// Another value: another result.
+    Same(u64),
+    /// Each of these was asked: with fewer of them now, the result still
+    /// holds them all.
+    Among(std::collections::BTreeSet<u64>),
+}
+
+impl Part {
+    /// Whether a result made with `self` answers what `now` asks.
+    fn answers(&self, now: &Part) -> bool {
+        match (self, now) {
+            (Part::Among(was), Part::Among(now)) => now.is_subset(was),
+            _ => self == now,
         }
     }
 }
 
-/// The revision a result was computed from: taken when its run starts,
-/// kept with the result when it arrives.
+impl Asked {
+    /// Nothing but the model: a window with nothing to set.
+    pub fn nothing() -> Self {
+        Self::default()
+    }
+
+    /// And `value`, called `what` in "Out of date: `what` changed".
+    pub fn the(mut self, what: &'static str, value: &impl std::fmt::Debug) -> Self {
+        debug_assert!(
+            self.0.iter().all(|p| p.0 != what),
+            "\"{what}\" twice: the second would not be compared"
+        );
+        self.0.push((what, Part::Same(hash_debug(value))));
+        self
+    }
+
+    /// And each of `values` (the levels drawn): one taken out leaves the
+    /// result as it is, another one needs a run.
+    pub fn each_of<T: std::fmt::Debug>(
+        mut self,
+        what: &'static str,
+        values: impl IntoIterator<Item = T>,
+    ) -> Self {
+        let set = values.into_iter().map(|v| hash_debug(&v)).collect();
+        self.0.push((what, Part::Among(set)));
+        self
+    }
+
+    /// What `now` asks that a result made with `self` does not answer,
+    /// each in words: another value, or asked in only one of the two.
+    pub(crate) fn changes(&self, now: &Asked) -> Vec<String> {
+        let of = |a: &Asked, what: &str| a.0.iter().find(|p| p.0 == what).map(|p| p.1.clone());
+        let mut what: Vec<String> = Vec::new();
+        for (w, _) in now.0.iter().chain(&self.0) {
+            let same = match (of(self, w), of(now, w)) {
+                (Some(was), Some(now)) => was.answers(&now),
+                _ => false,
+            };
+            if !same && !what.iter().any(|x| x == w) {
+                what.push((*w).to_owned());
+            }
+        }
+        what
+    }
+}
+
+/// The names of the weather cases `cases` (indices of the model's), for
+/// [`Asked::the`].
+pub fn case_names(model: &Model, cases: impl IntoIterator<Item = usize>) -> Vec<String> {
+    let mut names: Vec<String> = cases
+        .into_iter()
+        .map(|k| {
+            model
+                .cases
+                .get(k)
+                .map_or_else(|| format!("no case {k}"), |c| c.case.name.clone())
+        })
+        .collect();
+    // (The order they were ticked in changes nothing.)
+    names.sort();
+    names
+}
+
+/// The revision a result was computed from and what it was asked: taken
+/// when its run starts, kept with the result when it arrives.
 ///
 /// Saved results record the calculation option of the ice and wind
 /// ([`Stamp::loads_per`]) with their parameters (`loads_per`).
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Stamp {
-    pending: Option<Revision>,
-    from: Option<Revision>,
+    pending: Option<(Revision, Asked)>,
+    from: Option<(Revision, Asked)>,
 }
 
 impl Stamp {
-    /// A run starts on the model at revision `now`.
-    pub fn started(&mut self, now: Revision) {
-        self.pending = Some(now);
+    /// A run starts on the model at revision `now`, its window set to
+    /// `asked`.
+    pub fn started(&mut self, now: Revision, asked: Asked) {
+        self.pending = Some((now, asked));
     }
 
-    /// Its result arrived: it was computed from the revision at the start.
+    /// Its result arrived: it was computed from what there was at the start.
     pub fn arrived(&mut self) {
         if let Some(p) = self.pending.take() {
             self.from = Some(p);
         }
     }
 
-    /// The result shown was computed at revision `now` (a saved one read
-    /// unchanged since: tracked from now on).
-    pub fn set(&mut self, now: Revision) {
+    /// The result shown was computed at revision `now` with `asked` (a
+    /// saved one read unchanged since: tracked from now on).
+    pub fn set(&mut self, now: Revision, asked: Asked) {
         self.pending = None;
-        self.from = Some(now);
-    }
-
-    /// No revision known (a saved report shown: compared with the line
-    /// by its own state).
-    pub fn clear(&mut self) {
-        *self = Self::default();
+        self.from = Some((now, asked));
     }
 
     /// The revision the result shown was computed from.
     #[cfg(test)]
     pub fn from(&self) -> Option<Revision> {
-        self.from
+        self.from.as_ref().map(|f| f.0)
     }
 
     /// Per what metre the ice and wind were carried in the run shown: its
     /// revision's, else (a saved report read back) the line's now.
     pub fn loads_per(&self, model: &Model) -> ohl_line::LoadsPer {
         self.from
-            .map_or(model.line.solver.loads_per, |r| r.loads_per)
+            .as_ref()
+            .map_or(model.line.solver.loads_per, |r| r.0.loads_per)
     }
 
-    /// What of `uses` changed since the result was computed (`None`:
-    /// nothing, or no result).
-    pub fn out_of_date(&self, model: &Model, uses: Uses) -> Option<String> {
-        self.from?.changed(&model.revision(), uses)
+    /// What of `uses`, or of what the window is set to (`asked`, taken
+    /// only with a result), changed since the result was computed
+    /// (`None`: nothing, or no result).
+    pub fn out_of_date(
+        &self,
+        model: &Model,
+        uses: Uses,
+        asked: impl FnOnce() -> Asked,
+    ) -> Option<String> {
+        let (from, was) = self.from.as_ref()?;
+        let mut what = from.changes(&model.revision(), uses);
+        what.extend(was.changes(&asked()));
+        in_words(what)
     }
 }
 
@@ -209,6 +335,18 @@ pub fn saved_loads_per_changed(parameters: &serde_json::Value, model: &Model) ->
         .and_then(ohl_line::LoadsPer::parse)?;
     let now = model.line.solver.loads_per;
     (saved != now).then(|| format!("the calculation options (now {})", now.describe()))
+}
+
+/// A run out of date is not kept in the performed checks: it would be
+/// saved with the state of the line and the settings of now, and read back
+/// as if it had been computed from them.
+pub fn refuse_to_save(out_of_date: Option<String>) -> Result<(), String> {
+    match out_of_date {
+        Some(what) => Err(format!(
+            "not saved: {what} changed since this run; run it again first"
+        )),
+        None => Ok(()),
+    }
 }
 
 /// The banner of a result out of date: what changed since it was computed,
@@ -334,6 +472,14 @@ pub fn hash_debug(value: &impl std::fmt::Debug) -> u64 {
     h.finish()
 }
 
+/// A hash of `value` by its own `Hash`: for a long list of spans or a
+/// file's text among what a run was asked, compared in every frame.
+pub fn hashed(value: &(impl Hash + ?Sized)) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    value.hash(&mut h);
+    h.finish()
+}
+
 /// A hash of `value` written as JSON (what it holds, as [`hash_debug`]
 /// hashes it, faster for a whole line).
 pub fn hash_json(value: &(impl serde::Serialize + std::fmt::Debug)) -> u64 {
@@ -450,6 +596,29 @@ pub fn point_hash(cloud: &str, p: &ohl_pointcloud::edit::StoredPoint) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     cloud.hash(&mut h);
     p.hash(&mut h);
+    h.finish()
+}
+
+/// When a file named in a window was written and how long it is (none: it
+/// is not there), so that one written again is another one
+/// ([`Asked::the`]).
+pub fn file_time(file: &std::path::Path) -> Option<(std::time::SystemTime, u64)> {
+    std::fs::metadata(file)
+        .and_then(|m| Ok((m.modified()?, m.len())))
+        .ok()
+}
+
+/// A hash of what a class scheme makes of the points: each class's roles,
+/// each survey code with its class and height, in their order (the first
+/// that matches counts).
+pub fn scheme_hash(scheme: &ohl_lidar::ClassScheme) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for c in scheme.classes.iter().filter(|c| !c.roles.is_empty()) {
+        (c.code, &c.roles).hash(&mut h);
+    }
+    for c in &scheme.survey_codes {
+        (&c.code, c.class, c.height.to_bits()).hash(&mut h);
+    }
     h.finish()
 }
 
@@ -585,6 +754,7 @@ impl Model {
         Revision {
             line: h.finish(),
             points: r.points,
+            classes: scheme_hash(&self.scheme),
             ground: r.ground,
             loads_per: self.line.solver.loads_per,
         }
@@ -595,11 +765,38 @@ impl Model {
 mod tests {
     use super::*;
 
+    /// Settings by their content: the one that changed is named, one added
+    /// or gone too; of a set only what a run has not got yet.
+    #[test]
+    fn what_was_asked_and_what_is_now() {
+        let of = |factor: f64, levels: &[f64]| {
+            Asked::nothing()
+                .the("the factor", &factor)
+                .each_of("the levels", levels.iter().copied())
+        };
+        let ran = of(0.5, &[1.0, 2.0]);
+        assert!(ran.changes(&of(0.5, &[2.0, 1.0])).is_empty());
+        assert_eq!(ran.changes(&of(0.4, &[1.0, 2.0])), ["the factor"]);
+        assert!(ran.changes(&of(0.5, &[2.0])).is_empty(), "one taken out");
+        assert_eq!(ran.changes(&of(0.5, &[1.0, 3.0])), ["the levels"]);
+        let more = of(0.5, &[1.0, 2.0]).the("the scope", &"all");
+        assert_eq!(ran.changes(&more), ["the scope"]);
+        assert_eq!(more.changes(&ran), ["the scope"]);
+        assert_eq!(in_words(Vec::new()), None);
+        assert!(refuse_to_save(None).is_ok());
+        let why = refuse_to_save(Some("the factor".into())).unwrap_err();
+        assert!(
+            why.contains("the factor") && why.contains("not saved"),
+            "{why}"
+        );
+    }
+
     #[test]
     fn what_changed_in_words() {
         let a = Revision {
             line: 1,
             points: 2,
+            classes: 4,
             ground: 3,
             loads_per: ohl_line::LoadsPer::Stretched,
         };
@@ -647,7 +844,7 @@ mod tests {
         );
         // A stamp: the revision at the start, kept with the result.
         let mut s = Stamp::default();
-        s.started(a);
+        s.started(a, Asked::nothing());
         assert_eq!(s.from(), None);
         s.arrived();
         assert_eq!(s.from(), Some(a));

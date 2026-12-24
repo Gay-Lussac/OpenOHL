@@ -29,10 +29,15 @@ use crate::app::StructureApp;
 pub const SIZING_PAGE: (&str, &str) = ("user-guide/member-sizing", SIZING_ANCHOR);
 const SIZING_ANCHOR: &str = "choose-the-members";
 
-/// A proposal, worked out for the file's revision and the settings.
+/// A proposal, worked out for the file's revision, its loads and the
+/// settings.
 pub struct SizingResult {
     /// The file's revision.
     pub revision: u64,
+    /// The load table's key ([`crate::load_cases_tab::LoadCasesTab::key`]):
+    /// the line's values, typed loads, made cases and the section library,
+    /// none of them in the file.
+    pub loads: u64,
     /// The settings it was worked out with.
     pub settings: Settings,
     /// The sizer's answer.
@@ -45,6 +50,7 @@ struct Job {
     cancel: CancelToken,
     step: Arc<Mutex<String>>,
     revision: u64,
+    loads: u64,
     settings: Settings,
 }
 
@@ -133,6 +139,7 @@ impl StructureApp {
         let structure = f.structure().clone();
         let text = f.text();
         let revision = f.revision();
+        let loads = self.loads.key();
         let dir = f
             .path()
             .and_then(std::path::Path::parent)
@@ -178,6 +185,7 @@ impl StructureApp {
             cancel,
             step,
             revision,
+            loads,
             settings,
         });
     }
@@ -205,6 +213,7 @@ impl StructureApp {
                                 .collect();
                             w.result = Some(SizingResult {
                                 revision: job.revision,
+                                loads: job.loads,
                                 settings: job.settings,
                                 sizing,
                             });
@@ -231,10 +240,11 @@ impl StructureApp {
         let blocked = self.sizing_blocked();
         let gaps = self.choice_gaps();
         let mut bring = None;
-        let fresh = w
-            .result
-            .as_ref()
-            .is_some_and(|r| r.revision == revision && r.settings == w.settings);
+        // (The loads as `sizing_blocked` just read them again.)
+        let loads = self.loads.key();
+        let fresh = w.result.as_ref().is_some_and(|r| {
+            r.revision == revision && r.loads == loads && r.settings == w.settings
+        });
         let mut open = true;
         let mut run = false;
         let mut apply = false;
@@ -270,8 +280,8 @@ impl StructureApp {
                     if !fresh {
                         ui.label(
                             egui::RichText::new(
-                                "The structure or the settings changed since: choose again \
-                                 before applying.",
+                                "The structure, its loads or the settings changed since: \
+                                 choose again before applying.",
                             )
                             .color(ui.visuals().warn_fg_color),
                         );

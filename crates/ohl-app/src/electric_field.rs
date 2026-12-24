@@ -52,6 +52,8 @@ pub struct Answer {
     pub field: ElectricField,
     /// The weather case's name.
     pub case: String,
+    /// The page it is of.
+    pub page: FieldPage,
     /// The 3D model's charges (for the cross-section panels' cuts).
     pub charges: Option<Arc<electric::Charges3d>>,
     /// The ground plane's radius the run took, m.
@@ -983,6 +985,42 @@ impl ElectricFieldWindow {
         }
     }
 
+    /// What a run of `page` is asked ([`FieldShared::asked`]).
+    fn asked(&self, model: &Model, page: FieldPage) -> crate::revision::Asked {
+        let a = self
+            .common
+            .asked(model, page)
+            .the("the voltages", &self.voltages)
+            .the("the structures' steel", &self.steel)
+            .the("the stretches per span", &self.stretches)
+            .the(
+                "the ground model",
+                &(self.ground_radius, self.tiled.then_some(self.tile)),
+            );
+        match page {
+            FieldPage::Profiles => a.the("the surface gradients", &self.gradient),
+            // (The gradients are taken where the profiles are.)
+            FieldPage::Cuts => a.the("the tiles under the cuts", &self.cut_tile).the(
+                "the surface gradients",
+                &self.gradient.then(|| self.common.places()),
+            ),
+            FieldPage::Volumes => a.the(
+                "the floor under the volumes",
+                &(self.volume_tile, self.volume_margin),
+            ),
+        }
+    }
+
+    /// What the last run was computed from that changed since, or was
+    /// asked otherwise than its page is set now, in words (`None`:
+    /// nothing, or no answer).
+    pub fn out_of_date(&self, model: &Model) -> Option<String> {
+        let Some(Ok(a)) = &self.common.job.result else {
+            return None;
+        };
+        self.common.out_of_date(model, || self.asked(model, a.page))
+    }
+
     /// Starts a run on the case's solved sections.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
         if self.common.job.waits_for_ground(model) {
@@ -1081,7 +1119,10 @@ impl ElectricFieldWindow {
         // notes with the results); none: one set, as before.
         let variants = crate::field_envelope::variants(&line);
         let given = settings.voltages.clone();
-        self.common.job.start_at(ctx, model.revision(), move || {
+        let page = self.common.page;
+        let asked = self.asked(model, page);
+        let job = &mut self.common.job;
+        job.start_at(ctx, model.revision(), asked, move || {
             progress.plan_steps(field_common::steps_planned(
                 &steps
                     .iter()
@@ -1310,6 +1351,7 @@ impl ElectricFieldWindow {
             Ok(Answer {
                 field,
                 case: case.name.clone(),
+                page,
                 charges: charges.map(Arc::new),
                 radius: settings.ground_radius,
                 ground_model: settings.ground_model,
@@ -1358,13 +1400,15 @@ impl ElectricFieldWindow {
             .and_then(serde_json::Value::as_f64)
             .unwrap_or(self.ground_radius);
         self.common.job.stop();
+        let asked = self.asked(model, self.common.page);
         self.common
             .job
             .stamp
-            .set(crate::revision::saved_revision(&r.parameters, model));
+            .set(crate::revision::saved_revision(&r.parameters, model), asked);
         self.common.job.result = Some(Ok(Answer {
             field,
             case,
+            page: self.common.page,
             charges: None,
             radius,
             ground_model,
@@ -1386,6 +1430,7 @@ impl ElectricFieldWindow {
 
     /// The run shown as report `name` of the performed checks.
     fn check_report(&mut self, model: &Model, name: &str) -> Result<CheckReport, String> {
+        crate::revision::refuse_to_save(self.out_of_date(model))?;
         let inputs = self.stored(model);
         let Some(Ok(a)) = &self.common.job.result else {
             return Err("run it first".into());

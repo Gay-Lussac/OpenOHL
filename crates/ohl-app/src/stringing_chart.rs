@@ -200,6 +200,24 @@ impl StringingChartWindow {
         self.open = true;
     }
 
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]).
+    /// The tab and the section shown are no part of it.
+    fn asked(&self) -> crate::revision::Asked {
+        crate::revision::Asked::nothing()
+            .the(
+                "the sections",
+                &(&self.scope, self.range.each_ref().map(|r| r.trim())),
+            )
+            .the("the temperatures", &self.temperatures)
+            .the("the states and waves", &(self.states, self.waves))
+    }
+
+    /// What changed since the result shown was computed, in words.
+    pub fn out_of_date(&self, model: &Model) -> Option<String> {
+        self.job.out_of_date(model, USES, || self.asked())
+    }
+
     /// Runs the chart of the model as it is now, in the background.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
         let (Ok(options), Ok(ids)) = (self.options(), self.sections(model)) else {
@@ -214,7 +232,8 @@ impl StringingChartWindow {
         self.total = ids.len();
         self.job.run_units = ids.len() * options.solves_per_section();
         let token = self.job.cancel_token();
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked();
+        self.job.start_at(ctx, model.revision(), asked, move || {
             let progress = |n: usize| done.store(n, Ordering::Relaxed);
             let c = chart(
                 &line,
@@ -275,7 +294,7 @@ impl StringingChartWindow {
             (Err(e), _) | (_, Err(e)) => Some(e.clone()),
             _ => None,
         };
-        let stale = self.job.out_of_date(model, USES);
+        let stale = self.out_of_date(model);
         let mut guide: Option<&'static str> = None;
         help::window(
             ctx,

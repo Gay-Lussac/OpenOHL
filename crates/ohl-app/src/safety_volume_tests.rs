@@ -393,16 +393,28 @@ fn safety_volumes_by_system() {
     arc.wind = ohl_clearance::safety_volume::WindMode::Arc;
     let mut now = arc.clone();
     now.steps.band_margin = 0.3;
-    assert_eq!(now.changed_since(&arc).as_deref(), Some("the band margin"));
-    assert_eq!(now.changed_since(&settings), None, "no arc: no band");
+    // (Of two settings what is said when a run was asked one of them.)
+    let model = crate::tests::synthetic();
+    let changed = |now: &Settings, run: &Settings| {
+        let of = |s: &Settings| {
+            let mut w = crate::safety_volume::SafetyVolumeWindow::default();
+            w.settings = s.clone();
+            w.asked(&model)
+        };
+        of(run).changes(&of(now))
+    };
+    assert_eq!(changed(&now, &arc), ["the band margin"]);
+    let mut flat = settings.clone();
+    flat.steps.band_margin = 0.3;
+    assert!(changed(&flat, &settings).is_empty(), "no arc: no band");
     let mut jumper = arc.clone();
     jumper.steps.jumper_band_margin = 0.35;
-    assert_eq!(
-        jumper.changed_since(&arc).as_deref(),
-        Some("the jumper band margin")
-    );
+    assert_eq!(changed(&jumper, &arc), ["the jumper band margin"]);
     now.steps.jumper_band_margin = 0.35;
-    assert_eq!(now.changed_since(&arc).as_deref(), Some("the band margins"));
+    assert_eq!(
+        changed(&now, &arc),
+        ["the band margin", "the jumper band margin"]
+    );
     assert_eq!(
         arc.wind_text(),
         "swing arc (band margin 0.15 m, jumpers 0.00 m)"

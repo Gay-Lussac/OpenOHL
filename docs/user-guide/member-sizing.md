@@ -90,8 +90,10 @@ measured in that run (*Last run: …*).
 | Choose again | | runs again with the settings above | | |
 | Cancel, Escape | | closes the window, a run going on stopped; nothing changes | | |
 
-The proposal is for the structure and the settings it was worked out
-with: a change to either asks to choose again before Apply.
+The proposal is for the structure, its loads and the settings it was
+worked out with: a change to one of them asks to choose again before
+Apply. The loads are the values of the line, those typed, the load cases
+made by a design code and the section library (since 2026-12-24).
 
 How long it takes, measured: under a second on the invented truss of the
 pictures; on real towers of 2 300 to 2 700 members with 300 to 360

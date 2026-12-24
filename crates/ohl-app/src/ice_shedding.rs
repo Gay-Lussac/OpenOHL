@@ -238,7 +238,8 @@ impl IceSheddingWindow {
         let rules = self.rules.clone();
         let targets = on.targets(&model.line);
         self.saving.stale = None;
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked();
+        self.job.start_at(ctx, model.revision(), asked, move || {
             let started = std::time::Instant::now();
             let line = local.line();
             let (plan, mut notes) = engine::solves(&rules, &cases, cases.len());
@@ -281,10 +282,20 @@ impl IceSheddingWindow {
         });
     }
 
-    /// What the last check was computed from that changed since, in
-    /// words (`None`: nothing, or no report).
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]).
+    fn asked(&self) -> crate::revision::Asked {
+        crate::revision::Asked::nothing()
+            .the("the rules", &self.rules)
+            .the("the scope", &self.scope)
+            .the("the tick Use local conditions", &self.local)
+    }
+
+    /// What the last check was computed from that changed since, or was
+    /// asked otherwise than the window is set now, in words (`None`:
+    /// nothing, or no report).
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
-        self.job.out_of_date(model, USES)
+        self.job.out_of_date(model, USES, || self.asked())
     }
 
     /// The overlay to draw when what the views should show changed.
@@ -326,15 +337,21 @@ impl IceSheddingWindow {
             return Err("the saved results name a rule not saved".into());
         }
         self.job.stop();
+        self.rules.clone_from(&rules);
+        // The scope and the tick it was run with (saved since 2026-12-24;
+        // before, the window's stay: its notes say what it covers).
+        if let Some(s) = crate::field_saved::part(&r.parameters, "scope") {
+            self.scope = s;
+        }
+        if let Some(l) = crate::field_saved::part(&r.parameters, "local") {
+            self.local = l;
+        }
+        let asked = self.asked();
         self.job
             .stamp
-            .set(crate::revision::saved_revision(&r.parameters, model));
-        self.job.result = Some(Ok(Arc::new(Report {
-            report,
-            rules: rules.clone(),
-        })));
+            .set(crate::revision::saved_revision(&r.parameters, model), asked);
+        self.job.result = Some(Ok(Arc::new(Report { report, rules })));
         self.job.generation += 1;
-        self.rules = rules;
         self.loaded = true;
         self.saving.stale = crate::field_saved::changed_since(r, model);
         self.saving.name = r.id.clone();
@@ -347,6 +364,7 @@ impl IceSheddingWindow {
         let Some(Ok(a)) = &self.job.result else {
             return Err("run it first".into());
         };
+        crate::revision::refuse_to_save(self.out_of_date(model))?;
         let failed = a.report.failures().count();
         let summary = format!(
             "{} pair{} × case × rule, {failed} below the required clearance after the jump",
@@ -368,6 +386,9 @@ impl IceSheddingWindow {
                 "version": crate::field_saved::SAVED_VERSION,
                 "loads_per": self.job.stamp.loads_per(model).as_str(),
                 "rules": rules.to_toml(),
+                // (The window's are the run's: refused above otherwise.)
+                "scope": self.scope,
+                "local": self.local,
             }),
             json!({ "report": serde_json::to_value(&a.report).map_err(|e| e.to_string())? }),
         )

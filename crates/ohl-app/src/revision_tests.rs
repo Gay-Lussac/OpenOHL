@@ -194,26 +194,38 @@ fn each_result_uses_what_it_is_computed_from() {
         ("distance between conductors", crate::phase_distance::USES),
         ("structure loads", crate::loads::USES),
         ("costs", crate::bom::USES),
-        ("spotting", crate::spot::USES),
+        ("spotting", crate::spot::uses(false)),
+        ("spotting along a rule file", crate::spot::uses(true)),
     ];
     let from = crate::revision::Revision {
         line: 1,
         points: 2,
+        classes: 4,
         ground: 3,
         loads_per: ohl_line::LoadsPer::Stretched,
     };
     let points = crate::revision::Revision { points: 9, ..from };
+    let classes = crate::revision::Revision { classes: 9, ..from };
     let line = crate::revision::Revision { line: 9, ..from };
     for (name, uses) in all {
         assert!(from.changed(&line, uses).is_some(), "{name}: the line");
         let reads_points = matches!(
             name,
-            "vegetation" | "as-built wires" | "clearance windows" | "thermal clearance limits"
+            "vegetation"
+                | "as-built wires"
+                | "clearance windows"
+                | "thermal clearance limits"
+                | "spotting along a rule file"
         );
         assert_eq!(
             from.changed(&points, uses).is_some(),
             reads_points,
             "{name}"
+        );
+        assert_eq!(
+            from.changed(&classes, uses).is_some(),
+            reads_points,
+            "{name}: what the classes mean"
         );
         assert_eq!(uses.points, reads_points);
         assert!(from.changed(&from, uses).is_none());

@@ -1356,6 +1356,33 @@ pub(crate) fn apply_solved(h: &mut Harness<'static, StructureApp>) {
     assert!(h.state().solve_window.is_none(), "{:?}", h.state().message);
 }
 
+/// A solve that fails is asked once (2026-12-24: it started again in the
+/// next frame, until the window closed), its error said and no spinner.
+#[test]
+fn a_solve_that_fails_is_made_once() {
+    let (mut h, dir) = open("solve-fails");
+    h.state_mut().open_solve_window("no such joint");
+    for _ in 0..1200 {
+        h.step();
+        if h.state().solve_window.as_ref().unwrap().error.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    for _ in 0..5 {
+        let w = h.state().solve_window.as_ref().unwrap();
+        assert!(w.error.is_some());
+        assert!(!w.solving(), "asked again");
+        h.step();
+    }
+    assert!(
+        h.query_all_by_label_contains("Working out the solution")
+            .next()
+            .is_none()
+    );
+    std::fs::remove_dir_all(dir).ok();
+}
+
 /// O44 L11 (decided 2026-11-21): Joint details' Problems closed until
 /// opened, grouped by kind with counts, no button per problem; **Solve the
 /// clashes…** works out one whole solution for the invented joint (D1 and H1

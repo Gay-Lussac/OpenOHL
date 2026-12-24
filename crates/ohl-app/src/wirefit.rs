@@ -384,7 +384,8 @@ impl WireFitWindow {
         let library = model.library.clone();
         let params = self.params.clone();
         let (t, estimate) = (self.temperature, self.estimate);
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked();
+        self.job.start_at(ctx, model.revision(), asked, move || {
             let case = ohl_weather::WeatherCase::still(
                 "model",
                 ohl_core::units::Temperature::from_celsius(t),
@@ -473,11 +474,22 @@ impl WireFitWindow {
         self.compared(&model.line)
     }
 
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]).
+    fn asked(&self) -> crate::revision::Asked {
+        crate::revision::Asked::nothing()
+            .the("the scope", &self.scope)
+            .the("the model temperature", &self.temperature)
+            .the("which points belong to a span", &self.params)
+            .the("the estimate of the temperature", &self.estimate)
+            .the("the reference state asked", &self.reference)
+    }
+
     /// What the last fit was computed from that changed since, in words
     /// (`None`: nothing, or no fit): the line, the LiDAR points
     /// ([`crate::revision`]).
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
-        self.job.out_of_date(model, USES)
+        self.job.out_of_date(model, USES, || self.asked())
     }
 
     /// The window; returns a span to go to.

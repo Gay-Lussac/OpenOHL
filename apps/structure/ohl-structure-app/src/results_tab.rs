@@ -59,6 +59,8 @@ pub struct ResultsTab {
     pub ran_on: u64,
     /// The extension of the last run started (none: as written).
     pub ran_ext: Option<String>,
+    /// The end releases and bolt slip of the last run started.
+    ran_options: ohl_structure_link::JointOptions,
     /// The table and the recipes of the last run (for the report).
     ran_with: (LoadTable, Vec<LoadCaseRecipe>),
     /// How long the last run took.
@@ -94,6 +96,7 @@ impl Default for ResultsTab {
             case_states: Vec::new(),
             ran_on: 0,
             ran_ext: None,
+            ran_options: Default::default(),
             ran_with: Default::default(),
             took: None,
             shown: 0,
@@ -244,6 +247,7 @@ impl ResultsTab {
         self.running = Some((Instant::now(), rx, cancel));
         self.ran_on = key;
         self.ran_ext = extension;
+        self.ran_options = self.joint_options;
     }
 
     /// Takes the answer of a run that ended.
@@ -317,9 +321,11 @@ impl ResultsTab {
     }
 
     /// The result shown is older than the file or the load table (`key`:
-    /// the table's as it is now).
+    /// the table's as it is now), or was solved with other end releases and
+    /// bolt slip than ticked now (2026-12-24: a tick after a run left it as
+    /// the answer; both only ever raise a usage).
     pub(crate) fn outdated(&self, key: u64) -> bool {
-        self.results.is_some() && self.ran_on != key
+        self.results.is_some() && (self.ran_on != key || self.ran_options != self.joint_options)
     }
 
     /// The deformed shape coloured by usage, and the reactions, of the
@@ -606,7 +612,7 @@ impl StructureApp {
     pub fn can_write_report(&self) -> bool {
         self.results.run().is_some()
             && !self.results.running()
-            && self.results.ran_on == self.loads.key()
+            && !self.results.outdated(self.loads.key())
     }
 
     /// Results › Structure report…: asks where, then writes the report.
@@ -956,7 +962,7 @@ impl StructureApp {
         if report {
             self.report_dialog();
         }
-        let stale = self.results.results.is_some() && self.results.ran_on != key;
+        let stale = self.results.outdated(key);
         // A result older than the file is never green (2026-12-21).
         let now = |s: &ohl_structure_link::State| {
             if stale {
@@ -968,7 +974,8 @@ impl StructureApp {
         if stale {
             ui.colored_label(
                 ui.visuals().warn_fg_color,
-                "The file or the load table changed since: run again for results of them.",
+                "The file, the load table or the ticks above changed since: run again for \
+                 results of them.",
             );
         }
         let run = match &self.results.results {

@@ -1422,7 +1422,7 @@ impl LoadsPage {
         );
         let (tx, rx) = channel();
         let c = ctx.clone();
-        self.stamp.started(model.revision());
+        self.stamp.started(model.revision(), self.asked(model));
         let stages = std::sync::Arc::new(Stages::default());
         let progress = stages.clone();
         std::thread::spawn(move || {
@@ -1562,12 +1562,27 @@ impl LoadsPage {
         }
     }
 
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]). The load case shown, the filter,
+    /// factored or not, the usage and the colours are no part of it.
+    fn asked(&self, model: &Model) -> crate::revision::Asked {
+        let choice = crate::loads_plan::Choice {
+            // (Written into it a frame later; the level said below.)
+            local: self.local,
+            level3: None,
+            ..self.choice.clone()
+        };
+        crate::revision::Asked::nothing()
+            .the("the structures and load cases chosen", &choice)
+            .the("the calculation level", &self.level_for(&model.line))
+    }
+
     /// What the results were computed from that changed since, in words
     /// (`None`: nothing, or no results): the line, its cases and files
     /// (the load case library among them, [`crate::revision`]).
     pub fn out_of_date(&self, model: &Model) -> Option<String> {
         matches!(self.results, Some(Ok(_)))
-            .then(|| self.stamp.out_of_date(model, USES))
+            .then(|| self.stamp.out_of_date(model, USES, || self.asked(model)))
             .flatten()
     }
 

@@ -169,7 +169,7 @@ fn cloud_of(name: &str) -> model::Model {
 
 /// The synthetic line with the example's LiDAR tile (its wires, ground
 /// and vegetation) as the project's point cloud.
-fn example_cloud(name: &str) -> model::Model {
+pub(super) fn example_cloud(name: &str) -> model::Model {
     let first = crate::tests::synthetic_project(name);
     let file = first.sources.file.clone();
     drop(first);

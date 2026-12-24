@@ -127,6 +127,19 @@ impl ClippingOffsetsWindow {
         }
     }
 
+    /// What a run is asked, besides the model
+    /// ([`crate::revision::Asked`]).
+    fn asked(&self) -> crate::revision::Asked {
+        crate::revision::Asked::nothing()
+            .the("the sections of the pull", &(&self.first, &self.last))
+            .the("the temperatures", &self.temperatures)
+    }
+
+    /// What changed since the result shown was computed, in words.
+    pub fn out_of_date(&self, model: &Model) -> Option<String> {
+        self.job.out_of_date(model, USES, || self.asked())
+    }
+
     /// Runs the pull of the model as it is now, in the background.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
         let Ok(ids) = self.sections(&model.line) else {
@@ -140,7 +153,8 @@ impl ClippingOffsetsWindow {
         };
         self.job.run_units = ids.len();
         let token = self.job.cancel_token();
-        self.job.start_at(ctx, model.revision(), move || {
+        let asked = self.asked();
+        self.job.start_at(ctx, model.revision(), asked, move || {
             pull(&line, &library, &ids, &options, Some(token))
         });
     }
@@ -155,7 +169,7 @@ impl ClippingOffsetsWindow {
         let mut run = false;
         let sections = self.sections(&model.line);
         let why = sections.as_ref().err().cloned();
-        let stale = self.job.out_of_date(model, USES);
+        let stale = self.out_of_date(model);
         let mut guide: Option<&'static str> = None;
         help::window(
             ctx,

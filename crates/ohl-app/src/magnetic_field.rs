@@ -55,6 +55,8 @@ pub struct Answer {
     pub field: MagneticField,
     /// The weather case's name.
     pub case: String,
+    /// The page it is of.
+    pub page: FieldPage,
     /// The 3D model's wires (for the cross-section panels' cuts).
     pub wires: Option<Arc<magnetic::Wires3d>>,
     /// The volumes' surfaces (level, mesh), in their order.
@@ -754,6 +756,38 @@ impl MagneticFieldWindow {
         }
     }
 
+    /// What a run of `page` is asked ([`FieldShared::asked`]).
+    fn asked(&self, model: &Model, page: FieldPage) -> crate::revision::Asked {
+        let a = self
+            .common
+            .asked(model, page)
+            .the(
+                "the currents",
+                &(&self.currents, &self.ends, &self.phases, &self.earth_typed),
+            )
+            .the("the earth wires", &(self.earth_wires, self.towers))
+            .the("the current of the other lines", &self.others_amps.trim());
+        match page {
+            FieldPage::Profiles => a.the(
+                "the wires' heights in 2D",
+                &self.common.two_d.then_some(self.mean_heights),
+            ),
+            FieldPage::Cuts | FieldPage::Volumes => {
+                a.the("the distance modelled", &self.modelled_within)
+            }
+        }
+    }
+
+    /// What the last run was computed from that changed since, or was
+    /// asked otherwise than its page is set now, in words (`None`:
+    /// nothing, or no answer).
+    pub fn out_of_date(&self, model: &Model) -> Option<String> {
+        let Some(Ok(a)) = &self.common.job.result else {
+            return None;
+        };
+        self.common.out_of_date(model, || self.asked(model, a.page))
+    }
+
     /// Starts a run on the case's solved sections.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
         if self.common.job.waits_for_ground(model) {
@@ -828,7 +862,10 @@ impl MagneticFieldWindow {
         // again under each set of the routes, the larger kept per span (its
         // notes with the results); none: one set, as before.
         let variants = crate::field_envelope::variants(&line);
-        self.common.job.start_at(ctx, model.revision(), move || {
+        let page = self.common.page;
+        let asked = self.asked(model, page);
+        let job = &mut self.common.job;
+        job.start_at(ctx, model.revision(), asked, move || {
             progress.plan_steps(field_common::steps_planned(
                 &steps
                     .iter()
@@ -1039,6 +1076,7 @@ impl MagneticFieldWindow {
             Ok(Answer {
                 field,
                 case: case.name.clone(),
+                page,
                 wires: wires.map(Arc::new),
                 meshes,
                 work,
@@ -1060,13 +1098,15 @@ impl MagneticFieldWindow {
             );
         }
         self.common.job.stop();
+        let asked = self.asked(model, self.common.page);
         self.common
             .job
             .stamp
-            .set(crate::revision::saved_revision(&r.parameters, model));
+            .set(crate::revision::saved_revision(&r.parameters, model), asked);
         self.common.job.result = Some(Ok(Answer {
             field,
             case,
+            page: self.common.page,
             wires: None,
             meshes,
             work: 0.0,
@@ -1082,6 +1122,7 @@ impl MagneticFieldWindow {
 
     /// The run shown as report `name` of the performed checks.
     fn check_report(&mut self, model: &Model, name: &str) -> Result<CheckReport, String> {
+        crate::revision::refuse_to_save(self.out_of_date(model))?;
         let inputs = self.stored(model);
         let Some(Ok(a)) = &self.common.job.result else {
             return Err("run it first".into());
