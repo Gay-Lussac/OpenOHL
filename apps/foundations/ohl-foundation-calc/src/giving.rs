@@ -44,7 +44,7 @@ use crate::site::Site;
 use crate::springs::{Body, Load};
 use crate::tied::Ties;
 use crate::uphill::{self, Push};
-use crate::{Input, apart, column, framed, sites, slipped};
+use crate::{Input, apart, column, framed, reaches, sites, slipped};
 
 /// How a foot moves: shifted, m, and turned, rad, along x, y, z (x right of
 /// the line, y ahead, z up).
@@ -98,6 +98,9 @@ impl State {
 /// How many states a structure on `feet` feet is solved in on `foundation`;
 /// `stiffest`: a highest stiffness of the ground is given.
 pub fn states_to_solve(foundation: &FoundationType, feet: usize, stiffest: bool) -> usize {
+    if foundation.slab.is_some() {
+        return 1;
+    }
     solved_in(feet, stiffest, cracks(foundation)).len()
 }
 
@@ -112,8 +115,8 @@ fn solved_in(feet: usize, stiffest: bool, cracks: bool) -> Vec<State> {
         .flat_map(|soft| {
             let whole = State::of(&soft);
             let cracked = cracks.then_some(State {
-                soft,
                 cracked: true,
+                soft,
             });
             [Some(whole), cracked].into_iter().flatten()
         })
@@ -195,6 +198,8 @@ pub struct Law<'a> {
     pushes: Vec<Option<Push>>,
     /// A pole's is not known: a value of the ground is missing.
     push_missing: bool,
+    /// One slab under all feet: a loads file with them, to be summed up.
+    slab: Option<SupportLoads>,
     of: Of<'a>,
 }
 
@@ -217,17 +222,18 @@ pub fn with_law<T>(
 ) -> Result<T, String> {
     foundation.check()?;
     ground.check()?;
-    let id = &foundation.id;
-    let later = |what: &str| {
-        Err(format!(
-            "foundation {id}: how {what} gives is not yet handed to the structure's calculation; \
-             solve the structure on feet that do not move"
-        ))
-    };
-    if foundation.slab.is_some() {
-        return later("a slab under all legs");
+    let none = loads_file(feet);
+    if let Some(footing) = foundation.slab_as_footing() {
+        let one = framed::on_one(&none)?;
+        reaches(&footing, &none)?;
+        return law_of(&footing, ground, &one, Some(&none), f);
     }
-    let loads = SupportLoads {
+    law_of(foundation, ground, &none, None, f)
+}
+
+/// `feet` without a load.
+fn loads_file(feet: &[Foot]) -> SupportLoads {
+    SupportLoads {
         format: String::new(),
         version: 0,
         software: String::new(),
@@ -245,11 +251,30 @@ pub fn with_law<T>(
         }],
         failed: Vec::new(),
         notes: Vec::new(),
+    }
+}
+
+/// The law of `foundation` under the feet of `loads`, or as one footing under
+/// all those of `slab`.
+fn law_of<T>(
+    foundation: &FoundationType,
+    ground: &GroundProfile,
+    loads: &SupportLoads,
+    slab: Option<&SupportLoads>,
+    f: impl FnOnce(&Law) -> T,
+) -> Result<T, String> {
+    let feet = &loads.feet;
+    let id = &foundation.id;
+    let later = |what: &str| {
+        Err(format!(
+            "foundation {id}: how {what} gives is not yet handed to the structure's calculation; \
+             solve the structure on feet that do not move"
+        ))
     };
     let input = Input {
         foundation,
         ground,
-        loads: &loads,
+        loads,
         rotation_limit: None,
         software: "",
     };
@@ -316,6 +341,7 @@ pub fn with_law<T>(
         names: feet.iter().map(|f| f.id.as_str()).collect(),
         pushes,
         push_missing,
+        slab: slab.cloned(),
         of,
     }))
 }
@@ -334,6 +360,9 @@ impl Law<'_> {
 
     /// The states to solve the structure in.
     pub fn states(&self) -> Vec<State> {
+        if let Some(all) = &self.slab {
+            return vec![State::of(&vec![true; all.feet.len()])];
+        }
         let cracks = matches!(&self.of, Of::Tied(_, _, t) if t.cracks());
         solved_in(self.names.len(), self.stiffest_given(), cracks)
     }
@@ -342,6 +371,11 @@ impl Law<'_> {
     /// and one that holds no more hands the rest to them.
     pub fn tied(&self) -> bool {
         matches!(self.of, Of::Tied(..))
+    }
+
+    /// Whether a load on one foot moves the others: beams or a slab.
+    pub fn together(&self) -> bool {
+        self.tied() || self.slab.is_some()
     }
 
     /// The footing under foot `k`, soft or stiff.
@@ -377,6 +411,23 @@ impl Law<'_> {
         loads: &[FootLoad],
         at_limits: Option<Sideways>,
     ) -> Result<Moved, String> {
+        if let Some(all) = &self.slab {
+            let mut all = all.clone();
+            all.cases[0].feet = loads.to_vec();
+            let one = framed::on_one(&all)?;
+            let on = self.pushed(&one.cases[0].feet);
+            let moved = self.each_moves(&[true], &on, None)?;
+            let ([x, y, z, a, b, c], middle) = (moved.feet[0], one.feet[0].position);
+            // (One stiff body: t + θ × r.)
+            let feet = (all.feet.iter())
+                .map(|f| {
+                    let [right, ahead] = [0, 1].map(|i| f.position[i] - middle[i]);
+                    let up = z + a * ahead - b * right;
+                    [x - c * ahead, y + c * right, up, a, b, c]
+                })
+                .collect();
+            return Ok(Moved { feet, ..moved });
+        }
         let loads: &[FootLoad] = &self.pushed(loads);
         let soft = &state.soft;
         if let Of::Tied(_, _, ties) = &self.of {
@@ -397,6 +448,16 @@ impl Law<'_> {
                 beyond: None,
             });
         }
+        self.each_moves(soft, loads, at_limits)
+    }
+
+    /// The same of separate footings, `loads` with the ground's push.
+    fn each_moves(
+        &self,
+        soft: &[bool],
+        loads: &[FootLoad],
+        at_limits: Option<Sideways>,
+    ) -> Result<Moved, String> {
         let mut beyond = Vec::new();
         let mut feet = Vec::with_capacity(loads.len());
         for (k, (load, soft)) in loads.iter().zip(soft).enumerate() {
@@ -451,15 +512,15 @@ impl Law<'_> {
 
     /// The least and the most each foot takes per direction with `loads` on
     /// the feet, on the ground, x right of the line, y ahead, z up; none: a
-    /// foundation without other feet to take over (a pole, one block), or
-    /// whose beams do that ([`Law::tied`]).
+    /// foundation without other feet to take over (a pole, one block, a
+    /// slab), or whose beams do that ([`Law::tied`]).
     pub fn holds(
         &self,
         soft: &[bool],
         loads: &[FootLoad],
         how: Sideways,
     ) -> Option<Vec<[[f64; 2]; 6]>> {
-        if self.tied() {
+        if self.together() {
             return None;
         }
         let pushed = self.pushed(loads);
@@ -482,7 +543,7 @@ impl Law<'_> {
     /// else acts on it: pressed in its middle and not pushed sideways. None:
     /// as for [`Law::holds`].
     pub fn upright(&self, soft: &[bool]) -> Option<Vec<[f64; 2]>> {
-        if self.tied() {
+        if self.together() {
             return None;
         }
         (soft.iter().enumerate())
@@ -503,6 +564,12 @@ impl Law<'_> {
                     Of::Tied(_, _, ties) => {
                         let beams = if ties.cracks() { CRACKED } else { WHOLE };
                         vec![TIED, NEIGHBOURS, beams, TIED_LIMITS, TOGETHER]
+                    }
+                    _ if self.slab.is_some() => {
+                        let mut out = vec![PADS, ON_SLAB];
+                        out.extend(whole.is_some().then_some(SLIPPED_ALL));
+                        out.extend(p.iter().any(|p| p.ground.is_empty()).then_some(NO_STRENGTH));
+                        return out.into_iter().chain(uphill).collect();
                     }
                     _ => vec![PADS, NEIGHBOURS, AT_LIMITS],
                 };
@@ -539,6 +606,15 @@ const TIED: &str = "the footings and the beams between them are solved together:
      (2012), table 2-2a, for a pad on the surface, over the part of the base still pressed, up to the \
      friction of what presses there; the ground beside is left out (safe side). What the beams' own \
      weight bends them is there before the structure and strains it no more";
+
+const ON_SLAB: &str = "the slab is one stiff footing under all feet, on the soft end of its ground (safe \
+     side: on stiffer ground the structure stands more upright, which is calculated too): it sinks and \
+     leans, and the structure with it, unstrained. NOT ON THE SAFE SIDE: that the slab bends, and that \
+     the ground is softer under one side than under the other, is left out; the first strains the \
+     structure, the second lets it lean more; safe with the slab calculated as a plate on the \
+     ground, soft under one side, and the feet's movements given as measured ones";
+
+const SLIPPED_ALL: &str = "the ground has slipped: the slab stands on the strength that is left";
 
 const CRACKED: &str = "every state of the feet is calculated with uncracked and with cracked beams; no \
      proof covers beams in between, or cracked on one side alone";

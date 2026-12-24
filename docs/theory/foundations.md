@@ -1028,7 +1028,7 @@ truth the ground gives under them: the structure sinks, leans and is strained, a
 its other feet are loaded otherwise. With *The feet give*
 ([guide](../user-guide/foundations-app.md#feet-that-give)) every load case is solved on the foundation
 in its ground too. For a pole or a block, and for a footing under each leg, by itself or
-[tied by beams](#tied-feet); a slab and footings on micropiles are refused and said.
+[tied by beams](#tied-feet), or a slab under all; footings on micropiles are refused and said.
 
 **What is judged.** The loads on feet that do not move always stay, and those on giving feet come
 beside them. A norm's plugin gets both. So a foundation that fails on feet that do not move can never
@@ -1135,6 +1135,10 @@ to the frame, the frame says how the four feet move, and so on until both agree,
 - **No result, and said:** a footing pressed beyond what its ground carries, all bases sliding at once, a frame
   that lifts off or tips over. Whether the structure stands then is not known; for separate footings
   [statics](#a-foundation-at-its-resistance) says it, here it cannot, as beams hand moments on too.
+- **A slab under all legs** is one footing, on the soft end of its ground: it sinks and leans, and all
+  feet go with it as one stiff body, so nothing in the structure is strained. **NOT ON THE SAFE SIDE**, and said:
+  that the slab bends, and that the ground can be softer under one side than under the other. Safe with the slab
+  calculated as a plate on ground that is soft under one side, and its movements given as measured ones.
 
 ### A foundation at its resistance
 

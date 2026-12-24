@@ -997,3 +997,41 @@ fn a_foundation_that_fails_never_passes_by_giving() {
     }
 }
 
+/// On a slab the pylon leans as a whole: no leg is strained, so the feet
+/// share the loads as on feet that do not move, and the slab's tilt is given
+/// back.
+#[test]
+fn a_structure_on_a_slab_is_not_strained() {
+    let text = example("pad-footing.ohlfo").replace("[footing", "[slab");
+    let mut site = Site::new(&text, &example("gravel.ohlgr"));
+    let slab = site.foundation.slab.as_mut().unwrap();
+    (slab.width, slab.length) = (Length::from_si(9.0), Length::from_si(9.0));
+    let (l, on) = solve(PYRAMID, Some(wind()), None, Some(&site)).unwrap();
+    let on = on.unwrap();
+    assert_eq!((l.cases.len(), l.failed.len()), (2, 0), "{:?}", l.failed);
+    assert_eq!(l.cases[1].solve, "on giving feet");
+    assert!(on.moved[0].feet[0][4] > 1e-5);
+    for (a, b) in l.cases[0].feet.iter().zip(&l.cases[1].feet) {
+        for (a, b) in a.force.iter().zip(b.force) {
+            assert!((a - b).abs() < 1e-3 * 200e3, "{a} {b}");
+        }
+    }
+    let r = calculate(&Input {
+        foundation: &site.foundation,
+        ground: &site.ground,
+        loads: &l,
+        rotation_limit: None,
+        software: "test",
+    })
+    .unwrap();
+    assert!(
+        !r.not_calculated
+            .iter()
+            .any(|t| t.contains("not given back"))
+    );
+    assert!(
+        r.not_calculated
+            .iter()
+            .any(|t| t.contains("how the slab bends"))
+    );
+}

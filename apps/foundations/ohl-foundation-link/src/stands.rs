@@ -881,7 +881,7 @@ impl GivingGround for Ground<'_, '_> {
     }
 
     fn apart(&self) -> bool {
-        !self.law.tied()
+        !self.law.together()
     }
 }
 
@@ -936,7 +936,7 @@ fn states_of(
     let all = law.states();
     out.notes.push(GIVES.to_owned());
     out.notes
-        .push(if feet.len() > 1 { EVERY_END } else { ONE_END }.to_owned());
+        .push(if all.len() > 1 { EVERY_END } else { ONE_END }.to_owned());
     out.notes.extend(law.taken().into_iter().map(str::to_owned));
     if feet.len() > EVERY_STATE {
         out.notes.push(NOT_EVERY_STATE.to_owned());
@@ -971,12 +971,18 @@ fn states_of(
                     }
                 }
             }
+            // (One state: soft, and nothing to tell apart.)
+            let soft = if all.len() == 1 {
+                String::new()
+            } else {
+                words(&of.soft, feet)
+            };
             let beams = match of.cracked {
                 _ if !law.tied() => "",
                 true => "beams cracked",
                 false => "beams uncracked",
             };
-            let state = joined(&[ON_GIVING, &words(&of.soft, feet), beams, slip.words]);
+            let state = joined(&[ON_GIVING, &soft, beams, slip.words]);
             let under: Vec<Option<&dyn GivingGround>> = vec![Some(&ground); x.input.cases.len()];
             let run = analyse_structure_on(
                 x.input,
@@ -1285,9 +1291,9 @@ impl Stood<'_, '_, '_> {
         else {
             return Carried::NotAsked;
         };
-        // (What the beams between the footings can hand over, statics of the
-        // legs alone does not say.)
-        if ground.law.tied() {
+        // (What the beams between the footings can hand over, and what presses
+        // on a slab, statics of the legs alone does not say.)
+        if ground.law.together() {
             return Carried::NotAsked;
         }
         let Some(limits) = ground.law.upright(&ground.state.soft) else {
@@ -1414,7 +1420,7 @@ const GIVES: &str = "every load case is solved on feet that do not move and on t
      the foundation counts";
 const EVERY_END: &str = "every foot is taken on the soft end of the ground and on the stiff one, in \
      combination with the others (safe side)";
-const ONE_END: &str = "the ground under the one foot is taken at its soft end (safe side); on the \
+const ONE_END: &str = "the ground under the one foot, or the one slab, is taken at its soft end (safe side); on the \
      stiff end the structure stands as on a foot that does not move, which is calculated too";
 
 /// How the measured movements go on the giving feet.

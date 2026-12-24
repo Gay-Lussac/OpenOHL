@@ -174,7 +174,7 @@ Nothing goes back into the structure's file or the line.
 - **Ground that has slipped** (`GroundProfile::strength_left`): `ohl_foundation_calc::slipped` gives the
   foundation and ground with what is left; `calculate`, `with_law` and what a plugin is sent all take
   it from there, once (`taken_times`).
-- Not built: slabs, micropiles on giving ground, the line solved on the
+- Not built: micropiles on giving ground, the line solved on the
   leaning structure.
 
 ## Rules of the data

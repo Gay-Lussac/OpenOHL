@@ -144,7 +144,7 @@ give**, then **Run**.
 | | |
 |---|---|
 | **Off** | The feet do not move, whatever the loads. NOT ON THE SAFE SIDE, and said. |
-| **On** | Every load case is solved on this foundation in this ground *too*, with each foot on the soft and on the stiff end of its ground, in every combination: 16 for four feet, 8 for three, 1 for a pole. |
+| **On** | Every load case is solved on this foundation in this ground *too*, with each foot on the soft and on the stiff end of its ground, in every combination: 16 for four feet, 8 for three, 1 for a pole or a slab. |
 
 - **It can only make a check worse, never better.** The loads on feet that do not move stay and
   are judged beside the others.
@@ -156,7 +156,8 @@ give**, then **Run**.
 - **Footings tied by beams** move each other. Every combination is solved with uncracked and, where
   `cracked_share` is given, with cracked beams: 32 for a pylon ([how](../theory/foundations.md#tied-feet)). A
   footing pulled with all it holds hands the rest to the others through the beams.
-- **Not yet:** a slab, or footings on micropiles. The panel says so before Run.
+- **A slab** sinks and leans as one body, the structure with it. That it bends is left out: NOT ON THE SAFE SIDE.
+- **Not yet:** footings on micropiles. The panel says so before Run.
 - **A foot at its resistance** takes no more and goes on moving, and the others take the rest
   ([below](#a-foot-at-its-resistance)).
 - **Creeping ground:** only the measured movement is in. It can go on after the survey.

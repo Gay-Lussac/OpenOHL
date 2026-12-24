@@ -67,10 +67,9 @@ const GIVE_MORE: &str = "Off: the feet do not move, whatever the loads. On: the 
      each foot, so the structure sinks, leans and strains, and its members and its other feet are \
      loaded otherwise. Every foot stands on the soft and on the stiff end of its ground, in every \
      combination, until structure and ground agree. Where beams tie the footings a load on one foot \
-     moves them all, and every combination is solved with uncracked and with cracked beams. The loads on feet that do not move stay and \
-     are judged beside the others. For a pylon the members near the ground change most; for a pole \
-     the lean brings its own weight to act at a lever. Not for a slab \
-     or footings on micropiles yet. Beyond what the ground holds there is no result on giving feet yet: it is \
+     moves them all, and every combination is solved with uncracked and with cracked beams. The loads on feet that do not move stay \
+     and are judged beside the others. For a pylon the members near the ground change most; for a pole \
+     the lean brings its own weight to act at a lever. Not for footings on micropiles yet. Beyond what the ground holds there is no result on giving feet yet: it is \
      said, and is no pass. Which foot gets there first depends on the ground values assumed: it is \
      no prediction of which one gives way. Measured: 100 load cases of a pylon of 312 members \
      take 5.7 s instead of 0.3 s.";

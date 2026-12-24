@@ -288,6 +288,43 @@ fn feet_off_a_rectangle_are_refused() {
     assert!(e.contains("four feet at the corners"), "{e}");
 }
 
+/// A slab under all legs is one stiff footing: it goes down and leans under
+/// the sum of the loads, by hand, and takes the four feet with it unstrained.
+#[test]
+fn a_slab_moves_all_feet_as_one_body() {
+    let slab = PAD.replace("[footing]", "[slab]").replace("2.4 m", "9 m");
+    let forces = [
+        [10e3, 0.0, -300e3],
+        [10e3, 0.0, -500e3],
+        [10e3, 0.0, -500e3],
+        [10e3, 0.0, -300e3],
+    ];
+    law(&slab, |l| {
+        assert!(l.together() && !l.tied() && l.upright(&[true; 4]).is_none());
+        let states = l.states();
+        assert_eq!(states, [State::of(&[true; 4])]);
+        let m = moved(l, &states[0], forces);
+        assert!(m.beyond.is_none(), "{:?}", m.beyond);
+        let g = HalfSpace::new(50e6, 0.3);
+        let plan = [9.0; 2];
+        let moment = 40e3 * UP + 2.0 * HALF * (500e3 - 300e3);
+        let tilt = moment / g.turning(plan)[0];
+        let along = 40e3 / g.along(plan)[0] + tilt * UP;
+        let down = 1600e3 / g.upright(plan);
+        for (f, [x, _]) in m.feet.iter().zip(AT) {
+            near(f[2], -down - tilt * x, 1e-9);
+            near(f[0], along, 1e-9);
+            near(f[4], tilt, 1e-9);
+        }
+        assert!(out(&m.feet).abs() < 1e-12);
+        let said = l.taken().join(" ");
+        assert!(said.contains("the slab bends") && !said.contains("does not move at all"));
+        // Pushed over: no other foot takes over, and it is said.
+        let over = moved(l, &states[0], forces.map(|[x, y, z]| [x, y, 600.0 * z]));
+        assert!(over.beyond.unwrap().contains("foot F0+F1+F2+F3: pressed"));
+    });
+}
+
 /// What no proof covers: tilt and shift at the other end than settling, for
 /// a stiff structure on four pinned feet that shares its loads out by how far
 /// the feet are out of one plane. Every combination of both, per foot, against

@@ -328,14 +328,7 @@ fn sites<'a>(input: &Input<'a>, columns: &'a [Column]) -> Result<Vec<Site<'a>>, 
 /// A slab under all four legs, as one stiff footing.
 fn on_a_slab(input: &Input, foundation: &FoundationType, times: &[f64]) -> Result<Results, String> {
     let loads = framed::on_one(input.loads)?;
-    if let Some(f) = &foundation.footing
-        && !framed::stand_on(input.loads, [f.width, f.length])
-    {
-        return Err(format!(
-            "foundation {}: the slab does not reach under all legs of structure {}",
-            foundation.id, input.loads.structure
-        ));
-    }
+    reaches(foundation, input.loads)?;
     let as_footing = Input {
         foundation,
         loads: &loads,
@@ -345,9 +338,24 @@ fn on_a_slab(input: &Input, foundation: &FoundationType, times: &[f64]) -> Resul
     out.notes.insert(0, SLAB.to_owned());
     let of_separate = &FOOTINGS_LEAVE_OUT[1..];
     (out.not_calculated).retain(|t| !of_separate.contains(&t.as_str()));
-    out.not_calculated
-        .splice(0..0, SLAB_LEAVES_OUT.map(str::to_owned));
+    let gives = (input.loads.cases.iter()).any(|c| c.solve.starts_with(giving::ON_GIVING));
+    let mut leaves_out: Vec<String> = SLAB_LEAVES_OUT.map(str::to_owned).to_vec();
+    leaves_out.truncate(if gives { 1 } else { 2 });
+    out.not_calculated.splice(0..0, leaves_out);
     Ok(out)
+}
+
+/// Whether `foundation`, a slab as one footing, reaches under all feet.
+fn reaches(foundation: &FoundationType, loads: &SupportLoads) -> Result<(), String> {
+    if let Some(f) = &foundation.footing
+        && !framed::stand_on(loads, [f.width, f.length])
+    {
+        return Err(format!(
+            "foundation {}: the slab does not reach under all legs of structure {}",
+            foundation.id, loads.structure
+        ));
+    }
+    Ok(())
 }
 
 const SLAB: &str = "the slab is taken as one stiff body under all legs: their loads are summed at \
