@@ -280,8 +280,9 @@ the foundations.
   the feet on the side a load comes from are pulled up.
 - **A pole** has one foot at its ground line. The pole check gives the size
   of its moment only; `GroundForces` (`ohl-structure-link`) gives the force
-  and the moment as vectors, the bending times the check's P-Delta
-  amplification, tested against the forces the pole check itself uses.
+  and the moment as vectors, first order and with the check's P-Delta (the
+  larger loads the foundation, `design_moment`; the one in balance finds how
+  a pole settles, `balanced_moment`), tested against the forces the pole check itself uses.
 - **Refused**, with the reason: a structure with members *and* a pole (how
   they share the loads is not known), and a pole on an extension (its lower
   shaft, with its wind and weight, is not in the file).

@@ -440,9 +440,16 @@ fn a_pole_s_foot_by_hand() {
     let ei = 9e9 * std::f64::consts::PI * 0.3f64.powi(4) / 64.0;
     assert!((e.feet[0].bending_stiffness.unwrap() / ei - 1.0).abs() < 1e-12);
     let m = e.cases[0].feet[0].moment;
-    let times = m[1] / 23e3;
-    assert!(times > 1.0 && times < 1.2, "{times}");
-    assert!((m[0] / -10e3 - times).abs() < 1e-12);
+    // Each way its own (2026-12-24). Across y a load of 1 kN at the top:
+    // tan(kL)/kL, k² = P/EI, with the 3 kN alone and with the shaft's
+    // weight up there too; the arm's moment (1/cos kL) adds more.
+    let alone = |p: f64| {
+        let kl = 10.0 * (p / ei).sqrt();
+        kl.tan() / kl
+    };
+    let (x, y) = (m[0] / -10e3, m[1] / 23e3);
+    assert!(alone(3e3) < x && x < alone(3e3 + weight), "{x}");
+    assert!(x < y && y < x + 0.01, "{x} {y}");
     assert!((m[2] - 1e3).abs() < 1e-6);
     assert!(!said(&e, "no elasticity"));
     // Feet that do not move: said.

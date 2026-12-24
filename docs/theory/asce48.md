@@ -35,7 +35,7 @@ and the wind on the shaft above:
 
 | Force | |
 |---|---|
-| bending moment \\( M \\) | as the pole check: \\( \lvert \sum (\mathbf r_i - h\hat{\mathbf z}) \times \mathbf F_i + \text{wind} \rvert \\), times the P-Delta amplification |
+| bending moment \\( M \\) | as the pole check: \\( \lvert \sum (\mathbf r_i - h\hat{\mathbf z}) \times \mathbf F_i + \text{wind} \rvert \\), with [P-Delta at that height](structures-fe.md#pole-check) |
 | axial force \\( P \\) (compression positive) | \\( -\sum F_{z,i} \\) of the loads above, plus the shaft's own weight above \\( \int_h^H \rho\,g\,A(z)\,dz \\) times the case's vertical factor |
 | shear \\( V \\) | \\( \lvert \sum (F_{x,i}, F_{y,i}) + \int_h^H p\,c_d\,D(z)\,dz\;\hat{\mathbf w} \rvert \\) |
 | torsion \\( T \\) | \\( \sum (x_i F_{y,i} - y_i F_{x,i}) \\) of the loads above |
@@ -104,8 +104,8 @@ error, never a value in its place.
 The usage is the largest ratio, the permitted stresses times the load
 case's strength factor \\( \phi \\); what governs names it: `ASCE/SEI
 48-19 at 0.0 m: compression side 214 MPa of F_a 317 MPa (Eq. 5.2-9, w/t
-40.0; 5.2-20) × 1; moment 412.0 kN m (P-Delta × 1.032)`. The largest
-over the heights is the pole's.
+40.0; 5.2-20) × 1; moment 412.0 kN m (P-Delta × 1.032 there)`. The
+largest over the heights is the pole's.
 
 **Shear stress.** \\( VQ/(Ib) \\) with \\( b = 2t \\) is taken as \\( 2V/A \\),
 the thin-walled tube's largest (at the neutral axis); the torsion's

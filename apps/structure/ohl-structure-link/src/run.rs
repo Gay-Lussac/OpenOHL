@@ -167,7 +167,7 @@ pub struct PoleResult {
     pub usage: f64,
     /// Height of the governing section above the ground line, m.
     pub height: f64,
-    /// Bending moment there (amplified), N·m.
+    /// Bending moment there, with P-Delta where computed, N·m.
     pub moment: f64,
     /// Capacity there (before the strength factor), N·m.
     pub capacity: f64,
@@ -175,8 +175,11 @@ pub struct PoleResult {
     pub ground_moment: f64,
     /// Of which the wind on the pole, N·m.
     pub wind_moment: f64,
-    /// P-Delta amplification (1: not computed).
+    /// What the moment at the governing height is times its first-order one,
+    /// by P-Delta (1: nothing added, or not computed).
     pub amplification: f64,
+    /// Whether P-Delta was computed.
+    pub p_delta: bool,
     /// The wind pressure on the pole, Pa, structure axes (x, y).
     pub wind: [f64; 2],
     /// What governs, in words.
@@ -1155,8 +1158,8 @@ fn pole_result(pole: &Pole, taken: PoleCaseIn, checked: CaseCheck) -> Result<Pol
     let on_pole = &on_pole;
     let (c, both) = checked?;
     let lean = on_pole.lean;
-    let ground = (lean == [0.0; 2] && c.amplification.is_finite())
-        .then(|| ground_forces(on_pole, pole, c.amplification));
+    let ground = (lean == [0.0; 2] && c.moment.is_finite())
+        .then(|| ground_forces(on_pole, pole, c.ground_second_order));
     if let Some([leaning, upright]) = both {
         notes.push(format!(
             "its base tilted by {} ({:.3}° to the right, {:.3}° ahead): the larger usage of \
@@ -1178,6 +1181,7 @@ fn pole_result(pole: &Pole, taken: PoleCaseIn, checked: CaseCheck) -> Result<Pol
         ground_moment: c.ground_moment,
         wind_moment: c.wind_moment,
         amplification: c.amplification,
+        p_delta: c.p_delta,
         wind,
         governs: format!("pole {}: {}", pole.id, c.governs),
         notes,

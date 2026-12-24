@@ -192,8 +192,10 @@ is on those only (the case's notes say which) —, the case's
 strength factor, P-Delta when the pole gives its modulus. Rows on
 joints or members are not on the pole (said). The case shows **Pole
 check** with the usage, what governs (moment against capacity at a
-height), the ground-line moment with its wind part, the P-Delta factor
-and the wind used. A pole structure without members has the pole check
+height), the ground-line moment with its wind part (first order), what
+P-Delta multiplies the moment by **at the height that governs** (since
+2026-12-24; before, the ground line's factor, put on every height) and the
+wind used. A pole structure without members has the pole check
 only.
 
 ### A pole on an extension
@@ -212,8 +214,8 @@ pole its whole height as a structure type of its own.
 A pole without a **density** has no weight of its own in the check
 (2026-12-21: said on its result, in both applications and on the command
 line; before, nothing said so). **NOT ON THE SAFE SIDE**: the axial force
-of the shaft above each section and its share of the P-Delta
-amplification are left out, so the usage can be higher than shown. Give
+of the shaft above each section and its share of P-Delta
+are left out, so the usage can be higher than shown. Give
 the density in [Pole design](structure-design.md#pole-design) — typed, or
 taken from a material of the cross-section library — or in the `.ohlp`
 file.
@@ -321,13 +323,13 @@ what was assumed (`ohl structure` is the same command):
 
 ```text
 type-02 — as written (by ohl-structure-report 0.0.4)
-members: 21.0 % in case model (member m2 (compression 38.4 kN of 183.1 kN (KL/r 130) [assumed: …]))
+members: 22.0 % in case model (member m2 (compression 38.4 kN of 174.3 kN (KL/r 130) [assumed: …]))
   wind: not all checked
-  wind: members 6.1 % — member m2 (compression 11.3 kN of 183.1 kN (KL/r 130) [assumed: …])
+  wind: members 6.5 % — member m2 (compression 11.3 kN of 174.3 kN (KL/r 130) [assumed: …])
       NOT ALL CHECKED: 6 row(s) without a value left out (no line value, no area, …): …
   …
   model: passes
-  model: members 21.0 % — member m2 (compression 38.4 kN of 183.1 kN (KL/r 130) [assumed: …])
+  model: members 22.0 % — member m2 (compression 38.4 kN of 174.3 kN (KL/r 130) [assumed: …])
 The run: not all checked
   not all checked: 4 parts: … (case wind, case ice, unbalanced, case body wind and 1 more)
 ```

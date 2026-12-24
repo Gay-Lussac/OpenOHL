@@ -42,9 +42,7 @@ pub use ohl_structures_fe::feet::ALL as ALL_FEET;
 
 use ohl_core::budget::Budget;
 use ohl_loads::pole::PoleCase;
-use ohl_structures_fe::pole::{
-    PoleLoading, ShaftAnswer, ShaftCode, ShaftInput, ShaftResult, pole_checks, pole_demand,
-};
+use ohl_structures_fe::pole::{PoleLoading, pole_demand};
 use ohl_structures_fe::{Loads, MemberKind, Model, Options, Pole, Prescribed, Solution, solve};
 
 use crate::support_solves::{GroundForces, ground_forces};
@@ -879,26 +877,6 @@ fn gone(foot: &str, dof: usize) -> String {
     )
 }
 
-/// Answers for any shaft without judging it: the forces alone are asked.
-struct Unjudged;
-
-impl ShaftCode for Unjudged {
-    fn check_shaft(&self, input: &ShaftInput) -> Result<ShaftAnswer, String> {
-        let one = ShaftResult {
-            section: 0,
-            usage: 0.0,
-            capacity: 1.0,
-            check: String::new(),
-            basis: String::new(),
-            not_safe: None,
-        };
-        Ok(ShaftAnswer {
-            title: String::new(),
-            results: vec![one; input.cases.len()],
-        })
-    }
-}
-
 /// What `on` puts on its ground line when the pole leans by `lean` there
 /// (its axis's move per metre of height), with its P-Delta. Err: it
 /// buckles, or its solve failed.
@@ -917,15 +895,16 @@ pub(crate) fn ground_leaning(
         self_weight: on.self_weight,
         lean,
     };
-    let demand = pole_demand(pole, &loading, true, budget);
-    let times = pole_checks(pole, vec![demand], &Unjudged)
-        .pop()
-        .ok_or("no answer for the pole")??
-        .amplification;
-    if !times.is_finite() {
+    let demand = pole_demand(pole, &loading, true, budget)?;
+    if demand.buckles() {
         return Err("the pole buckles under its vertical loads: no force at its foot".into());
     }
-    Ok(ground_forces(&PoleCase { lean, ..on.clone() }, pole, times))
+    let second_order = demand.ground_second_order();
+    Ok(ground_forces(
+        &PoleCase { lean, ..on.clone() },
+        pole,
+        second_order,
+    ))
 }
 
 /// The lean at which the pole and the ground under it agree, and how it came
@@ -945,7 +924,7 @@ pub(crate) fn settle_pole(
     for round in 1..=ROUNDS {
         run.step().map_err(|e| e.to_string())?;
         let g = ground_leaning(on, pole, lean, budget)?;
-        let ([x, y, z], [a, b, c]) = (g.force, g.amplified_moment());
+        let ([x, y, z], [a, b, c]) = (g.force, g.balanced_moment());
         let moved = ground.moves(&[[x, y, z, a, b, c]])?;
         let foot = *moved.feet.first().ok_or("no foot under the pole")?;
         let next = [foot[4], -foot[3]];

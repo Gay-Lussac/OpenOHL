@@ -14,7 +14,9 @@
 
 use std::path::Path;
 
-use ohl_structures_fe::pole::{Pole, PoleCheck, PoleLoad, PoleLoading, check_pole_cases};
+use ohl_structures_fe::pole::{
+    Pole, PoleCheck, PoleLoad, PoleLoading, ShaftAnswer, ShaftCode, ShaftInput, check_pole_cases,
+};
 
 /// What the core gave, one line per pole and load case: `pole|case|usage|
 /// height|moment|capacity|ground moment|wind moment|amplification|governs`,
@@ -59,6 +61,19 @@ struct Case {
     self_weight: f64,
     lean: [f64; 2],
     p_delta: bool,
+}
+
+impl Case {
+    fn loading(&self) -> PoleLoading<'_> {
+        PoleLoading {
+            name: self.name,
+            loads: &self.loads,
+            wind: self.wind,
+            strength: self.strength,
+            self_weight: self.self_weight,
+            lean: self.lean,
+        }
+    }
 }
 
 /// The load cases of a pole `h` m high, `f` N the size of its loads.
@@ -251,18 +266,7 @@ fn check(pole: &Pole, cases: &[Case], dir: Option<&Path>) -> Vec<Result<PoleChec
         let at: Vec<usize> = (0..cases.len())
             .filter(|k| cases[*k].p_delta == p_delta)
             .collect();
-        let loadings: Vec<PoleLoading> = at
-            .iter()
-            .map(|k| &cases[*k])
-            .map(|c| PoleLoading {
-                name: c.name,
-                loads: &c.loads,
-                wind: c.wind,
-                strength: c.strength,
-                self_weight: c.self_weight,
-                lean: c.lean,
-            })
-            .collect();
+        let loadings: Vec<PoleLoading> = at.iter().map(|k| cases[*k].loading()).collect();
         let checked = check_pole_cases(pole, &loadings, p_delta, &code, &budget);
         for (k, c) in at.into_iter().zip(checked) {
             out[k] = Some(c);
@@ -281,12 +285,49 @@ fn same_trigonometry(sides: Option<u32>) -> bool {
     sides.is_none_or(|n| [3, 4, 7, 9, 10, 12, 18].contains(&n))
 }
 
+/// A code given the moments of its load cases times the P-Delta factors
+/// recorded: the ground line's, which the core put on every height until
+/// 2026-12-24 (since then each height has its own second-order moment).
+struct Times<'a>(&'a dyn ShaftCode, Vec<f64>);
+
+impl ShaftCode for Times<'_> {
+    fn check_shaft(&self, input: &ShaftInput) -> Result<ShaftAnswer, String> {
+        let mut input = input.clone();
+        assert_eq!(input.cases.len(), self.1.len());
+        for (c, times) in input.cases.iter_mut().zip(&self.1) {
+            c.forces.iter_mut().for_each(|f| f.moment *= times);
+        }
+        self.0.check_shaft(&input)
+    }
+}
+
+/// What governs, without the moment in kN m and what is said of P-Delta.
+fn without_p_delta(governs: &str) -> String {
+    const LEFT_OUT: &str = "P-Delta not computed (P-Delta turned off): the moments are first \
+                            order, low by the amplification";
+    let words = governs
+        .replace(&format!(" [not on the safe side: {LEFT_OUT}]"), "")
+        .replace(&format!("{LEFT_OUT}, "), "");
+    let Some((before, after)) = words.split_once("; moment ") else {
+        return words;
+    };
+    let after = after.find(" [").map_or("", |k| &after[k..]);
+    format!("{before}{after}")
+}
+
+/// The recorded P-Delta factor of a line's parts.
+fn times_of(parts: &[&str]) -> f64 {
+    f64::from_bits(u64::from_str_radix(parts[8], 16).unwrap())
+}
+
 /// The plugins give what the core gave before the move: every number bit
 /// for bit and the words of what governs — but for the usage and the
 /// capacity of the polygons whose tan(π/n) differs in its last bit in a
 /// plugin ([`same_trigonometry`]): those to 1e-13 of their value, the words
 /// the same. A wood pole in net uplift has a higher usage: its tension is
-/// counted since 2026-12-22.
+/// counted since 2026-12-22. With P-Delta the codes are asked with the
+/// recorded factor ([`Times`]); a pole that buckled still does, and one without an
+/// elasticity says so.
 #[test]
 fn the_poles_give_the_cores_numbers() {
     if !built() {
@@ -306,15 +347,37 @@ fn the_poles_give_the_cores_numbers() {
             // The heaviest load on some of the poles only (as recorded).
             .filter(|c| c.name != "heavy" || pole.wall.is_none_or(|w| w <= 0.005))
             .collect();
-        let checked = check(&pole, &cases, None);
-        for (case, c) in cases.iter().zip(checked) {
+        let lines: Vec<Vec<&str>> = cases
+            .iter()
+            .map(|case| {
+                let at = format!("{}|{}", pole.id, case.name);
+                let line = recorded
+                    .next()
+                    .unwrap_or_else(|| panic!("{at}: not recorded"));
+                let parts: Vec<&str> = line.splitn(10, '|').collect();
+                assert_eq!(parts.len(), 10, "{line}");
+                assert_eq!(format!("{}|{}", parts[0], parts[1]), at);
+                parts
+            })
+            .collect();
+        // (Without an elasticity too: the check says itself why there is none.)
+        let (as_asked, others): (Vec<usize>, Vec<usize>) = (0..cases.len()).partition(|k| {
+            pole.elasticity.is_none() && cases[*k].p_delta || times_of(&lines[*k]).is_infinite()
+        });
+        let code = ohl_member_check::pole::find(&pole, None);
+        let ask = |at: &[usize], p_delta: bool, code: &dyn ShaftCode| {
+            let loadings: Vec<PoleLoading> = at.iter().map(|k| cases[*k].loading()).collect();
+            let budget = ohl_structures_fe::default_budget();
+            let checked = check_pole_cases(&pole, &loadings, p_delta, code, &budget);
+            at.iter().copied().zip(checked).collect::<Vec<_>>()
+        };
+        let times = others.iter().map(|k| times_of(&lines[*k])).collect();
+        let mut checked = ask(&others, false, &Times(&code, times));
+        checked.extend(ask(&as_asked, true, &code));
+        for (k, c) in checked {
+            let (case, parts) = (&cases[k], &lines[k]);
             let at = format!("{}|{}", pole.id, case.name);
-            let line = recorded
-                .next()
-                .unwrap_or_else(|| panic!("{at}: not recorded"));
-            let parts: Vec<&str> = line.splitn(10, '|').collect();
-            assert_eq!(parts.len(), 10, "{line}");
-            assert_eq!(format!("{}|{}", parts[0], parts[1]), at);
+            let times = times_of(parts);
             let c = match c {
                 Ok(c) => c,
                 Err(e) => {
@@ -332,28 +395,35 @@ fn the_poles_give_the_cores_numbers() {
                     continue;
                 }
             }
-            if c.governs != parts[9] {
+            let same = if !case.p_delta {
+                c.governs == parts[9]
+            } else if pole.code_method().is_none() && times.is_finite() {
+                true // (Its words are the moment's.)
+            } else {
+                without_p_delta(&c.governs) == without_p_delta(parts[9])
+            };
+            if !same {
                 wrong.push(format!(
                     "{at}: governs \"{}\", recorded \"{}\"",
                     c.governs, parts[9]
                 ));
             }
+            let own = pole.code_method().is_none();
             let numbers = [
-                ("usage", c.usage),
+                ("usage", if own { c.usage * times } else { c.usage }),
                 ("height", c.height),
-                ("moment", c.moment),
+                ("moment", c.moment * times),
                 ("capacity", c.capacity),
                 ("ground moment", c.ground_moment),
                 ("wind moment", c.wind_moment),
-                ("amplification", c.amplification),
             ];
-            for ((what, x), bits) in numbers.into_iter().zip(&parts[2..9]) {
+            for ((what, x), bits) in numbers.into_iter().zip(&parts[2..8]) {
                 let r = f64::from_bits(u64::from_str_radix(bits, 16).unwrap());
                 let of_the_plugin = matches!(what, "usage" | "capacity");
                 if x.to_bits() == r.to_bits() {
                     exact += 1;
                 } else if of_the_plugin
-                    && !same_trigonometry(pole.sides)
+                    && (own || !same_trigonometry(pole.sides))
                     && (x - r).abs() <= 1e-13 * r.abs()
                 {
                     near += 1;

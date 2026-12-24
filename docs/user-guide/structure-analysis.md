@@ -270,12 +270,12 @@ fibre_stress = "55 MPa"        # wood: capacity f·πD³/32 at each height
 # moment_capacity = "180 kN m" # or: at the ground line (steel, concrete)
 # [[capacity]] height = "0 m"; moment = "180 kN m"   # or: by height
 # wall = "6 mm"                # hollow section, or "solid" (none: solid)
-elasticity = "11 GPa"          # optional: P-Delta amplification
+elasticity = "11 GPa"          # optional: P-Delta
 density = "650 kg/m3"          # optional: the pole's weight in P-Delta
 drag = 1.0                     # shape factor on the wind pressure
 ```
 
-The check takes the factored loads at the **type's points** (horizontal loads × height, vertical loads × their offset from the axis, both directions combined) and the **wind on the pole** (the weather case's wind pressure × the transverse factor × drag × diameter, across the line; the drag the pole's, none given a round pole 1.2 and a polygon the member wind's 2.1 on its width across the corners, said: [The pole's drag](structure-results.md#the-poles-drag)), at 41 heights from the ground line to the top. With `elasticity`, a frame model of the tapered pole gives the P-Delta amplification of the ground-line moment, applied at every height. Usage: the largest moment over (strength factor × capacity) — for a tapered wood pole it may be above the ground line.
+The check takes the factored loads at the **type's points** (horizontal loads × height, vertical loads × their offset from the axis, both directions combined) and the **wind on the pole** (the weather case's wind pressure × the transverse factor × drag × diameter, across the line; the drag the pole's, none given a round pole 1.2 and a polygon the member wind's 2.1 on its width across the corners, said: [The pole's drag](structure-results.md#the-poles-drag)), at 41 heights from the ground line to the top. With `elasticity`, a frame model of the tapered pole gives what its bending under the vertical loads adds to the moment at each height (P-Delta; never less than without it: [theory](../theory/structures-fe.md#pole-check)); the result says how many times the first-order moment that makes where the usage is largest. Usage: the largest moment over (strength factor × capacity) — for a tapered wood pole it may be above the ground line.
 
 ### Poles in the structure file (`[pole]`)
 
@@ -291,7 +291,7 @@ A structure may describe its pole itself ([Poles](structure-library.md#poles)): 
 
 ## Extensions in the model
 
-A placed structure standing on an extension that has a **piece** (its own joints and members below the feet) or **leg extensions** is checked on the model **with that extension** ([Extensions](structure-library.md#extensions-and-leg-extensions)): the piece's joints and members added (all their fields: cross-section, kind, support…), the supports of the body's joints the piece reaches dropped, a leg's support joint lowered along its leg member. The loads come in at the same points (the body above is not moved in the model: the extension's `dz` raises the whole, which changes nothing in the statics). Each extension's model is built once per usage run; structures of the same type on another extension, or on none, use theirs. An extension without a piece or legs uses the model as written (as before). A separate `.ohlfe` model has no extensions.
+A placed structure standing on an extension that has a **piece** (its own joints and members below the feet) or **leg extensions** is checked on the model **with that extension** ([Extensions](structure-library.md#extensions-and-leg-extensions)): the piece's joints and members added (all their fields: cross-section, kind, support…), the supports of the body's joints the piece reaches dropped, a leg's support joint lowered along its leg member. The loads come in at the same points (the body above is not moved in the model: the extension's `dz` raises the whole, which changes nothing in the statics). Each extension's model is built once per usage run; structures of the same type on another extension, or on none, use theirs. The **joints** (plates, bolts, welds) are planned and checked on that model too: the piece's joints and members with the body's, the lowered legs at their own angles, when their joint details are given (since 2026-12-24; before, the joints of the structure as written were checked, those of the piece were not, and nothing said so). An extension without a piece or legs uses the model as written (as before). A separate `.ohlfe` model has no extensions.
 
 `ohl structures fe structure.ohls --extension "+3"` solves the model standing on extension `+3`.
 

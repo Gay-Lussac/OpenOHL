@@ -434,7 +434,7 @@ How exact Method 1 is (labels as in the [theory manual](../theory/conventions.md
 Two more checks come from an analysis, when the type names a structure model or a pole (see [Structure analysis](structure-analysis.md)):
 
 - **fe** — the type's finite-element model (its members when it is a full design, or `model = "….ohlfe"`) solved with the factored loads at its points (and the member wind on profiles from the cross-section library); usage: the member using most of its capacity.
-- **pole** — the type's pole (`pole = "id"`): bending moment along the pole from the factored loads and the wind on the pole, P-Delta amplified, against its moment capacity.
+- **pole** — the type's pole (`pole = "id"`): bending moment along the pole from the factored loads and the wind on the pole, with P-Delta, against its moment capacity.
 
 The wind on the structure in the **fe** and **pole** checks (and on the bands) is the weather case's pressure × the transverse factor, or the load case's own values for the structures (`[case.structure]`, above); a note on the structure names them when they are the case's own.
 

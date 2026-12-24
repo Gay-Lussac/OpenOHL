@@ -566,7 +566,7 @@ pub fn report_html(input: &ReportInput) -> String {
         h.push_str(
             "<h2>Pole check</h2>\n<table><tr><th>Case</th><th>Usage</th><th>At m</th>\
              <th>M kN·m</th><th>M<sub>c</sub> kN·m</th><th>Ground M kN·m</th>\
-             <th>Of it wind kN·m</th><th>P-Delta ×</th><th>What governs</th></tr>\n",
+             <th>Of it wind kN·m</th><th>P-Delta × there</th><th>What governs</th></tr>\n",
         );
         for c in &run.cases {
             match &c.pole {

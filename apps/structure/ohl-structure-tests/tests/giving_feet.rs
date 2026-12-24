@@ -628,7 +628,7 @@ point = [0, 0, 10]
         let more = 1.0 / (1.0 - down * 10.0 / k);
         let [leaning, upright] = r.tilted.expect("leans");
         assert!(r.ground.is_none());
-        let of = |g: ohl_structure_link::GroundForces| g.amplified_moment();
+        let of = |g: ohl_structure_link::GroundForces| g.design_moment();
         for (got, first) in [(of(leaning), more), (of(upright), 1.0)] {
             assert!(
                 (got[1] / (100e3 * first) - 1.0).abs() < 3e-3,

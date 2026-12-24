@@ -536,7 +536,9 @@ fn a_poles_base_tilt_moves_its_points_rigidly() {
 
 /// The pole check of a tilted pole: first order, a weight P at the top
 /// leaning by θ·H bends it by P·θ·H at the ground (with a horizontal pull
-/// as before); with P-Delta the moment grows more; no lean: as before.
+/// as before); with P-Delta the usage grows more, and the height that
+/// governs moves up (2026-12-24: each height has its own second-order
+/// moment); no lean: as before.
 #[test]
 fn the_pole_check_takes_the_lean() {
     let pole = crate::Pole::parse(
@@ -569,5 +571,8 @@ fn the_pole_check_takes_the_lean() {
     let plain = crate::check_pole_factored(&pole, &loads, [0.0; 2], 1.0, 1.0, true, &b)
         .unwrap_or_else(|e| panic!("{e}"));
     assert!(second.amplification > 1.0, "{}", second.amplification);
-    assert!(second.moment > leaning.moment && second.moment > plain.moment);
+    assert!(second.usage > 1.05 * leaning.usage && second.usage > plain.usage);
+    assert!(second.height >= leaning.height, "{second:?} {leaning:?}");
+    let ground = second.ground_second_order.unwrap_or_default();
+    assert!(ground[0].hypot(ground[1]) > 1.05 * leaning.ground_moment);
 }

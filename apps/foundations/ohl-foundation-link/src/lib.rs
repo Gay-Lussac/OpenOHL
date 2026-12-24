@@ -541,11 +541,14 @@ fn solves(c: &StructureCase, feet: &[Foot]) -> Result<Vec<Solve>, String> {
             Ok((of.into_iter())
                 .map(|(solve, g)| {
                     let mut notes = p.notes.clone();
-                    if g.amplification > 1.0 {
+                    let moment = g.design_moment();
+                    let of = |m: [f64; 3]| m[0].hypot(m[1]) / 1e3;
+                    if of(moment) > of(g.moment) {
                         notes.push(format!(
-                            "the bending moment at the ground line times {:.3} for the pole's \
-                             lean under its loads (P-Delta)",
-                            g.amplification
+                            "the bending moment at the ground line {:.1} kN m for the pole's lean \
+                             under its loads (P-Delta), {:.1} kN m without it",
+                            of(moment),
+                            of(g.moment)
                         ));
                     }
                     // The marks of the check that bear on the forces, not on
@@ -553,7 +556,7 @@ fn solves(c: &StructureCase, feet: &[Foot]) -> Result<Vec<Solve>, String> {
                     notes.extend(marks(&p.governs));
                     let load = FootLoad {
                         force: g.force,
-                        moment: g.amplified_moment(),
+                        moment,
                     };
                     (solve.to_owned(), vec![load], notes)
                 })

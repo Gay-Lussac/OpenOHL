@@ -1248,7 +1248,7 @@ further optional export carries them:
   `check-pole(method, pole-input)` gets one pole with its sections (41
   heights from the ground line up) and, for every load case, its strength
   factor and at each section the axial force (compression positive), the
-  amplified bending moment, the shear and the torsion, with the text of
+  second-order bending moment and shear and the torsion, with the text of
   the structure's parameter file; it gives per load case the governing
   section (the lowest of equal ones), its usage and bending capacity,
   what governs, what else was taken (`basis`) and what is not checked

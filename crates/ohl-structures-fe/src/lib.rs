@@ -546,6 +546,8 @@ mod pole_code_tests;
 #[cfg(test)]
 mod pole_extension_tests;
 #[cfg(test)]
+mod pole_second_order_tests;
+#[cfg(test)]
 mod prescribed_tests;
 #[cfg(test)]
 mod spring_tests;

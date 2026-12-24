@@ -448,7 +448,7 @@ Run per structure, per case, with the engine used in the line run:
 | Analysis | Needs | Exists today |
 |---|---|---|
 | FE first order / P-Delta | level 3 (or `model`) | yes (`ohl_structures_fe::analyse`) |
-| Pole check, P-Delta amplification | pole at level 3 | yes (`check_pole`) |
+| Pole check, P-Delta | pole at level 3 | yes (`check_pole`) |
 | Loads at points along members | level 3 | yes (shared to the member's joints) |
 | Surface loads on members (wind, snow) | level 3 (profile areas) | yes, in the load-case recipes: a pressure on the members' area from the cross-section library (`ohl-structure-loads`; `ohl_structure_link::SectionAreas`); rows marked "no area" without one |
 | Body wind | level 3 (profile areas, decision 10) | yes, in the FE check: member wind on profiles from the cross-section library (`Model::member_wind`); wind bands kept out of the model |

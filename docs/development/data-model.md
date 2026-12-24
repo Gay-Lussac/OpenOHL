@@ -3394,7 +3394,7 @@ of one rigid link, a fixed joint), `approximate`, `notes`,
 `Unlinked`, `NotInModel`, `FreeAcross`, `HeldToGround`, `Reference`,
 `Mechanism`, `Unstable`, `Stopped`; `Display` in words).
 `condense_pole(pole, points, reference, budget)`: the pole check's frame
-model (`pole::frame_model`, shared with the P-Delta amplification), a
+model (`pole::frame_model`, shared with the check's P-Delta), a
 node at each point's height. **Memo key** `CondenseKey { structure_type,
 extension, inputs }`, `inputs` a 128-bit `Fingerprint` of the `Debug`
 text of the model (or pole), the points with their links and the
@@ -3999,7 +3999,8 @@ pole): `StructureRun` holds `extension` and `dz`, run `notes`, the
 `sections` used (`SectionUse`: id, material, A, E, f<sub>y</sub>, weight per
 metre, members, length), the `pole` (`PoleInfo`) and per case
 `StructureCase` (`fe`: `CaseResult`, `pole`: `PoleResult` — usage,
-height, moment, capacity, ground and wind moments, P-Delta factor, wind,
+height, moment, capacity, ground and wind moments, P-Delta factor at
+that height with `p_delta` (whether computed), wind,
 governs, notes; since 2026-12-23 `tilted`: the ground forces leaning as
 measured and upright, and on both `settled`: `giving::Settled`, the
 movements of the feet on giving ground, rounds and misfit, of
@@ -4348,7 +4349,7 @@ source? }` (`origin`: `test`, `report`, `records`, `map`, `typical`,
 The loads come from `CaseResult::reaction_solves` (each solve of a case:
 `CaseResult::solves`, `SolveReactions`) and, for a pole,
 `PoleResult::ground` (`GroundForces`: force and first-order moment at the
-ground line, the P-Delta amplification), both of `ohl-structure-link`
+ground line, `second_order` with P-Delta since 2026-12-24), both of `ohl-structure-link`
 (2026-12-22). Solved on a foundation that gives (`Ask::stands`, 2026-12-23) the file
 holds each case on firm feet and once more per state of the feet (`solve`: `on giving
 feet, soft: a, c`; of footings tied by beams the ends and the worst found per load case, 2026-12-24); a case with a foot at its resistance, or that fails, is once in `failed`

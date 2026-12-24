@@ -53,16 +53,17 @@
 //! the bending moment of the factored loads above (r × F about the pole
 //! axis, both directions, their resultant) plus the wind on the pole
 //! (pressure × drag × diameter, integrated over the taper; no drag given:
-//! [`Pole::drag_factor`]), times the
-//! P-Delta amplification of the ground-line moment (a tapered frame model
-//! of the pole, [`solve`](mod@crate::solve)), against the strength factor times the
-//! capacity there. Usage: the largest ratio.
+//! [`Pole::drag_factor`]), and what the pole's bending under its vertical
+//! loads adds at that height (P-Delta: the end moments of a tapered frame
+//! model of the pole, [`solve`](mod@crate::solve); never less than without
+//! it), against the strength factor times the capacity there. Usage: the
+//! largest ratio.
 //!
 //! **By a design code** (2026-12-22, roadmap O4 stage 3): a hollow steel
 //! shaft with its yield stress, or a solid wood pole with its strength
 //! class, and no capacity given, is checked by the method of a design code
 //! ([`Pole::code_method`]). This crate holds no rule of one: it works out
-//! the axial force, the amplified moment, the shear and the torsion at the
+//! the axial force, the second-order moment and shear and the torsion at the
 //! same heights ([`pole_demand`]) and hands them, every load case at once,
 //! to a [`ShaftCode`] ([`check_pole_cases`]) — the bundled plugins, run by
 //! `ohl-member-check`. No answer: not checked, never a pass.
@@ -839,7 +840,7 @@ pub struct PoleCheck {
     pub usage: f64,
     /// Height of the governing section above ground, m.
     pub height: f64,
-    /// Bending moment there (amplified), N·m.
+    /// Bending moment there, second order (P-Delta) where computed, N·m.
     pub moment: f64,
     /// Capacity there (before the strength factor), N·m.
     pub capacity: f64,
@@ -847,8 +848,16 @@ pub struct PoleCheck {
     pub ground_moment: f64,
     /// Of which the wind on the pole, N·m.
     pub wind_moment: f64,
-    /// P-Delta amplification of the ground-line moment (1: not computed).
+    /// The bending moment as a vector (x, y) at the ground line with
+    /// P-Delta, N·m: the one in balance, which can be below the first-order
+    /// one (none: not computed, or the pole buckles).
+    pub ground_second_order: Option<[f64; 2]>,
+    /// What the moment **at the governing height** is times its first-order
+    /// one, by P-Delta (1: nothing added, or not computed; infinite: the
+    /// pole buckles, or no first-order moment there).
     pub amplification: f64,
+    /// Whether P-Delta was computed.
+    pub p_delta: bool,
     /// What governs, in words.
     pub governs: String,
 }
@@ -923,8 +932,8 @@ fn lean_moment(
     m
 }
 
-/// The axial force (compression positive), the horizontal shear and the
-/// torsion at height `h`, N and N·m: the loads above (their vertical and
+/// The axial force (compression positive), the horizontal shear (x, y) and
+/// the torsion at height `h`, N and N·m: the loads above (their vertical and
 /// horizontal parts, the torsion of their horizontal parts about the
 /// axis), the wind on the shaft above, the shaft's own weight above times
 /// `self_weight` (a hollow shaft: its wall's area at each height; a solid
@@ -936,7 +945,7 @@ fn forces_at(
     wind: [f64; 2],
     h: f64,
     self_weight: f64,
-) -> (f64, f64, f64) {
+) -> (f64, [f64; 2], f64) {
     let (mut p, mut v, mut t) = (0.0, [0.0; 2], 0.0);
     for l in loads.iter().filter(|l| l.point[2] > h) {
         p -= l.force[2];
@@ -958,7 +967,7 @@ fn forces_at(
         v[1] += q * wind[1];
         p += w * pole.density * crate::model::G * self_weight;
     }
-    (p, v[0].hypot(v[1]), t)
+    (p, v, t)
 }
 
 /// One load case on a pole, as its check takes it.
@@ -984,9 +993,10 @@ pub struct PoleLoading<'a> {
 pub struct ShaftForces {
     /// Axial force, compression positive, N.
     pub axial: f64,
-    /// Bending moment, amplified, N·m.
+    /// Bending moment, second order (P-Delta) where computed, N·m.
     pub moment: f64,
-    /// Shear, N.
+    /// Shear square to the bent shaft, N: with P-Delta the axial force
+    /// times the shaft's slope there is in it.
     pub shear: f64,
     /// Torsion, N·m.
     pub torsion: f64,
@@ -1072,9 +1082,10 @@ impl ShaftCode for NoShaftCode {
 /// factored wind pressure on it as a vector (x, y), Pa, `strength` the load
 /// case's strength factor; a pole checked by a design code
 /// ([`Pole::code_method`]) needs [`check_pole_cases`] and is refused here.
-/// With `p_delta` and the pole's elasticity, the moments are amplified by
-/// the P-Delta ratio of a frame model of the pole (12 tapered elements,
-/// fixed at the ground line); its iterations use `budget`. The pole's own
+/// With `p_delta` and the pole's elasticity, the moments are second order:
+/// at each height what a frame model of the pole (12 tapered elements,
+/// fixed at the ground line) adds there; its iterations use `budget`. The
+/// pole's own
 /// weight in that model is unfactored: [`check_pole_factored`] takes a
 /// load case's vertical factor on it. Err: a load, the wind or the
 /// strength factor not a finite number (named), or the P-Delta solve
@@ -1125,11 +1136,9 @@ pub fn check_pole_factored(
 /// of height (x right of the line, y ahead; the tilt's angles, small).
 /// The loads above each section and the shaft's own weight lean with the
 /// pole: their vertical forces bend it by lean × their height above the
-/// section (first order), and with P-Delta the amplification is that of
-/// the frame model with its base tilted (a prescribed rotation,
-/// [`crate::Prescribed`]): the second-order ground moment over the
-/// first-order one with the lean. Zero lean: [`check_pole_factored`], bit
-/// for bit.
+/// section (first order), and with P-Delta the moments are those of the
+/// frame model with its base tilted (a prescribed rotation,
+/// [`crate::Prescribed`]). Zero lean: [`check_pole_factored`], bit for bit.
 #[allow(clippy::too_many_arguments)]
 pub fn check_pole_leaning(
     pole: &Pole,
@@ -1176,15 +1185,18 @@ pub fn check_pole_cases(
     pole_checks(pole, demands, code)
 }
 
-/// What one load case asks of a pole ([`pole_demand`]): the moments and
-/// the P-Delta amplification, and the forces along a shaft a design code
-/// checks. [`pole_checks`] makes the check of it.
+/// What one load case asks of a pole ([`pole_demand`]): the moments, second
+/// order where computed, and the forces along a shaft a design code checks.
+/// [`pole_checks`] makes the check of it.
 #[derive(Debug, Clone)]
 pub struct PoleDemand {
     ground_moment: f64,
     wind_moment: f64,
-    /// Infinite: the pole buckles.
-    amplification: f64,
+    /// [`PoleCheck::ground_second_order`].
+    ground_second_order: Option<[f64; 2]>,
+    /// The first-order moment at each of the heights, N·m.
+    first_order: Vec<f64>,
+    p_delta: bool,
     kind: Demand,
     /// What is not on the safe side of it (P-Delta not computed).
     not_safe: Option<String>,
@@ -1194,11 +1206,25 @@ pub struct PoleDemand {
 enum Demand {
     /// The pole buckles under its vertical loads.
     Buckles,
-    /// A capacity of its own: the check's (usage, height, moment,
-    /// capacity) and the strength factor.
-    Own([f64; 4], f64),
+    /// A capacity of its own: the check's (usage, moment, capacity) at the
+    /// governing height, that height's place among those checked and the
+    /// strength factor.
+    Own([f64; 3], usize, f64),
     /// A design code's: the forces along the shaft.
     Shaft(ShaftCase),
+}
+
+impl PoleDemand {
+    /// The bending moment (x, y) at the ground line in balance with P-Delta,
+    /// N·m ([`PoleCheck::ground_second_order`]).
+    pub fn ground_second_order(&self) -> Option<[f64; 2]> {
+        self.ground_second_order
+    }
+
+    /// Whether the pole buckles under its vertical loads.
+    pub fn buckles(&self) -> bool {
+        matches!(self.kind, Demand::Buckles)
+    }
 }
 
 /// The heights checked above the ground line, m.
@@ -1208,7 +1234,7 @@ fn heights(pole: &Pole) -> impl Iterator<Item = f64> {
 }
 
 /// What the load case `case` asks of `pole`: its moments (with `p_delta`
-/// and the pole's elasticity amplified, `budget` bounding the solve) and
+/// and the pole's elasticity second order, `budget` bounding the solve) and
 /// the forces along its shaft. Err: a load, the wind, the lean or a factor
 /// not a finite number (named), or the P-Delta solve failing.
 pub fn pole_demand(
@@ -1232,15 +1258,17 @@ pub fn pole_demand(
         ));
     }
     let leaning = lean != [0.0; 2];
-    // The moment at a height, the lean's with it.
+    // The moments at a height, first order: of the upright pole, with the
+    // lean's, and of the wind alone.
     let moment = |h: f64| {
-        let (mut m, w) = moment_at(pole, loads, wind, h);
+        let (upright, w) = moment_at(pole, loads, wind, h);
+        let mut m = upright;
         if leaning {
             let l = lean_moment(pole, loads, lean, h, self_weight);
             m[0] += l[0];
             m[1] += l[1];
         }
-        (m, w)
+        (upright, m, w)
     };
     // A load that is not a finite number would place no node in the
     // P-Delta model and give no usage: refused, named (code review
@@ -1277,7 +1305,7 @@ pub fn pole_demand(
             pole.id
         ));
     }
-    let (ground, wind_ground) = moment(0.0);
+    let (ground_upright, ground, wind_ground) = moment(0.0);
     let ground_moment = ground[0].hypot(ground[1]);
     let wind_moment = wind_ground[0].hypot(wind_ground[1]);
     let not_safe = match (p_delta, pole.elasticity) {
@@ -1293,42 +1321,42 @@ pub fn pole_demand(
                 .to_owned(),
         ),
     };
-    let amplified = |e: f64| {
-        if leaning {
-            amplification_leaning(
-                pole,
-                e,
-                loads,
-                wind,
-                self_weight,
-                lean,
-                ground_moment,
-                budget,
-            )
-        } else {
-            amplification(pole, e, loads, wind, self_weight, budget)
-        }
-    };
-    let amplification = match (p_delta, pole.elasticity) {
-        (true, Some(e)) => match amplified(e) {
-            Ok(a) => a,
+    let second = match (p_delta, pole.elasticity) {
+        (true, Some(e)) => match second_order(pole, e, case, budget) {
+            Ok(s) => Some(s),
             Err(FeError::Unstable { .. }) => {
                 return Ok(PoleDemand {
                     ground_moment,
                     wind_moment,
-                    amplification: f64::INFINITY,
+                    ground_second_order: None,
+                    first_order: Vec::new(),
+                    p_delta: true,
                     kind: Demand::Buckles,
                     not_safe,
                 });
             }
             Err(e) => return Err(format!("pole {}: P-Delta: {e}", pole.id)),
         },
-        _ => 1.0,
+        _ => None,
     };
+    let size = |m: [f64; 2]| m[0].hypot(m[1]);
+    // The moment at a height, first and second order. Loads that pull the
+    // pole straight, or bend it back over the ground line, would lower the
+    // second one: never below the first (on the safe side).
     let bending = |h: f64| {
-        let (m, _) = moment(h);
-        m[0].hypot(m[1]) * amplification
+        let (upright, m, _) = moment(h);
+        let first = size(m);
+        let second = second.as_ref().map_or(first, |s| {
+            let [x, y, ..] = s.at(h);
+            size([upright[0] + x, upright[1] + y]).max(first)
+        });
+        (first, second)
     };
+    let ground_second_order = second.as_ref().map(|s| {
+        let [x, y, ..] = s.at(0.0);
+        [ground_upright[0] + x, ground_upright[1] + y]
+    });
+    let mut first_order = Vec::with_capacity(HEIGHTS + 1);
     let kind = if pole.code_method().is_some() {
         // The axial force, shear and torsion of the loads above, with the
         // moment.
@@ -1337,8 +1365,15 @@ pub fn pole_demand(
             strength,
             forces: heights(pole)
                 .map(|h| {
-                    let moment = bending(h);
-                    let (axial, shear, torsion) = forces_at(pole, loads, wind, h, self_weight);
+                    let (first, moment) = bending(h);
+                    first_order.push(first);
+                    let (axial, across, torsion) = forces_at(pole, loads, wind, h, self_weight);
+                    // Square to the bent shaft: the axial force pushes
+                    // across it by the slope (never below first order).
+                    let shear = second.as_ref().map_or(size(across), |s| {
+                        let [.., x, y] = s.at(h);
+                        size([across[0] + axial * x, across[1] + axial * y]).max(size(across))
+                    });
                     ShaftForces {
                         axial,
                         moment,
@@ -1349,22 +1384,26 @@ pub fn pole_demand(
                 .collect(),
         })
     } else {
-        let mut worst: Option<[f64; 4]> = None;
-        for h in heights(pole) {
-            let moment = bending(h);
+        let mut worst: Option<([f64; 3], usize)> = None;
+        for (k, h) in heights(pole).enumerate() {
+            let (first, moment) = bending(h);
+            first_order.push(first);
             let cap = pole.capacity_at(h);
             let usage = moment / (strength * cap);
             // A usage that is not a number (a capacity of 0) is the worst.
-            if worst.is_none_or(|w| crate::check::usage_order(usage, w[0]).is_gt()) {
-                worst = Some([usage, h, moment, cap]);
+            if worst.is_none_or(|(w, _)| crate::check::usage_order(usage, w[0]).is_gt()) {
+                worst = Some(([usage, moment, cap], k));
             }
         }
-        Demand::Own(worst.expect("heights checked"), strength)
+        let (worst, at) = worst.expect("heights checked");
+        Demand::Own(worst, at, strength)
     };
     Ok(PoleDemand {
         ground_moment,
         wind_moment,
-        amplification,
+        ground_second_order,
+        first_order,
+        p_delta: second.is_some(),
         kind,
         not_safe,
     })
@@ -1423,28 +1462,46 @@ pub fn pole_checks(
         .map(|d| {
             let d = d?;
             let mut not_safe: Vec<String> = d.not_safe.iter().cloned().collect();
-            let amplified = if d.amplification != 1.0 {
-                format!(" (P-Delta × {:.3})", d.amplification)
-            } else {
-                String::new()
+            // What the moment at height `k` is times its first-order one,
+            // and the words of it.
+            let times = |k: usize, moment: f64| {
+                let first = d.first_order[k];
+                // (A millionth of a N·m is rounding.)
+                let times = if moment > first + 1e-6 {
+                    moment / first
+                } else {
+                    1.0
+                };
+                let words = if !d.p_delta {
+                    String::new()
+                } else if times.is_finite() {
+                    format!(" (P-Delta × {times:.3} there)")
+                } else {
+                    " (all of it by P-Delta)".to_owned()
+                };
+                (times, words)
             };
-            let (usage, height, moment, capacity, mut governs) = match &d.kind {
+            let (usage, height, moment, capacity, amplification, mut governs) = match &d.kind {
                 Demand::Buckles => (
                     f64::INFINITY,
                     0.0,
                     f64::INFINITY,
                     pole.capacity_at(0.0),
+                    f64::INFINITY,
                     "the pole buckles under the vertical loads (P-Delta)".to_owned(),
                 ),
-                Demand::Own([usage, height, moment, capacity], strength) => {
+                Demand::Own([usage, moment, capacity], at, strength) => {
+                    let height = input.heights[*at];
+                    let (times, amplified) = times(*at, *moment);
                     not_safe.push(
                         "generic check: shear and torsion not checked (no design code)".to_owned(),
                     );
                     (
                         *usage,
-                        *height,
+                        height,
                         *moment,
                         *capacity,
+                        times,
                         format!(
                             "moment {:.1} kN m of {:.1} kN m × {strength} at {height:.1} m\
                              {amplified}",
@@ -1463,6 +1520,7 @@ pub fn pole_checks(
                     let (r, case) = (&a.results[n], &input.cases[n]);
                     let height = input.heights[r.section];
                     let moment = case.forces[r.section].moment;
+                    let (times, amplified) = times(r.section, moment);
                     // What the code asks and does not check (2026-11-08).
                     not_safe.extend(r.not_safe.clone());
                     (
@@ -1470,6 +1528,7 @@ pub fn pole_checks(
                         height,
                         moment,
                         r.capacity,
+                        times,
                         format!(
                             "{} at {height:.1} m{}{}: {} × {}; moment {:.1} kN m{amplified}",
                             a.title,
@@ -1496,7 +1555,9 @@ pub fn pole_checks(
                 capacity,
                 ground_moment: d.ground_moment,
                 wind_moment: d.wind_moment,
-                amplification: d.amplification,
+                ground_second_order: d.ground_second_order,
+                amplification,
+                p_delta: d.p_delta,
                 governs,
             })
         })
@@ -1506,75 +1567,40 @@ pub fn pole_checks(
 /// Elements of the pole's frame model.
 const ELEMENTS: usize = 12;
 
-/// The pole as a frame model above the ground line (fixed there), with
-/// the loads on its axis (offsets as moments) and the wind as nodal
-/// forces: the ratio of the second- to the first-order ground moment.
-fn amplification(
-    pole: &Pole,
-    e: f64,
-    loads: &[PoleLoad],
-    wind: [f64; 2],
-    self_weight: f64,
-    budget: &Budget,
-) -> Result<f64, FeError> {
-    let top = pole.height();
-    let (model, z) = frame_model(pole, e, loads.iter().map(|l| l.point[2]));
-    let mut nodal = axis_loads(&z, top, loads);
-    if wind != [0.0, 0.0] {
-        for k in 0..z.len() - 1 {
-            let (a, b) = (z[k], z[k + 1]);
-            let w = pole.drag_factor() * pole.diameter_at(0.5 * (a + b)) * (b - a) / 2.0;
-            for n in [k, k + 1] {
-                nodal.push(NodalLoad {
-                    node: n,
-                    force: [wind[0] * w, wind[1] * w, 0.0],
-                    moment: [0.0; 3],
-                });
-            }
-        }
-    }
-    let loads = Loads {
-        nodal,
-        self_weight,
-        ..Default::default()
-    };
-    let ground = |s: &crate::Solution| {
-        let r = s
-            .reactions
-            .iter()
-            .find(|r| r.node == 0)
-            .expect("fixed base");
-        r.moment[0].hypot(r.moment[1])
-    };
-    let linear = solve(
-        &model,
-        &loads,
-        &Options {
-            nonlinear: false,
-            ..Options::default()
-        },
-        budget,
-    )?;
-    let second = solve(&model, &loads, &Options::default(), budget)?;
-    let m1 = ground(&linear);
-    Ok(if m1 > 0.0 { ground(&second) / m1 } else { 1.0 })
+/// What the pole's bending under its vertical loads (P-Delta) adds along it.
+struct SecondOrder {
+    /// The heights of the frame model's nodes, m, rising from 0.
+    z: Vec<f64>,
+    /// At each node: the bending moment (x, y) in balance on the bent and
+    /// leaning axis less the upright pole's first-order one, N·m, and the
+    /// axis's slope (x, y).
+    at: Vec<[f64; 4]>,
 }
 
-/// [`amplification`] of a pole whose base is tilted by `lean`: the
-/// second-order ground moment of the frame model with its base turned
-/// (θ_y = lean_x, θ_x = −lean_y) over the first-order ground moment with
-/// the lean, `first` (N·m).
-#[allow(clippy::too_many_arguments)]
-fn amplification_leaning(
+impl SecondOrder {
+    /// Its values at height `h`: linear between the nodes.
+    fn at(&self, h: f64) -> [f64; 4] {
+        let k = self.z[1..self.z.len() - 1].partition_point(|z| *z <= h);
+        let t = ((h - self.z[k]) / (self.z[k + 1] - self.z[k])).clamp(0.0, 1.0);
+        std::array::from_fn(|i| self.at[k][i] + (self.at[k + 1][i] - self.at[k][i]) * t)
+    }
+}
+
+/// The pole as a frame model above the ground line (fixed there, turned by
+/// the case's lean: θ_y = lean_x, θ_x = −lean_y), with the loads on its axis
+/// (offsets as moments) and the wind as nodal forces, solved with P-Delta:
+/// the elements' end moments less those of the same nodal loads on the
+/// straight upright axis (2026-12-24; before, the ratio of the two at the
+/// ground line was put on the moments at every height).
+fn second_order(
     pole: &Pole,
     e: f64,
-    loads: &[PoleLoad],
-    wind: [f64; 2],
-    self_weight: f64,
-    lean: [f64; 2],
-    first: f64,
+    case: &PoleLoading,
     budget: &Budget,
-) -> Result<f64, FeError> {
+) -> Result<SecondOrder, FeError> {
+    let PoleLoading {
+        loads, wind, lean, ..
+    } = *case;
     let top = pole.height();
     let (model, z) = frame_model(pole, e, loads.iter().map(|l| l.point[2]));
     let mut nodal = axis_loads(&z, top, loads);
@@ -1591,23 +1617,43 @@ fn amplification_leaning(
             }
         }
     }
-    let loads = Loads {
-        nodal,
-        self_weight,
-        prescribed: vec![crate::Prescribed {
+    let mut prescribed = Vec::new();
+    if lean != [0.0; 2] {
+        prescribed.push(crate::Prescribed {
             node: 0,
             displacement: [0.0, 0.0, 0.0, -lean[1], lean[0], 0.0],
-        }],
+        });
+    }
+    let loads = Loads {
+        nodal,
+        self_weight: case.self_weight,
+        prescribed,
         ..Default::default()
     };
-    let second = solve(&model, &loads, &Options::default(), budget)?;
-    let r = second
-        .reactions
-        .iter()
-        .find(|r| r.node == 0)
-        .expect("fixed base");
-    let m2 = r.moment[0].hypot(r.moment[1]);
-    Ok(if first > 0.0 { m2 / first } else { 1.0 })
+    let bent = solve(&model, &loads, &Options::default(), budget)?;
+    let at = (0..z.len())
+        .map(|k| {
+            // The moment of what is above, on the part above: against the
+            // element's own end moment (nothing above the top).
+            let mut m = [0.0; 2];
+            if let Some(f) = bent.members.get(k) {
+                let to = crate::element::axes(&model, &model.members[k]);
+                for (i, m) in m.iter_mut().enumerate() {
+                    *m = -(0..3)
+                        .map(|j| f.end_forces[3 + j] * to[(j, i)])
+                        .sum::<f64>();
+                }
+                for l in loads.nodal.iter().filter(|l| l.node > k) {
+                    let arm = z[l.node] - z[k];
+                    m[0] -= l.moment[0] - arm * l.force[1];
+                    m[1] -= l.moment[1] + arm * l.force[0];
+                }
+            }
+            let d = bent.displacements[k];
+            [m[0], m[1], d[4], -d[3]]
+        })
+        .collect();
+    Ok(SecondOrder { z, at })
 }
 
 /// The pole's frame model above the ground line ([`ELEMENTS`] tapered

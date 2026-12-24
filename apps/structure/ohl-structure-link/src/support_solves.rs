@@ -77,16 +77,31 @@ pub struct GroundForces {
     pub force: [f64; 3],
     /// The moment about the ground line's centre, N·m, first order.
     pub moment: [f64; 3],
-    /// What the bending (x, y) is times for the pole's lean under its
-    /// loads (P-Delta; 1: not computed).
-    pub amplification: f64,
+    /// Its bending (x, y) in balance with the pole bent under its loads,
+    /// N·m (P-Delta; none: not computed).
+    pub second_order: Option<[f64; 2]>,
 }
 
 impl GroundForces {
-    /// The moment with the P-Delta amplification on its bending, N·m.
-    pub fn amplified_moment(&self) -> [f64; 3] {
-        let [x, y, z] = self.moment;
-        [x * self.amplification, y * self.amplification, z]
+    /// The moment with P-Delta, N·m: what the ground pushes back with.
+    pub fn balanced_moment(&self) -> [f64; 3] {
+        let [x, y] = self
+            .second_order
+            .unwrap_or([self.moment[0], self.moment[1]]);
+        [x, y, self.moment[2]]
+    }
+
+    /// The moment a foundation is checked with, N·m: with P-Delta, or
+    /// without it where the pole's bending under its loads makes it smaller
+    /// (on the safe side, as the pole's own check).
+    pub fn design_moment(&self) -> [f64; 3] {
+        let of = |m: [f64; 3]| m[0].hypot(m[1]);
+        let balanced = self.balanced_moment();
+        if of(balanced) >= of(self.moment) {
+            balanced
+        } else {
+            self.moment
+        }
     }
 }
 
@@ -98,7 +113,11 @@ const PIECES: usize = 64;
 /// the vectors whose size the pole check gives as `ground_moment` (tested
 /// against it). Leaning on its base ([`PoleCase::lean`]), every load and
 /// weight stands off the ground line by the lean times its height.
-pub(crate) fn ground_forces(on: &PoleCase, pole: &Pole, amplification: f64) -> GroundForces {
+pub(crate) fn ground_forces(
+    on: &PoleCase,
+    pole: &Pole,
+    second_order: Option<[f64; 2]>,
+) -> GroundForces {
     let (mut f, mut m) = ([0.0; 3], [0.0; 3]);
     let leans = on.lean != [0.0; 2];
     // What `p` turns about the ground line more, moved by the lean at `z`.
@@ -144,7 +163,7 @@ pub(crate) fn ground_forces(on: &PoleCase, pole: &Pole, amplification: f64) -> G
     GroundForces {
         force: f,
         moment: m,
-        amplification,
+        second_order,
     }
 }
 
@@ -229,7 +248,7 @@ mod tests {
                 &budget,
             );
             let core = probe.0.borrow().expect("asked with the forces");
-            let g = ground_forces(&on, &pole, 1.0);
+            let g = ground_forces(&on, &pole, None);
             let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-9 * b.abs(), "{a} {b}");
             near(-g.force[2], core.axial);
             near(g.force[0].hypot(g.force[1]), core.shear);

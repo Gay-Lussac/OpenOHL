@@ -197,6 +197,28 @@ Built, in active development (not approved yet).
 - **Full reports are run for**, not kept: the forces of every load case are some MB a structure.
   Length and time are said before.
 
+## 2026-12-24 (poles: P-Delta at every height)
+
+**Decision (2026-12-24):** "Okay go ahead". What a pole's bending under its vertical loads adds to its
+moment is taken at each height from the frame model, never below first order. Built, in active
+development (not approved yet). [Theory](../theory/structures-fe.md#pole-check).
+
+- **Wrong before** (since the pole check exists): the frame model's second-order moment **at the ground
+  line** over the first-order one multiplied the moment **at every height**. Where the loads of a
+  one-sided arm and of a pull the other way nearly cancel at the ground, that ratio can be anything,
+  also below 1, and it stood on the large moment under the arm. A wood pole of 14 m, 12 kN on an arm of
+  1.2 m, 1.5 kN the other way: 6.3 % shown, 65.6 % now. The other way round as well: 465 % shown, 65.8 %
+  now. A slender pole with its load on the axis, governing 4.5 m up: 89.7 % before, 103.2 % now.
+- With a first-order moment of exactly 0 at the ground nothing was added at any height.
+- **Every way a pole is checked** goes through it: a capacity of its own, ASCE/SEI 48-19, SIA 263 and
+  SIA 265, in the line, in OHL-Structure and on the command line. A pole that governs at its ground line
+  under loads that all bend it the same way keeps its usage to rounding.
+- **The shear a code is given** is that of the bent shaft: the axial force times its slope is in it.
+- **The foundation** gets the larger of the ground moment with and without P-Delta, as vectors; a pole
+  on giving ground settles with the one in balance.
+- The results say *P-Delta × 1.044 there*, at the governing height; before *P-Delta × 1.558*, the
+  ground's. No file changes its format. Solves each case once where it was twice.
+
 ## 2026-12-24 (the structure checks, a review of the physics)
 
 A review of the structure checks against the standards' clauses found the faults below; each has a

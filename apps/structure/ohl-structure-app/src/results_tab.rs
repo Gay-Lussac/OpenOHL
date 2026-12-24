@@ -1355,10 +1355,13 @@ fn pole_ui(ui: &mut egui::Ui, p: &PoleResult) {
                 ));
                 ui.end_row();
                 ui.strong("P-Delta");
-                ui.label(if p.amplification == 1.0 {
-                    "not computed (the pole gives no modulus)".to_owned()
+                ui.label(if p.p_delta {
+                    format!(
+                        "× {:.3} on the first-order moment {:.1} m above the ground",
+                        p.amplification, p.height
+                    )
                 } else {
-                    format!("× {:.3}", p.amplification)
+                    "not computed (the pole gives no modulus)".to_owned()
                 });
                 ui.end_row();
                 ui.strong("wind on the pole (x; y)");
