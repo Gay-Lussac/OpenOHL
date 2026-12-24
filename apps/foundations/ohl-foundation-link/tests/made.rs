@@ -265,6 +265,54 @@ fn cases_of_another_place_or_state_are_refused() {
     assert!(ask(&cases, &line, &[0.0]).contains("above 0"));
 }
 
+/// Made by another build of the plugin than the one beside the structure
+/// (2026-12-24): refused, with the same line; by that build: taken; no
+/// plugin there: calculated, and said that nobody can tell.
+#[test]
+fn cases_of_another_build_of_the_plugin_are_refused() {
+    let text = pole(1.0);
+    let (mut cases, line) = made(&text);
+    cases.made_by.plugin = "invented-code".into();
+    let dir = std::env::temp_dir().join(format!("ohl-foundation-build-{}", std::process::id()));
+    let sections = SectionLibrary::default();
+    let solve = |cases: &MadeCases| {
+        let of = Made {
+            cases,
+            line: &line,
+            loads_at: &[],
+        };
+        let ask = Ask {
+            dir: Some(&dir),
+            ..asked(&text, &sections, Some(of))
+        };
+        support_loads(&ask, &default_budget())
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    let said = solve(&cases).unwrap().notes;
+    let words = |n: &String| n.starts_with("NOT ON THE SAFE SIDE") && n.contains("cannot be known");
+    assert!(said.iter().any(words), "{said:?}");
+    let plugin = dir.join("Plugins/invented-code");
+    std::fs::create_dir_all(&plugin).unwrap();
+    let from = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../plugins/examples")
+        .join(NAME);
+    let manifest = std::fs::read_to_string(ohl_plugins::manifest_path(&from)).unwrap();
+    std::fs::write(
+        ohl_plugins::manifest_path(&plugin),
+        manifest.replacen(NAME, "invented-code", 1),
+    )
+    .unwrap();
+    let why = solve(&cases).unwrap_err();
+    assert!(why.contains("made by invented-code"), "{why}");
+    cases.made_by = MadeBy {
+        code: cases.made_by.code.clone(),
+        ..MadeBy::found_beside("invented-code", &[&dir]).unwrap()
+    };
+    let said = solve(&cases).unwrap().notes;
+    assert!(!said.iter().any(words), "{said:?}");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 fn example(name: &str) -> String {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/foundations");
     std::fs::read_to_string(dir.join(name)).unwrap()

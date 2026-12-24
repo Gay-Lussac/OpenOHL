@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (load cases of another build of a plugin are not current)
+
+The load cases a design code's plugin makes for a structure are kept with the plugin's version and
+the hash of its content. OHL-Structure, OHL-Foundations and the run of many structures only looked
+at what had been sent to the plugin: with the same line, cases made by an older build counted as
+current, although the newer one may ask for more (since 2026-12-22, when made cases came). Only the
+table of OHL-Design compared the build. Now one rule answers for all of them
+(`ohl_structure_link::made_cases::MadeCases::stand`): current, made from another state, made by
+another build, or not to be known, because the plugin is not here.
+
+- Another build: OHL-Structure says NOT ON THE SAFE SIDE and waits for Create; OHL-Foundations does
+  not calculate with them.
+- No plugin here: both calculate and say that it cannot be known, also NOT ON THE SAFE SIDE.
+
 ## 2026-12-24 (a result is out of date when its settings changed too)
 
 A review of the whole code found results that were shown as current and were not. All of them could

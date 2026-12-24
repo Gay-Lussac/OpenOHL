@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 use eframe::egui;
 use ohl_plugins::structure_load_cases::PlacedStructure;
 use ohl_structure_link::made_cases::{
-    self, Answer, Confirmation, MadeCases, MadeEntries, MadeStage, Offer,
+    self, Answer, Confirmation, MadeBy, MadeCases, MadeEntries, MadeStage, Offer, Stand,
 };
 use ohl_structure_link::plugin_check;
 use ohl_structure_loads::made_cases_path;
@@ -108,6 +108,8 @@ const MADE_POLL: std::time::Duration = std::time::Duration::from_millis(500);
 pub struct Followed {
     key: Option<Key>,
     remake: Option<Remake>,
+    /// Its folder is hashed again only when its code was written again.
+    build: Option<Build>,
     /// When the file of the made cases was written, as last looked at, and
     /// when that was.
     seen: Option<(Option<std::time::SystemTime>, Instant)>,
@@ -115,14 +117,20 @@ pub struct Followed {
 
 /// What a plugin is sent depends on: the file, the loads, the extension,
 /// the plugins in use, when the parameter file of the made cases' plugin
-/// was written (OHL-Design hands over another one: 2026-12-22).
+/// was written (OHL-Design hands over another one: 2026-12-22) and when its
+/// code was (another build: 2026-12-24).
 type Key = (
     u64,
     u64,
     Option<String>,
     Vec<(String, PathBuf)>,
     Option<std::time::SystemTime>,
+    Option<std::time::SystemTime>,
 );
+
+/// The made cases' plugin as found: its folder, when its code was written,
+/// and its marks.
+type Build = (PathBuf, Option<std::time::SystemTime>, MadeBy);
 
 /// Runs `work` on a thread of its own; its answer comes by the receiver.
 fn on_thread<T: Send + 'static>(
@@ -201,6 +209,35 @@ impl StructureApp {
         )
     }
 
+    /// When the code or the manifest of design-code plugin `name` in use was
+    /// last written (none: it is not in use).
+    fn code_written(&self, name: &str) -> Option<std::time::SystemTime> {
+        let l = (self.plugins.listed.iter())
+            .find(|l| self.plugins.enabled(l) && l.found.name() == name)?;
+        let entry = l.found.manifest.as_ref().ok()?.entry_path();
+        [entry, ohl_plugins::manifest_path(&l.found.dir)]
+            .iter()
+            .filter_map(|p| std::fs::metadata(p).ok()?.modified().ok())
+            .max()
+    }
+
+    /// Design-code plugin `name` as it is in use here, or why there is none.
+    fn plugin_here(&mut self, name: &str) -> Result<MadeBy, String> {
+        let plugins = self.plugins.codes();
+        let dir = plugins.iter().find(|p| p.0 == name).map(|p| p.1.clone());
+        let written = self.code_written(name);
+        if let Some((d, w, by)) = &self.followed.build
+            && Some(d) == dir.as_ref()
+            && *w == written
+        {
+            return Ok(by.clone());
+        }
+        let by =
+            MadeBy::found(name, &plugins).map_err(|e| format!("{e} (File \u{203a} Plugins)"))?;
+        self.followed.build = dir.map(|d| (d, written, by.clone()));
+        Ok(by)
+    }
+
     /// What [`StructureApp::sent_to_plugins`] depends on (none: no file).
     fn sent_key(&self) -> Option<Key> {
         let parameters = self.loads.made.as_ref().and_then(|m| {
@@ -209,12 +246,14 @@ impl StructureApp {
                 .and_then(|m| m.modified())
                 .ok()
         });
+        let code = (self.loads.made.as_ref()).and_then(|m| self.code_written(&m.made_by.plugin));
         Some((
             self.file.as_ref()?.revision(),
             self.loads.generation(),
             self.results_extension(),
             self.plugins.codes(),
             parameters,
+            code,
         ))
     }
 
@@ -340,13 +379,25 @@ impl StructureApp {
             }
         };
         let old = old.clone();
-        let current = old.is_of(&s);
-        if current {
-            self.loads.made_is_current();
-            // (A file from before confirmations were kept: the plugin is
-            // asked whether it still proposes the kind. Where it cannot be,
-            // the cases go on saying so.)
-            if !old.kind_unknown() {
+        let here = self.plugin_here(&old.made_by.plugin);
+        let stand = old.stand(&s, here.as_ref());
+        let current = stand == Stand::Current;
+        match &stand {
+            Stand::Current => {
+                self.loads.made_is_current();
+                // (A file from before confirmations were kept: the plugin is
+                // asked whether it still proposes the kind. Where it cannot
+                // be, the cases go on saying so.)
+                if !old.kind_unknown() {
+                    return;
+                }
+            }
+            Stand::OtherState => {}
+            // Never made again by themselves with another build: its cases
+            // are to be looked at.
+            Stand::OtherBuild(_) | Stand::NotKnown(_) => {
+                let why = stand.why().unwrap_or_default();
+                self.loads.made_not_current(why);
                 return;
             }
         }
@@ -367,12 +418,9 @@ impl StructureApp {
             let Some(o) = offers.first() else {
                 return Err(problems.join("; "));
             };
-            if o.by != by {
+            if let Some(other) = by.other_than(&o.by) {
                 return Err(format!(
-                    "they are by {}, and another build of the plugin is here ({}): Loads \u{203a} \
-                     {TITLE}\u{2026} makes them with it",
-                    by.words(),
-                    o.by.words()
+                    "{other}: Loads \u{203a} {TITLE}\u{2026} makes them with it"
                 ));
             }
             made_cases::remake(host, o, &s, &old)

@@ -289,7 +289,7 @@ fn solved_on(
         out.notes.push(stands::WIRES.to_owned());
     }
     if let Some(m) = &ask.made {
-        out.notes.extend(m.of_all());
+        out.notes.extend(m.of_all(ask));
     }
     if run.pole.is_some() {
         // A pole's points and its ground line are counted from its feet.

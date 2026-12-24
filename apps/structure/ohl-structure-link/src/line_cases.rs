@@ -359,17 +359,8 @@ impl LineRow {
         let Ok(made) = &self.made else {
             return Some("made before; they cannot be made again now".into());
         };
-        if kept.made_by != made.made_by {
-            Some(format!(
-                "made by {}, now {}{}",
-                kept.made_by.words(),
-                made.made_by.words(),
-                if kept.made_by.words() == made.made_by.words() {
-                    ", another build of it"
-                } else {
-                    ""
-                }
-            ))
+        if let Some(other) = kept.made_by.other_than(&made.made_by) {
+            Some(other)
         } else if kept.entries != made.entries {
             Some("made with other entries".into())
         } else if kept.sent != made.sent {

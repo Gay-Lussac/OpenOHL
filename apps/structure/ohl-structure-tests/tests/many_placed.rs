@@ -203,9 +203,9 @@ fn a_structure_that_fails_stops_no_other() {
     // T1 has its own cases; T6's were T1's: not those of T6 as sent.
     let old = |k: usize| {
         let notes = &out[k].done().unwrap().notes;
-        notes
-            .iter()
-            .any(|n| n.starts_with("NOT ON THE SAFE SIDE") && n.contains("made before the line"))
+        notes.iter().any(|n| {
+            n.starts_with("NOT ON THE SAFE SIDE") && n.contains("another state of the line")
+        })
     };
     assert!(!old(0) && old(5));
     assert_eq!(progress.now().done, rows.len());

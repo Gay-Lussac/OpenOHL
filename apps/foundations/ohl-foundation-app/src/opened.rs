@@ -20,7 +20,7 @@ use ohl_foundation_ui::{ChoiceAt, Loads, OfLine, Profiles, Size, Structure, prof
 use ohl_structure_edit::geometry::feet_of;
 use ohl_structure_edit::{Geometry, StructureFile};
 use ohl_structure_link::line_file;
-use ohl_structure_link::made_cases::{self, MadeCases};
+use ohl_structure_link::made_cases::{self, MadeBy, MadeCases, Stand};
 use ohl_structure_link::placed_loads::{LoadsFrom, PlacedLoads, typed_values};
 use ohl_structure_link::{JointOptions, SectionLibrary, plugin_check};
 use ohl_structure_loads::{
@@ -269,15 +269,16 @@ fn read_with(
             None => Err("they need the line's values at this place".to_owned()),
             Some(v) => made_cases::sent(&t, place.dir(), sections, v, stood.shown.as_deref())
                 .and_then(|s| made_cases::with_parameters(s, Some(place.dir()), &m.made_by.plugin))
-                .map(|now| m.is_of(&now)),
+                .map(|now| {
+                    let here = MadeBy::found_beside(&m.made_by.plugin, &[place.dir()]);
+                    m.stand(&now, here.as_ref())
+                }),
         };
         let why = match why {
-            Ok(true) => None,
-            Ok(false) => Some(
-                "they were made from another state of the line, the structure or the plugin's \
-                 parameters"
-                    .to_owned(),
-            ),
+            // (That nobody can tell, without the plugin, is said with the
+            // loads: they can be run.)
+            Ok(Stand::NotKnown(_)) => None,
+            Ok(stand) => stand.why(),
             Err(e) => Some(e),
         };
         if let Some(why) = why {

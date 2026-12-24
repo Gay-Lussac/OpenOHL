@@ -25,7 +25,8 @@ use std::path::Path;
 use ohl_foundation_model::loads::{CaseLoads, FailedCase, FootLoad, SupportLoads};
 use ohl_plugins::foundation_check::{BasisGiven, CaseUse};
 use ohl_structure_link::SectionAreas;
-use ohl_structure_link::made_cases::{self, MadeCases};
+use ohl_structure_link::made_cases::{self, MadeBy, MadeCases, Stand};
+use ohl_structure_link::placed_run::not_current_words;
 use ohl_structure_loads::{LoadCaseRecipe, LoadTable, PlacedValues, resolve_line_pressures};
 use ohl_structures::StructureType;
 
@@ -52,11 +53,19 @@ impl<'a> Made<'a> {
         asked.or(self.line.extension.as_deref())
     }
 
+    /// The plugin that made them as it is here: beside the structure, then
+    /// among the user's. Err: why there is none.
+    fn plugin_here(&self, ask: &Ask) -> Result<MadeBy, String> {
+        let beside: Vec<&Path> = ask.dir.into_iter().collect();
+        MadeBy::found_beside(&self.cases.made_by.plugin, &beside)
+    }
+
     /// The load cases without the factor and their loads, all of them
     /// `times` as large.
     ///
     /// Err: the two files are of two places, or the cases were made from
-    /// another state of the line, the structure or the plugin's parameters.
+    /// another state of the line, the structure or the plugin's parameters,
+    /// or by another build of the plugin than the one here.
     pub(crate) fn table(&self, t: &StructureType, ask: &Ask, times: f64) -> Result<Table, String> {
         let (m, v) = (self.cases, self.line);
         if !(times.is_finite() && times > 0.0) {
@@ -76,11 +85,12 @@ impl<'a> Made<'a> {
             self.extension(ask.extension),
         )
         .and_then(|s| made_cases::with_parameters(s, ask.dir, &m.made_by.plugin))?;
-        if !m.is_of(&now) {
+        let stand = m.stand(&now, self.plugin_here(ask).as_ref());
+        // (That nobody can tell is said with the loads: [`Self::of_all`].)
+        if let (Stand::OtherState | Stand::OtherBuild(_), Some(why)) = (&stand, stand.why()) {
             return Err(format!(
-                "the load cases of {} were made from another state of the line, the structure or \
-                 the parameters of {}: make them again in the structure application",
-                m.structure, m.made_by.plugin
+                "the load cases of {}: {why}; make them again in the structure application",
+                m.structure
             ));
         }
         let recipes: Vec<_> = (m.cases.iter().cloned())
@@ -117,7 +127,7 @@ impl<'a> Made<'a> {
     }
 
     /// What holds for all of them.
-    pub(crate) fn of_all(&self) -> Vec<String> {
+    pub(crate) fn of_all(&self, ask: &Ask) -> Vec<String> {
         let m = self.cases;
         let mut factors: Vec<f64> = m.cases.iter().map(|c| c.factor).collect();
         factors.sort_by(f64::total_cmp);
@@ -134,6 +144,10 @@ impl<'a> Made<'a> {
         )];
         // (As the structure's own results say it.)
         out.extend(m.kind_words());
+        if let Err(why) = self.plugin_here(ask) {
+            let why = Stand::NotKnown(why).why();
+            out.extend(why.map(|w| not_current_words(&w)));
+        }
         out.extend(m.notes.iter().cloned());
         out
     }

@@ -46,13 +46,14 @@ pub fn run(
     Ok(run)
 }
 
-/// The same in words, for the results too.
+/// The same in words, for the results too, and for cases nobody can tell
+/// it of ([`crate::made_cases::Stand::NotKnown`]).
 pub fn not_current_words(problem: &str) -> String {
     format!(
-        "NOT ON THE SAFE SIDE: the load cases by the design code were made before the line or the \
-         structure changed and could not be made again ({problem}). A wire or a direction added \
-         since has no case of its own, so the results can be too low. Loads \u{203a} \
-         {MADE_WINDOW}\u{2026} makes them again"
+        "NOT ON THE SAFE SIDE: the load cases by the design code are not, or may not be, those of \
+         now ({problem}). A wire or a direction added since, or a case the plugin makes now, is \
+         not among them, so the results can be too low. Loads \u{203a} {MADE_WINDOW}\u{2026} \
+         makes them again"
     )
 }
 

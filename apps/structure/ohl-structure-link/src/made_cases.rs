@@ -9,7 +9,8 @@
 //! file they are kept in ([`MadeCases`], `<structure
 //! file>.<placed>.made-cases.toml`), marked with the plugin, its version and
 //! its content's hash, what the user entered and a fingerprint of what was
-//! sent: a line changed since is seen ([`MadeCases::is_of`]).
+//! sent: a line changed since, or another build of the plugin, is seen
+//! ([`MadeCases::stand`], the one rule for every program that reads them).
 //!
 //! They are never part of the structure type, which other places share, nor
 //! of the load cases written by hand. Every load of a case takes the one
@@ -107,6 +108,80 @@ impl MadeBy {
     /// "lattice-code 0.3.1".
     pub fn words(&self) -> String {
         format!("{} {}", self.plugin, self.version)
+    }
+
+    /// That `here`, the plugin found now, is another one than this or
+    /// another build of it, in words (none: the same).
+    pub fn other_than(&self, here: &MadeBy) -> Option<String> {
+        let of = |m: &MadeBy| (m.plugin.clone(), m.version.clone(), m.hash.clone());
+        (of(self) != of(here)).then(|| {
+            format!(
+                "made by {}, now {}{}",
+                self.words(),
+                here.words(),
+                if self.words() == here.words() {
+                    ", another build of it"
+                } else {
+                    ""
+                }
+            )
+        })
+    }
+
+    /// The plugin `name` among `plugins` (name, folder), as it is there now
+    /// (its code is not asked: [`MadeBy::code`] is empty). Err: why it
+    /// cannot be told.
+    ///
+    /// Expected cost: every file of its folder hashed, some ms per MB.
+    pub fn found(name: &str, plugins: &[(String, PathBuf)]) -> Result<Self, String> {
+        let (_, dir) = (plugins.iter().find(|p| p.0 == name))
+            .ok_or_else(|| format!("the plugin {name} is not in use here"))?;
+        marks(dir, "").map_err(|e| format!("the plugin {name}: {e}"))
+    }
+
+    /// The same looked for as a program without a list of plugins does: in
+    /// `Plugins` in each of `folders`, then among those of the user.
+    pub fn found_beside(name: &str, folders: &[&Path]) -> Result<Self, String> {
+        let user = ohl_plugins::shared_storage_dir().map(|s| ohl_plugins::user_dir(&s));
+        let roots = (folders.iter())
+            .map(|f| f.join(crate::plugin_check::BESIDE))
+            .chain(user);
+        let plugins: Vec<_> = roots
+            .flat_map(|r| ohl_plugins::discover(&r))
+            .map(|f| (f.name(), f.dir))
+            .collect();
+        Self::found(name, &plugins)
+    }
+}
+
+/// How made cases stand to what their plugin would make now
+/// ([`MadeCases::stand`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Stand {
+    /// They are those it would make.
+    Current,
+    /// They were made from another state of what the plugin reads.
+    OtherState,
+    /// They were made by another build of the plugin than the one here: in
+    /// words. A newer one can ask for more.
+    OtherBuild(String),
+    /// Nobody can tell: the plugin is not here (why).
+    NotKnown(String),
+}
+
+impl Stand {
+    /// Why they are not, or may not be, those of now (none: they are).
+    pub fn why(&self) -> Option<String> {
+        Some(match self {
+            Stand::Current => return None,
+            Stand::OtherState => "they were made from another state of the line, the structure or \
+                                  the plugin's parameters"
+                .into(),
+            Stand::OtherBuild(what) => format!("{what}: it can make other ones"),
+            Stand::NotKnown(why) => {
+                format!("whether the plugin still makes the same ones cannot be known: {why}")
+            }
+        })
     }
 }
 
@@ -295,7 +370,7 @@ pub struct MadeCases {
     pub replaces: Vec<String>,
     /// Why what was confirmed did not hold any more when these cases were
     /// made again ([`remake`]; none: it did). It counts as long as they are
-    /// those of the line ([`MadeCases::is_of`]), without asking the plugin.
+    /// those of the line ([`MadeCases::stand`]), without asking the plugin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lapsed: Option<String>,
     /// Who made them.
@@ -374,9 +449,19 @@ impl MadeCases {
         std::fs::write(path, self.to_toml()?).map_err(|e| format!("{}: {e}", path.display()))
     }
 
-    /// They were made from `s`: nothing the plugin reads has changed.
-    pub fn is_of(&self, s: &plugin::PlacedStructure) -> bool {
-        self.sent == fingerprint(s)
+    /// Whether they are the cases the plugin would make now: made from
+    /// `now`, what it is sent, and by `here`, the build of it found
+    /// ([`MadeBy::found`]; Err: why there is none). Every program that uses
+    /// made cases asks this (2026-12-24: OHL-Structure and OHL-Foundations
+    /// looked at `now` alone, and an older build's cases counted as current).
+    pub fn stand(&self, now: &plugin::PlacedStructure, here: Result<&MadeBy, &String>) -> Stand {
+        if self.sent != fingerprint(now) {
+            return Stand::OtherState;
+        }
+        match here {
+            Ok(here) => (self.made_by.other_than(here)).map_or(Stand::Current, Stand::OtherBuild),
+            Err(why) => Stand::NotKnown(why.clone()),
+        }
     }
 
     /// The load cases, to run beside the structure's own (`own`: the names

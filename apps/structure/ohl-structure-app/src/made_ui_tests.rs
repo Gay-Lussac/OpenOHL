@@ -386,6 +386,48 @@ fn made_cases_are_read_with_the_placed_structure() {
     assert!(h.state().loads.made.is_none());
 }
 
+/// The plugin of the made cases replaced by another build of it, and taken
+/// away (2026-12-24): the line is the same, but whether these are the cases
+/// it makes now is no longer so, or not known. Said, never made again by
+/// themselves; the first build there again, they are current.
+#[test]
+fn cases_of_another_build_of_the_plugin_are_said() {
+    let Some(plugin) = example() else { return };
+    let (path, user) = folder("build", Some(&plugin));
+    let values = line_values_path(&path, "T2");
+    let mut h = created(&path, &user, &values);
+    h.run_steps(4);
+    assert!(h.state().loads.made_problem.is_none());
+    let kept = h.state().loads.made.clone();
+    let dir = h.state().plugins.codes()[0].1.clone();
+    let more = dir.join("another-build.txt");
+    let again = |h: &mut Harness<'static, StructureApp>| {
+        // (The code written again, as an installation does.)
+        let entry = ohl_plugins::Manifest::load(&dir).unwrap().entry_path();
+        let bytes = std::fs::read(&entry).unwrap();
+        std::fs::write(&entry, bytes).unwrap();
+        h.state_mut().plugins.refresh();
+    };
+    let problem = |h: &Harness<'static, StructureApp>| h.state().loads.made_problem.clone();
+    std::fs::write(&more, "invented").unwrap();
+    again(&mut h);
+    until(&mut h, "another build", |h| {
+        problem(h).is_some_and(|p| p.contains("another build of it"))
+    });
+    assert_eq!(h.state().loads.made, kept, "not made again");
+    let run = finished(&mut h);
+    let said = |n: &String| n.starts_with("NOT ON THE SAFE SIDE") && n.contains("another build");
+    assert!(run.notes.iter().any(said), "{:?}", run.notes);
+    std::fs::remove_file(&more).unwrap();
+    again(&mut h);
+    until(&mut h, "the first build", |h| problem(h).is_none());
+    // Turned off: nobody can tell.
+    h.state_mut().plugins.set_enabled(PLUGIN, false);
+    until(&mut h, "no plugin", |h| {
+        problem(h).is_some_and(|p| p.contains("cannot be known"))
+    });
+}
+
 /// The wires at T2 end there now.
 fn dead_ended(path: &Path) {
     let mut v = values(20_000.0, &["calm"]);

@@ -75,9 +75,16 @@ their number is shown, the pointer on it lists them.
 - **When the line or the parameter file changes they are made again** with the
   same entries, and
   the message says how many are new and how many are gone. Where that cannot
-  be done (the plugin is missing or is another build, the line lost a
-  case), the results say **NOT ON THE SAFE SIDE**: a wire added since has
-  no case of its own.
+  be done (the line lost a case), the results say **NOT ON THE SAFE SIDE**:
+  a wire added since has no case of its own.
+- **Another build of the plugin** (since 2026-12-24 also with the same line):
+  it may make other or more cases, so those kept no longer count as current
+  and the results say **NOT ON THE SAFE SIDE**. They are not made again by
+  themselves: look at them in the window and press Create. **Without the
+  plugin** nobody can tell whether it still makes the same ones, and the
+  results say so in the same way; add the plugin to know. OHL-Foundations
+  asks the same: cases of another build are not calculated, those of a
+  plugin that is not there are, with this said in the answer.
 - **A type is confirmed for the wires that hung there then.** Where the plugin
   proposes another type since (a wire that passed ends here now), or the
   number of wires, systems or sides is another, the cases are still made again

@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use ohl_line::Line;
 use ohl_loads::LoadCases;
 use ohl_plugins::structure_load_cases as plugin;
-use ohl_structure_link::made_cases::{self, MadeBy, MadeCases, MadeEntries};
+use ohl_structure_link::made_cases::{self, MadeBy, MadeCases, MadeEntries, Stand};
 use ohl_structure_link::{
     SectionLibrary, placed_values_with, structure_case_loads, structure_cases,
 };
@@ -272,10 +272,25 @@ fn the_factor_is_on_every_load_and_comes_off() {
     assert_eq!(MadeCases::parse(&text).unwrap(), m, "{text}");
     let newer = text.replacen("version = 2", "version = 3", 1);
     assert!(MadeCases::parse(&newer).unwrap_err().contains("newer"));
-    assert!(m.is_of(&s));
+    let here = m.made_by.clone();
+    assert_eq!(m.stand(&s, Ok(&here)), Stand::Current);
     let mut other = s.clone();
     other.ends[0].pulls[0].force.0 += 1.0;
-    assert!(!m.is_of(&other));
+    assert_eq!(m.stand(&other, Ok(&here)), Stand::OtherState);
+    // The same line, another build of the plugin (2026-12-24): not current;
+    // no plugin here: nobody can tell, said so.
+    let built = MadeBy {
+        hash: "another".into(),
+        ..here.clone()
+    };
+    let stand = m.stand(&s, Ok(&built));
+    assert!(matches!(&stand, Stand::OtherBuild(w) if w.contains("another build of it")));
+    let gone = MadeBy::found(&here.plugin, &[]).unwrap_err();
+    let why = m.stand(&s, Err(&gone)).why().unwrap();
+    assert!(
+        why.contains("cannot be known") && why.contains("not in use here"),
+        "{why}"
+    );
     assert_eq!(m.recipes(&["c".into()])[0].name, "c (made)");
     assert!(m.case("c (made)").is_some());
     assert_eq!(v.wire_ends[0].side, SpanSide::Back);

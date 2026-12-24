@@ -366,8 +366,7 @@ impl<'a> ManyPlaced<'a> {
         }
         let extension = self.extension(k)?;
         let problem = match self.sent(k) {
-            Ok(s) if made.is_of(&s) => None,
-            Ok(_) => Some("the line or the structure is another one now".to_owned()),
+            Ok(s) => made.stand(&s, Ok(&self.offer.by)).why(),
             Err(e) => Some(e),
         };
         let loads = PlacedLoads::of(&LoadsFrom {
