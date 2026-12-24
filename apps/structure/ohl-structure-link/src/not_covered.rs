@@ -129,6 +129,12 @@ pub fn not_covered(
             _ => {}
         }
         add(
+            "A shaft out of plumb or not straight",
+            "it is taken upright and straight before the loads bend it, no allowance added: \
+             set at a slant, its weight and the wires' add to its bending."
+                .into(),
+        );
+        add(
             "Deflection",
             "no limit is checked, and the movement of the pole's top is not shown.".into(),
         );
@@ -305,6 +311,10 @@ mod tests {
         assert!(
             !w.iter().any(|x| x.starts_with("Bolts")),
             "no members: {w:?}"
+        );
+        assert!(
+            w.iter().any(|x| x.starts_with("A shaft out of plumb")),
+            "{w:?}"
         );
         let e = v.iter().find(|x| x.what.starts_with("Other ext")).unwrap();
         assert!(

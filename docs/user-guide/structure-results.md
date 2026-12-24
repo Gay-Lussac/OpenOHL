@@ -62,7 +62,7 @@ not say, whatever their colour — only what applies to the structure:
   wood pole's notches and decay, a concrete pole's cracking;
 - the joints' bolts, plates and welds where no joint has details; a guy's
   anchors; a person climbing where no climbing load is given; crooked
-  members; the deflection, of which no limit is checked;
+  members, a structure or a pole out of plumb; the deflection, of which no limit is checked;
 - the extensions not solved, by name;
 - the usual kinds of load case the run has none of (a broken conductor or
   a one-sided pull, erection, maintenance) — found by the case's name, its

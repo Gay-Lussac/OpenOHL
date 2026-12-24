@@ -29,6 +29,11 @@ fn parse(text: &str) -> StructureType {
 /// A run of the joint N2 with `s`; `force`: a load table with one case, a
 /// force at N2 (N, transverse and longitudinal).
 fn run(s: &LayoutSettings, force: Option<[f64; 2]>) -> crate::LayoutRun {
+    run_of(OVER, s, force)
+}
+
+/// [`run`] of the structure file `text`.
+fn run_of(text: &str, s: &LayoutSettings, force: Option<[f64; 2]>) -> crate::LayoutRun {
     let lib = library();
     let bolts = Default::default();
     let ask = RunAsk {
@@ -52,7 +57,7 @@ fn run(s: &LayoutSettings, force: Option<[f64; 2]>) -> crate::LayoutRun {
         table,
         recipes: &[],
     });
-    lay_out_loads(OVER, &ask, loads.as_ref()).unwrap()
+    lay_out_loads(text, &ask, loads.as_ref()).unwrap()
 }
 
 /// The thickest plate of a file, m (0: none).
@@ -217,4 +222,33 @@ fn with_load_cases_a_plate_gets_thicker_and_one_no_thickness_saves() {
         same > 0 && thicker > 0 && refused > 0,
         "{same} {thicker} {refused}: {seen:#?}"
     );
+}
+
+/// The checks choose with the forces of the structure on its own feet: of a
+/// type with extensions both steps say so, once each (before, only their
+/// code did); without one, nothing.
+#[test]
+fn a_type_with_extensions_is_said_to_be_chosen_on_its_own_feet() {
+    if !asce10_built() {
+        return;
+    }
+    let said = |text: &str| -> Vec<String> {
+        let r = run_of(text, &settings(), Some([0.0, 1.0]));
+        (r.notes.into_iter())
+            .filter(|n| n.contains("on its own feet"))
+            .collect()
+    };
+    assert_eq!(said(OVER), Vec::<String>::new());
+    let two = "\n[[extension]]\nname = \"+1\"\ndz = \"1 m\"\n\n[[extension]]\nname = \"+2\"\ndz = \"2 m\"\n";
+    let notes = said(&format!("{OVER}{two}"));
+    assert_eq!(notes.len(), 2, "{notes:?}");
+    assert!(notes[0].starts_with("the plates' thickness by the checks: chosen with"));
+    assert!(notes[1].starts_with("two plates on one end (L33): chosen with"));
+    for n in &notes {
+        assert!(n.contains("on its 2 extension(s)"), "{n}");
+        assert!(
+            n.contains("NOT ON THE SAFE SIDE there until checked"),
+            "{n}"
+        );
+    }
 }

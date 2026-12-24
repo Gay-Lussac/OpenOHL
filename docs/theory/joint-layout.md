@@ -6697,6 +6697,13 @@ hand calculation above). So:
      fails as written is listed in the run's notes with why (a row that
      still fails at the thickest listed thickness; a row that does not
      change with the plate's thickness — not traced yet).
+- **NOT ON THE SAFE SIDE for a type with height or leg extensions** (said
+  in the run's notes since 2026-12-24, as with the
+  [two plates](#two-plates-on-one-member-end-l33)): (1) the forces are
+  those of the structure on its own feet, and the joints of an extension's
+  own piece are not in them; (2) on an extension the forces at a joint can
+  be larger, so a plate chosen here can be too thin there; (3) run the load
+  cases on each extension, which checks the joints as they are laid out.
 
 **The planner's inputs.** What the checks asked reaches a joint's plan as
 two values the run tells it: per member the least thickness of the plate
@@ -11680,6 +11687,11 @@ with `--loads`); no load case: not weighed, said. Its plan:
    it runs into those bolts and is taken back (on the invented tower of
    the user guide's pictures, kept with the end stopping 260 mm from the
    work point).
+
+**NOT ON THE SAFE SIDE for a type with extensions** (said in the run's
+notes since 2026-12-24): the ends are weighed with the forces of the
+structure on its own feet, as
+[a plate's thickness is](#a-plates-thickness-by-the-checks-where-load-cases-exist-decision-23).
 
 **The forces' split** — **conservative**: the first plate keeps the end's
 full force in its checks (as before); the second plate and its own bolts

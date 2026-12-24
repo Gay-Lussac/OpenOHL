@@ -537,6 +537,9 @@ fn pairs(
         );
         return Ok(run);
     }
+    if let Some(w) = crate::plate_checks::on_its_own_feet(&t) {
+        run.notes.push(format!("two plates on one end (L33): {w}"));
+    }
     let fe = crate::analyse_structure(
         &crate::RunInput {
             structure: &t,

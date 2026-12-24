@@ -563,6 +563,11 @@ what is left out, why that can be unsafe and what makes it safe:
   on every extension changing the model since 2026-12-18 —
   [there](outline-members.md#5-height-extensions-2026-12-18) — and does
   not give this note.)
+- **Legs chosen one by one** (`[[leg_extension]]`; said here since
+  2026-12-24, before only by the creation from an outline): (1) the
+  structure is sized with its legs as drawn; (2) a leg longer than the
+  others changes the forces at its foot and in the braces above it; (3) run
+  Results on the placed structure with its legs.
 
 Said, not a safety question: the joint-fit limits off (a chosen member may
 not be connectable); groups whose joints fit no section (to detail by

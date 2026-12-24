@@ -108,7 +108,10 @@ At a continuous end:
 
 Each cover of a splice (`[[splice.cover]]`) lies on its face of the
 members' leg, its outline given or worked out round the bolts on that leg
-(`ohl_structure_link::joint_details`). Per member end bolting onto the
+(`ohl_structure_link::joint_details`; a leg without bolts: as far as its
+member's bolts on the other leg. Before 2026-12-24 150 mm there, and with
+both legs bolted the first leg's stretch for both: the drawing and the
+weight in the bill, no strength). Per member end bolting onto the
 splice, each cover on the leg it is bolted by is checked **as a gusset
 plate is** ([Gusset plates and their welds](joint-plates.md)): the bolts'
 bearing on the cover, its block shear round the bolt group, its section

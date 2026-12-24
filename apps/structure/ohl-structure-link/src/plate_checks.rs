@@ -355,6 +355,20 @@ impl PlatePlans {
     }
 }
 
+/// Said of a step of the layout that chooses by the load cases' forces, of a
+/// type with height or leg extensions; none: it has none.
+pub(crate) fn on_its_own_feet(t: &StructureType) -> Option<String> {
+    let n = t.extensions.len() + t.leg_extensions.len();
+    (n > 0).then(|| {
+        format!(
+            "chosen with the forces of the structure on its own feet: on its {n} extension(s) \
+             the forces at its joints can be larger, and the joints of an extension's own piece \
+             are not in it. NOT ON THE SAFE SIDE there until checked: run the load cases on each \
+             extension, which checks the joints as they are laid out"
+        )
+    })
+}
+
 /// The structure file `text` of `t` standing on its height extension
 /// `extension` and its chosen legs `legs` as a structure of its own (neither,
 /// or an extension that changes nothing of its body: `text`): the piece's `node` and `member` tables with the

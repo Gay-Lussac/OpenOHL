@@ -2871,6 +2871,18 @@ pub(crate) fn size_from(
             ),
             None => (last.why[g].clone(), last.basis[g]),
         };
+        // Taken back by the final run: said so, not as the heavier of the
+        // last choices, which it is not (2026-12-24).
+        let why = if final_back.contains(&g) {
+            let from = steps[g].last().map_or("", |x| x.0.as_str());
+            format!(
+                "back to the section last solved: with {from} the final run did not solve \
+                 (the last round's choice was {})",
+                last.choice[g]
+            )
+        } else {
+            why
+        };
         // Kept at a section a lighter one made the structure not solve
         // with: said.
         let why = match &floor[g] {
@@ -3190,6 +3202,7 @@ pub(crate) fn size_from(
              make it safe"
         ));
     }
+    notes.extend(crate::outline_members::leg_lengths_note(input.structure));
     if input.structure.detail() == ohl_structures::Detail::Joints {
         notes.push(
             "level 4: the joints' details were laid out for the sections as they are — after \

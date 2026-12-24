@@ -1082,6 +1082,36 @@ fn an_angle_nests_in_a_larger_one() {
     assert!((l1.cut[1] - cut).abs() < 1e-12);
 }
 
+/// The distances of a nested end's bolts in the outer angle are asked with
+/// the outer angle's own steel (before, with the inner one's, whose higher
+/// strength asks for less).
+#[test]
+fn a_nested_end_in_the_outer_angles_steel() {
+    let d = joint_details(
+        &with_l2("EA-45x5", ""),
+        &nest_library(),
+        &Default::default(),
+    )
+    .unwrap();
+    let mut arrivals = d.joint("N2").unwrap().arrivals.clone();
+    let nested = [("L1".to_owned(), vec!["L2".to_owned()])].into();
+    let asked = std::cell::RefCell::new(Vec::new());
+    crate::joints::nest_fit(
+        &mut arrivals,
+        &nested,
+        &|a, part| {
+            asked.borrow_mut().push((a.member.clone(), part));
+            None
+        },
+        &|m| (m == "L1").then_some(360e6),
+    );
+    let l2 = || "L2".to_owned();
+    assert_eq!(
+        *asked.borrow(),
+        [(l2(), None), (l2(), Some((0.007, Some(360e6))))]
+    );
+}
+
 /// A nested angle too large (50 > 61 − 7 − 8 = 46 mm) or turned otherwise
 /// is a misfit, said.
 #[test]
@@ -1276,6 +1306,14 @@ fn covers_lie_on_the_legs_round_the_bolts() {
     // The short leg's cover: no bolts on it, over the members' bolts.
     let c = &s.covers[2];
     assert!(c.outline.len() >= 4);
+    // As long as theirs, the last bolts at 80 mm (before, 150 mm each way).
+    let reach =
+        |c: &crate::CoverDetail| (c.outline.iter().map(|q| (q[2] - 5.0).abs())).fold(0.0, f64::max);
+    let (short, long) = (reach(c), reach(&s.covers[0]));
+    assert!(
+        short > 0.08 + 0.016 && short <= long + 1e-9 && short > long - 2e-3,
+        "{short} {long}"
+    );
     assert!(c.edges.is_empty());
     // The solids: three covers.
     let solids = crate::plate_solids(&d);

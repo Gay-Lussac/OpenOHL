@@ -1125,3 +1125,19 @@ fn the_sizer_edits_the_member_of_its_extension() {
     assert_eq!(section(&doc, 0), "L70x7");
     assert_eq!(section(&doc, 1), "L60x6");
 }
+
+/// The legs a placed structure chooses one by one are not sized on: said
+/// with the sizer's own result (before, by the creation from an outline
+/// only).
+#[test]
+fn leg_extensions_not_sized_on_are_said() {
+    let said = |text: &str| {
+        let r = size(text, &Settings::default());
+        (r.notes.iter())
+            .filter(|n| n.starts_with("NOT ON THE SAFE SIDE: not sized with the legs"))
+            .count()
+    };
+    assert_eq!(said(TRUSS), 0);
+    let legs = "\n[[leg_extension]]\nname = \"+1\"\ndz = \"1 m\"\n";
+    assert_eq!(said(&format!("{TRUSS}{legs}")), 1);
+}

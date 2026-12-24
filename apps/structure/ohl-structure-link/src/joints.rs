@@ -1157,7 +1157,12 @@ fn joint_details_and_model_work(
                 }
             }
             if level3 {
-                nest_fit(&mut arrivals, &nested, &|a, part| rules_in(a, part));
+                let fu = |m: &str| {
+                    let k = *model_index.get(m)?;
+                    let model = model.as_ref()?;
+                    model.sections[model.members[k].section].ultimate
+                };
+                nest_fit(&mut arrivals, &nested, &|a, part| rules_in(a, part), &fu);
             }
             // The code's minimums of each member end onto a plate (its bolts'
             // shear capacity as the force: no analysis here, on the safe
@@ -2675,14 +2680,16 @@ fn t_of(list: &mut Vec<(Problem, String)>, p: Problem) -> &mut String {
 /// member they nest in), in words in its notes, a misfit flagged: each
 /// leg at most the other's less its thickness and root radius; the end
 /// and edge distances on both parts — the code's minimums by `rules` (a
-/// part's thickness and steel; none: the member's own leg), else the
+/// part's thickness and steel, the member nested in's by `fu`; none: the
+/// member's own leg), else the
 /// end's own distances, else 1.5 bolt diameters ([`keep`]). The member
 /// nested in runs on past the work point over the bolts (its cut worked
 /// out, below 0) unless its cut is given.
-fn nest_fit(
+pub(crate) fn nest_fit(
     arrivals: &mut [Arrival],
     nested: &BTreeMap<String, Vec<String>>,
     rules: &PartRules<'_>,
+    fu: &dyn Fn(&str) -> Option<f64>,
 ) {
     let mm = |v: f64| v * 1000.0;
     for (host, inners) in nested {
@@ -2735,7 +2742,7 @@ fn nest_fit(
             // The distances, its bolts in its own leg and in the other's.
             if !a.bolt_flat.is_empty() {
                 let (ki, _) = keep(&a, &|x| rules(x, None));
-                let (ko, _) = keep(&a, &|x| rules(x, Some((h.t, None))));
+                let (ko, _) = keep(&a, &|x| rules(x, Some((h.t, fu(host)))));
                 // The leg bolted's width and the other's it lies in.
                 let (wi, wo) = if a.leg_y { n.legs[0] } else { n.legs[1] };
                 let gauge = a.bolt_flat.iter().map(|q| q[1]).fold(0.0, f64::max);
@@ -4380,21 +4387,19 @@ fn cover(
         };
         let mine = !on_leg.is_empty();
         let (k, words) = keep(a, &|x| rules(x, c));
-        let (lo, hi) = if on_leg.is_empty() {
-            (0.0, 0.15)
-        } else {
-            let lo = a
-                .bolt_flat
-                .iter()
-                .map(|q| q[0])
-                .fold(f64::INFINITY, f64::min);
-            let hi = a
-                .bolt_flat
-                .iter()
-                .map(|q| q[0])
-                .fold(f64::NEG_INFINITY, f64::max);
-            ((lo - k.along).max(0.0), hi + k.along)
-        };
+        // (2026-12-24: the stretch of this leg's own bolts, and of the other
+        // leg's where it has none; before, the leg bolted first's for both,
+        // and 150 mm.)
+        let over = [on_leg, &a.bolt_flat, &a.other_flat]
+            .into_iter()
+            .find(|v| !v.is_empty());
+        let (lo, hi) = over.map_or((0.0, 0.15), |v| {
+            let along = || v.iter().map(|q| q[0]);
+            (
+                (along().fold(f64::INFINITY, f64::min) - k.along).max(0.0),
+                along().fold(f64::NEG_INFINITY, f64::max) + k.along,
+            )
+        });
         let at = |s: f64, x: f64| add(add(on, scale(a.direction, s)), scale(across, x));
         for s in [lo, hi] {
             pts.push(at(s, from));

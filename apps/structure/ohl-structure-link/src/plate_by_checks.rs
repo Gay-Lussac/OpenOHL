@@ -597,6 +597,14 @@ pub fn after_run(
             );
             return Ok(run);
         };
+        if rounds == 0
+            && let Some(w) = StructureType::parse(std::path::Path::new("structure.ohls"), &run.text)
+                .ok()
+                .and_then(|t| crate::plate_checks::on_its_own_feet(&t))
+        {
+            run.notes
+                .push(format!("the plates' thickness by the checks: {w}"));
+        }
         let written: BTreeSet<String> = run.laid_out().map(|o| o.joint.clone()).collect();
         let (found, weighed) = weigh(&run.text, ask, &cases, &stock, &written)?;
         let mut new = false;

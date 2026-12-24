@@ -1221,7 +1221,10 @@ pub fn create(
     };
     if forms.is_empty() {
         let mut c = create_on(input, None, budget, progress)?;
-        c.notes.extend(leg_lengths_note(t));
+        let legs = leg_lengths_note(t);
+        // (The sizer says it too: once.)
+        c.sizing.notes.retain(|n| Some(n) != legs.as_ref());
+        c.notes.extend(legs);
         return Ok(c);
     }
     let started = Instant::now();
@@ -1322,7 +1325,7 @@ pub fn only_extension(text: &str, name: &str) -> Result<String, String> {
 
 /// The note on a set of leg extensions (`[[leg_extension]]`): the legs a
 /// placed structure chooses one by one are not sized on (none: no set).
-fn leg_lengths_note(t: &StructureType) -> Option<String> {
+pub(crate) fn leg_lengths_note(t: &StructureType) -> Option<String> {
     (!t.leg_extensions.is_empty()).then(|| {
         format!(
             "NOT ON THE SAFE SIDE: not sized with the legs chosen one by one ([[leg_extension]], \
@@ -1867,7 +1870,9 @@ fn merged(
         .map(|p| p.0)
         .fold(None, |a: Option<f64>, b| Some(a.map_or(b, |a| a.max(b))));
     c.sizing.over_target = over;
-    let not_on = |n: &&String| !n.starts_with(sizing::NOT_ON_EXTENSIONS);
+    let legs = leg_lengths_note(t);
+    let not_on =
+        |n: &&String| !n.starts_with(sizing::NOT_ON_EXTENSIONS) && Some(*n) != legs.as_ref();
     let mut sizing_notes: Vec<String> = c.sizing.notes.iter().filter(not_on).cloned().collect();
     let mut notes: Vec<String> = c.notes.clone();
     notes.extend(left_note);
@@ -1952,7 +1957,7 @@ fn merged(
             plain.join(", ")
         ));
     }
-    notes.extend(leg_lengths_note(t));
+    notes.extend(legs);
     c.notes = notes;
     c.took = started.elapsed();
     // The first choice's effect over the groups created on every form.
