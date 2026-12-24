@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (libraries with a corrected version)
+
+The list of known faults in Rust libraries was gone through for the main program. Each library with
+a corrected version moves to the **smallest** corrected one, nothing else in `Cargo.lock` with it:
+SQLite 3.54.1 (`rusqlite` 0.41, `libsqlite3-sys` 0.39), `rustls-webpki` 0.103.16, `serde_json`
+1.0.157, `url` 2.5.9 (with `form_urlencoded` 1.2.3, which it asks for), `pulldown-cmark` 0.13.6,
+`tokio` 1.53.3, `zstd` 0.14.3 (`zstd-safe` 8.2.0, `zstd-sys` 2.1.2; the compressor itself stays
+1.5.7).
+
+- **Two matter for what the programs do**: SQLite (it reads project files that come from others) and
+  `rustls-webpki` (certificates of the servers the programs call). What was corrected in the others
+  is in functions or options the programs do not use; they move so that the list stays quiet.
+- **Files do not change**: neither SQLite's file format nor the compressor is another one.
+- **`chrono` stays**, an exception: it is no longer maintained, without a known fault. It is used for
+  one thing (a time shown in the computer's own time zone) and comes with the LAS reader as well.
+
 ## 2026-12-24 (load cases of another build of a plugin are not current)
 
 The load cases a design code's plugin makes for a structure are kept with the plugin's version and
