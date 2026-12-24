@@ -33,8 +33,9 @@
 # - local-data/check/scan.txt: extended regular expressions (one per
 #   line, `#` comments) that must not appear in what is pushed (names of
 #   real lines, persons, companies): every commit from BASE (default
-#   origin/main) to HEAD with its message, the uncommitted changes, the new
-#   files and the files' names are searched (tools/scan-private.sh);
+#   origin/main) to HEAD with its message, author and committer, the
+#   uncommitted changes, the new files and the files' names are searched
+#   (tools/scan-private.sh);
 #   local-data/check/scan-ok.txt the same for the lines to let through.
 #   Without the file the check says `scan-SKIPPED` in a line of its own,
 #   and again at its end.

@@ -15,8 +15,8 @@
 # through), so these are searched:
 #
 # - every line each commit of BASE..HEAD adds (of a merge: what it changes
-#   beside its parents), its message, and the names of the files it adds or
-#   renames;
+#   beside its parents), its message, its author and committer with their
+#   addresses, and the names of the files it adds or renames;
 # - the changes not committed, the new files, the names of all files.
 #
 # A line a commit only takes out was public before and is not searched.
@@ -56,7 +56,8 @@ diffs() {
 }
 LOG="$WORK/check-scan.log"
 {
-    diffs log -p --diff-merges=remerge --format='%x01%h%n%B%n%x02' "$BASE..HEAD" \
+    diffs log -p --diff-merges=remerge \
+        --format='%x01%h%n%x03%an <%ae>%n%x04%cn <%ce>%n%B%n%x02' "$BASE..HEAD" \
         && printf '\001not committed\n\002\n' && diffs diff HEAD
 } > "$LOG" || failed "no changes from $BASE"
 # Files: those a commit adds or renames, also when a later one takes them
@@ -80,6 +81,8 @@ LC_ALL=C awk -v text="$TEXT" -v from="$FROM" '
     left > 0 && /^\+/ { left--; put(commit " " file, $0); next }
     left > 0 && /^-/ { left--; next }
     message && /^\002/ { message = 0; next }
+    message && /^\003/ { put(commit " (its author)", "+" substr($0, 2)); next }
+    message && /^\004/ { put(commit " (its committer)", "+" substr($0, 2)); next }
     message { put(commit " (its message)", "+" $0); next }
     /^\001/ { commit = substr($0, 2); message = 1; next }
     /^\+\+\+ / { file = substr($0, 7); sub(/\t$/, "", file); next }
