@@ -423,7 +423,7 @@ impl NotChecked {
 /// longer than [`LEAST`], each once (of a span's wires in several weather
 /// cases or wind positions the one with the longest such part), in the
 /// wires' order. A wire is followed in plan in straight pieces at most
-/// [`BESIDE`] beside it, the ground along each exactly
+/// 5 cm beside it, the ground along each exactly
 /// ([`Terrain::profile`]: every edge crossed).
 ///
 /// Cost: the triangles under each wire once, on every core (measured:
