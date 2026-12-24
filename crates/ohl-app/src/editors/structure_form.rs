@@ -888,7 +888,9 @@ fn support_joints(model: &Model, type_id: Option<&str>, extension: Option<&str>)
         .map(std::path::Path::to_path_buf)
         .unwrap_or_default();
     let fe = if let Some(file) = &t.model {
-        ohl_structures_fe::Model::load_with(&dir.join(file), &sections).ok()
+        ohl_structures::file_beside(&dir, file)
+            .and_then(|path| ohl_structures_fe::Model::load_with(&path, &sections))
+            .ok()
     } else if t.members_designed() {
         path.and_then(|p| ohl_structures_fe::Model::load_extended(p, &sections, extension).ok())
     } else {

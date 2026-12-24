@@ -1098,10 +1098,8 @@ fn read_plan(c: &FieldCommonArgs) -> Result<Option<Plan>, String> {
         .map_err(|e| format!("{}: {e}", path.display()))?;
     let mut logos = Vec::new();
     for l in &plan.title.logo {
-        let file = path
-            .parent()
-            .unwrap_or(std::path::Path::new("."))
-            .join(&l.file);
+        let folder = path.parent().unwrap_or(std::path::Path::new("."));
+        let file = ohl_structures::file_beside(folder, &l.file).map_err(|e| format!("logo {e}"))?;
         let bytes = std::fs::read(&file).map_err(|e| format!("logo {}: {e}", file.display()))?;
         logos.push((
             ohl_electrical::field_plan::data_uri(&l.file, &bytes)?,

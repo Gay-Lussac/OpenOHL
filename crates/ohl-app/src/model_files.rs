@@ -38,7 +38,7 @@ impl Stamps {
                 continue;
             };
             if let (Some(model), Some(dir)) = (&t.model, path.parent()) {
-                files.push(dir.join(model));
+                files.extend(ohl_structures::file_beside(dir, model));
             }
             files.push(path.to_path_buf());
         }

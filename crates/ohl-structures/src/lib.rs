@@ -7,6 +7,8 @@
 //! (DESIGN_GOALS §10–11).
 //!
 //! - [`structures`]: structure types in local axes, placement into a line.
+//! - [`beside`]: the files a library file names, beside it and nowhere
+//!   else.
 //! - [`insulators`]: suspension, V-string and strain assemblies.
 //! - [`derive`](mod@derive): draft libraries derived from the attachment geometry of an
 //!   existing line.
@@ -17,6 +19,8 @@
 //! - [`extensions`]: height extensions, their bodies and leg extensions.
 //! - [`on_members`]: joints inserted on members (a point read from a
 //!   file that put it along a member).
+//! - [`placed_files`]: the names of the files kept for one placed
+//!   structure beside its structure file, and whose they are.
 //! - [`string_volumes`]: the volumes on an assembly's strings, their
 //!   freedoms, several strings in one assembly (roadmap O6).
 
@@ -26,6 +30,7 @@ pub const SNOW_BRIDGING: &str = "snow bridging between members (plan bracing, a 
      snow on gusset plates not counted — the snow on each member's own plan only, so the real \
      snow load can be larger (no input for it yet: keep a margin where snow can bridge)";
 
+pub mod beside;
 pub mod bolts;
 pub mod connections;
 pub mod derive;
@@ -54,6 +59,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 pub use extensions::{ExtendedBody, Extension, LegChoice, LegExtension, LegLength};
+pub use beside::file_beside;
 pub use insulators::{
     AssemblyKind, InsulatorAssembly, InsulatorLibrary, InsulatorLimits, RatingKind,
 };

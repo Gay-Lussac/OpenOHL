@@ -1900,8 +1900,20 @@ pub(crate) fn model_on_extension(
     sections: &SectionLibrary,
     extension: Option<&str>,
 ) -> Result<Model, String> {
+/// The model file `file` a structure names, beside the structure's (in
+/// `dir`; [`ohl_structures::file_beside`]).
+pub(crate) fn model_beside(
+    dir: Option<&Path>,
+    file: &str,
+    sections: &SectionLibrary,
+) -> Result<Model, String> {
+    let path = ohl_structures::file_beside(dir.unwrap_or(Path::new(".")), file)
+        .map_err(|e| format!("model {e}"))?;
+    Model::load_with(&path, sections)
+}
+
     match &structure.model {
-        Some(file) => Model::load_with(&dir.unwrap_or(Path::new(".")).join(file), sections),
+        Some(file) => model_beside(dir, file, sections),
         None => {
             let bolts = dir
                 .map(|d| ohl_structures::bolts::BoltLibrary::beside(d).0)

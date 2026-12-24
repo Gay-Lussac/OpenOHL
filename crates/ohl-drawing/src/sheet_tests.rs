@@ -1540,3 +1540,35 @@ fn title_notes_and_appendix_pages() {
     assert_eq!(read.pages.appendix, ["bill"]);
     assert_eq!(read.pages.title_page, Some(true));
 }
+
+/// A template's image is a file beside it: a name leading out of its
+/// folder is refused, not read (and so never kept in a project).
+#[test]
+fn a_template_image_is_a_file_beside_it() {
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-template-beside-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(dir.join("t/logos")).unwrap();
+    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"/>";
+    for f in ["t/a.svg", "t/logos/a.svg", "outside.svg"] {
+        std::fs::write(dir.join(f), svg).unwrap();
+    }
+    let with = |file: &str| {
+        let text = example_text().replace(
+            "file = \"example-logo.svg\"",
+            &format!("file = {}", toml::Value::from(file)),
+        );
+        SheetTemplate::parse(&text, Some(&dir.join("t")), &[])
+    };
+    with("a.svg").unwrap();
+    with("logos/a.svg").unwrap();
+    let full = dir.join("outside.svg");
+    for name in [
+        "../outside.svg",
+        full.to_str().unwrap(),
+        "logos/../../outside.svg",
+    ] {
+        let e = with(name).unwrap_err();
+        assert!(e.contains("beside the template"), "{name}: {e}");
+    }
+}

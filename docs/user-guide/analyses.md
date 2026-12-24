@@ -658,7 +658,8 @@ as a project library (kind `field-plans`) or a file:
 
 - **Title**: lines over each drawing (`{line}`, `{cut}`, `{field}`,
   `{case}` replaced) and logos beside them (SVG, PNG or JPEG files, a
-  width each).
+  width each; the files lie in the folder of the field plan or in one
+  there).
 - **What the cut shows**: the point cloud's points of chosen classes
   within a band of the cut's plane (each class its colour), and a TIN
   (a project surface, or the field's ground) or a background drawing

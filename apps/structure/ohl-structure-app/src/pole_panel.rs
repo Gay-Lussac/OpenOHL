@@ -69,7 +69,7 @@ pub fn has_pole(t: &StructureType) -> bool {
 /// file name, else the one with that id.
 pub(crate) fn pole_file(dir: &Path, name: &str) -> Option<PathBuf> {
     if ohl_core::files::has_extension(Path::new(name), "ohlp") {
-        return Some(dir.join(name));
+        return ohl_structures::file_beside(dir, name).ok();
     }
     ohl_core::files::files_with_extension(dir, "ohlp")
         .into_iter()

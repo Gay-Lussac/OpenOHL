@@ -62,6 +62,19 @@ pub fn load_fonts_in_background() {
     });
 }
 
+/// How an SVG is read: the pictures in its text (`data:` addresses) as
+/// they are, those it names by a path left out — a logo may come from
+/// anybody, and no picture of this computer comes in with it.
+pub(crate) fn options() -> usvg::Options<'static> {
+    usvg::Options {
+        image_href_resolver: usvg::ImageHrefResolver {
+            resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
+            resolve_string: Box::new(|_, _| None),
+        },
+        ..usvg::Options::default()
+    }
+}
+
 /// `svg` drawn at `px_per_mm` (lowered to stay within `max_pixels`), with
 /// the scale used.
 pub(crate) fn rasterize(
@@ -71,7 +84,7 @@ pub(crate) fn rasterize(
 ) -> Result<(Pixmap, f64), String> {
     let options = usvg::Options {
         fontdb: fonts(),
-        ..usvg::Options::default()
+        ..options()
     };
     let tree = usvg::Tree::from_str(svg, &options).map_err(|e| e.to_string())?;
     // usvg sizes in CSS pixels: 96 per inch.
@@ -120,6 +133,33 @@ pub fn render_rgba(d: &Drawing, dpi: f64, max_pixels: f64) -> Result<(u32, u32, 
 mod tests {
     use super::*;
     use crate::model::{Color, Layer, Pen};
+
+    /// A picture an SVG names by a path is not read from this computer.
+    #[test]
+    fn an_svg_brings_no_picture_of_the_disk() {
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-svg-href-{}", std::process::id())),
+        );
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut red = Pixmap::new(4, 4).unwrap();
+        red.fill(resvg::tiny_skia::Color::from_rgba8(255, 0, 0, 255));
+        let png = red.encode_png().unwrap();
+        let file = dir.join("red.png");
+        std::fs::write(&file, &png).unwrap();
+        let drawn = |href: &str| {
+            let svg = format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" \
+                 xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"10mm\" height=\"10mm\" \
+                 viewBox=\"0 0 10 10\"><image width=\"10\" height=\"10\" \
+                 xlink:href=\"{href}\"/></svg>"
+            );
+            let (p, _) = rasterize(&svg, 4.0, MAX_PIXELS).unwrap();
+            p.pixel(p.width() / 2, p.height() / 2).unwrap().red()
+        };
+        let embedded = format!("data:image/png;base64,{}", crate::base64(&png));
+        assert_eq!(drawn(&embedded), 255);
+        assert_eq!(drawn(file.to_str().unwrap()), 0);
+    }
 
     #[test]
     fn sheets_render_as_png() {

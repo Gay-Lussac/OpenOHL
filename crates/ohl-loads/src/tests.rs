@@ -1661,3 +1661,33 @@ fn a_riser_loads_the_tops_of_its_strings() {
         );
     }
 }
+
+/// A type's model is a file beside the type's: one named elsewhere is
+/// refused with its name, and nothing of that file is read or quoted.
+#[test]
+fn a_model_named_outside_the_library_is_not_read() {
+    let root = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-loads-beside-{}", std::process::id())),
+    );
+    let dir = root.join("Structures");
+    std::fs::create_dir_all(&dir).unwrap();
+    let secret = root.join("elsewhere");
+    std::fs::write(&secret, "invented-secret-line\n").unwrap();
+    let text = std::fs::read_to_string(ex().join("Structures/type-05.ohls")).unwrap();
+    for name in ["../elsewhere", secret.to_str().unwrap()] {
+        std::fs::write(
+            dir.join("type-05.ohls"),
+            text.replace(
+                "pole = \"steel-pole-30m\"",
+                &format!("model = {}", toml::Value::from(name)),
+            ),
+        )
+        .unwrap();
+        let types = ohl_structures::StructureLibrary::load_dir(&dir).unwrap();
+        let analyses =
+            crate::analysis::Analyses::load(&types, &ohl_sections::SectionLibrary::default());
+        let e = analyses.model_error("type-05").unwrap();
+        assert!(e.contains("beside"), "{e}");
+        assert!(!e.contains("invented-secret"), "{e}");
+    }
+}

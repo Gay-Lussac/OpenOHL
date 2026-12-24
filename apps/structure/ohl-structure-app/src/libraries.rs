@@ -393,7 +393,7 @@ pub fn scan(folders: &Folders, t: Option<&StructureType>) -> Listing {
             }
         }
         if let Some(m) = &r.model
-            && !folders.structure.join(m).is_file()
+            && !ohl_structures::file_beside(&folders.structure, m).is_ok_and(|p| p.is_file())
         {
             listing.missing.push(format!(
                 "structure model \"{m}\": not beside the structure file"

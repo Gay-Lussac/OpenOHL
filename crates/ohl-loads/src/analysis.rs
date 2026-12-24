@@ -258,7 +258,9 @@ impl Analyses {
             if let Some(file) = &t.model {
                 out.models.insert(
                     (t.id.clone(), None),
-                    Model::load_with(&dir.join(file), sections),
+                    ohl_structures::file_beside(&dir, file)
+                        .map_err(|e| format!("model {e}"))
+                        .and_then(|path| Model::load_with(&path, sections)),
                 );
             } else if t.members_designed()
                 && let Some(path) = types.path(&t.id)
@@ -524,6 +526,12 @@ impl Analyses {
             .get(&(id.to_owned(), extension.map(str::to_owned)))?
             .as_ref()
             .ok()
+    }
+
+    /// Why the model of type `id` was not read.
+    #[cfg(test)]
+    pub(crate) fn model_error(&self, id: &str) -> Option<&String> {
+        self.models.get(&(id.to_owned(), None))?.as_ref().err()
     }
 
     /// The finite-element check of a structure of type `t` (none: the

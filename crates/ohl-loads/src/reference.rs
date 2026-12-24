@@ -323,7 +323,7 @@ fn files_read(
             .map(std::path::Path::to_path_buf)
             .unwrap_or_default();
         if let Some(file) = &t.model {
-            files.push(dir.join(file));
+            files.extend(ohl_structures::file_beside(&dir, file));
         } else if t.members_designed()
             && let Some(path) = types.path(id)
         {
@@ -336,7 +336,7 @@ fn files_read(
                     POLE_FILE_EXTENSION,
                 ) =>
             {
-                files.push(dir.join(name));
+                files.extend(ohl_structures::file_beside(&dir, name));
             }
             Some(ohl_structures::PoleRef::File(_)) => {
                 files.extend(ohl_core::files::files_with_extension(
@@ -428,9 +428,10 @@ fn fingerprint_structures(
             .map(std::path::Path::to_path_buf)
             .unwrap_or_default();
         if let Some(file) = &t.model {
-            match std::fs::read(dir.join(file)) {
-                Ok(bytes) => structures.bytes(&bytes),
-                Err(e) => structures.debug(&e.kind()),
+            match ohl_structures::file_beside(&dir, file).map(std::fs::read) {
+                Ok(Ok(bytes)) => structures.bytes(&bytes),
+                Ok(Err(e)) => structures.debug(&e.kind()),
+                Err(e) => structures.debug(&e),
             }
         } else if t.members_designed()
             && let Some(path) = types.path(id)

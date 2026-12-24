@@ -348,7 +348,7 @@ size = "2.4 mm"
 | Key | Values | What it does |
 |---|---|---|
 | `name` | Text | The name cells use, e.g. `"logo.svg"` |
-| `file` | A file name | Its file, next to the template |
+| `file` | A file name | Its file, next to the template or in a folder there (a full path or `..` is refused) |
 | `data` | Base64 | Or its bytes, inside the template |
 | `media_type` | `image/svg+xml`, `image/png`, `image/jpeg` | Its type; default from the name |
 

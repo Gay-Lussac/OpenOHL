@@ -987,7 +987,8 @@ fn read_plan(model: &Model, name: &str) -> Result<Option<(FieldPlan, String)>, S
     let plan = FieldPlan::parse(&text).map_err(|e| format!("{name}: {e}"))?;
     let mut logos = Vec::new();
     for l in &plan.title.logo {
-        let path = file.parent().unwrap_or(Path::new(".")).join(&l.file);
+        let path = ohl_structures::file_beside(file.parent().unwrap_or(Path::new(".")), &l.file)
+            .map_err(|e| format!("logo {e}"))?;
         let bytes = std::fs::read(&path).map_err(|e| format!("logo {}: {e}", path.display()))?;
         logos.push((field_plan::data_uri(&l.file, &bytes)?, l.width));
     }

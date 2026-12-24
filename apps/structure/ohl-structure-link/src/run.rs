@@ -490,10 +490,7 @@ pub(crate) fn model_on(input: &RunInput) -> (Result<Model, String>, Vec<String>)
             if let Some(legs) = legs {
                 notes.push(legs_left_out_note(file, legs));
             }
-            Model::load_with(
-                &input.dir.unwrap_or(Path::new(".")).join(file),
-                input.sections,
-            )
+            crate::model_beside(input.dir, file, input.sections)
         }
         None => {
             if let Some(e) = input.extension.and_then(|e| s.extension(e))

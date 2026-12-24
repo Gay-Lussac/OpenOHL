@@ -22,7 +22,7 @@ pub(crate) type Outlines = Vec<(Vec<[f64; 2]>, bool, crate::model::Color)>;
 pub(crate) fn svg_outlines(href: &str, at: [f64; 2], w: f64, h: f64) -> Option<Outlines> {
     let data = href.strip_prefix("data:image/svg+xml;base64,")?;
     let bytes = crate::unbase64(data)?;
-    let options = usvg::Options::default();
+    let options = crate::png::options();
     let tree = usvg::Tree::from_data(&bytes, &options).ok()?;
     let size = tree.size();
     let (sw, sh) = (f64::from(size.width()), f64::from(size.height()));

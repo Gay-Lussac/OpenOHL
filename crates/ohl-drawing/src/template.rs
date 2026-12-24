@@ -2202,6 +2202,15 @@ fn media_type_of(name: &str) -> Option<&'static str> {
     }
 }
 
+/// Whether `file` is the name of a file beside the template, in its folder
+/// or one in that: the rule of every file a library file names
+/// (`ohl_structures::beside`) — a template may come from anybody, and its
+/// images are kept in the project.
+fn is_beside(file: &str) -> bool {
+    file.split(['/', '\\'])
+        .all(|part| !part.is_empty() && part != ".." && !part.contains([':', '\0']))
+}
+
 /// An image given with a template (by a plugin, or from the project):
 /// name, media type, bytes.
 #[derive(Debug, Clone, PartialEq)]
@@ -2270,9 +2279,15 @@ impl SheetTemplate {
                 img.bytes.clone()
             } else {
                 let file = spec.and_then(|s| s.file.clone()).unwrap_or(name.clone());
-                let path = dir
-                    .ok_or_else(|| format!("image \"{name}\": not given with the template"))?
-                    .join(&file);
+                let dir =
+                    dir.ok_or_else(|| format!("image \"{name}\": not given with the template"))?;
+                if !is_beside(&file) {
+                    return Err(format!(
+                        "image \"{name}\": {file:?} is not the name of a file beside the template \
+                         (no full path, no \"..\"): put the image into the template's folder"
+                    ));
+                }
+                let path = dir.join(&file);
                 std::fs::read(&path)
                     .map_err(|e| format!("image \"{name}\": {}: {e}", path.display()))?
             };
