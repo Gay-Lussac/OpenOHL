@@ -80,14 +80,22 @@ pub fn tile_of_key(key: i64) -> Tile {
     }
 }
 
-/// The package tiles of `level` that `bounds` touches.
+/// The package tiles of one area at most (2¹⁸: 512 × 512, with tiles of
+/// 1 km the whole of a country).
+pub const MOST_TILES: i64 = 1 << 18;
+
+/// The package tiles of `level` that `bounds` touches; none when they
+/// would be more than [`MOST_TILES`] (an extent nothing real has: the
+/// session refuses to put an object so,
+/// [`ohl_session::spatial::WIDEST`]).
 pub fn tiles_of(grid: &Grid, bounds: &Bounds, level: i8) -> Vec<Tile> {
     let r = grid.covering(bounds, level);
-    let mut out = Vec::new();
-    // A degenerate or absurd extent: no tiles rather than millions.
-    if r.x[1] - r.x[0] > 4096 || r.y[1] - r.y[0] > 4096 {
-        return out;
+    // (Coordinates out of all range come as the largest numbers there are.)
+    let count = |[a, b]: [i64; 2]| b.saturating_sub(a).saturating_add(1);
+    if count(r.x).saturating_mul(count(r.y)) > MOST_TILES {
+        return Vec::new();
     }
+    let mut out = Vec::new();
     for x in r.x[0]..=r.x[1] {
         for y in r.y[0]..=r.y[1] {
             out.push(Tile { level, x, y });
@@ -530,6 +538,23 @@ const UNIT: &str = "ohl_server_unit";
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_absurd_extent_has_no_tiles() {
+        let grid = Grid::default();
+        let of = |min: [f64; 2], max: [f64; 2]| tiles_of(&grid, &Bounds { min, max }, 2).len();
+        assert_eq!(of([0.5, 0.5], [2.0, 2.0]), 1);
+        assert_eq!(of([0.5, 0.5], [2047.0, 1000.0]), 2);
+        // A country: every tile.
+        assert_eq!(of([0.5, 0.5], [349_000.0, 219_000.0]), 341 * 214);
+        // East and north swapped, and numbers past all range.
+        assert_eq!(
+            of([1_200_000.0, 1_200_000.0], [2_600_000.0, 2_600_000.0]),
+            0
+        );
+        assert_eq!(of([-1e300, -1e300], [1e300, 1e300]), 0);
+        assert_eq!(of([-1e300, 0.0], [1e300, 1.0]), 0);
+    }
 
     #[test]
     fn tile_keys_round_trip() {

@@ -2928,3 +2928,49 @@ fn a_session_is_measured_part_by_part() {
     assert!(s.let_go_for_measuring("objects"));
     assert_eq!(s.objects_measured(), (0, 0));
 }
+
+/// A structure put where none can be is refused with its name — both ways
+/// a command is applied (in place, on a copy) and by an import; what lies
+/// so already can be put right.
+#[test]
+fn a_place_far_away_is_refused() {
+    let (path, mut s) = project("far-away");
+    let at = position(&s, "T2");
+    let to = |position: Point| Command::MoveStructure {
+        id: "T2".into(),
+        position,
+    };
+    // Another country's coordinates, past all range.
+    for bad in [[2_600_000.0, 1_200_000.0, at[2]], [1e300, -1e300, at[2]]] {
+        for command in [
+            to(bad),
+            Command::Batch {
+                commands: vec![to(at), to(bad)],
+            },
+        ] {
+            let e = s.apply("ana", command).unwrap_err().to_string();
+            assert!(e.contains("east and north"), "{e}");
+        }
+        let mut line = example();
+        let k = line.structures.iter().position(|x| x.id == "T2").unwrap();
+        line.structures[k].position = bad;
+        let empty = path.with_file_name("empty.ohl");
+        std::fs::remove_file(&empty).ok();
+        let mut other = Session::open(&empty).unwrap();
+        let e = other.import(&line, "ana").unwrap_err().to_string();
+        assert!(e.contains("east and north"), "{e}");
+    }
+    assert_eq!(position(&s, "T2"), at);
+    s.apply("ana", to([at[0] + 5.0, at[1], at[2]])).unwrap();
+    // An older file's: moved nearer, though still too far.
+    let key = (Kind::Structure, "T2".to_owned());
+    let far = |x: f64| Bounds {
+        min: [x, 0.0],
+        max: [x, 0.0],
+    };
+    let check = |x: f64, before: Option<Bounds>| {
+        spatial::check_places([(&key, &far(x))], |_| before).is_ok()
+    };
+    assert!(!check(3e8, None) && !check(3e8, Some(far(1.0))));
+    assert!(check(2e8, Some(far(3e8))) && check(1.0, Some(far(3e8))));
+}

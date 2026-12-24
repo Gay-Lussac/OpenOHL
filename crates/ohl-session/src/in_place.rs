@@ -551,7 +551,7 @@ impl Session {
             }
         }
         let change = if objects_changed {
-            match self.update_line(&changed, j)? {
+            match self.update_line(&changed, spatial::places_checked(entry_kind), j)? {
                 Some(c) => Some(c),
                 None => return Ok(None),
             }
@@ -719,9 +719,12 @@ impl Session {
     /// Makes the line's objects changed (`changed`) again from their rows,
     /// in place, and validates the line locally. `Ok(None)`: not possible
     /// in place (see the module's notes). Everything changed is in `j`.
+    /// `check_places`: what lands where nothing can be is refused
+    /// ([`spatial::check_places`]).
     fn update_line(
         &mut self,
         changed: &[(Kind, String)],
+        check_places: bool,
         j: &mut Journal,
     ) -> Result<Option<LineChange>, SessionError> {
         if self.index.is_none() {
@@ -1084,6 +1087,15 @@ impl Session {
         checked.map_err(|e| refused(e.to_string()))?;
         if let Some(e) = problems.into_iter().next() {
             return Err(refused(e.to_string()));
+        }
+        // (Before the sides are worked out: they take the spans' lengths.)
+        if check_places {
+            let index = self.index.as_ref().expect("put back above");
+            for key in &placed {
+                if let Some(b) = spatial::bounds_of(&self.line, index, key.0, &key.1) {
+                    spatial::check_places([(key, &b)], |k| self.spatial.get(k).map(|e| e.bounds))?;
+                }
+            }
         }
         // The wind sides kept (when kept): those that may turn worked out.
         let mut sides = None;

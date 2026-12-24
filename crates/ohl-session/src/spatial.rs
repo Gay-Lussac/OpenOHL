@@ -200,6 +200,69 @@ fn id_at(line: &Line, of: Of, k: usize) -> &str {
     }
 }
 
+/// How far from a coordinate system's origin an object may be put, m
+/// (100 000 km: eastings with the zone's number in front come to some
+/// 60 000 km).
+pub const FARTHEST: f64 = 1e8;
+
+/// How wide a structure, a section, a jumper or a spacer may be made in
+/// the plan, m (100 km: the longest sections are some 10 km).
+pub const WIDEST: f64 = 1e5;
+
+/// Whether [`check_places`] is asked for a log entry of `kind`: a user's
+/// command. (Undoing and redoing bring back what was; an import asks by
+/// itself, a working set of a network not at all: it holds the network's.)
+pub(crate) fn places_checked(kind: &str) -> bool {
+    matches!(kind, "do" | "reproject")
+}
+
+/// Refuses what a command or an import puts where nothing can be: farther
+/// out than [`FARTHEST`], or an element wider than [`WIDEST`] (east and
+/// north swapped, a digit too many). An object that was so before may be
+/// changed, so an older file can be put right.
+pub(crate) fn check_places<'a>(
+    placed: impl IntoIterator<Item = (&'a (Kind, String), &'a Bounds)>,
+    before: impl Fn(&(Kind, String)) -> Option<Bounds>,
+) -> Result<(), crate::SessionError> {
+    for (key, bounds) in placed {
+        if let Some(why) = misplaced(key.0, bounds)
+            && before(key).is_none_or(|b| misplaced(key.0, &b).is_none())
+        {
+            return Err(crate::refused(format!(
+                "{} {}: {why}",
+                key.0.as_str(),
+                key.1
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Why an object of `kind` cannot lie at `bounds`, if so.
+fn misplaced(kind: Kind, bounds: &Bounds) -> Option<String> {
+    let [x0, y0] = bounds.min;
+    let [x1, y1] = bounds.max;
+    if [x0, y0, x1, y1].iter().any(|v| v.abs() > FARTHEST) {
+        return Some(format!(
+            "its place ({x0:.0} to {x1:.0}, {y0:.0} to {y1:.0} m) is farther than {:.0} km from \
+             the origin of the coordinates: check its east and north",
+            FARTHEST / 1000.0
+        ));
+    }
+    let element = matches!(
+        kind,
+        Kind::Structure | Kind::Section | Kind::Jumper | Kind::Spacer
+    );
+    (element && bounds.extent() > WIDEST).then(|| {
+        format!(
+            "it would reach over {:.0} km ({x0:.0} to {x1:.0}, {y0:.0} to {y1:.0} m; at most \
+             {:.0} km): check the coordinates of its structures (east and north swapped?)",
+            bounds.extent() / 1000.0,
+            WIDEST / 1000.0
+        )
+    })
+}
+
 /// The index entry of object `kind`/`id` of `line` on `grid`.
 pub fn entry_of(
     line: &Line,

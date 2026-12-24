@@ -3037,6 +3037,7 @@ impl Session {
                 id,
                 value,
                 ord: None,
+        spatial::check_places(&spatial::object_bounds(line), |_| None)?;
             })
             .collect();
         self.apply_as(
@@ -4816,9 +4817,6 @@ impl Session {
         } else {
             affected_sections([&self.line, &line], &changed)
         };
-        // Moved structures move their sections, jumpers and routes too:
-        // the index is recomputed from the line, only differences written.
-        let spatial = spatial::entries(&line, &self.grid);
         // Edit rights limited to kinds, objects or an area (admins: all);
         // changed points: where they were and where they go.
         if !import {
@@ -4833,6 +4831,15 @@ impl Session {
                     .filter(|(k, _)| *k == Kind::AlignmentPoint)
                     .filter_map(|(_, id)| Some((id.clone(), l.alignment_point(id)?.clone())))
                     .collect()
+        // Moved structures move their sections, jumpers and routes too:
+        // the index is recomputed from the line, only differences written.
+        // (Before the sections: working them out takes the spans' lengths.)
+        let spatial = spatial::entries(&line, &self.grid);
+        if spatial::places_checked(entry_kind) {
+            spatial::check_places(spatial.iter().map(|(k, e)| (k, &e.bounds)), |k| {
+                self.spatial.get(k).map(|e| e.bounds)
+            })?;
+        }
             };
             let (before, after) = (points(&self.line), points(&line));
             self.check_edit(
