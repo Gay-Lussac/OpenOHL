@@ -595,7 +595,8 @@ pub fn export(
         let dir = out.join(folder);
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let to = dir.join(file);
-        std::fs::write(&to, body).map_err(|e| format!("{}: {e}", to.display()))?;
+        ohl_structure_edit::write_whole(&to, body.as_bytes())
+            .map_err(|e| format!("{}: {e}", to.display()))?;
         written.push(to);
         Ok(())
     };

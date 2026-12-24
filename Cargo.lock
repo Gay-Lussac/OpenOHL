@@ -4413,6 +4413,7 @@ version = "0.0.4"
 dependencies = [
  "ohl-cables",
  "ohl-core",
+ "ohl-files",
  "ohl-line",
  "ohl-sections",
  "ohl-structures",
@@ -4440,6 +4441,7 @@ dependencies = [
  "ohl-crs",
  "ohl-drawing",
  "ohl-electrical",
+ "ohl-files",
  "ohl-io",
  "ohl-lidar",
  "ohl-line",
@@ -4546,6 +4548,10 @@ dependencies = [
  "serde_json",
  "toml 0.9.12+spec-1.1.0",
 ]
+
+[[package]]
+name = "ohl-files"
+version = "0.0.4"
 
 [[package]]
 name = "ohl-foundation-app"
@@ -4666,6 +4672,7 @@ dependencies = [
  "ohl-core",
  "ohl-crs",
  "ohl-electrical",
+ "ohl-files",
  "ohl-lidar",
  "ohl-line",
  "ohl-loads",
@@ -5015,6 +5022,7 @@ name = "ohl-structure-edit"
 version = "0.0.4"
 dependencies = [
  "ohl-core",
+ "ohl-files",
  "ohl-sections",
  "ohl-structures",
  "serde",

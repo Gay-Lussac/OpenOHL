@@ -183,8 +183,8 @@ impl Ready {
                 a.id,
                 ohl_structures::insulators::INSULATOR_FILE_EXTENSION
             ));
-            let written =
-                std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, a.to_toml()));
+            let written = std::fs::create_dir_all(&dir)
+                .and_then(|()| ohl_structure_edit::write_whole(&path, a.to_toml().as_bytes()));
             if let Err(e) = written {
                 self.status = Some((format!("{}: {e}", path.display()), true));
                 return false;

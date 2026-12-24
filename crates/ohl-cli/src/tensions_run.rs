@@ -186,7 +186,8 @@ fn write_back(a: &TensionsArgs, found: &[(&str, &ohl_line::Stringing)]) -> Resul
                 .ok_or_else(|| format!("no section {id} in {}", file.display()))?;
             section.stringing = (*s).clone();
         }
-        std::fs::write(file, stored.to_json()).map_err(|e| format!("{}: {e}", file.display()))?;
+        ohl_files::write_whole(file, stored.to_json().as_bytes())
+            .map_err(|e| format!("{}: {e}", file.display()))?;
     }
     println!(
         "  written: {} stringing{} in {}",

@@ -255,7 +255,8 @@ pub(crate) fn solve(
     }
     line.reference = Some(reference);
     if let Some(path) = save {
-        std::fs::write(path, line.to_json()).map_err(|e| format!("{}: {e}", path.display()))?;
+        ohl_files::write_whole(path, line.to_json().as_bytes())
+            .map_err(|e| format!("{}: {e}", path.display()))?;
         println!(
             "line with its reference state written to {}",
             path.display()

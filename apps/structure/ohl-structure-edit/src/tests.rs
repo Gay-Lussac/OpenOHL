@@ -885,7 +885,7 @@ fn saved_and_saved_as() {
     assert!(!f.dirty());
     f.edit("support", |doc, _| set_support(doc, "N2", Some("fixed")));
     assert!(f.dirty());
-    f.save(None).unwrap();
+    f.save(None, false).unwrap();
     assert!(!f.dirty());
     assert!(
         std::fs::read_to_string(&path)
@@ -893,7 +893,7 @@ fn saved_and_saved_as() {
             .contains("support = \"fixed\"")
     );
     let other = dir.join("q.ohls");
-    f.save(Some(&other)).unwrap();
+    f.save(Some(&other), false).unwrap();
     assert_eq!(
         std::fs::read_dir(&dir).unwrap().count(),
         2,
@@ -906,10 +906,51 @@ fn saved_and_saved_as() {
     });
     assert!(f.error().is_some());
     assert_eq!(f.structure().nodes.len(), 3);
-    assert!(f.save(None).is_err());
+    assert!(f.save(None, false).is_err());
     f.undo();
     assert!(f.error().is_none());
     std::fs::remove_dir_all(&dir).ok();
+}
+
+/// What another program saved in the file since is not written over unasked;
+/// taken, it is one step to undo.
+#[test]
+fn a_file_written_meanwhile_is_never_written_over_unasked() {
+    let dir = temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-meanwhile-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("p.ohls");
+    let says = || std::fs::read_to_string(&path).unwrap();
+    let theirs = format!("# theirs\n{PYLON}");
+    std::fs::write(&path, PYLON).unwrap();
+    let mut f = StructureFile::open(&path).unwrap();
+    f.edit("support", |doc, _| set_support(doc, "N2", Some("fixed")));
+    let mine = f.text();
+    std::fs::write(&path, &theirs).unwrap();
+    assert_eq!(
+        f.save(None, false),
+        Err(crate::NotWritten::Changed(theirs.clone()))
+    );
+    assert_eq!(says(), theirs);
+    assert!(f.dirty(), "nothing of it is lost here either");
+    // Taken, and back.
+    f.take(&theirs).unwrap();
+    assert_eq!((f.text(), f.dirty()), (theirs.clone(), false));
+    assert!(f.take("no structure").is_err());
+    assert_eq!(f.text(), theirs);
+    f.undo();
+    assert_eq!(f.text(), mine);
+    f.save(None, false).unwrap();
+    assert_eq!(says(), mine);
+    // Asked: written over. Gone: said, not made again unasked.
+    std::fs::write(&path, &theirs).unwrap();
+    f.save(None, true).unwrap();
+    assert_eq!(says(), mine);
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(f.save(None, false), Err(crate::NotWritten::Gone));
+    f.save(None, true).unwrap();
+    assert_eq!(says(), mine);
 }
 
 fn level_items(m: &[Missing]) -> Vec<&str> {

@@ -14,10 +14,12 @@ use std::time::{Duration, Instant, SystemTime};
 use eframe::egui;
 use eframe::egui_wgpu;
 use ohl_structure_edit::{
-    Geometry, Handle, Missing, Need, Place, Removal, StructureFile, missing, next_level_of,
+    Geometry, Handle, Missing, Need, NotWritten, Place, Removal, StructureFile, missing,
+    next_level_of,
 };
 use ohl_structure_loads::PlacedValues;
 use ohl_structures::InsulatorLibrary;
+use ohl_ui::tool_window::{self, Keys, Pressed};
 
 /// How often the line-values file is looked at.
 const VALUES_POLL: Duration = Duration::from_millis(500);
@@ -25,6 +27,20 @@ const VALUES_POLL: Duration = Duration::from_millis(500);
 /// The page and section the Unsaved changes window's **Unsaved changes:
 /// user guide ↗** opens.
 pub const UNSAVED_GUIDE: (&str, &str) = ("user-guide/structure-app", "unsaved-changes");
+
+/// The page and section the question of a file another program wrote in
+/// opens.
+pub const CHANGED_GUIDE: (&str, &str) = ("user-guide/structure-app", "the-file-changed");
+
+/// Save found the structure's file written by another program since it was
+/// read here, or gone: nothing written, asked first.
+#[derive(Debug, Clone)]
+pub struct Changed {
+    /// What the file says now (none: it is not there, or cannot be read).
+    pub theirs: Option<String>,
+    /// The window closes once saved.
+    pub close: bool,
+}
 
 use egui_dock::{DockArea, DockState};
 
@@ -130,6 +146,9 @@ pub struct StructureApp {
     pub export: crate::export_menu::ExportSettings,
     /// Closing confirmed.
     close_now: bool,
+    /// Save found the file written by another program, or gone: the question
+    /// shown.
+    pub changed: Option<Changed>,
     /// Fit the view to the structure (Fit clicked).
     pub view_fit: bool,
     /// The Load cases tab.
@@ -322,6 +341,7 @@ impl StructureApp {
             closing: false,
             export: Default::default(),
             close_now: false,
+            changed: None,
             view_fit: false,
             loads: LoadCasesTab::default(),
             results: ResultsTab::default(),
@@ -417,6 +437,7 @@ impl StructureApp {
                 self.open_error = None;
                 self.selected.clear();
                 self.confirm = None;
+                self.changed = None;
                 self.message = None;
                 self.link = None;
                 self.link_ask = None;
@@ -587,13 +608,22 @@ impl StructureApp {
         self.file.as_ref().is_some_and(StructureFile::dirty) || self.loads.overrides_dirty
     }
 
-    /// Saves (to `to`: Save as).
+    /// Saves (to `to`: Save as). Where another program wrote in the file
+    /// since, or it is gone, nothing is written and it is asked first
+    /// ([`Changed`]).
     pub fn save(&mut self, to: Option<&Path>) -> bool {
+        self.save_over(to, false)
+    }
+
+    /// [`Self::save`]; `over`: the question is answered, whatever the file
+    /// says now.
+    fn save_over(&mut self, to: Option<&Path>, over: bool) -> bool {
         let Some(f) = &mut self.file else {
             return false;
         };
-        match f.save(to) {
+        match f.save(to, over) {
             Ok(p) => {
+                self.changed = None;
                 self.message = Some(match self.loads.saved(&p) {
                     Ok(()) => (format!("saved {}", p.display()), false),
                     Err(e) => (
@@ -604,14 +634,98 @@ impl StructureApp {
                 true
             }
             Err(e) => {
-                self.message = Some((e, true));
+                self.message = Some((format!("not saved: {e}"), true));
+                let theirs = match e {
+                    NotWritten::Changed(t) => Some(t),
+                    NotWritten::Gone => None,
+                    NotWritten::Failed(_) => return false,
+                };
+                self.changed = Some(Changed {
+                    theirs,
+                    close: false,
+                });
                 false
             }
         }
     }
 
+    /// The question of a file another program wrote in ([`Changed`]).
+    fn changed_question(&mut self, ctx: &egui::Context) {
+        let (Some(c), Some(f)) = (self.changed.clone(), &self.file) else {
+            return;
+        };
+        let name = f.path().and_then(Path::file_name).unwrap_or_default();
+        let name = name.to_string_lossy().into_owned();
+        let (text, action) = match c.theirs {
+            Some(_) => (
+                format!(
+                    "{name} was written by another program since it was read here. \
+                     Overwriting it loses what was written there."
+                ),
+                "Overwrite",
+            ),
+            None => (
+                format!("{name} is not there any more, or cannot be read. Write it anew?"),
+                "Write it anew",
+            ),
+        };
+        let (mut take, mut other) = (false, false);
+        let mut pressed = None;
+        egui::Window::new("The file changed")
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.set_max_width(420.0);
+                tool_window::intro(ui, &text, "", "file-changed", || {
+                    crate::help::open_section(CHANGED_GUIDE.0, CHANGED_GUIDE.1)
+                });
+                pressed = tool_window::buttons_with(ui, action, true, None, Keys::Escape, |ui| {
+                    take = c.theirs.is_some()
+                        && ui
+                            .button("Take the file's")
+                            .on_hover_text("What the file says now; Undo brings your changes back")
+                            .clicked();
+                    other = ui.button("Save as\u{2026}").clicked();
+                })
+                .0;
+            });
+        let saved = match pressed {
+            Some(Pressed::Action) => self.save_over(None, true),
+            Some(Pressed::Cancel) => {
+                self.changed = None;
+                false
+            }
+            None if other => self.save_as(),
+            None if take => {
+                self.take_disk();
+                false
+            }
+            None => false,
+        };
+        if saved && c.close {
+            self.close_now = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+
+    /// What the file says now instead of the structure here ([`Changed`]).
+    fn take_disk(&mut self) {
+        let theirs = self.changed.take().and_then(|c| c.theirs);
+        if let (Some(t), Some(f)) = (theirs, &mut self.file) {
+            self.message = Some(match f.take(&t) {
+                Ok(()) => (
+                    "the file read again; Undo brings your changes back".into(),
+                    false,
+                ),
+                Err(e) => (format!("the file as it is now does not read: {e}"), true),
+            });
+            self.buffers.clear();
+        }
+    }
+
     /// Save as: a file chosen.
-    pub(crate) fn save_as(&mut self) {
+    pub(crate) fn save_as(&mut self) -> bool {
         let name = self
             .file
             .as_ref()
@@ -625,8 +739,9 @@ impl StructureApp {
             .set_file_name(name)
             .save_file()
         {
-            self.save(Some(&p.with_extension("ohls")));
+            return self.save(Some(&p.with_extension("ohls")));
         }
+        false
     }
 
     /// Undo: the last edit, of the structure file or of the section
@@ -707,6 +822,10 @@ impl StructureApp {
     /// done. Review the joints left only when no other is open (the windows
     /// it opens close first). False: none was open.
     fn close_tool_window(&mut self) -> bool {
+        // The question of a file written meanwhile: nothing is written.
+        if self.changed.take().is_some() {
+            return true;
+        }
         // The link question, or the Move attachment point chooser: closed
         // first, the tool still held.
         if self.link_ask.is_some() || self.link.as_ref().is_some_and(|l| l.choose.is_some()) {
@@ -885,8 +1004,13 @@ impl StructureApp {
                     error_label(ui, m.as_str());
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("Save and close").clicked() && self.save(None) {
-                        self.close_now = true;
+                    if ui.button("Save and close").clicked() {
+                        self.close_now = self.save(None);
+                        // (Asked over the file first: that question's window.)
+                        if let Some(c) = &mut self.changed {
+                            c.close = true;
+                            self.closing = false;
+                        }
                     }
                     if ui.button("Close without saving").clicked() {
                         self.close_now = true;
@@ -1277,6 +1401,7 @@ impl eframe::App for StructureApp {
         }
         self.keys(&ctx);
         self.close_question(&ctx);
+        self.changed_question(&ctx);
         self.title(&ctx);
         if self.line_values.is_some() {
             self.poll_line_values();

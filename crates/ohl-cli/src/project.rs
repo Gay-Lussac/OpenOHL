@@ -804,7 +804,7 @@ pub fn run(command: ProjectCommand) -> Result<(), String> {
             if !s.has_line() {
                 return Err("the project holds no line".into());
             }
-            std::fs::write(&out, s.export().to_json())
+            ohl_files::write_whole(&out, s.export().to_json().as_bytes())
                 .map_err(|e| format!("{}: {e}", out.display()))?;
             println!("wrote {}", out.display());
         }

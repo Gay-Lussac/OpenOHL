@@ -23,7 +23,7 @@ The same on every library page, left to right along the top.
 |---|---|---|
 | ***Library*: user guide ↗** | — | Opens this library's section of this page. |
 | the **file** picker | the file the model reads | The library's files (in a project: the project's own; else the files given, next to the line, or the default folders), one line each: an insulator assembly or a structure type by its `id — name` with its kind and length or its count of attachment points, a file of several by its name with its count of wire types or cases (*read by the model* on the one it reads). A **search** at the top of the list, ready to type when it opens, filters as you type (see *Finding an entry* below). Choosing one opens it. With changes not saved, choosing another asks first: **Save, then open …**, **Discard them** or **Stay**. *choose a file…* when none is open. |
-| **Save** | — | Writes the file (greyed out without changes, or while the file does not read: the error is shown under the line). A crash or a power cut while saving leaves the file of before or the new one, never half of one. In a project the file goes into the project. After saving the model reads its libraries again, resolves the structure types and solves every weather case: what uses the library follows. |
+| **Save** | — | Writes the file (greyed out without changes, or while the file does not read: the error is shown under the line). A crash or a power cut while saving leaves the file of before or the new one, never half of one. Written by another program since it was read here, it is [asked first](#the-file-changed); a structure type open in OHL-Structure is not written: close it there first. In a project the file goes into the project. After saving the model reads its libraries again, resolves the structure types and solves every weather case: what uses the library follows. |
 | **Discard** (with changes) | — | Drops the changes: the file as saved. ***** unsaved** beside it; a page with changes shows * on its tab and does not close. |
 | **Browse…** | — | A `.ohlw` / `.ohli` / `.ohls` / `.ohlwc` / `.ohllc` file from anywhere on the computer; in a project it is copied into the project. While the library is empty it starts at the examples shipped with OpenOHL (`libraries/cables`, `libraries/insulators`, the starter template's structure types, weather and load cases: **invented or typical values, not for design**). |
 | **New file…** | — | A new file from a template, under the name chosen (in a project: in the project). |
@@ -104,6 +104,23 @@ take as much of the disk as the libraries, 131 MB for a whole country. They
 are removed when OHL-Design closes; if it crashed, or OHL-Structure was opened
 from it and may still save into them, at a later start, a day after their last
 change.)
+
+### The file changed
+
+**Save** found the file written by another program since the page read it
+(OHL-Structure, a text editor, a synchronised folder), or not there any
+more. Nothing was written; the page says so above its buttons:
+
+| Control | What it does |
+|---|---|
+| **Overwrite** (a file gone: **Write it anew**) | Writes what the page shows; what the other program wrote is lost. |
+| **Take the file's** (not for a file gone) | The page shows what the file says now; the changes made here are dropped. |
+| **Save a copy…** | Writes what the page shows into another file, to compare the two; the question stays. |
+| **Cancel** | Nothing is written; the changes stay on the page, not saved. |
+
+A structure type that is **open in OHL-Structure** is not written here at
+all, on this page or by a pylon template built again, since the next save
+there would meet it: close it there first.
 
 ### Library sets per route
 

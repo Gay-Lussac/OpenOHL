@@ -12,6 +12,8 @@ use std::sync::{Arc, OnceLock};
 use ohl_structures::{LibraryItem, StructureType};
 use toml_edit::DocumentMut;
 
+use crate::NotWritten;
+
 /// Most edits kept for undo.
 const UNDO_STEPS: usize = 500;
 
@@ -376,24 +378,48 @@ impl StructureFile {
         }
     }
 
-    /// Saves to its file (or `to`, which it is then saved to from now on).
-    /// Refused while the text does not read.
-    pub fn save(&mut self, to: Option<&Path>) -> Result<PathBuf, String> {
+    /// `text`, what its file says now, instead of the one here: one step to
+    /// undo. Refused, nothing changed, where it does not read.
+    pub fn take(&mut self, text: &str) -> Result<(), String> {
         self.end();
+        let new = Self::parse(text, self.path.as_deref())?;
+        self.push_undo(Step {
+            what: "the file read again".to_owned(),
+            text: self.text(),
+        });
+        self.redo.clear();
+        self.saved = text.to_owned();
+        let text = new.text();
+        self.set_text(&text);
+        Ok(())
+    }
+
+    /// Saves to its file (or `to`, which it is then saved to from now on).
+    /// Refused while the text does not read; and, unless `over`, where its
+    /// file is not what was last read or saved of it
+    /// ([`NotWritten::Changed`], [`NotWritten::Gone`]: to be asked).
+    pub fn save(&mut self, to: Option<&Path>, over: bool) -> Result<PathBuf, NotWritten> {
+        self.end();
+        let failed = NotWritten::Failed;
         if let Some(e) = &self.error {
-            return Err(format!("the file does not read: {e}"));
+            return Err(failed(format!("the file does not read: {e}")));
         }
         let path = to
             .map(Path::to_path_buf)
             .or_else(|| self.path.clone())
-            .ok_or("no file yet: Save as")?;
+            .ok_or_else(|| failed("no file yet: Save as".to_owned()))?;
         let text = self.text();
-        StructureType::parse(&path, &text).map_err(|e| e.to_string())?;
-        if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        StructureType::parse(&path, &text).map_err(|e| failed(e.to_string()))?;
+        if self.path.as_deref() == Some(&path) && !over {
+            crate::write_over(&path, &self.saved, &text)?;
+        } else {
+            if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+                std::fs::create_dir_all(dir)
+                    .map_err(|e| failed(format!("{}: {e}", dir.display())))?;
+            }
+            crate::write_whole(&path, text.as_bytes())
+                .map_err(|e| failed(format!("{}: {e}", path.display())))?;
         }
-        crate::write_whole(&path, text.as_bytes())
-            .map_err(|e| format!("{}: {e}", path.display()))?;
         self.saved = text;
         self.path = Some(path.clone());
         Ok(path)

@@ -712,7 +712,7 @@ impl Ready {
                     ))
                 } else {
                     std::fs::create_dir_all(&dir)
-                        .and_then(|()| std::fs::write(&path, &text))
+                        .and_then(|()| ohl_structure_edit::write_whole(&path, text.as_bytes()))
                         .map_err(|e| format!("{}: {e}", path.display()))
                 };
                 match result {
@@ -732,6 +732,31 @@ impl Ready {
         }
     }
 
+    /// Whether the structure file on the Structure types page is open in
+    /// OHL-Structure now: told to the page, which does not write it then.
+    pub(crate) fn tell_open_there(&mut self) {
+        let kind = crate::library::LibraryKind::StructureTypes;
+        if let Some(page) = self.libraries.get_mut(&kind) {
+            page.open_there =
+                (page.file.as_deref()).is_some_and(|p| self.structure_apps.is_open(p));
+        }
+    }
+
+    /// Structure file `path` written by another part of this program: the
+    /// Structure types page showing it reads it again, unless it has changes
+    /// of its own (its Save then asks).
+    pub(crate) fn show_type_as_written(&mut self, path: &std::path::Path) {
+        let kind = crate::library::LibraryKind::StructureTypes;
+        if let Some(page) = self.libraries.get_mut(&kind)
+            && page.file.as_deref() == Some(path)
+            && !page.dirty()
+        {
+            let said = page.message.take();
+            page.open(path);
+            page.message = said;
+        }
+    }
+
     /// The folder of the project's own structure types: its folder, else a
     /// Structures folder next to the line (never the shipped library).
     pub(super) fn project_types_dir(&self) -> std::path::PathBuf {
@@ -743,7 +768,9 @@ impl Ready {
     }
 
     /// Writes structure type `id` built from a pylon template (`replace`:
-    /// the file of the type it replaces); the library is read again.
+    /// the file of the type it replaces; refused while that is open in
+    /// OHL-Structure, whose save would meet this one); the library is read
+    /// again.
     pub fn save_built_type(
         &mut self,
         id: &str,
@@ -751,6 +778,11 @@ impl Ready {
         replace: Option<std::path::PathBuf>,
     ) -> Result<std::path::PathBuf, String> {
         let path = match replace {
+            Some(p) if self.structure_apps.is_open(&p) => {
+                return Err(format!(
+                    "type {id} is open in OHL-Structure: close it there first, then build it again"
+                ));
+            }
             Some(p) => p,
             None => {
                 let dir = self.project_types_dir();
@@ -762,11 +794,13 @@ impl Ready {
                 p
             }
         };
-        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+        ohl_structure_edit::write_whole(&path, text.as_bytes())
+            .map_err(|e| format!("{}: {e}", path.display()))?;
         self.library_saved(
             crate::library::LibraryKind::StructureTypes,
             crate::library::PageAction::Saved(path.clone()),
         );
+        self.show_type_as_written(&path);
         Ok(path)
     }
 
@@ -794,7 +828,7 @@ impl Ready {
             return Err(format!("{} exists already", path.display()));
         }
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        std::fs::write(&path, p.type_text(type_id))
+        ohl_structure_edit::write_whole(&path, p.type_text(type_id).as_bytes())
             .map_err(|e| format!("{}: {e}", path.display()))?;
         self.library_saved(kind, crate::library::PageAction::Saved(path.clone()));
         let mut s = stored

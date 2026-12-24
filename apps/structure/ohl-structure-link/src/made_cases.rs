@@ -483,7 +483,8 @@ impl MadeCases {
 
     /// Writes the file.
     pub fn save(&self, path: &Path) -> Result<(), String> {
-        std::fs::write(path, self.to_toml()?).map_err(|e| format!("{}: {e}", path.display()))
+        ohl_structure_edit::write_whole(path, self.to_toml()?.as_bytes())
+            .map_err(|e| format!("{}: {e}", path.display()))
     }
 
     /// Whether they are the cases the plugin would make now: made from

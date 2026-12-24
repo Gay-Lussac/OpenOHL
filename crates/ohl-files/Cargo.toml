@@ -1,0 +1,12 @@
+[package]
+name = "ohl-files"
+description = "OpenOHL files of the user: written whole or not at all, never over what another program wrote meanwhile unasked"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true

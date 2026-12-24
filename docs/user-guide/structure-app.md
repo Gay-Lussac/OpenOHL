@@ -680,6 +680,22 @@ File › Quit, ⌘Q) while the structure has changes not saved.
 | **Close without saving** | closes; the changes since the last save are lost |
 | **Cancel** (or the window's ×) | keeps the window open, nothing changed |
 
+### The file changed
+
+**What it does**: asks before **Save** writes over a file another program
+wrote since it was opened here (OHL-Design, a text editor, a synchronised
+folder), or that is not there any more. Nothing is written until one of
+these is pressed.
+
+| Control | What it does |
+|---|---|
+| **Overwrite** (a file gone: **Write it anew**) | writes the structure as it is here; what the other program wrote is lost |
+| **Take the file's** (not for a file gone) | the structure as the file says it now; **Undo** brings your changes back |
+| **Save as…** | writes yours into another file, which is then the file edited |
+| **Cancel** (Escape) | nothing is written, your changes stay, not saved |
+
+Asked by **Save and close**, the window closes once the file is saved.
+
 ### About OHL-Structure
 
 **What it does**: Help › About: the program's name and **version**, what

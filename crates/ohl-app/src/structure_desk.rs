@@ -73,6 +73,7 @@ impl StructureDesk {
 
     /// The window: the editor; ⌘S / Ctrl+S saves.
     pub fn ui(&mut self, ui: &mut egui::Ui, rs: Option<&egui_wgpu::RenderState>, ahead: &mut f64) {
+        self.page.open_there = self.apps.is_open(&self.path);
         let save = ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::S));
         if save && self.page.dirty() {
             match self.page.save() {

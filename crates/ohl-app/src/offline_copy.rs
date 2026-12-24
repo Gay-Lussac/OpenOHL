@@ -53,7 +53,8 @@ pub fn export_to(model: &Model, line: &str, path: &Path) -> Result<String, Strin
         .ok_or("a bundle is written from a project (.ohl)")?;
     let bundle = s.export_bundle(line).map_err(|e| e.to_string())?;
     let text = serde_json::to_string(&bundle).map_err(|e| e.to_string())?;
-    std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+    ohl_structure_edit::write_whole(path, text.as_bytes())
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     let mut out = format!(
         "wrote {}: branch {line}, {} revision(s) up to {} in {:.0?}",
         path.display(),

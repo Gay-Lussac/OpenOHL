@@ -482,7 +482,8 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
         spotted
             .resolve(&types, &ins)
             .map_err(|e| format!("the spotted line: {e}"))?;
-        std::fs::write(path, spotted.to_json()).map_err(|e| format!("{}: {e}", path.display()))?;
+        ohl_files::write_whole(path, spotted.to_json().as_bytes())
+            .map_err(|e| format!("{}: {e}", path.display()))?;
         println!(
             "wrote {} ({} structures, {} sections)",
             path.display(),

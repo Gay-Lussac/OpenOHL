@@ -270,10 +270,12 @@ pub(super) fn defaults_window(ctx: &egui::Context, r: &mut Ready) {
                         .set_file_name(format!("defaults.{ext}"))
                         .save_file()
                 {
-                    message = Some(match std::fs::write(&p, draft.to_text()) {
-                        Ok(()) => (format!("exported to {}", p.display()), false),
-                        Err(e) => (format!("{}: {e}", p.display()), true),
-                    });
+                    message = Some(
+                        match ohl_structure_edit::write_whole(&p, draft.to_text().as_bytes()) {
+                            Ok(()) => (format!("exported to {}", p.display()), false),
+                            Err(e) => (format!("{}: {e}", p.display()), true),
+                        },
+                    );
                 }
                 if ui
                     .button("Import…")

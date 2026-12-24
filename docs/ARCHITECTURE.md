@@ -68,6 +68,7 @@ Every core module is a Rust crate under `crates/` (workspace members, with `apps
 | Crate | Responsibility |
 |---|---|
 | `ohl-core` | Units (SI inside, US customary and SI at the boundary), geometry, the project grid of spatial chunks, time budgets and cancellation (exit clauses), text and file helpers |
+| `ohl-files` | The files a user edits as every program writes them: whole or not at all (`write_whole`), and never unasked over what another program wrote meanwhile (`write_over`); no other crate of the workspace under it |
 | `ohl-cables` | Wire library (`.ohlw`): components, composite properties, stress-strain and creep curves, wire models, electrical data |
 | `ohl-weather` | Weather cases (`.ohlwc`: temperature, wind, ice) and the loads they put on wires; code-agnostic |
 | `ohl-wireloads` | Additional loads on wires: point loads (N) and distributed loads (N/m), permanent or per load case |

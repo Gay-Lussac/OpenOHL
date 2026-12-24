@@ -94,13 +94,23 @@ Rules:
   undo and redo steps; a library step no longer reachable is dropped);
   a file changed outside since is not undone. Members' cross-section lists
   (`section_choices`) hold the library's ids, then the file's.
-- **Files a user edits are written whole** (`ohl_structure_edit::write_whole`):
+- **Files a user edits are written whole** (`ohl_files::write_whole`, a crate of its own
+  so that every program can use it; `ohl_structure_edit` hands it on):
   beside the file, flushed, renamed over it, so a crash leaves the old one or the new
   one. A link stays a link, permissions stay, a read-only file is refused; where nothing
   can be put beside it the file is written directly. Used for the structure file, the
-  typed loads, the cross-section library, presets, kept details, a design code's files
-  and, in OHL-Foundations, the foundation and the ground. Exports, reports and the
-  files made anew from the line are written directly: they can be made again.
+  typed loads, the cross-section library, presets, kept details, a design code's files,
+  every library and rule file, a line written by the command line, a branch's bundle, the
+  load cases made for a structure and, in OHL-Foundations, the foundation and the ground.
+  Reports, tables, drawings and what is handed from one program to the other are written
+  directly: they can be made again.
+- **A file another program wrote meanwhile is not written over unasked**
+  (`ohl_files::write_over`): the text on the disk is compared with the one last read or
+  written. `StructureFile::save` answers `NotWritten::Changed` or `Gone`, the window asks
+  (`app::Changed`); the library pages of OHL-Design and the files of OHL-Foundations use
+  the same function. OHL-Design does not write a structure type at all while it is open in
+  OHL-Structure (`StructureApps::is_open`: Move attachment point, the Structure types page,
+  a pylon template built again).
 - **Started from a project**: the line application passes the working
   copy's folders (`--insulators`, `--sections`, the structure file in
   `structures/`), and its `StructureApps` watch hashes the library files

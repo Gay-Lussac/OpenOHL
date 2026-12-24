@@ -19,6 +19,7 @@ use ohl_structure_edit::Handle;
 use ohl_structures::structures::to_local;
 
 use crate::app::App;
+use crate::library::LibraryKind;
 use crate::selection::Selection;
 use crate::tests::{gpu, press, typed_project};
 use crate::tools::Tool;
@@ -940,6 +941,98 @@ fn move_attachment_point_in_the_type() {
         !error && status.contains("type type-02") && status.contains("T2, T4"),
         "{status}"
     );
+}
+
+/// The button `label` clicked.
+fn press_button(h: &mut Harness<'_, App>, label: &str) {
+    h.get_by_label(label).click();
+    h.run();
+}
+
+/// The file of type-02, its text, and its page with a change not saved.
+fn type_page_changed(h: &mut Harness<'_, App>) -> (PathBuf, String) {
+    let r = h.state_mut().ready().unwrap();
+    let types = &r.model.types.as_ref().unwrap().0;
+    let path = types.path("type-02").unwrap().to_path_buf();
+    let text = std::fs::read_to_string(&path).unwrap();
+    r.edit_type("type-02");
+    let page = r.libraries.get_mut(&LibraryKind::StructureTypes).unwrap();
+    page.workspace.on = false;
+    page.replace_text_for_test(&format!("{text}\n# mine\n"));
+    assert!(page.dirty());
+    (path, text)
+}
+
+/// What another program wrote in a type's file since its page read it is
+/// not written over unasked (2026-12-24: it was, without a word): asked on
+/// the page, by Save all too.
+#[test]
+fn a_type_written_meanwhile_is_never_written_over_unasked() {
+    let mut h = harness(typed_project("type-meanwhile"), false);
+    let (path, text) = type_page_changed(&mut h);
+    h.run();
+    let theirs = format!("{text}\n# theirs\n");
+    let mine = format!("{text}\n# mine\n");
+    let says = || std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, &theirs).unwrap();
+    h.state_mut().ready().unwrap().save_all();
+    h.run();
+    assert_eq!(says(), theirs);
+    let page = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        let page = &r.libraries[&LibraryKind::StructureTypes];
+        (page.text().unwrap(), page.dirty())
+    };
+    assert_eq!(page(&mut h), (mine.clone(), true));
+    shot(&mut h, "library-file-changed");
+    // Cancel: nothing written, the changes stay; the next save asks again.
+    press_button(&mut h, "Cancel");
+    assert_eq!(
+        (says(), page(&mut h)),
+        (theirs.clone(), (mine.clone(), true))
+    );
+    h.state_mut().ready().unwrap().save_all();
+    h.run();
+    press_button(&mut h, "Take the file's");
+    assert_eq!(page(&mut h), (theirs.clone(), false));
+    // Written over when asked to.
+    type_page_changed(&mut h);
+    let mine = format!("{theirs}\n# mine\n");
+    std::fs::write(&path, &text).unwrap();
+    h.state_mut().ready().unwrap().save_all();
+    h.run();
+    press_button(&mut h, "Overwrite");
+    assert_eq!((says(), page(&mut h)), (mine.clone(), (mine, false)));
+}
+
+/// While a type is open in OHL-Structure neither its page nor a pylon
+/// template built again writes its file (2026-12-24: only Move attachment
+/// point asked): the next save there would meet it.
+#[cfg(unix)]
+#[test]
+fn a_type_open_in_ohl_structure_is_not_written_here() {
+    let mut h = harness(typed_project("type-open-there"), false);
+    let (path, text) = type_page_changed(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    // (A program that runs until its input ends.)
+    let child = std::process::Command::new("cat")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    r.structure_apps.watch(&path, "type-02", Some(child), None);
+    r.save_all();
+    let (status, _) = r.status.clone().unwrap();
+    assert!(status.contains("open in OHL-Structure"), "{status}");
+    let again = r.save_built_type("type-02", &text, Some(path.clone()));
+    assert!(again.unwrap_err().contains("open in OHL-Structure"));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+    // Closed there (its watch dropped, and with it the program's input):
+    // saved.
+    r.structure_apps.watch(&path, "type-02", None, None);
+    r.save_all();
+    let saved = std::fs::read_to_string(&path).unwrap();
+    assert!(saved.ends_with("# mine\n"), "{:?}", r.status);
 }
 
 /// Move attachment point on a place holding two points (A9 added on joint

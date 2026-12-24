@@ -431,7 +431,7 @@ pub fn list(project: Option<&Path>, plugins: &[PathBuf], out: Option<&Path>) -> 
                         "{}.{EXTENSION}",
                         ohl_drawing::export::file_stem(&f.name.replace('/', "-"))
                     ));
-                    std::fs::write(&file, t.embedded())
+                    ohl_files::write_whole(&file, t.embedded().as_bytes())
                         .map_err(|e| format!("{}: {e}", file.display()))?;
                 }
             }

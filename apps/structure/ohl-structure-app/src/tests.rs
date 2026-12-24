@@ -238,3 +238,64 @@ fn closing_with_changes_asks_first() {
     assert!(!h.state().closing && h.state().dirty());
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
+
+/// What another program wrote in the file since it was opened is not written
+/// over unasked (2026-12-24: it was, without a word); Save and close asks it
+/// too, and closes once saved.
+#[test]
+fn a_file_written_meanwhile_is_never_written_over_unasked() {
+    let path = copy_of("type-01.ohls", "meanwhile");
+    let mut h = harness(&path);
+    h.get_by_label("Add a point").click();
+    h.run();
+    let mine = h.state().file.as_ref().unwrap().text();
+    let says = || std::fs::read_to_string(&path).unwrap();
+    let theirs = format!("{}\n# theirs\n", says());
+    std::fs::write(&path, &theirs).unwrap();
+    let asked = |h: &mut Harness<'static, StructureApp>| {
+        assert!(!h.state_mut().save(None));
+        h.run();
+        assert!(h.state().changed.is_some() && h.state().dirty());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), theirs);
+    };
+    asked(&mut h);
+    h.get_by_label_contains("was written by another program");
+    crate::help_ui_tests::shot(&mut h, "file-changed", None);
+    // Escape and Cancel: nothing done.
+    h.key_press(egui::Key::Escape);
+    h.run();
+    assert!(h.state().changed.is_none());
+    asked(&mut h);
+    h.get_by_label("Cancel").click();
+    h.run();
+    assert!(h.state().changed.is_none());
+    // Theirs taken; undone, mine is back and not saved.
+    asked(&mut h);
+    h.get_by_label("Take the file's").click();
+    h.run();
+    let text = |h: &Harness<'static, StructureApp>| h.state().file.as_ref().unwrap().text();
+    assert_eq!((text(&h), h.state().dirty()), (theirs.clone(), false));
+    h.state_mut().undo();
+    assert_eq!(text(&h), mine);
+    // Save and close.
+    std::fs::write(&path, says() + "# again\n").unwrap();
+    h.state_mut().closing = true;
+    h.run();
+    h.get_by_label("Save and close").click();
+    h.run();
+    assert!(!h.state().closing);
+    assert!(h.state().changed.as_ref().is_some_and(|c| c.close));
+    h.get_by_label("Overwrite").click();
+    h.run();
+    assert_eq!(says(), mine);
+    assert!(h.state().changed.is_none() && !h.state().dirty());
+    // Gone: said, and written again only when asked.
+    h.state_mut().undo();
+    std::fs::remove_file(&path).unwrap();
+    assert!(!h.state_mut().save(None));
+    h.run_steps(4);
+    assert!(h.query_by_label("Take the file's").is_none());
+    h.get_by_label("Write it anew").click();
+    h.run_steps(4);
+    assert!(path.is_file());
+}

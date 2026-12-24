@@ -14,6 +14,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
+use ohl_structure_edit::{NotWritten, write_over};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, Value};
 
 use crate::model::Sources;
@@ -1257,6 +1258,11 @@ mod edited {
             self.dirty.set(None);
         }
 
+        /// The text as read or last written.
+        pub fn saved(&self) -> &str {
+            &self.saved
+        }
+
         /// The document, to read.
         pub fn doc(&self) -> Option<&DocumentMut> {
             self.doc.as_ref()
@@ -1323,6 +1329,10 @@ mod edited {
     }
 }
 
+/// Why a structure type open in OHL-Structure is not written here.
+pub const OPEN_THERE: &str = "the type is open in OHL-Structure: close it there first, then save \
+                              here (nothing is written, the changes stay)";
+
 /// An open library page.
 pub struct LibraryPage {
     /// Which library.
@@ -1368,6 +1378,12 @@ pub struct LibraryPage {
     /// A file picked in the list while the one open has changes not
     /// saved: asked first (save, discard or stay).
     pub pending: Option<PathBuf>,
+    /// Save found the file written by another program, or gone: asked
+    /// first ([`Self::changed_ui`]).
+    changed: Option<NotWritten>,
+    /// Structure types: the file is open in OHL-Structure now (told by the
+    /// application): not saved here, its own save would meet this one.
+    pub open_there: bool,
     /// Each file's line in the list, read once (a file saved is read
     /// again).
     entries: HashMap<PathBuf, crate::pick_list::Entry>,
@@ -1471,6 +1487,8 @@ impl LibraryPage {
             search_files: String::new(),
             search_items: String::new(),
             pending: None,
+            changed: None,
+            open_there: false,
             entries: HashMap::new(),
             uses: None,
         };
@@ -1490,6 +1508,7 @@ impl LibraryPage {
     pub fn open(&mut self, path: &Path) {
         self.buffers.clear();
         self.pending = None;
+        self.changed = None;
         // A new pylon: nothing picked, the view fitted to it.
         let on = self.workspace.on;
         self.workspace = Default::default();
@@ -1586,8 +1605,18 @@ impl LibraryPage {
         };
     }
 
-    /// Saves the file when it reads.
+    /// Saves the file when it reads. Refused while it is open in
+    /// OHL-Structure; where another program wrote in it since it was read
+    /// here, or it is gone, asked first ([`Self::changed_ui`]).
     pub fn save(&mut self) -> Result<PathBuf, String> {
+        self.save_over(false)
+    }
+
+    /// [`Self::save`]; `over`: whatever the file says now.
+    fn save_over(&mut self, over: bool) -> Result<PathBuf, String> {
+        if self.open_there {
+            return Err(OPEN_THERE.into());
+        }
         self.raise_load_case_version();
         self.raise_wire_version();
         let (Some(path), Some(text)) = (self.file.clone(), self.text()) else {
@@ -1597,8 +1626,17 @@ impl LibraryPage {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
-        ohl_structure_edit::write_whole(&path, text.as_bytes())
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+        if over {
+            ohl_structure_edit::write_whole(&path, text.as_bytes())
+                .map_err(|e| format!("{}: {e}", path.display()))?;
+        } else if let Err(e) = write_over(&path, self.edited.saved(), &text) {
+            let said = format!("not saved: {e}");
+            if !matches!(e, NotWritten::Failed(_)) {
+                self.changed = Some(e);
+            }
+            return Err(said);
+        }
+        self.changed = None;
         self.edited.set_saved(text);
         // Its line in the list read again.
         self.entries.remove(&path);
@@ -2018,6 +2056,79 @@ impl LibraryPage {
         action
     }
 
+    /// Save found another text in the file than the one read here, or no
+    /// file: overwrite it, take what it says, keep a copy of what is here,
+    /// or nothing.
+    fn changed_ui(&mut self, ui: &mut egui::Ui) -> Option<PageAction> {
+        let gone = match self.changed {
+            Some(NotWritten::Changed(_)) => false,
+            Some(NotWritten::Gone) => true,
+            _ => return None,
+        };
+        let file = self.file.clone()?;
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        let mut action = None;
+        ui.colored_label(
+            ui.visuals().warn_fg_color,
+            if gone {
+                format!("{name} is not there any more, or cannot be read. Write it anew?")
+            } else {
+                format!(
+                    "{name} was written by another program since it was read here. \
+                     Overwriting it loses what was written there."
+                )
+            },
+        );
+        ui.horizontal_wrapped(|ui| {
+            let over = if gone { "Write it anew" } else { "Overwrite" };
+            if ui.button(over).clicked() {
+                match self.save_over(true) {
+                    Ok(p) => {
+                        action = Some(PageAction::Saved(p));
+                        if let Some(next) = self.pending.take() {
+                            self.open(&next);
+                        }
+                    }
+                    Err(e) => self.message = Some((e, true)),
+                }
+            }
+            if !gone
+                && ui
+                    .button("Take the file's")
+                    .on_hover_text("What the file says now; the changes here are dropped")
+                    .clicked()
+            {
+                self.open(&file);
+            }
+            if ui
+                .button("Save a copy…")
+                .on_hover_text("Writes what is here into another file; this question stays")
+                .clicked()
+                && let Some(text) = self.text()
+                && let Some(to) = rfd::FileDialog::new()
+                    .add_filter(self.kind.title(), &[self.kind.extension()])
+                    .set_file_name(&*name)
+                    .save_file()
+            {
+                self.message = Some(
+                    match ohl_structure_edit::write_whole(&to, text.as_bytes()) {
+                        Ok(()) => (format!("written to {}", to.display()), false),
+                        Err(e) => (format!("{}: {e}", to.display()), true),
+                    },
+                );
+            }
+            if ui
+                .button("Cancel")
+                .on_hover_text("Nothing is written; the changes stay here, not saved")
+                .clicked()
+            {
+                self.changed = None;
+            }
+        });
+        ui.separator();
+        action
+    }
+
     /// The file open: its buttons, what the model reads, its fields.
     fn page_ui(
         &mut self,
@@ -2026,6 +2137,7 @@ impl LibraryPage {
         cx: PageContext<'_>,
     ) -> Option<PageAction> {
         let mut action = self.pending_ui(ui);
+        action = self.changed_ui(ui).or(action);
         let kind = self.kind;
         ui.horizontal_wrapped(|ui| {
             if let Some(said) = crate::help::guide_button(ui, &kind.library_name(), kind.help()) {

@@ -408,7 +408,8 @@ impl Generated {
             structure_wind_stem(&self.plugin),
             ohl_sections::SECTION_FILE_EXTENSION
         ));
-        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+        ohl_files::write_whole(&path, text.as_bytes())
+            .map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(Some(path))
     }
 
@@ -464,7 +465,8 @@ impl Generated {
                 if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
                     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
                 }
-                std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+                ohl_files::write_whole(path, text.as_bytes())
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
             }
             out.push((r, w));
         }
@@ -492,7 +494,8 @@ impl Generated {
             if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
                 std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
             }
-            std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+            ohl_files::write_whole(path, text.as_bytes())
+                .map_err(|e| format!("{}: {e}", path.display()))?;
         }
         Ok(())
     }
@@ -563,7 +566,8 @@ pub fn write_rule_presets(
             if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
                 std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
             }
-            std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+            ohl_files::write_whole(path, text.as_bytes())
+                .map_err(|e| format!("{}: {e}", path.display()))?;
         }
         out.push((r, w));
     }

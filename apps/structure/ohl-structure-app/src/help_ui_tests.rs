@@ -72,6 +72,7 @@ fn every_panel_opens_its_section() {
         crate::joint_tools::CONTINUOUS_PAGE,
         crate::menus::ABOUT_GUIDE,
         crate::app::UNSAVED_GUIDE,
+        crate::app::CHANGED_GUIDE,
     ] {
         assert!(
             ohl_ui::tool_window::has_heading(&read(page), anchor),

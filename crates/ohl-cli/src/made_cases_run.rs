@@ -402,7 +402,7 @@ fn keep(
         );
     }
     for (k, f) in files.iter().enumerate() {
-        std::fs::write(&f.path, &f.text)
+        ohl_files::write_whole(&f.path, f.text.as_bytes())
             .map_err(|e| format!("{k} of {n} written, then: {}: {e}", f.path.display()))?;
     }
     Ok(Some(format!("{what} created beside the structure files")))

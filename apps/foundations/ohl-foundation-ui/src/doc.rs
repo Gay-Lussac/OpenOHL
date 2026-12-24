@@ -11,6 +11,7 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use ohl_structure_edit::{NotWritten, write_over, write_whole};
 use toml_edit::DocumentMut;
 
 use crate::files::written;
@@ -254,20 +255,18 @@ impl Doc {
             .ok_or(NotSaved::NoFile)?
             .to_owned();
         if self.path.as_deref() == Some(&path) && !over {
-            match std::fs::read_to_string(&path) {
-                Ok(t) if t == self.base => {}
-                Ok(t) => {
-                    self.disk = Disk::Changed(t);
-                    return Err(NotSaved::Changed);
-                }
-                Err(_) => {
-                    self.disk = Disk::Gone;
-                    return Err(NotSaved::Changed);
-                }
+            if let Err(e) = write_over(&path, &self.base, &self.text) {
+                self.disk = match e {
+                    NotWritten::Changed(t) => Disk::Changed(t),
+                    NotWritten::Gone => Disk::Gone,
+                    NotWritten::Failed(e) => return Err(NotSaved::Failed(e)),
+                };
+                return Err(NotSaved::Changed);
             }
+        } else {
+            write_whole(&path, self.text.as_bytes())
+                .map_err(|e| NotSaved::Failed(format!("{}: {e}", path.display())))?;
         }
-        ohl_structure_edit::write_whole(&path, self.text.as_bytes())
-            .map_err(|e| NotSaved::Failed(format!("{}: {e}", path.display())))?;
         self.end();
         self.base.clone_from(&self.text);
         self.seen = written(&path);

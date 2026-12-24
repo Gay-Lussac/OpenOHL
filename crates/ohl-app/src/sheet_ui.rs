@@ -734,7 +734,8 @@ pub fn template_action(
         }
         Action::SaveAs(path) => {
             let t = resolve(model, template, plugins)?;
-            std::fs::write(&path, t.embedded()).map_err(|e| format!("{}: {e}", path.display()))
+            ohl_structure_edit::write_whole(&path, t.embedded().as_bytes())
+                .map_err(|e| format!("{}: {e}", path.display()))
         }
     }
 }

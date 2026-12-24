@@ -128,7 +128,8 @@ fn template(plugin: &Path, out: Option<&Path>) -> Result<(), String> {
     let text = ohl_io::codes::template(&host()?, plugin)?;
     match out {
         Some(p) => {
-            std::fs::write(p, text).map_err(|e| format!("{}: {e}", p.display()))?;
+            ohl_files::write_whole(p, text.as_bytes())
+                .map_err(|e| format!("{}: {e}", p.display()))?;
             println!("wrote {}", p.display());
         }
         None => print!("{text}"),

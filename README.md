@@ -86,6 +86,7 @@ One Rust crate per module, in [`crates/`](crates/) (the structure application's 
 | Crate | What it holds |
 |---|---|
 | `ohl-core` | Units, geometry, project grid, time budgets (exit clauses) |
+| `ohl-files` | Files of the user, written whole or not at all and never unasked over another program's changes |
 | `ohl-cables` | Wire library (`.ohlw`), stress-strain and creep models |
 | `ohl-weather` | Weather cases (`.ohlwc`) and the loads they put on wires |
 | `ohl-wireloads` | Point and distributed loads on wires |

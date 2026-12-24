@@ -13,6 +13,7 @@ authors = ["OpenOHL contributors"]
 
 [workspace.dependencies]
 ohl-core = { path = "crates/ohl-core" }
+ohl-files = { path = "crates/ohl-files" }
 ohl-cables = { path = "crates/ohl-cables" }
 ohl-sagtension = { path = "crates/ohl-sagtension" }
 ohl-weather = { path = "crates/ohl-weather" }

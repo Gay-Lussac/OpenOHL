@@ -389,6 +389,6 @@ fn the_heights_say_a_rule_file_that_does_not_read() {
     let said = w.out_of_date(&model, &none).unwrap();
     assert!(said.contains("the rule files"), "{said}");
     let (verdict, flagged, _) = run(&mut w);
-    assert!(verdict.contains("above 1 m") && flagged, "{verdict}");
+    assert!(verdict.contains("above 1.00 m") && flagged, "{verdict}");
     assert!(!verdict.contains("NOT CHECKED"), "{verdict}");
 }

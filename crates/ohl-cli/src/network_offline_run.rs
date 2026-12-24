@@ -179,8 +179,13 @@ pub fn make_bundle(file: &Path, out: &Path) -> Result<Bundle, String> {
     let s = Session::open(file).map_err(|e| e.to_string())?;
     record_offline_plugins(&s, installed_plugins)?;
     let b = s.offline_bundle().map_err(|e| e.to_string())?;
-    std::fs::write(out, serde_json::to_string(&b).map_err(|e| e.to_string())?)
-        .map_err(|e| format!("{}: {e}", out.display()))?;
+    ohl_files::write_whole(
+        out,
+        serde_json::to_string(&b)
+            .map_err(|e| e.to_string())?
+            .as_bytes(),
+    )
+    .map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(b)
 }
 

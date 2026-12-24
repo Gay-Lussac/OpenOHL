@@ -428,6 +428,7 @@ impl TabViewer for Viewer<'_> {
             }
             Tab::Library(kind) => {
                 let kind = *kind;
+                r.tell_open_there();
                 let sources = r.model.sources.clone();
                 let page = r
                     .libraries

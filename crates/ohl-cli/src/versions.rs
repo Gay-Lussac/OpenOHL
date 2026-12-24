@@ -1859,7 +1859,8 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
                 (Some(branch), Some(out), None) => {
                     let b = s.export_bundle(&branch).map_err(err)?;
                     let text = serde_json::to_string(&b).map_err(|e| e.to_string())?;
-                    std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
+                    ohl_files::write_whole(&out, text.as_bytes())
+                        .map_err(|e| format!("{}: {e}", out.display()))?;
                     println!(
                         "wrote {}: branch {branch}, {} revisions, {} blobs",
                         out.display(),

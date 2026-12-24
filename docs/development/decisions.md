@@ -8,6 +8,33 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (every file of the user is written whole)
+
+Since 2026-12-23 the files edited in OHL-Structure and OHL-Foundations are written beside the old
+one and renamed over it, so that a crash leaves one of the two whole. Some files of the user were
+still written directly, and a crash in the middle left half of one: every rule file, a structure type
+changed by Move attachment point or built again from a pylon template, the load cases made for a
+structure, new insulator assemblies and structure types, the files a design code's plugin gives, the
+default values and sheet templates kept as files, exported libraries, load case recipes and load
+tables, a branch's bundle, and every line the command line writes, over its own file with
+`tensions --write`.
+
+The writer is a crate of its own now (`crates/ohl-files`, `write_whole`), since the rule files are
+written by a crate that cannot use one of OHL-Structure's. Reports, tables and drawings are still
+written directly: they can be made again.
+
+## 2026-12-24 (a file another program wrote meanwhile is not written over unasked)
+
+OHL-Foundations asks before it writes over a file that changed since it was read. OHL-Structure and
+the library pages of OHL-Design did not look: with a type open in both, the second to save took back
+what the first had saved, without a word (since the first versions of both). Now one function
+answers for all three (`ohl_files::write_over`): the text on the disk is compared with the one last
+read or written, and if it is another one, or none, nothing is written and the window asks:
+overwrite, take the file's, keep yours in another file, or nothing.
+
+OHL-Design does not write a structure type while it is open in OHL-Structure. Only Move attachment
+point asked for that; the Structure types page and a pylon template built again do too.
+
 ## 2026-12-24 (a rule file that does not read is no missing limit)
 
 The report of the structure heights takes the lowest aviation limit of the project's rule files. In

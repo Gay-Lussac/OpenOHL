@@ -459,7 +459,8 @@ impl LoadCasesTab {
 
     /// Writes the load table as CSV.
     pub fn export_table(&self, path: &Path) -> Result<(), String> {
-        std::fs::write(path, self.table().to_csv()).map_err(|e| format!("{}: {e}", path.display()))
+        ohl_structure_edit::write_whole(path, self.table().to_csv().as_bytes())
+            .map_err(|e| format!("{}: {e}", path.display()))
     }
 
     /// The arrows of the case shown: each row's force at its point, joint
@@ -1112,7 +1113,8 @@ pub fn export_recipes(f: &StructureFile, path: &Path) -> Result<(), String> {
     } else {
         StructureLoadCases::new(&format!("{} load cases", t.name), cases).to_toml()
     };
-    std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+    ohl_structure_edit::write_whole(path, text.as_bytes())
+        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 pub use ohl_structure_loads::STORED_FROM_LINE;

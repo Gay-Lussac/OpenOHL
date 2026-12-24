@@ -2514,7 +2514,8 @@ impl RuleSet {
 
     /// Writes the rule file.
     pub fn save(&self, path: &Path) -> Result<(), String> {
-        std::fs::write(path, self.to_toml()).map_err(|e| format!("{}: {e}", path.display()))
+        ohl_files::write_whole(path, self.to_toml().as_bytes())
+            .map_err(|e| format!("{}: {e}", path.display()))
     }
 }
 
@@ -2886,6 +2887,27 @@ mod to_ground_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Saved over an existing file, the rules are another file in its place:
+    /// a crash in the middle leaves the old one whole.
+    #[cfg(unix)]
+    #[test]
+    fn a_rule_file_is_written_whole() {
+        use std::os::unix::fs::MetadataExt;
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-rules-whole-{}", std::process::id())),
+        );
+        std::fs::create_dir_all(&dir).unwrap();
+        let at = dir.join("rules.ohlr");
+        RuleSet::ground(7.0).save(&at).unwrap();
+        let first = std::fs::File::open(&at).unwrap();
+        RuleSet::ground(8.0).save(&at).unwrap();
+        // (The old one still open: its number is not given again.)
+        let old = first.metadata().unwrap().ino();
+        assert_ne!(std::fs::metadata(&at).unwrap().ino(), old);
+        assert_eq!(RuleSet::load(&at).unwrap(), RuleSet::ground(8.0));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+    }
 
     /// `[check] local = true` (2026-11-03) is read and written back; the
     /// old overrides' keys are still read and ignored (not written).

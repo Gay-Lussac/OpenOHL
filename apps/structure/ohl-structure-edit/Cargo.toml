@@ -10,6 +10,7 @@ authors.workspace = true
 
 [dependencies]
 ohl-core.workspace = true
+ohl-files.workspace = true
 ohl-structures.workspace = true
 ohl-sections.workspace = true
 toml_edit = "0.25"

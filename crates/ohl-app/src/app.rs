@@ -2111,6 +2111,7 @@ impl Ready {
             .filter(|(_, p)| p.dirty())
             .map(|(k, _)| *k)
             .collect();
+        self.tell_open_there();
         for k in kinds {
             let page = self.libraries.get_mut(&k).expect("listed");
             match page.save() {

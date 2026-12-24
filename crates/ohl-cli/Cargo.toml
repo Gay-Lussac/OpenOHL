@@ -17,6 +17,7 @@ doc = false
 
 [dependencies]
 ohl-core.workspace = true
+ohl-files.workspace = true
 ohl-validation.workspace = true
 ohl-plugins.workspace = true
 ohl-server = { workspace = true, features = ["network"] }

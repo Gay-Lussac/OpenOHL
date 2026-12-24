@@ -1182,12 +1182,14 @@ impl Ready {
             .is_some_and(|p| self.structure_apps.is_open(p));
         let (path, text, what) =
             crate::link_tool::type_edit(&self.model, id, label, joint, how, open_there)?;
-        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+        ohl_structure_edit::write_whole(&path, text.as_bytes())
+            .map_err(|e| format!("{}: {e}", path.display()))?;
         log::info!("{what}");
         self.library_saved(
             crate::library::LibraryKind::StructureTypes,
-            crate::library::PageAction::Saved(path),
+            crate::library::PageAction::Saved(path.clone()),
         );
+        self.show_type_as_written(&path);
         self.status = Some((what, false));
         self.selection = Selection::Point {
             structure: id.to_owned(),

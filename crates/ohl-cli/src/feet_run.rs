@@ -171,7 +171,8 @@ pub fn feet(args: &FeetArgs) -> Result<(), String> {
         .as_ref()
         .ok_or("give --out FILE to write the line with them")?;
     line.validate().map_err(|e| e.to_string())?;
-    std::fs::write(out, line.to_json()).map_err(|e| format!("{}: {e}", out.display()))
+    ohl_files::write_whole(out, line.to_json().as_bytes())
+        .map_err(|e| format!("{}: {e}", out.display()))
 }
 
 #[cfg(test)]

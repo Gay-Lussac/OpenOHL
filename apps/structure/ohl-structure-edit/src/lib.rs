@@ -45,7 +45,6 @@ pub mod rebuild;
 pub mod refs;
 pub mod section_library;
 pub mod symmetry;
-mod whole_file;
 pub mod working_copy;
 
 pub use body::{
@@ -78,10 +77,10 @@ pub use load_cases::{
     take_line_load_cases,
 };
 pub use missing::{Missing, Need, Place, missing, next_level, next_level_of};
+pub use ohl_files::{NotWritten, write_over, write_whole};
 pub use other_side::{mirror_points, without_other_side};
 pub use propose::{ArmLevel, BodyPlan, propose};
 pub use rebuild::{Report, apply, rebuild, rebuild_all, remove_generator};
-pub use whole_file::write_whole;
 
 #[cfg(test)]
 mod body_tests;

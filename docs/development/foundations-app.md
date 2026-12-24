@@ -56,7 +56,8 @@ draws the `Scene` the panel gives. OHL-Foundations is that program ([below](#the
 - **The text of a file is the truth** (`doc.rs`). An edit goes into it through `toml_edit`
   (`tree.rs`), and every line it did not change is taken from the text of before, byte for
   byte. The model reads the text; what it does not know stays there. Saved, it is written
-  whole or not at all (`ohl_structure_edit::write_whole`).
+  whole or not at all (`ohl_files::write_whole`), and over another program's changes only
+  when asked (`ohl_files::write_over`).
 - **What the line says goes first** (`of_line.rs`; 2026-12-23). `Host::of_line` gives the
   ids of `Structure::foundation` (line-values file 14); the files beside the structure
   are looked up by the id they say (`ohl_foundation_model::library::the_one`: one, or

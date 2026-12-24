@@ -12,6 +12,7 @@ authors.workspace = true
 ohl-cables.workspace = true
 ohl-clearance.workspace = true
 ohl-core.workspace = true
+ohl-files.workspace = true
 ohl-crs.workspace = true
 ohl-electrical.workspace = true
 ohl-lidar.workspace = true
