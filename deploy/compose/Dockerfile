@@ -5,6 +5,11 @@
 # network's server) on PostgreSQL 17's image, for its pg_dump and
 # pg_restore (the backups). Built from the repository's root:
 #   docker build -f deploy/compose/Dockerfile -t ohl-network:local .
+#
+# `.dockerignore` (beside the repository's README) says what of the folder
+# the build sees: no secrets, no private data, no build folders. The images
+# built on are named by version, not by one fixed state, so that a rebuild
+# takes their corrections: `docker compose build --pull`.
 FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY . .

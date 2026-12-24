@@ -13,6 +13,10 @@ use std::path::Path;
 
 use yaml_rust2::{Yaml, YamlLoader};
 
+#[cfg(unix)]
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
+
 fn root() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
 }
@@ -124,4 +128,74 @@ fn compose_files_hold_together() {
         .output()
         .unwrap();
     assert!(String::from_utf8_lossy(&help.stdout).contains("--out"));
+}
+
+/// The database starts with passwords of one's own only: not with the
+/// example's (public) nor an empty one, and it says which file to change.
+#[cfg(unix)]
+#[test]
+fn the_database_does_not_start_with_the_examples_passwords() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-compose-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    // The image's own start, here one that says what it was given.
+    let start = dir.join("docker-entrypoint.sh");
+    std::fs::write(&start, "#!/bin/sh\necho started \"$@\"\n").unwrap();
+    std::fs::set_permissions(&start, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let compose = root().join("deploy/compose");
+    let example = |name: &str| {
+        std::fs::read_to_string(compose.join(format!("secrets.example/{name}.txt"))).unwrap()
+    };
+    let run = |postgres: &str, ohl: &str| {
+        let file = |name: &str, text: &str| {
+            let p = dir.join(name);
+            std::fs::write(&p, text).unwrap();
+            p
+        };
+        let path = std::env::var("PATH").unwrap_or_default();
+        let out = std::process::Command::new("sh")
+            .arg(compose.join("db-start.sh"))
+            .arg("postgres")
+            .env("PATH", format!("{}:{path}", dir.display()))
+            .env(
+                "POSTGRES_PASSWORD_FILE",
+                file("postgres_password", postgres),
+            )
+            .env("OHL_DB_PASSWORD_FILE", file("ohl_db_password", ohl))
+            .output()
+            .unwrap();
+        let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+        (out.status.success(), text(&out.stdout), text(&out.stderr))
+    };
+    let (own, other) = ("correct horse\n", "battery staple\n");
+    let (ok, said, _) = run(own, other);
+    assert!(ok && said == "started postgres\n", "{said}");
+    for (postgres, ohl, file) in [
+        (
+            example("postgres_password"),
+            other.into(),
+            "postgres_password",
+        ),
+        (own.into(), example("ohl_db_password"), "ohl_db_password"),
+        (own.into(), "\n".to_owned(), "ohl_db_password"),
+    ] {
+        let (ok, said, why) = run(&postgres, &ohl);
+        assert!(!ok && said.is_empty(), "{said}");
+        assert!(why.contains(&format!("secrets/{file}.txt")), "{why}");
+        // Never the password itself.
+        assert!(!why.contains(postgres.trim()), "{why}");
+    }
+}
+
+/// What the image's build does not see: secrets, private data, the build
+/// folders and the history.
+#[test]
+fn the_image_is_built_without_secrets_and_private_data() {
+    let text = std::fs::read_to_string(root().join(".dockerignore")).unwrap();
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    for left_out in ["deploy/compose/secrets", "local-data", "**/target", ".git"] {
+        assert!(lines.contains(&left_out), "{left_out}");
+    }
 }

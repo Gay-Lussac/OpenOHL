@@ -20,6 +20,7 @@ Two ways, the operator's IT decides:
 
 The files: `compose.yaml` (three services), `Dockerfile` (the `ohl`
 program on PostgreSQL 17's image, for `pg_dump` and `pg_restore`),
+`db-start.sh` (looks at the passwords before the database starts),
 `initdb/20-ohl.sh` (the network's database and its role), `backup-loop.sh`
 (the backup job) and `secrets.example/` (**fake** secrets: copy and
 replace them).
@@ -56,7 +57,11 @@ committed (`.gitignore`).
 `ohl` reads `OHL_DATABASE_PASSWORD_FILE`. Never on a command line (every
 user of the computer sees those) nor in `compose.yaml`. The invitations'
 key (`server-key` in `server-state`) is a secret too: whoever holds it can
-make any user's invitation.
+make any user's invitation. The database does not start with the example's
+passwords (public, as the files are) or an empty one: `docker compose logs
+db` says which file to change. A password is set when the database is
+made; to change it later, change the file and the role in the database:
+`docker compose exec db psql -U postgres -c '\password ohl'`.
 
 **TLS to the database.** In the Compose file the database is on the
 private network of the services (`OHL_DATABASE_SSLMODE: disable`, said

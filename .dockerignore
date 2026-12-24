@@ -1,0 +1,25 @@
+# What the server image's build (deploy/compose/Dockerfile) does not see.
+# Everything it copies stays in the build's layers on the computer that
+# builds, so secrets and private data are left out, and what it has no use
+# for (build folders, the history).
+
+# Secrets and private data.
+deploy/compose/secrets
+local-data
+**/*.server-key
+**/.env
+**/*.pem
+
+# Projects and lines somebody works on (the examples' line files stay).
+**/*.ohl
+**/*.ohl-*
+
+# Build folders, tools' and editors' own.
+**/target
+.git
+.claude
+**/.venv
+**/__pycache__
+**/.DS_Store
+.idea
+.vscode
