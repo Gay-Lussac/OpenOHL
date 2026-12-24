@@ -315,7 +315,7 @@ fn a_pylon_whose_tied_feet_nearly_lift() {
     let (l, on) = loads_and_giving(&ask, &default_budget()).unwrap();
     let on = on.unwrap();
     assert!(l.failed.is_empty(), "{:?}", l.failed);
-    assert_eq!(l.cases.len(), 33);
+    assert_eq!(l.cases.len(), 42);
     assert!(on.most_rounds < 40, "{}", on.most_rounds);
     let feet = |more: f64| {
         let mut on = l.cases[0].feet.clone();
@@ -334,7 +334,7 @@ fn a_pylon_whose_tied_feet_nearly_lift() {
     }
 }
 
-/// Footings tied by beams: in all 32 states the legs, on feet that move each
+/// Footings tied by beams: in all 41 states the legs, on feet that move each
 /// other, meet at one top again, and the feet share the loads less
 /// differently than separate footings do. With beams as good as not there it
 /// is what comes of separate footings.
@@ -366,7 +366,7 @@ fn a_structure_on_footings_tied_by_beams() {
     };
     let (l, on) = solve(PYRAMID, Some(wind()), None, Some(&tied)).unwrap();
     let on = on.unwrap();
-    assert_eq!((l.cases.len(), l.failed.len()), (33, 0), "{:?}", l.failed);
+    assert_eq!((l.cases.len(), l.failed.len()), (42, 0), "{:?}", l.failed);
     assert_eq!(l.cases[0], firm.cases[0]);
     for (c, m) in l.cases[1..].iter().zip(&on.moved) {
         assert!(c.solve.contains(", beams cracked") || c.solve.contains(", beams uncracked"));

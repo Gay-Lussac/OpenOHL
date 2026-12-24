@@ -1109,8 +1109,9 @@ to the frame, the frame says how the four feet move, and so on until both agree,
 
 - **The frame** is that of the calculation, but each corner is soft or stiff by itself: 16 combinations. Each
   half of a beam lies on the ground of the footing beside it, soft or stiff with it.
-- **The beams** are uncracked in one run and cracked in another (`cracked_share`): 32 states. Without
-  `cracked_share` 16 with uncracked beams, **NOT ON THE SAFE SIDE**, and said.
+- **The beams** are uncracked in one run and cracked in another (`cracked_share`): 32 states, and nine more
+  ([below](#what-the-states-of-tied-feet-cover)). Without `cracked_share` 16 with uncracked beams and those nine,
+  **NOT ON THE SAFE SIDE**, and said.
 - **Sideways** a base gives by \\(K_{long}\\), \\(K_{short}\\) above, over the part still pressed, up to the friction of
   what presses there; what it no longer holds the beams hand on. *Conservative:* the ground beside is left out.
   With friction the frame can stand at several places close together (2 to 4 µm apart in an example that moves by
@@ -1119,12 +1120,6 @@ to the frame, the frame says how the four feet move, and so on until both agree,
   Against a turn about the upright it holds as if it rubbed at a third of its shorter side.
 - **Water** *(conservative)*: each footing has the least weight and the least resistance of the highest and the lowest.
 - **The beams' own weight** bends them before the structure stands. How the feet moved under it is taken off.
-- **What the 32 states prove:** the worst over how each footing settles and rises, for the beams uncracked and for
-  the beams cracked. *Not proven:* beams in between or cracked on one side alone; and tilt, shift and the ground
-  under the beams at another end than the settlement: **NOT ON THE SAFE SIDE**, and said. For a stiff structure on
-  four pads of 2.4 m tied by beams, 6 m apart, with a stiff end three times the soft one, tilt and shift were
-  put to either end by themselves: the force that strains the structure stayed the same under its weight and
-  under overturning over a side, and grew by 4.6 % over a corner. Safe with 5 % margin where these states govern.
 - **A stiff corner without `stiffness_upper`** counts 1 000 times as stiff as the soft one. *Conservative:* it draws
   more load and moment than ground does, up to where the ground does not carry it and the case has no result,
   though it might with the value given.
@@ -1139,6 +1134,40 @@ to the frame, the frame says how the four feet move, and so on until both agree,
   feet go with it as one stiff body, so nothing in the structure is strained. **NOT ON THE SAFE SIDE**, and said:
   that the slab bends, and that the ground can be softer under one side than under the other. Safe with the slab
   calculated as a plate on ground that is soft under one side, and its movements given as measured ones.
+
+#### What the states of tied feet cover
+
+**Proven:** with everything under a footing at one end, soft or stiff, the 32 states have the worst over how each
+footing settles and rises, for the beams uncracked and for the beams cracked. **Not proven:** beams in between or
+cracked on one side alone; and settlement, tilt, shift and the ground under the beams each at an end of its own.
+
+All 2 · 2¹⁶ combinations of those were calculated in 50 invented frames (own calculation, in proportion, nothing gaping
+or sliding): on weak, middling and strong ground, with short, long and slender beams, on slopes, on small, large and deep pads, under
+stiff and flexible structures on legs that lean more or less; under the weight, wind over a side and over a corner, and a
+twist. What a force on a foot, level or upright, can be larger by, over the largest force on a foot in that load:
+
+| Stiff end of the ground over the soft one | the 32 states | with the nine below |
+|---|---|---|
+| up to 3 times | 13 % | 6.3 % |
+| up to 10 times | 18 % | 9.0 % |
+| no highest stiffness given (1 000 times) | 41 % | 17.5 % |
+
+That much on weak ground (shear modulus 3 MPa) or under a very stiff structure. Under the ordinary one it was
+5.2 % at the most on ground of 20 MPa with a stiff end up to 10 times that, 2.0 % on 100 MPa.
+
+The first frame calculated gave 4.6 % over a corner; others gave less and much more. A margin on the forces does not cover that:
+where the 32 states hardly change a force, some mixed one does, and one and a half times the change still left
+7 %. So **nine mixed states are calculated too**, those that took most off it, found one after
+the other over 21 of the frames:
+
+- all footings on soft ground, the beams on stiff ground (cracked);
+- for each footing: it hardly settles and tilts easily, the others the other way round, and the one opposite hardly
+  shifts (cracked);
+- for each footing: it settles and hardly shifts, the others do not settle, and the one opposite hardly tilts
+  (uncracked).
+
+What is left is **NOT ON THE SAFE SIDE**, and said: safe with 8, 12 and 20 % of
+the largest force on a foot as a margin where these states govern. A highest stiffness of the ground makes it small.
 
 ### A foundation at its resistance
 

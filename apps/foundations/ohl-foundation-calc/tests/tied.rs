@@ -5,7 +5,6 @@
 //! Footings tied by beams that give under the structure on them: against
 //! separate footings, by hand, and what a load on one does to the others.
 
-use ohl_foundation_calc::frame::{Base, Beam, Bed, Corner, Frame, Load, Pulled};
 use ohl_foundation_calc::giving::{Law, Moved, Movement, Sideways, State, with_law};
 use ohl_foundation_calc::movement::HalfSpace;
 use ohl_foundation_model::foundation::FoundationType;
@@ -120,8 +119,8 @@ fn beams_without_stiffness_leave_separate_footings() {
     ];
     let (apart, tied) = (PAD.to_owned(), format!("{PAD}{}", thin()));
     let states = law(&tied, |l| l.states());
-    assert_eq!((states.len(), law(&apart, |l| l.states()).len()), (32, 16));
-    for s in states.iter().filter(|s| !s.cracked) {
+    assert_eq!((states.len(), law(&apart, |l| l.states()).len()), (41, 16));
+    for s in states.iter().filter(|s| !s.cracked && s.unlike.is_none()) {
         let [a, t] = [&apart, &tied].map(|f| law(f, |l| moved(l, s, forces)));
         assert!(a.beyond.is_none() && t.beyond.is_none());
         for (k, (a, t)) in a.feet.iter().zip(&t.feet).enumerate() {
@@ -156,6 +155,7 @@ fn a_tower_that_tips_by_hand() {
         let state = State {
             soft: vec![false; 4],
             cracked,
+            unlike: None,
         };
         let up = [a, -a, -a, a].map(|v| [0.0, 0.0, v]);
         let m = law(&format!("{PAD}{TIED}"), |l| moved(l, &state, up));
@@ -197,6 +197,7 @@ fn a_load_on_one_foot_moves_the_others_as_they_move_it() {
         let state = State {
             soft: vec![false; 4],
             cracked: true,
+            unlike: None,
         };
         let pressed = [[0.0, 0.0, -200e3]; 4];
         let alone = moved(l, &state, pressed).feet;
@@ -269,7 +270,7 @@ fn what_is_not_given_is_said() {
         FoundationType::parse(&format!("{PAD}{TIED}").replace("cracked_share = 0.4", "")).unwrap();
     let ground = GroundProfile::parse(&SAND.replace("stiffness_upper = \"150 MPa\"", "")).unwrap();
     with_law(&foundation, &ground, &feet(), |l| {
-        assert_eq!(l.states().len(), 15);
+        assert_eq!(l.states().len(), 15 + 9);
         let said = l.taken().join(" ");
         assert!(said.contains("does not move at all") && said.contains("`cracked_share`"));
         let state = State::of(&[true, false, false, false]);
@@ -323,100 +324,4 @@ fn a_slab_moves_all_feet_as_one_body() {
         let over = moved(l, &states[0], forces.map(|[x, y, z]| [x, y, 600.0 * z]));
         assert!(over.beyond.unwrap().contains("foot F0+F1+F2+F3: pressed"));
     });
-}
-
-/// What no proof covers: tilt and shift at the other end than settling, for
-/// a stiff structure on four pinned feet that shares its loads out by how far
-/// the feet are out of one plane. Every combination of both, per foot, against
-/// the 32 states calculated: the largest force that goes round.
-#[test]
-fn tilt_and_shift_apart_from_settling() {
-    let (soft, stiff) = (HalfSpace::new(50e6, 0.3), HalfSpace::new(150e6, 0.3));
-    let plan = [2.4; 2];
-    let of = |up: usize, other: usize| -> Corner {
-        let one = |s: usize| if s == 1 { &soft } else { &stiff };
-        Corner {
-            at: [0.0; 2],
-            sides: plan,
-            upright: one(up).upright(plan),
-            turning: one(other).turning(plan),
-            // (Heavy: nothing gapes, slides or lifts.)
-            weight: 1e9,
-            holds: 2e9,
-            depth: 2.5,
-            pulled: Pulled::AsPressed,
-            rough: 1.0,
-            along: one(other).along(plan),
-        }
-    };
-    // The force that goes round, and per leg what the ground has with it.
-    let round = |up: usize, other: usize, left: f64, loads: &[[f64; 3]; 4]| -> f64 {
-        let frame = Frame {
-            corners: std::array::from_fn(|k| Corner {
-                at: AT[k],
-                ..of(up >> k & 1, other >> k & 1)
-            }),
-            beams: [
-                ([0, 1], false),
-                ([1, 2], true),
-                ([3, 2], false),
-                ([0, 3], true),
-            ]
-            .map(|(ends, ahead)| Beam {
-                ends,
-                ahead,
-                stiff: 0.35,
-                height: 1.3,
-                beds: vec![Bed {
-                    from: 0.0,
-                    to: 5.3,
-                    springs: 0.0,
-                    weight: 0.0,
-                }],
-                differ: false,
-                bending: [30e9 * left * 0.0213, 30e9 * left * 0.0083],
-                axial: 30e9 * left * 0.4,
-                twist: if left < 1.0 { 0.0 } else { 15e9 * 0.02 },
-            })
-            .to_vec(),
-        };
-        let gap = |f: &[[f64; 3]; 4]| {
-            let on = f.map(|[x, y, z]| Load {
-                force: [x, y],
-                down: -z,
-                moment: [-y * UP, x * UP, 0.0],
-            });
-            let s = frame.solve(&on, Base::Gives([f64::INFINITY; 4])).unwrap();
-            // (The feet only go up and down against each other here: the legs
-            // hand their sideways forces on as given.)
-            (s.corners.iter().zip([1.0, -1.0, 1.0, -1.0]))
-                .map(|(c, sign)| sign * c.movement[2])
-                .sum::<f64>()
-        };
-        let one = [1.0, -1.0, 1.0, -1.0].map(|v| [0.0, 0.0, -1e3 * v]);
-        -gap(loads) / gap(&one) * 1e3
-    };
-    for (name, loads) in [
-        ("weight", [[0.0, 0.0, -100e3]; 4]),
-        (
-            "side",
-            [1.0, -1.0, -1.0, 1.0].map(|v| [15e3, 0.0, 100e3 * v]),
-        ),
-        (
-            "corner",
-            [1.0, 0.0, -1.0, 0.0].map(|v| [10e3, 10e3, 140e3 * v]),
-        ),
-    ] {
-        let (mut ours, mut any) = (0.0_f64, 0.0_f64);
-        for left in [1.0, 0.4] {
-            for up in 0..16 {
-                ours = ours.max(round(up, up, left, &loads).abs());
-                for other in 0..16 {
-                    any = any.max(round(up, other, left, &loads).abs());
-                }
-            }
-        }
-        eprintln!("{name}: {ours:.0} N of all {any:.0} N, {:.3}", any / ours);
-        assert!(any <= 1.05 * ours, "{name}: {ours} {any}");
-    }
 }

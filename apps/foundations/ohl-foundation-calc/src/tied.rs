@@ -17,7 +17,7 @@ use crate::frame::{Base, Bed, Corner, Frame, Load, Pulled, Solved, Warm};
 use crate::framed::{
     BEAMS, Sections, at_foot, at_underside, beds_of, between, friction, on_corners,
 };
-use crate::giving::Movement;
+use crate::giving::{Movement, State, Unlike};
 use crate::movement::HalfSpace;
 use crate::site::Site;
 
@@ -64,8 +64,13 @@ pub(crate) struct Ties<'a> {
     sections: Sections,
     /// The share of the beams' stiffness left once cracked.
     cracked: Option<f64>,
+    /// Per state: those with one end for each footing, and [`Unlike::ALL`].
     ready: Vec<OnceLock<Result<Ready, String>>>,
 }
+
+/// Per corner whether its settlement, its tilt, its shift and the ground under
+/// its halves of the beams are soft.
+type Ends = [[bool; 4]; 4];
 
 /// How the feet of a frame came to rest.
 pub(crate) struct Rests {
@@ -151,7 +156,9 @@ impl<'a> Ties<'a> {
             heights: sites.iter().map(|s| s.foot + s.top + s.depth).collect(),
             sections: Sections::of(input).map_err(words)?,
             cracked,
-            ready: (0..32).map(|_| OnceLock::new()).collect(),
+            ready: (0..32 + Unlike::ALL.len())
+                .map(|_| OnceLock::new())
+                .collect(),
         })
     }
 
@@ -160,21 +167,45 @@ impl<'a> Ties<'a> {
         self.cracked.is_some()
     }
 
-    fn stand(&self, corner: usize, soft: &[bool]) -> &Stands<'a> {
-        &self.stands[corner][usize::from(soft[self.feet[corner]])]
+    /// The states in which not all that gives under a footing is at one end.
+    pub fn unlike(&self) -> impl Iterator<Item = State> {
+        Unlike::ALL.into_iter().map(|of| {
+            let [down, ..] = of.soft();
+            let mut soft = vec![false; down.len()];
+            for (foot, down) in self.feet.iter().zip(down) {
+                soft[*foot] = down;
+            }
+            State {
+                soft,
+                cracked: of.cracked() && self.cracks(),
+                unlike: Some(of),
+            }
+        })
     }
 
-    fn frame(&self, soft: &[bool], cracked: bool) -> Frame {
+    fn ends(&self, state: &State) -> Ends {
+        (state.unlike).map_or_else(|| [self.feet.map(|k| state.soft[k]); 4], Unlike::soft)
+    }
+
+    /// What stands under a corner where it is soft or not.
+    fn stand(&self, corner: usize, soft: [bool; 4]) -> &Stands<'a> {
+        &self.stands[corner][usize::from(soft[corner])]
+    }
+
+    fn frame(&self, [down, turned, aside, below]: Ends, cracked: bool) -> Frame {
         Frame {
-            corners: std::array::from_fn(|c| self.stand(c, soft).corner),
+            corners: std::array::from_fn(|c| Corner {
+                turning: self.stand(c, turned).corner.turning,
+                along: self.stand(c, aside).corner.along,
+                ..self.stand(c, down).corner
+            }),
             beams: (BEAMS.into_iter())
                 .map(|(ends, ahead)| {
-                    let [one, other] = ends.map(|c| {
-                        self.beds[c][usize::from(soft[self.feet[c]])][usize::from(ahead)].clone()
-                    });
+                    let [one, other] = ends
+                        .map(|c| self.beds[c][usize::from(below[c])][usize::from(ahead)].clone());
                     self.sections.beam(
                         (ends, ahead),
-                        &self.stand(ends[0], soft).site,
+                        &self.stand(ends[0], down).site,
                         &between(one, other),
                         self.cracked.filter(|_| cracked),
                     )
@@ -189,7 +220,7 @@ impl<'a> Ties<'a> {
         &self,
         mut frame: Frame,
         mut warm: Warm,
-        soft: &[bool],
+        aside: [bool; 4],
         loads: &[Load; 4],
     ) -> Result<(Solved, bool), String> {
         let mut most = [f64::INFINITY; 4];
@@ -215,7 +246,7 @@ impl<'a> Ties<'a> {
                         less = true;
                     }
                 }
-                if !soft[self.feet[c]] || presses <= 0.0 {
+                if !aside[c] || presses <= 0.0 {
                     continue;
                 }
                 let moment = [l.moment[1], l.moment[0]];
@@ -224,7 +255,7 @@ impl<'a> Ties<'a> {
                     side.min(3.0 * (side / 2.0 - (moment[i] / presses).abs()))
                         .max(LEAST * side)
                 });
-                let along = self.stand(c, soft).ground.along(pressed);
+                let along = self.stand(c, aside).ground.along(pressed);
                 for (now, then) in corner.along.iter_mut().zip(along) {
                     if then < *now * (1.0 - NEAR) {
                         *now = then;
@@ -249,15 +280,22 @@ impl<'a> Ties<'a> {
     }
 
     /// The feet under `loads` on them, counted from how they stand with the
-    /// beams' weight alone: those `soft` on ground that gives as much as it
-    /// can.
-    pub fn rests(&self, soft: &[bool], cracked: bool, loads: &[FootLoad]) -> Result<Rests, String> {
-        let state = (soft.iter().rev()).fold(usize::from(cracked), |n, s| 2 * n + usize::from(*s));
-        let ready = self.ready[state].get_or_init(|| {
-            let frame = self.frame(soft, cracked);
+    /// beams' weight alone.
+    pub fn rests(&self, state: &State, loads: &[FootLoad]) -> Result<Rests, String> {
+        let ends = self.ends(state);
+        let [down, _, aside, _] = ends;
+        let number = state.unlike.map_or_else(
+            || {
+                let first = usize::from(state.cracked);
+                (state.soft.iter().rev()).fold(first, |n, s| 2 * n + usize::from(*s))
+            },
+            |of| 32 + of.number(),
+        );
+        let ready = self.ready[number].get_or_init(|| {
+            let frame = self.frame(ends, state.cracked);
             let warm = frame.warm()?;
             let none = [Load::default(); 4];
-            let (alone, _) = self.solve(frame.clone(), warm.clone(), soft, &none)?;
+            let (alone, _) = self.solve(frame.clone(), warm.clone(), aside, &none)?;
             Ok(Ready {
                 frame,
                 warm,
@@ -270,8 +308,8 @@ impl<'a> Ties<'a> {
             stands: before,
         } = ready.as_ref().map_err(Clone::clone)?;
         let on =
-            std::array::from_fn(|c| at_underside(&self.stand(c, soft).site, &loads[self.feet[c]]));
-        let (s, slides) = self.solve(frame.clone(), warm.clone(), soft, &on)?;
+            std::array::from_fn(|c| at_underside(&self.stand(c, down).site, &loads[self.feet[c]]));
+        let (s, slides) = self.solve(frame.clone(), warm.clone(), aside, &on)?;
         let moved = self.moved(&s);
         let mut out = Rests {
             feet: vec![[0.0; 6]; 4],
@@ -280,7 +318,7 @@ impl<'a> Ties<'a> {
         };
         for (c, k) in self.feet.into_iter().enumerate() {
             out.feet[k] = std::array::from_fn(|i| moved[c][i] - before[c][i]);
-            out.shares[k] = at_foot(&self.stand(c, soft).site, &s.corners[c].load);
+            out.shares[k] = at_foot(&self.stand(c, down).site, &s.corners[c].load);
         }
         Ok(out)
     }

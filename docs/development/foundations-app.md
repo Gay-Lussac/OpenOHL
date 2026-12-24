@@ -152,7 +152,7 @@ Nothing goes back into the structure's file or the line.
 |---|---|
 | `ohl-structure-link::giving` | The trait `GivingGround` (loads on all feet in, their movements out) and the rounds until both agree. It knows no foundation. |
 | `analyse_structure_on` | The structure's run with a `GivingGround` per load case. Without one: `analyse_structure_with`, bit for bit (tested) |
-| `ohl-foundation-calc::giving` | `Law`: how a foundation moves in a `State` (soft or stiff per foot, beams cracked or not); `Law::states`: which to solve |
+| `ohl-foundation-calc::giving` | `Law`: how a foundation moves in a `State` (soft or stiff per foot, beams cracked or not, nine mixed ones `Unlike` for tied feet, chosen by `frame/mixed.rs`); `Law::states`: which to solve |
 | `ohl-foundation-calc::tied` | `Ties`: footings tied by beams for that, each corner of the frame with its own ground |
 | `ohl-foundation-link::stands` | Runs the states, puts their loads beside those on firm feet (`solve` begins with `on giving feet`), and what changed (`OnGiving`) |
 

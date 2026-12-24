@@ -1124,6 +1124,9 @@ const NOT_SETTLED: &str = "the calculation of the frame did not settle within it
      every base presses: no answer, which says nothing of whether the ground holds it";
 
 #[cfg(test)]
+mod mixed;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

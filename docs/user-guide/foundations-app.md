@@ -154,7 +154,7 @@ give**, then **Run**.
   **Stiffness, highest** the stiff end is that; without it a stiff foot does not move at all, on the
   safe side. For a pole the subgrade modulus. What is missing is named.
 - **Footings tied by beams** move each other. Every combination is solved with uncracked and, where
-  `cracked_share` is given, with cracked beams: 32 for a pylon ([how](../theory/foundations.md#tied-feet)). A
+  `cracked_share` is given, with cracked beams: 32 for a pylon, and nine with settlement, tilt and shift at different ends ([how](../theory/foundations.md#tied-feet)). A
   footing pulled with all it holds hands the rest to the others through the beams.
 - **A slab** sinks and leans as one body, the structure with it. That it bends is left out: NOT ON THE SAFE SIDE.
 - **Not yet:** footings on micropiles. The panel says so before Run.
@@ -174,11 +174,11 @@ runs. Measured (2026-12-23):
 | | 101 | 0.1 s | 1.7 s |
 | Pylon, 312 members | 20 | 0.1 s | 1.8 s |
 | | 100 | 0.3 s | 5.7 s |
-| Pylon, 178 members, feet tied by beams | 21 | 0.05 s | 1.8 s |
-| | 101 | 0.2 s | 7.7 s |
-| Pylon, 312 members, feet tied by beams | 4 | 0.06 s | 2.6 s |
-| | 20 | 0.1 s | 4.9 s |
-| | 100 | 0.4 s | 17 s |
+| Pylon, 178 members, feet tied by beams | 21 | 0.05 s | 2.3 s |
+| | 101 | 0.2 s | 9.8 s |
+| Pylon, 312 members, feet tied by beams | 4 | 0.06 s | 3.4 s |
+| | 20 | 0.1 s | 7.0 s |
+| | 100 | 0.4 s | 26 s |
 | Pole on a block | 75 | 0.01 s | 0.02 s |
 
 A load case with a foot at its resistance is solved up to three times more in that state, and again to find
@@ -193,7 +193,9 @@ ones, the ten members changed most, then the largest changes and how far each fo
 and tilts in each load case. The same stands in the report.
 
 **The state of the feet** is short: *soft: L0-2, L0-3* are the feet on the soft end of the ground, the
-others stand on the stiff one; *all soft*, *all stiff*.
+others stand on the stiff one; *all soft*, *all stiff*. With tied footings
+*tilt and shift apart* means that they stand at the other end than the settlement under some of them, *stiff ground under
+the beams* that only that is stiff ([which](../theory/foundations.md#what-the-states-of-tied-feet-cover)).
 
 **Not allowed** in the table: the member's own check does not allow the force there, however small it is.
 That is mostly a long thin bar that is pulled on feet that do not move and pressed on giving ones: a code

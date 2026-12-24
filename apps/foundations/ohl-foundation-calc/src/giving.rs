@@ -83,6 +83,74 @@ pub struct State {
     pub soft: Vec<bool>,
     /// The beams between the footings are cracked.
     pub cracked: bool,
+    /// Under footings that beams tie: not all that gives is at the end `soft`
+    /// says.
+    pub unlike: Option<Unlike>,
+}
+
+/// The states of a frame in which settlement, tilt, shift and the ground under
+/// the beams are not at the same end under a footing. No proof says which of
+/// those 2¹⁶ combinations is the worst; these nine take most off what all of
+/// them put on a structure beyond the 32 with one end for each footing
+/// (searched in 21 frames, one after the other, `frame/mixed.rs`). Corners are
+/// counted round the frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unlike {
+    /// All footings on soft ground, the beams on stiff ground.
+    Beams,
+    /// One footing hardly settles, and is the one that tilts easily; the
+    /// others the other way round; the opposite one hardly shifts.
+    Firm(usize),
+    /// One footing settles, and hardly shifts; the opposite one hardly tilts.
+    Sinks(usize),
+}
+
+impl Unlike {
+    pub(crate) const ALL: [Self; 9] = [
+        Self::Beams,
+        Self::Firm(0),
+        Self::Firm(1),
+        Self::Firm(2),
+        Self::Firm(3),
+        Self::Sinks(0),
+        Self::Sinks(1),
+        Self::Sinks(2),
+        Self::Sinks(3),
+    ];
+
+    /// Per corner whether its settlement, its tilt, its shift and the ground
+    /// under its halves of the beams give as much as they can.
+    pub(crate) fn soft(self) -> [[bool; 4]; 4] {
+        let only = |k: usize| std::array::from_fn(|c| c == k % 4);
+        let but = |k: usize| std::array::from_fn(|c| c != k % 4);
+        match self {
+            Self::Beams => [[true; 4], [true; 4], [true; 4], [false; 4]],
+            Self::Firm(k) => [but(k), only(k), but(k + 2), [true; 4]],
+            Self::Sinks(k) => [only(k), but(k + 2), but(k), [true; 4]],
+        }
+    }
+
+    /// The beams' end it strains the structure more with.
+    pub(crate) fn cracked(self) -> bool {
+        !matches!(self, Self::Sinks(_))
+    }
+
+    /// Its place in [`Self::ALL`].
+    pub(crate) fn number(self) -> usize {
+        match self {
+            Self::Beams => 0,
+            Self::Firm(k) => 1 + k,
+            Self::Sinks(k) => 5 + k,
+        }
+    }
+
+    /// In words, after those of the feet and the beams.
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::Beams => "stiff ground under the beams",
+            _ => "tilt and shift apart",
+        }
+    }
 }
 
 impl State {
@@ -91,6 +159,7 @@ impl State {
         Self {
             soft: soft.to_vec(),
             cracked: false,
+            unlike: None,
         }
     }
 }
@@ -101,7 +170,12 @@ pub fn states_to_solve(foundation: &FoundationType, feet: usize, stiffest: bool)
     if foundation.slab.is_some() {
         return 1;
     }
-    solved_in(feet, stiffest, cracks(foundation)).len()
+    let unlike = if foundation.frame.is_some() {
+        Unlike::ALL.len()
+    } else {
+        0
+    };
+    solved_in(feet, stiffest, cracks(foundation)).len() + unlike
 }
 
 fn cracks(foundation: &FoundationType) -> bool {
@@ -116,7 +190,7 @@ fn solved_in(feet: usize, stiffest: bool, cracks: bool) -> Vec<State> {
             let whole = State::of(&soft);
             let cracked = cracks.then_some(State {
                 cracked: true,
-                soft,
+                ..State::of(&soft)
             });
             [Some(whole), cracked].into_iter().flatten()
         })
@@ -363,8 +437,15 @@ impl Law<'_> {
         if let Some(all) = &self.slab {
             return vec![State::of(&vec![true; all.feet.len()])];
         }
-        let cracks = matches!(&self.of, Of::Tied(_, _, t) if t.cracks());
-        solved_in(self.names.len(), self.stiffest_given(), cracks)
+        let ties = if let Of::Tied(_, _, t) = &self.of {
+            Some(t)
+        } else {
+            None
+        };
+        let cracks = ties.is_some_and(|t| t.cracks());
+        let mut out = solved_in(self.names.len(), self.stiffest_given(), cracks);
+        out.extend(ties.iter().flat_map(|t| t.unlike()));
+        out
     }
 
     /// Whether beams tie the feet, so that a load on one moves the others
@@ -484,7 +565,7 @@ impl Law<'_> {
 
     /// The same of footings that beams tie.
     fn tied_move(&self, ties: &Ties, state: &State, loads: &[FootLoad]) -> Result<Moved, String> {
-        let rests = ties.rests(&state.soft, state.cracked, loads)?;
+        let rests = ties.rests(state, loads)?;
         let mut beyond: Vec<String> = (rests.shares.iter().zip(&state.soft).enumerate())
             .filter_map(|(k, (share, soft))| {
                 // (Pulled with all it holds, the beams have the rest.)
@@ -623,10 +704,14 @@ const WHOLE: &str = "NOT ON THE SAFE SIDE: the beams are calculated uncracked on
      their stiffness left once cracked is given (`cracked_share`); cracked ones let the feet move \
      more against each other; safe once it is given";
 
-const TOGETHER: &str = "NOT ON THE SAFE SIDE: that nothing between soft and stiff is worse is proven for \
-     how a footing settles and rises; how it tilts and shifts and the ground under the beams are taken \
-     to the same end with it. Apart from it they put up to 5 % more on a structure in an example \
-     calculated in every combination; safe with that much margin where the feet's giving governs";
+pub(crate) const TOGETHER: &str = "nine states more have settlement, tilt, shift and the ground under the \
+     beams at different ends under some footings: those found to strain structures most in invented \
+     frames calculated in every combination. NOT ON THE SAFE SIDE: that nothing is worse is proven only \
+     for how a footing settles and rises with all the rest at the same end. In 50 such frames another \
+     combination put up to 6 % of the largest force on a foot more on one where the stiff end of the \
+     ground is up to 3 times the soft one, 9 % up to 10 times, 18 % with no highest stiffness given; \
+     safe with 8, 12 and 20 % of that force as a margin where the feet's giving governs, or with the \
+     highest stiffness given and close to the lowest";
 
 const TIED_LIMITS: &str = "a footing pulled with all it holds takes no more, and the beams hand the \
      rest to the others; the beams are taken to hold what that asks of them. NOT ON THE SAFE SIDE there: \

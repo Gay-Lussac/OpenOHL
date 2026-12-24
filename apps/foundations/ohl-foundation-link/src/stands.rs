@@ -982,7 +982,8 @@ fn states_of(
                 true => "beams cracked",
                 false => "beams uncracked",
             };
-            let state = joined(&[ON_GIVING, &soft, beams, slip.words]);
+            let unlike = of.unlike.map_or("", calc::Unlike::words);
+            let state = joined(&[ON_GIVING, &soft, beams, unlike, slip.words]);
             let under: Vec<Option<&dyn GivingGround>> = vec![Some(&ground); x.input.cases.len()];
             let run = analyse_structure_on(
                 x.input,
