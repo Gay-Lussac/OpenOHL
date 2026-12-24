@@ -13824,7 +13824,8 @@ or three, L four or more. The phases, in order:
       - [ ] C7 The network's plugin set (S).
       - [ ] C8 Import into the one model and the migration (L): items 4
         and 7, proven on the synthetic country (147 lines → one model).
-      - [ ] C9 The apps and words (M): OHL-Server's Routes, Shared towers
+      - [ ] C9 The apps and words (M; the Routes page built 2026-12-24, in
+        active development, not approved yet): OHL-Server's Routes, Shared towers
         and Plugins pages and map; OHL-Design's Join a network, Working
         set and Offline working set windows (bringing a file back as
         branches); the `ohl network` options; *project lines* renamed
@@ -14773,7 +14774,17 @@ or three, L four or more. The phases, in order:
              say *branch* (ohl-session, outside the core: **built with
              R5**); 2. one branch list for the Branches window and the
              Routes page waits for R6b/C9; 3. the window title stays.
-        - [ ] R6b OHL-Server's pages of item 7 (with R5 and C9).
+        - [x] R6b OHL-Server's pages of item 7 (with R5 and C9). **Built
+          2026-12-24** (in active development, not approved yet;
+          [OHL-Server](docs/user-guide/ohl-server.md#routes),
+          [decision log](docs/development/decisions.md#2026-12-24-ohl-server-the-routes-and-branches-pages)):
+          the Routes page (settings, history, tags, export of chosen
+          routes), the Branches page (what each changes, members and
+          rights with "what changes" first, who may approve), a branch's
+          changes on the map, the audit of one branch. Question 40 as
+          recommended; question 38 still open. Left out: what each
+          change of a route's history did (in OHL-Design), a right on
+          several routes in one step, bringing an export back.
       - [ ] R7 The network's migration (M, in C8).
       - [ ] R8 Measured again (S, in C10).
       **Reused unchanged**: the content store (blobs by hash), the trie

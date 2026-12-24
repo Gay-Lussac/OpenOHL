@@ -339,6 +339,58 @@ not see (only that an object exists under it is said, nothing of it) —
 question 36. A rename is made on a scratch copy of the file in the
 server's folder (removed after).
 
+## The Routes and Branches pages (2026-12-24)
+
+*In active development, not approved yet.* Admin messages version 5
+(`crates/ohl-server/src/admin.rs`, `network_admin_routes.rs`; additive,
+protocol 4 kept: an app hides the two pages on an older server). They
+pass the gate of the other admin messages (joined, not seeing as another,
+managing rights somewhere or maintaining a library) and their pace.
+Tests: `admin_routes_tests.rs` (each message asked by a network admin,
+the route's admin, another route's admin, a library maintainer, a
+designer and a viewer) and the app's `tests/routes_branches.rs`.
+
+| Message | Who may | Audited | What it could leak or do, and why it does not |
+|---|---|---|---|
+| `routes` | the gate | no | only routes the asker may see; the route's admins only where the asker manages rights; branches only those the asker may see |
+| `route_history` | the gate, on a route the asker sees | a hidden route | 500 revisions a page |
+| `export_routes` | *export* and *edit* on each route (as `ohl network export-routes`) | yes (the export's own record; a refusal) | the same function as the command line's; two files per connection; the file is held under a random token for that connection only; rights that changed meanwhile: nothing is handed over; 256 routes at most, checked before anything is written to the audit, whose rows are cut at 300 characters; no path of the server in the answer |
+| `branches` | the gate | no | only branches the asker may see; hidden routes counted, never named; 1000 rows, the count whole; what each changes is read once and kept until it changes, 50 ms at a time on the thread that serves everybody, other users' requests between (`uncounted`: not all read yet) |
+| `branch_page`, `branch_overlay` | the gate, on a branch the asker sees | a hidden branch | hidden objects counted, never named; hidden routes and branches left out; 20 000 objects listed at most, the counts whole; asked while branches are not read yet, the question waits for that (8 per connection), the server does not; the rights are asked again when it is answered |
+| `branch_members` | the gate, on a branch the asker sees | a hidden branch | a grant is told to its giver, its subject and who may give or manage there, else counted; who may approve is told only to who may give or manage there |
+| `audit` with `branch` | network admins | no (a read) | model and name bound as parameters |
+| `preview`, `change` of a route's settings or of a right on a branch | the store's rules, said before saving | yes (`change`; a `preview` naming what is hidden) | see below |
+
+**Hidden and not there are one answer.** Each message about a route or a
+branch answers the same words for one that does not exist and one the
+asker may not see (tested, both). `change` and `preview` do so too, before the store is
+asked.
+
+**A free text may name anything** — a commit's message, a tag's note, why
+results are out of date, an act's details. These messages do not search it
+for hidden names: it is told to who sees the whole model and to who wrote
+it, to others *(told to who sees the whole model)*. An answer that fails
+says so to them without the reason, which the server's log keeps.
+
+**Seeing as another user**: none of these messages is answered (tested,
+each).
+
+**Rules that hold here**
+
+- *An assignment's number*: taking away one that belongs to a scope the
+  asker does not manage says the same as one that does not exist.
+- *Reissuing an invitation* shows first what changes, with whether the
+  user is connected now and would be let go.
+- *A library's scope shows no branch*: a branch is seen by who sees
+  something of a route it covers (`a_library_scope_sees_no_branch`).
+- *Routes in the branches' list*: of those covered and those waiting only
+  the ones the asker may see are named, the others counted
+  (OHL-Design's list too, the same function).
+- *A refused preview* tells only that the change will be refused.
+
+**Accepted.** A user who sees any object of a route sees the name, maker
+and description of each branch over it (the rule of R4).
+
 ## Not reviewed here
 
 The desktop applications, the plugins' sandbox (ADR-0003, its own

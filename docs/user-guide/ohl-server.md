@@ -29,13 +29,23 @@ rights* there.
 
 The pages of stages C to F (Shared towers, Lines, Libraries, Audit) need
 a server of the same program (admin messages 2); on an older server they
-are not shown and the app says nothing more.
+are not shown and the app says nothing more. The [Routes](#routes) and
+[Branches](#branches) pages, a branch's changes on the map and the audit
+of one branch (built 2026-12-24, in active development, not approved yet)
+need admin messages 5, in the same way.
+
+**A designer who manages nothing cannot open this app**, even when they
+made a branch: they see their branches in
+OHL-Design; giving rights on them needs the command line (`ohl network
+rights assign … --branch NAME`).
 
 | Page | Network admin | Line admin, library maintainer |
 |---|---|---|
 | Overview | everything | the program, the counts of what they manage |
 | Operations | yes | not shown |
 | Map | every route | the routes they may see |
+| Routes | every route, its settings, export | the routes they may see; settings of the routes they answer for |
+| Branches | every branch, its rights | the branches over routes they may see; rights on the routes they answer for |
 | Users and groups | changes | read-only list |
 | Roles | edits the network's own roles | read-only matrix |
 | Assignments | every scope, denies | their lines' or libraries' scopes only, no deny |
@@ -334,6 +344,150 @@ the area you look at.
 |---|---|
 | ![](../images/ohl-server/ohl-server-map.png) | ![](../images/ohl-server/ohl-server-background.png) |
 
+### A branch's changes on the map
+
+*Built 2026-12-24, in active development, not approved yet.* What an open
+[branch](#branches) changes, drawn over the routes:
+
+1. Pick the branch beside **Branch** (above the map), or press **On the
+   map** on the Branches page: the view goes to its changes.
+2. The routes it covers are underlaid in light blue; each object it
+   changes is a box where it stands: **added** green, **changed** orange,
+   **deleted** red (where main has it), **replaced** purple, each counted
+   beside the choice. *N without a place* (a library file, a setting) and
+   *N you may not see* are counted, never drawn.
+3. **none** takes it away.
+
+It is looked at again every 30 seconds and drawn anew when the branch
+changed; a branch merged or dropped meanwhile disappears from the map.
+
+![A branch's changes on the map: its route in light blue, the moved towers as orange boxes](../images/ohl-server/ohl-server-branch-map.png)
+
+## Routes
+
+*Built 2026-12-24, in active development, not approved yet.* The routes
+you may see, in one table. **Search** takes words of any column (also
+*built*, *protected*, *out of date*); a click on a header sorts by it,
+another click the other way; the borders between headers are dragged.
+
+![The Routes page: the table, one route picked with its history below](../images/ohl-server/ohl-server-routes.png)
+
+| Column | What it says |
+|---|---|
+| the tick | Chosen for an export (needs *export* and *edit* on the whole route) |
+| **Route**, **Name** | Its id (with its model when the network has several) and name |
+| **Route admin** | Who manages rights on the whole route, the network admins aside; *none*: the network admins answer for it; *–*: told only to who manages rights there |
+| **Owner group** | The group that answers for it |
+| **Guard** | *built*, *protected* or both: main changes only through the route's admin or an approved branch |
+| **Last change**, **By** | Its last recorded change on main (UTC); its message on hover, told to who wrote it and to who sees the whole model (it may name what you may not see; so are a tag's note, why results are out of date and the details of what was done on a branch) |
+| **Tags** | Its named states |
+| **Out of date** | Its results are out of date; why, on hover |
+| **Branches** | The open branches covering it (those you may see) |
+| **Structures** | Structures on it |
+
+Changes on main that no history records yet are said under the table;
+they are recorded at the next commit, merge or export.
+
+**Click a route** for the rest:
+
+- **Settings…**: [its settings](#the-route-settings-window).
+- **Give rights…**: the [Assignments](#assignments) page with this route
+  as the scope.
+- **On the map**, and a link to each of its branches.
+- **History**: its recorded changes, newest first, 100 at a time
+  (**Newer**, **Older**), those made on a branch too; *main now* marks the
+  one that is the route on main. And its tags. What each change did to the
+  objects is shown in OHL-Design, not here.
+
+**Export chosen routes** (as `ohl network export-routes`): tick them, then
+**Export N route(s)…** and choose the file. It holds the ticked routes to
+edit and what is around them read-only; what it left out, because you may
+not see it, is said when it is written. **reach by hand** sets how far
+around the routes it goes, m (off: what the field checks need). Routes of
+one model at a time. Such a file comes back as branches, in OHL-Design
+([offline working sets](offline-working-set.md)) or with `ohl network
+import-branches`: this app does not bring it back.
+
+A network that still has one model per line shows the same table, one
+model after the other; whole lines are exported and imported on the
+[Lines](#lines) page as before.
+
+### The Route settings window
+
+![The Route settings window: Owner group east, Built off, Protected on, What changes… and Cancel](../images/ohl-server/ohl-server-route-settings.png)
+
+| Control | Default | What it does |
+|---|---|---|
+| The sentence, **(?) more**, **User guide ↗** | | Which route; **User guide ↗** opens this section. |
+| **Owner group** | as it is | The group that answers for the route and is told when its results go out of date. It gives nobody a right by itself. Set by who manages rights on the whole route. |
+| **Built** | as it is | The route stands. Set by who may *lock* the whole route. |
+| **Protected** | as it is | The same guard for a route that is not built. |
+| **What changes…** | | Opens [what changes](#what-changes): from what to what, who can no longer change main directly (named to who manages rights there, else counted), which open branches need an approval from now on. Nothing is saved before **Save** there. Greyed while nothing is changed. |
+| **Cancel** (Escape, or the window's ✕) | | Nothing changes. |
+
+![What changes when a route is protected: who works through a branch from now on](../images/ohl-server/ohl-server-route-changes.png)
+
+## Branches
+
+*Built 2026-12-24, in active development, not approved yet.* The
+[branches over routes](versions.md#branches-over-routes) you may see:
+where they stand and who works on them. On a network they come from work
+brought back to it (`ohl network import-branches`).
+
+**Not possible in any window yet:** submitting, approving and merging a
+branch **on a network**. The server takes these, but OHL-Design's Routes
+page only reads while joined to a server. So a built or protected route
+of a network is changed by its route admin for now. (In a project file on
+your computer, OHL-Design does all of it.)
+
+![The Branches page: the table, and what the branch picked changes](../images/ohl-server/ohl-server-branches.png)
+
+| Column | What it says |
+|---|---|
+| **Branch** | Its name; what the work is, on hover |
+| **Maker**, **State** | Who made it; open, a stage, merged or dropped (the last two with **merged and dropped too**) |
+| **Routes** | The routes it covers; *+N you may not see* counts the others |
+| **Waiting** | Its built or protected routes that wait for an approval |
+| **Objects** | Objects it changes that you may see (counted while it is worked on; *…*: not yet; after a start the server reads the branches one after the other) |
+| **Overlaps** | Other open branches changing the same objects |
+| **Last change**, **By** | Its last commit, or what was done on it (UTC) |
+
+The last changed come first, until a header is clicked. **Search** also
+takes *waiting*. At most 1000 branches are listed, the ones worked on
+first; the count is always whole.
+
+**Click a branch**, then:
+
+- **What it changes**: the page OHL-Design has (*What this branch
+  changes*), in the same words: routes, objects, wires and loads,
+  library, shared towers, overlaps. **compare the checks** adds the
+  performed checks, main against the branch. **Save as HTML…** keeps it
+  as a file. What the changes mean for the results is worked out in
+  OHL-Design only.
+- **Members and rights**: next section.
+- **On the map**: [its changes](#a-branchs-changes-on-the-map).
+- **Its audit** (network admins): the [Audit](#audit) page, this branch
+  only.
+
+### Members and rights
+
+![Members and rights of a branch: its routes and approvals, a member, the fields to give a right](../images/ohl-server/ohl-server-branch-members.png)
+
+- **Routes and approvals**: each route, its guard, where its approval
+  stands (*waiting*, *approved by*, *rejected by*, *changed since* an
+  older decision) and who may approve it.
+- **Members**: each right given on the branch, and what it **gives**
+  there now. A right on a branch counts on that branch only and never
+  gives more than its giver holds there: a giver who lost their rights
+  leaves *nothing*. **Take back…**: its giver, the branch's maker or the
+  route's admin. Rights you may not see are counted.
+- **Give**: a user or a group, a role, one route of the branch, then
+  **Give…**. When a branch was widened, a right does not follow to the
+  new route by itself: **Give it there too…**.
+- **What was done on it**: the newest 200 acts.
+
+Giving and taking back open [what changes](#what-changes) first.
+
 ## Users and groups
 
 Everyone the network knows: active or disabled, network admin,
@@ -344,8 +498,9 @@ connected, their groups. Network admins change them; others see the list
    is valid (90 by default). The user is added (no rights until
    assigned) and their personal invitation is shown **once** — pass it
    on by a safe way; anyone holding it signs in as that user.
-2. **Reissue invitation**: a new one; every older invitation of that
-   user is refused from now on, and they are let go if connected.
+2. **Reissue invitation…**: a new one; every older invitation of that
+   user is refused from now on, and they are let go if connected. The
+   window says first whether they are connected now.
 3. **Disable…** / **Enable…**: a disabled user has no rights at all and
    is let go.
 4. **Groups** (a role given to a group reaches every member): a name and
@@ -688,7 +843,10 @@ change, setting and "see as", **newest first**, 200 rows a page.
    `admin.`, `library.`, `refused`, `see_as`…), **Scope** (text in the
    target: `line L001`, `user:bob`, `cables`), **Text** (in the detail)
    and **From** / **Until** (UTC, `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`; a
-   day alone until its end); **Apply** (or Enter).
+   day alone until its end); **Apply** (or Enter). **Branch**
+   (`MODEL/BRANCH`, a server of admin messages 5) keeps one branch over
+   routes: what was done on it and refused on it, and the rights given
+   and taken back on it — the Branches page's **Its audit** fills it in.
 2. **Older** / **Newer** page through it.
 3. **Export to CSV…** writes every row of the filter to a file of this
    computer (in pages of 1000; a field starting `=`, `+`, `-` or `@` is
@@ -699,6 +857,11 @@ Reading the audit changes nothing and is not itself audited.
 ![The audit, newest first](../images/ohl-server/ohl-server-audit.png)
 
 ## Not built yet
+
+On the Routes and Branches pages: the library versions each route pins,
+what each change of a route's history did (OHL-Design shows it), approving
+and merging a branch, a right
+on several routes of a branch in one step, and bringing an export back.
 
 Nothing of stages A–F is left out; the open questions on what was
 built are in ROADMAP O17. Later: the map's background from tiles (one

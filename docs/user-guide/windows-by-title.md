@@ -131,6 +131,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Orient angles | OHL-Structure | Design › Orient angles… | [joint-layout#orient-angles](joint-layout.md#orient-angles) |
 | Pages (overview, users and groups, roles, sessions, log, audit…) | OHL-Server | left list of pages | [ohl-server](ohl-server.md) |
 | Pages: libraries, lines, settings, identities, map | OHL-Server | left list of pages | [ohl-server](ohl-server.md) |
+| Pages: routes, branches | OHL-Server | left list of pages | [#routes](ohl-server.md#routes), [#branches](ohl-server.md#branches) |
 | Parameters per route | OHL-Design | Project › Criteria › Parameters per route… | [route-parameters#parameters-per-route](route-parameters.md#parameters-per-route) |
 | People / Roles pages | OHL-Design | View › People, Roles | [server#the-people-page](server.md#the-people-page), [#the-roles-page](server.md#the-roles-page) (new) |
 | Performed checks | OHL-Design | Checks › Performed checks… | [performed-checks](performed-checks.md) |
@@ -157,6 +158,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Review the joints left | OHL-Structure | Design › Review the joints left… | [joint-review#review-the-joints-left](joint-review.md#review-the-joints-left) |
 | Revisions, tags and reviews | OHL-Design | Versions menu | [versions#the-revisions-tags-and-reviews-window](versions.md#the-revisions-tags-and-reviews-window) |
 | Route plan | OHL-Design | Plans & sheets › Route plan… | [route-plan](route-plan.md) |
+| Route settings | OHL-Server | Routes page › Settings… | [#the-route-settings-window](ohl-server.md#the-route-settings-window) |
 | Routes table | OHL-Design | Tables menu / quick bar | [tables#the-routes-table](tables.md#the-routes-table) |
 | Safety volumes | OHL-Design | Checks › Safety volumes… | [safety-volumes](safety-volumes.md) |
 | Sagging (Properties of a section) | OHL-Design | select a section › Properties | [sagging#the-sagging-panel](sagging.md#the-sagging-panel) |

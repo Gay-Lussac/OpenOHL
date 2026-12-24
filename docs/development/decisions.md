@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (OHL-Server: the Routes and Branches pages)
+
+R6b of the versions per route, with C9's Routes page. Built, in active development (not approved
+yet). [Routes](../user-guide/ohl-server.md#routes), [Branches](../user-guide/ohl-server.md#branches),
+[security review](server-security-review.md#the-routes-and-branches-pages-2026-12-24).
+
+- **Admin messages 5**, additive: an older server's app hides the pages, an older app sees nothing
+  new. No format and no schema changes.
+- **The same words as OHL-Design**: what a branch changes is put into words once, in the session;
+  both apps draw them.
+- **The same export as the command line's**: chosen routes, recorded and audited.
+- **What changes, before a route is protected**: who can no longer change main directly, and which
+  open branches need an approval from now on.
+- **Hidden and not there are one answer**, in changes and previews too.
+- **A library's scope shows no branch** (the rights' one function): a branch is seen by who sees
+  something of a route it covers.
+- **The Lines page stays**, for networks with one model per line and for importing.
+- **The map's overlay is asked again when the branch's last change differs** (question 40, as
+  recommended): the app looks every 30 s, the server pushes nothing.
+- **Not built, asked again**: question 38, a route's own checkers approving on every branch over it.
+  It widens who may approve; the page shows who may.
+
 ## 2026-12-24 (how a plugin is run, and places far away in the calculating core)
 
 **Decision (2026-12-24):** "Okay go ahead" (the changes to the calculating core that came out of

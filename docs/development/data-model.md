@@ -6878,6 +6878,30 @@ read is copied beside it as `NAME-kept-YYYY-MM-DD-HHMMSS.ohl` (UTC;
 `-2` … when taken; `joined_copy::keep_before_join`); OpenOHL never
 deletes it.
 
+**The admin messages of the Routes and Branches pages** (2026-12-24;
+admin messages **version 5**, additive, protocol 4 kept; handled in
+`crates/ohl-server/src/network_admin_routes.rs`; built, in active
+development, not approved yet). No stored format and no schema changes.
+`LastChange` is {`time`, `user`, `what`}.
+
+| `ask` (fields) | `reply` (`data`) | Meaning |
+|---|---|---|
+| `routes` | `routes` (`RoutesView`: `rows` [{`model`, `route`, `name`, `admins`?, `owner_group`?, `built`, `protected`, `revision`?, `changed`?, `tags`, `stale`?, `structures`, `branches`, `may_export`, `may_guard`, `may_own`}], `unrecorded` — the models with changes on main no history records yet) | the routes the asker may see |
+| `route_history` {`model`, `route`, `skip`, `limit`} | `route_history` (`HistoryView`: `rows` [{`id`, `change`, `merge`, `main` (the route's main now), `tags`}] newest first, those made on branches too, `total`, `tags` [{`name`, `revision`, `made`}]) | a page of a route's history (100, at most 500) |
+| `export_routes` {`model`, `routes`, `reach`?} | `transfer` | chosen routes as a project file, then `download` |
+| `branches` | `branches` (`BranchesView`: `rows` [{`model`, `branch` (`RouteBranchRow`), `reached`, `hidden_routes`, `objects`?, `overlaps`, `last`?, `may_give`}] ≤ 1000, `total`, `uncounted` — branches worked on while the server still reads what they change; 0: all read) | the branches over routes |
+| `branch_page` {`model`, `branch`, `checks`} | `branch_page` (`page`: `ohl_session::branch_page::BranchPage`; `checks`?) | what a branch changes |
+| `branch_members` {`model`, `branch`} | `branch_members` (`MembersView`: `maker`, `state`, `members` [{`assignment`, `gives`, `may_take`}], `hidden`, `routes` [{`route`, `name`, `covered`, `guard`, `approval`, `approvers`?, `may_give`}], `without`, `acts` ≤ 200) | its members, approvals, acts |
+| `branch_overlay` {`model`, `branch`} | `branch_overlay` (`BranchOverlay`, as OHL-Design is told) | its changes, placed |
+
+The audit's `filter` gains `branch` (`MODEL/BRANCH`, left out when
+empty): the rows whose target is `MODEL/BRANCH` (or starts so, then
+`: `), and the rights rows whose scope, before or after, names that
+branch. Never sent to an older server, which would leave it out without a
+word. A `BranchPage` is now read from JSON too; two counts
+(`live_more`, `objects_more`: what a shortened page left out) are left
+out when 0, so a saved page is unchanged.
+
 ### The plugin set (protocol 4)
 
 **Built 2026-12-08** (built, in active development, not approved yet;
