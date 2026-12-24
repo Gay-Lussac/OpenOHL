@@ -355,6 +355,70 @@ impl PlatePlans {
     }
 }
 
+/// The structure file `text` of `t` standing on its height extension
+/// `extension` and its chosen legs `legs` as a structure of its own (neither,
+/// or an extension that changes nothing of its body: `text`): the piece's `node` and `member` tables with the
+/// body's, the supports of the joints standing on it dropped, the joints
+/// its legs lower moved ([`StructureType::extended_legs`]) — the tables the
+/// finite-element model of a run on it is read from.
+pub(crate) fn text_on_extension<'a>(
+    t: &StructureType,
+    text: &'a str,
+    extension: Option<&str>,
+    legs: Option<&ohl_structures::LegChoice>,
+) -> Result<std::borrow::Cow<'a, str>, String> {
+    let legs = legs.cloned().unwrap_or_default();
+    let changes = extension.is_some_and(|e| t.extension(e).is_none_or(|e| e.changes_model()));
+    if !changes && legs.is_empty() {
+        return Ok(text.into());
+    }
+    let x = t.extended_legs(extension, &legs)?;
+    let mut file: toml::Table = toml::from_str(text).map_err(|e| e.to_string())?;
+    let list = |v: Option<&toml::Value>| -> Vec<toml::Value> {
+        v.and_then(toml::Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let piece = list(file.get("extension"))
+        .into_iter()
+        .find(|p| p.get("name").and_then(toml::Value::as_str) == extension);
+    for key in ["node", "member"] {
+        let mut all = list(file.get(key));
+        all.extend(list(piece.as_ref().and_then(|p| p.get(key))));
+        file.insert(key.into(), all.into());
+    }
+    let nodes = file
+        .get_mut("node")
+        .and_then(toml::Value::as_array_mut)
+        .into_iter()
+        .flatten()
+        .filter_map(toml::Value::as_table_mut);
+    for n in nodes {
+        let id = n
+            .get("id")
+            .and_then(toml::Value::as_str)
+            .unwrap_or_default();
+        let lowered = x.lowered.iter().any(|(j, _)| j == id);
+        let at = x.nodes.iter().find(|m| lowered && m.id == id);
+        if x.unsupported.iter().any(|u| u == id) {
+            n.remove("support");
+            n.remove("spring");
+        }
+        if let Some(at) = at {
+            let point: Vec<toml::Value> = at
+                .point
+                .iter()
+                .map(|v| toml::Value::String(format!("{} m", v.si())))
+                .collect();
+            n.insert("point".into(), point.into());
+        }
+    }
+    file.remove("extension");
+    toml::to_string(&file)
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+}
+
 /// The plates' plans of the structure file `text` (its sections in
 /// `library`, its bolts in `bolts`); empty without plates or below level
 /// 3.

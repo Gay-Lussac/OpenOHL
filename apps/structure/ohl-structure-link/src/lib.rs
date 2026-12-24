@@ -1964,7 +1964,8 @@ pub fn analyse_cases(
 }
 
 /// One case solved, with its solution kept when a plugin checks the
-/// members (for the one call with every case, [`plugin_checked`]).
+/// members (for the one call with every case, [`plugin_checked`]), and the
+/// members' forces without the foot movements when it has some.
 pub(crate) type SolvedCase = Result<
     (
         CaseResult,
@@ -1972,9 +1973,17 @@ pub(crate) type SolvedCase = Result<
             ohl_structures_fe::Solution,
             Option<ohl_structures_fe::Solution>,
         )>,
+        Option<PlainForces>,
     ),
     String,
 >;
+
+/// The members' axial forces and end forces of a solve, by member id (what
+/// the joints' checks read).
+pub(crate) type PlainForces = (
+    std::collections::BTreeMap<String, f64>,
+    plate_checks::EndForces,
+);
 
 /// The cases' results with the members checked by the plugin the model's
 /// file names: **one call** for all the solved cases
@@ -1991,7 +2000,7 @@ pub(crate) fn plugin_checked(
         .iter()
         .enumerate()
         .filter_map(|(k, r)| {
-            let (_, solution) = r.as_ref().ok()?;
+            let (_, solution, _) = r.as_ref().ok()?;
             let c = cases.get(k)?;
             Some((
                 k,
@@ -2022,7 +2031,7 @@ pub(crate) fn plugin_checked(
     for (k, r) in solved.into_iter().enumerate() {
         let n = places.iter().position(|p| *p == k);
         out.push(match (r, n, &mut checked) {
-            (Ok((mut result, _)), Some(n), Some(Ok(c))) => {
+            (Ok((mut result, _, _)), Some(n), Some(Ok(c))) => {
                 for u in c.usage.get(n).map_or(&[][..], |u| &u[..]) {
                     if let Some(m) = result.members.get_mut(u.member) {
                         m.usage = u.usage;
@@ -2038,7 +2047,7 @@ pub(crate) fn plugin_checked(
                 Ok(result)
             }
             (Ok(_), Some(_), Some(Err(e))) => Err(e.clone()),
-            (r, _, _) => r.map(|(result, _)| result),
+            (r, _, _) => r.map(|(result, _, _)| result),
         });
     }
     out
@@ -2405,6 +2414,17 @@ fn analyse_one(
         plates: Vec::new(),
         climbing,
     };
+    let plain_forces = plain.as_ref().map(|s| {
+        let mut out = PlainForces::default();
+        for (k, m) in model.members.iter().enumerate() {
+            out.0.insert(m.id.clone(), s.members[k].axial);
+            out.1.insert(
+                m.id.clone(),
+                ohl_structures_fe::offsets::global_end_forces(model, k, &s.members[k]),
+            );
+        }
+        out
+    });
     // Both solves with foot movements (the plugin takes each member's
     // larger usage of the two, as the core's methods do): (without, with).
     Ok((
@@ -2413,6 +2433,7 @@ fn analyse_one(
             Some(p) => (p, Some(solution)),
             None => (solution, None),
         }),
+        plain_forces,
     ))
 }
 

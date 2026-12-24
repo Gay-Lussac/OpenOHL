@@ -167,7 +167,9 @@ ohl-structure Structures/type-02.ohls --structure T2 \
   across 0.0, ahead 0.0, up −12.0 mm. The structure is modelled from its
   plans and solved on its moved feet: each member's larger usage of with
   and without them*; the Results then solve each case with and without
-  them and keep each member's larger usage (a note on every case; a
+  them and keep each member's larger usage, and each joint check's (a
+  note on every case, a row of the other solve saying *(without the foot
+  movements)*; a
   pole's tilted base leans it, the larger usage of leaning and upright;
   a foot that is not a support joint of the model: not taken, **NOT ON
   THE SAFE SIDE**, said); *The

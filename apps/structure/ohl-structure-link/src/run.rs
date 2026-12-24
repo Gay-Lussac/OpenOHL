@@ -1440,7 +1440,15 @@ fn analyse(
                     &beside
                 }
             };
-            match crate::plate_plans_in(input.text, input.sections, bolts, input.dir) {
+            // On a height extension: the joints of the structure standing
+            // on it, the piece's with the body's (2026-12-24; before, the
+            // body's alone, as if it stood on its own feet).
+            let planned =
+                crate::plate_checks::text_on_extension(t, input.text, input.extension, input.legs)
+                    .and_then(|text| {
+                        crate::plate_plans_in(&text, input.sections, bolts, input.dir)
+                    });
+            match planned {
                 Ok(p) => {
                     run.notes.extend(p.notes.iter().cloned());
                     Some(p)
@@ -1663,6 +1671,21 @@ struct FeIn<'a> {
     budget: &'a Budget,
 }
 
+/// The words of a joint check's result taken from the solve without the
+/// foot movements.
+const WITHOUT_FEET: &str = "without the foot movements";
+
+/// Each joint check of `r`, on its moved feet, or its row of `without` them
+/// where its usage is larger — as each member's
+/// ([`ohl_structures_fe::feet::larger_usage`]); how many, in the notes.
+fn larger_plates(r: &mut CaseResult, without: &[crate::PlateUsage]) {
+    let (_, taken) = crate::joint_envelope::larger_rows(&mut r.plates, without, WITHOUT_FEET);
+    r.notes.push(format!(
+        "on its moved feet: the joints' checks likewise the larger of with and without them \
+         ({taken} row(s) from the solve without them)"
+    ));
+}
+
 /// The finite-element results of the cases of `x` on `m`: each case
 /// solved (the extension's surface loads, the foot movements, the plates'
 /// checks), the members checked by a plugin in one call, the joints a
@@ -1694,17 +1717,26 @@ fn fe_results(x: &FeIn, m: &Model, notes: &mut Vec<String>) -> Vec<Result<CaseRe
             },
             ..extra
         };
-        analyse_one(m, input.table, c, &extra, on, budget).map(|(mut r, solution)| {
+        analyse_one(m, input.table, c, &extra, on, budget).map(|(mut r, solution, plain)| {
             r.notes.extend(notes);
             // A plugin's joint check: one call with every case, once
             // they are all solved (below).
             if let Some(p) = x.plans.filter(|p| !p.is_empty() && p.plugin.is_none()) {
                 let axial = r.members.iter().map(|m| (m.id.clone(), m.axial)).collect();
                 r.plates = crate::plate_usage(p, &axial, c.strength);
+                if let Some(plain) = &plain {
+                    let other = crate::plate_usage(p, &plain.0, c.strength);
+                    larger_plates(&mut r, &other);
+                }
             }
-            (r, solution)
+            (r, solution, plain)
         })
     });
+    // The members' forces without the foot movements, for the joints.
+    let plain: Vec<Option<crate::PlainForces>> = solved
+        .iter()
+        .map(|r| r.as_ref().ok().and_then(|(_, _, p)| p.clone()))
+        .collect();
     // The members checked by a plugin: one call with every solved case.
     let mut fes = crate::plugin_checked(m, cases, solved);
     // The joints of a structure a plugin checks: its joint check, one
@@ -1730,13 +1762,32 @@ fn fe_results(x: &FeIn, m: &Model, notes: &mut Vec<String>) -> Vec<Result<CaseRe
                 ))
             })
             .collect();
+        // A case on moved feet: solved without the movements too, both in
+        // the one call (2026-12-24; before, the joints with them only).
+        let without: Vec<(usize, String, &crate::PlainForces)> = solved
+            .iter()
+            .filter_map(|(k, _, _)| {
+                let f = plain.get(*k)?.as_ref()?;
+                Some((*k, format!("{} ({WITHOUT_FEET})", cases[*k].name), f))
+            })
+            .collect();
         let list: Vec<crate::plate_checks::PlateCase> = solved
             .iter()
             .map(|(k, axial, _)| (cases[*k].name.as_str(), cases[*k].strength, axial))
+            .chain(
+                without
+                    .iter()
+                    .map(|(k, name, f)| (name.as_str(), cases[*k].strength, &f.0)),
+            )
             .collect();
-        let ends: Vec<&crate::plate_checks::EndForces> = solved.iter().map(|x| &x.2).collect();
+        let ends: Vec<&crate::plate_checks::EndForces> = solved
+            .iter()
+            .map(|x| &x.2)
+            .chain(without.iter().map(|(_, _, f)| &f.1))
+            .collect();
         // With each frame member's end shear and moments (2026-11-18).
-        let rows = crate::plate_checks::plate_usage_cases_with(p, &list, &ends);
+        let mut rows = crate::plate_checks::plate_usage_cases_with(p, &list, &ends);
+        let others = rows.split_off(solved.len().min(rows.len()));
         if let Some(bare) = rows
             .iter()
             .flatten()
@@ -1750,6 +1801,11 @@ fn fe_results(x: &FeIn, m: &Model, notes: &mut Vec<String>) -> Vec<Result<CaseRe
         for ((k, _, _), rows) in solved.iter().zip(rows) {
             if let Some(Ok(r)) = fes.get_mut(*k) {
                 r.plates = rows;
+            }
+        }
+        for ((k, _, _), rows) in without.iter().zip(others) {
+            if let Some(Ok(r)) = fes.get_mut(*k) {
+                larger_plates(r, &rows);
             }
         }
     }

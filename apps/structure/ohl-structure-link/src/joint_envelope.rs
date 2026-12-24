@@ -90,13 +90,39 @@ impl Governed {
     }
 }
 
-/// `what` with the words of the solve without the options added.
-fn tagged(what: &str) -> String {
+/// `what` with the words of the other solve added.
+fn tagged(what: &str, solve: &str) -> String {
     if what.is_empty() {
-        format!("({WITHOUT})")
+        format!("({solve})")
     } else {
-        format!("{what} ({WITHOUT})")
+        format!("{what} ({solve})")
     }
+}
+
+/// Each row of `rows`, or its row of `other` (the same joint, plate and
+/// part) where its usage is larger ([`governs_without`]), `solve` said in
+/// what governs. How many keep their own, how many are the other's.
+pub(crate) fn larger_rows(
+    rows: &mut [crate::PlateUsage],
+    other: &[crate::PlateUsage],
+    solve: &str,
+) -> (usize, usize) {
+    let mut n = (0, 0);
+    for (k, p) in rows.iter_mut().enumerate() {
+        let alt = other
+            .get(k)
+            .filter(|a| a.joint == p.joint && a.plate == p.plate && a.part == p.part);
+        match alt {
+            Some(a) if governs_without(p.usage, a.usage) => {
+                *p = a.clone();
+                p.governs = tagged(&a.governs, solve);
+                n.1 += 1;
+            }
+            _ if p.usage.is_some() => n.0 += 1,
+            _ => {}
+        }
+    }
+    n
 }
 
 /// One case's results `with` the joint options and `without` them (the
@@ -119,28 +145,14 @@ pub fn envelope(with: CaseResult, without: &CaseResult) -> (CaseResult, Governed
         match alt {
             Some(a) if governs_without(m.usage, a.usage) => {
                 *m = a.clone();
-                m.governs = tagged(&a.governs);
+                m.governs = tagged(&a.governs, WITHOUT);
                 g.members.1 += 1;
             }
             _ if m.usage.is_some() => g.members.0 += 1,
             _ => {}
         }
     }
-    for (k, p) in out.plates.iter_mut().enumerate() {
-        let alt = without
-            .plates
-            .get(k)
-            .filter(|a| a.joint == p.joint && a.plate == p.plate && a.part == p.part);
-        match alt {
-            Some(a) if governs_without(p.usage, a.usage) => {
-                *p = a.clone();
-                p.governs = tagged(&a.governs);
-                g.plates.1 += 1;
-            }
-            _ if p.usage.is_some() => g.plates.0 += 1,
-            _ => {}
-        }
-    }
+    g.plates = larger_rows(&mut out.plates, &without.plates, WITHOUT);
     for (k, j) in out.joints.iter_mut().enumerate() {
         if let Some(a) = without.joints.get(k).filter(|a| a.id == j.id)
             && norm(a.displacement) > norm(j.displacement)

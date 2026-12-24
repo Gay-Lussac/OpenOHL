@@ -963,7 +963,8 @@ that moves it as far) to 10⁻⁶.
   first-order answer; the strain of a differential settlement is linear
   in it.
 - **The structure checks** solve each case with and without the feet and
-  keep each member's **larger usage** (a pole: leaning and upright).
+  keep each member's **larger usage** (a pole: leaning and upright), and
+  OHL-Structure each joint check's.
   **Conservative:** the settlement's forces are counted where they load
   a member and never taken to relieve one — a measured movement has its
   own error, may grow or go back. **Conservative:** the forces of a

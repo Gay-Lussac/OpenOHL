@@ -435,7 +435,7 @@ takes them away). Kept in the line file (version 23).
 | The reference state | solved on the moved feet: its points moved by the feet and by the case's deflection; the feet are part of what it was solved from — changed, it is out of date (*the foot movements changed since it was solved*) |
 | Calculation level 3 | each structure's points moved by its feet in every case, on top of its own deflection |
 | The 3D view | the structures drawn on their moved feet (at true scale: millimetres), said at its bottom left |
-| The structure checks (Structure loads window's usage, OHL-Structure) | each case solved with and without the foot movements, **each member's larger usage** kept (below) |
+| The structure checks (Structure loads window's usage, OHL-Structure) | each case solved with and without the foot movements, **each member's larger usage** kept, and each joint check's (below) |
 | OHL-Structure | the line-values file carries them (version 11): the Loads tab lists them, the results solve the placed structure on its moved feet |
 
 **Strain.** A structure standing on more feet than it needs — a lattice
@@ -443,7 +443,10 @@ tower on four, a portal — is strained when one foot moves apart from the
 others (a differential settlement): its members take forces without any
 load. A pole, on one base, only leans (and its weight and loads lean
 with it: P-Delta). The structure checks keep per member the larger usage
-of with and without the movements: the settlement's forces are counted
+of with and without the movements, and so do the checks of the plates,
+bolts and welds in OHL-Structure (since 2026-12-24; before, these took the
+solve with the movements alone, and a joint the settlement relieves was
+shown better than it is): the settlement's forces are counted
 where they load a member and never taken to relieve one (on the safe
 side, [theory](../theory/structure-flexibility.md#foot-movements)).
 
