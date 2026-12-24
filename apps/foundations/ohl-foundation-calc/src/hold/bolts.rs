@@ -18,7 +18,7 @@ use super::{
     About, CONE, Cone, FACE, Lifts, NO_CONCRETE, NO_CONE, Of, PULL, PUSH, REACHES, SHEAR, found,
     mark, of_cones,
 };
-use crate::methods::{neutral, not_safe, safe};
+use crate::methods::{neutral, not_safe, not_safe_here, safe};
 use crate::plane::{Bar, Load, Section, Stresses};
 use crate::result::{CaseResult, Kind, MethodResult, PartForces, Value};
 use crate::value;
@@ -529,7 +529,7 @@ pub(super) fn methods(of: &Of, p: &BasePlate) -> Vec<MethodResult> {
          and the concrete presses more. Bolts take no push, and their tightening is not counted",
     );
     let of_end = || match end {
-        Some(BoltEnd::Hook) => not_safe(
+        Some(BoltEnd::Hook) => not_safe_here(
             "a hook can straighten and slip out before the concrete gives; safe with a nut or a \
              plate at the end instead",
         ),

@@ -19,7 +19,9 @@ use ohl_foundation_model::piles::{PileHead, PileRow};
 use crate::beam::{Beam, Head, Solved, Yielding};
 use crate::footings::{self, over, waters};
 use crate::group::{Base, Group, Load, Shares};
-use crate::methods::{Method, SOFTER_CLAY, SOFTER_SAND, both, cases, neutral, not_safe, safe};
+use crate::methods::{
+    Method, SOFTER_CLAY, SOFTER_SAND, both, cases, neutral, not_safe, not_safe_here, safe,
+};
 use crate::piled::{self, Piled, carries, not_held};
 use crate::result::{Assumption, CaseResult, Kind, MethodResult, Value};
 use crate::site::Site;
@@ -545,20 +547,20 @@ fn assumptions(site: &Site) -> Vec<Assumption> {
         ));
     }
     if rows.iter().any(|r| r.head == Some(PileHead::Fixed)) {
-        out.push(not_safe(
+        out.push(not_safe_here(
             "`head = \"fixed\"`: the pile reaches far enough into the pad to be held there; the \
              source gives the lengths (table 5-11); safe without that line, or once it is shown",
         ));
     }
     if rows.iter().any(|r| r.rake.si() > 0.0) {
-        out.push(not_safe(
+        out.push(not_safe_here(
             "across a raked pile the ground is taken as beside an upright one; one that leans away \
              from the push finds less of it, no source for how much was read; safe with a factor, \
              or with the rows upright",
         ));
     }
     if rows.iter().any(|r| r.grout_elasticity.is_none()) {
-        out.push(not_safe(
+        out.push(not_safe_here(
             "no elasticity of the grout is given: only the steel is stiff, and a stiffer pile \
              draws a larger moment; safe with it given",
         ));
@@ -570,7 +572,7 @@ fn assumptions(site: &Site) -> Vec<Assumption> {
     }
     let casings = || rows.iter().filter_map(|r| r.casing.as_ref());
     if casings().any(|c| c.threaded.is_none()) {
-        out.push(not_safe(
+        out.push(not_safe_here(
             "whether the casing is screwed together is not said (`threaded`), and it is taken as \
              whole; a thread leaves half the wall; safe with it given",
         ));

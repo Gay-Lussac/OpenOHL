@@ -476,9 +476,14 @@ fn measures(site: &Site, input: &Input, columns: &[Column]) -> Vec<Value> {
 }
 
 /// Of loads on feet that do not move (left out with those on giving feet).
-const ON_FIRM_FEET: &str = "NOT ON THE SAFE SIDE: the loads are those of a structure on feet that \
+pub const ON_FIRM_FEET: &str = "NOT ON THE SAFE SIDE: the loads are those of a structure on feet that \
                             do not move; feet that give put more load on its members and on the \
                             other feet; safe once the structure is solved on feet that give";
+
+/// What a calculation of separate footings holds for: nothing left out of one
+/// that is so.
+pub const SAME_FOOTINGS: &str =
+    "Every foot stands on the same footing: where they differ, calculate each kind";
 
 /// What is not calculated for separate footings.
 const FOOTINGS_LEAVE_OUT: [&str; 3] = [
@@ -486,7 +491,7 @@ const FOOTINGS_LEAVE_OUT: [&str; 3] = [
      leg's hold in the concrete is not calculated; each can fail before the ground does; safe \
      once they are checked for the forces given",
     ON_FIRM_FEET,
-    "Every foot stands on the same footing: where they differ, calculate each kind",
+    SAME_FOOTINGS,
 ];
 
 /// The same of a pole or a block.

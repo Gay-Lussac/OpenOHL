@@ -6,6 +6,7 @@
 //! rows in view, the row clicked in full, Run with its estimate.
 
 use eframe::egui;
+use ohl_foundation_ui::open::clipped;
 use ohl_foundation_ui::{Times, about_words};
 use ohl_ui::messages::{error_label, message, ok_color};
 use ohl_ui::rows;
@@ -43,17 +44,19 @@ pub enum Show {
     NotKept,
     ToRun,
     Open,
+    NotSafe,
     NotConfirmed,
     NotReady,
     Kept,
 }
 
 impl Show {
-    const ALL: [Show; 7] = [
+    const ALL: [Show; 8] = [
         Show::All,
         Show::NotKept,
         Show::ToRun,
         Show::Open,
+        Show::NotSafe,
         Show::NotConfirmed,
         Show::NotReady,
         Show::Kept,
@@ -64,7 +67,8 @@ impl Show {
             Show::All => "every structure",
             Show::NotKept => "not kept, or failed",
             Show::ToRun => "not run, or changed since",
-            Show::Open => "something open or not on the safe side",
+            Show::Open => "something to settle",
+            Show::NotSafe => "nothing to settle, NOT ON THE SAFE SIDE",
             Show::NotConfirmed => "ground not confirmed",
             Show::NotReady => "cannot be run",
             Show::Kept => "kept, nothing open",
@@ -82,9 +86,9 @@ enum Column {
     Ground,
     Confirmed,
     Outcome,
+    Open,
     Used,
     Governs,
-    Open,
     Date,
 }
 
@@ -113,6 +117,12 @@ const COLUMNS: [(Column, &str, &str); 11] = [
         "How it came out; what changed since where that counts no more",
     ),
     (
+        Column::Open,
+        "Open",
+        "What has to be settled before it can pass, each different thing counted once; with \
+         nothing to settle, what is NOT ON THE SAFE SIDE",
+    ),
+    (
         Column::Used,
         "Used",
         "How much of what is allowed the governing part uses. Without a design code: the load over \
@@ -122,11 +132,6 @@ const COLUMNS: [(Column, &str, &str); 11] = [
         Column::Governs,
         "Governs",
         "The foot or part, the clause or method, and its load case",
-    ),
-    (
-        Column::Open,
-        "Open",
-        "What is NOT ON THE SAFE SIDE and what is not judged or not calculated",
     ),
     (Column::Date, "Run on", "The day of the last result"),
 ];
@@ -150,6 +155,8 @@ pub(super) struct Counts {
     not_kept: usize,
     failed: usize,
     open: usize,
+    not_safe: usize,
+    of_methods: usize,
     calculated: usize,
     kept: usize,
     changed: usize,
@@ -161,10 +168,39 @@ pub(super) struct Counts {
     largest: Option<(f64, String, String)>,
 }
 
-/// Whether a result leaves something open or is not on the safe side.
-fn leaves(k: &Kept) -> bool {
-    k.open > 0 || k.not_safe > 0
+/// What a result leaves open, `confirmed`: its ground is. What weighs most
+/// counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Leaves {
+    /// So many things to settle.
+    ToSettle(usize),
+    /// Nothing to settle; so many things NOT ON THE SAFE SIDE there.
+    NotSafe(usize),
+    /// Only what its methods leave out whatever they calculate.
+    OfMethods(usize),
+    Nothing,
 }
+
+fn leaves(k: &Kept, confirmed: bool) -> Leaves {
+    match (
+        k.to_settle + usize::from(!confirmed),
+        k.not_safe,
+        k.of_methods,
+    ) {
+        (0, 0, 0) => Leaves::Nothing,
+        (0, 0, n) => Leaves::OfMethods(n),
+        (0, n, _) => Leaves::NotSafe(n),
+        (n, ..) => Leaves::ToSettle(n),
+    }
+}
+
+/// What stands with every result by these methods.
+const OF_METHODS: &str = "NOT ON THE SAFE SIDE, whatever is calculated: what its methods leave out \
+     for every foundation alike, not because of this one. Open the structure to read it";
+
+/// The ground nobody confirmed, as something to settle.
+const NOT_CONFIRMED: &str = "the ground is not confirmed for this structure. What to do: look \
+     whether it is the one under it, then confirm it in OHL-Design";
 
 impl Counts {
     fn words(&self) -> String {
@@ -172,7 +208,15 @@ impl Counts {
         for (n, what) in [
             (self.not_kept, "NOT KEPT"),
             (self.failed, "not to be calculated"),
-            (self.open, "with something open or not on the safe side"),
+            (self.open, "with something to settle"),
+            (
+                self.not_safe,
+                "with nothing to settle, NOT ON THE SAFE SIDE",
+            ),
+            (
+                self.of_methods,
+                "with nothing to settle, NOT ON THE SAFE SIDE by their methods alone",
+            ),
             (self.calculated, "calculated, not checked"),
             (self.kept, "kept, nothing open"),
             (self.changed, "changed since their last run"),
@@ -196,9 +240,10 @@ impl Counts {
 fn came_to(k: &Kept) -> &'static str {
     match k.came_to {
         CameTo::Kept if k.not_safe > 0 => "kept, NOT ON THE SAFE SIDE",
+        CameTo::Kept if k.of_methods > 0 => "kept, its methods NOT ON THE SAFE SIDE",
         CameTo::Kept => "kept",
         CameTo::NotKept => "NOT KEPT",
-        CameTo::Open => "something open, no pass",
+        CameTo::Open => "not judged, no pass",
         CameTo::Calculated => "calculated, not checked",
         CameTo::Failed => "not calculated",
     }
@@ -213,14 +258,16 @@ fn used(k: &Kept) -> String {
     }
 }
 
-/// `text` in one line of at most `n` characters.
-fn clipped(text: &str, n: usize) -> String {
-    let one = text.lines().next().unwrap_or_default();
-    if one.chars().count() <= n {
-        one.to_owned()
-    } else {
-        one.chars().take(n - 1).collect::<String>() + "\u{2026}"
+/// The first of `n` things on hover, each in a line of its own.
+fn few(first: &[String], n: usize) -> String {
+    let mut out = first.join("\n\n");
+    if n > first.len() {
+        out += &format!(
+            "\n\nand {} more: open the structure and run it",
+            n - first.len()
+        );
     }
+    out
 }
 
 impl LineTable {
@@ -235,6 +282,11 @@ impl LineTable {
         matches!(self.state(k), State::Current(_)).then(|| &self.kept[id])
     }
 
+    /// What it leaves open, where it counts.
+    fn leaves(&self, k: usize) -> Option<Leaves> {
+        Some(leaves(self.current(k)?, self.confirmed(k)))
+    }
+
     fn has(&self, k: usize) -> bool {
         let state = self.state(k);
         let current = self.current(k);
@@ -245,10 +297,17 @@ impl LineTable {
                 State::Current(CameTo::NotKept) | State::Current(CameTo::Failed)
             ),
             Show::ToRun => !matches!(state, State::Current(_)),
-            Show::Open => current.is_some_and(leaves),
+            Show::Open => matches!(self.leaves(k), Some(Leaves::ToSettle(_))),
+            Show::NotSafe => matches!(
+                self.leaves(k),
+                Some(Leaves::NotSafe(_) | Leaves::OfMethods(_))
+            ),
             Show::NotConfirmed => !self.confirmed(k),
             Show::NotReady => self.not_ready(k).is_some(),
-            Show::Kept => current.is_some_and(|c| c.came_to == CameTo::Kept && !leaves(c)),
+            Show::Kept => {
+                current.is_some_and(|c| c.came_to == CameTo::Kept)
+                    && self.leaves(k) == Some(Leaves::Nothing)
+            }
         }
     }
 
@@ -266,9 +325,13 @@ impl LineTable {
                 State::Current(CameTo::NotKept) => &mut c.not_kept,
                 State::Current(CameTo::Failed) => &mut c.failed,
                 State::Current(CameTo::Open) => &mut c.open,
-                State::Current(_) if leaves(&self.kept[&p.structure]) => &mut c.open,
-                State::Current(CameTo::Calculated) => &mut c.calculated,
-                State::Current(CameTo::Kept) => &mut c.kept,
+                State::Current(came) => match (self.leaves(k), came) {
+                    (Some(Leaves::ToSettle(_)), _) => &mut c.open,
+                    (Some(Leaves::NotSafe(_)), _) => &mut c.not_safe,
+                    (Some(Leaves::OfMethods(_)), _) => &mut c.of_methods,
+                    (_, CameTo::Kept) => &mut c.kept,
+                    _ => &mut c.calculated,
+                },
                 _ if self.not_ready(k).is_some() => &mut c.not_ready,
                 State::Changed(_) => &mut c.changed,
                 State::NotRun => &mut c.not_run,
@@ -363,11 +426,15 @@ impl LineTable {
                     (State::Current(CameTo::NotKept), _) => 0,
                     (State::Current(CameTo::Failed), _) => 1,
                     (State::Current(CameTo::Open), _) => 2,
-                    (State::Current(_), Some(c)) if leaves(c) => 3,
-                    (State::Changed(_), _) => 4,
-                    (State::NotRun, _) => 5,
-                    (State::Current(CameTo::Calculated), _) => 6,
-                    (State::Current(CameTo::Kept), _) => 7,
+                    (State::Changed(_), _) => 6,
+                    (State::NotRun, _) => 7,
+                    (State::Current(came), _) => match (self.leaves(k), came) {
+                        (Some(Leaves::ToSettle(_)), _) => 3,
+                        (Some(Leaves::NotSafe(_)), _) => 4,
+                        (Some(Leaves::OfMethods(_)), _) => 5,
+                        (_, CameTo::Calculated) => 8,
+                        _ => 9,
+                    },
                 };
                 (f64::from(n), String::new())
             }
@@ -378,7 +445,13 @@ impl LineTable {
             },
             Column::Governs => text(current.map_or(String::new(), |c| c.part.clone())),
             Column::Open => (
-                current.map_or(-1.0, |c| (c.open + c.not_safe) as f64),
+                match self.leaves(k) {
+                    None => -1.0,
+                    Some(Leaves::Nothing) => 0.0,
+                    Some(Leaves::OfMethods(n)) => n as f64,
+                    Some(Leaves::NotSafe(n)) => 1e4 * n as f64,
+                    Some(Leaves::ToSettle(n)) => 1e8 * n as f64,
+                },
                 String::new(),
             ),
             Column::Date => {
@@ -698,8 +771,8 @@ impl LineTable {
                 came_to(c).to_owned(),
                 match c.came_to {
                     CameTo::NotKept | CameTo::Failed => Some(bad),
-                    CameTo::Kept if !leaves(c) && self.confirmed(k) => Some(ok_color(ui)),
-                    CameTo::Calculated if !leaves(c) => None,
+                    CameTo::Kept if self.leaves(k) == Some(Leaves::Nothing) => Some(ok_color(ui)),
+                    CameTo::Calculated if self.leaves(k) == Some(Leaves::Nothing) => None,
                     _ => Some(warn),
                 },
                 c.words.clone(),
@@ -729,13 +802,26 @@ impl LineTable {
             let all = format!("{}{case}", c.part);
             (clipped(&all, 70), None, all)
         });
-        let open = current.filter(|c| leaves(c)).map_or(plain(""), |c| {
-            let first = [&c.first_not_safe, &c.first_open];
-            let first = first.into_iter().find(|t| !t.is_empty());
-            let first = first.cloned().unwrap_or_default();
-            let n = c.open + c.not_safe;
-            (format!("{n}: {}", clipped(&first, 50)), Some(warn), first)
-        });
+        let open = match (self.leaves(k), current) {
+            (Some(Leaves::ToSettle(n)), Some(c)) => {
+                let (first, hover) = match c.settle.first() {
+                    Some(_) => (c.first.as_str(), few(&c.settle, c.to_settle)),
+                    None => ("the ground is not confirmed", NOT_CONFIRMED.to_owned()),
+                };
+                let text = format!("{n} to settle: {}", clipped(first, 60));
+                (text, Some(warn), hover)
+            }
+            (Some(Leaves::NotSafe(n)), Some(c)) => {
+                let text = format!("nothing to settle; {n} NOT ON THE SAFE SIDE");
+                (text, Some(warn), few(&c.not_safe_first, n))
+            }
+            (Some(Leaves::OfMethods(n)), _) => (
+                format!("nothing to settle; {n} of its methods"),
+                None,
+                OF_METHODS.to_owned(),
+            ),
+            _ => plain(""),
+        };
         [
             plain(&p.structure),
             plain(&p.structure_type),
@@ -743,6 +829,7 @@ impl LineTable {
             file(&stands.ground, &now.ground, &away),
             confirmed,
             outcome,
+            open,
             (
                 current.map_or(String::new(), used),
                 current
@@ -751,7 +838,6 @@ impl LineTable {
                 String::new(),
             ),
             governs,
-            open,
             plain(kept.map_or("", |k| &k.date)),
         ]
     }
@@ -828,17 +914,34 @@ impl LineTable {
                 if !c.part.is_empty() {
                     ui.label(format!("Governs: {}, {} {}", c.part, used(c), c.case));
                 }
-                for (n, first, what) in [
-                    (c.not_safe, &c.first_not_safe, "not on the safe side"),
-                    (c.open, &c.first_open, "open"),
+                let mut settle = c.settle.clone();
+                let mut to_settle = c.to_settle;
+                if !self.confirmed(k) {
+                    settle.push(NOT_CONFIRMED.to_owned());
+                    to_settle += 1;
+                }
+                if to_settle == 0 {
+                    ui.label("Nothing is left to settle.");
+                }
+                for (title, n, first) in [
+                    ("To settle", to_settle, &settle),
+                    ("NOT ON THE SAFE SIDE here", c.not_safe, &c.not_safe_first),
                 ] {
-                    if n > 0 {
-                        let more = match n {
-                            1 => String::new(),
-                            n => format!(" (and {} more {what}: open the structure)", n - 1),
-                        };
-                        ui.colored_label(warn, format!("{first}{more}"));
+                    if n == 0 {
+                        continue;
                     }
+                    let title = egui::RichText::new(format!("{title}: {n}")).strong();
+                    ui.label(title.color(warn));
+                    for t in first {
+                        ui.label(format!("\u{2022} {t}"));
+                    }
+                    if n > first.len() {
+                        let more = n - first.len();
+                        ui.weak(format!("and {more} more: open the structure"));
+                    }
+                }
+                if c.of_methods > 0 {
+                    ui.label(format!("{}: {OF_METHODS}", c.of_methods));
                 }
             });
     }
@@ -930,3 +1033,39 @@ impl LineTable {
 
 /// What a click on a row does.
 const CLICK: &str = "Click: all that is said of it, below. Double-click: opens it";
+
+#[cfg(test)]
+mod tests {
+    use super::super::kept::Prints;
+    use super::*;
+
+    #[test]
+    fn what_weighs_most_is_said_and_nothing_becomes_a_pass() {
+        let kept = |to_settle, not_safe, of_methods| -> Kept {
+            serde_json::from_value(serde_json::json!({
+                "date": "", "program": "", "came_to": "kept", "words": "", "of": Prints::default(),
+                "to_settle": to_settle, "not_safe": not_safe, "of_methods": of_methods,
+            }))
+            .unwrap()
+        };
+        for (k, confirmed, says) in [
+            (kept(0, 0, 0), true, Leaves::Nothing),
+            (kept(0, 0, 5), true, Leaves::OfMethods(5)),
+            (kept(0, 2, 5), true, Leaves::NotSafe(2)),
+            (kept(3, 2, 5), true, Leaves::ToSettle(3)),
+            // A ground nobody confirmed is one more, whatever came out.
+            (kept(0, 0, 0), false, Leaves::ToSettle(1)),
+            (kept(3, 2, 5), false, Leaves::ToSettle(4)),
+        ] {
+            assert_eq!(leaves(&k, confirmed), says);
+            assert_eq!(k.came_to, CameTo::Kept);
+        }
+    }
+
+    #[test]
+    fn the_first_few_and_how_many_more() {
+        let first = ["a".to_owned(), "b".to_owned()];
+        assert_eq!(few(&first, 2), "a\n\nb");
+        assert!(few(&first, 5).ends_with("b\n\nand 3 more: open the structure and run it"));
+    }
+}

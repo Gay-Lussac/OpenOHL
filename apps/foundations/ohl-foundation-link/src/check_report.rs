@@ -11,7 +11,8 @@ use ohl_foundation_calc::Input;
 use ohl_foundation_calc::report::{NOT_CHECKED, begin, calculation, shown, summary};
 use ohl_foundation_calc::result::{Results, Value};
 
-use crate::check::{Calculated, Checked, Judged, Outcome};
+use crate::check::{Calculated, Checked, Judged, Outcome, UNSAFE};
+use crate::open::{Open, open};
 use crate::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving, short_state};
 
 /// Said over a calculation with checks beside it.
@@ -113,8 +114,10 @@ pub fn lines(c: &Checked) -> Vec<String> {
         c.method,
         outcome(c)
     )];
-    out.extend(c.not_safe.iter().map(|n| format!("  {n}")));
-    out.extend(c.not_judged.iter().map(|n| format!("  NOT JUDGED: {n}")));
+    for (title, all) in open(None, &c.loads, Some(c)).lists(false) {
+        out.push(format!("  {title}: {}", all.len()));
+        out.extend(all.iter().map(|l| format!("    {l}")));
+    }
     for v in &c.verdicts {
         let of = [&v.situation, &v.case];
         let of: Vec<&str> = of.into_iter().flatten().map(String::as_str).collect();
@@ -140,10 +143,9 @@ pub fn lines(c: &Checked) -> Vec<String> {
             },
             v.words
         ));
-        out.extend(v.not_safe.iter().map(|n| format!("    {n}")));
     }
     for s in &c.situations {
-        for n in &s.notes {
+        for n in s.notes.iter().filter(|n| !n.contains(UNSAFE)) {
             let n = format!("  {n}");
             if !out.contains(&n) {
                 out.push(n);
@@ -153,7 +155,21 @@ pub fn lines(c: &Checked) -> Vec<String> {
     out
 }
 
-fn section(doc: &mut Document, c: &Checked) {
+/// What is open, each thing once with where and when: what is to settle first.
+fn what_is_open(doc: &mut Document, o: &Open) {
+    if o.is_empty() {
+        return;
+    }
+    if o.gaps.is_empty() {
+        doc.para("Nothing is left to settle; what is said below stands all the same.");
+    }
+    for (title, all) in o.lists(true) {
+        doc.para(format!("{title}: {}", all.len()));
+        doc.list(all);
+    }
+}
+
+fn section(doc: &mut Document, c: &Checked, o: &Open) {
     doc.h2(format!("Check by {}", c.title));
     doc.para(format!(
         "{}. Plugin {} {}, method {}.",
@@ -162,13 +178,7 @@ fn section(doc: &mut Document, c: &Checked) {
         c.version,
         c.method
     ));
-    if !c.not_judged.is_empty() {
-        doc.para("Not judged:");
-        doc.list(c.not_judged.clone());
-    }
-    if !c.not_safe.is_empty() {
-        doc.list(c.not_safe.clone());
-    }
+    what_is_open(doc, o);
     let mut t = Table::new(vec![
         Column::text("Clause"),
         Column::text("What"),
@@ -317,12 +327,13 @@ pub fn today() -> String {
 /// The report of a calculation with the checks before it; without any it
 /// says that nothing is checked.
 pub fn report(input: &Input, r: &Results, checks: &[Checked], date: &str) -> Document {
-    report_headed(input, r, checks, date, &[], None)
+    report_headed(input, r, checks, date, &[], None, None)
 }
 
 /// The same with what has to be known of its inputs first at its head: files
 /// that say something else, …; `giving`: what came of the structure on giving
-/// feet, where it was solved on them.
+/// feet, where it was solved on them; `not_confirmed`: its ground, where
+/// nobody confirmed it for the structure.
 pub fn report_headed(
     input: &Input,
     r: &Results,
@@ -330,6 +341,7 @@ pub fn report_headed(
     date: &str,
     first: &[String],
     giving: Option<&OnGiving>,
+    not_confirmed: Option<&str>,
 ) -> Document {
     let mut doc = begin(r, date);
     for f in first {
@@ -341,7 +353,14 @@ pub fn report_headed(
         CALCULATOR
     });
     for c in checks {
-        section(&mut doc, c);
+        let mut o = open(Some(r), input.loads, Some(c));
+        not_confirmed.iter().for_each(|g| o.unconfirmed(g));
+        section(&mut doc, c, &o);
+    }
+    if checks.is_empty() {
+        let mut o = open(Some(r), input.loads, None);
+        not_confirmed.iter().for_each(|g| o.unconfirmed(g));
+        what_is_open(&mut doc, &o);
     }
     if let Some(g) = giving {
         on_giving(&mut doc, g);

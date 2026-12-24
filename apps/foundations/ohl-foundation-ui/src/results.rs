@@ -3,15 +3,15 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! An answer as the panel shows it: what is open and what is NOT ON THE SAFE
-//! SIDE, gathered from every place it is said, and the rows of the table.
+//! SIDE ([`ohl_foundation_link::open`]), and the rows of the table.
 
-use ohl_foundation_calc::hold::FACE;
 use ohl_foundation_calc::hold::report::largest;
 use ohl_foundation_calc::report::{disagree, ratio, shown, summary};
-use ohl_foundation_calc::result::{CaseResult, MethodResult, Results, Side};
+use ohl_foundation_calc::result::{CaseResult, MethodResult};
 use ohl_foundation_calc::sections::BEAM;
 use ohl_foundation_link::check::{Calculated, Judged, Outcome};
 use ohl_foundation_link::check_report::{amount, kept, outcome, usage};
+use ohl_foundation_link::open::{Open, open};
 use ohl_foundation_model::inside::What;
 use ohl_foundation_model::loads::FootLoad;
 
@@ -59,10 +59,8 @@ pub(crate) struct Shown {
     pub came_to: Option<Outcome>,
     /// Something is defined that the code asked does not judge.
     pub beside: bool,
-    /// What is not judged or not calculated.
-    pub open: Vec<String>,
-    /// What makes it too favourable.
-    pub not_safe: Vec<String>,
+    /// What is to settle, and what is not on the safe side.
+    pub open: Open,
     /// What is said of the calculation besides.
     pub notes: Vec<String>,
     /// The values the site has still to confirm.
@@ -74,147 +72,9 @@ pub(crate) struct Shown {
     pub lines: Vec<String>,
 }
 
-/// Texts, each once.
-#[derive(Default)]
-struct Said {
-    /// The text; of one said of a load case also itself without its numbers;
-    /// how many others are like it.
-    all: Vec<(String, Option<String>, usize)>,
-}
-
-impl Said {
-    fn add(&mut self, text: &str) {
-        if !self.has(text) {
-            self.all.push((text.to_owned(), None, 0));
-        }
-    }
-
-    fn has(&self, text: &str) -> bool {
-        self.all.iter().any(|(t, ..)| t == text)
-    }
-
-    /// What a method says of a load case: where it says the same of others
-    /// with other numbers, counted with it. (Of nothing else: a number can be
-    /// a clause's or a load case's name.)
-    fn add_of_a_case(&mut self, text: &str) {
-        if self.has(text) {
-            return;
-        }
-        let like = Some(text.chars().filter(|c| !c.is_ascii_digit()).collect());
-        match self.all.iter_mut().find(|(_, l, _)| *l == like) {
-            Some((.., more)) => *more += 1,
-            None => self.all.push((text.to_owned(), like, 0)),
-        }
-    }
-
-    fn list(self) -> Vec<String> {
-        (self.all.into_iter())
-            .map(|(text, _, more)| match more {
-                0 => text,
-                n => format!("{text} (and {n} times more with other numbers)"),
-            })
-            .collect()
-    }
-}
-
-/// The open verdicts, one text for all places it is said of.
-fn open_verdicts(verdicts: &[Judged]) -> Vec<String> {
-    let mut out: Vec<(&Judged, Vec<&str>)> = Vec::new();
-    for v in verdicts.iter().filter(|v| v.kept.is_none()) {
-        let same = |o: &Judged| (&o.clause, &o.title, &o.words) == (&v.clause, &v.title, &v.words);
-        match out.iter_mut().find(|(o, _)| same(o)) {
-            Some((_, places)) => places.push(&v.place),
-            None => out.push((v, vec![&v.place])),
-        }
-    }
-    (out.into_iter())
-        .map(|(v, places)| {
-            let places = places.join(", ");
-            format!("{} {}, {places}: {}", v.clause, v.title, v.words)
-        })
-        .collect()
-}
-
-fn methods(r: &Results) -> impl Iterator<Item = &MethodResult> {
-    (r.feet.iter().flat_map(|f| &f.methods))
-        .chain(&r.whole)
-        .chain(&r.movement)
-        .chain(&r.frame)
-        .chain(r.inside.iter().flat_map(|f| &f.methods))
-}
-
-/// What `r` says is NOT ON THE SAFE SIDE, each once.
-fn marked(r: &Results, out: &mut Said) {
-    for n in r.notes.iter().chain(&r.not_calculated) {
-        if n.contains(UNSAFE) {
-            out.add(n);
-        }
-    }
-    // (What several methods leave out alike stands once, with all of them.)
-    let mut shared: Vec<(&str, Vec<&str>)> = Vec::new();
-    for m in methods(r) {
-        for a in m.assumptions.iter().filter(|a| a.side == Side::NotSafe) {
-            match shared.iter_mut().find(|(t, _)| *t == a.text) {
-                Some((_, of)) if of.contains(&m.title) => {}
-                Some((_, of)) => of.push(m.title),
-                None => shared.push((&a.text, vec![m.title])),
-            }
-        }
-    }
-    for (text, of) in shared {
-        let of = of.join("; ");
-        out.add(&if text.contains(UNSAFE) {
-            format!("{of}: {text}")
-        } else {
-            format!("{UNSAFE}: {of}: {text}")
-        });
-    }
-    for m in methods(r) {
-        for n in m.cases.iter().flat_map(|c| &c.notes) {
-            if n.contains(UNSAFE) {
-                out.add_of_a_case(&format!("{}: {n}", m.title));
-            }
-        }
-    }
-}
-
 impl Shown {
     pub fn new(answer: Answer) -> Self {
         let (r, loads) = (&answer.results, &answer.loads);
-        let (mut open, mut not_safe) = (Said::default(), Said::default());
-        if let Some(c) = &answer.checked {
-            c.not_judged.iter().for_each(|n| open.add(n));
-            open_verdicts(&c.verdicts).iter().for_each(|n| open.add(n));
-            let of_verdicts = c.verdicts.iter().filter_map(|v| v.not_safe.as_ref());
-            let of_situations =
-                (c.situations.iter().flat_map(|s| &s.notes)).filter(|n| n.contains(UNSAFE));
-            (c.not_safe.iter().chain(of_verdicts).chain(of_situations))
-                .for_each(|n| not_safe.add(n));
-        } else {
-            // (Tests to compare with are nothing that has to be shown.)
-            for m in methods(r).filter(|m| !m.missing.is_empty() && m.id != FACE) {
-                open.add(&format!("{}: {}", m.title, m.missing.join("; ")));
-            }
-            r.not_calculated.iter().for_each(|n| open.add(n));
-            // (A check lists them itself.)
-            for f in &loads.failed {
-                open.add(&format!("load case {}: {}", f.case, f.why));
-            }
-        }
-        for c in &loads.cases {
-            for i in &c.incomplete {
-                open.add(&format!("load case {}: {i}", c.title()));
-            }
-        }
-        let of_loads = (loads.notes.iter()).chain(loads.cases.iter().flat_map(|c| &c.notes));
-        of_loads
-            .filter(|n| n.contains(UNSAFE))
-            .for_each(|n| not_safe.add(n));
-        marked(r, &mut not_safe);
-        let situations = (answer.checked.iter()).flat_map(|c| &c.situations);
-        for s in situations.filter_map(|s| s.results.as_ref()) {
-            marked(s, &mut not_safe);
-        }
         Self {
             outcome: match &answer.checked {
                 Some(c) => format!("{} ({})", outcome(c), c.title),
@@ -233,8 +93,7 @@ impl Shown {
                 .cloned()
                 .collect(),
             confirm: r.to_confirm.clone(),
-            open: open.list(),
-            not_safe: not_safe.list(),
+            open: open(Some(r), loads, answer.checked.as_ref()),
             answer,
         }
     }
@@ -451,30 +310,4 @@ fn of_inside<'a>(
         .find(|c| v.words.contains(&c.title))
         .or_else(|| (m.cases.iter()).find(|c| Some(&c.title) == v.case.as_ref()))
         .map(|c| (m, c))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn what_is_said_of_many_load_cases_stands_once() {
-        let mut s = Said::default();
-        for t in ["over 80 %", "over 72 %", "over 80 %", "over 9 %"] {
-            s.add_of_a_case(t);
-        }
-        // Two clauses are two things open.
-        for t in ["no load case for E 6", "no load case for E 7"] {
-            s.add(t);
-            s.add(t);
-        }
-        assert_eq!(
-            s.list(),
-            [
-                "over 80 % (and 2 times more with other numbers)",
-                "no load case for E 6",
-                "no load case for E 7"
-            ]
-        );
-    }
 }

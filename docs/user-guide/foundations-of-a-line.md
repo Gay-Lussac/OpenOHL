@@ -45,7 +45,7 @@ Later the table opens without OHL-Design too: **File › Open recent**, or
 1. Choose the **Design code** every structure is checked by, or *None: calculate only*.
 2. Tick structures: one by one, **Tick those shown**, or **Tick those to run**.
 3. Look at the time and the memory beside **Run**, then press it. It never starts by itself.
-4. Look at what is not kept, then at what is open; double-click a row to open that structure.
+4. Look at what is not kept, then at [what is to settle](#what-is-open); double-click a row to open that structure.
 
 ## The controls of the table
 
@@ -53,7 +53,7 @@ Later the table opens without OHL-Design too: **File › Open recent**, or
 |---|---|
 | **1 Design code** | The same for every structure run. A result by another one counts no more. |
 | **The feet give** | Every load case is solved on the foundation [giving in its ground](foundations-app.md#feet-that-give) too. Many times the time: see the estimate; on a slab, which gives as one body, about twice. Not for micropiles yet: those structures say so and have no result. |
-| **2 Structures** | The filter: every structure; not kept, or failed; not run, or changed since; something open or not on the safe side; ground not confirmed; cannot be run; kept, nothing open. |
+| **2 Structures** | The filter: every structure; not kept, or failed; not run, or changed since; something to settle; nothing to settle, NOT ON THE SAFE SIDE; ground not confirmed; cannot be run; kept, nothing open. |
 | **Search** | A text in the structure, its type, foundation, ground or the part that governs. |
 | **Tick those shown**, **Tick those to run**, **Untick all** | The ticks for **Run**. A structure ticked stays ticked when the filter hides it; the number on the button counts all. |
 | **3 Run (n)** | Works out the ticked structures, a few at a time, each as [the Foundation panel](foundations-app.md#foundation) does. Beside it the time and the memory; the time is learnt from the longer runs on this computer. |
@@ -70,13 +70,35 @@ A click on a column's head sorts by it, again the other way, a third time as in 
 | **Foundation**, **Ground** | What the line names. *No file*: nothing or more than one file says that name (hover). Behind the ground, how far from the structure it was taken. |
 | **Confirmed** | Whether somebody confirmed that this is the ground under this structure. |
 | **Outcome** | How it came out; or *changed since:* and what; or *cannot be run:* and why; or *not run*. |
+| **Open** | [What is open](#what-is-open): what is to settle, the first of it by name; without any, what is NOT ON THE SAFE SIDE. |
 | **Used** | How much of what is allowed the part that governs uses. Without a design code the load over the resistance, no factor on either. |
 | **Governs** | The part, its clause or method, the load case. |
-| **Open** | How much is **NOT ON THE SAFE SIDE**, not judged or not calculated, and the first of it. |
 | **Run on** | The day of the last result. |
 
 The row clicked is told in full below the table. The line over the table counts every structure
 of it, not only those shown, and names the most used one of the results that count.
+
+## What is open
+
+Each different thing is counted once, however many feet and load cases it is said of, and three
+kinds stand apart:
+
+| The column says | It means | What to do |
+|---|---|---|
+| **3 to settle:** *the first of them* | Something keeps it from passing: a clause not judged, a load without an answer, a value or a load case that is missing, a ground nobody confirmed. | On hover, and in the row clicked, with each of them. Settle them, run again. |
+| **nothing to settle; 2 NOT ON THE SAFE SIDE** | Nothing keeps it from passing. Something of this foundation, its ground, its loads or the design code's check makes the result too favourable. | Read them: each says what makes it safe. |
+| **nothing to settle; 5 of its methods** | Only what the methods leave out whatever they calculate, the same for every foundation by them, and that the feet are taken not to move while **The feet give** is off. NOT ON THE SAFE SIDE all the same. | Know them once; [the theory](../theory/foundations.md) says why. |
+
+A reason said of many members or by several methods is one thing, with all of them named in the
+Foundation panel. Missing loads come before what else is to settle: with them the rest can differ.
+
+This only orders what is said. The outcome is not made from it: **kept** still needs every clause
+judged and kept, and a result with something to settle by its design code is *not judged, no
+pass*. A ground nobody confirmed leaves the outcome as it is and stands in the column until it is
+confirmed.
+
+The row clicked has the first three of each kind. The whole lists are in the Foundation panel:
+double-click the row, then **Run** there.
 
 ## When a result counts no more
 

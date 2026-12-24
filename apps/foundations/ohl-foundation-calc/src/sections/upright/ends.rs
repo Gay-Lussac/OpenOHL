@@ -19,7 +19,7 @@ use super::super::ends::{Held, Needed, SOURCE, assumed, sheared};
 use super::super::{BLOCK_ENDS, BLOCK_HEADS, CHIMNEY_ENDS, CHIMNEY_HEADS, CHIMNEY_LAP, Cross};
 use super::{At, FootLoad, TWISTED, Upright};
 use crate::hold::{About, Lifts, found, lifts};
-use crate::methods::{not_safe, safe};
+use crate::methods::{not_safe, not_safe_here, safe};
 use crate::plane::Load;
 use crate::result::{Assumption, CaseResult, MethodResult, Turned, Value};
 use crate::value;
@@ -214,7 +214,7 @@ impl Upright<'_> {
             ),
         ]);
         if bearing > 1 {
-            said.push(not_safe(
+            said.push(not_safe_here(
                 "of rows below each other the bars above one take the pull of that row and those \
                  above it, as the rows share it by their areas; the uppermost can take more; safe \
                  where the bars above it hold all of the pull",
@@ -327,7 +327,7 @@ impl Upright<'_> {
         let twisted =
             (self.of.input.loads.cases.iter()).any(|c| c.feet[self.foot].moment[2].abs() > TWISTED);
         twisted.then(|| {
-            not_safe(
+            not_safe_here(
                 "the foot is twisted about its upright axis too, and what that pulls the bars with \
                  is not in it; safe once it is added",
             )

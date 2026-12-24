@@ -150,8 +150,9 @@ pub(crate) struct Answer {
 }
 
 impl Answer {
-    /// The report, the command line's; `first`: what stands at its head.
-    pub fn report(&self, date: &str, first: &[String]) -> Document {
+    /// The report, the command line's; `first`: what stands at its head;
+    /// `not_confirmed`: its ground, where nobody confirmed it.
+    pub fn report(&self, date: &str, first: &[String], not_confirmed: Option<&str>) -> Document {
         let input = Input {
             foundation: &self.foundation,
             ground: &self.ground,
@@ -161,7 +162,8 @@ impl Answer {
         };
         let checks = self.checked.as_slice();
         let giving = self.giving.as_ref();
-        report_headed(&input, &self.results, checks, date, first, giving)
+        let r = &self.results;
+        report_headed(&input, r, checks, date, first, giving, not_confirmed)
     }
 }
 

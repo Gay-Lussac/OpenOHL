@@ -16,7 +16,7 @@ use ohl_foundation_model::piles::{PileRow, Section};
 use crate::bending;
 use crate::footings::{self, Held, SAME, over};
 use crate::group::{Base, Bed, Group, Load, Pile, Shares};
-use crate::methods::{Method, cases, neutral, not_safe, safe};
+use crate::methods::{Method, cases, neutral, not_safe, not_safe_here, safe};
 use crate::result::{Assumption, CaseResult, Kind, MethodResult, OnBase, Value};
 use crate::site::{Below, Site};
 use crate::springs::NOT_SETTLED;
@@ -552,7 +552,7 @@ pub fn close(site: &Site, what: &str) -> Option<Assumption> {
     } else {
         format!("{:.1} m below the pad's underside", n.deep)
     };
-    Some(not_safe(&format!(
+    Some(not_safe_here(&format!(
         "two piles are only {:.1} diameters apart ({:.2} m from axis to axis, {place}): {what}; safe \
          with every pile at least {CLOSE:.0} diameters from the next all the way down, or with a \
          load test on the group",
@@ -614,7 +614,7 @@ fn of_pile(site: &Site, of: Of) -> Vec<Assumption> {
              less each, and nothing is taken off for it",
         ));
         if rows.iter().any(|r| r.tested.is_some()) {
-            out.push(not_safe(
+            out.push(not_safe_here(
                 "what one tested pile held counts for every pile of its row, and one pile says \
                  little about the spread between them; safe with more tests and a factor",
             ));
@@ -662,7 +662,7 @@ pub fn shadowed(site: &Site) -> Vec<Assumption> {
     // (The pair said to be too close already is not said twice.)
     let least = nearest(pairs(site.piles())).filter(|_| !out.is_empty());
     if let Some(n) = nearer(site.piles()).filter(|n| Some(*n) != least) {
-        out.push(not_safe(&format!(
+        out.push(not_safe_here(&format!(
             "the shares of the ground left to piles in each other's shadow are counted by the \
              distance of their heads; two that lean come nearer below: {:.1} diameters at their \
              heads, {:.1} at {:.1} m below the pad's underside, and less of the ground can be left \
@@ -711,7 +711,7 @@ fn buckles(site: &Site) -> Vec<Assumption> {
         .filter_map(|r| r.casing.as_ref())
         .any(|c| c.threaded.is_none())
     {
-        out.push(not_safe(
+        out.push(not_safe_here(
             "whether the casing is screwed together is not said (`threaded`), and it is taken as \
              whole; a thread leaves half the wall; safe with it given",
         ));
@@ -728,7 +728,7 @@ fn along(site: &Site, input: &Input, of: Of) -> MethodResult {
     assumptions.extend([sideways(), footings::waters()]);
     assumptions.extend(of_pile(site, of));
     if site.piles().iter().any(|r| r.grout_elasticity.is_none()) {
-        assumptions.push(not_safe(
+        assumptions.push(not_safe_here(
             "no elasticity of the grout is given: only the steel is stiff, and a pushed pile is \
              stiffer and takes more from the pad; safe with it given, or by the ratio with a pad \
              that carries nothing",

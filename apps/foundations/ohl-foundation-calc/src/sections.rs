@@ -30,7 +30,7 @@ use ohl_foundation_model::loads::FootLoad;
 use ohl_foundation_model::plan::P;
 
 use crate::column::feet_higher;
-use crate::methods::{neutral, not_safe, safe};
+use crate::methods::{neutral, not_safe, not_safe_here, safe};
 use crate::plane::{self, Load, Section};
 use crate::result::{
     Assumption, CaseResult, Demand, FootResult, InsideResult, PartForces, Results, Value,
@@ -299,7 +299,7 @@ impl<'a> Of<'a> {
     /// What is said of the stresses, whatever they are in.
     fn shared(&self, bars: bool) -> Vec<Assumption> {
         if !bars {
-            return vec![not_safe(
+            return vec![not_safe_here(
                 "no bars are given here: the concrete's pull is that of concrete without a crack, \
                  and it can crack at once; safe with bars, or once a design code allows that pull",
             )];
@@ -316,7 +316,7 @@ impl<'a> Of<'a> {
             ),
         ];
         if self.ratio.is_none() {
-            out.push(not_safe(&format!(
+            out.push(not_safe_here(&format!(
                 "{NO_MODULI}; the forces are given; safe once both are"
             )));
         }

@@ -378,6 +378,10 @@ fn a_factor_that_is_not_known_is_asked_for() {
     };
     let loads = solve(&pole(1.0), None).unwrap();
     let c = judged(&dir, "example-back-on", &loads, None);
-    let said = |n: &String| n.contains("the factor of their own code");
-    assert!(c.not_judged.iter().any(said), "{:?}", c.not_judged);
+    let said = "the factor of their own code";
+    assert!(
+        c.not_judged.iter().any(|n| n.contains(said)),
+        "{:?}",
+        c.not_judged
+    );
 }

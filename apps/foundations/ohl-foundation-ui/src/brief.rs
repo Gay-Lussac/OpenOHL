@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use ohl_core::budget::CancelToken;
 use ohl_foundation_calc::giving::{states, states_to_solve};
 use ohl_foundation_link::check::Outcome;
+use ohl_foundation_link::open::Open;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 
@@ -29,10 +30,8 @@ pub struct Brief {
     pub came_to: Option<Outcome>,
     /// The worst (none: nothing gives a usage).
     pub governs: Option<Governs>,
-    /// What is not judged or not calculated.
-    pub open: Vec<String>,
-    /// What makes it too favourable.
-    pub not_safe: Vec<String>,
+    /// What is to settle, and what is not on the safe side.
+    pub open: Open,
 }
 
 /// The part that governs.
@@ -56,7 +55,6 @@ impl Brief {
             came_to: s.came_to,
             governs: governs(s),
             open: s.open.clone(),
-            not_safe: s.not_safe.clone(),
         }
     }
 }

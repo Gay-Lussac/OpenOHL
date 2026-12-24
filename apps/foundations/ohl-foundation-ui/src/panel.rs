@@ -4,6 +4,7 @@
 
 //! The panel.
 
+use std::borrow::Cow;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
@@ -14,6 +15,7 @@ use ohl_foundation_calc::{hold, sections};
 use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
 use ohl_foundation_link::check_report::today;
+use ohl_foundation_link::open::{HERE, Lack, METHOD, Point, SETTLE, clipped};
 use ohl_foundation_link::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving, short_state};
 use ohl_foundation_link::steel::{self, SteelInside};
 use ohl_foundation_model::foundation::FoundationType;
@@ -79,9 +81,6 @@ const NO_NORM: &str = "None: calculate only";
 
 /// How often the files are looked at.
 const LOOK: Duration = Duration::from_secs(1);
-
-/// The notes that make a result too favourable.
-const NOT_SAFE: &str = "NOT ON THE SAFE SIDE";
 
 /// How wide the boxes to pick from are, px.
 const BOX: f32 = 230.0;
@@ -186,6 +185,8 @@ pub struct FoundationPanel {
     /// The profiles of the structure's legs and its library, as last handed
     /// over.
     profiles: Profiles,
+    /// The ground picked, where it is not confirmed for the structure.
+    not_confirmed: Option<String>,
     /// The steel inside is not to be drawn.
     hide_steel: bool,
     /// The folder of the structure, for new files.
@@ -257,7 +258,8 @@ impl FoundationPanel {
     /// run, or out of date).
     pub fn report(&self) -> Option<String> {
         let s = self.current()?;
-        let mut doc = s.answer.report(&today(), &self.not_saved());
+        let not_confirmed = self.not_confirmed.as_deref();
+        let mut doc = s.answer.report(&today(), &self.not_saved(), not_confirmed);
         let a = &s.answer;
         steel::in_report(
             &mut doc,
@@ -533,6 +535,7 @@ impl FoundationPanel {
         self.now = self.key(host);
         self.try_them(host);
         self.look_inside(host);
+        self.not_confirmed = self.not_confirmed_ground(host);
         self.now
     }
 
@@ -995,18 +998,41 @@ impl FoundationPanel {
                 egui::RichText::new(OUT_OF_DATE).strong(),
             );
         }
+        let open = match self.not_confirmed.as_deref().filter(|_| current) {
+            Some(g) => {
+                let mut open = s.open.clone();
+                open.unconfirmed(g);
+                Cow::Owned(open)
+            }
+            None => Cow::Borrowed(&s.open),
+        };
+        let lists = [
+            (SETTLE, "To settle", &open.gaps),
+            (HERE, HERE, &open.here),
+            (METHOD, "by the methods themselves", &open.method),
+        ];
         let mut report = false;
         let mut clicked = None;
         let mut jump = None;
         ui.scope(|ui| {
             if current {
                 let colour = match s.came_to {
-                    Some(Outcome::Kept) if s.not_safe.is_empty() && !s.beside => ok_color(ui),
+                    Some(Outcome::Kept) if open.is_empty() && !s.beside => ok_color(ui),
                     Some(Outcome::NotKept) => ui.visuals().error_fg_color,
                     _ => ui.visuals().warn_fg_color,
                 };
                 let text = egui::RichText::new(&s.outcome).strong();
                 ui.add(egui::Label::new(text.color(colour)).wrap());
+                if let Some(p) = open.gaps.first() {
+                    let all = open.to_settle(p, false);
+                    let todo = p.lack.map_or("", Lack::todo);
+                    let what = clipped(&open.line(p, false), 200);
+                    let first =
+                        format!("To settle first: {what}{} What to do: {todo}", stop(&what));
+                    ui.add(egui::Label::new(first).wrap()).on_hover_text(all);
+                } else if !open.is_empty() {
+                    ui.add(egui::Label::new(NOTHING_TO_SETTLE).wrap());
+                }
                 for l in self.not_saved() {
                     let l = egui::RichText::new(l).color(ui.visuals().warn_fg_color);
                     ui.add(egui::Label::new(l).wrap());
@@ -1014,28 +1040,19 @@ impl FoundationPanel {
             } else {
                 ui.disable();
             }
-            let open = if s.came_to.is_some() {
-                "Not judged"
-            } else {
-                "Not calculated"
-            };
             // The answers come first: of the notes the counts here, each
             // opening its list below.
             ui.horizontal_wrapped(|ui| {
-                for (title, all) in [
-                    (NOT_SAFE, &s.not_safe),
-                    (open, &s.open),
-                    (CONFIRM, &s.confirm),
-                ] {
-                    if all.is_empty() {
+                let counts = lists.iter().map(|(t, short, all)| (*t, *short, all.len()));
+                for (title, short, n) in counts.chain([(CONFIRM, CONFIRM, s.confirm.len())]) {
+                    if n == 0 {
                         continue;
                     }
                     let colour = ui.visuals().warn_fg_color;
-                    let text = egui::RichText::new(format!("{title}: {}", all.len()));
-                    let text = if title == NOT_SAFE {
-                        text.strong()
-                    } else {
-                        text
+                    let text = egui::RichText::new(format!("{short}: {n}"));
+                    let text = match title {
+                        SETTLE | HERE => text.strong(),
+                        _ => text,
                     };
                     if ui
                         .link(text.color(colour))
@@ -1104,10 +1121,12 @@ impl FoundationPanel {
                                 whole(ui, wide, l);
                             }
                         });
-                    everything(ui, wide, NOT_SAFE, &s.not_safe, jump);
-                    everything(ui, wide, open, &s.open, jump);
-                    everything(ui, wide, CONFIRM, &s.confirm, jump);
-                    everything(ui, wide, "Notes", &s.notes, jump);
+                    for (title, _, all) in lists {
+                        let line = |p: &Point| open.to_settle(p, true);
+                        everything(ui, wide, title, all, line, jump);
+                    }
+                    everything(ui, wide, CONFIRM, &s.confirm, String::clone, jump);
+                    everything(ui, wide, "Notes", &s.notes, String::clone, jump);
                 });
         });
         if let Some(k) = clicked {
@@ -1266,8 +1285,33 @@ fn coloured(ui: &mut egui::Ui, wide: f32, text: egui::RichText) {
     });
 }
 
-/// All of them, whole.
-fn everything(ui: &mut egui::Ui, wide: f32, title: &str, all: &[String], jump: Option<&str>) {
+/// How many of a list are shown before the rest is folded.
+const FIRST: usize = 5;
+
+/// Said where nothing keeps it from passing and something is not on the safe
+/// side.
+const NOTHING_TO_SETTLE: &str = "Nothing is left to settle. What is NOT ON THE SAFE SIDE stands \
+     all the same:";
+
+/// What a sentence ends with (one cut: nothing more).
+fn stop(text: &str) -> &'static str {
+    if text.ends_with(['.', '\u{2026}']) {
+        ""
+    } else {
+        "."
+    }
+}
+
+/// All of them, whole, each as `line` writes it: the first few, the others
+/// folded.
+fn everything<T>(
+    ui: &mut egui::Ui,
+    wide: f32,
+    title: &str,
+    all: &[T],
+    line: impl Fn(&T) -> String,
+    jump: Option<&str>,
+) {
     if all.is_empty() {
         return;
     }
@@ -1276,8 +1320,17 @@ fn everything(ui: &mut egui::Ui, wide: f32, title: &str, all: &[String], jump: O
         .id_salt(("foundation-all", title))
         .open(here.then_some(true))
         .show(ui, |ui| {
-            for t in all {
-                whole(ui, wide, &format!("\u{2022} {t}"));
+            let one = |ui: &mut egui::Ui, t: &T| whole(ui, wide, &format!("\u{2022} {}", line(t)));
+            // (Folding one alone hides more than it saves.)
+            let first = match all.len() {
+                n if n <= FIRST + 1 => n,
+                _ => FIRST,
+            };
+            all[..first].iter().for_each(|t| one(ui, t));
+            if first < all.len() {
+                egui::CollapsingHeader::new(format!("{} more", all.len() - first))
+                    .id_salt(("foundation-more", title))
+                    .show(ui, |ui| all[first..].iter().for_each(|t| one(ui, t)));
             }
         });
     if here {

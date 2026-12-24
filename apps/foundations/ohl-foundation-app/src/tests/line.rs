@@ -305,6 +305,18 @@ fn a_line_is_shown_run_and_found_out_of_date() {
         (&g.part, &g.case, g.ratio)
     );
     assert!(kept.ratio.is_some_and(|r| r > 0.0), "{kept:?}");
+    // Each different thing once, what is to settle apart and first; of T12 the
+    // ground nobody confirmed too.
+    let o = &brief.open;
+    assert_eq!(
+        (kept.to_settle, kept.not_safe, kept.of_methods),
+        (o.gaps.len(), o.here.len(), o.method.len())
+    );
+    assert!(
+        kept.of_methods > 0 && kept.to_settle < 12,
+        "{:#?}",
+        o.lists(false)
+    );
     // In its file, for the next time.
     assert_eq!(kept::read(&l.results()).unwrap()["T3"], kept);
 
@@ -516,11 +528,11 @@ fn a_line_of_thousands_measured() {
 #[test]
 fn a_results_file_that_does_not_read_is_put_aside() {
     let l = line("aside");
-    let newer = r#"{"format":"ohl-line-foundation-results","version":2,"line":"x","results":{}}"#;
+    let newer = r#"{"format":"ohl-line-foundation-results","version":3,"line":"x","results":{}}"#;
     std::fs::write(l.results(), newer).unwrap();
     let mut h = open_line(&l.file);
     let said = table(&h).kept_problem.clone().unwrap();
-    assert!(said.contains("version 2 is newer"), "{said}");
+    assert!(said.contains("version 3 is newer"), "{said}");
     assert!(table(&h).kept.is_empty());
     // The dead ends are ticked too: said, not run.
     table_mut(&mut h).ticked = ["T1", "T2"].map(String::from).into();

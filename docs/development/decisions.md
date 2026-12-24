@@ -8,6 +8,29 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (what a foundation leaves open, readable)
+
+In the first pictures of the table every row had hundreds of open notes: the same one was counted for
+every foot and every load case, so the number said nothing. Built, in active development (not approved
+yet), alike in the table, the Foundation panel, the report and the command line
+([guide](../user-guide/foundations-of-a-line.md#what-is-open)):
+
+- **Each different thing is counted once**, with the feet and the load cases it touches.
+- **Three kinds apart:** what keeps the foundation from passing, with what to do about it; what is NOT
+  ON THE SAFE SIDE because of this foundation, its ground or its loads; what the methods leave out
+  whatever they calculate.
+- **The outcome is not made from it.** Kept, not kept and not judged come from the verdicts as before.
+  A structure with only notes of the last two kinds says so in other words than one with something to
+  settle, and stays marked.
+- **A ground not confirmed for the structure is something to settle.** It leaves the outcome as it is.
+- **Loads that are missing come first** and are said once per kind of reason, with the members and
+  load cases; not again by every method as not on the safe side.
+- **That the feet are taken not to move** is one of the methods' notes: it holds for every structure
+  until *The feet give* is switched on.
+- **In doubt a note is one of this foundation**, not of the method: a norm plugin's own notes are
+  always counted there, because the program cannot tell what they depend on.
+- The results file of a calculation still names every single one.
+
 ## 2026-12-24 (built: the foundations of every structure in one table)
 
 A line's structures in one table in OHL-Foundations: what each stands on, whether its ground is

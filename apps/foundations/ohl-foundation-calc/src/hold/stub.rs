@@ -16,7 +16,7 @@ use ohl_foundation_model::steel::Stub;
 use super::{
     About, CONE, Lifts, NO_CONCRETE, NO_CONE, Of, PULL, PUSH, REACHES, SHEAR, found, mark, of_cones,
 };
-use crate::methods::{neutral, not_safe, safe};
+use crate::methods::{neutral, not_safe, not_safe_here, safe};
 use crate::result::{Assumption, CaseResult, MethodResult, PartForces};
 use crate::value;
 
@@ -408,7 +408,7 @@ impl<'a> Held<'a> {
 fn bond(s: &Stub) -> Assumption {
     match s.bond {
         None => safe("the bond of the concrete on the stub's sides is not counted on"),
-        Some(_) => not_safe(
+        Some(_) => not_safe_here(
             "the bond given is counted on together with cleats and plate; it breaks before they \
              have moved enough to bear, and then they carry all of the force; safe without it",
         ),

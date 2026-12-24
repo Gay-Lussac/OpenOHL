@@ -154,7 +154,15 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
         write(p, &(text + "\n"))?;
     }
     if let Some(p) = &args.report {
-        let mut doc = report_headed(&input, &results, &checks, &today(), &[], giving.as_ref());
+        let mut doc = report_headed(
+            &input,
+            &results,
+            &checks,
+            &today(),
+            &[],
+            giving.as_ref(),
+            None,
+        );
         steel::in_report(&mut doc, &foundation, &feet, &ground, &profiles);
         write(p, &doc.html())?;
     }

@@ -111,13 +111,17 @@ structure to be open from there.
 | Line | What it says |
 |---|---|
 | **The outcome** | The design code's: **KEPT, every clause judged**, **NOT KEPT**, or **NOT JUDGED: something is open, no pass**. Where [the steel inside](#the-steel-inside) is defined and the design code has no rule for some of it, the line names those parts: *KEPT for the ground, every clause judged; not judged by this code: the leg's hold in the concrete, …* ([more](#judged-by-a-design-code)). What a code has no rule for never makes the outcome worse; what it judges and finds too weak does. Without a design code: **Calculated, not checked**. |
-| **NOT ON THE SAFE SIDE: n** | What makes the answer too favourable, and what makes it safe. |
-| **Not judged: n** | What the design code asks for and nobody has answered. Each one makes the outcome *NOT JUDGED*. |
+| **To settle first: …** | The first thing that keeps it from passing, where it is said, and what to do about it. *Nothing is left to settle*: only the notes counted below are there. |
+| **To settle: n** | All of them: a clause not judged, a load without an answer, a value or a load case that is missing, a ground not confirmed for this structure. |
+| **NOT ON THE SAFE SIDE here: n** | What makes the answer too favourable because of this foundation, its ground, its loads or the check, and what makes it safe. |
+| **by the methods themselves: n** | What the methods leave out whatever they calculate: NOT ON THE SAFE SIDE too, and the same for every foundation. |
 | **Typical, assumed or not given, to be confirmed on site: n** | The values of the ground and the fill the site has still to confirm, and those nobody gave. |
 | **Its parameters** | The parameter file the plugin read (`Plugins/<plugin>.toml`). |
 
 These stand above the table and never scroll away. A click on a count opens its list, which stands
-below the results.
+below the results: the first five, the rest folded. **Each different thing is counted once**; behind it
+stand its feet and load cases (*[all 4 feet; load cases Wind 1, Wind 2]*), and *at most 1.31* where the
+numbers differ. The report has the same lists. The results file of the command line names every single one.
 
 **The table** has a row per foot, what governs it: not kept first, then not judged, then by usage.
 **Every clause** under it has all the verdicts. A click marks the place in the 3D view, draws the loads of the

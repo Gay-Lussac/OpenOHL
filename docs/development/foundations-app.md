@@ -44,9 +44,13 @@ draws the `Scene` the panel gives. OHL-Foundations is that program ([below](#the
   the design code, its parameter file and its code make one key. Another key, and the
   answer is out of date; the same again, and it holds again. A run stopped leaves
   nothing.
-- **What is said is gathered from everywhere** (`results.rs`): the marks NOT ON THE SAFE
-  SIDE of the loads, the methods, the situations and the plugin, each once, above the
-  table.
+- **What is open is gathered from everywhere** (`ohl_foundation_link::open`): the loads, the methods, the
+  situations, the plugin and its verdicts. Each different thing is one `Point` with its feet and load cases,
+  in three lists (`Open`): `gaps`, each with its `Lack` and what to do about it; `here`; `method`. An
+  assumption goes into `here` where its method says it because of the input (`methods::not_safe_here`,
+  `Assumption::here`), else into `method`. The panel, the table (`Brief`), the report and the command line
+  show this one gathering. The outcome is not made from it. A file has every single entry
+  (`Checked::not_judged`, whose elements are written as their words).
 - **The bodies** are the model's (`FoundationType::bodies`), tested against the volume of
   concrete that is weighed.
 - **The text of a file is the truth** (`doc.rs`). An edit goes into it through `toml_edit`

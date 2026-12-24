@@ -261,7 +261,11 @@ pub(crate) fn mark(c: &mut CaseResult, by: impl Fn(&crate::result::PartForces) -
 
 /// What is said of every cone.
 fn of_cones(who: &str) -> Vec<Assumption> {
-    let say = |side: Side, text: String| Assumption { text, side };
+    let say = |side: Side, text: String| Assumption {
+        text,
+        side,
+        here: false,
+    };
     vec![
         say(
             Side::Neutral,

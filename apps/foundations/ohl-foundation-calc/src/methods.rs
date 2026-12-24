@@ -60,7 +60,7 @@ pub fn all(site: &Site, input: &Input) -> Vec<MethodResult> {
     for m in &mut out {
         if m.id == IVEY {
             if site.falls_beside().is_some() {
-                m.assumptions.push(not_safe(
+                m.assumptions.push(not_safe_here(
                     "level ground: the source has no slope; for comparison only; safe: the \
                      methods that govern, which count it",
                 ));
@@ -108,6 +108,7 @@ pub(crate) fn safe(text: &str) -> Assumption {
     Assumption {
         text: text.into(),
         side: Side::Safe,
+        here: false,
     }
 }
 
@@ -115,13 +116,25 @@ pub(crate) fn neutral(text: &str) -> Assumption {
     Assumption {
         text: text.into(),
         side: Side::Neutral,
+        here: false,
     }
 }
 
+/// What the method leaves out whatever it calculates.
 pub(crate) fn not_safe(text: &str) -> Assumption {
     Assumption {
         text: format!("NOT ON THE SAFE SIDE: {text}"),
         side: Side::NotSafe,
+        here: false,
+    }
+}
+
+/// The same, said because of how this foundation, its ground or its loads
+/// are, or of what is not given of them: another one would not have it.
+pub(crate) fn not_safe_here(text: &str) -> Assumption {
+    Assumption {
+        here: true,
+        ..not_safe(text)
     }
 }
 
@@ -158,7 +171,7 @@ pub(crate) fn beside_on_a_slope(site: &Site) -> Vec<Assumption> {
              the loads act, as if they all pushed downhill",
             100.0 * share
         )),
-        not_safe(
+        not_safe_here(
             "the full-scale tests on slopes are of slender steel piles 0.3 m wide on a slope of 1 \
              in 2; for wide poles and blocks, and other slopes, the share is carried over by the \
              form of Reese's wedge, and one series of small-scale tests at the edge of a slope in \
@@ -629,7 +642,7 @@ fn hays_clay(site: &Site, input: &Input) -> MethodResult {
     ]);
     let slender = site.depth / site.width;
     if slender > 6.0 {
-        assumptions.push(not_safe(&format!(
+        assumptions.push(not_safe_here(&format!(
             "the source limits a rigid pier to a depth of about 6 widths, here it is {slender:.1}; \
              a more slender one bends and the ground gives way from the top down; safe for a \
              pier shown to be rigid"
@@ -641,7 +654,7 @@ fn hays_clay(site: &Site, input: &Input) -> MethodResult {
         } else {
             ""
         };
-        assumptions.push(not_safe(&format!(
+        assumptions.push(not_safe_here(&format!(
             "the piers measured were {TESTED_FROM} to 7.8 widths deep, here it is {slender:.1}: \
              nothing shows that the method holds for so shallow a foundation{alone}; safe with a \
              load test or a factor that covers it"
@@ -1298,7 +1311,7 @@ fn pole_that_bends(site: &Site, input: &Input) -> MethodResult {
         neutral(&limit_note(input)),
     ];
     if site.stiffness_of_structure() {
-        assumptions.push(not_safe(
+        assumptions.push(not_safe_here(
             "the pole's bending stiffness is the structure's at its ground line, all the way \
              down, uncracked and sound; a pole that narrows below, a concrete one that cracks or \
              a rotten one is softer; safe with its own `bending_stiffness` given by depth",

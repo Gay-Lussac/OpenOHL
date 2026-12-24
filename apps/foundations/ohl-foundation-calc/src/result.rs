@@ -42,6 +42,11 @@ pub struct Assumption {
     pub text: String,
     /// How it lies.
     pub side: Side,
+    /// Said because of how this foundation, its ground or its loads are;
+    /// false: the method takes it for granted whatever it calculates. (Not in
+    /// files.)
+    #[serde(skip)]
+    pub here: bool,
 }
 
 /// A value in SI units.
@@ -561,14 +566,17 @@ impl MethodResult {
     }
 }
 
+/// What a note on loads that are not all there begins with.
+pub const NOT_COMPLETE: &str = "NOT ON THE SAFE SIDE: the loads of this case are not complete";
+
 impl CaseResult {
     /// Case `k` of the loads without a result yet; what is missing in its
     /// loads is said.
     pub(crate) fn new(k: usize, c: &CaseLoads, demand: Demand) -> Self {
         let said = |m: &String| {
             format!(
-                "NOT ON THE SAFE SIDE: the loads of this case are not complete ({m}); the forces \
-                 are too low by them; safe once every load has its value"
+                "{NOT_COMPLETE} ({m}); the forces are too low by them; safe once every load has \
+                 its value"
             )
         };
         Self {

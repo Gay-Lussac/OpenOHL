@@ -13,6 +13,7 @@ use ohl_foundation_link::check::{
     Checked, Norm, Outcome, code, lines, offered, parameters_file, report,
 };
 use ohl_foundation_link::check_report::outcome;
+use ohl_foundation_link::open::{HERE, Lack, METHOD, NotJudged, SETTLE, open};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::{
@@ -307,13 +308,146 @@ fn what_is_open_is_never_a_pass() {
     let c = Site::new(&pad, &bare).check(&norm, &good);
     assert_eq!(c.outcome, Outcome::NotJudged, "{:#?}", lines(&c));
     // The pull is judged; the ground under the pad stays open, said once.
-    let open = |n: &&String| n.contains("Ground under the pad") && n.contains("friction angle");
+    let open = |n: &&NotJudged| n.contains("Ground under the pad") && n.contains("friction angle");
     assert_eq!(
         c.not_judged.iter().filter(open).count(),
         1,
         "{:?}",
         c.not_judged
     );
+}
+
+/// Each different thing is said once, with the feet and the load cases it
+/// touches; what keeps it from passing apart from what is only not on the safe
+/// side, and that of this foundation apart from what its methods always leave
+/// out.
+#[test]
+fn what_is_open_is_gathered() {
+    let Some(dir) = folder("gathered") else {
+        return;
+    };
+    let norm = apart(&dir);
+    let pad = example("pad-footing.ohlfo").replace("2.8 m", "5 m");
+    let ground = example("gravel.ohlgr");
+    let site = Site::new(&pad, &ground);
+    let mut good = loads();
+    for f in &mut good.cases[0].feet {
+        f.force = [0.0, 0.0, -120e3];
+    }
+    let of = |site: &Site, l: &SupportLoads| {
+        let c = site.check(&norm, l);
+        let r = calculate(&site.input(l)).unwrap();
+        (open(Some(&r), l, Some(&c)), c)
+    };
+    // Kept: nothing to settle, and what is not on the safe side is said.
+    let (o, c) = of(&site, &good);
+    assert_eq!(c.outcome, Outcome::Kept);
+    assert_eq!(o.gaps, []);
+    assert!(o.here.iter().any(|p| p.text.contains("EXAMPLE RULES")));
+    assert!(!o.method.is_empty());
+    let titles: Vec<&str> = o.lists(true).iter().map(|l| l.0).collect();
+    assert_eq!(titles, [HERE, METHOD]);
+    let page = |l: &SupportLoads, c: &Checked| {
+        let r = calculate(&site.input(l)).unwrap();
+        report(&site.input(l), &r, std::slice::from_ref(c), "2026-12-24").html()
+    };
+    assert!(page(&good, &c).contains("Nothing is left to settle"));
+    // What the methods always leave out is the same for another pad and other
+    // loads; on a slope more is said of this one.
+    let other = Site::new(&pad.replace("5 m", "4 m"), &ground);
+    let mut less = good.clone();
+    less.cases[0].feet[0].force[2] = -90e3;
+    assert_eq!(of(&other, &less).0.method, o.method);
+    let slope = ground.replace(
+        "slope = \"0 deg\"",
+        "slope = \"20 deg\"\nslope_direction = \"90 deg\"",
+    );
+    let steep = of(&Site::new(&pad, &slope), &good).0;
+    assert!(steep.here.len() > o.here.len(), "{:#?}", steep.here);
+
+    // Two load cases without a result for the same reason, a third one for
+    // another, and one with loads missing at every foot.
+    let mut l = good.clone();
+    for (case, why) in [
+        ("ice 1", "did not solve"),
+        ("ice 2", "did not solve"),
+        ("cold", "no wire"),
+    ] {
+        l.failed.push(FailedCase {
+            case: case.into(),
+            why: why.into(),
+        });
+    }
+    let mut more = l.cases[0].clone();
+    more.case = "wind across".into();
+    l.cases.push(more);
+    for c in &mut l.cases {
+        for i in ["member 1", "member 2", "point A"] {
+            let of = if i == "point A" { "A" } else { "leg" };
+            c.incomplete.push(format!("{i}: no value: {of}"));
+        }
+        c.incomplete.push("NOT ALL CHECKED: 3 rows".into());
+    }
+    let (mut o, c) = of(&site, &l);
+    assert_eq!(c.outcome, Outcome::NotJudged);
+    let find = |what: &str| {
+        let all: Vec<_> = o.gaps.iter().filter(|p| p.text.contains(what)).collect();
+        assert_eq!(all.len(), 1, "{what}: {:#?}", o.gaps);
+        all[0].clone()
+    };
+    let solve = find("did not solve");
+    assert_eq!(solve.lack, Some(Lack::Unsolved));
+    assert_eq!(solve.cases, ["ice 1", "ice 2"].map(String::from).into());
+    assert_eq!(find("no wire").cases.len(), 1);
+    // The loads first, said once for all members and load cases, and not again
+    // as not on the safe side by every method.
+    let loads = find("loads are missing");
+    assert_eq!((loads.cases.len(), &loads), (2, &o.gaps[0]));
+    assert!(
+        o.line(&loads, true)
+            .contains("no value: leg; no value: A (member 1, member 2, point A) [both load cases]"),
+        "{}",
+        o.line(&loads, true)
+    );
+    assert!(
+        o.line(&loads, false)
+            .contains("; and 1 more like it (member 1, ")
+    );
+    assert!(o.here.iter().all(|p| !p.text.contains("not complete")));
+    let said = o.to_settle(&solve, true);
+    assert!(
+        said.contains("[both load cases]") && said.contains("What to do: look at this"),
+        "{said}"
+    );
+    // The clause it leaves open comes behind, for all four feet once.
+    let lacks: Vec<_> = o.gaps.iter().map(|p| p.lack.unwrap()).collect();
+    assert_eq!(
+        lacks[..3],
+        [Lack::Incomplete, Lack::Unsolved, Lack::Unsolved]
+    );
+    assert!(lacks.contains(&Lack::Clause), "{:#?}", o.gaps);
+    assert!(
+        o.gaps
+            .iter()
+            .any(|p| p.feet.len() == 4 && o.at(p, false).starts_with("all 4 feet"))
+    );
+    assert!(o.gaps.len() < c.not_judged.len() + c.verdicts.len());
+    // The files have every single one, in full.
+    let file = serde_json::to_value(&c).unwrap();
+    let single = file["not_judged"].as_array().unwrap();
+    assert_eq!(single.len(), c.not_judged.len());
+    assert!(
+        single
+            .iter()
+            .any(|n| n.as_str().unwrap().contains("load case \"ice 1\""))
+    );
+    let html = page(&l, &c);
+    assert!(html.contains(SETTLE) && !html.contains("Nothing is left to settle"));
+    // A ground nobody confirmed is one more, behind the others.
+    let n = o.gaps.len();
+    o.unconfirmed("gravel");
+    assert_eq!(o.gaps.len(), n + 1);
+    assert_eq!(o.gaps[n].lack, Some(Lack::Unconfirmed));
 }
 
 /// A plugin written before there were frames finds a footing it knows and

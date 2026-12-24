@@ -17,12 +17,18 @@ use std::path::{Path, PathBuf};
 
 use ohl_foundation_link::check::Outcome;
 use ohl_foundation_ui::Brief;
+use ohl_foundation_ui::open::Point;
 use serde::{Deserialize, Serialize};
 
 /// What the file says it is.
 const FORMAT: &str = "ohl-line-foundation-results";
 /// The version written.
-const VERSION: u32 = 1;
+///
+/// 2 (2026-12-24): what is to settle apart from what is not on the safe side.
+const VERSION: u32 = 2;
+
+/// How many of each are kept in words.
+const FIRST: usize = 3;
 
 /// What a result was worked out from, a short key of each part: another one
 /// whenever that part is another.
@@ -93,18 +99,25 @@ pub struct Kept {
     /// No resistance at all.
     #[serde(default)]
     pub no_resistance: bool,
-    /// How much is left open, and the first of it.
+    /// How many different things keep it from passing.
     #[serde(default)]
-    pub open: usize,
-    /// The first thing left open.
-    #[serde(default)]
-    pub first_open: String,
-    /// How much is NOT ON THE SAFE SIDE.
+    pub to_settle: usize,
+    /// The first of them in short.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub first: String,
+    /// The first few with where, when and what to do.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub settle: Vec<String>,
+    /// How much is NOT ON THE SAFE SIDE because of this foundation, its
+    /// ground or its loads.
     #[serde(default)]
     pub not_safe: usize,
-    /// The first of it.
+    /// The first few of it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_safe_first: Vec<String>,
+    /// How much the methods leave out whatever they calculate.
     #[serde(default)]
-    pub first_not_safe: String,
+    pub of_methods: usize,
     /// What it was worked out from.
     pub of: Prints,
 }
@@ -133,10 +146,12 @@ impl Kept {
             case: String::new(),
             ratio: None,
             no_resistance: false,
-            open: 0,
-            first_open: String::new(),
+            to_settle: 0,
+            first: String::new(),
+            settle: Vec::new(),
             not_safe: 0,
-            first_not_safe: String::new(),
+            not_safe_first: Vec::new(),
+            of_methods: 0,
             of,
         };
         let b = match done {
@@ -156,9 +171,15 @@ impl Kept {
         if let Some(g) = b.governs {
             (k.part, k.case, k.ratio, k.no_resistance) = (g.part, g.case, g.ratio, g.no_resistance);
         }
-        (k.open, k.not_safe) = (b.open.len(), b.not_safe.len());
-        k.first_open = b.open.into_iter().next().unwrap_or_default();
-        k.first_not_safe = b.not_safe.into_iter().next().unwrap_or_default();
+        let o = &b.open;
+        (k.to_settle, k.not_safe, k.of_methods) = (o.gaps.len(), o.here.len(), o.method.len());
+        k.first = (o.gaps.first()).map_or(String::new(), |p| p.text.clone());
+        let few = |all: &[Point]| {
+            (all.iter().take(FIRST))
+                .map(|p| o.to_settle(p, false))
+                .collect()
+        };
+        (k.settle, k.not_safe_first) = (few(&o.gaps), few(&o.here));
         k
     }
 

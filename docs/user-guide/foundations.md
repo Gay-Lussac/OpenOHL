@@ -245,7 +245,7 @@ your plugin folder. A file `Plugins/<plugin>.toml` holds its settings, if it has
 - **KEPT**: every clause judged is kept and nothing is open;
 - **NOT KEPT**: at least one clause is not, with how far (*usage*, 100 % is the limit);
 - **NOT JUDGED**: nothing is broken, but something could not be judged. **This is no
-  pass.** The lines *NOT JUDGED* say what: a load case without a result or with loads
+  pass.** The lines under *To settle* say what, each different thing once with its feet and load cases, and what to do: a load case without a result or with loads
   missing, a load case the norm asks for and does not find, a value of the ground nobody
   gave.
 

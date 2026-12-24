@@ -126,6 +126,16 @@ impl FoundationPanel {
         }
     }
 
+    /// The ground picked, where it is not confirmed for a structure for
+    /// which it can be.
+    pub(crate) fn not_confirmed_ground(&self, host: &Host) -> Option<String> {
+        if host.choice.is_none() && host.of_line.is_none() {
+            return None;
+        }
+        let g = self.id(Which::Ground)?;
+        (!self.is_confirmed(&self.stands_on(host), Some(&g))).then_some(g)
+    }
+
     /// Why what is picked cannot be used as it is now.
     fn why_not_used(&self, at: &ChoiceAt) -> Option<String> {
         if let Some(why) = &at.why_not {

@@ -20,7 +20,7 @@ use super::ends::{Needed, SOURCE, assumed, sheared};
 use super::{BEAM, BEAM_ENDS, Cross, NOT_HELD, Of, PLANE, Stress, rectangle, si};
 use crate::framed::FORCES;
 use crate::hold::{About, by_first, found, mark};
-use crate::methods::{not_safe, safe};
+use crate::methods::{not_safe, not_safe_here, safe};
 use crate::plane::Load;
 use crate::result::{BeamBent, CaseResult, MethodResult, Results, Value};
 use crate::value;
@@ -241,7 +241,7 @@ pub(super) fn add(of: &Of, r: &mut Results) {
              flatter ones would need fewer links",
         )
     } else {
-        not_safe(
+        not_safe_here(
             "no links are given: shear and twist are the concrete's alone; safe with links, or \
              once a design code allows it",
         )

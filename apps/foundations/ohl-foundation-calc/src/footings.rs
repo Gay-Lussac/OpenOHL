@@ -13,7 +13,7 @@ use ohl_foundation_model::origin::Missing;
 use crate::bearing::{Ground, effective};
 use crate::downhill;
 use crate::group::Base;
-use crate::methods::{self, Method, SHORT_LOADS, cases, neutral, not_safe, safe};
+use crate::methods::{self, Method, SHORT_LOADS, cases, neutral, not_safe, not_safe_here, safe};
 use crate::movement;
 use crate::piled::{self, Piled};
 use crate::result::{Assumption, CaseResult, Demand, Kind, MethodResult, OnBase, Value};
@@ -466,13 +466,13 @@ fn beside(ground: &Result<Beside, String>) -> Vec<Assumption> {
              as the source has it, because the ground beside needs far more movement than the \
              base; the result without it stands beside",
         ),
-        not_safe(&format!(
+        not_safe_here(&format!(
             "that half needs the footing to move: by {least:.0} mm at the least and about \
              {more:.0} mm in dense sand, read off the source's figure; a structure that does not \
              bear it is not held so; safe by the result without the ground beside, or once the \
              structure is calculated with that movement"
         )),
-        not_safe(&format!(
+        not_safe_here(&format!(
             "the ground beside has to stay: it is counted from {:.2} m below the surface down, and \
              dug away or washed out deeper than that it holds nothing; safe once `dug_away_to` is \
              as deep as that can happen, or by the result without it",
@@ -608,7 +608,7 @@ pub(crate) fn pulled_up(site: &Site, input: &Input) -> MethodResult {
         );
     }
     if site.falls_beside().is_none() && site.filled() != Some(Contact::CastAgainstGround) {
-        assumptions.push(not_safe(
+        assumptions.push(not_safe_here(
             "a wide pit filled loosely presses on the block lifted with the active pressure only, \
              which is less; the resistance with it is given beside; safe with a fill tamped in \
              layers, or by that lower value",

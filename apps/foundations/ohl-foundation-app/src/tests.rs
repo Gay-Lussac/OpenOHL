@@ -217,7 +217,7 @@ fn picked_run_and_out_of_date_after_a_change() {
     assert!(has(&h, "Calculated, not checked: no design code asked"));
     assert!(!has(&h, "Verdict"), "no verdict without a design code");
     assert!(
-        has(&h, "Not calculated: "),
+        has(&h, "To settle: ") && has(&h, "What to do: "),
         "what is not calculated is counted"
     );
     assert!(!is_disabled(&h, "Report\u{2026}"));
@@ -291,7 +291,11 @@ fn judged_by_a_plugin_as_the_command_line_judges() {
             .bottom()
     };
     let table = h.get_by_label("Verdict").rect().top();
-    for text in ["Not judged: ", "NOT ON THE SAFE SIDE: "] {
+    for text in [
+        "To settle first: ",
+        "To settle: ",
+        "NOT ON THE SAFE SIDE here: ",
+    ] {
         assert!(bottom(&h, text) < table, "{text}");
     }
     let shown = h.state().panel.outcome().unwrap().to_owned();
@@ -575,7 +579,7 @@ fn the_feet_give() {
     // Of the notes a line with their number; one click opens them.
     let note = "Left out: what its lean and settlement do to the wires";
     assert!(!has(&h, note));
-    h.query_all_by_label_contains("NOT ON THE SAFE SIDE: ")
+    h.query_all_by_label_contains("NOT ON THE SAFE SIDE here: ")
         .next()
         .unwrap()
         .click();
@@ -655,7 +659,7 @@ fn feet_that_have_moved() {
     run(&mut h);
     let loads = h.state().panel.loads().unwrap();
     assert_eq!(loads.cases.len(), 2 * firm);
-    assert!(has(&h, "NOT ON THE SAFE SIDE: "));
+    assert!(has(&h, "NOT ON THE SAFE SIDE here: "));
     let report = h.state().panel.report().unwrap();
     assert!(report.contains("a slip took of it"));
     // The strength it has left, typed in for the ground.
@@ -1337,7 +1341,7 @@ fn boreholes_one_a_column() {
     click(&mut h, "Calculation");
     run(&mut h);
     until(&mut h, "calculated", |h| has(h, "The calculation in short"));
-    for list in ["Notes: all", "NOT ON THE SAFE SIDE: all"] {
+    for list in ["Notes: all", "NOT ON THE SAFE SIDE here: all"] {
         h.get_by_label_contains(list).scroll_to_me();
         h.run_steps(3);
         h.get_by_label_contains(list).click();

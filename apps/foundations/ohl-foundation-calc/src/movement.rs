@@ -14,7 +14,7 @@ use ohl_foundation_model::origin::Missing;
 use crate::footings::{Held, LOW_WATER, SAME};
 use crate::framed::demand_of;
 use crate::group::{Base, Bed, Group, Load};
-use crate::methods::{Method, against_ground, cases, neutral, not_safe, safe};
+use crate::methods::{Method, against_ground, cases, neutral, not_safe, not_safe_here, safe};
 use crate::piled::{self, Piled};
 use crate::result::{Assumption, CaseResult, FootResult, Kind, MethodResult, Value};
 use crate::site::Site;
@@ -552,7 +552,7 @@ fn assumed(site: &Site, input: &Input, pulls: bool) -> Vec<Assumption> {
     ]);
     let deep = (site.top + site.depth) / site.width;
     if deep > RISES_TO {
-        out.push(not_safe(&format!(
+        out.push(not_safe_here(&format!(
             "the rise was measured for depths up to {RISES_TO} times the width, and this footing \
              is {deep:.1} times as deep as wide; safe with a test at the site"
         )));

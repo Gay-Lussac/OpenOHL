@@ -20,6 +20,7 @@ pub mod check;
 pub mod check_report;
 mod made;
 mod on_line;
+pub mod open;
 mod parts;
 pub mod profiles;
 mod sent;
@@ -408,7 +409,7 @@ fn solved_on(
 }
 
 /// What the structure's run takes of its foundations.
-const RIGID: &str = "NOT ON THE SAFE SIDE: the structure was solved on feet that do not move. \
+pub const RIGID: &str = "NOT ON THE SAFE SIDE: the structure was solved on feet that do not move. \
      Left out: the foundations' own settlement and tilt. Why it can be unsafe: a foundation that \
      tilts lets the structure lean, and its vertical loads then bend it more, so the moment on \
      the foundation can be larger than given here; feet that settle differently strain its \

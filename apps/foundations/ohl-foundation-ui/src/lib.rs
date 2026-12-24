@@ -51,6 +51,7 @@ pub use brief::{Brief, Governs, Meant, about_words, in_brief, states_on};
 pub use choose::ChoiceAt;
 pub use files::Settings;
 pub use of_line::OfLine;
+pub use ohl_foundation_link::open;
 pub use ohl_foundation_link::profiles::profiles;
 pub use ohl_foundation_model::inside::Profiles;
 pub use pages::{EDIT_GUIDE, GROUND_GUIDE, MEASURED_GUIDE, SAVE_GUIDE};
