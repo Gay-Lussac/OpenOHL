@@ -217,7 +217,7 @@ pub fn restore(work: &Path, known: &Known, session: &Session) -> Result<usize, S
 /// the process ends. The first time, what earlier processes left there, and
 /// where the copies were before, is removed in the background.
 pub fn claim(root: &Path) {
-    static HELD: OnceLock<Option<File>> = OnceLock::new();
+    static HELD: OnceLock<Option<Locked>> = OnceLock::new();
     HELD.get_or_init(|| {
         let own = std::process::id();
         let held = hold(root, own)
@@ -245,12 +245,29 @@ pub fn claim(root: &Path) {
     });
 }
 
+/// A lock file locked, until it is dropped. Let go by name, not by closing
+/// the file: a program started at that moment has the open file too for some
+/// microseconds, and with it the lock. (Its process ended meanwhile, a copy
+/// is taken for one in use: it stays until the next start.)
+struct Locked(File);
+
+impl Drop for Locked {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 /// The lock file of process `pid`, locked.
-fn hold(root: &Path, pid: u32) -> std::io::Result<File> {
+fn hold(root: &Path, pid: u32) -> std::io::Result<Locked> {
     made(root)?;
     let f = open_lock(&root.join(format!("{pid}{LOCK}")), true)?;
     f.lock()?;
-    Ok(f)
+    Ok(Locked(f))
+}
+
+/// Lock file `f` locked, unless another process holds it.
+fn free(f: File) -> Option<Locked> {
+    f.try_lock().is_ok().then_some(Locked(f))
 }
 
 /// A lock file opened (made when `create`).
@@ -324,9 +341,9 @@ fn remove_left(root: &Path, own: u32, now: SystemTime) -> usize {
         // Its lock taken while the copy is removed: a new process of the
         // same number waits for it.
         let (_held, age) = match open_lock(&root.join(format!("{pid}{LOCK}")), false) {
-            Ok(f) => match f.try_lock() {
-                Ok(()) => (Some(f), LEFT_AFTER),
-                Err(_) => continue,
+            Ok(f) => match free(f) {
+                Some(held) => (Some(held), LEFT_AFTER),
+                None => continue,
             },
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (None, UNKNOWN_AFTER),
             Err(_) => continue,
@@ -356,9 +373,7 @@ fn remove_left(root: &Path, own: u32, now: SystemTime) -> usize {
         if pid == own || left.contains(&pid) || !old(&e.path(), LEFT_AFTER) {
             continue;
         }
-        if let Ok(f) = open_lock(&e.path(), false)
-            && f.try_lock().is_ok()
-        {
+        if let Some(_held) = open_lock(&e.path(), false).ok().and_then(free) {
             let _ = std::fs::remove_file(e.path());
         }
     }
@@ -431,7 +446,7 @@ pub fn left_behind(work: &Path, session: &Session) -> Vec<Left> {
         };
         // (One still running takes its files itself.)
         let ended = open_lock(&root.join(format!("{pid}{LOCK}")), false)
-            .map_or(true, |f| f.try_lock().is_ok());
+            .map_or(true, |f| free(f).is_some());
         if !ended {
             continue;
         }
@@ -566,6 +581,21 @@ mod tests {
         drop(held);
         assert_eq!(remove_left(&r, 13, later(30.0)), 1);
         assert!(!running.exists() && own.exists() && foreign.exists());
+        std::fs::remove_dir_all(&r).unwrap();
+    }
+
+    /// A program started while a lock is held has the lock file open too
+    /// until it runs: the lock is let go all the same.
+    #[test]
+    fn a_lock_let_go_is_free_although_a_program_starting_has_its_file() {
+        let r = root("starting");
+        let ended = copy(&r, "end-0123456789ab-12");
+        let held = hold(&r, 12).unwrap();
+        let of_the_program = held.0.try_clone().unwrap();
+        drop(held);
+        assert_eq!(remove_left(&r, 13, later(30.0)), 1);
+        assert!(!ended.exists());
+        drop(of_the_program);
         std::fs::remove_dir_all(&r).unwrap();
     }
 
