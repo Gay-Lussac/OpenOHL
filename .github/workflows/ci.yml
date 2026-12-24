@@ -94,6 +94,12 @@ jobs:
           (cd plugins/examples/building-cuts && cargo build --release --target wasm32-wasip2)
           (cd plugins/examples/foundation-check-example && cargo build --release --target wasm32-wasip2)
           for d in plugins/codes/*/; do [ -f "$d/ohl-plugin.toml" ] && (cd "$d" && cargo build --release --target wasm32-wasip2); done
+      - name: The plugins' own tests (native)
+        shell: bash
+        run: |
+          for d in plugins/*/*/; do
+            if [ -f "$d/Cargo.toml" ] && grep -rqF '#[test]' "$d/src"; then (cd "$d" && cargo test --locked); fi
+          done
       - run: cargo test --workspace --exclude ohl-py --locked
 
   msrv:

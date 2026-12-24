@@ -21,16 +21,22 @@
 # elsewhere than TREE/target. Expect 30 to 60 minutes from a cold build,
 # much less after.
 #
-# Private parts, only where they are (in local-data/, never committed):
+# The tests on a network database need PostgreSQL's programs (initdb,
+# pg_ctl): the check says so at its start and stops without them. A check
+# that leaves them out unseen would count them as passed (2026-12-24).
+#
+# Private parts, only where they are (in local-data/, never committed; a
+# worktree has none, so the main checkout's are taken: 2026-12-24):
 # - local-data/check/plugins.txt: private plugin folders (one per line,
-#   relative to this checkout), built for wasm32-wasip2, tested and
-#   linted;
+#   relative to the checkout that has local-data/), built for
+#   wasm32-wasip2, tested and linted;
 # - local-data/check/scan.txt: extended regular expressions (one per
 #   line, `#` comments) that must not appear in what is pushed (names of
 #   real lines, persons, companies): the diff from BASE (default
 #   origin/main) to TREE's working tree (committed and uncommitted) and
 #   the untracked files are searched; local-data/check/scan-ok.txt
-#   the same for the lines to let through.
+#   the same for the lines to let through. Without the file the check
+#   says `scan-SKIPPED` in a line of its own, and again at its end.
 # Build folders are pruned at the end (tools/prune-target.sh).
 set -e
 # No debug information in the check's builds (decided 2026-10-29: no
@@ -46,7 +52,16 @@ export OHL_JUMPER_CUTS_FILE=off
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 TREE=$(cd "${1:-$HERE}" && pwd)
 C=${CARGO:-cargo}
-PRIVATE="$HERE/local-data/check"
+# Where local-data/ is: here, or in the main checkout when this is a
+# worktree of it (its shared .git folder lies there).
+ROOT=$HERE
+if [ ! -d "$ROOT/local-data/check" ]; then
+    COMMON=$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+    if [ -n "$COMMON" ] && [ -d "$(dirname "$COMMON")/local-data/check" ]; then
+        ROOT=$(dirname "$COMMON")
+    fi
+fi
+PRIVATE="$ROOT/local-data/check"
 OUT=${CARGO_TARGET_DIR:-$TREE/target}
 mkdir -p "$OUT"
 LOG="$OUT/check-test.log"
@@ -62,7 +77,29 @@ ok() {
     LAST=$NOW
 }
 
+# PostgreSQL's programs, looked for where the tests look
+# (crates/ohl-store-pg/src/testing.rs): said now, not after half an hour.
+pg_programs() {
+    if [ -n "${OHL_PG_BIN:-}" ]; then
+        PG=$OHL_PG_BIN
+    elif [ -f /opt/homebrew/opt/postgresql@17/bin/initdb ]; then
+        PG=/opt/homebrew/opt/postgresql@17/bin
+    else
+        PG=$(pg_config --bindir 2>/dev/null || true)
+    fi
+    [ -n "$PG" ] && [ -f "$PG/initdb" ] && [ -f "$PG/pg_ctl" ]
+}
+pg_programs || {
+    echo "PostgreSQL's programs (initdb, pg_ctl) are not found${PG:+ in $PG}."
+    echo "The tests on a network database need them: install PostgreSQL (macOS:"
+    echo "brew install postgresql@17), or set OHL_PG_BIN to the folder they are in."
+    echo postgres-MISSING
+    exit 1
+}
+export OHL_REQUIRE_PG_TESTS=1
+
 # The real-line scan first: nothing else matters if it fails.
+SKIPPED=
 if [ -f "$PRIVATE/scan.txt" ]; then
     BASE=${BASE:-origin/main}
     PAT=$(grep -v '^#' "$PRIVATE/scan.txt" | grep -v '^$' | paste -sd '|' -)
@@ -73,7 +110,16 @@ if [ -f "$PRIVATE/scan.txt" ]; then
     # The committed AND the uncommitted changes (the working tree against
     # BASE): a check run before the commit must see what will be
     # committed (2026-11-16: a name in an uncommitted edit got through).
-    HITS=$(git diff "$BASE" | grep -n -i -E "$PAT" | grep -E '^[0-9]+:\+' | grep -v -E '^[0-9]+:\+\+\+ ' | grep -v -E "$OK" || true)
+    # The diff and the expressions are tried first: in the pipe below a
+    # base that is not there or an expression that does not read would
+    # find nothing, and pass.
+    git diff "$BASE" > "$OUT/check-scan.diff" || { echo "scan-FAILED (no diff from $BASE)"; exit 1; }
+    for e in "$PAT" "$OK"; do
+        CODE=0
+        echo | grep -E "$e" > /dev/null || CODE=$?
+        [ "$CODE" -le 1 ] || { echo "scan-FAILED (an expression of $PRIVATE does not read)"; exit 1; }
+    done
+    HITS=$(grep -a -n -i -E "$PAT" "$OUT/check-scan.diff" | grep -a -E '^[0-9]+:\+' | grep -v -E '^[0-9]+:\+\+\+ ' | grep -v -E "$OK" || true)
     # New files not yet added are searched whole.
     NEW=$(git ls-files --others --exclude-standard)
     if [ -n "$NEW" ]; then
@@ -86,6 +132,9 @@ if [ -f "$PRIVATE/scan.txt" ]; then
         exit 1
     fi
     ok scan-ok
+else
+    SKIPPED="scan-SKIPPED (no local-data/check/scan.txt: private names NOT searched)"
+    echo "$SKIPPED"
 fi
 
 $C fmt --all --check && ok fmt-ok || { echo fmt-FAILED; exit 1; }
@@ -110,11 +159,20 @@ done
 ok plugins-built
 
 # The plugins' own native tests (plain Rust, beside their WebAssembly
-# build; built in the check's target folder, pruned with it).
-for d in plugins/examples/building-cuts plugins/codes/sia263 plugins/codes/asce10; do
-    (cd "$d" && $C fmt --check && CARGO_TARGET_DIR="$OUT" $C test -q > /dev/null) || { echo "plugin-tests-FAILED $d"; exit 1; }
+# build; built in the check's target folder, pruned with it): every crate
+# that has some, the shared ones too (2026-12-24: named one by one, two
+# were never run).
+TESTED=0
+for d in plugins/*/*; do
+    [ -f "$d/Cargo.toml" ] && grep -rqF '#[test]' "$d/src" || continue
+    (cd "$d" && $C fmt --check && CARGO_TARGET_DIR="$OUT" $C test -q > "$OUT/check-plugin-test.log" 2>&1) || {
+        grep -E "FAILED|panicked|^error" "$OUT/check-plugin-test.log" | head -30
+        echo "plugin-tests-FAILED $d"
+        exit 1
+    }
+    TESTED=$((TESTED + 1))
 done
-ok plugin-tests-ok
+ok "plugin-tests-ok ($TESTED crates)"
 
 # With cargo-nextest installed, the test programs run side by side
 # (2026-11-17: 899 s instead of about 1,030 s one after another; with the
@@ -172,9 +230,13 @@ case "$BENCH" in *" 0 failed"*) ;; *) echo benchmarks-FAILED; exit 1 ;; esac
 
 if [ -f "$PRIVATE/plugins.txt" ]; then
     for d in $(grep -v '^#' "$PRIVATE/plugins.txt"); do
-        d="$HERE/$d"
+        d="$ROOT/$d"
+        # The tests' own result counts, not that of a search in what they
+        # print ("test result: FAILED" was found too, and passed: 2026-12-24).
         (cd "$d" && env -u CARGO_TARGET_DIR $C build -q --release --target wasm32-wasip2 \
-            && env -u CARGO_TARGET_DIR $C test -q 2>&1 | grep "test result" \
+            && { env -u CARGO_TARGET_DIR $C test -q > "$OUT/check-plugin-test.log" 2>&1 \
+                || { grep -E "FAILED|panicked|^error" "$OUT/check-plugin-test.log" | head -30; false; }; } \
+            && grep "test result" "$OUT/check-plugin-test.log" \
             && env -u CARGO_TARGET_DIR $C clippy -q --target wasm32-wasip2 -- -D warnings \
             && "$OUT/debug/ohl" plugin check . > /dev/null) \
             && ok "$(basename "$d")-ok" || { echo "$(basename "$d")-FAILED"; exit 1; }
@@ -206,4 +268,5 @@ ok plugin-templates-ok
 
 sh "$HERE/tools/prune-target.sh" "$OUT"
 [ "$OUT" = "$HERE/target" ] || [ ! -d "$HERE/target" ] || sh "$HERE/tools/prune-target.sh" "$HERE/target"
-echo "check-ok ($(( $(date +%s) - START )) s in all)"
+[ -z "$SKIPPED" ] || echo "$SKIPPED"
+echo "check-ok ($(( $(date +%s) - START )) s in all)${SKIPPED:+, scan-SKIPPED}"

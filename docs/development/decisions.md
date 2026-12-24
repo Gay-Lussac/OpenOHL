@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (the check before publishing says what it did not check)
+
+A review of the whole code found four places where `tools/check.sh` ended with "check-ok" although
+something had not been checked, or had failed. Now:
+
+- **A test that fails stops the check.** For the plugins outside the workspace the exit of the last
+  command of a pipe counted, not cargo's, so failing tests were printed and passed over. Cargo's own
+  exit counts.
+- **The private names are searched from a worktree too.** Their list lies in the main checkout only,
+  and a worktree without it went on in silence. The script finds the main checkout. Where there is
+  no list, `scan-SKIPPED` stands in a line of its own at the start and again at the end. An
+  expression that does not read, or a base that is not there, is a failure and not "nothing found".
+- **The tests of the shared store need PostgreSQL's programs**, and passed without testing anything
+  where there are none. The script says so at its start and stops.
+- **The plugins' own tests run**, of every plugin crate that has some, also in the workflow. Until
+  now they were only built.
+
 ## 2026-12-24 (a string's insulator assembly, read on every line)
 
 A string without a weight of its own takes its weight, wind area,
