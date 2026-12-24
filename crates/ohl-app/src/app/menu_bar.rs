@@ -569,6 +569,18 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
             r.line_cases.open_on(None);
             ui.close();
         }
+        if ui
+            .button("Foundations of every structure…")
+            .on_hover_text(
+                "The structures worked on in one table in OHL-Foundations: what each stands on, \
+                 whether its ground is confirmed, how its foundation came out last and whether \
+                 that still counts; run the ones you tick",
+            )
+            .clicked()
+        {
+            r.line_foundations.open = true;
+            ui.close();
+        }
         ui.separator();
         // Under the structures (decided 2026-11-14), not Plans & sheets.
         if ui

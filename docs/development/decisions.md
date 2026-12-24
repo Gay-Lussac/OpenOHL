@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (built: the foundations of every structure in one table)
+
+A line's structures in one table in OHL-Foundations: what each stands on, whether its ground is
+confirmed, how it came out last and whether that still counts; the ticked ones run together.
+Built, in active development (not approved yet).
+[Guide](../user-guide/foundations-of-a-line.md), [how it is made](foundations-app.md#the-table-of-a-line).
+What was decided in building it:
+
+- **One file written by OHL-Design from one menu entry**, each structure once, solved under the
+  load cases as for one structure. The routes worked on, or the whole line; the time before.
+- **The results are in a file of their own beside the line**, never in the line or the project.
+- **An old result is never shown as one of now.** A result is kept with a fingerprint of each part
+  it was worked out from. With one of them another one the row names it and shows neither outcome
+  nor ratio; another build of the program counts as another part, because the correction of the
+  largest moment, below, showed what an old number is worth.
+- **When OHL-Design cannot say that the line is the same, no result counts** (the project written
+  by another session). Opening the table again brings back those that still hold.
+- **Later:** choosing foundations from the table, a report of it.
+
 ## 2026-12-24 (corrected: the largest moment of a pole or block in the ground)
 
 The largest moment below the surface that OHL-Foundations gives for a rigid pole or

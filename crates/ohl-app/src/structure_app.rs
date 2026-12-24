@@ -442,6 +442,11 @@ pub fn library_signature(dirs: &[PathBuf]) -> u64 {
     signature(dirs, &LIBRARY_EXTENSIONS)
 }
 
+/// [`library_signature`] of the foundations and grounds in `dirs`.
+pub(crate) fn foundations_signature(dirs: &[PathBuf]) -> u64 {
+    signature(dirs, &FOUNDATION_EXTENSIONS)
+}
+
 /// [`library_signature`] of the files with one of `extensions`.
 fn signature(dirs: &[PathBuf], extensions: &[&str]) -> u64 {
     use std::hash::{Hash, Hasher};
@@ -666,7 +671,7 @@ impl StructureApps {
 
     /// Once per program file (until it is built again): its version
     /// compared with this program's; another build is a warning.
-    fn check_version(&mut self, program: &'static Program, file: &Path) {
+    pub(crate) fn check_version(&mut self, program: &'static Program, file: &Path) {
         let modified = std::fs::metadata(file).and_then(|m| m.modified()).ok();
         let key = (file.to_path_buf(), modified);
         if self.checked.contains(&key) {

@@ -10,7 +10,6 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
-use ohl_foundation_calc::giving::{states, states_to_solve};
 use ohl_foundation_calc::{hold, sections};
 use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
@@ -816,22 +815,12 @@ impl FoundationPanel {
 
     /// What the time of a run depends on, with giving feet or without.
     fn size_of(&self, host: &Host, give: bool) -> Size {
-        let feet = host.feet.len();
-        let stiffest = (self.ground.as_ref())
-            .and_then(|p| p.read.as_ref().ok())
-            .is_some_and(|g| g.layers.iter().any(|l| l.stiffness_upper.is_some()));
-        let slips = if self.feet.is_some() || !host.moved.is_empty() {
-            3
-        } else {
-            1
-        };
+        let ground = (self.ground.as_ref()).and_then(|p| p.read.as_ref().ok());
+        let moved = self.feet.is_some() || !host.moved.is_empty();
         let foundation = (self.foundation.as_ref()).and_then(|p| p.read.as_ref().ok());
-        let all = foundation.map_or_else(
-            || states(feet).len(),
-            |f| states_to_solve(f, feet, stiffest || feet == 1),
-        );
+        let states = || crate::brief::states_on(foundation, ground, host.feet.len(), moved);
         Size {
-            states: if give { slips * all } else { 0 },
+            states: if give { states() } else { 0 },
             ..host.size
         }
     }

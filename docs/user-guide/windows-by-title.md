@@ -63,6 +63,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Follow and snap | OHL-Design | tool Follow and snap | [tools-measure#follow-and-snap](tools-measure.md#follow-and-snap) |
 | Foundation | OHL-Structure | Foundation menu | [structure-foundation#foundation](structure-foundation.md#foundation) |
 | Foundation | OHL-Foundations | its window's left side | [foundations-app#foundation](foundations-app.md#foundation) |
+| Foundations of every structure | OHL-Design | Project › Structures › Foundations of every structure… | [foundations-of-a-line#open-the-table-from-ohl-design](foundations-of-a-line.md#open-the-table-from-ohl-design) |
 | Galloping ellipses | OHL-Design | Checks › Galloping ellipses… | [galloping](galloping.md) |
 | Generators | OHL-Structure | Body menu | [structure-body#generators](structure-body.md#generators) |
 | Go to structure | OHL-Design | G | [tools-general#go-to-structure](tools-general.md#go-to-structure) |
@@ -187,6 +188,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Survey data display options | OHL-Design | Project › Terrain › Survey data › display options… | [lidar-points#survey-data-display-options](lidar-points.md#survey-data-display-options) |
 | Survey points | OHL-Design | Project › Terrain › Survey points…; Alt + drag in the plan | [terrain-surfaces#survey-points](terrain-surfaces.md#survey-points) |
 | Terrain surfaces (TIN) | OHL-Design | Project › Terrain › Terrain surfaces (TIN)…; File › Import | [terrain-surfaces#terrain-surfaces-tin](terrain-surfaces.md#terrain-surfaces-tin) |
+| The foundations of every structure | OHL-Foundations | OHL-Design: Project › Structures › Foundations of every structure… | [foundations-of-a-line#the-foundations-of-every-structure](foundations-of-a-line.md#the-foundations-of-every-structure) |
 | Thermal rating | OHL-Design | Checks › Thermal rating… | [thermal-rating](thermal-rating.md) |
 | Under unequal wind | OHL-Design | Checks › (check plugin) › …under unequal wind… | [distance-between-conductors](distance-between-conductors.md) |
 | Use for (the structure) | OHL-Foundations | Foundation, under the ground | [foundations-app#use-it-for-the-structure](foundations-app.md#use-it-for-the-structure) |

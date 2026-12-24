@@ -145,6 +145,7 @@ mod level_near_tests;
 mod level_plate_tests;
 mod level_weighed;
 pub mod line_cases;
+pub mod line_file;
 pub mod line_inputs;
 pub mod line_kinds;
 pub mod line_report;
@@ -789,6 +790,17 @@ pub fn placed_values_with(
     structure: &str,
     line_name: &str,
 ) -> PlacedValues {
+    values_with(sent, line, structure, line_name, true)
+}
+
+/// [`placed_values_with`]; not `others`: without the other places of its type.
+fn values_with(
+    sent: &StructureCaseLoads,
+    line: &Line,
+    structure: &str,
+    line_name: &str,
+    others: bool,
+) -> PlacedValues {
     let sets = line.case_sets();
     let own: Vec<CaseLoads> = sent
         .library
@@ -796,7 +808,7 @@ pub fn placed_values_with(
         .filter(|c| sets.takes(structure, c.case.set_name()))
         .cloned()
         .collect();
-    let mut out = placed_values(&own, line, structure, line_name);
+    let mut out = values_of(&own, line, structure, line_name, others);
     out.library_cases = library_recipes(&own, &sent.library_weather, line, structure);
     // Never silently absent (2026-11-14): a case of its groups that did
     // not compute, and the cases of its groups not in the library, said
@@ -1036,6 +1048,17 @@ pub fn placed_values(
     structure: &str,
     line_name: &str,
 ) -> PlacedValues {
+    values_of(loads, line, structure, line_name, true)
+}
+
+/// [`placed_values`]; not `others`: without the other places of its type.
+fn values_of(
+    loads: &[CaseLoads],
+    line: &Line,
+    structure: &str,
+    line_name: &str,
+    others: bool,
+) -> PlacedValues {
     // A broken wire in every span: a case per break, as the structure's
     // own checks combine the components (the line's envelope is for its
     // allowable-loads check only; physics review 2026-10-26); at
@@ -1055,7 +1078,8 @@ pub fn placed_values(
         .structures
         .iter()
         .filter(|s| {
-            s.id != structure
+            others
+                && s.id != structure
                 && !structure_type.is_empty()
                 && s.structure_type.as_deref() == Some(structure_type.as_str())
         })
@@ -1069,14 +1093,7 @@ pub fn placed_values(
     let failed: Vec<String> = loads
         .iter()
         .filter(|c| !c.failed.is_empty())
-        .map(|c| {
-            format!(
-                "{}: {} section(s) not solved ({})",
-                c.case.name,
-                c.failed.len(),
-                c.failed.join("; ")
-            )
-        })
+        .map(not_solved_words)
         .collect();
     PlacedValues {
         cases: loads.iter().map(|c| c.case.name.clone()).collect(),
@@ -1106,6 +1123,16 @@ pub fn placed_values(
     }
     // Version 7 only with a set's part of a point's pulls among them.
     .at_needed_version()
+}
+
+/// The sections of the whole line that case `c` did not solve, in words.
+fn not_solved_words(c: &CaseLoads) -> String {
+    format!(
+        "{}: {} section(s) not solved ({})",
+        c.case.name,
+        c.failed.len(),
+        c.failed.join("; ")
+    )
 }
 
 /// Placed structure `structure`'s measured foot movements as the

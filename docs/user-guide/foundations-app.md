@@ -13,7 +13,9 @@ Status: built, in active development (not approved yet).
 1. **With its loads from a line:** select the structure in OHL-Design and press
    **Open in OHL-Foundations…** (Properties, or its row's menu in the Structures table).
    From OHL-Structure: **Foundation › Open in OHL-Foundations…**.
-2. **On its own:** **File › Open a structure…**, or `ohl-foundations FILE.ohls`.
+2. **Every structure of the line in one table:** in OHL-Design, Project › Structures ›
+   **Foundations of every structure…** ([its page](foundations-of-a-line.md)).
+3. **On its own:** **File › Open a structure…**, or `ohl-foundations FILE.ohls`.
    Its own load table loads the foundation.
 
 The loads come along by themselves; nothing is exported or typed.

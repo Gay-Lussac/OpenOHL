@@ -681,6 +681,16 @@ pub const SIDE_BY_SIDE: usize = 4;
 const LATTICE_BYTES: f64 = 0.25e9;
 const MEMBERS_MEASURED: f64 = 312.0;
 
+/// About the memory of a run over lattice bodies of so many members each,
+/// bytes: the largest ones at once.
+pub fn bytes_of(members: impl Iterator<Item = usize>) -> f64 {
+    let mut each: Vec<f64> = members
+        .map(|m| LATTICE_BYTES * (m as f64 / MEMBERS_MEASURED).max(1.0))
+        .collect();
+    each.sort_by(|a, b| b.total_cmp(a));
+    each.iter().take(SIDE_BY_SIDE).sum()
+}
+
 impl Estimate {
     /// Measures, for each kind of body among `rows`, the structure with the
     /// most members (its time is taken for every one of the kind: too long
@@ -735,11 +745,9 @@ impl Estimate {
     /// About the memory of a run over `rows`, bytes: the largest ones at
     /// once.
     pub fn bytes<'a>(rows: impl Iterator<Item = &'a LineRow>) -> f64 {
-        let mut each: Vec<f64> = rows
-            .filter(|r| r.body == Some(BodyKind::Lattice))
-            .map(|r| LATTICE_BYTES * (r.members as f64 / MEMBERS_MEASURED).max(1.0))
-            .collect();
-        each.sort_by(|a, b| b.total_cmp(a));
-        each.iter().take(SIDE_BY_SIDE).sum()
+        bytes_of(
+            rows.filter(|r| r.body == Some(BodyKind::Lattice))
+                .map(|r| r.members),
+        )
     }
 }

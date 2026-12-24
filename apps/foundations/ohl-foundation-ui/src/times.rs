@@ -99,14 +99,23 @@ impl Times {
         }
     }
 
-    /// Seconds a run will take, and whether runs on this computer say so.
-    pub(crate) fn estimate(&self, size: Size, frame: bool, norm: bool) -> (f64, bool) {
+    /// Seconds a run takes once the program has run one.
+    pub(crate) fn work(&self, size: Size, frame: bool, norm: bool) -> f64 {
+        measured(size, frame, norm) * self.here().unwrap_or(1.0)
+    }
+
+    /// How much slower than where it was measured this computer is.
+    fn here(&self) -> Option<f64> {
         let mut runs: Vec<f64> = self.runs.iter().copied().collect();
         runs.sort_by(f64::total_cmp);
-        let here = runs.get(runs.len() / 2).copied();
+        runs.get(runs.len() / 2).copied()
+    }
+
+    /// Seconds a run will take, and whether runs on this computer say so.
+    pub(crate) fn estimate(&self, size: Size, frame: bool, norm: bool) -> (f64, bool) {
         let first = if self.started { 0.0 } else { FIRST };
-        let work = measured(size, frame, norm) * here.unwrap_or(1.0);
-        (first + work, here.is_some())
+        let work = self.work(size, frame, norm);
+        (first + work, self.here().is_some())
     }
 }
 

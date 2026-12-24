@@ -62,6 +62,15 @@ impl LineInputs {
     /// loads computes them (seconds for a long line: one solve per case and
     /// section). Err: no case to send (no load case library).
     pub fn compute(&self) -> Result<StructureCaseLoads, String> {
+        self.compute_within(&ohl_loads::default_budget())
+    }
+
+    /// [`LineInputs::compute`] within `budget` (one with a cancel token can be
+    /// stopped: what it gives then is not all of it).
+    pub fn compute_within(
+        &self,
+        budget: &ohl_core::budget::Budget,
+    ) -> Result<StructureCaseLoads, String> {
         let mut cases =
             crate::structure_cases(&self.weather, &self.load_cases).with_local(self.local);
         if let Some((level, types, sections)) = &self.level {
@@ -70,12 +79,7 @@ impl LineInputs {
         if cases.is_empty() {
             return Err(NO_CASES.into());
         }
-        crate::structure_case_loads(
-            &self.line,
-            &self.library,
-            cases,
-            &ohl_loads::default_budget(),
-        )
+        crate::structure_case_loads(&self.line, &self.library, cases, budget)
     }
 
     /// The values of structure `structure` from the line's `loads`: what
@@ -86,7 +90,25 @@ impl LineInputs {
         structure: &str,
         line_name: &str,
     ) -> PlacedValues {
-        let mut v = crate::placed_values_with(loads, &self.line, structure, line_name);
+        self.with_own(crate::placed_values_with(
+            loads, &self.line, structure, line_name,
+        ))
+    }
+
+    /// [`LineInputs::placed_values`] without the other places of its type.
+    pub(crate) fn place_alone(
+        &self,
+        loads: &StructureCaseLoads,
+        structure: &str,
+        line_name: &str,
+    ) -> PlacedValues {
+        let v = crate::values_with(loads, &self.line, structure, line_name, false);
+        self.with_own(v)
+    }
+
+    /// `v` with the structure's own links and what it stands on.
+    fn with_own(&self, mut v: PlacedValues) -> PlacedValues {
+        let structure = v.structure.as_str();
         if let Some(l) = self.links.get(structure) {
             v.links.clone_from(l);
         }

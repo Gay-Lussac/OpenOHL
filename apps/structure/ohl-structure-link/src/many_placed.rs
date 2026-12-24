@@ -201,6 +201,11 @@ impl ManyProgress {
         }
     }
 
+    /// What stops the run, for a solve's budget.
+    pub fn token(&self) -> &CancelToken {
+        &self.token
+    }
+
     fn one_done(&self, k: usize) {
         self.done.fetch_add(1, Ordering::Relaxed);
         *self.work_done.lock().expect("not poisoned") += self.work.get(k).unwrap_or(&0.0);
@@ -476,28 +481,44 @@ impl<'a> ManyPlaced<'a> {
     ) -> Vec<Outcome<T>> {
         let side = side_by_side.max(1);
         let budget = budget_of(side).cancel_token(progress.token.clone());
-        crate::in_case_order(rows.len(), side.min(rows.len()), |n| {
-            if progress.stopped() {
-                return Outcome::Stopped;
-            }
+        let one = |n: usize| {
             let (k, made) = rows[n];
-            // A fault in the program at one structure is that one's.
-            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                self.run_one(k, made, &budget)
-            }))
-            .unwrap_or_else(|_| Err("the calculation broke off (a fault in the program)".into()));
-            // (Stopped on the way: some of its cases have no result.)
-            if progress.stopped() {
-                return Outcome::Stopped;
-            }
-            let out = match r {
-                Ok(run) => Outcome::Done(keep(k, run)),
-                Err(e) => Outcome::Failed(e),
-            };
-            progress.one_done(n);
-            out
+            self.run_one(k, made, &budget)
+        };
+        run_side_by_side(rows.len(), side, progress, one, |n, run| {
+            keep(rows[n].0, run)
         })
     }
+}
+
+/// `one` of each of `n` structures, `side_by_side` at a time, stopped and
+/// watched by `progress`; `keep` takes what is wanted of each result, which is
+/// dropped after. The outcomes in their order; a fault in the program at one
+/// structure is that one's.
+pub fn run_side_by_side<R, T: Send>(
+    n: usize,
+    side_by_side: usize,
+    progress: &ManyProgress,
+    one: impl Fn(usize) -> Result<R, String> + Sync,
+    keep: impl Fn(usize, R) -> T + Sync,
+) -> Vec<Outcome<T>> {
+    crate::in_case_order(n, side_by_side.max(1).min(n), |k| {
+        if progress.stopped() {
+            return Outcome::Stopped;
+        }
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| one(k)))
+            .unwrap_or_else(|_| Err("the calculation broke off (a fault in the program)".into()));
+        // (Stopped on the way: some of its cases have no result.)
+        if progress.stopped() {
+            return Outcome::Stopped;
+        }
+        let out = match r {
+            Ok(r) => Outcome::Done(keep(k, r)),
+            Err(e) => Outcome::Failed(e),
+        };
+        progress.one_done(k);
+        out
+    })
 }
 
 /// The budget of a case with `side` structures worked on at once: the

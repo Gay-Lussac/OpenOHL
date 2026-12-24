@@ -524,6 +524,7 @@ pub struct Ready {
     /// Project › Structures › Load cases of every structure by a design
     /// code….
     pub line_cases: crate::line_cases_window::LineCasesWindow,
+    pub line_foundations: crate::line_foundations::LineFoundations,
     /// The Clearances window's rule editor and its rule presets.
     pub rule_editor: crate::rule_editor::RuleEditor,
     /// Plugin manager › Presets…: a plugin's presets edited in the project.
@@ -746,6 +747,7 @@ impl Ready {
             open_project: None,
             design_code: Default::default(),
             line_cases: Default::default(),
+            line_foundations: Default::default(),
             rule_editor: Default::default(),
             preset_editor: Default::default(),
             import_into: Default::default(),
@@ -2991,6 +2993,7 @@ impl App {
         }
         crate::codes::window(ctx, ready, &self.plugins);
         crate::line_cases_window::window(ctx, ready, &self.plugins);
+        crate::line_foundations::window(ctx, ready);
         crate::preset_edits::window(ctx, ready, &self.plugins);
         crate::import_into::window(ctx, ready, &mut self.plugins);
         crate::join_routes::window(ctx, ready);

@@ -153,17 +153,15 @@ impl Norm {
             Some((p, m)) => (p, Some(m)),
             None => (asked, None),
         };
-        let roots = roots(folders);
-        let found = (roots.iter().flat_map(|r| ohl_plugins::discover(r)))
-            .find(|f| f.manifest.as_ref().is_ok_and(|m| m.plugin.name == plugin))
-            .ok_or_else(|| {
-                let looked: Vec<String> = roots.iter().map(|r| r.display().to_string()).collect();
-                format!(
-                    "plugin \"{plugin}\" is not installed (looked in: {}); the foundation is not \
+        let found = found(plugin, folders).ok_or_else(|| {
+            let roots = roots(folders);
+            let looked: Vec<String> = roots.iter().map(|r| r.display().to_string()).collect();
+            format!(
+                "plugin \"{plugin}\" is not installed (looked in: {}); the foundation is not \
                      checked by another one in its place",
-                    looked.join(", ")
-                )
-            })?;
+                looked.join(", ")
+            )
+        })?;
         let why = |e: PluginError| format!("plugin \"{plugin}\": {e}");
         let host = plugin_check::host()?;
         let methods = (host.foundation_methods(&found.dir).map_err(why)?)
@@ -201,6 +199,18 @@ impl Norm {
             parameters,
         })
     }
+}
+
+/// The plugin named `plugin`, the first one found.
+fn found(plugin: &str, folders: &[&Path]) -> Option<ohl_plugins::Found> {
+    (roots(folders).iter().flat_map(|r| ohl_plugins::discover(r)))
+        .find(|f| f.manifest.as_ref().is_ok_and(|m| m.plugin.name == plugin))
+}
+
+/// The folder of the plugin that checks a foundation in `folders` when
+/// `plugin` is asked ([`Norm::find_in`]).
+pub fn plugin_folder(plugin: &str, folders: &[&Path]) -> Option<PathBuf> {
+    found(plugin, folders).map(|f| f.dir)
 }
 
 /// The parameter file of `plugin` for a foundation in `folders`: the first

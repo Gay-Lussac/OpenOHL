@@ -213,22 +213,7 @@ impl Ready {
                     );
                 }
                 // What the structures stand on: kept, nothing read again.
-                Change::Foundations(id) => {
-                    self.status = Some(match self.model.store_libraries() {
-                        Ok(n) if n > 0 => (
-                            format!("foundations and grounds saved for {id} kept in the project"),
-                            false,
-                        ),
-                        // (A line file: read from there again.)
-                        Ok(_) => {
-                            self.model.revisions.libraries += 1;
-                            let said =
-                                format!("foundations and grounds of {id} saved beside its file");
-                            (said, false)
-                        }
-                        Err(e) => (format!("keeping the foundations and grounds: {e}"), true),
-                    });
-                }
+                Change::Foundations(id) => self.foundations_saved(&id),
                 Change::Choice(file, whose) => self.take_choice(&file, &whose),
             }
         }
@@ -243,6 +228,24 @@ impl Ready {
         {
             self.status = Some((e, true));
         }
+    }
+
+    /// Foundations or grounds saved beside the structure file of `whose`:
+    /// kept in the project.
+    pub(crate) fn foundations_saved(&mut self, whose: &str) {
+        self.status = Some(match self.model.store_libraries() {
+            Ok(n) if n > 0 => (
+                format!("foundations and grounds saved for {whose} kept in the project"),
+                false,
+            ),
+            // (A line file: read from there again.)
+            Ok(_) => {
+                self.model.revisions.libraries += 1;
+                let said = format!("foundations and grounds of {whose} saved beside its file");
+                (said, false)
+            }
+            Err(e) => (format!("keeping the foundations and grounds: {e}"), true),
+        });
     }
 
     /// What was chosen in OHL-Foundations for placed structure `id` to stand

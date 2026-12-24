@@ -93,6 +93,31 @@ be made on a separate app".
 - **Feet moved in the line** (`foot_movements`) are in the solves already
   (`support_loads` takes them); the panel says so beside the loads.
 
+### The table of a line
+
+*Built 2026-12-24, in active development (not approved yet).* [Guide](../user-guide/foundations-of-a-line.md).
+
+- **One file, written by OHL-Design** (`line_foundations.rs`, `ohl_structure_link::line_file`):
+  the line solved once, then each structure's values as its own line-values file has them, a
+  test compares the two. Written a few dozen structures at a time, read by passing over the
+  values, so neither program holds a line of thousands twice.
+- **What changed is a fingerprint per part** (`line/look.rs`, `Prints`), taken of the files' text,
+  before a run reads them and again once the structure is worked out: a file written meanwhile
+  leaves no result, only that. A part without one never matches. The program itself is a part: its
+  own file's fingerprint, so another build counts as another program.
+- **The line changed** is said by OHL-Design in `<file>.older` while it has the line open. It keeps
+  the file newer than the project as long as the line is the same; a project written later by
+  anybody else leaves it older, and no result counts.
+- **A run** (`line/mod.rs`) does for each structure what the panel does (`ohl_foundation_ui::in_brief`),
+  four at a time by `many_placed::run_side_by_side`, and keeps its brief only.
+- **Results** (`line/kept.rs`) go into a file beside the line with `write_whole`; one that does not
+  read is renamed, never overwritten.
+- **Measured** (2601 invented structures, a library of 3 load cases, M1 Max, 2026-12-24;
+  `a_line_of_thousands_measured`): the file written in 2.3 s, 22 MB; read in 6 ms; every
+  structure looked at in 0.16 s, again in 0.03 s; a frame of the table 0.6 ms; 1014 structures run
+  in 15 s, with the example design code in 19 s (said before: 20 and 25 s). At most 0.5 GB for
+  the test, both sides of it.
+
 ### The choice, on its way into the line
 
 `ohl_foundation_model::choice::Choice`, TOML, `format = "ohl-foundation-choice"`, version 1,

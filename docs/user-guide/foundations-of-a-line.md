@@ -1,0 +1,119 @@
+# The foundations of every structure
+
+One table for a whole line in OHL-Foundations: what each structure stands on, whether its
+ground is confirmed, how its foundation came out last, and whether that still counts. Tick
+structures and run them together.
+
+Status: built, in active development (not approved yet).
+
+![The table of an invented line with an invented design code: the head line that counts every structure, a row per structure with its foundation, its ground and how far away it was taken, the outcome or what changed since, how much is used and what governs, and the picked row in full](../images/foundations-app-line-table.png)
+
+## Open the table from OHL-Design
+
+Project › Structures › **Foundations of every structure…**
+
+1. **Structures**: those of the routes worked on ([Working on…](working-on.md)), or every
+   structure of the line. The window counts those without a foundation or a ground, and those
+   whose ground is not confirmed.
+2. **Load cases**: the line's own; nothing to choose. Each structure takes those of its groups,
+   as when one structure is opened in OHL-Foundations. With routes worked on, only the wires on
+   their structures are solved, those of other routes on a shared tower too, so the loads are the
+   whole line's; at calculation level 3 or 4 the whole line is solved.
+3. **Open the table** solves these load cases, writes the file of these structures and
+   opens OHL-Foundations on it. The time beside the button is measured on the first load case
+   while the window opens.
+
+![The window of an invented line: which structures, how many have a foundation and a ground, the load cases, the time](../images/line-foundations.png)
+
+| Control | What it does |
+|---|---|
+| **Those worked on**, **Every structure of the line** | Which structures the table has. Shown when only some routes are worked on; without that it is the whole line. |
+| **Open the table** | Solves, writes, opens. One open already reads the new file by itself. Greyed: the reason is on hover. |
+| **Show it again** | OHL-Foundations on the table written last, without solving. Only while the line is the same. |
+| **Stop** | Nothing is written; the table before stays as it is. |
+
+Which foundation and which ground a structure has, and whether the ground is confirmed, is
+chosen in OHL-Design ([the structure's window](tools-structures.md#foundation-and-ground)), or
+for one structure opened in OHL-Foundations from there. The table shows it and never changes it:
+choose, then open the table again.
+
+Later the table opens without OHL-Design too: **File › Open recent**, or
+`ohl-foundations NAME.line-structures.jsonl` (the file is in the folder of the structure types).
+
+## In four steps
+
+1. Choose the **Design code** every structure is checked by, or *None: calculate only*.
+2. Tick structures: one by one, **Tick those shown**, or **Tick those to run**.
+3. Look at the time and the memory beside **Run**, then press it. It never starts by itself.
+4. Look at what is not kept, then at what is open; double-click a row to open that structure.
+
+## The controls of the table
+
+| Control | What it does |
+|---|---|
+| **1 Design code** | The same for every structure run. A result by another one counts no more. |
+| **The feet give** | Every load case is solved on the foundation [giving in its ground](foundations-app.md#feet-that-give) too. Many times the time: see the estimate. Not for slabs and micropiles yet: those structures say so and have no result. |
+| **2 Structures** | The filter: every structure; not kept, or failed; not run, or changed since; something open or not on the safe side; ground not confirmed; cannot be run; kept, nothing open. |
+| **Search** | A text in the structure, its type, foundation, ground or the part that governs. |
+| **Tick those shown**, **Tick those to run**, **Untick all** | The ticks for **Run**. A structure ticked stays ticked when the filter hides it; the number on the button counts all. |
+| **3 Run (n)** | Works out the ticked structures, a few at a time, each as [the Foundation panel](foundations-app.md#foundation) does. Beside it the time and the memory; the time is learnt from the longer runs on this computer. |
+| **Stop** | What is done stays; the others keep what they had. |
+| **Open this structure** | The structure in the panels, with its loads. The two names over the window lead back and forth; a run goes on meanwhile. |
+
+A click on a column's head sorts by it, again the other way, a third time as in the line.
+
+## The columns
+
+| Column | What it says |
+|---|---|
+| **Structure**, **Type** | As in the line. |
+| **Foundation**, **Ground** | What the line names. *No file*: nothing or more than one file says that name (hover). Behind the ground, how far from the structure it was taken. |
+| **Confirmed** | Whether somebody confirmed that this is the ground under this structure. |
+| **Outcome** | How it came out; or *changed since:* and what; or *cannot be run:* and why; or *not run*. |
+| **Used** | How much of what is allowed the part that governs uses. Without a design code the load over the resistance, no factor on either. |
+| **Governs** | The part, its clause or method, the load case. |
+| **Open** | How much is **NOT ON THE SAFE SIDE**, not judged or not calculated, and the first of it. |
+| **Run on** | The day of the last result. |
+
+The row clicked is told in full below the table. The line over the table counts every structure
+of it, not only those shown, and names the most used one of the results that count.
+
+## When a result counts no more
+
+A result is kept with what it was worked out from. As soon as one of these is another one, the
+row says which, and shows **neither outcome nor ratio**:
+
+- the loads: the line's values there, load cases made by a design code, values typed over the
+  load table;
+- the structure file; the cross-sections, insulators, poles or bolts beside it;
+- where it stands, or how the terrain falls there;
+- the foundation's file, the ground's file;
+- the design code asked, its plugin or its parameters; whether the feet give;
+- the program itself. Another build can calculate otherwise, so the results of an older one are
+  to be run again.
+
+Put back as it was, and the result counts again: nothing is lost. A file written while a structure
+is being run leaves it without a result, and the row says so: run it again.
+
+**The line changed in OHL-Design:** as long as the project is open there, the table is told at
+once: no result counts until the table is opened again from OHL-Design. The structures the
+change did not touch then have their results back without a run. If the line's file was written
+and OHL-Design did not say that the line is the same (it was opened again since, or closed
+without the table's knowing), the table says that too, and no result counts.
+
+## Where it is kept
+
+The results are in a file of their own beside the line (`….foundation-results.json`), never in
+the line or the project. It is written during a run every ten seconds and at its end, whole or
+not at all. One that is damaged, or that a newer version wrote, is said and nothing is taken from
+it; the next run puts it aside under another name and begins a new one.
+
+The file of the structures holds the values of all of them; the table reads those of a structure
+only when it is run or opened, so a line of thousands opens as fast as a short one.
+
+## Not yet
+
+- The structures' foundations are not chosen from the table.
+- A structure opened from the table cannot be opened from there in OHL-Structure: open it from
+  OHL-Design, which hands it its loads.
+- The results of the table have no report. That of one structure is in the panel.

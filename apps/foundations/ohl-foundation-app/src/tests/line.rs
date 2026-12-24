@@ -1,0 +1,591 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The table of a line, driven as a user would, on an invented line of
+//! fourteen structures: what cannot be run says why, a run gives what the
+//! panel gives, a result of another foundation, line or program is never
+//! shown as one of now, a damaged or newer results file is not taken and not
+//! lost.
+
+use ohl_foundation_model::foundation::FoundationType;
+use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_ui::{Question, Times, in_brief};
+use ohl_structure_link::JointOptions;
+use ohl_structure_link::line_file::{
+    LINE_FILE_SUFFIX, LineFile, LineHead, Wanted, older_path, write,
+};
+use ohl_structure_link::line_inputs::{LineFiles, LineInputs, structure_file};
+use ohl_structure_loads::PlacedFoundation;
+
+use super::*;
+use crate::line::kept::{self, CameTo, Kept};
+use crate::line::look::plugin_folders;
+use crate::line::{LineTable, State};
+use crate::opened::{Libraries, read_once};
+
+/// The structures of the invented line.
+const N: usize = 14;
+
+/// The invented line's text: a straight line of `n` structures, a dead end
+/// every [`N`] of them, lattice towers of one type between, two conductors.
+fn line_text(n: usize) -> String {
+    let ends = |k: usize| k.is_multiple_of(N - 1);
+    let structures: Vec<serde_json::Value> = (0..n)
+        .map(|k| {
+            // (Invented heights: gentle hills.)
+            let z = 500.0 + 6.0 * ((k * 5) % 7) as f64;
+            serde_json::json!({
+                "id": format!("T{}", k + 1),
+                "position": [300.0 * k as f64 + 10.0 * ((k * 3) % 4) as f64, 0.0, z],
+                "orientation_deg": -90.0,
+                "type": if ends(k) { "type-01" } else { "type-02" },
+            })
+        })
+        .collect();
+    let section = |from: usize, id: &str, phase: &str, set: u32| {
+        let points: Vec<serde_json::Value> = (from..from + N)
+            .map(|k| serde_json::json!({"structure": format!("T{}", k + 1), "set": set}))
+            .collect();
+        serde_json::json!({
+            "id": format!("{id}{}", from / (N - 1) + 1), "cable": "acsr-drake-26-7", "circuit_name": "Example 1",
+            "phase_label": phase, "bundle": 1, "points": points,
+            "stringing": {"kind": "tension", "horizontal_tension": 25000.0, "temperature": 15.0},
+        })
+    };
+    let sections: Vec<serde_json::Value> = (0..n - 1)
+        .step_by(N - 1)
+        .flat_map(|k| [section(k, "A", "L1", 1), section(k, "B", "L2", 11)])
+        .collect();
+    let from =
+        std::fs::read_to_string(examples().join("synthetic-line/synthetic-line-typed.ohl.json"));
+    let from: serde_json::Value = serde_json::from_str(&from.unwrap()).unwrap();
+    serde_json::json!({
+        "format": from["format"], "version": from["version"],
+        "name": "Invented line", "crs": "local (invented)",
+        "structures": structures,
+        "sections": sections,
+    })
+    .to_string()
+}
+
+struct Line {
+    dir: PathBuf,
+    file: PathBuf,
+    inputs: LineInputs,
+    loads: ohl_structure_link::StructureCaseLoads,
+    wanted: Vec<Wanted>,
+}
+
+impl Line {
+    fn structures(&self) -> PathBuf {
+        self.dir.join("Structures")
+    }
+
+    fn results(&self) -> PathBuf {
+        self.dir.join("line.foundation-results.json")
+    }
+
+    /// Written as OHL-Design writes it.
+    fn write(&self) {
+        let head = LineHead {
+            line: "Invented line".into(),
+            of: format!("{} structures, the whole line", self.wanted.len()),
+            written: "2026-12-24".into(),
+            source: self.dir.join("line.ohl.json"),
+            results: self.results(),
+            ..LineHead::default()
+        };
+        let token = ohl_core::budget::CancelToken::new();
+        write(
+            &self.file,
+            head,
+            &self.inputs,
+            &self.loads,
+            &self.wanted,
+            &token,
+            &|_| {},
+        )
+        .unwrap()
+        .unwrap();
+    }
+}
+
+/// The invented line written as OHL-Design does it, in a folder of its own.
+fn line(tag: &str) -> Line {
+    line_of(tag, N)
+}
+
+/// As [`line`], of `n` structures.
+fn line_of(tag: &str, n: usize) -> Line {
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-foundation-line-{tag}-{}", std::process::id())),
+    );
+    std::fs::remove_dir_all(&dir).ok();
+    let ex = examples().join("synthetic-line");
+    let structures = dir.join("Structures");
+    copy(&ex.join("Structures"), &structures);
+    for (folder, extension) in [("Foundations", "ohlfo"), ("Grounds", "ohlgr")] {
+        std::fs::create_dir_all(structures.join(folder)).unwrap();
+        for f in ohl_core::files::files_with_extension(&examples().join("foundations"), extension) {
+            std::fs::copy(&f, structures.join(folder).join(f.file_name().unwrap())).unwrap();
+        }
+    }
+    let source = dir.join("line.ohl.json");
+    std::fs::write(&source, line_text(n)).unwrap();
+    let read = LineInputs::load(&LineFiles {
+        line: source,
+        name: "Invented line".into(),
+        cables: examples().join("../libraries/cables"),
+        structures: structures.clone(),
+        insulators: ex.join("Insulators"),
+        sections: None,
+        weather: ex.join("weather-cases.ohlwc"),
+        load_cases: ex.join("load-cases.ohllc"),
+        local: false,
+    })
+    .unwrap();
+    let mut inputs = read.inputs;
+    for (k, s) in inputs.line.structures.iter().enumerate() {
+        // Invented: most on pads in gravel, some tied, some in clay; T5's
+        // ground is in no file, T9 has none, T12 is not confirmed.
+        let foundation = if k % 4 == 2 {
+            "pad-2.4-tied"
+        } else {
+            "pad-2.8"
+        };
+        let ground = match k {
+            4 => Some("sand"),
+            8 => None,
+            _ if k % 3 == 0 => Some("clay"),
+            _ => Some("gravel"),
+        };
+        let stands = PlacedFoundation {
+            foundation_type: Some(foundation.into()),
+            ground: ground.map(Into::into),
+            confirmed: ![8, 11].contains(&k),
+            at: s.position,
+            crs: Some("local (invented)".into()),
+            right_deg: Some(s.orientation_deg),
+            surface: None,
+        };
+        inputs.foundations.insert(s.id.clone(), stands);
+    }
+    let loads = inputs.compute().unwrap();
+    let wanted = (inputs.line.structures.iter())
+        .map(|s| {
+            let (t, f) = structure_file(&inputs.line, Some(&read.types), &s.id);
+            (s.id.clone(), t, f)
+        })
+        .collect();
+    let l = Line {
+        file: structures.join(format!("Invented line{LINE_FILE_SUFFIX}")),
+        dir,
+        inputs,
+        loads,
+        wanted,
+    };
+    l.write();
+    l
+}
+
+type H = Harness<'static, FoundationsApp>;
+
+fn open_line(file: &Path) -> H {
+    let mut builder = Harness::builder()
+        .with_size(egui::vec2(1500.0, 900.0))
+        .with_max_steps(8);
+    if ohl_render::headless_device().is_ok() {
+        builder = builder.wgpu();
+    }
+    let file = file.to_path_buf();
+    let mut h = builder.build_eframe(move |cc| {
+        let mut app = FoundationsApp::new(cc.wgpu_render_state.clone(), None);
+        app.started.dry_run = Some(Vec::new());
+        app.open_chosen(file);
+        app
+    });
+    until(&mut h, "looked at", |h| {
+        table(h).is_looked() || matches!(table(h).file, Some(Err(_)))
+    });
+    h
+}
+
+fn table(h: &H) -> &LineTable {
+    h.state().table.as_ref().unwrap()
+}
+
+fn table_mut(h: &mut H) -> &mut LineTable {
+    h.state_mut().table.as_mut().unwrap()
+}
+
+fn index(h: &H, id: &str) -> usize {
+    table(h).line().unwrap().find(id).unwrap()
+}
+
+fn state(h: &H, id: &str) -> State {
+    table(h).state(index(h, id))
+}
+
+fn not_ready<'a>(h: &'a H, id: &str) -> &'a str {
+    table(h).not_ready(index(h, id)).unwrap_or_default()
+}
+
+/// `ids` ticked and run.
+fn run(h: &mut H, ids: &[&str]) {
+    table_mut(h).ticked = ids.iter().map(|i| (*i).to_owned()).collect();
+    h.run_steps(2);
+    h.get_by_label(&format!("3 Run ({})", ids.len())).click();
+    h.run_steps(2);
+    until(h, "run", |h| !table(h).running());
+}
+
+/// What the files are is looked at again until `done`.
+fn looked(h: &mut H, what: &str, done: impl Fn(&H) -> bool) {
+    until(h, what, |h| table(h).is_looked() && done(h));
+}
+
+#[test]
+fn a_line_is_shown_run_and_found_out_of_date() {
+    let l = line("run");
+    let with_plugin = with_plugin(&l.structures());
+    let mut h = open_line(&l.file);
+    let head = table_mut(&mut h).counted();
+    assert!(head.starts_with("14 structures: "), "{head}");
+    assert!(head.contains("Ground not confirmed: 2"), "{head}");
+    // Why some cannot be run: the dead ends have no design, T5's ground no
+    // file, T9 none.
+    assert!(
+        not_ready(&h, "T1").contains("level 3"),
+        "{}",
+        not_ready(&h, "T1")
+    );
+    assert!(
+        not_ready(&h, "T5").contains("sand"),
+        "{}",
+        not_ready(&h, "T5")
+    );
+    assert!(not_ready(&h, "T9").contains("names no ground"));
+    assert_eq!(not_ready(&h, "T2"), "");
+    assert_eq!(state(&h, "T2"), State::NotRun);
+
+    // Calculated without a design code: as the functions the panel calls give
+    // it, from the structure's own line-values.
+    run(&mut h, &["T2", "T3", "T4"]);
+    for id in ["T2", "T3", "T4"] {
+        assert_eq!(state(&h, id), State::Current(CameTo::Calculated), "{id}");
+    }
+    let f = LineFile::open(&l.file).unwrap();
+    let k = f.find("T3").unwrap();
+    let place = crate::line::look::place_of(&f, &f.places[k]).unwrap();
+    let mut values = l.inputs.placed_values(&l.loads, "T3", "Invented line");
+    values.others.clear();
+    let read = read_once(&place, &Libraries::of(&place), values.at_needed_version()).unwrap();
+    let text = |at: &str| std::fs::read_to_string(l.structures().join(at)).unwrap();
+    let tied = text("Foundations/pad-with-tie-beams.ohlfo");
+    let brief = in_brief(
+        Question {
+            structure: read.taken(place.dir(), JointOptions::default()),
+            foundation: FoundationType::parse(&tied).unwrap(),
+            ground: GroundProfile::parse(&text("Grounds/gravel.ohlgr")).unwrap(),
+            profiles: read.profiles().clone(),
+            feet: None,
+            feet_give: false,
+            norm: None,
+            folders: plugin_folders(&l.structures().join("Foundations/x"), &place),
+        },
+        &ohl_core::budget::CancelToken::new(),
+    )
+    .unwrap()
+    .unwrap();
+    let g = brief.governs.unwrap();
+    let kept = table(&h).kept["T3"].clone();
+    assert_eq!(
+        (&kept.part, &kept.case, kept.ratio),
+        (&g.part, &g.case, g.ratio)
+    );
+    assert!(kept.ratio.is_some_and(|r| r > 0.0), "{kept:?}");
+    // In its file, for the next time.
+    assert_eq!(kept::read(&l.results()).unwrap()["T3"], kept);
+
+    // T3's foundation is another one: only T3 counts no more, its ratio is
+    // not shown, and it says why.
+    let file = l.structures().join("Foundations/pad-with-tie-beams.ohlfo");
+    std::fs::write(&file, format!("{tied}\n# looked over\n")).unwrap();
+    looked(&mut h, "T3 changed", |h| {
+        state(h, "T3") != State::Current(CameTo::Calculated)
+    });
+    assert_eq!(state(&h, "T3"), State::Changed(vec!["the foundation"]));
+    assert!(table(&h).current(index(&h, "T3")).is_none());
+    assert_eq!(state(&h, "T4"), State::Current(CameTo::Calculated));
+    h.run_steps(2);
+    assert!(has(&h, "changed since: the foundation"));
+    // Written back as it was, and it counts again.
+    std::fs::write(&file, &tied).unwrap();
+    looked(&mut h, "T3 as before", |h| {
+        state(h, "T3") == State::Current(CameTo::Calculated)
+    });
+
+    if with_plugin {
+        // A design code asked: what was calculated without counts no more.
+        table_mut(&mut h).asked.norm = Some(APART.into());
+        looked(&mut h, "asked", |_| true);
+        assert_eq!(
+            state(&h, "T3"),
+            State::Changed(vec!["the design code asked"])
+        );
+        let ids: Vec<String> = (2..N).map(|k| format!("T{k}")).collect();
+        let ids: Vec<&str> = (ids.iter().map(String::as_str))
+            .filter(|i| !["T5", "T9", "T13"].contains(i))
+            .collect();
+        run(&mut h, &ids);
+        for id in &ids {
+            let s = state(&h, id);
+            assert!(
+                matches!(s, State::Current(c) if ![CameTo::Failed, CameTo::Calculated].contains(&c)),
+                "{id}: {s:?} {:?}",
+                table(&h).kept[*id]
+            );
+        }
+        // One of them on another ground since, for the picture too.
+        let at = l.structures().join("Grounds/clay.ohlgr");
+        let clay = std::fs::read_to_string(&at).unwrap();
+        std::fs::write(&at, format!("{clay}\n# read again\n")).unwrap();
+        looked(&mut h, "the clay changed", |h| {
+            state(h, "T4") == State::Changed(vec!["the ground"])
+        });
+        table_mut(&mut h).ticked = ["T4", "T7", "T10"].map(String::from).into();
+        table_mut(&mut h).picked = Some("T3".into());
+        h.run_steps(4);
+        screen_shot(&mut h, "line-table");
+    }
+
+    // The largest first, those that do not count last; the filter.
+    h.get_by_label("Used").click();
+    h.run_steps(2);
+    h.get_by_label("Used \u{23f6}").click();
+    h.run_steps(2);
+    let sorted = table_mut(&mut h).shown_ids();
+    let ratio = |id: &String| {
+        let t = table(&h);
+        t.current(t.line().unwrap().find(id).unwrap())
+            .and_then(|k| k.ratio)
+    };
+    let ratios: Vec<Option<f64>> = sorted.iter().map(ratio).collect();
+    assert!(ratios[0].is_some() && ratios[N - 1].is_none(), "{ratios:?}");
+    assert!(ratios.windows(2).all(|w| w[0] >= w[1]), "{ratios:?}");
+    table_mut(&mut h).search = "T1".into();
+    assert_eq!(table_mut(&mut h).shown_ids().len(), 6);
+    table_mut(&mut h).search.clear();
+    table_mut(&mut h).show = crate::line::Show::NotReady;
+    let mut out = table_mut(&mut h).shown_ids();
+    out.sort();
+    assert_eq!(out, ["T1", "T14", "T5", "T9"]);
+
+    // OHL-Design says that the line is another one: no result counts.
+    std::fs::write(older_path(&l.file), "the line").unwrap();
+    looked(&mut h, "an older line", |h| table(h).older.is_some());
+    for k in 0..N {
+        assert!(!matches!(table(&h).state(k), State::Current(_)));
+    }
+    h.run_steps(2);
+    assert!(has(
+        &h,
+        "The line changed since (the line): no result counts"
+    ));
+    // Written again from the line, the same loads: they count again.
+    l.write();
+    looked(&mut h, "of the line again", |h| table(h).older.is_none());
+    assert!(matches!(state(&h, "T3"), State::Current(_)));
+}
+
+#[test]
+fn a_structure_is_opened_from_the_table_and_back() {
+    let l = line("open");
+    let mut h = open_line(&l.file);
+    table_mut(&mut h).picked = Some("T2".into());
+    h.run_steps(2);
+    h.get_by_label("Open this structure").click();
+    h.run_steps(2);
+    until(&mut h, "read", is_read);
+    assert!(!h.state().table_shown);
+    let o = h.state().opened.as_ref().unwrap();
+    assert_eq!(o.title(), "type-02 at T2");
+    assert_eq!(o.not_ready(), None);
+    let of = o.of_line().unwrap();
+    assert_eq!(of.foundation.as_deref(), Some("pad-2.8"));
+    assert!(o.choice().why_not.unwrap().contains("OHL-Design"));
+    // OHL-Structure cannot take its loads from the table: said.
+    h.state_mut().open_structure();
+    let (said, error) = h.state().message.clone().unwrap();
+    assert!(error && said.contains("from OHL-Design"), "{said}");
+    assert!(h.state().started.dry_run.as_ref().unwrap().is_empty());
+    // Back, the table as it was.
+    h.get_by_label("Line Invented line").click();
+    h.run_steps(2);
+    assert!(h.state().table_shown);
+    assert_eq!(table(&h).picked.as_deref(), Some("T2"));
+    // A structure of no line: the table goes.
+    h.state_mut()
+        .open(on_its_own(&l.structures().join("type-02.ohls")));
+    assert!(h.state().table.is_none());
+}
+
+/// A file written while its structures are run: nobody can say of which of
+/// the two a result is, so there is none, also when the file is written back.
+#[test]
+fn a_file_written_during_a_run_leaves_no_result() {
+    let l = line("meanwhile");
+    let mut h = open_line(&l.file);
+    table_mut(&mut h).ticked = ["T2".to_owned()].into();
+    // (The table has looked; the ground is written before it looks again.)
+    let at = l.structures().join("Grounds/gravel.ohlgr");
+    let gravel = std::fs::read_to_string(&at).unwrap();
+    std::fs::write(
+        &at,
+        format!(
+            "{gravel}
+# meanwhile
+"
+        ),
+    )
+    .unwrap();
+    let ctx = h.ctx.clone();
+    table_mut(&mut h).run(&[1], &Times::default(), &ctx);
+    assert!(table(&h).running());
+    until(&mut h, "run", |h| !table(h).running());
+    let kept = table(&h).kept["T2"].clone();
+    assert_eq!(kept.came_to, CameTo::Failed);
+    assert!(kept.words.contains("written while it was run"), "{kept:?}");
+    std::fs::write(&at, &gravel).unwrap();
+    looked(&mut h, "written back", |h| {
+        state(h, "T2") == State::Current(CameTo::Failed)
+    });
+}
+
+/// How long a line of thousands takes, by hand (`--ignored --nocapture`):
+/// written, opened, looked at, drawn, a thousand of it run.
+#[test]
+#[ignore = "a measurement"]
+fn a_line_of_thousands_measured() {
+    let n = 5 * 40 * (N - 1) + 1;
+    let at = std::time::Instant::now();
+    let l = line_of("thousands", n);
+    let with_plugin = with_plugin(&l.structures());
+    println!("{n} structures solved and written: {:.1?}", at.elapsed());
+    let at = std::time::Instant::now();
+    l.write();
+    println!("written: {:.1?}", at.elapsed());
+    let size = std::fs::metadata(&l.file).unwrap().len();
+    println!("{:.1} MB", size as f64 / 1e6);
+    let at = std::time::Instant::now();
+    LineFile::open(&l.file).unwrap();
+    println!("opened: {:.1?}", at.elapsed());
+    let mut looker = crate::line::look::Looker::default();
+    let f = LineFile::open(&l.file).unwrap();
+    for _ in 0..2 {
+        let at = std::time::Instant::now();
+        looker.look(&f, &kept::Asked::default());
+        println!("looked at: {:.1?}", at.elapsed());
+    }
+    let mut h = open_line(&l.file);
+    let at = std::time::Instant::now();
+    h.run_steps(100);
+    println!("a frame: {:.1?}", at.elapsed() / 100);
+    table_mut(&mut h).ticked = (2..1102).map(|k| format!("T{k}")).collect();
+    for norm in [None, with_plugin.then(|| APART.to_owned())] {
+        table_mut(&mut h).asked.norm = norm.clone();
+        looked(&mut h, "asked", |_| true);
+        let (which, _) = table(&h).to_run();
+        let estimate = table(&h).estimate(&which, h.state().panel.settings.times());
+        let ctx = h.ctx.clone();
+        let at = std::time::Instant::now();
+        table_mut(&mut h).run(&which, &Times::default(), &ctx);
+        while table(&h).running() {
+            std::thread::sleep(Duration::from_millis(20));
+            h.step();
+        }
+        let took = at.elapsed();
+        println!(
+            "{} run with {norm:?}: {took:.1?}, estimated {estimate:?}",
+            which.len()
+        );
+    }
+}
+
+#[test]
+fn a_results_file_that_does_not_read_is_put_aside() {
+    let l = line("aside");
+    let newer = r#"{"format":"ohl-line-foundation-results","version":2,"line":"x","results":{}}"#;
+    std::fs::write(l.results(), newer).unwrap();
+    let mut h = open_line(&l.file);
+    let said = table(&h).kept_problem.clone().unwrap();
+    assert!(said.contains("version 2 is newer"), "{said}");
+    assert!(table(&h).kept.is_empty());
+    // The dead ends are ticked too: said, not run.
+    table_mut(&mut h).ticked = ["T1", "T2"].map(String::from).into();
+    h.run_steps(2);
+    assert!(has(&h, "1 ticked cannot be run"));
+    h.get_by_label("3 Run (1)").click();
+    h.run_steps(2);
+    until(&mut h, "run", |h| !table(h).running());
+    let aside = l.dir.join("line.foundation-results.json.aside-1");
+    assert_eq!(std::fs::read_to_string(&aside).unwrap(), newer);
+    assert_eq!(kept::read(&l.results()).unwrap().len(), 1);
+    let (status, error) = table(&h).status.clone().unwrap();
+    assert!(!error && status.contains("aside-1"), "{status}");
+
+    // Damaged, or of another program: nothing taken.
+    let text = std::fs::read_to_string(l.results()).unwrap();
+    std::fs::write(l.results(), &text[..text.len() / 2]).unwrap();
+    assert!(kept::read(&l.results()).unwrap_err().contains("damaged"));
+    std::fs::write(l.results(), "{}").unwrap();
+    assert!(kept::read(&l.results()).is_err());
+}
+
+/// A result counts only with every part the same; each part that is another
+/// one, or cannot be read, is named.
+#[test]
+fn every_part_of_a_result_is_compared() {
+    let of = |x: &str| kept::Prints {
+        loads: format!("l{x}"),
+        structure: format!("s{x}"),
+        libraries: format!("b{x}"),
+        place: format!("p{x}"),
+        foundation: format!("f{x}"),
+        ground: format!("g{x}"),
+        check: format!("c{x}"),
+        program: format!("v{x}"),
+    };
+    let asked = kept::Asked {
+        norm: Some("n".into()),
+        feet_give: false,
+    };
+    let k = Kept::of(Err("why".into()), &asked, of("1"), "2026-12-24");
+    assert_eq!(k.changed(&of("1"), &asked), [""; 0]);
+    assert_eq!(k.changed(&of("2"), &asked).len(), 8);
+    let one = kept::Prints {
+        program: "v2".into(),
+        ..of("1")
+    };
+    let said = k.changed(&one, &asked);
+    assert!(
+        said.len() == 1 && said[0].contains("the program"),
+        "{said:?}"
+    );
+    // (No print is no match, not even of none.)
+    let none = kept::Prints {
+        ground: String::new(),
+        ..of("1")
+    };
+    let unread = Kept {
+        of: none.clone(),
+        ..k.clone()
+    };
+    assert_eq!(unread.changed(&none, &asked), ["the ground"]);
+    let give = kept::Asked {
+        feet_give: true,
+        ..asked.clone()
+    };
+    assert_eq!(k.changed(&of("1"), &give), ["whether the feet give"]);
+}

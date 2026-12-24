@@ -21,10 +21,18 @@
 //!     --line-values Structures/type-02.T2.line-values.json --sections Sections
 //! ```
 //!
+//! On a whole line OHL-Design hands over the file of all its structures: the
+//! window then opens with their table ([`mod@line`]):
+//!
+//! ```bash
+//! ohl-foundations Structures/north.line-structures.jsonl
+//! ```
+//!
 //! The command line `ohl-foundation` calculates the same without a window.
 
 mod app;
 mod help;
+mod line;
 mod opened;
 #[cfg(test)]
 #[path = "../../../../tools/test_temp_dirs.rs"]
@@ -59,7 +67,9 @@ pub const VERSION: &str = concat!(
 #[derive(Parser)]
 #[command(name = "ohl-foundations", version = VERSION)]
 struct Args {
-    /// Structure file (.ohls), read only; none: open one from the window.
+    /// Structure file (.ohls) or the file of a line's structures
+    /// (.line-structures.jsonl, written by OHL-Design), read only; none: open
+    /// one from the window.
     file: Option<PathBuf>,
     /// Insulator library folder (the assemblies strings may take);
     /// default: the folder of the file and its Insulators folder.
@@ -107,7 +117,7 @@ fn main() -> std::process::ExitCode {
         Box::new(move |cc| {
             let mut app = app::FoundationsApp::new(cc.wgpu_render_state.clone(), cc.storage);
             if let Some(file) = args.file {
-                app.open(opened::Place {
+                app.go_to(opened::Place {
                     file,
                     placed: args.structure,
                     line_values: args.line_values,

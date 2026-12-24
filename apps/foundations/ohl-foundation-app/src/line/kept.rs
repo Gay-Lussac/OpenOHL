@@ -1,0 +1,273 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The results of a line's table, kept in a file beside the line: of each
+//! structure the last one, in brief, with its date and what it was worked out
+//! from ([`Prints`]). **It counts as long as all of that is the same**; one
+//! print another, and it says which part changed and is no result any more.
+//!
+//! Written whole or not at all (`ohl_structure_edit::write_whole`). One a
+//! newer version wrote, or that is damaged, is said and no row takes a result
+//! from it; what is worked out then goes into a new file, the one before is
+//! kept aside.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use ohl_foundation_link::check::Outcome;
+use ohl_foundation_ui::Brief;
+use serde::{Deserialize, Serialize};
+
+/// What the file says it is.
+const FORMAT: &str = "ohl-line-foundation-results";
+/// The version written.
+const VERSION: u32 = 1;
+
+/// What a result was worked out from, a short key of each part: another one
+/// whenever that part is another.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Prints {
+    /// The line's values there, the load cases a design code made, the
+    /// values typed over the load table.
+    pub loads: String,
+    /// The structure file.
+    pub structure: String,
+    /// The cross-sections, insulators, poles, models and bolts beside it.
+    pub libraries: String,
+    /// Where it stands and how the terrain falls there.
+    pub place: String,
+    /// The foundation's file.
+    pub foundation: String,
+    /// The ground's file.
+    pub ground: String,
+    /// The design code's plugin and its parameters.
+    pub check: String,
+    /// The program itself: another build can calculate otherwise.
+    pub program: String,
+}
+
+/// How a structure's foundation came out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CameTo {
+    /// Every clause judged is kept, nothing left open.
+    Kept,
+    /// One at least is not kept.
+    NotKept,
+    /// None broken, something not judged.
+    Open,
+    /// No design code asked.
+    Calculated,
+    /// It could not be calculated.
+    Failed,
+}
+
+/// The last result of a structure.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Kept {
+    /// The day it was worked out.
+    pub date: String,
+    /// The program, with its build.
+    pub program: String,
+    /// The design code asked (none: calculated only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub norm: Option<String>,
+    /// On feet that give too.
+    #[serde(default)]
+    pub feet_give: bool,
+    /// How it came out.
+    pub came_to: CameTo,
+    /// In words; of one that failed, why.
+    pub words: String,
+    /// The part that governs (empty: none).
+    #[serde(default)]
+    pub part: String,
+    /// Its load case.
+    #[serde(default)]
+    pub case: String,
+    /// How much it uses of what is allowed, without a design code the load
+    /// over the resistance (none: no number).
+    #[serde(default)]
+    pub ratio: Option<f64>,
+    /// No resistance at all.
+    #[serde(default)]
+    pub no_resistance: bool,
+    /// How much is left open, and the first of it.
+    #[serde(default)]
+    pub open: usize,
+    /// The first thing left open.
+    #[serde(default)]
+    pub first_open: String,
+    /// How much is NOT ON THE SAFE SIDE.
+    #[serde(default)]
+    pub not_safe: usize,
+    /// The first of it.
+    #[serde(default)]
+    pub first_not_safe: String,
+    /// What it was worked out from.
+    pub of: Prints,
+}
+
+/// What a run is asked, for all its structures.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Asked {
+    /// The design code (none: calculate only).
+    pub norm: Option<String>,
+    /// The feet give under the loads.
+    pub feet_give: bool,
+}
+
+impl Kept {
+    /// The result `done` of a structure as `of` has it.
+    pub fn of(done: Result<Brief, String>, asked: &Asked, of: Prints, date: &str) -> Self {
+        let mut k = Self {
+            date: date.to_owned(),
+            program: crate::VERSION.to_owned(),
+            norm: asked.norm.clone(),
+            feet_give: asked.feet_give,
+            came_to: CameTo::Failed,
+            words: String::new(),
+            part: String::new(),
+            case: String::new(),
+            ratio: None,
+            no_resistance: false,
+            open: 0,
+            first_open: String::new(),
+            not_safe: 0,
+            first_not_safe: String::new(),
+            of,
+        };
+        let b = match done {
+            Ok(b) => b,
+            Err(e) => {
+                k.words = e;
+                return k;
+            }
+        };
+        k.came_to = match b.came_to {
+            Some(Outcome::Kept) => CameTo::Kept,
+            Some(Outcome::NotKept) => CameTo::NotKept,
+            Some(Outcome::NotJudged) => CameTo::Open,
+            None => CameTo::Calculated,
+        };
+        k.words = b.outcome;
+        if let Some(g) = b.governs {
+            (k.part, k.case, k.ratio, k.no_resistance) = (g.part, g.case, g.ratio, g.no_resistance);
+        }
+        (k.open, k.not_safe) = (b.open.len(), b.not_safe.len());
+        k.first_open = b.open.into_iter().next().unwrap_or_default();
+        k.first_not_safe = b.not_safe.into_iter().next().unwrap_or_default();
+        k
+    }
+
+    /// What is another one now than it was worked out from, in words: the
+    /// parts of `now`, and what would be asked. Empty: it counts.
+    pub fn changed(&self, now: &Prints, asked: &Asked) -> Vec<&'static str> {
+        let was = &self.of;
+        // (A part that cannot be read has no print: that is no match.)
+        let differs = |a: &str, b: &str| a != b || b.is_empty();
+        let mut out = Vec::new();
+        for (differs, what) in [
+            (differs(&was.loads, &now.loads), "the loads"),
+            (differs(&was.structure, &now.structure), "the structure"),
+            (
+                differs(&was.libraries, &now.libraries),
+                "the cross-sections, insulators, poles or bolts",
+            ),
+            (
+                differs(&was.place, &now.place),
+                "where it stands or the terrain there",
+            ),
+            (differs(&was.foundation, &now.foundation), "the foundation"),
+            (differs(&was.ground, &now.ground), "the ground"),
+            (self.norm != asked.norm, "the design code asked"),
+            (
+                self.norm == asked.norm && self.norm.is_some() && differs(&was.check, &now.check),
+                "the design code's plugin or its parameters",
+            ),
+            (self.feet_give != asked.feet_give, "whether the feet give"),
+            (
+                differs(&was.program, &now.program),
+                "the program (another build can calculate otherwise)",
+            ),
+        ] {
+            if differs {
+                out.push(what);
+            }
+        }
+        out
+    }
+}
+
+/// The file.
+#[derive(Serialize, Deserialize)]
+struct Text {
+    format: String,
+    version: u32,
+    line: String,
+    results: BTreeMap<String, Kept>,
+}
+
+/// What a results file holds, by structure; one that is not there holds
+/// nothing. Err: why none of it is taken.
+pub fn read(path: &Path) -> Result<BTreeMap<String, Kept>, String> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
+    let why = |e: String| format!("{}: {e}", path.display());
+    let said: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| why(format!("damaged ({e})")))?;
+    if said["format"] != FORMAT {
+        return Err(why("not the results of foundations".into()));
+    }
+    let version = said["version"].as_u64().unwrap_or(0);
+    if version > u64::from(VERSION) {
+        return Err(why(format!(
+            "version {version} is newer than this program reads ({VERSION})"
+        )));
+    }
+    let t: Text = serde_json::from_value(said).map_err(|e| why(format!("damaged ({e})")))?;
+    Ok(t.results)
+}
+
+/// Puts `new` into the results file of line `line` at `path`, the other
+/// structures' results in it kept. Where the file before does not read it is
+/// put aside: its new name.
+pub fn put(
+    path: &Path,
+    line: &str,
+    new: &BTreeMap<String, Kept>,
+) -> Result<Option<PathBuf>, String> {
+    let mut aside = None;
+    let mut results = match read(path) {
+        Ok(r) => r,
+        Err(_) => {
+            let to = (1..)
+                .map(|k| {
+                    let mut name = path.as_os_str().to_owned();
+                    name.push(format!(".aside-{k}"));
+                    PathBuf::from(name)
+                })
+                .find(|p| !p.exists())
+                .expect("one is free");
+            std::fs::rename(path, &to).map_err(|e| format!("{}: {e}", path.display()))?;
+            aside = Some(to);
+            BTreeMap::new()
+        }
+    };
+    results.extend(new.iter().map(|(k, v)| (k.clone(), v.clone())));
+    let text = serde_json::to_string_pretty(&Text {
+        format: FORMAT.into(),
+        version: VERSION,
+        line: line.to_owned(),
+        results,
+    })
+    .map_err(|e| e.to_string())?;
+    ohl_structure_edit::write_whole(path, text.as_bytes())
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(aside)
+}

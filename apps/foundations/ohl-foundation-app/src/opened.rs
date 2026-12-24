@@ -18,6 +18,7 @@ use std::time::{Duration, Instant, SystemTime};
 use eframe::egui;
 use ohl_foundation_ui::{ChoiceAt, Loads, OfLine, Profiles, Size, Structure, profiles};
 use ohl_structure_edit::{Geometry, StructureFile};
+use ohl_structure_link::line_file;
 use ohl_structure_link::made_cases::{self, MadeCases};
 use ohl_structure_link::placed_loads::{LoadsFrom, PlacedLoads, typed_values};
 use ohl_structure_link::{JointOptions, SectionLibrary, plugin_check};
@@ -54,6 +55,11 @@ impl Place {
         (self.file.parent())
             .filter(|d| !d.as_os_str().is_empty())
             .unwrap_or(Path::new("."))
+    }
+
+    /// Whether its values stand in the file of a whole line.
+    pub fn of_a_table(&self) -> bool {
+        (self.line_values.as_deref()).is_some_and(line_file::is_line_file)
     }
 
     fn insulator_folders(&self) -> Vec<PathBuf> {
@@ -151,35 +157,78 @@ fn text_of(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap_or_default()
 }
 
-fn read(place: &Place, stood: Stood, libraries: u64) -> Result<Read, String> {
-    let f = StructureFile::open(&place.file)?;
-    let (t, text) = (f.structure_arc(), f.text());
-    let mut problems = Vec::new();
-    let mut insulators = InsulatorLibrary::default();
-    for d in place.insulator_folders().iter().filter(|d| d.is_dir()) {
-        match InsulatorLibrary::load_dir(d) {
-            Ok(lib) => {
-                for a in lib.iter() {
-                    let p = lib.path(&a.id).map(Path::to_path_buf).unwrap_or_default();
-                    let _ = insulators.insert(&p, a.clone());
+/// The libraries a structure is read with: one reading for all structures
+/// beside them.
+pub struct Libraries {
+    insulators: InsulatorLibrary,
+    sections: SectionLibrary,
+    /// What did not read of the insulators, and of the cross-sections.
+    problems: Vec<String>,
+    not_ready: Option<String>,
+}
+
+impl Libraries {
+    /// Those of `place`.
+    pub fn of(place: &Place) -> Self {
+        let mut problems = Vec::new();
+        let mut insulators = InsulatorLibrary::default();
+        for d in place.insulator_folders().iter().filter(|d| d.is_dir()) {
+            match InsulatorLibrary::load_dir(d) {
+                Ok(lib) => {
+                    for a in lib.iter() {
+                        let p = lib.path(&a.id).map(Path::to_path_buf).unwrap_or_default();
+                        let _ = insulators.insert(&p, a.clone());
+                    }
                 }
+                Err(e) => problems.push(format!("The insulators: {e}")),
             }
-            Err(e) => problems.push(format!("The insulators: {e}")),
+        }
+        let mut not_ready = None;
+        let sections =
+            ohl_structure_link::section_library(&place.section_path()).unwrap_or_else(|e| {
+                not_ready = Some(format!("The cross-section library does not read: {e}"));
+                SectionLibrary::default()
+            });
+        Self {
+            insulators,
+            sections,
+            problems,
+            not_ready,
         }
     }
-    let mut not_ready = None;
-    let sections = ohl_structure_link::section_library(&place.section_path()).unwrap_or_else(|e| {
-        not_ready = Some(format!("The cross-section library does not read: {e}"));
-        SectionLibrary::default()
-    });
+}
+
+fn read(place: &Place, stood: Stood, libraries: u64) -> Result<Read, String> {
     let line = match &place.line_values {
-        None => None,
-        Some(p) if !p.exists() => {
-            not_ready = Some(format!("OHL-Design has not written {} yet", p.display()));
-            None
-        }
-        Some(p) => PlacedValues::load(p).map_err(|e| not_ready = Some(e)).ok(),
+        None => Ok(None),
+        Some(p) if !p.exists() => Err(format!("OHL-Design has not written {} yet", p.display())),
+        Some(p) => line_file::values_at(p, place.placed.as_deref()).map(Some),
     };
+    read_with(place, stood, libraries, &Libraries::of(place), line)
+}
+
+/// Structure `place` of a line's table with its values `line`, read once to
+/// be run.
+pub fn read_once(place: &Place, with: &Libraries, line: PlacedValues) -> Result<Read, String> {
+    read_with(place, Stood::default(), 0, with, Ok(Some(line)))
+}
+
+fn read_with(
+    place: &Place,
+    stood: Stood,
+    libraries: u64,
+    with: &Libraries,
+    line: Result<Option<PlacedValues>, String>,
+) -> Result<Read, String> {
+    let f = StructureFile::open(&place.file)?;
+    let (t, text) = (f.structure_arc(), f.text());
+    let (insulators, sections) = (&with.insulators, &with.sections);
+    let problems = with.problems.clone();
+    let mut not_ready = with.not_ready.clone();
+    let line = line.unwrap_or_else(|e| {
+        not_ready = Some(e);
+        None
+    });
     let nothing = |v: &PlacedValues| v.wire_ends.is_empty() && v.values.values.is_empty();
     // The extension of the line taken when it says one first and whenever it
     // says another one; one chosen here stays as long as the line's does.
@@ -217,7 +266,7 @@ fn read(place: &Place, stood: Stood, libraries: u64) -> Result<Read, String> {
     if let Some(m) = &made {
         let why = match &line {
             None => Err("they need the line's values at this place".to_owned()),
-            Some(v) => made_cases::sent(&t, place.dir(), &sections, v, stood.shown.as_deref())
+            Some(v) => made_cases::sent(&t, place.dir(), sections, v, stood.shown.as_deref())
                 .and_then(|s| made_cases::with_parameters(s, Some(place.dir()), &m.made_by.plugin))
                 .map(|now| m.is_of(&now)),
         };
@@ -242,7 +291,7 @@ fn read(place: &Place, stood: Stood, libraries: u64) -> Result<Read, String> {
         structure: &t,
         text: &text,
         dir: Some(place.dir()),
-        sections: &sections,
+        sections,
         line: line.as_ref().map_or(&none, |v| &v.values),
         info: line.as_ref(),
         made: made.as_ref(),
@@ -252,7 +301,7 @@ fn read(place: &Place, stood: Stood, libraries: u64) -> Result<Read, String> {
     let legs = line.as_ref().map(|v| v.legs.clone()).unwrap_or_default();
     let geometry = ohl_structure_edit::geometry::geometry_placed(
         &t,
-        &insulators,
+        insulators,
         stood.shown.as_deref(),
         &legs,
     );
@@ -268,7 +317,7 @@ fn read(place: &Place, stood: Stood, libraries: u64) -> Result<Read, String> {
             .get_or_insert("The structure has no load case: make them in OHL-Structure".into());
     }
     let feet = feet_of(&t, &geometry);
-    let profiles = profiles(&text, &sections, stood.shown.as_deref(), &legs, &feet);
+    let profiles = profiles(&text, sections, stood.shown.as_deref(), &legs, &feet);
     let mut h = DefaultHasher::new();
     (&text, libraries, text_of(&typed_path)).hash(&mut h);
     made_path.map(|p| text_of(&p)).hash(&mut h);
@@ -276,7 +325,7 @@ fn read(place: &Place, stood: Stood, libraries: u64) -> Result<Read, String> {
     Ok(Read {
         structure: t,
         text,
-        sections,
+        sections: sections.clone(),
         geometry,
         line,
         made,
@@ -554,19 +603,34 @@ impl Opened {
         ChoiceAt {
             file: foundation_choice_path(&p.file, p.placed.as_deref()),
             placed: p.placed.clone(),
-            why_not: (p.placed.is_some() && !said)
-                .then(|| "The line's values are not there yet".to_owned()),
+            why_not: if p.of_a_table() {
+                Some(
+                    "Opened from the table of the line: what it stands on is chosen in \
+                     OHL-Design, or after Open in OHL-Foundations there"
+                        .to_owned(),
+                )
+            } else {
+                (p.placed.is_some() && !said)
+                    .then(|| "The line's values are not there yet".to_owned())
+            },
         }
     }
 
     /// The structure as it was read last, to be solved on a thread.
     pub fn taken(&self) -> Option<Structure> {
-        let r = self.read.as_ref()?;
+        Some((self.read.as_ref()?).taken(self.place.dir(), self.options))
+    }
+}
+
+impl Read {
+    /// The structure to be solved on a thread; `dir`: its folder.
+    pub fn taken(&self, dir: &Path, options: JointOptions) -> Structure {
+        let r = self;
         let extension = r.stood.shown.clone();
         let line = r.line.clone().map(Box::new);
-        Some(Structure {
+        Structure {
             text: r.text.clone(),
-            dir: Some(self.place.dir().to_path_buf()),
+            dir: Some(dir.to_path_buf()),
             sections: r.sections.clone(),
             loads: match (&r.made, line) {
                 (Some(cases), Some(mut line)) => {
@@ -584,12 +648,20 @@ impl Opened {
                 },
             },
             extension,
-            options: self.options,
-        })
+            options,
+        }
     }
-}
 
-impl Read {
+    /// The profiles of its legs at its feet, and those of its library.
+    pub fn profiles(&self) -> &Profiles {
+        &self.profiles
+    }
+
+    /// Why it cannot be solved as it is.
+    pub fn not_ready(&self) -> Option<&str> {
+        self.not_ready.as_deref()
+    }
+
     /// The load cases that load the foundation.
     fn cases(&self) -> usize {
         (self.made.as_ref()).map_or_else(|| self.loads.table.cases().len(), |m| m.cases.len())
@@ -597,7 +669,7 @@ impl Read {
 }
 
 /// The feet of `t` as it is drawn, m.
-fn feet_of(t: &StructureType, geometry: &Geometry) -> Vec<[f64; 3]> {
+pub fn feet_of(t: &StructureType, geometry: &Geometry) -> Vec<[f64; 3]> {
     if t.pole.is_some() || t.kind == ohl_structures::structures::StructureKind::Pole {
         return vec![[0.0, 0.0, t.foot_level()]];
     }

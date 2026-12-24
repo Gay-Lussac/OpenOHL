@@ -175,6 +175,7 @@
 # Reference: OHL-Foundations
 
 - [OHL-Foundations](user-guide/foundations-app.md)
+- [The foundations of every structure](user-guide/foundations-of-a-line.md)
 - [Foundation, seen in OHL-Structure](user-guide/structure-foundation.md)
 - [Foundations (ohl-foundation, .ohlgr, .ohlfo)](user-guide/foundations.md)
 

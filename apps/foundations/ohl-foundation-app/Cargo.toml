@@ -21,6 +21,8 @@ egui_dock = { workspace = true, features = ["serde"] }
 env_logger = "0.11"
 log = "0.4"
 ohl-core.workspace = true
+ohl-foundation-link.workspace = true
+ohl-foundation-model.workspace = true
 ohl-foundation-ui.workspace = true
 ohl-render.workspace = true
 ohl-structure-edit.workspace = true
@@ -32,6 +34,7 @@ ohl-ui.workspace = true
 # Native file dialogs (Open).
 rfd = "0.17"
 serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 egui_kittest = { version = "0.36", features = ["wgpu", "eframe"] }
@@ -39,8 +42,6 @@ egui_kittest = { version = "0.36", features = ["wgpu", "eframe"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 # What the window shows against the functions behind it.
 ohl-foundation-calc.workspace = true
-ohl-foundation-link.workspace = true
-ohl-foundation-model.workspace = true
 ohl-plugins.workspace = true
 toml.workspace = true
 

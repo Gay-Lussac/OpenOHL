@@ -4,24 +4,30 @@
 
 //! The window: the menus, a line with the structure opened, and the panels —
 //! the foundation and the ground on the left, the 3D view and the Section on
-//! the right, each to be moved as the user likes.
+//! the right, each to be moved as the user likes. With a whole line opened,
+//! its table is shown in their place, one click away from the structure
+//! opened from it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use eframe::{egui, egui_wgpu};
 use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
 use ohl_foundation_ui::{Asked, FoundationPanel, Host};
 use ohl_structure_link::JointOptions;
+use ohl_structure_link::line_file::{is_line_file, name_of};
 use ohl_ui::messages::{error_label, message};
 use ohl_ui::navigation::Scheme;
 use ohl_ui::programs::{Handed, STRUCTURE, Started};
 use serde::{Deserialize, Serialize};
 
+use crate::line::kept::Asked as LineAsked;
+use crate::line::{LineTable, Wants};
 use crate::opened::{Opened, Place};
 use crate::view::{Shown, View};
 
 const DOCK_KEY: &str = "ohl-foundations-dock";
 const SETTINGS_KEY: &str = "ohl-foundations-panel";
+const LINE_KEY: &str = "ohl-foundations-line";
 const RECENT_KEY: &str = "ohl-foundations-recent";
 const SCALE_KEY: &str = "ohl-foundations-ui-scale";
 const NAVIGATION_KEY: &str = "ohl-foundations-navigation";
@@ -88,6 +94,12 @@ pub struct FoundationsApp {
     rs: Option<egui_wgpu::RenderState>,
     pub panel: FoundationPanel,
     pub opened: Option<Opened>,
+    /// The table of a whole line.
+    pub table: Option<LineTable>,
+    /// It is shown, not the structure opened.
+    pub table_shown: bool,
+    /// What its runs were asked last.
+    line_asked: LineAsked,
     /// The plan angle that means ahead along the line, degrees.
     pub ahead: f64,
     view: View,
@@ -113,7 +125,7 @@ pub struct FoundationsApp {
 #[derive(Debug, Clone, PartialEq)]
 enum Leaving {
     Close,
-    Open(PathBuf),
+    Open(Place),
 }
 
 impl FoundationsApp {
@@ -129,6 +141,9 @@ impl FoundationsApp {
             rs,
             panel: FoundationPanel::new(kept(storage, SETTINGS_KEY).unwrap_or_default()),
             opened: None,
+            table: None,
+            table_shown: false,
+            line_asked: kept(storage, LINE_KEY).unwrap_or_default(),
             ahead: 0.0,
             view: View::default(),
             dock: kept(storage, DOCK_KEY).unwrap_or_else(default_dock),
@@ -145,33 +160,115 @@ impl FoundationsApp {
         }
     }
 
-    /// Opens `place`.
-    pub fn open(&mut self, place: Place) {
-        let file = std::fs::canonicalize(&place.file).unwrap_or_else(|_| place.file.clone());
+    fn remember(&mut self, file: &Path) {
+        let file = std::fs::canonicalize(file).unwrap_or_else(|_| file.to_path_buf());
         self.recent.retain(|f| *f != file);
         self.recent.insert(0, file);
         self.recent.truncate(RECENT);
+    }
+
+    /// Opens `place`: a structure, or the table of a line.
+    pub fn go_to(&mut self, place: Place) {
+        if is_line_file(&place.file) {
+            self.open_line(place.file);
+        } else {
+            self.open(place);
+        }
+    }
+
+    /// Opens structure `place`. The table of a line stays beside a structure
+    /// opened from it.
+    pub fn open(&mut self, place: Place) {
+        let of = place.line_values.as_deref().filter(|_| place.of_a_table());
+        if of.is_none() {
+            self.remember(&place.file);
+        }
+        if self.table.as_ref().is_some_and(|t| of != Some(&t.path)) {
+            self.close_line();
+        }
         self.opened = Some(Opened::new(place));
+        self.table_shown = false;
         self.view = View::default();
         self.message = None;
     }
 
-    /// Opens structure file `file` on its own, asked first where changes are
-    /// not saved.
+    /// Opens the table of the line file `file`.
+    fn open_line(&mut self, file: PathBuf) {
+        self.remember(&file);
+        self.close_line();
+        self.table = Some(LineTable::new(file, self.line_asked.clone()));
+        self.table_shown = true;
+        self.opened = None;
+        self.message = None;
+    }
+
+    fn close_line(&mut self) {
+        if let Some(t) = self.table.take() {
+            t.stop();
+            self.line_asked = t.asked.clone();
+        }
+        self.table_shown = false;
+    }
+
+    /// Opens `file` on its own, asked first where changes are not saved.
     pub fn open_chosen(&mut self, file: PathBuf) {
+        self.ahead = 0.0;
+        self.open_asked(Place {
+            file,
+            ..Place::default()
+        });
+    }
+
+    fn open_asked(&mut self, place: Place) {
         if self.panel.unsaved().is_empty() {
-            self.open(Place {
-                file,
-                ..Place::default()
-            });
-            self.ahead = 0.0;
+            self.go_to(place);
         } else {
-            self.leaving = Some(Leaving::Open(file));
+            self.leaving = Some(Leaving::Open(place));
         }
     }
 
+    /// The table of the line in place of the panels.
+    fn table_ui(&mut self, ui: &mut egui::Ui) {
+        let Some(t) = &mut self.table else { return };
+        let ahead = t.line().map(|f| f.head.ahead_deg);
+        if let Some(Wants::Open(place)) = t.ui(ui, self.panel.settings.times()) {
+            self.ahead = ahead.unwrap_or_default();
+            if self.opened.as_ref().is_some_and(|o| o.place == place) {
+                self.table_shown = false;
+            } else {
+                self.open_asked(place);
+            }
+        }
+    }
+
+    /// Which of the two is shown: the line's table or the structure opened
+    /// from it.
+    fn switch(&mut self, ui: &mut egui::Ui) {
+        let Some(t) = &self.table else { return };
+        let line = t
+            .line()
+            .map_or_else(|| name_of(&t.path), |f| f.head.line.clone());
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut self.table_shown, true, format!("Line {line}"))
+                .on_hover_text("The foundations of every structure of the line");
+            match &self.opened {
+                Some(o) => {
+                    ui.selectable_value(&mut self.table_shown, false, o.title())
+                        .on_hover_text("The structure opened from the table");
+                }
+                None => {
+                    ui.weak("Double-click a structure to open it");
+                }
+            }
+            if t.running() && !self.table_shown {
+                ui.spinner().on_hover_text("The line's run goes on");
+            }
+        });
+    }
+
     fn open_dialog(&mut self) {
-        let mut dialog = rfd::FileDialog::new().add_filter("Structure", &["ohls"]);
+        let mut dialog = rfd::FileDialog::new()
+            .add_filter("Structure, or a line's structures", &["ohls", "jsonl"]);
         if let Some(o) = &self.opened {
             dialog = dialog.set_directory(o.place.dir());
         }
@@ -247,6 +344,15 @@ impl FoundationsApp {
     pub fn open_structure(&mut self) {
         let Some(o) = &self.opened else { return };
         let p = &o.place;
+        if p.of_a_table() {
+            let id = p.placed.as_deref().unwrap_or_default();
+            let words = format!(
+                "Open {id} in OHL-Structure from OHL-Design: that hands it this structure's loads, \
+                 the table of the line does not"
+            );
+            self.message = Some((words, true));
+            return;
+        }
         let handed = Handed {
             file: &p.file,
             insulators: p.insulators.as_deref(),
@@ -306,7 +412,8 @@ impl FoundationsApp {
         let is_open = self.opened.is_some();
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("File", |ui| {
-                if ui.button("Open a structure\u{2026}").clicked() {
+                let open = ui.button("Open a structure\u{2026}");
+                if open.on_hover_text(OPEN_A_LINE).clicked() {
                     self.open_dialog();
                 }
                 ui.menu_button("Open recent", |ui| {
@@ -487,6 +594,10 @@ impl FoundationsApp {
                 "With its loads from the line: pick a structure in OHL-Design, then Open in \
                  OHL-Foundations\u{2026}",
             );
+            ui.weak(
+                "Of a whole line in a table: in OHL-Design, Structures \u{203a} Foundations of every \
+                 structure\u{2026}",
+            );
             if ui
                 .link("How it gets the loads: user guide \u{2197}")
                 .clicked()
@@ -582,12 +693,9 @@ impl FoundationsApp {
                 self.close_now = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
-            Leaving::Open(file) => {
+            Leaving::Open(place) => {
                 self.panel.drop_changes();
-                self.open(Place {
-                    file,
-                    ..Place::default()
-                });
+                self.go_to(place);
             }
         }
     }
@@ -598,7 +706,15 @@ impl FoundationsApp {
         } else {
             "* "
         };
+        let line = self.table.as_ref().filter(|_| self.table_shown);
         let title = match &self.opened {
+            _ if line.is_some() => {
+                let t = line.expect("just seen");
+                let line = t
+                    .line()
+                    .map_or_else(|| name_of(&t.path), |f| f.head.line.clone());
+                format!("{} \u{2014} {star}line {line}", crate::APP_NAME)
+            }
             Some(o) => format!("{} \u{2014} {star}{}", crate::APP_NAME, o.title()),
             None => crate::APP_NAME.to_owned(),
         };
@@ -642,6 +758,10 @@ impl FoundationsApp {
         self.dock.find_tab(&panel).is_some()
     }
 }
+
+/// On the button that opens a file.
+const OPEN_A_LINE: &str = "A structure file, or the file of a whole line's structures that \
+     OHL-Design writes (Structures \u{203a} Foundations of every structure\u{2026})";
 
 /// On the buttons that lead to OHL-Structure.
 const OPEN_IN_STRUCTURE: &str = "The structure itself and its load cases are changed there; what \
@@ -701,6 +821,15 @@ impl eframe::App for FoundationsApp {
         eframe::set_value(storage, RECENT_KEY, &self.recent);
         ohl_ui::style::save_scale(storage, SCALE_KEY, self.ui_scale);
         self.navigation.save(storage, NAVIGATION_KEY);
+        let asked = self.table.as_ref().map_or(&self.line_asked, |t| &t.asked);
+        eframe::set_value(storage, LINE_KEY, asked);
+    }
+
+    fn on_exit(&mut self) {
+        // (What a run going on has done is written first.)
+        if let Some(t) = &mut self.table {
+            t.leave();
+        }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
@@ -722,6 +851,14 @@ impl eframe::App for FoundationsApp {
         }
         egui::Panel::top("menu").show(ui, |ui| self.menu(ui));
         self.status(ui);
+        if let Some(t) = &mut self.table {
+            t.follow(&ctx);
+            egui::Panel::top("line-or-structure").show(ui, |ui| self.switch(ui));
+            if self.opened.is_none() || self.table_shown {
+                egui::CentralPanel::default().show(ui, |ui| self.table_ui(ui));
+                return;
+            }
+        }
         if self.opened.is_none() {
             egui::CentralPanel::default().show(ui, |ui| self.start_page(ui));
             return;

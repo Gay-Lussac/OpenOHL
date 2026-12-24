@@ -116,9 +116,12 @@ impl Structure {
 }
 
 /// What a run is asked.
-pub(crate) struct Question {
+pub struct Question {
+    /// The structure under its loads.
     pub structure: Structure,
+    /// What it stands on.
     pub foundation: FoundationType,
+    /// The ground there.
     pub ground: GroundProfile,
     /// The profiles its stubs and cleats are cut from.
     pub profiles: Profiles,
@@ -224,7 +227,7 @@ const STAGES: [&str; 3] = [
 
 /// Where a run is.
 #[derive(Default)]
-struct At {
+pub(crate) struct At {
     stage: AtomicUsize,
     /// On giving feet: so many of so many runs of the structure are done.
     done: AtomicUsize,
@@ -239,7 +242,7 @@ impl At {
 }
 
 /// Answers `q`; `at`: where it is. None: stopped.
-fn answer(q: Question, cancel: &CancelToken, at: &At) -> Option<Result<Answer, String>> {
+pub(crate) fn answer(q: Question, cancel: &CancelToken, at: &At) -> Option<Result<Answer, String>> {
     // (A solve stopped in the middle gives fewer load cases, not none: what
     // comes after a stop is never taken.)
     let going = || !cancel.is_cancelled();

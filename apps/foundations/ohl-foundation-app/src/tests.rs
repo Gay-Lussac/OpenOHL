@@ -23,6 +23,7 @@ use ohl_structure_loads::{
 use crate::app::{FoundationsApp, Panel};
 use crate::opened::Place;
 
+mod line;
 mod steel;
 
 const PLUGIN: &str = "foundation-check-example";
@@ -1595,6 +1596,7 @@ fn the_guides_have_their_headings() {
     for (page, anchor) in [
         crate::app::GUIDE,
         crate::app::OPEN_GUIDE,
+        crate::line::GUIDE,
         ohl_foundation_ui::GUIDE,
         EDIT_GUIDE,
         GROUND_GUIDE,

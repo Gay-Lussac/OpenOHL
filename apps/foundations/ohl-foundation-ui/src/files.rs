@@ -52,6 +52,11 @@ pub struct Settings {
 }
 
 impl Settings {
+    /// How long runs take on this computer.
+    pub fn times(&self) -> &Times {
+        &self.times
+    }
+
     /// What was picked for `place`.
     pub(crate) fn chosen(&self, place: &str) -> Chosen {
         (self.places.iter())

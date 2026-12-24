@@ -1,0 +1,607 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! **The foundations of every structure of a line** (2026-12-24; built, in
+//! active development, not approved yet): a row per structure of the file
+//! OHL-Design wrote ([`ohl_structure_link::line_file`]), what it stands on,
+//! how that came out last ([`kept`]) and whether that still counts ([`look`]).
+//!
+//! - **An old result is never shown as one of now**: whatever it was worked
+//!   out from changed, the row says what, and neither an outcome nor a ratio.
+//! - **Run** works the ticked rows out as the Foundation panel does, a few side
+//!   by side, each dropped but for its brief ([`ohl_foundation_ui::Brief`]).
+//! - **Nothing of a structure is held** but its row: its values stay in the
+//!   file until it is run or opened. Files are looked at on a thread.
+//! - What a structure stands on is read here, never written: that is
+//!   OHL-Design's.
+
+pub mod kept;
+pub mod look;
+mod table;
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime};
+
+use eframe::egui;
+use ohl_foundation_link::check::Offered;
+use ohl_foundation_link::check_report::today;
+use ohl_foundation_model::foundation::FoundationType;
+use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_ui::{Brief, OfLine, Question, Times, in_brief};
+use ohl_structure_link::JointOptions;
+use ohl_structure_link::line_cases::{SIDE_BY_SIDE, bytes_of};
+use ohl_structure_link::line_file::{LineFile, older_path, written_since};
+use ohl_structure_link::many_placed::{ManyProgress, Outcome, run_side_by_side};
+
+use self::kept::{Asked, CameTo, Kept};
+use self::look::{Looker, Now, place_of, plugin_folders};
+#[cfg(test)]
+pub use self::table::GUIDE;
+pub use self::table::Show;
+use self::table::{Shown, Sort};
+use crate::opened::{Libraries, Place, read_once};
+
+/// How often the files are looked at.
+const LOOK: Duration = Duration::from_secs(2);
+/// How often the results of a run going on are written.
+const WRITE: Duration = Duration::from_secs(10);
+
+/// Seconds before the first of several structures is worked on: what they
+/// share is read.
+const START: f64 = 1.0;
+
+/// The longest the window waits for a run to stop when it closes.
+const LEAVE: Duration = Duration::from_secs(3);
+
+/// Where a structure's foundation stands.
+#[derive(Debug, Clone, PartialEq)]
+pub enum State {
+    /// Worked out, and it counts.
+    Current(CameTo),
+    /// Worked out before one of these changed: it counts no more.
+    Changed(Vec<&'static str>),
+    /// Never worked out.
+    NotRun,
+}
+
+/// What a round of looking gave.
+struct Looked {
+    file: Result<Arc<LineFile>, String>,
+    stamp: Option<Stamp>,
+    /// Why the line is another one by now.
+    older: Option<String>,
+    /// (None: as before.)
+    kept: Option<Result<BTreeMap<String, Kept>, String>>,
+    kept_stamp: Option<Stamp>,
+    now: Vec<Now>,
+    asked: Asked,
+    norms: Option<(Vec<Offered>, Vec<String>)>,
+    looker: Looker,
+}
+
+/// How long OHL-Design has to say that the line is the same after it wrote it.
+const SAID_BY_THEN: Duration = Duration::from_secs(3);
+
+/// Why the line can be another one than when `file` was written from it (none:
+/// OHL-Design would have said so).
+fn why_older(file: &Path, source: &Path) -> Option<String> {
+    let said = std::fs::read_to_string(older_path(file)).ok();
+    said.map(|s| s.trim().to_owned()).or_else(|| {
+        let at = written_since(file, source)?;
+        (at.elapsed().is_ok_and(|t| t > SAID_BY_THEN)).then(|| {
+            "its file was written since, and OHL-Design did not say that the line is the same"
+                .to_owned()
+        })
+    })
+}
+
+type Stamp = (SystemTime, u64);
+
+fn stamp(path: &Path) -> Option<Stamp> {
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.modified().ok()?, m.len()))
+}
+
+/// A run going on.
+struct Running {
+    rx: Receiver<Ran>,
+    progress: Arc<ManyProgress>,
+}
+
+/// What comes of it, one after the other.
+enum Ran {
+    One(String, Box<Kept>),
+    /// Done or stopped: why results could not be kept, or what was put aside.
+    End(Result<Option<PathBuf>, String>),
+}
+
+/// The table of a line.
+pub struct LineTable {
+    /// The file of its structures.
+    pub path: PathBuf,
+    /// It as read (none: not yet).
+    pub file: Option<Result<Arc<LineFile>, String>>,
+    file_stamp: Option<Stamp>,
+    /// Why the line is another one since the file was written (none: nobody
+    /// said so).
+    pub older: Option<String>,
+    /// The last results.
+    pub kept: BTreeMap<String, Kept>,
+    kept_stamp: Option<Stamp>,
+    /// Why the results kept are not taken.
+    pub kept_problem: Option<String>,
+    /// Each structure as its files are.
+    pub now: Vec<Now>,
+    /// What a run is asked.
+    pub asked: Asked,
+    /// What `now` was looked at for.
+    looked_for: Option<Asked>,
+    pub norms: Vec<Offered>,
+    norm_problems: Vec<String>,
+    looker: Option<Looker>,
+    looking: Option<Receiver<Looked>>,
+    looked: Option<Instant>,
+    running: Option<Running>,
+    /// The structures ticked.
+    pub ticked: BTreeSet<String>,
+    /// The structure clicked.
+    pub picked: Option<String>,
+    pub search: String,
+    pub show: Show,
+    sort: Sort,
+    /// Counts the changes of what the rows say.
+    changes: u64,
+    shown: Shown,
+    pub status: Option<(String, bool)>,
+}
+
+/// What the table asks of the program around it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Wants {
+    /// This structure opened.
+    Open(Place),
+}
+
+impl LineTable {
+    /// The table of the file `path`; `asked`: as the last one was.
+    pub fn new(path: PathBuf, asked: Asked) -> Self {
+        Self {
+            path,
+            file: None,
+            file_stamp: None,
+            older: None,
+            kept: BTreeMap::new(),
+            kept_stamp: None,
+            kept_problem: None,
+            now: Vec::new(),
+            asked,
+            looked_for: None,
+            norms: Vec::new(),
+            norm_problems: Vec::new(),
+            looker: Some(Looker::default()),
+            looking: None,
+            looked: None,
+            running: None,
+            ticked: BTreeSet::new(),
+            picked: None,
+            search: String::new(),
+            show: Show::default(),
+            sort: Sort::default(),
+            changes: 1,
+            shown: Shown::default(),
+            status: None,
+        }
+    }
+
+    /// The line it is of (none: not read).
+    pub fn line(&self) -> Option<&Arc<LineFile>> {
+        self.file.as_ref()?.as_ref().ok()
+    }
+
+    /// Whether the rows are as the files are and as a run would be asked.
+    pub fn is_looked(&self) -> bool {
+        self.looked_for.as_ref() == Some(&self.asked)
+            && self
+                .line()
+                .is_some_and(|f| f.places.len() == self.now.len())
+    }
+
+    /// Whether a run is going on.
+    pub fn running(&self) -> bool {
+        self.running.is_some()
+    }
+
+    /// Where structure `k` stands.
+    pub fn state(&self, k: usize) -> State {
+        let (Some(f), Some(now)) = (self.line(), self.now.get(k)) else {
+            return State::NotRun;
+        };
+        let Some(kept) = self.kept.get(&f.places[k].structure) else {
+            return State::NotRun;
+        };
+        let mut changed = kept.changed(&now.prints, &self.asked);
+        if self.older.is_some() {
+            changed.insert(0, "the line in OHL-Design");
+        }
+        if changed.is_empty() {
+            State::Current(kept.came_to)
+        } else {
+            State::Changed(changed)
+        }
+    }
+
+    /// Why structure `k` cannot be run (none: it can).
+    pub fn not_ready(&self, k: usize) -> Option<&str> {
+        self.now.get(k)?.not_ready.as_deref()
+    }
+
+    /// Each frame: what came is taken, the files looked at now and then.
+    pub fn follow(&mut self, ctx: &egui::Context) {
+        self.take_results();
+        if let Some(rx) = &self.looking {
+            match rx.try_recv() {
+                Err(TryRecvError::Empty) => {}
+                Err(TryRecvError::Disconnected) => {
+                    self.looking = None;
+                    self.looker = Some(Looker::default());
+                    self.status = Some(("looking at the files broke off".into(), true));
+                }
+                Ok(l) => {
+                    self.looking = None;
+                    self.take_look(l);
+                }
+            }
+        }
+        ctx.request_repaint_after(match self.running {
+            Some(_) => Duration::from_millis(200),
+            None => LOOK,
+        });
+        let other = self.looked_for.as_ref() != Some(&self.asked);
+        let due = self.looked.is_none_or(|t| t.elapsed() >= LOOK) || other;
+        // (Not while a run goes on: its results are of the rows as they were
+        // when it began.)
+        if due && self.running.is_none() && self.looking.is_none() {
+            self.start_look(ctx);
+        }
+    }
+
+    fn start_look(&mut self, ctx: &egui::Context) {
+        let Some(mut looker) = self.looker.take() else {
+            return;
+        };
+        self.looked = Some(Instant::now());
+        let path = self.path.clone();
+        let before = self.line().cloned().zip(self.file_stamp);
+        let (kept_stamp, asked) = (self.kept_stamp, self.asked.clone());
+        let ctx = ctx.clone();
+        let (tx, rx) = channel();
+        std::thread::spawn(move || {
+            let at = stamp(&path);
+            let known = before.filter(|(_, s)| Some(*s) == at).map(|(f, _)| f);
+            let fresh = known.is_none();
+            let file = known.map_or_else(|| LineFile::open(&path).map(Arc::new), Ok);
+            let mut l = Looked {
+                stamp: at,
+                older: None,
+                kept: None,
+                kept_stamp,
+                now: Vec::new(),
+                norms: None,
+                asked,
+                file,
+                looker: Looker::default(),
+            };
+            if let Ok(f) = &l.file {
+                l.older = why_older(&path, &f.head.source);
+                let results = &f.head.results;
+                let at = stamp(results);
+                if fresh || at != kept_stamp {
+                    (l.kept, l.kept_stamp) = (Some(kept::read(results)), at);
+                }
+                if fresh {
+                    l.norms = Some(looker.norms(f));
+                }
+                l.now = looker.look(f, &l.asked);
+            }
+            l.looker = looker;
+            let _ = tx.send(l);
+            ctx.request_repaint();
+        });
+        self.looking = Some(rx);
+    }
+
+    fn take_look(&mut self, l: Looked) {
+        self.looker = Some(l.looker);
+        let before = (self.line().map(|f| f.head.clone()), self.kept.len());
+        self.file_stamp = l.stamp;
+        let mut changed = self.older != l.older || self.now != l.now;
+        self.older = l.older;
+        self.now = l.now;
+        self.looked_for = Some(l.asked);
+        if let Some(n) = l.norms {
+            (self.norms, self.norm_problems) = n;
+        }
+        self.file = Some(l.file);
+        if let Some(kept) = l.kept {
+            self.kept_stamp = l.kept_stamp;
+            (self.kept, self.kept_problem) = match kept {
+                Ok(k) => (k, None),
+                Err(e) => (BTreeMap::new(), Some(e)),
+            };
+            changed = true;
+        }
+        let after = (self.line().map(|f| f.head.clone()), self.kept.len());
+        if changed || before != after {
+            self.changes += 1;
+        }
+        if let Some(f) = self.line() {
+            let here: BTreeSet<&str> = f.places.iter().map(|p| p.structure.as_str()).collect();
+            let gone = |id: &String| !here.contains(id.as_str());
+            let gone: Vec<String> = self.ticked.iter().filter(|t| gone(t)).cloned().collect();
+            gone.iter().for_each(|g| {
+                self.ticked.remove(g);
+            });
+        }
+    }
+
+    /// The ticked structures that can be run, and those that cannot.
+    pub fn to_run(&self) -> (Vec<usize>, usize) {
+        let Some(f) = self.line() else {
+            return (Vec::new(), 0);
+        };
+        let ticked = (0..f.places.len()).filter(|k| {
+            self.ticked.contains(&f.places[*k].structure) && self.now.get(*k).is_some()
+        });
+        let (run, not): (Vec<usize>, Vec<usize>) =
+            ticked.partition(|k| self.not_ready(*k).is_none());
+        (run, not.len())
+    }
+
+    /// Seconds a run of structures `which` takes, and about its memory, bytes.
+    pub fn estimate(&self, which: &[usize], times: &Times) -> (f64, f64) {
+        let sum: f64 = which.iter().map(|k| self.seconds(*k, times)).sum();
+        // (Measured, 2026-12-24: 15.1 s for 1014 structures of 38 s one after
+        // the other, 2.6 s for 91 of 3.4 s.)
+        let seconds = if which.len() > 1 {
+            START + sum / 2.0
+        } else {
+            sum
+        };
+        let lattice = (which.iter().map(|k| self.now[*k].size.members)).filter(|m| *m > 0);
+        (seconds, bytes_of(lattice))
+    }
+
+    fn seconds(&self, k: usize, times: &Times) -> f64 {
+        let n = &self.now[k];
+        times.seconds(n.size, n.frame, self.asked.norm.is_some())
+    }
+
+    /// Runs structures `which` as the panel would run each.
+    pub fn run(&mut self, which: &[usize], times: &Times, ctx: &egui::Context) {
+        let Some(file) = self.line().cloned() else {
+            return;
+        };
+        if which.is_empty() || self.running.is_some() || !self.is_looked() {
+            return;
+        }
+        let work = which.iter().map(|k| self.seconds(*k, times)).collect();
+        let progress = Arc::new(ManyProgress::new(work));
+        let rows: Vec<(usize, Now)> = which.iter().map(|k| (*k, self.now[*k].clone())).collect();
+        let (tx, rx) = channel();
+        let (p, asked, ctx) = (progress.clone(), self.asked.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let end = run_all(&file, &rows, &asked, &p, |id, k| {
+                let _ = tx.send(Ran::One(id, Box::new(k)));
+                ctx.request_repaint();
+            });
+            let _ = tx.send(Ran::End(end));
+            ctx.request_repaint();
+        });
+        self.running = Some(Running { rx, progress });
+        self.status = None;
+        // (What is being looked at was looked at before it.)
+        self.looked = Some(Instant::now());
+    }
+
+    /// Stops the run; what is done stays.
+    pub fn stop(&self) {
+        if let Some(r) = &self.running {
+            r.progress.stop();
+        }
+    }
+
+    /// Before the window closes: the run stopped, what it has done written.
+    pub fn leave(&mut self) {
+        self.stop();
+        let until = Instant::now() + LEAVE;
+        while self.running.is_some() && Instant::now() < until {
+            self.take_results();
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// What came of the run going on.
+    fn take_results(&mut self) {
+        let Some(r) = self.running.take() else {
+            return;
+        };
+        loop {
+            match r.rx.try_recv() {
+                Ok(Ran::One(id, k)) => {
+                    self.kept.insert(id, *k);
+                    self.changes += 1;
+                }
+                Ok(Ran::End(end)) => {
+                    let now = r.progress.now();
+                    let mut said = format!(
+                        "{} of {} structures run in {:.0} s{}",
+                        now.done,
+                        now.of,
+                        now.seconds.ceil(),
+                        match r.progress.stopped() {
+                            true => ": stopped, the others stay as they were",
+                            false => "",
+                        }
+                    );
+                    let error = end.is_err();
+                    match end {
+                        Ok(None) => {}
+                        Ok(Some(aside)) => {
+                            said += &format!(
+                                "; the results file that did not read is kept as {}",
+                                aside.display()
+                            );
+                            self.kept_problem = None;
+                        }
+                        Err(e) => {
+                            said += &format!(
+                                "; the results are not written, they are gone with this window: \
+                                 {e}"
+                            );
+                        }
+                    }
+                    if !error && let Some(f) = self.line() {
+                        self.kept_stamp = stamp(&f.head.results);
+                    }
+                    self.status = Some((said, error));
+                    self.changes += 1;
+                    return;
+                }
+                Err(TryRecvError::Empty) => {
+                    self.running = Some(r);
+                    return;
+                }
+                Err(TryRecvError::Disconnected) => {
+                    self.status = Some(("the run broke off".into(), true));
+                    return;
+                }
+            }
+        }
+    }
+}
+
+/// Runs `rows` of `file`, each as it was looked at; `one` hears of each result. The results are written
+/// now and then and at the end: why not, or the file put aside for them.
+fn run_all(
+    file: &LineFile,
+    rows: &[(usize, Now)],
+    asked: &Asked,
+    progress: &ManyProgress,
+    one: impl Fn(String, Kept) + Send,
+) -> Result<Option<PathBuf>, String> {
+    // (Read once for all that stand beside the same ones.)
+    let mut with: HashMap<PathBuf, Libraries> = HashMap::new();
+    for (k, _) in rows {
+        if let Some(p) = place_of(file, &file.places[*k]) {
+            let dir = p.dir().to_path_buf();
+            with.entry(dir).or_insert_with(|| Libraries::of(&p));
+        }
+    }
+    struct Out<F> {
+        one: F,
+        new: BTreeMap<String, Kept>,
+        written: Instant,
+        end: Result<Option<PathBuf>, String>,
+    }
+    let out = Mutex::new(Out {
+        one,
+        new: BTreeMap::new(),
+        written: Instant::now(),
+        end: Ok(None),
+    });
+    let write = |o: &mut Out<_>| {
+        if o.new.is_empty() {
+            return;
+        }
+        match kept::put(&file.head.results, &file.head.line, &o.new) {
+            Ok(aside) => {
+                o.new.clear();
+                let before = std::mem::replace(&mut o.end, Ok(None)).unwrap_or(None);
+                o.end = Ok(before.or(aside));
+            }
+            Err(e) => o.end = Err(e),
+        }
+        o.written = Instant::now();
+    };
+    // (A result is of the files as they were when it was worked out: one
+    // written meanwhile, and nobody knows of which.)
+    let looker = Mutex::new(Looker::default());
+    let same = |k: usize, now: &Now| {
+        let mut looker = looker.lock().expect("not poisoned");
+        looker.look_at(file, k..k + 1, asked)[0].prints == now.prints
+    };
+    let keep = |n: usize, done: Result<Brief, String>| {
+        let (k, now) = &rows[n];
+        let id = &file.places[*k].structure;
+        let kept = Kept::of(done, asked, now.prints.clone(), &today());
+        let mut o = out.lock().expect("not poisoned");
+        (o.one)(id.clone(), kept.clone());
+        o.new.insert(id.clone(), kept);
+        if o.written.elapsed() >= WRITE {
+            write(&mut o);
+        }
+    };
+    let work = |n: usize| {
+        let (k, now) = &rows[n];
+        let done = worked_out(file, *k, now, asked, &with, progress);
+        Ok(match same(*k, now) {
+            true => done,
+            false => Err("one of its files was written while it was run: run it again".into()),
+        })
+    };
+    let done = run_side_by_side(rows.len(), SIDE_BY_SIDE, progress, work, keep);
+    for (n, d) in done.into_iter().enumerate() {
+        if let Outcome::Failed(e) = d {
+            keep(n, Err(e));
+        }
+    }
+    let mut o = out.into_inner().expect("not poisoned");
+    write(&mut o);
+    o.end
+}
+
+/// Structure `k` of `file` worked out as the panel does it.
+fn worked_out(
+    file: &LineFile,
+    k: usize,
+    now: &Now,
+    asked: &Asked,
+    with: &HashMap<PathBuf, Libraries>,
+    progress: &ManyProgress,
+) -> Result<Brief, String> {
+    let p = &file.places[k];
+    let place = place_of(file, p).ok_or("it has no structure file")?;
+    let values = file.values(k)?;
+    let of_line = values.foundation.as_ref().map(OfLine::from);
+    let read = read_once(&place, &with[place.dir()], values)?;
+    if let Some(why) = read.not_ready() {
+        return Err(why.to_owned());
+    }
+    let text = |f: &Option<Result<PathBuf, String>>| -> Result<(PathBuf, String), String> {
+        let f = f
+            .clone()
+            .ok_or("the line does not say what it stands on")??;
+        let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+        Ok((f, text))
+    };
+    let (at, foundation) = text(&now.foundation)?;
+    let foundation = FoundationType::parse(&foundation).map_err(|e| format!("foundation: {e}"))?;
+    let (_, ground) = text(&now.ground)?;
+    let ground = GroundProfile::parse(&ground).map_err(|e| format!("ground: {e}"))?;
+    let q = Question {
+        structure: read.taken(place.dir(), JointOptions::default()),
+        foundation,
+        ground: OfLine::on_terrain(of_line.as_ref(), &ground).into_owned(),
+        profiles: read.profiles().clone(),
+        feet: None,
+        feet_give: asked.feet_give,
+        norm: asked.norm.clone(),
+        folders: plugin_folders(&at, &place),
+    };
+    // (Stopped: nothing of it is kept.)
+    in_brief(q, progress.token()).unwrap_or_else(|| Err("stopped".into()))
+}
