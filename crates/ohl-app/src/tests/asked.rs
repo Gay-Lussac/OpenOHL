@@ -339,3 +339,56 @@ fn the_heights_are_out_of_date_on_another_ground() {
     let said = w.out_of_date(&model, &none).unwrap();
     assert!(said.contains("the ground"), "{said}");
 }
+
+/// A rule file that does not read may hold the height limit: the report says
+/// NOT CHECKED (2026-12-24: it said no limit was given); corrected, the
+/// report is out of date, and the next takes its limit.
+#[test]
+fn the_heights_say_a_rule_file_that_does_not_read() {
+    use crate::reports::{Checks, Kind};
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-heights-rules-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let rules = dir.join("rules.ohlr");
+    let good = ohl_clearance::RuleSet {
+        aviation: Some(ohl_clearance::rules::Aviation {
+            height_limit: Some(1.0),
+            source: "test".into(),
+        }),
+        ..ohl_clearance::RuleSet::ground(6.0)
+    }
+    .to_toml();
+    std::fs::write(&rules, good.replace("height_limit =", "height_limit = =")).unwrap();
+    let ctx = egui::Context::default();
+    let mut model = crate::tests::synthetic();
+    model.sources.rules = Some(rules.clone());
+    let mut w = crate::reports::ReportsWindow::default();
+    w.kind = Kind::Heights;
+    let none = Checks::default();
+    w.show(&model, 0);
+    let run = |w: &mut crate::reports::ReportsWindow| {
+        w.start(&model, &ctx, &none);
+        while w.job.running() {
+            std::thread::sleep(Duration::from_millis(10));
+            w.job.poll();
+        }
+        let Some(Ok(made)) = &w.job.result else {
+            panic!("no report")
+        };
+        assert_eq!(w.out_of_date(&model, &none), None);
+        (made.verdict.clone(), made.flagged, made.not_safe.join(" "))
+    };
+    let (verdict, flagged, not_safe) = run(&mut w);
+    assert!(verdict.contains("NOT CHECKED") && flagged, "{verdict}");
+    assert!(not_safe.contains("rules.ohlr"), "{not_safe}");
+    std::fs::write(&rules, &good).unwrap();
+    let later = std::time::SystemTime::now() + Duration::from_secs(5);
+    let f = std::fs::File::options().write(true).open(&rules).unwrap();
+    f.set_modified(later).unwrap();
+    let said = w.out_of_date(&model, &none).unwrap();
+    assert!(said.contains("the rule files"), "{said}");
+    let (verdict, flagged, _) = run(&mut w);
+    assert!(verdict.contains("above 1 m") && flagged, "{verdict}");
+    assert!(!verdict.contains("NOT CHECKED"), "{verdict}");
+}

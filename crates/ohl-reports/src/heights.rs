@@ -51,6 +51,10 @@ pub struct Heights {
     pub limit: Option<f64>,
     /// Where the limit comes from, in words (`given in the window`).
     pub limit_source: String,
+    /// The rule files looked into for a limit that do not read, each with
+    /// why: the limit one of them gives is not known, and could be lower
+    /// than [`Self::limit`] ([`not_safe`]).
+    pub limits_not_read: Vec<String>,
     /// The structures, in the line's order.
     pub rows: Vec<HeightRow>,
     /// The wires' highest above the ground, per span ([`add_wires`];
@@ -303,6 +307,7 @@ pub fn heights(
         ground: ground.map(|g| g.words.to_owned()),
         limit,
         limit_source: limit_source.to_owned(),
+        limits_not_read: Vec::new(),
         rows,
         wires: Vec::new(),
         wire_case: None,
@@ -334,6 +339,9 @@ pub fn definitions(h: &Heights) -> Vec<String> {
                     ""
                 }
             ),
+            None if !h.limits_not_read.is_empty() => "Limit: NOT CHECKED — none known: rule files \
+                                                       that could give one do not read."
+                .into(),
             None => "Limit: none given — the heights are not checked against any limit (an \
                      aviation height limit is typed, given with --height-limit or in a rule \
                      file's [aviation] table by the user or a design code's preset, never \
@@ -381,14 +389,31 @@ pub fn not_safe(h: &Heights) -> Vec<String> {
                  sheets) where the ground falls away under a span."
             .into(),
     };
-    let mut out = vec![
+    let not_read = (!h.limits_not_read.is_empty()).then(|| {
+        format!(
+            "NOT CHECKED — the aviation limit of rule files that do not read: {}. Left out: the \
+             limit such a file gives. Why it can be unsafe: {}. What makes it safe: correct the \
+             file, or type the limit.",
+            h.limits_not_read.join("; "),
+            match h.limit {
+                Some(l) => format!(
+                    "it can be lower than the {} m checked here, and what stands between the two \
+                     is not flagged",
+                    fmt(l, 2)
+                ),
+                None => "nothing is checked, and nothing flagged".to_owned(),
+            }
+        )
+    });
+    let mut out: Vec<String> = not_read.into_iter().collect();
+    out.extend([
         wires,
         "NOT ON THE SAFE SIDE — what is not modelled. Left out: fittings, lightning rods, \
          antennas and lights not modelled as points or members. Why it can be unsafe: they \
          stand above the highest point modelled. What makes it safe: add the highest fitting's \
          height to a structure close to the limit, or model it."
             .into(),
-    ];
+    ]);
     if h.ground.is_some() {
         out.push(
             "NOT ON THE SAFE SIDE — the ground under the centre only. Left out: the ground \
@@ -429,14 +454,21 @@ pub fn verdict(h: &Heights) -> String {
             None => format!("; {} spans' wires", h.wires.len()),
         }
     };
+    let not_read = match h.limits_not_read.len() {
+        0 => String::new(),
+        n => format!(" NOT CHECKED: the limits of {n} rule file(s) that do not read."),
+    };
     match h.limit {
         Some(l) => format!(
-            "{} of {} structures{} above {} m.",
+            "{} of {} structures{} above {} m.{not_read}",
             h.above(),
             h.rows.len(),
             wires(Some(l)),
             fmt(l, 2)
         ),
+        None if !not_read.is_empty() => {
+            format!("{} structures{}.{not_read}", h.rows.len(), wires(None))
+        }
         None => format!(
             "{} structures{}; no limit given: not checked.",
             h.rows.len(),
@@ -568,6 +600,24 @@ mod tests {
         // Only the structures asked.
         let one = heights(&line, Some(&["T1".to_owned()]), None, None, "");
         assert_eq!(one.rows.len(), 1);
+    }
+
+    /// A rule file that does not read may hold a lower limit than the one
+    /// found, or the only one: said, never taken for none.
+    #[test]
+    fn a_limit_that_could_not_be_read_is_said() {
+        let (line, ..) = example();
+        for limit in [None, Some(1000.0)] {
+            let mut h = heights(&line, None, None, limit, "given");
+            assert!(!verdict(&h).contains("NOT CHECKED"));
+            h.limits_not_read = vec!["Clearance rules (x.ohlr): not TOML".into()];
+            assert!(verdict(&h).contains("NOT CHECKED"), "{}", verdict(&h));
+            assert!(not_safe(&h)[0].contains("x.ohlr"));
+            let html = document(&h, "Example", "2026-12-24").html();
+            assert!(html.contains("NOT CHECKED"));
+            assert!(!html.contains("none given"));
+            assert_eq!(html.contains("lower than the 1000"), limit.is_some());
+        }
     }
 
     /// The wires' highest above the ground (part 2, question c): every

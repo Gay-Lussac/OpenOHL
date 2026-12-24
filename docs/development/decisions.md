@@ -8,6 +8,14 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (a rule file that does not read is no missing limit)
+
+The report of the structure heights takes the lowest aviation limit of the project's rule files. In
+OHL-Design a file that did not read was left out without a word (since 2026-12-12): the report said
+that no limit was given, or compared with the higher limit of another file. The verdict and the list of
+what is not on the safe side now say NOT CHECKED, with the file and why, and the report is out of
+date when one of the files is written again. The command line stopped with the error already.
+
 ## 2026-12-24 (one colour table for DXF; constants typed once)
 
 A DXF gives a colour as a number of AutoCAD's index. Reading a background and writing a drawing had

@@ -370,20 +370,23 @@ pub fn rule_files(model: &Model) -> Vec<CriteriaFile> {
 }
 
 /// The `[aviation]` tables of the project's rule files ([`rule_files`]),
-/// by file name (a file that does not read is left out: the criteria
-/// report says why).
-pub fn aviation_files(model: &Model) -> Vec<(String, ohl_clearance::rules::Aviation)> {
-    rule_files(model)
-        .into_iter()
-        .filter_map(|f| {
-            let set = ohl_clearance::RuleSet::load(&f.path).ok()?;
-            let name = f
-                .path
-                .file_name()
-                .map_or(String::new(), |n| n.to_string_lossy().into_owned());
-            set.aviation.map(|a| (name, a))
-        })
-        .collect()
+/// by file name; and the files that do not read, each with why: the limit
+/// one of them gives is not known.
+pub fn aviation_files(
+    model: &Model,
+) -> (Vec<(String, ohl_clearance::rules::Aviation)>, Vec<String>) {
+    let (mut found, mut not_read) = (Vec::new(), Vec::new());
+    for f in rule_files(model) {
+        let name = f
+            .path
+            .file_name()
+            .map_or(String::new(), |n| n.to_string_lossy().into_owned());
+        match ohl_clearance::RuleSet::load(&f.path) {
+            Ok(set) => found.extend(set.aviation.map(|a| (name, a))),
+            Err(e) => not_read.push(format!("{} ({name}): {e}", f.label)),
+        }
+    }
+    (found, not_read)
 }
 
 /// The ground of the checks, with where it comes from.
@@ -510,6 +513,7 @@ impl ReportsWindow {
             Kind::Heights => a
                 .the("the scope", &self.scope)
                 .the("the height limit", &parse_limit(&self.limit))
+                .the("the rule files", &self.limit_files_written(model))
                 .the(
                     "the wires' weather case",
                     &(!self.no_wires).then(|| names(self.wire_case(model))),
@@ -538,6 +542,14 @@ impl ReportsWindow {
                 checks.design_code.is_some_and(|t| t.outdated.is_some()),
             ),
         }
+    }
+
+    /// When the rule files the height limit is looked for in were written
+    /// (none: one is typed). Asked every frame: they are not read for it.
+    fn limit_files_written(&self, model: &Model) -> Option<Vec<Option<std::time::SystemTime>>> {
+        let written = |f: CriteriaFile| std::fs::metadata(f.path).ok()?.modified().ok();
+        (parse_limit(&self.limit) == Ok(None))
+            .then(|| rule_files(model).into_iter().map(written).collect())
     }
 
     /// What the report shown was made from that changed since, or was
@@ -584,12 +596,19 @@ impl ReportsWindow {
         let date = ohl_drawing::today();
         let options = self.options;
         // The limit: typed, else the rule files' [aviation] (the lowest).
-        let (limit, limit_source) = match parse_limit(&self.limit).ok().flatten() {
-            Some(l) => (Some(l), "given in the Reports window".to_owned()),
-            None => match ohl_reports::heights::aviation_limit(&aviation_files(model)) {
-                Some((l, words)) => (Some(l), words),
-                None => (None, String::new()),
-            },
+        let (limit, limit_source, limits_not_read) = match parse_limit(&self.limit).ok().flatten() {
+            Some(l) => (
+                Some(l),
+                "given in the Reports window".to_owned(),
+                Vec::new(),
+            ),
+            None => {
+                let (files, not_read) = aviation_files(model);
+                match ohl_reports::heights::aviation_limit(&files) {
+                    Some((l, words)) => (Some(l), words, not_read),
+                    None => (None, String::new(), not_read),
+                }
+            }
         };
         // The wires' case (the heights): as solved now, else solved here.
         let wire_case = (kind == Kind::Heights && !self.no_wires)
@@ -683,6 +702,7 @@ impl ReportsWindow {
                         limit,
                         &limit_source,
                     );
+                    h.limits_not_read = limits_not_read;
                     if let (Some((c, shapes)), Some(g)) = (wire_case, g) {
                         let shapes = shapes.unwrap_or_else(|| {
                             on.exact_only(crate::model::Solved::new_memo(
@@ -705,7 +725,7 @@ impl ReportsWindow {
                     Ok(Made {
                         kind,
                         verdict: ohl_reports::heights::verdict(&h),
-                        flagged: h.above() + h.wires_above() > 0,
+                        flagged: h.above() + h.wires_above() + h.limits_not_read.len() > 0,
                         table: ohl_reports::heights::table(&h),
                         layers: Some(ohl_reports::gis::heights_layers(&h)),
                         not_safe: ohl_reports::heights::not_safe(&h),

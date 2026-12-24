@@ -103,7 +103,7 @@ to route …: … sections checked; … other routes not checked"
 | Sagging data (line summary) | Per section the Sagging panel at its stringing temperature: per span the length, sag, horizontal tension, catenary constant and the return time of 3 waves; the ruling span. About 2 ms per section. | Ticked |
 | Wire lengths (line summary) | Per section the cut (unstressed) lengths of the bill of materials, per wire and for every subconductor, and their totals by wire type. About 2 ms per section. | Ticked |
 | Wires' height above the ground (structure heights) | Each span's wire at its highest above the ground under it, in the weather case of *2 What it covers*, flagged above the limit too. About 0.03 ms per span on one thread, the sections side by side ([Time](#time)); the case is solved first when it is not solved yet. Without a ground surface the wires are left out, said. | Ticked |
-| Height limit (m) (structure heights) | The height above the ground above which a structure or a wire is flagged (aviation marking), from the rules that apply to the line. **Empty: the lowest `[aviation]` limit of the project's rule files** ([below](#the-aviation-limit-in-a-rule-file)), said in the report with its file; none there either: **not checked** — the report says so. The program assumes no number. | Empty |
+| Height limit (m) (structure heights) | The height above the ground above which a structure or a wire is flagged (aviation marking), from the rules that apply to the line. **Empty: the lowest `[aviation]` limit of the project's rule files** ([below](#the-aviation-limit-in-a-rule-file)), said in the report with its file; none there either: **not checked** — the report says so, and names a rule file that does not read. The program assumes no number. | Empty |
 | (clearance reports) | No options: the report is the check's. Cross-sections (views) are drawn for the worst 1000 findings below a rule and, in the clearance and internal clearance reports, for every rule's lowest; the table lists every finding (row). | — |
 
 ### The report
@@ -221,6 +221,10 @@ limit. The report takes the **lowest** limit of the project's rule files
 `--rules`, else every `.ohlr` next to the line) and names its file and
 source. A limit typed in the window, or `--height-limit`, overrides it,
 said as *given in the Reports window* / *given with --height-limit*.
+A rule file that **does not read** may hold the only limit, or a lower one:
+the report then says **NOT CHECKED** with the file and why, in its verdict
+and among what is not on the safe side, until the file is corrected or a
+limit is typed (the command line stops with the error).
 The program writes no number of its own. The Vertical and Radial
 clearances windows **keep** an `[aviation]` table their rule file (or a
 preset loaded into them) gives: not checked there, it is said under
