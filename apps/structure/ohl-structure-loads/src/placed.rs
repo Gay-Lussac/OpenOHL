@@ -753,7 +753,7 @@ pub struct PlacedValues {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub foundation: Option<PlacedFoundation>,
     /// The other structures of its file in the line whose files beside it
-    /// had this one's name before 2026-12-24 (version 17; [`named_alike`]).
+    /// had this one's name before 2026-12-24 (version 17; [`crate::named_alike`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub named_alike: Vec<String>,
 }
