@@ -26,7 +26,7 @@ What it does:
 
 1. Finds the commit, then the draft release for the tag; if there is none it makes one, with notes to edit. If a release with this tag is already **published**, it stops before building anything.
 2. Builds the three programs for Linux and for Windows, without tests. OHL-Design is built without its Python console (`--no-default-features`): the console would need the user's own Python of exactly the version it was built with. The notes of the draft say so.
-3. Uploads the files to the draft. A file of the same name that is already there is replaced, so the workflow can be run again for the same tag as long as the release is a draft.
+3. Uploads the files to the draft, in a job of its own: only that job and the first may write to the repository. What builds (the libraries' build scripts, the actions) can only read it, and the actions are pinned by commit (2026-12-24). A file of the same name that is already there is replaced, so the workflow can be run again for the same tag as long as the release is a draft.
 
 It never publishes. The files are also kept with the workflow run for five days (Artifacts on the run's page), in case the upload to the draft fails: they can then be added to the draft by hand without building again.
 

@@ -28,8 +28,15 @@ on:
         type: string
         default: ""
 
+# The actions are pinned by commit (the version beside it, looked up
+# 2026-12-24): a tag can be moved to other code. To take a newer one, look
+# up its tag's commit: git ls-remote https://github.com/OWNER/ACTION 'refs/tags/vN*'
+
+# Only the jobs that make the draft and add the files to it may write to the
+# repository: they run no code but this file's and GitHub's own. What builds
+# (the libraries' build scripts, the actions) can only read.
 permissions:
-  contents: write
+  contents: read
 
 # One run per tag at a time.
 concurrency:
@@ -48,6 +55,8 @@ jobs:
     name: Draft release
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
     outputs:
       sha: ${{ steps.draft.outputs.sha }}
     steps:
@@ -132,15 +141,17 @@ jobs:
       # (2026-12-17; only this target, not the plugins' WebAssembly).
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           ref: ${{ needs.draft.outputs.sha }}
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
+          toolchain: stable
           targets: wasm32-wasip2
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # The manual is built into the folder (as the CI's docs job does).
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: mdbook
       # Without the embedded Python console (it would need the user's own
@@ -246,15 +257,37 @@ jobs:
         shell: pwsh
         run: |
           & (Join-Path (Resolve-Path wix-tool).Path "wix.exe") msi validate (Join-Path "upload" "$env:STAGE.msi")
-      # Kept with the run for a few days as well, in case the upload to
-      # the draft fails: the files can then be added to the draft by hand
-      # without building again.
-      - uses: actions/upload-artifact@v4
+      # Handed to the upload job, and kept with the run for a few days: if
+      # the upload to the draft fails, the files can be added to the draft
+      # by hand without building again.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ env.STAGE }}
           path: upload/*
           retention-days: 5
           if-no-files-found: error
+
+  # The files built into the draft: each system's on its own, so one that
+  # failed to build does not keep the other's out.
+  upload:
+    name: Add to the draft (${{ matrix.name }})
+    needs: [draft, build]
+    if: ${{ !cancelled() && needs.draft.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [linux-x86_64, windows-x86_64]
+    env:
+      STAGE: OpenOHL-${{ inputs.tag }}-${{ matrix.name }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ env.STAGE }}
+          path: upload
       - name: Add to the draft release
         shell: bash
         env:
