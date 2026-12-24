@@ -9,6 +9,7 @@
 //! splines, faces, …) are counted, not drawn.
 
 use std::collections::{BTreeMap, HashMap};
+use std::rc::Rc;
 
 use serde::{Deserialize, Serialize};
 
@@ -547,8 +548,37 @@ fn plain_text(s: &str) -> String {
 /// Exit clause: at most this many things drawn (a runaway block nesting).
 pub const MAX_ITEMS: usize = 20_000_000;
 
+/// Exit clauses of [`read_dxf`]. What stands in the file itself is bounded
+/// by its size; a block is drawn anew at each of its insertions, also in
+/// other blocks, so what blocks take is counted on its own: a few lines of
+/// file could ask for more than any computer does.
+#[derive(Debug, Clone, Copy)]
+struct Limits {
+    /// Things drawn.
+    items: usize,
+    /// Entities read inside blocks, at each insertion again (drawn or not;
+    /// one with many values counts for several).
+    in_blocks: usize,
+    /// Points of the lines drawn inside blocks.
+    points: usize,
+}
+
+const LIMITS: Limits = Limits {
+    items: MAX_ITEMS,
+    in_blocks: 20_000_000,
+    points: 100_000_000,
+};
+
+/// A block's entities and its base point.
+type Block = Rc<(Vec<Record>, [f64; 3])>;
+
 struct Reader<'a> {
-    blocks: HashMap<String, (Vec<Record>, [f64; 3])>,
+    blocks: HashMap<String, Block>,
+    limits: Limits,
+    /// Entities read inside blocks so far ([`Limits::in_blocks`]).
+    in_blocks: usize,
+    /// Points drawn inside blocks so far ([`Limits::points`]).
+    points: usize,
     layers: Vec<DrawingLayer>,
     layer_index: HashMap<String, u32>,
     out: Drawing,
@@ -582,12 +612,34 @@ impl Reader<'_> {
     }
 
     fn full(&self) -> Result<(), String> {
-        if self.out.len() > MAX_ITEMS {
-            return Err(format!(
-                "more than {MAX_ITEMS} things to draw: blocks nested too deeply?"
-            ));
+        let l = &self.limits;
+        for (n, most, what) in [
+            (self.out.len(), l.items, "things to draw"),
+            (self.in_blocks, l.in_blocks, "entities to read in blocks"),
+            (self.points, l.points, "points to draw in blocks"),
+        ] {
+            if n > most {
+                return Err(format!(
+                    "more than {most} {what}: blocks nested too deeply?"
+                ));
+            }
         }
         Ok(())
+    }
+
+    /// Counts entity `r`, read at block nesting `depth`.
+    fn count(&mut self, r: &Record, depth: usize) {
+        if depth > 0 {
+            self.in_blocks += 1 + r.codes.len() / 32;
+        }
+    }
+
+    /// Draws `line`, at block nesting `depth`.
+    fn draw(&mut self, line: Polyline, depth: usize) {
+        if depth > 0 {
+            self.points += line.points.len();
+        }
+        self.out.lines.push(line);
     }
 
     /// Draws `records` placed by `place`; `depth`: block nesting.
@@ -596,6 +648,9 @@ impl Reader<'_> {
         while k < records.len() {
             let r = &records[k];
             k += 1;
+            // Before anything is done for it: some kinds end early below.
+            self.count(r, depth);
+            self.full()?;
             let layer = self.layer(r.str(8).unwrap_or("0"));
             let color = self.color(r, layer, place);
             let n = r.extrusion();
@@ -611,7 +666,7 @@ impl Reader<'_> {
                     if let (Some(a), Some(b)) = (r.point(10), r.point(11)) {
                         // Lines are in world coordinates.
                         let lp = |p| place.apply(p);
-                        self.out.lines.push(line(vec![lp(a), lp(b)], false));
+                        self.draw(line(vec![lp(a), lp(b)], false), depth);
                     }
                 }
                 "LWPOLYLINE" => {
@@ -636,9 +691,7 @@ impl Reader<'_> {
                     }
                     let closed = r.i(70).unwrap_or(0) & 1 == 1;
                     let pts = with_bulges(&verts, closed);
-                    self.out
-                        .lines
-                        .push(line(pts.into_iter().map(world).collect(), closed));
+                    self.draw(line(pts.into_iter().map(world).collect(), closed), depth);
                 }
                 "POLYLINE" => {
                     let flags = r.i(70).unwrap_or(0);
@@ -648,6 +701,7 @@ impl Reader<'_> {
                     while k < records.len() && records[k].kind == "VERTEX" {
                         let v = &records[k];
                         k += 1;
+                        self.count(v, depth);
                         // Polyface and mesh definition vertices are not
                         // drawn.
                         if v.i(70).unwrap_or(0) & 128 != 0 && v.i(70).unwrap_or(0) & 64 == 0 {
@@ -678,7 +732,7 @@ impl Reader<'_> {
                     } else {
                         pts.into_iter().map(world).collect()
                     };
-                    self.out.lines.push(line(pts, closed));
+                    self.draw(line(pts, closed), depth);
                 }
                 "CIRCLE" | "ARC" => {
                     let (Some(c), Some(radius)) = (r.point(10), r.f(40)) else {
@@ -698,10 +752,8 @@ impl Reader<'_> {
                         (0.0, std::f64::consts::TAU)
                     };
                     let pts = arc_points(c, radius, from, sweep);
-                    self.out.lines.push(line(
-                        pts.into_iter().map(world).collect(),
-                        r.kind == "CIRCLE",
-                    ));
+                    let whole = r.kind == "CIRCLE";
+                    self.draw(line(pts.into_iter().map(world).collect(), whole), depth);
                 }
                 "ELLIPSE" => {
                     let (Some(c), Some(m), Some(ratio)) = (r.point(10), r.point(11), r.f(40))
@@ -734,7 +786,7 @@ impl Reader<'_> {
                         })
                         .collect();
                     let whole = (t1 - t0 - std::f64::consts::TAU).abs() < 1e-9;
-                    self.out.lines.push(line(pts, whole));
+                    self.draw(line(pts, whole), depth);
                 }
                 "POINT" => {
                     if let Some(p) = r.point(10) {
@@ -807,7 +859,7 @@ impl Reader<'_> {
                     }
                     // Attributes are placed already (world coordinates).
                     self.entities(&attributes, place, depth)?;
-                    let Some((block, base)) = self.blocks.get(&name).cloned() else {
+                    let Some(block) = self.blocks.get(&name).cloned() else {
                         *self
                             .out
                             .skipped
@@ -823,6 +875,7 @@ impl Reader<'_> {
                             .or_default() += 1;
                         continue;
                     }
+                    let (block, base) = &*block;
                     let at = r.point(10).unwrap_or([0.0; 3]);
                     let s = [
                         r.f(41).unwrap_or(1.0),
@@ -868,16 +921,15 @@ impl Reader<'_> {
                         color,
                     };
                     let inner = place.then(&ocs_place).then(&local);
-                    self.entities(&block, &inner, depth + 1)?;
+                    self.entities(block, &inner, depth + 1)?;
                 }
                 "VERTEX" | "SEQEND" | "ATTDEF" | "VIEWPORT" => {}
                 other => {
                     *self.out.skipped.entry(other.to_owned()).or_default() += 1;
                 }
             }
-            self.full()?;
         }
-        Ok(())
+        self.full()
     }
 }
 
@@ -898,8 +950,14 @@ fn with_bulges(verts: &[([f64; 3], f64)], closed: bool) -> Vec<[f64; 3]> {
 
 /// Reads a DXF file's content (ASCII DXF, any version).
 ///
-/// Cost: linear in the file (~100 MB/s). Exit clause: [`MAX_ITEMS`].
+/// Cost: linear in the file (~100 MB/s) and in what its blocks' insertions
+/// draw. Exit clauses: [`MAX_ITEMS`] things drawn, as many entities read
+/// in blocks, 100 million points drawn in blocks.
 pub fn read_dxf(bytes: &[u8]) -> Result<Drawing, String> {
+    read_within(bytes, LIMITS)
+}
+
+fn read_within(bytes: &[u8], limits: Limits) -> Result<Drawing, String> {
     if bytes.starts_with(b"AutoCAD Binary DXF") {
         return Err("a binary DXF file: save it as ASCII DXF".into());
     }
@@ -907,6 +965,9 @@ pub fn read_dxf(bytes: &[u8]) -> Result<Drawing, String> {
     let all = records(&text)?;
     let mut reader = Reader {
         blocks: HashMap::new(),
+        limits,
+        in_blocks: 0,
+        points: 0,
         layers: Vec::new(),
         layer_index: HashMap::new(),
         out: Drawing::default(),
@@ -942,7 +1003,7 @@ pub fn read_dxf(bytes: &[u8]) -> Result<Drawing, String> {
                     }
                     "ENDBLK" => {
                         if let Some((name, base, recs)) = block.take() {
-                            reader.blocks.insert(name, (recs, base));
+                            reader.blocks.insert(name, Rc::new((recs, base)));
                         }
                     }
                     _ => {
@@ -1277,6 +1338,68 @@ mod tests {
         // The block drawn at nesting depths 1 to 8.
         assert_eq!(d.lines.len(), 8);
         assert_eq!(d.skipped.get("INSERT nested deeper than 8"), Some(&1));
+    }
+
+    /// Blocks inserted in blocks ask for far more than the file holds: the
+    /// reading ends with an error at its limits, also where nothing is
+    /// drawn (entities read in blocks) and where few things have many
+    /// points. A drawing within them is read whole.
+    #[test]
+    fn blocks_in_blocks_end_at_the_limits() {
+        // Eight blocks, each inserting the next `n` times; the last holds
+        // `inner`.
+        let nested = |n: usize, inner: &[(i32, &str)]| {
+            let names: Vec<String> = (0..8).map(|k| format!("B{k}")).collect();
+            let mut p = vec![(0, "SECTION"), (2, "BLOCKS")];
+            for (k, name) in names.iter().enumerate() {
+                p.extend([(0, "BLOCK"), (2, name.as_str())]);
+                match names.get(k + 1) {
+                    Some(next) => {
+                        for _ in 0..n {
+                            p.extend([(0, "INSERT"), (2, next.as_str())]);
+                        }
+                    }
+                    None => p.extend_from_slice(inner),
+                }
+                p.push((0, "ENDBLK"));
+            }
+            p.extend([(0, "ENDSEC"), (0, "SECTION"), (2, "ENTITIES")]);
+            p.extend([(0, "INSERT"), (2, "B0"), (0, "ENDSEC"), (0, "EOF")]);
+            dxf(&p)
+        };
+        let limits = Limits {
+            items: 10_000,
+            in_blocks: 10_000,
+            points: 10_000,
+        };
+        // Nothing drawn: 100⁷ insertions, less than 20 kB of file.
+        let bytes = nested(100, &[]);
+        assert!(bytes.len() < 20_000);
+        let e = read_within(&bytes, limits).unwrap_err();
+        assert!(e.contains("entities to read in blocks"), "{e}");
+        // A block that is not in the file.
+        let e = read_within(&nested(100, &[(0, "INSERT"), (2, "None")]), limits).unwrap_err();
+        assert!(e.contains("entities to read in blocks"), "{e}");
+        // One thing with many points, drawn 128 times.
+        let mut long = vec![(0, "LWPOLYLINE")];
+        for _ in 0..100 {
+            long.extend([(10, "1"), (20, "2")]);
+        }
+        let bytes = nested(2, &long);
+        let e = read_within(&bytes, limits).unwrap_err();
+        assert!(e.contains("points to draw in blocks"), "{e}");
+        // Within the limits of every file: read whole.
+        assert_eq!(read_dxf(&bytes).unwrap().lines.len(), 128);
+        // What stands in the file itself is not counted as a block's.
+        let mut p = vec![(0, "SECTION"), (2, "ENTITIES")];
+        p.extend_from_slice(&long);
+        p.extend([(0, "ENDSEC"), (0, "EOF")]);
+        let few = Limits {
+            in_blocks: 0,
+            points: 0,
+            ..limits
+        };
+        assert_eq!(read_within(&dxf(&p), few).unwrap().lines.len(), 1);
     }
 
     #[test]
