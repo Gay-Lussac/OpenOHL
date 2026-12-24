@@ -339,12 +339,16 @@ fn curve(s: &Section, strong: bool) -> (Curve, Option<&'static str>) {
     }
 }
 
+/// The name of the axis a crossing diagonal bends about out of its plane.
+const OUT_OF_PLANE: &str = "out of plane";
+
 /// One axis of the stability check (formulas 50, 62, 63).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Axis {
     /// Its name ("y", "z", "u", "v").
     pub name: &'static str,
-    /// The elastic critical load N_cr = π² E I/L_K², N.
+    /// The elastic critical load N_cr = π² E I/L_K², N (a crossing diagonal
+    /// not held out of its plane: at most the one out of it).
     pub n_cr: f64,
     /// The bending resistance M_Rd = f_y W/γ_M1, N·m (W plastic for
     /// classes 1 and 2 where the profile gives it, elastic for 3, ρ_min
@@ -1372,7 +1376,7 @@ fn capacity_of(
     {
         let geometric = s.iy.min(s.iz);
         if geometric > 0.0 {
-            axes.push(("out of plane", geometric, m.whole_length(), weak_curve));
+            axes.push((OUT_OF_PLANE, geometric, m.whole_length(), weak_curve));
             assumed.push(if partner_in_tension.is_some() {
                 "crossing partner not in as much tension as this compression (Table 13, note 2): \
                  unbraced out of plane"
@@ -1589,6 +1593,15 @@ fn capacity_of(
         };
         // Lengths as the flexural check took them.
         let lk_of = |n: &str| axes.iter().find(|a| a.0 == n).map_or(length, |a| a.2);
+        let critical = |i: f64, lk: f64| std::f64::consts::PI.powi(2) * e_mod * i / (lk * lk);
+        // A diagonal not held out of the plane bends out of it over its
+        // whole length: that critical load bounds the one of either axis
+        // (the plane's is not known; u and v both bend out of it), and its
+        // compressed chord is not held in between (2026-12-24; before, the
+        // short lengths). None: held.
+        let free = axes.iter().find(|a| a.0 == OUT_OF_PLANE);
+        let n_free = free.map_or(f64::INFINITY, |a| critical(a.1, a.2));
+        let chord = free.map_or(ratios, |a| ratios.map(|r| r.max(a.2 / length)));
         // The eccentricity of an angle bolted by one leg (5.4.1.2): the
         // force on the back of the bolted leg at its gauge line.
         let mut offsets: Vec<[f64; 2]> = Vec::new();
@@ -1638,7 +1651,7 @@ fn capacity_of(
                 }
             }
         }
-        let ltb = lateral_torsional(s, q, pair[1].1, ratios, length, single_angle);
+        let ltb = lateral_torsional(s, q, pair[1].1, chord, length, single_angle);
         if let Some(w) = ltb.1 {
             assumed.push(w.into());
         }
@@ -1659,23 +1672,31 @@ fn capacity_of(
             };
             let lk = lk_of(name);
             let c = if k == 0 { strong_curve } else { weak_curve };
+            // The bow out of the plane, as far as it is about this axis: the
+            // plane is that of a leg, of u and v a turn of θ away.
+            let turned = match name {
+                "u" | "v" => th.sin().abs().max(th.cos().abs()),
+                _ => 1.0,
+            };
+            let w_free = free.map_or(0.0, |a| weak_curve.bow() * a.2 * turned);
             Axis {
                 name,
                 n_cr: if lk > 0.0 {
-                    std::f64::consts::PI.powi(2) * e_mod * i / (lk * lk)
+                    critical(i, lk).min(n_free)
                 } else {
-                    f64::INFINITY
+                    n_free
                 },
                 m_rd: given.unwrap_or(fy * w / gamma_m1()),
                 w,
                 w_el,
                 e: e[k],
-                w0: c.bow() * lk_of(name).max(0.0)
+                w0: (c.bow() * lk.max(0.0)
                     / if name == "v" && (eccentric || crossed) {
                         0.9
                     } else {
                         1.0
-                    },
+                    })
+                .max(w_free),
                 lt,
             }
         };

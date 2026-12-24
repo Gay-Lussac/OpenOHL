@@ -353,6 +353,84 @@ fn a_crossing_partner_in_as_much_tension() {
     );
 }
 
+/// A bent crossing diagonal that its partner does not hold is amplified by
+/// its critical load out of the plane over its whole length, not by the one
+/// of its half. RHS 200x200x8, 8 m, ratios 0.5: I = (200⁴ − 184⁴)/12 =
+/// 37.814 · 10⁶ mm⁴, N_cr = π² · 210 000 · I/8000² = 1224.6 kN (before 4898
+/// kN, over 4 m); 400 kN and 40 of 99.06 kN m: the bending's share 59.97 %
+/// (before 43.97 %).
+#[test]
+fn an_unheld_diagonal_is_amplified_over_its_whole_length() {
+    let mut m = bar(
+        Shape::RectangularHollow {
+            h: 0.2,
+            b: 0.2,
+            t: 0.008,
+        },
+        235e6,
+        8.0,
+    );
+    m.design.class = Some(MemberClass::Crossing);
+    m.design.length_ratios = Some([0.5; 3]);
+    let f = forces(-400e3, [40e3, 40e3], [0.0; 2], 8.0);
+    let bending = |partner: Option<f64>, held| {
+        let (_, st) = sia263::capacity(&m, held);
+        used(&m, &f, partner).usage.unwrap() - 400e3 / st.unwrap().n_k
+    };
+    let u = bending(None, None);
+    assert!((u - 0.5997).abs() < 2e-4, "{u}");
+    let u = bending(Some(400e3), Some(true));
+    assert!((u - 0.4397).abs() < 2e-4, "{u}");
+}
+
+/// The same diagonal's chord is not held at the crossing against
+/// lateral-torsional buckling, and an angle of class 4 has its bow over the
+/// whole length: 3 m/200 (curve c) = 15 mm out of the plane, about u and v
+/// × sin 45°: 10.61 mm (before 7.5 mm, over its half).
+#[test]
+fn an_unheld_diagonals_chord_and_bow() {
+    let i = Shape::ISection {
+        h: 0.2,
+        b: 0.1,
+        tw: 0.0056,
+        tf: 0.0085,
+        r: 0.0,
+    };
+    let lt = |ratio: f64, class, held| {
+        let mut m = bar(i.clone(), 235e6, 6.0);
+        m.design.class = class;
+        m.design.length_ratios = Some([ratio; 3]);
+        sia263::capacity(&m, held).1.unwrap().axes[0].lt.unwrap().0
+    };
+    let crossing = Some(MemberClass::Crossing);
+    let (whole, half) = (lt(1.0, None, None), lt(0.5, None, None));
+    assert!(half > 1.9 * whole);
+    assert!((lt(0.5, crossing, Some(false)) - whole).abs() < 1e-6 * whole);
+    assert!((lt(0.5, crossing, Some(true)) - half).abs() < 1e-6 * half);
+    let mut m = bar(
+        Shape::EqualAngle {
+            h: 0.1,
+            t: 0.006,
+            r: 0.0,
+        },
+        355e6,
+        3.0,
+    );
+    m.design.class = crossing;
+    m.design.length_ratios = Some([0.5; 3]);
+    let st = |held| sia263::capacity(&m, held).1.unwrap();
+    let (free, held) = (st(Some(false)), st(Some(true)));
+    assert_eq!(free.class, 4);
+    for k in 0..2 {
+        assert!(
+            (free.axes[k].w0 - 0.015 * 0.5f64.sqrt()).abs() < 1e-6,
+            "{free:?}"
+        );
+        assert!((held.axes[k].w0 - 0.0075).abs() < 1e-6, "{held:?}");
+        assert!(free.axes[k].n_cr < held.axes[k].n_cr);
+    }
+}
+
 /// A section of given values without a library profile: f_y W / γ_M1 and
 /// the amplified moments of (50), as any other; what cannot be looked at is
 /// said. W 100 cm³, S 235: 235 × 100 / 1.05 = 22.381 kN m; 10 kN m: 44.68 %
