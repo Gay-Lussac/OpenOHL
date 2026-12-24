@@ -267,7 +267,8 @@ fn keep_parameters(r: &Ready, plugin: &str, text: &str) -> Result<String, String
 /// again. What was done, in words.
 pub fn forget_parameters(r: &mut Ready, plugin: &str) -> Result<String, String> {
     if let Some(p) = kept_parameters(r, plugin) {
-        std::fs::remove_file(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        ohl_structure_edit::working_copy::remove_file(&p)
+            .map_err(|e| format!("{}: {e}", p.display()))?;
         r.model.store_libraries()?;
     }
     r.design_code.params = None;

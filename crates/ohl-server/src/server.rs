@@ -931,6 +931,8 @@ impl Authority {
     fn snapshot(&mut self) -> Result<Arc<Snapshot>, String> {
         if let Some((state, s)) = &self.snapshot
             && *state == self.state
+            // (The system may have cleaned its temporary folder.)
+            && s.path.is_file()
         {
             return Ok(s.clone());
         }
@@ -940,6 +942,9 @@ impl Authority {
             return Err(format!(
                 "the server is sending the project to {MAX_COPIES} others: join again in a minute"
             ));
+        }
+        if !self.copies.is_dir() {
+            self.copies = crate::private_temp_dir("ohl-server")?;
         }
         let path = self
             .copies

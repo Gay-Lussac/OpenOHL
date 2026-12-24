@@ -167,6 +167,28 @@ impl Ready {
         );
     }
 
+    /// Each frame: every few seconds, and before the files open in the
+    /// structure application are looked at, what is missing in the working
+    /// copies of the libraries is written again (all their readers find it
+    /// then). Only what cannot be written is said, once.
+    pub fn library_copies_frame(&mut self) {
+        let every = if self.structure_apps.active() {
+            crate::structure_app::POLL
+        } else {
+            std::time::Duration::from_secs(5)
+        };
+        if !self.model.library_copy.due(every) {
+            return;
+        }
+        let failed = self.model.restore_libraries().err();
+        if failed != self.copies_failed {
+            if let Some(e) = &failed {
+                self.status = Some((e.clone(), true));
+            }
+            self.copies_failed = failed;
+        }
+    }
+
     /// Each frame: the structure files open in the structure application
     /// looked at (twice a second); one saved there goes into the project
     /// and the libraries are read again, as a save of the Structure types

@@ -655,3 +655,50 @@ fn alpha_clients_are_refused() {
     server.stop();
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The copy made for joining clients cleaned away by the system (its
+/// temporary folder), then the whole folder: the next one who joins gets a
+/// new one.
+#[test]
+fn a_cleaned_copy_for_joining_clients_is_made_again() {
+    let dir = temp("cleaned-copy");
+    let path = project(&dir);
+    let name = format!("cleaned copy {}", std::process::id());
+    let mut s = Session::open(&path).unwrap();
+    s.create_line("alice", &name, "main").unwrap();
+    s.checkpoint().unwrap();
+    drop(s);
+    let server = Server::start(&path, local("code-of-the-test")).unwrap();
+    let inv = server.invitation_for("alice");
+    // This server's folder of copies: the one whose copy has that branch.
+    let copies = || -> Option<PathBuf> {
+        let found = std::fs::read_dir(std::env::temp_dir()).unwrap().flatten();
+        let ours = |d: &PathBuf| {
+            let copies = std::fs::read_dir(d).into_iter().flatten().flatten();
+            let mut files = copies.map(|e| e.path());
+            files.any(|f| {
+                Session::open_read_only(&f)
+                    .and_then(|s| s.lines())
+                    .is_ok_and(|l| l.iter().any(|l| l.name == name))
+            })
+        };
+        found
+            .filter(|e| e.file_name().to_string_lossy().starts_with("ohl-server-"))
+            .map(|e| e.path())
+            .filter(|d| !d.to_string_lossy().contains("ohl-server-test-"))
+            .find(ours)
+    };
+    drop(Client::join(&inv, "alice", &dir).unwrap());
+    let first = copies().expect("the copy kept for the next one");
+    for f in std::fs::read_dir(&first).unwrap().flatten() {
+        std::fs::remove_file(f.path()).unwrap();
+    }
+    drop(Client::join(&inv, "alice", &dir).unwrap());
+    assert_eq!(copies().as_ref(), Some(&first), "made again there");
+    std::fs::remove_dir_all(&first).unwrap();
+    drop(Client::join(&inv, "alice", &dir).unwrap());
+    let second = copies().expect("a folder of its own again");
+    assert_ne!(second, first);
+    server.stop();
+    assert!(!second.exists());
+}

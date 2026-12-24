@@ -1,8 +1,15 @@
-//! The working copies of projects' libraries in the system's temporary
-//! folder ([`crate::model::library_workdir`]): one folder per project and
+//! The working copies of projects' libraries in OpenOHL's cache folder
+//! ([`crate::model::library_workdir`]): one folder per project and
 //! process, 131 MB for a whole country. They are let go when the program
 //! closes, and those a stopped or crashed program left when the next one
 //! starts (before 2026-12-22 they stayed for good).
+//!
+//! The project holds its libraries, a copy proves nothing: what is missing
+//! there is written again before it is read or kept ([`restore`]), and only
+//! a file a command deleted by name leaves the project
+//! ([`ohl_structure_edit::working_copy`]). Until 2026-12-24 the copies were
+//! in the system's temporary folder, where macOS deletes what was not read
+//! for three days, and a file missing was deleted from the project.
 //!
 //! The project holds its libraries; a copy can go once nobody reads it.
 //! Its process says that it runs by holding a lock on a file of its own
@@ -14,11 +21,17 @@
 //! - a copy of a program before the locks tells nothing about its process:
 //!   a week after its last change ([`UNKNOWN_AFTER`]).
 
+use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
-use std::path::Path;
-use std::sync::OnceLock;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, SystemTime};
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant, SystemTime};
+
+use ohl_session::Session;
+use ohl_structure_edit::working_copy;
+
+use crate::model::{PROJECT_LIBRARIES, library_folder};
 
 /// A copy whose process ended is removed this long after its last change.
 const LEFT_AFTER: Duration = Duration::from_secs(24 * 3600);
@@ -36,9 +49,165 @@ static AT_CLOSE: AtomicBool = AtomicBool::new(false);
 /// OHL-Structure was opened on a file of the copies.
 static EDITED_OUTSIDE: AtomicBool = AtomicBool::new(false);
 
+/// The name of the folder of the working copies.
+pub const FOLDER: &str = "ohl-design-libraries";
+
+/// Where the working copies are: OpenOHL's cache folder, the user's own
+/// (where there is none, and in the tests, the temporary folder:
+/// [`older_root`]).
+pub fn root() -> &'static Path {
+    static ROOT: OnceLock<PathBuf> = OnceLock::new();
+    ROOT.get_or_init(|| {
+        let own = ohl_io::cache::dir().filter(|_| !cfg!(test));
+        own.and_then(|d| {
+            let d = d.join(FOLDER);
+            made(&d)
+                .and_then(|()| std::fs::canonicalize(&d))
+                .inspect_err(|e| log::warn!("{}: {e}", d.display()))
+                .ok()
+        })
+        .unwrap_or_else(older_root)
+    })
+}
+
+/// Where they were until 2026-12-24: the system's temporary folder.
+fn older_root() -> PathBuf {
+    let t = std::env::temp_dir();
+    std::fs::canonicalize(&t).unwrap_or(t).join(FOLDER)
+}
+
+/// Folder `d` made, only its user's to enter.
+fn made(d: &Path) -> std::io::Result<()> {
+    let mut b = std::fs::DirBuilder::new();
+    b.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
+    b.create(d)
+}
+
+/// What is known of a project's working copy beside the files in it.
+#[derive(Debug, Default)]
+pub struct Known {
+    /// The folders made in it ([`library_folder`]), empty ones too.
+    folders: Vec<&'static str>,
+    /// The kinds read from other files, never written into it.
+    elsewhere: Vec<&'static str>,
+    /// When each file was last written, as the project holds it: written
+    /// again it gets this time, so that nobody takes it for a new one.
+    written: Mutex<HashMap<PathBuf, SystemTime>>,
+    /// When it was last looked at ([`Known::due`]).
+    looked: Mutex<Option<Instant>>,
+}
+
+impl Known {
+    /// A folder of the copy `work`, made.
+    pub fn folder(&mut self, work: &Path, kind: &'static str) -> Result<PathBuf, String> {
+        let name = library_folder(kind);
+        let dir = work.join(name);
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        if !self.folders.contains(&name) {
+            self.folders.push(name);
+        }
+        Ok(dir)
+    }
+
+    /// Library `kind` is read from other files.
+    pub fn read_elsewhere(&mut self, kind: &'static str) {
+        self.elsewhere.push(kind);
+    }
+
+    /// The file `at` is as the project holds it.
+    pub fn as_kept(&self, at: &Path) {
+        if let Ok(t) = std::fs::metadata(at).and_then(|m| m.modified()) {
+            let mut written = self.written.lock().unwrap_or_else(|e| e.into_inner());
+            written.insert(at.to_path_buf(), t);
+        }
+    }
+
+    /// Whether the copy was not looked at for `every`; then it is now.
+    pub fn due(&self, every: Duration) -> bool {
+        let mut looked = self.looked.lock().unwrap_or_else(|e| e.into_inner());
+        let due = looked.is_none_or(|t| t.elapsed() >= every);
+        if due {
+            *looked = Some(Instant::now());
+        }
+        due
+    }
+}
+
+/// The text library file `kind` is written with into a working copy.
+pub fn text_of(kind: &str, text: String) -> String {
+    match kind {
+        "weather" => crate::model::without_wind_side(&text).unwrap_or(text),
+        _ => text,
+    }
+}
+
+/// What is missing in the working copy `work` (cleaned by the system, its
+/// writing stopped half way) written again from the project; how many files.
+/// A file there is left as it is, and one deleted on purpose stays away.
+///
+/// Expected cost: one look at each file (a few microseconds each); texts
+/// are read only of the kinds that miss one.
+pub fn restore(work: &Path, known: &Known, session: &Session) -> Result<usize, String> {
+    if !work.join(working_copy::MARK).is_file() {
+        working_copy::mark(work).map_err(|e| format!("{}: {e}", work.display()))?;
+    }
+    for f in &known.folders {
+        let dir = work.join(f);
+        if !dir.is_dir() {
+            std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
+    }
+    let mut missing: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for (kind, name) in session.engine_library_names() {
+        let Some((kind, _)) = PROJECT_LIBRARIES.iter().find(|(k, _)| *k == kind) else {
+            continue;
+        };
+        if !known.elsewhere.contains(kind) && !work.join(library_folder(kind)).join(&name).exists()
+        {
+            missing.entry(kind).or_default().push(name);
+        }
+    }
+    if missing.is_empty() {
+        return Ok(0);
+    }
+    // (After the look: a file deleted meanwhile was noted before.)
+    let removed = working_copy::removed(work);
+    let mut n = 0;
+    for (kind, names) in missing {
+        let files = session
+            .engine_library_files(kind)
+            .map_err(|e| e.to_string())?;
+        for (name, text) in files.into_iter().filter(|(n, _)| names.contains(n)) {
+            let of_copy = Path::new(library_folder(kind)).join(&name);
+            if removed.contains(&of_copy) {
+                continue;
+            }
+            let at = work.join(of_copy);
+            let mut written = known.written.lock().unwrap_or_else(|e| e.into_inner());
+            ohl_io::cache::write_replacing(&at, text_of(kind, text).as_bytes())
+                .map_err(|e| format!("{}: {e}", at.display()))?;
+            let before = written.get(&at).copied();
+            let kept = before.is_some_and(|t| {
+                let file = File::options().write(true).open(&at);
+                file.and_then(|f| f.set_modified(t)).is_ok()
+            });
+            if !kept && let Ok(t) = std::fs::metadata(&at).and_then(|m| m.modified()) {
+                written.insert(at, t);
+            }
+            n += 1;
+        }
+    }
+    if n > 0 {
+        log::info!("{n} library files missing in the working copy written again");
+    }
+    Ok(n)
+}
+
 /// This process's copies are in use: its lock taken in `root`, held until
-/// the process ends. The first time, what earlier processes left there is
-/// removed in the background.
+/// the process ends. The first time, what earlier processes left there, and
+/// where the copies were before, is removed in the background.
 pub fn claim(root: &Path) {
     static HELD: OnceLock<Option<File>> = OnceLock::new();
     HELD.get_or_init(|| {
@@ -50,7 +219,13 @@ pub fn claim(root: &Path) {
         let cleaning = std::thread::Builder::new()
             .name("library copies".into())
             .spawn(move || {
-                let n = remove_left(&root, own, SystemTime::now());
+                let mut n = remove_left(&root, own, SystemTime::now());
+                let older = older_root();
+                if older != root {
+                    n += remove_left(&older, own, SystemTime::now());
+                    // (Only once nothing is left in it.)
+                    let _ = std::fs::remove_dir(older);
+                }
                 if n > 0 {
                     log::info!("{n} working copies of libraries left by earlier runs removed");
                 }
@@ -64,7 +239,7 @@ pub fn claim(root: &Path) {
 
 /// The lock file of process `pid`, locked.
 fn hold(root: &Path, pid: u32) -> std::io::Result<File> {
-    std::fs::create_dir_all(root)?;
+    made(root)?;
     let f = open_lock(&root.join(format!("{pid}{LOCK}")), true)?;
     f.lock()?;
     Ok(f)

@@ -2824,6 +2824,18 @@ impl Session {
         Ok(out)
     }
 
+    /// The kinds and names of [`Session::engine_library_files`] of every
+    /// kind, told by the objects' ids: no text is read. Names that could
+    /// leave their folder are left out, as there.
+    pub fn engine_library_names(&self) -> Vec<(String, String)> {
+        self.objects
+            .range((Kind::Library, String::new())..)
+            .take_while(|((k, _), _)| *k == Kind::Library)
+            .filter_map(|((_, id), _)| country::engine_file_of(id))
+            .filter(|(kind, name)| safe_library_name(kind, name))
+            .collect()
+    }
+
     /// **Update library pins** (country server, phase 9): the library
     /// files of the current project line changed to a release's (`changes`:
     /// kind, name, text — `None`: removed) as **one** log entry of kind

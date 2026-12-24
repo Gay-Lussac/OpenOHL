@@ -1115,6 +1115,8 @@ pub struct Model {
     /// Working folder of the project's libraries (the project holds them);
     /// `None`: read from their files (a line file, or read-only).
     pub library_dir: Option<PathBuf>,
+    /// What is known of that folder ([`Model::restore_libraries`]).
+    pub library_copy: std::sync::Arc<crate::library_copies::Known>,
     /// What is written next to the wires in each view (Project › Sections › Display
     /// options; this user's choice).
     pub section_display: crate::annotations::SectionDisplay,
@@ -1645,10 +1647,7 @@ fn kind_files(at: &Path, kind: &str, extension: &str) -> Vec<PathBuf> {
 /// Where the working copies of projects' libraries go
 /// ([`crate::library_copies`]: how long they stay).
 pub fn libraries_root() -> PathBuf {
-    let t = std::env::temp_dir();
-    std::fs::canonicalize(&t)
-        .unwrap_or(t)
-        .join("ohl-design-libraries")
+    crate::library_copies::root().to_path_buf()
 }
 
 /// The working folder of a project's libraries (one per project and
@@ -1703,7 +1702,7 @@ fn project_libraries(
     session: &mut ohl_session::Session,
     import: bool,
     log: &mut dyn FnMut(String),
-) -> Result<PathBuf, String> {
+) -> Result<(PathBuf, crate::library_copies::Known), String> {
     let user = sources.user.clone().unwrap_or_else(crate::files::user);
     // The weather file used last, when none is given and it is a file.
     let remembered = session.setting(WEATHER_SETTING).ok().flatten();
@@ -1715,6 +1714,9 @@ fn project_libraries(
     crate::library_copies::claim(&libraries_root());
     let work = library_workdir(&sources.file);
     let _ = std::fs::remove_dir_all(&work);
+    ohl_structure_edit::working_copy::mark(&work)
+        .map_err(|e| format!("{}: {e}", work.display()))?;
+    let mut known = crate::library_copies::Known::default();
     // Poles and structure models: from the structure types' folder (before
     // it points to the working copies).
     let (structures_given, structures_from) =
@@ -1809,6 +1811,7 @@ fn project_libraries(
             }
         }
         if kept_in_files {
+            known.read_elsewhere(kind);
             continue;
         }
         let mut stored = session.library_files(kind).map_err(|e| e.to_string())?;
@@ -1824,8 +1827,7 @@ fn project_libraries(
         if stored.is_empty() {
             // Its own empty library (saved files go into the project).
             if matches!(kind, "cables" | "structures" | "insulators") {
-                let dir = work.join(kind);
-                std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+                let dir = known.folder(&work, kind)?;
                 match kind {
                     "cables" => sources.library = Some(dir),
                     "structures" => sources.structures = Some(dir),
@@ -1841,8 +1843,7 @@ fn project_libraries(
                 }
             } else {
                 // Its own empty folder: none read from next to the project.
-                let dir = work.join(library_folder(kind));
-                std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+                let dir = known.folder(&work, kind)?;
                 if kind == ohl_bom::parts::KIND {
                     // The parts library's page saves its new files there.
                     sources.parts = Some(dir);
@@ -1870,13 +1871,14 @@ fn project_libraries(
                 }
             }
         }
-        let dir = work.join(library_folder(kind));
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let dir = known.folder(&work, kind)?;
         for (name, text) in stored.iter().chain(&route_files) {
             if !ohl_session::safe_file_name(name) {
                 return Err(format!("library file \"{name}\": not a plain file name"));
             }
-            std::fs::write(dir.join(name), text).map_err(|e| format!("{name}: {e}"))?;
+            let at = dir.join(name);
+            std::fs::write(&at, text).map_err(|e| format!("{name}: {e}"))?;
+            known.as_kept(&at);
         }
         match kind {
             "cables" => sources.library = Some(dir),
@@ -1912,7 +1914,7 @@ fn project_libraries(
         }
         log(format!("{kind}: {} file(s) from the project", stored.len()));
     }
-    Ok(work)
+    Ok((work, known))
 }
 
 /// What the routes worked on hold (Versions › Working on…).
@@ -3028,6 +3030,7 @@ impl Model {
             revisions: self.revisions.copy(),
             points_percent: self.points_percent,
             library_dir: self.library_dir.clone(),
+            library_copy: self.library_copy.clone(),
             section_display: self.section_display.clone(),
             cases_shown: self.cases_shown,
             plugin_columns: Vec::new(),
@@ -3063,8 +3066,7 @@ impl Model {
             .find(|(k, _)| *k == kind)
             .map_or("", |(_, e)| e);
         let dir = self
-            .library_dir
-            .as_ref()
+            .copies()
             .map(|w| w.join(library_folder(kind)))
             .filter(|d| d.is_dir())
             .unwrap_or_else(|| model_dir(&self.sources));
@@ -3081,21 +3083,49 @@ impl Model {
     /// Where the section library is read from: the project's working
     /// copies, else [`sections_dir`].
     pub fn sections_folder(&self) -> PathBuf {
-        self.library_dir
-            .as_ref()
+        self.copies()
             .map(|w| w.join(library_folder("sections")))
             .filter(|d| d.is_dir())
             .unwrap_or_else(|| sections_dir(&self.sources))
     }
 
+    /// What is missing in the working copies of the project's libraries
+    /// written again from the project ([`crate::library_copies::restore`]);
+    /// how many files.
+    pub fn restore_libraries(&self) -> Result<usize, String> {
+        match (&self.library_dir, self.session()) {
+            (Some(work), Some(s)) => crate::library_copies::restore(work, &self.library_copy, s)
+                .map_err(|e| format!("the working copy of the project's libraries: {e}")),
+            _ => Ok(0),
+        }
+    }
+
+    /// The working folder of the project's libraries, whole (looked at once
+    /// a second at most: a window asks at every frame).
+    fn copies(&self) -> Option<&Path> {
+        let work = self.library_dir.as_deref()?;
+        if self.library_copy.due(std::time::Duration::from_secs(1))
+            && let Err(e) = self.restore_libraries()
+        {
+            log::warn!("{e}");
+        }
+        Some(work)
+    }
+
     /// Keeps the working copies of the project's libraries in the project
     /// (after a library page or the weather case table saved one): every
-    /// file of the working folder put, files no longer there removed.
-    /// Nothing for a line file or libraries read from their files.
+    /// file of the working folder put, and those a command deleted by name
+    /// removed ([`ohl_structure_edit::working_copy`]). A file missing for
+    /// any other reason is written again. Nothing for a line file or
+    /// libraries read from their files.
     pub fn store_libraries(&mut self) -> Result<usize, String> {
+        use ohl_structure_edit::working_copy;
+        self.restore_libraries()?;
         let (Some(work), Ok(e)) = (&self.library_dir, &self.editing) else {
             return Ok(0);
         };
+        let work = work.clone();
+        let removed = working_copy::removed(&work);
         // What changed, as project edits (sent to the server when joined).
         let mut ops = Vec::new();
         let mut n = 0;
@@ -3118,7 +3148,9 @@ impl Model {
             for (f, name) in files.iter().zip(&names) {
                 let text = std::fs::read_to_string(f).map_err(|e| format!("{name}: {e}"))?;
                 n += 1;
-                if stored.get(name) != Some(&text) {
+                if stored.get(name) == Some(&text) {
+                    self.library_copy.as_kept(f);
+                } else {
                     ops.push(ohl_server::Op::PutLibrary {
                         kind: kind.to_owned(),
                         name: name.clone(),
@@ -3127,7 +3159,8 @@ impl Model {
                 }
             }
             for name in stored.keys() {
-                if !names.contains(name) {
+                let of_copy = Path::new(library_folder(kind)).join(name);
+                if !names.contains(name) && removed.contains(&of_copy) {
                     ops.push(ohl_server::Op::DeleteLibrary {
                         kind: kind.to_owned(),
                         name: name.clone(),
@@ -3137,7 +3170,24 @@ impl Model {
         }
         for op in ops {
             let what = op.describe();
-            self.project_op(&what, op).map_err(|e| e.to_string())?;
+            let (of_copy, deleted) = match &op {
+                ohl_server::Op::PutLibrary { kind, name, .. } => {
+                    (Path::new(library_folder(kind)).join(name), false)
+                }
+                ohl_server::Op::DeleteLibrary { kind, name } => {
+                    (Path::new(library_folder(kind)).join(name), true)
+                }
+                _ => unreachable!("library files only"),
+            };
+            let done = self.project_op(&what, op).map_err(|e| e.to_string());
+            // (A deletion refused: the file is written again the next time.)
+            if deleted && let Err(e) = working_copy::forget(&work, &of_copy) {
+                log::warn!("{}: {e}", work.display());
+            }
+            done?;
+            if !deleted {
+                self.library_copy.as_kept(&work.join(of_copy));
+            }
         }
         Ok(n)
     }
@@ -4426,7 +4476,9 @@ impl Model {
             Ok(e) => &mut e.session,
             Err(why) => self.viewer_session.as_mut().ok_or_else(|| why.clone())?,
         };
-        project_libraries(&mut self.sources, session, false, &mut |_| {})?;
+        let (dir, known) = project_libraries(&mut self.sources, session, false, &mut |_| {})?;
+        self.library_dir = Some(dir);
+        self.library_copy = std::sync::Arc::new(known);
         self.reload_libraries()
     }
 
@@ -4443,6 +4495,7 @@ impl Model {
         // libraries then do not load (the revision stays): its groups
         // are read again in any case.
         self.kept.case_groups.forget();
+        self.restore_libraries()?;
         let stored = match self.session() {
             Some(s) => s.export(),
             None => load_line(&self.sources.file, None)?.0,
@@ -4946,11 +4999,13 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         &mut log,
     );
     // The project's own libraries.
-    let library_dir = match &mut session {
-        Some(s) => Some(project_libraries(&mut sources, s, true, &mut |m| {
-            step(m, &mut log)
-        })?),
-        None => None,
+    let (library_dir, library_copy) = match &mut session {
+        Some(s) => {
+            let (dir, known) =
+                project_libraries(&mut sources, s, true, &mut |m| step(m, &mut log))?;
+            (Some(dir), known)
+        }
+        None => Default::default(),
     };
     let types = load_types(&sources, &line, session.as_ref())?.map(std::sync::Arc::new);
     // The types' bodies as drawn, their profiles from the section library
@@ -5460,6 +5515,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         revisions: Default::default(),
         points_percent,
         library_dir,
+        library_copy: std::sync::Arc::new(library_copy),
         section_display,
         cases_shown,
         viewer_session,

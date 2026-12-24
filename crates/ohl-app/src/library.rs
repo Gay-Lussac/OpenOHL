@@ -1441,8 +1441,10 @@ pub enum PageAction {
 /// Whether the model reads `kind` from the project (its working copies).
 pub fn in_project(sources: &Sources, kind: LibraryKind) -> bool {
     let at = kind.location(sources);
-    at.ancestors()
-        .any(|a| a.file_name().is_some_and(|n| n == "ohl-design-libraries"))
+    at.ancestors().any(|a| {
+        a.file_name()
+            .is_some_and(|n| n == crate::library_copies::FOLDER)
+    })
 }
 
 impl LibraryPage {

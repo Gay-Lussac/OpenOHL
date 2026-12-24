@@ -618,9 +618,8 @@ impl StructureApp {
         }
         match &e.before {
             Some(t) => write(&e.path, t)?,
-            None => {
-                std::fs::remove_file(&e.path).map_err(|x| format!("{}: {x}", e.path.display()))?
-            }
+            None => ohl_structure_edit::working_copy::remove_file(&e.path)
+                .map_err(|x| format!("{}: {x}", e.path.display()))?,
         }
         let what = e.what.clone();
         let at = self.file.as_ref().map_or(0, |f| f.undo_steps());

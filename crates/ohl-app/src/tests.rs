@@ -40,6 +40,7 @@ mod in_place_line;
 mod join_routes;
 mod kept;
 mod lazy_cases;
+mod library_copies;
 mod lidar;
 mod load_case_defaults;
 mod load_case_library;

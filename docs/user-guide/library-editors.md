@@ -96,10 +96,14 @@ folder per kind; structure models, poles and the bolt libraries — in
 `structures/Bolts/` — with the structure types, so the exported
 `structures` folder opens in OHL-Structure with its bolts). A user who may
 not change the project (a viewer) reads the libraries from their files as
-before. (The model reads working copies in a temporary folder; the
-project is what is kept. The copies are removed when OHL-Design closes;
-if it crashed, or OHL-Structure was opened from it and may still save
-into them, at a later start, a day after their last change.)
+before. (The model reads working copies in OpenOHL's cache folder
+(`~/Library/Caches/OpenOHL` on macOS); the project is what is kept. A copy
+that goes missing is written again: a library file leaves the project only
+when you delete it in OpenOHL, never because its copy was deleted. The copies
+take as much of the disk as the libraries, 131 MB for a whole country. They
+are removed when OHL-Design closes; if it crashed, or OHL-Structure was opened
+from it and may still save into them, at a later start, a day after their last
+change.)
 
 ### Library sets per route
 

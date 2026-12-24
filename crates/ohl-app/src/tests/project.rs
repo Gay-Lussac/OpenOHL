@@ -620,7 +620,7 @@ fn the_project_keeps_its_rules_costs_poles_and_models() {
     };
     assert_eq!(names(&m).len(), 3, "{:?}", names(&m));
     assert!(names(&m).contains(&"type-02.T2.made-cases.toml".to_owned()));
-    std::fs::remove_file(&made).unwrap();
+    ohl_structure_edit::working_copy::remove_file(&made).unwrap();
     m.store_libraries().unwrap();
     assert_eq!(names(&m).len(), 2);
     let r = crate::clearance::Clearances::new(&m, None);

@@ -488,14 +488,34 @@ impl RouteEntry {
     /// stem with the version's first 12 characters, its extension kept)
     /// and its text with the entry under its qualified id.
     pub fn engine_file(&self) -> Result<(String, String), String> {
-        let short = &self.version[..self.version.len().min(12)];
-        let name = match self.file.rsplit_once('.') {
-            Some((stem, ext)) => format!("{stem}__{short}.{ext}"),
-            None => format!("{}__{short}", self.file),
-        };
+        let name = engine_name(&self.file, &self.version);
         let text = renamed_entry(&self.file, &self.text, &self.entry, &self.qualified())?;
         Ok((name, text))
     }
+}
+
+/// The name of [`RouteEntry::engine_file`] of a release's file `file`.
+fn engine_name(file: &str, version: &str) -> String {
+    let short = version.get(..12).unwrap_or(version);
+    match file.rsplit_once('.') {
+        Some((stem, ext)) => format!("{stem}__{short}.{ext}"),
+        None => format!("{file}__{short}"),
+    }
+}
+
+/// The kind and name of the file the engine reads the `library` object `id`
+/// from (`KIND/NAME`, or a route entry's [`RouteEntry::id`]).
+pub(crate) fn engine_file_of(id: &str) -> Option<(String, String)> {
+    let route = id.strip_prefix(ROUTE_ENTRY_PREFIX);
+    let (kind, rest) = route.unwrap_or(id).split_once('/')?;
+    let name = if route.is_some() {
+        // (The version's first 16 characters: enough for the name.)
+        let (entry, version) = rest.rsplit_once('@')?;
+        engine_name(entry.split_once('#')?.0, version)
+    } else {
+        rest.to_owned()
+    };
+    Some((kind.to_owned(), name))
 }
 
 /// The object id of a route entry ([`RouteEntry::id`]).
@@ -844,6 +864,9 @@ diameter = "12 mm"
         assert_eq!(sets.sets[0].entries["cables"]["a"], out[0].qualified());
         // The engine's file: the entry under its qualified id, alone.
         let (name, text) = out[0].engine_file().unwrap();
+        // Its name told by the object's id alone.
+        let of_id = engine_file_of(&out[0].id());
+        assert_eq!(of_id, Some((out[0].kind.clone(), name.clone())));
         assert!(name.starts_with("x__") && name.ends_with(".ohlw"), "{name}");
         let e = entries(&name, &text).unwrap();
         assert_eq!(e.len(), 1);

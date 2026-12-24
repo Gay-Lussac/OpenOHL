@@ -252,7 +252,8 @@ impl StructureApp {
     /// The made cases deleted (their file too).
     fn drop_made(&mut self) -> Result<(), String> {
         if let Some(at) = self.made_path().filter(|p| p.exists()) {
-            std::fs::remove_file(&at).map_err(|e| format!("{}: {e}", at.display()))?;
+            ohl_structure_edit::working_copy::remove_file(&at)
+                .map_err(|e| format!("{}: {e}", at.display()))?;
         }
         self.loads.set_made(None, None);
         Ok(())

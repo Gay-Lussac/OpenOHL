@@ -107,7 +107,9 @@ Rules:
   there (`structure_app::library_signature`, `LIBRARY_EXTENSIONS`, twice
   a second); a change is `Change::Libraries`, handled as a library page
   saved (`library_saved`: `store_libraries` puts the working copy into
-  the project, the model reads its libraries again).
+  the project, the model reads its libraries again). A library file is
+  deleted there with `ohl_structure_edit::working_copy::remove_file` only:
+  a file that is merely gone is written again from the project.
 - **Plugins** (`plugins_ui.rs`): `PluginsState` lists `user_dir`
   (`eframe::storage_dir("OLS CAD")/plugins`, the line application's;
   `LINE_STORAGE_ID`, the storage id kept from before OpenOHL) and

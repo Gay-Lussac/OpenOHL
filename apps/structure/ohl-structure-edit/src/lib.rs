@@ -46,6 +46,7 @@ pub mod refs;
 pub mod section_library;
 pub mod symmetry;
 mod whole_file;
+pub mod working_copy;
 
 pub use body::{
     ArmShape, Bracing, CopyFace, Crossarm, Face, Generator, Kind, Mirror, Panel, Panels, Peak,

@@ -8,6 +8,36 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (corrected: a library file missing in the working copy was deleted from the project)
+
+A project holds its libraries; OHL-Design reads them from a working copy it
+writes when the project opens. What was wrong: when a library was saved, every
+file that was **not** in the working copy was deleted from the project, as if
+someone had deleted it. The copy was in the system's temporary folder, and
+macOS deletes files there that were not read for three days. A project left
+open that long, with one library saved then, could lose cables, structure
+types, strings or load cases without a word (**History** and Undo still had
+them). The same after a copy that was only half written.
+
+What it is now:
+
+- **Only what a command deletes by name leaves the project.** The command
+  notes it in the working copy (`removed/`), OHL-Structure's too; a file that
+  is only missing is never taken as deleted.
+- **What is missing is written again from the project** before it is read or
+  saved, every few seconds while the window draws, as old as it was. Nothing is
+  said, unless it cannot be written.
+- **The working copies are in OpenOHL's own cache folder**, no longer in the
+  temporary one: `~/Library/Caches/OpenOHL/ohl-design-libraries` on macOS, only
+  for this user. They go as before: at the close, or a day after their last
+  change when the program crashed. Those still in the old place are removed by
+  the same rule.
+- **On the disk** they take what the libraries take: 131 MB for the whole
+  country, 0.13 MB for the example line, for each project open.
+- **A server** (File › Host this project, `ohl serve`) sent joining users a
+  copy it had kept in its temporary folder: cleaned there, nobody could join
+  until the next edit. It is now made again.
+
 ## 2026-12-24 (the report of a whole line's foundations)
 
 The table of a line in one page to print, with the full reports of ticked structures behind it.
@@ -712,7 +742,8 @@ to more than 100 000 folders.
 - They are removed when OHL-Design closes. Copies left by a crash are
   removed by a later start, in the background, a day after their last
   change; those of versions before this one after a week, because they do
-  not say whether their process still runs.
+  not say whether their process still runs. (Since 2026-12-24 they are in
+  OpenOHL's cache folder.)
 - A running program holds a lock on a file of its own, which the system
   lets go however the program ends, so a copy in use is never removed.
 - With OHL-Structure opened from OHL-Design nothing is removed at the

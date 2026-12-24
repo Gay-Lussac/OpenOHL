@@ -569,6 +569,9 @@ pub struct Ready {
     /// When the structure types there were last looked at, to let them go
     /// when they are many ([`crate::model::Model::let_types_go`]).
     pub types_looked: Option<std::time::Instant>,
+    /// Why the working copies of the libraries could not be written, when
+    /// last looked at ([`Ready::library_copies_frame`]).
+    pub copies_failed: Option<String>,
     /// A menu was open last frame.
     pub menu_open: bool,
     /// Table pages opened.
@@ -766,6 +769,7 @@ impl Ready {
             structure_apps: Default::default(),
             model_files: Default::default(),
             types_looked: None,
+            copies_failed: None,
             ground_lines: Default::default(),
             coord_dialog: None,
             route_choice: None,
@@ -2047,7 +2051,7 @@ impl Ready {
                     .parent()
                     .map_or(Ok(()), std::fs::create_dir_all)
                     .and_then(|()| ohl_structure_edit::write_whole(path, text.as_bytes())),
-                None => std::fs::remove_file(path),
+                None => ohl_structure_edit::working_copy::remove_file(path),
             };
             if let Err(e) = result {
                 self.status = Some((format!("{}: {e}", path.display()), true));
@@ -2811,6 +2815,7 @@ impl App {
             let _t = crate::perf::span("hooks: solving");
             ready.solving_frame(ui.ctx());
         }
+        ready.library_copies_frame();
         ready.structure_apps_frame(ui.ctx());
         if ready
             .types_looked
