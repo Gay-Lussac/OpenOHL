@@ -813,10 +813,10 @@ const SHOTS: &[Shot] = &[
             }
             h.run_steps(20);
             h.get_by_label("View").click();
-            h.run();
+            still(h);
             h.get_by_label("Lines on the ground beside the line ⏵")
                 .hover();
-            h.run();
+            still(h);
         },
         around: &["Lines on the ground beside the line ⏵"],
     },
@@ -887,6 +887,17 @@ fn menu_rect(h: &Harness<'_, App>, inside: &str) -> Option<egui::Rect> {
     best
 }
 
+/// Runs `h` until nothing asks for another frame: a 3D view asks for one as
+/// long as points of its cloud are still being read, which on a busy computer
+/// takes more frames than [`Harness::run`] waits for.
+fn still(h: &mut Harness<'_, App>) {
+    let from = std::time::Instant::now();
+    while let Err(e) = h.try_run() {
+        assert!(from.elapsed().as_secs() < 60, "never still: {e}");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
 /// Every window of the batch as a PNG and its controls in
 /// `OHL_RENDER_PNG` (made as `USER=tester`); a menu with the menus that
 /// opened it, cut to them.
@@ -913,7 +924,7 @@ fn ground_windows_rendered_for_review() {
             .with_size(egui::vec2(1400.0, 950.0))
             .wgpu()
             .build_eframe(|cc| App::with_model(model, cc.wgpu_render_state.clone()));
-        harness.run();
+        still(&mut harness);
         (shot.open)(&mut harness);
         harness.run_steps(8);
         // A window without the pointer's hover; a menu with the pointer
