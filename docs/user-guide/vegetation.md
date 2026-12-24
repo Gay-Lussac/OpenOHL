@@ -215,7 +215,7 @@ vegetation part is taken ([Presets per check](design-codes.md#presets-per-check)
 | **the trunk turns on through the ground** | off | off: a falling trunk rests on the ground. On: it turns on through it, as some programs count it — more trees found below a steep slope, none changed on level ground | none |
 | **allowance A [m]** | 2 m | what a falling tree must keep from the wire (flashover, buffers); larger: more danger trees; one distance or by voltage like c | a larger A reads more points |
 | **smallest tree [m]** | 2 m | lower points are not trees | none |
-| **tallest tree [m]** | 40 m | points are searched as far as a tree this tall can reach; questionable trees within that reach | a taller tree reads more points |
+| **tallest tree [m]** | 40 m | points are searched as far as a tree this tall can reach; questionable trees within that reach. A point higher above the ground than this makes no danger tree: the result says how many there are and how high (**NOT ON THE SAFE SIDE**, since 2026-12-24): set it above the highest tree of the area | a taller tree reads more points |
 | **tree base to a ground point within [m]** | ticked, 5 m | the base is taken from the ground only with a ground point this near in plan; else the point is questionable. Unticked: every interpolated ground trusted | none |
 
 ### 4 Model (folded)

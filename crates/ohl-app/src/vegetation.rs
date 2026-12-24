@@ -1180,6 +1180,7 @@ impl VegetationWindow {
                 |(p, c)| (at(p[0], 0), at(p[1], 1), at(p[2], 2), *c),
                 &budget,
             )?;
+            notes.extend(check.too_tall_note().map(|n| format!("warning: {n}")));
             if params.fall_in && ground.is_none() {
                 notes.push("no ground surface: no fall-in check".into());
             } else if check.without_ground > 0 {

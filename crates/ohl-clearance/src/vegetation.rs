@@ -538,6 +538,13 @@ pub struct VegetationCheck {
     /// nearest to the wires); read them with
     /// [`VegetationCheck::questionable`].
     questionable: Vec<Questionable>,
+    /// Points higher above the ground than the tallest tree
+    /// ([`VegetationParams::max_tree_height`]) that a tree of their height
+    /// could reach a span from: no tree is made of them, said
+    /// ([`VegetationCheck::too_tall_note`]).
+    pub too_tall: u64,
+    /// The highest of them above the ground, m.
+    pub tallest: f64,
     /// The work done.
     pub work: Work,
     touched: Vec<Touched>,
@@ -646,6 +653,8 @@ impl VegetationCheck {
             ground_too_far: 0,
             questionable_points: 0,
             questionable: Vec::new(),
+            too_tall: 0,
+            tallest: 0.0,
             work: Work::default(),
             touched: Vec::new(),
             scratch: Vec::new(),
@@ -679,6 +688,20 @@ impl VegetationCheck {
         &self.beyond
     }
 
+    /// The note of the points higher than the tallest tree (none: no
+    /// such point).
+    pub fn too_tall_note(&self) -> Option<String> {
+        (self.too_tall > 0).then(|| {
+            format!(
+                "NOT ON THE SAFE SIDE: {} point(s) near the wires stand higher above the ground \
+                 than the tallest tree set ({} m), the highest {:.1} m: they are checked for \
+                 growing in, not for falling in, and a tree that tall can reach the wires from \
+                 farther away. Safe: a tallest tree of more than {:.1} m, if they are trees",
+                self.too_tall, self.params.max_tree_height, self.tallest, self.tallest
+            )
+        })
+    }
+
     /// The required clearance applied to each span, m (by its wire's
     /// voltage, or the one given).
     pub fn required(&self) -> &[f64] {
@@ -709,6 +732,8 @@ impl VegetationCheck {
             ground_too_far: 0,
             questionable_points: 0,
             questionable: Vec::new(),
+            too_tall: 0,
+            tallest: 0.0,
             work: Work::default(),
             touched: Vec::new(),
             scratch: Vec::new(),
@@ -724,6 +749,8 @@ impl VegetationCheck {
         self.questionable_points += other.questionable_points;
         self.questionable.extend(other.questionable);
         self.trim_questionable(2 * QUESTIONABLE_KEPT);
+        self.too_tall += other.too_tall;
+        self.tallest = self.tallest.max(other.tallest);
         self.work.pairs += other.work.pairs;
         self.work.distances += other.work.distances;
         self.work.sectors += other.work.sectors;
@@ -1093,6 +1120,14 @@ impl VegetationCheck {
         let height = g.map(|g| z - g);
         let is_tree = params.fall_in
             && height.is_some_and(|h| h >= params.min_tree_height && h <= params.max_tree_height);
+        if params.fall_in
+            && let Some(h) = height.filter(|h| *h > params.max_tree_height)
+            && nearest_span_in_plan(geo, index, x, y)
+                .is_some_and(|n| n.1 <= params.fall_reach() + h - params.max_tree_height)
+        {
+            self.too_tall += 1;
+            self.tallest = self.tallest.max(h);
+        }
         let base = [x, y, g.unwrap_or(z)];
         let tree =
             is_tree.then(|| Tree::new(base, height.unwrap_or(0.0) + growth, params.root_ball));
@@ -1947,6 +1982,50 @@ mod tests {
         r.worst.sort_by(|a, b| a.order(b, params));
         r.worst.truncate(params.keep);
         r
+    }
+
+    /// A point higher than the tallest tree makes no tree and is said
+    /// (2026-12-24: at 42 m, 32 m beside the wire, it was left out without a
+    /// word, where one of 39 m is a danger tree); one no tree of its height
+    /// could reach a wire from is not.
+    #[test]
+    fn a_point_higher_than_the_tallest_tree_is_said() {
+        let ground = Terrain::from_xyz(
+            &[
+                [-100.0, -200.0, 0.0],
+                [400.0, -200.0, 0.0],
+                [400.0, 200.0, 0.0],
+                [-100.0, 200.0, 0.0],
+            ],
+            None,
+        )
+        .unwrap();
+        let params = VegetationParams {
+            clearance: 4.0,
+            fall_in: true,
+            max_base_ground_distance: None,
+            max_tree_height: 40.0,
+            ..plain()
+        };
+        let run = |points: &[P3]| {
+            let mut c = VegetationCheck::new(vec![level_wire()], &[5], params.clone());
+            for p in points {
+                c.visit(Some(&ground), p[0], p[1], p[2], 5);
+            }
+            c
+        };
+        let low = run(&[[150.0, 32.0, 39.0]]);
+        assert_eq!(low.too_tall_note(), None);
+        assert!(low.results[0].worst_fall.is_some());
+        let mut high = run(&[[150.0, 32.0, 42.0]]);
+        assert!(high.results[0].worst_fall.is_none());
+        high.merge(run(&[[150.0, 100.0, 45.0]]));
+        assert_eq!((high.too_tall, high.tallest), (1, 42.0));
+        let note = high.too_tall_note().unwrap();
+        assert!(
+            note.starts_with("NOT ON THE SAFE SIDE: 1 point(s)"),
+            "{note}"
+        );
     }
 
     /// Questionable points (decided 2026-11-11): a vegetation point without
