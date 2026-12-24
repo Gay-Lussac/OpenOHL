@@ -21,10 +21,11 @@
 
 use ohl_core::budget::Budget;
 use ohl_structures_fe::condense::PoleBody;
-use ohl_structures_fe::pole::{PoleDemand, PoleLoading, ShaftCode, pole_checks, pole_demand};
+use ohl_structures_fe::pole::{PoleDemand, PoleLoading, ShaftCode, pole_demand};
 use ohl_structures_fe::{Pole, PoleCheck, PoleLoad};
 use ohl_weather::WeatherCase;
 
+use crate::pole_torsion::{self, Bent};
 use crate::{IceOn, LoadCase};
 
 /// The pieces a pole's ice is put on.
@@ -281,19 +282,15 @@ impl PoleCase {
     pub fn demand(&self, name: &str, pole: &Pole, budget: &Budget) -> Result<CaseDemand, String> {
         let iced = self.iced(pole);
         let of = |lean: [f64; 2]| {
-            pole_demand(
-                pole,
-                &PoleLoading {
-                    name,
-                    loads: &self.loads,
-                    wind: self.wind.map(|w| w * iced),
-                    strength: self.strength,
-                    self_weight: self.self_weight,
-                    lean,
-                },
-                true,
-                budget,
-            )
+            let loading = PoleLoading {
+                name,
+                loads: &self.loads,
+                wind: self.wind.map(|w| w * iced),
+                strength: self.strength,
+                self_weight: self.self_weight,
+                lean,
+            };
+            Asked::of(pole, &loading, true, budget)
         };
         let upright = of([0.0; 2])?;
         let leaning = if self.lean == [0.0; 2] {
@@ -333,11 +330,73 @@ fn leaning_error(e: String) -> String {
 /// (leaning, upright) it is the larger of. Err: why it is not checked.
 pub type CaseCheck = Result<(PoleCheck, Option<[f64; 2]>), String>;
 
+/// What a loading asks of a pole, and the pole bent under it (none: its
+/// torsion is not checked, it buckles, or without P-Delta).
+#[derive(Debug, Clone)]
+struct Asked {
+    demand: PoleDemand,
+    bent: Option<Result<Bent, String>>,
+}
+
+impl Asked {
+    fn of(pole: &Pole, on: &PoleLoading, p_delta: bool, budget: &Budget) -> Result<Self, String> {
+        let demand = pole_demand(pole, on, p_delta, budget)?;
+        // (Without a design code its torsion is not checked, which the check
+        // says.)
+        let bent = (p_delta && pole.code_method().is_some() && !demand.buckles())
+            .then(|| Bent::of(pole, on, budget))
+            .flatten();
+        Ok(Self { demand, bent })
+    }
+}
+
+/// What `on` twists the foot of `pole` by about the vertical with the pole
+/// bent under it (P-Delta), N·m. None: it has no elasticity. Err: the bent
+/// pole is not solved.
+pub fn ground_twist(pole: &Pole, on: &PoleLoading, budget: &Budget) -> Option<Result<f64, String>> {
+    Bent::of(pole, on, budget).map(|b| Ok(b?.twist()))
+}
+
+/// The core's check of `pole` for each of `asked`, in their order, with the
+/// torsion of the bent pole ([`crate::pole_torsion`]) and [`pole_marks`].
+fn checks(
+    pole: &Pole,
+    asked: Vec<Result<Asked, String>>,
+    code: &dyn ShaftCode,
+) -> Vec<Result<PoleCheck, String>> {
+    let (demands, bent): (Vec<_>, Vec<_>) = (asked.into_iter())
+        .map(|a| match a {
+            Ok(a) => (Ok(a.demand), a.bent),
+            Err(e) => (Err(e), None),
+        })
+        .unzip();
+    let mut checked = pole_torsion::checks(pole, demands, &bent, code);
+    for c in checked.iter_mut().flatten() {
+        mark_pole(pole, &mut c.governs);
+    }
+    checked
+}
+
+/// The check of `pole` under each of `cases`, upright or leaning as each
+/// says, with everything its result has to say: the command line's.
+pub fn check_loadings(
+    pole: &Pole,
+    cases: &[PoleLoading],
+    p_delta: bool,
+    code: &dyn ShaftCode,
+    budget: &Budget,
+) -> Vec<Result<PoleCheck, String>> {
+    let asked = (cases.iter())
+        .map(|c| Asked::of(pole, c, p_delta, budget))
+        .collect();
+    checks(pole, asked, code)
+}
+
 /// What a load case asks of a pole ([`PoleCase::demand`]).
 #[derive(Debug, Clone)]
 pub struct CaseDemand {
-    upright: PoleDemand,
-    leaning: Option<PoleDemand>,
+    upright: Asked,
+    leaning: Option<Asked>,
     raised: Option<String>,
 }
 
@@ -361,10 +420,9 @@ pub fn check_demands(
             Ok((leans, d.raised))
         })
         .collect();
-    let mut checked = pole_checks(pole, asked, code).into_iter();
+    let mut checked = checks(pole, asked, code).into_iter();
     let mut next = |raised: &Option<String>| {
         checked.next().expect("a check per demand").map(|mut c| {
-            mark_pole(pole, &mut c.governs);
             if let Some(m) = raised {
                 let mark = ohl_structures_fe::check::NOT_SAFE;
                 c.governs.push_str(&format!(" {mark} {m}]"));

@@ -80,6 +80,9 @@ pub struct GroundForces {
     /// Its bending (x, y) in balance with the pole bent under its loads,
     /// N·m (P-Delta; none: not computed).
     pub second_order: Option<[f64; 2]>,
+    /// Its twist about the vertical with the pole bent under its loads, N·m
+    /// (2026-12-24; none: not computed).
+    pub twist: Option<f64>,
 }
 
 impl GroundForces {
@@ -88,20 +91,27 @@ impl GroundForces {
         let [x, y] = self
             .second_order
             .unwrap_or([self.moment[0], self.moment[1]]);
-        [x, y, self.moment[2]]
+        [x, y, self.twist.unwrap_or(self.moment[2])]
     }
 
     /// The moment a foundation is checked with, N·m: with P-Delta, or
     /// without it where the pole's bending under its loads makes it smaller
-    /// (on the safe side, as the pole's own check).
+    /// (on the safe side, as the pole's own check); the larger twist of the
+    /// bent and the straight pole beside it.
     pub fn design_moment(&self) -> [f64; 3] {
         let of = |m: [f64; 3]| m[0].hypot(m[1]);
         let balanced = self.balanced_moment();
-        if of(balanced) >= of(self.moment) {
+        let [x, y, _] = if of(balanced) >= of(self.moment) {
             balanced
         } else {
             self.moment
-        }
+        };
+        let twist = if balanced[2].abs() > self.moment[2].abs() {
+            balanced[2]
+        } else {
+            self.moment[2]
+        };
+        [x, y, twist]
     }
 }
 
@@ -117,6 +127,7 @@ pub(crate) fn ground_forces(
     on: &PoleCase,
     pole: &Pole,
     second_order: Option<[f64; 2]>,
+    twist: Option<f64>,
 ) -> GroundForces {
     let (mut f, mut m) = ([0.0; 3], [0.0; 3]);
     let leans = on.lean != [0.0; 2];
@@ -164,6 +175,8 @@ pub(crate) fn ground_forces(
         force: f,
         moment: m,
         second_order,
+        // (A millionth of the bending is rounding.)
+        twist: twist.filter(|t| (t - m[2]).abs() > 1e-6 * (m[0].hypot(m[1]) + 1.0)),
     }
 }
 
@@ -248,7 +261,7 @@ mod tests {
                 &budget,
             );
             let core = probe.0.borrow().expect("asked with the forces");
-            let g = ground_forces(&on, &pole, None);
+            let g = ground_forces(&on, &pole, None, None);
             let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-9 * b.abs(), "{a} {b}");
             near(-g.force[2], core.axial);
             near(g.force[0].hypot(g.force[1]), core.shear);
@@ -260,6 +273,46 @@ mod tests {
             // Turned the way the loads push.
             assert!(g.moment[1] > 0.0 && g.moment[0] > 0.0, "{g:?}");
         }
+    }
+
+    /// Bent sideways by a load on an arm, the pole has the pull across it
+    /// beside its foot: the tip moves e·(sec kH − 1) = 0.259 m, k² = P/EI,
+    /// and 5 kN there twist the foundation by 1.29 kN·m; straight, by none.
+    #[test]
+    fn a_bent_pole_twists_its_foundation() {
+        let pole = Pole::parse(
+            "id = \"p\"\nmaterial = \"steel\"\nlength = \"20 m\"\ntop_diameter = \"400 mm\"\n\
+             ground_diameter = \"400 mm\"\nwall = \"8 mm\"\nmoment_capacity = \"150 kN m\"\n\
+             elasticity = \"210 GPa\"\ndrag = 1.0\n",
+        )
+        .unwrap();
+        let mut on = PoleCase::new(1.0, 1.0);
+        for (x, force) in [(1.5, [0.0, 0.0, -30e3]), (0.0, [0.0, 5e3, 0.0])] {
+            on.loads.push(PoleLoad {
+                point: [x, 0.0, 20.0],
+                force,
+                moment: [0.0; 3],
+            });
+        }
+        let ei = 210e9 * std::f64::consts::PI / 64.0 * (0.4_f64.powi(4) - 0.384_f64.powi(4));
+        let tip = 1.5 * (1.0 / ((30e3 / ei).sqrt() * 20.0).cos() - 1.0);
+        let budget = ohl_structures_fe::default_budget();
+        let g = crate::giving::ground_leaning(&on, &pole, [0.0; 2], &budget).unwrap();
+        assert_eq!(g.moment[2], 0.0);
+        for m in [g.design_moment(), g.balanced_moment()] {
+            assert!((m[2] / (5e3 * tip) - 1.0).abs() < 5e-3, "{m:?} {tip}");
+        }
+        // Where the bending takes some of the twist away the straight pole's
+        // is kept for the foundation.
+        let less = GroundForces {
+            moment: [0.0, 0.0, -2e3],
+            ..g
+        };
+        assert_eq!(less.design_moment()[2], -2e3);
+        // In the plane of its loads: no twist, not a rounding's either.
+        on.loads[1].force = [5e3, 0.0, 0.0];
+        let g = crate::giving::ground_leaning(&on, &pole, [0.0; 2], &budget).unwrap();
+        assert_eq!((g.twist, g.design_moment()[2]), (None, 0.0));
     }
 
     /// Against the second moment added up over the outline's triangles.

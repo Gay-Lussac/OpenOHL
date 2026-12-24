@@ -4349,7 +4349,7 @@ source? }` (`origin`: `test`, `report`, `records`, `map`, `typical`,
 The loads come from `CaseResult::reaction_solves` (each solve of a case:
 `CaseResult::solves`, `SolveReactions`) and, for a pole,
 `PoleResult::ground` (`GroundForces`: force and first-order moment at the
-ground line, `second_order` with P-Delta since 2026-12-24), both of `ohl-structure-link`
+ground line, `second_order` with P-Delta and `twist` of the bent pole since 2026-12-24), both of `ohl-structure-link`
 (2026-12-22). Solved on a foundation that gives (`Ask::stands`, 2026-12-23) the file
 holds each case on firm feet and once more per state of the feet (`solve`: `on giving
 feet, soft: a, c`; of footings tied by beams the ends and the worst found per load case, 2026-12-24); a case with a foot at its resistance, or that fails, is once in `failed`

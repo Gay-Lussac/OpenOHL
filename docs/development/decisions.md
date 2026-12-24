@@ -197,6 +197,24 @@ Built, in active development (not approved yet).
 - **Full reports are run for**, not kept: the forces of every load case are some MB a structure.
   Length and time are said before.
 
+## 2026-12-24 (poles: the torsion of the bent pole counts)
+
+Built, in active development (not approved yet). [Theory](../theory/structures-fe.md#pole-check).
+
+- **Left out before, and said on the theory page only**: a design code got a pole's torsion about its
+  straight axis. A pole bent one way under a pull the other way twists more.
+- **Now the code is asked a second time** with the torsion about the bent axis, and the check is the
+  answer with the higher usage, whatever the difference: usage, height, moment, capacity and words
+  (*torsion about the bent pole*). Never lower than before. Leaning or upright, and the load case that
+  governs, are picked after it.
+- *Not on the safe side* is said only where there is no second answer: the bent pole not solved, or
+  the code gave none. Not asked: less than a thousandth of the governing moment more torsion.
+- In OHL-Design, OHL-Structure and `ohl structures pole` alike; poles with a capacity of their own say
+  already that torsion is not checked.
+- **The foundation of a pole** gets the larger twist at its foot of the bent and the straight pole,
+  also under a pole with a capacity of its own; before, the straight one's. More pole foundations say
+  that they are twisted.
+
 ## 2026-12-24 (poles: P-Delta at every height)
 
 **Decision (2026-12-24):** "Okay go ahead". What a pole's bending under its vertical loads adds to its

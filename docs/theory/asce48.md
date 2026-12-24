@@ -38,7 +38,7 @@ and the wind on the shaft above:
 | bending moment \\( M \\) | as the pole check: \\( \lvert \sum (\mathbf r_i - h\hat{\mathbf z}) \times \mathbf F_i + \text{wind} \rvert \\), with [P-Delta at that height](structures-fe.md#pole-check) |
 | axial force \\( P \\) (compression positive) | \\( -\sum F_{z,i} \\) of the loads above, plus the shaft's own weight above \\( \int_h^H \rho\,g\,A(z)\,dz \\) times the case's vertical factor |
 | shear \\( V \\) | \\( \lvert \sum (F_{x,i}, F_{y,i}) + \int_h^H p\,c_d\,D(z)\,dz\;\hat{\mathbf w} \rvert \\) |
-| torsion \\( T \\) | \\( \sum (x_i F_{y,i} - y_i F_{x,i}) \\) of the loads above |
+| torsion \\( T \\) | \\( \sum (x_i F_{y,i} - y_i F_{x,i}) \\) of the loads above, about the straight axis, and a second time [about the bent one](structures-fe.md#pole-check): the higher usage counts |
 
 ## Section properties
 

@@ -62,7 +62,7 @@ use ohl_structures::StructureType;
 use ohl_structures::bolts::BoltLibrary;
 use ohl_structures_fe::{Model, NodalLoad, Pole, PoleLoad};
 
-use crate::giving::{Giving, GivingGround, Settled, ground_leaning, settle_pole};
+use crate::giving::{Giving, GivingGround, Settled, foot_twist, ground_leaning, settle_pole};
 use crate::support_solves::{ground_bending_stiffness, ground_forces};
 use crate::{CaseResult, CaseToRun, GroundForces, analyse_one};
 
@@ -911,6 +911,9 @@ fn first_order_note(pole: &Pole) -> Option<String> {
 struct PoleCaseIn {
     /// The forces at the ground line leaning and upright, where it leans.
     tilted: Option<[GroundForces; 2]>,
+    /// What twists its foot upright, the pole bent (none: it leans, or has
+    /// no elasticity).
+    twist: Option<Result<f64, String>>,
     /// How it came to rest on giving ground.
     settled: Option<Settled>,
     /// What the case asks of the pole (or why it cannot).
@@ -1135,8 +1138,12 @@ fn pole_case(
             Some([of(on_pole.lean)?, of([0.0; 2])?])
         })
         .flatten();
+    let twist = (on_pole.lean == [0.0; 2] && demand.is_ok())
+        .then(|| foot_twist(&on_pole, pole, budget))
+        .flatten();
     PoleCaseIn {
         tilted,
+        twist,
         settled: settled.unwrap_or_default(),
         demand,
         on_pole,
@@ -1149,6 +1156,7 @@ fn pole_case(
 fn pole_result(pole: &Pole, taken: PoleCaseIn, checked: CaseCheck) -> Result<PoleResult, String> {
     let PoleCaseIn {
         tilted,
+        twist,
         settled,
         on_pole,
         wind,
@@ -1158,8 +1166,19 @@ fn pole_result(pole: &Pole, taken: PoleCaseIn, checked: CaseCheck) -> Result<Pol
     let on_pole = &on_pole;
     let (c, both) = checked?;
     let lean = on_pole.lean;
-    let ground = (lean == [0.0; 2] && c.moment.is_finite())
-        .then(|| ground_forces(on_pole, pole, c.ground_second_order));
+    let ground = (lean == [0.0; 2] && c.moment.is_finite()).then(|| {
+        let twist = twist.and_then(|t| {
+            t.map_err(|e| {
+                notes.push(format!(
+                    "NOT ON THE SAFE SIDE: the twist at the pole's foot is that of the straight \
+                     pole; bent, it has pulls beside its axis that twist the foundation more, how \
+                     much is not known ({e}); safe once the foundation is checked with it"
+                ));
+            })
+            .ok()
+        });
+        ground_forces(on_pole, pole, c.ground_second_order, twist)
+    });
     if let Some([leaning, upright]) = both {
         notes.push(format!(
             "its base tilted by {} ({:.3}° to the right, {:.3}° ahead): the larger usage of \

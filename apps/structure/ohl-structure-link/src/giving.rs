@@ -877,6 +877,29 @@ fn gone(foot: &str, dof: usize) -> String {
     )
 }
 
+/// The loading `on` of `pole` leaning by `lean` there.
+fn loading<'a>(on: &'a PoleCase, pole: &Pole, lean: [f64; 2]) -> PoleLoading<'a> {
+    let iced = on.iced(pole);
+    PoleLoading {
+        name: "",
+        loads: &on.loads,
+        wind: on.wind.map(|w| w * iced),
+        strength: on.strength,
+        self_weight: on.self_weight,
+        lean,
+    }
+}
+
+/// What twists the foot of `pole`, upright and bent under `on`
+/// ([`ohl_loads::pole::ground_twist`]).
+pub(crate) fn foot_twist(
+    on: &PoleCase,
+    pole: &Pole,
+    budget: &Budget,
+) -> Option<Result<f64, String>> {
+    ohl_loads::pole::ground_twist(pole, &loading(on, pole, [0.0; 2]), budget)
+}
+
 /// What `on` puts on its ground line when the pole leans by `lean` there
 /// (its axis's move per metre of height), with its P-Delta. Err: it
 /// buckles, or its solve failed.
@@ -886,24 +909,20 @@ pub(crate) fn ground_leaning(
     lean: [f64; 2],
     budget: &Budget,
 ) -> Result<GroundForces, String> {
-    let iced = on.iced(pole);
-    let loading = PoleLoading {
-        name: "",
-        loads: &on.loads,
-        wind: on.wind.map(|w| w * iced),
-        strength: on.strength,
-        self_weight: on.self_weight,
-        lean,
-    };
+    let loading = loading(on, pole, lean);
     let demand = pole_demand(pole, &loading, true, budget)?;
     if demand.buckles() {
         return Err("the pole buckles under its vertical loads: no force at its foot".into());
     }
     let second_order = demand.ground_second_order();
+    let twist = ohl_loads::pole::ground_twist(pole, &loading, budget)
+        .transpose()
+        .map_err(|e| format!("the twist of the bent pole at its foot: {e}"))?;
     Ok(ground_forces(
         &PoleCase { lean, ..on.clone() },
         pole,
         second_order,
+        twist,
     ))
 }
 

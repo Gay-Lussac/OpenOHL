@@ -195,7 +195,9 @@ check** with the usage, what governs (moment against capacity at a
 height), the ground-line moment with its wind part (first order), what
 P-Delta multiplies the moment by **at the height that governs** (since
 2026-12-24; before, the ground line's factor, put on every height) and the
-wind used. A pole structure without members has the pole check
+wind used. *Torsion about the bent pole* in what governs: the pole twists more by
+its own bending, and the usage has that in it
+([how](../theory/structures-fe.md#pole-check)). A pole structure without members has the pole check
 only.
 
 ### A pole on an extension

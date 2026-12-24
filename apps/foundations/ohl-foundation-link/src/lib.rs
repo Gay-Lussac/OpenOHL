@@ -551,6 +551,14 @@ fn solves(c: &StructureCase, feet: &[Foot]) -> Result<Vec<Solve>, String> {
                             of(g.moment)
                         ));
                     }
+                    if moment[2].abs() > g.moment[2].abs() {
+                        notes.push(format!(
+                            "the twist at the ground line {:.2} kN m with the pole bent under its \
+                             loads, {:.2} kN m straight",
+                            moment[2].abs() / 1e3,
+                            g.moment[2].abs() / 1e3
+                        ));
+                    }
                     // The marks of the check that bear on the forces, not on
                     // the pole's strength: no weight, no P-Delta, no drag.
                     notes.extend(marks(&p.governs));
