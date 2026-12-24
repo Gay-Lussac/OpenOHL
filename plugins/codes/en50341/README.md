@@ -42,10 +42,20 @@ Wind pressure on conductors q = c_e · ½ρ(f·v_b)² · G_c · C_c.
 | --- | --- | --- | --- | --- |
 | EN 1a extreme wind | extreme wind | γ_G | γ_W | γ_W |
 | EN 1b wind at minimum temperature | reduced wind, t_min | γ_G | γ_W | γ_W |
-| EN 2 ice | ice | γ_I | γ_I | γ_I |
-| EN 3a ice dominant with wind | ice with wind | γ_I | γ_W·ψ_W | γ_I |
-| EN 3b wind dominant with ice | ice with wind | γ_I·ψ_I | γ_W | γ_W |
+| EN 2 ice | ice | max(γ_I, γ_G) | γ_I | γ_I |
+| EN 3a ice dominant with wind | ice with wind | max(γ_I, γ_G) | max(γ_I, γ_W·ψ_W) | γ_I |
+| EN 3b wind dominant with ice | ice with wind | max(γ_G, γ_I·ψ_I) | γ_W | γ_W |
 | EN 4 minimum temperature | t_min | γ_G | γ_G | γ_G |
+
+A load case has one factor for each direction, on everything that acts in
+it: the transverse one on the wind **and** on the wires' pull at a line
+angle, the vertical one on the weight **and** the ice. In the combined
+cases the larger of the two actions' factors is taken for both
+(2026-12-24, version 0.3.0: on the safe side). Before, EN 3a put γ_W·ψ_W
+on the pull of the iced wires and EN 3b γ_I·ψ_I on their weight: too low
+at an angle and for the weight. A weight that holds a structure down
+against uplift is not taken with a lower factor: not on the safe side for
+that check.
 
 Strength factor 1/γ_M in all. Not generated: security loads (broken
 wire, unbalanced ice), construction and maintenance loads.

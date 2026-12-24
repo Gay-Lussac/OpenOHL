@@ -1,6 +1,6 @@
 [plugin]
 name = "en50341"
-version = "0.2.0"
+version = "0.3.0"
 description = "EN 50341-1 (general approach) + national annex: weather and load cases from your parameter file"
 sdk = "0.3"
 tier = "wasm"

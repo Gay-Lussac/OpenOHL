@@ -173,9 +173,12 @@ fn cases(text: &str) -> Result<Cases, String> {
             "MOP 74 ice with concurrent wind",
             &ice,
             f.ice,
-            f.concurrent_wind,
+            // Across, one factor for the wind and for the iced wires' pull
+            // at a line angle: the larger (2026-12-24; before, the wind's).
+            f.ice.max(f.concurrent_wind),
             f.ice,
-            "γ on ice and on the concurrent wind",
+            "γ on ice and across (the iced wires' pull at an angle), the concurrent wind's if \
+             larger",
         ),
         load(
             "MOP 74 minimum temperature",

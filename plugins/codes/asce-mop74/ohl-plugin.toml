@@ -1,6 +1,6 @@
 [plugin]
 name = "asce-mop74"
-version = "0.2.0"
+version = "0.3.0"
 description = "ASCE MOP 74: extreme wind, ice with concurrent wind from your parameter file"
 sdk = "0.3"
 tier = "wasm"

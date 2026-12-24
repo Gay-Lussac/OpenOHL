@@ -234,6 +234,12 @@ fn cases(text: &str) -> Result<Cases, String> {
             .condition(cond)
             .tags(&tags)
     };
+    // A load case has one factor per direction for all that acts in it
+    // (2026-12-24): across, the wires' pull at a line angle (from the ice
+    // where it is dominant) with the wind; downwards, the weight with the
+    // ice — the larger factor of the two for both (before, the wind's γ_W·ψ_W
+    // on the pull of the iced wires and γ_I·ψ_I on their weight).
+    let ice_down = f.ice.max(f.permanent);
     c.loads = vec![
         load(
             "EN 1a extreme wind",
@@ -254,26 +260,27 @@ fn cases(text: &str) -> Result<Cases, String> {
         load(
             "EN 2 ice",
             &iced,
+            ice_down,
             f.ice,
             f.ice,
-            f.ice,
-            "γ_I on weight and ice",
+            "γ_I on weight and ice (γ_G if larger)",
         ),
         load(
             "EN 3a ice dominant with wind",
             &ice_wind,
+            ice_down,
+            f.ice.max(f.wind * f.psi_wind),
             f.ice,
-            f.wind * f.psi_wind,
-            f.ice,
-            "γ_I on ice, γ_W·ψ_W on the accompanying wind",
+            "γ_I on ice and across (the iced wires' pull at an angle), γ_W·ψ_W on the \
+             accompanying wind if larger",
         ),
         load(
             "EN 3b wind dominant with ice",
             &ice_wind,
-            f.ice * f.psi_ice,
+            f.permanent.max(f.ice * f.psi_ice),
             f.wind,
             f.wind,
-            "γ_I·ψ_I on the accompanying ice, γ_W on the wind",
+            "γ_W on the wind, γ_G on the weight and the accompanying ice (γ_I·ψ_I if larger)",
         ),
         load(
             "EN 4 minimum temperature",
@@ -294,8 +301,14 @@ fn cases(text: &str) -> Result<Cases, String> {
         "strength factor 1/γ_M = {strength:.3} in every load case"
     ));
     c.notes.push(
+        "a load case's transverse factor acts on the wind and on the wires' pull at a line angle \
+         together: EN 3a takes the larger of γ_I and γ_W·ψ_W (conservative on the wind)"
+            .into(),
+    );
+    c.notes.push(
         "a load case's vertical factor acts on wire weight and ice together: in the ice \
-         cases the weight gets γ_I (conservative when γ_I ≥ γ_G)"
+         cases the weight gets γ_I, in EN 3b the larger of γ_G and γ_I·ψ_I \
+         (conservative; a weight that holds against uplift is not taken lower)"
             .into(),
     );
     c.notes.push(

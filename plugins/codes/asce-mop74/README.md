@@ -27,5 +27,8 @@ adjust to the return period, a strength factor. **No values of the manual
 ## What is generated
 
 MOP 74 extreme wind, MOP 74 ice with concurrent wind, MOP 74 minimum
-temperature. Not generated: wind on structures, failure containment
+temperature. Across the line a load case has one factor for the wind and
+for the wires' pull at a line angle together: with ice and concurrent wind
+the larger of `ice` and `concurrent_wind` (2026-12-24, version 0.3.0; on
+the safe side). Not generated: wind on structures, failure containment
 (longitudinal) and construction and maintenance loads.

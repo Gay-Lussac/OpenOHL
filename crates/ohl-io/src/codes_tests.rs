@@ -174,8 +174,15 @@ fn en50341_example_by_hand() {
     close(iw.wind_pressure.pascals(), 709.8 * 0.36 * 1.1);
     close(iw.ice_load.unwrap().newtons_per_meter(), 15.0);
     let lc = load(&g, "EN 3a ice dominant with wind");
+    // Across, the iced wires' pull at an angle takes γ_I 1.3, more than the
+    // wind's 1.2 · 0.5 (2026-12-24; before, 0.6 for both); in EN 3b the
+    // weight γ_G 1.0, not γ_I ψ_I = 1.3 · 0.4 = 0.52.
     close(lc.vertical, 1.3);
-    close(lc.transverse, 1.2 * 0.5);
+    close(lc.transverse, 1.3);
+    close(lc.longitudinal, 1.3);
+    let lc = load(&g, "EN 3b wind dominant with ice");
+    close(lc.vertical, 1.0);
+    close(lc.transverse, 1.2);
     close(lc.strength, 1.0 / 1.1);
     // The NNA's own case.
     assert_eq!(load(&g, "NNA wet snow").weather, "NNA heavy wet snow");
@@ -317,6 +324,14 @@ fn other_examples_by_hand() {
             case(&g, "MOP 74 extreme wind").wind_pressure.pascals(),
             0.613 * 1.1 * 1.0 * 40.0 * 40.0 * 0.85 * 1.0,
         );
+        // Ice with concurrent wind: one factor across for the wind and the
+        // iced wires' pull at an angle, the larger (2026-12-24; before, the
+        // concurrent wind's alone, 1.0 for 1.4).
+        let dir = codes().join("asce-mop74");
+        let text = std::fs::read_to_string(dir.join("example-parameters.toml")).unwrap();
+        assert!(text.contains("\nice = 1.0"));
+        let g = generate(&host, &dir, &text.replace("\nice = 1.0", "\nice = 1.4")).unwrap();
+        close(load(&g, "MOP 74 ice with concurrent wind").transverse, 1.4);
     }
     if let Some(g) = example(&host, "csa-c22-3") {
         close(
