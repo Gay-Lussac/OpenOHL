@@ -1806,8 +1806,8 @@ fn results(
             return None;
         }
     }
-    // What every thermal result leaves out, not on the safe side
-    // (2026-11-08).
+    // What every thermal result leaves out (2026-11-08): in the colour of
+    // what is not on the safe side only where it is not (2026-12-24).
     let [r, g, b] = crate::loads::UsageMark::NotSafe.color();
     let said = if w.page == Page::Clearance {
         ohl_thermal::limit::line_notes(&model.line, &model.library)
@@ -1816,11 +1816,12 @@ fn results(
     };
     let height = ohl_thermal::sections::elevation_note(&model.line, w.cases());
     for n in said.into_iter().chain(height) {
-        ui.label(
-            egui::RichText::new(n)
-                .small()
-                .color(egui::Color32::from_rgb(r, g, b)),
-        );
+        let text = egui::RichText::new(&n).small();
+        ui.label(if ohl_clearance::not_checked::is_warning(&n) {
+            text.color(egui::Color32::from_rgb(r, g, b))
+        } else {
+            text.weak()
+        });
     }
     if w.page != Page::Clearance {
         // Made as the scope is now (no run of their own).

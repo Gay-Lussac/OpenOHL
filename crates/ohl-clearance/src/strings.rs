@@ -281,6 +281,19 @@ impl StringRule {
     }
 }
 
+/// The note of strings whose load a rule asks to check and that have no
+/// rating to check it with. The one place that says how much it counts:
+/// beginning with [`crate::not_checked::MARK`] it makes the check's answer
+/// "not all checked" (red, status 3; 2026-12-24); without the mark it is a
+/// plain note, as that of missing swing limits.
+fn no_rating_note(rule: &str, what: &str, give: &str) -> String {
+    format!(
+        "{}: rule \"{rule}\": {what}; their load can be above what they bear: give the {give} \
+         of their insulator types",
+        crate::not_checked::MARK
+    )
+}
+
 fn yes() -> bool {
     true
 }
@@ -1165,21 +1178,17 @@ pub fn check(
             }
         }
         if !no_load.is_empty() {
-            report.notes.push(format!(
-                "{}: rule \"{}\": {} string(s) without a maximum load; their load can be above \
-                 what they bear: give the load rating of their insulator types",
-                crate::not_checked::MARK,
-                rule.name,
-                no_load.len()
+            report.notes.push(no_rating_note(
+                &rule.name,
+                &format!("{} string(s) without a maximum load", no_load.len()),
+                "load rating",
             ));
         }
         if !no_rating.is_empty() {
-            report.notes.push(format!(
-                "{}: rule \"{}\": {} fixed post(s) without ratings; their load can be above \
-                 what they bear: give the ratings of their insulator types",
-                crate::not_checked::MARK,
-                rule.name,
-                no_rating.len()
+            report.notes.push(no_rating_note(
+                &rule.name,
+                &format!("{} fixed post(s) without ratings", no_rating.len()),
+                "ratings",
             ));
         }
         if !no_swing.is_empty() && rule.swing {

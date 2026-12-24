@@ -187,7 +187,9 @@ long, from the last run.
 
 ![The Clearance page's Results tab at the current: the verdict, and per section the current, the ambient case, the temperature, the least clearance, the requirement, the margin, pass or fail and the governing rule, span and measure](../images/analyses/thermal-clearance-results.png)
 
-*The Results tab at a typed 900 A on the example line.*
+*The Results tab at a typed 900 A on the example line. One rule names a
+weather case that this check does not run, so the verdict adds NOT ALL
+CHECKED; a note on the safe side is grey, the others in colour.*
 
 Above the tables the Results tab names the ground the rules were
 measured to, as every clearance result does (since 2026-12-07): the
