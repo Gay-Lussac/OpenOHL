@@ -151,7 +151,7 @@ invented, for learning only.
 3. Click **take…** beside **elasticity** and choose the one of C24.
 4. Type the **density** your wood has; this tutorial invents 500 kg/m3.
    Both orange lines are gone.
-5. Run the cases again. The pole **fails**, by far: some 1 400 % in
+5. Run the cases again. The pole **fails**, by far: some 1 600 % in
    *broken wire*.
 
 ![Pole design for wood: the strength class C24, and in orange the two

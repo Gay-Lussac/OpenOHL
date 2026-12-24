@@ -207,10 +207,16 @@ fn the_example_line_gives_the_same_results_as_before() {
 /// their middle; compared field by field: points, spans and loads the same,
 /// in the usage CSV only the rows of T2 and T4 (their usage by the model,
 /// what governs, the notes): a new digest (before: 0x5766_1652_86a2_f19a).
+/// 2026-12-24: ASCE 10-97 with its own modulus of elasticity (200 GPa), and
+/// what a pole's bending adds at every height; compared field by field:
+/// points, spans and loads the same, in the usage CSV only the usage of T2
+/// and T4 by the model (5 % higher in every case: 31.2 to 32.7 % in *wind*)
+/// and of the pole T6 in two cases (10.7 to 10.8 %, 9.0 to 8.8 %): a new
+/// digest (before: 0x0002_92ce_fbbf_12de).
 #[test]
 fn the_typed_example_line_gives_the_same_results_as_before() {
     assert_eq!(
         digest("synthetic-line-typed.ohl.json", "typed"),
-        0x0002_92ce_fbbf_12de
+        0x3cac_2f2d_1b06_1ac3
     );
 }
