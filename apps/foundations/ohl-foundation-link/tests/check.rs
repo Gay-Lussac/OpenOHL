@@ -8,12 +8,13 @@
 
 use std::path::Path;
 
+use ohl_foundation_calc::giving::{ON_GIVING, with_law};
 use ohl_foundation_calc::{Input, calculate};
 use ohl_foundation_link::check::{
     Checked, Norm, Outcome, code, lines, offered, parameters_file, report,
 };
 use ohl_foundation_link::check_report::outcome;
-use ohl_foundation_link::open::{HERE, Lack, METHOD, NotJudged, SETTLE, open};
+use ohl_foundation_link::open::{HERE, Lack, METHOD, NotJudged, Open, SETTLE, open};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::{
@@ -315,6 +316,51 @@ fn what_is_open_is_never_a_pass() {
         "{:?}",
         c.not_judged
     );
+}
+
+/// What the giving of tied feet and of a slab leaves out depends on this
+/// foundation and its ground: said as such, none of it lost, with what makes
+/// it less.
+#[test]
+fn what_giving_feet_leave_out_is_of_this_foundation() {
+    let ground = example("gravel.ohlgr");
+    let tied = Site::new(&example("pad-with-tie-beams.ohlfo"), &ground);
+    let slab = example("pad-footing.ohlfo")
+        .replace("[footing", "[slab")
+        .replace("2.8 m", "12 m");
+    let slab = Site::new(&slab, &ground);
+    let of = |site: &Site| {
+        let mut l = loads();
+        for f in &mut l.cases[0].feet {
+            f.force = [0.0, 0.0, -120e3];
+        }
+        let taken = with_law(&site.foundation, &site.ground, &l.feet, |law| law.taken()).unwrap();
+        l.notes = taken.into_iter().map(str::to_owned).collect();
+        l.cases[0].solve = ON_GIVING.into();
+        let r = calculate(&site.input(&l)).unwrap();
+        let marked: Vec<&String> = (l.notes.iter().chain(&r.not_calculated))
+            .filter(|n| n.contains("NOT ON THE SAFE SIDE"))
+            .collect();
+        let o = open(Some(&r), &l, None);
+        for n in marked {
+            let once = o.here.iter().filter(|p| p.text == *n).count();
+            assert_eq!(once, 1, "{n}\n{:#?}", o.here);
+        }
+        o
+    };
+    let says = |o: &Open, words: &str| {
+        let all: Vec<&str> = (o.here.iter().map(|p| &*p.text))
+            .filter(|t| t.contains(words))
+            .collect();
+        assert_eq!(all.len(), 1, "{words}: {all:?}");
+        all[0].to_owned()
+    };
+    let margin = says(&of(&tied), "of that force more on every foot");
+    assert!(margin.contains("a highest stiffness close to the lowest makes it small"));
+    let o = of(&slab);
+    says(&o, "how the slab bends is not calculated");
+    says(&o, "that the slab bends, and that the ground is softer");
+    assert!(!o.here.iter().any(|p| p.text.contains("not given back")));
 }
 
 /// Each different thing is said once, with the feet and the load cases it

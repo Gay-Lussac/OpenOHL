@@ -116,6 +116,11 @@ kinds stand apart:
 | **nothing to settle; 2 NOT ON THE SAFE SIDE** | Nothing keeps it from passing. Something of this foundation, its ground, its loads or the design code's check makes the result too favourable. | Read them: each says what makes it safe. |
 | **nothing to settle; 5 of its methods** | Only what the methods leave out whatever they calculate, the same for every foundation by them, and that the feet are taken not to move while **The feet give** is off. NOT ON THE SAFE SIDE all the same. | Know them once; [the theory](../theory/foundations.md) says why. |
 
+With **The feet give** on, what is left out of the feet's movements is of the second kind, as it
+depends on this foundation's ground. For footings tied by beams it names the margin that covers the
+combinations not calculated. That margin gets small with a highest stiffness of the ground
+(`stiffness_upper`) close to the lowest.
+
 A reason said of many members or by several methods is one thing, with all of them named in the
 Foundation panel. Missing loads come before what else is to settle: with them the rest can differ.
 

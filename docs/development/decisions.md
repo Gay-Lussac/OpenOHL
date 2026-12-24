@@ -44,6 +44,8 @@ yet), alike in the table, the Foundation panel, the report and the command line
   until *The feet give* is switched on.
 - **In doubt a note is one of this foundation**, not of the method: a norm plugin's own notes are
   always counted there, because the program cannot tell what they depend on.
+- **What giving feet leave out is of this foundation**, not of the methods: the margin of tied feet
+  gets smaller with the highest stiffness given for its ground.
 - The results file of a calculation still names every single one.
 
 ## 2026-12-24 (built: the foundations of every structure in one table)
