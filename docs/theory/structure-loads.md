@@ -67,6 +67,22 @@ the solve ([Structure flexibility](structure-flexibility.md#structure-loads-at-l
 **Exact** within the wire model: no ruling span, each span its own
 tension, the strings swung.
 
+**The wind on the strings.** Of the wind \\( p A \\) on a string half acts
+on each of its ends. The half at a wire point is part of the solve (it
+swings the string); the half at a point of the structure goes to that
+point's load. Together the structures take the wind on the wires and the
+whole wind on the strings, whatever these hold: suspension, tension, V,
+strings under strings, braced posts. A string that holds only a jumper's
+end gives its whole wind to its top, a fixed post its own at its middle.
+Until 2026-12-24 the half at the structure was left out, and all of it on
+a string holding only a jumper's end: **not on the safe side**, by
+\\( p A / 2 \\) per string. Invented example, two spans of 300 m, a wire of
+28 mm, 500 Pa: the supports took 8514 N together with a string of
+0.4 m², where the wires and the string catch 8614 N; at the crossarm 2.5 %.
+(Where the wind blows against the pull of an angle, the load across is
+smaller with it: such a structure is judged by the wind from its other
+side.)
+
 ## The weight span of a structure check
 
 The check against [allowable

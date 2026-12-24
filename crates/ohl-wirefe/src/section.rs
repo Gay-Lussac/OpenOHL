@@ -571,7 +571,12 @@ impl FeSection {
             }
         }
         let solution = model.solve(budget)?;
-        Ok(self.summarise(&model, &solution, &piece_elements))
+        let mut result = self.summarise(&model, &solution, &piece_elements);
+        // The other half is held by the structure at the string's top.
+        for (support, elements) in result.supports.iter_mut().zip(&self.insulators) {
+            support.load.y -= elements.len() as f64 * state.insulator_wind / 2.0;
+        }
+        Ok(result)
     }
 
     fn summarise(
@@ -800,6 +805,18 @@ mod tests {
         let r = section.solve(&state, &default_fe_budget()).unwrap();
         assert!(r.supports[1].swing_deg > 15.0);
         assert!(r.spans[0].as_ref().unwrap().blowout > 1.0);
+        // The supports hold the whole wind on the strings (2026-12-24: half
+        // of it was left out).
+        let across = |r: &SectionResult| r.supports.iter().map(|s| s.load.y).sum::<f64>();
+        state.insulator_wind = 0.0;
+        let bare = section.solve(&state, &default_fe_budget()).unwrap();
+        let strings: usize = r.supports.iter().map(|s| s.insulator_forces.len()).sum();
+        let added = across(&bare) - across(&r);
+        let expected = strings as f64 * 150.0;
+        assert!(
+            (added / expected - 1.0).abs() < 0.02,
+            "{added} N of {expected} N"
+        );
     }
 
     #[test]

@@ -133,14 +133,15 @@ impl PostLoad {
 /// (its middle, the force there, N). The wind is the line's, across the
 /// line at its middle (else across the structure's ahead axis), times the
 /// structure's local wind factor — as on the strings; no ice, as on the
-/// strings. None where its points are missing.
+/// strings. None where its points are missing. (Also those of a string
+/// that holds no section's wire, which no solve of a section takes in.)
 pub fn own_load(
     line: &Line,
     structure: &Structure,
     post: &InsulatorString,
     case: &WeatherCase,
 ) -> Option<(Point, Point)> {
-    let base = structure.point(&post.top)?.position;
+    let base = structure.node(&post.top)?.position();
     let top = structure.wire(&post.wire)?.position;
     let middle = [0, 1, 2].map(|k| 0.5 * (base[k] + top[k]));
     let mut f = [0.0, 0.0, -post.weight];

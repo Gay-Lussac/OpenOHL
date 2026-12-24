@@ -3663,7 +3663,7 @@ fn loads_of_open(
     // a post's top or to a wire point fixed to the structure lost its load
     // there: not on the safe side): their pull on the wire point, through
     // its strings to their tops, shared equally, each with its whole
-    // weight; on a wire point without strings, there; on a fixed post's
+    // weight and wind; on a wire point without strings, there; on a fixed post's
     // top, at the post's base with its lever. And on a fixed post's clamp
     // holding a jumper in a fixed direction, the jumper's moment
     // ([`AttachmentLoad::couple`]). Simplification: the jumper's ends are
@@ -3792,7 +3792,17 @@ fn loads_of_open(
                         continue;
                     };
                     let mut f = force.map(|x| x * share);
-                    f[2] -= string.weight;
+                    // The string's weight and the wind on it, all of both
+                    // here: the jumper's end force holds none of it
+                    // (2026-12-24: the wind was left out before, not on the
+                    // safe side). (A fixed post's are added above.)
+                    if !string.post
+                        && let Some((_, own)) = ohl_line::post::own_load(line, structure, string, w)
+                    {
+                        for (f, own) in f.iter_mut().zip(own) {
+                            *f += own;
+                        }
+                    }
                     let place = Place {
                         structure: &point.structure,
                         label: &string.top,
@@ -4350,8 +4360,11 @@ mod local_tests;
 
 #[cfg(test)]
 mod post_tests;
+
 #[cfg(test)]
 mod pull_tests;
+#[cfg(test)]
+mod string_wind_tests;
 
 #[cfg(test)]
 mod level_tests;

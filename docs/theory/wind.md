@@ -257,7 +257,8 @@ left out.
   string's `wind_area` along \\( \hat w \\) at its structure (the
   bisector's direction there). Exact for a plumb string (square to every
   horizontal wind); **Conservative** for an inclined or strain string (no
-  reduction for its angle to the wind).
+  reduction for its angle to the wind). Half acts at each end, the
+  structure's half in [its load](structure-loads.md#the-loads-at-the-points).
 - **Objects on the wires** (marker balls, spacers' bodies, given areas):
   their area as given, along \\( \hat w \\) of their span.
   **Simplification:** a cylinder's or box's area is the one given (across

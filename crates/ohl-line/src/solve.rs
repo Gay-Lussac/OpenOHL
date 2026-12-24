@@ -276,6 +276,10 @@ struct Built {
     supports: Vec<Vec<(String, usize)>>,
     /// For each section point, its holder's free nodes, labelled.
     free: Vec<Vec<(String, usize)>>,
+    /// The wind on the strings' ends held by the structure (half of each
+    /// string's), per subconductor, with their nodes: not in the model (a
+    /// fixed node moves by no load), added to the support's force there.
+    top_wind: Vec<(usize, Vector3<f64>)>,
     /// Its span points' nodes on the wire, labelled.
     span_points: Vec<(String, usize)>,
     /// The spacers it holds: truss, fixed node.
@@ -1850,6 +1854,7 @@ fn build(
     let mut members = Vec::with_capacity(n);
     let mut supports = Vec::with_capacity(n);
     let mut frees = Vec::with_capacity(n);
+    let mut on_structure: Vec<Vec<usize>> = Vec::with_capacity(n);
     let mut free_labels: Vec<Vec<(String, usize)>> = Vec::with_capacity(n);
     // A section end next to a broken span holds no wire.
     let dead: Vec<bool> = (0..n)
@@ -1867,6 +1872,7 @@ fn build(
             clamps.push(model.nodes.len() - 1);
             supports.push(Vec::new());
             frees.push(Vec::new());
+            on_structure.push(Vec::new());
             free_labels.push(Vec::new());
             members.push(Vec::new());
             continue;
@@ -1907,6 +1913,7 @@ fn build(
                 .collect(),
         );
         frees.push(free_nodes.clone());
+        on_structure.push(fixed_nodes.clone());
         free_labels.push(
             holder
                 .free
@@ -1934,8 +1941,11 @@ fn build(
         );
     }
 
-    // Wind on the strings: half of each string's on each of its free ends,
-    // across the line there.
+    // Wind on the strings: half of each string's on each of its ends, across
+    // the line there. The half of an end on the structure goes to that
+    // support's force (2026-12-24: it was left out before, not on the safe
+    // side); another section's clamp takes its half in that section's solve.
+    let mut top_wind: Vec<(usize, Vector3<f64>)> = Vec::new();
     for (k, holder) in layout.iter().enumerate() {
         if case.wind_pressure.si() <= 0.0 {
             break;
@@ -1967,8 +1977,12 @@ fn build(
                 }
             };
             for end in [m.top, m.bottom] {
-                if let At::Free(i) = end {
-                    model.nodes[frees[k][i]].load += push;
+                match end {
+                    At::Free(i) => model.nodes[frees[k][i]].load += push,
+                    At::Fixed(i) if holder.fixed[i].2.is_none() => {
+                        top_wind.push((on_structure[k][i], push));
+                    }
+                    At::Fixed(_) => {}
                 }
             }
         }
@@ -2182,6 +2196,7 @@ fn build(
         members,
         supports,
         free: free_labels,
+        top_wind,
         spacers,
         span_points,
         dead,
@@ -4486,6 +4501,9 @@ fn solve_fe(
                     .iter()
                     .map(|(label, n)| {
                         let mut force = -solution.reactions[*n] * bundle;
+                        for (_, push) in built.top_wind.iter().filter(|(at, _)| at == n) {
+                            force += push * bundle;
+                        }
                         let mut moment = Vector3::zeros();
                         if *n == built.clamps[k] {
                             force += on_fixed[k];

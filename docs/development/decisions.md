@@ -29,6 +29,25 @@ development (not approved yet).
 - **One question for all**, whether a line needs the libraries, instead of
   ten copies of a narrower one.
 
+## 2026-12-24 (three corrections in the core)
+
+**Decision (2026-12-24):** "Okay go ahead" — on three proposals of the
+review. Built, in active development (not approved yet).
+
+- **The whole wind on the insulator strings reaches the structure**
+  ([theory](../theory/structure-loads.md#the-loads-at-the-points)). Half of
+  each string's wind acts at its top and was left out of the structure's
+  load, and all of it on a string that holds only a jumper's end. Every
+  load with wind now has half the wind on its strings more, in the wind's
+  direction: larger (2.5 % at a suspension point in the example there),
+  but smaller where the wind blows against an angle's pull. On the typed
+  example line with an area of 0.4 m² given to every string and 600 Pa:
+  120 N at each point, the usage by the loads of the structure that moves
+  most from 76.1 % to 77.7 %. The example lines as they are give their strings no area: no
+  change. With rigid structures no position, tension, swing or clearance
+  changes; at calculation levels 3 and 4 the structures bend a little more
+  (the example's pole 308 mm instead of 302 mm).
+
 ## 2026-12-24 (micropiles that give under the structure)
 
 Built, in active development (not approved yet).
