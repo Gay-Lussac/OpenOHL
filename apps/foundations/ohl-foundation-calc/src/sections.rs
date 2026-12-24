@@ -35,6 +35,7 @@ use crate::plane::{self, Load, Section};
 use crate::result::{
     Assumption, CaseResult, Demand, FootResult, InsideResult, PartForces, Results, Value,
 };
+use crate::uphill::Push;
 use crate::{Input, value};
 
 /// The pull of a chimney's uprights.
@@ -113,6 +114,7 @@ pub fn add(r: &mut Results, input: &Input, profiles: &Profiles) {
         inside: &inside,
         ratio: Of::ratio(input),
         pushed: !r.from_uphill.is_empty(),
+        on_a_slab: (input.foundation.slab.as_ref()).and_then(|_| r.from_uphill.first().cloned()),
     };
     if parts.cage.is_some() || parts.pad.is_some() {
         for (k, foot) in input.loads.feet.iter().enumerate() {
@@ -149,25 +151,26 @@ pub fn add(r: &mut Results, input: &Input, profiles: &Profiles) {
         if !r.from_uphill.is_empty() {
             for m in r.frame.iter_mut().filter(|m| m.id.starts_with(BEAM)) {
                 m.assumptions
-                    .extend([from_uphill(false), not_safe(PUSH_ON_BEAMS)]);
+                    .extend([from_uphill(false), safe(PUSH_ON_BEAMS)]);
             }
         }
     }
 }
 
-/// Said where the push of the ground uphill is not in what a part takes: of
-/// the chimneys of a slab.
-pub const PUSH_ON_A_SLAB: &str = "the push of the ground uphill is not in the chimneys of a slab, \
-    only in the slab's own results; safe once it is shared out among them";
-/// Of the beams between footings.
-pub const PUSH_ON_BEAMS: &str = "the ground uphill pushes the beams too: that is on their footings, \
-    half on each, and how it bends a beam sideways between them is not in it; safe once that push \
-    times the beam's length over 8 is added to the level moment";
+/// How a slab's chimneys have the push of the ground uphill in them.
+const PUSH_ON_A_SLAB: &str = "what the ground uphill pushes above the slab leans on its chimneys, \
+    half of it on each: twice what there is, as nothing says how they share it; not in the \
+    demand, which is the structure's alone; with it and without it, the worst counts";
+/// How the beams between footings have it.
+const PUSH_ON_BEAMS: &str = "the ground uphill pushes the beams too: half of that is on either \
+    footing, and what it does to a beam between them is added as a bound, never less than there \
+    can be: its level moment as if both ends turned freely, and that of the beams across it; each \
+    part the way that makes it larger";
 
 /// Said on a slope that pushes the foundation.
 fn from_uphill(on_a_slab: bool) -> Assumption {
     if on_a_slab {
-        not_safe(PUSH_ON_A_SLAB)
+        safe(PUSH_ON_A_SLAB)
     } else {
         safe(
             "the push of the ground uphill is in it, though not in the demand, which is the \
@@ -184,6 +187,8 @@ struct Of<'a> {
     ratio: Option<f64>,
     /// The ground uphill pushes the foundation.
     pushed: bool,
+    /// That push on a slab, whose chimneys share it.
+    on_a_slab: Option<Push>,
 }
 
 /// Said where a modulus is missing.

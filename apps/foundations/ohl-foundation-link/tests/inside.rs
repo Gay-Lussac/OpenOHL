@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use ohl_foundation_calc::result::InsideResult;
-use ohl_foundation_calc::{Input, calculate, calculate_with, within};
+use ohl_foundation_calc::{Input, Results, calculate, calculate_with, within};
 use ohl_foundation_link::check::{Checked, Inside, Judged, Norm, Outcome, lines};
 use ohl_foundation_link::check_report::outcome;
 use ohl_foundation_model::foundation::FoundationType;
@@ -388,23 +388,29 @@ fn the_push_from_uphill_reaches_the_inside_with_its_factor() {
     assert!(more > 8, "{more}");
 }
 
-/// Where that push is not in what a part takes, it is said with the outcome:
-/// between the footings a beam is pushed sideways.
+/// What that push does to the beams between the footings has the factor too, and
+/// nothing is said to be left out of them.
 #[test]
-fn a_part_without_the_push_from_uphill_is_said() {
+fn the_push_on_the_beams_has_its_factor() {
     let Some(dir) = folder("inside-uphill-beams") else {
         return;
     };
     let mut site = Site::new(&example("tie-beams-with-bars.ohlfo").replace("2.4 m", "4 m"));
-    let said = |c: &Checked| {
-        c.not_safe
-            .iter()
-            .any(|n| n.contains("pushes the beams too"))
-    };
-    let level = site.check(&dir, "example-apart", &loads(PULLED), &[]);
     site.on_a_slope();
-    let c = site.check(&dir, "example-apart", &loads(PULLED), &[]);
-    assert!(said(&c) && !said(&level), "{:#?}", c.not_safe);
+    // (Pressed alike, no beam is bent level by the legs.)
+    let pressed = loads([[0.0, -300e3]; 4]);
+    let c = site.check(&dir, "example-apart", &pressed, &[]);
+    assert!(!c.not_safe.iter().any(|n| n.contains("pushes the beams")));
+    let level = |r: &Results| {
+        let m = r.frame.iter().find(|m| m.id == "section-beam").unwrap();
+        m.cases[0].value("M_h").unwrap()
+    };
+    let input = site.input(&pressed);
+    let mut once = calculate_with(&input, &[1.0]).unwrap();
+    within::add(&mut once, &input, &profiles(), &[]);
+    let once = level(&once);
+    let theirs = level(c.situations.last().unwrap().results.as_ref().unwrap());
+    assert!((theirs / once - 1.23).abs() < 0.01, "{theirs} {once}");
 }
 
 /// The beams of a frame: once for the structure, by the forces the frame's own

@@ -240,6 +240,15 @@ impl FootLoad {
             self.moment[1] + depth * self.force[0],
         ]
     }
+
+    /// Both together.
+    #[must_use]
+    pub fn and(&self, other: &Self) -> Self {
+        Self {
+            force: [0, 1, 2].map(|i| self.force[i] + other.force[i]),
+            moment: [0, 1, 2].map(|i| self.moment[i] + other.moment[i]),
+        }
+    }
 }
 
 impl SupportLoads {

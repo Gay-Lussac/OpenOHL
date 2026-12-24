@@ -280,6 +280,9 @@ optionally a largest rotation, and gives `Results`.
   structure's, so `hold` never sees it; `Results::from_uphill` has it as a load of its own (force, height, way) for what a pad and a
   chimney need for their bending. `Law` adds it to what a structure on giving feet hands over. A plugin finds it named in
   every case's values (`H_g`) and in the measures; its own rules on the loads sent are open.
+  What it does to a frame's beams between their footings (`uphill::across`, bounds) goes into the run with the push:
+  into every `BeamBent`, twice, pulled and pushed more, and into the largest forces. A slab's chimneys get their part in
+  `sections/upright.rs` from `Push::on_a_chimney`; `Push` keeps the factor per load case for that.
 - **Boreholes** (`ohl-foundation-model::boreholes`): `GroundProfile::under` gives the column between them,
   so nothing after it knows of them either. `under_of` says beside it how it was taken (`Between`: shares,
   metres outside, how deep was looked, what was open). `ohl_foundation_link::on_line` puts a ground at the
@@ -419,8 +422,7 @@ Built 2026-12-23, in active development (not approved yet). No change of the int
 - **Factors reach the inside as they do the ground.** `check::situation` calculates each situation with
   the factored loads and ground, and then calls `within::add_with` on those results. The push of the
   ground uphill gets its factor there too, also in the load cases with a foot at its resistance, which are
-  calculated anew. What a part takes without that push (`sections::PUSH_ON_A_SLAB`, `PUSH_ON_BEAMS`) is
-  said with the outcome.
+  calculated anew.
 - **Only by name.** The methods `hold-…` and `section-…` are calculated and sent for a situation that
   names them. An empty `methods` still means every method *of the ground*, so a plugin written before gets
   what it got and loses no time.

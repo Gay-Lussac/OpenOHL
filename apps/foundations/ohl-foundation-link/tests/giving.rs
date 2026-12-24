@@ -9,7 +9,7 @@
 use std::path::Path;
 
 use ohl_core::units::{Length, Stress};
-use ohl_foundation_calc::giving::with_law;
+use ohl_foundation_calc::giving::{Sideways, State, with_law};
 use ohl_foundation_calc::sections::CHIMNEY;
 use ohl_foundation_calc::{Input, calculate, within};
 use ohl_foundation_link::check::{Norm, Outcome};
@@ -23,7 +23,7 @@ use ohl_foundation_link::{
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::inside::Profiles;
-use ohl_foundation_model::loads::{CaseLoads, SupportLoads};
+use ohl_foundation_model::loads::{CaseLoads, FootLoad, SupportLoads};
 use ohl_structure_loads::{At, LoadRow, Source};
 
 mod example_plugin;
@@ -516,13 +516,9 @@ fn a_pole_and_its_ground_settle() {
     );
     let again =
         ohl_foundation_calc::giving::with_law(&site.foundation, &site.ground, &l.feet, |law| {
-            law.moves(
-                &ohl_foundation_calc::giving::State::of(&[true]),
-                &l.cases[1].feet,
-                None,
-            )
-            .unwrap()
-            .feet[0][4]
+            law.moves(&State::of(&[true]), &l.cases[1].feet, None)
+                .unwrap()
+                .feet[0][4]
         });
     assert!((again.unwrap() - lean).abs() < 2e-3 * lean);
     assert!(l.notes.iter().any(|n| n.contains("largest tilt")));
@@ -697,6 +693,113 @@ fn a_foot_at_its_resistance() {
     let n = l.cases.len() + on.at_limit.iter().position(|c| c == there).unwrap();
     assert_eq!(m.cases[n].title, there.title());
     assert!(first(n) > 0.0);
+}
+
+/// The same on ground that falls to one side: a foot gets there under no more
+/// load than on level ground, the feet still take the whole load together, and
+/// each that is pressed moves as on level ground with the push of the ground
+/// uphill, by hand, put on it beside its leg's load. (The bases alone: what
+/// the ground beside holds is less on a slope.)
+#[test]
+fn a_foot_at_its_resistance_on_a_slope() {
+    // (Its legs steep, so that they hardly spread the feet.)
+    let steep = PYRAMID.replace("[0, 0, 4]", "[0, 0, 12]");
+    let first = |site: &Site| {
+        ((4..80).map(|k| f64::from(k) * 5e3))
+            .find_map(|h| {
+                let rows = vec![row("wind", "top", [h, 0.3 * h, 100e3])];
+                let (l, on) = solve(&steep, Some(rows), None, Some(site)).unwrap();
+                let on = on.unwrap();
+                (!on.limits.is_empty()).then_some((h, l, on))
+            })
+            .expect("a foot at its resistance")
+    };
+    let level = Site::pads();
+    let (flat, _, on_level) = first(&level);
+    // On the 2.8 × 2.8 m of a footing 2.5 m deep: 0.3 m of topsoil without a
+    // friction angle, gravel below; and how high above the underside.
+    let [sin, tan] = [f64::sin, f64::tan].map(|f| f(6f64.to_radians()));
+    let k = |phi: f64| (1.0 - phi.to_radians().sin()) * (1.0 + sin);
+    let [top, rest] = [k(0.0) * 16e3 * 0.3, k(33.0) * 19e3 * 2.2].map(|f| 2.8 * 2.8 * tan * f);
+    let push = top + rest;
+    let above = (top * 2.35 + rest * 1.1) / push;
+    let bases_alone =
+        GroundProfile::parse(&example("gravel.ohlgr").replace("subgrade_at_2m", "# ")).unwrap();
+    for (way, sign) in [("90", 1.0), ("270", -1.0)] {
+        let slope = format!("slope = \"6 deg\"\nslope_direction = \"{way} deg\"");
+        let ground = example("gravel.ohlgr").replace("slope = \"0 deg\"", &slope);
+        let site = Site::new(&example("pad-footing.ohlfo"), &ground);
+        let (h, l, on) = first(&site);
+        assert!(h <= flat, "{way}: {h} {flat}");
+        let full = &on.limits[0];
+        assert_eq!(full.way, Way::Pulled);
+        assert!(full.load <= on_level.limits[0].load * (1.0 + 1e-9));
+        let c = (on.at_limit.iter())
+            .find(|c| c.solve == format!("{}, foot {} at its resistance", full.state, full.foot))
+            .unwrap();
+        let sum = [0, 1, 2].map(|i| c.feet.iter().map(|f| f.force[i]).sum::<f64>());
+        for (s, of) in sum.into_iter().zip([h, 0.3 * h, -100e3]) {
+            assert!((s - of).abs() < 1.0, "{sum:?}");
+        }
+        let soft: Vec<bool> = (l.feet.iter())
+            .map(|f| full.state.contains(&f.id))
+            .collect();
+        // Downhill, 4 m away, the feet stand higher above the ground.
+        let up = |k: usize| {
+            let downhill = l.feet[k].position[0] * sign > 0.0;
+            if downhill { 4.0 * tan } else { 0.0 }
+        };
+        // (A pulled foot is left out: pressed a little instead.)
+        let both: Vec<FootLoad> = (c.feet.iter().enumerate())
+            .map(|(k, f)| {
+                let mut f = *f;
+                if f.force[2] > 0.0 {
+                    f.force = [0.0, 0.0, -100e3];
+                }
+                f.moment[0] -= up(k) * f.force[1];
+                f.moment[1] += up(k) * f.force[0];
+                // (Below the foot, 0.3 m above the ground.)
+                f.force[0] += sign * push;
+                f.moment[1] -= sign * push * (2.8 - above);
+                f
+            })
+            .collect();
+        let state = State::of(&soft);
+        // (A pulled foot is left out: pressed a little instead.)
+        let both: Vec<FootLoad> = (both.into_iter())
+            .map(|mut f| {
+                if f.force[2] > 0.0 {
+                    f = FootLoad::default();
+                    f.force[2] = -100e3;
+                }
+                f
+            })
+            .collect();
+        let hand = with_law(&level.foundation, &bases_alone, &l.feet, |law| {
+            law.moves(&state, &both, Some(Sideways::AsBefore)).unwrap()
+        })
+        .unwrap();
+        let moved = (on.moved.iter()).find(|m| m.state == full.state).unwrap();
+        let mut held = 0;
+        for (k, f) in l.feet.iter().enumerate().filter(|(_, f)| f.id != full.foot) {
+            if c.feet[k].force[2] > 0.0 {
+                continue;
+            }
+            held += 1;
+            let mut by_hand = hand.feet[k];
+            by_hand[0] += up(k) * by_hand[4];
+            by_hand[1] -= up(k) * by_hand[3];
+            for (a, b) in moved.feet[k].iter().zip(by_hand) {
+                assert!(
+                    (a - b).abs() <= 1e-3 * b.abs() + 1e-7,
+                    "{way}, {}: {:?} {by_hand:?}",
+                    f.id,
+                    moved.feet[k]
+                );
+            }
+        }
+        assert_eq!(held, 2);
+    }
 }
 
 /// The pole overturns in its ground: no result, and what can be done.
@@ -893,3 +996,4 @@ fn a_foundation_that_fails_never_passes_by_giving() {
         }
     }
 }
+

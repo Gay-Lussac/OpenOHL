@@ -141,13 +141,14 @@ pub fn calculate_with(input: &Input, times: &[f64]) -> Result<Results, String> {
     if input.foundation.frame.is_some() {
         framed::prepare(&mut sites, input)?;
     }
-    match uphill::pushes(&sites, input) {
-        Ok(all) if all.is_empty() => {
+    let pushes = uphill::pushes(&sites, input);
+    match pushes.and_then(|all| Ok((all, uphill::across(&sites, input)?))) {
+        Ok((all, _)) if all.is_empty() => {
             let mut out = by_every_method(input, &columns, &sites);
             out.notes.extend(uphill::left_out(&sites, input.ground));
             Ok(out)
         }
-        Ok(all) => {
+        Ok((all, across)) => {
             let mut without = by_every_method(input, &columns, &sites);
             let loads = uphill::added(input.loads, &all, times);
             let pushed = Input {
@@ -156,6 +157,9 @@ pub fn calculate_with(input: &Input, times: &[f64]) -> Result<Results, String> {
             };
             let mut with = by_every_method(&pushed, &columns, &sites);
             uphill::on_chimneys(&mut with, input.loads, &all, times);
+            if let Some(across) = &across {
+                uphill::on_beams(&mut with, input.loads, across, times);
+            }
             if input.foundation.block.is_some() {
                 let above = uphill::at_the_surface(&all, &sites);
                 let loads = uphill::added(input.loads, &above, times);

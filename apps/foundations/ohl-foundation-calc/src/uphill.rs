@@ -40,7 +40,8 @@ use ohl_foundation_model::origin::Missing;
 use ohl_foundation_model::units::WATER;
 use serde::Serialize;
 
-use crate::result::{CaseResult, FootResult, Kind, MethodResult, Results, Turned};
+use crate::framed::FORCES;
+use crate::result::{BeamBent, CaseResult, FootResult, Kind, MethodResult, Results, Turned};
 use crate::site::Site;
 use crate::{Input, footings, value};
 
@@ -65,6 +66,12 @@ pub struct Push {
     /// chimney, the ground on the pad with it (safe side).
     #[serde(skip)]
     leans: f64,
+    /// What is pushed above the chimney's foot, N, and its moment there, N·m.
+    #[serde(skip)]
+    above_pad: [f64; 2],
+    /// How many times as large it is in each load case (none given: 1).
+    #[serde(skip)]
+    times: Vec<f64>,
 }
 
 /// The ground at rest against an upright face over its vertical stress,
@@ -207,11 +214,11 @@ pub(crate) fn pushes(sites: &[Site], input: &Input) -> Result<Vec<Push>, Missing
         let pad = (input.foundation.footing.as_ref()).map_or(0.0, |f| f.pad_height.si());
         // (The larger of both states of the water, force and moment each.)
         let mut most = [0.0_f64; 2];
-        let mut on_chimney = 0.0_f64;
+        let mut above_pad = [0.0_f64; 2];
         for s in site.waters() {
             let of = on(s, input, falls.angle, depth)?;
-            let [_, moment] = on(s, input, falls.angle, (depth - pad).max(0.0))?;
-            on_chimney = on_chimney.max(share * moment);
+            let there = on(s, input, falls.angle, (depth - pad).max(0.0))?;
+            above_pad = [0, 1].map(|i| above_pad[i].max(share * there[i]));
             most = [0, 1].map(|i| most[i].max(share * of[i]));
         }
         if most[0] > 0.0 {
@@ -227,11 +234,186 @@ pub(crate) fn pushes(sites: &[Site], input: &Input) -> Result<Vec<Push>, Missing
                 },
                 way: site.way(),
                 height: site.foot + depth,
-                leans: (on_chimney - (most[1] - most[0] * pad)).max(0.0),
+                leans: (above_pad[1] - (most[1] - most[0] * pad)).max(0.0),
+                above_pad,
+                times: Vec::new(),
             });
         }
     }
     Ok(out)
+}
+
+/// What the push does to a beam of a frame between its footings. The frame's
+/// own calculation has it as loads on them, half of each beam's on either.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct Across {
+    /// The beam's length between the pads, m.
+    long: f64,
+    /// Per metre of it: across it, along it, N/m, and round it, N.
+    per_metre: [f64; 3],
+    /// The most its level moment is by what pushes it, N·m: as if both ends
+    /// turned freely about the middles of their footings.
+    moment: f64,
+}
+
+impl Across {
+    /// The bounds of what it adds to its level moment, its level shear, its
+    /// axial force and its twist; `other`: the beams across it.
+    fn adds(&self, other: &Self) -> [f64; 4] {
+        let [over, beside, round] = self.per_metre;
+        let long = self.long.max(1e-9);
+        [
+            self.moment + other.moment,
+            over * long / 2.0 + (self.moment + 2.0 * other.moment) / long,
+            beside * long / 2.0 + 2.0 * self.moment / other.long.max(1e-9),
+            round * long,
+        ]
+    }
+
+    fn new(long: f64, per_metre: [f64; 3], pad: f64) -> Self {
+        Self {
+            long,
+            per_metre,
+            moment: per_metre[0] * long * (long / 8.0 + pad / 4.0),
+        }
+    }
+}
+
+/// The same for the beams right of the line and those along it: under all of
+/// them the ground of the footing with the largest push (safe side). None: no
+/// frame.
+///
+/// **Bounds, not a calculation.** A beam of the clear length l pushed by w per
+/// metre, with s from the middle of a footing to its edge, has at the most
+/// M̂ = w l²/8 + w l s/2 anywhere, whatever holds its ends. Those hand no more
+/// than M̂ of theirs on to a beam that meets them there. So a beam gets at the
+/// most its own M̂ and that of the beams across it, and from equilibrium their
+/// shear and axial force.
+pub(crate) fn across(sites: &[Site], input: &Input) -> Result<Option<[Across; 2]>, Missing> {
+    let Some(f) = &input.foundation.frame else {
+        return Ok(None);
+    };
+    let mut out = [Across::default(); 2];
+    let mut most = [[0.0_f64; 3]; 2];
+    let half = f.height.si() / 2.0;
+    for site in sites {
+        let Some(falls) = site.falls() else {
+            continue;
+        };
+        let depth = site.top + site.depth;
+        let under = f.underside.si().min(depth);
+        let share = counts(input.ground, depth);
+        if share < LITTLE || under <= 0.0 {
+            continue;
+        }
+        for s in site.waters() {
+            let [force, moment] = pressed(s, input, falls.angle, under)?
+                .on(f.width.si(), 1.0)
+                .map(|v| share * v);
+            let round = (moment - force * half).abs();
+            for (i, most) in most.iter_mut().enumerate() {
+                // (Not given: across every beam, and along it.)
+                let [along, over] = (site.way()).map_or([1.0; 2], |w| [w[i].abs(), w[1 - i].abs()]);
+                let of = [force * over, force * along, round * over];
+                *most = [0, 1, 2].map(|k| most[k].max(of[k]));
+            }
+        }
+        for (i, a) in out.iter_mut().enumerate() {
+            let at = || input.loads.feet.iter().map(|f| f.position[i]);
+            let apart = at().fold(f64::NEG_INFINITY, f64::max) - at().fold(f64::MAX, f64::min);
+            *a = Across::new((apart - site.plan[i]).max(0.0), most[i], site.plan[i]);
+        }
+    }
+    Ok(Some(out))
+}
+
+/// Puts it into the forces of the beams in `r`, the run with the push: in
+/// every state and place looked at, each part the way that makes it larger.
+pub(crate) fn on_beams(r: &mut Results, loads: &SupportLoads, all: &[Across; 2], times: &[f64]) {
+    if all.iter().all(|a| a.per_metre[0] + a.per_metre[1] <= 0.0) {
+        return;
+    }
+    let along = |b: &BeamBent| {
+        let [from, to] = b.feet.map(|k| loads.feet[k].position);
+        usize::from((to[1] - from[1]).abs() > (to[0] - from[0]).abs())
+    };
+    for c in (r.frame.iter_mut().filter(|m| m.id == FORCES)).flat_map(|m| &mut m.cases) {
+        let times = times.get(c.case).copied().unwrap_or(1.0);
+        let mut most = [0.0_f64; 4];
+        c.bent = (std::mem::take(&mut c.bent).into_iter())
+            .flat_map(|b| {
+                let run = along(&b);
+                let adds = all[run].adds(&all[1 - run]).map(|v| times * v);
+                for (most, by) in most.iter_mut().zip(adds) {
+                    *most = most.max(by);
+                }
+                let [level, shear, axial, round] = adds;
+                let more = |v: f64, by: f64| v + by.copysign(v);
+                [-1.0, 1.0].map(|sign| BeamBent {
+                    axial: b.axial + sign * axial,
+                    shear: [b.shear[0], more(b.shear[1], shear)],
+                    moment: [b.moment[0], more(b.moment[1], level)],
+                    twist: more(b.twist, round),
+                    ..b
+                })
+            })
+            .collect();
+        if c.bent.is_empty() || times <= 0.0 {
+            continue;
+        }
+        larger_in_beams(c, loads);
+        let [level, shear, axial, round] = most.map(|v| v / 1e3);
+        c.notes.push(format!(
+            "what the ground uphill pushes the beams with between their footings is in the largest \
+             forces, not in the forces along the beams: up to {level:.1} kN·m level moment, \
+             {shear:.1} kN level shear, {axial:.1} kN axial force and {round:.1} kN·m twist more"
+        ));
+    }
+}
+
+/// The largest level moment, twist and axial force of a case from what its
+/// beams have now.
+fn larger_in_beams(c: &mut CaseResult, loads: &SupportLoads) {
+    type Part = (
+        &'static str,
+        &'static str,
+        &'static str,
+        fn(&BeamBent) -> f64,
+    );
+    let of: [Part; 4] = [
+        ("axial force, pulled", "N+", "N", |b| b.axial),
+        ("axial force, pushed", "N−", "N", |b| -b.axial),
+        ("twisting moment", "T", "N·m", |b| b.twist.abs()),
+        ("level bending moment", "M_h", "N·m", |b| b.moment[1].abs()),
+    ];
+    for (what, symbol, unit, f) in of {
+        let Some(b) = c.bent.iter().max_by(|a, b| f(a).total_cmp(&f(b))) else {
+            return;
+        };
+        if f(b) <= 0.0 {
+            continue;
+        }
+        let [from, to] = b.feet.map(|k| loads.feet[k].id.as_str());
+        let at = if symbol == "M_h" {
+            format!(", {:.2} m from {from}", b.at)
+        } else {
+            String::new()
+        };
+        let new = value(
+            &format!("{what} (beam {from}–{to}{at})"),
+            symbol,
+            f(b),
+            unit,
+        );
+        match c.values.iter().position(|v| v.symbol == symbol) {
+            Some(k) => c.values[k] = new,
+            None => {
+                // (Before the feet's own.)
+                let first = c.values.iter().position(|v| v.name.starts_with("foot "));
+                c.values.insert(first.unwrap_or(c.values.len()), new);
+            }
+        }
+    }
 }
 
 /// Said where the ground slopes and level ground on both sides takes the push
@@ -271,13 +453,26 @@ impl Push {
         }
     }
 
+    /// What a slab's chimney gets of the push on the ground above the slab,
+    /// beside its leg's `load` in the load case `k`, as a load at the foot:
+    /// at the chimney's foot, `high` m below, with the right moment. Every
+    /// chimney half of all that is pushed: with one behind the other the
+    /// first may take it for both (safe side: twice what there is).
+    pub(crate) fn on_a_chimney(&self, load: &FootLoad, k: usize, high: f64) -> FootLoad {
+        let half = self.times.get(k).copied().unwrap_or(1.0) / 2.0;
+        let [force, moment] = self.above_pad.map(|v| half * v);
+        let [x, y] = self.way_with(load);
+        let back = moment - force * high;
+        FootLoad {
+            force: [force * x, force * y, 0.0],
+            moment: [-back * y, back * x, 0.0],
+        }
+        .and(load)
+    }
+
     /// `load` with it.
     pub(crate) fn with(&self, load: &FootLoad, times: f64) -> FootLoad {
-        let own = self.load(load, times);
-        FootLoad {
-            force: [0, 1, 2].map(|i| load.force[i] + own.force[i]),
-            moment: [0, 1, 2].map(|i| load.moment[i] + own.moment[i]),
-        }
+        self.load(load, times).and(load)
     }
 }
 
@@ -563,6 +758,9 @@ pub(crate) fn say(r: &mut Results, all: Vec<Push>, times: &[f64], sites: &[Site]
             .into(),
     );
     r.from_uphill = all;
+    for p in &mut r.from_uphill {
+        p.times = times.to_vec();
+    }
 }
 
 /// The value among the measures: what a plugin gets beside the loads.
@@ -607,6 +805,110 @@ mod tests {
         let of = |a: &[i32], b: &[i32]| of_both(&mut a.to_vec(), b);
         assert_eq!(of(&[1, 2], &[3]), [1, 2, 3]);
         assert!(of(&[], &[3]).is_empty() && of(&[1], &[]).is_empty());
+    }
+
+    /// The bounds on the beams against the frame's own calculation: what
+    /// pushes a beam put on its footings with the moments of a beam held at
+    /// both ends, and that beam's moments added to those it gets. Oblong
+    /// frames, footings that hardly hold a turn or much, slender and stout
+    /// beams, both ways pushed at once.
+    #[test]
+    fn what_pushes_a_beam_stays_below_its_bounds() {
+        use crate::frame::{Base, Beam, Bed, Corner, Frame, Load, Pulled};
+        const PAD: f64 = 2.0;
+        let mut nearest = [0.0_f64; 3];
+        for apart in [[6.0, 6.0], [5.0, 11.0]] {
+            for (along, stout, ahead_less) in [
+                (1e5, 1.0, 1.0),
+                (1e7, 1.0, 1.0),
+                (1e9, 1.0, 1.0),
+                (1e7, 0.05, 1.0),
+                (1e5, 30.0, 1.0),
+                (1e4, 1.0, 1e-4),
+            ] {
+                for push in [[0.0, 5e3], [5e3, 0.0], [3e3, 4e3], [-3e3, 4e3]] {
+                    let [x, y] = apart.map(|v| v / 2.0);
+                    let beam = |ends, ahead: bool| Beam {
+                        ends,
+                        ahead,
+                        stiff: PAD / 2.0,
+                        height: 0.4,
+                        beds: vec![Bed {
+                            from: 0.0,
+                            to: apart[usize::from(ahead)] - PAD,
+                            springs: 0.0,
+                            weight: 0.0,
+                        }],
+                        differ: false,
+                        bending: [6e8, 2.5e8 * stout * if ahead { ahead_less } else { 1.0 }],
+                        axial: 1.2e10,
+                        twist: 1e8,
+                    };
+                    let frame = Frame {
+                        corners: [[-x, -y], [x, -y], [x, y], [-x, y]].map(|at| Corner {
+                            at,
+                            sides: [PAD; 2],
+                            upright: 2e8,
+                            turning: [1.8e8; 2],
+                            weight: 1e9,
+                            holds: 2e9,
+                            depth: 2.5,
+                            pulled: Pulled::AsPressed,
+                            rough: 0.7,
+                            along: [along; 2],
+                        }),
+                        beams: vec![
+                            beam([0, 1], false),
+                            beam([1, 2], true),
+                            beam([3, 2], false),
+                            beam([0, 3], true),
+                        ],
+                    };
+                    let long = apart.map(|a| a - PAD);
+                    // Across the beams along x, and across those along y.
+                    let over = [push[1], push[0]];
+                    let held = [0, 1]
+                        .map(|i| over[i] * long[i] * (long[i] / 12.0 + PAD / 4.0) * [1.0, -1.0][i]);
+                    let half = [0, 1].map(|i| push[i] * (long[0] + long[1]) / 2.0);
+                    let on = |turned: f64| {
+                        [[1.0, 1.0], [-1.0, 1.0], [-1.0, -1.0], [1.0, -1.0]].map(|[a, b]| Load {
+                            force: half,
+                            moment: [0.0, 0.0, turned * (a * held[0] + b * held[1])],
+                            ..Load::default()
+                        })
+                    };
+                    let solve = |t: f64| frame.solve(&on(t), Base::Gives([1e9; 4])).unwrap();
+                    let (lumped, full) = (solve(0.0), solve(1.0));
+                    let all = [0, 1]
+                        .map(|i| Across::new(long[i], [over[i].abs(), push[i].abs(), 0.0], PAD));
+                    for (k, (a, b)) in lumped.beams.iter().zip(&full.beams).enumerate() {
+                        let i = k % 2;
+                        let [level, shear, axial, _] = all[i].adds(&all[1 - i]);
+                        let mut most = [0.0_f64; 3];
+                        for (was, is) in a.stations.iter().zip(&b.stations) {
+                            let own = over[i]
+                                * (is.at * (long[i] - is.at) / 2.0 - long[i].powi(2) / 12.0);
+                            most[0] = most[0].max((is.level + own - was.level).abs() / level);
+                        }
+                        most[1] = ((b.level_shear - a.level_shear).abs()
+                            + over[i].abs() * long[i] / 2.0)
+                            / shear;
+                        most[2] =
+                            ((b.axial - a.axial).abs() + push[i].abs() * long[i] / 2.0) / axial;
+                        assert!(
+                            most.iter().all(|m| *m <= 1.0 + 1e-9),
+                            "{apart:?} {along} {push:?}: {most:?}"
+                        );
+                        nearest = [0, 1, 2].map(|j| nearest[j].max(most[j]));
+                    }
+                }
+            }
+        }
+        // Reached where nothing holds a beam's ends, so the signs are right.
+        assert!(
+            nearest[0] > 0.99 && nearest.iter().all(|m| *m > 0.7),
+            "{nearest:?}"
+        );
     }
 
     /// Line loads on both sides, summed: ground rising from 0 at `l` m

@@ -32,7 +32,7 @@ use std::path::{Path, PathBuf};
 
 use ohl_core::units::{Angle, Density, Stress};
 use ohl_foundation_calc::result::{CaseResult, EQUILIBRIUM, Kind, MethodResult, Results};
-use ohl_foundation_calc::{Input, RotationLimit, calculate_with, framed, sections, within};
+use ohl_foundation_calc::{Input, RotationLimit, calculate_with, framed, within};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::inside::Profiles;
@@ -566,17 +566,6 @@ fn judge(
     if out.beside.iter().any(|b| b.starts_with(parts::BEAMS)) {
         out.not_safe.push(BEAMS.into());
     }
-    // (UPHILL says that the results have that push: not these.)
-    let without = [sections::PUSH_ON_A_SLAB, sections::PUSH_ON_BEAMS].map(|text| {
-        let says = |m: &MethodResult| m.assumptions.iter().any(|a| a.text.ends_with(text));
-        let judged = (out.situations.iter()).filter_map(|s| s.results.as_ref());
-        let mut inside = judged.flat_map(|r| {
-            let of_feet = r.inside.iter().flat_map(|f| &f.methods);
-            of_feet.chain(&r.frame)
-        });
-        inside.any(says).then(|| marked(text))
-    });
-    out.not_safe.extend(without.into_iter().flatten());
     out.verdicts = (verdicts.into_iter())
         .map(|v| judged(v, &basis, input.loads, uphill))
         .collect();

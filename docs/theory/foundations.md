@@ -1904,9 +1904,22 @@ answer, none is given for the pad.
   itself. At the chimney's top the moment is then too large, *conservative* as well.
 - **A block.** Taken lower down the push makes its largest moment smaller. For that moment and its bars it is put at the
   surface, as for a pole. *Conservative.*
-- **NOT ON THE SAFE SIDE,** and said: the push on a beam is put half on each of its footings. How it bends the beam sideways
-  between them is not in it. Safe with that push times the beam's length over 8 added to the level moment.
-- **NOT ON THE SAFE SIDE,** and said: a slab's chimneys do not get it. Safe once it is shared out among them.
+- **The beams.** The push on a beam goes half on each of its footings, and the frame is calculated with that. What it
+  does to the beam between them is added as a **bound**, not calculated (our own derivation). A beam of the clear length l is
+  pushed by w per metre across it; from the middle of a footing to its edge it is s. Whatever holds its ends, its
+  level moment is nowhere more than \\(\hat M = w l^2/8 + w l s/2\\), that of a beam that turns freely about the middles of its
+  footings. No more than that goes on to the beams that meet it there. So each beam gets on top of the frame's forces,
+  each part the way that makes it larger:
+  - level moment: its own \\(\hat M\\) and that of the beams across it, \\(\hat M_q\\);
+  - level shear: \\(w l/2 + (\hat M + 2 \hat M_q)/l\\);
+  - axial force, pulled and pushed: half of what pushes along it, and \\(2 \hat M / l_q\\) from the beams across it, \\(l_q\\) long;
+  - twist: all of the push's moment about the beam's axis.
+
+  *Conservative:* these do not act in one place, and under all beams the ground of the footing with the largest push is
+  taken. The drawn moments and the table along the beams are the frame's, without this; that is said.
+- **A slab's chimneys.** What is pushed above the slab, the ground on it with it, leans on its four chimneys. How they share
+  it nothing says: of two behind each other the first can take it for both. Each gets **half** of it. *Conservative:* together
+  twice what there is.
 
 On 6° the worst values in the bars of a pad 2.8 m wide and 2.5 m deep rise by up to 9 %, the shear round its chimney by 18 %.
 
@@ -1997,6 +2010,8 @@ bars given, the stresses are. For a slab: how it bends, and its strength. For mi
 | Anchor bolt by a face, report 29-2F: bolt 1.75 in, washer 4 in, cover 2.5 in, 3950 psi | measured 139.8 kip, printed 133.9 | 134.0 |
 | Cracked section, pad and chimney: bent, pulled and pushed, on ground and on piles; a beam's bars and links | by hand | the same |
 | The push of the ground uphill in chimney and pad | by hand, and the push as a load of the structure | the same |
+| The same in a slab's chimneys and in the beams | by hand | the same; the beams' level moment 3 % more, from the frame's own |
+| The bounds for the beams | the frame's own calculation with the beams' end moments, 40 frames | never above the bounds |
 | Ivey, worked example | 9500 lb, by trial | 9414 |
 | Ivey's predictions, three sites | 9898, 2876, 15140 lb | 10257, 2898, 15097 |
 | Sulzberger, sides of a round block, two depths | 182 933 and 357 292 N·m | the same, by formula and by springs |

@@ -146,6 +146,7 @@ impl Upright<'_> {
     /// footing's share in a frame.
     fn loads(&self, k: usize, leg: &FootLoad) -> Vec<FootLoad> {
         let mut out = vec![*leg];
+        out.extend((self.of.on_a_slab.iter()).map(|p| p.on_a_chimney(leg, k, self.high)));
         let base = (self.found.iter())
             .flat_map(|f| &f.methods)
             .filter_map(|m| m.cases.get(k))

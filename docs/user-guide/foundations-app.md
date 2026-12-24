@@ -433,7 +433,8 @@ bar lower, and these beams' lower bars one bar higher, with the links and the co
 all lie at the same height and are shown as clashes. The stresses are found with each beam's own bars.
 
 On a slope the push of the ground uphill is in all of them, with it and without it, whichever is worse; the demand
-beside them stays the structure's load alone ([why](../theory/foundations.md#on-a-slope)).
+beside them stays the structure's load alone ([why](../theory/foundations.md#on-a-slope)). What it does to a beam between
+its footings is in the largest forces, not in the drawn moments; a line under the result says how much.
 
 ![Four footings tied by beams with their bars, the most pulled bar of a beam in magenta](../images/foundations-app-sections-beams.png)
 
@@ -457,9 +458,9 @@ bolts and bars, as they do the ground's.
   hold**.
 - **Beams left out** are also said **NOT ON THE SAFE SIDE**: how the footings share the loads is only
   right with beams that hold. Safe once somebody has shown that they do.
-- **On a slope** the push of the ground uphill is in what chimney, pad and block take, with the code's
-  factor on it. The list **NOT ON THE SAFE SIDE** names it, and says where it is missing: in the chimneys
-  of a slab and in the beams, sideways.
+- **On a slope** the push of the ground uphill is in what chimney, pad, block and beams take, with the code's
+  factor on it. The list **NOT ON THE SAFE SIDE** names it. A slab's chimneys get half of it each, and the beams
+  the most it can bend, shear, stretch and twist them by: both more than there is.
 - The two tables further down stay as they are, without factors, so their numbers differ from those a code
   judges.
 
