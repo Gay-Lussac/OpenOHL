@@ -57,12 +57,12 @@ line's default) the same structure gives the same bytes in every format.
 | OpenOHL | Export data |
 |---|---|
 | `[[node]]` `point`, `support` (`fixed`, `pinned`, a list of x, y, z, rx, ry, rz), `spring` | joint, held directions, springs (N/m, N·m/rad) |
-| `[[member]]` `nodes`, `section`, `kind` (truss, frame, cable, tension), `bending`, `check`, `reference`, `roll`, `k`, `pretension` | member with its **local axes** worked out exactly as the FE model does (`member_axes`: y in the plane of x and the reference — global z, or global x for a vertical member — then the roll about x); k and pretension carried along |
+| `[[member]]` `nodes`, `section`, `kind` (truss, frame, cable, tension), `bending`, `check`, `reference`, `roll`, `k`, `pretension` | member with its **local axes** worked out exactly as the FE model does (`member_axes`: y in the plane of x and the reference — global z, or global x for a vertical member — then the roll about x); k (on the member's own length: with a buckling length `lk`, as of a member cut at an attachment point, `lk` over that length; since 2026-12-24) and pretension carried along |
 | cross-section of the library (`.ohlsec`) | profile `Shape` and dimensions, A, Iy, Iz, It, Wpl, the centroid relative to the outline box |
 | `[[section]]` table | A, Iy, Iz, It only (no shape) |
 | material (library or `[[material]]`) | E, G, density, yield |
 | load table rows (`ohl_structure_loads::LoadTable`) | per case: a point's load at the joint carrying it (a point is always on a joint since 2026-10-21; a file that placed one along a member is read with a joint inserted there); a joint's load; a member's surface load as a **uniform load** (total ÷ length); right, ahead, down → x, y, −z |
-| recipe `self_weight` | the case's self-weight factor (case `model`: `[analysis] self_weight`) |
+| recipe `self_weight` | the case's self-weight factor (case `model`: `[analysis] self_weight`) × the structure's dead-load factor (since 2026-12-24; the members' own factors: their mean by weight, said in the notes) |
 
 In the structure application the load table is the Load table panel's:
 for a placed structure the line's forces at that place (its cases first,
@@ -249,7 +249,11 @@ aluminium 60–80 GPa, concrete 20–50 GPa above 2000 kg/m³, timber below
   rows without a value, left out (a note says how many). Open it with
   **Edit…** on the placed structure in the line application, or give a
   load table, for the full loads.
-- **Moments** of `[[load]]` tables (the load table carries forces only).
+- **Moments** of `[[load]]` tables (the load table carries forces only),
+  and the moments at the attachment points: of a point's offset from its
+  joint, of a fixed post insulator. NOT ON THE SAFE SIDE: the members there
+  bend more than the other program finds. The export's notes say how many
+  points, and the largest with its case; safe with them added there.
 - **Load combinations**, partial factors and the strength factor of a
   case: the cases are written as they are (already factored as their
   recipes say); SAF's action type is Permanent / Standard for every case

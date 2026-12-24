@@ -147,6 +147,52 @@ fn shapes() -> ExportStructure {
     ohl_structure_link::export_structure(SHAPES, &library, Some(&table), &recipes).unwrap()
 }
 
+/// The length factor is on the exported member's own length: m-EA, 5 m, cut
+/// at a quarter by point P1, buckles over its 5 m still: 5/1.25 = 4 on the
+/// short piece, 5/3.75 = 4/3 on the long one (before: 1 on both).
+#[test]
+fn a_piece_s_length_factor_is_the_whole_member_s_length() {
+    let mut k: Vec<[f64; 2]> = (shapes().members.iter())
+        .filter(|m| m.id.starts_with("m-EA"))
+        .map(|m| [m.length, m.k])
+        .collect();
+    k.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    assert_eq!(k.len(), 2);
+    for (got, by_hand) in k.iter().flatten().zip([1.25, 4.0, 3.75, 4.0 / 3.0]) {
+        assert!((got - by_hand).abs() < 1e-9, "{k:?}");
+    }
+}
+
+/// The export has no moments: one at a point is said, with its size and
+/// where, by hand 3 and 4 kN m square to each other: 5 kN m.
+#[test]
+fn a_moment_at_a_point_is_said_to_be_left_out() {
+    let library = SectionLibrary::default();
+    let (mut table, recipes) = own_load_table(&type_02(), &library).unwrap();
+    let of = |t: &_| {
+        ohl_structure_link::export_structure(&type_02(), &library, Some(t), &recipes).unwrap()
+    };
+    let said = |s: &ExportStructure| -> Vec<String> {
+        (s.notes.iter())
+            .filter(|n| n.contains("the moments at"))
+            .cloned()
+            .collect()
+    };
+    assert_eq!(said(&of(&table)), Vec::<String>::new());
+    let row = (table.rows.iter_mut())
+        .find(|r| r.case == "ice, unbalanced" && r.at == At::Point && r.missing.is_none())
+        .expect("a load at a point");
+    row.moment = [3000.0, 4000.0, 0.0];
+    let label = row.label.clone();
+    let said = said(&of(&table));
+    assert_eq!(said.len(), 1);
+    assert!(
+        said[0].starts_with("NOT ON THE SAFE SIDE")
+            && said[0].contains(&format!("5.00 kN m at {label} in case ice, unbalanced")),
+        "{said:?}"
+    );
+}
+
 /// A STEP file read back: entities by number, (type, attributes).
 struct Parsed {
     header: String,
@@ -412,7 +458,16 @@ fn type_02_as_export_data() {
     let ice = &s.load_cases[1];
     assert_eq!(ice.loads.len(), 1);
     assert_eq!(ice.loads[0].force, [0.0, 2000.0, 0.0]);
-    assert_eq!(ice.self_weight, 1.0);
+    // Its own factor 1 × the structure's dead-load factor 1.2, as the run
+    // weighs it: 1.2 × the steel.
+    assert_eq!(ice.self_weight, 1.2);
+    assert!(
+        s.notes
+            .iter()
+            .any(|n| n.contains("dead-load factor in it, \u{d7} 1.2000")),
+        "{:?}",
+        s.notes
+    );
     // The line's values and the members' areas are missing on their own.
     assert!(s.notes.iter().any(|n| n.contains("without a value")));
     // Local axes are unit and orthogonal.
@@ -465,7 +520,7 @@ fn ifc4_of_type_02() {
             .all(|a| a[7] == ".PIN_JOINED_MEMBER.")
     );
     // Self-weight with every case, down: factor 1, the high wind's 1.2
-    // (its loads on the structure itself).
+    // (its loads on the structure itself), × the dead-load factor 1.2.
     let weights: Vec<String> = p
         .of("IFCSTRUCTURALLOADCASE")
         .iter()
@@ -474,11 +529,11 @@ fn ifc4_of_type_02() {
     assert_eq!(
         weights,
         [
-            "(0.,0.,-1.0)",
-            "(0.,0.,-1.0)",
-            "(0.,0.,-1.0)",
             "(0.,0.,-1.2)",
-            "(0.,0.,-1.0)"
+            "(0.,0.,-1.2)",
+            "(0.,0.,-1.2)",
+            "(0.,0.,-1.44)",
+            "(0.,0.,-1.2)"
         ]
     );
 }

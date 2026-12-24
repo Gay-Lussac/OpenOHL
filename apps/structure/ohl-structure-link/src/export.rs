@@ -136,7 +136,9 @@ pub struct ExportMember {
     pub axes: [[f64; 3]; 3],
     /// Length, m.
     pub length: f64,
-    /// Effective length factor (buckling).
+    /// Effective length factor (buckling), on [`Self::length`]: the file's
+    /// `k`, or the buckling length the member has (`lk`; a member cut at an
+    /// attachment point: the whole one's) over its length.
     pub k: f64,
     /// Pretension of a cable, N.
     pub pretension: f64,
@@ -193,7 +195,8 @@ pub struct ExportLoadCase {
     pub name: String,
     /// What it stands for.
     pub description: String,
-    /// Factor on the members' self-weight (0: none).
+    /// Factor on the members' self-weight (0: none): the case's × the
+    /// structure's dead-load factor (bolts, plates), as the run takes it.
     pub self_weight: f64,
     /// The loads.
     pub loads: Vec<ExportLoad>,
@@ -798,7 +801,7 @@ pub(crate) fn export_of(
                 },
                 axes: member_axes(a, b, m.reference, m.roll),
                 length: model.length(m),
-                k: m.k,
+                k: m.lk.map_or(m.k, |lk| lk / model.length(m)),
                 pretension: m.pretension,
                 bending: m.bending,
                 check: m.check,
@@ -806,10 +809,77 @@ pub(crate) fn export_of(
         })
         .collect();
     if let Some(table) = table {
+        // The dead-load factor (bolts, plates) is in no exported section or
+        // load: taken into every case's factor on the self-weight.
+        let steel = model.steel_weight();
+        let dead = if steel > 0.0 {
+            model.weight() / steel
+        } else {
+            1.0
+        };
+        // (Exactly the one factor, where all members have it.)
+        let one = model.analysis.dead_load_factor;
+        let dead = if (dead / one - 1.0).abs() < 1e-9 {
+            one
+        } else {
+            dead
+        };
+        if dead != 1.0 {
+            out.notes.push(format!(
+                "each load case's factor on the self-weight has the structure's dead-load \
+                 factor in it, \u{d7} {dead:.4} (bolts, plates){}",
+                if dead == one {
+                    ""
+                } else {
+                    ": the mean of the members' own, right for the structure's whole weight, \
+                     not member by member"
+                }
+            ));
+        }
         let missing = table.missing().count();
         if missing > 0 {
             out.notes.push(format!(
                 "{missing} load row(s) without a value left out (no line value, no area…)"
+            ));
+        }
+        // The moments at the points (their offsets from their joints, a post
+        // insulator's): in no export; by point, the largest of the cases.
+        let mut moments: BTreeMap<&str, (f64, &str)> = BTreeMap::new();
+        for case in table.cases() {
+            let mut here: BTreeMap<&str, [f64; 3]> = BTreeMap::new();
+            for r in table.case(case) {
+                if r.missing.is_none()
+                    && r.at == At::Point
+                    && let Some(l) = model.point_load_with(
+                        &r.label,
+                        [r.force[0], r.force[1], -r.force[2]],
+                        r.moment,
+                    )
+                {
+                    let sum = here.entry(r.label.as_str()).or_default();
+                    for (s, m) in sum.iter_mut().zip(l.moment) {
+                        *s += m;
+                    }
+                }
+            }
+            for (label, m) in here {
+                let size = dot3(m, m).sqrt();
+                let most = moments.entry(label).or_insert((0.0, case));
+                if size > most.0 {
+                    *most = (size, case);
+                }
+            }
+        }
+        moments.retain(|_, m| m.0 > 0.0);
+        if let Some((label, (size, case))) = moments.iter().max_by(|a, b| a.1.0.total_cmp(&b.1.0)) {
+            out.notes.push(format!(
+                "NOT ON THE SAFE SIDE: the moments at {} attachment point(s) are not in the \
+                 export, only their forces, moved to the joints: a point beside its joint, or a \
+                 fixed post insulator, turns its joint as well, so the members there bend more \
+                 than the other program finds; the largest is {:.2} kN m at {label} in case \
+                 {case}. Safe with these moments added there",
+                moments.len(),
+                size / 1000.0
             ));
         }
         for case in table.cases() {
@@ -830,6 +900,7 @@ pub(crate) fn export_of(
                     ohl_structure_loads::SPAN_SHARE_ASSUMPTION
                 ));
             }
+            let self_weight = self_weight * dead;
             let mut loads = Vec::new();
             for r in table.case(case).filter(|r| r.missing.is_none()) {
                 // Table: right, ahead, down; structure axes: z up.
