@@ -377,6 +377,7 @@ pub fn insert_joint(
             nodes: [&x.nodes[0], &x.nodes[1]],
             k: x.k,
             has_lk: x.lk.is_some(),
+            has_ratios: (x.design.as_deref()).is_some_and(ohl_structures::on_members::gives_ratios),
         })
         .collect();
     let split = ohl_structures::on_members::split_members(

@@ -699,8 +699,16 @@ fn tokens(text: &str) -> Result<Vec<Token>, String> {
     if out.is_empty() {
         return Err("empty".into());
     }
+    if out.len() > LONGEST {
+        return Err(format!("longer than {LONGEST} numbers, names and signs"));
+    }
     Ok(out)
 }
+
+/// The longest expression read, in numbers, names and signs. Brackets and
+/// signs are read one within the other: a file with thousands of them would
+/// use up the memory for that and close the program (2026-12-24).
+const LONGEST: usize = 1000;
 
 struct Parser<'a> {
     tokens: &'a [Token],
@@ -910,5 +918,21 @@ mod tests {
             *x = -1.0;
         }
         assert!(t.build(&bad, Role::Suspension, "d", "D").is_err());
+    }
+
+    /// Thousands of brackets or signs, each within the one before, are
+    /// refused; a long sum is read.
+    #[test]
+    fn an_expression_nested_without_end_is_refused() {
+        let none = BTreeMap::new();
+        for text in [
+            format!("{}1{}", "(".repeat(200_000), ")".repeat(200_000)),
+            format!("{}1", "-".repeat(200_000)),
+        ] {
+            let e = eval(&text, &none).unwrap_err();
+            assert!(e.starts_with("longer than 1000"), "{e}");
+        }
+        let sum = vec!["1"; 500].join("+");
+        assert_eq!(eval(&sum, &none), Ok(500.0));
     }
 }

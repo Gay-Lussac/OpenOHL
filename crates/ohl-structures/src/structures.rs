@@ -2961,6 +2961,7 @@ impl StructureType {
                     nodes: [&m.nodes[0], &m.nodes[1]],
                     k: m.k,
                     has_lk: m.lk.is_some(),
+                    has_ratios: (m.design.as_deref()).is_some_and(crate::on_members::gives_ratios),
                 })
                 .collect::<Vec<_>>(),
             &along

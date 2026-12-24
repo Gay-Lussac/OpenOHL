@@ -253,7 +253,7 @@ impl StructureType {
                 .flat_map(|m| m.nodes.iter().map(String::as_str))
                 .collect();
             for n in out.nodes.iter_mut() {
-                if reached.contains(n.id.as_str()) && n.support.is_some() {
+                if reached.contains(n.id.as_str()) && stands(n) {
                     n.support = None;
                     n.spring = None;
                     out.unsupported.push(n.id.clone());
@@ -445,11 +445,11 @@ fn leg_joint(nodes: &[TypeNode], leg: &str) -> Result<usize, String> {
         .find(|x| x.0 == leg)
         .map(|x| x.1)
         .ok_or("A, B, C, D or the id of a joint")?;
-    let supported = nodes.iter().any(|n| n.support.is_some());
+    let supported = nodes.iter().any(stands);
     let mut inside: Vec<(usize, f64)> = nodes
         .iter()
         .enumerate()
-        .filter(|(_, n)| !supported || n.support.is_some())
+        .filter(|(_, n)| !supported || stands(n))
         .filter(|(_, n)| n.point[0].si() * sign[0] > SAME && n.point[1].si() * sign[1] > SAME)
         .map(|(k, n)| (k, n.point[2].si()))
         .collect();
@@ -465,6 +465,13 @@ fn leg_joint(nodes: &[TypeNode], leg: &str) -> Result<usize, String> {
         )),
         [a, ..] => Ok(a.0),
     }
+}
+
+/// Whether `n` stands on something: a support, or springs alone, which the
+/// finite-element model holds it by too (2026-12-24; before, a foot with
+/// springs alone kept them on an extension, held at its old height).
+fn stands(n: &TypeNode) -> bool {
+    n.support.is_some() || n.spring.is_some()
 }
 
 /// Above 0 (not NaN).

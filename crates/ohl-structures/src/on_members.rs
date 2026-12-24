@@ -87,6 +87,14 @@ pub struct MemberRow<'a> {
     pub k: Option<f64>,
     /// Whether it has its own `lk`.
     pub has_lk: bool,
+    /// Whether its design data gives buckling length ratios: a code takes
+    /// them, not `k`, and multiplies the pieces' `lk` by them.
+    pub has_ratios: bool,
+}
+
+/// Whether a member's `[member.design]` gives buckling length ratios.
+pub fn gives_ratios(design: &toml::Value) -> bool {
+    design.get("length_ratios").is_some()
 }
 
 /// The next free id after `id`: `<id>-2`, `<id>-3`…
@@ -155,7 +163,10 @@ pub fn split_members(
                 pos(m.nodes[1]).unwrap_or_default(),
             );
             let l = (0..3).map(|k| (b[k] - a[k]).powi(2)).sum::<f64>().sqrt();
-            m.k.unwrap_or(1.0) * l
+            // With ratios of its own a `k` below 1 stays out of it: a code
+            // would take both (2026-12-24; before, k times too short).
+            let k = m.k.unwrap_or(1.0);
+            (if m.has_ratios { k.max(1.0) } else { k }) * l
         });
         out.push(MemberSplit {
             member: m.id.to_owned(),
@@ -280,7 +291,9 @@ pub fn plan_for_table(file: &toml::Table) -> Result<Option<OnMembers>, String> {
         .flatten()
         .filter_map(|n| Some((n.get("id")?.as_str()?.to_owned(), length3(n.get("point")?)?)))
         .collect();
-    let rows: Vec<(String, [String; 2], Option<f64>, bool)> = file
+    /// Id, joints, `k`, and whether it has its own `lk` and length ratios.
+    type Row = (String, [String; 2], Option<f64>, [bool; 2]);
+    let rows: Vec<Row> = file
         .get("member")
         .and_then(toml::Value::as_array)
         .into_iter()
@@ -295,7 +308,10 @@ pub fn plan_for_table(file: &toml::Table) -> Result<Option<OnMembers>, String> {
                 ],
                 m.get("k")
                     .and_then(|k| k.as_float().or_else(|| k.as_integer().map(|i| i as f64))),
-                m.get("lk").is_some(),
+                [
+                    m.get("lk").is_some(),
+                    m.get("design").is_some_and(gives_ratios),
+                ],
             ))
         })
         .collect();
@@ -306,11 +322,12 @@ pub fn plan_for_table(file: &toml::Table) -> Result<Option<OnMembers>, String> {
             .collect::<Vec<_>>(),
         &rows
             .iter()
-            .map(|(id, n, k, lk)| MemberRow {
+            .map(|(id, n, k, [lk, ratios])| MemberRow {
                 id,
                 nodes: [&n[0], &n[1]],
                 k: *k,
                 has_lk: *lk,
+                has_ratios: *ratios,
             })
             .collect::<Vec<_>>(),
         &points
@@ -412,6 +429,7 @@ mod tests {
             nodes: [a, b],
             k: None,
             has_lk: false,
+            has_ratios: false,
         }
     }
 
@@ -463,6 +481,15 @@ mod tests {
         assert_eq!(ends, [["N1", "N1-a"], ["N1-a", "B"], ["B", "N2"]]);
         // k × the whole length: 0.5 × 8 m.
         assert_eq!(s.lk, Some(4.0));
+        // With ratios of its own, which a code takes in place of k and
+        // multiplies the pieces' length by: the whole length, 8 m.
+        let with_ratios = MemberRow {
+            k: Some(0.5),
+            has_ratios: true,
+            ..row("arm", "N1", "N2")
+        };
+        let p = plan(&joints, &[with_ratios], &[("B", "arm", 0.75)]).unwrap();
+        assert_eq!(p.splits[0].lk, Some(8.0));
         assert!(plan(&joints, &[row("arm", "N1", "N2")], &[("x", "nope", 0.5)]).is_err());
         assert!(plan(&joints, &[row("arm", "N1", "N2")], &[("x", "arm", 1.5)]).is_err());
     }

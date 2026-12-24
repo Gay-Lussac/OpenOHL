@@ -477,3 +477,23 @@ fn a_leg_extension_per_leg() {
         assert!(e.contains(why), "{bad}: {e}");
     }
 }
+
+/// A foot on springs alone is held by them in the finite-element model: on
+/// an extension it stands on the piece, not on the ground at its old height.
+#[test]
+fn a_foot_on_springs_alone_stands_on_the_extension() {
+    let foot = "id = \"F1\"\n";
+    assert_eq!(TOWER.matches(foot).count(), 1);
+    let (head, tail) = TOWER.split_once(foot).unwrap();
+    let springs = "spring = [1e6, 1e6, 1e8, 0.0, 0.0, 0.0]";
+    let sprung = tail.replacen("support = \"pinned\"", springs, 1);
+    let t = parse(&format!("{head}{foot}{sprung}")).unwrap();
+    let f1 = |x: &crate::extensions::ExtendedBody| {
+        let n = x.nodes.iter().find(|n| n.id == "F1").unwrap();
+        (n.support.is_some(), n.spring.is_some())
+    };
+    assert_eq!(f1(&t.extended(None).unwrap()), (false, true));
+    let x = t.extended(Some("+2")).unwrap();
+    assert_eq!(x.unsupported, ["F1", "F2", "F3", "F4"]);
+    assert_eq!(f1(&x), (false, false));
+}
