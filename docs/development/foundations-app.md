@@ -124,12 +124,22 @@ be made on a separate app".
 - **A run** (`line/mod.rs`) does for each structure what the panel does (`ohl_foundation_ui::in_brief`),
   four at a time by `many_placed::run_side_by_side`, and keeps its brief only.
 - **Results** (`line/kept.rs`) go into a file beside the line with `write_whole`; one that does not
-  read is renamed, never overwritten.
+  read is renamed, never overwritten. What they leave open is written once for all structures
+  (`said`), each result has the numbers (version 3).
+- **The report** (`line/report.rs`) is an `ohl_document::Document`: its own first page, rows and
+  what is open (`open::across`: the same thing of several structures once), then the blocks of the
+  full reports as the panel makes them (`Shown::report`). A full result is not kept, so those
+  structures are run by the table's own run, which hands their documents over. The rows are taken after a
+  look at the files that began after the button, so nothing written meanwhile counts.
 - **Measured** (2601 invented structures, a library of 3 load cases, M1 Max, 2026-12-24;
   `a_line_of_thousands_measured`): the file written in 2.3 s, 22 MB; read in 6 ms; every
   structure looked at in 0.16 s, again in 0.03 s; a frame of the table 0.6 ms; 1014 structures run
   in 15 s, with the example design code in 19 s (said before: 20 and 25 s). At most 0.5 GB for
   the test, both sides of it.
+- **The report measured** (the same test; `how_long_a_report_is`): of the 2601 structures, 1014 of
+  them run, 0.2 s, 0.7 MB, 243 printed pages (said before: 254); with 100 full reports 2.4 s with
+  their run, 20 MB, 4281 pages (4324). A full report grows with the load cases, 0.65 pages a foot and
+  load case, tied feet twice that.
 
 ### The choice, on its way into the line
 

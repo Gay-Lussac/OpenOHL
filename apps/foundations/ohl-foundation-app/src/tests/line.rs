@@ -8,6 +8,8 @@
 //! shown as one of now, a damaged or newer results file is not taken and not
 //! lost.
 
+use ohl_foundation_link::RIGID;
+use ohl_foundation_link::open::Point;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_ui::{Question, Times, in_brief};
@@ -92,6 +94,7 @@ impl Line {
             line: "Invented line".into(),
             of: format!("{} structures, the whole line", self.wanted.len()),
             written: "2026-12-24".into(),
+            by: "OHL-Design 0.0.4 (a test)".into(),
             source: self.dir.join("line.ohl.json"),
             results: self.results(),
             ..LineHead::default()
@@ -411,6 +414,156 @@ fn a_line_is_shown_run_and_found_out_of_date() {
     assert!(matches!(state(&h, "T3"), State::Current(_)));
 }
 
+/// The report written into `to`, as the button does once a file is chosen.
+fn report(h: &mut H, to: &Path) -> String {
+    std::fs::remove_file(to).ok();
+    let ctx = h.ctx.clone();
+    table_mut(h).write_report(to.to_path_buf(), &Times::default(), &ctx);
+    until(h, "reported", |h| !table(h).report.is_going_on());
+    std::fs::read_to_string(to).unwrap_or_default()
+}
+
+/// The report of the whole line: every structure in a row, one out of date
+/// said so without its number, what is open once with its structures; behind
+/// it the full reports of the ticked ones, run for it.
+#[test]
+fn the_line_in_a_report() {
+    let l = line("report");
+    let mut h = open_line(&l.file);
+    run(&mut h, &["T2", "T3", "T4", "T12"]);
+    let to = l.dir.join("report.html");
+    let row = |html: &str, id: &str| -> String {
+        let from = html
+            .find(&format!("<td>{id} ("))
+            .unwrap_or_else(|| panic!("no row {id}"));
+        let from = html[..from].rfind("<tr").unwrap();
+        html[from..].split("</tr>").next().unwrap().to_owned()
+    };
+    let used = |h: &H, id: &str| format!("{:.2}</td>", table(h).kept[id].ratio.unwrap());
+
+    // T3's foundation is written a moment before: the table has not looked
+    // since, the report has.
+    let tied = l.structures().join("Foundations/pad-with-tie-beams.ohlfo");
+    let before = std::fs::read_to_string(&tied).unwrap();
+    std::fs::write(&tied, format!("{before}\n# looked over\n")).unwrap();
+    assert!(matches!(state(&h, "T3"), State::Current(_)));
+    let html = report(&mut h, &to);
+    assert_eq!(
+        table(&h).status,
+        Some((format!("Report written: {}", to.display()), false))
+    );
+    assert!(crate::help::OPENED.lock().unwrap().contains(&to));
+    let says = |html: &str, what: &str| assert!(html.contains(what), "{what} not in {html}");
+    says(&html, "Foundations of a line \u{2014} Invented line");
+    says(
+        &html,
+        "<p>14 structures, the whole line: 3 run, with a result that counts; 1 out of \
+         date; 10 not run. Of those without a result that counts 4 cannot be run.",
+    );
+    for k in 1..=N {
+        assert_eq!(html.matches(&format!("<td>T{k} (")).count(), 1, "T{k}");
+    }
+    let t2 = row(&html, "T2");
+    assert!(t2.contains(&used(&h, "T2")), "{t2}");
+    assert!(t2.contains("no verdict: calculated, not checked"), "{t2}");
+    let t3 = row(&html, "T3");
+    assert!(t3.starts_with("<tr class=\"flag\">"), "{t3}");
+    assert!(
+        t3.contains("OUT OF DATE, no verdict") && t3.contains("another one since: the foundation"),
+        "{t3}"
+    );
+    assert!(!t3.contains(&used(&h, "T3")), "{t3}");
+    assert!(row(&html, "T9").contains("it cannot be: the line names no ground"));
+    // Once each, with whom.
+    says(&html, "out of date, another one since: the foundation [T3]");
+    let confirm = "the ground gravel is not confirmed for this structure";
+    assert_eq!(html.matches(confirm).count(), 1);
+    says(&html, "then confirm it [T12]");
+    says(&html, " [T2, T4, T12]</li>");
+    says(
+        &html,
+        "Foundations: Structures/Foundations/pad-footing.ohlfo",
+    );
+    says(&html, "OHL-Foundations ");
+    assert!(!html.contains("Full reports behind the table"));
+
+    // With the full ones of T3, which is run for it, and T5, which cannot be.
+    table_mut(&mut h).ticked = ["T3", "T5"].map(String::from).into();
+    table_mut(&mut h).report.full = true;
+    h.run_steps(2);
+    assert!(has(&h, "1 ticked cannot be run: no full report of them"));
+    let (pages, seconds) = table(&h).report_estimate(&Times::default());
+    assert!(pages > 8.0 && seconds > 0.0);
+    let html = report(&mut h, &to);
+    assert_eq!(state(&h, "T3"), State::Current(CameTo::Calculated));
+    assert!(row(&html, "T3").contains(&used(&h, "T3")));
+    assert_eq!(html.matches("<h2>T3: Foundation calculation").count(), 1);
+    assert_eq!(html.matches("<h2>To be confirmed on site</h2>").count(), 1);
+    says(&html, "<p>Of T3.</p>");
+    // Loads missing on every member are listed once, not by each method.
+    assert_eq!(html.matches("member m100: ").count(), 1);
+    says(&html, "None: no verdict: not run, it cannot be: ");
+
+    // Stopped: no file, and what is run stays.
+    std::fs::remove_file(&to).unwrap();
+    let ctx = h.ctx.clone();
+    table_mut(&mut h).write_report(to.clone(), &Times::default(), &ctx);
+    table(&h).stop();
+    until(&mut h, "stopped", |h| !table(h).report.is_going_on());
+    assert!(!to.exists());
+    let (said, _) = table(&h).status.clone().unwrap();
+    assert!(said.contains("no report is written"), "{said}");
+
+    // Of a line that is another one by now nothing counts.
+    table_mut(&mut h).report.full = false;
+    std::fs::write(older_path(&l.file), "the line").unwrap();
+    let html = report(&mut h, &to);
+    says(&html, ": 0 run, with a result that counts; 4 out of date");
+    says(
+        &html,
+        "The line changed since its file was written (the line)",
+    );
+    assert!(!html.contains(&used(&h, "T2")));
+}
+
+/// With a design code the report says its verdict, and which plugin gave it.
+#[test]
+fn the_report_says_who_judged() {
+    let l = line("judged");
+    if !with_plugin(&l.structures()) {
+        return;
+    }
+    let mut h = open_line(&l.file);
+    table_mut(&mut h).asked.norm = Some(APART.into());
+    looked(&mut h, "asked", |_| true);
+    let ids: Vec<String> = (2..N).map(|k| format!("T{k}")).collect();
+    let ids: Vec<&str> = (ids.iter().map(String::as_str))
+        .filter(|i| !["T5", "T9", "T13"].contains(i))
+        .collect();
+    run(&mut h, &ids);
+    table_mut(&mut h).ticked = ["T4", "T7"].map(String::from).into();
+    table_mut(&mut h).report.full = true;
+    h.run_steps(3);
+    screen_shot(&mut h, "line-report-row");
+    let html = report(&mut h, &l.dir.join("report.html"));
+    let by = table(&h).kept["T2"].judged_by.clone().unwrap();
+    assert!(by.contains("plugin foundation-check-example "), "{by}");
+    let by = ohl_document::esc(&format!("Judged by: {by}"));
+    assert_eq!(html.matches(&by).count(), 1);
+    for id in ids {
+        let words = &table(&h).kept[id].words;
+        assert!(html.contains(&ohl_document::esc(words)), "{id}: {words}");
+    }
+    // That the feet do not move: once, of the methods, though the check says
+    // it of its results too.
+    let said = |all: &[Point]| all.iter().filter(|p| p.text == RIGID).count();
+    let open = &table(&h).kept["T2"].open;
+    assert_eq!((said(&open.here), said(&open.method)), (0, 1));
+    if let Some(dir) = std::env::var_os("OHL_RENDER_PNG") {
+        std::fs::write(Path::new(&dir).join("line-report.html"), &html).unwrap();
+    }
+}
+
 #[test]
 fn a_structure_is_opened_from_the_table_and_back() {
     let l = line("open");
@@ -475,6 +628,10 @@ fn a_file_written_during_a_run_leaves_no_result() {
     });
 }
 
+fn size_of_file(at: &Path) -> f64 {
+    std::fs::metadata(at).unwrap().len() as f64 / 1e6
+}
+
 /// How long a line of thousands takes, by hand (`--ignored --nocapture`):
 /// written, opened, looked at, drawn, a thousand of it run.
 #[test]
@@ -522,17 +679,36 @@ fn a_line_of_thousands_measured() {
             "{} run with {norm:?}: {took:.1?}, estimated {estimate:?}",
             which.len()
         );
+        println!("results: {:.1} MB", size_of_file(&l.results()));
+        for full in [0, 100] {
+            table_mut(&mut h).report.full = full > 0;
+            table_mut(&mut h).ticked = (2..2 + full).map(|k| format!("T{k}")).collect();
+            let estimate = table(&h).report_estimate(h.state().panel.settings.times());
+            let to = l.dir.join(format!("report-{full}.html"));
+            let at = std::time::Instant::now();
+            report(&mut h, &to);
+            println!(
+                "report with {full} full ones: {:.1?}, {:.1} MB, estimated {estimate:?}",
+                at.elapsed(),
+                size_of_file(&to)
+            );
+            if let Some(dir) = std::env::var_os("OHL_RENDER_PNG") {
+                let name = format!("report-{full}-{}.html", norm.is_some());
+                std::fs::copy(&to, Path::new(&dir).join(name)).unwrap();
+            }
+        }
+        table_mut(&mut h).ticked = (2..1102).map(|k| format!("T{k}")).collect();
     }
 }
 
 #[test]
 fn a_results_file_that_does_not_read_is_put_aside() {
     let l = line("aside");
-    let newer = r#"{"format":"ohl-line-foundation-results","version":3,"line":"x","results":{}}"#;
+    let newer = r#"{"format":"ohl-line-foundation-results","version":4,"line":"x","results":{}}"#;
     std::fs::write(l.results(), newer).unwrap();
     let mut h = open_line(&l.file);
     let said = table(&h).kept_problem.clone().unwrap();
-    assert!(said.contains("version 3 is newer"), "{said}");
+    assert!(said.contains("version 4 is newer"), "{said}");
     assert!(table(&h).kept.is_empty());
     // The dead ends are ticked too: said, not run.
     table_mut(&mut h).ticked = ["T1", "T2"].map(String::from).into();

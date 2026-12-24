@@ -14,10 +14,9 @@ use eframe::egui;
 use ohl_foundation_calc::{hold, sections};
 use ohl_foundation_link::FootMovements;
 use ohl_foundation_link::check::{Checked, Offered, Outcome, code, offered, parameters_file};
-use ohl_foundation_link::check_report::today;
 use ohl_foundation_link::open::{HERE, Lack, METHOD, Point, SETTLE, clipped};
 use ohl_foundation_link::stands::{CREEP, MOST_CHANGED, MemberChange, OnGiving, short_state};
-use ohl_foundation_link::steel::{self, SteelInside};
+use ohl_foundation_link::steel::SteelInside;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::inside::Profiles;
@@ -259,15 +258,7 @@ impl FoundationPanel {
     pub fn report(&self) -> Option<String> {
         let s = self.current()?;
         let not_confirmed = self.not_confirmed.as_deref();
-        let mut doc = s.answer.report(&today(), &self.not_saved(), not_confirmed);
-        let a = &s.answer;
-        steel::in_report(
-            &mut doc,
-            &a.foundation,
-            &s.feet(),
-            &a.ground,
-            &self.profiles,
-        );
+        let doc = s.report(&self.not_saved(), not_confirmed, &self.profiles);
         Some(doc.html())
     }
 

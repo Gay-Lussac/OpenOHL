@@ -121,7 +121,8 @@ structure to be open from there.
 These stand above the table and never scroll away. A click on a count opens its list, which stands
 below the results: the first five, the rest folded. **Each different thing is counted once**; behind it
 stand its feet and load cases (*[all 4 feet; load cases Wind 1, Wind 2]*), and *at most 1.31* where the
-numbers differ. The report has the same lists. The results file of the command line names every single one.
+numbers differ. The report has the same lists, and under *Loads that are missing*
+what is missing, once for all load cases that lack the same. The results file of the command line names every single one.
 
 **The table** has a row per foot, what governs it: not kept first, then not judged, then by usage.
 **Every clause** under it has all the verdicts. A click marks the place in the 3D view, draws the loads of the

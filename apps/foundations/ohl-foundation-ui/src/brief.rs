@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use ohl_core::budget::CancelToken;
+use ohl_document::Document;
 use ohl_foundation_calc::giving::{states, states_to_solve};
 use ohl_foundation_link::check::Outcome;
 use ohl_foundation_link::open::Open;
@@ -29,6 +30,9 @@ pub struct Brief {
     pub outcome: String,
     /// By a norm (none: calculated, not checked).
     pub came_to: Option<Outcome>,
+    /// The plugin that judged it, with its version and method, in words
+    /// (none: calculated, not checked).
+    pub judged_by: Option<String>,
     /// The worst (none: nothing gives a usage).
     pub governs: Option<Governs>,
     /// What is to settle, and what is not on the safe side.
@@ -54,6 +58,12 @@ impl Brief {
         Self {
             outcome: s.outcome.clone(),
             came_to: s.came_to,
+            judged_by: (s.answer.checked.as_ref()).map(|c| {
+                format!(
+                    "{}, plugin {} {}, method {}",
+                    c.title, c.plugin, c.version, c.method
+                )
+            }),
             governs: governs(s),
             open: s.open.clone(),
         }
@@ -100,8 +110,24 @@ fn governs(s: &Shown) -> Option<Governs> {
 ///
 /// Expected cost: that of the run ([`Times::seconds`]).
 pub fn in_brief(q: Question, cancel: &CancelToken) -> Option<Result<Brief, String>> {
+    Some(in_brief_and_full(q, cancel, false, None)?.map(|(b, _)| b))
+}
+
+/// As [`in_brief`], and with it the report the panel would save, once `full`
+/// says so; `not_confirmed`: the ground, where nobody confirmed it.
+pub fn in_brief_and_full(
+    q: Question,
+    cancel: &CancelToken,
+    full: bool,
+    not_confirmed: Option<&str>,
+) -> Option<Result<(Brief, Option<Document>), String>> {
+    let profiles = q.profiles.clone();
     let done = answer(q, cancel, &At::default())?;
-    Some(done.map(|a| Brief::of(&Shown::new(a))))
+    Some(done.map(|a| {
+        let s = Shown::new(a);
+        let doc = full.then(|| s.report(&[], not_confirmed, &profiles));
+        (Brief::of(&s), doc)
+    }))
 }
 
 impl Times {

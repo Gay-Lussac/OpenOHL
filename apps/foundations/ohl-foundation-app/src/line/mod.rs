@@ -19,6 +19,7 @@
 mod choose;
 pub mod kept;
 pub mod look;
+pub mod report;
 mod table;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -28,12 +29,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use eframe::egui;
+use ohl_document::Document;
 use ohl_foundation_link::check::Offered;
 use ohl_foundation_link::check_report::today;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::library::Named;
-use ohl_foundation_ui::{Brief, OfLine, Question, Times, in_brief};
+use ohl_foundation_ui::{Brief, OfLine, Question, Times, in_brief_and_full};
 use ohl_structure_link::JointOptions;
 use ohl_structure_link::line_cases::{SIDE_BY_SIDE, bytes_of};
 use ohl_structure_link::line_file::{LineFile, older_path, stand_on_path, written_since};
@@ -42,6 +44,7 @@ use ohl_structure_link::many_placed::{ManyProgress, Outcome, run_side_by_side};
 use self::choose::ForTicked;
 use self::kept::{Asked, CameTo, Kept};
 use self::look::{Looker, Now, place_of, plugin_folders};
+use self::report::Report;
 #[cfg(test)]
 pub use self::table::GUIDE;
 pub use self::table::Show;
@@ -121,7 +124,8 @@ struct Running {
 
 /// What comes of it, one after the other.
 enum Ran {
-    One(String, Box<Kept>),
+    /// With its full report, where that was asked.
+    One(String, Box<Kept>, Option<Box<Document>>),
     /// Done or stopped: why results could not be kept, or what was put aside.
     End(Result<Option<PathBuf>, String>),
 }
@@ -155,6 +159,8 @@ pub struct LineTable {
     running: Option<Running>,
     /// What is chosen for the ticked ones.
     pub choose: ForTicked,
+    /// The report of it all.
+    pub report: Report,
     /// The structures ticked.
     pub ticked: BTreeSet<String>,
     /// The structure clicked.
@@ -196,6 +202,7 @@ impl LineTable {
             looked: None,
             running: None,
             choose: ForTicked::default(),
+            report: Report::default(),
             ticked: BTreeSet::new(),
             picked: None,
             search: String::new(),
@@ -253,17 +260,20 @@ impl LineTable {
     pub fn follow(&mut self, ctx: &egui::Context) {
         self.take_results();
         self.follow_choices();
+        self.follow_report();
         if let Some(rx) = &self.looking {
             match rx.try_recv() {
                 Err(TryRecvError::Empty) => {}
                 Err(TryRecvError::Disconnected) => {
                     self.looking = None;
                     self.looker = Some(Looker::default());
+                    self.report.give_up();
                     self.status = Some(("looking at the files broke off".into(), true));
                 }
                 Ok(l) => {
                     self.looking = None;
                     self.take_look(l);
+                    self.write_looked(ctx);
                 }
             }
         }
@@ -274,7 +284,9 @@ impl LineTable {
         });
         let other = self.looked_for.as_ref() != Some(&self.asked);
         let every = if self.is_handed() { LOOK / 4 } else { LOOK };
-        let due = self.looked.is_none_or(|t| t.elapsed() >= every) || other;
+        let due = self.looked.is_none_or(|t| t.elapsed() >= every)
+            || other
+            || self.report.waits_for_a_look();
         // (Not while a run goes on: its results are of the rows as they were
         // when it began.)
         if due && self.running.is_none() && self.looking.is_none() {
@@ -287,6 +299,7 @@ impl LineTable {
             return;
         };
         self.looked = Some(Instant::now());
+        self.report.look_begins();
         let path = self.path.clone();
         let before = self.line().cloned().zip(self.file_stamp);
         let (kept_stamp, asked) = (self.kept_stamp, self.asked.clone());
@@ -399,6 +412,11 @@ impl LineTable {
 
     /// Runs structures `which` as the panel would run each.
     pub fn run(&mut self, which: &[usize], times: &Times, ctx: &egui::Context) {
+        self.start(which, false, times, ctx);
+    }
+
+    /// The same; `full`: the full report of each made with it.
+    fn start(&mut self, which: &[usize], full: bool, times: &Times, ctx: &egui::Context) {
         let Some(file) = self.line().cloned() else {
             return;
         };
@@ -411,8 +429,8 @@ impl LineTable {
         let (tx, rx) = channel();
         let (p, asked, ctx) = (progress.clone(), self.asked.clone(), ctx.clone());
         std::thread::spawn(move || {
-            let end = run_all(&file, &rows, &asked, &p, |id, k| {
-                let _ = tx.send(Ran::One(id, Box::new(k)));
+            let end = run_all(&file, &rows, &asked, full, &p, |id, k, full| {
+                let _ = tx.send(Ran::One(id, Box::new(k), full.map(Box::new)));
                 ctx.request_repaint();
             });
             let _ = tx.send(Ran::End(end));
@@ -424,8 +442,9 @@ impl LineTable {
         self.looked = Some(Instant::now());
     }
 
-    /// Stops the run; what is done stays.
+    /// Stops the run, or the report being written; what is run stays.
     pub fn stop(&self) {
+        self.report.stop();
         if let Some(r) = &self.running {
             r.progress.stop();
         }
@@ -448,7 +467,10 @@ impl LineTable {
         };
         loop {
             match r.rx.try_recv() {
-                Ok(Ran::One(id, k)) => {
+                Ok(Ran::One(id, k, full)) => {
+                    if let Some(d) = full {
+                        self.report.take(&id, *d);
+                    }
                     self.kept.insert(id, *k);
                     self.changes += 1;
                 }
@@ -484,6 +506,9 @@ impl LineTable {
                     if !error && let Some(f) = self.line() {
                         self.kept_stamp = stamp(&f.head.results);
                     }
+                    if self.report.ran(r.progress.stopped()) {
+                        said += "; no report is written";
+                    }
                     self.status = Some((said, error));
                     self.changes += 1;
                     return;
@@ -493,6 +518,7 @@ impl LineTable {
                     return;
                 }
                 Err(TryRecvError::Disconnected) => {
+                    self.report.give_up();
                     self.status = Some(("the run broke off".into(), true));
                     return;
                 }
@@ -501,14 +527,16 @@ impl LineTable {
     }
 }
 
-/// Runs `rows` of `file`, each as it was looked at; `one` hears of each result. The results are written
-/// now and then and at the end: why not, or the file put aside for them.
+/// Runs `rows` of `file`, each as it was looked at; `one` hears of each result,
+/// with its report where they are asked in `full`. The results are written now
+/// and then and at the end: why not, or the file put aside for them.
 fn run_all(
     file: &LineFile,
     rows: &[(usize, Now)],
     asked: &Asked,
+    full: bool,
     progress: &ManyProgress,
-    one: impl Fn(String, Kept) + Send,
+    one: impl Fn(String, Kept, Option<Document>) + Send,
 ) -> Result<Option<PathBuf>, String> {
     // (Read once for all that stand beside the same ones.)
     let mut with: HashMap<PathBuf, Libraries> = HashMap::new();
@@ -551,12 +579,16 @@ fn run_all(
         let mut looker = looker.lock().expect("not poisoned");
         looker.look_at(file, k..k + 1, asked)[0].prints == now.prints
     };
-    let keep = |n: usize, done: Result<Brief, String>| {
+    let keep = |n: usize, done: Result<(Brief, Option<Document>), String>| {
         let (k, now) = &rows[n];
         let id = &file.places[*k].structure;
+        let (done, report) = match done {
+            Ok((b, d)) => (Ok(b), d),
+            Err(e) => (Err(e), None),
+        };
         let kept = Kept::of(done, asked, now.prints.clone(), &today());
         let mut o = out.lock().expect("not poisoned");
-        (o.one)(id.clone(), kept.clone());
+        (o.one)(id.clone(), kept.clone(), report);
         o.new.insert(id.clone(), kept);
         if o.written.elapsed() >= WRITE {
             write(&mut o);
@@ -564,7 +596,7 @@ fn run_all(
     };
     let work = |n: usize| {
         let (k, now) = &rows[n];
-        let done = worked_out(file, *k, now, asked, &with, progress);
+        let done = worked_out(file, *k, now, asked, full, &with, progress);
         Ok(match same(*k, now) {
             true => done,
             false => Err("one of its files was written while it was run: run it again".into()),
@@ -581,15 +613,17 @@ fn run_all(
     o.end
 }
 
-/// Structure `k` of `file` worked out as the panel does it.
+/// Structure `k` of `file` worked out as the panel does it, with its report
+/// where it is asked in `full`.
 fn worked_out(
     file: &LineFile,
     k: usize,
     now: &Now,
     asked: &Asked,
+    full: bool,
     with: &HashMap<PathBuf, Libraries>,
     progress: &ManyProgress,
-) -> Result<Brief, String> {
+) -> Result<(Brief, Option<Document>), String> {
     let p = &file.places[k];
     let place = place_of(file, p).ok_or("it has no structure file")?;
     let values = file.values(k)?;
@@ -620,5 +654,8 @@ fn worked_out(
         folders: plugin_folders(&at, &place),
     };
     // (Stopped: nothing of it is kept.)
-    in_brief(q, progress.token()).unwrap_or_else(|| Err("stopped".into()))
+    let stands = p.foundation.as_ref();
+    let not_confirmed = stands.and_then(|s| s.ground.as_deref().filter(|_| !s.confirmed));
+    in_brief_and_full(q, progress.token(), full, not_confirmed)
+        .unwrap_or_else(|| Err("stopped".into()))
 }

@@ -12,12 +12,12 @@
 //! from it; what is worked out then goes into a new file, the one before is
 //! kept aside.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use ohl_foundation_link::check::Outcome;
 use ohl_foundation_ui::Brief;
-use ohl_foundation_ui::open::Point;
+use ohl_foundation_ui::open::{Open, Point};
 use serde::{Deserialize, Serialize};
 
 /// What the file says it is.
@@ -25,7 +25,9 @@ const FORMAT: &str = "ohl-line-foundation-results";
 /// The version written.
 ///
 /// 2 (2026-12-24): what is to settle apart from what is not on the safe side.
-const VERSION: u32 = 2;
+/// 3 (2026-12-24): all that a result leaves open, for the report, each
+/// different thing written once for all structures; the plugin that judged.
+const VERSION: u32 = 3;
 
 /// How many of each are kept in words.
 const FIRST: usize = 3;
@@ -118,6 +120,13 @@ pub struct Kept {
     /// How much the methods leave out whatever they calculate.
     #[serde(default)]
     pub of_methods: usize,
+    /// The plugin that judged it, with its version (none: calculated only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub judged_by: Option<String>,
+    /// All that it leaves open, without where and when. (In the file by
+    /// number: [`Row`].)
+    #[serde(skip)]
+    pub open: Open,
     /// What it was worked out from.
     pub of: Prints,
 }
@@ -152,6 +161,8 @@ impl Kept {
             not_safe: 0,
             not_safe_first: Vec::new(),
             of_methods: 0,
+            judged_by: None,
+            open: Open::default(),
             of,
         };
         let b = match done {
@@ -180,6 +191,7 @@ impl Kept {
                 .collect()
         };
         (k.settle, k.not_safe_first) = (few(&o.gaps), few(&o.here));
+        (k.judged_by, k.open) = (b.judged_by, o.bare());
         k
     }
 
@@ -228,7 +240,61 @@ struct Text {
     format: String,
     version: u32,
     line: String,
-    results: BTreeMap<String, Kept>,
+    /// What is said of the results, each different thing once.
+    #[serde(default)]
+    said: Vec<Point>,
+    results: BTreeMap<String, Row>,
+}
+
+/// A structure's result in the file.
+#[derive(Serialize, Deserialize)]
+struct Row {
+    #[serde(flatten)]
+    kept: Kept,
+    /// What it leaves open, by the numbers in [`Text::said`]: to settle, not on
+    /// the safe side here, of the methods.
+    #[serde(default)]
+    open: [Vec<usize>; 3],
+}
+
+/// The rows of `results`, and what they say.
+fn rows(results: BTreeMap<String, Kept>) -> Result<(Vec<Point>, BTreeMap<String, Row>), String> {
+    let (mut said, mut at) = (Vec::new(), HashMap::new());
+    let mut numbers = |all: Vec<Point>| -> Result<Vec<usize>, String> {
+        (all.into_iter())
+            .map(|p| {
+                let key = serde_json::to_string(&p).map_err(|e| e.to_string())?;
+                Ok(*at.entry(key).or_insert_with(|| {
+                    said.push(p);
+                    said.len() - 1
+                }))
+            })
+            .collect()
+    };
+    let mut out = BTreeMap::new();
+    for (id, mut kept) in results {
+        let o = std::mem::take(&mut kept.open);
+        let open = [numbers(o.gaps)?, numbers(o.here)?, numbers(o.method)?];
+        out.insert(id, Row { kept, open });
+    }
+    Ok((said, out))
+}
+
+impl Row {
+    /// The result with what it says, from `said` (none: it is not there).
+    fn kept(self, said: &[Point]) -> Option<Kept> {
+        let of = |all: Vec<usize>| -> Option<Vec<Point>> {
+            all.into_iter().map(|k| said.get(k).cloned()).collect()
+        };
+        let [gaps, here, method] = self.open;
+        let open = Open {
+            gaps: of(gaps)?,
+            here: of(here)?,
+            method: of(method)?,
+            of: [0, 0],
+        };
+        Some(Kept { open, ..self.kept })
+    }
 }
 
 /// What a results file holds, by structure; one that is not there holds
@@ -252,7 +318,10 @@ pub fn read(path: &Path) -> Result<BTreeMap<String, Kept>, String> {
         )));
     }
     let t: Text = serde_json::from_value(said).map_err(|e| why(format!("damaged ({e})")))?;
-    Ok(t.results)
+    (t.results.into_iter())
+        .map(|(id, r)| Some((id, r.kept(&t.said)?)))
+        .collect::<Option<_>>()
+        .ok_or_else(|| why("damaged (it names what it does not have)".into()))
 }
 
 /// Puts `new` into the results file of line `line` at `path`, the other
@@ -281,10 +350,12 @@ pub fn put(
         }
     };
     results.extend(new.iter().map(|(k, v)| (k.clone(), v.clone())));
+    let (said, results) = rows(results)?;
     let text = serde_json::to_string_pretty(&Text {
         format: FORMAT.into(),
         version: VERSION,
         line: line.to_owned(),
+        said,
         results,
     })
     .map_err(|e| e.to_string())?;

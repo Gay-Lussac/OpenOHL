@@ -21,6 +21,7 @@ egui_dock = { workspace = true, features = ["serde"] }
 env_logger = "0.11"
 log = "0.4"
 ohl-core.workspace = true
+ohl-document.workspace = true
 ohl-foundation-link.workspace = true
 ohl-foundation-model.workspace = true
 ohl-foundation-ui.workspace = true

@@ -19,7 +19,9 @@ use ohl_foundation_model::piles::PileRow;
 use crate::Input;
 use crate::column::Under;
 use crate::footings::PULLS;
-use crate::result::{BeamForces, CaseResult, FootResult, Kind, MethodResult, Results, Side, Value};
+use crate::result::{
+    BeamForces, CaseResult, FootResult, Kind, MethodResult, NOT_COMPLETE, Results, Side, Value,
+};
 use crate::{hold, movement, sections};
 
 /// Said at the top of every report and result.
@@ -634,10 +636,10 @@ fn loads_table(input: &Input, r: &Results) -> Table {
                     .chain(&f.moment)
                     .map(|v| format!("{:.2}", v / 1e3)),
             );
-            cells.push(if c.incomplete.is_empty() {
-                "yes".into()
-            } else {
-                format!("NO: {}", c.incomplete.join("; "))
+            cells.push(match c.incomplete.len() {
+                0 => "yes".into(),
+                1 => format!("NO: {}", c.incomplete[0]),
+                n => format!("NO: {n} missing, below"),
             });
             t.row(cells);
         }
@@ -680,6 +682,37 @@ pub(crate) fn values(v: &[Value]) -> String {
         })
         .collect::<Vec<_>>()
         .join("; ")
+}
+
+/// Over the loads that are missing.
+const MISSING: &str = "Loads that are missing";
+
+/// The loads missing in the load cases, those with the same ones together.
+fn missing_loads(doc: &mut Document, input: &Input) {
+    let mut by: Vec<(&[String], Vec<String>)> = Vec::new();
+    for c in input
+        .loads
+        .cases
+        .iter()
+        .filter(|c| !c.incomplete.is_empty())
+    {
+        match by.iter_mut().find(|(all, _)| *all == c.incomplete) {
+            Some((_, cases)) => cases.push(c.title()),
+            None => by.push((&c.incomplete, vec![c.title()])),
+        }
+    }
+    if by.is_empty() {
+        return;
+    }
+    doc.h2(MISSING);
+    for (all, cases) in by {
+        doc.para(format!(
+            "NOT ON THE SAFE SIDE: the forces are too low by them; safe once each has its value. \
+             In {}: {}.",
+            cases.join("; "),
+            all.join("; ")
+        ));
+    }
 }
 
 fn method(doc: &mut Document, m: &MethodResult) {
@@ -736,9 +769,21 @@ fn method(doc: &mut Document, m: &MethodResult) {
         .cases
         .iter()
         .flat_map(|c| {
-            (c.open.iter().chain(&c.notes)).map(|n| {
+            // (Loads missing on every member: the first here, all of them once
+            // for all methods.)
+            let lacks = |n: &&String| n.starts_with(NOT_COMPLETE);
+            let more = c.notes.iter().filter(lacks).count().saturating_sub(1);
+            let others = c.notes.iter().filter(move |n| !lacks(n));
+            let first = c.notes.iter().find(lacks);
+            (c.open.iter().chain(first).chain(others)).map(move |n| {
+                let and = match more {
+                    k if k > 0 && lacks(&n) => {
+                        format!(" (and {k} more missing in it: \"{MISSING}\")")
+                    }
+                    _ => String::new(),
+                };
                 match n.strip_prefix("NOT ON THE SAFE SIDE: ") {
-                    Some(rest) => format!("NOT ON THE SAFE SIDE: {}: {rest}", c.title),
+                    Some(rest) => format!("NOT ON THE SAFE SIDE: {}: {rest}{and}", c.title),
                     None => format!("{}: {n}", c.title),
                 }
             })
@@ -1342,6 +1387,7 @@ pub fn calculation(doc: &mut Document, input: &Input, r: &Results) {
         "Loads on the foundation at the foot, factored as the structure was solved for them; x \
          right of the line, y ahead, z up.",
     );
+    missing_loads(doc, input);
     if !r.frame.is_empty() {
         doc.h2("Which loads are used where");
         doc.list(LOADS_OF_A_FRAME.map(str::to_owned).to_vec());

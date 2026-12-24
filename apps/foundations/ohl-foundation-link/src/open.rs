@@ -16,13 +16,13 @@
 //! It only orders what is said: how a check came out
 //! ([`crate::check::Outcome`]) is not from here, and nothing passes by it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use ohl_foundation_calc::hold::FACE;
 use ohl_foundation_calc::result::{MethodResult, NOT_COMPLETE, Results, Side};
 use ohl_foundation_calc::{ON_FIRM_FEET, SAME_FOOTINGS};
 use ohl_foundation_model::loads::{CaseLoads, SupportLoads};
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Serialize, Serializer};
 
 use crate::RIGID;
 use crate::check::{Checked, Judged, Outcome, UNSAFE};
@@ -35,7 +35,8 @@ pub const HERE: &str = "NOT ON THE SAFE SIDE here";
 pub const METHOD: &str = "NOT ON THE SAFE SIDE with these methods, whatever is calculated";
 
 /// What kind of thing keeps a foundation from passing; the first weigh most.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Lack {
     /// A load above what a method gives, that the code does not count.
     Above,
@@ -153,25 +154,33 @@ impl Serialize for NotJudged {
 }
 
 /// One thing said, once.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Point {
     /// What, without where and when.
     pub text: String,
     /// The methods it is said by.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub methods: Vec<String>,
     /// The same with another reason of the kind.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub more: BTreeSet<String>,
     /// What keeps it from passing (none: it does not).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lack: Option<Lack>,
     /// The feet it is said of.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub feet: BTreeSet<String>,
     /// The load cases.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub cases: BTreeSet<String>,
     /// The largest demand over resistance among them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ratio: Option<f64>,
     /// The members, joints and points of the structure it is said of.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub parts: BTreeSet<String>,
     /// It is said with other numbers too.
+    #[serde(default)]
     pub others: bool,
     /// What it is told apart by.
     key: String,
@@ -297,6 +306,18 @@ impl Open {
         .collect()
     }
 
+    /// What is said, without where in the structure and when: enough to say it
+    /// of many structures ([`across`]).
+    pub fn bare(&self) -> Self {
+        let bare = |all: &[Point]| all.iter().map(Point::bare).collect();
+        Self {
+            gaps: bare(&self.gaps),
+            here: bare(&self.here),
+            method: bare(&self.method),
+            of: [0, 0],
+        }
+    }
+
     /// Nothing at all.
     pub fn is_empty(&self) -> bool {
         self.gaps.is_empty() && self.here.is_empty() && self.method.is_empty()
@@ -318,7 +339,44 @@ impl Open {
     }
 }
 
+/// What several structures leave open, each different thing once with the
+/// structures (by number) it is said of: what weighs most first, then what
+/// touches the most of them.
+///
+/// Expected cost: linear in `all`.
+pub fn across<'a>(
+    all: impl IntoIterator<Item = (usize, &'a Point)>,
+) -> Vec<(Point, BTreeSet<usize>)> {
+    let mut out: Vec<(Point, BTreeSet<usize>)> = Vec::new();
+    let mut at: HashMap<(Option<Lack>, &str), usize> = HashMap::new();
+    for (k, p) in all {
+        let n = *at.entry((p.lack, &p.key)).or_insert_with(|| {
+            out.push((p.bare(), BTreeSet::new()));
+            out.len() - 1
+        });
+        let (one, of) = &mut out[n];
+        one.others |= p.others || p.text != one.text || p.ratio != one.ratio;
+        one.ratio = larger(one.ratio, p.ratio);
+        one.more.extend(p.more.iter().cloned());
+        p.methods.iter().for_each(|m| one.by(m));
+        of.insert(k);
+    }
+    out.sort_by_key(|(p, of)| (p.lack, std::cmp::Reverse(of.len())));
+    out
+}
+
 impl Point {
+    fn bare(&self) -> Self {
+        Self {
+            feet: BTreeSet::new(),
+            cases: BTreeSet::new(),
+            parts: BTreeSet::new(),
+            // (Files have no number without an end.)
+            ratio: self.ratio.filter(|r| r.is_finite()),
+            ..self.clone()
+        }
+    }
+
     /// It is said by `method` too.
     fn by(&mut self, method: &str) {
         if !self.methods.iter().any(|m| m == method) {
@@ -397,7 +455,8 @@ fn marked(r: &Results, out: &mut Open) {
             continue;
         }
         if n.contains(UNSAFE) {
-            let all = match n == ON_FIRM_FEET {
+            // (A check's results say what its loads do too: once, of the method.)
+            let all = match n == ON_FIRM_FEET || n == RIGID {
                 true => &mut out.method,
                 false => &mut out.here,
             };
@@ -609,7 +668,9 @@ pub fn open(results: Option<&Results>, loads: &SupportLoads, checked: Option<&Ch
     all.iter().for_each(|r| marked(r, &mut out));
     if let Some(c) = checked {
         for s in &c.situations {
-            for n in s.notes.iter().filter(|n| n.contains(UNSAFE)) {
+            // (That the feet do not move is of the method: said once, there.)
+            let own = |n: &&String| n.contains(UNSAFE) && *n != RIGID;
+            for n in s.notes.iter().filter(own) {
                 let k = say(&mut out.here, None, n, false, None, None);
                 (out.here[k].cases).extend(s.cases.iter().map(|c| c.case.clone()));
             }
@@ -642,6 +703,44 @@ fn larger(a: Option<f64>, b: Option<f64>) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn many_structures_say_a_thing_once() {
+        let point = |text: &str, lack, ratio, foot: &str| Point {
+            key: text.chars().filter(|c| !c.is_ascii_digit()).collect(),
+            ratio,
+            feet: [foot.to_owned()].into(),
+            methods: vec![format!("method {foot}")],
+            ..Point::of(text.to_owned(), lack)
+        };
+        let above = |t: &str, r| point(t, Some(Lack::Above), Some(r), "A");
+        let missing = point("no value 1", Some(Lack::Missing), None, "B");
+        let all = [
+            (0, missing.clone()),
+            (0, above("too much, 3 m deep", 1.2)),
+            (2, above("too much, 4 m deep", 1.7)),
+            (1, missing.clone()),
+            (2, missing.clone()),
+        ];
+        let said = across(all.iter().map(|(k, p)| (*k, p)));
+        // What weighs most first, though it touches fewer.
+        assert_eq!(said.len(), 2);
+        let (p, of) = &said[0];
+        assert_eq!((p.ratio, p.others), (Some(1.7), true));
+        assert_eq!(of, &BTreeSet::from([0, 2]));
+        assert!(p.feet.is_empty(), "a foot of one is none of the other");
+        let line = Open::default().to_settle(p, true);
+        assert!(
+            line.starts_with(
+                "method A: too much, 3 m deep; demand over what it holds: at most 1.70. What to do"
+            ),
+            "{line}"
+        );
+        assert_eq!((said[1].0.others, said[1].1.len()), (false, 3));
+        // The same words of another kind are another thing.
+        let other = point("no value 1", None, None, "B");
+        assert_eq!(across([(0, &missing), (0, &other)]).len(), 2);
+    }
 
     #[test]
     fn what_is_said_of_many_load_cases_stands_once() {

@@ -47,7 +47,7 @@ mod times;
 mod tree;
 mod work;
 
-pub use brief::{Brief, Governs, Meant, about_words, in_brief, states_on};
+pub use brief::{Brief, Governs, Meant, about_words, in_brief, in_brief_and_full, states_on};
 pub use choose::ChoiceAt;
 pub use files::Settings;
 pub use of_line::OfLine;

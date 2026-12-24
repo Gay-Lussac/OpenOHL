@@ -4556,6 +4556,7 @@ dependencies = [
  "image",
  "log",
  "ohl-core",
+ "ohl-document",
  "ohl-foundation-calc",
  "ohl-foundation-link",
  "ohl-foundation-model",

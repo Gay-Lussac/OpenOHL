@@ -5,14 +5,16 @@
 //! An answer as the panel shows it: what is open and what is NOT ON THE SAFE
 //! SIDE ([`ohl_foundation_link::open`]), and the rows of the table.
 
+use ohl_document::Document;
 use ohl_foundation_calc::hold::report::largest;
 use ohl_foundation_calc::report::{disagree, ratio, shown, summary};
 use ohl_foundation_calc::result::{CaseResult, MethodResult};
 use ohl_foundation_calc::sections::BEAM;
 use ohl_foundation_link::check::{Calculated, Judged, Outcome};
-use ohl_foundation_link::check_report::{amount, kept, outcome, usage};
+use ohl_foundation_link::check_report::{amount, kept, outcome, today, usage};
 use ohl_foundation_link::open::{Open, open};
-use ohl_foundation_model::inside::What;
+use ohl_foundation_link::steel;
+use ohl_foundation_model::inside::{Profiles, What};
 use ohl_foundation_model::loads::FootLoad;
 
 use crate::work::Answer;
@@ -96,6 +98,21 @@ impl Shown {
             open: open(Some(r), loads, answer.checked.as_ref()),
             answer,
         }
+    }
+
+    /// Its report, a page to print; `first`: what stands at its head;
+    /// `not_confirmed`: its ground, where nobody confirmed it for the
+    /// structure; `profiles`: those its stubs and cleats are cut from.
+    pub fn report(
+        &self,
+        first: &[String],
+        not_confirmed: Option<&str>,
+        profiles: &Profiles,
+    ) -> Document {
+        let a = &self.answer;
+        let mut doc = a.report(&today(), first, not_confirmed);
+        steel::in_report(&mut doc, &a.foundation, &self.feet(), &a.ground, profiles);
+        doc
     }
 
     /// The loads of load case `title`, per foot.

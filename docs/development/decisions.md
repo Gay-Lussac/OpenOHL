@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (the report of a whole line's foundations)
+
+The table of a line in one page to print, with the full reports of ticked structures behind it.
+Built, in active development (not approved yet).
+[Guide](../user-guide/foundations-of-a-line.md#the-report).
+
+- **Every structure is in it**, also those not run and those that cannot be: a report of the good
+  ones alone would say too much.
+- **Out of date is no result**: marked, with what is another one since, without a number. The files
+  are looked at again before it is written.
+- **The verdict is the plugin's, in its words**; where there is none, the row says "no verdict".
+- **What is open stands once**, by its kind, with its structures, not once for each of them.
+- **Full reports are run for**, not kept: the forces of every load case are some MB a structure.
+  Length and time are said before.
+
 ## 2026-12-24 (the foundations in the line: 3D view and bill)
 
 **Decision (2026-12-23):** "I would like to be able to see the foundations in the structure app but

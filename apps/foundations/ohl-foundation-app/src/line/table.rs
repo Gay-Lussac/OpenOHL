@@ -203,7 +203,7 @@ const NOT_CONFIRMED: &str = "the ground is not confirmed for this structure. Wha
      whether it is the one under it, then confirm it in OHL-Design";
 
 impl Counts {
-    fn words(&self) -> String {
+    pub(super) fn words(&self) -> String {
         let mut out = vec![format!("{} structures", self.of)];
         for (n, what) in [
             (self.not_kept, "NOT KEPT"),
@@ -249,7 +249,7 @@ fn came_to(k: &Kept) -> &'static str {
     }
 }
 
-fn used(k: &Kept) -> String {
+pub(super) fn used(k: &Kept) -> String {
     match (k.no_resistance, k.ratio) {
         (true, _) => "no resistance".into(),
         (_, Some(r)) if k.norm.is_some() => format!("{:.1} %", 100.0 * r),
@@ -271,7 +271,7 @@ fn few(first: &[String], n: usize) -> String {
 }
 
 impl LineTable {
-    fn confirmed(&self, k: usize) -> bool {
+    pub(super) fn confirmed(&self, k: usize) -> bool {
         let f = self.line().and_then(|f| f.places[k].foundation.as_ref());
         f.is_some_and(|f| f.confirmed && f.ground.is_some())
     }
@@ -311,7 +311,7 @@ impl LineTable {
         }
     }
 
-    fn count(&self) -> Counts {
+    pub(super) fn count(&self) -> Counts {
         let Some(f) = self.line() else {
             return Counts::default();
         };
@@ -484,11 +484,12 @@ impl LineTable {
         self.asked_ui(ui);
         self.pick_ui(ui);
         self.choose_ui(ui);
-        let footer = ui.spacing().interact_size.y + 24.0;
+        let footer = 2.0 * (ui.spacing().interact_size.y + ui.spacing().item_spacing.y) + 20.0;
         let height = (ui.available_height() - DETAIL - footer).max(120.0);
         let mut wants = self.rows_ui(ui, height);
         self.detail_ui(ui, &mut wants);
         self.run_ui(ui, times);
+        self.report_ui(ui, times);
         wants
     }
 
@@ -973,7 +974,8 @@ impl LineTable {
                 return;
             }
             let (which, not) = self.to_run();
-            let looked = self.is_looked();
+            // (A report being made is of the results as they are.)
+            let looked = self.is_looked() && !self.report.is_going_on();
             let b = egui::Button::new(format!("3 Run ({})", which.len()));
             let run = ui
                 .add_enabled(!which.is_empty() && looked, b)
@@ -983,7 +985,7 @@ impl LineTable {
                 )
                 .on_disabled_hover_text(match looked {
                     true => "Tick structures that can be run first",
-                    false => "The files are being looked at",
+                    false => "The files are being looked at, or a report is being made",
                 })
                 .clicked();
             if !which.is_empty() && looked {

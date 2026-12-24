@@ -59,6 +59,8 @@ Later the table opens without OHL-Design too: **File › Open recent**, or
 | **Tick those shown**, **Tick those to run**, **Untick all** | The ticks for **Run** and [**For the ticked**](#choose-for-the-ticked). A structure ticked stays ticked when the filter hides it; the number on the button counts all. |
 | **3 Run (n)** | Works out the ticked structures, a few at a time, each as [the Foundation panel](foundations-app.md#foundation) does. Beside it the time and the memory; the time is learnt from the longer runs on this computer. |
 | **Stop** | What is done stays; the others keep what they had. |
+| **4 Report…** | [The whole line in one page to print](#the-report). Beside it how long it gets. |
+| **With the full report of the ticked ones (n)** | [The report of each ticked structure](#the-full-reports-behind-it) behind the table. |
 | **Open this structure** | The structure in the panels, with its loads. The two names over the window lead back and forth; a run goes on meanwhile. |
 | **For the ticked** | What they stand on: [below](#choose-for-the-ticked). |
 
@@ -132,6 +134,43 @@ confirmed.
 The row clicked has the first three of each kind. The whole lists are in the Foundation panel:
 double-click the row, then **Run** there.
 
+## The report
+
+**4 Report…** asks where to write it and opens it: one page (`.html`) that a browser prints or saves
+as PDF. It is of every structure of the table, whatever the filter shows.
+
+![The beginning of the report of an invented line, checked by an invented design code: how many structures are run, out of date and not run, what was asked, what worked it out, the files](../images/foundations-app-line-report.png)
+
+1. **The first page**: the line and the day; how many structures are run, out of date and not run,
+   and how they came out; the design code; the programs with version and build, the plugin that
+   judged with its version; what is said of all loads; the files.
+2. **A row for each structure**: its foundation, its ground, how far away that was taken and whether
+   it is confirmed, what governs, the load case, how much is used, the result. The verdict is the
+   design code's, in its plugin's words. Where none was given, the row says *no verdict* and why.
+3. **What is open**: [each different thing once](#what-is-open), by its kind, what weighs most first,
+   with the structures it is said of. *T4 to T9*: these two and all between them in the table. Before
+   it the structures without a result, and why.
+
+![The rows of the same report: the verdict of each structure, one that cannot be run, what is open](../images/foundations-app-line-report-rows.png)
+
+**A result that counts no more is never shown as one.** The files are looked at once more before the
+report is written. The row of such a structure is marked OUT OF DATE, says what is another one
+since, and has no number.
+
+### The full reports behind it
+
+Tick structures, then **With the full report of the ticked ones**. Each gets the report the
+Foundation panel saves: every input with its source, every method, every load case.
+
+- The table keeps its results in brief, so **these structures are run again** for it. Their rows
+  take that result.
+- **Look at the length and the time beside the button first**. A full report grows with the load cases:
+  separate footings under a lattice tower take some 30 pages with 4 of them and 70 with 20, tied ones
+  twice that, a block under a pole 20 with 15. A hundred full reports are thousands of pages.
+- While they are run, the bar shows how far it is, with **Stop**: then no report is written, and
+  what was run stays.
+- A ticked structure that cannot be run has none; the first page says which, and why.
+
 ## When a result counts no more
 
 A result is kept with what it was worked out from. As soon as one of these is another one, the
@@ -195,4 +234,3 @@ Plans & sheets › Bill of materials › Parts… › **Show: Foundations** adds
 
 - A structure opened from the table cannot be opened from there in OHL-Structure: open it from
   OHL-Design, which hands it its loads.
-- The results of the table have no report. That of one structure is in the panel.

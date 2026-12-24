@@ -524,6 +524,35 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// How long reports get, for the estimate of the table of a line
+    /// (`--ignored`): written into `OHL_RENDER_PNG`.
+    #[test]
+    #[ignore = "a measurement"]
+    fn how_long_a_report_is() {
+        let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG").map(PathBuf::from) else {
+            return;
+        };
+        for (body, name, foundation) in [
+            ("pylon", "pads", "pad-footing.ohlfo"),
+            ("pylon", "tied", "tie-beams-with-bars.ohlfo"),
+            ("pole", "pole", "block.ohlfo"),
+        ] {
+            for times in [1, 5, 25] {
+                let file = format!("tutorial-structures/tutorial-{body}.ohls");
+                let q = question(structure(&file, times), foundation);
+                let a = answer(q, &CancelToken::new(), &At::default())
+                    .unwrap()
+                    .unwrap();
+                let (cases, feet) = (a.loads.cases.len(), a.loads.feet.len());
+                let html = crate::results::Shown::new(a)
+                    .report(&[], None, &Profiles::default())
+                    .html();
+                let name = format!("length-{name}-{cases}-cases-{feet}-feet.html");
+                std::fs::write(dir.join(name), html).unwrap();
+            }
+        }
+    }
+
     /// One key pressed in a field: the text changed, read and looked at, and
     /// what the calculation would refuse (`--release --ignored --nocapture`).
     #[test]
