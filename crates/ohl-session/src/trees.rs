@@ -1168,11 +1168,18 @@ impl crate::Session {
     }
 
     /// Project line `name`'s split tree as it is now: its hash and text.
-    /// Costs what changed since its last tree (the first after opening:
-    /// every object hashed once).
+    /// Costs what changed since its last tree. The first after opening
+    /// starts from the index of the line worked on, when that is made: the
+    /// lines share the JSON of what they hold alike, so only what differs
+    /// is hashed (without it every object is hashed once).
     pub(crate) fn line_tree(&self, name: &str) -> Result<(String, String), SessionError> {
         let objects = self.line_objects_named(name)?;
         let mut trees = self.trees_lock();
+        if !trees.contains_key(name)
+            && let Some(like) = trees.get(&self.current).map(TreeIndex::copy)
+        {
+            trees.insert(name.to_owned(), like);
+        }
         let index = trees.entry(name.to_owned()).or_default();
         index.update(objects);
         let (h, text) = index.root();

@@ -619,3 +619,34 @@ fn a_tree_holding_a_node_twice_is_refused() {
     assert!(nodes.node(leaf(3).child(2), &h).is_err());
     assert!(nodes.node(leaf(4), &h).is_err());
 }
+
+/// A branch's first tree after opening starts from the main line's index:
+/// the same tree as every object hashed, whatever the branch changed,
+/// moved or deleted; the main line's own index stays as it was.
+#[test]
+fn a_branchs_first_tree_starts_from_the_main_lines_index() {
+    use crate::versions::MAIN;
+    let mut s = project("like-main", true, 200);
+    s.create_line("ana", "study", MAIN).unwrap();
+    s.select_line("study").unwrap();
+    assert!(!s.has_uncommitted("study").unwrap());
+    shift(&mut s, "T2", 1.5).unwrap();
+    s.select_line(MAIN).unwrap();
+    shift(&mut s, "T3", 2.0).unwrap();
+    let whole = |s: &Session, name: &str| {
+        let mut t = trees::TreeIndex::default();
+        t.update(s.line_objects_named(name).unwrap());
+        trees::hex(&t.root().0)
+    };
+    s.trees_lock().clear();
+    s.index_trees(1);
+    let main = whole(&s, MAIN);
+    let study = whole(&s, "study");
+    assert_ne!(main, study);
+    assert_eq!(s.line_tree("study").unwrap().0, study);
+    assert!(s.has_uncommitted("study").unwrap());
+    assert_eq!(s.line_tree(MAIN).unwrap().0, main);
+    // Without the main line's index: the same.
+    s.trees_lock().clear();
+    assert_eq!(s.line_tree("study").unwrap().0, study);
+}

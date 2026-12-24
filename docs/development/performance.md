@@ -3218,6 +3218,61 @@ authority (it needs the writer) — in the app's own test (a debug build)
 a synthetic line of 97 structures, 913 ids renamed and 108 twins listed,
 took 6.3 s, during which other users wait.
 
+## OHL-Server, the Routes and Branches pages (2026-12-24)
+
+The two pages (ROADMAP R6b, C9) on the 12 000-pylon synthetic country
+imported as **one model with 147 routes** (109 000 objects), with **200
+open branches over routes**, five towers moved on each, 20 of them with
+work not recorded. The server was just started: nothing read yet. The
+same questions were asked by the network admin and by the admin of one
+route (the `bench-fast` profile; Apple M-series, the machine shared with
+other builds; one run):
+
+```bash
+cargo test -p ohl-server-app --profile bench-fast --test routes_branches measure -- --ignored --nocapture
+```
+
+"Others wait" is the longest answer time another connected user had
+meanwhile: one thread serves everybody.
+
+| What (asked → answered and drawn) | Network admin: first, again | Route admin: first, again | Others wait at most |
+|---|---|---|---|
+| the Routes page | 29 ms, 38 ms | 25 ms, 33 ms | 26 ms |
+| the Branches page, 200 branches | 0.71 s, 75 ms | 0.68 s, 47 ms | 0.58 s |
+| what every branch changes read and counted (the page shows "…" until then) | 68 s, 0 s | 66 s, 0 s | **0.82 s** |
+| a branch's page | 127 ms, 62 ms | 100 ms, 82 ms | 79 ms |
+| the same with the checks compared | 82 ms, 80 ms | 101 ms, 98 ms | 11 ms |
+| a branch's changes on the map | 285 ms, 62 ms | 313 ms, 81 ms | 0.28 s |
+| a branch's members and rights | 50 ms, 49 ms | 52 ms, 50 ms | 0 ms |
+| the longest route exported and fetched | 0.54 s | 0.52 s | 0.25 s |
+| **a branch's changes on the map as the first question of all** | **66 s** | – | 0.68 s |
+
+Frames (median, worst): Routes 0.7 and 3.6 ms, Branches 0.6 and 2.7 ms,
+Map 0.3 and 1.0 ms.
+
+**What was slow.** The first form worked out every branch's page at each
+question: 1.3 to 1.4 s every time, all users waiting; with 200 branches
+the count had not ended after 200 questions, and the first map overlay
+held the server for 40 s.
+Now what a branch changes is read once and kept until it changes, about
+50 ms at a time (always one branch at least), other users' requests in
+between. To see whether a branch has work not recorded, its tree index
+starts from the main line's and hashes only what differs (every object
+before: 123 s for all branches instead of 68 s), and is let go
+afterwards.
+
+**Still open.**
+
+- A server just started needs about a third of a second for each open
+  branch, once. A question about one branch's changes needs them all read
+  (the overlaps), so the first one waits: the last row.
+- OHL-Design's own question for a branch's changes on a network reads
+  them in one go, everybody waiting (not measured on this country).
+- **Memory.** The server keeps the whole line of every branch: the
+  measuring program, stopped while the server was still opening the 200
+  branches, held 7.8 GB (one look, the test's own set-up included). It
+  grows with branches times the size of the network.
+
 ## Automatic joint layout: the run made faster (O44 L9, 2026-11-21)
 
 The layout run took about 45 s per real tower after L8 (median of six

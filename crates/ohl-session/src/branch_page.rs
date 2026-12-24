@@ -808,7 +808,14 @@ impl Session {
                 left += 1;
                 continue;
             }
+            // The tree index made to see the branch's work not recorded is
+            // not kept: tens of megabytes for each branch of a country,
+            // made again from the main line's when the branch is worked on.
+            let had = self.trees_lock().contains_key(&n);
             self.core_at(&n, &all[&n], seq, head)?;
+            if !had {
+                self.forget_tree(&n);
+            }
             done += 1;
         }
         if left == 0 && self.pages_lock().index.is_none() {
