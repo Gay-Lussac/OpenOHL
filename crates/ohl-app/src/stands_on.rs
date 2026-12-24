@@ -208,7 +208,7 @@ pub fn surface(terrain: &ohl_terrain::Terrain, s: &Structure) -> Option<PlacedSu
 }
 
 /// What `s` stands on, as OHL-Foundations and OHL-Structure are told.
-fn stands_on(s: &Structure) -> StandsOn {
+pub fn stands_on(s: &Structure) -> StandsOn {
     let f = s.foundation.as_deref().cloned().unwrap_or_default();
     StandsOn {
         confirmed: confirmed(&f, s.position) == Confirmed::Here,
@@ -225,6 +225,14 @@ pub struct Taken {
     pub command: ohl_session::Command,
     /// What the structure stands on after it.
     pub stands_on: StructureFoundation,
+}
+
+/// What the line says structure `c` is for stands on, where that is newer
+/// than the choice: neither what was chosen, nor what the line said then, nor
+/// what it took from there last (`last`).
+pub fn newer(model: &Model, c: &Choice, last: Option<&StandsOn>) -> Option<StandsOn> {
+    let now = stands_on(model.line.structure(&c.structure)?);
+    (now != c.stands_on && now != c.instead_of && Some(&now) != last).then_some(now)
 }
 
 /// The edit that makes structure `id` stand on what was chosen for it in
@@ -246,7 +254,7 @@ pub fn take(
     if now == c.stands_on {
         return Ok(None);
     }
-    if now != c.instead_of && Some(&now) != last {
+    if let Some(now) = newer(model, c, last) {
         return Err(format!(
             "OHL-Foundations chose for {id}: {}.\n\nThe line says something else by now: {}. (When \
              it was chosen: {}.)\n\nThe line stays as it is. To have the other one, use it again in \

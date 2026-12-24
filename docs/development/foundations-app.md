@@ -112,6 +112,15 @@ be made on a separate app".
 - **The line changed** is said by OHL-Design in `<file>.older` while it has the line open. It keeps
   the file newer than the project as long as the line is the same; a project written later by
   anybody else leaves it older, and no result counts.
+- **What the structures stand on** changes no load: OHL-Design writes that alone into `<file>.stand-on`
+  (`StandOn`, over what the line file says), and only those structures' results count no more.
+- **Chosen for the ticked** (`line/choose.rs`): `<file>.choices` (`choice::Choices`, TOML, format
+  `ohl-foundation-choices`), one entry per structure with the four keys [below](#the-choice-on-its-way-into-the-line).
+  OHL-Design (`stand_on_many.rs`) decides each with `stands_on::take`, makes one `Command::Batch`, deletes the
+  file and answers in `<file>.stand-on` (`Answer`: taken, refused with why). The table waits for the
+  answer with its `made`; after 8 s without one it deletes the file and says that nothing is changed.
+  Measured (2607 invented structures at once, M1 Max, 2026-12-24, `chosen_for_thousands_measured`): taken in
+  1.7 s, undone in 0.05 s.
 - **A run** (`line/mod.rs`) does for each structure what the panel does (`ohl_foundation_ui::in_brief`),
   four at a time by `many_placed::run_side_by_side`, and keeps its brief only.
 - **Results** (`line/kept.rs`) go into a file beside the line with `write_whole`; one that does not

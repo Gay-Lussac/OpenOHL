@@ -98,7 +98,8 @@ Status: built, in active development (not approved yet).
 2. Press **Use for** the structure there: the line takes the foundation, the ground and
    whether it is confirmed, as one edit, to be undone here.
 
-All structures of the line in one table, to see what is missing and to run them together:
+All structures of the line in one table, to see what is missing, to choose for several at once and
+to run them together:
 [Foundations of every structure…](foundations-of-a-line.md).
 
 Or pick them here, where they are made already:

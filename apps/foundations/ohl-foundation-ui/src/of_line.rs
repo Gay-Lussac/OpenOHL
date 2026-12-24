@@ -147,15 +147,8 @@ pub(crate) struct Followed {
 }
 
 impl Followed {
-    /// The one file beside the structure that says the id `id`. Its own
-    /// folder, `Foundations` or `Grounds`, goes first: the line looks nowhere
-    /// else. The other places only where nothing there says it.
-    pub fn find(
-        &mut self,
-        dir: Option<&Path>,
-        which: Which,
-        id: &str,
-    ) -> Result<PathBuf, NotTaken> {
+    /// The files `which` beside the structure, what each says it is read.
+    fn read(&mut self, dir: Option<&Path>, which: Which) -> Vec<PathBuf> {
         let files = beside(dir, extension(which));
         for f in &files {
             let at = written(f);
@@ -165,6 +158,32 @@ impl Followed {
                 self.named.insert(f.clone(), (at, says));
             }
         }
+        files
+    }
+
+    /// What the files in the folder of `which` in `dir` say they are, but for
+    /// an id more than one says: none is taken for that.
+    pub fn offered(&mut self, dir: &Path, which: Which) -> Vec<Named> {
+        let home = dir.join(BESIDE[which as usize]);
+        let mut all: Vec<Named> = (self.read(Some(dir), which).iter())
+            .filter(|f| f.parent() == Some(&home))
+            .filter_map(|f| self.named[f].1.clone())
+            .collect();
+        all.sort_by(|a, b| ohl_core::text::natural_cmp(&a.id, &b.id));
+        let one = |n: &Named| all.iter().filter(|m| m.id == n.id).count() == 1;
+        all.iter().filter(|n| one(n)).cloned().collect()
+    }
+
+    /// The one file beside the structure that says the id `id`. Its own
+    /// folder, `Foundations` or `Grounds`, goes first: the line looks nowhere
+    /// else. The other places only where nothing there says it.
+    pub fn find(
+        &mut self,
+        dir: Option<&Path>,
+        which: Which,
+        id: &str,
+    ) -> Result<PathBuf, NotTaken> {
+        let files = self.read(dir, which);
         let home = dir.map(|d| d.join(BESIDE[which as usize]));
         let is_home = |f: &Path| f.parent() == home.as_deref();
         let among = |at_home: bool| {

@@ -13,9 +13,10 @@
 //!   by side, each dropped but for its brief ([`ohl_foundation_ui::Brief`]).
 //! - **Nothing of a structure is held** but its row: its values stay in the
 //!   file until it is run or opened. Files are looked at on a thread.
-//! - What a structure stands on is read here, never written: that is
-//!   OHL-Design's.
+//! - What a structure stands on is the line's word. Chosen here for the ticked
+//!   ones ([`mod@choose`]), it is OHL-Design that takes it.
 
+mod choose;
 pub mod kept;
 pub mod look;
 mod table;
@@ -31,12 +32,14 @@ use ohl_foundation_link::check::Offered;
 use ohl_foundation_link::check_report::today;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::library::Named;
 use ohl_foundation_ui::{Brief, OfLine, Question, Times, in_brief};
 use ohl_structure_link::JointOptions;
 use ohl_structure_link::line_cases::{SIDE_BY_SIDE, bytes_of};
-use ohl_structure_link::line_file::{LineFile, older_path, written_since};
+use ohl_structure_link::line_file::{LineFile, older_path, stand_on_path, written_since};
 use ohl_structure_link::many_placed::{ManyProgress, Outcome, run_side_by_side};
 
+use self::choose::ForTicked;
 use self::kept::{Asked, CameTo, Kept};
 use self::look::{Looker, Now, place_of, plugin_folders};
 #[cfg(test)]
@@ -71,7 +74,9 @@ pub enum State {
 /// What a round of looking gave.
 struct Looked {
     file: Result<Arc<LineFile>, String>,
-    stamp: Option<Stamp>,
+    stamp: FileStamp,
+    /// The foundations and the grounds offered.
+    offered: [Vec<Named>; 2],
     /// Why the line is another one by now.
     older: Option<String>,
     /// (None: as before.)
@@ -100,6 +105,8 @@ fn why_older(file: &Path, source: &Path) -> Option<String> {
 }
 
 type Stamp = (SystemTime, u64);
+/// Of a line file and of what its structures stand on by now.
+type FileStamp = Option<(Stamp, Option<Stamp>)>;
 
 fn stamp(path: &Path) -> Option<Stamp> {
     let m = std::fs::metadata(path).ok()?;
@@ -125,7 +132,7 @@ pub struct LineTable {
     pub path: PathBuf,
     /// It as read (none: not yet).
     pub file: Option<Result<Arc<LineFile>, String>>,
-    file_stamp: Option<Stamp>,
+    file_stamp: FileStamp,
     /// Why the line is another one since the file was written (none: nobody
     /// said so).
     pub older: Option<String>,
@@ -146,6 +153,8 @@ pub struct LineTable {
     looking: Option<Receiver<Looked>>,
     looked: Option<Instant>,
     running: Option<Running>,
+    /// What is chosen for the ticked ones.
+    pub choose: ForTicked,
     /// The structures ticked.
     pub ticked: BTreeSet<String>,
     /// The structure clicked.
@@ -186,6 +195,7 @@ impl LineTable {
             looking: None,
             looked: None,
             running: None,
+            choose: ForTicked::default(),
             ticked: BTreeSet::new(),
             picked: None,
             search: String::new(),
@@ -242,6 +252,7 @@ impl LineTable {
     /// Each frame: what came is taken, the files looked at now and then.
     pub fn follow(&mut self, ctx: &egui::Context) {
         self.take_results();
+        self.follow_choices();
         if let Some(rx) = &self.looking {
             match rx.try_recv() {
                 Err(TryRecvError::Empty) => {}
@@ -258,10 +269,12 @@ impl LineTable {
         }
         ctx.request_repaint_after(match self.running {
             Some(_) => Duration::from_millis(200),
+            None if self.is_handed() => LOOK / 4,
             None => LOOK,
         });
         let other = self.looked_for.as_ref() != Some(&self.asked);
-        let due = self.looked.is_none_or(|t| t.elapsed() >= LOOK) || other;
+        let every = if self.is_handed() { LOOK / 4 } else { LOOK };
+        let due = self.looked.is_none_or(|t| t.elapsed() >= every) || other;
         // (Not while a run goes on: its results are of the rows as they were
         // when it began.)
         if due && self.running.is_none() && self.looking.is_none() {
@@ -280,15 +293,17 @@ impl LineTable {
         let ctx = ctx.clone();
         let (tx, rx) = channel();
         std::thread::spawn(move || {
-            let at = stamp(&path);
+            let at = stamp(&path).map(|s| (s, stamp(&stand_on_path(&path))));
+            let of = |s: &(Stamp, Option<Stamp>)| Some(s.0) == at.map(|a| a.0);
+            let fresh = before.as_ref().is_none_or(|(_, s)| !of(s));
             let known = before.filter(|(_, s)| Some(*s) == at).map(|(f, _)| f);
-            let fresh = known.is_none();
             let file = known.map_or_else(|| LineFile::open(&path).map(Arc::new), Ok);
             let mut l = Looked {
                 stamp: at,
                 older: None,
                 kept: None,
                 kept_stamp,
+                offered: Default::default(),
                 now: Vec::new(),
                 norms: None,
                 asked,
@@ -305,6 +320,7 @@ impl LineTable {
                 if fresh {
                     l.norms = Some(looker.norms(f));
                 }
+                l.offered = looker.offered(f);
                 l.now = looker.look(f, &l.asked);
             }
             l.looker = looker;
@@ -322,6 +338,7 @@ impl LineTable {
         self.older = l.older;
         self.now = l.now;
         self.looked_for = Some(l.asked);
+        self.choose.offered = l.offered;
         if let Some(n) = l.norms {
             (self.norms, self.norm_problems) = n;
         }

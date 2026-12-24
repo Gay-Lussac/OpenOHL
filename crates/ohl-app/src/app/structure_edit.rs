@@ -276,15 +276,7 @@ impl Ready {
                     log::info!("{text}");
                     self.structure_apps.taken.insert(id.to_owned(), says);
                     self.status = Some((text, false));
-                    // (Its window, open meanwhile, shows it too: applied
-                    // later, it would put the last one back.)
-                    if let Some(crate::editors::Form::Structure(f)) = &mut self.editor
-                        && !f.new
-                        && f.id == id
-                        && f.foundation == before.as_deref().cloned().unwrap_or_default()
-                    {
-                        f.foundation = edit.stands_on;
-                    }
+                    self.follow_in_window(id, before.as_deref(), edit.stands_on);
                     return;
                 }
                 (self.status.clone()).map_or("the edit was not made".into(), |(e, _)| e)
@@ -299,6 +291,24 @@ impl Ready {
                 text: refused,
                 error: false,
             });
+    }
+
+    /// Structure `id` stands on `now` and no more on `before`: its window,
+    /// open meanwhile, shows it too (applied later, it would put the last one
+    /// back).
+    pub(crate) fn follow_in_window(
+        &mut self,
+        id: &str,
+        before: Option<&ohl_line::StructureFoundation>,
+        now: ohl_line::StructureFoundation,
+    ) {
+        if let Some(crate::editors::Form::Structure(f)) = &mut self.editor
+            && !f.new
+            && f.id == id
+            && f.foundation == before.cloned().unwrap_or_default()
+        {
+            f.foundation = now;
+        }
     }
 
     /// Structure file `path` (structure `id`) saved outside: stored into

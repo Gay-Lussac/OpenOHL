@@ -22,6 +22,7 @@
 //! One that ends early, whose parts do not fit together or that a newer
 //! version wrote does not read, with why.
 
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{BufRead, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -47,9 +48,91 @@ pub const LINE_FILE_SUFFIX: &str = ".line-structures.jsonl";
 /// Written beside a line file by the program that made it once the line is
 /// another one: why, in words.
 pub fn older_path(file: &Path) -> PathBuf {
+    beside(file, ".older")
+}
+
+/// Beside a line file: what its structures stand on by now, where that alone
+/// is another one ([`StandOn`]).
+pub fn stand_on_path(file: &Path) -> PathBuf {
+    beside(file, ".stand-on")
+}
+
+/// Beside a line file: what was chosen in OHL-Foundations for its structures
+/// to stand on, for OHL-Design to take.
+pub fn choices_path(file: &Path) -> PathBuf {
+    beside(file, ".choices")
+}
+
+fn beside(file: &Path, ending: &str) -> PathBuf {
     let mut name = file.as_os_str().to_owned();
-    name.push(".older");
+    name.push(ending);
     name.into()
+}
+
+/// What the structures of a line file stand on by now, written beside it by
+/// the program that made it: their loads are the same, so nothing is solved
+/// again. A line file written anew has none.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StandOn {
+    format: String,
+    version: u32,
+    /// By structure id; its terrain stays the line file's.
+    pub structures: BTreeMap<String, PlacedFoundation>,
+    /// What came of the last choices handed over (none: there were none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<Answer>,
+}
+
+/// What came of choices for many structures.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Answer {
+    /// Which: when they were made.
+    pub made: u64,
+    /// The structures that stand on them now.
+    pub taken: Vec<String>,
+    /// Those that do not, each with why.
+    pub refused: BTreeMap<String, String>,
+}
+
+impl StandOn {
+    const FORMAT: &str = "ohl-line-stand-on";
+    const VERSION: u32 = 1;
+
+    /// What `structures` stand on, and the answer to the last choices.
+    pub fn new(structures: BTreeMap<String, PlacedFoundation>, answer: Option<Answer>) -> Self {
+        Self {
+            format: Self::FORMAT.into(),
+            version: Self::VERSION,
+            structures,
+            answer,
+        }
+    }
+
+    /// Writes it beside the line file `file`, whole.
+    pub fn write(&self, file: &Path) -> Result<(), String> {
+        let path = stand_on_path(file);
+        let text = serde_json::to_string(self).map_err(|e| e.to_string())?;
+        ohl_structure_edit::write_whole(&path, text.as_bytes())
+            .map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// That of the line file `file` (none: there is none).
+    fn load(file: &Path) -> Result<Option<Self>, String> {
+        let path = stand_on_path(file);
+        let why = |e: &str| format!("{}: {e}; {AGAIN}", path.display());
+        let text = match std::fs::read_to_string(&path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(why(&e.to_string())),
+        };
+        let read: Self = serde_json::from_str(&text).map_err(|e| why(&e.to_string()))?;
+        if read.format != Self::FORMAT || read.version > Self::VERSION {
+            return Err(why("not of this version of the program"));
+        }
+        Ok(Some(read))
+    }
 }
 
 /// When the line's own file `source` was written, if that was after its line
@@ -366,6 +449,8 @@ pub fn write(
         let _ = std::fs::remove_file(&beside);
         return done;
     }
+    // (It says itself what they stand on.)
+    let _ = std::fs::remove_file(stand_on_path(path));
     std::fs::rename(&beside, path).map_err(|e| format!("{}: {e}", path.display()))?;
     // (It is of the line as it is.)
     let _ = std::fs::remove_file(older_path(path));
@@ -381,6 +466,8 @@ pub struct LineFile {
     pub head: LineHead,
     /// The structures, in the line's order.
     pub places: Vec<PlaceHead>,
+    /// What came of the last choices handed over to the line.
+    pub answer: Option<Answer>,
     /// Where the values of each begin.
     from: Vec<u64>,
 }
@@ -449,10 +536,21 @@ impl LineFile {
         if at != size {
             return Err(damaged(head.structures));
         }
+        let by_now = StandOn::load(path)?;
+        let answer = by_now.as_ref().and_then(|n| n.answer.clone());
+        if let Some(mut now) = by_now {
+            for p in &mut places {
+                if let Some(f) = now.structures.remove(&p.structure) {
+                    let surface = p.foundation.as_ref().and_then(|f| f.surface);
+                    p.foundation = Some(PlacedFoundation { surface, ..f });
+                }
+            }
+        }
         Ok(Self {
             path: path.to_path_buf(),
             head,
             places,
+            answer,
             from,
         })
     }

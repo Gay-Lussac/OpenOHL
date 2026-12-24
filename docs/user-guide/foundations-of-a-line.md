@@ -33,9 +33,10 @@ Project › Structures › **Foundations of every structure…**
 | **Stop** | Nothing is written; the table before stays as it is. |
 
 Which foundation and which ground a structure has, and whether the ground is confirmed, is
-chosen in OHL-Design ([the structure's window](tools-structures.md#foundation-and-ground)), or
-for one structure opened in OHL-Foundations from there. The table shows it and never changes it:
-choose, then open the table again.
+the line's: chosen in OHL-Design ([the structure's window](tools-structures.md#foundation-and-ground)),
+for one structure opened in OHL-Foundations from there, or [here for the ticked
+ones](#choose-for-the-ticked). While both programs are open the table follows, without solving
+again: the loads do not depend on it.
 
 Later the table opens without OHL-Design too: **File › Open recent**, or
 `ohl-foundations NAME.line-structures.jsonl` (the file is in the folder of the structure types).
@@ -55,12 +56,38 @@ Later the table opens without OHL-Design too: **File › Open recent**, or
 | **The feet give** | Every load case is solved on the foundation [giving in its ground](foundations-app.md#feet-that-give) too. Many times the time: see the estimate; on a slab, which gives as one body, about twice. Not for micropiles yet: those structures say so and have no result. |
 | **2 Structures** | The filter: every structure; not kept, or failed; not run, or changed since; something to settle; nothing to settle, NOT ON THE SAFE SIDE; ground not confirmed; cannot be run; kept, nothing open. |
 | **Search** | A text in the structure, its type, foundation, ground or the part that governs. |
-| **Tick those shown**, **Tick those to run**, **Untick all** | The ticks for **Run**. A structure ticked stays ticked when the filter hides it; the number on the button counts all. |
+| **Tick those shown**, **Tick those to run**, **Untick all** | The ticks for **Run** and [**For the ticked**](#choose-for-the-ticked). A structure ticked stays ticked when the filter hides it; the number on the button counts all. |
 | **3 Run (n)** | Works out the ticked structures, a few at a time, each as [the Foundation panel](foundations-app.md#foundation) does. Beside it the time and the memory; the time is learnt from the longer runs on this computer. |
 | **Stop** | What is done stays; the others keep what they had. |
 | **Open this structure** | The structure in the panels, with its loads. The two names over the window lead back and forth; a run goes on meanwhile. |
+| **For the ticked** | What they stand on: [below](#choose-for-the-ticked). |
 
 A click on a column's head sorts by it, again the other way, a third time as in the line.
+
+## Choose for the ticked
+
+A foundation, a ground, and whether it is confirmed, for all ticked structures at once.
+
+![The row For the ticked over the table of an invented line: a foundation and a ground picked, the ground confirmed, and the button with the number of structures it changes](../images/foundations-app-line-choose.png)
+
+1. Tick the structures.
+2. Pick the **Foundation**, the **Ground**, or both. *As it is* leaves each structure its own.
+3. **Confirmed**: only after looking at each of them.
+4. **Use for them (n)**. The number counts those that stand on something else now.
+
+| Control | What it does |
+|---|---|
+| **Foundation**, **Ground** | Those in the folders `Foundations` and `Grounds` beside the structure types, by the `id` each file says; an id two files say is not offered. Make others in the panels of a structure opened from OHL-Design. |
+| **Confirmed** | *As it is*: a tick stays where the ground stays, and goes where the ground is another one. *confirmed*: it holds for the place where each structure stands now. *not confirmed* takes it away. |
+| **Use for them (n)** | OHL-Design takes it as **one edit**, to be undone there in one step. Greyed: the reason is on hover. |
+
+- **Never over something newer.** Each structure is looked at by itself: where the line says
+  something else than the table showed, or the structure is on a route that is not worked on,
+  it stays as it is. The table and a window in OHL-Design say which and why.
+- **The project has to be open in OHL-Design.** Without an answer within some seconds nothing is
+  changed, and the table says so.
+- **Their results count no more**: the row says that the foundation or the ground is another one.
+  Run them again; undone in OHL-Design, the old results count again.
 
 ## The columns
 
@@ -117,7 +144,7 @@ row says which, and shows **neither outcome nor ratio**:
 Put back as it was, and the result counts again: nothing is lost. A file written while a structure
 is being run leaves it without a result, and the row says so: run it again.
 
-**The line changed in OHL-Design:** as long as the project is open there, the table is told at
+**The line changed in OHL-Design** in more than what its structures stand on: as long as the project is open there, the table is told at
 once: no result counts until the table is opened again from OHL-Design. The structures the
 change did not touch then have their results back without a run. If the line's file was written
 and OHL-Design did not say that the line is the same (it was opened again since, or closed
@@ -135,7 +162,6 @@ only when it is run or opened, so a line of thousands opens as fast as a short o
 
 ## Not yet
 
-- The structures' foundations are not chosen from the table.
 - A structure opened from the table cannot be opened from there in OHL-Structure: open it from
   OHL-Design, which hands it its loads.
 - The results of the table have no report. That of one structure is in the panel.

@@ -26,8 +26,8 @@ const INTRO: &str = "Every structure of the line with what it stands on and how 
      last. Tick structures, then Run: each is worked out as the Foundation panel does.";
 
 const MORE: &str = "OHL-Design wrote these structures with their loads, what they stand on and \
-     the terrain there. What a structure stands on, and whether its ground is confirmed, is \
-     changed in OHL-Design. A result counts as long as the loads, the structure, its libraries, \
+     the terrain there. What a structure stands on, and whether its ground is confirmed, is the \
+     line's: changed in OHL-Design, or here for the ticked ones, which OHL-Design then takes. A result counts as long as the loads, the structure, its libraries, \
      the place, the foundation, the ground, the design code and this program are the same as when \
      it was worked out; else the row says what changed and shows neither outcome nor ratio. The \
      results are kept in a file beside the line, not in it. In active development (not approved \
@@ -483,6 +483,7 @@ impl LineTable {
         self.head_ui(ui);
         self.asked_ui(ui);
         self.pick_ui(ui);
+        self.choose_ui(ui);
         let footer = ui.spacing().interact_size.y + 24.0;
         let height = (ui.available_height() - DETAIL - footer).max(120.0);
         let mut wants = self.rows_ui(ui, height);

@@ -20,6 +20,11 @@ use crate::app::App;
 use crate::tests::root;
 
 fn app(tag: &str) -> Harness<'static, App> {
+    app_of(tag, 1)
+}
+
+/// As [`app`], with `more` structures beside the line.
+fn app_of(tag: &str, more: usize) -> Harness<'static, App> {
     let ex = root().join("examples/synthetic-line");
     let dir = crate::temp_dirs::removed_at_end(std::env::temp_dir().join(format!(
         "ohl-app-{}-line-foundations-{tag}",
@@ -46,11 +51,13 @@ fn app(tag: &str) -> Harness<'static, App> {
             })
         });
     }
-    let mut t8 = line.structure("T3").unwrap().clone();
-    t8.id = "T8".into();
-    t8.position[1] += 500.0;
-    t8.structure_type = None;
-    line.structures.push(t8);
+    for k in 0..more {
+        let mut t8 = line.structure("T3").unwrap().clone();
+        t8.id = format!("T{}", 8 + k);
+        t8.position[1] += 500.0 + 100.0 * k as f64;
+        t8.structure_type = None;
+        line.structures.push(t8);
+    }
     ohl_session::Session::open(&file)
         .unwrap()
         .import(&line, "tester")
@@ -211,16 +218,21 @@ fn the_line_is_handed_over_and_watched() {
         written_since(&file, &source).is_none()
     });
 
-    // What a structure stands on is another one: said too.
+    // What a structure stands on is another one: the loads are the same, so
+    // the table goes on with it.
     let model = &mut h.state_mut().ready().unwrap().model;
     let t2 = model.line.structures.iter_mut().find(|s| s.id == "T2");
     t2.unwrap().foundation = None;
     model.line_version += 1;
-    until(&mut h, "the foundation said", |_| older.exists());
-    assert_eq!(
-        std::fs::read_to_string(&older).unwrap(),
-        "what the structures stand on"
-    );
+    let at = |id: &str| {
+        let f = LineFile::open(&file).unwrap();
+        f.places[f.find(id).unwrap()].foundation.clone().unwrap()
+    };
+    assert_eq!(at("T2"), stands);
+    until(&mut h, "the foundation said", |_| {
+        at("T2").foundation_type.is_none()
+    });
+    assert!(!older.exists() && at("T4").ground.is_some());
 
     // A foundation saved beside the structures comes into the project.
     let folder = file.parent().unwrap().join("Foundations");
@@ -233,6 +245,133 @@ fn the_line_is_handed_over_and_watched() {
         let files = files.library_files(crate::model::FOUNDATIONS).unwrap();
         files.iter().any(|(name, _)| name == "pad-footing.ohlfo")
     });
+}
+
+/// Chosen in the table for several structures: one edit of the line, each
+/// structure for itself, one that the line says something newer of left as it
+/// is; the table is told, by an undo too, and nothing is solved again.
+#[test]
+fn chosen_for_many_is_one_edit() {
+    use ohl_foundation_model::choice::{ForOne, StandsOn};
+    let mut h = app("many");
+    w(&mut h).open = true;
+    until(&mut h, "measured", |h| w(h).one_case.result.is_some());
+    h.get_by_label("3 Open the table").click();
+    h.run_steps(2);
+    until(&mut h, "written", |h| w(h).watched.is_some());
+    let file = w(&mut h).watched.as_ref().unwrap().file.clone();
+    let written = std::fs::read(&file).unwrap();
+    let on = |foundation: &str, confirmed: bool| StandsOn {
+        foundation: Some(foundation.into()),
+        ground: Some("gravel".into()),
+        confirmed,
+    };
+    let one = |id: &str, stands_on: StandsOn, instead_of: StandsOn| ForOne {
+        structure: id.into(),
+        at: None,
+        stands_on,
+        instead_of,
+    };
+    // T6's is of another day: the line says (confirmed) since.
+    let all = Choices::new(vec![
+        one("T2", on("pad-4", true), on("pad-2.8", true)),
+        one("T3", on("pad-4", false), StandsOn::default()),
+        one("T4", on("pad-4", true), on("pad-2.8", false)),
+        one("T6", on("pad-4", true), on("pad-2.8", false)),
+        one("T99", on("pad-4", true), StandsOn::default()),
+    ]);
+    std::fs::write(choices_path(&file), all.to_toml().unwrap()).unwrap();
+    let read = || LineFile::open(&file).unwrap();
+    until(&mut h, "answered", |_| read().answer.is_some());
+    let answer = read().answer.unwrap();
+    assert_eq!((answer.made, answer.taken.len()), (all.made, 3));
+    assert!(answer.refused["T6"].contains("something else by now: foundation pad-2.8"));
+    assert!(answer.refused["T99"].contains("not in the line"));
+    assert!(!choices_path(&file).exists() && !older_path(&file).exists());
+    let of = |h: &mut Harness<'static, App>, id: &str| {
+        let line = &h.state_mut().ready().unwrap().model.line;
+        let f = line.structure(id).unwrap().foundation.clone();
+        f.map(|f| (f.foundation_type.unwrap(), f.confirmed.is_some()))
+    };
+    let now = |h: &mut Harness<'static, App>| ["T2", "T3", "T4", "T6"].map(|t| of(h, t));
+    let pad = |id: &str, on: bool| Some((id.to_owned(), on));
+    assert_eq!(
+        now(&mut h),
+        [
+            pad("pad-4", true),
+            pad("pad-4", false),
+            pad("pad-4", true),
+            pad("pad-2.8", true)
+        ]
+    );
+    assert!(has(&h, "What these structures stand on was not changed"));
+    // The table has it, on the values written before.
+    let at = |id: &str| {
+        let f = read();
+        f.places[f.find(id).unwrap()].foundation.clone().unwrap()
+    };
+    assert_eq!(at("T3").foundation_type.as_deref(), Some("pad-4"));
+    assert!(at("T4").confirmed);
+    assert_eq!(std::fs::read(&file).unwrap(), written);
+    // One step back for all three, and the table follows.
+    let r = h.state_mut().ready().unwrap();
+    assert!(r.perform(crate::edit::Action::Undo));
+    assert_eq!(
+        now(&mut h),
+        [
+            pad("pad-2.8", true),
+            None,
+            pad("pad-2.8", false),
+            pad("pad-2.8", true)
+        ]
+    );
+    until(&mut h, "followed", |_| at("T3").foundation_type.is_none());
+    assert_eq!(at("T2").foundation_type.as_deref(), Some("pad-2.8"));
+    assert!(!older_path(&file).exists());
+    // Another change of the line, and nothing of the table counts.
+    let r = h.state_mut().ready().unwrap();
+    let mut position = r.model.line.structure("T1").unwrap().position;
+    position[0] -= 2.0;
+    let id = "T1".to_owned();
+    assert!(r.perform(crate::edit::Action::Move { id, position }));
+    until(&mut h, "the change said", |_| older_path(&file).exists());
+    let late = Choices::new(vec![one("T2", on("pad-4", true), on("pad-2.8", true))]);
+    std::fs::write(choices_path(&file), late.to_toml().unwrap()).unwrap();
+    let from = Instant::now();
+    until(&mut h, "looked twice", |_| from.elapsed() > 2 * POLL);
+    assert_eq!(of(&mut h, "T2"), pad("pad-2.8", true));
+    assert!(choices_path(&file).exists());
+}
+
+/// How long it takes for a line of thousands (`--ignored --nocapture`).
+#[test]
+#[ignore = "a measurement"]
+fn chosen_for_thousands_measured() {
+    use ohl_foundation_model::choice::{ForOne, StandsOn};
+    let mut h = app_of("thousands", 2600);
+    let r = h.state_mut().ready().unwrap();
+    let all = (r.model.line.structures.iter()).map(|s| ForOne {
+        structure: s.id.clone(),
+        at: None,
+        stands_on: StandsOn {
+            foundation: Some("pad-4".into()),
+            ground: Some("gravel".into()),
+            confirmed: true,
+        },
+        instead_of: crate::stands_on::stands_on(s),
+    });
+    let all = Choices::new(all.collect());
+    let from = Instant::now();
+    let answer = r.take_choices(&all);
+    let took = from.elapsed();
+    assert_eq!((answer.taken.len(), answer.refused.len()), (2607, 0));
+    let from = Instant::now();
+    assert!(r.perform(crate::edit::Action::Undo));
+    let undone = from.elapsed();
+    eprintln!(
+        "{} structures: taken in {took:.2?}, undone in {undone:.2?}",
+        all.choice.len()
+    );
 }
 
 /// With one route worked on its structures only are written, solved on their

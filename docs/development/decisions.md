@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (a foundation for many structures at once)
+
+In the table of a line: a foundation, a ground and whether it is confirmed for the ticked structures.
+Built, in active development (not approved yet).
+[Guide](../user-guide/foundations-of-a-line.md#choose-for-the-ticked).
+
+- **The line decides.** The table hands the choice over, OHL-Design takes it as one edit with one
+  step to undo, and only then the table shows it.
+- **Structure by structure, never over something newer**: one the line says something else of stays
+  as it is, the others are taken. (All or nothing would let one structure hold up a hundred.)
+- **Nothing is solved again.** What a structure stands on does not change its loads, so OHL-Design
+  writes only that beside the file, and the results of the other structures still count.
+- **Another ground is not confirmed by the tick of the last one**, as everywhere.
+- **An unanswered choice is taken back**, so that no program finds it some later day.
+
 ## 2026-12-24 (what a foundation leaves open, readable)
 
 In the first pictures of the table every row had hundreds of open notes: the same one was counted for
@@ -48,7 +63,7 @@ What was decided in building it:
   largest moment, below, showed what an old number is worth.
 - **When OHL-Design cannot say that the line is the same, no result counts** (the project written
   by another session). Opening the table again brings back those that still hold.
-- **Later:** choosing foundations from the table, a report of it.
+- **Later:** a report of the table.
 
 ## 2026-12-24 (corrected: the largest moment of a pole or block in the ground)
 

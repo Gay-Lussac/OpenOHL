@@ -14,6 +14,7 @@ use ohl_foundation_link::check::Outcome;
 use ohl_foundation_link::open::Open;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::library::Named;
 
 use crate::of_line::{Followed, word};
 use crate::pages::Which;
@@ -147,6 +148,12 @@ impl Meant {
     /// The ground with the id `id`.
     pub fn ground(&mut self, dir: &Path, id: &str) -> Result<PathBuf, String> {
         self.find(dir, Which::Ground, id)
+    }
+
+    /// The foundations and the grounds in their folders beside the structures
+    /// of `dir`, each that one file alone says it is, by their ids.
+    pub fn offered(&mut self, dir: &Path) -> [Vec<Named>; 2] {
+        [Which::Foundation, Which::Ground].map(|w| self.0.offered(dir, w))
     }
 
     fn find(&mut self, dir: &Path, which: Which, id: &str) -> Result<PathBuf, String> {

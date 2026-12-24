@@ -605,8 +605,8 @@ impl Opened {
             placed: p.placed.clone(),
             why_not: if p.of_a_table() {
                 Some(
-                    "Opened from the table of the line: what it stands on is chosen in \
-                     OHL-Design, or after Open in OHL-Foundations there"
+                    "Opened from the table of the line: what it stands on is chosen there \
+                     (For the ticked), or in OHL-Design"
                         .to_owned(),
                 )
             } else {

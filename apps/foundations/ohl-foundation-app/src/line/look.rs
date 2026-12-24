@@ -16,6 +16,7 @@ use ohl_core::text::fnv1a;
 use ohl_foundation_link::check::{Offered, code, offered, parameters_file, plugin_folder};
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
+use ohl_foundation_model::library::Named;
 use ohl_foundation_ui::{Meant, Size, states_on};
 use ohl_structure_edit::StructureFile;
 use ohl_structure_link::line_file::{LineFile, PlaceHead};
@@ -264,6 +265,13 @@ impl Looker {
         }
         let folders: Vec<&Path> = folders.iter().map(PathBuf::as_path).collect();
         offered(&folders)
+    }
+
+    /// The foundations and the grounds beside the structures of `file`, each
+    /// that one file alone says it is.
+    pub fn offered(&mut self, file: &LineFile) -> [Vec<Named>; 2] {
+        let dir = file.path.parent().unwrap_or(Path::new("."));
+        self.meant.offered(dir)
     }
 
     /// Every structure of `file` as its files are now; `asked` is what a run

@@ -102,37 +102,123 @@ impl Choice {
 
     /// Of a file's text.
     pub fn parse(text: &str) -> Result<Self, String> {
-        #[derive(Deserialize)]
-        struct Head {
-            #[serde(default)]
-            format: String,
-            #[serde(default)]
-            version: u32,
-        }
-        let h: Head = toml::from_str(text).map_err(|e| e.to_string())?;
-        if h.format != CHOICE_FILE_FORMAT {
-            return Err(format!("format {:?}, not {CHOICE_FILE_FORMAT:?}", h.format));
-        }
-        if h.version == 0 || h.version > CHOICE_FILE_VERSION {
-            return Err(format!(
-                "version {}: this program reads up to {CHOICE_FILE_VERSION}",
-                h.version
-            ));
-        }
+        checked_head(text, CHOICE_FILE_FORMAT)?;
         toml::from_str(text).map_err(|e| e.to_string())
     }
 
     /// The file `path` read (none: there is none).
     pub fn load(path: &std::path::Path) -> Result<Option<Self>, String> {
-        let text = match std::fs::read_to_string(path) {
-            Ok(t) => t,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(format!("{}: {e}", path.display())),
+        let Some(text) = text_of(path)? else {
+            return Ok(None);
         };
         Self::parse(&text)
             .map(Some)
             .map_err(|e| format!("{}: {e}", path.display()))
     }
+}
+
+/// The `format` of the file with choices for many structures.
+pub const CHOICES_FILE_FORMAT: &str = "ohl-foundation-choices";
+
+/// What was chosen for one of many structures.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ForOne {
+    /// The placed structure.
+    pub structure: String,
+    /// As [`Choice::at`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<[f64; 3]>,
+    /// What was chosen.
+    pub stands_on: StandsOn,
+    /// What the line said then.
+    #[serde(default)]
+    pub instead_of: StandsOn,
+}
+
+/// Choices for several structures of a line, made at once and handed over to
+/// OHL-Design in one file: one edit there. Each is taken or refused by itself,
+/// as that of one structure is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Choices {
+    format: String,
+    version: u32,
+    /// As [`Choice::made`].
+    pub made: u64,
+    /// The structures, each once.
+    pub choice: Vec<ForOne>,
+}
+
+impl Choices {
+    /// `all`, chosen now.
+    pub fn new(all: Vec<ForOne>) -> Self {
+        Self {
+            format: CHOICES_FILE_FORMAT.into(),
+            version: CHOICE_FILE_VERSION,
+            made: Choice::new("", StandsOn::default(), StandsOn::default()).made,
+            choice: all,
+        }
+    }
+
+    /// Each as the choice for one structure.
+    pub fn each(&self) -> impl Iterator<Item = Choice> {
+        self.choice.iter().map(|c| Choice {
+            made: self.made,
+            at: c.at,
+            ..Choice::new(&c.structure, c.stands_on.clone(), c.instead_of.clone())
+        })
+    }
+
+    /// The file's text.
+    pub fn to_toml(&self) -> Result<String, String> {
+        let text = toml::to_string(self).map_err(|e| e.to_string())?;
+        Ok(format!(
+            "# What structures of a line stand on, as chosen in OHL-Foundations.\n{text}"
+        ))
+    }
+
+    /// The file `path` read (none: there is none).
+    pub fn load(path: &std::path::Path) -> Result<Option<Self>, String> {
+        let Some(text) = text_of(path)? else {
+            return Ok(None);
+        };
+        let read = checked_head(&text, CHOICES_FILE_FORMAT)
+            .and_then(|()| toml::from_str(&text).map_err(|e| e.to_string()));
+        read.map(Some)
+            .map_err(|e| format!("{}: {e}", path.display()))
+    }
+}
+
+/// The text of the file `path` (none: there is none).
+fn text_of(path: &std::path::Path) -> Result<Option<String>, String> {
+    match std::fs::read_to_string(path) {
+        Ok(t) => Ok(Some(t)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+/// Whether `text` is of the format `format` and of a version read here.
+fn checked_head(text: &str, format: &str) -> Result<(), String> {
+    #[derive(Deserialize)]
+    struct Head {
+        #[serde(default)]
+        format: String,
+        #[serde(default)]
+        version: u32,
+    }
+    let h: Head = toml::from_str(text).map_err(|e| e.to_string())?;
+    if h.format != format {
+        return Err(format!("format {:?}, not {format:?}", h.format));
+    }
+    if h.version == 0 || h.version > CHOICE_FILE_VERSION {
+        return Err(format!(
+            "version {}: this program reads up to {CHOICE_FILE_VERSION}",
+            h.version
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -160,6 +246,33 @@ mod tests {
             pad(false).words(),
             "foundation pad-2.8, ground gravel (not confirmed)"
         );
+    }
+
+    #[test]
+    fn those_for_many_are_each_one() {
+        let one = |id: &str, on: StandsOn| ForOne {
+            structure: id.into(),
+            at: on.confirmed.then_some([1.0, 2.0, 3.0]),
+            stands_on: on,
+            instead_of: pad(false),
+        };
+        let all = Choices::new(vec![one("T2", pad(true)), one("T3", StandsOn::default())]);
+        let dir = std::env::temp_dir().join(format!("ohl-choices-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("L.choices.toml");
+        assert_eq!(Choices::load(&path), Ok(None));
+        std::fs::write(&path, all.to_toml().unwrap()).unwrap();
+        assert_eq!(Choices::load(&path).unwrap().unwrap(), all);
+        let each: Vec<Choice> = all.each().collect();
+        assert_eq!((each.len(), each[0].structure.as_str()), (2, "T2"));
+        assert_eq!(each[0].at, Some([1.0, 2.0, 3.0]));
+        assert_eq!((&each[0].stands_on, each[0].made), (&pad(true), all.made));
+        assert_eq!(each[1].instead_of, pad(false));
+        // The file for one structure is another one, and each says so.
+        std::fs::write(&path, each[0].to_toml().unwrap()).unwrap();
+        assert!(Choices::load(&path).unwrap_err().contains("format"));
+        assert!(Choice::parse(&all.to_toml().unwrap()).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -14,8 +14,8 @@ use std::time::{Duration, SystemTime};
 use ohl_core::budget::CancelToken;
 use ohl_structure_link::StructureCaseLoads;
 use ohl_structure_link::line_file::{
-    LINE_FILE_SUFFIX, LineFile, LineHead, Wanted, is_line_file, name_of, older_path, values_at,
-    write, written_since,
+    Answer, LINE_FILE_SUFFIX, LineFile, LineHead, StandOn, Wanted, is_line_file, name_of,
+    older_path, stand_on_path, values_at, write, written_since,
 };
 use ohl_structure_link::line_inputs::{LineFiles, LineInputs, structure_file};
 use ohl_structure_loads::PlacedFoundation;
@@ -127,6 +127,31 @@ fn each_structure_has_the_values_of_its_own_file() {
             .unwrap_err()
             .contains("no structure T99")
     );
+
+    // What it stands on by now is said beside it: the loads are the same, the
+    // terrain stays the file's; written anew, the file says it itself.
+    let mut now = t2.foundation.clone().unwrap();
+    now.foundation_type = Some("pad-4".into());
+    let answer = Answer {
+        made: 7,
+        taken: vec!["T2".into()],
+        ..Answer::default()
+    };
+    StandOn::new([("T2".into(), now.clone())].into(), Some(answer.clone()))
+        .write(&path)
+        .unwrap();
+    let by_now = LineFile::open(&path).unwrap();
+    let k = by_now.find("T2").unwrap();
+    assert_eq!(by_now.places[k].foundation.as_ref(), Some(&now));
+    assert_eq!(by_now.places[k].loads, t2.loads);
+    assert_eq!(by_now.values(k).unwrap().foundation, Some(now));
+    assert_eq!(by_now.answer, Some(answer));
+    std::fs::write(stand_on_path(&path), "{").unwrap();
+    assert!(LineFile::open(&path).unwrap_err().contains("stand-on"));
+    write(&path, head(), &s.inputs, &s.loads, &s.wanted, &token, &at)
+        .unwrap()
+        .unwrap();
+    assert_eq!(LineFile::open(&path).unwrap(), f);
 
     // The same line gives the same prints; another load at one structure
     // another print there and nowhere else.

@@ -580,6 +580,98 @@ fn a_slab_gives_in_the_table() {
     assert!(kept.ratio.is_some_and(|r| r > 0.0), "{kept:?}");
 }
 
+/// A foundation for the ticked structures: handed over with what the line said,
+/// for those alone that stand on something else; nothing changes here before
+/// OHL-Design has answered, and an answer that never comes is said.
+#[test]
+fn a_foundation_is_chosen_for_the_ticked() {
+    use ohl_foundation_model::choice::Choices;
+    use ohl_structure_link::line_file::{Answer, StandOn, choices_path};
+    let l = line("choose");
+    let mut h = open_line(&l.file);
+    looked(&mut h, "offered", |h| {
+        !table(h).choose.offered[0].is_empty()
+    });
+    let ids = |h: &H, k: usize| -> Vec<String> {
+        let all = &table(h).choose.offered[k];
+        all.iter().map(|n| n.id.clone()).collect()
+    };
+    assert!(ids(&h, 1).contains(&"gravel".to_owned()));
+    let says = |h: &H, id: &str| {
+        let f = table(h).line().unwrap().clone();
+        f.places[f.find(id).unwrap()]
+            .foundation
+            .clone()
+            .unwrap_or_default()
+    };
+    let last = says(&h, "T3").foundation_type.unwrap();
+    let other = ids(&h, 0).into_iter().find(|i| *i != last).unwrap();
+    table_mut(&mut h).ticked = ["T2", "T3", "T12"].map(String::from).into();
+    h.run_steps(2);
+    assert!(is_disabled(&h, "Use for them (0)"));
+    table_mut(&mut h).choose.foundation = Some(other.clone());
+    let all = table(&h).choices();
+    let t3 = all.iter().find(|c| c.structure == "T3").unwrap().clone();
+    assert_eq!(t3.instead_of.foundation.as_ref(), Some(&last));
+    // (Its ground is the same, and as confirmed as it was.)
+    assert_eq!(t3.stands_on.ground, t3.instead_of.ground);
+    assert_eq!(t3.stands_on.confirmed, t3.instead_of.confirmed);
+    // Another ground is not the one confirmed; confirmed, where it stands.
+    table_mut(&mut h).choose.ground = Some("gravel".into());
+    let of = |h: &H, id: &str| table(h).choices().into_iter().find(|c| c.structure == id);
+    let t12 = of(&h, "T12").unwrap();
+    assert!(!t12.stands_on.confirmed && t12.at.is_none());
+    table_mut(&mut h).choose.confirmed = Some(true);
+    let t12 = of(&h, "T12").unwrap();
+    assert!(t12.stands_on.confirmed && t12.at == Some(says(&h, "T12").at));
+    let n = table(&h).choices().len();
+    h.run_steps(2);
+    screen_shot(&mut h, "line-choose");
+    h.get_by_label(&format!("Use for them ({n})")).click();
+    h.run_steps(2);
+    let to = choices_path(&l.file);
+    let given = Choices::load(&to).unwrap().unwrap();
+    assert_eq!(given.choice.len(), n);
+    assert_eq!(says(&h, "T3").foundation_type, Some(last));
+    // OHL-Design takes T3's and not T12's.
+    std::fs::remove_file(&to).unwrap();
+    let mut now = says(&h, "T3");
+    now.foundation_type = Some(other.clone());
+    let answer = Answer {
+        made: given.made,
+        taken: vec!["T3".into()],
+        refused: [("T12".into(), "the line says something else".into())].into(),
+    };
+    StandOn::new([("T3".into(), now)].into(), Some(answer))
+        .write(&l.file)
+        .unwrap();
+    until(&mut h, "answered", |h| !table(h).is_handed());
+    assert_eq!(says(&h, "T3").foundation_type, Some(other));
+    let (said, not_all) = table(&h).choose.said.clone().unwrap();
+    assert!(
+        not_all && said.starts_with("Taken by the line for T3"),
+        "{said}"
+    );
+    assert!(said.contains("Not for T12: the line says something else"));
+    h.run_steps(2);
+    assert!(has(&h, "Not for 1 (hover: which and why)"));
+    // Nobody there: said, and taken back.
+    table_mut(&mut h).ticked = ["T2".to_owned()].into();
+    table_mut(&mut h).use_for_ticked();
+    assert!(to.exists());
+    until(&mut h, "given up", |h| !table(h).is_handed());
+    assert!(!to.exists());
+    assert!(
+        table(&h)
+            .choose
+            .said
+            .as_ref()
+            .unwrap()
+            .0
+            .contains("nothing is changed")
+    );
+}
+
 /// A result counts only with every part the same; each part that is another
 /// one, or cannot be read, is named.
 #[test]

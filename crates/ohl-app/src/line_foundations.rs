@@ -16,6 +16,10 @@
 //!   line it was written from (an undo), and they count again. As long as the
 //!   line is the same the file is kept newer than the project's: a project
 //!   written with nobody watching makes the table out of date.
+//! - **Where only what the structures stand on is another one**, their loads
+//!   are the same: it is written beside the file ([`StandOn`]) and the table
+//!   goes on. What was chosen there for the ticked structures is taken as one
+//!   edit ([`Ready::take_choices`]).
 //! - Foundations and grounds saved in OHL-Foundations are kept in the project,
 //!   as those of one structure opened there are.
 
@@ -26,9 +30,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Instant, SystemTime};
 
 use eframe::egui;
+use ohl_foundation_model::choice::Choices;
 use ohl_line::solve::flexible::CalculationLevel;
 use ohl_structure_link::line_file::{
-    LINE_FILE_SUFFIX, LineHead, Wanted, older_path, write, written_since,
+    Answer, LINE_FILE_SUFFIX, LineHead, StandOn, Wanted, choices_path, older_path, write,
+    written_since,
 };
 use ohl_structure_link::line_inputs::{LineInputs, solved_words, structure_file};
 use ohl_ui::programs::{FOUNDATIONS, Handed, Started};
@@ -56,10 +62,10 @@ const INTRO: &str = "Opens OHL-Foundations on a table of the line's structures: 
 
 const MORE: &str = "The line is solved once in its load cases, then each structure's loads, its \
      foundation, its ground and the terrain there are written to one file for OHL-Foundations. The \
-     line itself is not changed. Which foundation and which ground a structure has is chosen here, \
-     in its window (Foundation), and written to the table when it is opened again. While both \
-     programs are open, a change of the line here is said in the table and its results count no \
-     more, until it is opened again from here.";
+     line itself is not changed by that. Which foundation and which ground a structure has is chosen \
+     here, in its window (Foundation), or in the table for the ticked structures: then it is one edit \
+     here, to be undone here. While both programs are open the table follows that. Another change of \
+     the line is said in the table and its results count no more, until it is opened again from here.";
 
 /// What the line's file says, as far as it is asked here: another one, and
 /// the table is of an older line.
@@ -73,12 +79,11 @@ struct Of {
 }
 
 impl Of {
-    /// What is another one in `now`, in words (none: nothing).
+    /// What is another one in `now`, in words, but for what the structures
+    /// stand on (none: nothing).
     fn changed(&self, now: &Of) -> Option<String> {
         self.line.changed(&now.line, Uses::LINE_GROUND).or_else(|| {
-            if self.foundations != now.foundations {
-                Some("what the structures stand on".into())
-            } else if (self.local, self.level) != (now.local, now.level) {
+            if (self.local, self.level) != (now.local, now.level) {
                 Some("Checks \u{203a} Structure loads: the local conditions or the level".into())
             } else {
                 None
@@ -115,6 +120,9 @@ struct Watched {
     folders: ([PathBuf; 2], u64),
     /// Whether the line is the one it was written from.
     same: bool,
+    /// What came of the last choices of the table, and whether that is not
+    /// said there yet.
+    answer: (Option<Answer>, bool),
     looked: Instant,
 }
 
@@ -304,11 +312,10 @@ impl LineFoundations {
     }
 
     /// The file is of the line as it is (`now`), or of an older one: said
-    /// beside it, for the table. Whether foundations or grounds were saved
-    /// beside the structures since.
-    fn look(&mut self, now: Of, line: &str) -> bool {
+    /// beside it, for the table, as is what the structures stand on by now.
+    fn look(&mut self, now: Of, line: &str, model: &Model) -> Seen {
         let Some(w) = &mut self.watched else {
-            return false;
+            return Seen::default();
         };
         let changed = if w.line == line {
             w.of.changed(&now)
@@ -316,9 +323,10 @@ impl LineFoundations {
             Some(format!("OHL-Design has another line open: {line}"))
         };
         let before = std::mem::replace(&mut w.same, changed.is_none());
+        let stand = w.same && (w.of.foundations != now.foundations || w.answer.1);
         let due = w.looked.elapsed() >= POLL;
-        if !due && before == w.same {
-            return false;
+        if !due && before == w.same && !stand {
+            return Seen::default();
         }
         w.looked = Instant::now();
         let older = older_path(&w.file);
@@ -332,13 +340,52 @@ impl LineFoundations {
                 }
             }
             None => {
-                let _ = std::fs::remove_file(&older);
-                touch(&w.file, &w.source);
+                let said = if stand {
+                    let all = crate::stands_on::placed(model).into_iter().collect();
+                    StandOn::new(all, w.answer.0.clone()).write(&w.file)
+                } else {
+                    Ok(())
+                };
+                match said {
+                    Ok(()) => {
+                        w.of.foundations = now.foundations;
+                        w.answer.1 = false;
+                        let _ = std::fs::remove_file(&older);
+                        touch(&w.file, &w.source);
+                    }
+                    // (Then its table is of an older line.)
+                    Err(e) => {
+                        log::error!("{e}");
+                        let _ = std::fs::write(&older, "what the structures stand on");
+                    }
+                }
             }
         }
+        // (Made for the line as the table has it: for another one they are
+        // left, and the table takes them back.)
+        let choices = (w.same).then(|| Choices::load(&choices_path(&w.file)));
+        let choices = choices.unwrap_or(Ok(None)).unwrap_or_else(|e| {
+            log::error!("{e}");
+            None
+        });
+        if choices.is_some() {
+            let _ = std::fs::remove_file(choices_path(&w.file));
+        }
         let folders = foundations_signature(&w.folders.0);
-        std::mem::replace(&mut w.folders.1, folders) != folders
+        Seen {
+            saved: std::mem::replace(&mut w.folders.1, folders) != folders,
+            choices,
+        }
     }
+}
+
+/// What a look beside the file found.
+#[derive(Default)]
+struct Seen {
+    /// Foundations or grounds saved beside the structures since.
+    saved: bool,
+    /// What was chosen in the table for structures to stand on.
+    choices: Option<Choices>,
 }
 
 /// `inputs` cut down to the part of the line that the loads of the structures
@@ -421,8 +468,16 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
     let w = &mut r.line_foundations;
     if w.watched.is_some() {
         ctx.request_repaint_after(POLL);
-        if w.look(now, &line_name(&r.model)) {
+        let seen = w.look(now, &line_name(&r.model), &r.model);
+        if seen.saved {
             r.foundations_saved("the structures");
+        }
+        if let Some(c) = seen.choices {
+            let answer = r.take_choices(&c);
+            if let Some(w) = &mut r.line_foundations.watched {
+                w.answer = (Some(answer), true);
+            }
+            ctx.request_repaint();
         }
     }
     let w = &mut r.line_foundations;
@@ -462,6 +517,8 @@ fn opened(r: &mut Ready) {
     let Some(Ok(m)) = &w.making.result else {
         return;
     };
+    // (One of another day is nobody's word on the line as it is.)
+    let _ = std::fs::remove_file(choices_path(&m.file));
     let folder = ohl_core::files::dir_of(&m.file);
     let folders = [folder.join("Foundations"), folder.join("Grounds")];
     w.watched = Some(Watched {
@@ -471,6 +528,7 @@ fn opened(r: &mut Ready) {
         source: r.model.sources.file.clone(),
         folders: (folders.clone(), foundations_signature(&folders)),
         same: true,
+        answer: (None, false),
         looked: Instant::now(),
     });
     start(r);
@@ -553,7 +611,7 @@ impl LineFoundations {
                 warn,
                 format!(
                     "{} without one of the two: they are in the table but cannot be run. Choose \
-                     them in the structure's window (Foundation)",
+                     them in the table, or in the structure's window (Foundation)",
                     n - c.named
                 ),
             );
