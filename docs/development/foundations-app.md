@@ -182,6 +182,8 @@ Nothing goes back into the structure's file or the line.
 
 - **A verdict can only get worse:** the loads on firm feet stay in the file, and a giving case that
   has no answer lands in `failed`, which a check reads as not judged.
+  So does one without a result on firm feet; with some on giving ones it is named "… (on feet that do
+  not move)" there, as a file does not take loads and a failure under one name.
 - **The rounds:** springs with the ground's present compliance, their ground ends where the ground's law
   puts them. The springs only lead there: made softer or stiffer the answer stays (tested).
 - **A foot at its resistance:** `GivingGround::holds` gives the least and the most each foot takes per

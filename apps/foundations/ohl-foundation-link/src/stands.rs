@@ -43,6 +43,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{JointOptions, Solve, of_weight, solves};
 
+#[cfg(test)]
+mod tests;
+
 /// `format` of a file of foot movements.
 pub const MOVEMENTS_FILE_FORMAT: &str = "ohl-foot-movements";
 /// Newest format version read.
@@ -1103,6 +1106,13 @@ fn states_of(
     }
     done.took = [x.took, started.elapsed()];
     done.members = usage.changes();
+    // (A load case has loads or none, under one name. One without a result on
+    // feet that do not move can have some on giving ones.)
+    for f in &mut out.failed {
+        if out.cases.iter().any(|c| c.case == f.case) {
+            f.case += " (on feet that do not move)";
+        }
+    }
     // Per load case once what came of it in all its states.
     let on = |case: &str| format!("{case} ({ON_GIVING})");
     for f in &done.fails {
@@ -1182,6 +1192,35 @@ fn unsettled(case: &str, others: usize) -> String {
     )
 }
 
+/// What is said of a load case that has results on giving feet, but none the
+/// search could start from: a base went to and fro in every end.
+fn not_searched(case: &str) -> String {
+    format!(
+        "{case}: with all the ground under the tied feet at one end the rounds do not end as they \
+         are, only with the bases held or sliding, and from there the worst of the other \
+         combinations is not searched. NOT ON THE SAFE SIDE: one of them can bring larger forces; \
+         safe where no base comes near sliding, wider, deeper or with more weight on it"
+    )
+}
+
+/// The loads of the end `e` were its feet not moved: what the movements put on
+/// them taken off.
+fn on_firm_feet(moved: &FeetMoved, e: &End) -> Vec<FootLoad> {
+    (e.solved.loads.iter().enumerate())
+        .map(|(k, l)| {
+            let by = |i: usize| -> f64 {
+                (moved.loads.iter().enumerate())
+                    .map(|(j, on)| on[k][i] * e.solved.feet[j / 6][j % 6])
+                    .sum()
+            };
+            FootLoad {
+                force: std::array::from_fn(|i| l.force[i] - by(i)),
+                moment: std::array::from_fn(|i| l.moment[i] - by(3 + i)),
+            }
+        })
+        .collect()
+}
+
 /// The worst of what tied footings can stand on, searched and solved.
 struct Searching<'s, 'a, 'r> {
     x: &'s Again<'a, 'r>,
@@ -1232,8 +1271,10 @@ impl<'s> Searching<'s, '_, '_> {
             .collect()
     }
 
-    /// The load cases as the search takes them, and which they are: those no
-    /// end has a result of are left out, and said.
+    /// The load cases as the search takes them, and which they are. One no end
+    /// has settled of is left out: its ends are among the failed ones, or it is
+    /// said ([`not_searched`]). One without a result on feet that do not move is failed too, and
+    /// searched all the same: its loads there follow from an end.
     fn cases(
         &self,
         moved: &FeetMoved,
@@ -1241,13 +1282,12 @@ impl<'s> Searching<'s, '_, '_> {
         ends: &[Vec<End>],
     ) -> Vec<(usize, search::Case)> {
         (ends.iter().enumerate())
-            .filter(|(_, ends)| !ends.is_empty())
             .filter_map(|(k, ends)| {
+                let end = ends.first()?;
                 let name = &self.x.input.cases[k].name;
                 let fixed = (self.rigid.iter())
-                    .find(|r| r.case == *name && unmoved(&r.solve).is_some())?
-                    .feet
-                    .clone();
+                    .find(|r| r.case == *name && unmoved(&r.solve).is_some())
+                    .map_or_else(|| on_firm_feet(moved, end), |r| r.feet.clone());
                 let resists = self.resists(k, ends, &moved.members);
                 // What a member has on feet that do not move, by what it has
                 // on those that did.
@@ -1308,6 +1348,15 @@ impl<'s> Searching<'s, '_, '_> {
         let mut said = Searched::default();
         let mut found = Vec::new();
         for (slip, ends) in slips.iter().zip(ends) {
+            for (k, _) in ends.iter().enumerate().filter(|e| e.1.is_empty()) {
+                let name = &x.input.cases[k].name;
+                let why = not_searched(name);
+                if (out.cases.iter()).any(|c| c.case == *name && c.solve.starts_with(ON_GIVING))
+                    && !out.notes.contains(&why)
+                {
+                    out.notes.push(why);
+                }
+            }
             let (which, cases): (Vec<usize>, Vec<_>) =
                 self.cases(&moved, slip, ends).into_iter().unzip();
             let worst = search.worst(&cases);

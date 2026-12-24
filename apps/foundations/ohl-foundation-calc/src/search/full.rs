@@ -453,6 +453,30 @@ fn every_combination_in_proportion() {
     .unwrap();
 }
 
+/// Of combinations without a result a few are solved in full, how many more
+/// there are is handed on: loads no combination holds leave all of them.
+#[test]
+fn those_nothing_is_found_for_are_counted() {
+    let full = |over: &[f64]| {
+        Some(Full {
+            over: over.to_vec(),
+            springs: V::zeros(),
+            loads: Vec::new(),
+        })
+    };
+    let mut all: BTreeMap<usize, Option<Full>> = (10..10 + NONE + 3).map(|n| (n, None)).collect();
+    all.insert(1, full(&[1.0, 0.0, 0.0]));
+    all.insert(2, full(&[0.0, 0.5, 0.5]));
+    all.insert(3, full(&[0.0, 1.0, 0.5]));
+    all.insert(4, full(&[0.0, 0.0, 0.51]));
+    // (1 is solved; 3 is the one the rest is near its worst in.)
+    let few = fewest(&all, &[1]);
+    assert_eq!(
+        few,
+        [&[3][..], &(10..10 + NONE).collect::<Vec<_>>()].concat()
+    );
+}
+
 /// One frame, a part of all combinations: nothing much beyond what the search
 /// asks for, and more than that beyond the ends alone.
 #[test]

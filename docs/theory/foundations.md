@@ -1154,6 +1154,10 @@ for every load case, in three steps (own method, no published source):
    which the ground does not hold a footing, where there is one: that load case then has no result, and no pass. Of
    those without a balance in step 2 at most four are solved; that there are more is said, NOT ON THE SAFE SIDE.
 
+The search starts from the solves with all the ground at one end. A load case where a base goes to and fro between
+holding and sliding in every one of them has none to start from: it is not searched, and that is said, NOT ON THE SAFE
+SIDE. One without a result on feet that do not move has failed, and is searched all the same.
+
 **In proportion.** The structure answers its feet with its stiffness \\(S\\) (each foot moved by itself, nothing
 else loaded, second-order effects left out). With \\(F_0\\) the loads on feet that do not move, \\(T\\) from the
 movements of the frame's corners to those of the feet, \\(K_b\\) the beams with the ground under them and
