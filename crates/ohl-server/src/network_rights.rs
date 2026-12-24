@@ -590,33 +590,105 @@ pub(crate) fn approved_routes(
     Ok(out)
 }
 
+/// O17, R5: a branch over routes as the rights read it, its strings kept.
+pub(crate) struct BranchOf<'a> {
+    pub(crate) line: &'a str,
+    pub(crate) name: &'a str,
+    pub(crate) maker: String,
+    /// The routes it covers and has not merged yet.
+    pub(crate) routes: Vec<String>,
+}
+
+impl<'a> BranchOf<'a> {
+    /// Branch `name` of model `line` (none: no such branch).
+    pub(crate) fn read(s: &Session, line: &'a str, name: &'a str) -> Option<Self> {
+        let (maker, routes) = branch_record(s, name)?;
+        Some(Self {
+            line,
+            name,
+            maker,
+            routes,
+        })
+    }
+
+    /// Branch `name` of model `line` from its record.
+    pub(crate) fn of(
+        line: &'a str,
+        name: &'a str,
+        b: &ohl_session::route_branches::RouteBranch,
+    ) -> Self {
+        Self {
+            line,
+            name,
+            maker: b.by.clone(),
+            routes: b
+                .covered
+                .iter()
+                .filter(|r| !b.merged.contains(*r))
+                .cloned()
+                .collect(),
+        }
+    }
+
+    pub(crate) fn as_ref(&self) -> BranchRef<'_> {
+        BranchRef {
+            line: self.line,
+            name: self.name,
+            maker: &self.maker,
+            routes: &self.routes,
+        }
+    }
+
+    /// May `rights` see it?
+    pub(crate) fn seen(&self, rights: &UserRights) -> bool {
+        rights.allows(Permission::See, &Target::Branch(self.as_ref()))
+    }
+
+    /// May `rights` know object `kind`/`id` of it: seen as on main, or by
+    /// the grants on the branch.
+    pub(crate) fn shows(&self, rights: &UserRights, places: &Places, kind: Kind, id: &str) -> bool {
+        let t = target(self.line, kind, id, places.get(kind, id));
+        rights.allows(Permission::See, &t)
+            || allows_on(rights, Permission::See, &t, Some(&self.as_ref()))
+    }
+
+    /// May `rights` know route `route` of it (empty, the model's own
+    /// history, names nothing)?
+    pub(crate) fn shows_route(&self, rights: &UserRights, places: &Places, route: &str) -> bool {
+        route.is_empty()
+            || self.shows(rights, places, Kind::Route, route)
+            || allows_on(
+                rights,
+                Permission::See,
+                &Target::Route {
+                    line: self.line,
+                    route,
+                },
+                Some(&self.as_ref()),
+            )
+    }
+}
+
 /// O17, R5: the branches over routes of model `line` that `rights` may
-/// see, with their refs per route and the routes waiting for an approval.
+/// see, with their refs per route and the routes waiting for an approval
+/// (the routes the asker may see).
 pub(crate) fn route_branch_rows(
     rights: &UserRights,
     line: &str,
     s: &Session,
+    places: &Places,
 ) -> Result<Vec<crate::RouteBranchRow>, String> {
     let mut out = Vec::new();
+    // Only where a route of the model is built or protected (else none
+    // waits; the branches' route trees are not read).
+    let guarded = s.branch_rules_outside().is_some_and(|g| !g.is_empty());
+    let all = rights.sees_whole_line(line);
     for (name, b) in s.route_branches().map_err(|e| e.to_string())? {
-        let routes: Vec<String> = b
-            .covered
-            .iter()
-            .filter(|r| !b.merged.contains(*r))
-            .cloned()
-            .collect();
-        let br = BranchRef {
-            line,
-            name: &name,
-            maker: &b.by,
-            routes: &routes,
-        };
-        if !rights.allows(Permission::See, &Target::Branch(br)) {
+        let br = BranchOf::of(line, &name, &b);
+        if !br.seen(rights) {
             continue;
         }
-        // Only where a route of the model is built or protected (else none
-        // waits; the branch's route trees are not read).
-        let guarded = s.branch_rules_outside().is_some_and(|g| !g.is_empty());
+        let shown = |r: &str| all || br.shows_route(rights, places, r);
         let open = b.state == ohl_session::route_branches::BranchState::Open;
         let waiting = (guarded && open)
             .then(|| s.route_approvals(&name).ok())
@@ -625,9 +697,20 @@ pub(crate) fn route_branch_rows(
                 v.into_iter()
                     .filter(|a| a.needed && (a.approved.is_empty() || !a.rejected.is_empty()))
                     .map(|a| a.route)
+                    .filter(|r| shown(r))
                     .collect()
             })
             .unwrap_or_default();
+        let routes = b
+            .covered
+            .iter()
+            .filter(|r| shown(r))
+            .map(|r| crate::RouteRef {
+                route: r.clone(),
+                base: b.bases.get(r).cloned(),
+                merged: b.merged.contains(r),
+            })
+            .collect();
         out.push(crate::RouteBranchRow {
             maker: b.by.clone(),
             state: match b.state {
@@ -639,20 +722,41 @@ pub(crate) fn route_branch_rows(
             .to_owned(),
             parent: b.parent.clone(),
             description: b.description.clone(),
-            routes: b
-                .covered
-                .iter()
-                .map(|r| crate::RouteRef {
-                    route: r.clone(),
-                    base: b.bases.get(r).cloned(),
-                    merged: b.merged.contains(r),
-                })
-                .collect(),
+            routes,
             waiting,
             name,
         });
     }
     Ok(out)
+}
+
+/// O17, R3 and R5: branch `name`'s page (*What this branch changes*) as
+/// `rights` may see it: hidden objects counted, never named, and what only
+/// they would tell left out (hidden routes, other branches). Who sees the
+/// whole model reads the page the session keeps. Refused as
+/// [`HIDDEN_REFUSAL`] for who may not see the branch, or when there is
+/// none.
+pub(crate) fn seen_branch_page(
+    rights: &UserRights,
+    line: &str,
+    s: &Session,
+    places: &Places,
+    name: &str,
+) -> Result<ohl_session::branch_page::BranchPage, String> {
+    let br = BranchOf::read(s, line, name)
+        .filter(|b| b.seen(rights))
+        .ok_or_else(|| HIDDEN_REFUSAL.to_owned())?;
+    if rights.sees_whole_line(line) {
+        return s.branch_page(name).map_err(|e| e.to_string());
+    }
+    let shown = |k: Kind, id: &str| br.shows(rights, places, k, id);
+    let mut page = s.branch_page_for(name, &shown).map_err(|e| e.to_string())?;
+    page.keep_shown(
+        &|r| br.shows_route(rights, places, r),
+        &|a| shown(Kind::Alignment, a),
+        &|other| BranchOf::read(s, line, other).is_some_and(|b| b.seen(rights)),
+    );
+    Ok(page)
 }
 
 /// O17, R5: what branch over routes `name` of model `line` changes, for a
@@ -666,24 +770,7 @@ pub(crate) fn branch_overlay(
     places: &Places,
     name: &str,
 ) -> Result<crate::BranchOverlay, String> {
-    let Some((maker, routes)) = branch_record(s, name) else {
-        return Err(format!("no branch over routes \"{name}\" on line {line}"));
-    };
-    let br = BranchRef {
-        line,
-        name,
-        maker: &maker,
-        routes: &routes,
-    };
-    if !rights.allows(Permission::See, &Target::Branch(br)) {
-        return Err(HIDDEN_REFUSAL.to_owned());
-    }
-    // Seen on the branch: as on main, or by the grants on it.
-    let shown = |k: Kind, id: &str| {
-        let t = target(line, k, id, places.get(k, id));
-        rights.allows(Permission::See, &t) || allows_on(rights, Permission::See, &t, Some(&br))
-    };
-    let page = s.branch_page_for(name, &shown).map_err(|e| e.to_string())?;
+    let page = seen_branch_page(rights, line, s, places, name)?;
     let keys: Vec<(Kind, String)> = page
         .objects
         .iter()

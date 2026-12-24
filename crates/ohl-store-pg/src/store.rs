@@ -107,15 +107,25 @@ fn revision_row(r: &Row) -> RevisionRow {
 }
 
 fn change_row(r: &Row) -> ChangeRow {
+    change_from(r, 0)
+}
+
+/// The change whose columns start at `at`.
+fn change_from(r: &Row, at: usize) -> ChangeRow {
     ChangeRow {
-        id: r.get(0),
-        revision: r.get(1),
-        kind: r.get(2),
-        author: r.get(3),
-        time: r.get(4),
-        message: r.get(5),
-        seq: r.get(6),
+        id: r.get(at),
+        revision: r.get(at + 1),
+        kind: r.get(at + 2),
+        author: r.get(at + 3),
+        time: r.get(at + 4),
+        message: r.get(at + 5),
+        seq: r.get(at + 6),
     }
+}
+
+/// A route revision and the change it was made in, joined.
+fn revision_and_change(r: &Row) -> (RouteRevisionRow, ChangeRow) {
+    (route_revision_row(r), change_from(r, 5))
 }
 
 fn route_revision_row(r: &Row) -> RouteRevisionRow {
@@ -834,6 +844,20 @@ impl Store for PgStore {
             .get(0))
     }
 
+    fn last_seqs_of_lines(&self, lines: &[String]) -> Result<Vec<i64>, SessionError> {
+        Ok(self
+            .rows(
+                "SELECT COALESCE((SELECT MAX(seq) FROM oplog
+                                  WHERE line_id = $1 AND branch = b.name), 0)
+                 FROM unnest($2::text[]) WITH ORDINALITY AS b(name, n)
+                 ORDER BY b.n",
+                &[&self.line, &lines],
+            )?
+            .iter()
+            .map(|r| r.get(0))
+            .collect())
+    }
+
     fn spatial_write_diff(
         &self,
         line: &str,
@@ -1342,6 +1366,55 @@ impl Store for PgStore {
             .iter()
             .map(route_revision_row)
             .collect())
+    }
+
+    fn route_mains_with_changes(&self) -> Result<Vec<(RouteRevisionRow, ChangeRow)>, SessionError> {
+        Ok(self
+            .rows(
+                "SELECT r.id, r.route, r.parents, r.tree, r.change,
+                        c.id, c.revision, c.kind, c.author, ohl_time(c.time), c.message, c.seq
+                 FROM vc_route_ref f
+                 JOIN vc_route_revision r ON r.line_id = f.line_id AND r.id = f.revision
+                 JOIN vc_change c ON c.line_id = r.line_id AND c.id = r.change
+                 WHERE f.line_id = $1 AND f.kind = 'branch' AND f.name = 'main'
+                 ORDER BY r.route",
+                &[&self.line],
+            )?
+            .iter()
+            .map(revision_and_change)
+            .collect())
+    }
+
+    fn route_revisions_page(
+        &self,
+        route: &str,
+        skip: usize,
+        limit: usize,
+    ) -> Result<(Vec<(RouteRevisionRow, ChangeRow)>, usize), SessionError> {
+        let total: i64 = self
+            .row(
+                "SELECT count(*) FROM vc_route_revision WHERE line_id = $1 AND route = $2",
+                &[&self.line, &route],
+            )?
+            .map_or(0, |r| r.get(0));
+        let (skip, limit) = (
+            i64::try_from(skip).unwrap_or(i64::MAX),
+            i64::try_from(limit).unwrap_or(i64::MAX),
+        );
+        let rows = self
+            .rows(
+                "SELECT r.id, r.route, r.parents, r.tree, r.change,
+                        c.id, c.revision, c.kind, c.author, ohl_time(c.time), c.message, c.seq
+                 FROM vc_route_revision r
+                 JOIN vc_change c ON c.line_id = r.line_id AND c.id = r.change
+                 WHERE r.line_id = $1 AND r.route = $2
+                 ORDER BY r.n DESC OFFSET $3 LIMIT $4",
+                &[&self.line, &route, &skip, &limit],
+            )?
+            .iter()
+            .map(revision_and_change)
+            .collect();
+        Ok((rows, usize::try_from(total).unwrap_or(0)))
     }
 
     fn revisions_without_change(&self) -> Result<Vec<String>, SessionError> {

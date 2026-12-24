@@ -39,8 +39,13 @@ use serde::{Deserialize, Serialize};
 /// shared towers and twins, the Libraries, Lines and Audit pages, the
 /// identities, "explain", the network's settings changed; 3 (2026-12-08):
 /// [`crate::ClientMsg::MyRights`], any user's own rights; 4 (2026-12-08):
-/// the Plugins page — [`AdminAsk::Plugins`], [`AdminAsk::ChangePlugins`]).
-pub const ADMIN: u32 = 4;
+/// the Plugins page — [`AdminAsk::Plugins`], [`AdminAsk::ChangePlugins`];
+/// 5 (2026-12-24): the Routes and Branches pages — [`AdminAsk::Routes`],
+/// [`AdminAsk::RouteHistory`], [`AdminAsk::ExportRoutes`],
+/// [`AdminAsk::Branches`], [`AdminAsk::BranchPage`],
+/// [`AdminAsk::BranchMembers`], [`AdminAsk::BranchOverlay`], and the audit
+/// of one branch, [`AuditFilter::branch`]).
+pub const ADMIN: u32 = 5;
 
 /// The oldest admin messages' version the app works with (stages A and
 /// B; the pages of stages C to F need [`ADMIN`] 2).
@@ -64,6 +69,25 @@ pub const AUDIT_PAGE_MAX: usize = 1000;
 /// Shared towers one [`AdminAsk::SharedTowers`] lists at most (the count
 /// is given in full).
 pub const SHARED_MAX: usize = 5000;
+
+/// Revisions one [`AdminAsk::RouteHistory`] answers at most.
+pub const HISTORY_PAGE_MAX: usize = 500;
+
+/// Branches one [`AdminAsk::Branches`] lists at most: the open ones and
+/// the stages first, then those merged or dropped, the last changed first
+/// (the count is given in full).
+pub const BRANCHES_MAX: usize = 1000;
+
+/// Objects one [`AdminAsk::BranchPage`] lists at most (the counts are
+/// given in full).
+pub const PAGE_OBJECTS_MAX: usize = 20_000;
+
+/// Overlapping objects a branch's page names per other branch at most.
+pub const PAGE_OVERLAPS_MAX: usize = 200;
+
+/// What was done on a branch: acts [`AdminAsk::BranchMembers`] tells at
+/// most (the newest).
+pub const ACTS_MAX: usize = 200;
 
 /// The log lines a server keeps for its admins (the newest).
 pub const LOG_LINES: usize = 4000;
@@ -347,6 +371,66 @@ pub enum AdminAsk {
         /// The change.
         change: crate::PluginChange,
     },
+    // 2026-12-24 (admin messages 5): the Routes and Branches pages.
+    /// The routes the asker may see, with their settings, last change,
+    /// tags and stale marks ([`AdminReply::Routes`]).
+    Routes,
+    /// A page of a route's history, newest first ([`AdminReply::RouteHistory`]).
+    RouteHistory {
+        /// The model.
+        model: String,
+        /// The route.
+        route: String,
+        /// Revisions left out (from the newest).
+        #[serde(default)]
+        skip: usize,
+        /// Revisions at most (0: 100; at most [`HISTORY_PAGE_MAX`]).
+        #[serde(default)]
+        limit: usize,
+    },
+    /// Chosen routes of a model exported whole as a project file with what
+    /// is around them read-only (`ohl network export-routes`; export and
+    /// edit on them; recorded and audited), written on the exports'
+    /// thread, then fetched with [`AdminAsk::Download`]
+    /// ([`AdminReply::Transfer`]).
+    ExportRoutes {
+        /// The model.
+        model: String,
+        /// The routes.
+        routes: Vec<String>,
+        /// The checks' reach, m (none: the field distance).
+        #[serde(default)]
+        reach: Option<f64>,
+    },
+    /// The branches over routes the asker may see, over every model
+    /// ([`AdminReply::Branches`]).
+    Branches,
+    /// What a branch changes: its page, filtered by what the asker may see
+    /// ([`AdminReply::BranchPage`]).
+    BranchPage {
+        /// The model.
+        model: String,
+        /// The branch.
+        branch: String,
+        /// The performed checks compared too (main against the branch).
+        #[serde(default)]
+        checks: bool,
+    },
+    /// A branch's members, who may approve its routes, what was done on it
+    /// ([`AdminReply::BranchMembers`]).
+    BranchMembers {
+        /// The model.
+        model: String,
+        /// The branch.
+        branch: String,
+    },
+    /// What a branch changes, for the map ([`AdminReply::BranchOverlay`]).
+    BranchOverlay {
+        /// The model.
+        model: String,
+        /// The branch.
+        branch: String,
+    },
 }
 
 /// A library maintainer's change from the admin app (the maintainers'
@@ -508,6 +592,261 @@ pub enum AdminReply {
     Explain(ExplainView),
     /// [`AdminAsk::Plugins`], [`AdminAsk::ChangePlugins`].
     Plugins(Box<crate::PluginSetView>),
+    /// [`AdminAsk::Routes`].
+    Routes(Box<RoutesView>),
+    /// [`AdminAsk::RouteHistory`].
+    RouteHistory(Box<HistoryView>),
+    /// [`AdminAsk::Branches`].
+    Branches(Box<BranchesView>),
+    /// [`AdminAsk::BranchPage`].
+    BranchPage(Box<BranchPageView>),
+    /// [`AdminAsk::BranchMembers`].
+    BranchMembers(Box<MembersView>),
+    /// [`AdminAsk::BranchOverlay`].
+    BranchOverlay(Box<crate::BranchOverlay>),
+}
+
+/// A change: when, who, why.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LastChange {
+    /// When (UTC).
+    pub time: String,
+    /// Who.
+    pub user: String,
+    /// Its message, or what was done.
+    pub what: String,
+}
+
+/// A route on the Routes page.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct RouteRow {
+    /// Its model.
+    pub model: String,
+    /// Its id.
+    pub route: String,
+    /// Its name.
+    pub name: String,
+    /// Who manages rights on the route whole, the network admins aside
+    /// (none: not told — the asker does not manage rights there).
+    pub admins: Option<Vec<String>>,
+    /// Its owner group.
+    pub owner_group: Option<String>,
+    /// Built.
+    pub built: bool,
+    /// Protected.
+    pub protected: bool,
+    /// Its last revision (none: none recorded yet).
+    pub revision: Option<String>,
+    /// That revision's change.
+    pub changed: Option<LastChange>,
+    /// Its tags, by name.
+    pub tags: Vec<String>,
+    /// Its results are out of date: why.
+    pub stale: Option<String>,
+    /// Structures on it.
+    pub structures: usize,
+    /// Open branches covering it the asker may see.
+    pub branches: Vec<String>,
+    /// The asker may export it whole (export and edit on it).
+    pub may_export: bool,
+    /// The asker may mark it built or protected (lock on it whole).
+    pub may_guard: bool,
+    /// The asker may set its owner group (manage rights on it whole).
+    pub may_own: bool,
+}
+
+/// The Routes page.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct RoutesView {
+    /// The routes, by model and id.
+    pub rows: Vec<RouteRow>,
+    /// The models whose main has changes no revision records yet (they
+    /// are recorded at the next commit, merge or export).
+    pub unrecorded: Vec<String>,
+}
+
+/// A revision of a route.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct RevisionRow {
+    /// Its id.
+    pub id: String,
+    /// When, who, its message.
+    pub change: LastChange,
+    /// Two parents: a merge.
+    pub merge: bool,
+    /// The route's main now (the others: older ones, and those made on
+    /// branches).
+    #[serde(default)]
+    pub main: bool,
+    /// Tags on it.
+    pub tags: Vec<String>,
+}
+
+/// A tag of a route.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TagRow {
+    /// Its name.
+    pub name: String,
+    /// The revision it names.
+    pub revision: String,
+    /// When, who, its note.
+    pub made: LastChange,
+}
+
+/// A page of a route's history.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct HistoryView {
+    /// The model.
+    pub model: String,
+    /// The route.
+    pub route: String,
+    /// Revisions left out (from the newest).
+    pub skip: usize,
+    /// The revisions, newest first.
+    pub rows: Vec<RevisionRow>,
+    /// Revisions in all.
+    pub total: usize,
+    /// The route's tags.
+    pub tags: Vec<TagRow>,
+}
+
+/// Where a branch's part on one route stands.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApprovalRow {
+    /// The route (empty: the model's own history).
+    pub route: String,
+    /// It needs an approval before it is merged (built or protected).
+    pub needed: bool,
+    /// Who approved it as it is now.
+    pub approved: Vec<String>,
+    /// Who rejected it as it is now.
+    pub rejected: Vec<String>,
+    /// Who decided on it before it changed (lapsed).
+    pub lapsed: Vec<String>,
+}
+
+impl ApprovalRow {
+    /// Where it stands, in a word or two.
+    pub fn state(&self) -> &'static str {
+        if !self.needed {
+            "no approval needed"
+        } else if !self.rejected.is_empty() {
+            "rejected"
+        } else if !self.approved.is_empty() {
+            "approved"
+        } else {
+            "waiting"
+        }
+    }
+
+    /// It waits for an approval (or was rejected).
+    pub fn waits(&self) -> bool {
+        self.needed && (self.approved.is_empty() || !self.rejected.is_empty())
+    }
+}
+
+/// A branch on the Branches page.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BranchRow {
+    /// Its model.
+    pub model: String,
+    /// The branch, its maker, state, routes covered and those waiting (as
+    /// OHL-Design is told; the routes the asker may see).
+    pub branch: crate::RouteBranchRow,
+    /// Routes it changed without covering them.
+    pub reached: Vec<String>,
+    /// Routes of it the asker may not see, counted.
+    pub hidden_routes: usize,
+    /// Objects it changed (those the asker may see; none: not worked on
+    /// any more, not counted).
+    pub objects: Option<usize>,
+    /// The other open branches it overlaps with.
+    pub overlaps: Vec<String>,
+    /// Its last commit or act.
+    pub last: Option<LastChange>,
+    /// The asker may give rights on it (on one of its routes at least).
+    pub may_give: bool,
+}
+
+/// The Branches page.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct BranchesView {
+    /// The branches (at most [`BRANCHES_MAX`]).
+    pub rows: Vec<BranchRow>,
+    /// Branches the asker may see, in all.
+    pub total: usize,
+    /// Branches worked on, while the server still reads what they change
+    /// (0: read; an older count, or none, shown until then).
+    #[serde(default)]
+    pub uncounted: usize,
+}
+
+/// What a branch changes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BranchPageView {
+    /// The model.
+    pub model: String,
+    /// The page (as OHL-Design's *What this branch changes*).
+    pub page: ohl_session::branch_page::BranchPage,
+    /// The checks compared (none: not asked).
+    pub checks: Option<Vec<ohl_session::branch_page::CheckRow>>,
+}
+
+/// A grant on a branch.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MemberRow {
+    /// The assignment.
+    pub assignment: Assignment,
+    /// What it gives there now: its role's permissions, capped by what
+    /// its giver holds.
+    pub gives: Vec<Permission>,
+    /// The asker may take it back.
+    pub may_take: bool,
+}
+
+/// A route of a branch: who may approve it, where it stands.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct BranchRoute {
+    /// The route.
+    pub route: String,
+    /// Its name.
+    pub name: String,
+    /// Covered (else only reached).
+    pub covered: bool,
+    /// `built`, `protected`, both, or empty.
+    pub guard: String,
+    /// Where its approval stands.
+    pub approval: ApprovalRow,
+    /// Who may approve it, the network admins aside (none: not told — the
+    /// asker gives no rights there).
+    pub approvers: Option<Vec<String>>,
+    /// The asker may give rights on the branch on this route.
+    pub may_give: bool,
+}
+
+/// A branch's members and rights.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MembersView {
+    /// The model.
+    pub model: String,
+    /// The branch.
+    pub branch: String,
+    /// Its maker.
+    pub maker: String,
+    /// Its state.
+    pub state: String,
+    /// The grants on it the asker may know (theirs, those on routes they
+    /// may give rights on).
+    pub members: Vec<MemberRow>,
+    /// Grants on it not told, counted.
+    pub hidden: usize,
+    /// Its routes.
+    pub routes: Vec<BranchRoute>,
+    /// Grants not given on a route it covers now (a widening extends no
+    /// grant): the assignment, the route.
+    pub without: Vec<(i64, String)>,
+    /// What was done on it, the newest first (at most [`ACTS_MAX`]).
+    pub acts: Vec<LastChange>,
 }
 
 /// A route of a shared tower.
@@ -836,6 +1175,12 @@ pub struct AuditFilter {
     /// Until (UTC, as `from`; a day: to its end).
     #[serde(default)]
     pub until: String,
+    /// Admin messages 5: one branch over routes, as `MODEL/BRANCH` — the
+    /// acts on it, what was refused on it, the rights given and taken back
+    /// on it. Never sent to an older server, which would leave it out
+    /// without a word.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub branch: String,
 }
 
 /// An audit row.

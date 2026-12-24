@@ -1466,6 +1466,36 @@ impl Session {
         Ok(out)
     }
 
+    /// Each route's main with who made it, when and why — read at once,
+    /// not route by route (the network's Routes page).
+    pub fn route_last_changes(&self) -> Result<BTreeMap<String, RouteRevision>, SessionError> {
+        self.conn
+            .route_mains_with_changes()?
+            .into_iter()
+            .map(|(r, c)| {
+                let r = route_revision_with(r, &c)?;
+                Ok((r.route.clone(), r))
+            })
+            .collect()
+    }
+
+    /// A page of the route revisions of route `route`, newest first: `skip`
+    /// left out, at most `limit`; and how many there are.
+    pub fn route_history_page(
+        &self,
+        route: &str,
+        skip: usize,
+        limit: usize,
+    ) -> Result<(Vec<RouteRevision>, usize), SessionError> {
+        let (rows, total) = self.conn.route_revisions_page(route, skip, limit)?;
+        Ok((
+            rows.into_iter()
+                .map(|(r, c)| route_revision_with(r, &c))
+                .collect::<Result<_, _>>()?,
+            total,
+        ))
+    }
+
     /// Route revision `id` (or a unique beginning of it, or a route's tag
     /// as `ROUTE:TAG`, or `ROUTE:main`).
     pub fn route_revision(&self, id: &str) -> Result<RouteRevision, SessionError> {
@@ -2100,6 +2130,10 @@ fn route_revision_of(
     let c = changes
         .get(&r.change)
         .ok_or_else(|| SessionError::Store(format!("change {} missing", r.change)))?;
+    route_revision_with(r, c)
+}
+
+fn route_revision_with(r: RouteRevisionRow, c: &ChangeRow) -> Result<RouteRevision, SessionError> {
     Ok(RouteRevision {
         parents: serde_json::from_str(&r.parents)
             .map_err(|e| SessionError::Store(e.to_string()))?,

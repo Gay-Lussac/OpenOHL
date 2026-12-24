@@ -96,6 +96,9 @@ use crate::{OfflineFile, ServerMsg, TileKey, random_code};
 pub(super) enum ExportTo {
     /// A client's export (`id` its question's).
     Client { client: u64, id: u64 },
+    /// 2026-12-24 (OHL-Server's Routes page): an admin app's export of
+    /// chosen routes, held as transfer `token` for it to fetch.
+    Admin { client: u64, id: u64, token: String },
     /// The command line's (the network hosted in its process).
     Command(std_mpsc::Sender<Result<serde_json::Value, String>>),
 }
@@ -294,7 +297,7 @@ impl Exports {
     pub(super) fn client_running(&self) -> bool {
         self.in_flight
             .values()
-            .any(|f| matches!(f.to, ExportTo::Client { .. }))
+            .any(|f| !matches!(f.to, ExportTo::Command(_)))
     }
 }
 
@@ -322,7 +325,7 @@ impl NetHost {
     /// on the exports' thread: decided here, its answer to `to` when it
     /// comes back.
     #[allow(clippy::too_many_arguments)]
-    fn start_export(
+    pub(super) fn start_export(
         &mut self,
         to: ExportTo,
         user: &str,
@@ -565,7 +568,9 @@ impl NetHost {
         } = f;
         // The rights it was decided with, still the user's.
         let now = match &to {
-            ExportTo::Client { client, .. } => self.client_rights(*client),
+            ExportTo::Client { client, .. } | ExportTo::Admin { client, .. } => {
+                self.client_rights(*client)
+            }
             ExportTo::Command(_) => {
                 let active = self.rights.active(&user);
                 active.then(|| self.rights_of(&user))
@@ -590,8 +595,14 @@ impl NetHost {
             (_, None) => {
                 // Its client gone or let go: nothing to send, nothing kept.
                 remove_project(&path);
-                if let ExportTo::Command(reply) = to {
-                    let _ = reply.send(Err(format!("{user} is not a user of this network")));
+                match to {
+                    ExportTo::Command(reply) => {
+                        let _ = reply.send(Err(format!("{user} is not a user of this network")));
+                    }
+                    ExportTo::Admin { token, .. } => {
+                        self.transfers.remove(&token);
+                    }
+                    ExportTo::Client { .. } => {}
                 }
                 return;
             }
@@ -629,6 +640,9 @@ impl NetHost {
                     None,
                     Some(ServerMsg::WorkingSetExported { id, result }),
                 );
+            }
+            ExportTo::Admin { client, id, token } => {
+                self.routes_exported(client, id, &token, &rights, result.map(|(r, _)| r));
             }
             ExportTo::Command(reply) => {
                 let result = result
@@ -688,6 +702,10 @@ impl NetHost {
                         result: result.map(Box::new),
                     }),
                 );
+            }
+            ExportTo::Admin { client, id, .. } => {
+                let result = result.map(|_| crate::admin::AdminReply::Done(String::new()));
+                self.push(client, None, None, Some(ServerMsg::Admin { id, result }));
             }
             ExportTo::Command(reply) => {
                 let _ = reply

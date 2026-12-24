@@ -574,7 +574,22 @@ impl Session {
     ) -> Result<BTreeMap<String, String>, SessionError> {
         let mut out = BTreeMap::new();
         for (route, id) in &b.bases {
-            out.insert(route.clone(), self.route_revision(id)?.tree);
+            // (Its tree alone: the change it was made in is not read. Every
+            // branch has a base for each route, mostly the same ones: what
+            // was read is kept, a revision never changes.)
+            let kept = self.pages_lock().base_trees.get(id).cloned();
+            let tree = match kept {
+                Some(t) => t,
+                None => {
+                    let t = match self.conn.route_revision(id)? {
+                        Some(r) => r.tree,
+                        None => self.route_revision(id)?.tree,
+                    };
+                    self.pages_lock().base_trees.insert(id.clone(), t.clone());
+                    t
+                }
+            };
+            out.insert(route.clone(), tree);
         }
         Ok(out)
     }

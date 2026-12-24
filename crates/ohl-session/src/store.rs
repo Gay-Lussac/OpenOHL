@@ -481,6 +481,10 @@ pub trait Store: Send {
     fn last_seq(&self) -> Result<i64, SessionError>;
     /// Line `line`'s last entry's sequence number (0: none).
     fn last_seq_of_line(&self, line: &str) -> Result<i64, SessionError>;
+    /// [`Store::last_seq_of_line`] of each of `lines`, in their order.
+    fn last_seqs_of_lines(&self, lines: &[String]) -> Result<Vec<i64>, SessionError> {
+        lines.iter().map(|l| self.last_seq_of_line(l)).collect()
+    }
 
     // --- Spatial index ----------------------------------------------------
 
@@ -632,6 +636,45 @@ pub trait Store: Send {
     fn route_revisions(&self, _route: Option<&str>) -> Result<Vec<RouteRevisionRow>, SessionError> {
         Ok(Vec::new())
     }
+    /// Each route's main with the change it was made in (2026-12-24, the
+    /// network's Routes page: every route's last change read at once).
+    fn route_mains_with_changes(&self) -> Result<Vec<(RouteRevisionRow, ChangeRow)>, SessionError> {
+        let mains: std::collections::HashSet<String> = self
+            .route_refs()?
+            .into_iter()
+            .filter(|r| r.name == crate::versions::MAIN && r.kind == "branch")
+            .map(|r| r.revision)
+            .collect();
+        let changes = changes_by_id(self.changes()?);
+        Ok(self
+            .route_revisions(None)?
+            .into_iter()
+            .filter(|r| mains.contains(&r.id))
+            .filter_map(|r| changes.get(&r.change).cloned().map(|c| (r, c)))
+            .collect())
+    }
+    /// A page of route `route`'s revisions, newest first (`skip` left out,
+    /// at most `limit`), each with its change, and how many there are.
+    #[allow(clippy::type_complexity)]
+    fn route_revisions_page(
+        &self,
+        route: &str,
+        skip: usize,
+        limit: usize,
+    ) -> Result<(Vec<(RouteRevisionRow, ChangeRow)>, usize), SessionError> {
+        let changes = changes_by_id(self.changes()?);
+        let mut all = self.route_revisions(Some(route))?;
+        all.reverse();
+        let total = all.len();
+        Ok((
+            all.into_iter()
+                .skip(skip)
+                .take(limit)
+                .filter_map(|r| changes.get(&r.change).cloned().map(|c| (r, c)))
+                .collect(),
+            total,
+        ))
+    }
     /// The revisions no change records yet, oldest first.
     fn revisions_without_change(&self) -> Result<Vec<String>, SessionError> {
         Ok(Vec::new())
@@ -749,6 +792,11 @@ pub trait Store: Send {
     fn sqlite(&self) -> Option<&rusqlite::Connection> {
         None
     }
+}
+
+/// Changes by their id.
+fn changes_by_id(list: Vec<ChangeRow>) -> std::collections::HashMap<String, ChangeRow> {
+    list.into_iter().map(|c| (c.id.clone(), c)).collect()
 }
 
 /// The refusal of a store keeping no route histories.

@@ -1034,7 +1034,8 @@ impl Compiled {
 
     /// A branch's own acts (O17, R4): a grant on the branch covers them
     /// with its permissions; any other grant lets see it when it may hold
-    /// something of one of its routes, and its route and network admins
+    /// something of one of its routes (a library's scope holds none), and
+    /// its route and network admins
     /// (`manage_rights` on one of its routes whole) act on it; a deny
     /// that may touch one of its routes (or names the branch) denies.
     fn covers_branch(&self, b: &BranchRef, p: Permission, deny: bool) -> bool {
@@ -1049,7 +1050,14 @@ impl Compiled {
         match &s.branch {
             Some(n) => n == b.name && route_ok,
             None if deny => route_ok,
-            None if p == Permission::See => route_ok && self.may_touch_line(b.line, false),
+            // (A grant on libraries holds nothing of a route: a library's
+            // maintainer is told of no branch, 2026-12-24.)
+            None if p == Permission::See => {
+                route_ok
+                    && s.library_kind.is_none()
+                    && s.kind.as_deref() != Some("library")
+                    && self.may_touch_line(b.line, false)
+            }
             None => {
                 route_ok
                     && self.perms.contains(Permission::ManageRights)

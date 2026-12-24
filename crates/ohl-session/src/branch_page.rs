@@ -39,7 +39,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::route_branches::{
@@ -106,11 +106,37 @@ pub(crate) struct Core {
     page: Option<((u64, Option<String>), BranchPage)>,
 }
 
+/// Whether each object of overlap `x` is `shown`.
+fn overlap_shown(x: &Overlap, shown: &dyn Fn(Kind, &str) -> bool) -> bool {
+    match x {
+        Overlap::Same(k) => shown(k.0, &k.1),
+        Overlap::Uses { deleted, by } => shown(deleted.0, &deleted.1) && shown(by.0, &by.1),
+        Overlap::Near { ours, theirs, .. } => {
+            shown(Kind::Structure, ours) && shown(Kind::Structure, theirs)
+        }
+    }
+}
+
+/// What a branch changes, in numbers ([`Session::branches_counted`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BranchCount {
+    /// Objects changed.
+    pub objects: usize,
+    /// Routes changed that it does not cover.
+    pub reached: BTreeSet<String>,
+    /// The open branches changing the same objects.
+    pub overlaps: Vec<String>,
+}
+
 /// The pages kept by a session, and the overlap index.
 #[derive(Debug, Default)]
 pub(crate) struct Pages {
     cores: HashMap<String, Core>,
     index: Option<OverlapIndex>,
+    /// The trees of the route revisions branches are based on.
+    pub(crate) base_trees: HashMap<String, String>,
+    /// The tops of those trees (as [`Core::tops`]).
+    tops: HashMap<String, Option<Option<H>>>,
 }
 
 /// The overlap index (R2's question 24).
@@ -144,7 +170,7 @@ struct Indexed {
 }
 
 /// How an object changed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum How {
     /// New on the branch.
@@ -179,7 +205,7 @@ fn how(s: &KeyState) -> How {
 }
 
 /// An object on the page.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ObjectRow {
     /// Its kind.
     pub kind: String,
@@ -192,7 +218,7 @@ pub struct ObjectRow {
 }
 
 /// The counts of one kind.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct KindCount {
     /// The kind.
     pub kind: String,
@@ -207,7 +233,7 @@ pub struct KindCount {
 }
 
 /// A structure replaced by a new one.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Replacement {
     /// The structure deleted.
     pub old: String,
@@ -236,7 +262,7 @@ impl Replacement {
 }
 
 /// A library file the branch changed.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LibraryRow {
     /// Library kind.
     pub kind: String,
@@ -246,12 +272,12 @@ pub struct LibraryRow {
     /// or renamed (the same content as a removed file).
     pub how: String,
     /// For a renamed file: the name it had.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub was: Option<String>,
 }
 
 /// A shared tower changed.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SharedRow {
     /// The structure.
     pub structure: String,
@@ -265,7 +291,7 @@ pub struct SharedRow {
 }
 
 /// A circuit changed, or a circuit whose sections changed.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CircuitRow {
     /// The circuit's name.
     pub circuit: String,
@@ -276,7 +302,7 @@ pub struct CircuitRow {
 }
 
 /// How a route not covered is read by the branch (R2's question 21).
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RouteRead {
     /// The route.
     pub route: String,
@@ -287,7 +313,7 @@ pub struct RouteRead {
 }
 
 /// The overlaps with one other open branch, as listed.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OverlapRow {
     /// The other branch.
     pub branch: String,
@@ -296,7 +322,7 @@ pub struct OverlapRow {
 }
 
 /// The page of one branch.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct BranchPage {
     /// The branch.
     pub branch: String,
@@ -350,7 +376,71 @@ pub struct BranchPage {
     pub overlaps: Vec<OverlapRow>,
     /// Objects not shown (no access): counted, never named.
     pub hidden: usize,
+    /// Routes not covered and read live, counted in place of listed in
+    /// `reads` ([`BranchPage::shorten`]: a page a server sends).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub live_more: usize,
+    /// Objects changed left out of `objects` (counted in `counts`;
+    /// [`BranchPage::shorten`]).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub objects_more: usize,
 }
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
+/// A part of the page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    /// Routes covered, reached, merged; merge groups; how others are read.
+    Routes,
+    /// Objects changed (with the table of [`BranchPage::counts`]).
+    Objects,
+    /// Sections whose wire and structures whose loads change.
+    Wires,
+    /// Library files.
+    Library,
+    /// Shared towers and circuits.
+    Shared,
+    /// Overlaps with other open branches.
+    Overlaps,
+}
+
+impl Part {
+    /// Its title.
+    pub fn title(self) -> &'static str {
+        match self {
+            Part::Routes => "Routes",
+            Part::Objects => "Objects",
+            Part::Wires => "Wires and loads",
+            Part::Library => "Library",
+            Part::Shared => "Shared towers and circuits",
+            Part::Overlaps => "Overlaps with other open branches",
+        }
+    }
+}
+
+/// A line of a part, in words.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PageLine {
+    /// The words.
+    pub text: String,
+    /// More on it (empty: nothing).
+    pub tip: String,
+    /// Said beside (nothing there), not a finding.
+    pub weak: bool,
+}
+
+/// Routes read live listed one by one at most (more: counted).
+const LIVE_LISTED: usize = 12;
+
+/// Overlapping objects named per branch.
+const OVERLAPS_NAMED: usize = 8;
+
+/// Ids named in a line's tip.
+const TIP_IDS: usize = 40;
 
 /// The routes an object of `line` lies on, as the route histories count
 /// them.
@@ -629,7 +719,7 @@ impl Session {
         Ok((&o.line, o.index.as_deref(), o.places.as_ref()))
     }
 
-    fn pages_lock(&self) -> std::sync::MutexGuard<'_, Pages> {
+    pub(crate) fn pages_lock(&self) -> std::sync::MutexGuard<'_, Pages> {
         self.pages
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -663,9 +753,156 @@ impl Session {
     /// date from the objects marked since (`Some(n)`: n objects read
     /// again).
     fn core_up_to_date(&self, name: &str, b: &RouteBranch) -> Result<Option<usize>, SessionError> {
-        let record = serde_json::to_string(b).expect("serialises");
         let seq = self.conn.last_seq_of_line(name)?;
         let head = self.branch_revision(name)?;
+        self.core_at(name, b, seq, head)
+    }
+
+    /// The last operation and the head of each of `names`, each read once
+    /// for all of them.
+    #[allow(clippy::type_complexity)]
+    fn branch_places(
+        &self,
+        names: &BTreeSet<String>,
+    ) -> Result<Vec<(String, i64, Option<String>)>, SessionError> {
+        let names: Vec<String> = names.iter().cloned().collect();
+        let seqs = self.conn.last_seqs_of_lines(&names)?;
+        let mut heads: HashMap<String, Option<String>> = self
+            .refs()?
+            .into_iter()
+            .filter(|r| r.kind == crate::versions::RefKind::Branch)
+            .map(|r| (r.name, r.revision))
+            .collect();
+        names
+            .into_iter()
+            .zip(seqs)
+            .map(|(n, seq)| match heads.remove(&n) {
+                Some(h) => Ok((n, seq, h)),
+                None => Err(crate::refused(format!("no branch \"{n}\""))),
+            })
+            .collect()
+    }
+
+    /// The open branches of `all` (stages too).
+    fn open_of(all: &BTreeMap<String, RouteBranch>) -> BTreeSet<String> {
+        all.iter()
+            .filter(|(_, b)| matches!(b.state, BranchState::Open | BranchState::Stage))
+            .map(|(n, _)| n.clone())
+            .collect()
+    }
+
+    /// Reads what each open branch changes, for the branches' list and
+    /// their pages: the branches not read yet or changed since, one after
+    /// the other, until `within` has passed (always one at least); then
+    /// the overlap index. Returns how many are left for the next time.
+    pub fn read_branches(&self, within: std::time::Duration) -> Result<usize, SessionError> {
+        let started = std::time::Instant::now();
+        let all = self.route_branches()?;
+        let open = Self::open_of(&all);
+        let (mut left, mut done) = (0, 0);
+        for (n, seq, head) in self.branch_places(&open)? {
+            if self.core_is_kept(&n, &all[&n], seq, head.as_ref()) {
+                continue;
+            }
+            if done > 0 && started.elapsed() >= within {
+                left += 1;
+                continue;
+            }
+            self.core_at(&n, &all[&n], seq, head)?;
+            done += 1;
+        }
+        if left == 0 && self.pages_lock().index.is_none() {
+            self.make_index(&open)?;
+        }
+        Ok(left)
+    }
+
+    /// The overlap index made from the pages' cores of the branches
+    /// `open`, all read already.
+    fn make_index(&self, open: &BTreeSet<String>) -> Result<(), SessionError> {
+        let mut ix = OverlapIndex::default();
+        for n in open {
+            let pages = self.pages_lock();
+            let Some(core) = pages.cores.get(n) else {
+                continue;
+            };
+            let all: BTreeSet<Key> = core.keys.keys().cloned().collect();
+            let part = self.indexed_part(n, core, &all)?;
+            drop(pages);
+            ix.set(n, &part);
+        }
+        self.pages_lock().index = Some(ix);
+        Ok(())
+    }
+
+    /// What each open branch changes, counted from what is read of it
+    /// ([`Session::read_branches`]; a branch not read yet is left out):
+    /// the objects `shown` says, as its page counts them.
+    pub fn branches_counted(
+        &self,
+        shown: &dyn Fn(&str, Kind, &str) -> bool,
+    ) -> Result<BTreeMap<String, BranchCount>, SessionError> {
+        let all = self.route_branches()?;
+        let open = Self::open_of(&all);
+        let pages = self.pages_lock();
+        let mut out = BTreeMap::new();
+        for n in &open {
+            let Some(core) = pages.cores.get(n) else {
+                continue;
+            };
+            let covered = &all[n].covered;
+            let mut c = BranchCount {
+                objects: core.keys.keys().filter(|k| shown(n, k.0, &k.1)).count(),
+                ..BranchCount::default()
+            };
+            c.reached = core
+                .route_keys
+                .keys()
+                .chain(core.keys.values().flat_map(|s| s.routes.iter()))
+                .filter(|r| r.as_str() != MODEL && !covered.contains(*r))
+                .cloned()
+                .collect();
+            if let Some(ix) = &pages.index {
+                c.overlaps = ix
+                    .overlaps(n, &open)
+                    .into_iter()
+                    .filter(|o| {
+                        o.overlaps
+                            .iter()
+                            .any(|x| overlap_shown(x, &|k, id| shown(n, k, id)))
+                    })
+                    .map(|o| o.branch)
+                    .collect();
+            }
+            out.insert(n.clone(), c);
+        }
+        Ok(out)
+    }
+
+    /// Whether the core of branch `name` is kept as of `seq` and `head`,
+    /// nothing of it to read again.
+    fn core_is_kept(&self, name: &str, b: &RouteBranch, seq: i64, head: Option<&String>) -> bool {
+        self.pages_lock().cores.get(name).is_some_and(|c| {
+            c.dirty.is_empty()
+                && !c.libraries_dirty
+                && c.stamp.as_ref().is_some_and(|(r, s, h)| {
+                    *s == seq
+                        && h.as_ref() == head
+                        && *r == serde_json::to_string(b).expect("serialises")
+                })
+        })
+    }
+
+    /// [`Session::core_up_to_date`], the line's last operation and head
+    /// read already.
+    fn core_at(
+        &self,
+        name: &str,
+        b: &RouteBranch,
+        seq: i64,
+        head: Option<String>,
+    ) -> Result<Option<usize>, SessionError> {
+        let record = serde_json::to_string(b).expect("serialises");
         let mut pages = self.pages_lock();
         let kept = pages
             .cores
@@ -826,11 +1063,20 @@ impl Session {
         }
         // The base route trees' tops read once: a command's objects are
         // then looked up in them reading only the nodes on their paths.
+        // (Most branches have the same ones: read once for all.)
         for tree in core.bases.values() {
             if !core.tops.contains_key(tree) {
-                let top = match self.stored_tree(tree)? {
-                    crate::trees::TreeBlob::Split { objects, .. } => Some(objects),
-                    crate::trees::TreeBlob::Flat { .. } => None,
+                let kept = self.pages_lock().tops.get(tree).copied();
+                let top = match kept {
+                    Some(t) => t,
+                    None => {
+                        let t = match self.stored_tree(tree)? {
+                            crate::trees::TreeBlob::Split { objects, .. } => Some(objects),
+                            crate::trees::TreeBlob::Flat { .. } => None,
+                        };
+                        self.pages_lock().tops.insert(tree.clone(), t);
+                        t
+                    }
                 };
                 core.tops.insert(tree.clone(), top);
             }
@@ -1072,27 +1318,12 @@ impl Session {
     /// needed from every open branch's page).
     pub fn indexed_overlaps(&self, name: &str) -> Result<Vec<Overlaps>, SessionError> {
         let all = self.route_branches()?;
-        let open: BTreeSet<String> = all
-            .iter()
-            .filter(|(_, b)| matches!(b.state, BranchState::Open | BranchState::Stage))
-            .map(|(n, _)| n.clone())
-            .collect();
+        let open = Self::open_of(&all);
+        for (n, seq, head) in self.branch_places(&open)? {
+            self.core_at(&n, &all[&n], seq, head)?;
+        }
         if self.pages_lock().index.is_none() {
-            let mut ix = OverlapIndex::default();
-            for n in &open {
-                self.core_up_to_date(n, &all[n])?;
-                let pages = self.pages_lock();
-                let core = pages.cores.get(n).expect("made");
-                let all: BTreeSet<Key> = core.keys.keys().cloned().collect();
-                let part = self.indexed_part(n, core, &all)?;
-                drop(pages);
-                ix.set(n, &part);
-            }
-            self.pages_lock().index = Some(ix);
-        } else {
-            for n in &open {
-                self.core_up_to_date(n, &all[n])?;
-            }
+            self.make_index(&open)?;
         }
         if !open.contains(name) {
             return Ok(Vec::new());
@@ -1489,15 +1720,7 @@ impl Session {
             let objects: Vec<String> = o
                 .overlaps
                 .iter()
-                .filter(|x| match x {
-                    Overlap::Same(k) => shown(k.0, &k.1),
-                    Overlap::Uses { deleted, by } => {
-                        shown(deleted.0, &deleted.1) && shown(by.0, &by.1)
-                    }
-                    Overlap::Near { ours, theirs, .. } => {
-                        shown(Kind::Structure, ours) && shown(Kind::Structure, theirs)
-                    }
-                })
+                .filter(|x| overlap_shown(x, shown))
                 .map(overlap_words)
                 .collect();
             page.overlaps.push(OverlapRow {
@@ -1699,7 +1922,7 @@ impl Session {
 }
 
 /// A performed check, main against branch.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CheckRow {
     /// The report's name.
     pub report: String,
@@ -1841,6 +2064,269 @@ pub fn route_words(r: &str) -> String {
 }
 
 impl BranchPage {
+    /// The page's title: "What branch X changes — open (by ben)".
+    pub fn title(&self) -> String {
+        let stage = self
+            .parent
+            .as_ref()
+            .map(|p| format!(", a stage of {p}"))
+            .unwrap_or_default();
+        format!(
+            "What branch {} changes — {} (by {}{stage})",
+            self.branch, self.state, self.by
+        )
+    }
+
+    /// The page in words, part by part: what OHL-Design's Routes page and
+    /// OHL-Server's Branches page both draw (each with its own buttons).
+    /// The counts by kind ([`BranchPage::counts`]) are a table of the
+    /// Objects part.
+    pub fn parts(&self) -> Vec<(Part, Vec<PageLine>)> {
+        let line = |text: String| PageLine {
+            text,
+            ..PageLine::default()
+        };
+        let tip = |text: String, tip: &str| PageLine {
+            text,
+            tip: tip.to_owned(),
+            weak: false,
+        };
+        let weak = |text: &str| PageLine {
+            text: text.to_owned(),
+            tip: String::new(),
+            weak: true,
+        };
+        let routes = |v: &[String]| -> String {
+            if v.is_empty() {
+                "none".to_owned()
+            } else {
+                v.iter()
+                    .map(|x| route_words(x))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }
+        };
+        let some = |v: &[String]| {
+            let mut t = v[..v.len().min(TIP_IDS)].join(", ");
+            if v.len() > TIP_IDS {
+                t.push_str(&format!(" … {} more", v.len() - TIP_IDS));
+            }
+            t
+        };
+
+        let mut on = vec![
+            line(format!("Covers {}", routes(&self.covered))),
+            tip(
+                format!("Reaches {}", routes(&self.reached)),
+                "Routes it changed without covering them: through shared towers",
+            ),
+        ];
+        if !self.merged.is_empty() {
+            on.push(line(format!("Merged already: {}", routes(&self.merged))));
+        }
+        if !self.alignments.is_empty() {
+            on.push(line(format!(
+                "Alignments touched: {}",
+                self.alignments.join(", ")
+            )));
+        }
+        for g in &self.groups {
+            on.push(line(format!("Merge group: {}", routes(g))));
+        }
+        const READ: &str = "A route the branch does not cover is read as its main is now when the \
+                            branch is worked on; one it changed stays at its base until brought in";
+        let live = self.reads.iter().filter(|x| x.read == "live").count() + self.live_more;
+        let listed = live <= LIVE_LISTED;
+        for x in &self.reads {
+            if listed || x.read != "live" {
+                on.push(tip(
+                    format!("{}: {}", route_words(&x.route), read_words(&x.read)),
+                    READ,
+                ));
+            }
+        }
+        let counted = if listed { self.live_more } else { live };
+        if counted > 0 {
+            on.push(tip(
+                format!("{counted} other route(s): {}", read_words("live")),
+                READ,
+            ));
+        }
+
+        let mut objects = Vec::new();
+        if self.counts.is_empty() {
+            objects.push(weak("Nothing changed yet."));
+        }
+        if self.hidden > 0 {
+            objects.push(line(format!(
+                "{} object(s) you have no access to",
+                self.hidden
+            )));
+        }
+        objects.extend(self.replaced.iter().map(|x| line(x.words())));
+
+        let wires = vec![tip(
+            format!(
+                "{} section(s) whose wire changes; {} structure(s) whose loads change",
+                self.sections.len(),
+                self.structures.len()
+            ),
+            &format!(
+                "Sections: {}\nStructures: {}",
+                some(&self.sections),
+                some(&self.structures)
+            ),
+        )];
+
+        let mut library: Vec<PageLine> = self
+            .libraries
+            .iter()
+            .map(|l| {
+                line(format!(
+                    "{}/{}: {}{}",
+                    l.kind,
+                    l.name,
+                    l.how,
+                    l.was
+                        .as_ref()
+                        .map(|w| format!(" (was {w})"))
+                        .unwrap_or_default()
+                ))
+            })
+            .collect();
+        if library.is_empty() {
+            library.push(weak("No library file changed."));
+        }
+        if !self.entries_used.is_empty() {
+            library.push(line(format!(
+                "Used by changed objects: {}",
+                self.entries_used.join(", ")
+            )));
+        }
+
+        let mut shared: Vec<PageLine> = self
+            .shared
+            .iter()
+            .map(|x| {
+                line(format!(
+                    "Structure {} on {}{}",
+                    x.structure,
+                    routes(&x.routes),
+                    if x.review {
+                        format!(": reaches {}, their review needed", routes(&x.reached))
+                    } else {
+                        String::new()
+                    }
+                ))
+            })
+            .collect();
+        shared.extend(self.circuits.iter().map(|c| {
+            line(format!(
+                "Circuit {} on {}: {} section(s) changed",
+                c.circuit,
+                routes(&c.routes),
+                c.sections.len()
+            ))
+        }));
+        if shared.is_empty() {
+            shared.push(weak("None changed."));
+        }
+
+        let mut overlaps: Vec<PageLine> = self
+            .overlaps
+            .iter()
+            .map(|o| {
+                let more = o.objects.len().saturating_sub(OVERLAPS_NAMED);
+                let named = &o.objects[..o.objects.len() - more];
+                tip(
+                    format!(
+                        "With {}: {}{}",
+                        o.branch,
+                        named.join("; "),
+                        if more > 0 {
+                            format!(" … {more} more")
+                        } else {
+                            String::new()
+                        }
+                    ),
+                    "Told, never blocking: whoever merges second brings in and settles",
+                )
+            })
+            .collect();
+        if overlaps.is_empty() {
+            overlaps.push(weak("None."));
+        }
+        vec![
+            (Part::Routes, on),
+            (Part::Objects, objects),
+            (Part::Wires, wires),
+            (Part::Library, library),
+            (Part::Shared, shared),
+            (Part::Overlaps, overlaps),
+        ]
+    }
+
+    /// Takes out what a reader who does not see the whole model may not
+    /// know: the routes `route` does not show (`""`, the model's own
+    /// history, is no name), the alignments `alignment` does not show,
+    /// other branches `branch` does not show and overlaps with nothing left
+    /// to name, circuits none of whose routes or sections are shown; and,
+    /// where objects are hidden, the library files and entries (they may be
+    /// only a hidden object's). The objects themselves are filtered as the
+    /// page is made ([`Session::branch_page_for`]).
+    pub fn keep_shown(
+        &mut self,
+        route: &dyn Fn(&str) -> bool,
+        alignment: &dyn Fn(&str) -> bool,
+        branch: &dyn Fn(&str) -> bool,
+    ) {
+        let route = |r: &String| r.is_empty() || route(r);
+        for list in [&mut self.covered, &mut self.reached, &mut self.merged] {
+            list.retain(route);
+        }
+        for g in &mut self.groups {
+            g.retain(route);
+        }
+        self.groups.retain(|g| !g.is_empty());
+        self.reads.retain(|r| route(&r.route));
+        self.alignments.retain(|a| alignment(a));
+        for o in &mut self.objects {
+            o.routes.retain(route);
+        }
+        for s in &mut self.shared {
+            s.routes.retain(route);
+            s.reached.retain(route);
+        }
+        for c in &mut self.circuits {
+            c.routes.retain(route);
+        }
+        self.circuits
+            .retain(|c| !c.routes.is_empty() || !c.sections.is_empty());
+        self.overlaps
+            .retain(|o| !o.objects.is_empty() && branch(&o.branch));
+        if self.parent.as_ref().is_some_and(|p| !branch(p)) {
+            self.parent = None;
+        }
+        if self.hidden > 0 {
+            self.libraries.clear();
+            self.entries_used.clear();
+        }
+    }
+
+    /// The page bounded for a message: at most `objects` objects listed
+    /// and `named` overlaps named per branch, the routes read live counted
+    /// in place of listed (a country has thousands).
+    pub fn shorten(&mut self, objects: usize, named: usize) {
+        self.objects_more += self.objects.len().saturating_sub(objects);
+        self.objects.truncate(objects);
+        for o in &mut self.overlaps {
+            o.objects.truncate(named);
+        }
+        let all = self.reads.len();
+        self.reads.retain(|r| r.read != "live");
+        self.live_more += all - self.reads.len();
+    }
+
     /// The page as one HTML document (no script, no outside request).
     pub fn to_html(&self, checks: Option<&[CheckRow]>, impact: Option<&str>) -> String {
         let mut h = String::new();
@@ -1920,6 +2406,13 @@ impl BranchPage {
                 ));
             }
             h.push_str("</table>\n");
+        }
+        if self.live_more > 0 {
+            h.push_str(&format!(
+                "<p>{} other route(s): {}.</p>\n",
+                self.live_more,
+                esc(read_words("live"))
+            ));
         }
         h.push_str("<h2>Objects</h2>\n");
         if self.counts.is_empty() {
@@ -2047,7 +2540,7 @@ impl BranchPage {
         }
         h.push_str(&format!(
             "<h2>Every object</h2>\n<table><tr><th>kind</th><th>id</th><th>how</th>\
-             <th>routes</th></tr>{}</table>\n</body></html>\n",
+             <th>routes</th></tr>{}</table>\n{}</body></html>\n",
             self.objects
                 .iter()
                 .map(|o| format!(
@@ -2057,7 +2550,15 @@ impl BranchPage {
                     o.how.as_str(),
                     list(&o.routes)
                 ))
-                .collect::<String>()
+                .collect::<String>(),
+            if self.objects_more > 0 {
+                format!(
+                    "<p>{} more object(s) not listed (counted above).</p>\n",
+                    self.objects_more
+                )
+            } else {
+                String::new()
+            }
         ));
         h
     }

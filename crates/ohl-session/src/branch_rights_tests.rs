@@ -533,6 +533,54 @@ fn object<'a>(kind: Kind, id: &'a str, routes: &'a [String]) -> Target<'a> {
     }
 }
 
+/// 2026-12-24 (OHL-Server's Branches page): who keeps a library, or holds
+/// a role on the kind `library` only, is told of no branch.
+#[test]
+fn a_library_scope_sees_no_branch() {
+    let of = |f: &dyn Fn(&mut Scope)| {
+        let mut s = Scope::default();
+        f(&mut s);
+        s
+    };
+    let d = net(vec![
+        assign(
+            1,
+            "user:ann",
+            "library_maintainer",
+            of(&|s| s.library_kind = Some("cables".into())),
+            "max",
+        ),
+        assign(
+            2,
+            "user:bob",
+            "library_maintainer",
+            of(&|s| s.kind = Some("library".into())),
+            "max",
+        ),
+        assign(3, "user:cid", "viewer", route_scope("R1"), "max"),
+        assign(4, "user:dee", "viewer", route_scope("R2"), "max"),
+    ]);
+    let r1 = vec!["R1".to_owned()];
+    let w = Target::Branch(BranchRef {
+        line: "L",
+        name: "w",
+        maker: "max",
+        routes: &r1,
+    });
+    for (user, sees) in [
+        ("ann", false),
+        ("bob", false),
+        ("cid", true),
+        ("dee", false),
+    ] {
+        assert_eq!(
+            d.compile(user, &NoModels).allows(Permission::See, &w),
+            sees,
+            "{user}"
+        );
+    }
+}
+
 #[test]
 fn a_branch_grant_works_on_its_branch_only_capped_by_its_giver() {
     // bob a designer of R1 makes branch w; he gives cid designer on w

@@ -308,7 +308,35 @@ fn the_overlap_index_is_the_overlaps_worked_out_when_asked() {
                 let got = sorted(s.indexed_overlaps(n).unwrap());
                 assert_eq!(got, want, "{at} {step}: {n}");
             }
+            // The branches' list counts as the pages do, whatever is shown.
+            let some = |k: Kind, id: &str| k != Kind::Structure || id.len().is_multiple_of(2);
+            assert_eq!(s.read_branches(std::time::Duration::ZERO).unwrap(), 0);
+            let all = s.branches_counted(&|_, _, _| true).unwrap();
+            let part = s.branches_counted(&|_, k, id| some(k, id)).unwrap();
+            for n in names {
+                for (got, p) in [
+                    (&all[n], s.branch_page(n).unwrap()),
+                    (&part[n], s.branch_page_for(n, &some).unwrap()),
+                ] {
+                    assert_eq!(got.objects, p.objects.len(), "{at} {step}: {n}");
+                    assert!(got.reached.iter().eq(&p.reached), "{at} {step}: {n}");
+                    let over: Vec<_> = p
+                        .overlaps
+                        .iter()
+                        .filter(|o| !o.objects.is_empty())
+                        .map(|o| o.branch.clone())
+                        .collect();
+                    assert_eq!(got.overlaps, over, "{at} {step}: {n}");
+                }
+            }
         };
+        // Read one branch at a time: each step one, then the index.
+        s.forget_branch_pages();
+        let none = std::time::Duration::ZERO;
+        assert_eq!(s.read_branches(none).unwrap(), 2, "{at}");
+        assert_eq!(s.branches_counted(&|_, _, _| true).unwrap().len(), 1);
+        assert_eq!(s.read_branches(none).unwrap(), 1, "{at}");
+        assert_eq!(s.read_branches(none).unwrap(), 0, "{at}");
         check(&s, "made");
         // Kept per command: edits on x, each committed.
         s.select_line("x").unwrap();

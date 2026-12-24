@@ -1179,13 +1179,25 @@ impl Network {
               AND ($3 = '' OR strpos(lower(target), lower($3)) > 0)
               AND ($4 = '' OR strpos(lower(detail), lower($4)) > 0)
               AND ($5::text IS NULL OR time >= $5::text::timestamptz)
-              AND ($6::text IS NULL OR time <= $6::text::timestamptz)";
+              AND ($6::text IS NULL OR time <= $6::text::timestamptz)
+              AND ($7::text IS NULL
+                   OR ((target = $7 || '/' || $8 OR starts_with(target, $7 || '/' || $8 || ': '))
+                       AND NOT (action = 'route_branch' AND (starts_with(detail, 'tag ')
+                                                             OR starts_with(detail, 'snapshot '))))
+                   OR (before -> 'scope' ->> 'line' = $7 AND before -> 'scope' ->> 'branch' = $8)
+                   OR (after -> 'scope' ->> 'line' = $7 AND after -> 'scope' ->> 'branch' = $8))";
+        let (model, branch) = match &q.branch {
+            Some((m, b)) => (Some(m), Some(b)),
+            None => (None, None),
+        };
         let mut c = lock(&self.conn);
         let total: i64 = c
             .client
             .query_one(
                 &format!("SELECT count(*) FROM audit WHERE {WHERE}"),
-                &[&q.user, &q.action, &q.target, &q.text, &from, &until],
+                &[
+                    &q.user, &q.action, &q.target, &q.text, &from, &until, &model, &branch,
+                ],
             )?
             .get(0);
         let rows = c
@@ -1193,11 +1205,12 @@ impl Network {
             .query(
                 &format!(
                     "SELECT id, ohl_time(time), user_name, action, target, detail FROM audit
-                     WHERE {WHERE} AND ($7::bigint IS NULL OR id < $7)
-                     ORDER BY id DESC LIMIT $8"
+                     WHERE {WHERE} AND ($9::bigint IS NULL OR id < $9)
+                     ORDER BY id DESC LIMIT $10"
                 ),
                 &[
-                    &q.user, &q.action, &q.target, &q.text, &from, &until, &before, &limit,
+                    &q.user, &q.action, &q.target, &q.text, &from, &until, &model, &branch,
+                    &before, &limit,
                 ],
             )?
             .into_iter()
@@ -1226,6 +1239,10 @@ pub struct AuditQuery {
     pub from: String,
     /// Until (UTC, as `from`; a day alone: to its end).
     pub until: String,
+    /// One branch over routes (its model, its name): the acts on it and
+    /// their refusals (target `MODEL/NAME`), and the rights given and
+    /// taken back on it (the scope kept before or after).
+    pub branch: Option<(String, String)>,
 }
 
 /// A filter's time (`YYYY-MM-DD` or `YYYY-MM-DD HH:MM`, UTC) as

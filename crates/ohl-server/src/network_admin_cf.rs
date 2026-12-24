@@ -102,10 +102,35 @@ fn safe_name(name: &str) -> Result<String, String> {
 }
 
 /// A route's stale mark in words.
-fn stale_words(s: &ohl_session::shared::Stale) -> String {
+pub(super) fn stale_words(s: &ohl_session::shared::Stale) -> String {
     s.notices
         .last()
         .map_or_else(|| format!("{} change(s)", s.count), |n| n.what.clone())
+}
+
+/// What an export of chosen routes holds, in words.
+fn export_note(r: &crate::OfflineExported) -> String {
+    let mut t = format!(
+        "export {} of route(s) {}: {} object(s) editable, {} read-only around them",
+        r.number,
+        r.routes.join(", "),
+        r.wanted,
+        r.context
+    );
+    if !r.left_out.is_empty() {
+        t.push_str(&format!(
+            "; left out (you may not see them): {} of other models, {} of this one — checks on \
+             the file say NOT ALL CHECKED",
+            r.left_out.other_lines, r.left_out.this_line
+        ));
+    }
+    if r.stale {
+        t.push_str(&format!(
+            "; {} object(s) of it changed on the server while it was written (not in it)",
+            r.changed_meanwhile
+        ));
+    }
+    t
 }
 
 impl NetHost {
@@ -646,6 +671,107 @@ impl NetHost {
         Ok((token, dir))
     }
 
+    /// A file named `name` to be written for client `client`, held in a
+    /// folder of its own until fetched: its token and path.
+    fn hold_export(&mut self, client: u64, name: &str) -> Result<(String, PathBuf), String> {
+        let name = safe_name(name)?;
+        if self.transfers_of(client) >= MAX_TRANSFERS {
+            return Err(format!(
+                "{MAX_TRANSFERS} files are held for this connection already: fetch or cancel one"
+            ));
+        }
+        let (token, dir) = self.transfer_dir()?;
+        let path = dir.join(&name);
+        self.transfers.insert(
+            token.clone(),
+            Transfer {
+                client,
+                dir,
+                path: path.clone(),
+                name,
+                bytes: 0,
+                received: 0,
+                upload: false,
+                ready: false,
+                file: None,
+            },
+        );
+        Ok((token, path))
+    }
+
+    /// 2026-12-24 (the Routes page): working set `spec` (chosen routes)
+    /// exported for client `client` into a file `name` it then fetches —
+    /// decided now, written on the exports' thread; answered when it comes
+    /// back ([`NetHost::routes_exported`]).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn start_routes_export(
+        &mut self,
+        client: u64,
+        id: u64,
+        user: &str,
+        me: &Arc<UserRights>,
+        spec: ohl_session::working_set::WorkingSetSpec,
+        reach: Option<f64>,
+        name: &str,
+    ) -> Result<(), String> {
+        let (token, path) = self.hold_export(client, name)?;
+        log(&format!(
+            "{user} exports {} route(s) of {} from the admin app",
+            spec.picks.len(),
+            spec.model
+        ));
+        if self.exports.on_thread() {
+            let to = ExportTo::Admin {
+                client,
+                id,
+                token: token.clone(),
+            };
+            let started = self.start_export(to, user, me.clone(), spec, reach, path, false);
+            if started.is_err() {
+                self.transfers.remove(&token);
+            }
+            return started;
+        }
+        let done = self.offline_export(user, me, spec, reach, &path);
+        self.routes_exported(client, id, &token, me, done);
+        Ok(())
+    }
+
+    /// An export of chosen routes written (recorded and audited by its own
+    /// function) or refused: held for its client to fetch, answered.
+    pub(super) fn routes_exported(
+        &mut self,
+        client: u64,
+        id: u64,
+        token: &str,
+        rights: &UserRights,
+        done: Result<crate::OfflineExported, String>,
+    ) {
+        let result = done.and_then(|r| {
+            let t = self
+                .transfers
+                .get_mut(token)
+                .ok_or("the export was cancelled")?;
+            t.bytes = std::fs::metadata(&t.path).map_or(0, |x| x.len());
+            t.ready = true;
+            Ok(TransferInfo {
+                token: token.to_owned(),
+                name: t.name.clone(),
+                bytes: t.bytes,
+                note: export_note(&r),
+            })
+        });
+        if result.is_err() {
+            self.transfers.remove(token);
+        }
+        // (No path of the server's in an answer.)
+        let folder = self.copies.display().to_string();
+        let result = result
+            .map(AdminReply::Transfer)
+            .map_err(|e| self.sanitise(rights, &e.replace(&folder, "the server's folder")));
+        self.push(client, None, None, Some(ServerMsg::Admin { id, result }));
+    }
+
     /// Starts exporting line `model` for client `client`: the export
     /// permission on the whole line, then written on the exports' thread.
     fn export_line(
@@ -665,31 +791,7 @@ impl NetHost {
             self.audit_refused(user, &format!("admin: export line {model}"), &why);
             return Err(why);
         }
-        if self.transfers_of(client) >= MAX_TRANSFERS {
-            return Err(format!(
-                "{MAX_TRANSFERS} files are held for this connection already: fetch or cancel one"
-            ));
-        }
-        let (token, dir) = self.transfer_dir()?;
-        let name = format!(
-            "{}.ohl",
-            safe_name(&format!("{model}.ohl"))?.trim_end_matches(".ohl")
-        );
-        let path = dir.join(&name);
-        self.transfers.insert(
-            token.clone(),
-            Transfer {
-                client,
-                dir,
-                path: path.clone(),
-                name,
-                bytes: 0,
-                received: 0,
-                upload: false,
-                ready: false,
-                file: None,
-            },
-        );
+        let (token, path) = self.hold_export(client, &format!("{model}.ohl"))?;
         log(&format!("{user} exports line {model} from the admin app"));
         let m = ModelExport {
             url: self.options.database.clone(),
@@ -987,6 +1089,13 @@ impl NetHost {
             text: f.text.trim().to_owned(),
             from: f.from.clone(),
             until: f.until.clone(),
+            branch: match f.branch.trim() {
+                "" => None,
+                b => Some(b.split_once('/').map_or_else(
+                    || Err(format!("\"{b}\": a branch as MODEL/BRANCH")),
+                    |(m, n)| Ok((m.to_owned(), n.to_owned())),
+                )?),
+            },
         };
         let (mut rows, total) = self
             .net

@@ -36,7 +36,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use eframe::egui;
 use ohl_server::Op;
 use ohl_session::LogEntry;
-use ohl_session::branch_page::{BranchPage, CheckRow, read_words};
+use ohl_session::branch_page::{BranchPage, CheckRow};
 use ohl_session::branch_rights::{ApprovalState, AuditEntry, BranchGrantEntry, Membership};
 use ohl_session::collab::Grant;
 use ohl_session::route_branches::{BranchState, BranchWork, Overlap, Overlaps, RouteBranch};
@@ -1554,15 +1554,7 @@ impl RoutesPage {
             }
             None => return,
         };
-        let mut head = format!(
-            "What branch {name} changes — {} (by {}",
-            page.state, page.by
-        );
-        if let Some(p) = &page.parent {
-            head.push_str(&format!(", a stage of {p}"));
-        }
-        head.push(')');
-        ui.label(egui::RichText::new(head).strong());
+        ui.label(egui::RichText::new(page.title()).strong());
         if !page.description.is_empty() {
             weak(ui, &page.description);
         }
@@ -1592,181 +1584,70 @@ impl RoutesPage {
             .auto_shrink([false, true])
             .min_scrolled_height(620.0)
             .show(ui, |ui| {
-                ui.strong("Routes");
-                ui.label(format!("Covers {}", routes(&page.covered)));
-                ui.label(format!("Reaches {}", routes(&page.reached)))
-                    .on_hover_text(
-                        "Routes it changed without covering them: through shared towers",
-                    );
-                if !page.merged.is_empty() {
-                    ui.label(format!("Merged already: {}", routes(&page.merged)));
-                }
-                if !page.alignments.is_empty() {
-                    ui.label(format!(
-                        "Alignments touched: {}",
-                        page.alignments.join(", ")
-                    ));
-                }
-                for g in &page.groups {
-                    ui.label(format!("Merge group: {}", routes(g)));
-                }
-                for x in &page.reads {
-                    ui.label(format!("{}: {}", route_name(&x.route), read_words(&x.read)))
-                        .on_hover_text(
-                            "A route the branch does not cover is read as its main is now when \
-                             the branch is worked on; one it changed stays at its base until \
-                             brought in",
-                        );
-                }
-                ui.add_space(4.0);
-                ui.strong("Objects");
-                if page.counts.is_empty() {
-                    weak(ui, "Nothing changed yet.");
-                } else {
-                    egui::Grid::new("route-branch-counts")
-                        .striped(true)
-                        .spacing(crate::check_help::GRID_SPACING)
-                        .show(ui, |ui| {
-                            for h in ["kind", "added", "changed", "deleted", "replaced"] {
-                                ui.strong(h);
-                            }
-                            ui.end_row();
-                            for c in &page.counts {
-                                ui.label(&c.kind);
-                                ui.label(c.added.to_string());
-                                ui.label(c.changed.to_string());
-                                ui.label(c.deleted.to_string());
-                                ui.label(c.replaced.to_string());
+                use ohl_session::branch_page::Part;
+                for (part, lines) in page.parts() {
+                    ui.strong(part.title());
+                    if part == Part::Objects && !page.counts.is_empty() {
+                        egui::Grid::new("route-branch-counts")
+                            .striped(true)
+                            .spacing(crate::check_help::GRID_SPACING)
+                            .show(ui, |ui| {
+                                for h in ["kind", "added", "changed", "deleted", "replaced"] {
+                                    ui.strong(h);
+                                }
                                 ui.end_row();
-                            }
-                        });
-                }
-                if page.hidden > 0 {
-                    ui.label(format!("{} object(s) you have no access to", page.hidden));
-                }
-                for x in &page.replaced {
-                    ui.label(x.words());
-                }
-                // The structures changed, to show in the views.
-                let structures: Vec<&str> = page
-                    .objects
-                    .iter()
-                    .filter(|o| {
-                        o.kind == "structure" && o.how != ohl_session::branch_page::How::Deleted
-                    })
-                    .map(|o| o.id.as_str())
-                    .collect();
-                if !structures.is_empty() {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label("Show:");
-                        for id in structures.iter().take(24) {
-                            if ui
-                                .small_button(*id)
-                                .on_hover_text(
-                                    "Selects it and brings the views to it (worked on line)",
-                                )
-                                .clicked()
-                            {
-                                asked.show =
-                                    Some(crate::selection::Selection::Structure((*id).to_owned()));
-                            }
-                        }
-                        if structures.len() > 24 {
-                            weak(ui, format!("… {} more", structures.len() - 24));
-                        }
-                    });
-                }
-                ui.add_space(4.0);
-                ui.strong("Wires and loads");
-                ui.label(format!(
-                    "{} section(s) whose wire changes; {} structure(s) whose loads change",
-                    page.sections.len(),
-                    page.structures.len()
-                ))
-                .on_hover_text(format!(
-                    "Sections: {}\nStructures: {}",
-                    page.sections
-                        .iter()
-                        .take(40)
-                        .cloned()
-                        .collect::<Vec<_>>()
-                        .join(", "),
-                    page.structures
-                        .iter()
-                        .take(40)
-                        .cloned()
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ));
-                ui.add_space(4.0);
-                ui.strong("Library");
-                if page.libraries.is_empty() {
-                    weak(ui, "No library file changed.");
-                }
-                for l in &page.libraries {
-                    ui.label(format!(
-                        "{}/{}: {}{}",
-                        l.kind,
-                        l.name,
-                        l.how,
-                        l.was
-                            .as_ref()
-                            .map(|w| format!(" (was {w})"))
-                            .unwrap_or_default()
-                    ));
-                }
-                if !page.entries_used.is_empty() {
-                    ui.label(format!(
-                        "Used by changed objects: {}",
-                        page.entries_used.join(", ")
-                    ));
-                }
-                ui.add_space(4.0);
-                ui.strong("Shared towers and circuits");
-                if page.shared.is_empty() && page.circuits.is_empty() {
-                    weak(ui, "None changed.");
-                }
-                for x in &page.shared {
-                    ui.label(format!(
-                        "Structure {} on {}{}",
-                        x.structure,
-                        routes(&x.routes),
-                        if x.review {
-                            format!(": reaches {}, their review needed", routes(&x.reached))
+                                for c in &page.counts {
+                                    ui.label(&c.kind);
+                                    ui.label(c.added.to_string());
+                                    ui.label(c.changed.to_string());
+                                    ui.label(c.deleted.to_string());
+                                    ui.label(c.replaced.to_string());
+                                    ui.end_row();
+                                }
+                            });
+                    }
+                    for l in &lines {
+                        if l.weak {
+                            weak(ui, &l.text);
+                        } else if l.tip.is_empty() {
+                            ui.label(&l.text);
                         } else {
-                            String::new()
+                            ui.label(&l.text).on_hover_text(&l.tip);
                         }
-                    ));
-                }
-                for c in &page.circuits {
-                    ui.label(format!(
-                        "Circuit {} on {}: {} section(s) changed",
-                        c.circuit,
-                        routes(&c.routes),
-                        c.sections.len()
-                    ));
-                }
-                ui.add_space(4.0);
-                ui.strong("Overlaps with other open branches");
-                if page.overlaps.is_empty() {
-                    weak(ui, "None.");
-                }
-                for o in &page.overlaps {
-                    ui.label(format!(
-                        "With {}: {}",
-                        o.branch,
-                        o.objects
+                    }
+                    if part == Part::Objects {
+                        // The structures changed, to show in the views.
+                        let structures: Vec<&str> = page
+                            .objects
                             .iter()
-                            .take(8)
-                            .cloned()
-                            .collect::<Vec<_>>()
-                            .join("; ")
-                    ))
-                    .on_hover_text(
-                        "Told, never blocking: whoever merges second brings in and settles",
-                    );
+                            .filter(|o| {
+                                o.kind == "structure" && o.how != ohl_session::branch_page::How::Deleted
+                            })
+                            .map(|o| o.id.as_str())
+                            .collect();
+                        if !structures.is_empty() {
+                            ui.horizontal_wrapped(|ui| {
+                                ui.label("Show:");
+                                for id in structures.iter().take(24) {
+                                    if ui
+                                        .small_button(*id)
+                                        .on_hover_text(
+                                            "Selects it and brings the views to it (worked on line)",
+                                        )
+                                        .clicked()
+                                    {
+                                        asked.show =
+                                            Some(crate::selection::Selection::Structure((*id).to_owned()));
+                                    }
+                                }
+                                if structures.len() > 24 {
+                                    weak(ui, format!("… {} more", structures.len() - 24));
+                                }
+                            });
+                        }
+                    }
+                    ui.add_space(4.0);
                 }
-                ui.add_space(4.0);
                 ui.strong("Checks and impact (worked out when asked)");
                 ui.horizontal_wrapped(|ui| {
                     if ui

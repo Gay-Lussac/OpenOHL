@@ -111,6 +111,10 @@ impl NetHost {
             AdminAsk::Settings => AdminReply::Settings(self.settings()),
             AdminAsk::Rights => AdminReply::Rights(Box::new(self.rights_view(&me, network_admin))),
             AdminAsk::Change { command } => {
+                if self.command_hidden(&me, &command) {
+                    self.audit_refused(user, &admin_routes::brief(&what), HIDDEN);
+                    return Err(HIDDEN.into());
+                }
                 let done = self
                     .net
                     .rights_command(user, &command)
@@ -158,6 +162,19 @@ impl NetHost {
             AdminAsk::ChangePlugins { model, change } => AdminReply::Plugins(Box::new(
                 self.plugin_set_job(Some(user), Some(&model), &change)?,
             )),
+            // Admin messages 5: the Routes and Branches pages.
+            ask @ (AdminAsk::Routes
+            | AdminAsk::RouteHistory { .. }
+            | AdminAsk::ExportRoutes { .. }
+            | AdminAsk::Branches
+            | AdminAsk::BranchPage { .. }
+            | AdminAsk::BranchMembers { .. }
+            | AdminAsk::BranchOverlay { .. }) => {
+                match self.admin_routes(client, user, id, &me, ask)? {
+                    Some(r) => r,
+                    None => return Ok(()),
+                }
+            }
             // Stages C to F.
             ask => match self.admin_cf(client, user, id, &me, network_admin, ask)? {
                 Some(r) => r,
@@ -694,50 +711,6 @@ impl NetHost {
             assignments,
             rev,
         }
-    }
-
-    fn preview(
-        &self,
-        me: &UserRights,
-        network_admin: bool,
-        command: &RightsCommand,
-    ) -> crate::admin::WhatChanges {
-        let mut w = crate::admin::what_changes(&self.rights, command);
-        let admins_only = !matches!(
-            command,
-            RightsCommand::Assign { .. }
-                | RightsCommand::Unassign { .. }
-                // C2: a route's settings by its route admin (decided by
-                // the store when saved).
-                | RightsCommand::SetRoute { .. }
-        );
-        if !network_admin {
-            if admins_only {
-                w.notes
-                    .push("network admins only: saving it will be refused".into());
-            }
-            match command {
-                RightsCommand::Assign { deny: true, .. } => w
-                    .notes
-                    .push("a deny is set by network admins only: saving it will be refused".into()),
-                RightsCommand::Assign { scope, .. } if !me.manages(scope) => w.notes.push(
-                    "you do not manage rights on that scope: saving it will be refused".into(),
-                ),
-                RightsCommand::Unassign { id } => {
-                    if let Some(a) = self.rights.assignments.iter().find(|a| a.id == *id)
-                        && !me.manages(&a.scope)
-                    {
-                        w.notes.push(
-                            "you do not manage rights on that assignment's scope: saving it \
-                             will be refused"
-                                .into(),
-                        );
-                    }
-                }
-                _ => {}
-            }
-        }
-        w
     }
 
     fn invite(

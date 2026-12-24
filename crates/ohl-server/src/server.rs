@@ -565,6 +565,12 @@ pub(crate) enum Job {
         id: u64,
         result: Result<crate::admin::AdminReply, String>,
     },
+    /// Network, 2026-12-24: the next step of reading what the branches of
+    /// `model` change (the server's own, queued behind what users ask).
+    #[cfg(feature = "network")]
+    Branches {
+        model: String,
+    },
     /// Network: a measurement of the authority's own work (the bench).
     #[cfg(feature = "network")]
     Probe {
@@ -1385,7 +1391,7 @@ impl Host for Authority {
                 ));
             }
             #[cfg(feature = "network")]
-            Job::AdminDone { .. } => {}
+            Job::AdminDone { .. } | Job::Branches { .. } => {}
             #[cfg(test)]
             Job::Panic { reply } => {
                 let _ = reply.send(self.guarded("a test", |_| -> Result<(), String> {

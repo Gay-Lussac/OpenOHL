@@ -99,6 +99,10 @@ mod admin;
 // exported and imported, the audit (a child module, as `admin`).
 #[path = "network_admin_cf.rs"]
 mod admin_cf;
+// 2026-12-24 (OHL-Server's Routes and Branches pages; a child module, as
+// `admin`).
+#[path = "network_admin_routes.rs"]
+mod admin_routes;
 use crate::packager::{BuildJob, Built, Caches, LibFiles, Lru, Packager, Part};
 use crate::server::{
     Common, CopyWait, Event, Host, Job, JoinOptions, Joined, Listening, MAX_COPIES, NetAsk,
@@ -736,6 +740,10 @@ pub(crate) struct NetHost {
     /// 2026-11-28 (stage E): the files held for admin connections (a line
     /// exported, to fetch; a project file uploaded, to import), by token.
     transfers: BTreeMap<String, admin_cf::Transfer>,
+    /// 2026-12-24 (OHL-Server's Branches page): the models whose branches
+    /// are being read, and the questions waiting for it.
+    reading: HashSet<String>,
+    held: Vec<admin_routes::HeldAsk>,
     /// 2026-12-08: the plugin status of the last join refused for its
     /// plugins (sent before the refusal).
     refused_status: Option<Box<crate::PluginStatus>>,
@@ -854,6 +862,8 @@ impl NetHost {
             admin_jobs,
             admin_busy: Arc::default(),
             transfers: BTreeMap::new(),
+            reading: HashSet::new(),
+            held: Vec::new(),
             refused_status: None,
         };
         host.load()?;
@@ -2342,7 +2352,7 @@ impl NetHost {
             }
             NetAsk::RouteBranches { model } => {
                 let result = match self.models.get(&model) {
-                    Some(m) => nr::route_branch_rows(&rights, &model, &m.session),
+                    Some(m) => nr::route_branch_rows(&rights, &model, &m.session, &m.places),
                     None => Err(format!("the network has no line {model}")),
                 };
                 ServerMsg::RouteBranches { model, result }
@@ -4364,6 +4374,7 @@ impl NetHost {
     fn leave(&mut self, client: u64, user: &str) {
         self.forget_checks(client);
         self.drop_transfers(client);
+        self.forget_held(client);
         if let Some(c) = self.clients.remove(&client) {
             for t in c.waiting {
                 if let Some(b) = self.building.get_mut(&t) {
@@ -4899,6 +4910,7 @@ impl Host for NetHost {
                 | Job::Checked(_)
                 | Job::Exported(_)
                 | Job::AdminDone { .. }
+                | Job::Branches { .. }
         ) {
             self.last_busy = Instant::now();
             // Phase 7: rights an admin changed hold from the next job on.
@@ -5013,6 +5025,7 @@ impl Host for NetHost {
             Job::AdminDone { client, id, result } => {
                 self.push(client, None, None, Some(ServerMsg::Admin { id, result }));
             }
+            Job::Branches { model } => self.read_branches_step(&model),
             Job::Built(b) => self.built(*b),
             Job::Checked(done) => {
                 let _ = self.guarded("the check", |s| {
