@@ -1,0 +1,28 @@
+# What `cargo deny` looks for in the Rust libraries the programs are built
+# with (cargo-deny 0.22; a list of known faults: https://rustsec.org).
+#
+#   cargo deny check advisories            the main workspace
+#   cargo deny --manifest-path plugins/codes/sia263/Cargo.toml check advisories
+#                                          a plugin (its own Cargo.lock; add
+#                                          `-A advisory-not-detected`: the
+#                                          exceptions here are the programs')
+#
+# `--offline` uses the list as last fetched. Each exception below is named
+# with its reason; one that is no longer needed is reported.
+
+[graph]
+all-features = false
+
+[advisories]
+# A version its authors took back is said, not refused: often it is one
+# with a fault for others only, and the next may ask for more than it.
+yanked = "warn"
+# "No longer maintained" counts for the libraries the programs name
+# themselves: what those bring with them is for their makers to replace.
+# A known fault counts wherever it is.
+unmaintained = "workspace"
+unsound = "all"
+unused-ignored-advisory = "warn"
+ignore = [
+    { id = "RUSTSEC-2026-0543", reason = "chrono: no longer maintained, no known fault. Used for one thing (a time shown in the computer's own time zone, ohl-app) and by the LAS reader (las), so leaving it out here would not take it out of the programs." },
+]

@@ -44,6 +44,11 @@ changes; what was refused or never ended before is said.
   segments: then every segment is measured, with the same answer. (Ring after ring to a place 2 000 km
   away were billions of cells.)
   Opening, checking and editing an invented country (12 000 pylons) takes the time it did.
+- **`deny.toml`** says what `cargo deny` looks for in the libraries: every known fault, and
+  libraries the programs name themselves that are no longer maintained. `chrono` is the one exception,
+  with its reason. A version its authors took back is said, not refused. Licences are not looked at
+  there: every one would have to be listed first. `rustix` moves to 1.1.6, the smallest corrected
+  version.
 
 ## 2026-12-24 (what a file may do that comes from somebody else)
 
