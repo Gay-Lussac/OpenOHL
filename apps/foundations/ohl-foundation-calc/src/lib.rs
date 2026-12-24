@@ -191,21 +191,35 @@ pub fn calculate_with(input: &Input, times: &[f64]) -> Result<Results, String> {
     }
 }
 
-/// Said first of a foundation with entries whose values are invented.
-fn invented(f: &FoundationType) -> Option<String> {
-    let mut ids: Vec<&str> = (f.taken.iter())
-        .filter(|t| t.origin == Some(EntryOrigin::Example))
-        .map(|t| t.id.as_str())
-        .collect();
-    ids.sort_unstable();
-    ids.dedup();
-    (!ids.is_empty()).then(|| {
+/// Said first of a foundation with entries of the library whose values are
+/// invented, then of one with values nobody has confirmed.
+fn not_to_build_on(f: &FoundationType) -> Vec<String> {
+    let of = |invented: bool| {
+        let all = f.entries_to_confirm().into_iter();
+        let own = all.filter(|(_, o)| (*o == EntryOrigin::Example) == invented);
+        let words: Vec<String> = own
+            .map(|(what, o)| match invented {
+                true => what,
+                false => format!("{what}: {}", o.words()),
+            })
+            .collect();
+        (!words.is_empty()).then(|| words.join("; "))
+    };
+    let invented = of(true).map(|all| {
         format!(
-            "FOR NO REAL FOUNDATION: calculated with invented values of the library ({}); of use \
-             once their entries are replaced by real ones",
-            ids.join(", ")
+            "FOR NO REAL FOUNDATION, NOT ON THE SAFE SIDE: calculated with invented values of the \
+             library ({all}); the real ones can be lower; safe once the entries are replaced by \
+             real ones"
         )
-    })
+    });
+    let open = of(false).map(|all| {
+        format!(
+            "NOT ON THE SAFE SIDE: calculated with values of the library that nobody has \
+             confirmed ({all}); the real ones can be lower; safe once a data sheet, a test or a \
+             standard gives them and the entry says so"
+        )
+    });
+    invented.into_iter().chain(open).collect()
 }
 
 /// The foundation under the loads of `input` as they are, by every method
@@ -237,7 +251,7 @@ fn by_every_method(input: &Input, columns: &[Column], sites: &[Site]) -> Results
     } else {
         None
     };
-    let mut notes: Vec<String> = invented(input.foundation).into_iter().collect();
+    let mut notes: Vec<String> = not_to_build_on(input.foundation);
     notes.extend(input.loads.notes.iter().cloned());
     // (Where the ground differs, so can what is taken for it.)
     for note in sites.iter().flat_map(|s| &s.notes) {

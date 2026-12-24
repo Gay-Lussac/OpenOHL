@@ -47,7 +47,7 @@ use ohl_core::units::{Angle, Density, Length, STANDARD_GRAVITY, Stress};
 use serde::{Deserialize, Serialize};
 
 use crate::origin::{Given, Missing, Origin};
-use crate::parts::{self, PARTS_SINCE_VERSION, Parts, Taken};
+use crate::parts::{self, EntryOrigin, PARTS_SINCE_VERSION, Parts, Taken};
 use crate::piles::{self, PileRow};
 use crate::problem::{Problem, Problems};
 use crate::steel::{
@@ -462,6 +462,17 @@ fn plan(length: Option<Length>, width: Option<Length>, diameter: Option<Length>)
     }
 }
 
+/// Whether a file with this `format` and `version` is read here.
+fn header(format: Option<&str>, version: Option<u32>) -> Result<(), String> {
+    ohl_core::files::check_header(
+        format,
+        version,
+        FOUNDATION_FILE_FORMAT,
+        FOUNDATION_FILE_VERSION,
+        "foundation",
+    )
+}
+
 impl FoundationType {
     /// Parses and checks a file that names no entry of a library: one that
     /// does is refused.
@@ -472,6 +483,15 @@ impl FoundationType {
     /// Parses and checks a file, the entries it names taken from `parts`.
     pub fn parse_with(text: &str, parts: &Parts) -> Result<Self, String> {
         let values: Option<toml::Table> = toml::from_str(text).ok();
+        // (First: of a file of a newer program its version is said, not the
+        // first word that is not known here.)
+        if let Some(v) = &values {
+            let version = v.get("version").and_then(toml::Value::as_integer);
+            header(
+                v.get("format").and_then(toml::Value::as_str),
+                version.and_then(|v| u32::try_from(v).ok()),
+            )?;
+        }
         let new = values.as_ref().is_some_and(parts::needs_version);
         let f: Self = match values {
             Some(mut values) if new && parts::has_names(&values) => {
@@ -492,13 +512,6 @@ impl FoundationType {
             }
             _ => toml::from_str(text).map_err(|e| e.to_string())?,
         };
-        ohl_core::files::check_header(
-            f.format.as_deref(),
-            f.version,
-            FOUNDATION_FILE_FORMAT,
-            FOUNDATION_FILE_VERSION,
-            "foundation",
-        )?;
         if f.has_steel() && f.version.is_some_and(|v| v < STEEL_SINCE_VERSION) {
             return Err(format!(
                 "foundation {}: the steel inside it needs version = {STEEL_SINCE_VERSION}",
@@ -611,22 +624,26 @@ impl FoundationType {
         out
     }
 
-    /// What has still to be confirmed at the site, in words.
-    pub fn to_confirm(&self) -> Vec<String> {
+    /// The entries of the library it takes values from that are nothing to
+    /// build on yet, each once: its list and id in words, and why.
+    pub fn entries_to_confirm(&self) -> Vec<(String, EntryOrigin)> {
         let mut out = Vec::new();
         for t in &self.taken {
             if let Some(o) = t.origin.filter(|o| o.to_confirm()) {
-                let line = format!(
-                    "{} {} of foundation {} ({})",
-                    t.list.words(),
-                    t.id,
-                    self.id,
-                    o.words()
-                );
-                if !out.contains(&line) {
-                    out.push(line);
+                let entry = (format!("{} {}", t.list.words(), t.id), o);
+                if !out.contains(&entry) {
+                    out.push(entry);
                 }
             }
+        }
+        out
+    }
+
+    /// What has still to be confirmed at the site, in words.
+    pub fn to_confirm(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for (entry, o) in self.entries_to_confirm() {
+            out.push(format!("{entry} of foundation {} ({})", self.id, o.words()));
         }
         if let Some(f) = &self.frame {
             for (what, given) in [

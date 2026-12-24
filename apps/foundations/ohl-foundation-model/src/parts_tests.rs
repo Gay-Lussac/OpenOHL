@@ -82,6 +82,58 @@ fn a_name_without_its_library_is_refused() {
     }
 }
 
+/// A program that reads up to version 1 or 2 refuses the header of a file
+/// that names entries, in words; so does this one a file newer than itself,
+/// whatever is in it.
+#[test]
+fn a_newer_file_is_refused_in_words() {
+    use crate::foundation::{FOUNDATION_FILE_FORMAT, FOUNDATION_FILE_VERSION};
+    let header: toml::Table = toml::from_str(NAMED).unwrap();
+    let version = header["version"].as_integer().unwrap();
+    let version = Some(u32::try_from(version).unwrap());
+    let read_up_to = |supported: u32| {
+        let format = header["format"].as_str();
+        let expected = FOUNDATION_FILE_FORMAT;
+        ohl_core::files::check_header(format, version, expected, supported, "foundation")
+    };
+    for old in [1, 2] {
+        let e = read_up_to(old).unwrap_err();
+        assert!(
+            e.contains("version 3 newer than supported") && e.contains("newer OpenOHL"),
+            "{e}"
+        );
+    }
+    assert_eq!(read_up_to(FOUNDATION_FILE_VERSION), Ok(()));
+    let next = NAMED.replace("version = 3", "version = 4\nnot_known_yet = 1");
+    let e = FoundationType::parse_with(&next, &library()).unwrap_err();
+    assert!(e.contains("version 4 newer than supported (3)"), "{e}");
+}
+
+/// What nobody has confirmed is known of each entry, once.
+#[test]
+fn entries_to_confirm_are_named_once() {
+    let of = |origin: &str| {
+        let text = LIBRARY.replace("origin = \"example\"", &format!("origin = \"{origin}\""));
+        let parts = Parts::of_files([("a.ohlfparts", text.as_str())]);
+        let f = FoundationType::parse_with(NAMED, &parts).unwrap();
+        let all = f.entries_to_confirm();
+        all.iter().map(|e| e.0.clone()).collect::<Vec<_>>()
+    };
+    for open in ["example", "typical", "assumed"] {
+        let all = of(open);
+        assert_eq!(all[0], "concrete example-concrete-25", "{open}");
+        assert!(
+            all.contains(&"micropile example-pile-180".to_owned()),
+            "{open}"
+        );
+        let once: std::collections::BTreeSet<_> = all.iter().collect();
+        assert_eq!(once.len(), all.len(), "{open}");
+    }
+    for known in ["standard", "maker", "test"] {
+        assert_eq!(of(known), Vec::<String>::new(), "{known}");
+    }
+}
+
 #[test]
 fn none_two_and_the_wrong_list_take_nothing() {
     let twice = Parts::of_files([("a.ohlfparts", LIBRARY), ("b.ohlfparts", LIBRARY)]);

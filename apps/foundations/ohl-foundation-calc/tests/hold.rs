@@ -361,6 +361,22 @@ fn bolts_share_a_pull() {
         30e3 / 350e-6,
         1e-6,
     );
+    // Without it the note says for which threads 0.6 is on the safe side.
+    let said = |r: &Results| -> Vec<String> {
+        let all = method(r, PULL).assumptions.iter().map(|a| a.text.clone());
+        all.filter(|t| t.contains("thread")).collect()
+    };
+    let not_given = said(&r).join(" ");
+    for words in ["60\u{b0}", "d/5.5", "coil", "trapezoidal"] {
+        assert!(not_given.contains(words), "{words}: {not_given}");
+    }
+    let root = 1.0 - 2.0 * 17.0 / 24.0 * 3f64.sqrt() / 2.0 / 5.5;
+    assert!(root * root > 0.6);
+    assert!(
+        !said(&run(&given, &Profiles::default(), &loads))
+            .join(" ")
+            .contains("d/5.5")
+    );
     // Two bolts on one side are pulled more.
     let more: Vec<_> = m.cases[1].parts.iter().filter(|p| p.pull > 25e3).collect();
     assert_eq!((m.governing, more.len()), (Some(1), 2));

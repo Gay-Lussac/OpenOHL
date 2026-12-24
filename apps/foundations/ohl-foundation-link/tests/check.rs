@@ -20,6 +20,7 @@ use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::{
     CaseLoads, FailedCase, Foot, FootLoad, LOADS_FILE_FORMAT, LOADS_FILE_VERSION, SupportLoads,
 };
+use ohl_foundation_model::parts::Parts;
 
 mod example_plugin;
 use example_plugin::{NAME, folder, judged_by};
@@ -365,6 +366,40 @@ fn what_giving_feet_leave_out_is_of_this_foundation() {
     says(&o, "how the slab bends is not calculated");
     says(&o, "that the slab bends, and that the ground is softer");
     assert!(!o.here.iter().any(|p| p.text.contains("not given back")));
+}
+
+/// Values of the library that are invented, typical or assumed: said once with
+/// what is not on the safe side here, so in the panel, the table of a line and
+/// the report; those of a data sheet are not.
+#[test]
+fn an_entry_nobody_has_confirmed_is_said() {
+    let library = example("FoundationParts/example-parts.ohlfparts");
+    let ground = example("gravel.ohlgr");
+    for (origin, says) in [
+        ("example", Some("FOR NO REAL FOUNDATION")),
+        ("typical", Some("typical value, to be confirmed")),
+        ("assumed", Some("assumed, to be confirmed")),
+        ("maker", None),
+    ] {
+        let of = library.replace("origin = \"example\"", &format!("origin = \"{origin}\""));
+        let parts = Parts::of_files([("a.ohlfparts", of.as_str())]);
+        let text = example("pad-on-named-micropiles.ohlfo");
+        let site = Site {
+            foundation: FoundationType::parse_with(&text, &parts).unwrap(),
+            ground: GroundProfile::parse(&ground).unwrap(),
+        };
+        let l = loads();
+        let r = calculate(&site.input(&l)).unwrap();
+        let o = open(Some(&r), &l, None);
+        let all: Vec<&str> = (o.here.iter().map(|p| &*p.text))
+            .filter(|t| t.contains("of the library"))
+            .collect();
+        assert_eq!(all.len(), usize::from(says.is_some()), "{origin}: {all:?}");
+        if let Some(says) = says {
+            let entry = "micropile example-pile-180";
+            assert!(all[0].contains(says) && all[0].contains(entry), "{all:?}");
+        }
+    }
 }
 
 /// Each different thing is said once, with the feet and the load cases it

@@ -331,6 +331,27 @@ fn a_tower_on_raked_micropiles() {
     );
     let page = std::fs::read_to_string(&html).unwrap();
     assert!(page.contains("Values taken") && page.contains("example-pile-180"));
+    assert!(page.contains("FOR NO REAL FOUNDATION") && page.contains("for no real foundation"));
+    // Typical and assumed ones are said as well, those of a data sheet not.
+    let shipped = example("foundations/FoundationParts/example-parts.ohlfparts");
+    let shipped = std::fs::read_to_string(shipped).unwrap();
+    for (origin, words) in [
+        ("typical", Some("typical value, to be confirmed")),
+        ("assumed", Some("assumed, to be confirmed")),
+        ("maker", None),
+    ] {
+        let other = dir.join(format!("{origin}.ohlfparts"));
+        let with = shipped.replace("origin = \"example\"", &format!("origin = \"{origin}\""));
+        std::fs::write(&other, with).unwrap();
+        let o = ask(&["--parts".as_ref(), other.as_ref()]);
+        assert!(o.status.success(), "{}", text(&o));
+        for file in [&json, &html] {
+            let file = std::fs::read_to_string(file).unwrap();
+            assert!(!file.contains("FOR NO REAL FOUNDATION"), "{origin}");
+            assert_eq!(file.contains("that nobody has confirmed"), words.is_some());
+            assert!(words.is_none_or(|w| file.contains(w)), "{origin}");
+        }
+    }
     // Another library, without it: nothing is calculated.
     let none = dir.join("none.ohlfparts");
     std::fs::write(&none, "").unwrap();

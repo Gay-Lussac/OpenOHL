@@ -33,9 +33,10 @@ const TESTS: &str = "Hasselwander, Jirsa, Breen, Lo: Strength and behavior of an
 /// The area that carries in a bolt's thread over its shank's, where it is not
 /// given: that of the circle at the root of a 60° thread, d₃ = d − 1.2269 P
 /// (the triangle of height 0.866 P less a sixth of it at the root and an
-/// eighth at the crest, on both sides), for a pitch P up to d/5.4. A coarser
-/// thread there is none among usual bolts, and the area that carries is a
-/// little more than the root's: on the safe side.
+/// eighth at the crest, on both sides), for a pitch P up to d/5.5: there it is
+/// 0.604, at d/5.44 it is 0.6. Usual anchor bolts have finer threads, and the
+/// area that carries is a little more than the root's: on the safe side for
+/// them. A coil or trapezoidal thread can cut deeper: it needs its area given.
 const ROOT_SHARE: f64 = 0.6;
 
 /// A bolt, from the middle of the plate.
@@ -548,9 +549,10 @@ pub(super) fn methods(of: &Of, p: &BasePlate) -> Vec<MethodResult> {
              over it",
         ),
         _ => safe(
-            "the area in the thread is not given: 0.6 of the shank's is taken, that of the circle \
-             at the root of a 60\u{b0} thread as coarse as d/5.4, coarser than usual ones; the \
-             area of its data sheet gives less stress",
+            "the area in the thread is not given: 0.6 of the shank's is taken. That is on the \
+             safe side for a thread with flanks at 60\u{b0} and a pitch up to d/5.5, as usual \
+             anchor bolts have: the circle at its root is larger. Another one, a coil or a \
+             trapezoidal thread, can have less: give its area, the one of its data sheet",
         ),
     };
     let shares = neutral(
