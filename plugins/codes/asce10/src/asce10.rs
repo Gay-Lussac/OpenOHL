@@ -409,7 +409,7 @@ fn capacity_of(m: &Member, partner_in_tension: Option<bool>, worked: Option<&Wor
     if crossing {
         let geometric = radii[0].min(radii[1]);
         let unsupported = if geometric > 0.0 {
-            m.length / geometric
+            m.whole_length() / geometric
         } else {
             0.0
         };

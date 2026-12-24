@@ -1372,7 +1372,7 @@ fn capacity_of(
     {
         let geometric = s.iy.min(s.iz);
         if geometric > 0.0 {
-            axes.push(("out of plane", geometric, m.length, weak_curve));
+            axes.push(("out of plane", geometric, m.whole_length(), weak_curve));
             assumed.push(if partner_in_tension.is_some() {
                 "crossing partner not in as much tension as this compression (Table 13, note 2): \
                  unbraced out of plane"

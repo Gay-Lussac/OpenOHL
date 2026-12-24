@@ -170,7 +170,13 @@ fn crossing_diagonal_and_assumptions() {
             .any(|a| a.contains("not in tension")),
         "{free:?}"
     );
-    assert!(free.compression.unwrap().0 < braced.compression.unwrap().0);
+    let whole = free.compression.unwrap().0;
+    assert!(whole < braced.compression.unwrap().0);
+    // Cut in two at a wire's point, each half keeps the whole's length as its
+    // buckling length: as the whole, not the four times of half the length.
+    let mut half = d1.clone();
+    (half.length, half.lk) = (l / 2.0, Some(l));
+    assert_eq!(capacity(&half, Some(false)).compression.unwrap().0, whole);
     // The partner without data: every assumption named.
     let mut d2 = member("d2", s, l, MemberDesign::default(), None);
     let bare = capacity(&d2, None);

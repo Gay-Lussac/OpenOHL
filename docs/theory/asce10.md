@@ -90,8 +90,11 @@ A redundant member's nominal force asks the partner for 20 % of that force
 (2026-12-24; before, of the member's own).
 Otherwise its \\( L/r \\) is at least its whole length over the smaller
 geometric radius \\( \min(r_y, r_z) \\): it may buckle out of its plane
-over its full length. **Conservative:** a partner compressed less than
-the member would still hold it partly; the standard's 3.7.4.4
+over its full length. A piece of a diagonal cut at an attachment point has
+the whole diagonal's length there (`lk` over `k`, where that is longer;
+2026-12-24: before, the piece's own, for a point in the middle up to four
+times the buckling strength, **not on the safe side**). **Conservative:** a
+partner compressed less than the member would still hold it partly; the standard's 3.7.4.4
 (\\( K' \\) for forces varying over the length) is not used.
 
 ### Buckling lengths from what braces the member

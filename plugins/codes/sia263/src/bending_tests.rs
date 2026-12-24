@@ -337,6 +337,12 @@ fn a_crossing_partner_in_as_much_tension() {
     let (_, st) = sia263::capacity(&m, Some(false));
     let nk = st.unwrap().n_k;
     assert!((u(None) - 50e3 / nk).abs() < 1e-9);
+    // Cut in two at a wire's point, each half with the whole's buckling
+    // length: held by nothing over 3 m all the same.
+    let mut half = m.clone();
+    (half.length, half.lk) = (1.5, Some(3.0));
+    let (_, of_half) = sia263::capacity(&half, Some(false));
+    assert!((of_half.unwrap().n_k - nk).abs() < 1e-6 * nk);
     assert_eq!(u(Some(1e3)), u(None));
     assert_eq!(u(Some(49e3)), u(None));
     assert!(

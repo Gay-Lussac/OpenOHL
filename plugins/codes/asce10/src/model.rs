@@ -153,6 +153,14 @@ pub struct Member {
 }
 
 impl Member {
+    /// The whole bar's length, m: of a piece cut at an attachment point
+    /// placed along the bar, which keeps the whole's buckling length (`k` ×
+    /// its length), that length (2026-12-24; before, the piece's own).
+    pub fn whole_length(&self) -> f64 {
+        let k = if self.k > 0.0 { self.k.min(1.0) } else { 1.0 };
+        self.lk.map_or(self.length, |lk| self.length.max(lk / k))
+    }
+
     /// Checked as a frame (its moments).
     pub fn is_frame(&self) -> bool {
         self.frame
