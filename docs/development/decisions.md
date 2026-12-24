@@ -8,6 +8,36 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-24 (files a project names, and what builds the programs)
+
+The rest of the review's corrections outside the calculating core and the server. Built, in active
+development (not approved yet).
+
+- **OHL-Design reads a file a project's settings name only beside the project**, or where the user
+  gave it (`crates/ohl-app/src/named_files.rs`): the weather case file used last (`app.weather`), a
+  sheet template used from its file, the drawings' logos. Any other is not read, not copied into the
+  project and not even looked for. **It is said, never dropped in silence**: the status line names
+  the weather file, what is taken instead (the project's first file, or 15 °C in still air) and how
+  to have it, as an older project of one's own may rely on such a path. A logo added on this computer
+  stays read (the program remembers which ones, not the project), else every drawing would ask
+  for it anew. Looked at and found to hold no path: the other settings of OHL-Design in a project,
+  OHL-Structure and OHL-Foundations (theirs are the computer's).
+- **A file or page is opened on Windows by the system's own handler of addresses**: its name is one
+  argument, whatever signs it holds. Not tried on a Windows computer yet.
+- **A DXF drawing's blocks have limits of their own**: 20 million entities read in blocks, each
+  insertion counted, and 100 million points drawn in them, beside the 20 million things drawn. What
+  stands in the file itself is bounded by its size and not counted. A block's entities are no longer
+  copied at each insertion.
+- **The release workflow writes to the repository in two short jobs only** (the draft made, the files
+  added to it); what builds can only read. Both workflows name their actions by commit. To be seen at
+  the next release: no run was started for it.
+- **The server's container image is built without secrets, private data and build folders**
+  (`.dockerignore`), and its database does not start with the example's passwords
+  (`deploy/compose/db-start.sh`). The images built on stay named by version, so that a rebuild takes
+  their corrections. Not run here (no Docker); the script is tested on its own.
+- **`tools/check.sh` looks the libraries up in the list of known faults** and says how old the list
+  is; it downloads nothing, and says `deny-SKIPPED` where the program or the list is missing.
+
 ## 2026-12-24 (OHL-Server: the Routes and Branches pages)
 
 R6b of the versions per route, with C9's Routes page. Built, in active development (not approved

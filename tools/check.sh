@@ -39,6 +39,11 @@
 #   local-data/check/scan-ok.txt the same for the lines to let through.
 #   Without the file the check says `scan-SKIPPED` in a line of its own,
 #   and again at its end.
+#
+# The Rust libraries are looked up in the list of known faults (deny.toml,
+# https://rustsec.org) as it was last fetched: the check downloads nothing
+# and says how old the list is. To fetch it: `cargo deny fetch`. Without
+# cargo-deny or a list it says `deny-SKIPPED` the same way (2026-12-24).
 # Build folders are pruned at the end (tools/prune-target.sh).
 set -e
 # No debug information in the check's builds (decided 2026-10-29: no
@@ -100,14 +105,41 @@ pg_programs || {
 }
 export OHL_REQUIRE_PG_TESTS=1
 
-# The real-line scan first: nothing else matters if it fails.
+# What was left out: said where it happens and again at the end (`skip NAME
+# WHY`).
 SKIPPED=
+SKIPPED_NAMES=
+skip() {
+    SKIPPED="$SKIPPED$1 ($2)
+"
+    SKIPPED_NAMES="$SKIPPED_NAMES, $1"
+    echo "$1 ($2)"
+}
+
+# The real-line scan first: nothing else matters if it fails.
 if [ -f "$PRIVATE/scan.txt" ]; then
     sh "$HERE/tools/scan-private.sh" "${BASE:-origin/main}" "$PRIVATE" "$OUT"
     ok scan-ok
 else
-    SKIPPED="scan-SKIPPED (no local-data/check/scan.txt: private names NOT searched)"
-    echo "$SKIPPED"
+    skip scan-SKIPPED "no local-data/check/scan.txt: private names NOT searched"
+fi
+
+# The libraries' known faults, from the list as last fetched (no download).
+DENY_LIST=
+for d in "${CARGO_HOME:-$HOME/.cargo}"/advisory-dbs/*/; do
+    [ -d "$d.git" ] && DENY_LIST=$d
+done
+if ! $C deny --version > /dev/null 2>&1; then
+    skip deny-SKIPPED "no cargo-deny (cargo install cargo-deny): the libraries' known faults NOT looked up"
+elif [ -z "$DENY_LIST" ] || ! AT=$(git -C "$DENY_LIST" log -1 --format=%ct 2>/dev/null); then
+    skip deny-SKIPPED "no list of known faults on this computer (cargo deny fetch): the libraries NOT looked up"
+else
+    AGE="list of $(git -C "$DENY_LIST" log -1 --format=%cs), $(((START - AT) / 86400)) days old"
+    $C deny --offline check advisories > "$OUT/deny.log" 2>&1 && ok "deny-ok ($AGE)" || {
+        grep -E "^error" -A 12 "$OUT/deny.log" | head -60
+        echo "deny-FAILED ($AGE; all output: $OUT/deny.log)"
+        exit 1
+    }
 fi
 
 $C fmt --all --check && ok fmt-ok || { echo fmt-FAILED; exit 1; }
@@ -241,5 +273,5 @@ ok plugin-templates-ok
 
 sh "$HERE/tools/prune-target.sh" "$OUT"
 [ "$OUT" = "$HERE/target" ] || [ ! -d "$HERE/target" ] || sh "$HERE/tools/prune-target.sh" "$HERE/target"
-[ -z "$SKIPPED" ] || echo "$SKIPPED"
-echo "check-ok ($(( $(date +%s) - START )) s in all)${SKIPPED:+, scan-SKIPPED}"
+printf %s "$SKIPPED"
+echo "check-ok ($(( $(date +%s) - START )) s in all)$SKIPPED_NAMES"
