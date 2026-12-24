@@ -69,6 +69,7 @@ use column::Column;
 use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::{GroundProfile, less_steep};
 use ohl_foundation_model::loads::SupportLoads;
+use ohl_foundation_model::parts::EntryOrigin;
 
 pub use result::{FootResult, Results};
 use result::{RESULTS_FORMAT, RESULTS_VERSION, Value};
@@ -190,6 +191,23 @@ pub fn calculate_with(input: &Input, times: &[f64]) -> Result<Results, String> {
     }
 }
 
+/// Said first of a foundation with entries whose values are invented.
+fn invented(f: &FoundationType) -> Option<String> {
+    let mut ids: Vec<&str> = (f.taken.iter())
+        .filter(|t| t.origin == Some(EntryOrigin::Example))
+        .map(|t| t.id.as_str())
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    (!ids.is_empty()).then(|| {
+        format!(
+            "FOR NO REAL FOUNDATION: calculated with invented values of the library ({}); of use \
+             once their entries are replaced by real ones",
+            ids.join(", ")
+        )
+    })
+}
+
 /// The foundation under the loads of `input` as they are, by every method
 /// that applies.
 fn by_every_method(input: &Input, columns: &[Column], sites: &[Site]) -> Results {
@@ -219,7 +237,8 @@ fn by_every_method(input: &Input, columns: &[Column], sites: &[Site]) -> Results
     } else {
         None
     };
-    let mut notes = input.loads.notes.clone();
+    let mut notes: Vec<String> = invented(input.foundation).into_iter().collect();
+    notes.extend(input.loads.notes.iter().cloned());
     // (Where the ground differs, so can what is taken for it.)
     for note in sites.iter().flat_map(|s| &s.notes) {
         if !notes.contains(note) {

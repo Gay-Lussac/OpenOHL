@@ -6,9 +6,11 @@
 //! calculation. What is not judged and what is not on the safe side stands
 //! before the verdicts, never behind them.
 
+use std::path::Path;
+
 use ohl_document::{Column, Document, Table};
 use ohl_foundation_calc::Input;
-use ohl_foundation_calc::report::{NOT_CHECKED, begin, calculation, shown, summary};
+use ohl_foundation_calc::report::{LoadCases, NOT_CHECKED, begin, calculation, shown, summary};
 use ohl_foundation_calc::result::{Results, Value};
 
 use crate::check::{Calculated, Checked, Judged, Outcome, UNSAFE};
@@ -327,22 +329,52 @@ pub fn today() -> String {
 /// The report of a calculation with the checks before it; without any it
 /// says that nothing is checked.
 pub fn report(input: &Input, r: &Results, checks: &[Checked], date: &str) -> Document {
-    report_headed(input, r, checks, date, &[], None, None)
+    report_headed(input, r, checks, date, &Head::default())
 }
 
-/// The same with what has to be known of its inputs first at its head: files
-/// that say something else, …; `giving`: what came of the structure on giving
-/// feet, where it was solved on them; `not_confirmed`: its ground, where
-/// nobody confirmed it for the structure.
+/// What a report has beside the calculation, and how much of that.
+#[derive(Clone, Copy, Default)]
+pub struct Head<'a> {
+    /// What has to be known of its inputs first: files that say something
+    /// else, …
+    pub first: &'a [String],
+    /// What came of the structure on giving feet, where it was solved on them.
+    pub giving: Option<&'a OnGiving>,
+    /// Its ground, where nobody confirmed it for the structure.
+    pub not_confirmed: Option<&'a str>,
+    /// The load cases it has.
+    pub cases: LoadCases,
+}
+
+/// `path` for a report, the home folder as `~`: whose it is goes out with no
+/// report.
+pub fn without_home(path: &Path) -> String {
+    let home = std::env::home_dir().filter(|h| h.parent().is_some());
+    short_of(path, home.as_deref())
+}
+
+fn short_of(path: &Path, home: Option<&Path>) -> String {
+    match home.and_then(|h| path.strip_prefix(h).ok()) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".into(),
+        Some(rest) => Path::new("~").join(rest).display().to_string(),
+        None => path.display().to_string(),
+    }
+}
+
+/// The same with `head`.
 pub fn report_headed(
     input: &Input,
     r: &Results,
     checks: &[Checked],
     date: &str,
-    first: &[String],
-    giving: Option<&OnGiving>,
-    not_confirmed: Option<&str>,
+    head: &Head,
 ) -> Document {
+    let Head {
+        first,
+        giving,
+        not_confirmed,
+        cases,
+    } = *head;
     let mut doc = begin(r, date);
     for f in first {
         doc.para(f.clone());
@@ -365,6 +397,25 @@ pub fn report_headed(
     if let Some(g) = giving {
         on_giving(&mut doc, g);
     }
-    calculation(&mut doc, input, r);
+    // (A verdict names its load case: its loads are there too.)
+    let judged: Vec<&str> = (checks.iter())
+        .flat_map(|c| &c.verdicts)
+        .filter_map(|v| v.case.as_deref())
+        .collect();
+    calculation(&mut doc, input, r, cases, &judged);
     doc
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_in_a_report_does_not_say_whose_it_is() {
+        let of = |p: &str| short_of(Path::new(p), Some(Path::new("/home/x")));
+        assert_eq!(of("/home/x/a/b.ohl"), "~/a/b.ohl");
+        assert_eq!(of("/home/x"), "~");
+        assert_eq!(of("/home/xy/a"), "/home/xy/a");
+        assert_eq!(short_of(Path::new("/a"), None), "/a");
+    }
 }

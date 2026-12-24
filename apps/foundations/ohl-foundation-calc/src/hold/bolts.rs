@@ -30,6 +30,14 @@ const TESTS: &str = "Hasselwander, Jirsa, Breen, Lo: Strength and behavior of an
                      embedded near edges of concrete piers. University of Texas at Austin, \
                      Center for Highway Research, report 29-2F, 1977, equation 7.2";
 
+/// The area that carries in a bolt's thread over its shank's, where it is not
+/// given: that of the circle at the root of a 60° thread, d₃ = d − 1.2269 P
+/// (the triangle of height 0.866 P less a sixth of it at the root and an
+/// eighth at the crest, on both sides), for a pitch P up to d/5.4. A coarser
+/// thread there is none among usual bolts, and the area that carries is a
+/// little more than the root's: on the safe side.
+const ROOT_SHARE: f64 = 0.6;
+
 /// A bolt, from the middle of the plate.
 struct Bolt<'a> {
     piece: &'a Piece,
@@ -56,6 +64,8 @@ struct Held<'a> {
     /// The steel's modulus over the concrete's (none: one is not given).
     ratio: Option<f64>,
     grout: f64,
+    /// What carries in the bolts' thread, m², and whether it is given.
+    thread: (f64, bool),
 }
 
 impl<'a> Held<'a> {
@@ -89,6 +99,8 @@ impl<'a> Held<'a> {
         };
         let steel = of.input.foundation.steel.as_ref();
         let concrete = of.input.foundation.concrete.as_ref();
+        let given = p.bolts.as_ref().and_then(|b| b.thread_area);
+        let thread = given.map_or((ROOT_SHARE * shank(bolts[0].d), false), |a| (a.si(), true));
         let moduli = (steel.and_then(|s| s.elasticity)).zip(concrete.and_then(|c| c.elasticity));
         Ok(Self {
             of,
@@ -102,6 +114,7 @@ impl<'a> Held<'a> {
             bolts,
             ratio: moduli.map(|(s, c): (Stress, Stress)| s.si() / c.si()),
             grout: p.grout.map_or(0.0, |g| g.si()),
+            thread,
         })
     }
 
@@ -230,6 +243,12 @@ fn pulled(h: &Held, r: &mut CaseResult, load: &FootLoad) {
             "mean stress of its shank",
             "\u{3c3}",
             most / shank(h.bolts[k].d),
+            "Pa",
+        ),
+        value(
+            "mean stress of its thread",
+            "\u{3c3}\u{209b}",
+            most / h.thread.0,
             "Pa",
         ),
         value("pull in all bolts", "\u{3a3}T", pulls.iter().sum(), "N"),
@@ -523,6 +542,17 @@ pub(super) fn methods(of: &Of, p: &BasePlate) -> Vec<MethodResult> {
          leg and pries its bolts, which are pulled more; safe where it is thick enough not to \
          bend, or stiffened",
     );
+    let thread = match held.as_ref().map(|h| h.thread.1) {
+        Ok(true) => neutral(
+            "in its thread a bolt has the area given for it, and the pull there is taken as even \
+             over it",
+        ),
+        _ => safe(
+            "the area in the thread is not given: 0.6 of the shank's is taken, that of the circle \
+             at the root of a 60\u{b0} thread as coarse as d/5.4, coarser than usual ones; the \
+             area of its data sheet gives less stress",
+        ),
+    };
     let shares = neutral(
         "plate, concrete and bolts are elastic and bolt and concrete strain alike at the plate, \
          as a bar in concrete does; a bolt free to stretch over its length takes a little less \
@@ -549,7 +579,7 @@ pub(super) fn methods(of: &Of, p: &BasePlate) -> Vec<MethodResult> {
             about(
                 PULL,
                 "Hold in the concrete, pulled: the anchor bolts",
-                vec![stiff.clone(), shares.clone(), of_end()],
+                vec![stiff.clone(), shares.clone(), thread, of_end()],
             ),
             run(&|h| of.cases(|r, l| pulled(h, r, l))),
         ),
@@ -629,6 +659,7 @@ fn inputs(h: &Held) -> Vec<Value> {
         value("bolts", "n", h.bolts.len() as f64, ""),
         value("area of the plate", "Ap", area(&h.plate), "m²"),
     ];
+    out.push(value("area in a bolt's thread", "As", h.thread.0, "m²"));
     if let Some(n) = h.ratio {
         out.push(value(
             "steel's elasticity over the concrete's",

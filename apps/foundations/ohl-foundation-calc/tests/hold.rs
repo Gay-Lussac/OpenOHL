@@ -347,6 +347,20 @@ fn bolts_share_a_pull() {
         30e3 / (0.0064 - FRAC_PI_4 * 0.024 * 0.024),
         1e-6,
     );
+    // In the thread: 0.6 of the shank, where its area is not given.
+    let thread = |r: &Results| of(&method(r, PULL).cases[1], "\u{3c3}\u{209b}");
+    let shank = FRAC_PI_4 * 0.024 * 0.024;
+    near(thread(&r), 30e3 / (0.6 * shank), 1e-6);
+    let given = PLATE.replace(
+        "diameter = \"24 mm\"",
+        "diameter = \"24 mm\"\n    thread_area = \"350 mm²\"",
+    );
+    let given = given.replace("version = 2", "version = 3");
+    near(
+        thread(&run(&given, &Profiles::default(), &loads)),
+        30e3 / 350e-6,
+        1e-6,
+    );
     // Two bolts on one side are pulled more.
     let more: Vec<_> = m.cases[1].parts.iter().filter(|p| p.pull > 25e3).collect();
     assert_eq!((m.governing, more.len()), (Some(1), 2));

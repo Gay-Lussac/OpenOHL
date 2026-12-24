@@ -184,6 +184,8 @@ fn shape(f: &FoundationType, loads: &SupportLoads) -> wit::Shape {
                 ("bond_length", Some(r.bond_length)),
                 ("diameter", Some(r.diameter)),
                 ("bar_diameter", r.bar_diameter),
+                ("bar_outside", r.bar_outside),
+                ("bar_inside", r.bar_inside),
                 ("casing_diameter", r.casing.map(|c| c.diameter)),
                 ("casing_wall", r.casing.map(|c| c.wall)),
                 ("casing_length", r.casing.map(|c| c.length)),
@@ -194,6 +196,7 @@ fn shape(f: &FoundationType, loads: &SupportLoads) -> wit::Shape {
             put(&of("bar_area"), "m²", r.bar_area.map(Area::si));
             for (name, v) in [
                 ("bar_yield", r.bar_yield),
+                ("bar_tensile", r.bar_tensile),
                 ("casing_yield", r.casing.map(|c| c.yields_at)),
                 ("elasticity", r.elasticity),
                 ("grout_strength", r.grout_strength),
@@ -202,6 +205,14 @@ fn shape(f: &FoundationType, loads: &SupportLoads) -> wit::Shape {
                 put(&of(name), "Pa", v.map(Stress::si));
             }
             say(&of("name"), Some(&r.name));
+            for (n, l) in r.stated_load.iter().enumerate() {
+                let of = |name: &str| of(&format!("stated_load.{}.{name}", n + 1));
+                put(&of("pull"), "N", l.pull.map(Force::si));
+                put(&of("push"), "N", l.push.map(Force::si));
+                say(&of("what"), Some(l.what.word()));
+                say(&of("condition"), Some(&l.condition));
+                say(&of("source"), Some(&l.source));
+            }
             if let Some(t) = &r.tested {
                 put(&of("tested_pull"), "N", t.pull.map(Force::si));
                 put(&of("tested_push"), "N", t.push.map(Force::si));
@@ -247,6 +258,13 @@ fn shape(f: &FoundationType, loads: &SupportLoads) -> wit::Shape {
     for (name, table) in steel_tables(f) {
         steel(&name, &table, &mut put, &mut say);
     }
+    // (Where values came from; the values themselves are among the others.)
+    for t in &f.taken {
+        let of = |name: &str| format!("{}.{name}", t.table());
+        say(&of("entry"), Some(&t.id));
+        say(&of("entry_origin"), t.origin.map(|o| o.word()));
+        say(&of("entry_source"), Some(&t.source));
+    }
     wit::Shape {
         id: f.id.clone(),
         kind: kind.into(),
@@ -282,7 +300,8 @@ fn steel_tables(f: &FoundationType) -> Vec<(String, toml::Value)> {
 
 /// Every value of `v` as its file names it ("stub.cleat.1.length"; of a list
 /// counted from 1), what is no value as a word. A quantity comes in SI: each of
-/// these tables is a length, but the strengths and what a stub's sides hold by.
+/// these tables is a length, but the strengths, what a stub's sides hold by and
+/// a thread's area.
 fn steel(
     name: &str,
     v: &toml::Value,
@@ -303,8 +322,13 @@ fn steel(
         #[allow(clippy::cast_precision_loss)]
         toml::Value::Integer(n) => put(name, "", Some(*n as f64)),
         toml::Value::Float(x) => {
-            let stress = name == "stub.bond" || name.ends_with("_strength");
-            let unit = if stress { "Pa" } else { "m" };
+            let unit = if name == "stub.bond" || name.ends_with("_strength") {
+                "Pa"
+            } else if name.ends_with("_area") {
+                "m²"
+            } else {
+                "m"
+            };
             put(name, unit, Some(*x));
         }
         toml::Value::String(text) => say(name, Some(text)),
@@ -723,5 +747,42 @@ mod tests {
         assert_eq!(of("chimney_bars.yield_strength"), Some((500e6, "Pa")));
         assert_eq!(of("concrete_largest_aggregate"), Some((0.032, "m")));
         assert_eq!(of("pad_bars.yield_strength"), None);
+    }
+
+    /// The values of an entry go where typed ones go, and where they are from
+    /// beside them.
+    #[test]
+    fn an_entrys_values_are_sent_as_typed_ones() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let dir = dir.join("../../../examples/foundations");
+        let loads = SupportLoads {
+            format: String::new(),
+            version: 1,
+            software: String::new(),
+            structure: String::new(),
+            feet: Vec::new(),
+            cases: Vec::new(),
+            failed: Vec::new(),
+            notes: Vec::new(),
+        };
+        let of = |name: &str| {
+            let f = crate::library::read(&dir.join(name)).unwrap();
+            shape(&f, &loads)
+        };
+        let named = of("pad-on-named-micropiles.ohlfo");
+        let typed = of("pad-on-micropiles.ohlfo");
+        // (The entry of the concrete says more than was typed.)
+        for v in &typed.values {
+            let same = |n: &wit::NamedValue| n.name == v.name && n.value == v.value;
+            assert!(named.values.iter().any(same), "{}", v.name);
+        }
+        let word = |name: &str| {
+            (named.words.iter())
+                .find(|w| w.0 == name)
+                .map(|w| w.1.as_str())
+        };
+        assert_eq!(word("pile.1.entry"), Some("example-pile-180"));
+        assert_eq!(word("pile.1.entry_origin"), Some("example"));
+        assert_eq!(word("concrete.entry_source"), Some("invented"));
     }
 }

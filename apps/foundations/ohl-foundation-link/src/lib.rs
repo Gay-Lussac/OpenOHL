@@ -18,6 +18,7 @@
 
 pub mod check;
 pub mod check_report;
+pub mod library;
 mod made;
 mod on_line;
 pub mod open;

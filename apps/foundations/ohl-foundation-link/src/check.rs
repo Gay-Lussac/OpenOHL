@@ -76,7 +76,7 @@ pub struct Norm {
 
 /// Where the plugins of a foundation are looked for: `Plugins` in each of
 /// `folders`, then the user's plugin folder.
-fn roots(folders: &[&Path]) -> Vec<PathBuf> {
+pub(crate) fn roots(folders: &[&Path]) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
     for f in folders {
         let root = f.join(BESIDE);

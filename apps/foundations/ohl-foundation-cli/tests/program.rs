@@ -141,6 +141,65 @@ fn a_pole_from_its_structure_to_the_report() {
     }
 }
 
+/// The report of the governing load cases only: shorter, what governs and its
+/// loads in it, said; the results the same.
+#[test]
+fn a_report_of_the_governing_load_cases() {
+    let dir = folder("governing");
+    let pole = dir.join("pole.ohls");
+    let (structure, _) = POLE.split_once("[[load_case]]").unwrap();
+    let cases: String = (1..=6)
+        .map(|k| {
+            format!(
+                "[[load_case]]\nname = \"wind-{k}\"\n[[load_case.structure.point]]\nvalue = \
+                 \"{} N\"\ndirection = \"x\"\npoints = [\"A1\"]\n",
+                100 * k
+            )
+        })
+        .collect();
+    std::fs::write(&pole, structure.to_owned() + &cases).unwrap();
+    let report = |name: &str, more: &[&str]| {
+        let (html, json) = (
+            dir.join(format!("{name}.html")),
+            dir.join(format!("{name}.json")),
+        );
+        let (foundation, ground) = (
+            example("foundations/pole-in-ground.ohlfo"),
+            example("foundations/gravel.ohlgr"),
+        );
+        let mut args: Vec<&std::ffi::OsStr> = vec![
+            "calculate".as_ref(),
+            "--foundation".as_ref(),
+            foundation.as_ref(),
+            "--ground".as_ref(),
+            ground.as_ref(),
+            "--structure".as_ref(),
+            pole.as_ref(),
+            "-o".as_ref(),
+            json.as_ref(),
+            "-r".as_ref(),
+            html.as_ref(),
+        ];
+        args.extend(more.iter().map(std::ffi::OsStr::new));
+        let o = run(&args);
+        assert!(o.status.success(), "{}", text(&o));
+        [html, json].map(|f| std::fs::read_to_string(f).unwrap())
+    };
+    let [full, all] = report("full", &[]);
+    let [short, same] = report("short", &["--governing-only"]);
+    assert_eq!(all, same);
+    assert!(full.len() > short.len());
+    assert!(!full.contains("Governing load cases only"));
+    assert!(short.contains("Governing load cases only"));
+    assert!(short.contains("for all 6 load cases"));
+    assert!(short.contains("wind-6") && short.contains("(governs)"));
+    assert!(full.contains("wind-3"));
+    if let Some(at) = short.find("wind-3") {
+        let (from, to) = (at.saturating_sub(400), (at + 200).min(short.len()));
+        panic!("{}", String::from_utf8_lossy(&short.as_bytes()[from..to]));
+    }
+}
+
 #[test]
 fn a_tower_on_four_footings() {
     let dir = folder("tower");
@@ -237,6 +296,63 @@ fn a_tower_on_raked_micropiles() {
         }
     }
     assert!(said.contains("Piles: steel and grout"), "{said}");
+
+    // The same foundation that names its micropiles: the same numbers, and
+    // that they are invented said first.
+    let named = example("foundations/pad-on-named-micropiles.ohlfo");
+    let (json, html) = (dir.join("named.json"), dir.join("named.html"));
+    let ask = |more: &[&std::ffi::OsStr]| {
+        let args: [&std::ffi::OsStr; 11] = [
+            "calculate".as_ref(),
+            "--foundation".as_ref(),
+            named.as_ref(),
+            "--ground".as_ref(),
+            g.as_ref(),
+            "--loads".as_ref(),
+            loads.as_ref(),
+            "-o".as_ref(),
+            json.as_ref(),
+            "-r".as_ref(),
+            html.as_ref(),
+        ];
+        run(&[&args[..], more].concat())
+    };
+    let o = ask(&[]);
+    let said = text(&o);
+    assert!(o.status.success(), "{said}");
+    let n: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&json).unwrap()).unwrap();
+    assert_eq!(n["feet"], r["feet"]);
+    let first = n["notes"][0].as_str().unwrap();
+    assert!(first.starts_with("FOR NO REAL FOUNDATION"), "{first}");
+    assert!(
+        said.contains("micropiles, row 1: micropile example-pile-180 (example-parts.ohlfparts)"),
+        "{said}"
+    );
+    let page = std::fs::read_to_string(&html).unwrap();
+    assert!(page.contains("Values taken") && page.contains("example-pile-180"));
+    // Another library, without it: nothing is calculated.
+    let none = dir.join("none.ohlfparts");
+    std::fs::write(&none, "").unwrap();
+    let o = ask(&["--parts".as_ref(), none.as_ref()]);
+    assert!(!o.status.success() && text(&o).contains("nothing taken"));
+}
+
+#[test]
+fn a_library_is_listed_and_checked() {
+    let dir = folder("parts");
+    let shipped = example("foundations/FoundationParts");
+    let o = run(&["parts".as_ref(), shipped.as_ref()]);
+    let said = text(&o);
+    assert!(o.status.success(), "{said}");
+    assert!(said.contains("example-hollow-bar-52") && said.contains("6 entries in 1 file(s)"));
+    // The same ids in two files.
+    let again = dir.join("again.ohlfparts");
+    std::fs::copy(shipped.join("example-parts.ohlfparts"), &again).unwrap();
+    let o = run(&["parts".as_ref(), shipped.as_ref(), again.as_ref()]);
+    assert!(!o.status.success() && text(&o).contains("2 files have an entry"));
+    let o = run(&["check".as_ref(), again.as_ref()]);
+    assert!(o.status.success() && text(&o).contains("library of foundation parts, 6 entries"));
 }
 
 /// The examples with beams under the tutorial pylon: pads tied above their

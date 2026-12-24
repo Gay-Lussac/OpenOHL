@@ -8,13 +8,13 @@
 use std::path::{Path, PathBuf};
 
 use clap::Args;
+use ohl_foundation_calc::report::LoadCases;
 use ohl_foundation_calc::report::{NOT_CHECKED, summary};
 use ohl_foundation_calc::{Input, Results, RotationLimit, calculate, within};
 use ohl_foundation_link::check::{Checked, Inside, Norm, check, lines};
-use ohl_foundation_link::check_report::{report_headed, today};
+use ohl_foundation_link::check_report::{Head, report_headed, today};
 use ohl_foundation_link::stands::strength_known;
 use ohl_foundation_link::{Giving, OnGiving, steel};
-use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::inside::Profiles;
 use ohl_foundation_model::loads::SupportLoads;
 use serde::Serialize;
@@ -40,6 +40,8 @@ pub struct CalculateArgs {
     #[arg(long, conflicts_with = "loads")]
     structure: Option<PathBuf>,
     #[command(flatten)]
+    parts: files::PartsArgs,
+    #[command(flatten)]
     how: SolveArgs,
     /// The feet give: every load case is solved on this foundation in this
     /// ground too, until structure and ground agree. The loads on feet that
@@ -64,6 +66,10 @@ pub struct CalculateArgs {
     /// Write the report, one printable page (.html).
     #[arg(short, long)]
     report: Option<PathBuf>,
+    /// In the report, of each method only the load case that governs, and
+    /// those above the limit or without an answer. (Calculated are all.)
+    #[arg(long, requires = "report")]
+    governing_only: bool,
 }
 
 /// The results file: the calculation, and beside it the checks asked for.
@@ -82,7 +88,7 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
 }
 
 pub fn run(args: &CalculateArgs) -> Result<(), String> {
-    let foundation = files::read(&args.foundation, FoundationType::parse)?;
+    let foundation = args.parts.foundation(&args.foundation)?;
     let ground = args.how.ground(&args.ground)?;
     let read = (args.structure.as_ref())
         .map(|file| args.how.read(file))
@@ -129,6 +135,9 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
     for line in results.notes.iter().chain(&results.not_calculated) {
         println!("{line}");
     }
+    for line in files::taken(&foundation.taken) {
+        println!("{line}");
+    }
     for line in &results.to_confirm {
         println!("to confirm: {line}");
     }
@@ -154,15 +163,15 @@ pub fn run(args: &CalculateArgs) -> Result<(), String> {
         write(p, &(text + "\n"))?;
     }
     if let Some(p) = &args.report {
-        let mut doc = report_headed(
-            &input,
-            &results,
-            &checks,
-            &today(),
-            &[],
-            giving.as_ref(),
-            None,
-        );
+        let head = Head {
+            giving: giving.as_ref(),
+            cases: match args.governing_only {
+                true => LoadCases::Governing,
+                false => LoadCases::All,
+            },
+            ..Head::default()
+        };
+        let mut doc = report_headed(&input, &results, &checks, &today(), &head);
         steel::in_report(&mut doc, &foundation, &feet, &ground, &profiles);
         write(p, &doc.html())?;
     }

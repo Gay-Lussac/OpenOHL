@@ -7,7 +7,7 @@
 
 use ohl_document::{Column, Document, Table};
 
-use crate::report::{assumed, shown, values};
+use crate::report::{LoadCases, assumed, shown, values};
 use crate::result::{CaseResult, InsideResult, MethodResult, Value};
 use crate::{hold, sections};
 
@@ -56,17 +56,17 @@ pub(crate) fn line(m: &MethodResult) -> String {
 }
 
 /// Every method once, all feet below each other.
-pub(crate) fn section(doc: &mut Document, all: &[InsideResult]) {
+pub(crate) fn section(doc: &mut Document, all: &[InsideResult], which: LoadCases) {
     let two = [
         (hold::TITLE, "How the leg is held in the concrete"),
         (sections::TITLE, "What the concrete and its bars take"),
     ];
     for (title, heading) in two {
-        chapter(doc, all, title, heading);
+        chapter(doc, all, title, heading, which);
     }
 }
 
-fn chapter(doc: &mut Document, all: &[InsideResult], title: &str, heading: &str) {
+fn chapter(doc: &mut Document, all: &[InsideResult], title: &str, heading: &str, which: LoadCases) {
     let Some(first) = all.first() else { return };
     let methods = || (first.methods.iter().enumerate()).filter(|(_, m)| m.title.starts_with(title));
     if methods().next().is_none() {
@@ -93,7 +93,7 @@ fn chapter(doc: &mut Document, all: &[InsideResult], title: &str, heading: &str)
                 doc.para(format!("Foot {foot}: {}.", values(&m.inputs)));
             }
         }
-        if let Some(t) = cases(&feet) {
+        if let Some(t) = cases(&feet, which) {
             doc.table(t);
         }
         if let Some(t) = pieces(&feet) {
@@ -119,10 +119,14 @@ fn chapter(doc: &mut Document, all: &[InsideResult], title: &str, heading: &str)
     }
 }
 
-/// The values of all load cases, a column each.
-fn cases(feet: &[(&str, &MethodResult)]) -> Option<Table> {
-    let all =
-        || (feet.iter()).flat_map(|(f, m)| m.cases.iter().enumerate().map(move |c| (f, m, c)));
+/// The values of the load cases `which`, a column each.
+fn cases(feet: &[(&str, &MethodResult)], which: LoadCases) -> Option<Table> {
+    let all = || {
+        (feet.iter()).flat_map(|(f, m)| {
+            let cases = (m.cases.iter().enumerate()).filter(move |(k, _)| which.has(m, *k));
+            cases.map(move |c| (f, m, c))
+        })
+    };
     let mut heads: Vec<&Value> = Vec::new();
     for v in all().flat_map(|(.., (_, c))| &c.values) {
         if !heads.iter().any(|h| h.symbol == v.symbol) {

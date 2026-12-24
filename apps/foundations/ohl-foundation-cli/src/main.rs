@@ -16,8 +16,9 @@
 //!   foot (`ohl-support-loads`, JSON).
 //! - `calculate`: resistances and rotations by published methods.
 //! - `check`: whether files of ground (`.ohlgr`), of foundations
-//!   (`.ohlfo`) and of loads (`.json`) read, and what has still to be
-//!   confirmed at the site.
+//!   (`.ohlfo`), of parts (`.ohlfparts`) and of loads (`.json`) read, and
+//!   what has still to be confirmed at the site.
+//! - `parts`: the entries of libraries of foundation parts.
 
 mod calculate;
 mod files;
@@ -42,9 +43,13 @@ enum Command {
     /// Resistances and rotations of a foundation by published methods; no
     /// verdict.
     Calculate(calculate::CalculateArgs),
-    /// Reads files of ground (.ohlgr), foundations (.ohlfo) and loads
-    /// (.json) and says what is wrong or to be confirmed.
+    /// Reads files of ground (.ohlgr), foundations (.ohlfo), parts
+    /// (.ohlfparts) and loads (.json) and says what is wrong or to be
+    /// confirmed.
     Check(files::CheckArgs),
+    /// The entries of libraries of foundation parts (.ohlfparts), and what
+    /// is wrong with them.
+    Parts(files::ListArgs),
 }
 
 /// The tool and its version, as its files name it.
@@ -57,6 +62,7 @@ fn main() -> ExitCode {
         Command::Loads(a) => loads::run(&a),
         Command::Calculate(a) => calculate::run(&a),
         Command::Check(a) => files::run(&a),
+        Command::Parts(a) => files::list(&a),
     };
     match done {
         Ok(()) => ExitCode::SUCCESS,

@@ -12,7 +12,6 @@ use ohl_foundation_link::{
     Ask, FootMovements, Giving, JointOptions, LoadTable, Made, MadeCases, OnGiving, PlacedValues,
     SectionLibrary, Stands, Structure, default_budget, loads_and_giving,
 };
-use ohl_foundation_model::foundation::FoundationType;
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::inside::Profiles;
 use ohl_foundation_model::loads::SupportLoads;
@@ -34,6 +33,8 @@ pub struct LoadsArgs {
     /// The ground (.ohlgr) that foundation stands in.
     #[arg(long, requires = "foundation")]
     ground: Option<PathBuf>,
+    #[command(flatten)]
+    parts: files::PartsArgs,
     /// The file written (.json); none: on the output.
     #[arg(short, long)]
     output: Option<PathBuf>,
@@ -243,7 +244,7 @@ fn table(l: &SupportLoads) -> Vec<String> {
 pub fn run(args: &LoadsArgs) -> Result<(), String> {
     let read = args.how.read(&args.structure)?;
     let stands_on = match (&args.foundation, &args.ground) {
-        (Some(f), Some(g)) => Some((files::read(f, FoundationType::parse)?, args.how.ground(g)?)),
+        (Some(f), Some(g)) => Some((args.parts.foundation(f)?, args.how.ground(g)?)),
         _ => None,
     };
     let giving = stands_on.as_ref().map(|(foundation, ground)| Giving {

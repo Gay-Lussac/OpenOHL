@@ -7,6 +7,8 @@
 //! with its source and assumptions, what is not calculated, what has to be
 //! confirmed at the site. No verdict.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use ohl_core::units::Length;
 use ohl_document::{Column, Document, Table};
 use ohl_foundation_model::boreholes::Borehole;
@@ -14,6 +16,7 @@ use ohl_foundation_model::foundation::{Anchorage, Contact, Fill, PitFill};
 use ohl_foundation_model::ground::GroundProfile;
 use ohl_foundation_model::loads::FootLoad;
 use ohl_foundation_model::origin::{Given, Origin};
+use ohl_foundation_model::parts::Taken;
 use ohl_foundation_model::piles::PileRow;
 
 use crate::Input;
@@ -541,6 +544,37 @@ fn foundation_table(input: &Input) -> Table {
     t
 }
 
+/// The entries of the library the foundation names.
+fn parts_table(taken: &[Taken]) -> Option<Table> {
+    let mut t = Table::new(
+        [
+            "For",
+            "Entry",
+            "Values taken",
+            "Not taken",
+            "Origin",
+            "Source",
+        ]
+        .map(Column::text)
+        .to_vec(),
+    );
+    for e in taken {
+        let mut name = format!("{} {}", e.list.words(), e.id);
+        if !e.name.is_empty() {
+            name += &format!(", {}", e.name);
+        }
+        t.row(vec![
+            e.place(),
+            format!("{name} ({})", e.file),
+            e.values_in_words(),
+            e.otherwise().join("; "),
+            e.origin.map_or("", |o| o.words()).to_owned(),
+            e.source.clone(),
+        ]);
+    }
+    (!taken.is_empty()).then_some(t)
+}
+
 /// A row of micropiles in words.
 fn piles(r: &PileRow) -> String {
     let mut out = vec![
@@ -573,6 +607,27 @@ fn piles(r: &PileRow) -> String {
     ];
     let mut say = |what: &str, v: Option<String>| out.extend(v.map(|v| format!("{what} {v}")));
     say("its yield strength", r.bar_yield.map(|v| read(&v)));
+    say("its tensile strength", r.bar_tensile.map(|v| read(&v)));
+    for l in &r.stated_load {
+        let loads = [("pulled", l.pull), ("pushed", l.push)];
+        let loads: Vec<String> = (loads.iter())
+            .filter_map(|(way, v)| Some(format!("{} {way}", read(&(*v)?))))
+            .collect();
+        let of: Vec<&str> = [l.condition.as_str(), l.source.as_str()]
+            .into_iter()
+            .filter(|t| !t.is_empty())
+            .collect();
+        let of = if of.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", of.join(", "))
+        };
+        // (For comparison: which of them counts is a design code's to say.)
+        say(
+            &format!("stated {} load", l.what.word()),
+            Some(format!("{}{of}", loads.join(", "))),
+        );
+    }
     say(
         "casing",
         r.casing.map(|c| {
@@ -614,7 +669,68 @@ fn piles(r: &PileRow) -> String {
     out.join("; ")
 }
 
-fn loads_table(input: &Input, r: &Results) -> Table {
+/// Which load cases a report has.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LoadCases {
+    /// All of them.
+    #[default]
+    All,
+    /// Of each method the one that governs, and each one where the demand is
+    /// above the limit or the method has no answer; of a method that compares
+    /// with nothing, those with the largest and the smallest of each value.
+    Governing,
+}
+
+impl LoadCases {
+    /// Whether the report has case `k` of `m`.
+    pub(crate) fn has(self, m: &MethodResult, k: usize) -> bool {
+        let c = &m.cases[k];
+        self == Self::All
+            || m.governing == Some(k)
+            || c.no_resistance
+            || c.open.is_some()
+            || c.ratio.is_some_and(|r| r > 1.0)
+            || m.cases.iter().all(|c| c.ratio.is_none()) && utmost(m, k)
+    }
+
+    /// The load cases it has of any of `methods`, by their place in the loads.
+    fn of<'a>(self, methods: impl Iterator<Item = &'a MethodResult>) -> BTreeSet<usize> {
+        methods
+            .flat_map(|m| {
+                let all = (0..m.cases.len()).filter(move |k| self.has(m, *k));
+                all.map(move |k| m.cases[k].case)
+            })
+            .collect()
+    }
+}
+
+/// The part of a value by which two are no different ones: a depth found step
+/// by step comes out some 1e-8 apart for loads that differ in size only. No
+/// report shows as many digits.
+const ALIKE: f64 = 1e-6;
+
+/// Whether a value of case `k` of `m` is the largest or the smallest of all its
+/// cases; of several alike the first. Alike is what differs by less than
+/// [`ALIKE`]: a value every case shares names one case, not two at random.
+fn utmost(m: &MethodResult, k: usize) -> bool {
+    m.cases[k].values.iter().any(|v| {
+        let of = |c: &CaseResult| {
+            let mut all = c.values.iter();
+            let same = all.find(|o| (&o.symbol, &o.name) == (&v.symbol, &v.name));
+            same.map(|o| o.value)
+        };
+        let first = |sign: f64| {
+            let all = || (m.cases.iter().enumerate()).filter_map(|(j, c)| Some((j, sign * of(c)?)));
+            let most = all().map(|(_, o)| o).fold(f64::NEG_INFINITY, f64::max);
+            all()
+                .find(|(_, o)| *o >= most - ALIKE * most.abs())
+                .map(|(j, _)| j)
+        };
+        first(1.0) == Some(k) || first(-1.0) == Some(k)
+    })
+}
+
+fn loads_table(input: &Input, r: &Results, has: impl Fn(usize) -> bool) -> Table {
     let mut t = Table::new(vec![
         Column::text("Load case"),
         Column::text("Foot"),
@@ -627,7 +743,7 @@ fn loads_table(input: &Input, r: &Results) -> Table {
         Column::num("Mz (kN·m)"),
         Column::text("Complete"),
     ]);
-    for c in &input.loads.cases {
+    for (_, c) in (input.loads.cases.iter().enumerate()).filter(|(k, _)| has(*k)) {
         for (f, foot) in c.feet.iter().zip(&input.loads.feet) {
             let mut cells = vec![c.title(), foot.id.clone(), c.clause.clone()];
             cells.extend(
@@ -715,7 +831,7 @@ fn missing_loads(doc: &mut Document, input: &Input) {
     }
 }
 
-fn method(doc: &mut Document, m: &MethodResult) {
+fn method(doc: &mut Document, m: &MethodResult, which: LoadCases) {
     doc.h3(m.title);
     doc.note(format!("Source: {}.", m.source));
     if !m.missing.is_empty() {
@@ -735,7 +851,7 @@ fn method(doc: &mut Document, m: &MethodResult) {
         Column::num("Demand / limit"),
         Column::text("Values between"),
     ]);
-    for (k, c) in m.cases.iter().enumerate() {
+    for (k, c) in (m.cases.iter().enumerate()).filter(|(k, _)| which.has(m, *k)) {
         let kn = |v: f64| format!("{:.2}", v / 1e3);
         let limit = c.resistance.map_or(["–".into(), "–".into()], |r| r.map(kn));
         let [h, moment] = limit;
@@ -765,6 +881,15 @@ fn method(doc: &mut Document, m: &MethodResult) {
     {
         frame(doc, c);
     }
+    // (Of the load cases left out too: each thing once, with the first one it
+    // is said of.)
+    let mut once: BTreeMap<&str, usize> = BTreeMap::new();
+    if which == LoadCases::Governing {
+        for n in (m.cases.iter()).flat_map(|c| c.open.iter().chain(&c.notes)) {
+            *once.entry(n).or_default() += 1;
+        }
+    }
+    let mut said: BTreeSet<&str> = BTreeSet::new();
     let notes: Vec<String> = m
         .cases
         .iter()
@@ -775,18 +900,28 @@ fn method(doc: &mut Document, m: &MethodResult) {
             let more = c.notes.iter().filter(lacks).count().saturating_sub(1);
             let others = c.notes.iter().filter(move |n| !lacks(n));
             let first = c.notes.iter().find(lacks);
-            (c.open.iter().chain(first).chain(others)).map(move |n| {
+            let mut out = Vec::new();
+            for n in c.open.iter().chain(first).chain(others) {
+                if which == LoadCases::Governing && !said.insert(n) {
+                    continue;
+                }
                 let and = match more {
                     k if k > 0 && lacks(&n) => {
                         format!(" (and {k} more missing in it: \"{MISSING}\")")
                     }
                     _ => String::new(),
                 };
-                match n.strip_prefix("NOT ON THE SAFE SIDE: ") {
-                    Some(rest) => format!("NOT ON THE SAFE SIDE: {}: {rest}{and}", c.title),
-                    None => format!("{}: {n}", c.title),
-                }
-            })
+                let title = match once.get(n.as_str()) {
+                    Some(2) => format!("{} and 1 more load case", c.title),
+                    Some(k) if *k > 2 => format!("{} and {} more load cases", c.title, k - 1),
+                    _ => c.title.clone(),
+                };
+                out.push(match n.strip_prefix("NOT ON THE SAFE SIDE: ") {
+                    Some(rest) => format!("NOT ON THE SAFE SIDE: {title}: {rest}{and}"),
+                    None => format!("{title}: {n}"),
+                });
+            }
+            out
         })
         .collect();
     if !notes.is_empty() {
@@ -1284,7 +1419,7 @@ pub fn disagree(f: &FootResult) -> Option<String> {
 
 /// Per load case the resistance of every failure method, and of a method of
 /// the rotation that finds no equilibrium; the lowest named.
-fn lowest_table(f: &FootResult) -> Option<Table> {
+fn lowest_table(f: &FootResult, which: LoadCases) -> Option<Table> {
     let failure: Vec<&MethodResult> = (f.methods.iter())
         .filter(|m| {
             !m.cases.is_empty()
@@ -1296,7 +1431,8 @@ fn lowest_table(f: &FootResult) -> Option<Table> {
     columns.extend(failure.iter().map(|m| Column::num(m.title)));
     columns.push(Column::text("Lowest resistance, which counts"));
     let mut t = Table::new(columns);
-    for (k, c) in first.cases.iter().enumerate() {
+    let has = which.of(f.methods.iter());
+    for (k, c) in (first.cases.iter().enumerate()).filter(|(_, c)| has.contains(&c.case)) {
         let mut row = vec![c.title.clone()];
         row.extend(failure.iter().map(|m| {
             let c = &m.cases[k];
@@ -1316,7 +1452,7 @@ fn lowest_table(f: &FootResult) -> Option<Table> {
 pub fn document(input: &Input, r: &Results, date: &str) -> Document {
     let mut doc = begin(r, date);
     doc.para(NOT_CHECKED);
-    calculation(&mut doc, input, r);
+    calculation(&mut doc, input, r, LoadCases::All, &[]);
     doc
 }
 
@@ -1326,9 +1462,37 @@ pub fn begin(r: &Results, date: &str) -> Document {
     Document::new("Foundation calculation", &title, date)
 }
 
-/// The calculation in the report: summary, inputs, methods.
-pub fn calculation(doc: &mut Document, input: &Input, r: &Results) {
+/// The calculation in the report: summary, inputs, methods; with the load
+/// cases `which`, and the loads of those named in `also`.
+pub fn calculation(
+    doc: &mut Document,
+    input: &Input,
+    r: &Results,
+    which: LoadCases,
+    also: &[&str],
+) {
+    let methods = || {
+        (r.feet.iter().flat_map(|f| &f.methods))
+            .chain(r.together())
+            .chain(r.inside.iter().flat_map(|f| &f.methods))
+    };
+    let used = which.of(methods());
+    let all = &input.loads.cases;
+    let has = |k: usize| {
+        which == LoadCases::All || used.contains(&k) || also.iter().any(|t| *t == all[k].title())
+    };
     doc.h2("Summary");
+    if which == LoadCases::Governing {
+        let shown = (0..all.len()).filter(|k| has(*k)).count();
+        doc.para(format!(
+            "Governing load cases only: every method was calculated for all {} load cases. Shown \
+             of each method is the one that governs, and each one where the demand is above the \
+             limit or the method has no answer; of forces compared with nothing, those with the \
+             largest and the smallest of each. Of the loads, those of these {shown} load cases. \
+             The rest is left out here, not in the calculation.",
+            all.len(),
+        ));
+    }
     doc.para(format!(
         "Structure {}, foundation {}, ground {}; loads by {}; calculated by {}.",
         r.structure, r.foundation, r.ground, input.loads.software, r.software
@@ -1350,6 +1514,13 @@ pub fn calculation(doc: &mut Document, input: &Input, r: &Results) {
     doc.list(r.not_calculated.clone());
     doc.h2("Inputs");
     doc.table(foundation_table(input));
+    if let Some(t) = parts_table(&input.foundation.taken) {
+        doc.table(t);
+        doc.note(
+            "What the foundation took from the library of parts. Where it says a value itself, its \
+             own counts.",
+        );
+    }
     doc.table(ground_table(input.ground));
     if let Some(t) = boreholes_table(input.ground) {
         doc.table(t);
@@ -1382,7 +1553,7 @@ pub fn calculation(doc: &mut Document, input: &Input, r: &Results) {
             l.tan, l.source
         ));
     }
-    doc.table(loads_table(input, r));
+    doc.table(loads_table(input, r, has));
     doc.note(
         "Loads on the foundation at the foot, factored as the structure was solved for them; x \
          right of the line, y ahead, z up.",
@@ -1394,23 +1565,23 @@ pub fn calculation(doc: &mut Document, input: &Input, r: &Results) {
     }
     for f in &r.feet {
         doc.h2(format!("Methods, foot {}", f.foot));
-        if let Some(t) = lowest_table(f) {
+        if let Some(t) = lowest_table(f, which) {
             doc.para(
                 "Demand over resistance by each failure method; the lowest resistance counts.",
             );
             doc.table(t);
         }
         for m in &f.methods {
-            method(doc, m);
+            method(doc, m, which);
         }
     }
     if r.together().next().is_some() {
         doc.h2("The structure with all its feet");
         for m in r.together() {
-            method(doc, m);
+            method(doc, m, which);
         }
     }
-    hold::report::section(doc, &r.inside);
+    hold::report::section(doc, &r.inside, which);
 }
 
 #[cfg(test)]
