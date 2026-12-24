@@ -166,8 +166,10 @@ impl Shape {
     /// Volume of ice, m³, and wind area, m², under radial ice `t` (m),
     /// the wind across the line. A sphere: a shell of
     /// \\( \pi/6\,((D+2t)^3 - D^3) \\), its iced area \\( \pi (D+2t)^2/4
-    /// \\); a cylinder and a box: a layer t on their surface, their
-    /// projected sizes grown by 2t; given areas: a layer S·t, the wind
+    /// \\); a cylinder and a box: their sizes grown by 2t, less the body
+    /// (2026-12-24; before, a layer t on their surface, without its edges:
+    /// not on the safe side), and their projected sizes grown by 2t; given
+    /// areas: a layer S·t, the wind
     /// area grown as a sphere's of that area.
     pub fn ice_and_wind(&self, t: f64) -> (f64, f64) {
         use std::f64::consts::PI;
@@ -191,7 +193,6 @@ impl Shape {
                 if d <= 0.0 {
                     return (0.0, 0.0);
                 }
-                let surface = PI * d * l + 2.0 * PI / 4.0 * d * d;
                 let (dd, ll) = (d + 2.0 * t, l + 2.0 * t);
                 let wind = match axis {
                     // The wind across the line sees its side.
@@ -199,15 +200,15 @@ impl Shape {
                     // Along its axis: its end.
                     Axis::Across => PI / 4.0 * dd * dd,
                 };
-                (surface * t, wind)
+                (PI / 4.0 * (dd * dd * ll - d * d * l), wind)
             }
             Shape::Box {
                 along,
                 across,
                 height,
             } => {
-                let surface = 2.0 * (along * across + along * height + across * height);
-                (surface * t, (along + 2.0 * t) * (height + 2.0 * t))
+                let [x, y, z] = [along, across, height].map(|s| s + 2.0 * t);
+                (x * y * z - along * across * height, x * z)
             }
             Shape::Areas {
                 wind_area,
@@ -998,6 +999,18 @@ mod tests {
         };
         assert!((b.ice_and_wind(0.0).1 - 0.12).abs() < 1e-12);
         assert_eq!(Shape::Point.ice_and_wind(0.02), (0.0, 0.0));
+        // The whole shell with its edges (2026-12-24): 0.1 m x 0.3 m under
+        // 30 mm of glaze ice 43.7 N (a layer on the surface: 29.5 N); a box
+        // by its sizes.
+        let small = Shape::Cylinder {
+            diameter: 0.1,
+            length: 0.3,
+            axis: Axis::Along,
+        };
+        let newtons = small.ice_and_wind(0.03).0 * 913.0 * 9.80665;
+        assert!((newtons - 43.71).abs() < 0.01, "{newtons}");
+        let shell = 0.36 * 0.26 * 0.46 - 0.3 * 0.2 * 0.4;
+        assert!((b.ice_and_wind(0.03).0 - shell).abs() < 1e-12);
         assert!(
             Shape::Sphere { diameter: -1.0 }.validate().is_err()
                 && LineObject {

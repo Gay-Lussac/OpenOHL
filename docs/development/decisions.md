@@ -47,6 +47,14 @@ review. Built, in active development (not approved yet).
   change. With rigid structures no position, tension, swing or clearance
   changes; at calculation levels 3 and 4 the structures bend a little more
   (the example's pole 308 mm instead of 302 mm).
+- **The full shell of ice on cylinders and boxes on the wires**
+  ([theory](../theory/wirefe.md#point-loads-marker-balls-and-other-bodies)):
+  the volume of the body grown by the ice thickness on every side, less the
+  body, where a layer on its surface left out the ice along its edges. A
+  cylinder 0.1 m × 0.3 m under 30 mm of glaze ice: 43.7 N, before 29.5 N.
+  Spheres were and are exact. A body of 0.3 m × 0.6 m in the middle of a
+  span of each section of the example line, 12.7 mm: tensions at most
+  0.04 % higher.
 
 ## 2026-12-24 (micropiles that give under the structure)
 
