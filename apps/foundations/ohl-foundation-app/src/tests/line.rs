@@ -543,6 +543,31 @@ fn a_results_file_that_does_not_read_is_put_aside() {
     assert!(kept::read(&l.results()).is_err());
 }
 
+/// On feet that give a slab is run as any other foundation, and estimated as
+/// the one body it is.
+#[test]
+fn a_slab_gives_in_the_table() {
+    let l = line("slab");
+    let of = |name: &str| l.structures().join("Foundations").join(name);
+    let pad = std::fs::read_to_string(of("pad-footing.ohlfo")).unwrap();
+    let slab = (pad.replace("[footing", "[slab").replace("2.8 m", "9 m"))
+        .replace("id = \"pad-2.8\"", "id = \"pad-2.4-tied\"");
+    std::fs::write(of("pad-with-tie-beams.ohlfo"), slab).unwrap();
+    let mut h = open_line(&l.file);
+    table_mut(&mut h).asked.feet_give = true;
+    looked(&mut h, "asked", |h| {
+        table(h).now[index(h, "T3")].size.states > 0
+    });
+    let states = |id: &str| table(&h).now[index(&h, id)].size.states;
+    // (T4 stands in clay without a highest stiffness.)
+    assert_eq!([states("T3"), states("T4")], [1, 15]);
+    assert_eq!(not_ready(&h, "T3"), "");
+    run(&mut h, &["T3"]);
+    let kept = &table(&h).kept["T3"];
+    assert_eq!(state(&h, "T3"), State::Current(CameTo::Calculated));
+    assert!(kept.ratio.is_some_and(|r| r > 0.0), "{kept:?}");
+}
+
 /// A result counts only with every part the same; each part that is another
 /// one, or cannot be read, is named.
 #[test]

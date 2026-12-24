@@ -505,8 +505,8 @@ impl LineTable {
                 ui,
                 "Every load case is solved on the foundation giving in its ground too, as with the \
                  same tick of the Foundation panel: a result can only get worse. Many times the \
-                 time (see the estimate). Not for slabs and micropiles yet: those structures say \
-                 so and have no result",
+                 time (see the estimate); on a slab, which gives as one body, about twice. Not for \
+                 micropiles yet: those structures say so and have no result",
             );
         });
         for p in &self.norm_problems {

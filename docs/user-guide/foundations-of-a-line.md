@@ -52,7 +52,7 @@ Later the table opens without OHL-Design too: **File › Open recent**, or
 | Control | What it does |
 |---|---|
 | **1 Design code** | The same for every structure run. A result by another one counts no more. |
-| **The feet give** | Every load case is solved on the foundation [giving in its ground](foundations-app.md#feet-that-give) too. Many times the time: see the estimate. Not for slabs and micropiles yet: those structures say so and have no result. |
+| **The feet give** | Every load case is solved on the foundation [giving in its ground](foundations-app.md#feet-that-give) too. Many times the time: see the estimate; on a slab, which gives as one body, about twice. Not for micropiles yet: those structures say so and have no result. |
 | **2 Structures** | The filter: every structure; not kept, or failed; not run, or changed since; something open or not on the safe side; ground not confirmed; cannot be run; kept, nothing open. |
 | **Search** | A text in the structure, its type, foundation, ground or the part that governs. |
 | **Tick those shown**, **Tick those to run**, **Untick all** | The ticks for **Run**. A structure ticked stays ticked when the filter hides it; the number on the button counts all. |
