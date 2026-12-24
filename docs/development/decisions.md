@@ -55,6 +55,13 @@ review. Built, in active development (not approved yet).
   Spheres were and are exact. A body of 0.3 m × 0.6 m in the middle of a
   span of each section of the example line, 12.7 mm: tensions at most
   0.04 % higher.
+- **A string that names an insulator assembly the library does not have is
+  refused**, unless it gives its own weight and wind area: it was solved
+  without either, its structure's load 20 % too small down and 15 % across
+  in an invented example. Refused are the sections and jumpers it holds, in
+  every calculation, naming the string, the structure, the assembly and how
+  to mend it. The line opens, is drawn and edited, and everything else is
+  solved: one string does not stop a network.
 
 ## 2026-12-24 (micropiles that give under the structure)
 
@@ -178,7 +185,7 @@ From the same review. Built, in active development (not approved yet).
   before creep where the lowest wire counts (0.9 m and 25 °C on an invented
   line; the default calculation is before creep, so most results say it); a
   string whose insulator assembly is not in the library (its load 20 %
-  smaller on an invented line); a section on routes of different parameters
+  smaller on an invented line; refused since, see above); a section on routes of different parameters
   computed under one of them.
 - **A broken wire in every span, allowable loads**: the check took each
   force component's largest over the breaks, by size; an uplift smaller than

@@ -1367,6 +1367,10 @@ fn holders_of(line: &Line, section: &Section) -> Result<Vec<Holder>, LineError> 
             // its load is the post's base's (labelled so, at the post's top:
             // the structure analysis takes the moment of its length).
             let component = structure.moving_component(&wire.label);
+            let moving = component.strings.iter().map(|&i| &structure.strings[i]);
+            for x in moving.chain(structure.strings_to(&wire.label)) {
+                x.check_assembly(&structure.id).map_err(invalid)?;
+            }
             if component.strings.is_empty() {
                 let label = structure
                     .post_at(&wire.label)

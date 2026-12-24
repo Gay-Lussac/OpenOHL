@@ -5,7 +5,8 @@
 //! The insulator assembly a string names, on a line without structure
 //! types (2026-12-24): every command reads it, so that the string has its
 //! weight, wind area and stiffness (several read the insulator library only
-//! for a line with a typed structure).
+//! for a line with a typed structure). One the library does not have: what
+//! the string holds is refused, by name.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -170,4 +171,24 @@ fn an_assembly_is_read_without_structure_types() {
     assert_eq!(table(&named, &bill), table(&written, &bill));
     let parts = table(&named, &["parts", "l.ohl.json", "--csv", "out.csv"]);
     assert!(!parts.is_empty());
+}
+
+/// An assembly the library does not have: only the section on the string is
+/// refused, in the command's words with how to mend it.
+#[test]
+fn only_what_hangs_on_a_string_without_its_assembly_is_refused() {
+    let ex = root().join("examples/synthetic-line");
+    let weather = ex.join("weather-cases.ohlwc");
+    let dir = line("missing", &[("insulator", "nowhere".into())]);
+    let args = ["line", "l.ohl.json", "--weather", weather.to_str().unwrap()];
+    let (code, text) = run(&dir, &args);
+    assert!(text.contains("solved 2 of 3 sections"), "{text}");
+    assert!(
+        text.contains(
+            "string S1 of structure T2 names the insulator assembly \"nowhere\", which is not in \
+             the insulator library"
+        ),
+        "{text}"
+    );
+    assert_ne!(code, Some(0), "{text}");
 }

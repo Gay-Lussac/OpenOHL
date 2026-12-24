@@ -290,10 +290,10 @@ pub fn missing_insulators(line: &Line) -> Option<String> {
     let assemblies: Vec<&str> = assemblies.into_iter().collect();
     (!strings.is_empty()).then(|| {
         format!(
-            "NOT ON THE SAFE SIDE: insulator assembly {} not in the library: the string(s) {} are \
-             computed without its weight, its wind area and its ratings, so the loads on their \
-             structures are smaller than with them and their swing is another. Safe: the library \
-             with the assembly, or the values given at the strings",
+            "NOT CHECKED, NOT ON THE SAFE SIDE: insulator assembly {} not in the library: the \
+             sections and jumpers on the string(s) {} are not solved, so what they do is not in \
+             this result. Safe: the library with the assembly, another one chosen at the strings, \
+             or their own weight and wind area given",
             named(&assemblies),
             named(&strings)
         )

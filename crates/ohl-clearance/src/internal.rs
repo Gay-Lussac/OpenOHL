@@ -2517,6 +2517,9 @@ mod tests {
                 }
                 .into(),
             );
+            // (As the resolve does for an assembly of the library.)
+            let assembly = x.insulator.as_deref().and_then(|i| insulators.get(i));
+            x.stiffness = assembly.map(|a| a.axial_stiffness.si());
         }
         let fits = string_fits(&line, &insulators);
         let library = ohl_cables::Library::load(&root.join("../../libraries/cables")).unwrap();

@@ -2383,6 +2383,8 @@ fn clamp_holds(
             let mut push = Vector3::zeros();
             let mut held = Vec::with_capacity(strings.len());
             for s in strings {
+                s.check_assembly(&structure.id)
+                    .map_err(|m| format!("support clamp {n}: {m}"))?;
                 let top = string_top(line, shapes, structure, s);
                 let length = structure.string_length(s);
                 let (Some(top), Some(length)) = (top, length) else {
@@ -2634,6 +2636,18 @@ fn solve_jumper_cut(
                 "section {} at its end at {} is not solved in this weather case",
                 s.id, end.structure
             )));
+        }
+    }
+    // The strings its ends hang on (its support clamps': [`clamp_holds`]).
+    for end in jumper.points() {
+        let Some(structure) = line.structure(&end.structure) else {
+            continue;
+        };
+        let Some(wire) = structure.wire_at_set(end.set) else {
+            continue;
+        };
+        for x in structure.strings_to(&wire.label) {
+            x.check_assembly(&structure.id).map_err(invalid)?;
         }
     }
     let moved = |point: &SectionPoint| context.moved.iter().find(|m| m.point == *point);

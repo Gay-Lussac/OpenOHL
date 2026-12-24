@@ -24,6 +24,7 @@ serde.workspace = true
 [dev-dependencies]
 ohl-session.workspace = true
 ohl-synth.workspace = true
+serde_json.workspace = true
 toml.workspace = true
 
 [lints]

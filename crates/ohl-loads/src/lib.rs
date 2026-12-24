@@ -3588,6 +3588,18 @@ fn loads_of_open(
     // solve's.)
     for structure in &line.structures {
         for x in structure.strings.iter().filter(|x| x.post && !x.hinged) {
+            // Its assembly missing from the library (what it holds is
+            // refused by the solves): its own weight and wind not known.
+            if let Some(i) = x.insulator.as_deref().filter(|i| {
+                !i.is_empty() && x.stiffness.is_none() && (x.weight == 0.0 || x.wind_area == 0.0)
+            }) {
+                failed.push(format!(
+                    "post {} of structure {}: its insulator assembly \"{i}\" is not in the \
+                     insulator library, so its own weight and the wind on it are not known",
+                    x.label, structure.id
+                ));
+                continue;
+            }
             let Some((middle, f)) = ohl_line::post::own_load(line, structure, x, w) else {
                 continue;
             };

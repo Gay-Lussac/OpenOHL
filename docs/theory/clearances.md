@@ -69,7 +69,7 @@ and the server's checks alike:
 | the structures rigid | always | the clearance checks (above) |
 | the bimetallic model | a wire type with a core | every check ([Sag-tension](sagtension.md)) |
 | a local wind or ice factor below 1 | a span has one | every check, the spans named |
-| an insulator assembly not in the library | a string names one and has no weight or wind area of its own | every check: **NOT ON THE SAFE SIDE**, the string's weight and wind are left out of the loads and the swing |
+| an insulator assembly not in the library | a string names one and has no weight or wind area of its own | every check: **NOT CHECKED, NOT ON THE SAFE SIDE**; the sections and jumpers it holds are refused (since 2026-12-24; before, solved without its weight and wind) |
 | wires before creep | a section's (or the rule's) calculation is *Initial* | the checks of the lowest wire: clearances below, vegetation, safety volumes, the temperature limit. **NOT ON THE SAFE SIDE**: with the years a wire stretches and hangs lower |
 | no creep data | the calculation is *Creep* or *Max Sag* and the wire type gives none | the same: the result is that before creep |
 | one parameter set only | a section is on routes of different parameters | every check that does not keep the worst over them (OHL-Design's wire clearances and structure loads do) |

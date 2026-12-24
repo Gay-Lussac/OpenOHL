@@ -939,6 +939,16 @@ fittings, the preview — [String builder](string-builder.md).
 
 Each string carries a **library label**: the `id` of its assembly (`insulator` in the files). A labelled string takes its weight, wind area and stiffness from the assembly; its length is its own (or, in a structure type, the assembly's). In a project, the strings of the structures' own (not those inside a structure type's file) are **all taken into the library**: on opening, and whenever an edit puts a string without a label — strings of the same values (suspension or strain, length to the mm, weight, wind area, stiffness) share an entry, an existing one with those values or a new one (`Suspension-3.500m-900N`, `Strain-…`; entries named `I-…` before 2026-10-21 keep their ids, source "taken from the model's strings"); the labels go in with the edit (one undo). Strings **without a weight** (0 N: geometry only, e.g. imported) are not taken in and keep no label: a library entry's weight is a real weight, and a strain string without one gets the weight that holds it where the data puts it ([Finite-element wire systems](../theory/wirefe.md#line-sections-strain-assemblies-bundles-jumpers)) — also when it names an assembly that gives 0 N. Project › Structures › **Insulator assemblies table** is the library as a table: label, name, kind, length, weight, wind area, stiffness, half width (two strings), the four limits (max load, max swing, max across, max along; empty: not given), source, and how many strings **use** it. Edited there, every string with the label follows (a new length moves their wire points; two strings to one wire point: it goes where both meet; a length its strings cannot take is refused with the reason); rows can be added; a used row deleted (asked first, listing its strings) leaves its strings its values (and its limits, where they give none) under a matching or new label (one used by a structure type's strings cannot be deleted: change the type first).
 
+**A label whose assembly the library does not have** (since 2026-12-24;
+in active development, not approved yet): the string's weight and wind area
+are not known, so the sections and jumpers it holds are not solved, unless
+the string gives both itself. The line opens and is edited as always; the
+section is drawn dashed red with the reason, which names the string, the
+structure and the assembly, and everything else is solved. To mend it, add
+the assembly to the library, choose another at the string, or give the
+string its own weight and wind area. A project keeps its own insulators:
+OHL-Design does not take the shipped examples for one it lacks.
+
 ### Put the project's strings in a library
 
 **Project › Structures › Put the project's strings in a library…** (decided 2026-11-18) is for projects whose strings were imported or typed inline — their values written on the string, no library entry named — on the structures of the line and in the project's structure type files:

@@ -3,7 +3,8 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! What the strings add to the structures' loads: the whole wind on them,
-//! whatever they hold (2026-12-24: half of it was left out before).
+//! whatever they hold (2026-12-24: half of it was left out before), and a
+//! string whose assembly the library does not have (refused).
 
 use std::path::Path;
 
@@ -139,4 +140,50 @@ fn the_whole_wind_on_the_strings_reaches_the_structures() {
             "{what}: {added} N, not {expected} N"
         );
     }
+}
+
+/// A string that names an assembly the library does not have (B22 of the
+/// review, 2026-12-24): what it holds is refused, naming the string, the
+/// structure and the assembly; the other section is solved as before, the
+/// line stays valid; the string's own weight and wind area are enough.
+#[test]
+fn a_string_without_its_assembly_is_refused() {
+    let named = I_STRING.replace(
+        r#""weight": 800.0,
+                 "wind_area": @A@, "stiffness": 5e7"#,
+        r#""insulator": "not-there""#,
+    );
+    assert!(named.contains("not-there"));
+    let mut line = line(FIXED, &named, "", AREA);
+    // A second section beside, on wire points of their own.
+    for s in &mut line.structures {
+        let mut w = s.wires[0].clone();
+        w.label = "W9".into();
+        w.set = Some(9);
+        w.position[1] += 8.0;
+        s.wires.push(w);
+    }
+    let mut other = line.sections[0].clone();
+    other.id = "S9".into();
+    for p in &mut other.points {
+        p.set = 9;
+    }
+    line.sections.push(other);
+    line.validate().unwrap();
+    let cases = [LoadCase::from_weather("wind")];
+    let r = structure_loads(&line, &library(), &weather(), &cases, &default_budget()).unwrap();
+    assert_eq!(r[0].failed.len(), 1, "{:?}", r[0].failed);
+    for word in ["S1", "T2", "not-there", "Add the assembly"] {
+        assert!(r[0].failed[0].contains(word), "{word}: {}", r[0].failed[0]);
+    }
+    assert!(
+        r[0].missing
+            .iter()
+            .any(|m| m.structure == "T2" && m.id == "S")
+    );
+    assert!(r[0].loads.iter().any(|l| l.sections == ["S9"]));
+    let string = &mut line.structures[1].strings[0];
+    (string.weight, string.wind_area) = (800.0, AREA);
+    let r = structure_loads(&line, &library(), &weather(), &cases, &default_budget()).unwrap();
+    assert!(r[0].failed.is_empty(), "{:?}", r[0].failed);
 }

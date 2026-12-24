@@ -59,3 +59,44 @@ fn an_assembly_is_read_without_structure_types() {
     assert_eq!(m.line.structures[1].strings[0].weight, 450.0);
     assert!(m.cases[0].failed.is_empty(), "{:?}", m.cases[0].failed);
 }
+
+/// An assembly the library does not have (2026-12-24): the project opens,
+/// the section on the string is drawn in its place with the reason, every
+/// other one is solved; the line is edited as before, and choosing an
+/// assembly there is solves the section again.
+#[test]
+fn a_line_with_a_missing_assembly_opens_and_is_mended() {
+    let mut m = named("nowhere", true);
+    let missing = |m: &model::Model| -> Vec<String> {
+        assert_eq!(
+            m.cases[0].shapes.len() + m.cases[0].unsolved.len(),
+            m.line.sections.len()
+        );
+        m.cases[0].unsolved.iter().map(|u| u.0.clone()).collect()
+    };
+    assert_eq!(missing(&m), ["S1"]);
+    let drawn = m.unsolved_drawn("S1", 0).unwrap();
+    assert!(drawn.spans.iter().all(|s| s.len() >= 2), "{drawn:?}");
+    for word in ["S1", "T2", "nowhere", "Add the assembly"] {
+        assert!(drawn.reason.contains(word), "{word}: {}", drawn.reason);
+    }
+    // Edited elsewhere and at the structure itself.
+    let mut p = m.line.structures[1].position;
+    p[0] += 1.0;
+    let id = "T2".into();
+    let command = ohl_session::Command::MoveStructure { id, position: p };
+    m.apply("T2 moved", command).unwrap();
+    assert_eq!(missing(&m), ["S1"]);
+    let mut stored = m.stored_line().unwrap().structures[1].clone();
+    assert_eq!(stored.position[0], p[0]);
+    stored.strings[0].insulator = Some("example-220-i".into());
+    let command = ohl_session::Command::Put {
+        kind: ohl_session::Kind::Structure,
+        id: "T2".into(),
+        value: serde_json::to_value(&stored).unwrap(),
+        ord: None,
+    };
+    m.apply("another assembly", command).unwrap();
+    assert!(missing(&m).is_empty(), "{:?}", m.cases[0].unsolved);
+    assert_eq!(m.line.structures[1].strings[0].weight, 450.0);
+}

@@ -280,6 +280,34 @@ pub struct InsulatorString {
 }
 
 impl InsulatorString {
+    /// The insulator assembly it names when the library had none of that
+    /// name ([`crate::Line::resolve`] gives every other string its
+    /// assembly's stiffness) and the string itself does not give both its
+    /// weight and its wind area.
+    pub(crate) fn without_assembly(&self) -> Option<&str> {
+        self.insulator
+            .as_deref()
+            .filter(|i| !i.is_empty())
+            .filter(|_| self.stiffness.is_none() && (self.weight == 0.0 || self.wind_area == 0.0))
+    }
+
+    /// Refuses it without its assembly ([`Self::without_assembly`]): what
+    /// is missing and how to mend it (the decision 2026-12-24; before, it
+    /// was solved without weight and wind: not on the safe side). Only what
+    /// the string holds is refused: the line stays open and editable.
+    pub(crate) fn check_assembly(&self, structure: &str) -> Result<(), String> {
+        match self.without_assembly() {
+            None => Ok(()),
+            Some(i) => Err(format!(
+                "string {} of structure {structure} names the insulator assembly \"{i}\", which is \
+                 not in the insulator library: its weight and wind area are not known. Add the \
+                 assembly to the library, choose another at the string, or give the string its own \
+                 weight and wind area",
+                self.label
+            )),
+        }
+    }
+
     /// Its limits (none given: [`StringLimits::is_empty`]).
     pub fn limits(&self) -> StringLimits {
         StringLimits {

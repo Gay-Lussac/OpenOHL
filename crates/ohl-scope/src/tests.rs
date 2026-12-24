@@ -1314,3 +1314,76 @@ fn a_route_of_one_model_reads_the_other_routes_near() {
     assert!(compared > 50, "{compared}");
     assert!(across > 0, "a pair with another route's wire");
 }
+
+/// One string of one route names an assembly no library has (2026-12-24):
+/// the network's clearances are checked as before wherever that section is
+/// not read; where it is, they are said not all checked with the string, the
+/// structure and the assembly named, and the rest is still found.
+#[test]
+fn one_missing_assembly_does_not_stop_the_network() {
+    let (_, mut net) = country(300, 1, "assembly");
+    let rules = rules();
+    let case = case(&net, "10 °C");
+    let codes: Vec<String> = net.models.iter().map(|(c, _)| c.clone()).collect();
+    let sets: Vec<WorkingSet> = codes.iter().map(|c| working_set(&net, c, 4)).collect();
+    let check = |net: &mut Net| -> Vec<(Found, Vec<String>)> {
+        sets.iter()
+            .map(|ws| {
+                let r = clearance::clearances(net, ws, &rules, &case).expect("scoped");
+                (by_pair(&r.rules).0, r.not_all_checked)
+            })
+            .collect()
+    };
+    let before = check(&mut net);
+    assert!(before.iter().all(|b| b.1.is_empty()));
+    let k = (0..codes.len())
+        .find(|&k| sets[k].sections.len() > 1 && !before[k].0.is_empty())
+        .expect("a route with several sections");
+    // The first string found on a point of the route's sections.
+    let line = net.line(&codes[k]);
+    let (section, id, label) = (line.sections.iter())
+        .filter(|s| sets[k].sections.contains(&s.id))
+        .flat_map(|s| s.points.iter().map(move |p| (s, p)))
+        .find_map(|(s, p)| {
+            let structure = line.structure(&p.structure)?;
+            let wire = structure.wire_at_set(p.set)?;
+            let string = structure.strings_to(&wire.label).next()?;
+            Some((s.id.clone(), structure.id.clone(), string.label.clone()))
+        })
+        .expect("a string");
+    let mut structure = line.structure(&id).expect("its structure").clone();
+    for x in structure.strings.iter_mut().filter(|x| x.label == label) {
+        (x.weight, x.wind_area, x.stiffness) = (0.0, 0.0, None);
+        x.insulator = Some("nowhere".into());
+    }
+    let value = serde_json::to_value(&structure).expect("written");
+    let string = format!("string {label} ");
+    net.models[k]
+        .1
+        .apply(
+            "ana",
+            ohl_session::Command::Put {
+                kind: ohl_session::Kind::Structure,
+                id: id.clone(),
+                value,
+                ord: None,
+            },
+        )
+        .expect("the line is still edited");
+    let after = check(&mut net);
+    let mut same = 0;
+    for (b, a) in before.iter().zip(&after) {
+        if a.1.is_empty() {
+            assert_eq!(b.0, a.0);
+            same += 1;
+            continue;
+        }
+        for said in &a.1 {
+            for word in [section.as_str(), &string, &id, "\"nowhere\""] {
+                assert!(said.contains(word), "{word}: {said}");
+            }
+        }
+    }
+    assert!(same > 0 && same < sets.len(), "{same} of {}", sets.len());
+    assert!(!after[k].1.is_empty() && !after[k].0.is_empty());
+}

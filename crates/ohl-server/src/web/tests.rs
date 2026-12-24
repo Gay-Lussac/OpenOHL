@@ -946,3 +946,34 @@ fn a_scene_reads_the_strings_assemblies_without_types() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A string whose assembly neither the project nor the shipped library has
+/// (2026-12-24): the scene is made, its section says why it has no wire, the
+/// others have theirs.
+#[test]
+fn a_scene_with_a_missing_assembly_shows_the_rest() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut line =
+        ohl_line::Line::load(&repo.join("examples/synthetic-line/synthetic-line.ohl.json"))
+            .unwrap();
+    let string = &mut line.structures[1].strings[0];
+    string.weight = 0.0;
+    string.insulator = Some("nowhere".into());
+    let dir = temp("web-missing-assembly");
+    let source = crate::server::SceneSource {
+        revision: 1,
+        seq: 1,
+        line,
+        libraries: Default::default(),
+    };
+    let (s, _) = super::scene(source, &dir);
+    let (refused, solved): (Vec<_>, Vec<_>) = s.wires.iter().partition(|w| w.error.is_some());
+    assert_eq!(refused.len(), 1, "{refused:?}");
+    assert_eq!(refused[0].section, "S1");
+    let why = refused[0].error.as_ref().unwrap();
+    assert!(why.contains("string S1 of structure T2"), "{why}");
+    assert!(why.contains("\"nowhere\""), "{why}");
+    assert!(solved.len() == 2 && solved.iter().all(|w| !w.spans.is_empty()));
+    assert_eq!(s.line.structures.len(), 7);
+    let _ = std::fs::remove_dir_all(&dir);
+}
