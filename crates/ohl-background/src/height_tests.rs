@@ -739,3 +739,91 @@ fn the_tiles_near_the_line_are_those_of_a_look_at_each() {
         10.0
     );
 }
+
+/// A little-endian TIFF of 4 × 4 floats in one LZW tile of `tile` samples
+/// (its data one byte).
+fn tiled(tile: (u32, u32)) -> Vec<u8> {
+    let tags: [(u16, u32); 11] = [
+        (256, 4),
+        (257, 4),
+        (258, 32),
+        (259, 5),
+        (262, 1),
+        (277, 1),
+        (322, tile.0),
+        (323, tile.1),
+        (324, 8),
+        (325, 1),
+        (339, 3),
+    ];
+    let mut out = b"II\x2a\x00".to_vec();
+    out.extend(16u32.to_le_bytes());
+    out.extend([0u8; 8]);
+    out.extend((tags.len() as u16).to_le_bytes());
+    for (tag, value) in tags {
+        out.extend(tag.to_le_bytes());
+        out.extend(4u16.to_le_bytes());
+        out.extend(1u32.to_le_bytes());
+        out.extend(value.to_le_bytes());
+    }
+    out.extend(0u32.to_le_bytes());
+    out
+}
+
+/// Sizes a file states are checked before memory is taken for them.
+#[test]
+fn a_height_file_of_impossible_sizes_is_refused() {
+    let dir = scratch("sizes");
+    let f = dir.join("t.tif");
+    for tile in [(0, 0), (0, 16), (u32::MAX, u32::MAX), (1 << 20, 1 << 20)] {
+        std::fs::write(&f, tiled(tile)).unwrap();
+        assert!(read_lzw_tiff(&f, 4, 4, None).is_err(), "{tile:?}");
+    }
+    let e = read_lzw_tiff(&f, u32::MAX, u32::MAX, None).unwrap_err();
+    assert!(!e.is_empty());
+    let asc = dir.join("a.asc");
+    let grid = |cols: &str, rows: &str, data: &str| {
+        std::fs::write(
+            &asc,
+            format!("ncols {cols}\nnrows {rows}\nxllcorner 0\nyllcorner 0\ncellsize 1\n{data}\n"),
+        )
+        .unwrap();
+        read_heights(&scan(&asc).unwrap())
+    };
+    assert_eq!(grid("2", "2", "1 2 3 4").unwrap().len(), 4);
+    let e = grid("4000000000", "4000000000", "1 2 3 4").unwrap_err();
+    assert!(e.contains("samples"), "{e}");
+    assert!(grid("40000", "40000", "1 2 3 4").is_err());
+    assert!(grid("2", "2", "1 2 3 4 5").is_err());
+}
+
+/// A height model whose numbers no import wrote is not reckoned with.
+#[test]
+fn a_height_model_no_import_wrote_is_refused() {
+    let dir = scratch("model");
+    let path = dir.join("p.ohl");
+    drop(HeightStore::open(&path).unwrap());
+    let put = |cols: i64, levels: i64, far_level: i64, spacing: f64| {
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute_batch(&format!(
+            "DELETE FROM height_model;
+             INSERT INTO height_model (id, source, x0, y0, spacing, cols, rows, levels, near,
+                 far_level, far, lo, hi)
+             VALUES (1, '', 0, 0, {spacing}, {cols}, 100, {levels}, 0, {far_level}, 0, 0, 1);"
+        ))
+        .unwrap();
+        HeightStore::open(&path).unwrap().model()
+    };
+    assert!(put(100, 1, 0, 2.0).unwrap().is_some());
+    for (cols, levels, far_level, spacing) in [
+        (0, 1, 0, 2.0),
+        (100, 0, 0, 2.0),
+        (100, 200, 0, 2.0),
+        (100, 2, 2, 2.0),
+        (100, 1, 0, 0.0),
+        (100, 1, 0, -1.0),
+    ] {
+        let e = put(cols, levels, far_level, spacing).unwrap_err();
+        assert!(e.contains("not a height model"), "{e}");
+    }
+}

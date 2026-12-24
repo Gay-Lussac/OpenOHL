@@ -100,7 +100,7 @@ pub(crate) struct Core {
     libraries_dirty: bool,
     /// The base route trees' tops and nodes read (kept between reads).
     tops: HashMap<String, Option<Option<H>>>,
-    nodes: HashMap<H, crate::trees::Node>,
+    nodes: crate::trees::Nodes,
     /// The page as last made (every object shown) and the overlap
     /// index's generation it was made at.
     page: Option<((u64, Option<String>), BranchPage)>,

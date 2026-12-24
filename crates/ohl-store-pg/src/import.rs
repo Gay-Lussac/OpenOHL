@@ -162,31 +162,7 @@ fn refused(m: impl Into<String>) -> NetError {
 /// has it open (no `-wal` beside it, so none is made), else read-only
 /// beside the program writing it.
 fn count_rows(path: &Path, table: &str) -> usize {
-    use rusqlite::OpenFlags;
-    let mut wal = path.as_os_str().to_owned();
-    wal.push("-wal");
-    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let conn = if Path::new(&wal).exists() {
-        rusqlite::Connection::open_with_flags(path, flags)
-    } else {
-        let mut uri = String::from("file:");
-        let text = path.to_string_lossy().replace('\\', "/");
-        if text.as_bytes().get(1) == Some(&b':') {
-            uri.push('/');
-        }
-        for c in text.chars() {
-            match c {
-                '%' => uri.push_str("%25"),
-                '?' => uri.push_str("%3f"),
-                '#' => uri.push_str("%23"),
-                ' ' => uri.push_str("%20"),
-                c => uri.push(c),
-            }
-        }
-        uri.push_str("?mode=ro&immutable=1");
-        rusqlite::Connection::open_with_flags(uri, flags | OpenFlags::SQLITE_OPEN_URI)
-    };
-    let Ok(conn) = conn else {
+    let Ok(conn) = ohl_project_file::open_read_only(path) else {
         return 0;
     };
     let exists = conn

@@ -2191,18 +2191,6 @@ pub fn is_local_path(value: &str) -> bool {
             && matches!(b[2], b'\\' | b'/'))
 }
 
-/// Settings of every connection to a project file, which may come from
-/// anyone (a mailed project, a server's copy): the views and triggers in
-/// it run no function marked unsafe for schemas (`trusted_schema` off),
-/// and the defensive mode refuses writes to the schema itself (security
-/// review 2026-10-26, L7).
-pub fn harden(conn: &Connection) -> Result<(), SessionError> {
-    use rusqlite::config::DbConfig;
-    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false)?;
-    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
-    Ok(())
-}
-
 impl Session {
     /// For measuring only, as [`Session::let_go_for_measuring`]: how many
     /// objects the session holds, and the bytes of their values written as

@@ -1612,8 +1612,7 @@ impl Session {
     pub(crate) fn read_blob(&self, h: &str) -> Result<String, SessionError> {
         let data: Option<Vec<u8>> = self.conn.blob(h)?;
         let data = data.ok_or_else(|| store(format!("version store: blob {h} missing")))?;
-        let raw = zstd::decode_all(data.as_slice()).map_err(store)?;
-        String::from_utf8(raw).map_err(store)
+        ohl_project_file::unpack_text(&data).map_err(|e| store(format!("blob {h}: {e}")))
     }
 
     /// The working state: the session's line and the library files.

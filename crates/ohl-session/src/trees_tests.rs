@@ -575,3 +575,47 @@ fn the_index_made_at_opening_is_the_first_commits() {
     assert_eq!(flat.index_trees(4), 0);
     assert!(flat.trees_lock().is_empty());
 }
+
+/// A tree whose nodes name one node several times stands for no objects,
+/// and is refused at once instead of being walked for each of them.
+#[test]
+fn a_tree_holding_a_node_twice_is_refused() {
+    use crate::trees::{H, Prefix, Src, Stored, TreeBlob, all_entries, hex, node_hashes, sha};
+    let mut blobs: BTreeMap<String, String> = BTreeMap::new();
+    let mut put = |text: String| -> H {
+        let h = sha(&text);
+        blobs.insert(hex(&h), text);
+        h
+    };
+    let mut h = put(format!(
+        "{{\"e\":[[\"structure\",\"T1\",0,\"{}\"]]}}",
+        "0".repeat(64)
+    ));
+    // 12 levels of 16 times the same: 16¹² objects.
+    for _ in 0..12 {
+        let children: Vec<String> = (0..16)
+            .map(|d| format!("[\"{d:x}\",\"{}\"]", hex(&h)))
+            .collect();
+        h = put(format!("{{\"c\":[{}]}}", children.join(",")));
+    }
+    let read = |h: &str| -> Result<String, SessionError> { Ok(blobs[h].clone()) };
+    let tree = TreeBlob::Split {
+        objects: Some(h),
+        libraries: BTreeMap::new(),
+    };
+    let started = std::time::Instant::now();
+    let e = all_entries(&mut Stored::new(&read), &tree).unwrap_err();
+    assert!(e.to_string().contains("two places"), "{e}");
+    let mut out = Vec::new();
+    assert!(node_hashes(&mut Stored::new(&read), &h, &mut out).is_err());
+    assert!(out.len() < 100);
+    assert!(started.elapsed().as_secs() < 5);
+    // Higher in one tree than in another: the same node still.
+    let mut nodes = Stored::new(&read);
+    let leaf = |n: u8| Prefix::ROOT.child(n);
+    for p in [leaf(3), Prefix::ROOT, leaf(3).child(1)] {
+        nodes.node(p, &h).unwrap();
+    }
+    assert!(nodes.node(leaf(3).child(2), &h).is_err());
+    assert!(nodes.node(leaf(4), &h).is_err());
+}

@@ -98,6 +98,7 @@ One Rust crate per module, in [`crates/`](crates/) (the structure application's 
 | `ohl-loads` | Load cases (`.ohllc`), structure loads, capacity checks |
 | `ohl-terrain` | Survey points, TIN, ground heights and profiles |
 | `ohl-lidar` | LAS/LAZ reading, class schemes (`.ohlc`), ground classification |
+| `ohl-project-file` | Opening a project file: settings, what it may hold, limits on what is unpacked |
 | `ohl-pointcloud` | Point clouds in the project file: chunked, compressed, levels of detail |
 | `ohl-clearance` | Clearance rules (`.ohlr`), envelopes, galloping, blowout, vegetation, wire fits |
 | `ohl-thermal` | Thermal rating: IEEE 738, CIGRE, clearance-limited temperature (`.ohlta`) |

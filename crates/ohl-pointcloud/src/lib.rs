@@ -443,7 +443,7 @@ fn whole_chunk(chunk_size: f64, scale: f64) -> f64 {
 fn chunk_box((cx, cy): (i64, i64), size: f64) -> ([f64; 2], [f64; 2]) {
     (
         [cx as f64 * size, cy as f64 * size],
-        [(cx + 1) as f64 * size, (cy + 1) as f64 * size],
+        [(cx as f64 + 1.0) * size, (cy as f64 + 1.0) * size],
     )
 }
 
@@ -503,15 +503,7 @@ impl Pending {
 impl Store {
     /// Opens (or creates) the project file and its point-cloud tables.
     pub fn open(path: &Path) -> Result<Self, StoreError> {
-        let conn = Connection::open(path)?;
-        // A project file may come from anyone: no unsafe function from its
-        // views or triggers, no writes to its schema (security review
-        // 2026-10-26, L7).
-        conn.set_db_config(
-            rusqlite::config::DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA,
-            false,
-        )?;
-        conn.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
+        let conn = ohl_project_file::open(path).map_err(StoreError)?;
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;
              PRAGMA synchronous = NORMAL;
@@ -1356,7 +1348,7 @@ impl Store {
         chunk_size: f64,
         scale: f64,
     ) -> Result<CloudInfo, StoreError> {
-        if !(chunk_size > 0.0 && scale > 0.0 && chunk_size / scale < u32::MAX as f64 / 2.0) {
+        if !sizes_fit(chunk_size, scale) {
             return Err(err(
                 "chunk size and scale must be positive, chunk/scale < 2³¹",
             ));
@@ -1701,11 +1693,9 @@ impl Store {
                         .chunks(per)
                         .map(|ids| {
                             scope.spawn(move || {
-                                let conn = Connection::open_with_flags(
-                                    file,
-                                    rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-                                )?;
-                                read(&conn, ids)
+                                let conn =
+                                    ohl_project_file::open_beside(file).map_err(StoreError)?;
+                                Ok::<_, StoreError>(read(&conn, ids)?)
                             })
                         })
                         .collect();
@@ -1713,7 +1703,7 @@ impl Store {
                     for h in handles {
                         out.extend(h.join().expect("digest thread")?);
                     }
-                    Ok::<_, rusqlite::Error>(out)
+                    Ok::<_, StoreError>(out)
                 })?,
                 None => read(&tx, batch)?,
             };
@@ -2370,21 +2360,42 @@ pub(crate) fn clouds_in(conn: &Connection) -> Result<Vec<CloudInfo>, StoreError>
         let opt = |k: usize| -> rusqlite::Result<f64> {
             Ok(r.get::<_, Option<f64>>(k)?.unwrap_or(f64::NAN))
         };
-        let scale: f64 = r.get(3)?;
-        Ok(CloudInfo {
-            id: r.get(0)?,
-            name: r.get(1)?,
-            crs: r.get(2)?,
-            scale,
-            // The chunks are whole numbers of scale units (as the
-            // blocks were binned), whatever was asked for.
-            chunk_size: whole_chunk(r.get(4)?, scale),
-            class_scheme: r.get(5)?,
-            points: r.get::<_, i64>(6)? as u64,
-            bounds: [[opt(7)?, opt(8)?, opt(9)?], [opt(10)?, opt(11)?, opt(12)?]],
-        })
+        let (scale, chunk): (f64, f64) = (r.get(3)?, r.get(4)?);
+        Ok((
+            CloudInfo {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                crs: r.get(2)?,
+                scale,
+                // The chunks are whole numbers of scale units (as the
+                // blocks were binned), whatever was asked for.
+                chunk_size: whole_chunk(chunk, scale),
+                class_scheme: r.get(5)?,
+                points: r.get::<_, i64>(6)?.max(0) as u64,
+                bounds: [[opt(7)?, opt(8)?, opt(9)?], [opt(10)?, opt(11)?, opt(12)?]],
+            },
+            chunk,
+        ))
     })?;
-    Ok(rows.collect::<Result<_, _>>()?)
+    rows.map(|row| {
+        let (cloud, chunk) = row?;
+        if sizes_fit(chunk, cloud.scale) {
+            Ok(cloud)
+        } else {
+            Err(err(format!(
+                "cloud \"{}\": squares of {chunk} m in steps of {} m — not a cloud this program \
+                 wrote",
+                cloud.name, cloud.scale
+            )))
+        }
+    })
+    .collect()
+}
+
+/// Whether a cloud can have squares of `chunk_size` m in steps of `scale`
+/// m: both positive, and less than 2³¹ steps in a square.
+fn sizes_fit(chunk_size: f64, scale: f64) -> bool {
+    chunk_size > 0.0 && scale > 0.0 && chunk_size / scale < u32::MAX as f64 / 2.0
 }
 
 /// Recomputes a cloud's point count and bounds from its blocks (the

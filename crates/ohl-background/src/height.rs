@@ -62,6 +62,19 @@ const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS height_model (
         dev REAL NOT NULL, lo REAL NOT NULL, hi REAL NOT NULL, data BLOB NOT NULL,
         PRIMARY KEY (level, tx, ty));";
 
+/// Levels of a height model at most.
+const MOST_LEVELS: u8 = 25;
+
+/// Samples across and down of a height model at most (2³¹).
+const MAX_SAMPLES: u32 = 1 << 31;
+
+/// Samples of one height file at most (2³¹: 46 000 × 46 000), read whole.
+const MAX_FILE_SAMPLES: u64 = 1 << 31;
+
+/// Bytes of one strip or tile of a height file at most, unpacked
+/// (512 MiB).
+const MAX_CHUNK_BYTES: u64 = 512 << 20;
+
 /// The table an import writes to until it is put in place.
 const IMPORTING: &str = "height_tile_import";
 
@@ -97,6 +110,28 @@ pub struct HeightModel {
 }
 
 impl HeightModel {
+    /// Refuses numbers no import wrote (a damaged file, or one another
+    /// program made): the views and the ground reckon with them.
+    fn check(&self) -> Result<(), String> {
+        let samples = 1..=MAX_SAMPLES;
+        if samples.contains(&self.cols)
+            && samples.contains(&self.rows)
+            && (1..=MOST_LEVELS).contains(&self.levels)
+            && self.far_level < self.levels
+            && self.spacing > 0.0
+            && [self.x0, self.y0, self.spacing]
+                .iter()
+                .all(|v| v.is_finite())
+        {
+            return Ok(());
+        }
+        Err(format!(
+            "height model: {} × {} samples every {} m from ({}, {}), {} levels, level {} far \
+             away — not a height model this program wrote",
+            self.cols, self.rows, self.spacing, self.x0, self.y0, self.levels, self.far_level
+        ))
+    }
+
     /// Sample spacing of `level`, m.
     pub fn spacing_of(&self, level: u8) -> f64 {
         self.spacing * f64::from(1u32 << level.min(31))
@@ -154,7 +189,7 @@ fn grid_tiles(cols: u32, rows: u32, level: u8) -> (u32, u32) {
 /// Levels of a grid: down to the level where one tile holds it all.
 pub(crate) fn grid_levels(cols: u32, rows: u32) -> u8 {
     let mut k = 0u8;
-    while grid_tiles(cols, rows, k) != (1, 1) && k < 24 {
+    while grid_tiles(cols, rows, k) != (1, 1) && k + 1 < MOST_LEVELS {
         k += 1;
     }
     k + 1
@@ -386,19 +421,35 @@ fn is_height(v: f64) -> bool {
     (-500.0..=9000.0).contains(&v)
 }
 
+/// The samples of a height file of `cols` × `rows`, refused past
+/// [`MAX_FILE_SAMPLES`]: they are read whole.
+fn samples(cols: u32, rows: u32) -> Result<usize, String> {
+    let n = u64::from(cols) * u64::from(rows);
+    if n == 0 || n > MAX_FILE_SAMPLES {
+        return Err(format!(
+            "{cols} × {rows} samples: 1 to {MAX_FILE_SAMPLES} read from one file"
+        ));
+    }
+    usize::try_from(n).map_err(|e| e.to_string())
+}
+
 /// Reads `src`'s heights, m, row by row from the north-west (NaN: no data).
 pub fn read_heights(src: &Source) -> Result<Vec<f32>, String> {
     let path = &src.path;
     let at = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
-    let n = src.cols as usize * src.rows as usize;
+    let n = samples(src.cols, src.rows).map_err(|e| at(&e))?;
     if path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("asc"))
     {
         let text = std::fs::read_to_string(path).map_err(|e| at(&e))?;
         let (h, start) = asc_header(&text).map_err(|e| at(&e))?;
-        let mut out = Vec::with_capacity(n);
+        // A number takes a digit and a space at least.
+        let mut out = Vec::with_capacity(n.min(text.len() / 2 + 1));
         for t in text[start..].split_ascii_whitespace() {
+            if out.len() == n {
+                return Err(at(&format!("more than {} × {} numbers", h.cols, h.rows)));
+            }
             let v: f64 = t
                 .parse()
                 .map_err(|_| at(&format!("not a number: {t:.20}")))?;
@@ -422,7 +473,16 @@ pub fn read_heights(src: &Source) -> Result<Vec<f32>, String> {
     let file = std::fs::File::open(path).map_err(|e| at(&e))?;
     let mut d = tiff::decoder::Decoder::new(std::io::BufReader::new(file))
         .map_err(|e| at(&e))?
-        .with_limits(tiff::decoder::Limits::unlimited());
+        .with_limits({
+            // The file's samples (of 8 bytes at most), however its strips
+            // or tiles are laid out.
+            let bytes = n.saturating_mul(8).max(MAX_CHUNK_BYTES as usize);
+            let mut limits = tiff::decoder::Limits::default();
+            limits.decoding_buffer_size = bytes;
+            limits.intermediate_buffer_size = bytes;
+            limits.ifd_value_size = bytes;
+            limits
+        });
     let nodata: Option<f64> = d
         .get_tag_ascii_string(tiff::tags::Tag::GdalNodata)
         .ok()
@@ -540,8 +600,15 @@ pub fn read_lzw_tiff(
             d.get_tag_u64_vec(Tag::StripByteCounts).map_err(e)?,
         ),
     };
+    let n = samples(cols, rows)?;
+    let chunk_bytes = u64::from(cw)
+        .checked_mul(u64::from(ch))
+        .and_then(|v| v.checked_mul(b as u64))
+        .filter(|v| (1..=MAX_CHUNK_BYTES.max(n as u64 * b as u64)).contains(v))
+        .ok_or_else(|| format!("strips or tiles of {cw} × {ch} samples: not read"))?
+        as usize;
     let (cw, ch) = (cw as usize, ch as usize);
-    let across = (cols as usize).div_ceil(cw.max(1));
+    let across = (cols as usize).div_ceil(cw);
     let value = |s: &[u8]| -> f64 {
         let mut a = [0u8; 8];
         a[..b].copy_from_slice(s);
@@ -560,12 +627,12 @@ pub fn read_lzw_tiff(
             _ => u as f64,
         }
     };
-    let mut out = vec![f32::NAN; cols as usize * rows as usize];
+    let mut out = vec![f32::NAN; n];
     let mut row = vec![0u8; cw * b];
-    let mut chunk = vec![0u8; cw * ch * b];
+    let mut chunk = vec![0u8; chunk_bytes];
     for (k, (&off, &len)) in offsets.iter().zip(&counts).enumerate() {
         let raw = bytes
-            .get(off as usize..(off + len) as usize)
+            .get(off as usize..off.saturating_add(len) as usize)
             .ok_or("a chunk lies past the file's end")?;
         let mut dec =
             weezl::decode::Configuration::with_tiff_size_switch(weezl::BitOrder::Msb, 8).build();
@@ -1259,9 +1326,7 @@ impl std::fmt::Debug for HeightStore {
 impl HeightStore {
     /// Opens (or creates) the tables in project file `path`.
     pub fn open(path: &Path) -> Result<Self, String> {
-        let conn = Connection::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        conn.busy_timeout(Duration::from_secs(10))
-            .map_err(|e| e.to_string())?;
+        let conn = ohl_project_file::open(path)?;
         conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
         Ok(Self { conn })
     }
@@ -1269,9 +1334,9 @@ impl HeightStore {
     /// Opens project file `path` to read it only (the drawing's readers);
     /// `None` when it keeps no height model.
     pub fn read_only(path: &Path) -> Result<Option<Self>, String> {
-        let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-            .map_err(|e| format!("{}: {e}", path.display()))?;
-        let me = Self { conn };
+        let me = Self {
+            conn: ohl_project_file::open_beside(path)?,
+        };
         Ok(me.model()?.map(|_| me))
     }
 
@@ -1289,7 +1354,8 @@ impl HeightStore {
         if !has {
             return Ok(None);
         }
-        self.conn
+        let model = self
+            .conn
             .query_row(
                 "SELECT source, crs, x0, y0, spacing, cols, rows, levels, near, far_level, far,
                  lo, hi FROM height_model WHERE id = 1",
@@ -1313,7 +1379,11 @@ impl HeightStore {
                 },
             )
             .optional()
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?;
+        if let Some(m) = &model {
+            m.check()?;
+        }
+        Ok(model)
     }
 
     /// Every tile kept: (level, tx, ty) → (dev, lo, hi), m.

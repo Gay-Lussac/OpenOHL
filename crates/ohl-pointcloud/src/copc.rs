@@ -200,6 +200,72 @@ pub fn is_copc(path: &Path) -> bool {
         && u16_at(&head, HEADER_SIZE + 18) == 1
 }
 
+/// The deepest level of an octree read (a cube of 1 000 km halved so often
+/// is 1 mm).
+const DEEPEST: i32 = 30;
+
+/// The nodes with points of a file's hierarchy: of the root page `root`
+/// (its place and size) and the pages it points to, each read once.
+fn read_hierarchy(
+    f: &mut (impl Read + Seek),
+    file_len: u64,
+    root: (u64, u64),
+) -> Result<Vec<CopcNode>, String> {
+    let mut nodes = Vec::new();
+    let mut pages = vec![root];
+    let mut read = std::collections::HashSet::new();
+    let mut bytes = 0u64;
+    while let Some((page_at, size)) = pages.pop() {
+        // (All pages together lie in the file.)
+        bytes = bytes.saturating_add(size);
+        if !read.insert(page_at) || read.len() > MAX_PAGES || size > 1 << 31 || bytes > file_len {
+            return Err("hierarchy too large or damaged".into());
+        }
+        f.seek(SeekFrom::Start(page_at))
+            .map_err(|x| x.to_string())?;
+        let mut page = vec![0u8; size as usize];
+        f.read_exact(&mut page).map_err(|x| x.to_string())?;
+        for entry in page.as_chunks::<ENTRY_SIZE>().0 {
+            let key = VoxelKey {
+                depth: i32_at(entry, 0),
+                x: i32_at(entry, 4),
+                y: i32_at(entry, 8),
+                z: i32_at(entry, 12),
+            };
+            if !(0..=DEEPEST).contains(&key.depth)
+                || [key.x, key.y, key.z]
+                    .iter()
+                    .any(|v| !(0..1i64 << key.depth).contains(&i64::from(*v)))
+            {
+                return Err(format!("hierarchy entry {key:?}: no such node"));
+            }
+            let offset = u64_at(entry, 16);
+            let byte_size = i32_at(entry, 24);
+            let count = i32_at(entry, 28);
+            match count {
+                -1 => pages.push((offset, byte_size.max(0) as u64)),
+                0 => {}
+                n if n > 0 => {
+                    let byte_size = u64::try_from(byte_size).unwrap_or(0);
+                    if n as u64 > byte_size.saturating_mul(MAX_POINTS_PER_BYTE) {
+                        return Err(format!(
+                            "hierarchy entry {key:?}: {n} points in {byte_size} bytes"
+                        ));
+                    }
+                    nodes.push(CopcNode {
+                        key,
+                        offset,
+                        byte_size,
+                        points: n as u64,
+                    });
+                }
+                _ => return Err(format!("hierarchy entry {key:?}: {count} points")),
+            }
+        }
+    }
+    Ok(nodes)
+}
+
 impl CopcFile {
     /// Reads the header, the COPC info and the whole hierarchy.
     ///
@@ -263,50 +329,12 @@ impl CopcFile {
         }
         let info = info.ok_or_else(|| e("no COPC info VLR: not a COPC file".into()))?;
         let laz = laz.ok_or_else(|| e("no LAZ VLR: COPC points are LAZ compressed".into()))?;
-        // The hierarchy: the root page, and the pages it points to.
-        let mut nodes = Vec::new();
-        let mut pages = vec![(info.root_hier_offset, info.root_hier_size)];
-        let mut read = 0;
-        while let Some((page_at, size)) = pages.pop() {
-            read += 1;
-            if read > MAX_PAGES || size > 1 << 31 || size > file_len {
-                return Err(e("hierarchy too large or damaged".into()));
-            }
-            f.seek(SeekFrom::Start(page_at))
-                .map_err(|x| e(x.to_string()))?;
-            let mut page = vec![0u8; size as usize];
-            f.read_exact(&mut page).map_err(|x| e(x.to_string()))?;
-            for entry in page.as_chunks::<ENTRY_SIZE>().0 {
-                let key = VoxelKey {
-                    depth: i32_at(entry, 0),
-                    x: i32_at(entry, 4),
-                    y: i32_at(entry, 8),
-                    z: i32_at(entry, 12),
-                };
-                let offset = u64_at(entry, 16);
-                let byte_size = i32_at(entry, 24);
-                let count = i32_at(entry, 28);
-                match count {
-                    -1 => pages.push((offset, byte_size.max(0) as u64)),
-                    0 => {}
-                    n if n > 0 => {
-                        let byte_size = u64::try_from(byte_size).unwrap_or(0);
-                        if n as u64 > byte_size.saturating_mul(MAX_POINTS_PER_BYTE) {
-                            return Err(e(format!(
-                                "hierarchy entry {key:?}: {n} points in {byte_size} bytes"
-                            )));
-                        }
-                        nodes.push(CopcNode {
-                            key,
-                            offset,
-                            byte_size,
-                            points: n as u64,
-                        });
-                    }
-                    _ => return Err(e(format!("hierarchy entry {key:?}: {count} points"))),
-                }
-            }
-        }
+        let mut nodes = read_hierarchy(
+            &mut f,
+            file_len,
+            (info.root_hier_offset, info.root_hier_size),
+        )
+        .map_err(e)?;
         nodes.sort_by_key(|n| n.key);
         Ok(Self {
             path: path.to_path_buf(),
@@ -959,4 +987,52 @@ fn write_copc_inner(
         nodes: entries.len(),
         depth: entries.iter().map(|e| e.0.depth).max().unwrap_or(0),
     })
+}
+
+#[cfg(test)]
+mod hierarchy_tests {
+    use super::*;
+
+    /// A hierarchy page of `entries`: depth and x, offset, bytes, points.
+    fn page(entries: &[(i32, i32, u64, i32, i32)]) -> Vec<u8> {
+        let mut out = Vec::new();
+        for (depth, x, offset, bytes, points) in entries {
+            for v in [*depth, *x, 0, 0] {
+                out.extend(v.to_le_bytes());
+            }
+            out.extend(offset.to_le_bytes());
+            out.extend(bytes.to_le_bytes());
+            out.extend(points.to_le_bytes());
+        }
+        out
+    }
+
+    fn read(file: &[u8], size: u64) -> Result<Vec<CopcNode>, String> {
+        let len = file.len() as u64;
+        read_hierarchy(&mut std::io::Cursor::new(file), len, (0, size))
+    }
+
+    /// Nodes as deep as a cloud can be are read; one deeper, or beside the
+    /// cube of its depth, is refused before anything is worked out of it.
+    #[test]
+    fn a_node_no_cloud_has_is_refused() {
+        let good = page(&[(0, 0, 0, 100, 10), (3, 7, 0, 100, 10)]);
+        assert_eq!(read(&good, 64).unwrap().len(), 2);
+        for (depth, x) in [(i32::MAX, 0), (64, 0), (31, 0), (-1, 0), (3, 8), (3, -1)] {
+            let e = read(&page(&[(depth, x, 0, 100, 10)]), 32).unwrap_err();
+            assert!(e.contains("no such node"), "{e}");
+        }
+    }
+
+    /// A page that names itself, or pages longer than the file together,
+    /// end the reading.
+    #[test]
+    fn pages_that_name_each_other_end() {
+        let mut two = page(&[(1, 0, 32, 32, -1)]);
+        two.extend(page(&[(1, 0, 0, 32, -1)]));
+        assert!(read(&two, 32).unwrap_err().contains("damaged"));
+        let overlapping = page(&[(1, 0, 32, 64, -1), (1, 1, 33, 63, -1), (0, 0, 0, 9, 1)]);
+        assert!(read(&overlapping, 96).unwrap_err().contains("damaged"));
+        assert!(read(&two, 1 << 40).unwrap_err().contains("damaged"));
+    }
 }

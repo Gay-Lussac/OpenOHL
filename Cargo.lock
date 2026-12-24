@@ -4375,6 +4375,7 @@ version = "0.0.4"
 dependencies = [
  "image",
  "ohl-core",
+ "ohl-project-file",
  "rusqlite",
  "serde",
  "serde_json",
@@ -4764,8 +4765,17 @@ dependencies = [
  "laz",
  "ohl-core",
  "ohl-lidar",
+ "ohl-project-file",
  "rusqlite",
  "sha2 0.10.9",
+ "zstd",
+]
+
+[[package]]
+name = "ohl-project-file"
+version = "0.0.4"
+dependencies = [
+ "rusqlite",
  "zstd",
 ]
 
@@ -4918,6 +4928,7 @@ dependencies = [
  "ohl-lidar",
  "ohl-line",
  "ohl-pointcloud",
+ "ohl-project-file",
  "ohl-structures",
  "ohl-terrain",
  "ohl-weather",
@@ -4952,6 +4963,7 @@ version = "0.0.4"
 dependencies = [
  "ohl-core",
  "ohl-line",
+ "ohl-project-file",
  "ohl-session",
  "postgres",
  "rcgen",

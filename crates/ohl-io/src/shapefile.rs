@@ -404,6 +404,13 @@ pub fn read_dbf(dbf: &[u8]) -> Result<(Vec<String>, Vec<Vec<String>>), String> {
         ));
         at += 32;
     }
+    // A record: a mark, then a byte or more per column.
+    if record <= columns.len() {
+        return Err(format!(
+            "dBASE file: records of {record} bytes for {} columns",
+            columns.len()
+        ));
+    }
     // No more rows than the bytes after the header can hold.
     let room = dbf.len().saturating_sub(header) / record.max(1);
     if n > room {
@@ -663,6 +670,18 @@ mod tests {
             dbf.push(0x0d);
             assert!(read_dbf(&dbf).is_err());
         }
+    }
+
+    #[test]
+    fn a_dbf_record_holds_a_byte_of_every_column() {
+        // 100 columns, 60 000 records of one byte: 6 million texts of a
+        // file of 63 kB.
+        let mut dbf = dbf_with(60_000, 32 + 100 * 32 + 1, 1);
+        dbf.extend(vec![b'A'; 100 * 32]);
+        dbf.push(0x0d);
+        dbf.extend(vec![b' '; 60_000]);
+        let e = read_dbf(&dbf).unwrap_err();
+        assert!(e.contains("columns"), "{e}");
     }
 
     #[test]

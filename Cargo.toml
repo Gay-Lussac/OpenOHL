@@ -25,6 +25,7 @@ ohl-sections = { path = "crates/ohl-sections" }
 ohl-terrain = { path = "crates/ohl-terrain" }
 ohl-clearance = { path = "crates/ohl-clearance" }
 ohl-lidar = { path = "crates/ohl-lidar" }
+ohl-project-file = { path = "crates/ohl-project-file" }
 ohl-pointcloud = { path = "crates/ohl-pointcloud" }
 ohl-background = { path = "crates/ohl-background" }
 ohl-session = { path = "crates/ohl-session" }

@@ -11,6 +11,7 @@ authors.workspace = true
 [dependencies]
 ohl-core.workspace = true
 ohl-lidar.workspace = true
+ohl-project-file.workspace = true
 rusqlite = { version = "0.41", features = ["bundled"] }
 zstd = "0.14"
 sha2 = "0.10"

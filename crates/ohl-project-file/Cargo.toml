@@ -1,0 +1,16 @@
+[package]
+name = "ohl-project-file"
+description = "OpenOHL: how a project file is opened, whoever it comes from"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+rusqlite = { version = "0.41", features = ["bundled"] }
+zstd = "0.14"
+
+[lints]
+workspace = true

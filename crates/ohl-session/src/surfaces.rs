@@ -67,7 +67,8 @@ pub(crate) fn decode(
     wanted: bool,
 ) -> Result<(Mesh, Option<crate::survey::StoredSurvey>), SessionError> {
     let bad = |m: &str| SessionError::Store(format!("surface data: {m}"));
-    let raw = zstd::decode_all(data).map_err(|e| SessionError::Store(e.to_string()))?;
+    let raw =
+        ohl_project_file::unpack(data, ohl_project_file::SURFACE_BYTES).map_err(|e| bad(&e))?;
     if raw.len() < 16 {
         return Err(bad("too short"));
     }

@@ -80,6 +80,7 @@ Every core module is a Rust crate under `crates/` (workspace members, with `apps
 | `ohl-loads` | Load cases (`.ohllc`: weather × wire condition × load factors), the loads on the structures at every attachment, wind on structures, capacity checks (Method 1 allowable spans, Method 2 load trees, FE and pole) |
 | `ohl-terrain` | Survey points (CSV/XYZ, feature codes, breaklines), TIN, ground heights and exact profiles |
 | `ohl-lidar` | LAS/LAZ reading, class schemes (`.ohlc`), corridors, classification (ground filter, height classes) |
+| `ohl-project-file` | How a project file is opened, for the three crates that keep tables in it (`ohl-session`, `ohl-pointcloud`, `ohl-background`): the connection's settings, what a file may define, how much a packed value may become |
 | `ohl-pointcloud` | Point clouds in the project file (chunk × class blocks with levels of detail), COPC read and write, point-source interface |
 | `ohl-clearance` | Clearances of solved wires by rule (`.ohlr`: ground, points, other lines, same line), envelopes; galloping ellipses, blowout against the right of way, vegetation, as-built wire fits |
 | `ohl-thermal` | Thermal rating: IEEE 738, CIGRE TB 601 / TB 207, transient, solar position, ambient cases (`.ohlta`), clearance-limited temperature |

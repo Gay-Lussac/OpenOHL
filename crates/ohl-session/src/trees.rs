@@ -136,7 +136,7 @@ impl Prefix {
     /// The top node.
     pub(crate) const ROOT: Prefix = Prefix { len: 0, digits: 0 };
 
-    fn child(self, d: u8) -> Prefix {
+    pub(crate) fn child(self, d: u8) -> Prefix {
         // Below the deepest level only a damaged tree goes (refused when
         // its node is read): the digits are not kept further.
         if self.deepest() {
@@ -153,6 +153,19 @@ impl Prefix {
 
     fn holds(self, h: &H) -> bool {
         (0..usize::from(self.len)).all(|k| nibble(h, k) == self.digit(k))
+    }
+
+    /// The deeper of two places one of which is under the other (`None`:
+    /// neither is).
+    fn deeper(self, other: Prefix) -> Option<Prefix> {
+        let (a, b) = if self.len <= other.len {
+            (self, other)
+        } else {
+            (other, self)
+        };
+        (0..usize::from(a.len))
+            .all(|k| a.digit(k) == b.digit(k))
+            .then_some(b)
     }
 
     fn digit(self, k: usize) -> u8 {
@@ -537,10 +550,19 @@ pub(crate) fn compare_entries(a: Vec<Entry>, b: Vec<Entry>, out: &mut Changed) {
     }
 }
 
+/// Nodes read, each with the deepest place it was met at.
+pub(crate) type Nodes = HashMap<H, (Prefix, Node)>;
+
 /// A trie's nodes read from the version store, each once.
+///
+/// A node's hash stands for the objects under it, and their keys for its
+/// place: the same node can lie higher in another revision's tree (its
+/// neighbours gone), never beside itself. One met twice so is a damaged
+/// tree, refused: whatever a file says, walking a tree costs no more than
+/// the nodes it holds.
 pub(crate) struct Stored<'a> {
     read: &'a dyn Fn(&str) -> Result<String, SessionError>,
-    cache: HashMap<H, Node>,
+    cache: Nodes,
 }
 
 impl<'a> Stored<'a> {
@@ -552,7 +574,7 @@ impl<'a> Stored<'a> {
     /// As [`Stored::new`], the nodes of `cache` known already.
     pub(crate) fn with_cache(
         read: &'a dyn Fn(&str) -> Result<String, SessionError>,
-        cache: HashMap<H, Node>,
+        cache: Nodes,
     ) -> Self {
         Self { read, cache }
     }
@@ -560,13 +582,13 @@ impl<'a> Stored<'a> {
     /// Node `h` of text `text` known (just written).
     pub(crate) fn remember(&mut self, h: H, text: &str) -> Result<(), SessionError> {
         if let std::collections::hash_map::Entry::Vacant(e) = self.cache.entry(h) {
-            e.insert(parse_node(text)?);
+            e.insert((Prefix::ROOT, parse_node(text)?));
         }
         Ok(())
     }
 
     /// The nodes known.
-    pub(crate) fn into_cache(self) -> HashMap<H, Node> {
+    pub(crate) fn into_cache(self) -> Nodes {
         self.cache
     }
 }
@@ -576,11 +598,14 @@ impl Src for Stored<'_> {
         if usize::from(p.len) > DEPTH {
             return Err(bad("a tree deeper than split trees are"));
         }
-        if let Some(n) = self.cache.get(h) {
+        if let Some((met, n)) = self.cache.get_mut(h) {
+            *met = met
+                .deeper(p)
+                .ok_or_else(|| bad("a tree holding the same node at two places"))?;
             return Ok(n.clone());
         }
         let n = parse_node(&(self.read)(&hex(h))?)?;
-        self.cache.insert(*h, n.clone());
+        self.cache.insert(*h, (p, n.clone()));
         Ok(n)
     }
 }
@@ -1364,7 +1389,7 @@ impl crate::Session {
         tree: &str,
         keys: &std::collections::BTreeSet<(Kind, String)>,
         tops: &mut HashMap<String, Option<Option<H>>>,
-        nodes: &mut HashMap<H, Node>,
+        nodes: &mut Nodes,
     ) -> Result<Found, SessionError> {
         let top = match tops.get(tree) {
             Some(t) => *t,

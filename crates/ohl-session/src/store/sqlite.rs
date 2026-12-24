@@ -22,9 +22,7 @@ use super::{
 };
 use crate::points::PointChange;
 use crate::spatial::Entry;
-use crate::{
-    Kind, SCHEMA_VERSION, SessionError, harden, library_id, library_value, safe_file_name,
-};
+use crate::{Kind, SCHEMA_VERSION, SessionError, library_id, library_value, safe_file_name};
 
 /// The spatial index's table (ADR-0008).
 pub(crate) const SPATIAL_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS spatial_index (
@@ -110,32 +108,6 @@ impl std::ops::Deref for SqliteStore {
     }
 }
 
-/// The SQLite URI reading `path` read-only (`immutable`: as a file no
-/// program changes meanwhile — no locks, no `-wal` or `-shm`): the
-/// characters a URI path gives a meaning (`%`, `?`, `#`) and spaces
-/// escaped, a Windows path's backslashes as slashes.
-fn read_only_uri(path: &Path, immutable: bool) -> String {
-    let text = path.to_string_lossy().replace('\\', "/");
-    let mut escaped = String::new();
-    for c in text.chars() {
-        match c {
-            '%' => escaped.push_str("%25"),
-            '?' => escaped.push_str("%3f"),
-            '#' => escaped.push_str("%23"),
-            ' ' => escaped.push_str("%20"),
-            c => escaped.push(c),
-        }
-    }
-    // A drive letter (C:/…) after a slash, as SQLite wants it.
-    if escaped.as_bytes().get(1) == Some(&b':') {
-        escaped.insert(0, '/');
-    }
-    format!(
-        "file:{escaped}?mode=ro{}",
-        if immutable { "&immutable=1" } else { "" }
-    )
-}
-
 fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool, SessionError> {
     Ok(conn
         .prepare("SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2")?
@@ -216,24 +188,14 @@ fn spatial_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SpatialRow> {
 impl SqliteStore {
     /// Opens the project file at `path` to write it (created if missing).
     pub fn open(path: &Path) -> Result<Self, SessionError> {
-        let conn = Connection::open(path)?;
-        harden(&conn)?;
+        let conn = ohl_project_file::open(path).map_err(SessionError::Store)?;
         Ok(Self { conn })
     }
 
     /// Opens the existing project file at `path` read-only (as immutable
     /// when no program has it open: no `-wal` beside it).
     pub fn open_read_only(path: &Path) -> Result<Self, SessionError> {
-        use rusqlite::OpenFlags;
-        let mut wal = path.as_os_str().to_owned();
-        wal.push("-wal");
-        let immutable = !Path::new(&wal).exists();
-        let uri = read_only_uri(path, immutable);
-        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
-            | OpenFlags::SQLITE_OPEN_URI
-            | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-        let conn = Connection::open_with_flags(&uri, flags)?;
-        harden(&conn)?;
+        let conn = ohl_project_file::open_read_only(path).map_err(SessionError::Store)?;
         Ok(Self { conn })
     }
 
@@ -249,8 +211,8 @@ impl SqliteStore {
             None,
         )?;
         drop(from);
-        harden(&copy)?;
-        Ok(Self { conn: copy })
+        let conn = ohl_project_file::take(copy).map_err(SessionError::Store)?;
+        Ok(Self { conn })
     }
 
     /// Makes and upgrades the tables of a project file and returns its
@@ -557,8 +519,7 @@ impl Store for SqliteStore {
 
     fn copy_for_others(&self, path: &Path) -> Result<(), SessionError> {
         self.copy_to(path)?;
-        let conn = Connection::open(path)?;
-        harden(&conn)?;
+        let conn = ohl_project_file::open(path).map_err(SessionError::Store)?;
         let mut stmt =
             conn.prepare("SELECT key, value FROM ols_meta WHERE key LIKE 'setting.%'")?;
         let local: Vec<(String, String)> = stmt

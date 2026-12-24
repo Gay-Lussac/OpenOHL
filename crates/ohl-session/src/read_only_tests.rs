@@ -146,3 +146,68 @@ fn a_missing_file_is_not_made() {
     assert!(e.to_string().contains("no such project file"), "{e}");
     assert!(!path.exists());
 }
+
+/// A project file is tables, whoever it comes from (2026-12-24): one that
+/// defines something that computes when read is not opened, however it is
+/// opened, and what this build does not know is left alone.
+#[test]
+fn a_file_that_computes_when_read_is_not_opened() {
+    let path = closed_project("computes");
+    let run = |sql: &str| {
+        Connection::open(&path).unwrap().execute_batch(sql).unwrap();
+    };
+    let refused = |named: &str| {
+        let started = std::time::Instant::now();
+        for e in [
+            Session::open_read_only(&path).err().unwrap().to_string(),
+            Session::open(&path).err().unwrap().to_string(),
+        ] {
+            assert!(e.contains(named) && e.contains("not opened"), "{e}");
+        }
+        assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
+    };
+    // Its objects as a view that never ends.
+    run("ALTER TABLE model_object RENAME TO kept;
+         CREATE VIEW model_object AS WITH RECURSIVE n(i) AS
+             (SELECT 1 UNION ALL SELECT i + 1 FROM n)
+             SELECT 'main' AS line, 'structure' AS kind, 'T' || i AS id, i AS ord,
+                    1 AS version, '{}' AS json, 0 AS gone FROM n;");
+    refused("view \"model_object\"");
+    run(
+        "DROP VIEW model_object; ALTER TABLE kept RENAME TO model_object;
+         CREATE TRIGGER t AFTER UPDATE ON ols_meta BEGIN DELETE FROM oplog; END;",
+    );
+    refused("trigger \"t\"");
+    run(
+        "DROP TRIGGER t; CREATE TABLE of_a_later_version (id INTEGER PRIMARY KEY, a TEXT);
+         INSERT INTO of_a_later_version (a) VALUES ('kept');",
+    );
+    assert_eq!(Session::open_read_only(&path).unwrap().export(), example());
+    drop(Session::open(&path).unwrap());
+    let kept: String = Connection::open(&path)
+        .unwrap()
+        .query_row("SELECT a FROM of_a_later_version", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(kept, "kept");
+}
+
+/// A revision's text that would become far larger than what is kept of it
+/// is refused, not unpacked.
+#[test]
+fn a_revision_that_swells_is_not_read() {
+    let path = closed_project("swells");
+    {
+        let mut s = Session::open(&path).unwrap();
+        s.commit("ana", "all").unwrap();
+    }
+    let packed = zstd::encode_all(vec![b' '; 64 << 20].as_slice(), 3).unwrap();
+    assert!(packed.len() < 60_000);
+    Connection::open(&path)
+        .unwrap()
+        .execute("UPDATE vc_blob SET data = ?1", [packed])
+        .unwrap();
+    let s = Session::open_read_only(&path).unwrap();
+    let head = s.branch_revision(crate::versions::MAIN).unwrap().unwrap();
+    let e = s.revision_state(&head).err().unwrap().to_string();
+    assert!(e.contains("not read"), "{e}");
+}

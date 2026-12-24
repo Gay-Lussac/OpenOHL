@@ -211,8 +211,7 @@ pub fn blob_data(text: &str) -> Result<Vec<u8>, String> {
 
 /// The text of a blob ([`blob_data`]).
 pub fn blob_text(data: &[u8]) -> Result<String, String> {
-    let raw = zstd::decode_all(data).map_err(|e| e.to_string())?;
-    String::from_utf8(raw).map_err(|e| e.to_string())
+    ohl_project_file::unpack_text(data)
 }
 
 fn canonical(v: &toml::Value, out: &mut String) {

@@ -536,6 +536,41 @@ fn point(x: f64, y: f64, z: f64, class: u8) -> LidarPoint {
     }
 }
 
+/// A cloud whose sizes no import writes (no scale, a square of more steps
+/// than a point can count) is refused with its name.
+#[test]
+fn a_cloud_of_impossible_sizes_is_refused() {
+    let dir = scratch("impossible");
+    for (column, value) in [
+        ("scale", "0.0"),
+        ("scale", "-0.001"),
+        ("scale", "1e-300"),
+        ("chunk_size", "0.0"),
+        ("chunk_size", "1e300"),
+    ] {
+        let path = dir.join(format!("{column}{value}.ohl"));
+        Store::open(&path)
+            .unwrap()
+            .import_points(
+                "scan",
+                "",
+                None,
+                64.0,
+                0.001,
+                synthetic(2_600_000.0, 4, 4),
+                &Budget::new(),
+            )
+            .unwrap();
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute(&format!("UPDATE pointcloud SET {column} = {value}"), [])
+            .unwrap();
+        let e = Store::open(&path).unwrap().clouds().unwrap_err();
+        assert!(e.to_string().contains("scan"), "{column} {value}: {e}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn crafted_copc_point_counts_error_cleanly() {
     let dir = scratch("copc-crafted");

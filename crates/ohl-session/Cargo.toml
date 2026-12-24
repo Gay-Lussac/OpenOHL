@@ -14,6 +14,7 @@ ohl-cables.workspace = true
 ohl-core.workspace = true
 ohl-line.workspace = true
 ohl-pointcloud.workspace = true
+ohl-project-file.workspace = true
 ohl-structures.workspace = true
 ohl-terrain.workspace = true
 ohl-weather.workspace = true

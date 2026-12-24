@@ -660,7 +660,7 @@ pub(crate) struct RouteTrees {
     heads: Option<(String, Heads)>,
     /// Nodes of the route trees written or read (the next change's parent
     /// nodes found here, not read again), and each tree's top node.
-    nodes: HashMap<H, trees::Node>,
+    nodes: trees::Nodes,
     tops: HashMap<String, Option<H>>,
 }
 

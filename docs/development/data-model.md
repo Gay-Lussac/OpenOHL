@@ -4472,9 +4472,12 @@ latest changes. `Session::checkpoint` writes them into the file itself;
 `Session::copy_for_others` (what a client joining a server gets, since
 2026-10-26) is that copy with the settings holding an absolute path of
 this computer cut to the file name. Every connection to a project file
-(`ohl_session::harden`, also the point-cloud store) runs with
-`trusted_schema` off and SQLite's defensive mode on (2026-10-26; nothing
-in the file changes). Copy a project only when no program has
+(`ohl_project_file::take`: the model's, the point clouds', the images')
+runs with `trusted_schema` off, SQLite's defensive mode on (2026-10-26)
+and views off, and a file that defines a view, a virtual table, a
+generated column or a trigger other than the three of the blocks' digests
+is refused; plain tables a build does not know are left alone (2026-12-24;
+nothing in the file changes). Copy a project only when no program has
 it open, or with SQLite's own backup.
 
 ```text

@@ -57,6 +57,10 @@ pub const QUALITY: u8 = 85;
 /// orthophoto mosaic at 0.1 m).
 pub const MAX_IMAGE_SIDE: u32 = 50_000;
 
+/// Levels of an image's pyramid at most (an image of [`MAX_IMAGE_SIDE`]
+/// has fewer).
+const MOST_LEVELS: u8 = 24;
+
 /// Memory for decoding an imported image at most, bytes (8 GiB: a
 /// 50 000 × 50 000 RGB image): past it, a clean error, not an abort.
 pub const MAX_IMAGE_BYTES: u64 = 8 << 30;
@@ -107,6 +111,27 @@ pub struct ImageInfo {
 }
 
 impl ImageInfo {
+    /// Refuses numbers no import wrote (a damaged file, or one another
+    /// program made): every view reckons with them.
+    fn check(&self) -> Result<(), BackgroundError> {
+        let side = 1..=MAX_IMAGE_SIDE;
+        let g = &self.georef;
+        if side.contains(&self.width)
+            && side.contains(&self.height)
+            && (1..=MOST_LEVELS).contains(&self.levels)
+            && g.px > 0.0
+            && g.py > 0.0
+            && [g.x0, g.y0, g.px, g.py].iter().all(|v| v.is_finite())
+        {
+            return Ok(());
+        }
+        Err(err(format!(
+            "image \"{}\" of layer \"{}\": {} × {} pixels of {} × {} m from ({}, {}), {} levels \
+             — not an image this program wrote",
+            self.name, self.layer, self.width, self.height, g.px, g.py, g.x0, g.y0, self.levels
+        )))
+    }
+
     /// Lowest and highest (x, y).
     pub fn bounds(&self) -> ([f64; 2], [f64; 2]) {
         self.georef.bounds(self.width, self.height)
@@ -405,8 +430,7 @@ pub fn convert_with(
 impl Store {
     /// Opens (or creates) the project file and its background tables.
     pub fn open(path: &Path) -> Result<Self, BackgroundError> {
-        let conn = Connection::open(path).map_err(|e| err(format!("{}: {e}", path.display())))?;
-        conn.busy_timeout(std::time::Duration::from_secs(10))?;
+        let conn = ohl_project_file::open(path).map_err(err)?;
         conn.execute_batch(SCHEMA)?;
         Ok(Self { conn })
     }
@@ -435,7 +459,12 @@ impl Store {
                 levels: r.get(11)?,
             })
         })?;
-        Ok(rows.collect::<Result<_, _>>()?)
+        rows.map(|image| {
+            let image = image?;
+            image.check()?;
+            Ok(image)
+        })
+        .collect()
     }
 
     /// Tile (`tx`, `ty`) of level `level` of image `image` (JPEG), if kept
@@ -627,7 +656,8 @@ impl Store {
             )
             .optional()?;
         let data = data.ok_or_else(|| err(format!("no drawing \"{name}\"")))?;
-        let raw = zstd::decode_all(data.as_slice()).map_err(|e| err(e.to_string()))?;
+        let raw = ohl_project_file::unpack(&data, ohl_project_file::TEXT_BYTES)
+            .map_err(|e| err(format!("drawing {name}: {e}")))?;
         serde_json::from_slice(&raw).map_err(|e| err(format!("drawing {name}: {e}")))
     }
 
@@ -807,6 +837,70 @@ mod tests {
             .unwrap_err();
         assert!(e.0.contains("wide.png"), "{e}");
         assert!(store.images().unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_image_no_import_wrote_is_refused() {
+        let dir = scratch("numbers");
+        let path = dir.join("p.ohl");
+        drop(Store::open(&path).unwrap());
+        let put = |width: i64, height: i64, levels: i64, px: f64| {
+            rusqlite::Connection::open(&path)
+                .unwrap()
+                .execute_batch(&format!(
+                    "DELETE FROM background_image;
+                     INSERT INTO background_image
+                         (layer, name, source, x0, y0, px, py, width, height, levels)
+                     VALUES ('Ortho', 'photo', '', 0, 0, {px}, 1, {width}, {height}, {levels});"
+                ))
+                .unwrap();
+            Store::open(&path).unwrap().images()
+        };
+        assert_eq!(put(600, 300, 3, 0.5).unwrap().len(), 1);
+        for (w, h, levels, px) in [
+            (0, 300, 3, 0.5),
+            (600, 4_000_000_000, 3, 0.5),
+            (600, 300, 0, 0.5),
+            (600, 300, 200, 0.5),
+            (600, 300, 3, 0.0),
+        ] {
+            let e = put(w, h, levels, px).unwrap_err();
+            assert!(e.0.contains("photo"), "{e}");
+        }
+    }
+
+    #[test]
+    fn a_file_that_computes_and_a_drawing_that_swells_are_refused() {
+        let dir = scratch("foreign");
+        let path = dir.join("p.ohl");
+        // 64 MiB of spaces: a few kilobytes kept.
+        let packed = zstd::encode_all(vec![b' '; 64 << 20].as_slice(), 3).unwrap();
+        let store = Store::open(&path).unwrap();
+        store
+            .conn
+            .execute(
+                "INSERT INTO background_drawing (name, source, items, bounds, data)
+                 VALUES ('d', '', 0, 'null', ?1)",
+                [packed],
+            )
+            .unwrap();
+        let e = store.drawing("d").unwrap_err();
+        assert!(e.0.contains("not read"), "{e}");
+        store
+            .conn
+            .execute_batch("CREATE VIEW height_model AS SELECT 1 AS id")
+            .unwrap();
+        drop(store);
+        for e in [
+            Store::open(&path).unwrap_err().0,
+            height::HeightStore::open(&path).unwrap_err(),
+            height::HeightStore::read_only(&path).unwrap_err(),
+        ] {
+            assert!(
+                e.contains("height_model") && e.contains("not opened"),
+                "{e}"
+            );
+        }
     }
 
     #[test]
