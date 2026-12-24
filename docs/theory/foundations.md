@@ -1166,8 +1166,21 @@ the other over 21 of the frames:
 - for each footing: it settles and hardly shifts, the others do not settle, and the one opposite hardly tilts
   (uncracked).
 
-What is left is **NOT ON THE SAFE SIDE**, and said: safe with 8, 12 and 20 % of
-the largest force on a foot as a margin where these states govern. A highest stiffness of the ground makes it small.
+What is left is **NOT ON THE SAFE SIDE**, and said. The table is of any one force. What a footing is held against has the
+upright and the level force of a foot at once, and the beams have what all four hand on. In the same frames, beyond the 41 states:
+
+| Stiff end over the soft one | more on every foot, upright and level at once | more in the beams, over the largest of its kind |
+|---|---|---|
+| up to 3 times | 10.5 % of the largest force on a foot | 39 % |
+| up to 10 times | 17.8 % | 50 % |
+| no highest stiffness given | 25.7 % | 98 % |
+
+So it is safe with 12, 20 and 30 % of the largest force on a foot more on each, pulled and pressed, and level too, and with 45,
+60 and 110 % more in the beams. For the plain frame it is 4.5 and 23 %. A highest stiffness of the ground makes it small.
+
+**Not added to the loads by itself.** Tried on the tutorial's pylon on tied footings in gravel (stiff end 3 times the soft one): the
+pull of the chimney's bars grew by 40 %, the ratio of the uplift by 9 %, and for a pulled footing the pull added took nearly all that still
+pressed on its base: its ratio for tipping went from 1 to 46. It would be the worst of 50 frames on every one, and the beams would still be without it.
 
 ### A foundation at its resistance
 

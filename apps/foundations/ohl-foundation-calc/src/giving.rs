@@ -710,8 +710,8 @@ pub(crate) const TOGETHER: &str = "nine states more have settlement, tilt, shift
      for how a footing settles and rises with all the rest at the same end. In 50 such frames another \
      combination put up to 6 % of the largest force on a foot more on one where the stiff end of the \
      ground is up to 3 times the soft one, 9 % up to 10 times, 18 % with no highest stiffness given; \
-     safe with 8, 12 and 20 % of that force as a margin where the feet's giving governs, or with the \
-     highest stiffness given and close to the lowest";
+     safe with 12, 20 and 30 % of that force more on every foot, upright and level at once, and with 45, \
+     60 and 110 % more in the beams; a highest stiffness close to the lowest makes it small";
 
 const TIED_LIMITS: &str = "a footing pulled with all it holds takes no more, and the beams hand the \
      rest to the others; the beams are taken to hold what that asks of them. NOT ON THE SAFE SIDE there: \

@@ -64,10 +64,15 @@ const PLAIN: Of = Of {
 const LEFT: f64 = 0.4;
 const E: f64 = 30e9;
 
-/// What all combinations put on a structure beyond the states calculated, over
-/// the largest force on a foot, with something to spare: with the stiff end of
-/// the ground up to 3 and up to 10 times the soft one, and with none given.
-const MIXED: [f64; 3] = [0.08, 0.12, 0.2];
+/// What all combinations put on a structure beyond the states calculated, with
+/// something to spare: with the stiff end of the ground up to 3 and up to 10
+/// times the soft one, and with none given. Any one force on a foot, over the
+/// largest force on one.
+const EACH: [f64; 3] = [0.08, 0.12, 0.2];
+/// As much on every foot, upright and level at once, covers all of them.
+const ON_FEET: [f64; 3] = [0.12, 0.2, 0.3];
+/// The beams' forces, over the largest of their kind.
+const IN_BEAMS: [f64; 3] = [0.45, 0.6, 1.1];
 
 /// The loads: weight; wind over a side, over the other, over a corner; the
 /// corner with the weight; a wire broken at an arm's end.
@@ -160,25 +165,51 @@ impl Of {
     /// the 32 states with everything under a footing at one end, in those and
     /// the ones of [`Unlike`], and in all.
     fn reaches(&self) -> (Loads, [Reach; 2], Reach) {
-        let mut unlike: Vec<(bool, usize, usize)> = Vec::new();
-        for of in Unlike::ALL {
-            let [down, turned, aside, beds] = of.soft().map(|soft| {
-                (soft.iter().enumerate()).fold(0, |all, (k, s)| all | usize::from(*s) << k)
-            });
-            unlike.push((of.cracked(), beds, down | turned << 4 | aside << 8));
-        }
         let (mut ours, mut any) = ([Reach::none(); 2], Reach::none());
         let firm = self.each(&mut |cracked, beds, flags, r| {
             any.take(r);
-            let alike = flags == beds | beds << 4 | beds << 8;
-            if alike {
-                ours[0].take(r);
-            }
-            if alike || unlike.contains(&(cracked, beds, flags)) {
-                ours[1].take(r);
+            for ours in &mut ours[calculated(cracked, beds, flags)..] {
+                ours.take(r);
             }
         });
         (firm, ours, any)
+    }
+
+    /// The legs' loads as those at the undersides of the footings.
+    fn at_undersides(&self) -> SMatrix<f64, 24, 12> {
+        SMatrix::<f64, 24, 12>::from_fn(|r, c| {
+            if r / 6 != c / 3 {
+                return 0.0;
+            }
+            match (c % 3, r % 6) {
+                (0, 0) | (1, 1) => 1.0,
+                (0, 4) => self.up,
+                (1, 3) => -self.up,
+                (2, 2) => -1.0,
+                _ => 0.0,
+            }
+        })
+    }
+
+    /// What the ground under every footing resists, its settlement, tilt and
+    /// shift soft where the bit of the corner is set.
+    fn springs(&self, down: usize, turned: usize, aside: usize) -> [f64; 24] {
+        let plan = [self.pad; 2];
+        let mut out = [0.0; 24];
+        for (c, out) in out.chunks_mut(6).enumerate() {
+            let of = |all: usize| self.ground(c, all >> c & 1 == 1);
+            let along = of(aside).along(plan);
+            let turning = of(turned).turning(plan);
+            out.copy_from_slice(&[
+                along[0],
+                along[1],
+                of(down).upright(plan),
+                turning[1],
+                turning[0],
+                along[0] * (self.pad / 3.0).powi(2),
+            ]);
+        }
+        out
     }
 
     /// Every combination: beams cracked, ground under them, the footings'.
@@ -219,20 +250,7 @@ impl Of {
             held - square * (t * square).cholesky().unwrap().solve(&(t * held))
         };
         let firm = shares(&F12::zeros());
-        let feet = SMatrix::<f64, 24, 12>::from_fn(|r, c| {
-            if r / 6 != c / 3 {
-                return 0.0;
-            }
-            match (c % 3, r % 6) {
-                (0, 0) | (1, 1) => 1.0,
-                (0, 4) => self.up,
-                (1, 3) => -self.up,
-                (2, 2) => -1.0,
-                _ => 0.0,
-            }
-        });
-        let plan = [self.pad; 2];
-        let third = self.pad / 3.0;
+        let feet = self.at_undersides();
         for left in [1.0, LEFT] {
             let beams = self.beams(left);
             for beds in 0..16_usize {
@@ -250,21 +268,8 @@ impl Of {
                 for flags in 0..1_usize << 12 {
                     let mut k = tied;
                     let [down, turned, aside] = [0, 4, 8].map(|s| flags >> s & 15);
-                    for c in 0..4 {
-                        let of = |all: usize| self.ground(c, all >> c & 1 == 1);
-                        let along = of(aside).along(plan);
-                        let turning = of(turned).turning(plan);
-                        let own = [
-                            along[0],
-                            along[1],
-                            of(down).upright(plan),
-                            turning[1],
-                            turning[0],
-                            along[0] * third * third,
-                        ];
-                        for (i, v) in own.into_iter().enumerate() {
-                            k[(6 * c + i, 6 * c + i)] += v;
-                        }
+                    for (i, v) in self.springs(down, turned, aside).into_iter().enumerate() {
+                        k[(i, i)] += v;
                     }
                     let moves = feet.transpose() * Cholesky::new(k).unwrap().solve(&feet);
                     let r = shares(&moves);
@@ -299,6 +304,146 @@ impl Of {
             out
         })
     }
+}
+
+/// The forces at both ends of the four beams under the legs' loads.
+type InBeams = SMatrix<f64, 48, 12>;
+
+/// What a loads' margin on the feet would have to cover, and what it would not.
+struct Together {
+    /// So much of the largest force on a foot more upright, along and in the
+    /// moment at once, and in each combination every foot has no more than in
+    /// one of the states calculated.
+    legs: f64,
+    /// More in the beams than in those states, over the largest there is of
+    /// its kind in the load: axial force, upright shear, twist, upright moment;
+    /// the level moment over the largest upright one.
+    beams: [f64; 5],
+}
+
+impl Of {
+    /// The frame as the foundation's own calculation has it, all of its ground
+    /// soft or stiff, the beams cracked or not.
+    fn in_beams(&self) -> [InBeams; 4] {
+        std::array::from_fn(|q| {
+            let (cracked, soft) = (q / 2 == 1, q % 2 == 1);
+            let all = if soft { 15 } else { 0 };
+            let mut k = K::zeros();
+            let mut ends = SMatrix::<f64, 48, 24>::zeros();
+            for (n, of) in (self.beams(if cracked { LEFT } else { 1.0 }).iter()).enumerate() {
+                let (a, b, own) = &of[all & 3];
+                let at: [usize; 12] = std::array::from_fn(|i| 6 * [*a, *b][i / 6] + i % 6);
+                for i in 0..12 {
+                    for j in 0..12 {
+                        k[(at[i], at[j])] += own[(i, j)];
+                        ends[(12 * n + i, at[j])] += own[(i, j)];
+                    }
+                }
+            }
+            for (i, v) in self.springs(all, all, all).into_iter().enumerate() {
+                k[(i, i)] += v;
+            }
+            ends * Cholesky::new(k).unwrap().solve(&self.at_undersides())
+        })
+    }
+
+    fn together(&self) -> Together {
+        let mut ours: Vec<Loads> = Vec::new();
+        self.each(&mut |cracked, beds, flags, r| {
+            if calculated(cracked, beds, flags) != 2 {
+                ours.push(*r);
+            }
+        });
+        // Per load and foot of every state how much along and upright.
+        let foot = |r: &Loads, j: usize, k: usize| {
+            let of = |i: usize| r[(3 * k + i, j)];
+            [of(0).hypot(of(1)), of(2)]
+        };
+        let size: [f64; 6] = std::array::from_fn(|j| {
+            (ours.iter())
+                .flat_map(|r| (0..4).map(move |k| foot(r, j, k)[1].abs()))
+                .fold(0.0, f64::max)
+        });
+        // Axial, shear upright, twist, moment upright, moment level; the level
+        // shear goes with that.
+        let kind = |i: usize| match (i % 6, i / 12 % 2 == 1) {
+            (0, false) | (1, true) => Some(0),
+            (2, _) => Some(1),
+            (3, false) | (4, true) => Some(2),
+            (4, false) | (3, true) => Some(3),
+            (5, _) => Some(4),
+            _ => None,
+        };
+        let frames = self.in_beams();
+        let mut reach = vec![[SMatrix::<f64, 48, 6>::zeros(); 2]; 4];
+        for (frame, [less, more]) in frames.iter().zip(&mut reach) {
+            (*less, *more) = (frame * ours[0], frame * ours[0]);
+            for r in &ours {
+                let f = frame * r;
+                (*less, *more) = (less.inf(&f), more.sup(&f));
+            }
+        }
+        let mut most = [[0.0_f64; 6]; 5];
+        for [less, more] in &reach {
+            for i in 0..48 {
+                for j in 0..6 {
+                    if let Some(k) = kind(i) {
+                        let v = less[(i, j)].abs().max(more[(i, j)].abs());
+                        most[k][j] = most[k][j].max(v);
+                    }
+                }
+            }
+        }
+        most[4] = most[3];
+        let (mut legs, mut beams) = (0.0_f64, [0.0_f64; 5]);
+        self.each(&mut |_, _, _, r| {
+            for (j, size) in size.iter().enumerate() {
+                for k in 0..4 {
+                    let any = foot(r, j, k);
+                    for sign in [1.0, -1.0] {
+                        let mut least = f64::INFINITY;
+                        for s in &ours {
+                            let s = foot(s, j, k);
+                            least = least.min((any[0] - s[0]).max(sign * (any[1] - s[1])));
+                            if least <= legs * size {
+                                break;
+                            }
+                        }
+                        legs = legs.max(least / size);
+                    }
+                }
+            }
+            for (frame, [less, more]) in frames.iter().zip(&reach) {
+                let f = frame * r;
+                let beyond = (less - f).sup(&(f - more));
+                for i in 0..48 {
+                    let Some(k) = kind(i) else { continue };
+                    for j in 0..6 {
+                        // (A kind a load hardly has: nothing to go by.)
+                        if most[k][j] > 1e-6 * size[j] {
+                            beams[k] = beams[k].max(beyond[(i, j)] / most[k][j]);
+                        }
+                    }
+                }
+            }
+        });
+        Together { legs, beams }
+    }
+}
+
+/// 0: a combination with everything under a footing at one end; 1: one of
+/// [`Unlike`]; 2: not calculated.
+fn calculated(cracked: bool, beds: usize, flags: usize) -> usize {
+    if flags == beds | beds << 4 | beds << 8 {
+        return 0;
+    }
+    let unlike = Unlike::ALL.iter().any(|of| {
+        let [down, turned, aside, under] = of.soft().map(|soft| {
+            (soft.iter().enumerate()).fold(0, |all, (k, s)| all | usize::from(*s) << k)
+        });
+        (of.cracked(), under, down | turned << 4 | aside << 8) == (cracked, beds, flags)
+    });
+    if unlike { 1 } else { 2 }
 }
 
 /// Weak to strong ground, its stiff end twice to a thousand times the soft one
@@ -399,7 +544,7 @@ fn frames() -> Vec<(String, Of)> {
     all
 }
 
-/// Every frame: about 10 s in a release build.
+/// Every frame: about half a minute in a release build.
 #[test]
 #[ignore = "takes minutes in a debug build"]
 fn all_ends_in_many_frames() {
@@ -407,18 +552,26 @@ fn all_ends_in_many_frames() {
     let next = AtomicUsize::new(0);
     // Per ratio of both ends the most, of the 32 states and of ours.
     let most = Mutex::new([[[0.0_f64; 2]; 2]; 3]);
+    // The same of the margin on the feet, and of the beams.
+    let feet = Mutex::new([(0.0_f64, 0.0_f64); 3]);
     std::thread::scope(|s| {
         for _ in 0..6 {
             s.spawn(|| {
                 while let Some((name, of)) = all.get(next.fetch_add(1, Ordering::Relaxed)) {
                     let by = of.beyond();
+                    let Together { legs, beams } = of.together();
                     println!(
-                        "=== {name}, x{}: {}",
+                        "=== {name}, x{}: {}; on every foot at once {:.1} %, beams {}",
                         of.times,
                         by.map(|b| b.map(|v| format!("{:.1} %", 100.0 * v)).join(", largest "))
-                            .join("; with those of Unlike ")
+                            .join("; with those of Unlike "),
+                        100.0 * legs,
+                        beams.map(|v| format!("{:.0} %", 100.0 * v)).join(" ")
                     );
                     let at = [3.0, 10.0].iter().filter(|t| of.times > **t).count();
+                    let feet = &mut feet.lock().unwrap()[at];
+                    feet.0 = feet.0.max(legs);
+                    feet.1 = beams.iter().fold(feet.1, |a, b| a.max(*b));
                     let most = &mut most.lock().unwrap()[at];
                     for (a, b) in most.iter_mut().flatten().zip(by.iter().flatten()) {
                         *a = a.max(*b);
@@ -429,17 +582,32 @@ fn all_ends_in_many_frames() {
     });
     let most = most.into_inner().unwrap();
     println!("=== up to x3, x10, x1000: {most:.3?}");
-    for (most, said) in most.iter().zip(MIXED) {
+    for (most, said) in most.iter().zip(EACH) {
         assert!(most[1][0] <= said, "{most:?}: {said}");
+    }
+    let feet = feet.into_inner().unwrap();
+    println!("=== on every foot, in the beams: {feet:.3?}");
+    for (k, (legs, beams)) in feet.iter().enumerate() {
+        assert!(
+            *legs <= ON_FEET[k] && *beams <= IN_BEAMS[k],
+            "{legs} {beams}"
+        );
     }
 }
 
 /// The margins said are those measured, with something to spare.
 #[test]
 fn the_margins_are_said() {
-    let [a, b, c] = MIXED.map(|m| (100.0 * m).round());
-    let said = format!("safe with {a}, {b} and {c} % of that force");
-    assert!(TOGETHER.contains(&said), "{said}");
+    let of = |all: [f64; 3]| {
+        let [a, b, c] = all.map(|m| (100.0 * m).round());
+        format!("{a}, {b} and {c} %")
+    };
+    for said in [
+        format!("safe with {} of that force more on every foot", of(ON_FEET)),
+        format!("with {} more in the beams", of(IN_BEAMS)),
+    ] {
+        assert!(TOGETHER.contains(&said), "{said}");
+    }
 }
 
 /// One of them, with the overturning over a corner among its loads.
@@ -447,7 +615,7 @@ fn the_margins_are_said() {
 fn all_ends_in_a_frame() {
     let [before, now] = Of { soft: 3e6, ..PLAIN }.beyond();
     assert!(
-        now[0] <= before[0] && now[0] <= MIXED[0],
+        now[0] <= before[0] && now[0] <= EACH[0],
         "{before:?} {now:?}"
     );
     assert!(now[0] > 0.0);
