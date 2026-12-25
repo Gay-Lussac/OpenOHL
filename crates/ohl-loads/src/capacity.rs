@@ -422,27 +422,80 @@ struct AtPoint {
     sets: Vec<u32>,
 }
 
-/// Half the horizontal spans of one section next to a wire end, m; each
-/// times its local wind factor (roadmap O15: the wind it takes is the
-/// case's times it).
+/// One span's part of the wind span or of the weight span of a conductor
+/// position ([`PositionSpans`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpanPart<'a> {
+    /// The section.
+    pub section: &'a str,
+    /// The span in it (0 = its first).
+    pub span: usize,
+    /// Its part, m (a weight span's negative: it pulls up).
+    pub metres: f64,
+}
+
+/// The weight span of a conductor position in one solve of a load case
+/// (`weight_span_of`): its parts and [`Self::rest`] added up are
+/// [`Self::total`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct WeightSpan<'a> {
+    /// The solve in words (`span 3 broken`, `level 3`; empty: the case's
+    /// only one).
+    pub solve: &'a str,
+    /// Each span's part.
+    pub parts: Vec<SpanPart<'a>>,
+    /// What no span carries (jumpers, hanging weights), as metres of
+    /// span: the least and the largest it can be.
+    pub rest: [f64; 2],
+    /// The weight span: the least and the largest it can be.
+    pub total: [f64; 2],
+}
+
+/// The wind span and the weight span of one conductor position of a
+/// structure in a load case, by span: what Method 1 takes the largest and
+/// the least of ([`StructureUsage::wind_span`],
+/// [`StructureUsage::weight_span`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PositionSpans<'a> {
+    /// Its wire sets (a dead end's back and ahead ones are one position).
+    pub sets: Vec<u32>,
+    /// Each span's part of the wind span: half its length, times its local
+    /// wind factor and the load case's own on it.
+    pub wind: Vec<SpanPart<'a>>,
+    /// The wind span, m.
+    pub wind_span: f64,
+    /// The weight span in each solve of the case (empty: no wire load
+    /// found).
+    pub weight: Vec<WeightSpan<'a>>,
+}
+
+/// Half the horizontal spans of one section next to a wire end, m (none:
+/// no span on that side); each times its local wind factor (roadmap O15:
+/// the wind it takes is the case's times it).
 struct HalfSpans<'a> {
     section: &'a str,
     /// The section's point there: the span before it is `point − 1`, the
     /// one after it `point`.
     point: usize,
-    back: f64,
-    ahead: f64,
+    back: Option<f64>,
+    ahead: Option<f64>,
 }
 
-impl HalfSpans<'_> {
-    /// Their part of the wind span in a load case, m: each times the
-    /// case's own wind factor `of(section, span)` on it.
-    fn wind_span(&self, of: impl Fn(&str, usize) -> f64) -> f64 {
-        let back = match self.point.checked_sub(1) {
-            Some(span) => self.back * of(self.section, span),
-            None => 0.0,
+impl<'a> HalfSpans<'a> {
+    /// Their parts of the wind span in a load case (back, ahead): each
+    /// times the case's own wind factor `of(section, span)` on it.
+    fn parts(&self, of: impl Fn(&str, usize) -> f64) -> [Option<SpanPart<'a>>; 2] {
+        let part = |half: f64, span: usize| SpanPart {
+            section: self.section,
+            span,
+            metres: half * of(self.section, span),
         };
-        back + self.ahead * of(self.section, self.point)
+        [
+            self.back
+                .zip(self.point.checked_sub(1))
+                .map(|(half, span)| part(half, span)),
+            self.ahead.map(|half| part(half, self.point)),
+        ]
     }
 }
 
@@ -461,14 +514,8 @@ fn wind_spans(line: &Line) -> BTreeMap<Key, Vec<HalfSpans<'_>>> {
             _ => 0.0,
         };
         for (k, p) in s.points.iter().enumerate() {
-            let back = if k > 0 {
-                half(at[k - 1], at[k]) * s.wind_factor(k - 1)
-            } else {
-                0.0
-            };
-            let ahead = at
-                .get(k + 1)
-                .map_or(0.0, |&b| half(at[k], b) * s.wind_factor(k));
+            let back = (k > 0).then(|| half(at[k - 1], at[k]) * s.wind_factor(k - 1));
+            let ahead = at.get(k + 1).map(|&b| half(at[k], b) * s.wind_factor(k));
             out.entry((p.structure.clone(), p.set))
                 .or_default()
                 .push(HalfSpans {
@@ -591,17 +638,195 @@ fn solves(r: &CaseLoads) -> Vec<Solve<'_>> {
 /// one span pulling up and the other down, no single value between the two
 /// bounds the weight span. With one load per metre at the position all
 /// that is `vertical` over it.
-fn weight_span_of(vertical: f64, sides: &[(f64, f64)]) -> Option<[f64; 2]> {
+///
+/// First what no span carries, as metres, then the whole.
+fn weight_span_of(vertical: f64, sides: &[(f64, f64)]) -> Option<([f64; 2], [f64; 2])> {
     let first = sides.first()?.1;
+    let rest = vertical - sides.iter().map(|s| s.0).sum::<f64>();
     if sides.iter().all(|(_, w)| *w == first) {
-        return Some([vertical / first; 2]);
+        return Some(([rest / first; 2], [vertical / first; 2]));
     }
     let least = sides.iter().map(|s| s.1).fold(f64::INFINITY, f64::min);
     let most = sides.iter().map(|s| s.1).fold(0.0, f64::max);
-    let rest = vertical - sides.iter().map(|s| s.0).sum::<f64>();
     let spans: f64 = sides.iter().map(|(v, w)| v / w).sum();
     let (a, b) = (rest / most, rest / least);
-    Some([spans + a.min(b), spans + a.max(b)])
+    let rest = [a.min(b), a.max(b)];
+    Some((rest, [spans + rest[0], spans + rest[1]]))
+}
+
+/// The line the cases taking the structures' local conditions are solved
+/// on (none: no such case, or no structure gives any).
+fn localized_for(line: &Line, results: &[CaseLoads]) -> Option<Line> {
+    (ohl_line::local::has_local(line) && results.iter().any(|r| r.case.use_local))
+        .then(|| ohl_line::local::localized(line, ohl_line::local::Purpose::Strength))
+}
+
+/// The loads of case `r` at each point of each structure (the wind on the
+/// structure body is at no point).
+fn at_points(r: &CaseLoads) -> BTreeMap<(String, String), AtPoint> {
+    let mut at: BTreeMap<(String, String), AtPoint> = BTreeMap::new();
+    for l in r.loads.iter().filter(|l| !l.point.is_empty()) {
+        let e = at
+            .entry((l.structure.clone(), l.point.clone()))
+            .or_default();
+        for (sum, f) in e.factored.iter_mut().zip(l.factored) {
+            *sum += f;
+        }
+        for (sum, m) in e.moment.iter_mut().zip(lever_moment(l)) {
+            *sum += m;
+        }
+        e.spans.extend_from_slice(&l.span_verticals);
+        for set in &l.sets {
+            if !e.sets.contains(set) {
+                e.sets.push(*set);
+            }
+        }
+    }
+    at
+}
+
+/// The wind span and the weight span of each conductor position (a
+/// suspension point, or a dead-end's back and ahead strings together) of
+/// structure `id` in one load case: `points` its points with their loads,
+/// `position` the conductor positions ([`positions`]), `on` the half spans
+/// at the wire ends ([`wind_spans`]), `solves` every solve of the case.
+///
+/// The wind span is added up over the position's ends; the weight span is
+/// the wires' vertical load at its points, without the strings, over their
+/// vertical load per metre ([`weight_span_of`]), in every solve of the
+/// case on its own: the loads summed per point keep the largest by size,
+/// whose weight span need not be the least (2026-12-23; before, theirs
+/// only: not on the safe side for uplift). The wind a load case's own rules
+/// put on a span counts as its local wind does: the span as long as takes
+/// that wind at the case's pressure.
+fn position_spans<'a>(
+    id: &str,
+    structure: Option<&ohl_line::Structure>,
+    points: &[(&String, &AtPoint)],
+    position: &BTreeMap<Key, Key>,
+    on: &BTreeMap<Key, Vec<HalfSpans<'a>>>,
+    solves: &'a [Solve<'a>],
+) -> Vec<PositionSpans<'a>> {
+    // Its wire ends, by position.
+    let mut ends: BTreeMap<Key, Vec<u32>> = BTreeMap::new();
+    for (_, p) in points {
+        for set in &p.sets {
+            let k = (id.to_owned(), *set);
+            let pos = position.get(&k).cloned().unwrap_or(k);
+            let e = ends.entry(pos).or_default();
+            if !e.contains(set) {
+                e.push(*set);
+            }
+        }
+    }
+    let own_wind = |section: &str, span: usize| {
+        points
+            .iter()
+            .flat_map(|(_, p)| &p.spans)
+            .find(|v| v.section == section && v.span == span)
+            .map_or(1.0, |v| v.wind)
+    };
+    let mut out = Vec::with_capacity(ends.len());
+    for sets in ends.into_values() {
+        let (mut wind, mut wind_span) = (Vec::new(), 0.0);
+        for h in sets
+            .iter()
+            .filter_map(|set| on.get(&(id.to_owned(), *set)))
+            .flatten()
+        {
+            let [back, ahead] = h.parts(own_wind);
+            wind_span += back.map_or(0.0, |p| p.metres) + ahead.map_or(0.0, |p| p.metres);
+            wind.extend(back.into_iter().chain(ahead));
+        }
+        let strings: f64 = structure.map_or(0.0, |s| {
+            let mut seen = std::collections::BTreeSet::new();
+            for set in &sets {
+                if let Some(w) = s.wire_at_set(*set) {
+                    seen.extend(s.component(&w.label).strings);
+                }
+            }
+            seen.iter().map(|&i| s.strings[i].weight).sum()
+        });
+        let mut weight = Vec::new();
+        for solve in solves {
+            let here = solve.at.get(id).into_iter().flatten();
+            let here = here.filter(|l| l.sets.iter().any(|s| sets.contains(s)));
+            let (mut vertical, mut sides) = (0.0, Vec::new());
+            let mut parts: Vec<SpanPart<'a>> = Vec::new();
+            for l in here {
+                vertical += l.local[2];
+                for v in l.span_verticals.iter().filter(|v| v.per_metre > 0.0) {
+                    sides.push((v.vertical, v.per_metre));
+                    // (A clamp held from several points: one part.)
+                    let metres = v.vertical / v.per_metre;
+                    match parts
+                        .iter_mut()
+                        .find(|p| p.section == v.section && p.span == v.span)
+                    {
+                        Some(p) => p.metres += metres,
+                        None => parts.push(SpanPart {
+                            section: &v.section,
+                            span: v.span,
+                            metres,
+                        }),
+                    }
+                }
+            }
+            if let Some((rest, total)) = weight_span_of(vertical - strings, &sides) {
+                weight.push(WeightSpan {
+                    solve: &solve.words,
+                    parts,
+                    rest,
+                    total,
+                });
+            }
+        }
+        out.push(PositionSpans {
+            sets,
+            wind,
+            wind_span,
+            weight,
+        });
+    }
+    out
+}
+
+/// Calls `f` with every structure's conductor positions in every load case
+/// of `results` ([`crate::structure_loads`] of the same `line`): the
+/// case's index, the structure, its positions' wind and weight spans by
+/// span — the values [`usage`] takes the largest and the least of.
+///
+/// Expected cost: linear in the loads.
+pub fn each_position(
+    line: &Line,
+    results: &[CaseLoads],
+    mut f: impl FnMut(usize, &str, &[PositionSpans<'_>]),
+) {
+    let read = line.reading_wires();
+    let line = &*read;
+    let plain = wind_spans(line);
+    let localized = localized_for(line, results);
+    let local = localized.as_ref().map(wind_spans);
+    let position = positions(line);
+    for (k, r) in results.iter().enumerate() {
+        let on = local
+            .as_ref()
+            .filter(|_| r.case.use_local)
+            .unwrap_or(&plain);
+        let at = at_points(r);
+        let solves = solves(r);
+        let mut by_structure: BTreeMap<&str, ByPoint> = BTreeMap::new();
+        for ((structure, label), v) in &at {
+            by_structure
+                .entry(structure.as_str())
+                .or_default()
+                .push((label, v));
+        }
+        for (id, points) in by_structure {
+            let spans = position_spans(id, line.structure(id), &points, &position, on, &solves);
+            f(k, id, &spans);
+        }
+    }
 }
 
 /// The moment about its point of load `l`'s factored force acting at its
@@ -791,38 +1016,14 @@ fn usage_pass(
     // The cases taking the structures' local conditions: on the line their
     // wires were solved on (2026-12-23; before, the wind span of such a
     // case left the local wind out).
-    let localized = (ohl_line::local::has_local(line) && results.iter().any(|r| r.case.use_local))
-        .then(|| ohl_line::local::localized(line, ohl_line::local::Purpose::Strength));
+    let localized = localized_for(line, results);
     let local = localized.as_ref().map(wind_spans);
     let position = positions(line);
     let angles = line_angles(line);
     // Per case, per point of a structure: the factored loads and the
     // wires' unfactored vertical load (the wind on the structure body is
     // at no point).
-    let points: Vec<BTreeMap<(String, String), AtPoint>> = results
-        .iter()
-        .map(|r| {
-            let mut at: BTreeMap<(String, String), AtPoint> = BTreeMap::new();
-            for l in r.loads.iter().filter(|l| !l.point.is_empty()) {
-                let e = at
-                    .entry((l.structure.clone(), l.point.clone()))
-                    .or_default();
-                for (sum, f) in e.factored.iter_mut().zip(l.factored) {
-                    *sum += f;
-                }
-                for (sum, m) in e.moment.iter_mut().zip(lever_moment(l)) {
-                    *sum += m;
-                }
-                e.spans.extend_from_slice(&l.span_verticals);
-                for set in &l.sets {
-                    if !e.sets.contains(set) {
-                        e.sets.push(*set);
-                    }
-                }
-            }
-            at
-        })
-        .collect();
+    let points: Vec<BTreeMap<(String, String), AtPoint>> = results.iter().map(at_points).collect();
     // Per case, each set of loads solved on its own (every break of a
     // broken wire in every span, the rigid and the flexible solve), by
     // structure: what the weight spans are read from.
@@ -885,71 +1086,15 @@ fn usage_pass(
                 || t.pole_detail() == Some(ohl_structures::Detail::Design)
         });
         let line_angle_deg = angles.get(id).copied().unwrap_or(0.0);
-        // Per conductor position (a suspension point, or a
-        // dead-end's back and ahead strings together): its wire
-        // ends, the points they hang on and the strings between.
-        let mut ends: BTreeMap<Key, Vec<u32>> = BTreeMap::new();
-        for (_, p) in points {
-            for set in &p.sets {
-                let k = (id.to_owned(), *set);
-                let pos = position.get(&k).cloned().unwrap_or(k);
-                let e = ends.entry(pos).or_default();
-                if !e.contains(set) {
-                    e.push(*set);
-                }
-            }
-        }
-        // The wind span (summed over its ends) and the weight
-        // span: the wires' vertical load at its points, without
-        // the strings, over their vertical load per metre
-        // ([`weight_span_of`]), in every solve of the case on its own: the
-        // loads summed per point keep the largest by size, whose weight
-        // span need not be the least (2026-12-23; before, theirs only: not
-        // on the safe side for uplift). The wind a load case's own rules put on
-        // a span counts as its local wind does: the span as long as takes
-        // that wind at the case's pressure.
-        let own_wind = |section: &str, span: usize| {
-            points
-                .iter()
-                .flat_map(|(_, p)| &p.spans)
-                .find(|v| v.section == section && v.span == span)
-                .map_or(1.0, |v| v.wind)
-        };
+        // The largest wind span over its conductor positions, the least
+        // and the largest weight span, each with the solve giving it.
+        let positions = position_spans(id, structure, points, &position, on, solves);
         let mut wind_span = 0.0f64;
-        // The least and the largest, each with the solve giving it.
         let mut weight: Option<[(f64, &str); 2]> = None;
-        for sets in ends.values() {
-            let halves = sets
-                .iter()
-                .filter_map(|set| on.get(&(id.to_owned(), *set)))
-                .flatten();
-            wind_span = wind_span.max(
-                halves
-                    .map(|h| h.wind_span(own_wind))
-                    .fold(0.0, |a, b| a + b),
-            );
-            let strings: f64 = structure.map_or(0.0, |s| {
-                let mut seen = std::collections::BTreeSet::new();
-                for set in sets {
-                    if let Some(w) = s.wire_at_set(*set) {
-                        seen.extend(s.component(&w.label).strings);
-                    }
-                }
-                seen.iter().map(|&i| s.strings[i].weight).sum()
-            });
-            for solve in solves {
-                let here = solve.at.get(id).into_iter().flatten();
-                let here = here.filter(|l| l.sets.iter().any(|s| sets.contains(s)));
-                let (mut vertical, mut sides) = (0.0, Vec::new());
-                for l in here {
-                    vertical += l.local[2];
-                    let spans = l.span_verticals.iter().filter(|v| v.per_metre > 0.0);
-                    sides.extend(spans.map(|v| (v.vertical, v.per_metre)));
-                }
-                let Some([lo, hi]) = weight_span_of(vertical - strings, &sides) else {
-                    continue;
-                };
-                let words = solve.words.as_str();
+        for p in &positions {
+            wind_span = wind_span.max(p.wind_span);
+            for x in &p.weight {
+                let ([lo, hi], words) = (x.total, x.solve);
                 let w = weight.get_or_insert([(lo, words), (hi, words)]);
                 if lo < w[0].0 {
                     w[0] = (lo, words);
@@ -1504,12 +1649,15 @@ mod weight_span_tests {
     /// jumper more are 5 to 10 m. One load per metre: the load over it.
     #[test]
     fn each_side_over_its_own_load_per_metre() {
+        let of = |v, sides: &[(f64, f64)]| weight_span_of(v, sides).map(|x| x.1);
         let sides = [(1000.0, 20.0), (-900.0, 10.0)];
-        assert_eq!(weight_span_of(100.0, &sides), Some([-40.0, -40.0]));
-        assert_eq!(weight_span_of(200.0, &sides), Some([-35.0, -30.0]));
-        assert_eq!(weight_span_of(0.0, &sides), Some([-50.0, -45.0]));
+        // What no span carries: 100 N over 20 and over 10 N/m.
+        assert_eq!(weight_span_of(200.0, &sides).unwrap().0, [5.0, 10.0]);
+        assert_eq!(of(100.0, &sides), Some([-40.0, -40.0]));
+        assert_eq!(of(200.0, &sides), Some([-35.0, -30.0]));
+        assert_eq!(of(0.0, &sides), Some([-50.0, -45.0]));
         let alike = [(1000.0, 20.0), (-900.0, 20.0)];
-        assert_eq!(weight_span_of(200.0, &alike), Some([10.0, 10.0]));
-        assert_eq!(weight_span_of(200.0, &[]), None);
+        assert_eq!(of(200.0, &alike), Some([10.0, 10.0]));
+        assert_eq!(of(200.0, &[]), None);
     }
 }

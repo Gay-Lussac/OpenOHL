@@ -24,6 +24,9 @@
 //! - [`internal`]: the **internal clearance report** (part 3) — the
 //!   parts at each structure against its body, with a view to scale at
 //!   the worst rows.
+//! - [`span_report`]: the **wind and weight spans** — per structure and
+//!   wire point, by weather case and condition of the wires, the back, the
+//!   ahead and the whole.
 //! - [`gis`]: the reports' points and lines as **KML** (WGS84) and as
 //!   **shapefiles** (the line's coordinate system).
 //!
@@ -38,6 +41,8 @@ pub mod gis;
 pub mod heights;
 pub mod internal;
 pub mod sheet_tables;
+mod sides;
+pub mod span_report;
 pub mod summary;
 #[cfg(test)]
 #[path = "../../../tools/test_temp_dirs.rs"]
@@ -62,6 +67,29 @@ impl Ground<'_> {
     pub fn at(&self, p: ohl_line::Point) -> Option<f64> {
         self.terrain.height(p[0], p[1])
     }
+}
+
+/// A report as made: what OHL-Design's window and `ohl report` show and
+/// write of it.
+#[derive(Debug, Clone)]
+pub struct Report {
+    /// The printable page.
+    pub document: Document,
+    /// Its main table.
+    pub table: ohl_document::Table,
+    /// Its other tables, each with its name (`every case`: a file's name
+    /// too).
+    pub others: Vec<(&'static str, ohl_document::Table)>,
+    /// Its points and lines (none: it has no geometry).
+    pub layers: Option<Vec<gis::ReportLayer>>,
+    /// What it holds, in one line.
+    pub verdict: String,
+    /// Something in it is beyond a limit, or not all of it is there.
+    pub flagged: bool,
+    /// What is not on the safe side or not checked.
+    pub not_safe: Vec<String>,
+    /// How its values are defined.
+    pub notes: Vec<String>,
 }
 
 /// `v` with `d` decimals.

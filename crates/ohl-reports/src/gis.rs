@@ -20,7 +20,9 @@
 //! - clearance report: `clearance_points` (points: the wire point found)
 //!   and `clearance_marks` (lines: from the wire, straight over the target
 //!   for a vertical rule, to the target), the findings below their rule
-//!   flagged.
+//!   flagged;
+//! - wind and weight spans: `wind_weight` (points: the structures, with
+//!   the largest wind span, the least and the largest weight span).
 
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -240,6 +242,43 @@ pub fn heights_layers(h: &Heights) -> Vec<ReportLayer> {
         );
     }
     vec![l, w]
+}
+
+/// The wind and weight spans' layer: one point per structure.
+pub fn span_layers(w: &crate::span_report::WindWeight) -> Vec<ReportLayer> {
+    use Kind::{Number, Text};
+    let mut l = ReportLayer::new(
+        "wind_weight",
+        vec![
+            ("id", Text),
+            ("type", Text),
+            ("wind_m", Number),
+            ("wind_in", Text),
+            ("least_m", Number),
+            ("least_in", Text),
+            ("largest_m", Number),
+            ("largest_in", Text),
+        ],
+    );
+    for s in &w.structures {
+        let mut cells: Vec<Cell> = vec![
+            s.structure.as_str().into(),
+            s.structure_type.as_str().into(),
+        ];
+        for g in [s.wind, s.least, s.largest] {
+            cells.push(g.map(|g| g.0).into());
+            let case = g.and_then(|g| w.rows.get(g.1)).map_or(String::new(), |r| {
+                format!("{}, {}", r.case, r.condition.words())
+            });
+            cells.push(case.into());
+        }
+        l.push(
+            Geometry::Point(s.position),
+            cells,
+            s.least.is_some_and(|(v, _)| v < 0.0),
+        );
+    }
+    vec![l]
 }
 
 /// The clearance report's layers: its findings' wire points and the
