@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! `ohl report spans|departure|usage|alignments|material|wire-data` on the
+//! `ohl report spans|departure|structure-loads|usage|alignments|material|wire-data` on the
 //! example line: the files written, the sum of the weight span's parts, the usage
 //! equal to `ohl tensions`', the material to `ohl parts`', and what is not
 //! checked said.
@@ -473,4 +473,85 @@ fn columns_are_left_out_by_name() {
     assert_eq!(out.status.code(), Some(1));
     assert!(text(&out).contains("no such column") && text(&out).contains("Extension;"));
     assert!(text(&w("Structure")).contains("always stays"));
+}
+
+/// The structure loads are those of `ohl line --load-cases`: every row of its
+/// file, factored; the page with its drawings, the points as KML and
+/// shapefiles; one load case and one section's structures alone.
+#[test]
+fn the_structure_loads_are_the_lines_own() {
+    let d = dir("structure-loads");
+    let cases = example("load-cases.ohllc").display().to_string();
+    let (line, weather) = (line(), weather());
+    let own = d.file("own.csv");
+    ok(&ohl(&[
+        "line",
+        &line,
+        "--weather",
+        &weather,
+        "--load-cases",
+        &cases,
+        "--loads-csv",
+        &own,
+    ]));
+    let (html, csv, zip) = (d.file("l.html"), d.file("l.csv"), d.file("l.zip"));
+    let base = [
+        "report",
+        "structure-loads",
+        &line,
+        "--weather",
+        &weather,
+        "--load-cases",
+        &cases,
+    ];
+    let with = |more: &[&str]| ohl(&[&base[..], more].concat());
+    let out = ok(&with(&[
+        "--html",
+        &html,
+        "--csv",
+        &csv,
+        "--shapefile",
+        &zip,
+        "--page-each",
+    ]));
+    assert!(out.contains("structure-loads: "), "{out}");
+    let main = d.read("l.csv");
+    let head: Vec<&str> = main.lines().next().unwrap().split(',').collect();
+    // (The headings with a comma are quoted: found by their row's cells.)
+    assert_eq!(head[..3], ["Structure", "Load case", "No"]);
+    let (own, mine) = (rows(&d.read("own.csv")), rows(&main));
+    assert_eq!(own.len(), mine.len());
+    let key = |structure: &str, case: &str, f: [f64; 3]| {
+        // (N as written in one, kN with two decimals in the other.)
+        (structure.to_owned(), case.to_owned(), f)
+    };
+    let kn = |t: &str| t.parse::<f64>().unwrap();
+    let mut left: Vec<_> = own
+        .iter()
+        .map(|r| key(&r[1], &r[0], [11, 12, 13].map(|k| kn(&r[k]) / 1000.0)))
+        .collect();
+    for r in &mine {
+        let m = key(&r[0], &r[1], [6, 7, 8].map(|k| kn(&r[k])));
+        let k = left
+            .iter()
+            .position(|o| {
+                (&o.0, &o.1) == (&m.0, &m.1) && (0..3).all(|k| (o.2[k] - m.2[k]).abs() < 0.0051)
+            })
+            .unwrap_or_else(|| panic!("{r:?}"));
+        left.swap_remove(k);
+    }
+    let page = d.read("l.html");
+    assert!(page.contains("computed for this report"));
+    assert!(page.contains("<svg ") && !page.contains("http"));
+    assert!(d.read("l-largest.csv").contains("T2"));
+    assert!(d.read("l-load-cases.csv").contains("glaze ice"));
+    assert!(std::fs::metadata(&zip).unwrap().len() > 0);
+
+    let one = d.file("one.csv");
+    ok(&with(&["--case", "wi*", "--section", "S1", "--csv", &one]));
+    let one = rows(&d.read("one.csv"));
+    assert!(!one.is_empty() && one.len() < mine.len());
+    assert!(one.iter().all(|r| r[1] == "wind"));
+    let bad = with(&["--case", "storm"]);
+    assert!(text(&bad).contains("no such load case"), "{}", text(&bad));
 }

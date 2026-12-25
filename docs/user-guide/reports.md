@@ -1,8 +1,8 @@
 # Reports
 
 *Built 2026-12-12, in active development (not approved yet); roadmap
-O34, parts 1 to 3; the seventh report 2026-12-23, four more 2026-12-25.*
-One window, **Plans & sheets › Reports…**, makes eleven reports of the
+O34, parts 1 to 3; the seventh report 2026-12-23, seven more 2026-12-25.*
+One window, **Plans & sheets › Reports…**, makes fourteen reports of the
 line as documents:
 
 - **Line summary** — statistics, circuits, structures; for every span
@@ -48,6 +48,10 @@ line as documents:
   with the wind from both sides; how far each span is blown out to the
   right and to the left of the alignment
   ([below](#departure-angles-and-blowout)).
+- **Structure loads** — the loads on every structure in every load case of
+  the last run of Checks › Structure loads, factored and not, with **a
+  drawing of the forces**; where the routes' parameters differ, under which
+  set or combination of sets ([below](#structure-loads)).
 - **Usage** — how much of what is allowed the wires, the strings and the
   structures use, the governing row of each, from the last runs of their
   checks ([below](#usage)).
@@ -73,7 +77,8 @@ are the solved weather case's (as a span's properties and
 [Sagging panel](sagging.md)'s, the wire lengths the bill of materials'
 cut lengths, the clearance report's findings the check's own as its
 window and `ohl zones` list them, the wind and weight spans those the
-structures' usage is made from, the usage the checks' own. The command line gives the same: `ohl report`
+structures' usage is made from, the structure loads those of their
+window, the usage the checks' own. The command line gives the same: `ohl report`
 ([below](#on-the-command-line)). Implemented in `crates/ohl-reports`
 (the reports), `crates/ohl-document` (the printable page every report
 shares, also the [stringing charts](stringing-charts.md)') and the
@@ -97,7 +102,7 @@ changed since the last run; **Run** again then.
 
 | Control | What it does | Default |
 |---|---|---|
-| Line summary, Criteria report, Structure heights, Clearance report, Wire clearance report, Internal clearance report, Load cases by a design code, Wind and weight spans, Departure angles and blowout, Usage, Alignment points, Material per structure, Wire data | The report made; under them what it holds. | Line summary |
+| Line summary, Criteria report, Structure heights, Clearance report, Wire clearance report, Internal clearance report, Load cases by a design code, Wind and weight spans, Departure angles and blowout, Structure loads, Usage, Alignment points, Material per structure, Wire data | The report made; under them what it holds. | Line summary |
 
 ### 2 What it covers
 
@@ -110,6 +115,7 @@ changed since the last run; **Run** again then.
 | Load cases by a design code | No choice: the table as its window has it, whole. The line under it is the table's head line, in orange unless every structure is checked and within its capacity. Greyed until the table was read once. | — |
 | Vertical clearances, Radial clearances (clearance report) | Which check's **last run** the report takes (Checks › Ground clearances › Vertical clearances… or Radial clearances…): its rules, wind, circuits and routes as its window has them. Under the choice: how that run stands — not run yet, how many spans were below a rule and how many cross-sections it holds, or, in orange, what changed since (the line, the LiDAR points, the ground, the window's rules or settings: run the check again). | Vertical clearances |
 | Weather cases (wind and weight spans, departure angles) | The weather cases the line is solved in for the report, ticked in a menu that stays open. | Every case, also those added later |
+| Structure loads | No choice: the **last run** of [Checks › Structure loads](structure-loads-window.md), with the structures, load cases and settings of its window. The line under it says how it stands: not run yet, how many load cases and drawings it holds, or, in orange, that it is out of date. | — |
 | Usage | No choice: the **last runs** of Checks › Wire tensions, Checks › Strings and Checks › Structure loads, each with its own scope. The line under it says how each stands: not run, its last run, or out of date with what changed. Nothing is computed again. Greyed until one of them was run. | — |
 | Routes and alignments (alignment points) | The alignments ticked and those of the routes ticked. | Every alignment |
 
@@ -132,7 +138,7 @@ to route …: … sections checked; … other routes not checked"
 | Each section's own calculation (departure angles) | Each section in the condition and by the method set for it (Sections table), as the views draw it. One more solve of the line per weather case and wind side. | Ticked |
 | as strung; after creep; after the heaviest load; after creep or load, whichever sags more (wind and weight spans, departure angles) | The conditions of the wires the report is made in, every section by finite elements: one more solve of the line per weather case for each. After creep or load the wires hang lower: the vertical angles are larger, and the weight spans differ where the supports stand at different heights. | as strung |
 | Use local conditions (at the bottom; wind and weight spans, departure angles) | Solves the line with the structures' local wind, snow and ice on their spans, as in the checks: the wind for strength (wind and weight spans) or for clearances (departure angles). | Not ticked |
-| Each structure on its own page (material per structure) | On the printable page every structure's list starts a new printed page: one sheet to go with its material. | Not ticked |
+| Each structure on its own page (structure loads, material per structure) | On the printable page every structure starts a new printed page: a sheet of its own to hand on. | Not ticked |
 | (usage, alignment points, wire data) | No options. | — |
 | (clearance reports) | No options: the report is the check's. Cross-sections (views) are drawn for the worst 1000 findings below a rule and, in the clearance and internal clearance reports, for every rule's lowest; the table lists every finding (row). | — |
 
@@ -659,6 +665,57 @@ shapefiles: a point per wire point, and the points of the largest blowout.
 
 ![The Reports window, Results tab: the departure angles of the synthetic example without a limit, said NOT CHECKED, the largest and least vertical angle of each wire point with its weather case](../images/reports/reports-departure.png)
 
+### Structure loads
+
+The loads of the last run of Checks › Structure loads (`ohl report
+structure-loads`: computed as `ohl line --load-cases` does), as they are:
+
+1. **NOT CHECKED** first: no run, or one out of date with what changed
+   since; a load case not computed; loads incomplete because a wire at the
+   structure did not solve; structures without loads in the run.
+2. **Load cases**: weather case, condition of the wires, factors, on how
+   many structures; under each what it assumes (the wind's side, broken or
+   removed wires, local conditions, ice on the structures).
+3. **Largest loads of each structure**, factored: the largest one
+   with where it acts and its load case, then the largest transverse, longitudinal,
+   downward and upward component, each with its load case. They need not
+   act together.
+4. **Structure by structure and load case**: every load with its number,
+   point, sets and sections, transverse, longitudinal and vertical, factored
+   and not (kN); its moment about the point where it acts away from it (a post
+   insulator); and the **drawing**: the structure to scale, looking ahead
+   and seen from the right, an arrow for each load with its number, blue at
+   an attachment point, orange on the structure's own body. The arrows' scale
+   is the same in every load case of a structure, so its drawings compare.
+
+![The drawing of the forces of an invented tower in wind from the right: looking ahead the wires' loads to the left and down in blue and the wind on the tower's own body in orange; seen from the right the same loads, nearly all down; numbered as in the table, with the scale of the forces](../images/reports/structure-loads-drawing.png)
+
+The directions are the structure's own: transverse to the right looking
+ahead, longitudinal ahead, vertical down; negative the other way. The
+structure's own weight is not among the loads. The wind on its own body is
+where its type gives wind areas; a load case with wind without it is said
+NOT ON THE SAFE SIDE as the whole load on the structure.
+
+**Parameters**: on a line whose routes have different
+[parameters](route-parameters.md), each structure and load case names the set, or
+the combination of sets, its loads are under: the one with the larger usage
+(without a usage the larger load), as Checks › Structure loads keeps it. What
+is not taken — more combinations than are computed — stands above the tables,
+NOT ALL CHECKED.
+
+**Each solve**: with a wire broken in every span, or at calculation levels 3
+and 4, a component given is the largest over several solves. The components
+then need not act together: said NOT ON THE SAFE SIDE as one load, and a
+table lists every solve (without the loads on the structure's own body, the
+same in each).
+
+At most 1000 drawings: every structure's load case with its largest load
+first, then the next ones; said when some are left out. The tables hold
+every load. KML and shapefiles: a point per load where it acts, with its
+components.
+
+![The Reports window, Results tab: the structure loads of the synthetic example, every load with its load case, point and components in kN](../images/reports/reports-structure-loads.png)
+
 ### Usage
 
 1. **NOT CHECKED** first, before any number: a check not run, one that
@@ -811,6 +868,11 @@ makes it safe:
   computed after creep as before it: with the years it hangs lower than
   computed (put the maker's creep data into the wire file); a bimetallic wire computed as a bird cage, with limited
   compression or as a gap type: said as in every result, with why.
+- **Structure loads**: the wind on a structure's own body where its type gives
+  no wind areas (give them, or add it by hand); loads given as the largest over several solves are
+  no load acting together (*each solve* lists them); loads of a line not solved again since it
+  changed; combinations of the routes' parameters not computed: each said
+  above the tables with what makes it safe.
 - **Usage**: each check's own (its notes stand in the report), a check not
   run or out of date (above). A usage below 100 % says nothing about what
   a check does not look at.
@@ -835,6 +897,8 @@ ohl report spans LINE --weather CASES.ohlwc [--case NAME] [--condition initial|c
     [--section ID …] [--circuit NAME …] [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
 ohl report departure LINE --weather CASES.ohlwc [--case NAME] [--condition …] [--section ID …] \
     [--circuit NAME …] [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
+ohl report structure-loads LINE --weather CASES.ohlwc [--load-cases L.ohllc] [--case LOADCASE] [--local] \
+    [--section ID …] [--circuit NAME …] [--page-each] [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
 ohl report usage LINE --weather CASES.ohlwc [--case NAME] [--rules R.ohlr …] [--load-cases L.ohllc] \
     [--html F.html] [--csv F.csv]
 ohl report alignments LINE [--alignment ID …] [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
@@ -854,7 +918,10 @@ and `ohl line --load-cases` do: the tension and the string rules from
 `--rules` (else from the `.ohlr` files next to the line; one file with
 rules of each kind), the load cases from `--load-cases` (else the one
 `.ohllc` next to the line). What has no rules or no load cases is said
-first, NOT CHECKED. `--csv` writes the main table, and the report's other
+first, NOT CHECKED. `ohl report structure-loads` computes the loads of
+every structure in the same load cases; `--case` takes the load cases of
+that name (`*` `?`), `--section` and `--circuit` the structures holding
+them. `--local` takes the structures' local conditions in both. `--csv` writes the main table, and the report's other
 tables beside it (`F-structures.csv`, `F-blowout.csv`, …).
 
 `ohl report material` takes the parts library as `ohl parts` does:
@@ -932,6 +999,7 @@ cargo test --profile bench-fast -p ohl-reports --test country_speed -- --ignored
 | Wind and weight spans (part 4), one weather case, the sections solved in it | 38.0 s; the report 0.33 s (110 005 rows, 43 MB) |
 | Departure angles and blowout (part 4), one still weather case, the sections solved in it | 36.8 s (a case with wind is solved from both sides, not measured: about twice that); the report 1.7 s (204 220 rows, 133 MB) |
 | Alignment points and their report (part 4) | 0.27 s (3 036 rows) |
+| Structure loads | Not measured on the country: it reads the last run and solves nothing |
 | Usage | Not measured on the country: it reads the checks' last runs and solves nothing |
 | Internal clearance report: the views kept by the check | Not measured on the country: its structures have no type, so no body (NOT CHECKED). On the typed example (30 rows below a rule) the whole `ohl report internal`, check and views, takes 0.07 s |
 

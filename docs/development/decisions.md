@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (the structure loads as a report)
+
+Built, in active development (not approved yet). [Structure loads](../user-guide/reports.md#structure-loads),
+roadmap O34 part 7.
+
+- **The loads of the last run, none computed anew**: the report and Checks › Structure loads never differ. The
+  command line, which has no last run, computes them as `ohl line --load-cases` does.
+- **The set or combination of the routes' parameters is named** at every structure and load case, and what a larger
+  component under another one leaves open stands with the result.
+- **An envelope is not a load**: where a component is the largest over several solves (a wire broken in every span,
+  calculation levels 3 and 4) the report says NOT ON THE SAFE SIDE as one load, and lists every solve.
+- **The drawing shows the factored loads**, numbered as in the table, to one scale of forces in every load case of a
+  structure; the structure's shape is written once per structure.
+- **`ohl report usage --local`** takes the structures' local conditions for the structure loads too: before, only for
+  the wires and strings, and it did not say so.
+
 ## 2026-12-25 (writes of a joined project)
 
 Built, in active development (not approved yet). [Working together](../user-guide/server.md#working-together).

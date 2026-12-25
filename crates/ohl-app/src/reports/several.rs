@@ -80,6 +80,7 @@ fn check_state(kind: Kind, radial: bool, checks: &Checks<'_>) -> String {
             runs.design_code,
             checks.design_code.is_some_and(|t| t.outdated.is_some())
         ),
+        Kind::StructureLoads => format!("{} {}", runs.usage[2], checks.usage.stale()[2]),
         Kind::Usage => format!("{:?} {:?}", runs.usage, checks.usage.stale()),
         _ => String::new(),
     }

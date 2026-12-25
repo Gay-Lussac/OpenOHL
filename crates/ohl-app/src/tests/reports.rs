@@ -60,6 +60,11 @@ fn solved_reports(h: &mut Harness<'_, App>) {
             "reports-alignments",
         ),
         (Kind::WireData, "3 sections taken", "reports-wire-data"),
+        (
+            Kind::StructureLoads,
+            "The last run of Checks › Structure loads: 3 load cases",
+            "reports-structure-loads",
+        ),
     ] {
         {
             let r = h.state_mut().ready().unwrap();
@@ -74,10 +79,16 @@ fn solved_reports(h: &mut Harness<'_, App>) {
                 r.wire_tensions.start(&r.model, &ctx);
                 r.string_checks.start(&r.model, &ctx);
             }
+            if kind == Kind::StructureLoads {
+                let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../examples/synthetic-line/load-cases.ohllc");
+                r.model.sources.load_cases = Some(file);
+                r.loads.start(&r.model, &ctx);
+            }
         }
         run_until(h, |a| {
             let r = a.ready().unwrap();
-            !r.wire_tensions.job.running() && !r.string_checks.job.running()
+            !r.wire_tensions.job.running() && !r.string_checks.job.running() && !r.loads.running()
         });
         h.get_by_label("Setup").click();
         h.run();
@@ -92,6 +103,13 @@ fn solved_reports(h: &mut Harness<'_, App>) {
             assert_eq!(m.others.is_empty(), kind == Kind::Alignments);
             if kind == Kind::Usage {
                 assert!(m.not_safe[0].starts_with("NOT CHECKED"));
+            }
+            if kind == Kind::StructureLoads {
+                // Every load of the run, each once.
+                let own = r.loads.results.as_ref().unwrap().as_ref().unwrap();
+                let n: usize = own.iter().map(|c| c.loads.len()).sum();
+                assert_eq!(m.table.rows.len(), n);
+                assert!(m.document.html().contains("<svg "));
             }
         }
         shot(h, &format!("{picture}.png"));

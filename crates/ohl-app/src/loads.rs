@@ -1530,6 +1530,10 @@ impl LoadsPage {
         };
         Some(crate::reports::LoadsRun {
             usage,
+            loads: match &self.results {
+                Some(Ok(loads)) => loads,
+                _ => &[],
+            },
             failed: &self.failed,
             notes: &self.notes,
         })

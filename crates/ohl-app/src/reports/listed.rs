@@ -48,12 +48,12 @@ pub(super) fn library_written(
 }
 
 impl ReportsWindow {
-    /// *3 Options* of the material.
-    pub(super) fn material_ui(&mut self, ui: &mut egui::Ui) {
+    /// *3 Options* of the material and the structure loads.
+    pub(super) fn page_each_ui(&mut self, ui: &mut egui::Ui) {
         ui.checkbox(&mut self.page_each, "Each structure on its own page")
             .on_hover_text(
-                "On the printable page every structure's list starts a new printed page: one \
-                 sheet to go with its material. Off: one after the other.",
+                "On the printable page every structure starts a new printed page: a sheet of its \
+                 own to hand on. Off: one after the other.",
             );
     }
 

@@ -399,6 +399,49 @@ pub fn material_layers(m: &crate::material::Material) -> Vec<ReportLayer> {
     vec![l]
 }
 
+/// The structure loads' layer: a point per load, where it acts.
+pub fn structure_load_layers(
+    found: &[crate::structure_loads::OfStructure<'_>],
+) -> Vec<ReportLayer> {
+    use Kind::{Number, Text};
+    let mut l = ReportLayer::new(
+        "structure_loads",
+        vec![
+            ("structure", Text),
+            ("load_case", Text),
+            ("under", Text),
+            ("point", Text),
+            ("sections", Text),
+            ("trans_kN", Number),
+            ("long_kN", Number),
+            ("vert_kN", Number),
+            ("f_trans_kN", Number),
+            ("f_long_kN", Number),
+            ("f_vert_kN", Number),
+            ("missing", Text),
+        ],
+    );
+    for s in found {
+        for c in &s.cases {
+            for load in &c.loads {
+                let mut cells: Vec<Cell> = vec![
+                    s.structure.id.as_str().into(),
+                    c.case.case.name.as_str().into(),
+                    c.under.unwrap_or_default().into(),
+                    load.label.as_str().into(),
+                    load.sections.join("; ").into(),
+                ];
+                cells.extend(
+                    (load.local.iter().chain(&load.factored)).map(|v| Cell::from(v / 1000.0)),
+                );
+                cells.push(c.missing.join("; ").into());
+                l.push(Geometry::Point(load.at), cells, !c.missing.is_empty());
+            }
+        }
+    }
+    vec![l]
+}
+
 /// The alignments' layers: their points, and their lines.
 pub fn alignment_layers(a: &crate::alignment_points::AlignmentPoints) -> Vec<ReportLayer> {
     use Kind::{Number, Text};

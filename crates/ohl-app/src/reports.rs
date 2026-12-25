@@ -39,6 +39,7 @@ mod listed;
 pub mod notes;
 mod several;
 mod solved;
+use solved::LOADS_MENU;
 pub use solved::{LoadsRun, Solves, UsageRuns};
 
 /// Its page of the user guide.
@@ -105,6 +106,8 @@ pub enum Kind {
     Spans,
     /// The departure angles and the blowout.
     Departure,
+    /// The loads on the structures.
+    StructureLoads,
     /// The usage of the wires, strings and structures.
     Usage,
     /// The alignment points.
@@ -117,7 +120,7 @@ pub enum Kind {
 
 impl Kind {
     /// Every report, in the window's order.
-    pub const ALL: [Kind; 13] = [
+    pub const ALL: [Kind; 14] = [
         Kind::Summary,
         Kind::Criteria,
         Kind::Heights,
@@ -127,6 +130,7 @@ impl Kind {
         Kind::DesignCode,
         Kind::Spans,
         Kind::Departure,
+        Kind::StructureLoads,
         Kind::Usage,
         Kind::Alignments,
         Kind::Material,
@@ -137,7 +141,12 @@ impl Kind {
     pub fn takes_a_check(self) -> bool {
         matches!(
             self,
-            Kind::Clearances | Kind::Wires | Kind::Internal | Kind::DesignCode | Kind::Usage
+            Kind::Clearances
+                | Kind::Wires
+                | Kind::Internal
+                | Kind::DesignCode
+                | Kind::StructureLoads
+                | Kind::Usage
         )
     }
 
@@ -164,6 +173,7 @@ impl Kind {
             Kind::DesignCode => ohl_structure_link::line_report::REPORT,
             Kind::Spans => "Wind and weight spans",
             Kind::Departure => "Departure angles and blowout",
+            Kind::StructureLoads => "Structure loads",
             Kind::Usage => "Usage",
             Kind::Alignments => "Alignment points",
             Kind::Material => "Material per structure",
@@ -183,6 +193,7 @@ impl Kind {
             Kind::DesignCode => "design-code-load-cases",
             Kind::Spans => "wind-weight-spans",
             Kind::Departure => "departure-angles",
+            Kind::StructureLoads => "structure-loads",
             Kind::Usage => "usage",
             Kind::Alignments => "alignment-points",
             Kind::Material => "material",
@@ -240,6 +251,12 @@ impl Kind {
                  with the wind from both sides; and how far each span is blown out to the right \
                  and to the left of the alignment"
             }
+            Kind::StructureLoads => {
+                "The loads on every structure in every load case of the last run of Checks › \
+                 Structure loads, at each attachment point and on its own body, factored and not, \
+                 with a drawing of the forces; per structure the largest; where the routes' \
+                 parameters differ, the set or combination of sets each is under"
+            }
             Kind::Usage => {
                 "How much of what is allowed the wires, the strings and the structures use, the \
                  governing row of each, from the last runs of Checks › Wire tensions, Strings and \
@@ -275,8 +292,10 @@ const REPORT_HELP: (&str, &str) = (
      clearance report is made from the last run of the Vertical or Radial clearances window \
      (Checks › Ground clearances), the wire clearance report from the last run of Checks › \
      Wire clearances, the internal clearance report from the last run of Checks › Internal \
-     clearances: their findings as they are, and a cross-section or a view at each. The usage \
-     report is made from the last runs of Checks › Wire tensions, Strings and Structure loads. The \
+     clearances: their findings as they are, and a cross-section or a view at each. The structure \
+     loads are those of the last run of Checks › Structure loads, with a drawing of the forces. The \
+     usage report is made from the last runs of Checks › Wire tensions, Strings and Structure \
+     loads. The \
      wind and weight spans and the departure angles are solved here, in every weather case \
      ticked. The material per structure is made from the parts library (Libraries › Parts), the \
      wire data from the wire library (Libraries › Wires).",
@@ -461,7 +480,8 @@ pub struct ReportsWindow {
     pub radial: bool,
     /// The heights without the wires.
     pub no_wires: bool,
-    /// The material with each structure on a printed page of its own.
+    /// The structure loads and the material with each structure on a printed
+    /// page of its own.
     pub page_each: bool,
     /// The weather case of the wires (an index in the model's cases; none:
     /// the coldest without wind and ice).
@@ -657,6 +677,15 @@ impl ReportsWindow {
                     .to_owned()
             });
         }
+        if self.kind == Kind::StructureLoads {
+            return match checks.usage.structures {
+                None => Some(format!("no structure loads run yet ({LOADS_MENU})")),
+                Some((LoadsRun { usage: Err(e), .. }, _)) => Some(format!(
+                    "the last run of the structure loads did not finish: {e}"
+                )),
+                Some(_) => None,
+            };
+        }
         if self.kind == Kind::Alignments {
             return (model.line.alignments.is_empty())
                 .then(|| "the line has no alignment (Routes & alignments)".to_owned());
@@ -738,6 +767,8 @@ impl ReportsWindow {
                 checks.runs.design_code,
                 checks.design_code.is_some_and(|t| t.outdated.is_some()),
             ),
+            Kind::StructureLoads => check((checks.runs.usage[2], 0), checks.usage.stale()[2])
+                .the("the options", &self.page_each),
             Kind::Usage => a.the(
                 "the checks it is made from",
                 &(checks.runs.usage, checks.usage.stale()),
@@ -804,6 +835,7 @@ impl ReportsWindow {
             Kind::Wires => return self.start_wires(model, ctx, checks),
             Kind::Internal => return self.start_internal(model, ctx, checks),
             Kind::DesignCode => return self.start_design_code(model, ctx, checks),
+            Kind::StructureLoads => return self.start_structure_loads(model, ctx, checks),
             Kind::Usage => return self.start_usage(model, ctx, checks),
             Kind::Alignments => return self.start_alignments(model, ctx, checks),
             Kind::Material => return self.start_material(model, ctx, checks),
@@ -964,6 +996,7 @@ impl ReportsWindow {
                 | Kind::DesignCode
                 | Kind::Spans
                 | Kind::Departure
+                | Kind::StructureLoads
                 | Kind::Usage
                 | Kind::Alignments
                 | Kind::Material
@@ -1252,7 +1285,14 @@ impl ReportsWindow {
         }
         if self.kind.takes_a_check() {
             let n = drawings(self.kind, self.radial, checks);
-            let what = check_ui::count(n, "cross-section");
+            let what = check_ui::count(
+                n,
+                if self.kind == Kind::StructureLoads {
+                    "drawing"
+                } else {
+                    "cross-section"
+                },
+            );
             if self.job.estimate(n.max(1)).is_some() {
                 return check_ui::Plan::new(what, n.max(1)).words(&self.job);
             }
@@ -1651,7 +1691,7 @@ impl ReportsWindow {
                     ui.colored_label(ui.visuals().warn_fg_color, egui::RichText::new(e).small());
                 }
             }
-            Kind::Material => self.material_ui(ui),
+            Kind::Material | Kind::StructureLoads => self.page_each_ui(ui),
             Kind::Criteria | Kind::Alignments | Kind::WireData => {
                 ui.label(egui::RichText::new("No options.").small().weak());
             }
@@ -1772,7 +1812,10 @@ impl ReportsWindow {
                 }
             }))
             .collect();
-        check_ui::ResultTable::new("report-table", cols)
+        // Each table of each report its own: its columns' widths and what it
+        // is sorted by are not another's.
+        let id = format!("report-table-{}-{}", kind.stem(), self.shown);
+        check_ui::ResultTable::new(&id, cols)
             .rows_kept(rows)
             .no_filter()
             .csv("report.csv")
@@ -1972,6 +2015,8 @@ fn drawings(kind: Kind, radial: bool, checks: &Checks<'_>) -> usize {
             Some((Ok(r), _)) => r.views.len(),
             _ => 0,
         },
+        Kind::StructureLoads => (checks.usage.structures)
+            .map_or(0, |(l, _)| ohl_reports::structure_loads::drawings(l.loads)),
         _ => 0,
     }
 }
@@ -1981,6 +2026,28 @@ fn drawings(kind: Kind, radial: bool, checks: &Checks<'_>) -> usize {
 fn last_run_words(kind: Kind, checks: &Checks<'_>) -> (String, bool) {
     if kind == Kind::Usage {
         return checks.usage.words();
+    }
+    if kind == Kind::StructureLoads {
+        return match checks.usage.structures {
+            None => (format!("Not run yet: run {LOADS_MENU}… first."), true),
+            Some((LoadsRun { usage: Err(e), .. }, _)) => {
+                (format!("Its last run did not finish: {e}"), true)
+            }
+            Some((l, stale)) => {
+                let mut w = format!(
+                    "The last run of {LOADS_MENU}: {} — {} to draw (the structures, load cases \
+                     and settings of its window).",
+                    check_ui::count(l.loads.len(), "load case"),
+                    check_ui::count(drawings(kind, false, checks), "drawing")
+                );
+                if let Some(what) = stale {
+                    w.push_str(&format!(
+                        " Out of date: {what} changed since — run it again."
+                    ));
+                }
+                (w, stale.is_some())
+            }
+        };
     }
     if kind == Kind::DesignCode {
         return match checks.design_code {

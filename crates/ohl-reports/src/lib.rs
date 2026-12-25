@@ -32,6 +32,8 @@
 //!   sides, and how far each span reaches beside the alignment.
 //! - [`usage`]: the **usage** — the governing rows of the wire tension, the
 //!   string and the structure checks in one document.
+//! - [`structure_loads`]: the **structure loads** — per structure and load
+//!   case the loads at its points, with a drawing of the forces.
 //! - [`alignment_points`]: the **alignment points** — stations,
 //!   coordinates, angles and lengths.
 //! - [`material`]: the **material per structure** — the bill of parts as a
@@ -59,6 +61,7 @@ pub mod project_notes;
 pub mod sheet_tables;
 mod sides;
 pub mod span_report;
+pub mod structure_loads;
 pub mod summary;
 #[cfg(test)]
 #[path = "../../../tools/test_temp_dirs.rs"]

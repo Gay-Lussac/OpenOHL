@@ -12,8 +12,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use eframe::egui;
 use ohl_line::local::Purpose;
-use ohl_loads::WireCondition;
 use ohl_loads::capacity::CaseUsage;
+use ohl_loads::{CaseLoads, WireCondition};
 use ohl_reports::Run;
 use ohl_reports::usage::{Inputs, Last, Structures};
 
@@ -47,9 +47,14 @@ impl Default for Solves {
     }
 }
 
+/// Where the structure loads are run.
+pub(super) const LOADS_MENU: &str = "Checks › Structure loads";
+
 /// The structures' last run (Checks › Structure loads).
 #[derive(Clone, Copy)]
 pub struct LoadsRun<'a> {
+    /// The loads per load case (none: the run did not finish).
+    pub loads: &'a [CaseLoads],
     /// The usage per load case, or why the run did not finish.
     pub usage: Result<&'a [CaseUsage], &'a str>,
     /// The load cases not computed.
@@ -74,11 +79,7 @@ pub struct UsageRuns<'a> {
 }
 
 /// Where the three are run.
-const SOURCES: [&str; 3] = [
-    "Checks › Wire tensions",
-    "Checks › Strings",
-    "Checks › Structure loads",
-];
+const SOURCES: [&str; 3] = ["Checks › Wire tensions", "Checks › Strings", LOADS_MENU];
 
 impl UsageRuns<'_> {
     /// None of them was run.
@@ -126,6 +127,14 @@ impl UsageRuns<'_> {
         };
         (format!("{}.{end}", parts.join("; ")), bad)
     }
+}
+
+/// The load cases a run did not compute, with why and for which structures.
+fn not_computed(run: &LoadsRun<'_>) -> Vec<(String, String, Vec<String>)> {
+    run.failed
+        .iter()
+        .map(|f| (f.case.clone(), f.why.clone(), f.structures.clone()))
+        .collect()
 }
 
 /// The purpose and the names of **Use local conditions** of a report.
@@ -361,12 +370,9 @@ impl ReportsWindow {
             }
         }
         let runs = checks.usage;
-        let failed: Vec<(String, String, Vec<String>)> = runs
+        let failed = runs
             .structures
-            .iter()
-            .flat_map(|(l, _)| l.failed)
-            .map(|f| (f.case.clone(), f.why.clone(), f.structures.clone()))
-            .collect();
+            .map_or(Vec::new(), |(l, _)| not_computed(&l));
         let inp = Inputs {
             line: &model.line,
             wires: last(runs.wires, |r| (&r.report, r.rules.as_slice())),
@@ -392,6 +398,58 @@ impl ReportsWindow {
         let title = ohl_reports::title_of(&model.line, "Line");
         let report = ohl_reports::usage::report(&inp, &u, &title, &ohl_drawing::today());
         self.start_made(model, ctx, checks, report);
+    }
+
+    /// The structure loads of the last run, in the background (its drawings
+    /// take a while on a long line): nothing solved.
+    ///
+    /// Expected cost: linear in the loads and in the members drawn.
+    pub(super) fn start_structure_loads(
+        &mut self,
+        model: &Model,
+        ctx: &egui::Context,
+        checks: &Checks<'_>,
+    ) {
+        let Some((run, stale)) = checks.usage.structures else {
+            return;
+        };
+        let last = match run.usage {
+            Err(e) => Err(e.to_owned()),
+            Ok(usage) => Ok((run.loads.to_vec(), usage.to_vec())),
+        };
+        let failed = not_computed(&run);
+        let notes = run.notes.to_vec();
+        let stale = stale.map(str::to_owned);
+        let line = model.line.clone();
+        let page_each = self.page_each;
+        self.done = Arc::new(AtomicUsize::new(0));
+        self.total = 1;
+        self.job.run_units = super::drawings(Kind::StructureLoads, false, checks).max(1);
+        let asked = self.asked(model, Kind::StructureLoads, checks);
+        self.job.start_at(ctx, model.revision(), asked, move || {
+            let inp = ohl_reports::structure_loads::Inputs {
+                line: &line,
+                loads: match &last {
+                    Err(e) => Last::Failed(e.clone()),
+                    Ok((cases, usage)) => Last::Run {
+                        result: ohl_reports::structure_loads::Loads {
+                            cases,
+                            usage,
+                            failed: &failed,
+                            notes: &notes,
+                        },
+                        stale,
+                    },
+                },
+                structures: None,
+                source: LOADS_MENU,
+                run_here: false,
+                page_each,
+            };
+            let title = ohl_reports::title_of(&line, "Line");
+            let report = ohl_reports::structure_loads::report(&inp, &title, &ohl_drawing::today());
+            Ok(Made::of(Kind::StructureLoads, &line.crs, report))
+        });
     }
 
     /// The alignment points' report.

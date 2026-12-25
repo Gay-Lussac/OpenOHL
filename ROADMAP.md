@@ -2057,9 +2057,13 @@ project's notes on the first page, kept in the project per line
 reports in one document with its contents, judged by the worst
 ([Several reports](docs/user-guide/reports.md#several-reports-in-one-document));
 the choice of the columns.
+*Part 7 (2026-12-25), in active development, not approved yet:* the
+structure loads per structure and load case with a drawing of the forces,
+the set or combination of the routes' parameters named
+([Reports](docs/user-guide/reports.md#structure-loads)), `ohl report
+structure-loads`.
 *Next:* the danger trees, galloping and thermal checks as
-documents with a cross-section each, the structure load tables with a
-drawing of the forces.
+documents with a cross-section each.
 *Not now:* RTF files (the printable page opens in word processors),
 printing from inside the application (the web browser prints the page),
 the points of a report imported as survey points.
