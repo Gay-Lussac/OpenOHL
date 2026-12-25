@@ -15,6 +15,12 @@ use crate::mm;
 pub const BUCKLING_NOT_CHECKED: &str = "plate buckling not checked (neither ASCE 10-97 nor SIA \
                                         263 gives a rule for a gusset plate in compression)";
 
+/// Why a part's check that needs its ultimate strength is left out, and
+/// what makes it possible ([`Checked::left_out`]).
+pub const NO_ULTIMATE: &str = "no ultimate strength";
+/// See [`NO_ULTIMATE`].
+pub const GIVE_ULTIMATE: &str = "give the ultimate strength";
+
 /// A plate's thickness and steel.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PlateSteel {
@@ -72,6 +78,18 @@ pub struct Checked {
 }
 
 impl Checked {
+    /// Says not on the safe side (once) that `what` is not checked: `why`
+    /// not, and what to do about it (`remedy`).
+    pub fn left_out(&mut self, what: &str, why: &str, remedy: &str) {
+        note_once(
+            &mut self.not_safe,
+            format!(
+                "{what} not checked ({why}) — it can govern, the usage then higher than shown; \
+                 {remedy}"
+            ),
+        );
+    }
+
     /// The check using most, and its usage (none: nothing checked). A
     /// distance is kept or not: it governs only when not kept (its share
     /// above 1), never as a share of a resistance.

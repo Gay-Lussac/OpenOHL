@@ -33,7 +33,7 @@ pub use ohl_lattice_common::joints::{
     BUCKLING_NOT_CHECKED, BoltGroup, Checked, Extra, PLATE_K, PlateCheck, PlateSteel, WeldInput,
     WeldKind, moment_factor, whitmore_width,
 };
-use ohl_lattice_common::joints::{PlateCode, end_of, plate_distances};
+use ohl_lattice_common::joints::{GIVE_ULTIMATE, NO_ULTIMATE, PlateCode, end_of, plate_distances};
 use ohl_lattice_common::mm;
 
 /// SIA 263's own part of the plate checks.
@@ -124,9 +124,7 @@ fn sia263_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
                 ));
             }
         }
-        (None, _) => out
-            .notes
-            .push("bearing not checked (no ultimate strength)".into()),
+        (None, _) => out.left_out("bearing on the plate", NO_ULTIMATE, GIVE_ULTIMATE),
         (_, None) => out
             .notes
             .push("bearing not checked (the plate's edge not reached)".into()),
@@ -178,9 +176,11 @@ fn sia263_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
         (_, _, None, false) => out
             .notes
             .push("block shear not checked (the plate's edge not reached)".into()),
-        _ => out
-            .notes
-            .push("block shear not checked (no yield or ultimate strength)".into()),
+        _ => out.left_out(
+            "net and block shear of the plate",
+            "no yield or ultimate strength",
+            "give the plate's steel",
+        ),
     }
     // 5.1.2.1: the gross section (38); in tension the net section (39).
     let a = t * g.width;
@@ -210,9 +210,7 @@ fn sia263_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
                     / gamma_m2(),
                 distance: false,
             }),
-            None => out
-                .notes
-                .push("net section not checked (no ultimate strength)".into()),
+            None => out.left_out("net section of the plate", NO_ULTIMATE, GIVE_ULTIMATE),
         }
     }
     // End and edge distances (Table 17).

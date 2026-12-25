@@ -210,6 +210,10 @@ Design values with \\( \gamma_{M1} = 1.05 \\), \\( \gamma_{M2} = 1.25 \\)
   and \\( A_t = t\,(e_2 + \text{span} - (n_\text{lines} - \tfrac12)d_0) \\).
 - **Gross section** (38) in tension and compression; the net section (39)
   in tension only (6.2.4.1: in compression the holes are not deducted).
+- **A plate without an ultimate strength** (2026-12-25): bearing, net and
+  block shear and the net section are not checked, said **NOT ON THE SAFE
+  SIDE** (any of them can govern; give the ultimate strength). The gross
+  section and the distances of Table 17 need none and are checked.
 - **Compression**: SIA 263 gives no rule for a gusset plate's buckling
   (its 4.5.3 effective widths are for the elements of members):
   the plate's buckling as a strut, an assumption on the safe side

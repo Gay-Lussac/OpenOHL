@@ -40,7 +40,7 @@ use ohl_lattice_common::groups::{
 pub use ohl_lattice_common::groups::{
     Bolt, BoltTension, Group, GroupResult, GroupTension, Load, Ply, Tee,
 };
-use ohl_lattice_common::joints::note_once;
+use ohl_lattice_common::joints::{GIVE_ULTIMATE, NO_ULTIMATE, note_once};
 use ohl_lattice_common::mm;
 
 /// What ASCE 10-97 says of packings in a group's bolts' grips (O49 stage
@@ -183,10 +183,11 @@ pub fn bolt_checks(b: &Bolt, plies: &[Ply], l: &Load) -> Checked {
     for (i, p) in plies.iter().enumerate() {
         let t = p.thickness;
         match (p.fu, b.ultimate) {
-            (None, _) => out.not_safe.push(format!(
-                "bearing on {} not checked (no ultimate strength)",
-                p.part
-            )),
+            (None, _) => out.left_out(
+                &format!("bearing on {}", p.part),
+                NO_ULTIMATE,
+                GIVE_ULTIMATE,
+            ),
             (Some(fu_p), fb) => {
                 if fb.is_none() {
                     note_once(

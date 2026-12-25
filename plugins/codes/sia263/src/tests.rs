@@ -1000,3 +1000,31 @@ fn an_ends_bolt_and_notes_are_shown() {
         c.joints
     );
 }
+
+/// A plate without an ultimate strength (2026-12-25; before, plain
+/// remarks beside a passing gross section): bearing, net and block shear
+/// and the net section are said not on the safe side with what to give; its
+/// gross section and Table 17's distances, which need no such strength, are
+/// still checked (M16: e_1 25 mm, e_2 20 mm).
+#[test]
+fn a_plate_without_an_ultimate_strength() {
+    crate::params::set(crate::params::Params::default());
+    let c = bolted(&group(), &PlateSteel { fu: None, ..STEEL }, 200e3);
+    let said = c.not_safe.join("; ");
+    for w in [
+        "bearing on the plate not checked (no ultimate strength) — it can govern, the usage then \
+         higher than shown; give the ultimate strength",
+        "net and block shear of the plate not checked (no yield or ultimate strength)",
+        "net section of the plate not checked (no ultimate strength)",
+    ] {
+        assert!(said.contains(w), "{w}: {said}");
+    }
+    assert!(
+        !c.notes.iter().any(|n| n.contains("not checked")),
+        "{:?}",
+        c.notes
+    );
+    assert!(find(&c, "(38)").resistance > 0.0);
+    assert!((find(&c, "e_1").demand - 0.025).abs() < 1e-12);
+    assert!((find(&c, "e_2").demand - 0.020).abs() < 1e-12);
+}

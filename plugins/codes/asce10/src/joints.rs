@@ -26,7 +26,7 @@ pub use ohl_lattice_common::joints::{
     BUCKLING_NOT_CHECKED, BoltGroup, Checked, Extra, PLATE_K, PlateCheck, PlateSteel, WeldInput,
     WeldKind, moment_factor, whitmore_width,
 };
-use ohl_lattice_common::joints::{PlateCode, end_of, plate_distances};
+use ohl_lattice_common::joints::{GIVE_ULTIMATE, NO_ULTIMATE, PlateCode, end_of, plate_distances};
 
 /// A punched hole is taken this much larger in the net section and block
 /// shear (ASCE 10-97 3.10.1, 3.10.2: 1/16 in.), m.
@@ -99,9 +99,7 @@ fn asce10_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
             resistance: nb * 1.5 * fu * d * t,
             distance: false,
         }),
-        None => out
-            .not_safe
-            .push("bearing on the plate not checked (no ultimate strength)".into()),
+        None => out.left_out("bearing on the plate", NO_ULTIMATE, GIVE_ULTIMATE),
     }
     let e = end_of(g, n);
     // Block shear (Eq. 3.10-1, applied to the plate's block).
@@ -152,9 +150,11 @@ fn asce10_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
         (_, _, None) => out
             .notes
             .push("block shear not checked (the plate's edge not reached)".into()),
-        _ => out
-            .not_safe
-            .push("block shear of the plate not checked (no yield or ultimate strength)".into()),
+        _ => out.left_out(
+            "block shear of the plate",
+            "no yield or ultimate strength",
+            "give the plate's steel",
+        ),
     }
     // Net section (3.10.1), tension.
     if n > 0.0 {

@@ -43,7 +43,7 @@ use ohl_lattice_common::groups::{
 pub use ohl_lattice_common::groups::{
     Bolt, BoltTension, Group, GroupResult, GroupTension, Load, Ply, Tee,
 };
-use ohl_lattice_common::joints::note_once;
+use ohl_lattice_common::joints::{GIVE_ULTIMATE, NO_ULTIMATE, note_once};
 use ohl_lattice_common::mm;
 
 /// The tension checks of bolt `b` pulled by `t` (N) with its shear force
@@ -301,10 +301,11 @@ pub fn bolt_checks(b: &Bolt, plies: &[Ply], l: &Load, reduce: &(f64, String)) ->
                     distance: false,
                 });
             }
-            None => out.not_safe.push(format!(
-                "bearing on {} not checked (no ultimate strength)",
-                p.part
-            )),
+            None => out.left_out(
+                &format!("bearing on {}", p.part),
+                NO_ULTIMATE,
+                GIVE_ULTIMATE,
+            ),
         }
         if side.is_some_and(|e2| e2 < d0) {
             note_once(
