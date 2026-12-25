@@ -405,3 +405,106 @@ fn section_choices_are_listed_once_per_revision() {
     assert_eq!(made(), before + 4);
     std::fs::remove_dir_all(sections.parent().unwrap()).unwrap();
 }
+
+/// The same profiles in another steel: a whole file ticked, the steel
+/// chosen, written as one file with each profile's entry by its thickness;
+/// one step of the undo; done again, everything is there and nothing is
+/// doubled; one ticked in the list; Escape closes the form.
+#[test]
+fn the_same_profiles_in_another_steel() {
+    let path = copy_of("type-02.ohls", "seclib-steel");
+    let sections = path.parent().unwrap().join("Sections");
+    std::fs::create_dir_all(&sections).unwrap();
+    let shipped = ohl_core::files::shipped_library("start/sections");
+    for f in ["european-steels.ohlsec", "european-equal-angles.ohlsec"] {
+        std::fs::copy(shipped.join(f), sections.join(f)).unwrap();
+    }
+    // A bar thicker than any entry, of a steel whose range is not known.
+    let own = "format = \"ohl-sections\"\nversion = 1\n[[material]]\nid = \"my-steel\"\n\
+        elasticity = \"210 GPa\"\nyield = \"300 MPa\"\n[[section]]\nid = \"BAR60\"\n\
+        shape = \"round_bar\"\nd = \"60 mm\"\nmaterial = \"my-steel\"\n";
+    std::fs::write(sections.join("own.ohlsec"), own).unwrap();
+    let mut h = harness(&path);
+    menu(&mut h, "Design", "Cross-sections & materials");
+    h.state_mut()
+        .sheets
+        .insert(Panel::SectionsMaterials, Sheet::Library);
+    h.run();
+    h.get_by_label("Same profiles in another steel\u{2026}")
+        .click();
+    h.run_steps(3);
+    h.get_by_label("0 ticked. Tick the cross-sections to copy.");
+    h.get_by_label("european-equal-angles.ohlsec (55)").click();
+    h.run_steps(3);
+    h.get_by_label("own.ohlsec (1)").click();
+    h.run_steps(3);
+    h.get_by_label("56 ticked. Choose the steel.");
+    // (The list of steels is a drop-down.)
+    h.state_mut().section_editor.steel.as_mut().unwrap().steel = "s235".into();
+    h.run_steps(3);
+    h.get_by_label("up to 16 mm, fy 235 MPa");
+    h.get_by_label("Not copied: 1");
+    h.get_by_label("BAR60: 60 mm thick: s235 is given up to 40 mm only");
+    crate::start_ui_tests::screen(&mut h, "same-profiles-in-another-steel");
+    h.get_by_label("Write the copies").click();
+    h.run_steps(3);
+    // (All from one file, the bar being refused: that file's name.)
+    let made = sections.join("european-equal-angles-s235.ohlsec");
+    assert!(made.is_file());
+    let lib = &h.state().loads.sections;
+    let of = |id: &str| lib.section(id).unwrap().material.clone().unwrap();
+    assert_eq!(
+        (of("L100x10-s235").as_str(), of("L200x18-s235").as_str()),
+        ("s235-t16", "s235-t40")
+    );
+    assert_eq!(lib.sections.len(), 55 + 1 + 55);
+    assert!(h.state().section_editor.steel.is_none());
+    assert_eq!(
+        h.state().undo_name().as_deref(),
+        Some("cross-section library: 55 cross-sections in s235")
+    );
+    // One step back and again.
+    h.state_mut().undo();
+    assert!(!made.exists());
+    assert_eq!(h.state().loads.sections.sections.len(), 56);
+    h.state_mut().redo();
+    assert_eq!(h.state().loads.sections.sections.len(), 111);
+    // Again: all are there.
+    use crate::steel_copies::SteelCopies;
+    let mut ask = SteelCopies {
+        steel: "s235".into(),
+        ticked: ["L100x10".to_owned()].into(),
+        ..SteelCopies::default()
+    };
+    let text = std::fs::read_to_string(&made).unwrap();
+    assert!(h.state_mut().write_steel_copies(&ask).is_err());
+    assert_eq!(std::fs::read_to_string(&made).unwrap(), text);
+    // Into a steel whose range is typed; without it nothing is written.
+    ask.steel = "my-steel".into();
+    assert!(h.state_mut().write_steel_copies(&ask).is_err());
+    ask.typed.insert("my-steel".into(), "9 mm".into());
+    assert!(h.state_mut().write_steel_copies(&ask).is_err(), "10 mm");
+    ask.typed.insert("my-steel".into(), "10".into());
+    let said = h.state_mut().write_steel_copies(&ask).unwrap();
+    assert_eq!(
+        said,
+        "1 cross-section in my-steel written into european-equal-angles-my-steel.ohlsec"
+    );
+    assert!(
+        h.state()
+            .loads
+            .sections
+            .section("L100x10-my-steel")
+            .is_some()
+    );
+    // Escape: closed, nothing written.
+    h.run_steps(2);
+    h.get_by_label("Same profiles in another steel\u{2026}")
+        .click();
+    h.run_steps(3);
+    assert!(h.state().section_editor.steel.is_some());
+    h.key_press(eframe::egui::Key::Escape);
+    h.run_steps(3);
+    assert!(h.state().section_editor.steel.is_none());
+    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+}

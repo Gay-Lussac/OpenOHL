@@ -114,8 +114,8 @@ folder beside it as before; `ohl` takes `--sections
 libraries/start/sections`.
 
 **The steels.** Every profile names S355, `s355-t16` up to 16 mm thick and
-`s355-t40` above; for another steel change `material` of the cross-section
-(**✏** in the cross-section library), e.g. to `s235-t16`. The steels come
+`s355-t40` above; for another steel make copies of them, a whole file at once:
+[The same profiles in another steel](#the-same-profiles-in-another-steel). The steels come
 with the profiles. Where a library of yours has steels of the same ids
 already, yours are kept and the message says which file they are in; where it
 has some of them only, nothing is brought and the message says why.
@@ -130,7 +130,8 @@ ones are brought. Two cases to know:
   one may be chosen;
 - **Create the members** starts, unless you choose a family, from the equal
   angles of the steel that has the most of them. Beside the fifteen invented
-  ones that is the European series.
+  ones that is the European series; of copies in several steels, as many in
+  each, the lowest yield strength.
 
 A longer family takes longer to try, each size is one check
 ([measured](member-sizing.md#how-long-a-longer-family-takes)).
@@ -416,6 +417,57 @@ cross-sections naming it and its `default_material` follow), **copy**
 duplicates it, **🗑** deletes it — refused while a cross-section of its file
 names it or it is the file's `default_material`. Each change is one step
 of Edit › Undo, as for the cross-sections.
+
+### The same profiles in another steel
+
+*2026-12-25, built, in active development, not approved yet.*
+
+**What it does.** **Same profiles in another steel…**, beside *+ New
+cross-section*, copies cross-sections of the library, one or a whole file, into
+another steel the library has: `L100x10` of S355 becomes `L100x10-s235`. Each
+copy gets the steel's entry **for its thickness**; what no entry fits is
+refused and said. The cross-sections copied, and the members that have them, stay
+as they are.
+
+![The form in the Cross-section library tab: steel s235 with its two entries, up to 16 and up to 40 mm, the file of 55 equal angles ticked, what is written and one bar refused; below it the list with its ticks](../images/structure-tools/steel-copies.png)
+
+1. Open **Design › Cross-sections & materials**, tab **Cross-section library**, and
+   press **Same profiles in another steel…**.
+2. Choose the **Steel**. Not among them? Add its materials first (**+ New
+   material**, one per range of thickness with the same **grade**, or bring the
+   [European steels](#the-libraries-to-start-with)).
+3. Tick a **Whole file**, or single cross-sections in the list below; with a
+   search, **Tick all listed** ticks what it finds.
+4. Read what will be written and what not; **Write the copies**.
+
+| Setting | Default | What it does |
+|---|---|---|
+| **Steel** | none | the materials that name one **grade** are one steel; a material without a grade is one by itself |
+| **up to … mm** beside each material | read from the end of the material's id: `-t16` is up to 16 mm | up to which thickness its strength is given. Where the id does not say it, type it from the steel's table; until then no profile takes that material |
+| **Whole file** | not ticked | ticks or unticks all cross-sections of the file |
+| **copy** (list) | not ticked | one cross-section; **Untick all** clears them |
+| **Write the copies** | — | writes them into one file beside the others: `european-equal-angles-s235.ohlsec` where all are of one file, else `profiles-s235.ohlsec`; added at its end if it is there. Where the library is a single file, into that one. **One step of Edit › Undo** |
+| **Cancel** (Escape) | — | nothing is written |
+
+**Which entry a profile gets**: the one with the smallest range its thickness is
+in. The thickness is that of its **thickest** plate, on the safe side: of a channel
+or an I-section the larger of web and flange, of a tube the wall, of a round
+bar the diameter. A profile thicker than every range is refused ("60 mm thick:
+s235 is given up to 40 mm only"), never given a strength for thinner plates; so is a
+`general` cross-section, whose plates are not known.
+
+**No id twice**: refused too are a profile that is in the steel already (under
+whatever id) and a copy whose id another cross-section has. Pressing it again
+therefore writes only what is new.
+
+**What the copies keep**: dimensions, given properties, comments, the
+description (where the dimensions are from) and once, in the file, the head of the file
+they are from with its sources and licence. Whether a mill sells a size in
+that steel is not known to the program: ask your supplier.
+
+**What follows**: the copies are a [family](member-sizing.md) of their own for the
+member sizer, so groups of the first steel go on choosing among theirs. The
+strengths are those of the materials: no value is changed.
 
 ## Several files
 

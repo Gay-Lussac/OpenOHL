@@ -26,6 +26,7 @@ use toml_edit::DocumentMut;
 
 use crate::app::{StructureApp, error_label};
 use crate::section_picker::{Choice, MANY, finds, heading};
+use crate::steel_copies::SteelCopies;
 
 /// How often the library folder is looked at again (files written by the
 /// line application, another window).
@@ -117,6 +118,8 @@ pub struct SectionEditor {
     /// The sections members may take, for the structure file's
     /// revision and the libraries' stamp ([`SectionEditor::choices`]).
     choices: Option<(ChoicesKey, Arc<[Choice]>)>,
+    /// The form *Same profiles in another steel*, while it is open.
+    pub steel: Option<SteelCopies>,
     /// What the library's list is searched for.
     search: String,
     undo: Vec<LibraryEdit>,
@@ -405,6 +408,12 @@ pub fn section_choices(library: &SectionLibrary, doc: &DocumentMut) -> Vec<Choic
         }
     }
     all
+}
+
+/// A path's file name, as shown.
+pub(crate) fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map_or(String::new(), |n| n.to_string_lossy().into_owned())
 }
 
 /// Writes `text` to `path` (its folder made).
@@ -699,6 +708,22 @@ impl StructureApp {
                         draft: SectionDraft::new("", SHAPES[0].name),
                     });
                 }
+                let some = files
+                    .iter()
+                    .any(|f| f.read.as_ref().is_ok_and(|l| !l.sections.is_empty()));
+                if ui
+                    .add_enabled(
+                        some && self.section_editor.steel.is_none(),
+                        egui::Button::new("Same profiles in another steel…"),
+                    )
+                    .on_hover_text(
+                        "Copies of cross-sections, or of a whole file, in another steel of the \
+                         library, by their thickness",
+                    )
+                    .clicked()
+                {
+                    self.section_editor.steel = Some(SteelCopies::default());
+                }
                 if files.len() > 1 {
                     ui.label("new cross-sections go into");
                     let mut chosen = target.clone();
@@ -733,6 +758,9 @@ impl StructureApp {
         }
         if let Some(ed) = self.section_editor.editing.clone() {
             egui::Frame::group(ui.style()).show(ui, |ui| self.section_form(ui, ed));
+        }
+        if self.section_editor.steel.is_some() {
+            egui::Frame::group(ui.style()).show(ui, |ui| self.steel_form(ui, &files));
         }
         self.section_list(ui, &files);
         ui.separator();
@@ -944,14 +972,37 @@ impl StructureApp {
             self.section_editor.search.clear();
         }
         let search = self.section_editor.search.clone();
+        // (Ticked while the form *Same profiles in another steel* is open.)
+        let mut steel = self.section_editor.steel.take();
         let found = |s: &ohl_sections::Section, file: &str| {
             let (shape, material) = (s.shape.as_str(), s.material.as_deref().unwrap_or(""));
             let more = format!("{shape} {} {material} {file}", heading(shape));
             finds(&search, &[&s.id, &s.name], &more)
         };
+        if let Some(steel) = &mut steel {
+            ui.horizontal(|ui| {
+                let shown = || {
+                    files.iter().flat_map(|f| {
+                        let file = file_name(&f.path);
+                        let all = f.read.iter().flat_map(|l| &l.sections);
+                        all.filter(move |s| found(s, &file)).map(|s| s.id.clone())
+                    })
+                };
+                if ui.small_button("Tick all listed").clicked() {
+                    steel.ticked.extend(shown());
+                }
+                if ui.small_button("Untick all").clicked() {
+                    steel.ticked.clear();
+                }
+                ui.weak(format!("{} ticked", steel.ticked.len()));
+            });
+        }
         egui::Grid::new("library-sections")
             .striped(true)
             .show(ui, |ui| {
+                if steel.is_some() {
+                    crate::style::header(ui, "copy", "");
+                }
                 for h in [
                     "cross-section",
                     "shape",
@@ -972,6 +1023,15 @@ impl StructureApp {
                         .file_name()
                         .map_or(String::new(), |n| n.to_string_lossy().into_owned());
                     for s in lib.sections.iter().filter(|s| found(s, &file)) {
+                        if let Some(steel) = &mut steel {
+                            let mut on = steel.ticked.contains(&s.id);
+                            if ui.checkbox(&mut on, "").changed() {
+                                match on {
+                                    true => steel.ticked.insert(s.id.clone()),
+                                    false => steel.ticked.remove(&s.id),
+                                };
+                            }
+                        }
                         ui.label(&s.id);
                         ui.label(s.shape.as_str());
                         ui.label(&s.name);
@@ -1003,6 +1063,7 @@ impl StructureApp {
                     }
                 }
             });
+        self.section_editor.steel = steel;
         if files
             .iter()
             .all(|f| f.read.as_ref().map_or(true, |l| l.sections.is_empty()))

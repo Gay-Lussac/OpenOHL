@@ -823,8 +823,8 @@ impl StructureApp {
     /// while typing in a field, which has its own undo and its own
     /// Delete).
     /// Escape on a tool's window (Delete, Open in the Detail view?, New
-    /// gauge line?, Continuous members, Lay out joints) or the inventory: closed, nothing
-    /// done. Review the joints left only when no other is open (the windows
+    /// gauge line?, Continuous members, Lay out joints), the form of the same
+    /// profiles in another steel or the inventory: closed, nothing done. Review the joints left only when no other is open (the windows
     /// it opens close first). False: none was open.
     fn close_tool_window(&mut self) -> bool {
         // The question of a file written meanwhile: nothing is written.
@@ -862,7 +862,9 @@ impl StructureApp {
             || self.paste_window.is_some()
             || self.bolt_grade_window.is_some()
             || self.practice_window.is_some()
+            || self.section_editor.steel.is_some()
             || self.inventory;
+        self.section_editor.steel = None;
         self.confirm = None;
         self.layout_window = None;
         self.solve_window = None;

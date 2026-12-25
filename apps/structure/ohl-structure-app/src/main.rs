@@ -109,6 +109,7 @@ mod solids;
 mod solve_window;
 mod start;
 mod starters;
+mod steel_copies;
 mod style;
 mod tables;
 mod tick_rows;

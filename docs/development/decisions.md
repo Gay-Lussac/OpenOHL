@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (another steel, the larger bolt's class, imports)
+
+Built, in active development (not approved yet).
+
+- **[The same profiles in another steel](../user-guide/section-library.md#the-same-profiles-in-another-steel)**:
+  copies in a steel of the library, instead of shipping every profile in every steel. The material is chosen by the
+  thickest plate; a thickness no entry covers is refused for that profile, never given the strength of thinner
+  plates. A material's range of thickness is read from the end of its id (`-t16`) or typed: no new field in the
+  format, since only this tool reads it.
+- **The member sizer's larger bolt stays in its class** while the library has a larger one of it; another class
+  only above the largest of its own, said on the group and in the notes. Before, the first of the next diameter by
+  its name: with several classes per diameter that was 10.9 beside bolts of 8.8. Two classes on one structure are
+  easily mixed up on site. Unchanged with the invented examples' library, and for members whose class is not given.
+- **An import that would leave a folder unreadable is refused**: also for a material's id and the wind factors, which
+  two files of a cross-section folder cannot both have. Bolts and foundation parts have no such gap: a bolt given
+  twice counts once (the first file's) and is said; foundation parts are taken one by one, an id already there not
+  again.
+
 ## 2026-12-25 (the lattice codes' checks written once)
 
 Built, in active development (not approved yet). [Plugins](plugins.md),

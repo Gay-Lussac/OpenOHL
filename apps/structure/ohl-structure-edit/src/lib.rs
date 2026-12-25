@@ -44,6 +44,7 @@ pub mod propose;
 pub mod rebuild;
 pub mod refs;
 pub mod section_library;
+pub mod section_steel;
 pub mod symmetry;
 pub mod working_copy;
 
