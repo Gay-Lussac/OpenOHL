@@ -105,6 +105,8 @@ leg for every load case, by each published method whose values are given
 | `-o FILE` | The results (JSON) |
 | `-r FILE` | The report: one HTML page to print or save as PDF |
 | `--governing-only` | In the report, of each method only the load case that governs, and each one above the limit or without an answer; of forces that nothing is compared with, those with the largest and the smallest of each. All are calculated |
+| `--slope` | [The slope as a whole](foundations-app.md#the-slope-as-a-whole) too: the body of ground that slides first with the foundation on it, and F. Seconds to minutes; how far it is goes to the terminal |
+| `--slope-minutes MIN` | The longest one search for it takes, 5 without it. Over it there is no F as a result, only the lowest found so far |
 | `--parts FILE or FOLDER …` | The libraries the foundation [names entries of](#a-library-of-parts-ohlfparts), in place of those beside it |
 
 **How to read it.** Each method names its governing load case and **demand /
@@ -203,7 +205,7 @@ ohl-foundation calculate --foundation examples/foundations/pad-footing.ohlfo \
 ```
 
 On micropiles through soft clay: `pad-on-micropiles.ohlfo` on `clay-over-gravel.ohlgr`. On a hillside with
-layers that slope: `pad-footing.ohlfo` on `hillside.ohlgr`; between three boreholes: `boreholes.ohlgr`.
+layers that slope: `pad-footing.ohlfo` on `hillside.ohlgr`; between three boreholes: `boreholes.ohlgr`. On a bank that gets steeper below, with `--slope`: `block.ohlfo` on `stream-bank.ohlgr`.
 
 **Footings tied by beams:** `pad-with-tie-beams.ohlfo`, or `closed-frame.ohlfo` on the ground, on the
 same gravel.
@@ -437,8 +439,8 @@ loads act ([how much](../theory/foundations.md#ground-that-falls-away)). A pull 
 against it and about half of the friction on the sides, also on a slope that is hardly there: ground that is
 level needs `slope = "0 deg"`. Too steep for any source, about 27° in clay and 34° in sand for poles and blocks: no result, and the reason. `level_beside` is
 the level ground from the foundation's edge to where it falls away: near the edge it helps a pole a little, far
-enough away (20 widths) the ground counts as level. **The slope as a whole is not calculated:** a
-geotechnical engineer has to show that it stands with the foundation's loads on it.
+enough away (20 widths) the ground counts as level. **The slope as a whole** can slide with the
+foundation on it. It is calculated only where [asked for](foundations-app.md#the-slope-as-a-whole), and needs [the surface along the fall](#the-surface-along-the-fall).
 
 **The ground uphill pushes the foundation downhill,** in every load case. The calculator adds that push itself
 ([how](../theory/foundations.md#ground-that-falls-away)) and shows it on its own line beside the structure's loads:
@@ -459,6 +461,40 @@ so. The number here is invented; there is no value to fall back on.
 A value not given is **missing**: a calculation that needs it stops and
 names it. Groundwater not given is taken at the surface, on the safe side,
 and the result says so.
+
+### The surface along the fall
+
+For [the slope as a whole](foundations-app.md#the-slope-as-a-whole) only: how the ground goes on uphill and downhill. All other methods leave it aside.
+Files that have it are `version = 2`; every other file stays version 1.
+
+```toml
+version = 2
+slope = "14 deg"                  # at the foot, as before
+slope_direction = "90 deg"
+
+[surface]                         # the simplest: how far it goes on at that slope, measured level
+downhill = "40 m"
+uphill = "25 m"
+```
+
+or points along the fall, with an origin of their own if need be:
+
+```toml
+[surface]
+points = [                        # how far, how high; from the structure's middle
+    ["-20 m", "5 m"],             # uphill is below 0
+    ["0 m", "0 m"],
+    ["9 m", "-2.25 m"],           # an edge
+    ["17 m", "-7.25 m"],          # the bed of a stream
+]
+source = "Survey of the bank (invented)"
+```
+
+- Between the points the ground is straight, beyond the first and the last it is level.
+- **Give points where the ground gets steeper below the foundation** (an edge, a cut, a bank). With lengths only it is taken as
+  even, and the result says NOT ON THE SAFE SIDE.
+- Go on down to where the ground is level, or to a stream's bed. In clay a longer slope is a worse one.
+- They come from a survey or a map for now. Reading them from the line's terrain is a later step.
 
 ### Several boreholes
 

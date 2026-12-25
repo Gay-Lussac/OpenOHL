@@ -59,6 +59,7 @@ before a page's name: changes not saved.
 | **Loads** | How many load cases load the foundation, and whose. **Load cases…** opens the structure in OHL-Structure, where they are made. |
 | **Moved feet** | How far its feet [were measured to have moved](#feet-that-have-moved). |
 | **The feet give** | The structure solved [on this foundation in this ground too](#feet-that-give). Off to begin with; beside it what a run takes with and without. |
+| **The slope as a whole** | Looks for the [body of ground that slides first](#the-slope-as-a-whole) with the foundation on it. Off to begin with; beside it what a run takes with and without. |
 | **Check by** | The design code: every plugin with a foundation check. It is looked for in `Plugins` beside the foundation, then beside the structure, then among the plugins installed. *None: calculate only* gives the calculation without a verdict. |
 | **Run** | Solves the structure, calculates the foundation and has the plugin judge it. Greyed: the reason stands beside it. With changes not saved it runs on what stands in the panel, and [says so](#saving). |
 | The time beside Run | An estimate from the members and load cases, set right by the last longer runs on this computer. The first run after the program starts takes about half a second more: the plugins' code is made ready. Measured: 0.3 s for a pylon of 312 members under 100 load cases, 0.4 s with its footings tied by beams and checked. |
@@ -238,6 +239,62 @@ Without any factor, by the calculator's own resistances. What is said:
   with all it holds shows in the footing's own check, at a ratio of 1.
 - **NOT ON THE SAFE SIDE** there: strength lost after the peak, creep, loads that come and go. Safe with
   every foot under its resistance.
+
+## The slope as a whole
+
+A foundation can hold in its ground and still go downhill together with it. Tick **The slope as a whole** and the
+run looks for the body of ground that slides first with the foundation on it, for every foot under every load case.
+
+![The Foundation panel with the slope as a whole ticked, its estimate and its time limit, and under the outcome F at its lowest and of the slope by itself, for an invented bank of a stream](../images/foundations-app-slope.png)
+
+**F** is how many times stronger the ground is than that body needs. At 1 it is in equilibrium, below 1 it slides. OHL-Foundations
+puts no limit on F: a design code's plugin does, or you.
+
+1. Give the ground its slope, where it falls to, and [how it goes on](foundations.md#the-surface-along-the-fall) up and
+   down the slope. Every layer needs its weight and its strength.
+2. Tick **The slope as a whole**. Beside it stands the time a run takes with it and without.
+3. Press **Run**. A bar shows how far the search is.
+4. Read F under the outcome, then look at the body [in the Section](#the-worst-body).
+
+| Control | What it does |
+|---|---|
+| **The slope as a whole** | On: the search is part of the run. The other results stay as they are; it only adds F, and can take a "kept" away. Off: every result on a slope says that it is left out. Kept with the foundation's other choices. |
+| **at most … min** | The longest one search takes, 5 minutes to begin with. A design code that judges the slope has it searched again with its own factors, each time for this long at most. |
+| **Stop the search** | Ends the search only; the rest of the run goes on. |
+| **User guide** | This section. |
+
+**What stands under the outcome**
+
+| Words | What they mean |
+|---|---|
+| *F = 1.42 at its lowest (foot A, load case "…"), by itself F = 1.55* | The worst body with the foundation, and the worst of the slope without it. |
+| *THE SLOPE SLIDES …* | F is below 1. The outcome is then no "kept", whatever the design code says of the rest, unless it judges the slope itself. |
+| *the foundation makes the slope worse* | F with it is below F of the slope by itself. |
+| *not finished … the lowest F found so far* | The time was over, or you stopped it. **NOT ON THE SAFE SIDE**: a lower one can follow. No result; raise the minutes and run again. |
+| *open at foot …* | No answer can be given for the worst body. Have it shown another way. |
+
+A slope that slides, a search not finished and an open body keep the outcome from being a pass. That the foundation makes the slope
+worse is only said.
+
+**What can be done where F is low:** try in the files what it gives to lead the water away, to stand farther from the edge or to flatten
+the bank. A geotechnical engineer decides that.
+
+[How it is calculated, and what is left out](../theory/foundations.md#the-slope-as-a-whole).
+
+### The worst body
+
+**The worst body of the slope** in [the Section](#the-section) draws it to scale, sliding to the right.
+
+![The worst body of an invented bank of a stream in the Section: its slices in orange from the crack at its head to the bed of the stream, the block with the pole on it, the layers as thin lines and the water as a broken one](../images/foundations-app-slope-body.png)
+
+- **Which one:** the lowest F of all feet, the lowest of one foot, or that of the slope by itself.
+- **The words above it** name F, the foot and the load case, the feet on the body, how wide the strip is, how long and deep the body, the way it slides, and whether it is round or
+  follows a layer.
+- **Orange** is the body, cut into its slices, with its base as a thick line and an arrow the way it goes. **Blue and broken** is the water; an upright blue line is the crack at the head. The thin lines are the undersides of
+  the layers, the grey boxes the feet.
+- The choice is greyed until a run with the tick is there, and again once something changes.
+
+The report has the same picture, with the corners of the base as numbers and a table of the lowest F of every foot.
 
 ## Feet that have moved
 
@@ -595,6 +652,7 @@ opens the page **Ground layers** for a ground picked.
 | **Slope of the surface**, **It falls towards** | The steepest at the site. Ground falling away carries and holds less, and every method takes it off, whichever way the loads act. Not given: taken as level, and the result says so. |
 | **Level downhill** | How far from the foundation's edge the ground is level before it falls away. Empty: the slope starts under it. [What it changes](foundations.md#the-ground-ohlgr). |
 | **Level uphill** | How far from its edge the ground is level before it rises. Empty: it rises at once, as on a terrace cut into the slope. With **Level downhill** given too, the ground uphill pushes the foundation less. |
+| **The surface along its fall** | For [the slope as a whole](#the-slope-as-a-whole) only. **how far it goes on**: at the slope given, **Downhill** and **Uphill**. **points**: how far from the structure's middle and how high, uphill first, as `-20 m, 5 m; 9 m, -2 m; 17 m, -7 m`. Give points where it gets steeper below the foundation. |
 | **Layers** | The table shows every value with its origin; a click on a layer opens it below. **Add a layer** puts an empty one below it. |
 
 ### Boreholes, one a column
@@ -637,6 +695,7 @@ drawn to scale from the two files alone; nothing is calculated for it.
 | **Across the line**, **Along the line** | The direction of the cut. |
 | **Foot** | The foot it goes through. |
 | **All feet in the cut** | The whole width, not that one foot. |
+| **The worst body of the slope** | Not a cut but [the body that slides first](#the-worst-body). Greyed until a run with **The slope as a whole** is there. |
 
 - **The layers** have a number and a pattern each, so they are told apart
   without colour. The pattern says nothing of the kind of ground. Their values

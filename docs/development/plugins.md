@@ -1314,6 +1314,17 @@ further optional export carries them:
   ([how it is applied](foundations-app.md#the-check-by-a-norm-plugin)); the
   example is `plugins/examples/foundation-check-example`, with invented rules
   that are no norm. No bundled plugin has it.
+  <a id="foundation-check-the-slope-as-a-whole"></a>**The slope as a whole**
+  (2026-12-25, no change of the interface). Where the user asked for it the
+  shape has the word `slope_method`, its value the method's id (`slope`). A
+  situation that names it in `methods` gets it with its own factors on loads
+  and ground, as one more method at every foot: `ratio` is 1 / F, F is among
+  the values, and the notes say what the worst body is. A factor on the
+  resistance does not belong on it. A verdict judges it where its title or its
+  words name the method's title. Not asked for by a situation, or not judged:
+  it is named beside the outcome, and with F below 1 or without an answer the
+  outcome is no pass. The example's rule E 11 shows it.
+
   <a id="foundation-check-inside-the-concrete"></a>**Inside the concrete**
   (2026-12-23, no change of the interface; built, in active development, not
   approved yet). The word `inside_methods` of the `shape` has the ids of the

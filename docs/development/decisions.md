@@ -87,6 +87,19 @@ Built, in active development (not approved yet). From the review of the code of 
   only where there is a moment. `loads.csv` has three more columns at its end. The IFC2x3 files are the
   same.
 
+## 2026-12-25 (the slope failing as a whole, with the foundation on it)
+
+Built, in active development (not approved yet), off by default. It follows the **Decision (2026-12-22):** "the foundation should be
+mostly a calculator and norms plugins that check the values".
+
+- **Spencer's method** on upright slices, Bishop's formula beside it for round bodies ([theory](../theory/foundations.md#the-slope-as-a-whole),
+  [how it is built](foundations-app.md#the-slope-as-a-whole)). The worst body comes from a fixed grid, not from chance.
+- **No limit on F** in the program; a design code's plugin judges it through the interface as it is. The one limit used is 1, equilibrium itself: below it a check is no
+  "kept", also where the code has no rule for the slope.
+- **The ground says how it goes on** (`surface`, ground files of version 2). A slope that gets steeper below the foundation is worse than the plane through the foot.
+- **Nothing is dropped in silence:** bodies without an answer are counted; a worst body that stands alone is open; a search cut short gives no result.
+- Two published examples stay out of the tests, because their values could be read in one source only.
+
 ## 2026-12-25 (entries go along with a foundation; a withdrawn one)
 
 Built, in active development (not approved yet).

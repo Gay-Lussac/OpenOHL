@@ -331,9 +331,9 @@ above the underside.
 A structure on [feet that give](#the-structure-on-feet-that-give) feels it too: the footings move by it, and what a
 base holds sideways is less by it.
 
-**Not calculated, and said with every slope: the slope as a whole.** It can slide with the foundation in it. A
-geotechnical engineer has to show that it stands with the
-foundation's loads, in the wettest season too. Where θ is above φ′/2, EPRI's manual asks for that proof itself.
+**The slope as a whole** is not in these factors. It can slide with the foundation on it: [below](#the-slope-as-a-whole),
+calculated when asked for. Else every result on a slope says that it is left out. Where θ is above φ′/2, EPRI's manual asks for a proof
+of it.
 
 **Against what was measured.** Steel piles 0.324 m wide in dense sand, φ′ 43°, on 1 in 2, pushed 0.91 m above the ground until the head had gone
 25.4 mm, and the [pole that bends](#a-pole-that-bends) with the report's values of the ground:
@@ -355,6 +355,86 @@ At the largest load the piles held 0.75 at the edge and 0.59 on the slope of wha
 
 The last lies **below** what is taken here. The report set it against its full-size piles, which gave more than twice as much, and it
 is not followed. A load test on the slope settles it.
+
+## The slope as a whole
+
+*Built 2026-12-25, in active development (not approved yet).* A body of ground can slide downhill with the
+foundation on it. For every foot and load case the calculator looks for the body that slides first and gives
+
+\\[ F = \frac{\text{strength of the ground along the base}}{\text{strength the body needs to stay}} \\]
+
+F divides cohesion and tan φ′ alike. 1 is equilibrium itself: below it the slope slides. **No limit is put on F
+here**; a design code's plugin does that, or you.
+
+**The method** is E. Spencer's (*Géotechnique* 17, 1967, 11–26). The body is cut into upright slices. On the base of each act its weight, what stands on
+it, the water's pressure, and
+
+\\[ S = \frac{c'\,l + (P - u\,l)\tan\varphi'}{F} \\]
+
+with P the force across the base and l its length. The forces between the slices all have one slope. F and that slope are found so that forces and moments
+are in equilibrium together. So bodies of any shape can be calculated: round ones, and ones that follow the underside of a layer. FHWA's manual (NHI-06-088, 2006, section 6.4.4) asks for such a
+method where a program has it. Bishop's formula, which leaves out the shear between the slices, is given beside it for round bodies.
+
+| Taken | How | Side |
+|---|---|---|
+| Strips | upright, as wide as one foot's foundation; the ground at the sides does not hold them | conservative |
+| Directions | the fall and every 15° up to 75° beside it, and on to the way each load case pushes | neutral |
+| Loads | force, moment and the foundation's own weight at its underside; also without the structure's loads, the lower F counts | conservative |
+| Water | at its highest, its pressure by the full depth below it. Water that flows along the slope presses with cos² θ of that | conservative |
+| The head | a base that would have to pull cracks, and the crack is full of water | conservative |
+| Strengths | drained, and undrained where a layer has both: the lower F counts | conservative |
+| Micropiles | neither hold the body nor take the loads deeper | conservative |
+| Forces between slices | one slope for all | neutral, some percent |
+
+A leg that pulls takes weight off the base, one that pushes downhill drives: all load cases are looked at, not only those that govern another method.
+
+**The surface.** How the ground goes on decides F as much as its strength. The ground says it with [`surface`](../user-guide/foundations.md#the-surface-along-the-fall): lengths, at the slope of
+the surface, or points. Beyond them it is taken as level. Without `surface` there is no result on ground that slopes.
+
+- **NOT ON THE SAFE SIDE** with lengths only: a bank, a cut or an edge below the foundation is steeper, and F is then lower. Safe with points.
+- Where the worst body reaches the end of what was looked at, that is said too.
+
+**The search** leaves nothing to chance. A round body has three numbers: where it begins, where it ends and how deep it goes. All combinations of a
+fixed grid are calculated, 24 × 24 × 12, then the same cut off at the underside of each layer. Round the six lowest that lie apart the grid is halved until F changes by less than 0.5 %. Then the
+corners of these bodies are moved for as long as F falls, and the lowest counts. Where the ground cracks behind the foundation only the part
+in front of the crack is moved. The same input gives the same F.
+
+On a grid twice as fine F changed by less than 0.1 % in the published examples. With 20 loads chosen at random on a foundation it was at most 0.1 % in 18,
+0.7 % in one, and 2 % in one where the foot was pulled almost out of its ground. **NOT ON THE SAFE SIDE** by that much, and said with every result; safe with that much more on F.
+
+**Bodies without an answer** are counted by reason: no equilibrium found, a base too steep, too much of the base that would have to pull, forces far outside the body.
+
+- For a round one Bishop's formula is taken instead. Where that is lower than every F of Spencer's, it counts: *conservative*.
+- If no body has an answer, or the worst one has no neighbour with one, the result is **open**: no F is given, and the design code's check does not pass.
+- If some of its neighbours have none, that is said as NOT ON THE SAFE SIDE.
+
+**A search cut short** by its time limit or by **Stop** gives no result, only *the lowest found so far, not finished*, NOT ON THE SAFE SIDE. Safe with a longer limit.
+
+**Always NOT ON THE SAFE SIDE**, and what makes it safe:
+
+- *Layers and seams no borehole met.* A thin weak one decides where a slope slides. Safe once the ground is known down to below the body drawn.
+- *Ground that slides already, or slid once.* It has less strength than an undisturbed sample. Safe with `strength_left`.
+- *Digging or washing out at the foot, and earthquakes.* Both lower F. Safe with the surface as it will be at its worst, and an earthquake checked by itself.
+- *A pole:* only bodies that pass below its end are looked at. Safe where the pole bears the shear force higher up.
+
+F says nothing of how far the ground creeps while it stands.
+
+**A design code's factors.** They are put on the loads and the ground before the search. A factor on the *weight* of the ground can help or harm, because the same
+weight drives the body and presses it onto its base: without water and cohesion it cancels. The search is made with the factor and without it, and the
+lower F counts. **NOT ON THE SAFE SIDE:** a code that wants more on weight that drives and less on weight that holds cannot be followed; safe where it puts the
+difference on the strengths.
+
+**Checked against:**
+
+| Case | Published, or by hand | Here |
+|---|---|---|
+| One soil, 1 in 2, 10 m high (Giam and Donald, ACADS, 1989) | bounds of limit analysis 0.978 to 0.984 | 0.981 |
+| Three soils, the same slope | bounds 1.352 to 1.365 | 1.359 |
+| A slope without end, dry and wet, with cohesion and without (FHWA NHI-06-088, section 6.2) | by hand | within 0.5 % |
+| A block between two wedges (the bank of the same manual's example 6-3) | by hand 1.46 with level forces between them; with the slope of these forces that moments ask for, 1.78 | 1.78 |
+
+The upper bound is the one that matters: above it F would be too good. Two more of the published examples, a weak seam and the same with water and loads, are **not** in the
+tests: their strengths could be read in one source only. Not held against a published example so far: loads of a structure on the slope.
 
 ## Broms, sand
 
@@ -2107,7 +2187,7 @@ calculated is said too.
 
 Each is said in every result where it applies, NOT ON THE SAFE SIDE: what
 the ground carries under a pole pushed down, pulling out a pole or block, twist about the
-vertical axis, the slope sliding as a whole and the push of the ground uphill ([a slope](#ground-that-falls-away)), the strength of the pole or the concrete. For
+vertical axis, the slope sliding as a whole unless [asked for](#the-slope-as-a-whole), the strength of the pole or the concrete. For
 the last, [the largest moment](#the-largest-moment-in-the-pole) and its depth are given: it lies below the
 surface and is larger than the moment there. OHL-Structure's check of a pole ends at the
 ground line and does not know it. For separate footings: the strength of
