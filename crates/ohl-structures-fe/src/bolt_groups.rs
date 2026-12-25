@@ -227,28 +227,23 @@ pub fn tension(points: &[V2], normal: f64, moment: V2) -> Tension {
     });
     // n̂ × M in the plane's axes.
     let g = [-moment[1], moment[0]];
-    // The eigenvectors of I: a stiffness below a tenth of a millimetre's
-    // square per bolt carries nothing.
-    let tr = ixx + iyy;
-    let det = ixx * iyy - ixy * ixy;
-    let root = ((tr * tr / 4.0) - det).max(0.0).sqrt();
-    let lambdas = [tr / 2.0 + root, tr / 2.0 - root];
+    // The principal directions of I: the major one at half the angle of
+    // (2 I_xy, I_xx - I_yy), the other its normal, so the two together
+    // carry the whole moment whatever the angle (equal second moments, four
+    // bolts on a square: any angle is right; 2026-12-25; before, each from
+    // its own second moment where I_xy was above a threshold: rounding could
+    // give the same direction twice). A stiffness below a tenth of a
+    // millimetre's square per bolt carries nothing.
+    let half = (ixx - iyy) / 2.0;
+    let (mean, root) = ((ixx + iyy) / 2.0, half.hypot(ixy));
+    let (sin, cos) = (0.5 * ixy.atan2(half)).sin_cos();
+    let principal = [(mean + root, [cos, sin]), (mean - root, [-sin, cos])];
     let small = 1e-8 * n as f64;
     let mut s = [0.0, 0.0];
     let mut left2 = 0.0;
-    for (k, l) in lambdas.iter().enumerate() {
-        // Its unit eigenvector (orthogonal to the other's).
-        let e = if ixy.abs() > 1e-15 {
-            let v = [*l - iyy, ixy];
-            let lv = v[0].hypot(v[1]);
-            [v[0] / lv, v[1] / lv]
-        } else if (ixx >= iyy) == (k == 0) {
-            [1.0, 0.0]
-        } else {
-            [0.0, 1.0]
-        };
+    for (l, e) in principal {
         let ge = g[0] * e[0] + g[1] * e[1];
-        if *l > small {
+        if l > small {
             s = [s[0] + e[0] * ge / l, s[1] + e[1] * ge / l];
         } else {
             left2 += ge * ge;
@@ -375,6 +370,50 @@ mod tests {
         }
         let one = tension(&[[0.0, 0.0]], 5e3, [0.3e3, 0.4e3]);
         assert!((one.left - 0.5e3).abs() < 1e-9 && (one.forces[0] - 5e3).abs() < 1e-9);
+    }
+
+    /// Square groups turned by many angles and far from the origin (50 m up,
+    /// on planes every way): their two second moments are equal, and the
+    /// bolts' forces balance the pull and the moment about both axes.
+    /// Before, rounding in I_xy could give the same direction twice: of
+    /// (300, 400) N m on 150 mm the 400 were gone, with nothing left over.
+    #[test]
+    fn a_square_group_carries_the_moment_about_both_axes() {
+        let given = [300.0, 400.0];
+        let mut worst = 0.0f64;
+        for step in 0..720 {
+            let turn = f64::from(step) * 0.5f64.to_radians();
+            let tilt = f64::from(step) * 1.7;
+            let normal = [tilt.cos(), tilt.sin(), (0.37 * tilt).sin()];
+            for side in [0.05, 0.08, 0.10, 0.15, 0.30] {
+                let at = [3.1, -2.7, 50.0];
+                let lying = Plane::new(at, normal, None).unwrap();
+                let (sin, cos) = turn.sin_cos();
+                let bolts = [[1.0, 1.0], [1.0, -1.0], [-1.0, 1.0], [-1.0, -1.0]].map(|c| {
+                    let [x, y] = c.map(|v: f64| v * side / 2.0);
+                    add(at, lying.to_3d([cos * x - sin * y, sin * x + cos * y]))
+                });
+                // Seen from the structure's origin, as the joints see them.
+                let seen = Plane::new([0.0; 3], normal, None).unwrap();
+                let pts = bolts.map(|b| seen.point(b));
+                let t = tension(&pts, 1000.0, given);
+                let c = centroid(&pts);
+                let (mut u, mut v, mut n) = (0.0, 0.0, 0.0);
+                for (p, f) in pts.iter().zip(&t.forces) {
+                    u += (p[1] - c[1]) * f;
+                    v -= (p[0] - c[0]) * f;
+                    n += f;
+                }
+                for off in [u - given[0], v - given[1], n - 1000.0, t.left] {
+                    worst = worst.max(off.abs());
+                }
+                // By hand: 500 N m on a square pulls no bolt more than
+                // M / (√2 side) beside its quarter of the force.
+                let most = 500.0 / (2f64.sqrt() * side) + 250.0;
+                assert!(t.forces.iter().all(|f| f.abs() <= most * (1.0 + 1e-9)));
+            }
+        }
+        assert!(worst < 1e-6, "{worst} N m or N out of balance");
     }
 
     /// A plane's axes: right-handed, u along the direction given.

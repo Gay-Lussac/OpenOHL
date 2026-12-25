@@ -8,6 +8,30 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (bolts in tension: the moment about both axes)
+
+Decision (2026-12-25): the principal directions of a bolt group from the
+angle of its second moments, in the core (`ohl_structures_fe::bolt_groups::tension`).
+Built, in active development (not approved yet).
+
+- **What was wrong** (since 2026-11-19): for a group with two equal second
+  moments, above all four bolts on a square, rounding could make the two
+  principal directions the same one. The moment about the other axis was then
+  left out of the bolts' pull, unsaid, and the part about the first counted
+  twice. **Not on the safe side.** Of 300 and 400 N·m on a square of 150 mm
+  the 400 N·m were gone. On 20 000 squares turned at random, up to 50 m from
+  the origin: none at 50 to 100 mm, 1 to 4 % at 150 mm (by how the places are
+  spread), 18 % at 300 mm; within 5 m of the origin none.
+- **Now**: one angle, \\( \tfrac12 \operatorname{atan2}(2 I_{xy}, I_{xx} - I_{yy}) \\),
+  and its normal, without a threshold: the bolts always carry both parts of
+  the moment.
+- **For you**: a bolt in tension in such a group can show a higher usage than
+  before; every other group is as it was.
+- **Examples**: none changes. No shipped example has bolted connections; in
+  the joints laid out and checked by the tests, 104 different bolt patterns
+  in 9 711 checks, none has two equal second moments, and every bolt force is
+  the same as before.
+
 ## 2026-12-24 (smaller corrections of the structures)
 
 Found in a review of the whole code. Built, in active development (not

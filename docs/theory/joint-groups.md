@@ -380,7 +380,13 @@ stiff in tension:
 \\[ t_k = \frac{N}{n} + \mathbf s\cdot\mathbf r_k,\qquad
 \Big(\sum_j \mathbf r_j\,\mathbf r_j^{\mathsf T}\Big)\,\mathbf s = \hat{\mathbf n}\times\mathbf M \\]
 
-(`ohl_structures_fe::bolt_groups::tension`). **No contact of the plies is
+(`ohl_structures_fe::bolt_groups::tension`; solved along the group's two
+principal directions, the major one at
+\\( \tfrac12\operatorname{atan2}(2 I_{xy}, I_{xx} - I_{yy}) \\) and its
+normal, so that both parts of the moment are carried whatever the group's
+shape and place; 2026-12-25 — before, four bolts on a square could lose the
+moment about one axis to rounding, unsaid, **not on the safe side**).
+**No contact of the plies is
 taken** — **on the safe side**: where the plies bear on each other beyond
 the bolts, the levers are longer and the bolts' pulls lower. **Which side
 of the plies each ply lies on is not used**: each bolt's share is taken as
