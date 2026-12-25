@@ -108,7 +108,8 @@ groups, 40 s to 2.5 min of CPU time (three or four rounds).
 Where a group fails only by its bolts' shear (the code's plugin says what
 governs), a heavier section would not help: the window's **Bolts** column
 proposes more of its own bolts, or a larger bolt of the project's bolt
-library where more do not fit the member ("2 × 16 mm to 4 × 16 mm"; hover
+library where the member is too short for more (a leg too narrow for its bolt
+gets a wider section instead, 2026-12-25) ("2 × 16 mm to 4 × 16 mm"; hover
 for why). **The larger bolt is of the same class** while the library has
 one (2026-12-25, built, in active development, not approved yet): from
 M16 8.8 to M20 8.8, then M22 8.8 … Only above the largest of its class a bolt

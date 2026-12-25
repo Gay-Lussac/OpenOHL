@@ -438,9 +438,9 @@ section**: a heavier section never raises it. So, per trial:
    ⌈n · ratio⌉ of them (n their count, ratio the force over the bolt shear
    capacity over the target), at least one more each try; the same section
    is tried again (the plugin's check is the judge).
-2. Where more of them **do not fit** (the joint-fit limits: the member's
-   length for the code's end distances and spacing, its leg for the bolt),
-   the next larger bolt of the project's bolt library (one per diameter,
+2. Where the member is **too short for more of them** (the joint-fit
+   limits: the code's end distances and spacing along it), the next larger
+   bolt of the project's bolt library (one per diameter,
    of the members' own grade while the library has a larger one of it,
    2026-12-25, another grade said; a bolt whose grade is not two numbers
    as "8.8", or to which the library gives neither a shear capacity nor an
@@ -450,6 +450,11 @@ section**: a heavier section never raises it. So, per trial:
    given — on the safe side), as many as pass as the group's count did, by
    the bolts' per-plane capacities (else their areas times their ultimate
    strengths where both give one).
+   A leg **too narrow for its bolt** asks for a heavier section, wide enough
+   for it, not for a larger bolt, which it would take still less
+   (2026-12-25, built, in active development, not approved yet; before, both
+   asked for a larger bolt). A member both too short and too narrow gets the
+   wider leg first.
 3. A group failing by **bearing, block shear or the net section** goes on
    as before: those depend on the section's thickness and area, a heavier
    section can help.
@@ -497,8 +502,8 @@ once outside"*.
   bolts at the same trial.
 - **One bolt size per joint wherever it can.** (1) More bolts of the
   joint's size first (the count above never changes a size). (2) Where a
-  size's members go to a larger bolt (more do not fit their length or
-  leg), every member of the old size at their joints goes with them, and
+  size's members go to a larger bolt (more do not fit their length), every
+  member of the old size at their joints goes with them, and
   on through the joints those reach that had that size alone
   (`sizing_bolts::same_size`): each with **the same count of the larger
   bolt** — never less bolt shear or bearing (both rise with the diameter)

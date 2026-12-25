@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (a larger bolt only where the member is too short)
+
+Built, in active development (not approved yet).
+
+- **Where the bolts govern, a larger bolt is asked for only when more bolts do not fit the member's length.** A leg
+  too narrow for its bolt gets a heavier section, wide enough for it. Before, it too asked for a larger bolt, which
+  such a leg takes still less.
+- **Measured** on the tutorial pylon (8377 kg) with bolts made so weak that they govern: with the invented bolts at
+  0.3 kN 8946 kg before, 8671 kg now, at most 17 mm bolts where 66 members had 21 mm ones, no joint-fit problem
+  left either way. With the metric bolts of 8.8 at 0.5 kN and 0.3 kN, where not every group can fit its bolts: 7866 to 8074 kg and
+  7866 to 8387 kg, the joint-fit problems left 260 to 152 and 494 to 302. At 1.5, 3 and 6 kN, with M12 and M16 at
+  their real strengths, and on every shipped example: the same choice.
+
 ## 2026-12-25 (a new bolt has its own strength)
 
 Built, in active development (not approved yet).

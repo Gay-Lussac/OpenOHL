@@ -930,6 +930,28 @@ fn a_larger_bolt_is_of_the_same_grade_in_a_run() {
     }
 }
 
+/// A leg too narrow for its bolt asks for a wider one, not for a larger
+/// bolt (2026-12-25): on the 2 m members there is room for more of the 16 mm
+/// bolts, on the lightest angles none for the bolt itself. With the metric
+/// bolts beside the structure the choice is that without them.
+#[test]
+fn a_leg_too_narrow_asks_for_no_larger_bolt() {
+    let bolted = "bolts = { diameter = \"16 mm\", count = 2, grade = \"8.8\", \
+                  shear_capacity = \"10 kN\" }";
+    let text = TRUSS
+        .replace("capacity = \"simple\"", "capacity = \"asce10-97\"")
+        .replace("bolts = { diameter = \"16 mm\", count = 2 }", bolted);
+    let shipped = ohl_core::files::shipped_library("start/bolts").join("metric-bolts.ohlb");
+    let lib = ohl_structures::bolts::BoltLibrary::load(&shipped).unwrap();
+    let with = size_with(&text, &Settings::default(), Some(&lib));
+    let without = size_with(&text, &Settings::default(), None);
+    for (a, b) in with.groups.iter().zip(&without.groups) {
+        assert_eq!((&a.to, &a.bolts), (&b.to, &b.bolts));
+        assert!(!a.bolts.is_empty() && a.bolts.iter().all(|x| x.pick.bolt.is_none()));
+    }
+    assert!(with.over_target.is_empty() && with.fit[1] == 0);
+}
+
 /// A larger bolt has its own strength (2026-12-25; before, the old bolt's
 /// `ultimate` stayed beside the new grade): written into the file, read
 /// again and checked again, the usages are the run's own. A library giving

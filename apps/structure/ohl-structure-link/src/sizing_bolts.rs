@@ -13,9 +13,10 @@
 //! `net section`, the column's KL/r): where every member of a group above
 //! the target fails by the capacity its plugin says bolt shear governs,
 //! **the bolts govern**: the sizer proposes more of the members' own bolts
-//! (`[member.design] bolts`), and where they do not fit the member (the
-//! joint-fit limits: its length for the code's end distances and spacing,
-//! its leg for the bolt), a larger bolt of the project's bolt library;
+//! (`[member.design] bolts`), and where the member is too short for them
+//! (the joint-fit limits: the code's end distances and spacing), a larger
+//! bolt of the project's bolt library; a leg too narrow for its bolt asks
+//! for a heavier section (2026-12-25; before, for a larger bolt too);
 //! the plugin's check of the next trial is the judge. Bearing, block shear
 //! and the net section depend on the section's thickness and area: there
 //! a heavier section can help, and the sizer goes on as before.

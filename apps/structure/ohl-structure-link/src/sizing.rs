@@ -1682,9 +1682,9 @@ fn pick(
             }
             // Stage 1b: failing only by the bolt shear its plugin names —
             // a heavier section does not raise it: more of its own bolts
-            // (the same section tried again); not fitting the member (its
-            // length, its leg), the next larger bolt of the library. Stage
-            // 1c: per bolt size within the group (each set its own).
+            // (the same section tried again); too many for the member's
+            // length, the next larger bolt of the library. Stage 1c: per
+            // bolt size within the group (each set its own).
             let mut proposed = false;
             let mut by_bolts: Vec<usize> = Vec::new();
             for &si in &bolt_plan.of_group[g] {
@@ -1758,12 +1758,14 @@ fn pick(
                         continue;
                     };
                     let misfits = set.members.iter().any(|k| misfit.contains_key(k));
+                    // Only the length: a leg too narrow for its bolt takes
+                    // a larger one still less, it asks for a heavier
+                    // section (2026-12-25).
                     let bolt_misfit = misfits
                         && set.members.iter().all(|k| {
-                            misfit_rules.get(k).is_none_or(|rs| {
-                                rs.iter()
-                                    .all(|r| matches!(r, FitRule::Length | FitRule::LegTakesBolt))
-                            })
+                            misfit_rules
+                                .get(k)
+                                .is_none_or(|rs| rs.iter().all(|r| matches!(r, FitRule::Length)))
                         });
                     if !bolt_misfit || bolt_tries[si] >= sizing_bolts::MAX_BOLT_TRIES {
                         continue;
