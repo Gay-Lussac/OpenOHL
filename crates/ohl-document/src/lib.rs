@@ -49,6 +49,7 @@ const DOCUMENT_STYLE: &str = "tr.flag td{background:#fdd;font-weight:bold}tr.ope
 pre{font-size:8.5pt;background:#f6f6f6;border:1px solid #ddd;padding:6px;white-space:pre-wrap}\
 caption{text-align:left;font-weight:bold;padding:2px 0}\
 div.notes{border-left:3px solid #999;padding:2px 10px;margin:8px 0}div.notes h2{border:0;margin:4px 0}\
+h1.part{break-before:page;margin-top:32px;border-top:3px solid #999;padding-top:8px}\
 figure{margin:4px 0 10px;break-inside:avoid}figure svg{max-width:100%;height:auto;display:block}\
 figcaption{font-size:8.5pt;color:#555}\
 hr.page{border:0;border-top:1px dashed #999;margin:18px 0}\
@@ -388,6 +389,12 @@ pub enum Block {
         /// Under it.
         caption: String,
     },
+    /// A report of a document of several ([`Document::several`]): its
+    /// number and its name; on a new printed page.
+    Part(usize, String),
+    /// The contents of a document of several reports: each one's name, how
+    /// it is judged and its headline, linked to its part.
+    Contents(Vec<(String, Judgement, String)>),
     /// A new printed page: what follows starts on it (a sheet per
     /// structure); on screen a dashed rule.
     PageBreak,
@@ -415,6 +422,69 @@ impl Document {
             date: date.to_owned(),
             blocks: Vec::new(),
         }
+    }
+
+    /// One document of `reports` (their order is kept): how all of them are
+    /// judged together, the contents, then each report as it is, on a new
+    /// printed page. One beyond a limit makes the whole so, one not all
+    /// checked keeps it from holding.
+    pub fn several(title: &str, date: &str, reports: Vec<Document>) -> Self {
+        use Judgement::{Holds, NotAllChecked, Over, ValuesOnly};
+        let count = |j: Judgement| reports.iter().filter(|d| d.judgement() == j).count();
+        let overall = [Over, NotAllChecked, Holds]
+            .into_iter()
+            .find(|j| count(*j) > 0)
+            .unwrap_or_default();
+        let words: Vec<String> = [
+            (Over, "beyond a limit"),
+            (NotAllChecked, "not all checked"),
+            (Holds, "with every value compared within its limit"),
+            (ValuesOnly, "values only"),
+        ]
+        .into_iter()
+        .filter(|(j, _)| count(*j) > 0)
+        .map(|(j, w)| format!("{} {w}", count(j)))
+        .collect();
+        let mut out = Self::new("Reports", title, date);
+        let n = reports.len();
+        out.verdict(
+            overall,
+            format!(
+                "{n} report{}: {}",
+                if n == 1 { "" } else { "s" },
+                words.join(", ")
+            ),
+        );
+        let name = |d: &Document| {
+            if d.title == title {
+                d.what.clone()
+            } else {
+                format!("{} — {}", d.what, d.title)
+            }
+        };
+        let headline = |d: &Document| {
+            d.blocks
+                .iter()
+                .find_map(|b| match b {
+                    Block::Verdict(_, text) => Some(text.clone()),
+                    _ => None,
+                })
+                .unwrap_or_default()
+        };
+        out.blocks.push(Block::Contents(
+            reports
+                .iter()
+                .map(|d| (name(d), d.judgement(), headline(d)))
+                .collect(),
+        ));
+        for (k, d) in reports.into_iter().enumerate() {
+            out.blocks.push(Block::Part(k + 1, name(&d)));
+            if d.date != date {
+                out.note(format!("Made {}", d.date));
+            }
+            out.blocks.extend(d.blocks);
+        }
+        out
     }
 
     /// Adds a part's heading.
@@ -552,6 +622,14 @@ impl Document {
                     }
                     h.push_str("</figure>\n");
                 }
+                Block::Part(n, name) => {
+                    let _ = writeln!(
+                        h,
+                        "<h1 class=\"part\" id=\"part-{n}\">{n} {}</h1>",
+                        esc(name)
+                    );
+                }
+                Block::Contents(parts) => contents_html(&mut h, parts),
                 Block::PageBreak => h.push_str("<hr class=\"page\">\n"),
             }
             if under == Some(k) {
@@ -561,6 +639,31 @@ impl Document {
         h.push_str("</body></html>\n");
         h
     }
+}
+
+/// The contents of a document of several reports into `h`.
+fn contents_html(h: &mut String, parts: &[(String, Judgement, String)]) {
+    h.push_str(
+        "<h2>Contents</h2>\n<table><thead><tr><th>No.</th><th>Report</th><th>Result</th>\
+         <th>In one line</th></tr></thead>\n<tbody>\n",
+    );
+    for (k, (name, j, headline)) in parts.iter().enumerate() {
+        let n = k + 1;
+        let class = match j {
+            Judgement::Over => " class=\"flag\"",
+            Judgement::NotAllChecked => " class=\"open\"",
+            _ => "",
+        };
+        let _ = writeln!(
+            h,
+            "<tr{class}><td class=\"n\">{n}</td><td><a href=\"#part-{n}\">{}</a></td>\
+             <td>{}</td><td>{}</td></tr>",
+            esc(name),
+            esc(j.words()),
+            esc(headline)
+        );
+    }
+    h.push_str("</tbody></table>\n");
 }
 
 /// The project's notes into `h` (nothing when empty): paragraphs parted by
@@ -791,5 +894,56 @@ mod tests {
         assert!(at("<div class=\"notes\">") < at("<h2>Part"));
         assert_eq!(d.html(), d.html_with_notes(" \n"));
         assert!(!d.html().contains("Project notes"));
+    }
+
+    /// Several reports are one page: judged together by the worst, the
+    /// contents linked to each, the notes once, before the contents.
+    #[test]
+    fn several_reports_are_one_document_with_contents() {
+        use Judgement::*;
+        let report = |what: &str, j: Option<Judgement>, date: &str| {
+            let mut d = Document::new(what, "Line", date);
+            if let Some(j) = j {
+                d.verdict(j, format!("said of {what}"));
+            }
+            d.h2("Rows");
+            d
+        };
+        for (of, want) in [
+            (vec![Some(Holds), Some(Over), Some(NotAllChecked)], Over),
+            (vec![Some(Holds), Some(NotAllChecked), None], NotAllChecked),
+            (vec![Some(Holds), None], Holds),
+            (vec![None, Some(ValuesOnly)], ValuesOnly),
+        ] {
+            let all = of.iter().map(|j| report("x", *j, "d")).collect();
+            assert_eq!(Document::several("Line", "d", all).judgement(), want);
+        }
+        let d = Document::several(
+            "Line",
+            "today",
+            vec![
+                report("A & B", Some(Over), "today"),
+                report("C", None, "yesterday"),
+            ],
+        );
+        let h = d.html_with_notes("the client");
+        assert!(
+            h.contains("2 reports: 1 beyond a limit, 1 values only"),
+            "{h}"
+        );
+        assert!(h.contains("<a href=\"#part-1\">A &amp; B</a>"));
+        assert!(h.contains("<h1 class=\"part\" id=\"part-1\">1 A &amp; B</h1>"));
+        assert!(h.contains(
+            "<h1 class=\"part\" id=\"part-2\">2 C</h1>\n<p class=\"note\">Made yesterday"
+        ));
+        assert_eq!(h.matches("Made ").count(), 1);
+        assert_eq!(h.matches("the client").count(), 1);
+        let at = |s: &str| h.find(s).unwrap();
+        assert!(at("the client") < at("<h2>Contents"));
+        assert!(at("<h2>Contents") < at("id=\"part-1\""));
+        // One of them no longer holds: the whole neither.
+        let mut d = Document::several("Line", "d", vec![report("x", Some(Holds), "d")]);
+        d.not_all_checked();
+        assert_eq!(d.judgement(), NotAllChecked);
     }
 }

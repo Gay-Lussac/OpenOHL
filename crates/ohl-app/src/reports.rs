@@ -35,6 +35,7 @@ use crate::run_on::{Reads, RunOn};
 
 mod listed;
 pub mod notes;
+mod several;
 mod solved;
 pub use solved::{LoadsRun, Solves, UsageRuns};
 
@@ -459,6 +460,8 @@ pub struct ReportsWindow {
     pub start_when_shown: bool,
     /// *4 The project's notes*.
     pub notes: notes::NotesEdit,
+    /// The document of several reports being put together.
+    several: several::Several,
 }
 
 /// The rule files of the project (those that exist): the clearance rules,
@@ -563,6 +566,11 @@ pub fn parse_limit(text: &str) -> Result<Option<f64>, String> {
 }
 
 impl ReportsWindow {
+    /// The document of several reports as it is written now.
+    pub fn document(&self, model: &Model, checks: &Checks<'_>) -> Document {
+        self.several.document(model, checks)
+    }
+
     /// Opens the window; the weather case of the points first the one
     /// shown.
     pub fn show(&mut self, model: &Model, shown_case: usize) {
@@ -1401,7 +1409,7 @@ impl ReportsWindow {
                     }),
                     check_ui::Tab::Results => check_ui::results_area(ui, WINDOW, |ui| {
                         guide = guide.or(help::heading(ui, "The report", anchors::RESULTS));
-                        self.results_ui(ui, model);
+                        self.results_ui(ui, model, checks);
                     }),
                 }
                 if let Some((s, bad)) = &self.status {
@@ -1619,7 +1627,10 @@ impl ReportsWindow {
 
     /// The Results tab: the verdict, what is not on the safe side, the
     /// notes, the files, the main table.
-    fn results_ui(&mut self, ui: &mut egui::Ui, model: &Model) {
+    fn results_ui(&mut self, ui: &mut egui::Ui, model: &Model, checks: &Checks<'_>) {
+        self.several_ui(ui, model, checks);
+        let not_added = self.why_not_added(model, checks);
+        let mut add = false;
         let m = match &self.job.result {
             None => {
                 ui.label(egui::RichText::new("No report yet: Run at the bottom.").weak());
@@ -1673,6 +1684,18 @@ impl ReportsWindow {
             {
                 self.status = save(m, Export::Shapefiles, &Page::default());
             }
+            ui.separator();
+            add = ui
+                .add_enabled(
+                    not_added.is_none(),
+                    egui::Button::new("Add to the document"),
+                )
+                .on_hover_text(
+                    "Several reports in one printable page with its contents: add each one as it \
+                     is made; the document is over the results",
+                )
+                .on_disabled_hover_text(not_added.unwrap_or_default())
+                .clicked();
         });
         // (Another report's table, or none of that number: the main one.)
         let table = |k: usize| k.checked_sub(1).map_or(&m.table, |k| &m.others[k].1);
@@ -1712,6 +1735,9 @@ impl ReportsWindow {
             .no_filter()
             .csv("report.csv")
             .ui(ui);
+        if add {
+            self.add_shown(model, checks);
+        }
     }
 }
 
@@ -1785,10 +1811,15 @@ fn save(m: &Made, what: Export, page: &Page) -> Option<(String, bool)> {
         Ok(x) => x,
         Err(e) => return Some((e, true)),
     };
+    save_bytes(&name, &bytes)
+}
+
+/// Saves `bytes`, called `name`, where the user says.
+fn save_bytes(name: &str, bytes: &[u8]) -> Option<(String, bool)> {
     let ext = name.rsplit('.').next().unwrap_or("html").to_owned();
     let path = rfd::FileDialog::new()
         .add_filter(ext.to_uppercase(), &[ext.as_str()])
-        .set_file_name(&name)
+        .set_file_name(name)
         .save_file()?;
     Some(match std::fs::write(&path, bytes) {
         Ok(()) => (format!("wrote {}", path.display()), false),

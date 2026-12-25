@@ -105,7 +105,7 @@ fn parse_condition(text: &str) -> Result<ohl_loads::WireCondition, String> {
 }
 
 /// `ohl report`.
-#[derive(Args)]
+#[derive(Args, Clone)]
 pub struct ReportArgs {
     /// The report: summary, criteria, heights, clearances, wires,
     /// internal, spans, departure, usage, alignments, material or
@@ -208,6 +208,11 @@ pub struct ReportArgs {
     /// next to the line, if there is one).
     #[arg(long)]
     pub load_cases: Option<PathBuf>,
+    /// Another report into the same printable page (--html), after the
+    /// first one, with the same options (repeatable; the page then starts
+    /// with its contents).
+    #[arg(long, value_enum, requires = "html", conflicts_with_all = ["csv", "kml", "shapefile"])]
+    pub also: Vec<Kind>,
     /// Write the report as a printable HTML page here.
     #[arg(long)]
     pub html: Option<PathBuf>,
@@ -283,6 +288,44 @@ fn ground(a: &ReportArgs) -> Result<Option<(ohl_terrain::Terrain, String)>, Stri
 
 /// `ohl report`.
 pub fn run(a: &ReportArgs) -> Result<(), String> {
+    let first = one(a)?;
+    if a.also.is_empty() {
+        return written(a, first);
+    }
+    // One document of several: each report made as it is alone.
+    let (title, date, notes) = (first.title, first.document.date.clone(), first.notes);
+    let mut all = vec![first.document];
+    for &kind in &a.also {
+        let mut b = a.clone();
+        b.kind = kind;
+        b.no_notes = true;
+        b.notes = None;
+        all.push(
+            one(&b)
+                .map_err(|e| format!("{}: {e}", kind.name()))?
+                .document,
+        );
+    }
+    let document = ohl_reports::Document::several(&title, &date, all);
+    println!("result of all: {}", document.judgement().words());
+    write(&a.html, document.html_with_notes(&notes).as_bytes())
+}
+
+/// A report made, not yet written.
+struct One {
+    title: String,
+    crs: String,
+    document: ohl_reports::Document,
+    layers: Option<Vec<gis::ReportLayer>>,
+    csv: Option<String>,
+    /// Its other tables, by name.
+    others: Vec<(String, String)>,
+    /// The project's notes for its first page.
+    notes: String,
+}
+
+/// Makes the report asked.
+fn one(a: &ReportArgs) -> Result<One, String> {
     let mut l = load_with_structures(&a.model)?;
     // (The clearance check reads its weather cases itself, as `ohl
     // zones`: for a project also one of its own by name.)
@@ -320,23 +363,18 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
             println!("note: {n}");
         }
         println!("made in {:.1?}", started.elapsed());
-        if let Some(path) = &a.csv {
-            for (name, table) in &made.others {
-                let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-                let beside = path.with_file_name(format!("{stem}-{}.csv", name.replace(' ', "-")));
-                write(&Some(beside), table.csv().as_bytes())?;
-            }
-        }
-        let csv = Some(made.table.csv());
-        return written(
-            a,
-            &crs,
-            &title,
-            &made.document,
-            &notes,
-            made.layers.as_deref(),
-            csv,
-        );
+        println!("result: {}", made.document.judgement().words());
+        return Ok(One {
+            title,
+            crs,
+            csv: Some(made.table.csv()),
+            others: (made.others.iter())
+                .map(|(name, t)| (name.replace(' ', "-"), t.csv()))
+                .collect(),
+            document: made.document,
+            layers: made.layers,
+            notes,
+        });
     }
     let (document, layers, csv) = match a.kind {
         Kind::Spans
@@ -732,15 +770,17 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
         }
     };
     println!("made in {:.1?}", started.elapsed());
-    written(
-        a,
-        &line.crs,
-        &title,
-        &document,
-        &notes,
-        layers.as_deref(),
+    // (As the box over the window's results, in words.)
+    println!("result: {}", document.judgement().words());
+    Ok(One {
+        crs: line.crs.clone(),
+        title,
+        document,
+        layers,
         csv,
-    )
+        others: Vec::new(),
+        notes,
+    })
 }
 
 /// The project's notes for the first page: --notes, else the project's
@@ -771,31 +811,31 @@ fn notes(a: &ReportArgs, libs: &crate::project::Libraries) -> Result<String, Str
 }
 
 /// Writes the files asked of a report.
-fn written(
-    a: &ReportArgs,
-    crs: &str,
-    title: &str,
-    document: &ohl_reports::Document,
-    notes: &str,
-    layers: Option<&[gis::ReportLayer]>,
-    csv: Option<String>,
-) -> Result<(), String> {
-    // (As the box over the window's results, in words.)
-    println!("result: {}", document.judgement().words());
-    write(&a.html, document.html_with_notes(notes).as_bytes())?;
-    if let Some(csv) = &csv {
+fn written(a: &ReportArgs, r: One) -> Result<(), String> {
+    write(&a.html, r.document.html_with_notes(&r.notes).as_bytes())?;
+    if let Some(csv) = &r.csv {
         write(&a.csv, csv.as_bytes())?;
     } else if a.csv.is_some() {
         return Err("--csv: the criteria report has no table to write alone (--html)".into());
     }
-    match layers {
+    if let Some(path) = &a.csv {
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+        for (name, csv) in &r.others {
+            let beside = path.with_file_name(format!("{stem}-{name}.csv"));
+            write(&Some(beside), csv.as_bytes())?;
+        }
+    }
+    match &r.layers {
         Some(layers) => {
             if a.kml.is_some() {
-                let what = format!("{} — {}", document.what, document.date);
-                write(&a.kml, gis::kml(layers, crs, title, &what)?.as_bytes())?;
+                let what = format!("{} — {}", r.document.what, r.document.date);
+                write(
+                    &a.kml,
+                    gis::kml(layers, &r.crs, &r.title, &what)?.as_bytes(),
+                )?;
             }
             if a.shapefile.is_some() {
-                write(&a.shapefile, &gis::shapefiles(layers, crs)?)?;
+                write(&a.shapefile, &gis::shapefiles(layers, &r.crs)?)?;
             }
         }
         None if a.kml.is_some() || a.shapefile.is_some() => {

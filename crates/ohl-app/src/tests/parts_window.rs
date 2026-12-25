@@ -397,3 +397,71 @@ fn the_projects_notes_are_written_in_the_reports_window() {
     e.session.undo(&user).unwrap();
     assert_eq!(printed(h.state_mut()), "");
 }
+
+/// Two reports added to one document in the Reports window: in their
+/// order, moved, removed; what changed since said in it, NOT CHECKED. Its
+/// picture for the guide.
+#[test]
+fn several_reports_are_put_into_one_document() {
+    use crate::reports::Kind;
+    let mut h = app(project_with_parts("several-reports"));
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.reports.show(&r.model, 0);
+    }
+    for kind in [Kind::Alignments, Kind::Material] {
+        h.state_mut().ready().unwrap().reports.kind = kind;
+        h.run();
+        h.get_by_label("Run").click();
+        run_until(&mut h, |a| {
+            let r = a.ready().unwrap();
+            r.reports.job.result.is_some() && !r.reports.job.running()
+        });
+        h.run_steps(10);
+        h.get_by_label("Add to the document").click();
+        h.run();
+        h.run();
+    }
+    h.get_by_label("Document of 2 reports");
+    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
+        && let Ok(image) = h.render()
+    {
+        let path = std::path::PathBuf::from(dir).join("reports-several.png");
+        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+    }
+    let page = |a: &mut App| {
+        let r = a.ready().unwrap();
+        let none = crate::reports::Checks::default();
+        r.reports.document(&r.model, &none).html()
+    };
+    let html = page(h.state_mut());
+    assert!(html.contains("id=\"part-1\">1 Alignment points"), "{html}");
+    assert!(html.contains("id=\"part-2\">2 Material per structure"));
+    assert!(!html.contains("NOT CHECKED — out of date"));
+    // The parts library written again: the material's part is said.
+    let parts = {
+        let r = h.state_mut().ready().unwrap();
+        crate::library::LibraryKind::Parts.files(&r.model.sources)
+    };
+    let text = std::fs::read_to_string(&parts[0]).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(&parts[0], format!("{text}\n")).unwrap();
+    let html = page(h.state_mut());
+    assert_eq!(html.matches("NOT CHECKED — out of date").count(), 1);
+    assert!(html.contains("the files it reads changed since"));
+    h.run();
+    h.get_by_label_contains("Out of date: the files it reads changed since");
+    // The second first, then the first out.
+    let ups: Vec<_> = h.get_all_by_label("Up").collect();
+    ups[1].click();
+    h.run();
+    assert!(page(h.state_mut()).contains("id=\"part-1\">1 Material per structure"));
+    let removes: Vec<_> = h.get_all_by_label("Remove").collect();
+    removes[0].click();
+    h.run();
+    h.get_by_label("Document of 1 report");
+    h.get_by_label("Empty it").click();
+    h.run();
+    h.run();
+    assert!(h.query_by_label_contains("Document of").is_none());
+}

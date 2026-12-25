@@ -372,3 +372,73 @@ fn the_projects_notes_are_on_the_first_page() {
     ok(&ohl(&["project", "undo", &project, "--user", "tester"]));
     assert!(!page(&[&project]).contains("Project notes"));
 }
+
+/// Several reports in one page: its contents first, each as it is alone,
+/// the notes once; one of them not made: nothing written.
+#[test]
+fn several_reports_go_into_one_page() {
+    let d = dir("several");
+    let copy = d.file("l.ohl.json");
+    std::fs::copy(example("synthetic-line.ohl.json"), &copy).unwrap();
+    std::fs::write(
+        d.0.join("l.ohlnotes"),
+        "format = \"ohl-project-notes\"\nversion = 1\ntext = \"the client\"\n",
+    )
+    .unwrap();
+    let html = d.file("all.html");
+    let w = weather();
+    let base = ["--weather", w.as_str(), "--case", "*ice*", "--no-notes"];
+    let all = [
+        &[
+            "report",
+            "alignments",
+            &copy,
+            "--also",
+            "spans",
+            "--also",
+            "wire-data",
+        ],
+        &base[..4],
+        &["--html", &html],
+    ]
+    .concat();
+    let out = ok(&ohl(&all));
+    assert!(out.contains("result of all:"), "{out}");
+    let page = d.read("all.html");
+    assert!(page.contains("<h2>Contents</h2>") && page.contains("3 reports: "));
+    assert_eq!(page.matches("the client").count(), 1);
+    for k in 1..=3 {
+        assert!(page.contains(&format!("<a href=\"#part-{k}\">")));
+        assert!(page.contains(&format!("id=\"part-{k}\"")));
+    }
+    let alone = d.file("spans.html");
+    ok(&ohl(&[
+        &["report", "spans", &copy],
+        &base[..],
+        &["--html", &alone],
+    ]
+    .concat()));
+    let alone = d.read("spans.html");
+    let body = &alone[alone.find("<p class=\"judged").unwrap()..alone.find("</body>").unwrap()];
+    assert!(page.contains(body), "the spans as they are alone");
+    // The second cannot be made: said, no page.
+    let bad = d.file("bad.html");
+    let out = ohl(&[
+        "report",
+        "alignments",
+        &copy,
+        "--also",
+        "spans",
+        "--html",
+        &bad,
+    ]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(text(&out).contains("spans: "), "{}", text(&out));
+    assert!(!std::path::Path::new(&bad).exists());
+    // Without a page there is nothing to put them in.
+    assert!(
+        !ohl(&["report", "alignments", &copy, "--also", "spans"])
+            .status
+            .success()
+    );
+}

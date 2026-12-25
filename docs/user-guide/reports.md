@@ -195,6 +195,7 @@ it is in, and the sections not made with why.
 | Printable page (HTML)… | Writes the whole report as one page. Open it in a web browser to read it, print it or save it as PDF. |
 | KML… | Writes its points and lines in WGS84 (from the line's coordinate system; refused, said, when the line has none or an invented one), heights kept above sea level (not corrected to a geoid). Flagged structures red. Greyed for the criteria (no points). |
 | Shapefiles… | Writes its points and lines as zipped shapefiles in the line's coordinates (`.shp`, `.shx`, `.dbf`, `.cpg`, and `.prj` for an EPSG system). Greyed for the criteria. |
+| Add to the document | Puts the report shown into the [document of several reports](#several-reports-in-one-document). Greyed while it is out of date. |
 
 Under the buttons, the report's main table (sorted, filtered and copied
 as every result table; **CSV…** writes it): the line summary's spans
@@ -210,6 +211,32 @@ more than one table has them side by side under **Table**: pick one to
 read, sort and write it.
 
 ![The Reports window, Results tab: the structure heights of the synthetic example with a limit of 28 m, the structures above it red, the wires above it counted in the verdict](../images/reports/reports-heights.png)
+
+### Several reports in one document
+
+![The Reports window, Results tab: over the results a document of two reports, the alignment points and the material per structure, each with Up and Remove, and Write the document](../images/reports/reports-several.png)
+
+**Add to the document** puts the report shown into a document you put
+together; make the next one and add it too. The document is listed over the
+results until you empty it or close the project (it is not kept in the
+project):
+
+| Control | What it does |
+|---|---|
+| Up | Moves the report before the one over it. |
+| Remove | Takes it out of the document. |
+| Write the document (HTML)… | Writes one printable page: how all of them are judged together, the project's notes once, the **contents** (each report with its result, linked), then each report as it was added, on a new printed page. |
+| Empty it | Takes every report out. |
+
+The whole is judged by the worst of them: one beyond a limit, and the
+document is **Beyond a limit**; one not all checked, and it is **NOT ALL
+CHECKED**. A report whose line, ground, check or files changed since it was
+added is said **out of date** in the list and **NOT CHECKED** in the
+document: make it again, add it anew and remove the older one. The same
+report may be in it twice, made with other settings.
+
+On the command line `--also KIND` (repeatable) puts further reports into
+the page of `--html`, all with the same options.
 
 ## What each report holds
 
@@ -796,6 +823,7 @@ ohl report alignments LINE [--alignment ID …] [--html F.html] [--csv F.csv] [-
 ohl report material LINE [--parts F.ohlparts|FOLDER] [--section ID …] [--circuit NAME …] [--page-each] \
     [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
 ohl report wire-data LINE [--section ID …] [--circuit NAME …] [--html F.html] [--csv F.csv]
+ohl report KIND LINE … --also KIND [--also KIND …] --html F.html
 ```
 
 The spans and the departure angles take every case of `--weather`, or
