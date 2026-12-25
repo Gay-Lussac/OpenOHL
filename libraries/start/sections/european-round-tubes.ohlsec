@@ -1,0 +1,1797 @@
+# Round tubes 60.3 to 1219 mm, for members and poles, ordered by diameter and wall.
+# A library to start with, not a maker's or a standard's table: compare every size you
+# use with your supplier's before a real design.
+#
+# Dimensions, from one source: Blueprints, "Copyright © 2025 Blueprints", MIT licence (github.com/Blueprints-org/blueprints),
+# chs.py. Changed by OpenOHL on 2026-12-25: put into this format.
+# The licences' texts: libraries/start/licences beside the programs.
+#
+# Section values: the program works them out from the dimensions.
+# Whether a tube is hot finished or cold formed is not said: a design code may ask.
+# Its steels are in european-steels.ohlsec: keep the two files in one folder.
+
+format = "ohl-sections"
+version = 3
+name = "European round tubes"
+
+[[section]]
+id = "CHS60.3x2.6"
+name = "CHS 60.3 x 2.6"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "60.3 mm"
+t = "2.6 mm"
+
+[[section]]
+id = "CHS60.3x3.2"
+name = "CHS 60.3 x 3.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "60.3 mm"
+t = "3.2 mm"
+
+[[section]]
+id = "CHS60.3x4"
+name = "CHS 60.3 x 4"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "60.3 mm"
+t = "4 mm"
+
+[[section]]
+id = "CHS60.3x5"
+name = "CHS 60.3 x 5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "60.3 mm"
+t = "5 mm"
+
+[[section]]
+id = "CHS76.1x2.6"
+name = "CHS 76.1 x 2.6"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "76.1 mm"
+t = "2.6 mm"
+
+[[section]]
+id = "CHS76.1x3.2"
+name = "CHS 76.1 x 3.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "76.1 mm"
+t = "3.2 mm"
+
+[[section]]
+id = "CHS76.1x4"
+name = "CHS 76.1 x 4"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "76.1 mm"
+t = "4 mm"
+
+[[section]]
+id = "CHS76.1x5"
+name = "CHS 76.1 x 5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "76.1 mm"
+t = "5 mm"
+
+[[section]]
+id = "CHS88.9x3.2"
+name = "CHS 88.9 x 3.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "88.9 mm"
+t = "3.2 mm"
+
+[[section]]
+id = "CHS88.9x4"
+name = "CHS 88.9 x 4"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "88.9 mm"
+t = "4 mm"
+
+[[section]]
+id = "CHS88.9x5"
+name = "CHS 88.9 x 5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "88.9 mm"
+t = "5 mm"
+
+[[section]]
+id = "CHS88.9x6.3"
+name = "CHS 88.9 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "88.9 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS101.6x3.2"
+name = "CHS 101.6 x 3.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "101.6 mm"
+t = "3.2 mm"
+
+[[section]]
+id = "CHS101.6x4"
+name = "CHS 101.6 x 4"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "101.6 mm"
+t = "4 mm"
+
+[[section]]
+id = "CHS101.6x5"
+name = "CHS 101.6 x 5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "101.6 mm"
+t = "5 mm"
+
+[[section]]
+id = "CHS101.6x6.3"
+name = "CHS 101.6 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "101.6 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS101.6x8"
+name = "CHS 101.6 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "101.6 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS101.6x10"
+name = "CHS 101.6 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "101.6 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS114.3x3.2"
+name = "CHS 114.3 x 3.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "114.3 mm"
+t = "3.2 mm"
+
+[[section]]
+id = "CHS114.3x4"
+name = "CHS 114.3 x 4"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "114.3 mm"
+t = "4 mm"
+
+[[section]]
+id = "CHS114.3x5"
+name = "CHS 114.3 x 5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "114.3 mm"
+t = "5 mm"
+
+[[section]]
+id = "CHS114.3x6.3"
+name = "CHS 114.3 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "114.3 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS114.3x8"
+name = "CHS 114.3 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "114.3 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS114.3x10"
+name = "CHS 114.3 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "114.3 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS139.7x4"
+name = "CHS 139.7 x 4"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "139.7 mm"
+t = "4 mm"
+
+[[section]]
+id = "CHS139.7x5"
+name = "CHS 139.7 x 5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "139.7 mm"
+t = "5 mm"
+
+[[section]]
+id = "CHS139.7x6.3"
+name = "CHS 139.7 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "139.7 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS139.7x8"
+name = "CHS 139.7 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "139.7 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS139.7x10"
+name = "CHS 139.7 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "139.7 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS139.7x12.5"
+name = "CHS 139.7 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "139.7 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS168.3x4"
+name = "CHS 168.3 x 4"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "168.3 mm"
+t = "4 mm"
+
+[[section]]
+id = "CHS168.3x5"
+name = "CHS 168.3 x 5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "168.3 mm"
+t = "5 mm"
+
+[[section]]
+id = "CHS168.3x6.3"
+name = "CHS 168.3 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "168.3 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS168.3x8"
+name = "CHS 168.3 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "168.3 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS168.3x10"
+name = "CHS 168.3 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "168.3 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS168.3x12.5"
+name = "CHS 168.3 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "168.3 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS177.8x5"
+name = "CHS 177.8 x 5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "177.8 mm"
+t = "5 mm"
+
+[[section]]
+id = "CHS177.8x6.3"
+name = "CHS 177.8 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "177.8 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS177.8x8"
+name = "CHS 177.8 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "177.8 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS177.8x10"
+name = "CHS 177.8 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "177.8 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS177.8x12.5"
+name = "CHS 177.8 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "177.8 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS193.7x5"
+name = "CHS 193.7 x 5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "193.7 mm"
+t = "5 mm"
+
+[[section]]
+id = "CHS193.7x6.3"
+name = "CHS 193.7 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "193.7 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS193.7x8"
+name = "CHS 193.7 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "193.7 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS193.7x10"
+name = "CHS 193.7 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "193.7 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS193.7x12.5"
+name = "CHS 193.7 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "193.7 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS193.7x14.2"
+name = "CHS 193.7 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "193.7 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS193.7x16"
+name = "CHS 193.7 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "193.7 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS219.1x5"
+name = "CHS 219.1 x 5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "219.1 mm"
+t = "5 mm"
+
+[[section]]
+id = "CHS219.1x6.3"
+name = "CHS 219.1 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "219.1 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS219.1x8"
+name = "CHS 219.1 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "219.1 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS219.1x10"
+name = "CHS 219.1 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "219.1 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS219.1x12.5"
+name = "CHS 219.1 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "219.1 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS219.1x14.2"
+name = "CHS 219.1 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "219.1 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS219.1x16"
+name = "CHS 219.1 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "219.1 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS219.1x20"
+name = "CHS 219.1 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "219.1 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS244.5x5"
+name = "CHS 244.5 x 5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "244.5 mm"
+t = "5 mm"
+
+[[section]]
+id = "CHS244.5x6.3"
+name = "CHS 244.5 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "244.5 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS244.5x8"
+name = "CHS 244.5 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "244.5 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS244.5x10"
+name = "CHS 244.5 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "244.5 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS244.5x12.5"
+name = "CHS 244.5 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "244.5 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS244.5x14.2"
+name = "CHS 244.5 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "244.5 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS244.5x16"
+name = "CHS 244.5 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "244.5 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS244.5x20"
+name = "CHS 244.5 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "244.5 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS244.5x25"
+name = "CHS 244.5 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "244.5 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS273x5"
+name = "CHS 273 x 5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "273 mm"
+t = "5 mm"
+
+[[section]]
+id = "CHS273x6.3"
+name = "CHS 273 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "273 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS273x8"
+name = "CHS 273 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "273 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS273x10"
+name = "CHS 273 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "273 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS273x12.5"
+name = "CHS 273 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "273 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS273x14.2"
+name = "CHS 273 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "273 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS273x16"
+name = "CHS 273 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "273 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS273x20"
+name = "CHS 273 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "273 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS273x25"
+name = "CHS 273 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "273 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS323.9x5"
+name = "CHS 323.9 x 5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "323.9 mm"
+t = "5 mm"
+
+[[section]]
+id = "CHS323.9x6.3"
+name = "CHS 323.9 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "323.9 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS323.9x8"
+name = "CHS 323.9 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "323.9 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS323.9x10"
+name = "CHS 323.9 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "323.9 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS323.9x12.5"
+name = "CHS 323.9 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "323.9 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS323.9x14.2"
+name = "CHS 323.9 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "323.9 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS323.9x16"
+name = "CHS 323.9 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "323.9 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS323.9x20"
+name = "CHS 323.9 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "323.9 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS323.9x25"
+name = "CHS 323.9 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "323.9 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS355.6x6.3"
+name = "CHS 355.6 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "355.6 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS355.6x8"
+name = "CHS 355.6 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "355.6 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS355.6x10"
+name = "CHS 355.6 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "355.6 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS355.6x12.5"
+name = "CHS 355.6 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "355.6 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS355.6x14.2"
+name = "CHS 355.6 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "355.6 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS355.6x16"
+name = "CHS 355.6 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "355.6 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS355.6x20"
+name = "CHS 355.6 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "355.6 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS355.6x25"
+name = "CHS 355.6 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "355.6 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS406.4x6.3"
+name = "CHS 406.4 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "406.4 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS406.4x8"
+name = "CHS 406.4 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "406.4 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS406.4x10"
+name = "CHS 406.4 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "406.4 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS406.4x12.5"
+name = "CHS 406.4 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "406.4 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS406.4x14.2"
+name = "CHS 406.4 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "406.4 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS406.4x16"
+name = "CHS 406.4 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "406.4 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS406.4x20"
+name = "CHS 406.4 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "406.4 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS406.4x25"
+name = "CHS 406.4 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "406.4 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS406.4x30"
+name = "CHS 406.4 x 30"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "406.4 mm"
+t = "30 mm"
+
+[[section]]
+id = "CHS406.4x40"
+name = "CHS 406.4 x 40"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "406.4 mm"
+t = "40 mm"
+
+[[section]]
+id = "CHS457x6.3"
+name = "CHS 457 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "457 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS457x8"
+name = "CHS 457 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "457 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS457x10"
+name = "CHS 457 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "457 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS457x12.5"
+name = "CHS 457 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "457 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS457x14.2"
+name = "CHS 457 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "457 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS457x16"
+name = "CHS 457 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "457 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS457x20"
+name = "CHS 457 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "457 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS457x25"
+name = "CHS 457 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "457 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS457x30"
+name = "CHS 457 x 30"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "457 mm"
+t = "30 mm"
+
+[[section]]
+id = "CHS457x40"
+name = "CHS 457 x 40"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "457 mm"
+t = "40 mm"
+
+[[section]]
+id = "CHS508x6.3"
+name = "CHS 508 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "508 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS508x8"
+name = "CHS 508 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "508 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS508x10"
+name = "CHS 508 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "508 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS508x12.5"
+name = "CHS 508 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "508 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS508x14.2"
+name = "CHS 508 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "508 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS508x16"
+name = "CHS 508 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "508 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS508x20"
+name = "CHS 508 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "508 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS508x25"
+name = "CHS 508 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "508 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS508x30"
+name = "CHS 508 x 30"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "508 mm"
+t = "30 mm"
+
+[[section]]
+id = "CHS508x40"
+name = "CHS 508 x 40"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "508 mm"
+t = "40 mm"
+
+[[section]]
+id = "CHS610x6.3"
+name = "CHS 610 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "610 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS610x8"
+name = "CHS 610 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "610 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS610x10"
+name = "CHS 610 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "610 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS610x12.5"
+name = "CHS 610 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "610 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS610x14.2"
+name = "CHS 610 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "610 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS610x16"
+name = "CHS 610 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "610 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS610x20"
+name = "CHS 610 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "610 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS610x25"
+name = "CHS 610 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "610 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS610x30"
+name = "CHS 610 x 30"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "610 mm"
+t = "30 mm"
+
+[[section]]
+id = "CHS610x40"
+name = "CHS 610 x 40"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "610 mm"
+t = "40 mm"
+
+[[section]]
+id = "CHS711x6.3"
+name = "CHS 711 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "711 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS711x8"
+name = "CHS 711 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "711 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS711x10"
+name = "CHS 711 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "711 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS711x12.5"
+name = "CHS 711 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "711 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS711x14.2"
+name = "CHS 711 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "711 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS711x16"
+name = "CHS 711 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "711 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS711x20"
+name = "CHS 711 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "711 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS711x25"
+name = "CHS 711 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "711 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS711x30"
+name = "CHS 711 x 30"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "711 mm"
+t = "30 mm"
+
+[[section]]
+id = "CHS711x40"
+name = "CHS 711 x 40"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "711 mm"
+t = "40 mm"
+
+[[section]]
+id = "CHS762x6.3"
+name = "CHS 762 x 6.3"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "762 mm"
+t = "6.3 mm"
+
+[[section]]
+id = "CHS762x8"
+name = "CHS 762 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "762 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS762x10"
+name = "CHS 762 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "762 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS762x12.5"
+name = "CHS 762 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "762 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS762x14.2"
+name = "CHS 762 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "762 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS762x16"
+name = "CHS 762 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "762 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS762x20"
+name = "CHS 762 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "762 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS762x25"
+name = "CHS 762 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "762 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS762x30"
+name = "CHS 762 x 30"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "762 mm"
+t = "30 mm"
+
+[[section]]
+id = "CHS762x40"
+name = "CHS 762 x 40"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "762 mm"
+t = "40 mm"
+
+[[section]]
+id = "CHS813x8"
+name = "CHS 813 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "813 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS813x10"
+name = "CHS 813 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "813 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS813x12.5"
+name = "CHS 813 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "813 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS813x14.2"
+name = "CHS 813 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "813 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS813x16"
+name = "CHS 813 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "813 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS813x20"
+name = "CHS 813 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "813 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS813x25"
+name = "CHS 813 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "813 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS813x30"
+name = "CHS 813 x 30"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "813 mm"
+t = "30 mm"
+
+[[section]]
+id = "CHS914x8"
+name = "CHS 914 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "914 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS914x10"
+name = "CHS 914 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "914 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS914x12.5"
+name = "CHS 914 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "914 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS914x14.2"
+name = "CHS 914 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "914 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS914x16"
+name = "CHS 914 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "914 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS914x20"
+name = "CHS 914 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "914 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS914x25"
+name = "CHS 914 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "914 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS914x30"
+name = "CHS 914 x 30"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "914 mm"
+t = "30 mm"
+
+[[section]]
+id = "CHS1016x8"
+name = "CHS 1016 x 8"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1016 mm"
+t = "8 mm"
+
+[[section]]
+id = "CHS1016x10"
+name = "CHS 1016 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1016 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS1016x12.5"
+name = "CHS 1016 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1016 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS1016x14.2"
+name = "CHS 1016 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1016 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS1016x16"
+name = "CHS 1016 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1016 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS1016x20"
+name = "CHS 1016 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "1016 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS1016x25"
+name = "CHS 1016 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "1016 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS1016x30"
+name = "CHS 1016 x 30"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "1016 mm"
+t = "30 mm"
+
+[[section]]
+id = "CHS1067x10"
+name = "CHS 1067 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1067 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS1067x12.5"
+name = "CHS 1067 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1067 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS1067x14.2"
+name = "CHS 1067 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1067 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS1067x16"
+name = "CHS 1067 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1067 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS1067x20"
+name = "CHS 1067 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "1067 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS1067x25"
+name = "CHS 1067 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "1067 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS1067x30"
+name = "CHS 1067 x 30"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "1067 mm"
+t = "30 mm"
+
+[[section]]
+id = "CHS1168x10"
+name = "CHS 1168 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1168 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS1168x12.5"
+name = "CHS 1168 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1168 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS1168x14.2"
+name = "CHS 1168 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1168 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS1168x16"
+name = "CHS 1168 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1168 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS1168x20"
+name = "CHS 1168 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "1168 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS1168x25"
+name = "CHS 1168 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "1168 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS1219x10"
+name = "CHS 1219 x 10"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1219 mm"
+t = "10 mm"
+
+[[section]]
+id = "CHS1219x12.5"
+name = "CHS 1219 x 12.5"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1219 mm"
+t = "12.5 mm"
+
+[[section]]
+id = "CHS1219x14.2"
+name = "CHS 1219 x 14.2"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1219 mm"
+t = "14.2 mm"
+
+[[section]]
+id = "CHS1219x16"
+name = "CHS 1219 x 16"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t16"
+d = "1219 mm"
+t = "16 mm"
+
+[[section]]
+id = "CHS1219x20"
+name = "CHS 1219 x 20"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "1219 mm"
+t = "20 mm"
+
+[[section]]
+id = "CHS1219x25"
+name = "CHS 1219 x 25"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "1219 mm"
+t = "25 mm"
+
+[[section]]
+id = "CHS1219x30"
+name = "CHS 1219 x 30"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "1219 mm"
+t = "30 mm"
+
+[[section]]
+id = "CHS1219x32"
+name = "CHS 1219 x 32"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "1219 mm"
+t = "32 mm"
+
+[[section]]
+id = "CHS1219x36"
+name = "CHS 1219 x 36"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "1219 mm"
+t = "36 mm"
+
+[[section]]
+id = "CHS1219x40"
+name = "CHS 1219 x 40"
+description = "dimensions: Blueprints, one source only"
+shape = "circular_hollow"
+material = "s355-t40"
+d = "1219 mm"
+t = "40 mm"

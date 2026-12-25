@@ -100,6 +100,7 @@ mod roll_ui;
 mod rows;
 mod runs;
 mod section_editor;
+mod section_picker;
 mod select_more;
 #[cfg(test)]
 mod sizing_ui_tests;
@@ -107,6 +108,7 @@ mod sizing_window;
 mod solids;
 mod solve_window;
 mod start;
+mod starters;
 mod style;
 mod tables;
 mod tick_rows;

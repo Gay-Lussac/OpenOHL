@@ -63,7 +63,11 @@ fn a_typed_section_is_saved_used_and_undone_in_order() {
     // Read again: the members may take it.
     assert!(app.loads.sections.section("L60").is_some());
     let doc = app.file.as_ref().unwrap().doc().clone();
-    assert!(section_choices(&app.loads.sections, &doc).contains(&"L60".to_owned()));
+    assert!(
+        section_choices(&app.loads.sections, &doc)
+            .iter()
+            .any(|c| c.id == "L60")
+    );
     // A member takes it: an edit of the structure file, after the
     // library's.
     app.file.as_mut().unwrap().edit("section of m1", |doc, _| {
@@ -384,8 +388,8 @@ fn section_choices_are_listed_once_per_revision() {
     // The library changed: listed again, with the new section.
     app.save_section(&angle(&file, "L60", "60 mm", "6 mm"))
         .unwrap();
-    assert!(ask(&mut app).contains(&"L60".to_owned()));
-    assert!(!first.contains(&"L60".to_owned()));
+    assert!(ask(&mut app).iter().any(|c| c.id == "L60"));
+    assert!(!first.iter().any(|c| c.id == "L60"));
     ask(&mut app);
     assert_eq!(made(), before + 2);
     // The structure file changed: listed again.

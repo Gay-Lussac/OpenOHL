@@ -20,6 +20,7 @@ use ohl_structures::structures::StructureKind;
 use ohl_structures::{InlinePole, PoleRef, PoleShape, StructureType};
 
 use crate::app::{StructureApp, error_label};
+use crate::section_picker::{self, Choice, heading};
 
 /// The Pole panels' state between frames.
 #[derive(Default)]
@@ -386,28 +387,36 @@ impl StructureApp {
                     Err(_) => Vec::new(),
                 };
             let now = p.section.clone().unwrap_or_default();
-            let mut chosen = now.clone();
-            ui.add_enabled_ui(!fits.is_empty() || !now.is_empty(), |ui| {
-                egui::ComboBox::from_id_salt("pole-section")
-                    .selected_text(if chosen.is_empty() {
-                        "— (typed)"
-                    } else {
-                        &chosen
-                    })
-                    .width(170.0)
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut chosen, String::new(), "— (wall typed)");
-                        for (id, what, ..) in &fits {
-                            ui.selectable_value(&mut chosen, id.clone(), format!("{id}  {what}"));
-                        }
-                    })
-                    .response
-                    .on_disabled_hover_text(
+            let shapes: Vec<Choice> = (fits.iter())
+                .map(|(id, what, sides, _)| Choice {
+                    id: id.clone(),
+                    text: format!("{id}  {what}"),
+                    group: heading(match sides {
+                        Some(_) => "polygonal_hollow",
+                        None => "circular_hollow",
+                    }),
+                    ..Choice::default()
+                })
+                .collect();
+            let chosen = ui
+                .add_enabled_ui(!fits.is_empty() || !now.is_empty(), |ui| {
+                    let shown = if now.is_empty() { "— (typed)" } else { &now };
+                    let (chosen, r) = section_picker::pick(
+                        ui,
+                        "pole-section",
+                        (&now, shown),
+                        Some(170.0),
+                        Some("— (wall typed)"),
+                        &shapes,
+                    );
+                    r.on_disabled_hover_text(
                         "No hollow cross-section in a cross-section library (.ohlsec) next to \
                          the file: type the wall",
                     );
-            });
-            if chosen != now {
+                    chosen
+                })
+                .inner;
+            if let Some(chosen) = chosen {
                 let (sides, d) = fits
                     .iter()
                     .find(|f| f.0 == chosen)

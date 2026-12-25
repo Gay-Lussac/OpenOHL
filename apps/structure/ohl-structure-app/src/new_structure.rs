@@ -540,13 +540,23 @@ fn left(ui: &mut egui::Ui, n: &mut NewStructure, create_at: &mut Option<PathBuf>
         });
     ui.checkbox(
         &mut n.examples,
-        "Copy the example cross-sections, bolts and insulators beside it (to start from)",
+        "Copy the example cross-sections, bolts and insulators beside it (invented, to try with)",
     )
     .on_hover_text(
         "The ones shipped with OpenOHL, into Sections/, Bolts/ and Insulators/ beside the new \
          file (a file there is kept). Their values are invented: to try with, not to build with. \
          Change or replace them later (File › Import, File › Export)",
     );
+    ui.checkbox(
+        &mut n.starters,
+        "Copy European angles, their steels and metric bolts beside it (common sizes)",
+    )
+    .on_hover_text(format!(
+        "92 angles of steel S355 into Sections/ and 21 bolts M12 to M30 into Bolts/ beside the new \
+         file (a file there is kept). {}. Channels, round tubes and other steels: the Libraries \
+         panel. The other structures of that folder can choose from them too",
+        crate::starters::COMPARE
+    ));
     let made = text_of(n);
     if let Some(e) = n.error.as_ref().or(made.as_ref().err()) {
         error_label(ui, e.as_str());

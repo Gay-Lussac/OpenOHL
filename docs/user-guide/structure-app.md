@@ -101,7 +101,8 @@ development, not approved yet).
 | the front view | — | looking ahead along the line: the height of each arm above the ground, the distance between one and the next, each point's distance from the axis; the wire below its string. A copy is drawn with its members |
 | **id** | from what it starts from (`barrel-2c-suspension`, *id*`-copy`), else `new-structure` | the structure's id: the file is written as `<id>.ohls`; the line refers to it. Follows the choice above until typed over |
 | **name** | likewise | its name in the lists |
-| **Copy the example cross-sections, bolts and insulators beside it (to start from)** | ticked | the ones shipped with OpenOHL copied into `Sections/`, `Bolts/` and `Insulators/` beside the new file (a file there is kept): among them a [series of fifteen equal angles](section-library.md#the-shipped-examples) to size a pylon with. **All values are invented**: to try with, not to build with; change or replace them later (File › Import, File › Export) |
+| **Copy the example cross-sections, bolts and insulators beside it (invented, to try with)** | ticked | the ones shipped with OpenOHL copied into `Sections/`, `Bolts/` and `Insulators/` beside the new file (a file there is kept): among them a [series of fifteen equal angles](section-library.md#the-shipped-examples) to size a pylon with. **All values are invented**: to try with, not to build with; change or replace them later (File › Import, File › Export) |
+| **Copy European angles, their steels and metric bolts beside it (common sizes)** | not ticked | 92 angles of steel S355 into `Sections/` and 21 bolts M12 to M30 into `Bolts/` beside the new file ([what they are](section-library.md#the-libraries-to-start-with)). A file there is kept; what cannot be brought is said, the structure is made all the same. The other structures of that folder can choose from them too. **Compare them with your supplier's before a real design** |
 | **Create…** | — | asks where to write the file (`<id>.ohls`; an existing file is not replaced) and opens it: a lattice tower on **Generators**, a pole on **Pole** — the next step. Refused while the structure open has unsaved changes (save or undo them first) |
 
 ## Started for a placed structure
@@ -748,10 +749,22 @@ the templates shipped with OpenOHL (or another template file chosen); a
 template chosen gives the id and the name (`<template>-suspension`, its
 name), unless typed over. *Empty* asks the kind (lattice tower, pole,
 portal, other). The new structure opens on its next step: a lattice
-tower's Generators, a pole's outline. **Copy the example cross-sections
-and insulators beside it** (ticked by default) puts the shipped examples
-into `Sections/` and `Insulators/` beside the new file (a file there is
-kept), so the cross-section lists are not empty to start with.
+tower's Generators, a pole's outline. **Copy the example cross-sections,
+bolts and insulators beside it** (ticked by default) puts the shipped examples
+into `Sections/`, `Bolts/` and `Insulators/` beside the new file (a file there
+is kept), so the cross-section lists are not empty to start with.
+
+**Shipped with OpenOHL** (2026-12-25, built, in active development, not
+approved yet), at the top of the Libraries panel, lists every cross-section
+and bolt library that comes with the program: first those **to start with**
+([European angles, channels, tubes and steels](section-library.md#the-libraries-to-start-with),
+[metric bolts](structure-library.md#metric-bolts-to-start-with)), then the
+**examples, with invented values**. **Bring** copies one beside the structure;
+*there* stands at those already there. The same names are in **File › Import ›
+Cross-section libraries** and **Bolt libraries**. The list is open while the
+structure has no cross-sections or no bolts.
+
+![The Libraries panel with the list Shipped with OpenOHL: the European profiles and metric bolts to start with, the invented examples below them](../images/structure-libraries-start.png)
 
 **File › Import ›** and **File › Export ›** (2026-11-03: before, File ›
 Libraries):

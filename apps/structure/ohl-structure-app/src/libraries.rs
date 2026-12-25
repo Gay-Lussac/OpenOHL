@@ -729,7 +729,11 @@ impl StructureApp {
     }
 
     /// An import done, to be asked about first, or refused.
-    fn imported(&mut self, kind: LibKind, r: Result<Outcome, String>) -> Result<usize, String> {
+    pub(crate) fn imported(
+        &mut self,
+        kind: LibKind,
+        r: Result<Outcome, String>,
+    ) -> Result<usize, String> {
         match r {
             Ok(Outcome::Asked(w)) => {
                 self.libs.taken = Some((kind, w));
@@ -810,6 +814,7 @@ impl StructureApp {
         for kind in LibKind::ALL {
             ui.add_enabled_ui(has, |ui| {
                 ui.menu_button(kind.title(), |ui| {
+                    self.starters_menu(ui, kind);
                     let ext = kind.extension();
                     if ui
                         .button(format!("A file (.{ext})…"))
@@ -919,6 +924,7 @@ impl StructureApp {
             ui.strong("The structure names, but no library has:");
             error_label(ui, listing.missing.join("\n"));
         }
+        self.starters_list(ui, &listing);
         let mut take: Option<PathBuf> = None;
         let mut use_kept: Option<PathBuf> = None;
         for kind in LibKind::ALL {

@@ -9,8 +9,10 @@ set of profiles
 OpenOHL computes each profile's properties from its dimensions; values
 you give replace the computed ones.
 
-All profiles are **your data** (supplier tables, drawings). OpenOHL ships
-only [invented examples](#the-shipped-examples).
+The profiles you build with are **your data** (supplier tables, drawings).
+So that a project does not begin empty, OpenOHL ships
+[libraries of common European sizes](#the-libraries-to-start-with) and, to
+try the program with, [invented examples](#the-shipped-examples).
 
 The file is TOML with units on every quantity, like the other libraries;
 an unknown key is an error that names it.
@@ -77,6 +79,80 @@ strength (as high: the first by id) — the other is never the better
 choice — and says which it left out (question 17, 2026-12-09); a group
 whose own section is the one left out keeps it as its start.
 
+## The libraries to start with
+
+*2026-12-25, built, in active development, not approved yet.* Common
+profiles and steels from free data, in `libraries/start/sections`:
+
+| Name | File | What it holds |
+|---|---|---|
+| **European steels** | `european-steels.ohlsec` | S235, S275, S355 and S460N, each up to 16 mm and over 16 up to 40 mm thick |
+| **European equal angles** | `european-equal-angles.ohlsec` | 55 sizes, `L20x3` to `L200x26` |
+| **European unequal angles** | `european-unequal-angles.ohlsec` | 37 sizes, `L50x30x4` to `L200x100x16` (`h` the long leg) |
+| **European channels** | `european-channels.ohlsec` | 23 sizes with parallel flanges, `UPE80` to `UPE400` and `UAP80` to `UAP300` |
+| **European round tubes** | `european-round-tubes.ohlsec` | 198 sizes, `CHS60.3x2.6` to 1219 mm, for members and poles |
+
+> **Compare every size and strength you use with your supplier's before a
+> real design.** They are not a maker's table, and whether a size is still
+> in the standard or rolled today is not checked.
+
+They are offered by name, beside the examples that say *(invented)*:
+
+- in OHL-Structure's **Libraries** panel, under **Shipped with OpenOHL**:
+  **Bring** copies one beside the structure;
+- in **File › Import › Cross-section libraries**;
+- in **New structure…**: *Copy European angles, their steels and metric
+  bolts beside it* (not ticked by default);
+- in [Create the members](outline-members.md) and [Choose the
+  members](member-sizing.md) where there is no angle to choose from.
+
+**Nothing is taken by itself.** A library counts once it is in the
+`Sections/` folder of a structure, so what a structure has to choose from
+does not change with a new version of the program. It then counts for every
+structure of that folder. In OHL-Design a project takes the `Sections/`
+folder beside it as before; `ohl` takes `--sections
+libraries/start/sections`.
+
+**The steels.** Every profile names S355, `s355-t16` up to 16 mm thick and
+`s355-t40` above; for another steel change `material` of the cross-section
+(**✏** in the cross-section library), e.g. to `s235-t16`. The steels come
+with the profiles. Where a library of yours has steels of the same ids
+already, yours are kept and the message says which file they are in; where it
+has some of them only, nothing is brought and the message says why.
+
+**The member sizer** ([Choose the members](member-sizing.md)) keeps each
+group in its own family, the same shape and the same steel: a structure
+whose members have the invented angles stays with those after the European
+ones are brought. Two cases to know:
+
+- members of a **steel of your own whose id or `grade` is `s355`** are one
+  family with these angles: there are then more to choose from, and a lighter
+  one may be chosen;
+- **Create the members** starts, unless you choose a family, from the equal
+  angles of the steel that has the most of them. Beside the fifteen invented
+  ones that is the European series.
+
+A longer family takes longer to try, each size is one check
+([measured](member-sizing.md#how-long-a-longer-family-takes)).
+
+**How far each value was checked** (2026-12-25)
+
+| What | From | Checked |
+|---|---|---|
+| Dimensions of the equal angles | Blueprints (MIT licence) and BOLTS (LGPL-2.1-or-later); each entry says which, and *one source only* where it is one | the sizes both have agree |
+| Dimensions of the unequal angles, tubes | Blueprints, *one source only* but for three angles | one against BOLTS, two against a maker's sheet |
+| Dimensions of the channels | BOLTS | the same in IfcOpenShell |
+| Area and second moments of the angles | worked out from the dimensions with the root radius and both toe radii, rounded down to four digits | calculated a second time by a test of the program: at most 0.2 % below, never above; the same calculation for the 80 equal and 6 unequal angles of two makers' tables gives their values within 2 %, the least second moment, which counts for buckling, up to 1.6 % **above** a table's rounded value |
+| Steels | **minimum** values, as steel makers publish them for EN 10025-2 and -3; the tensile strength the lower end of its range | Eurocode 3's own table gives more for some; the lower was taken |
+
+No design code's factor is in any of them. Not there: rectangular tubes,
+I- and H-sections, channels with sloped flanges (the program does not draw
+those), American profiles (whether the only source found may be passed on is
+not known).
+
+The licences and the authors' notices are in `libraries/start` beside the
+programs and in `THIRD-PARTY-NOTICES.txt`.
+
 ## The shipped examples
 
 Two files in `libraries/sections`, both **invented** (every name says so;
@@ -89,8 +165,8 @@ no maker rolls these sizes): to try with, not to build with.
 
 A new structure takes both along (*Copy the example cross-sections, bolts
 and insulators beside it*). Where a structure's libraries hold one equal
-angle or none, the two windows say so and offer **Bring the example angles
-(invented)**.
+angle or none, the two windows say so and offer **Bring the European equal
+angles** and **Bring the example angles (invented)**.
 
 ## Shapes
 
@@ -318,7 +394,11 @@ library has.
   not undone, and said).
 - Members then pick the cross-section in **Design › Member cross-sections** and
   **Groups**: their cross-section lists hold the library's cross-sections first, then
-  the file's own `[[section]]` tables.
+  the file's own `[[section]]` tables. **With more than twenty** the list has a
+  search above it (words of the id, the name and the shape, sizes by their
+  numbers: `l100 10`, `round 168`) and a heading per shape; within a shape the
+  order is the library's own. The Cross-section library's own list has the
+  same search, there also by steel and file.
 
 **Materials** (2026-10-25), below the cross-sections: the library's
 materials with their grade, E, G, density, fy and fu and their file. **+ New

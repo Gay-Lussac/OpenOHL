@@ -1,0 +1,291 @@
+# Channels with parallel flanges, UPE 80 to 400 and UAP 80 to 300, ordered by height.
+# A library to start with, not a maker's or a standard's table: compare every size you
+# use with your supplier's before a real design.
+#
+# Dimensions: BOLTS, © 2016 Bernd Hahnebach, LGPL-2.1-or-later (github.com/boltsparts/BOLTS_archive),
+# cbeam_upe.yaml and cbeam_uap.yaml. Changed by OpenOHL on 2026-12-25: put into this format.
+# The licences' texts: libraries/start/licences beside the programs.
+#
+# Section values: the program works them out from the dimensions.
+# Channels with sloped flanges (UPN) are not here: the program does not draw them.
+# Its steels are in european-steels.ohlsec: keep the two files in one folder.
+
+format = "ohl-sections"
+version = 3
+name = "European channels UPE and UAP"
+
+[[section]]
+id = "UPE80"
+name = "UPE 80"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "80 mm"
+b = "50 mm"
+tw = "4 mm"
+tf = "7 mm"
+r = "10 mm"
+
+[[section]]
+id = "UPE100"
+name = "UPE 100"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "100 mm"
+b = "55 mm"
+tw = "4.5 mm"
+tf = "7.5 mm"
+r = "10 mm"
+
+[[section]]
+id = "UPE120"
+name = "UPE 120"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "120 mm"
+b = "60 mm"
+tw = "5 mm"
+tf = "8 mm"
+r = "12 mm"
+
+[[section]]
+id = "UPE140"
+name = "UPE 140"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "140 mm"
+b = "65 mm"
+tw = "5 mm"
+tf = "9 mm"
+r = "12 mm"
+
+[[section]]
+id = "UPE160"
+name = "UPE 160"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "160 mm"
+b = "70 mm"
+tw = "5.5 mm"
+tf = "9.5 mm"
+r = "12 mm"
+
+[[section]]
+id = "UPE180"
+name = "UPE 180"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "180 mm"
+b = "75 mm"
+tw = "5.5 mm"
+tf = "10.5 mm"
+r = "12 mm"
+
+[[section]]
+id = "UPE200"
+name = "UPE 200"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "200 mm"
+b = "80 mm"
+tw = "6 mm"
+tf = "11 mm"
+r = "13 mm"
+
+[[section]]
+id = "UPE220"
+name = "UPE 220"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "220 mm"
+b = "85 mm"
+tw = "6.5 mm"
+tf = "12 mm"
+r = "13 mm"
+
+[[section]]
+id = "UPE240"
+name = "UPE 240"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "240 mm"
+b = "90 mm"
+tw = "7 mm"
+tf = "12.5 mm"
+r = "15 mm"
+
+[[section]]
+id = "UPE270"
+name = "UPE 270"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "270 mm"
+b = "95 mm"
+tw = "7.5 mm"
+tf = "13.5 mm"
+r = "15 mm"
+
+[[section]]
+id = "UPE300"
+name = "UPE 300"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "300 mm"
+b = "100 mm"
+tw = "9.5 mm"
+tf = "15 mm"
+r = "15 mm"
+
+[[section]]
+id = "UPE330"
+name = "UPE 330"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "330 mm"
+b = "105 mm"
+tw = "11 mm"
+tf = "16 mm"
+r = "18 mm"
+
+[[section]]
+id = "UPE360"
+name = "UPE 360"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t40"
+h = "360 mm"
+b = "110 mm"
+tw = "12 mm"
+tf = "17 mm"
+r = "18 mm"
+
+[[section]]
+id = "UPE400"
+name = "UPE 400"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t40"
+h = "400 mm"
+b = "115 mm"
+tw = "13.5 mm"
+tf = "18 mm"
+r = "18 mm"
+
+[[section]]
+id = "UAP80"
+name = "UAP 80"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "80 mm"
+b = "45 mm"
+tw = "5 mm"
+tf = "8 mm"
+r = "8 mm"
+
+[[section]]
+id = "UAP100"
+name = "UAP 100"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "100 mm"
+b = "50 mm"
+tw = "5.5 mm"
+tf = "8.5 mm"
+r = "8.5 mm"
+
+[[section]]
+id = "UAP130"
+name = "UAP 130"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "130 mm"
+b = "55 mm"
+tw = "6 mm"
+tf = "9.5 mm"
+r = "9.5 mm"
+
+[[section]]
+id = "UAP150"
+name = "UAP 150"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "150 mm"
+b = "65 mm"
+tw = "7 mm"
+tf = "10.25 mm"
+r = "10.25 mm"
+
+[[section]]
+id = "UAP175"
+name = "UAP 175"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "175 mm"
+b = "70 mm"
+tw = "7.5 mm"
+tf = "10.75 mm"
+r = "10.75 mm"
+
+[[section]]
+id = "UAP200"
+name = "UAP 200"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "200 mm"
+b = "75 mm"
+tw = "8 mm"
+tf = "11.5 mm"
+r = "11.5 mm"
+
+[[section]]
+id = "UAP220"
+name = "UAP 220"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "220 mm"
+b = "80 mm"
+tw = "8 mm"
+tf = "12.5 mm"
+r = "12.5 mm"
+
+[[section]]
+id = "UAP250"
+name = "UAP 250"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "250 mm"
+b = "85 mm"
+tw = "9 mm"
+tf = "13.5 mm"
+r = "13.5 mm"
+
+[[section]]
+id = "UAP300"
+name = "UAP 300"
+description = "dimensions: BOLTS; the same in IfcOpenShell"
+shape = "channel"
+material = "s355-t16"
+h = "300 mm"
+b = "100 mm"
+tw = "9.5 mm"
+tf = "16 mm"
+r = "16 mm"

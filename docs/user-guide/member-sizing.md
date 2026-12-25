@@ -79,8 +79,8 @@ measured in that run (*Last run: …*).
 | 3. Groups: Split | none | each member of the group, with its mirror images, gets its own section | lighter, more different sections | a little more per split group |
 | 3. Groups: Keep | none | the group is left as it is | — | less |
 | 4. Model: Rounds at most | 10 (at least 2) | each round solves every case with the sections chosen and chooses again | not settled within them: the heavier of the last two choices, said; the line under it gives each round's time | one solve of every case and one trial per section tried, per round |
-| *No bolt library beside the structure…*, **Bring the example bolts (invented)** | shown when it is so | without a bolt no joint can be checked: every member end would count as a joint-fit problem. The button copies the shipped bolts into `Bolts/` beside the structure (their values invented: to try with; your own: File › Import › Bolt libraries) | the joint fit is checked with them | none |
-| *Only 1 equal angle…*, **Bring the example angles (invented)** | shown with one equal angle or none | nothing to choose from: the button copies the shipped [series of fifteen](section-library.md#the-shipped-examples) into `Sections/` (invented: to try with) | a choice of fifteen | grows with the family's size |
+| *No bolt library beside the structure…*, **Bring the metric bolts**, **Bring the example bolts (invented)** | shown when it is so | without a bolt no joint can be checked: every member end would count as a joint-fit problem. The first button copies the [metric bolts](structure-library.md#metric-bolts-to-start-with) M12 to M30 into `Bolts/` beside the structure (compare them with your supplier's), the second the invented ones (to try with); your own: File › Import › Bolt libraries | the joint fit is checked with them | none |
+| *Only 1 equal angle…*, **Bring the European equal angles**, **Bring the example angles (invented)** | shown with one equal angle or none | nothing to choose from: the first button copies [55 common sizes](section-library.md#the-libraries-to-start-with) of S355 with their steels into `Sections/` (compare them with your supplier's), the second the [series of fifteen](section-library.md#the-shipped-examples) (invented: to try with) | a choice of 55 or of fifteen | grows with the family's size |
 | **Choose the members** | | runs the sizer | | shown when done (measured) |
 | The totals | | groups changed, the sized members' mass before → after, the largest usage before → after, joint-fit problems before → after, the time, the rounds and trials | | |
 | The notes | | NOT ON THE SAFE SIDE notes in the warning colour, always shown; the rest (the joint-fit rules' source, groups to detail by hand, members without a known bolt, …) in a box that scrolls; members above the target in a box of their own | | |
@@ -203,6 +203,21 @@ members from the outline](outline-members.md#the-command-line)),
 joint-fit problems before and after, in words), `-o` (write the structure
 with the changes), `--accept` (with `-o`: only these groups). A tool of
 its own beside `ohl-structure-report` and `ohl-structure-layout`.
+
+### How long a longer family takes
+
+The sections of a group's family are tried from the lightest on, so a longer
+family means more trials. Measured on 2026-12-25 on the tutorial's lattice pylon (44 groups,
+all started from one heavy angle), release build, processor time:
+
+| Family | Time |
+|---|---|
+| the 15 invented equal angles | 4.4 s |
+| the 55 [European equal angles](section-library.md#the-libraries-to-start-with) | 13.5 s |
+
+With both libraries beside the structure and its members in the invented
+family, the result is the same file, in the same time (2.9 s), as with
+the invented one alone: a group never leaves its family.
 
 ## Good to know
 

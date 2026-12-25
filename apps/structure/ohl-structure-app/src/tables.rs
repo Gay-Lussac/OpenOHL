@@ -12,6 +12,7 @@ use ohl_structures::{AssemblyKind, InsulatorLibrary, StructureType};
 
 use crate::app::{Sheet, StructureApp, error_label};
 use crate::layout::{Area, Panel};
+use crate::section_picker;
 
 /// A new material's values: structural steel (S355).
 const STEEL: [(&str, &str); 4] = [
@@ -2262,24 +2263,20 @@ impl StructureApp {
                             ui.close();
                         }
                     });
-                let current = m.section.clone().unwrap_or_else(|| "—".into());
-                let mut chosen = current.clone();
-                egui::ComboBox::from_id_salt(("section", &m.id))
-                    .selected_text(&chosen)
-                    .width(110.0)
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut chosen, "—".to_owned(), "— (a stick)");
-                        for s in sections.iter() {
-                            ui.selectable_value(&mut chosen, s.clone(), s);
-                        }
-                    });
-                if chosen != current {
+                let (chosen, _) = section_picker::pick(
+                    ui,
+                    ("section", &m.id),
+                    (
+                        m.section.as_deref().unwrap_or(""),
+                        m.section.as_deref().unwrap_or("—"),
+                    ),
+                    Some(110.0),
+                    Some("— (a stick)"),
+                    &sections,
+                );
+                if let Some(s) = chosen {
                     f.edit(&format!("cross-section of {}", m.id), |doc, _| {
-                        edit::set_member_section(
-                            doc,
-                            &m.id,
-                            (chosen != "—").then_some(chosen.as_str()),
-                        )
+                        edit::set_member_section(doc, &m.id, (!s.is_empty()).then_some(s.as_str()))
                     });
                 }
                 let kind = m.kind.clone().unwrap_or_else(|| "truss".into());

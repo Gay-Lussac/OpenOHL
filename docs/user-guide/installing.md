@@ -29,7 +29,8 @@ some of them). They are the files of
 | `OpenOHL-<tag>-linux-x86_64.tar.gz` | Linux (64-bit) | the same folder |
 
 **What every build holds beside the programs** — they look for it in
-their own folder: the shipped libraries (`libraries/`), the examples
+their own folder: the shipped libraries (`libraries/`, in `libraries/start`
+those [to start with](section-library.md#the-libraries-to-start-with)), the examples
 (`examples/`), the bundled design-code plugins (`plugins/codes`, the
 structure checks by ASCE 10-97 and SIA 263:2013, see
 [Plugins](desktop-app.md#plugins)), **the manual** — the built book

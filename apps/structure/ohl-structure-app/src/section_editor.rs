@@ -25,6 +25,7 @@ use ohl_structure_edit::section_library::{
 use toml_edit::DocumentMut;
 
 use crate::app::{StructureApp, error_label};
+use crate::section_picker::{Choice, MANY, finds, heading};
 
 /// How often the library folder is looked at again (files written by the
 /// line application, another window).
@@ -113,9 +114,11 @@ pub struct SectionEditor {
     pub confirm_material_delete: Option<(PathBuf, String)>,
     /// The files read, and what from.
     files: Option<FilesRead>,
-    /// The section ids members may take, for the structure file's
+    /// The sections members may take, for the structure file's
     /// revision and the libraries' stamp ([`SectionEditor::choices`]).
-    choices: Option<(ChoicesKey, Arc<[String]>)>,
+    choices: Option<(ChoicesKey, Arc<[Choice]>)>,
+    /// What the library's list is searched for.
+    search: String,
     undo: Vec<LibraryEdit>,
     redo: Vec<LibraryEdit>,
 }
@@ -304,7 +307,7 @@ impl SectionEditor {
             .map_or_else(|| Arc::from(Vec::new()), |r| r.files.clone())
     }
 
-    /// The section ids members may take ([`section_choices`]) for `key`:
+    /// The sections members may take ([`section_choices`]) for `key`:
     /// the structure file's revision and the libraries' stamp, which
     /// count every change of `doc` and of `library`. Made once per key
     /// (2026-11-10: on every frame, by four sheets).
@@ -313,13 +316,13 @@ impl SectionEditor {
         key: ChoicesKey,
         library: &SectionLibrary,
         doc: &DocumentMut,
-    ) -> Arc<[String]> {
+    ) -> Arc<[Choice]> {
         match &self.choices {
             Some((k, ids)) if *k == key => ids.clone(),
             _ => {
                 #[cfg(test)]
                 CHOICES_MADE.with(|n| n.set(n.get() + 1));
-                let ids: Arc<[String]> = section_choices(library, doc).into();
+                let ids: Arc<[Choice]> = section_choices(library, doc).into();
                 self.choices = Some((key, ids.clone()));
                 ids
             }
@@ -381,16 +384,27 @@ impl SectionEditor {
     }
 }
 
-/// The section ids members may take: the section library's (looked up
+/// The sections members may take: the section library's (looked up
 /// first), then the structure file's own `[[section]]` tables.
-pub fn section_choices(library: &SectionLibrary, doc: &DocumentMut) -> Vec<String> {
-    let mut ids: Vec<String> = library.sections.iter().map(|s| s.id.clone()).collect();
+pub fn section_choices(library: &SectionLibrary, doc: &DocumentMut) -> Vec<Choice> {
+    let mut all: Vec<Choice> = (library.sections.iter())
+        .map(|s| Choice {
+            id: s.id.clone(),
+            name: s.name.clone(),
+            group: heading(s.shape.as_str()),
+            ..Choice::default()
+        })
+        .collect();
     for id in ohl_structure_edit::item_ids(doc, "section") {
-        if !ids.contains(&id) {
-            ids.push(id);
+        if !all.iter().any(|c| c.id == id) {
+            all.push(Choice {
+                id,
+                group: "of the structure's file",
+                ..Choice::default()
+            });
         }
     }
-    ids
+    all
 }
 
 /// Writes `text` to `path` (its folder made).
@@ -915,6 +929,26 @@ impl StructureApp {
             })
             .unwrap_or_default();
         let mut action: Option<(PathBuf, String, char)> = None;
+        // (A long library is searched, a short one read.)
+        let all: usize = (files.iter())
+            .filter_map(|f| f.read.as_ref().ok())
+            .map(|l| l.sections.len())
+            .sum();
+        if all > MANY {
+            ui.add(
+                egui::TextEdit::singleline(&mut self.section_editor.search)
+                    .hint_text("Search: id, name, shape, material, file")
+                    .desired_width(260.0),
+            );
+        } else {
+            self.section_editor.search.clear();
+        }
+        let search = self.section_editor.search.clone();
+        let found = |s: &ohl_sections::Section, file: &str| {
+            let (shape, material) = (s.shape.as_str(), s.material.as_deref().unwrap_or(""));
+            let more = format!("{shape} {} {material} {file}", heading(shape));
+            finds(&search, &[&s.id, &s.name], &more)
+        };
         egui::Grid::new("library-sections")
             .striped(true)
             .show(ui, |ui| {
@@ -937,7 +971,7 @@ impl StructureApp {
                         .path
                         .file_name()
                         .map_or(String::new(), |n| n.to_string_lossy().into_owned());
-                    for s in &lib.sections {
+                    for s in lib.sections.iter().filter(|s| found(s, &file)) {
                         ui.label(&s.id);
                         ui.label(s.shape.as_str());
                         ui.label(&s.name);

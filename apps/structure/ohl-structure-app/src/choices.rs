@@ -4,16 +4,14 @@
 
 //! What the member windows (Choose the members, Create the members) have
 //! to choose from: no bolt beside the structure, or a single equal angle,
-//! said once before the run, each with one button that brings the
-//! invented example library (2026-12-21). Nothing is brought by itself.
+//! said once before the run, each with the buttons that bring a shipped
+//! library (2026-12-21; since 2026-12-25 common European sizes beside the
+//! invented examples, [`crate::starters`]). Nothing is brought by itself.
 
 use eframe::egui;
 
 use crate::app::StructureApp;
-use crate::libraries::LibKind;
-
-/// The shipped series of equal angles, in the shipped `sections` folder.
-pub const ANGLE_SERIES: &str = "example-angles.ohlsec";
+use crate::starters::{self, Starter};
 
 /// Something the member windows need and do not find.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,37 +37,46 @@ impl Gap {
         }
     }
 
-    fn button(self) -> &'static str {
+    /// The shipped libraries that close it: the one to start with, then the
+    /// invented example.
+    fn starters(self) -> [&'static Starter; 2] {
         match self {
-            Gap::NoBolts => "Bring the example bolts (invented)",
-            Gap::FewAngles(_) => "Bring the example angles (invented)",
-        }
-    }
-
-    fn tip(self) -> &'static str {
-        match self {
-            Gap::NoBolts => {
-                "Copies the bolts shipped with OpenOHL into Bolts/ beside the structure. Their \
-                 sizes and strengths are invented: to try with, not to build with. Your own: \
-                 File › Import › Bolt libraries"
-            }
-            Gap::FewAngles(_) => {
-                "Copies the series of fifteen equal angles shipped with OpenOHL into Sections/ \
-                 beside the structure. Its sizes and its steel are invented: to try with, not to \
-                 build with. Your own: File › Import › Cross-section libraries"
-            }
+            Gap::NoBolts => [&starters::BOLTS, &starters::EXAMPLE_BOLTS],
+            Gap::FewAngles(_) => [&starters::ANGLES, &starters::EXAMPLE_ANGLES],
         }
     }
 }
 
-/// The gaps in words, each with its button; the one asked for.
-pub fn gaps_ui(ui: &mut egui::Ui, gaps: &[Gap]) -> Option<Gap> {
+/// The words of the button that brings `s`.
+fn button(s: &Starter) -> String {
+    let first = s.title[..1].to_lowercase();
+    match s.title.strip_prefix("European") {
+        Some(rest) => format!("Bring the European{rest}"),
+        None => format!("Bring the {first}{}", &s.title[1..]),
+    }
+}
+
+/// The gaps in words, each with its buttons; the library asked for.
+pub fn gaps_ui(ui: &mut egui::Ui, gaps: &[Gap]) -> Option<&'static Starter> {
     let mut asked = None;
     for g in gaps {
         ui.horizontal_wrapped(|ui| {
             ui.colored_label(ui.visuals().warn_fg_color, g.words());
-            if ui.button(g.button()).on_hover_text(g.tip()).clicked() {
-                asked = Some(*g);
+            for s in g.starters() {
+                let tip = format!(
+                    "Copies {} beside the structure: {}. {}. Your own: File › Import › {}",
+                    s.file,
+                    s.what,
+                    if s.invented {
+                        "Another brings common sizes"
+                    } else {
+                        starters::COMPARE
+                    },
+                    s.kind.title()
+                );
+                if ui.button(button(s)).on_hover_text(tip).clicked() {
+                    asked = Some(s);
+                }
             }
         });
     }
@@ -97,19 +104,5 @@ impl StructureApp {
             out.push(Gap::NoBolts);
         }
         out
-    }
-
-    /// Brings the example library that closes `gap`; whether it did (why
-    /// not: the message, or a name taken is asked about first).
-    pub(crate) fn bring_example(&mut self, gap: Gap) -> bool {
-        let (kind, folder, file) = match gap {
-            Gap::NoBolts => (LibKind::Bolts, "bolts", None),
-            Gap::FewAngles(_) => (LibKind::Sections, "sections", Some(ANGLE_SERIES)),
-        };
-        let mut from = ohl_core::files::shipped_library(folder);
-        if let Some(f) = file {
-            from.push(f);
-        }
-        self.import_library(kind, &from).is_ok_and(|n| n > 0)
     }
 }

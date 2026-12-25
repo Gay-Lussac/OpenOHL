@@ -325,8 +325,8 @@ impl StructureApp {
                     run = true;
                 }
             });
-        if let Some(g) = bring
-            && self.bring_example(g)
+        if let Some(s) = bring
+            && self.bring_starter(s)
         {
             // Worked out without it.
             w.result = None;

@@ -16,6 +16,7 @@ use ohl_structures::StructureType;
 
 use crate::app::StructureApp;
 use crate::generators_ui::Form;
+use crate::section_picker;
 use crate::tables::{MEMBER_FIELDS, field_text, member_field, row, text_cell};
 
 /// The Body panels' state between frames.
@@ -326,17 +327,15 @@ impl StructureApp {
                 "{} groups picked ({members} members):",
                 picked.len()
             ));
-            let mut chosen: Option<String> = None;
-            egui::ComboBox::from_id_salt("groups-section")
-                .selected_text("one cross-section for all…")
-                .width(180.0)
-                .show_ui(ui, |ui| {
-                    for s in sections.iter() {
-                        ui.selectable_value(&mut chosen, Some(s.clone()), s);
-                    }
-                })
-                .response
-                .on_hover_text("Written on every member of these groups; one undo step");
+            let (chosen, r) = section_picker::pick(
+                ui,
+                "groups-section",
+                ("", "one cross-section for all…"),
+                Some(180.0),
+                None,
+                &sections,
+            );
+            r.on_hover_text("Written on every member of these groups; one undo step");
             if let Some(s) = chosen {
                 let names: Vec<String> = picked.iter().map(|g| g.name.clone()).collect();
                 f.edit(
@@ -385,24 +384,18 @@ impl StructureApp {
                 } else {
                     gr.section.clone().unwrap_or_else(|| "—".into())
                 };
-                let mut chosen = current.clone();
-                egui::ComboBox::from_id_salt(("group-section", &gr.name))
-                    .selected_text(&chosen)
-                    .width(110.0)
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut chosen, "—".to_owned(), "— (sticks)");
-                        for s in sections.iter() {
-                            ui.selectable_value(&mut chosen, s.clone(), s);
-                        }
-                    });
-                if chosen != current {
+                let now = if current == "—" { "" } else { &current };
+                let (chosen, _) = section_picker::pick(
+                    ui,
+                    ("group-section", &gr.name),
+                    (now, &current),
+                    Some(110.0),
+                    Some("— (sticks)"),
+                    &sections,
+                );
+                if let Some(s) = chosen {
                     f.edit(&format!("cross-section of group {}", gr.name), |doc, t| {
-                        set_group_section(
-                            doc,
-                            t,
-                            &gr.name,
-                            (chosen != "—").then_some(chosen.as_str()),
-                        )
+                        set_group_section(doc, t, &gr.name, (!s.is_empty()).then_some(s.as_str()))
                     });
                 }
                 let kind = gr.kind.clone().unwrap_or_else(|| "mixed".into());

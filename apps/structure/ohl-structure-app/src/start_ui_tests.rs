@@ -285,6 +285,82 @@ fn what_is_missing_to_choose_from_is_said_and_brought() {
     std::fs::remove_dir_all(dir).ok();
 }
 
+/// The common sizes are offered beside the invented ones: in the member
+/// windows, in New structure and in the Libraries panel, where each says
+/// what it is; what is there is not brought twice.
+#[test]
+fn common_sizes_are_offered_by_name() {
+    let path = new_from("barrel-2c", "starters", false);
+    let dir = path.parent().unwrap().to_path_buf();
+    let mut h = harness(&path);
+    h.state_mut().open_create_window();
+    h.run_steps(2);
+    h.get_by_label("Bring the European equal angles").click();
+    h.run_steps(3);
+    assert!(dir.join("Sections/european-equal-angles.ohlsec").is_file());
+    assert!(dir.join("Sections/european-steels.ohlsec").is_file());
+    h.get_by_label("Bring the metric bolts").click();
+    h.run_steps(3);
+    assert!(dir.join("Bolts/metric-bolts.ohlb").is_file());
+    assert!(h.query_by_label_contains("Bring the").is_none());
+    h.state_mut().create_window = None;
+    h.state_mut().focus(Panel::Libraries);
+    h.run_steps(3);
+    press(&mut h, "Shipped with OpenOHL");
+    h.run_steps(3);
+    assert_eq!(h.query_all_by_label("there").count(), 3);
+    h.get_by_label("Example angles (invented)");
+    h.get_by_label("European round tubes");
+    screen(&mut h, "libraries-to-start-with");
+    // The first of those not there: the unequal angles.
+    h.query_all_by_label("Bring").next().unwrap().click();
+    h.run_steps(3);
+    assert!(
+        dir.join("Sections/european-unequal-angles.ohlsec")
+            .is_file()
+    );
+    let message = h.state().message.clone().unwrap();
+    assert!(!message.1, "{message:?}");
+    std::fs::remove_dir_all(dir).ok();
+}
+
+/// New structure takes them along when ticked; an existing library with one
+/// of their ids is left as it is, and it is said.
+#[test]
+fn a_new_structure_takes_the_common_sizes_when_ticked() {
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-start-common-{}", std::process::id())),
+    );
+    std::fs::remove_dir_all(&dir).ok();
+    let mut app = StructureApp::new(None);
+    let mut n = NewStructure::default();
+    assert!(!n.starters, "not by itself");
+    (n.starters, n.examples) = (true, false);
+    n.id = "a".into();
+    app.create_structure(&dir.join("a.ohls"), &n).unwrap();
+    let ids = |app: &StructureApp| app.loads.sections.sections.len();
+    assert_eq!(ids(&app), 92, "{:?}", app.message);
+    assert_eq!(app.bolt_library().0.bolts.len(), 21);
+    // Beside another structure of the folder: nothing new, nothing wrong.
+    n.id = "b".into();
+    app.create_structure(&dir.join("b.ohls"), &n).unwrap();
+    assert!(!app.message.as_ref().unwrap().1, "{:?}", app.message);
+    // One's own L100x10 there: kept, said.
+    let own = dir.join("own/Sections/mine.ohlsec");
+    std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+    std::fs::write(
+        &own,
+        "[[section]]\nid = \"L100x10\"\nshape = \"round_bar\"\nd = \"20 mm\"\n",
+    )
+    .unwrap();
+    n.id = "c".into();
+    app.create_structure(&dir.join("own/c.ohls"), &n).unwrap();
+    let (text, bad) = app.message.clone().unwrap();
+    assert!(bad && text.contains("without"), "{text}");
+    assert_eq!(ids(&app), 1);
+    std::fs::remove_dir_all(dir).ok();
+}
+
 /// A pole is not offered a lattice's panels nor its actions, and what it
 /// lacks leads to its own panel.
 #[test]

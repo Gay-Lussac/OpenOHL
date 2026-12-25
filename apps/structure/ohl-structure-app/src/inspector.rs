@@ -18,6 +18,7 @@ use ohl_structure_edit::{self as edit, Handle, StringChange, StructureFile};
 use ohl_structures::StructureType;
 
 use crate::app::StructureApp;
+use crate::section_picker;
 
 /// Same within a micrometre (a shared coordinate).
 const SAME: f64 = 1e-6;
@@ -268,22 +269,17 @@ impl StructureApp {
                 ui.end_row();
                 ui.label("cross-section");
                 let current = m.section.clone().unwrap_or_else(|| "—".into());
-                let mut chosen = current.clone();
-                egui::ComboBox::from_id_salt("inspector-section")
-                    .selected_text(&chosen)
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut chosen, "—".to_owned(), "— (a stick)");
-                        for s in sections.iter() {
-                            ui.selectable_value(&mut chosen, s.clone(), s);
-                        }
-                    });
-                if chosen != current {
+                let (chosen, _) = section_picker::pick(
+                    ui,
+                    "inspector-section",
+                    (m.section.as_deref().unwrap_or(""), &current),
+                    None,
+                    Some("— (a stick)"),
+                    &sections,
+                );
+                if let Some(s) = chosen {
                     f.edit(&format!("cross-section of {id}"), |doc, _| {
-                        edit::set_member_section(
-                            doc,
-                            id,
-                            (chosen != "—").then_some(chosen.as_str()),
-                        )
+                        edit::set_member_section(doc, id, (!s.is_empty()).then_some(s.as_str()))
                     });
                 }
                 ui.end_row();
@@ -656,19 +652,16 @@ impl StructureApp {
                     .num_columns(2)
                     .show(ui, |ui| {
                         ui.label("cross-section");
-                        let mut chosen = section.clone().unwrap_or_else(|| "mixed".into());
-                        let before = chosen.clone();
-                        egui::ComboBox::from_id_salt("inspector-many-section")
-                            .selected_text(&chosen)
-                            .show_ui(ui, |ui| {
-                                ui.selectable_value(&mut chosen, "—".to_owned(), "— (sticks)");
-                                for s in sections.iter() {
-                                    ui.selectable_value(&mut chosen, s.clone(), s);
-                                }
-                            });
-                        if chosen != before {
-                            new_section = Some(chosen);
-                        }
+                        let shown = section.as_deref().unwrap_or("mixed");
+                        let now = if shown == "—" { "" } else { shown };
+                        (new_section, _) = section_picker::pick(
+                            ui,
+                            "inspector-many-section",
+                            (now, shown),
+                            None,
+                            Some("— (sticks)"),
+                            &sections,
+                        );
                         ui.end_row();
                         ui.label("kind");
                         let mut chosen = kind_now.clone().unwrap_or_else(|| "mixed".into());
@@ -691,7 +684,11 @@ impl StructureApp {
                         &format!("cross-section of {} members", ids.len()),
                         |doc, _| {
                             for id in &ids {
-                                edit::set_member_section(doc, id, (s != "—").then_some(s.as_str()));
+                                edit::set_member_section(
+                                    doc,
+                                    id,
+                                    (!s.is_empty()).then_some(s.as_str()),
+                                );
                             }
                         },
                     );

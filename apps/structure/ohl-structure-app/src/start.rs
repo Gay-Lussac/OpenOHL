@@ -110,6 +110,9 @@ pub struct NewStructure {
     /// beside it (into `Sections/`, `Bolts/` and `Insulators/`; a file there
     /// kept), to start from.
     pub examples: bool,
+    /// European angles, their steels and metric bolts copied beside it
+    /// ([`crate::starters::bring_for_a_new_one`]).
+    pub starters: bool,
     /// The template chosen, its dimensions as changed.
     pub sizes: Option<Sizes>,
     /// The structure to copy.
@@ -198,6 +201,7 @@ impl Default for NewStructure {
             kind: "lattice".into(),
             auto: ("new-structure".into(), "New structure".into()),
             examples: true,
+            starters: false,
             sizes: None,
             copied: None,
         }
@@ -528,8 +532,19 @@ impl StructureApp {
         {
             copy_examples(dir)?;
         }
+        // (The structure is there: what cannot be brought is said.)
+        let not_brought = (n
+            .starters
+            .then(|| crate::starters::bring_for_a_new_one(path)))
+        .and_then(Result::err);
         self.open_chosen(path);
-        self.message = Some((format!("new structure {}", path.display()), false));
+        self.message = Some(match not_brought {
+            None => (format!("new structure {}", path.display()), false),
+            Some(e) => (
+                format!("new structure {}, without {e}", path.display()),
+                true,
+            ),
+        });
         // The next step in front: the body (a lattice tower's generators,
         // a pole's outline).
         let kind = self.file.as_ref().map(|f| f.structure().kind);
@@ -569,7 +584,8 @@ mod tests {
         assert!(dir.join("Bolts/example-bolts.ohlb").is_file());
         // And a series of angles wide enough to choose from.
         let lib = ohl_sections::SectionLibrary::load(
-            &dir.join("Sections").join(crate::choices::ANGLE_SERIES),
+            &dir.join("Sections")
+                .join(crate::starters::EXAMPLE_ANGLES.file),
         )
         .unwrap();
         assert_eq!(lib.sections.len(), 15);

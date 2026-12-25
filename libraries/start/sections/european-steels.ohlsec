@@ -1,0 +1,95 @@
+# Structural steels S235, S275, S355 and S460N, up to 16 mm and over 16 up to 40 mm thick.
+# A library to start with, not a maker's or a standard's table: compare every size you
+# use with your supplier's before a real design.
+#
+# MINIMUM values, no design code's factor in them. Yield strength by thickness and the
+# lower end of the tensile strength's range as steel makers publish them for EN 10025-2
+# and -3 (two makers' pages, read 2026-12-25). Eurocode 3's own table 3.1 has one yield
+# strength up to 40 mm, and 430 and 490 MPa for the tensile strength of S275 and S355:
+# higher, so not taken. For material over 40 mm thick there is no steel here.
+# Stiffness and density: Blueprints, "Copyright © 2025 Blueprints", MIT licence (github.com/Blueprints-org/blueprints),
+# its values of EN 1993-1-1. The licences' texts: libraries/start/licences beside the programs.
+
+format = "ohl-sections"
+version = 3
+name = "European steels S235 to S460N"
+
+[[material]]
+id = "s235-t16"
+name = "S235, up to 16 mm"
+description = "minimum values, no code's factor in them"
+grade = "s235"
+elasticity = "210 GPa"
+density = "7850 kg/m3"
+yield = "235 MPa"
+ultimate = "360 MPa"
+
+[[material]]
+id = "s235-t40"
+name = "S235, over 16 up to 40 mm"
+description = "minimum values, no code's factor in them"
+grade = "s235"
+elasticity = "210 GPa"
+density = "7850 kg/m3"
+yield = "225 MPa"
+ultimate = "360 MPa"
+
+[[material]]
+id = "s275-t16"
+name = "S275, up to 16 mm"
+description = "minimum values, no code's factor in them"
+grade = "s275"
+elasticity = "210 GPa"
+density = "7850 kg/m3"
+yield = "275 MPa"
+ultimate = "410 MPa"
+
+[[material]]
+id = "s275-t40"
+name = "S275, over 16 up to 40 mm"
+description = "minimum values, no code's factor in them"
+grade = "s275"
+elasticity = "210 GPa"
+density = "7850 kg/m3"
+yield = "265 MPa"
+ultimate = "410 MPa"
+
+[[material]]
+id = "s355-t16"
+name = "S355, up to 16 mm"
+description = "minimum values, no code's factor in them"
+grade = "s355"
+elasticity = "210 GPa"
+density = "7850 kg/m3"
+yield = "355 MPa"
+ultimate = "470 MPa"
+
+[[material]]
+id = "s355-t40"
+name = "S355, over 16 up to 40 mm"
+description = "minimum values, no code's factor in them"
+grade = "s355"
+elasticity = "210 GPa"
+density = "7850 kg/m3"
+yield = "345 MPa"
+ultimate = "470 MPa"
+
+[[material]]
+id = "s460n-t16"
+name = "S460N, up to 16 mm"
+description = "minimum values, no code's factor in them"
+grade = "s460n"
+elasticity = "210 GPa"
+density = "7850 kg/m3"
+yield = "460 MPa"
+ultimate = "540 MPa"
+
+[[material]]
+id = "s460n-t40"
+name = "S460N, over 16 up to 40 mm"
+description = "minimum values, no code's factor in them"
+grade = "s460n"
+elasticity = "210 GPa"
+density = "7850 kg/m3"
+yield = "440 MPa"
+ultimate = "540 MPa"
