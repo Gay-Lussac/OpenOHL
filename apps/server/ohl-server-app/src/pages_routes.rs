@@ -862,8 +862,10 @@ impl App {
                             .map_or(String::new(), |l| format!("{} {}", l.user, l.what)),
                         if b.branch.waiting.is_empty() {
                             ""
-                        } else {
+                        } else if b.branch.rejected.is_empty() {
                             "waiting"
+                        } else {
+                            "waiting rejected"
                         }
                     )
                 })
@@ -958,6 +960,10 @@ impl App {
                                 egui::RichText::new(format!("{} route(s)", b.branch.waiting.len())),
                             )
                             .on_hover_text(b.branch.waiting.join(", "));
+                            if !b.branch.rejected.is_empty() {
+                                ui.weak(format!("{} rejected", b.branch.rejected.len()))
+                                    .on_hover_text(b.branch.rejected.join(", "));
+                            }
                         }
                     });
                     cells.cell(|ui| match b.objects {
@@ -1198,7 +1204,9 @@ impl App {
                     ui,
                     "Routes and approvals",
                     "A built or protected route's part of a branch is approved by somebody else \
-                     than who worked on it before it is merged.",
+                     than who worked on it before it is merged. A part rejected is merged by \
+                     nobody until it changes, or somebody who may approve it does; the other \
+                     routes go on.",
                 );
                 egui::Grid::new("branch-routes")
                     .striped(true)
@@ -1217,22 +1225,7 @@ impl App {
                             ));
                             ui.label(&r.guard);
                             let a = &r.approval;
-                            let mut words = a.state().to_owned();
-                            for (say, who) in [
-                                (
-                                    "by",
-                                    if a.rejected.is_empty() {
-                                        &a.approved
-                                    } else {
-                                        &a.rejected
-                                    },
-                                ),
-                                ("changed since", &a.lapsed),
-                            ] {
-                                if !who.is_empty() {
-                                    words.push_str(&format!(", {say} {}", who.join(", ")));
-                                }
-                            }
+                            let words = a.told();
                             if a.waits() {
                                 ohl_ui::messages::error_label(ui, egui::RichText::new(words));
                             } else {

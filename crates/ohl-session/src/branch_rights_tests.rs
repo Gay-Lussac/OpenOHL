@@ -6,7 +6,7 @@
 //! the network's one function.
 
 use super::*;
-use crate::branch_rights::{Membership, route_words};
+use crate::branch_rights::{ApprovalState, Membership, route_words};
 use crate::collab::Grant;
 use crate::in_place_tests::Rng;
 use crate::rights::*;
@@ -281,28 +281,276 @@ fn approvals_per_route_lapse_only_where_the_part_changed() {
     );
 }
 
-#[test]
-fn a_rejection_holds_the_merge_and_an_admin_merges_alone() {
-    let mut s = open("reject");
-    let b = own_structure(&mut s, "branch");
-    s.protect_branch("ana", MAIN, true).unwrap();
-    s.create_route_branch("ben", "w", &routes(&["branch"]), MAIN, "")
+/// The branch's part on route `route`.
+fn part(s: &Session, branch: &str, route: &str) -> ApprovalState {
+    s.route_approvals(branch)
+        .unwrap()
+        .into_iter()
+        .find(|a| a.route == route)
+        .unwrap()
+}
+
+fn review_state(s: &Session) -> crate::collab::ReviewState {
+    s.reviews()
+        .unwrap()
+        .into_iter()
+        .max_by_key(|r| r.id)
+        .unwrap()
+        .state
+}
+
+/// A branch of `ben` over routes main and branch, one structure moved on
+/// each, submitted to dan and cat; main protected or not. Gives the two
+/// structures.
+fn two_parts(s: &mut Session, protected: bool) -> (String, String) {
+    let a = own_structure(s, "main");
+    let b = own_structure(s, "branch");
+    s.protect_branch("ana", MAIN, protected).unwrap();
+    s.create_route_branch("ben", "w", &routes(&["main", "branch"]), MAIN, "")
         .unwrap();
     s.select_line("w").unwrap();
-    shift(&mut s, "ben", &b, 0.2).unwrap();
-    s.commit("ben", "moved").unwrap();
+    shift(s, "ben", &a, 0.2).unwrap();
+    shift(s, "ben", &b, -0.2).unwrap();
+    s.commit("ben", "one on each").unwrap();
+    s.select_line(MAIN).unwrap();
     s.submit_route_branch("ben", "w", &["dan".into(), "cat".into()], "")
         .unwrap();
-    s.decide_route_approval("cat", "w", None, true, "", None)
+    (a, b)
+}
+
+#[test]
+fn a_reject_counts_for_its_route_and_the_other_is_approved_and_merged() {
+    use crate::collab::ReviewState;
+    // Whether or not main is protected: a rejected part is not merged.
+    for protected in [true, false] {
+        let mut s = open(&format!("reject-one-{protected}"));
+        let (_, b) = two_parts(&mut s, protected);
+        s.decide_route_approval("dan", "w", Some("branch"), false, "too far", None)
+            .unwrap();
+        assert_eq!(review_state(&s), ReviewState::Open);
+        let on = part(&s, "w", "branch");
+        assert!(on.needed && on.rejected == ["dan"], "{on:?}");
+        s.decide_route_approval("cat", "w", Some("main"), true, "", None)
+            .unwrap();
+        // The review's one state: not approved while a route is rejected.
+        assert_eq!(review_state(&s), ReviewState::Open);
+        // Nobody merges the rejected part: not its maker, not an admin, not
+        // as a whole, nor by the ways of a program that knows no routes.
+        let id = s.reviews().unwrap()[0].id;
+        for who in ["ben", "ana"] {
+            for of in [None, Some(routes(&["branch"]))] {
+                let e = s
+                    .merge_route_branch(who, "w", of.as_ref(), None, &Choices::new())
+                    .unwrap_err()
+                    .to_string();
+                assert!(
+                    e.contains("rejected on route branch (by dan)") && !e.contains("route main"),
+                    "{who}: {e}"
+                );
+            }
+            assert!(s.merge_review(who, id, None, &Choices::new()).is_err());
+            assert!(s.merge(who, "w", None, &Choices::new()).is_err());
+        }
+        assert!(s.decide_review("ana", id, true, "").is_err());
+        assert_eq!(review_state(&s), ReviewState::Open);
+        // The other part is merged alone.
+        let out = s
+            .merge_route_branch("ben", "w", Some(&routes(&["main"])), None, &Choices::new())
+            .unwrap();
+        assert!(!out.all);
+        assert_eq!(review_state(&s), ReviewState::Open);
+        assert_eq!(part(&s, "w", "branch").rejected, ["dan"]);
+        // The rejected part changed: the verdict is of what was; submitted
+        // again alone, approved, merged.
+        s.select_line("w").unwrap();
+        shift(&mut s, "ben", &b, 0.1).unwrap();
+        s.commit("ben", "nearer").unwrap();
+        s.select_line(MAIN).unwrap();
+        let on = part(&s, "w", "branch");
+        assert!(on.rejected.is_empty() && on.lapsed == ["dan"], "{on:?}");
+        assert_eq!(on.needed, protected);
+        s.submit_route_again("ben", "w", "branch", "nearer now")
+            .unwrap();
+        let again = part(&s, "w", "branch").again.unwrap();
+        assert_eq!(
+            (again.user.as_str(), again.note.as_str()),
+            ("ben", "nearer now")
+        );
+        assert!(s.submit_route_again("ben", "w", "branch", "").is_err());
+        s.decide_route_approval("dan", "w", Some("branch"), true, "", None)
+            .unwrap();
+        let on = part(&s, "w", "branch");
+        assert!(on.approved == ["dan"] && on.again.is_none(), "{on:?}");
+        assert_eq!(review_state(&s), ReviewState::Approved);
+        let out = s
+            .merge_route_branch("ben", "w", None, None, &Choices::new())
+            .unwrap();
+        assert!(out.all);
+        assert_eq!(review_state(&s), ReviewState::Merged);
+    }
+}
+
+#[test]
+fn a_reject_is_lifted_by_a_checker_of_the_route_only() {
+    use crate::collab::ReviewState;
+    let mut s = open("reject-lift");
+    let (a, _) = two_parts(&mut s, true);
+    let ok = |s: &mut Session, who: &str, on: Option<&str>, yes: bool| {
+        s.decide_route_approval(who, "w", on, yes, "", None)
+    };
+    // Approved, then rejected by another: the approval counts no more.
+    ok(&mut s, "cat", None, true).unwrap();
+    assert_eq!(review_state(&s), ReviewState::Approved);
+    ok(&mut s, "dan", Some("branch"), false).unwrap();
+    assert_eq!(review_state(&s), ReviewState::Open);
+    let on = part(&s, "w", "branch");
+    assert_eq!(
+        (&on.rejected[..], &on.approved[..]),
+        (&["dan".to_owned()][..], &[][..])
+    );
+    assert_eq!(on.approved_before, ["cat"]);
+    // "Every route still waiting" leaves out what somebody else rejected.
+    let e = ok(&mut s, "ana", None, true).unwrap();
+    assert_eq!(e, ["main"]);
+    let e = ok(&mut s, "ana", None, true).unwrap_err().to_string();
+    assert!(e.contains("somebody else rejected"), "{e}");
+    // Neither the maker, nor somebody who is no reviewer, nor submitting it
+    // again lifts it.
+    assert!(ok(&mut s, "ben", Some("branch"), true).is_err());
+    assert!(ok(&mut s, "eve", Some("branch"), true).is_err());
+    s.submit_route_again("ben", "w", "branch", "it is where the plan has it")
         .unwrap();
-    s.decide_route_approval("dan", "w", None, false, "too far", None)
-        .unwrap();
-    s.select_line(MAIN).unwrap();
+    assert_eq!(part(&s, "w", "branch").rejected, ["dan"]);
     assert!(
+        s.submit_route_again("ben", "w", "main", "").is_err(),
+        "approved"
+    );
+    // By its name, a reviewer does; then their word counts, not the earlier.
+    ok(&mut s, "cat", Some("branch"), true).unwrap();
+    let on = part(&s, "w", "branch");
+    assert_eq!(
+        (&on.approved[..], &on.rejected_before[..]),
+        (&["cat".to_owned()][..], &["dan".to_owned()][..])
+    );
+    assert_eq!(review_state(&s), ReviewState::Approved);
+    // Committed on: approved as a whole no more.
+    s.select_line("w").unwrap();
+    shift(&mut s, "ben", &a, 0.1).unwrap();
+    s.commit("ben", "again").unwrap();
+    assert_eq!(review_state(&s), ReviewState::Open);
+    // Brought back to what was rejected, it is what was rejected.
+    ok(&mut s, "dan", Some("main"), false).unwrap();
+    shift(&mut s, "ben", &a, 0.1).unwrap();
+    s.commit("ben", "further").unwrap();
+    assert!(part(&s, "w", "main").rejected.is_empty());
+    shift(&mut s, "ben", &a, -0.1).unwrap();
+    s.commit("ben", "back").unwrap();
+    assert_eq!(part(&s, "w", "main").rejected, ["dan"]);
+}
+
+#[test]
+fn the_whole_review_rejected_is_closed_and_every_route_rejected() {
+    use crate::collab::ReviewState;
+    for by_id in [false, true] {
+        let mut s = open(&format!("reject-whole-{by_id}"));
+        two_parts(&mut s, true);
+        s.decide_route_approval("cat", "w", Some("main"), true, "", None)
+            .unwrap();
+        // (By a program that knows the review only: the same.)
+        if by_id {
+            let id = s.reviews().unwrap()[0].id;
+            assert!(s.decide_review("ben", id, false, "").is_err(), "its maker");
+            assert_eq!(
+                s.decide_review("dan", id, false, "no").unwrap(),
+                ReviewState::Rejected
+            );
+        } else {
+            let all = s
+                .decide_route_approval("dan", "w", None, false, "no", None)
+                .unwrap();
+            assert_eq!(all.len(), 2);
+        }
+        assert_eq!(review_state(&s), ReviewState::Rejected);
+        for r in ["main", "branch"] {
+            assert_eq!(part(&s, "w", r).rejected, ["dan"]);
+            assert!(s.submit_route_again("ben", "w", r, "").is_err());
+        }
+        assert!(
+            s.merge_route_branch("ana", "w", None, None, &Choices::new())
+                .is_err()
+        );
+        let last = s.route_branch_audit(Some("w")).unwrap().pop().unwrap();
+        assert!(last.detail.starts_with("the whole review: "), "{last:?}");
+        // Submitted again whole: a new review, the rejects still to lift.
+        s.submit_route_branch("ben", "w", &["dan".into()], "")
+            .unwrap();
+        assert_eq!(review_state(&s), ReviewState::Open);
+        assert_eq!(part(&s, "w", "main").rejected, ["dan"]);
+        s.decide_route_approval("dan", "w", None, true, "", None)
+            .unwrap();
+        assert_eq!(review_state(&s), ReviewState::Approved);
         s.merge_route_branch("ben", "w", None, None, &Choices::new())
+            .unwrap();
+    }
+}
+
+#[test]
+fn two_routes_tied_in_one_merge_group_wait_for_each_other() {
+    let mut s = open("reject-tied");
+    // A structure on both routes ties them.
+    let ids: Vec<String> = s.line().structures.iter().map(|t| t.id.clone()).collect();
+    let both = ids
+        .into_iter()
+        .find(|i| {
+            s.object_routes(&[(Kind::Structure, i.clone())])[0] == routes(&["main", "branch"])
+        })
+        .expect("a structure of two routes");
+    s.create_route_branch("ben", "w", &routes(&["main", "branch"]), MAIN, "")
+        .unwrap();
+    s.select_line("w").unwrap();
+    shift(&mut s, "ben", &both, 0.2).unwrap();
+    s.commit("ben", "the shared one").unwrap();
+    s.select_line(MAIN).unwrap();
+    s.submit_route_branch("ben", "w", &["dan".into(), "cat".into()], "")
+        .unwrap();
+    s.decide_route_approval("cat", "w", Some("main"), true, "", None)
+        .unwrap();
+    s.decide_route_approval("dan", "w", Some("branch"), false, "", None)
+        .unwrap();
+    // The approved route goes in with the rejected one, or not at all.
+    for of in [None, Some(routes(&["main"])), Some(routes(&["branch"]))] {
+        assert!(
+            s.merge_route_branch("ben", "w", of.as_ref(), None, &Choices::new())
+                .is_err(),
+            "{of:?}"
+        );
+    }
+    let all = routes(&["main", "branch"]);
+    let e = s
+        .merge_route_branch("ben", "w", Some(&all), None, &Choices::new())
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("rejected on route branch (by dan)"), "{e}");
+    s.decide_route_approval("cat", "w", Some("branch"), true, "", None)
+        .unwrap();
+    s.merge_route_branch("ben", "w", Some(&all), None, &Choices::new())
+        .unwrap();
+}
+
+#[test]
+fn an_admin_merges_alone_but_nothing_rejected() {
+    let mut s = open("reject-admin");
+    two_parts(&mut s, true);
+    s.decide_route_approval("dan", "w", Some("branch"), false, "too far", None)
+        .unwrap();
+    assert!(
+        s.merge_route_branch("ana", "w", None, None, &Choices::new())
             .is_err()
     );
-    // An admin merges alone (decided 2026-10-26).
+    // An admin reviews every route: their approval by its name, then alone
+    // (decided 2026-10-26: no approval by somebody else needed).
+    s.decide_route_approval("ana", "w", Some("branch"), true, "", None)
+        .unwrap();
     s.merge_route_branch("ana", "w", None, None, &Choices::new())
         .unwrap();
 }
@@ -401,7 +649,8 @@ fn property_no_user_writes_outside_their_rights() {
                 if rng.below(2) == 0 {
                     let _ = s.submit_route_branch(user, &b, &["dan".into(), "cat".into()], "");
                     let r = users[rng.below(users.len())];
-                    let _ = s.decide_route_approval(r, &b, None, rng.below(4) != 0, "", None);
+                    let on = [None, Some("main"), Some("branch")][rng.below(3)];
+                    let _ = s.decide_route_approval(r, &b, on, rng.below(3) != 0, "", None);
                 }
                 let protected = s.find_ref(MAIN).unwrap().is_some_and(|r| r.protected);
                 let m = s.membership(user, &b).ok();
@@ -412,6 +661,10 @@ fn property_no_user_writes_outside_their_rights() {
                     .is_ok()
                 {
                     accepted[2] += 1;
+                    assert!(
+                        states.iter().all(|a| a.rejected.is_empty()),
+                        "step {step}: {user} merged {b}, rejected"
+                    );
                     assert!(role >= Some(Role::Designer), "step {step}");
                     let admin = role == Some(Role::Admin);
                     assert!(

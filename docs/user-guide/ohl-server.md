@@ -446,13 +446,13 @@ network](versions.md#the-routes-page-on-a-network).
 | **Branch** | Its name; what the work is, on hover |
 | **Maker**, **State** | Who made it; open, a stage, merged or dropped (the last two with **merged and dropped too**) |
 | **Routes** | The routes it covers; *+N you may not see* counts the others |
-| **Waiting** | Its built or protected routes that wait for an approval |
+| **Waiting** | Its built or protected routes that wait for an approval, and those rejected (*n rejected*) |
 | **Objects** | Objects it changes that you may see (counted while it is worked on; *…*: not yet; after a start the server reads the branches one after the other) |
 | **Overlaps** | Other open branches changing the same objects |
 | **Last change**, **By** | Its last commit, or what was done on it (UTC) |
 
 The last changed come first, until a header is clicked. **Search** also
-takes *waiting*. At most 1000 branches are listed, the ones worked on
+takes *waiting* and *rejected*. At most 1000 branches are listed, the ones worked on
 first; the count is always whole.
 
 **Click a branch**, then:
@@ -473,8 +473,10 @@ first; the count is always whole.
 ![Members and rights of a branch: its routes and approvals, a member, the fields to give a right](../images/ohl-server/ohl-server-branch-members.png)
 
 - **Routes and approvals**: each route, its guard, where its approval
-  stands (*waiting*, *approved by*, *rejected by*, *changed since* an
-  older decision) and who may approve it.
+  stands (*waiting*, *approved*, *rejected*, and by whom; *changed since*
+  an older decision; *submitted again*) and who may approve it. A part
+  rejected is merged by nobody until it changes, or somebody who may
+  approve it does; the other routes go on.
 - **Members**: each right given on the branch, and what it **gives**
   there now. A right on a branch counts on that branch only and never
   gives more than its giver holds there: a giver who lost their rights

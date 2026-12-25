@@ -683,12 +683,22 @@ fn project_windows_rendered_for_review() {
         );
     }
     // The Routes page's Members and rights (R4): a member, the branch
-    // submitted and approved on its route.
+    // submitted, its route approved, then rejected.
     if wanted("versions-routes-rights") {
         let mut h = build("versions-routes-rights");
         {
             let r = h.state_mut().ready().unwrap();
             super::routes_page::route_rights(r);
+            let s = &mut r.model.editing.as_mut().unwrap().session;
+            s.decide_route_approval(
+                "checker",
+                "works on branch",
+                Some("branch"),
+                false,
+                "too close to the road",
+                None,
+            )
+            .unwrap();
             r.versions.show_page(crate::versions::Page::Routes);
             r.versions.routes.show_rights("works on branch");
         }

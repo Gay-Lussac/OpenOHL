@@ -5326,6 +5326,7 @@ route_approvals:    {BRANCH: [{"route": route ("" the model's own history),
                                "tree": the branch head's route tree when decided,
                                "user", "time", "approve": bool,
                                "comment" (optional)}, …]}
+route_submissions: {"branch": {"route": {"tree", "user", "time", "note" (optional)}, …}, …}
 route_branch_audit: [{"time", "user", "branch", "act", "detail" (optional)}, …]
 ```
 
@@ -5344,8 +5345,19 @@ route_branch_audit: [{"time", "user", "branch", "act", "detail" (optional)}, …
   else it has **lapsed**. Needed on every route the branch changed when
   the main line is protected. The review itself is a `vc_review` row
   (branch into `main`) whose notes (`vc_review_note`) repeat each decision
-  with its routes; its state is `approved` once every route needing it is,
-  `rejected` while one is, `merged` when the branch is merged whole.
+  with its routes; its state is `approved` once every route needing it is
+  and none is rejected (`open` again with the next commit on the branch),
+  `rejected` when the whole review is rejected (closed), `merged` when the
+  branch is merged whole.
+- **Rejects** (2026-12-25, no format step): a decision with `approve`
+  false counts for its route while `tree` holds and no approval of that
+  route comes after it in the list. While it counts, the route needs an
+  approval whether or not the main is protected, and nothing merges it.
+  Before, one reject set the review `rejected`; a file of then is read by
+  the new rule.
+- **`route_submissions`** (additive, 2026-12-25): a route's part submitted
+  again alone, while `tree` holds; taken out by the next decision on the
+  route or when the branch is submitted whole. An older build ignores it.
 - **Audit acts**: `made`, `widened`, `narrowed`, `granted`, `extended`,
   `revoked`, `submitted`, `approved`, `rejected`, `merged`, `kept as a
   stage`, `open`, `dropped`, `closed`.
@@ -6999,8 +7011,9 @@ refusal}. An act carried out is answered as any edit is, with `response` of its 
 | `page` {`branch`, `checks`} | `page` (`seen`, `page`: `BranchPage`, `checks`?) | what it changes |
 | `standing` {`branch`} | `standing` (`members`: `MembersView`, `seen`, `uncommitted`, `groups`, `review`? {`id`, `reviewers`, `hidden`}, `submit`?, `merge`?, `decide` [[`route`, `why not`?]]) | where it stands; a reason where the asker may not |
 | `plan` {`branch`, `routes`?, `choices`} | `plan` (`branch`, `routes`, `hidden_routes`, `all`, `seen`, `conflicts` ≤ 300, `changes`: `Diff` without the values, ≤ 300, `summary`, `more`, `hidden`, `problem`?, `notes`, `refusal`?) | what a merge would change; nothing is changed |
-| `submit` {`branch`, `seen`, `reviewers`, `note`} | – | submitted for review |
-| `decide` {`branch`, `seen`, `route`, `approve`, `comment`} | – | one route's part approved or rejected |
+| `submit` {`branch`, `seen`, `reviewers`, `note`, `route`?} | – | submitted for review; with `route`: its part there again, alone |
+| `decide` {`branch`, `seen`, `route`, `approve`, `comment`, `over`?} | – | one route's part approved or rejected; `over`: whose rejects the user knows an approval ends |
+| `reject` {`branch`, `seen`, `comment`} | – | the whole review rejected and closed |
 | `merge` {`branch`, `seen`, `routes`?, `message`?, `choices`} | – | merged into the mains |
 
 `seen` is the state looked at, opaque to a client: the branch's last commit, `*` after it when work
@@ -7009,6 +7022,16 @@ into and of the model's own history. An act whose `seen` is not the state now is
 is kept as before (`route_approvals`, tied to the route's tree); the detail of its row in the branch's
 audit (`route_branch_audit`) ends with the right it was given by since 2026-12-25: `(by right #12 on the
 route)`, `on the branch`, `as its admin`; in a project file `(by a reviewer named)` or `(by an admin)`.
+
+
+**Admin messages version 7** (2026-12-25, additive): `reject`, `route` of `submit`, `over` of
+`decide`; `standing` gains `again` [[`route`, `why not`?]] and `reject`? (left out by an older
+server: read as "it may not"); an approval's row (`ApprovalRow`) `approved_before`,
+`rejected_before` and `again`? {`user`, `time`, `note`}, its `needed` true while the part is
+rejected; a branch's row (`RouteBranchRow`) `rejected`; the operation `submit_route_branch` `route`?.
+To a program of version 6 or before a rejected route reads as waiting. An older server refuses a
+`submit` with `route` (the branch is submitted already).
+
 On a
 network `decide_route_approval` sent as a plain operation is refused: it names no state.
 

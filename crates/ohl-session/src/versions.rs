@@ -2205,6 +2205,7 @@ impl Session {
         })?;
         if let Some(b) = branch {
             tx.set_branch_revision(b, &id)?;
+            self.review_open_again(&*tx, b)?;
         }
         if tx.route_histories() {
             let time = tx
@@ -2994,6 +2995,10 @@ impl Session {
             (None, Some(_)) => Some(None),
             _ => None,
         };
+        // A branch over routes with a part rejected is not merged whole.
+        if current == MAIN && self.route_branch(other_name).is_ok() {
+            self.check_no_reject(other_name, None)?;
+        }
         let kept_routes = std::mem::replace(&mut self.merge_routes, routes);
         let kept_approved = std::mem::replace(&mut self.approved_merge, approved);
         let out = self.merge_inner(user, other, message, choices, approved);
@@ -3046,6 +3051,7 @@ impl Session {
             let revision = match plan.kind {
                 MergeKind::FastForward => {
                     s.conn.set_branch_revision(&branch, &plan.theirs)?;
+                    s.review_open_again(&*s.conn, &branch)?;
                     // The routes' mains follow the line's (session schema 8).
                     s.sync_route_histories()?;
                     None

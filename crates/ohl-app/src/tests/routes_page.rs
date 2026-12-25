@@ -309,6 +309,7 @@ pub(super) fn route_rights(r: &mut crate::app::Ready) {
         r,
         "submitted",
         Op::SubmitRouteBranch {
+            route: None,
             name: "works on branch".into(),
             reviewers: vec!["checker".into()],
             note: String::new(),
@@ -370,4 +371,54 @@ fn members_and_approvals_through_the_routes_page() {
         ["made", "granted", "submitted", "approved", "revoked"],
         "{acts:?}"
     );
+}
+
+/// A reject of one route on the page (2026-12-25): the review stays open,
+/// the merge is greyed out, the part submitted again; then the whole review
+/// rejected, and the branch submitted anew.
+#[test]
+fn a_reject_on_the_routes_page_holds_its_route() {
+    let mut h = harness("routes-reject");
+    let r = h.state_mut().ready().unwrap();
+    route_rights(r);
+    let me = r.model.user_name();
+    let name = "works on branch";
+    {
+        let s = &mut r.model.editing.as_mut().unwrap().session;
+        s.decide_route_approval("checker", name, Some("branch"), false, "too far", None)
+            .unwrap();
+    }
+    r.versions.show_page(Page::Routes);
+    r.versions.routes.show_rights(name);
+    h.run_steps(8);
+    h.get_by_label("rejected");
+    h.get_by_label("rejected by checker");
+    // (Its maker, not a reviewer: neither approves nor rejects.)
+    for label in ["Approve", "Reject", "Reject the whole review"] {
+        let n = h.query_all_by_label(label).last().unwrap();
+        assert!(n.accesskit_node().is_disabled(), "{label}");
+    }
+    h.get_by_label("Submit again").click();
+    h.run_steps(8);
+    h.get_by_label_contains(&format!("submitted again by {me}"));
+    assert_eq!(h.query_all_by_label("Submit again").count(), 0);
+    let r = h.state_mut().ready().unwrap();
+    r.versions.routes.show_branch(name, false);
+    h.run_steps(4);
+    let merge = h.get_by_label("Merge all at once…");
+    assert!(merge.accesskit_node().is_disabled());
+    // The whole review.
+    let r = h.state_mut().ready().unwrap();
+    {
+        let s = &mut r.model.editing.as_mut().unwrap().session;
+        s.decide_route_approval("checker", name, None, false, "another way", None)
+            .unwrap();
+    }
+    r.versions.show_page(Page::Routes);
+    r.versions.routes.show_rights(name);
+    h.run_steps(2);
+    // (Decided beside the window: read again.)
+    h.get_by_label("Refresh").click();
+    h.run_steps(8);
+    h.get_by_label("Submit for review");
 }

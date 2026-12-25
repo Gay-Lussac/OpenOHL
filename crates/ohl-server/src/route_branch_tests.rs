@@ -42,6 +42,7 @@ fn decided(j: &Joined, next: &mut u64, name: &str, approve: bool) -> Result<Stri
             route: route.clone(),
             approve,
             comment: String::new(),
+            over: Vec::new(),
         };
         done = crate::on_branch_tests::put_to(j, next, "CH", ask).map(|x| format!("{x:?}"));
         done.as_ref().map_err(Clone::clone)?;
@@ -347,6 +348,7 @@ fn branches_over_routes_on_the_server() {
         &mut n,
         "work",
         Op::SubmitRouteBranch {
+            route: None,
             name: "work".into(),
             reviewers: vec!["rita".into()],
             note: String::new(),
@@ -618,6 +620,7 @@ fn no_user_writes_outside_their_rights_on_branches_over_routes() {
             5 if !b.is_empty() => Some((
                 b.clone(),
                 Op::SubmitRouteBranch {
+                    route: None,
                     name: b.clone(),
                     reviewers: vec!["rita".into(), "max".into()],
                     note: String::new(),

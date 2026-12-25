@@ -354,6 +354,7 @@ fn a_branch_submitted_approved_and_merged_on_a_network() {
     on_branch(
         &mut planner,
         BranchAsk::Submit {
+            route: None,
             branch: "by-pass".into(),
             seen,
             reviewers: vec!["tester".into()],
@@ -408,6 +409,7 @@ fn a_branch_submitted_approved_and_merged_on_a_network() {
     on_branch(
         &mut checker,
         BranchAsk::Decide {
+            over: Vec::new(),
             branch: "new road".into(),
             seen,
             route: route.clone(),
@@ -472,6 +474,29 @@ fn a_branch_submitted_approved_and_merged_on_a_network() {
         r.approval.approved.is_empty() && r.approval.rejected.is_empty(),
         "never carried over: {r:?}"
     );
+
+    // Read again and rejected: the review stays open, the merge is greyed
+    // out with why; submitted again alone by who works on it only.
+    page(&mut h, &|p| p.show_changes("by-pass"));
+    until(&mut h, "what it changes now", |h| {
+        shows(h, "Every object (") && !shows(h, "is asked for again") && enabled(h, &t2)
+    });
+    page(&mut h, &|p| p.show_rights("by-pass"));
+    until(&mut h, "to decide again", |h| enabled(h, "Reject"));
+    assert!(enabled(&h, "Reject the whole review"));
+    done(&mut h, "Reject", "Done: ");
+    until(&mut h, "the reject", |h| shows(h, "rejected by tester"));
+    assert!(shows(&h, "Submitted: review #"));
+    assert_eq!(h.query_all_by_label("Submit again").count(), 0);
+    page(&mut h, &|p| p.show_branch("by-pass", false));
+    until(&mut h, "its page", |h| shows(h, "Merge all at once…"));
+    assert!(!enabled(&h, "Merge all at once…"));
+    let s = standing(&mut planner, "by-pass");
+    assert!(s.review.is_some() && s.submits_again(&route));
+    page(&mut h, &|p| p.show_rights("by-pass"));
+    until(&mut h, "its approval", |h| enabled(h, "Approve"));
+    done(&mut h, "Approve", "Done: ");
+    until(&mut h, "approved again", |h| shows(h, "approved by tester"));
 
     // An older server: the branches listed, what it does not know greyed
     // out with the reason, nothing asked.

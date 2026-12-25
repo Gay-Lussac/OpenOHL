@@ -1023,7 +1023,9 @@ impl Session {
         self.current == name || self.others.contains_key(name)
     }
 
-    /// The project lines: the main line first, then by name.
+    /// The project lines: the main line first, then by name. It opens
+    /// **every** line (their objects are counted): not for a server's
+    /// routine questions.
     pub fn lines(&self) -> Result<Vec<LineInfo>, SessionError> {
         let mut out: Vec<LineInfo> = self
             .refs()?

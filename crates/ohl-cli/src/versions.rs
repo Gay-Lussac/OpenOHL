@@ -315,8 +315,10 @@ pub enum VersionCommand {
     /// on it (R4): `members NAME` (its maker, the grants on it, who is
     /// asked about a route after a widening); `extend NAME --grant ID
     /// --route R` (a grant ticked after a widening); `submit NAME
-    /// --reviewer U…`; `approve`/`reject NAME [--route R]`; `approvals
-    /// NAME`; `audit [NAME]`.
+    /// --reviewer U…` (with `--route R`: its part there again, alone);
+    /// `approve`/`reject NAME --route R` (without: approved on every route
+    /// still waiting, the whole review rejected); `approvals NAME`; `audit
+    /// [NAME]`.
     RouteBranch {
         /// Project file.
         project: PathBuf,
@@ -807,32 +809,20 @@ fn route_branch_rights(
                 println!("\"{n}\" changed no route yet");
             }
             for a in states {
+                let a = ohl_server::admin::ApprovalRow::from(a);
+                let done = a.words();
                 println!(
-                    "  {:<28} {}{}{}{}",
+                    "  {:<28} {}{}",
                     route_words(&a.route),
-                    if !a.needed {
-                        "no approval needed (main not protected)"
-                    } else if !a.rejected.is_empty() {
-                        "rejected"
-                    } else if !a.approved.is_empty() {
-                        "approved"
-                    } else {
-                        "waiting for an approval"
+                    match a.state() {
+                        "no approval needed" => "no approval needed (main not protected)",
+                        "waiting" => "waiting for an approval",
+                        state => state,
                     },
-                    if a.approved.is_empty() {
+                    if done.is_empty() {
                         String::new()
                     } else {
-                        format!("; approved by {}", a.approved.join(", "))
-                    },
-                    if a.rejected.is_empty() {
-                        String::new()
-                    } else {
-                        format!("; rejected by {}", a.rejected.join(", "))
-                    },
-                    if a.lapsed.is_empty() {
-                        String::new()
-                    } else {
-                        format!("; lapsed (changed since): {}", a.lapsed.join(", "))
+                        format!("; {done}")
                     }
                 );
             }
@@ -847,6 +837,15 @@ fn route_branch_rights(
             s.extend_branch_grant(user_of("extend")?, n, id, &r)
                 .map_err(err)?;
             println!("grant #{id} on \"{n}\" extended to {}", route_words(&r));
+        }
+        "submit" if !routes.is_empty() => {
+            let r = one_route()?.expect("one is given");
+            if !reviewers.is_empty() {
+                return Err("submit --route: the review keeps its reviewers".into());
+            }
+            s.submit_route_again(user_of("submit")?, n, &r, message)
+                .map_err(err)?;
+            println!("\"{n}\" submitted again on {}", route_words(&r));
         }
         "submit" => {
             let (id, needed) = s
@@ -875,8 +874,10 @@ fn route_branch_rights(
                 )
                 .map_err(err)?;
             let list: Vec<String> = decided.iter().map(|r| route_words(r)).collect();
+            let whole = r.is_none() && action == "reject";
             println!(
-                "\"{n}\": {} {}",
+                "\"{n}\": {}{} {}",
+                if whole { "the whole review " } else { "" },
                 if action == "approve" {
                     "approved"
                 } else {

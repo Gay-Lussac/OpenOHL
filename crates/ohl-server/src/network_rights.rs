@@ -526,15 +526,11 @@ pub(crate) fn check_route_branch(
         BranchAct::Approve(route) => {
             let routes: Vec<String> = match route {
                 Some(r) => vec![r.clone()],
+                // (The whole review: every route it changed.)
                 None => s
                     .route_approvals(name)
                     .map_err(|e| e.to_string())?
                     .into_iter()
-                    .filter(|a| {
-                        a.needed
-                            && !a.approved.iter().any(|u| u == user)
-                            && !a.rejected.iter().any(|u| u == user)
-                    })
                     .map(|a| a.route)
                     .collect(),
             };
@@ -716,9 +712,11 @@ pub(crate) fn route_branch_rows(
     places: &Places,
 ) -> Result<Vec<crate::RouteBranchRow>, String> {
     let mut out = Vec::new();
-    // Only where a route of the model is built or protected (else none
-    // waits; the branches' route trees are not read).
+    // Only where a route of the model is built or protected, or a part of
+    // the branch was rejected (else none waits; the branches' route trees
+    // are not read).
     let guarded = s.branch_rules_outside().is_some_and(|g| !g.is_empty());
+    let rejects = s.branches_with_rejects().map_err(|e| e.to_string())?;
     let all = rights.sees_whole_line(line);
     for (name, b) in s.route_branches().map_err(|e| e.to_string())? {
         let br = BranchOf::of(line, &name, &b);
@@ -727,17 +725,22 @@ pub(crate) fn route_branch_rows(
         }
         let shown = |r: &str| all || br.shows_route(rights, places, r);
         let open = b.state == ohl_session::route_branches::BranchState::Open;
-        let waiting = (guarded && open)
+        let parts: Vec<_> = (open && (guarded || rejects.contains(&name)))
             .then(|| s.route_approvals(&name).ok())
             .flatten()
-            .map(|v| {
-                v.into_iter()
-                    .filter(|a| a.needed && (a.approved.is_empty() || !a.rejected.is_empty()))
-                    .map(|a| a.route)
-                    .filter(|r| shown(r))
-                    .collect()
-            })
-            .unwrap_or_default();
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|a| shown(&a.route))
+            .collect();
+        let of = |f: &dyn Fn(&ohl_session::branch_rights::ApprovalState) -> bool| -> Vec<String> {
+            parts
+                .iter()
+                .filter(|a| f(a))
+                .map(|a| a.route.clone())
+                .collect()
+        };
+        let rejected = of(&|a| !a.rejected.is_empty());
+        let waiting = of(&|a| a.needed && (a.approved.is_empty() || !a.rejected.is_empty()));
         let routes = b
             .covered
             .iter()
@@ -761,6 +764,7 @@ pub(crate) fn route_branch_rows(
             description: b.description.clone(),
             routes,
             waiting,
+            rejected,
             name,
         });
     }
@@ -1984,6 +1988,7 @@ mod tests {
                 name: "b".into(),
                 reviewers: Vec::new(),
                 note: String::new(),
+                route: None,
             },
             Op::DecideRouteApproval {
                 name: "b".into(),

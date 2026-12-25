@@ -201,9 +201,16 @@ impl NetHost {
                 seen,
                 reviewers,
                 note,
+                route,
                 ..
             } => {
-                self.may_submit(me, model, &branch)?;
+                match &route {
+                    None => self.may_submit(me, model, &branch)?,
+                    Some(_) if !reviewers.is_empty() => {
+                        return Err("a part submitted again keeps the review's reviewers".into());
+                    }
+                    Some(r) => self.may_submit_again(me, model, &branch, r)?,
+                }
                 self.may_review(model, &branch, &reviewers)?;
                 self.still(model, &branch, None, &seen)?;
                 self.carry_out(
@@ -216,6 +223,7 @@ impl NetHost {
                         name: branch,
                         reviewers,
                         note,
+                        route,
                     },
                 )
             }
@@ -224,10 +232,31 @@ impl NetHost {
                 route,
                 approve,
                 comment,
+                over,
                 ..
             } => {
                 let right = self.may_decide(me, model, &branch, &route)?;
                 self.still(model, &branch, None, &seen)?;
+                if approve {
+                    // An approval after a reject ends it: by who knows.
+                    let unknown: Vec<String> = self.models[model]
+                        .session
+                        .route_approvals(&branch)
+                        .map_err(|e| self.failed(me, model, text(e)))?
+                        .into_iter()
+                        .filter(|a| a.route == route)
+                        .flat_map(|a| a.rejected)
+                        .filter(|u| u != user && !over.contains(u))
+                        .collect();
+                    if !unknown.is_empty() {
+                        return Err(format!(
+                            "{} rejected it as it is now, and your approval would end that: look \
+                             at where it stands, then decide (a program of before 2026-12-25 does \
+                             not tell it)",
+                            names(&unknown)
+                        ));
+                    }
+                }
                 self.carry_out(
                     client,
                     user,
@@ -240,6 +269,24 @@ impl NetHost {
                         approve,
                         comment,
                         right: Some(right.to_string()),
+                    },
+                )
+            }
+            BranchAsk::Reject { seen, comment, .. } => {
+                self.may_reject(me, model, &branch)?;
+                self.still(model, &branch, None, &seen)?;
+                self.carry_out(
+                    client,
+                    user,
+                    id,
+                    me,
+                    model,
+                    Op::DecideRouteApproval {
+                        name: branch,
+                        route: None,
+                        approve: false,
+                        comment,
+                        right: Some("review on each of its routes".into()),
                     },
                 )
             }
@@ -352,6 +399,109 @@ impl NetHost {
         Ok(())
     }
 
+    /// May `me` submit branch `branch`'s part on `route` again, alone?
+    fn may_submit_again(
+        &self,
+        me: &UserRights,
+        model: &str,
+        branch: &str,
+        route: &str,
+    ) -> Result<(), String> {
+        let m = self.models.get(model).ok_or(HIDDEN)?;
+        let br = nr::BranchOf::read(&m.session, model, branch).ok_or(HIDDEN)?;
+        if !br.shows_route(me, &m.places, route) {
+            return Err(HIDDEN.into());
+        }
+        may_work(me, &br.as_ref(), "submit")?;
+        self.is_ready(model, branch)?;
+        if self.open_review(model, branch)?.is_none() {
+            return Err("it is not submitted for review: submit the branch".into());
+        }
+        let parts = m
+            .session
+            .route_approvals(branch)
+            .map_err(|e| self.failed(me, model, text(e)))?;
+        match parts.iter().find(|a| a.route == route) {
+            None => Err("the branch changed nothing on it".into()),
+            Some(a) => a.not_again().map_or(Ok(()), |why| Err(why.into())),
+        }
+    }
+
+    /// May `me` reject the whole review of branch `branch`: who may approve
+    /// its part on every route it changed?
+    fn may_reject(&self, me: &UserRights, model: &str, branch: &str) -> Result<(), String> {
+        let m = self.models.get(model).ok_or(HIDDEN)?;
+        let br = nr::BranchOf::read(&m.session, model, branch).ok_or(HIDDEN)?;
+        let b = br.as_ref();
+        let parts = m
+            .session
+            .route_approvals(branch)
+            .map_err(|e| self.failed(me, model, text(e)))?;
+        if me.user() == b.maker {
+            return Err(format!("{} made it: another user reviews it", me.user()));
+        }
+        let (no, hidden): (Vec<&str>, Vec<&str>) = parts
+            .iter()
+            .map(|a| a.route.as_str())
+            .filter(|r| may_approve(me, &b, r).is_err())
+            .partition(|r| br.shows_route(me, &m.places, r));
+        if !(no.is_empty() && hidden.is_empty()) {
+            let mut on: Vec<String> = no.iter().map(|r| format!("route {r}")).collect();
+            if !hidden.is_empty() {
+                on.push(format!("{} route(s) not told to you", hidden.len()));
+            }
+            return Err(format!(
+                "who rejects the whole review may review each of its routes: you may not on {}",
+                names(&on)
+            ));
+        }
+        self.is_ready(model, branch)?;
+        if self.open_review(model, branch)?.is_none() {
+            return Err("it is not submitted for review".into());
+        }
+        Ok(())
+    }
+
+    /// Why branch `branch` (its merge group `routes`; none: whole) is not
+    /// merged by anybody, for somebody rejected a part of it as it is now;
+    /// a route `me` may not see is not named.
+    pub(super) fn rejected_there(
+        &self,
+        me: &UserRights,
+        model: &str,
+        branch: &str,
+        routes: Option<&BTreeSet<String>>,
+    ) -> Result<Option<String>, String> {
+        let m = self.models.get(model).ok_or(HIDDEN)?;
+        let s = &m.session;
+        if !s.branches_with_rejects().map_err(text)?.contains(branch) {
+            return Ok(None);
+        }
+        let br = nr::BranchOf::read(s, model, branch).ok_or(HIDDEN)?;
+        let rejected: Vec<String> = s
+            .route_approvals(branch)
+            .map_err(|e| self.failed(me, model, text(e)))?
+            .into_iter()
+            .filter(|a| !a.rejected.is_empty() && routes.is_none_or(|r| r.contains(&a.route)))
+            .map(|a| {
+                if !br.shows_route(me, &m.places, &a.route) {
+                    "a route you may not see".into()
+                } else if a.route.is_empty() {
+                    format!("the model's own history (by {})", a.rejected.join(", "))
+                } else {
+                    format!("route {} (by {})", a.route, a.rejected.join(", "))
+                }
+            })
+            .collect();
+        Ok((!rejected.is_empty()).then(|| {
+            format!(
+                "rejected on {}: merged there once the part changes, or somebody who may review \
+                 the route approves it",
+                names(&rejected)
+            )
+        }))
+    }
+
     /// Can each of `reviewers` be asked for a review of branch `branch`?
     fn may_review(
         &mut self,
@@ -419,7 +569,10 @@ impl NetHost {
         let right = may_approve(me, &br.as_ref(), route)?;
         self.is_ready(model, branch)?;
         if self.open_review(model, branch)?.is_none() {
-            return Err("it is not submitted for review (one rejected is submitted again)".into());
+            return Err(
+                "it is not submitted for review (a review rejected whole is submitted again)"
+                    .into(),
+            );
         }
         Ok(right)
     }
@@ -492,6 +645,11 @@ impl NetHost {
                 (r, why)
             })
             .collect();
+        let again = decide
+            .iter()
+            .map(|(r, _)| (r.clone(), self.may_submit_again(me, model, branch, r).err()))
+            .collect();
+        let reject = self.may_reject(me, model, branch).err();
         let submit = self.may_submit(me, model, branch).err();
         let merge = self.may_merge(me, model, branch).err();
         let review = self.open_review(model, branch)?;
@@ -527,6 +685,8 @@ impl NetHost {
             submit,
             merge,
             decide,
+            again,
+            reject,
             members,
         })
     }
@@ -572,6 +732,7 @@ impl NetHost {
         self.may_merge(me, model, branch)?;
         let group = self.group(me, model, branch, routes.as_deref())?;
         let approved = self.approved_now(model, branch, me.user())?;
+        let rejected = self.rejected_there(me, model, branch, Some(&group))?;
         let asked = routes.is_some().then_some(&group);
         let m = self.models.get_mut(model).ok_or(HIDDEN)?;
         let worked = m
@@ -624,6 +785,9 @@ impl NetHost {
                  commit them. Your choices are kept."
                     .into(),
             );
+        }
+        if let Some(why) = rejected {
+            refuse(why);
         }
         // The built and protected routes still waiting for an approval.
         let waiting: Vec<String> = self

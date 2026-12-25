@@ -110,8 +110,10 @@ impl RoutesPage {
             self.settled(refused);
         } else if refused.is_none() {
             match &ask {
-                BranchAsk::Submit { .. } => self.reviewers.clear(),
-                BranchAsk::Decide { .. } => self.approval_comment.clear(),
+                BranchAsk::Submit { route: None, .. } => self.reviewers.clear(),
+                BranchAsk::Submit { .. } | BranchAsk::Decide { .. } | BranchAsk::Reject { .. } => {
+                    self.approval_comment.clear()
+                }
                 _ => {}
             }
         }
@@ -319,10 +321,17 @@ impl RoutesPage {
                                 ui.label(if b.waiting.is_empty() {
                                     String::new()
                                 } else {
-                                    format!(
+                                    let mut t = format!(
                                         "approval of {}",
                                         list(&b.waiting.iter().cloned().collect())
-                                    )
+                                    );
+                                    if !b.rejected.is_empty() {
+                                        t.push_str(&format!(
+                                            " (rejected: {})",
+                                            list(&b.rejected.iter().cloned().collect())
+                                        ));
+                                    }
+                                    t
                                 });
                                 ui.label(&b.maker);
                                 ui.label(&b.description);
@@ -483,6 +492,13 @@ impl RoutesPage {
         // (What merging would do is only asked for; Merge itself waits for
         // what the server says of it.)
         let refused = st.merge.as_deref();
+        let rejected: BTreeSet<String> = st
+            .members
+            .routes
+            .iter()
+            .filter(|r| !r.approval.rejected.is_empty())
+            .map(|r| r.approval.route.clone())
+            .collect();
         let mut merges: Vec<(String, Option<Vec<String>>)> =
             vec![("Merge all at once…".to_owned(), None)];
         if st.groups.len() > 1 {
@@ -503,7 +519,10 @@ impl RoutesPage {
                     "Merges this merge group alone (routes sharing an object it changed go \
                      together); its routes leave the branch, the others stay open"
                 };
-                if button(ui, label, refused, hover) {
+                let group: Option<BTreeSet<String>> =
+                    routes.as_ref().map(|g| g.iter().cloned().collect());
+                let held = rejected_in(&rejected, group.as_ref());
+                if button(ui, label, refused.or(held.as_deref()), hover) {
                     self.open_settle(Source::RouteMerge {
                         branch: name.to_owned(),
                         routes,
@@ -648,7 +667,8 @@ impl RoutesPage {
             "Each built or protected route the branch changed needs an approval by somebody who \
              may review it — never the branch's maker, nor the one merging; a route's admin \
              merges into it alone. A later commit lapses only the approvals of the routes whose \
-             part changed.",
+             part changed. A reject counts for its route only: nobody merges that part until it \
+             changes, or somebody who may review the route approves it; the other routes go on.",
         );
         let looked = self
             .net
@@ -664,10 +684,12 @@ impl RoutesPage {
             .filter(|a| st.decide.iter().any(|(r, _)| *r == a.route))
             .collect();
         let mut decided = None;
+        let mut again = None;
         if approvals.is_empty() {
             weak(ui, "It changed no route yet (commit first).");
         } else {
-            approvals_grid(ui, &approvals, |ui, route| {
+            approvals_grid(ui, &approvals, |ui, a| {
+                let route = a.route.as_str();
                 let refused = st.decides(route).or(act).or((!read).then_some(
                     "Read What this branch changes first, as the branch is now: you approve what \
                      it shows",
@@ -679,8 +701,11 @@ impl RoutesPage {
                         refused,
                         "The branch's part on this route, as you read it",
                     ) {
-                        decided = Some((route.to_owned(), approve));
+                        decided = Some((route.to_owned(), approve, a.rejected.clone()));
                     }
+                }
+                if st.submits_again(route) && button(ui, "Submit again", act, AGAIN) {
+                    again = Some(route.to_owned());
                 }
             });
             if !read && st.decide.iter().any(|(_, why)| why.is_none()) {
@@ -697,13 +722,23 @@ impl RoutesPage {
                 });
             }
         }
-        if let (Some((route, approve)), Some(seen)) = (decided, looked) {
+        if let Some(route) = again {
+            self.net.act(BranchAsk::Submit {
+                branch: name.to_owned(),
+                seen: st.seen.clone(),
+                reviewers: Vec::new(),
+                note: self.approval_comment.trim().to_owned(),
+                route: Some(route),
+            });
+        }
+        if let (Some((route, approve, over)), Some(seen)) = (decided, looked) {
             self.net.act(BranchAsk::Decide {
                 branch: name.to_owned(),
                 seen,
                 route,
                 approve,
                 comment: self.approval_comment.trim().to_owned(),
+                over,
             });
         }
         match &st.review {
@@ -727,6 +762,15 @@ impl RoutesPage {
                             .char_limit(2000)
                             .desired_width(260.0),
                     );
+                    let refused = st.reject.as_deref().or(act).or((!read)
+                        .then_some("Read What this branch changes first, as the branch is now"));
+                    if button(ui, "Reject the whole review", refused, WHOLE) {
+                        self.net.act(BranchAsk::Reject {
+                            branch: name.to_owned(),
+                            seen: st.seen.clone(),
+                            comment: self.approval_comment.trim().to_owned(),
+                        });
+                    }
                 });
             }
             None => {
@@ -749,6 +793,7 @@ impl RoutesPage {
                             seen: st.seen.clone(),
                             reviewers: reviewers_of(&self.reviewers),
                             note: String::new(),
+                            route: None,
                         });
                     }
                 });

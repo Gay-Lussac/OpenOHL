@@ -11,7 +11,12 @@
 //! Additive (protocol 4 kept): a server whose
 //! [`crate::stream::NetworkInfo::admin`] is below [`ON_BRANCH_FROM`] does
 //! not know [`crate::ClientMsg::OnBranch`], and the page says so in place
-//! of asking.
+//! of asking. Since [`PARTS_FROM`] (2026-12-25) a reject is one route's:
+//! the review stays open, the part is submitted again alone
+//! ([`BranchAsk::Submit`]'s `route`), and the whole review is rejected by
+//! an act of its own ([`BranchAsk::Reject`]). A program of before it is
+//! answered in the same messages: it reads a route rejected as waiting, and
+//! its approval never ends a reject it was not told of.
 //!
 //! Every act carries the state of the branch its user looked at (`seen`,
 //! as the answer they read gave it): a branch changed since is not acted
@@ -27,6 +32,15 @@ use crate::admin::MembersView;
 /// The admin messages' version ([`crate::admin::ADMIN`]) from which a
 /// server knows [`crate::ClientMsg::OnBranch`].
 pub const ON_BRANCH_FROM: u32 = 6;
+
+/// The admin messages' version from which a reject is one route's.
+pub const PARTS_FROM: u32 = 7;
+
+/// Said by a server of before [`PARTS_FROM`] of what it does not know
+/// (its standing leaves it out).
+fn older() -> Option<String> {
+    Some("the network's server is older: a reject there is of the whole review".into())
+}
 
 /// Objects in conflict one [`BranchPlan`] lists at most: above, the
 /// branch brings the mains' changes in first.
@@ -79,7 +93,8 @@ pub enum BranchAsk {
         #[serde(default)]
         choices: Choices,
     },
-    /// Submitted for review into the mains.
+    /// Submitted for review into the mains: the branch, or one part of it
+    /// again.
     Submit {
         /// The branch.
         branch: String,
@@ -91,6 +106,11 @@ pub enum BranchAsk {
         /// What it is about.
         #[serde(default)]
         note: String,
+        /// Its part on this route only, again, in the open review (which
+        /// keeps its reviewers). A server of before [`PARTS_FROM`] refuses
+        /// it: the branch is submitted already.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        route: Option<String>,
     },
     /// Its part on one route approved or rejected.
     Decide {
@@ -102,6 +122,22 @@ pub enum BranchAsk {
         route: String,
         /// Approved (else rejected).
         approve: bool,
+        /// Comment.
+        #[serde(default)]
+        comment: String,
+        /// Whose rejects of the part, as it is now, the user knows this
+        /// approval ends: it is refused while somebody else rejects it who
+        /// is not named here.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        over: Vec<String>,
+    },
+    /// The whole review rejected: every route of it, by who may approve
+    /// them all; the review is closed.
+    Reject {
+        /// The branch.
+        branch: String,
+        /// Its state as looked at ([`PageSeen::seen`]).
+        seen: String,
         /// Comment.
         #[serde(default)]
         comment: String,
@@ -133,6 +169,7 @@ impl BranchAsk {
             | Self::Plan { branch, .. }
             | Self::Submit { branch, .. }
             | Self::Decide { branch, .. }
+            | Self::Reject { branch, .. }
             | Self::Merge { branch, .. } => branch,
         }
     }
@@ -141,26 +178,33 @@ impl BranchAsk {
     pub fn is_act(&self) -> bool {
         matches!(
             self,
-            Self::Submit { .. } | Self::Decide { .. } | Self::Merge { .. }
+            Self::Submit { .. } | Self::Decide { .. } | Self::Reject { .. } | Self::Merge { .. }
         )
     }
 
     /// In words (the audit, the log).
     pub fn describe(&self) -> String {
+        let on = |route: &str| {
+            if route.is_empty() {
+                "the model's own history".to_owned()
+            } else {
+                format!("route {route}")
+            }
+        };
         match self {
             Self::Page { .. } => "what the branch changes".into(),
             Self::Standing { .. } => "where the branch stands".into(),
             Self::Plan { .. } => "what merging the branch would change".into(),
-            Self::Submit { .. } => "submit the branch for review".into(),
+            Self::Submit { route: None, .. } => "submit the branch for review".into(),
+            Self::Submit { route: Some(r), .. } => {
+                format!("submit the branch again on {}", on(r))
+            }
             Self::Decide { route, approve, .. } => format!(
                 "{} the branch on {}",
                 if *approve { "approve" } else { "reject" },
-                if route.is_empty() {
-                    "the model's own history".to_owned()
-                } else {
-                    format!("route {route}")
-                }
+                on(route)
             ),
+            Self::Reject { .. } => "reject the whole review of the branch".into(),
             Self::Merge { routes: None, .. } => "merge the branch".into(),
             Self::Merge {
                 routes: Some(r), ..
@@ -193,10 +237,12 @@ impl BranchAsk {
                     seen,
                     reviewers,
                     note,
+                    route,
                     ..
                 } => {
                     name(seen)
                         && text(note)
+                        && route.as_ref().is_none_or(|r| name(r))
                         && reviewers.len() <= 50
                         && reviewers.iter().all(|r| name(r))
                 }
@@ -204,8 +250,16 @@ impl BranchAsk {
                     seen,
                     route,
                     comment,
+                    over,
                     ..
-                } => name(seen) && name(route) && text(comment),
+                } => {
+                    name(seen)
+                        && name(route)
+                        && text(comment)
+                        && over.len() <= 1000
+                        && over.iter().all(|u| name(u))
+                }
+                Self::Reject { seen, comment, .. } => name(seen) && text(comment),
                 Self::Merge {
                     seen,
                     routes: r,
@@ -284,6 +338,13 @@ pub struct BranchStanding {
     /// Per route changed, why the asker may not decide on it (none: they
     /// may).
     pub decide: Vec<(String, Option<String>)>,
+    /// Per route changed, why the asker may not submit its part again alone
+    /// (none: they may). Empty from a server of before [`PARTS_FROM`].
+    #[serde(default)]
+    pub again: Vec<(String, Option<String>)>,
+    /// Why the asker may not reject the whole review (none: they may).
+    #[serde(default = "older")]
+    pub reject: Option<String>,
 }
 
 impl BranchStanding {
@@ -294,6 +355,13 @@ impl BranchStanding {
             Some((_, why)) => why.as_deref(),
             None => Some("the branch changed nothing on it"),
         }
+    }
+
+    /// Whether the asker may submit the part on route `route` again alone.
+    pub fn submits_again(&self, route: &str) -> bool {
+        self.again
+            .iter()
+            .any(|(r, why)| r == route && why.is_none())
     }
 }
 
@@ -344,6 +412,7 @@ mod tests {
             seen: "a".into(),
             reviewers: vec!["rita".into(); n],
             note: "n".repeat(note),
+            route: None,
         };
         assert!(submit(3, 20).check().is_ok());
         assert!(submit(51, 20).check().is_err());
@@ -371,5 +440,34 @@ mod tests {
             serde_json::to_string(&m).unwrap(),
             r#"{"type":"on_branch","id":4,"model":"CH","ask":{"ask":"standing","branch":"work"}}"#
         );
+        // What a program of before the rejects per route sends and reads:
+        // the same words, nothing more said to it than is so.
+        let decide = |over: Vec<String>| BranchAsk::Decide {
+            branch: "work".into(),
+            seen: "a".into(),
+            route: "r".into(),
+            approve: true,
+            comment: String::new(),
+            over,
+        };
+        let old = r#"{"ask":"decide","branch":"work","seen":"a","route":"r","approve":true,"comment":""}"#;
+        assert_eq!(serde_json::to_string(&decide(vec![])).unwrap(), old);
+        assert_eq!(
+            serde_json::from_str::<BranchAsk>(old).unwrap(),
+            decide(vec![])
+        );
+        let old = r#"{"ask":"submit","branch":"work","seen":"a"}"#;
+        assert!(matches!(
+            serde_json::from_str::<BranchAsk>(old).unwrap(),
+            BranchAsk::Submit { route: None, .. }
+        ));
+        // An older server's standing: the whole review is not rejected by
+        // the new act, no part is submitted again.
+        let mut v = serde_json::to_value(BranchStanding::default()).unwrap();
+        let o = v.as_object_mut().unwrap();
+        o.remove("again");
+        o.remove("reject");
+        let s: BranchStanding = serde_json::from_value(v).unwrap();
+        assert!(s.reject.unwrap().contains("older") && s.again.is_empty());
     }
 }

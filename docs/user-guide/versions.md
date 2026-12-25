@@ -417,20 +417,36 @@ ohl project route-branch example.ohl extend works-a --grant 2 --route main --use
 **Approvals per route.** Into a **protected** main, a branch over routes
 is merged only once **each route it changed** has been approved as it is
 now, by somebody else than its maker and than the one merging (four
-eyes); a rejection holds the merge. Its maker, a member or an admin
+eyes). Its maker, a member or an admin
 submits it, naming its reviewers (designers or admins, never its maker);
-a named reviewer or an admin approves or rejects a route, or every route
-still waiting for them. An approval is kept with the branch's last
+a named reviewer or an admin approves a route, or every route
+still waiting for them, or rejects one. An approval is kept with the branch's last
 revision of that route: a later commit **lapses only the approvals of
 the routes whose part changed** (a shared tower changed lapses both its
-routes). An admin merges alone, approved or not (decided 2026-10-26, as
-for every review).
+routes). An admin merges alone, without an approval by somebody else
+(decided 2026-10-26, as for every review).
+
+**A reject is one route's** (2026-12-25, built, in active development,
+not approved yet). The review stays open and the other routes are
+approved and merged. The rejected part is merged by nobody, an admin
+included, and also where the main is not protected; so is a merge group
+that holds it. The reject ends in two ways:
+
+- **the part changes**: change it, commit, then submit it again, alone
+  (`submit --route`); the reviewers see that it waits for them again;
+- **a reviewer approves the route**, by its name, after the reject.
+  Its maker cannot, and submitting it again as it was does not.
+
+`reject` without a route rejects the **whole review**: every route, and
+the review is closed. The branch is then submitted again whole.
 
 ```bash
 ohl project route-branch example.ohl submit works-a --reviewer rita --message "T6 for the road" --user ben
 ohl project route-branch example.ohl approvals works-a     # per route: waiting, approved, rejected, lapsed
 ohl project route-branch example.ohl approve works-a --route branch --message "clearances fine" --user rita
-ohl project route-branch example.ohl reject works-a --message "too close" --user rita   # every route still waiting
+ohl project route-branch example.ohl reject works-a --route main --message "too close" --user rita   # this route only
+ohl project route-branch example.ohl submit works-a --route main --message "2 m further" --user ben   # it again, alone
+ohl project route-branch example.ohl reject works-a --message "another corridor" --user rita   # the whole review, closed
 ohl project route-branch example.ohl merge works-a --user ben
 ```
 
@@ -714,7 +730,7 @@ branch is chosen too.
 | **Save as HTML…** | The page into one HTML file (with the checks if compared), where you choose. |
 | **Every object (n)** | Opens the list of every object with how it changed and its routes (the first 300; the HTML file lists all). |
 
-![The Routes page, its part Members and rights: branch works on branch made by tester, covering route branch; tester an admin; Members (1) — contractor may edit structure on branch works on branch (route branch), given by tester, Take back; Give a user edit of every kind on route branch; Review and approvals per route — route branch approved by checker; Submitted: review #1, reviewers checker, Comment; What was done on it (4): approved, submitted, granted, made](../images/project/versions-routes-rights.png)
+![The Routes page, its part Members and rights: branch works on branch made by tester, covering route branch; tester an admin; Members (1) — contractor may edit structure on branch works on branch (route branch), given by tester, Take back; Give a user edit of every kind on route branch; Review and approvals per route — route branch rejected, Approve and Reject greyed for its maker, Submit again, rejected by checker; Submitted: review #1, reviewers checker, Comment, Reject the whole review; What was done on it (5): rejected with checker's comment, approved, submitted…](../images/project/versions-routes-rights.png)
 
 **Members and rights** (the branch chosen; greyed out until one is)
 
@@ -724,7 +740,10 @@ branch is chosen too.
 | **Members** (*n*: #, member, may edit, given by and when), **Take back** | The grants on the branch. **Take back** (its giver, the maker or an admin) removes one; its member then edits nothing more by it. |
 | *#n … is not given on route …*, **Extend** | After a widening: a grant not given on a route the branch covers now. **Extend** (the maker or an admin) gives it there too; until then its member edits nothing of that route. |
 | **Give** user ▾ **edit of** every kind / structures / sections / jumpers / alignment points **on** the routes to tick, **Give** | The maker or an admin: a grant on this branch only, on the routes ticked (none ticked: every route it covers now), capped by what the giver may edit. Greyed out for others and for a merged or dropped branch. |
-| **Review and approvals per route**: route, state (*no approval needed*, *waiting*, *approved*, *rejected*), approved by, rejected by, lapsed, **Approve**, **Reject** | Each route the branch changed. Into a protected main every route needs an approval as it is now; *lapsed* names who decided before the route's part changed since. **Approve**/**Reject** (a named reviewer or an admin, never its maker; with the comment below) once it is submitted. |
+| **Review and approvals per route**: route, state (*no approval needed*, *waiting*, *approved*, *rejected*), **Approve**, **Reject**, what was decided | Each route the branch changed. Into a protected main every route needs an approval as it is now. **Approve**/**Reject** (a named reviewer or an admin, never its maker; with the comment below) once it is submitted. A **Reject** counts for its route only: the others go on, this one is merged by nobody until it changes or a reviewer approves it. *What was decided* names who, also who decided before the part changed. |
+| **Submit again** (a route rejected, or changed since it was decided on) | Its maker, a member or an admin: asks the reviewers to look at this route's part again, alone, with the comment. |
+| **Reject the whole review** (beside the comment) | A named reviewer or an admin, never its maker: rejects every route and closes the review. The branch is submitted again whole. |
+| **Merge …** greyed out with *Rejected on …* | The merge group holds a rejected route. |
 | **Reviewers** (names, comma separated), **Submit for review** | Its maker, a member or an admin, its changes committed: a review into main naming its reviewers. Then *Submitted: review #n, reviewers …* and the **Comment** field for the decisions. |
 | **What was done on it** (*n*) | Every act on the branch, newest first, with who and when. |
 
@@ -749,7 +768,7 @@ Open it from the **Versions** menu: **This branch › What it changes…**,
    changes on main, first. Settle the conflicts if there are any, then
    **Merge**.
 
-![Members and rights of a branch on a network: made by planner; submitted for review to tester; the route waiting for an approval, Approve and Reject beside it; the comment; what was done on it](../images/project/versions-network-rights.png)
+![Members and rights of a branch on a network: made by planner; submitted for review to tester; the route waiting for an approval, Approve and Reject beside it; the comment and Reject the whole review; what was done on it](../images/project/versions-network-rights.png)
 
 **What is different from a project file**
 
@@ -757,9 +776,11 @@ Open it from the **Versions** menu: **This branch › What it changes…**,
 |---|---|
 | the lines at the top | What the server is asked just now, with a spinner; how the last act ended: *Done: …* or, in red, *Not done:* and why. You can go on working meanwhile. |
 | **Search**, **Ask again** | Finds branches by name, route, maker or state (each word); at most 200 are shown at a time. **Ask again** (or the window's **Refresh**) asks the server again. Where the chosen branch stands is asked again every 30 seconds. |
-| *waits for* | The built or protected routes still without an approval. |
+| *waits for* | The built or protected routes still without an approval, and every route rejected. |
 | **Submit for review**, **Approve**, **Reject**, **Merge…** | Greyed out with the reason when the server would refuse. It decides again at the click, by your rights at that moment ([who may do what](server.md#branches-over-routes-on-a-network-o17-r5-in-active-development)). |
-| **Approve**, **Reject** | Count for the branch **as you read it**. If somebody commits on it meanwhile, nothing is approved: *it changed since you looked at it*. Read it again, then decide. One **Reject**, on any route, closes the review: the branch is submitted again before anybody approves it. Nobody approves a branch they made. Who may review a route approves its part of every branch, and no other part. |
+| **Approve**, **Reject** | Count for the branch **as you read it**. If somebody commits on it meanwhile, nothing is approved: *it changed since you looked at it*. Read it again, then decide. A **Reject** counts for its route only: the review stays open and the other routes go on. Who may review that route may end it with **Approve**; if somebody rejected it since you looked, your approval is refused and says who. Nobody approves a branch they made. Who may review a route approves its part of every branch, and no other part. |
+| **Submit again** | Who works on the branch: this route's part again, alone, after a reject or a change. |
+| **Reject the whole review** | Who may review **every** route the branch changed: rejects them all and closes the review; the branch is submitted again whole. On a server older than 2026-12-25 each **Reject** does this. |
 | **Merge** | Counts for what was shown. If the branch or main changed meanwhile, nothing is merged; your choices stay and the page is worked out again. Main must have no changes without a commit. |
 | *n object(s) you may not see* | Counted, never named. So is a conflict on an object that got another number, unless you see the whole model. If the merge changes something you may not change on main, somebody who may merges it. |
 | **Show** | Greyed out for objects outside your working set. |

@@ -33,14 +33,23 @@
 //!   merging; per (branch, route, the branch head's tree of the route): a
 //!   later commit lapses only the approvals of the routes whose part
 //!   changed. An admin merges alone (decided 2026-10-26).
+//! - **Rejects per route** (2026-12-25): a reject counts for its route's
+//!   part as it is then. The review stays open, the other routes are
+//!   approved and merged; a merge group holding a rejected route is not
+//!   merged, by nobody, whether or not the route needs an approval. The
+//!   reject ends when the part changes, or when somebody who may approve
+//!   the route approves it after the reject
+//!   ([`Session::decide_route_approval`]). The part is submitted again
+//!   alone ([`Session::submit_route_again`]). Rejecting the whole review is
+//!   an act of its own: it rejects every route and closes the review.
 //! - **Audit**: every act on a branch over routes (made, widened, narrowed,
 //!   grants given, extended and taken, submitted, approved or rejected per
 //!   route, merged, kept as a stage, opened, dropped, closed), and the
 //!   approvals in the review's notes.
 //!
 //! Kept in the project's settings (`ols_meta` keys `branch_grants`,
-//! `route_approvals`, `route_branch_audit`, JSON): no table and no format
-//! step.
+//! `route_approvals`, `route_submissions`, `route_branch_audit`, JSON): no
+//! table and no format step.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -56,6 +65,9 @@ use crate::{Kind, Role, Session, SessionError, refused};
 pub const BRANCH_GRANTS_KEY: &str = "branch_grants";
 /// The settings key of the approvals per route.
 pub const ROUTE_APPROVALS_KEY: &str = "route_approvals";
+/// The settings key of the parts submitted again alone (additive,
+/// 2026-12-25: a program that does not know it reads the rest as before).
+pub const ROUTE_SUBMISSIONS_KEY: &str = "route_submissions";
 /// The settings key of the branches' audit.
 pub const BRANCH_AUDIT_KEY: &str = "route_branch_audit";
 
@@ -112,22 +124,59 @@ pub struct RouteApproval {
     pub comment: String,
 }
 
+/// A branch's part on one route submitted again alone, after it was
+/// decided on.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Submission {
+    /// The branch head's tree of the route when submitted.
+    pub tree: String,
+    /// Who.
+    pub user: String,
+    /// When (UTC).
+    pub time: String,
+    /// What is said with it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
+}
+
 /// Where a branch's part on one route stands.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ApprovalState {
     /// The route (`""`: the model's own history).
     pub route: String,
-    /// It needs an approval before it is merged (the main is protected).
+    /// It needs an approval before it is merged: the main is protected, or
+    /// the part is rejected as it is now.
     pub needed: bool,
-    /// Who approved it as it is now.
+    /// Who approved it as it is now (after the last reject of it).
     pub approved: Vec<String>,
-    /// Who rejected it as it is now.
+    /// Who rejected it as it is now, no approval after it.
     pub rejected: Vec<String>,
     /// Who decided on it before it changed (lapsed).
     pub lapsed: Vec<String>,
+    /// Who approved it as it is now before somebody rejected it: counts no
+    /// more.
+    pub approved_before: Vec<String>,
+    /// Who rejected it as it is now before somebody approved it: counts no
+    /// more.
+    pub rejected_before: Vec<String>,
+    /// Submitted again alone as it is now, not decided on since.
+    pub again: Option<Submission>,
 }
 
 impl ApprovalState {
+    /// Why the part is not submitted again alone (none: it may be).
+    pub fn not_again(&self) -> Option<&'static str> {
+        if self.again.is_some() {
+            Some("it is submitted again already, as it is now")
+        } else if !self.approved.is_empty() {
+            Some("it is approved as it is now")
+        } else if self.rejected.is_empty() && self.lapsed.is_empty() {
+            Some("it waits for its review: nobody decided on it yet")
+        } else {
+            None
+        }
+    }
+
     /// It may be merged by `merger`: no approval needed, or one by
     /// somebody else as it is now, and no rejection.
     pub fn passes(&self, merger: &str) -> bool {
@@ -644,8 +693,57 @@ impl Session {
             .collect())
     }
 
+    fn kept_submissions(
+        &self,
+    ) -> Result<BTreeMap<String, BTreeMap<String, Submission>>, SessionError> {
+        match self.conn.meta(ROUTE_SUBMISSIONS_KEY)? {
+            Some(t) => serde_json::from_str(&t)
+                .map_err(|e| SessionError::Store(format!("parts submitted again: {e}"))),
+            None => Ok(BTreeMap::new()),
+        }
+    }
+
+    /// Keeps the parts of branch `name` submitted again (none: forgotten).
+    fn write_submissions(
+        &self,
+        name: &str,
+        parts: BTreeMap<String, Submission>,
+    ) -> Result<(), SessionError> {
+        let mut all = self.kept_submissions()?;
+        let was = if parts.is_empty() {
+            all.remove(name)
+        } else {
+            all.insert(name.to_owned(), parts.clone())
+        };
+        if was.unwrap_or_default() == parts {
+            return Ok(());
+        }
+        if all.is_empty() {
+            self.conn.delete_meta(ROUTE_SUBMISSIONS_KEY)
+        } else {
+            self.conn.set_meta(
+                ROUTE_SUBMISSIONS_KEY,
+                &serde_json::to_string(&all).expect("serialises"),
+            )
+        }
+    }
+
+    /// The branches on which somebody ever rejected a part (told without
+    /// reading a branch: whether the reject still counts, see
+    /// [`Session::route_approvals`]).
+    pub fn branches_with_rejects(&self) -> Result<BTreeSet<String>, SessionError> {
+        Ok(self
+            .kept_approvals()?
+            .into_iter()
+            .filter(|(_, v)| v.iter().any(|a| !a.approve))
+            .map(|(name, _)| name)
+            .collect())
+    }
+
     /// Where branch `name`'s part on each route it changed stands: needed
-    /// (the main is protected), approved, rejected, lapsed.
+    /// (the main is protected, or the part rejected), approved, rejected,
+    /// lapsed, submitted again. A verdict counts for the part as it was
+    /// then; an approval after a reject ends it.
     pub fn route_approvals(&self, name: &str) -> Result<Vec<ApprovalState>, SessionError> {
         self.route_branch(name)?;
         // On a network (R5): the built or protected routes; else the main
@@ -658,32 +756,92 @@ impl Session {
         };
         let trees = self.branch_route_trees(name)?;
         let kept = self.kept_approvals()?.remove(name).unwrap_or_default();
+        let mut again = self.kept_submissions()?.remove(name).unwrap_or_default();
         Ok(trees
             .iter()
             .map(|(route, tree)| {
                 let mut st = ApprovalState {
                     route: route.clone(),
-                    needed: needed(route),
+                    again: again.remove(route).filter(|a| a.tree == *tree),
                     ..ApprovalState::default()
                 };
-                // The latest decision of each user on the route.
-                let mut latest: BTreeMap<&str, &RouteApproval> = BTreeMap::new();
+                // The latest decision of each user on the route, in the
+                // order they were taken.
+                let mut latest: Vec<&RouteApproval> = Vec::new();
                 for a in kept.iter().filter(|a| a.route == *route) {
-                    latest.insert(&a.user, a);
+                    latest.retain(|x| x.user != a.user);
+                    latest.push(a);
                 }
-                for (u, a) in latest {
-                    let list = if a.tree != *tree {
-                        &mut st.lapsed
-                    } else if a.approve {
-                        &mut st.approved
-                    } else {
-                        &mut st.rejected
-                    };
-                    list.push(u.to_owned());
+                let (now, lapsed): (Vec<_>, Vec<_>) =
+                    latest.into_iter().partition(|a| a.tree == *tree);
+                let who = |v: &[&RouteApproval], approve: bool| -> Vec<String> {
+                    v.iter()
+                        .filter(|a| a.approve == approve)
+                        .map(|a| a.user.clone())
+                        .collect()
+                };
+                // What comes after the last reject counts: nothing, and it
+                // stands; an approval, and it is over.
+                let after = now.iter().rposition(|a| !a.approve).map_or(0, |k| k + 1);
+                let (before, since) = now.split_at(after);
+                st.approved = who(since, true);
+                st.approved_before = who(before, true);
+                if since.is_empty() {
+                    st.rejected = who(before, false);
+                } else {
+                    st.rejected_before = who(before, false);
                 }
+                st.lapsed = lapsed.iter().map(|a| a.user.clone()).collect();
+                st.needed = needed(route) || !st.rejected.is_empty();
                 st
             })
             .collect())
+    }
+
+    /// Refuses to merge branch `name` (its merge group `routes`; none:
+    /// every route it changed) while somebody's reject of one of these
+    /// routes' parts, as it is now, stands: whoever merges, and whether or
+    /// not the route needs an approval.
+    pub(crate) fn check_no_reject(
+        &self,
+        name: &str,
+        routes: Option<&BTreeSet<String>>,
+    ) -> Result<(), SessionError> {
+        if !self.branches_with_rejects()?.contains(name) {
+            return Ok(());
+        }
+        let rejected: Vec<String> = self
+            .route_approvals(name)?
+            .into_iter()
+            .filter(|a| !a.rejected.is_empty() && routes.is_none_or(|r| r.contains(&a.route)))
+            .map(|a| format!("{} (by {})", route_words(&a.route), a.rejected.join(", ")))
+            .collect();
+        if rejected.is_empty() {
+            return Ok(());
+        }
+        Err(refused(format!(
+            "branch \"{name}\" is rejected on {}: it is merged there once that part changes or \
+             somebody who may approve it does",
+            rejected.join(", ")
+        )))
+    }
+
+    /// The review of branch `branch` no longer approved as a whole, for its
+    /// head moved (a program that knows the review's one state only never
+    /// reads it approved for what nobody approved). Where each route
+    /// stands, see [`Session::route_approvals`].
+    pub(crate) fn review_open_again(
+        &self,
+        tx: &dyn crate::store::Store,
+        branch: &str,
+    ) -> Result<(), SessionError> {
+        if branch == MAIN || self.route_branch(branch).is_err() {
+            return Ok(());
+        }
+        if let Some(id) = tx.open_review(branch, MAIN)? {
+            tx.set_review_state(id, "open")?;
+        }
+        Ok(())
     }
 
     /// Submits branch `name` for review into the main line, naming its
@@ -716,6 +874,7 @@ impl Session {
             )));
         }
         let id = self.submit_review(user, name, MAIN, reviewers, note)?;
+        self.write_submissions(name, BTreeMap::new())?;
         let routes: BTreeSet<String> = self
             .route_approvals(name)?
             .into_iter()
@@ -739,10 +898,87 @@ impl Session {
         Ok((id, routes))
     }
 
-    /// Approves (or rejects) branch `name`'s part on `route` (none: on
-    /// every route it changed still waiting for this user): a reviewer
+    /// Submits branch `name`'s part on `route` again, alone, in its open
+    /// review: one rejected, or decided on before it changed. Its maker, a
+    /// member or an admin; its changes committed. It lifts no reject: a
+    /// part changed is no longer rejected, one as it was waits for who may
+    /// approve it. In the review's notes and the branch's audit.
+    pub fn submit_route_again(
+        &mut self,
+        user: &str,
+        name: &str,
+        route: &str,
+        note: &str,
+    ) -> Result<(), SessionError> {
+        let b = self.route_branch(name)?;
+        if b.state != BranchState::Open {
+            return Err(refused(format!(
+                "branch \"{name}\" is {}",
+                b.state.as_str()
+            )));
+        }
+        self.require(user, Role::Designer)?;
+        self.check_branch_work(user, name)?;
+        if self.has_uncommitted(name)? {
+            return Err(refused(format!(
+                "branch \"{name}\" has changes not committed: commit them first"
+            )));
+        }
+        let id = self.conn.open_review(name, MAIN)?.ok_or_else(|| {
+            refused(format!(
+                "branch \"{name}\" is not submitted for review: submit it whole"
+            ))
+        })?;
+        let on = route_words(route);
+        let state = self
+            .route_approvals(name)?
+            .into_iter()
+            .find(|a| a.route == route)
+            .ok_or_else(|| refused(format!("branch \"{name}\" changed nothing on {on}")))?;
+        if let Some(why) = state.not_again() {
+            return Err(refused(format!("branch \"{name}\" on {on}: {why}")));
+        }
+        let tree = self
+            .branch_route_trees(name)?
+            .remove(route)
+            .unwrap_or_default();
+        let note = note.trim();
+        let mut parts = self.kept_submissions()?.remove(name).unwrap_or_default();
+        parts.insert(
+            route.to_owned(),
+            Submission {
+                tree,
+                user: user.to_owned(),
+                time: now(),
+                note: note.to_owned(),
+            },
+        );
+        let words = if note.is_empty() {
+            on
+        } else {
+            format!("{on}: {note}")
+        };
+        self.unit(|s| {
+            s.write_submissions(name, parts)?;
+            s.conn.add_review_note(id, user, "submit", &words)?;
+            s.audit(user, name, "submitted", &format!("again, alone: {words}"))
+        })
+    }
+
+    /// Approves (or rejects) branch `name`'s part on `route`: a reviewer
     /// named in its open review who is a designer or admin, or an admin —
-    /// never its maker. Recorded with the branch head's tree of the route
+    /// never its maker.
+    ///
+    /// - A reject counts for its route's part as it is; the review stays
+    ///   open. It ends when the part changes, or with an approval of the
+    ///   same route after it.
+    /// - Without a route, an approval is of every route still waiting for
+    ///   this user — never of one somebody else rejected: that is decided
+    ///   on by its name.
+    /// - Without a route, a reject is of the whole review: every route is
+    ///   rejected and the review closed (the branch is submitted again).
+    ///
+    /// Recorded with the branch head's tree of the route
     /// (a later change of the route's part lapses it) and in the review's
     /// notes, and in the branch's audit with the right it was given by
     /// (`right`: as a network's server decided it; a project file's own
@@ -808,18 +1044,31 @@ impl Session {
                 }
                 vec![r.to_owned()]
             }
-            None => states
+            None if approve => states
                 .iter()
                 .filter(|s| {
-                    !s.approved.iter().any(|u| u == user) && !s.rejected.iter().any(|u| u == user)
+                    !s.approved.iter().any(|u| u == user) && s.rejected.iter().all(|u| u == user)
                 })
                 .map(|s| s.route.clone())
                 .collect(),
+            None => states.iter().map(|s| s.route.clone()).collect(),
         };
-        if routes.is_empty() {
-            return Err(refused(format!(
-                "{user} decided on every route of branch \"{name}\" as it is now"
-            )));
+        let whole = route.is_none() && !approve;
+        if routes.is_empty() && approve {
+            let by_others: Vec<String> = states
+                .iter()
+                .filter(|s| s.rejected.iter().any(|u| u != user))
+                .map(|s| route_words(&s.route))
+                .collect();
+            return Err(refused(if by_others.is_empty() {
+                format!("{user} decided on every route of branch \"{name}\" as it is now")
+            } else {
+                format!(
+                    "somebody else rejected branch \"{name}\" on {}: approve it there by the \
+                     route's name",
+                    by_others.join(", ")
+                )
+            }));
         }
         let mut all = self.kept_approvals()?;
         let time = now();
@@ -838,16 +1087,20 @@ impl Session {
                 });
             }
             s.write_approvals(&all)?;
+            let mut again = s.kept_submissions()?.remove(name).unwrap_or_default();
+            again.retain(|r, _| !routes.contains(r));
+            s.write_submissions(name, again)?;
             let note = if comment.trim().is_empty() {
                 list.join(", ")
             } else {
                 format!("{}: {}", list.join(", "), comment.trim())
             };
             s.conn.add_review_note(id, user, verdict, &note)?;
-            // The review approved once every route needing it is, rejected
-            // while one is.
+            // The review approved once every route needing it is (a route
+            // rejected needs it), open while one waits; closed only when
+            // it is rejected whole.
             let now = s.route_approvals(name)?;
-            let state = if now.iter().any(|a| !a.rejected.is_empty()) {
+            let state = if whole {
                 "rejected"
             } else if now.iter().all(|a| !a.needed || !a.approved.is_empty()) {
                 "approved"
@@ -859,7 +1112,11 @@ impl Session {
                 user,
                 name,
                 if approve { "approved" } else { "rejected" },
-                &format!("{note} (by {right})"),
+                &if whole {
+                    format!("the whole review: {note} (by {right})")
+                } else {
+                    format!("{note} (by {right})")
+                },
             )
         })?;
         Ok(routes)
@@ -867,14 +1124,16 @@ impl Session {
 
     /// Refuses a merge of `routes` of branch `name` into a protected main
     /// by `user` (not an admin) unless each route's part as it is now was
-    /// approved by somebody else and none rejected it. Gives whether the
-    /// merge goes in as approved.
+    /// approved by somebody else; refuses it for anybody while one of them
+    /// is rejected as it is now. Gives whether the merge goes in as
+    /// approved.
     pub(crate) fn check_route_approvals(
         &self,
         user: &str,
         name: &str,
         routes: &BTreeSet<String>,
     ) -> Result<bool, SessionError> {
+        self.check_no_reject(name, Some(routes))?;
         // On a network (R5) the server checked each built or protected
         // route's approval (or its route admin merging) before: approved.
         if self.branch_rules_outside().is_some() {

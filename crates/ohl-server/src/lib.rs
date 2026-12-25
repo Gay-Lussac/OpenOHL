@@ -485,7 +485,8 @@ pub enum Op {
         route: String,
     },
     /// A branch over routes submitted for review into the main line,
-    /// naming its reviewers (R4: the routes needing approval follow).
+    /// naming its reviewers (R4: the routes needing approval follow); with
+    /// a route, its part there again, alone, in the open review.
     SubmitRouteBranch {
         /// The branch.
         name: String,
@@ -495,9 +496,14 @@ pub enum Op {
         /// What it is about.
         #[serde(default)]
         note: String,
+        /// Its part on this route only, again (2026-12-25; a server of
+        /// before refuses it: the branch is submitted already).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        route: Option<String>,
     },
-    /// A branch over routes' part on `route` (none: on every route still
-    /// waiting for the user) approved or rejected (R4).
+    /// A branch over routes' part on `route` approved or rejected (R4);
+    /// without a route: approved on every route still waiting for the
+    /// user, or the whole review rejected and closed.
     DecideRouteApproval {
         /// The branch.
         name: String,
@@ -740,9 +746,26 @@ impl Op {
                 "grant {id} on branch {name} extended to {}",
                 route_words(route)
             ),
+            Op::SubmitRouteBranch {
+                name,
+                route: Some(r),
+                ..
+            } => format!("branch {name} submitted again on {}", route_words(r)),
             Op::SubmitRouteBranch { name, .. } => {
                 format!("branch {name} submitted for review")
             }
+            Op::DecideRouteApproval {
+                name,
+                route: None,
+                approve: false,
+                right,
+                ..
+            } => format!(
+                "the whole review of branch {name} rejected{}",
+                right
+                    .as_ref()
+                    .map_or_else(String::new, |r| format!(" by {r}"))
+            ),
             Op::DecideRouteApproval {
                 name,
                 route,
@@ -1081,8 +1104,14 @@ fn run(session: &mut Session, user: &str, op: &Op) -> Result<Option<Applied>, Se
             name,
             reviewers,
             note,
+            route,
         } => {
-            session.submit_route_branch(user, name, reviewers, note)?;
+            match route {
+                Some(route) => session.submit_route_again(user, name, route, note)?,
+                None => {
+                    session.submit_route_branch(user, name, reviewers, note)?;
+                }
+            }
             None
         }
         Op::DecideRouteApproval {
@@ -2062,6 +2091,9 @@ pub struct RouteBranchRow {
     /// not yet approved by somebody else, or rejected).
     #[serde(default)]
     pub waiting: Vec<String>,
+    /// Those of them somebody rejected, as they are now (2026-12-25).
+    #[serde(default)]
+    pub rejected: Vec<String>,
 }
 
 /// O17, R5: a branch's ref on one route.

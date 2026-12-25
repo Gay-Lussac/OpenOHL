@@ -263,7 +263,9 @@ branch over routes on a network (R5). Tests: `branch_rights_tests.rs`
 | A delegate holding more than who gave | Each grant on a branch carries its giver's rights compiled with it and counts only where they allow the same (`cap`); a cycle of givers, an unknown giver or more than four givers along the chain give nothing. Property: whatever a member may do on a branch by such a grant, one of its givers may do too. In a project file: given by an admin, no cap; by the maker, the maker's own grants while a designer; by anybody else, nothing — read at each command. |
 | A widening extending a contractor's rights to another route | Grants on a branch name their routes (a network's scope a route; a project file's grant its `routes`, filled when given); the branch's routes are never read to decide an object. Property: widening changes no decision on the branch's objects. The grants not given on the new route are listed and extended one by one by who may give there. |
 | A designer of the route editing someone else's branch | A project file refuses commands, commits, bringing in, submitting and merging by a user who is not its maker, an admin or a member (`check_branch_work`); on a network, the maker's own grants and the admins' (`manage_rights`) apply, a designer's of no branch do not. |
-| Approving one's own work; an approval outliving a change | The maker never approves (`may_approve`, `decide_route_approval`); the merger's own approval does not count; an approval is kept with the branch head's tree of its route and lapses when that part changes; a rejection holds the merge. An admin merges alone, as for every review (decided 2026-10-26). |
+| Approving one's own work; an approval outliving a change | The maker never approves (`may_approve`, `decide_route_approval`); the merger's own approval does not count; an approval is kept with the branch head's tree of its route and lapses when that part changes. An admin merges alone, as for every review (decided 2026-10-26). |
+| A rejected part merged all the same (2026-12-25) | A reject counts for its route's part as it is. Every way into the mains asks the same function (`check_no_reject`): the merge of a branch or of a merge group, a line's merge, a review merged by its number; for everybody, admins included, and also for a route that needs no approval. It ends when the part changes, or with an approval of that route given after it by who may approve it: never by the branch's maker, nor by submitting again, nor by an approval of "every route". The property over random users asks it of every merge. |
+| An older program told more than is so (2026-12-25) | The review's one state is `approved` only while every route needing it is approved and none is rejected, and goes back to `open` with each commit on the branch. A rejected route is told as needing an approval, so an older page lists it as waiting. An approval that would end somebody's reject names whom it knows of (`over`); an older program does not, and is refused. |
 | A member's change reaching an object of another route through a cascade | The objects a command changes are decided after expansion (deletions with what they take along); their routes read before and after the command (a trial in a unit taken back, then the command again); a section, jumper or spacer on several routes needs a grant on each. Settings and library files only by a grant naming `meta` or `library`. |
 | Names of hidden objects leaking through the page or a refusal | On a network the branch's page stays filtered by the one function (R3: counted, never named); a branch is seen by whoever sees something of one of its routes (question 10 of the plan), its objects as their rights let. A project file has no hidden objects. |
 | Rights on branches set on a network before its server can keep them | The network store refuses an assignment naming a branch (no column until R5's schema step); the four new operations and the nine of R2 are refused by a network's server (`Need::Refused`). |
@@ -405,7 +407,9 @@ acts in `route_branch_tests.rs`, and OHL-Design's
 | `standing` | who sees the branch | a hidden branch | members and approvers as in `branch_members`; reviewers told to who works on the branch or decides on it, else counted; merge groups only of routes the asker sees |
 | `plan` | who may merge | a hidden branch | conflicts and changes of objects the asker sees, a conflict's words naming its own object only; the others, and those of renumbered objects (an id may be another object's now), counted, and the merge then refused; the changes without their values; 300 conflicts, 4 MiB and 300 changes at most; one at a time per user in the queue of heavy questions |
 | `submit` | who works on the branch | yes, and each refusal | the branch open, everything committed |
+| `submit` with `route` (2026-12-25) | who works on the branch and sees the route | yes, and each refusal | that part asked for again in the open review; it ends no reject, names no reviewer |
 | `decide` | review on the route on that branch, never the maker | yes, and each refusal | see below |
+| `reject` (2026-12-25) | review on **every** route the branch changed, never the maker | yes, and each refusal | the review closed, every route rejected; routes the asker does not see are counted in the refusal |
 | `merge` | who works on the branch, with edit on main of what changes | yes, and each refusal | decided a second time object by object, as every merge is |
 
 - **Decided at the act**: each act reads the rights as they are when it is
@@ -417,6 +421,12 @@ acts in `route_branch_tests.rs`, and OHL-Design's
 - **Four eyes**: the maker of a branch does not approve it (tested). An
   approval counts at the merge only while its giver may still approve
   (tested).
+- **A reject holds its route** against every merge, whoever makes it, and is
+  ended by a change of the part or by who may approve it, who names whose
+  reject they know of (tested; also with the messages of an older program). A
+  rejected route the asker does not see is told as *a route you may not see*,
+  without who rejected it (tested); the branch's acts say who rejected
+  something, never on what. `a_reject_is_one_routes_and_the_others_are_merged`.
 - **Hidden and not there are one answer**, for the branch, the model and
   the route (tested, each question and act).
 - **Who may review a route approves its part of every branch covering it**

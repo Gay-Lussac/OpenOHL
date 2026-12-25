@@ -12,6 +12,9 @@
 //! - nobody approves their own branch;
 //! - who may review a route approves its part of every branch covering it,
 //!   and no other part (question 38, 2026-12-25);
+//! - a reject is one route's: the others are approved and merged, nobody
+//!   merges the part rejected, and who ends the reject knows of it
+//!   (2026-12-25);
 //! - each act and each refusal is in the audit;
 //! - nothing is answered to who sees as another user;
 //! - a hidden branch is refused as one that is not there;
@@ -125,6 +128,7 @@ pub(crate) fn plan(
 
 fn submit(branch: &str, seen: &str) -> BranchAsk {
     BranchAsk::Submit {
+        route: None,
         branch: branch.into(),
         seen: seen.into(),
         reviewers: vec!["rita".into()],
@@ -134,6 +138,7 @@ fn submit(branch: &str, seen: &str) -> BranchAsk {
 
 fn decide(branch: &str, seen: &str, route: &str, approve: bool) -> BranchAsk {
     BranchAsk::Decide {
+        over: Vec::new(),
         branch: branch.into(),
         seen: seen.into(),
         route: route.into(),
@@ -381,7 +386,22 @@ fn submitted_approved_and_merged_on_a_network() {
     assert_eq!(e, HIDDEN_REFUSAL);
     put(&rita, &mut n, decide("work", &looked, &r1, false)).unwrap();
     assert!(approved(&mut n).is_empty());
-    // Rejected: submitted again before it is decided on.
+    // Rejected: the review stays open; the whole review rejected is
+    // submitted again before it is decided on.
+    let s = standing(&ben, &mut n, "work").unwrap();
+    assert!(s.review.is_some() && s.reject.unwrap().contains("made it"));
+    assert_eq!(s.again, [(r1.clone(), None)]);
+    let reject = |seen: &str| BranchAsk::Reject {
+        branch: "work".into(),
+        seen: seen.into(),
+        comment: "not so".into(),
+    };
+    assert!(put(&ben, &mut n, reject(&looked)).is_err());
+    assert_eq!(
+        put(&rita, &mut n, reject("0123")).unwrap_err(),
+        CHANGED_SINCE
+    );
+    put(&rita, &mut n, reject(&looked)).unwrap();
     let e = put(&rita, &mut n, decide("work", &looked, &r1, true)).unwrap_err();
     assert!(e.contains("not submitted for review"), "{e}");
     assert_eq!(standing(&ben, &mut n, "work").unwrap().submit, None);
@@ -810,6 +830,273 @@ fn a_checker_of_a_route_approves_its_part_of_every_branch() {
     assert!(refused.len() >= 5, "{refused:?}");
     assert_eq!(rows(&url, MAIN), main);
     drop((cara, eva));
+    server.stop();
+    drop(cluster);
+}
+
+/// Rejects per route (2026-12-25): one route rejected while another is
+/// approved and merged; the part changed, submitted again alone, approved;
+/// a program that knows the review's one state only.
+#[test]
+fn a_reject_is_one_routes_and_the_others_are_merged() {
+    let Some((cluster, url)) = one_model("onbreject", 400) else {
+        return;
+    };
+    let m = model(&url, "CH");
+    let (r1, r2) = (m.routes[0].clone(), m.routes[1].clone());
+    let only = |r: &str| {
+        m.structures
+            .iter()
+            .find(|(_, (routes, _))| routes.len() == 1 && routes[0] == r)
+            .map(|(id, (_, p))| (id.clone(), *p))
+            .unwrap()
+    };
+    let towers = [only(&r1), only(&r2)];
+    {
+        let net = Network::connect(&url).unwrap();
+        // eva: designer of both routes; cara and carl: checkers of one
+        // each; chris: of both; ben: a member of the branch on route 1.
+        add_user(&net, "eva", "designer", route_scope(&r1));
+        add_user(&net, "cara", "checker", route_scope(&r1));
+        add_user(&net, "carl", "checker", route_scope(&r2));
+        add_user(&net, "chris", "checker", route_scope(&r1));
+        add_user(&net, "ben", "designer", route_scope(&r1));
+    }
+    grant(&url, "admin", "eva", "designer", route_scope(&r2)).unwrap();
+    grant(&url, "admin", "chris", "checker", route_scope(&r2)).unwrap();
+    // (Route 2 needs no approval: rejected, it is held all the same.)
+    admin(
+        &url,
+        "admin",
+        RightsCommand::SetRoute {
+            route: r1.clone(),
+            owner_group: None,
+            built: None,
+            protected: Some(true),
+        },
+    )
+    .unwrap();
+    let server = Server::start_network(local("abcd2345"), net_options(&url)).unwrap();
+    let mut n = 0u64;
+    let eva = rejoin(&server, "eva");
+    ask(&eva, &mut n, MAIN, new_branch("wide", &[&r1, &r2])).unwrap();
+    for (s, p) in &towers {
+        ask(&eva, &mut n, "wide", moved(s, [p[0] + 0.5, p[1], p[2]])).unwrap();
+    }
+    ask(&eva, &mut n, "wide", commit()).unwrap();
+    grant(&url, "eva", "ben", "designer", on_branch("wide", &r1)).unwrap();
+    let (cara, carl, chris, ben) = (
+        rejoin(&server, "cara"),
+        rejoin(&server, "carl"),
+        rejoin(&server, "chris"),
+        rejoin(&server, "ben"),
+    );
+    let seen = page(&eva, &mut n, "wide").seen;
+    let again = |seen: &str, route: &str| BranchAsk::Submit {
+        branch: "wide".into(),
+        seen: seen.into(),
+        reviewers: Vec::new(),
+        note: "nearer now".into(),
+        route: Some(route.into()),
+    };
+    let reject = |seen: &str| BranchAsk::Reject {
+        branch: "wide".into(),
+        seen: seen.into(),
+        comment: String::new(),
+    };
+    let e = put(&eva, &mut n, again(&seen, &r2)).unwrap_err();
+    assert!(e.contains("submit the branch"), "{e}");
+    let mut whole = submit("wide", &seen);
+    if let BranchAsk::Submit { reviewers, .. } = &mut whole {
+        reviewers.clear();
+    }
+    put(&eva, &mut n, whole).unwrap();
+    let e = put(&eva, &mut n, again(&seen, &r2)).unwrap_err();
+    assert!(e.contains("nobody decided on it yet"), "{e}");
+
+    // carl rejects route 2, cara approves route 1: the review stays open.
+    put(&carl, &mut n, decide("wide", &seen, &r2, false)).unwrap();
+    put(&cara, &mut n, decide("wide", &seen, &r1, true)).unwrap();
+    let part = |j: &Joined, n: &mut u64, route: &str| {
+        let s = standing(j, n, "wide").unwrap();
+        let r = s.members.routes.iter().find(|r| r.route == route);
+        (s.review.is_some(), r.unwrap().approval.clone())
+    };
+    let (open, a) = part(&eva, &mut n, &r2);
+    assert!(open && a.rejected == ["carl"] && a.waits(), "{a:?}");
+    // What a program of before reads of it: needed, rejected, waiting.
+    assert!(a.needed && a.approved.is_empty());
+    assert_eq!(part(&eva, &mut n, &r1).1.approved, ["cara"]);
+    let row = |j: &Joined, n: &mut u64| {
+        *n += 1;
+        j.link
+            .send(ClientMsg::RouteBranches { model: "CH".into() })
+            .unwrap();
+        let got = pump(j, &mut Vec::new(), |x| {
+            matches!(x, ServerMsg::RouteBranches { .. })
+        });
+        let Some(ServerMsg::RouteBranches { result, .. }) = got.last() else {
+            panic!("{got:?}");
+        };
+        let rows = result.as_ref().unwrap();
+        rows.iter().find(|b| b.name == "wide").unwrap().clone()
+    };
+    let b = row(&eva, &mut n);
+    assert_eq!(
+        (&b.waiting, &b.rejected),
+        (&vec![r2.clone()], &vec![r2.clone()])
+    );
+
+    // Nobody merges the rejected part: whole, alone, by the page's act, by
+    // an edit as a program of before sends it, or by the review's number.
+    let main = rows(&url, MAIN);
+    let q = plan(&eva, &mut n, "wide", Default::default()).unwrap();
+    let why = q.refusal.unwrap();
+    assert!(names(&why, &r2) && !names(&why, &r1), "{why}");
+    let e = put(&eva, &mut n, merge("wide", &q.seen, Default::default())).unwrap_err();
+    assert!(e.contains("rejected on") && names(&e, &r2), "{e}");
+    let network_admin = rejoin(&server, "admin");
+    let id = standing(&eva, &mut n, "wide").unwrap().review.unwrap().id;
+    for j in [&eva, &network_admin] {
+        for op in [
+            Op::MergeRouteBranch {
+                name: "wide".into(),
+                routes: None,
+                message: None,
+                choices: Default::default(),
+            },
+            Op::DecideReview {
+                id,
+                approve: true,
+                comment: String::new(),
+            },
+            Op::MergeReview {
+                id,
+                message: None,
+                choices: Default::default(),
+            },
+        ] {
+            assert!(ask(j, &mut n, MAIN, op.clone()).is_err(), "{op:?}");
+        }
+    }
+    // ben sees route 1 only: held by a route not named, nor its rejecter.
+    let q = plan(&ben, &mut n, "wide", Default::default()).unwrap();
+    let s = standing(&ben, &mut n, "wide").unwrap();
+    let raw = Op::MergeRouteBranch {
+        name: "wide".into(),
+        routes: None,
+        message: None,
+        choices: Default::default(),
+    };
+    let e = ask(&ben, &mut n, MAIN, raw).unwrap_err();
+    // (Who did something on the branch is in its acts, not on what.)
+    assert!(!names(&serde_json::to_string(&s).unwrap(), &r2), "{s:?}");
+    for text in [
+        serde_json::to_string(&q).unwrap(),
+        serde_json::to_string(&row(&ben, &mut n)).unwrap(),
+        e,
+    ] {
+        assert!(!names(&text, &r2) && !names(&text, "carl"), "{text}");
+    }
+    assert!(q.refusal.unwrap().contains("a route you may not see"));
+    let e = put(&ben, &mut n, again(&seen, &r2)).unwrap_err();
+    assert_eq!(e, HIDDEN_REFUSAL);
+    assert_eq!(rows(&url, MAIN), main);
+
+    // The other route is merged alone; the rejected one stays, rejected.
+    let group = Some(vec![r1.clone()]);
+    let p = BranchAsk::Plan {
+        branch: "wide".into(),
+        routes: group.clone(),
+        choices: Default::default(),
+    };
+    let Said::Told(BranchReply::Plan(q)) = put(&eva, &mut n, p).unwrap() else {
+        panic!();
+    };
+    assert_eq!(q.refusal, None);
+    let mut one = merge("wide", &q.seen, Default::default());
+    if let BranchAsk::Merge { routes, .. } = &mut one {
+        *routes = group;
+    }
+    put(&eva, &mut n, one).unwrap();
+    assert_ne!(rows(&url, MAIN), main);
+    assert_eq!(part(&eva, &mut n, &r2).1.rejected, ["carl"]);
+
+    // Another checker of the route ends the reject knowing of it only: a
+    // program of before does not say so.
+    let seen = page(&chris, &mut n, "wide").seen;
+    let e = put(&chris, &mut n, decide("wide", &seen, &r2, true)).unwrap_err();
+    assert!(names(&e, "carl"), "{e}");
+    let over = |who: &str| BranchAsk::Decide {
+        branch: "wide".into(),
+        seen: seen.clone(),
+        route: r2.clone(),
+        approve: true,
+        comment: String::new(),
+        over: vec![who.into()],
+    };
+    assert!(put(&chris, &mut n, over("cara")).is_err());
+    put(&chris, &mut n, over("carl")).unwrap();
+    let a = part(&eva, &mut n, &r2).1;
+    assert_eq!(
+        (&a.approved[..], &a.rejected[..]),
+        (&["chris".to_owned()][..], &[][..])
+    );
+    assert_eq!(a.rejected_before, ["carl"]);
+    put(&carl, &mut n, decide("wide", &seen, &r2, false)).unwrap();
+
+    // The part changed: no longer rejected; submitted again alone (by who
+    // works on it, not twice), approved, merged.
+    let (s2, p2) = &towers[1];
+    ask(&eva, &mut n, "wide", moved(s2, [p2[0] + 0.2, p2[1], p2[2]])).unwrap();
+    ask(&eva, &mut n, "wide", commit()).unwrap();
+    let a = part(&eva, &mut n, &r2).1;
+    assert!(a.rejected.is_empty() && a.lapsed.contains(&"carl".to_owned()));
+    let seen = page(&carl, &mut n, "wide").seen;
+    assert!(put(&carl, &mut n, again(&seen, &r2)).is_err());
+    put(&eva, &mut n, again(&seen, &r2)).unwrap();
+    let a = part(&carl, &mut n, &r2).1;
+    assert_eq!(a.again.unwrap().note, "nearer now");
+    assert!(put(&eva, &mut n, again(&seen, &r2)).is_err());
+    put(&carl, &mut n, decide("wide", &seen, &r2, true)).unwrap();
+    let q = plan(&eva, &mut n, "wide", Default::default()).unwrap();
+    assert_eq!(q.refusal, None);
+    put(&eva, &mut n, merge("wide", &q.seen, Default::default())).unwrap();
+
+    // The whole review is rejected by who may approve every route of it.
+    ask(&eva, &mut n, MAIN, new_branch("wide 2", &[&r1, &r2])).unwrap();
+    for (s, p) in &towers {
+        ask(&eva, &mut n, "wide 2", moved(s, [p[0], p[1] + 0.3, p[2]])).unwrap();
+    }
+    ask(&eva, &mut n, "wide 2", commit()).unwrap();
+    let seen = page(&eva, &mut n, "wide 2").seen;
+    let mut whole = submit("wide 2", &seen);
+    if let BranchAsk::Submit { reviewers, .. } = &mut whole {
+        reviewers.clear();
+    }
+    put(&eva, &mut n, whole).unwrap();
+    let mut no = reject(&seen);
+    if let BranchAsk::Reject { branch, .. } = &mut no {
+        *branch = "wide 2".into();
+    }
+    let e = put(&cara, &mut n, no.clone()).unwrap_err();
+    assert!(e.contains("not told to you") && !names(&e, &r2), "{e}");
+    assert_eq!(standing(&chris, &mut n, "wide 2").unwrap().reject, None);
+    put(&chris, &mut n, no).unwrap();
+    let s = standing(&eva, &mut n, "wide 2").unwrap();
+    assert!(s.review.is_none() && s.submit.is_none());
+    assert!(
+        s.members
+            .routes
+            .iter()
+            .all(|r| r.approval.rejected == ["chris"])
+    );
+    let acts = audited(&url, "chris", "route_branch");
+    assert!(
+        acts.iter().any(|(_, d)| d.contains("the whole review")),
+        "{acts:?}"
+    );
+    drop((eva, cara, carl, chris, ben, network_admin));
     server.stop();
     drop(cluster);
 }

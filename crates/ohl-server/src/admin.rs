@@ -46,8 +46,9 @@ use serde::{Deserialize, Serialize};
 /// [`AdminAsk::BranchMembers`], [`AdminAsk::BranchOverlay`], and the audit
 /// of one branch, [`AuditFilter::branch`]; 6 (2026-12-24):
 /// [`crate::ClientMsg::OnBranch`], any user's own work on the branches
-/// over routes).
-pub const ADMIN: u32 = 6;
+/// over routes; 7 (2026-12-25): rejects per route,
+/// [`crate::on_branch::PARTS_FROM`]).
+pub const ADMIN: u32 = 7;
 
 /// The oldest admin messages' version the app works with (stages A and
 /// B; the pages of stages C to F need [`ADMIN`] 2).
@@ -712,22 +713,100 @@ pub struct HistoryView {
     pub tags: Vec<TagRow>,
 }
 
-/// Where a branch's part on one route stands.
+/// A part of a branch submitted again alone.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubmittedAgain {
+    /// Who.
+    pub user: String,
+    /// When (UTC).
+    pub time: String,
+    /// What is said with it.
+    #[serde(default)]
+    pub note: String,
+}
+
+/// Where a branch's part on one route stands
+/// ([`ohl_session::branch_rights::ApprovalState`]).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApprovalRow {
     /// The route (empty: the model's own history).
     pub route: String,
-    /// It needs an approval before it is merged (built or protected).
+    /// It needs an approval before it is merged (built or protected, or
+    /// rejected as it is now).
     pub needed: bool,
-    /// Who approved it as it is now.
+    /// Who approved it as it is now (after the last reject of it).
     pub approved: Vec<String>,
-    /// Who rejected it as it is now.
+    /// Who rejected it as it is now, no approval after it.
     pub rejected: Vec<String>,
     /// Who decided on it before it changed (lapsed).
     pub lapsed: Vec<String>,
+    /// Who approved it before somebody rejected it: counts no more.
+    #[serde(default)]
+    pub approved_before: Vec<String>,
+    /// Who rejected it before somebody approved it: counts no more.
+    #[serde(default)]
+    pub rejected_before: Vec<String>,
+    /// Submitted again alone as it is now, not decided on since.
+    #[serde(default)]
+    pub again: Option<SubmittedAgain>,
+}
+
+impl From<ohl_session::branch_rights::ApprovalState> for ApprovalRow {
+    fn from(a: ohl_session::branch_rights::ApprovalState) -> Self {
+        Self {
+            route: a.route,
+            needed: a.needed,
+            approved: a.approved,
+            rejected: a.rejected,
+            lapsed: a.lapsed,
+            approved_before: a.approved_before,
+            rejected_before: a.rejected_before,
+            again: a.again.map(|s| SubmittedAgain {
+                user: s.user,
+                time: s.time,
+                note: s.note,
+            }),
+        }
+    }
 }
 
 impl ApprovalRow {
+    /// What happened to it, in a line (empty: nothing).
+    pub fn words(&self) -> String {
+        let mut out: Vec<String> = Vec::new();
+        for (what, who) in [
+            ("rejected by", &self.rejected),
+            ("approved by", &self.approved),
+            ("rejected before that by", &self.rejected_before),
+            ("approved before that by", &self.approved_before),
+            ("changed since decided on by", &self.lapsed),
+        ] {
+            if !who.is_empty() {
+                out.push(format!("{what} {}", who.join(", ")));
+            }
+        }
+        if let Some(a) = &self.again {
+            let mut t = format!("submitted again by {}", a.user);
+            if !a.note.is_empty() {
+                t.push_str(&format!(": {}", a.note));
+            }
+            out.push(t);
+        }
+        out.join("; ")
+    }
+
+    /// Where it stands and what happened to it, in a line.
+    pub fn told(&self) -> String {
+        let (state, words) = (self.state(), self.words());
+        if words.starts_with(state) {
+            words
+        } else if words.is_empty() {
+            state.to_owned()
+        } else {
+            format!("{state} ({words})")
+        }
+    }
+
     /// Where it stands, in a word or two.
     pub fn state(&self) -> &'static str {
         if !self.needed {

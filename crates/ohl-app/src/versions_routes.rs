@@ -145,6 +145,8 @@ struct RightsRead {
     /// Per route it covers, the grants not given there.
     without: Vec<(String, Vec<BranchGrantEntry>)>,
     approvals: Result<Vec<ApprovalRow>, String>,
+    /// The routes whose part may be submitted again alone.
+    again: BTreeSet<String>,
     /// Its open review: id and reviewers.
     review: Option<(i64, Vec<String>)>,
     audit: Vec<AuditEntry>,
@@ -157,6 +159,8 @@ struct Branch {
     name: String,
     record: RouteBranch,
     work: Result<BranchWork, String>,
+    /// The routes on which it is rejected as it is now.
+    rejected: BTreeSet<String>,
 }
 
 /// What the page shows, read again when the project changes.
@@ -192,10 +196,24 @@ fn read(s: &ohl_session::Session, key: (u64, i64, u64)) -> Data {
         keep(e);
         BTreeMap::new()
     });
+    let rejects = s.branches_with_rejects().unwrap_or_else(|e| {
+        keep(e);
+        BTreeSet::new()
+    });
     let branches = records
         .into_iter()
         .map(|(name, record)| Branch {
             work: s.route_branch_work(&name).map_err(|e| e.to_string()),
+            rejected: if rejects.contains(&name) {
+                s.route_approvals(&name)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|a| !a.rejected.is_empty())
+                    .map(|a| a.route)
+                    .collect()
+            } else {
+                BTreeSet::new()
+            },
             name,
             record,
         })
@@ -1265,16 +1283,18 @@ impl RoutesPage {
             } else {
                 "An open branch with committed changes is merged"
             };
+            let of = |g: Option<&BTreeSet<String>>| rejected_in(&b.rejected, g);
+            let all = of(None);
             if ui
                 .add_enabled(
-                    can_merge && on_main,
+                    can_merge && on_main && all.is_none(),
                     egui::Button::new("Merge all at once…"),
                 )
                 .on_hover_text(
                     "Shows what merging every route it changed would do, with the conflicts to \
                      settle; then Merge",
                 )
-                .on_disabled_hover_text(why)
+                .on_disabled_hover_text(all.as_deref().unwrap_or(why))
                 .clicked()
             {
                 self.open_settle(Source::RouteMerge {
@@ -1291,13 +1311,14 @@ impl RoutesPage {
                             .collect::<Vec<_>>()
                             .join(" + ")
                     );
+                    let no = of(Some(g));
                     if ui
-                        .add_enabled(can_merge && on_main, egui::Button::new(label))
+                        .add_enabled(can_merge && on_main && no.is_none(), egui::Button::new(label))
                         .on_hover_text(
                             "Merges this merge group alone (routes sharing an object it changed \
                              go together); its routes leave the branch, the others stay open",
                         )
-                        .on_disabled_hover_text(why)
+                        .on_disabled_hover_text(no.as_deref().unwrap_or(why))
                         .clicked()
                     {
                         self.open_settle(Source::RouteMerge {
@@ -1833,29 +1854,47 @@ fn every_object(ui: &mut egui::Ui, page: &BranchPage) {
         });
 }
 
+/// Why the merge group `group` (none: every route) of a branch rejected on
+/// `rejected` is not merged.
+fn rejected_in(rejected: &BTreeSet<String>, group: Option<&BTreeSet<String>>) -> Option<String> {
+    let on: BTreeSet<String> = rejected
+        .iter()
+        .filter(|r| group.is_none_or(|g| g.contains(*r)))
+        .cloned()
+        .collect();
+    (!on.is_empty()).then(|| {
+        format!(
+            "Rejected on {}: merged once that part changes, or somebody who may review the route \
+             approves it (Members and rights…)",
+            list(&on)
+        )
+    })
+}
+
 /// Where each route's approval stands; `buttons` draws what is done on a
 /// route, at the end of its row.
 fn approvals_grid(
     ui: &mut egui::Ui,
     list: &[ApprovalRow],
-    mut buttons: impl FnMut(&mut egui::Ui, &str),
+    mut buttons: impl FnMut(&mut egui::Ui, &ApprovalRow),
 ) {
     egui::Grid::new("route-branch-approvals")
         .striped(true)
         .spacing(crate::check_help::GRID_SPACING)
         .show(ui, |ui| {
-            for h in ["route", "state", "approved by", "rejected by", "lapsed", ""] {
+            for h in ["route", "state", "", "what was decided"] {
                 ui.strong(h);
             }
             ui.end_row();
             for a in list {
                 ui.label(route_name(&a.route));
-                ui.label(a.state());
-                ui.label(a.approved.join(", "));
-                ui.label(a.rejected.join(", "));
-                ui.label(a.lapsed.join(", "))
-                    .on_hover_text("Decided before the route's part changed");
-                ui.horizontal(|ui| buttons(ui, &a.route));
+                if a.rejected.is_empty() {
+                    ui.label(a.state());
+                } else {
+                    error(ui, a.state());
+                }
+                ui.horizontal(|ui| buttons(ui, a));
+                ui.label(a.words());
                 ui.end_row();
             }
         });
@@ -1877,6 +1916,15 @@ fn acts_list(ui: &mut egui::Ui, acts: &[(&str, &str, String)]) {
                 });
         });
 }
+
+/// What *Submit again* does.
+const AGAIN: &str = "Asks the reviewers to look at this route's part again, alone, with the \
+                     comment typed; a reject of the part as it is stays until a reviewer approves \
+                     it";
+
+/// What *Reject the whole review* does.
+const WHOLE: &str = "Rejects every route and closes the review: the branch is submitted again \
+                     whole. To hold one route only, use Reject beside it";
 
 /// The reviewers typed, one by one.
 fn reviewers_of(text: &str) -> Vec<String> {
@@ -2140,14 +2188,17 @@ impl RoutesPage {
             ui,
             "Into a protected main, each route the branch changed needs an approval by a \
              reviewer (never its maker nor the one merging); a later commit lapses only the \
-             approvals of the routes whose part changed. An admin merges alone.",
+             approvals of the routes whose part changed. An admin merges alone. A reject counts \
+             for its route only: nobody merges that part until it changes, or a reviewer approves \
+             it; the other routes go on.",
         );
         match &read.approvals {
             Err(e) => error(ui, e),
             Ok(list) if list.is_empty() => weak(ui, "It changed no route yet (commit first)."),
             Ok(list) => {
                 let may = can_edit && read.review.is_some() && me != rec.by;
-                approvals_grid(ui, list, |ui, route| {
+                approvals_grid(ui, list, |ui, a| {
+                    let route = a.route.as_str();
                     for (word, approve) in [("Approve", true), ("Reject", false)] {
                         if ui
                             .add_enabled(may, egui::Button::new(word))
@@ -2173,6 +2224,24 @@ impl RoutesPage {
                             ));
                         }
                     }
+                    if read.review.is_some()
+                        && read.again.contains(route)
+                        && ui
+                            .add_enabled(can_edit && member, egui::Button::new("Submit again"))
+                            .on_hover_text(AGAIN)
+                            .on_disabled_hover_text("Its maker, a member or an admin")
+                            .clicked()
+                    {
+                        ops.push((
+                            format!("branch {name} submitted again on {}", route_name(route)),
+                            Op::SubmitRouteBranch {
+                                name: name.clone(),
+                                reviewers: Vec::new(),
+                                note: self.approval_comment.trim().to_owned(),
+                                route: Some(route.to_owned()),
+                            },
+                        ));
+                    }
                 });
             }
         }
@@ -2191,6 +2260,26 @@ impl RoutesPage {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.approval_comment).desired_width(260.0),
                     );
+                    if ui
+                        .add_enabled(
+                            can_edit && me != rec.by,
+                            egui::Button::new("Reject the whole review"),
+                        )
+                        .on_hover_text(WHOLE)
+                        .on_disabled_hover_text("A named reviewer or an admin; never its maker")
+                        .clicked()
+                    {
+                        ops.push((
+                            format!("the whole review of branch {name} rejected"),
+                            Op::DecideRouteApproval {
+                                name: name.clone(),
+                                route: None,
+                                approve: false,
+                                comment: self.approval_comment.trim().to_owned(),
+                                right: None,
+                            },
+                        ));
+                    }
                 });
             }
             None => {
@@ -2216,6 +2305,7 @@ impl RoutesPage {
                                     name: name.clone(),
                                     reviewers,
                                     note: String::new(),
+                                    route: None,
                                 },
                             ));
                         }
@@ -2266,31 +2356,26 @@ fn read_rights(s: &ohl_session::Session, name: &str, me: &str, b: &Branch) -> Ri
         .find(|x| {
             x.branch == name
                 && x.target == MAIN
-                && !matches!(
+                && matches!(
                     x.state,
-                    ohl_session::collab::ReviewState::Merged
-                        | ohl_session::collab::ReviewState::Closed
+                    ohl_session::collab::ReviewState::Open
+                        | ohl_session::collab::ReviewState::Approved
                 )
         })
         .map(|x| (x.id, x.reviewers));
+    let states = s.route_approvals(name).map_err(|e| e.to_string());
+    let again = states
+        .iter()
+        .flatten()
+        .filter(|a| a.not_again().is_none())
+        .map(|a| a.route.clone())
+        .collect();
     RightsRead {
+        again,
         me: s.membership(me, name).map_err(|e| e.to_string()),
         grants: s.branch_grants(Some(name)).unwrap_or_default(),
         without,
-        approvals: s
-            .route_approvals(name)
-            .map(|v| {
-                v.into_iter()
-                    .map(|a| ApprovalRow {
-                        route: a.route,
-                        needed: a.needed,
-                        approved: a.approved,
-                        rejected: a.rejected,
-                        lapsed: a.lapsed,
-                    })
-                    .collect()
-            })
-            .map_err(|e| e.to_string()),
+        approvals: states.map(|v| v.into_iter().map(ApprovalRow::from).collect()),
         review,
         audit: s.route_branch_audit(Some(name)).unwrap_or_default(),
         users: s

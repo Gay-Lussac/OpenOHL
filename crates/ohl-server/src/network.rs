@@ -2978,14 +2978,26 @@ impl NetHost {
         // O17, R5: a merge of a branch over routes changes a built or
         // protected route on main without its route admin only where the
         // route's part was approved by somebody else who may approve it now.
+        // Nobody merges a part rejected as it is now.
         let approved: BTreeSet<String> = match &op {
-            Op::MergeRouteBranch { name, .. } => match self.approved_now(code, name, user) {
-                Ok(a) => a,
-                Err(why) => {
-                    self.audit_refused(user, &format!("{code}/{line}: {}", op.describe()), &why);
-                    return Err(format!("refused: {why}"));
+            Op::MergeRouteBranch { name, routes, .. } => {
+                let group = routes.as_ref().map(|r| r.iter().cloned().collect());
+                let may = match self.rejected_there(&rights, code, name, group.as_ref()) {
+                    Ok(None) => self.approved_now(code, name, user),
+                    Ok(Some(why)) | Err(why) => Err(why),
+                };
+                match may {
+                    Ok(a) => a,
+                    Err(why) => {
+                        self.audit_refused(
+                            user,
+                            &format!("{code}/{line}: {}", op.describe()),
+                            &why,
+                        );
+                        return Err(format!("refused: {why}"));
+                    }
                 }
-            },
+            }
             _ => BTreeSet::new(),
         };
         // O17, R5: the objects of a branch over routes decided on it (its

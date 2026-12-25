@@ -780,18 +780,7 @@ impl NetHost {
             s.route_approvals(branch)
                 .map_err(e)?
                 .into_iter()
-                .map(|a| {
-                    (
-                        a.route.clone(),
-                        ApprovalRow {
-                            route: a.route,
-                            needed: a.needed,
-                            approved: a.approved,
-                            rejected: a.rejected,
-                            lapsed: a.lapsed,
-                        },
-                    )
-                })
+                .map(|a| (a.route.clone(), a.into()))
                 .collect()
         } else {
             BTreeMap::new()

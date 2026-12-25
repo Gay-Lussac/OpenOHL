@@ -506,6 +506,7 @@ mod tests {
         assert!(calls.is_empty());
         // An act refused: said, and everything asked for again.
         let act = BranchAsk::Submit {
+            route: None,
             branch: "work".into(),
             seen: "a".into(),
             reviewers: Vec::new(),

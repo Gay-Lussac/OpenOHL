@@ -8,6 +8,27 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (a reject is one route's)
+
+Built, in active development (not approved yet).
+
+- **Before**, one reject on any route closed the whole review: the approved routes waited with it.
+- **Now** a reject counts for its route's part as it is then. The review stays open, the other routes are
+  approved and merged. The rejected part, and a merge group that holds it, is merged by nobody: neither its
+  maker nor an admin, whether or not the route needs an approval.
+- **It ends** when that part changes, or when somebody who may approve the route approves it after the reject.
+  An approval given before the reject no longer counts. The part is submitted again alone.
+- **An admin still merges alone** (decided 2026-10-26: no approval by somebody else is needed), but approves a
+  rejected route first; on a branch they made themselves they cannot, and the part changes or somebody else
+  approves it.
+- **The whole review rejected** is an act of its own, by who may approve every route: every route is rejected
+  and the review closed.
+- **Older programs** see and may do no more than is so: a rejected route reads as waiting, the review's one state
+  is `approved` only while no route is rejected and nothing was committed since, and an approval by an older
+  program does not end somebody else's reject.
+- **Formats:** no schema step. A new key `route_submissions` in the settings; admin messages version 7, additive
+  ([data model](data-model.md#a-branch-over-routes-asked-for-and-acted-on-by-ohl-design-2026-12-24)).
+
 ## 2026-12-25 (room for the nuts, the example bolts' grades, a material's id)
 
 Built, in active development (not approved yet).

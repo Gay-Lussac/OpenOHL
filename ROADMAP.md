@@ -14830,7 +14830,8 @@ or three, L four or more. The phases, in order:
           approved yet; [the Routes page on a
           network](docs/user-guide/versions.md#the-routes-page-on-a-network)).
           Left out there: making, widening and dropping a branch, bringing
-          in, members' rights.
+          in, members' rights. A reject counts for its route only since
+          2026-12-25 ([decisions](docs/development/decisions.md#2026-12-25-a-reject-is-one-routes)).
       - [ ] R7 The network's migration (M, in C8).
       - [ ] R8 Measured again (S, in C10).
       **Reused unchanged**: the content store (blobs by hash), the trie

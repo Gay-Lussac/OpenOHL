@@ -237,7 +237,8 @@ pub struct ReviewNote {
     pub user: String,
     /// When (UTC).
     pub time: String,
-    /// `approve`, `reject` or `merge`.
+    /// `approve`, `reject`, `merge` or `submit` (a branch over routes'
+    /// part on one route, again).
     pub verdict: String,
     /// Comment.
     pub comment: String,
@@ -620,9 +621,13 @@ impl Session {
     }
 
     /// A reviewer (or an admin) approves or rejects review `id`, with a
-    /// comment.
+    /// comment. The review of a branch over routes into the mains is
+    /// decided on as each of its routes is
+    /// ([`Session::decide_route_approval`]): approved here, every route is
+    /// — refused while somebody rejects one, which is decided on by its
+    /// name —; rejected here, the whole review is.
     pub fn decide_review(
-        &self,
+        &mut self,
         user: &str,
         id: i64,
         approve: bool,
@@ -641,6 +646,13 @@ impl Session {
                 "branch {} changed since it was submitted: submit it again",
                 review.branch
             )));
+        }
+        if review.target == crate::versions::MAIN && self.route_branch(&review.branch).is_ok() {
+            if approve {
+                self.check_no_reject(&review.branch, None)?;
+            }
+            self.decide_route_approval(user, &review.branch, None, approve, comment, None)?;
+            return Ok(self.review(id)?.state);
         }
         let state = if approve {
             ReviewState::Approved
