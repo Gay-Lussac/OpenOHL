@@ -11,6 +11,7 @@
 //! [`NamesCases`]; a test reads every key a rule file takes and fails for
 //! one that is in neither list.
 
+use crate::departure_limits::DepartureLimit;
 use crate::ice_shedding::IceSheddingRule;
 use crate::internal::InternalRule;
 use crate::lightning::LightningRule;
@@ -28,6 +29,7 @@ pub const KEYS: &[(&str, &[&str])] = &[
     ("internal_rule", &["cases"]),
     ("lightning_rule", &["cases", "shield_cases"]),
     ("ice_shedding_rule", &["cases", "bare"]),
+    ("departure_limit", &["cases"]),
     ("vegetation", &["cases"]),
     ("check", &["cases", "wind_study_cases"]),
 ];
@@ -69,6 +71,7 @@ rules_naming! {
     InternalRule: cases;
     LightningRule: cases, shield_cases;
     IceSheddingRule: cases;
+    DepartureLimit: cases;
     crate::zone::ZoneRule: cases;
 }
 
@@ -266,6 +269,20 @@ mod tests {
             ],
         ),
         ("aviation", &["height_limit", "source"]),
+        (
+            "departure_limit",
+            &[
+                "name",
+                "strings",
+                "insulators",
+                "wires",
+                "max_down_deg",
+                "max_up_deg",
+                "max_horizontal_deg",
+                "max_turned_deg",
+                "source",
+            ],
+        ),
     ];
 
     /// The keys a rule file takes, as the reading itself names them for a key

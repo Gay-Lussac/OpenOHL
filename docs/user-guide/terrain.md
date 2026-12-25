@@ -236,6 +236,45 @@ The report takes the lowest limit of the project's rule files; a limit
 typed in the Reports window or given with `--height-limit` overrides it.
 No number is assumed.
 
+### Limits of the departure angles (`[[departure_limit]]`)
+
+*Built, in active development (not approved yet).* Optional (2026-12-25;
+rule file version 4, written only when the file has one): what a
+suspension clamp, an armour rod or a string's fitting allows the wire
+leaving it, compared by the
+[departure angles report](reports.md#departure-angles-and-blowout).
+
+```toml
+[[departure_limit]]
+name = "Suspension clamp A"
+strings = "suspension"
+insulators = ["SU-*"]
+max_down_deg = 15.0
+max_up_deg = 5.0
+source = "where it comes from (a data sheet, a code's clause)"
+```
+
+(The numbers are invented.)
+
+| Key | Meaning |
+|---|---|
+| `name` | said with each angle in the report |
+| `strings` | `all` (default), `suspension` or `strain` (dead ends) |
+| `insulators` | only wire points held by a string of one of these insulator types (`*` `?`); not given: any, also without a string |
+| `wires` | only these wire types (`*` `?`); not given: every one |
+| `cases` | the weather cases it applies to (`*` `?`); not given: every one |
+| `max_down_deg` | the most below the horizontal, degrees |
+| `max_up_deg` | the most above the horizontal (0: no uplift at all) |
+| `max_horizontal_deg` | the most in plan, to either side of the structure's axis |
+| `max_turned_deg` | the most turned in space between the back and the ahead wire |
+| `source` | free text, said with the limit |
+
+Every number is optional, from 0 to 180: one not given is **not checked**,
+and the report says so. The program assumes none. A wire point several
+limits take is checked by each of them. The clearance and check windows
+of OHL-Design keep the tables their rule file (or a preset loaded into
+them) gives and write them back; they are not checked there.
+
 ### Clearances by voltage
 
 Each section belongs to an electrical system ([systems](line-file.md#electrical-systems): AC or DC, voltage, phase angles) through its conductor path, independent of the wire type; its spans and jumpers are checked with the required clearance for the system's nominal voltage. `vertical` and `radial` can be a distance, a table by voltage, or a formula:

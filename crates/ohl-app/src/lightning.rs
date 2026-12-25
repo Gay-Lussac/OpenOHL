@@ -160,6 +160,10 @@ pub struct LightningWindow {
     pub file: Option<PathBuf>,
     /// The rules.
     pub rules: Vec<LightningRule>,
+    /// The limits of the departure angles its rule file (or a preset)
+    /// gives (`[[departure_limit]]`): not checked here, kept and written
+    /// back.
+    pub departure_limits: Vec<ohl_clearance::departure_limits::DepartureLimit>,
     /// What was done last, in words (an error: true).
     pub status: Option<(String, bool)>,
     /// The check.
@@ -198,6 +202,7 @@ impl LightningWindow {
         if file.exists() {
             match RuleSet::load(&file) {
                 Ok(set) => {
+                    self.departure_limits = set.departure_limits;
                     self.rules = set.lightning_rules;
                     if let Some(c) = set.check {
                         self.local = c.local;
@@ -249,6 +254,7 @@ impl LightningWindow {
             check: check_ui::check_of(&check_ui::Scope::default(), self.local),
             checks: vec![PresetCheck::Lightning],
             lightning_rules: self.rules.clone(),
+            departure_limits: self.departure_limits.clone(),
             ..RuleSet::default()
         }
     }
@@ -622,6 +628,10 @@ impl LightningWindow {
                         p.rules.lightning_rules.clone(),
                         pick.how,
                     );
+                    ohl_clearance::departure_limits::merge(
+                        &mut self.departure_limits,
+                        &p.rules.departure_limits,
+                    );
                     let mut said = pick.said(&done, &lines);
                     if crate::local_solve::ask(&mut self.local, &p.rules) {
                         said.push_str(crate::local_solve::ASKED);
@@ -639,6 +649,7 @@ impl LightningWindow {
             match RuleSet::load(&p) {
                 Ok(set) => {
                     crate::local_solve::ask(&mut self.local, &set);
+                    self.departure_limits = set.departure_limits;
                     self.rules = set.lightning_rules;
                     changed = true;
                 }
@@ -653,6 +664,7 @@ impl LightningWindow {
                 Err(e) => (e, true),
             });
         }
+        check_ui::departure_limits_kept(ui, &self.departure_limits);
         changed
     }
 

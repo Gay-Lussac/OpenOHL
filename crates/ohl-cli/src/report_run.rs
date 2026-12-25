@@ -176,8 +176,10 @@ pub struct ReportArgs {
     /// Criteria: a rule file (.ohlr; repeatable; default: every .ohlr
     /// file next to the line or project file); heights: the rule files
     /// whose `[aviation]` limit is taken (the lowest; the same default);
-    /// usage: the file with the tension rules and the one with the string
-    /// rules (the same default).
+    /// departure: the rule files whose `[[departure_limit]]` limits the
+    /// angles are compared with (the same default); usage: the file with
+    /// the tension rules and the one with the string rules (the same
+    /// default).
     /// Clearances: the one rule
     /// file checked (as `ohl zones --rules`; for a project also one of
     /// its own by name).
@@ -843,7 +845,13 @@ fn made(
         },
         &run,
     );
-    Ok(ohl_reports::departure::report(&whole, &d, title, date))
+    let mut limits = ohl_reports::departure::Limits::default();
+    for (name, set) in rule_sets(a)? {
+        limits.add(&name, &set.departure_limits);
+    }
+    Ok(ohl_reports::departure::report(
+        &whole, &d, &limits, title, date,
+    ))
 }
 
 /// The calculation of a condition of the wires by finite elements.
@@ -1005,25 +1013,31 @@ fn usage(
     Ok(ohl_reports::usage::report(&inp, &u, title, date))
 }
 
-/// The `[aviation]` tables of the rule files (--rules, else every .ohlr
-/// next to the line), by file name.
-fn aviation_files(a: &ReportArgs) -> Result<Vec<(String, ohl_clearance::rules::Aviation)>, String> {
+/// The rule files of `--rules` (else every `.ohlr` next to the line), each
+/// with its file name.
+fn rule_sets(a: &ReportArgs) -> Result<Vec<(String, ohl_clearance::RuleSet)>, String> {
     let files = if a.rules.is_empty() {
         next_to(&a.model.file, "ohlr")
     } else {
         a.rules.clone()
     };
-    let mut out = Vec::new();
-    for f in files {
-        let set = ohl_clearance::RuleSet::load(&f)?;
-        if let Some(av) = set.aviation {
+    files
+        .into_iter()
+        .map(|f| {
             let name = f
                 .file_name()
                 .map_or(String::new(), |n| n.to_string_lossy().into_owned());
-            out.push((name, av));
-        }
-    }
-    Ok(out)
+            Ok((name, ohl_clearance::RuleSet::load(&f)?))
+        })
+        .collect()
+}
+
+/// The `[aviation]` tables of the rule files ([`rule_sets`]), by file name.
+fn aviation_files(a: &ReportArgs) -> Result<Vec<(String, ohl_clearance::rules::Aviation)>, String> {
+    Ok(rule_sets(a)?
+        .into_iter()
+        .filter_map(|(name, set)| Some((name, set.aviation?)))
+        .collect())
 }
 
 /// `ohl zones`' arguments of a clearance report.

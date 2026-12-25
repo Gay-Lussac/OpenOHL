@@ -85,6 +85,7 @@ pub mod calculation;
 pub mod case;
 pub mod case_names;
 pub mod checks;
+pub mod departure_limits;
 pub mod envelope;
 pub mod fall;
 pub mod galloping;

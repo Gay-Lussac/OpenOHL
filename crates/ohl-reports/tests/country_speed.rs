@@ -414,7 +414,7 @@ fn solved_reports(
         t.elapsed()
     );
     let t = Instant::now();
-    let r = ohl_reports::departure::report(line, &d, "country", "2026-12-25");
+    let r = ohl_reports::departure::report(line, &d, &Default::default(), "country", "2026-12-25");
     let page = r.document.html();
     eprintln!(
         "  its report: {} rows, {:.0} MB, {:.1?}",

@@ -225,3 +225,38 @@ fn reports_window() {
     }
     shot(&mut harness, "reports-wire-clearances.png");
 }
+
+/// Every check window keeps the limits of the departure angles its rule
+/// file gives and writes them back; a file without them stays without.
+#[test]
+fn the_check_windows_keep_the_departure_limits() {
+    let model = crate::bench::synthetic();
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-departure-limits", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, limits) in [("with.ohlr", 1), ("without.ohlr", 0)] {
+        let file = dir.join(name);
+        let table = "[[departure_limit]]\nname = \"clamp A\"\nmax_down_deg = 12.0\n";
+        std::fs::write(&file, table.repeat(limits)).unwrap();
+        let set = ohl_clearance::RuleSet::load(&file).unwrap();
+        assert_eq!(set.departure_limits.len(), limits);
+        macro_rules! kept {
+            ($($window:ty),+) => {$({
+                let mut w = <$window>::default();
+                w.file = Some(file.clone());
+                w.show(&model);
+                let written = w.rule_set();
+                assert_eq!(written.departure_limits, set.departure_limits, "{}", stringify!($window));
+                assert_eq!(written.written_version() == 4, limits == 1);
+            })+};
+        }
+        kept!(
+            crate::wire_tensions::WireTensionsWindow,
+            crate::string_checks::StringChecksWindow,
+            crate::lightning::LightningWindow,
+            crate::ice_shedding::IceSheddingWindow,
+            crate::internal_clearances::InternalClearancesWindow
+        );
+    }
+}

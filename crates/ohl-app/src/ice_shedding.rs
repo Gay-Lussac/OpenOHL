@@ -106,6 +106,10 @@ pub struct IceSheddingWindow {
     pub file: Option<PathBuf>,
     /// The rules.
     pub rules: Vec<IceSheddingRule>,
+    /// The limits of the departure angles its rule file (or a preset)
+    /// gives (`[[departure_limit]]`): not checked here, kept and written
+    /// back.
+    pub departure_limits: Vec<ohl_clearance::departure_limits::DepartureLimit>,
     /// What was done last, in words (an error: true).
     pub status: Option<(String, bool)>,
     /// The check.
@@ -140,6 +144,7 @@ impl IceSheddingWindow {
         if file.exists() {
             match RuleSet::load(&file) {
                 Ok(set) => {
+                    self.departure_limits = set.departure_limits;
                     self.rules = set.ice_shedding_rules;
                     if let Some(c) = set.check {
                         self.local = c.local;
@@ -191,6 +196,7 @@ impl IceSheddingWindow {
             check: check_ui::check_of(&self.scope, self.local),
             checks: vec![PresetCheck::IceShedding],
             ice_shedding_rules: self.rules.clone(),
+            departure_limits: self.departure_limits.clone(),
             ..RuleSet::default()
         }
     }
@@ -589,6 +595,10 @@ impl IceSheddingWindow {
                         p.rules.ice_shedding_rules.clone(),
                         pick.how,
                     );
+                    ohl_clearance::departure_limits::merge(
+                        &mut self.departure_limits,
+                        &p.rules.departure_limits,
+                    );
                     let mut said = pick.said(&done, &lines);
                     if crate::local_solve::ask(&mut self.local, &p.rules) {
                         said.push_str(crate::local_solve::ASKED);
@@ -606,6 +616,7 @@ impl IceSheddingWindow {
             match RuleSet::load(&p) {
                 Ok(set) => {
                     crate::local_solve::ask(&mut self.local, &set);
+                    self.departure_limits = set.departure_limits;
                     self.rules = set.ice_shedding_rules;
                     changed = true;
                 }
@@ -620,6 +631,7 @@ impl IceSheddingWindow {
                 Err(e) => (e, true),
             });
         }
+        check_ui::departure_limits_kept(ui, &self.departure_limits);
         changed
     }
 

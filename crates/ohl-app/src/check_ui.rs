@@ -667,6 +667,28 @@ pub(crate) fn line_read() {
     SCOPES_READ.with(|n| n.set(n.get() + 1));
 }
 
+/// Under a window's rules, when its rule file or a preset gives limits of
+/// the departure angles: that they are kept, not checked there.
+pub fn departure_limits_kept(
+    ui: &mut egui::Ui,
+    limits: &[ohl_clearance::departure_limits::DepartureLimit],
+) {
+    if limits.is_empty() {
+        return;
+    }
+    let names: Vec<&str> = limits.iter().map(|l| l.name.as_str()).collect();
+    ui.label(
+        egui::RichText::new(format!(
+            "Limits of the departure angles read with the rules: {} — not checked here; kept and \
+             written back with the rules, for the departure angles (Plans & sheets › Reports… › \
+             Departure angles and blowout).",
+            names.join(", ")
+        ))
+        .small()
+        .weak(),
+    );
+}
+
 /// The weather cases of a check's scope.
 pub enum Cases<'a> {
     /// Several, ticked (indices in `names`).

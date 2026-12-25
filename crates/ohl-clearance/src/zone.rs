@@ -327,6 +327,7 @@ pub fn to_rule_set(
         lightning_rules: Vec::new(),
         ice_shedding_rules: Vec::new(),
         aviation: None,
+        departure_limits: Vec::new(),
     }
 }
 

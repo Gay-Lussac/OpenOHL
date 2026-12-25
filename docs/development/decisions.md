@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (limits of the departure angles in a rule file)
+
+Built, in active development (not approved yet).
+[The table](../user-guide/terrain.md#limits-of-the-departure-angles-departure_limit),
+[data model](data-model.md#clearance-rules-ohlr).
+
+- **Optional data.** `[[departure_limit]]` of a rule file gives the most below and above the
+  horizontal, in plan and turned, for strings, insulators, wires and weather cases, with its source.
+  The program gives no number; an angle, a wire point or a case without a limit is said, NOT CHECKED.
+- **File version 4 only when the table is there**: every other file is written as before.
+- **Every window that reads a rule file keeps the tables** and writes them back. A design code's preset
+  can give them in its rule file; the plugin interface is unchanged.
+
 ## 2026-12-25 (four more reports: spans, departure angles, usage, alignment points)
 
 **Decision (2026-12-25):** more reports of the line as documents. Built, in active development (not

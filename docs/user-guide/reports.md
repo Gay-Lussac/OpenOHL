@@ -534,9 +534,22 @@ The **blowout** is how far each span reaches to the right and to the left
 of its alignment in the cases taken, with the point where it does: the
 measure of the right-of-way check (`ohl blowout`) with no width allowed.
 
-The page holds the largest and the least of each angle with its case,
-the blowout, and every weather case. KML and shapefiles: a point per
-wire point, and the points of the largest blowout.
+**Limits.** A clamp or a string's fitting allows an angle its maker states.
+Write it into a rule file as a
+[`[[departure_limit]]`](terrain.md#limits-of-the-departure-angles-departure_limit)
+— the most below and above the horizontal, in plan and turned, for which
+strings, insulators, wires and weather cases, with its source —, and the
+report compares every angle with it: a table with the largest value, the
+limit and the usage, those over red. The rule files are the project's
+(the clearance rules and the checks' rule files; on the command line
+`--rules`, else every `.ohlr` next to the line). No number is assumed: an
+angle without a limit, a wire point no limit takes, a weather case a
+limit names that is not in the report, and a rule file that does not read
+are said, NOT CHECKED.
+
+The page holds the angles against their limits, the largest and the least
+of each angle with its case, the blowout, and every weather case. KML and
+shapefiles: a point per wire point, and the points of the largest blowout.
 
 ### Usage
 
@@ -615,8 +628,9 @@ makes it safe:
   section not solved is missing in its structures' weight spans: named,
   NOT CHECKED.
 - **Departure angles and blowout**: only the cases ticked, no broken
-  wire; the angles are compared with no limit (NOT CHECKED: compare them
-  with what the clamp's or the string's maker allows); the blowout is
+  wire; an angle is compared only with the limits of the project's rule
+  files (none: NOT CHECKED; write what the clamp's or the string's maker
+  allows into one); the blowout is
   measured at the points the wire is drawn by, and the report gives by
   how much the wire can lie further out between two of them; without an
   alignment there is no blowout (NOT CHECKED).

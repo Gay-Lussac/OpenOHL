@@ -1951,8 +1951,22 @@ between conductors: the core's part](phase-distance-check.md).
 Source: `crates/ohl-clearance/src/rules.rs` (`RuleSet`, `RuleSet::to_toml`
 writes one back). Full reference: [Terrain and clearances](../user-guide/terrain.md).
 
+- `[[departure_limit]]` (2026-12-25, optional, **file version 4**,
+  written only when a set has one — `RuleSet::written_version`;
+  `RULE_FILE_VERSION` 4, `BEFORE_DEPARTURE_LIMIT_VERSION` 3; older files
+  read, and are written, as before): `RuleSet::departure_limits:
+  Vec<DepartureLimit>` (`ohl_clearance::departure_limits`): `name`,
+  `cases`, `strings` (`all`/`suspension`/`strain`), `insulators`, `wires`
+  (patterns; none: every one), `max_down_deg`, `max_up_deg`,
+  `max_horizontal_deg`, `max_turned_deg` (degrees, 0 to 180; none: not
+  checked), `source`. Compared by the departure angles report
+  (`ohl_reports::departure::against`). The check windows of OHL-Design
+  keep the tables of the file or preset they read and write them back
+  (`departure_limits` of each). A preset gives them in its rule file's
+  text: no plugin interface change.
+
 - `[aviation]` (2026-12-12, optional, **file version 3**, written only
-  when a set has it — `RuleSet::written_version`; `RULE_FILE_VERSION` 3,
+  when a set has it — `RuleSet::written_version`;
   `BEFORE_AVIATION_VERSION` 2; older files read as before):
   `RuleSet::aviation: Option<Aviation { height_limit: Option<f64> (m,
   > 0), source: String }>` — the aviation height limit the structure

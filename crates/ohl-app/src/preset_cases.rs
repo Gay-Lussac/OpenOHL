@@ -270,6 +270,9 @@ impl Plan {
             r.cases = self.entries(&r.cases);
             r.bare = r.bare.take().map(|b| self.one(&b));
         }
+        for l in &mut set.departure_limits {
+            l.cases = self.entries(&l.cases);
+        }
         if let Some(v) = &mut set.vegetation {
             v.cases = self.entries(&v.cases);
         }

@@ -449,12 +449,9 @@ pub fn rule_files(model: &Model) -> Vec<CriteriaFile> {
     out
 }
 
-/// The `[aviation]` tables of the project's rule files ([`rule_files`]),
-/// by file name; and the files that do not read, each with why: the limit
-/// one of them gives is not known.
-pub fn aviation_files(
-    model: &Model,
-) -> (Vec<(String, ohl_clearance::rules::Aviation)>, Vec<String>) {
+/// The project's rule files ([`rule_files`]) read, by file name; and those
+/// that do not read, each with why: a limit one of them gives is not known.
+fn rule_sets(model: &Model) -> (Vec<(String, ohl_clearance::RuleSet)>, Vec<String>) {
     let (mut found, mut not_read) = (Vec::new(), Vec::new());
     for f in rule_files(model) {
         let name = f
@@ -462,11 +459,44 @@ pub fn aviation_files(
             .file_name()
             .map_or(String::new(), |n| n.to_string_lossy().into_owned());
         match ohl_clearance::RuleSet::load(&f.path) {
-            Ok(set) => found.extend(set.aviation.map(|a| (name, a))),
+            Ok(set) => found.push((name, set)),
             Err(e) => not_read.push(format!("{} ({name}): {e}", f.label)),
         }
     }
     (found, not_read)
+}
+
+/// The `[aviation]` tables of the project's rule files, by file name; and
+/// the files that do not read.
+pub fn aviation_files(
+    model: &Model,
+) -> (Vec<(String, ohl_clearance::rules::Aviation)>, Vec<String>) {
+    let (sets, not_read) = rule_sets(model);
+    let found = sets
+        .into_iter()
+        .filter_map(|(name, set)| Some((name, set.aviation?)))
+        .collect();
+    (found, not_read)
+}
+
+/// The limits of the departure angles of the project's rule files.
+fn departure_limits(model: &Model) -> ohl_reports::departure::Limits {
+    let (sets, not_read) = rule_sets(model);
+    let mut limits = ohl_reports::departure::Limits {
+        not_read,
+        ..Default::default()
+    };
+    for (name, set) in &sets {
+        limits.add(name, &set.departure_limits);
+    }
+    limits
+}
+
+/// When the rule files of the project were written. Asked every frame: they
+/// are not read for it.
+fn rule_files_written(model: &Model) -> Vec<Option<std::time::SystemTime>> {
+    let written = |f: CriteriaFile| std::fs::metadata(f.path).ok()?.modified().ok();
+    rule_files(model).into_iter().map(written).collect()
 }
 
 /// The ground of the checks, with where it comes from.
@@ -652,6 +682,10 @@ impl ReportsWindow {
                     "the sections' own calculation",
                     &(kind == Kind::Departure && self.solves.own),
                 )
+                .the(
+                    "a rule file (limits of the departure angles)",
+                    &(kind == Kind::Departure).then(|| rule_files_written(model)),
+                )
                 .the("the tick Use local conditions", &self.solves.local),
         }
     }
@@ -659,9 +693,7 @@ impl ReportsWindow {
     /// When the rule files the height limit is looked for in were written
     /// (none: one is typed). Asked every frame: they are not read for it.
     fn limit_files_written(&self, model: &Model) -> Option<Vec<Option<std::time::SystemTime>>> {
-        let written = |f: CriteriaFile| std::fs::metadata(f.path).ok()?.modified().ok();
-        (parse_limit(&self.limit) == Ok(None))
-            .then(|| rule_files(model).into_iter().map(written).collect())
+        (parse_limit(&self.limit) == Ok(None)).then(|| rule_files_written(model))
     }
 
     /// What the report shown was made from that changed since, or was

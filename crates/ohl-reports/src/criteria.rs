@@ -310,6 +310,14 @@ fn rule_file(d: &mut Document, f: &CriteriaFile) {
             .collect(),
         d,
     );
+    names(
+        "Limits of the departure angles",
+        set.departure_limits
+            .iter()
+            .map(|l| l.name.clone())
+            .collect(),
+        d,
+    );
     d.note("The file as written:");
     match std::fs::read_to_string(&f.path) {
         Ok(text) => d.blocks.push(Block::Pre(text)),

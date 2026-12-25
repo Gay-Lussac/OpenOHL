@@ -135,6 +135,10 @@
 //!   it comes from, as written: a law's article, a code's clause). An
 //!   empty table is unchecked. The program assumes no number: a user or a
 //!   design code's preset writes it.
+//! - `[[departure_limit]]` (2026-12-25, optional; file version 4, written
+//!   only when the set has one): the angles a clamp or a string's fitting
+//!   allows the wire leaving it ([`crate::departure_limits`]), compared by
+//!   the report of the departure angles; not given: not checked, said.
 //!
 //! ## Clearances by voltage
 //!
@@ -173,7 +177,9 @@ use serde::Deserialize;
 pub const RULE_FILE_EXTENSION: &str = "ohlr";
 /// Format identifier.
 pub const RULE_FILE_FORMAT: &str = "ohl-clearance-rules";
-/// Newest format version read: 3 (2026-12-12) adds the `[aviation]`
+/// Newest format version read: 4 (2026-12-25) adds the
+/// `[[departure_limit]]` tables ([`crate::departure_limits`]), written only
+/// when a set has one. 3 (2026-12-12) adds the `[aviation]`
 /// table ([`Aviation`]), written only when a set has it. 2 (2026-11-11)
 /// adds a rule's `to_ground`
 /// and a tension rule's limit as a catenary constant or a tension in
@@ -184,7 +190,10 @@ pub const RULE_FILE_FORMAT: &str = "ohl-clearance-rules";
 /// unknown key) — written only when the set has one of them
 /// ([`RuleSet::written_version`]) — an older program then says "newer"
 /// instead of checking without it.
-pub const RULE_FILE_VERSION: u32 = 3;
+pub const RULE_FILE_VERSION: u32 = 4;
+/// The version of a rule file with `[aviation]` and without
+/// `[[departure_limit]]`.
+pub const BEFORE_DEPARTURE_LIMIT_VERSION: u32 = 3;
 /// The version of a rule file with a rule's `to_ground` (or such a
 /// tension, internal or string rule) and without `[aviation]`.
 pub const BEFORE_AVIATION_VERSION: u32 = 2;
@@ -1151,6 +1160,8 @@ struct RawRules {
     ice_shedding_rules: Vec<crate::ice_shedding::RawIceSheddingRule>,
     #[serde(default)]
     aviation: Option<RawAviation>,
+    #[serde(rename = "departure_limit", default)]
+    departure_limits: Vec<crate::departure_limits::RawDepartureLimit>,
 }
 
 #[derive(Deserialize)]
@@ -1415,6 +1426,10 @@ pub struct RuleSet {
     /// The aviation height limit (`[aviation]`, optional, since
     /// 2026-12-12: [`Aviation`]); a file without it reads as before.
     pub aviation: Option<Aviation>,
+    /// The limits of the departure angles (`[[departure_limit]]`,
+    /// optional, since 2026-12-25: [`crate::departure_limits`]); a file
+    /// without them reads as before.
+    pub departure_limits: Vec<crate::departure_limits::DepartureLimit>,
 }
 
 /// A check a rule file (a design code's preset) is for.
@@ -2274,6 +2289,11 @@ impl RuleSet {
                 })
             }
         };
+        let departure_limits = raw
+            .departure_limits
+            .into_iter()
+            .map(crate::departure_limits::RawDepartureLimit::resolve)
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
             name: raw.name,
             rules,
@@ -2287,6 +2307,7 @@ impl RuleSet {
             lightning_rules,
             ice_shedding_rules,
             aviation,
+            departure_limits,
         })
     }
 
@@ -2333,6 +2354,7 @@ impl RuleSet {
             lightning_rules: Vec::new(),
             ice_shedding_rules: Vec::new(),
             aviation: None,
+            departure_limits: Vec::new(),
         }
     }
 
@@ -2356,14 +2378,18 @@ impl RuleSet {
         }
     }
 
-    /// The oldest format version that holds the set: 2 with a rule "down
+    /// The oldest format version that holds the set: 4 with a limit of the
+    /// departure angles, 3 with an aviation limit, 2 with a rule "down
     /// to the ground" ([`Rule::to_ground`]), a tension rule limited by
     /// a catenary constant or a tension, an internal rule's insulation or
     /// a string rule's strength factor, else 1 — so a file without them
     /// is still read by an older program.
     pub fn written_version(&self) -> u32 {
-        if self.aviation.is_some() {
+        if !self.departure_limits.is_empty() {
             return RULE_FILE_VERSION;
+        }
+        if self.aviation.is_some() {
+            return BEFORE_DEPARTURE_LIMIT_VERSION;
         }
         if self.rules.iter().any(|r| r.to_ground.given().is_some())
             || self.tension_rules.iter().any(|r| r.since_version_2())
@@ -2508,6 +2534,9 @@ impl RuleSet {
             if !a.source.is_empty() {
                 let _ = writeln!(t, "source = {}", quoted(&a.source));
             }
+        }
+        for l in &self.departure_limits {
+            t.push_str(&l.to_toml());
         }
         t
     }
@@ -2686,7 +2715,7 @@ mod to_ground_tests {
         let text = new.to_toml();
         assert!(text.contains("version = 2\n") && text.contains("to_ground = true\n"));
         assert_eq!(RuleSet::parse(&text).unwrap(), new);
-        let e = RuleSet::parse(&text.replace("version = 2", "version = 4")).unwrap_err();
+        let e = RuleSet::parse(&text.replace("version = 2", "version = 5")).unwrap_err();
         assert!(e.contains("newer than supported"), "{e}");
     }
 

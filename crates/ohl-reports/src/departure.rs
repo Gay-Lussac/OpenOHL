@@ -27,6 +27,9 @@
 //! The blowout is the one of the right-of-way check
 //! ([`ohl_clearance::blowout::row_check`]) with no width allowed: how far
 //! each span reaches to the right and to the left of its alignment.
+//!
+//! The angles are compared with the limits of the project's rule files
+//! ([`against()`]); none given: not checked, said.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -38,6 +41,9 @@ use ohl_weather::{WeatherCase, WindSide};
 use crate::sides::Sides;
 use crate::span_report::marked;
 use crate::{Report, Run, fmt, gis, opt};
+
+mod against;
+pub use against::{Against, LimitRow, Limits, against, limits_table};
 
 /// What the report is made from.
 pub struct Inputs<'a> {
@@ -76,6 +82,8 @@ pub struct AngleRow {
     pub at: (String, usize),
     /// The structure.
     pub structure: String,
+    /// The weather case.
+    pub weather: String,
     /// The weather case with its calculation, in words.
     pub case: String,
     /// The wind, in words (empty: none).
@@ -226,7 +234,13 @@ pub fn departure(inp: &Inputs<'_>, run: &Run<'_>) -> Departure {
                         }
                     }
                     for shape in &shapes {
-                        angles_of(line, &sides, shape, &words, wind, &mut out.angles);
+                        angles_of(
+                            line,
+                            &sides,
+                            shape,
+                            (&case.name, &words, wind),
+                            &mut out.angles,
+                        );
                     }
                     blowout_of(line, &centres, &shapes, &words, wind, &mut out);
                     ohl_clearance::solve_notes::add(
@@ -270,8 +284,7 @@ fn angles_of(
     line: &Line,
     sides: &Sides<'_>,
     shape: &ohl_line::solve::SectionShape,
-    case: &str,
-    wind: &'static str,
+    (weather, case, wind): (&str, &str, &'static str),
     out: &mut Vec<AngleRow>,
 ) {
     let Some(section) = line.section_by_id(&shape.section) else {
@@ -313,6 +326,7 @@ fn angles_of(
         out.push(AngleRow {
             at: (section.id.clone(), k),
             structure: structure.id.clone(),
+            weather: weather.to_owned(),
             case: case.to_owned(),
             wind,
             sides: found.map(|f| f.map(|f| f.0)),
@@ -664,7 +678,7 @@ pub fn definitions(d: &Departure) -> Vec<String> {
 }
 
 /// What is not on the safe side or not checked.
-pub fn not_safe(d: &Departure) -> Vec<String> {
+pub fn not_safe(d: &Departure, a: &Against) -> Vec<String> {
     let mut out = Vec::new();
     if d.stopped {
         out.push(
@@ -687,12 +701,7 @@ pub fn not_safe(d: &Departure) -> Vec<String> {
                 .to_owned(),
         );
     }
-    out.push(
-        "NOT CHECKED — the angles against a limit: none is given here. A clamp, a suspension \
-         string's fitting or an armour rod allows an angle its maker states: compare it with the \
-         largest one."
-            .to_owned(),
-    );
+    out.extend(a.not_checked.iter().cloned());
     out.push(
         "NOT ON THE SAFE SIDE — only the weather cases named here, every wire whole. Left out: \
          every other one, and what a broken wire turns. Why it can be unsafe: the largest \
@@ -745,18 +754,45 @@ pub fn verdict(line: &Line, d: &Departure) -> String {
     )
 }
 
-/// The report of `d` on `line` (the whole one).
-pub fn report(line: &Line, d: &Departure, title: &str, date: &str) -> Report {
+/// The report of `d` on `line` (the whole one), its angles against
+/// `limits`.
+///
+/// Expected cost: linear in the angles and the spans.
+pub fn report(line: &Line, d: &Departure, limits: &Limits, title: &str, date: &str) -> Report {
+    ohl_line::lookups::indexed(line, None, || report_in(line, d, limits, title, date))
+}
+
+fn report_in(line: &Line, d: &Departure, limits: &Limits, title: &str, date: &str) -> Report {
     let mut doc = Document::new("Departure angles and blowout", title, date);
-    let not_safe = not_safe(d);
+    let a = against(line, d, limits);
+    let not_safe = not_safe(d, &a);
     let mut notes = definitions(d);
     notes.extend(d.notes.iter().filter(|n| !marked(n)).cloned());
     doc.h2("What it holds");
     doc.list(notes.clone());
     doc.list(not_safe.clone());
-    let verdict = verdict(line, d);
+    let mut verdict = verdict(line, d);
+    if limits.given.is_empty() {
+        verdict.push_str(" No limit of the angles given: NOT CHECKED against one.");
+    } else {
+        verdict.push_str(&format!(
+            " {} of {} angles over their limit{}.",
+            a.over(),
+            a.rows.len(),
+            if a.not_checked.is_empty() {
+                ""
+            } else {
+                "; NOT ALL CHECKED"
+            }
+        ));
+    }
     doc.para(verdict.clone());
     let (table, blowout, cases) = (table(line, d), blowout_table(line, d), cases_table(line, d));
+    let limited = limits_table(line, limits, &a);
+    if !limits.given.is_empty() {
+        doc.h2("Departure angles against their limits");
+        doc.table(limited.clone());
+    }
     doc.h2("Departure angles: the largest and the least");
     doc.table(table.clone());
     if d.alignments {
@@ -765,13 +801,17 @@ pub fn report(line: &Line, d: &Departure, title: &str, date: &str) -> Report {
     }
     doc.h2("Departure angles in every case");
     doc.table(cases.clone());
+    let mut others = vec![("blowout", blowout), ("every case", cases)];
+    if !limits.given.is_empty() {
+        others.insert(0, ("limits", limited));
+    }
     Report {
         document: doc,
         table,
-        others: vec![("blowout", blowout), ("every case", cases)],
+        others,
         layers: Some(gis::departure_layers(line, d)),
         verdict,
-        flagged: d.stopped || !d.failed.is_empty(),
+        flagged: d.stopped || !d.failed.is_empty() || a.over() > 0 || !limits.not_read.is_empty(),
         not_safe,
         notes,
     }
@@ -779,6 +819,8 @@ pub fn report(line: &Line, d: &Departure, title: &str, date: &str) -> Report {
 
 #[cfg(test)]
 mod tests {
+    use ohl_clearance::departure_limits::Angle;
+
     use super::*;
     use crate::tests::example;
 
@@ -930,9 +972,99 @@ mod tests {
                 assert!(r.right.0 <= s.right.right.0 && r.left.0 <= s.left.left.0);
             }
         }
-        let r = report(&line, &d, "Example", "2026-12-25");
+        let r = report(&line, &d, &Limits::default(), "Example", "2026-12-25");
         assert_eq!(r.others[0].1.rows.len(), wires.len());
         assert!(!r.table.rows.is_empty() && !r.layers.unwrap().is_empty());
         assert!(r.document.html().contains("the angles against a limit"));
+    }
+
+    /// The angles against limits of a rule file: each the largest of the
+    /// tables above, compared; over it red; what has no limit, a case or a
+    /// wire point not taken: said.
+    #[test]
+    fn the_angles_against_their_limits() {
+        let (line, d) = made();
+        let none = against(&line, &d, &Limits::default());
+        assert!(none.rows.is_empty() && none.not_checked.len() == 1);
+        let most = largest(&line, &d);
+        // The largest vertical angle of all, less a tenth: over at one wire
+        // point at least.
+        let down = most.iter().filter_map(|(_, _, v)| v[0]).fold(0.0, f64::max);
+        let limit = |name: &str| ohl_clearance::departure_limits::DepartureLimit {
+            name: name.into(),
+            ..Default::default()
+        };
+        let mut limits = Limits::default();
+        let mut a = limit("clamp A");
+        a.max_down_deg = Some(down - 0.1);
+        a.max_turned_deg = Some(90.0);
+        limits.add("a.ohlr", std::slice::from_ref(&a));
+        limits.add("b.ohlr", std::slice::from_ref(&a));
+        assert_eq!(limits.given.len(), 1, "the same limit in two files: once");
+        let r = against(&line, &d, &limits);
+        let over: Vec<&LimitRow> = r.rows.iter().filter(|r| !r.pass()).collect();
+        let by_hand = most
+            .iter()
+            .filter(|(_, _, v)| v[0].is_some_and(|v| v > down - 0.1))
+            .count();
+        assert_eq!((over.len(), r.over()), (by_hand, by_hand));
+        assert_eq!(r.rows[0].value, down);
+        assert!(r.rows[0].usage() > 1.0);
+        for row in &r.rows {
+            let of = |(at, side, v): &((&str, usize), &str, [Option<f64>; 5])| {
+                let k = match row.angle {
+                    Angle::Down => 0,
+                    _ => 4,
+                };
+                (*at == (row.at.0.as_str(), row.at.1) && (*side == row.side || k == 4))
+                    .then_some(v[k])
+                    .flatten()
+            };
+            let v = most.iter().find_map(of).unwrap();
+            assert_eq!(row.value, v.max(0.0));
+        }
+        assert!(r.not_checked[0].contains("above the horizontal; horizontal"));
+        let made = report(&line, &d, &limits, "Example", "2026-12-25");
+        assert!(made.flagged && made.verdict.contains("NOT ALL CHECKED"));
+        assert_eq!(made.others[0].0, "limits");
+        assert!(made.document.html().contains("a.ohlr, b.ohlr"));
+        // Only a case the report has not, or a wire the line has not.
+        for (cases, wires, words) in [
+            (
+                vec!["no such case".to_owned()],
+                Vec::new(),
+                "not in this report: no such case",
+            ),
+            (
+                Vec::new(),
+                vec!["no such wire".to_owned()],
+                "takes no wire point",
+            ),
+        ] {
+            let mut b = a.clone();
+            (b.cases, b.wires) = (cases, wires);
+            let mut limits = Limits::default();
+            limits.add("b.ohlr", &[b]);
+            let r = against(&line, &d, &limits);
+            assert!(r.rows.is_empty(), "{words}");
+            assert!(
+                r.not_checked.iter().any(|n| n.contains(words)),
+                "{:?}",
+                r.not_checked
+            );
+        }
+        // No uplift allowed at all: 0 is within, anything above it not.
+        let mut b = limit("no uplift");
+        b.max_up_deg = Some(0.0);
+        let mut limits = Limits::default();
+        limits.add("b.ohlr", &[b]);
+        for row in &against(&line, &d, &limits).rows {
+            assert_eq!(row.pass(), row.value == 0.0);
+            assert_eq!(row.usage() == 0.0, row.pass());
+        }
+        // A file that does not read may hold a limit.
+        limits.not_read.push("c.ohlr: no".into());
+        let made = report(&line, &d, &limits, "Example", "2026-12-25");
+        assert!(made.flagged && made.not_safe.iter().any(|n| n.contains("c.ohlr: no")));
     }
 }

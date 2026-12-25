@@ -101,8 +101,9 @@ mod guide_tests {
     fn the_window_keeps_the_aviation_limit_it_read() {
         let model = crate::bench::synthetic();
         let with = RuleSet::parse(
-            "format = \"ohl-clearance-rules\"\nversion = 3\nname = \"x\"\n\
+            "format = \"ohl-clearance-rules\"\nversion = 4\nname = \"x\"\n\
              [aviation]\nheight_limit = \"60 m\"\nsource = \"a law, article 1\"\n\
+             [[departure_limit]]\nname = \"clamp A\"\nmax_down_deg = 12.0\n\
              [[rule]]\nname = \"Ground\"\ntarget = \"ground\"\nvertical = 7.0\n",
         )
         .unwrap();
@@ -114,13 +115,16 @@ mod guide_tests {
             assert!(words.contains("60 m") && words.contains("a law, article 1"));
             let written = w.rule_set();
             assert_eq!(written.aviation, with.aviation);
+            assert_eq!(written.departure_limits, with.departure_limits);
             assert!(written.to_toml().contains("[aviation]"));
             // A file without one: none kept, nothing said.
             let mut without = with.clone();
             without.aviation = None;
+            without.departure_limits.clear();
             w.take(&model, &without);
             assert!(w.aviation.is_none() && w.aviation_words().is_none());
             assert!(!w.rule_set().to_toml().contains("[aviation]"));
+            assert_eq!(w.rule_set().departure_limits, []);
         }
     }
 
@@ -277,6 +281,9 @@ pub struct ZoneWindow {
     /// preset read: not checked here, kept and written back with the rules
     /// (decided 2026-12-12, O34 question f: the structure heights read it).
     pub aviation: Option<ohl_clearance::rules::Aviation>,
+    /// The limits of the departure angles (`[[departure_limit]]`) of the
+    /// last rule file or preset read: kept and written back too.
+    pub departure_limits: Vec<ohl_clearance::departure_limits::DepartureLimit>,
     loaded: bool,
     dirty: bool,
     pub(crate) status: Option<(String, bool)>,
@@ -431,6 +438,7 @@ impl ZoneWindow {
             scope: check_ui::Scope::default(),
             file: None,
             aviation: None,
+            departure_limits: Vec::new(),
             loaded: false,
             dirty: false,
             status: None,
@@ -590,6 +598,7 @@ impl ZoneWindow {
         self.keep_a_rule();
         // Its aviation height limit (O34 question f): the file's, kept.
         self.aviation = set.aviation.clone();
+        self.departure_limits = set.departure_limits.clone();
         if let Some(w) = width {
             self.zone.width = w;
         }
@@ -615,6 +624,7 @@ impl ZoneWindow {
         let set: Vec<ZoneRule> = self.rules.iter().filter(|r| !unset(r)).cloned().collect();
         let mut out = zone::to_rule_set(self.title(), &self.zone, &self.wind, &self.check, &set);
         out.aviation = self.aviation.clone();
+        out.departure_limits = self.departure_limits.clone();
         out
     }
 
@@ -663,6 +673,10 @@ impl ZoneWindow {
                         if p.rules.aviation.is_some() {
                             self.aviation = p.rules.aviation.clone();
                         }
+                        ohl_clearance::departure_limits::merge(
+                            &mut self.departure_limits,
+                            &p.rules.departure_limits,
+                        );
                         let theirs = zone::from_rule_set(
                             &p.rules,
                             measure,
@@ -1031,6 +1045,7 @@ impl ZoneWindow {
                     if let Some(words) = self.aviation_words() {
                         ui.label(egui::RichText::new(words).small().weak());
                     }
+                    check_ui::departure_limits_kept(ui, &self.departure_limits);
                     ui.separator();
                     guide = guide.or(check_ui::section(
                         ui,

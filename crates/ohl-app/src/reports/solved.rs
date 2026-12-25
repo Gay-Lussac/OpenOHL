@@ -286,6 +286,11 @@ impl ReportsWindow {
                 ))
             }))
             .collect();
+        let limits = if kind == Kind::Departure {
+            super::departure_limits(model)
+        } else {
+            Default::default()
+        };
         let title = ohl_reports::title_of(&whole, "Line");
         let date = ohl_drawing::today();
         let done = Arc::new(AtomicUsize::new(0));
@@ -334,7 +339,7 @@ impl ReportsWindow {
                     },
                     &run,
                 );
-                ohl_reports::departure::report(&whole, &d, &title, &date)
+                ohl_reports::departure::report(&whole, &d, &limits, &title, &date)
             };
             local.finish(check, started.elapsed());
             Ok(Made::of(kind, &whole.crs, report).covering(on.notes()))

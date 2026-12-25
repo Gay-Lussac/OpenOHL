@@ -1993,7 +1993,10 @@ usage is made from), the departure angles with the blowout, the usage of
 wires, strings and structures from the last run of each check (not run or
 out of date said first), and the alignment points; `ohl report
 spans|departure|usage|alignments`
-([Reports](docs/user-guide/reports.md#wind-and-weight-spans)).
+([Reports](docs/user-guide/reports.md#wind-and-weight-spans)). The
+angles are compared with the limits a rule file gives
+([`[[departure_limit]]`](docs/user-guide/terrain.md#limits-of-the-departure-angles-departure_limit);
+none given: not checked, said).
 *Next:* the material per structure as a printable page (without prices),
 the wire data sheet, the danger trees, galloping and thermal checks as
 documents with a cross-section each, the structure load tables with a
