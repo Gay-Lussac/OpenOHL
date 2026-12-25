@@ -117,6 +117,52 @@ fn the_structure_loads_keep_the_worst_set() {
     );
 }
 
+/// Each section at a tower under a set of its own (2026-12-25; before, all of
+/// them under one at a time, where the two balance): the pull along the line
+/// that is left with S1 under one route's set and S2 under the other's.
+#[test]
+fn the_structure_loads_take_each_section_under_its_own_set() {
+    let dir = folder("each-section");
+    std::fs::write(
+        dir.join("loads.ohllc"),
+        "format = \"ohl-load-cases\"\nversion = 1\nname = \"invented\"\n\
+         [[case]]\nname = \"along\"\nweather = \"oblique\"\ncondition = \"initial\"\n\
+         vertical = 0.0\ntransverse = 0.0\n",
+    )
+    .unwrap();
+    let file = root().join("crates/ohl-loads/tests/data/two-sections-two-sets.ohl.json");
+    let line = ohl_line::Line::load(&file).unwrap();
+    let run = |name: &str, line: &ohl_line::Line| {
+        let file = dir.join(format!("{name}.ohl.json"));
+        std::fs::write(&file, line.to_json()).unwrap();
+        let csv = dir.join(format!("{name}.csv"));
+        let (_, out, err) = common::ohl_status(&[
+            "line".as_ref(),
+            file.as_os_str(),
+            "--weather".as_ref(),
+            dir.join("cases.ohlwc").as_os_str(),
+            "--load-cases".as_ref(),
+            dir.join("loads.ohllc").as_os_str(),
+            "--loads-csv".as_ref(),
+            csv.as_os_str(),
+        ]);
+        assert!(!err.contains("error:"), "{out}{err}");
+        let table = std::fs::read_to_string(&csv).unwrap();
+        let at = column(&table, 9, &|r| r[1] == "T2" && r[2] == "W1");
+        assert_eq!(at.len(), 1, "{table}");
+        (at[0].abs(), out)
+    };
+    let (mixed, said) = run("two", &line);
+    assert!(mixed > 2_000.0, "{mixed} N");
+    assert!(
+        said.contains("T2 under ") && said.contains("(S1)") && said.contains("(S2)"),
+        "{said}"
+    );
+    let (one, said) = run("one", &line.with_parameters(&line.parameters()));
+    assert!(one < 1.0, "{one} N");
+    assert!(!said.contains("Parameters per route"), "{said}");
+}
+
 #[test]
 fn the_wire_clearances_keep_the_worst_set() {
     let dir = folder("clearances");

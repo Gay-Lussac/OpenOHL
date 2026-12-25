@@ -319,11 +319,57 @@ fn the_structure_loads_keep_the_larger_usage_under_each_set() {
         }
     }
     assert!(compared > 0, "some structure computed under the other set");
-    let note = ohl_loads::parameter_sets::loads_note(&m.line).unwrap();
+    let note = ohl_loads::parameter_sets::loads_note(&m.line, false).unwrap();
     assert!(
         note.contains("computed again under each other set"),
         "{note}"
     );
+}
+
+/// Each section at a tower under a set of its own (2026-12-25; before, all of
+/// them under one at a time): two sections pulling T2 from either side balance
+/// under one set, and not under two. The mixed one is kept, with its loads,
+/// named; without the other route's set the tower is as before.
+#[test]
+fn the_structure_loads_take_each_section_under_its_own_set() {
+    let mut m = synthetic();
+    m.sources.load_cases = Some(root().join("examples/synthetic-line/load-cases.ohllc"));
+    let file = root().join("crates/ohl-loads/tests/data/two-sections-two-sets.ohl.json");
+    let line = ohl_line::Line::load(&file).unwrap();
+    let mut oblique = m.cases[0].case.clone();
+    oblique.name = "oblique".into();
+    oblique.wind_pressure = ohl_core::units::Stress::from_pascals(1000.0);
+    oblique.wind_direction = Some(ohl_weather::WindDirection::Angle(45.0));
+    // Only what pulls along the line: nothing to compare but the loads.
+    let mut case = ohl_loads::LoadCase::from_weather("oblique");
+    (case.vertical, case.transverse) = (0.0, 0.0);
+    let run = |line: &ohl_line::Line| {
+        let inputs = crate::loads::Inputs {
+            line: line.clone(),
+            weather: vec![oblique.clone()],
+            cases: Ok(vec![case.clone()]),
+            known: vec!["oblique".into()],
+            ..load_inputs(&m)
+        };
+        let run = crate::loads::run(&inputs, &crate::loads::Stages::default(), 0).unwrap();
+        let loads = run.loads.unwrap();
+        assert_eq!(loads.len(), 1);
+        assert!(loads[0].parts.is_empty());
+        let along = (loads[0].loads.iter())
+            .find(|l| l.structure == "T2" && l.point == "W1")
+            .unwrap()
+            .factored[1];
+        (along.abs(), loads[0].notes.join("\n"))
+    };
+    let (mixed, said) = run(&line);
+    assert!(mixed > 2_000.0, "{mixed} N");
+    assert!(
+        said.contains("T2 under ") && said.contains("(S1)") && said.contains("(S2)"),
+        "{said}"
+    );
+    let (one, said) = run(&line.with_parameters(&line.parameters()));
+    assert!(one < 1.0, "{one} N");
+    assert!(!said.contains("Parameters per route"), "{said}");
 }
 
 /// C3's question 14: the check windows' own settings the finest of the

@@ -591,3 +591,44 @@ fn wire_findings(
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A reader who may not see route B.
+    struct NotB;
+
+    impl Viewer for NotB {
+        fn see(&mut self, _: &Neighbour) -> bool {
+            true
+        }
+        fn routes(&mut self, _: &Neighbour) -> Option<BTreeSet<String>> {
+            None
+        }
+        fn names_hidden(&self, text: &str) -> bool {
+            text.contains("route B")
+        }
+        fn wires_left_out(&self, _: &str) -> Vec<String> {
+            Vec::new()
+        }
+    }
+
+    /// A case with each section under a set of its own (2026-12-25) names the
+    /// routes no more than one with a single set does.
+    #[test]
+    fn a_combination_of_sets_names_no_hidden_route() {
+        let seen = |name: &str| set_seen(&NotB, name);
+        for name in [
+            "ice, under route B's parameters",
+            "ice, under the line's parameters (S1) and route B's parameters (S2)",
+        ] {
+            assert_eq!(
+                seen(name),
+                "ice, under the parameters of a route you may not see"
+            );
+        }
+        let name = "ice, under the line's parameters (S1) and route A's parameters (S2)";
+        assert_eq!(seen(name), name);
+    }
+}

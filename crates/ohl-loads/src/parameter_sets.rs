@@ -7,9 +7,10 @@
 //! structures where a section of several sets hangs computed again under each
 //! of them, the worst kept and its set named. One copy for OHL-Design, the
 //! command line and the server's scoped checks (2026-12-24: before, only
-//! OHL-Design did, and the others took the first route's set).
+//! OHL-Design did, and the others took the first route's set). Each section
+//! at a tower under a set of its own: [`crate::each_set`].
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use crate::capacity::{CaseUsage, StructureUsage, marks};
 use crate::{AttachmentLoad, CaseLoads};
@@ -69,15 +70,17 @@ pub fn load_variants(line: &ohl_line::Line) -> Vec<(String, ohl_line::Line, BTre
 /// of their own: each section under its routes' parameters; the
 /// structures computed again under each other set of their sections, the
 /// larger usage kept ([`load_variants`]); where several sections on
-/// routes of different parameters hang at one structure, that each set is
-/// taken for all of them at once — NOT ON THE SAFE SIDE, with what is left
-/// out, why it can be unsafe and what makes it safe. None: one set.
+/// routes of different parameters hang at one structure, that every
+/// combination of their sets is taken too ([`crate::each_set`]), and where
+/// not — NOT ON THE SAFE SIDE, with what is left out, why it can be unsafe
+/// and what makes it safe. None: one set. `flexible`: at calculation level 3
+/// or 4.
 ///
 /// C3's question 16: with the NOT ON THE SAFE SIDE notes of the routes'
 /// library sets ([`ohl_line::Line::route_library_notes`]).
-pub fn loads_note(line: &ohl_line::Line) -> Option<String> {
+pub fn loads_note(line: &ohl_line::Line, flexible: bool) -> Option<String> {
     let libraries = line.route_library_notes();
-    let parameters = parameters_loads_note(line);
+    let parameters = parameters_loads_note(line, flexible);
     if libraries.is_empty() {
         return parameters;
     }
@@ -87,7 +90,7 @@ pub fn loads_note(line: &ohl_line::Line) -> Option<String> {
 }
 
 /// [`loads_note`] of the parameter sets alone.
-fn parameters_loads_note(line: &ohl_line::Line) -> Option<String> {
+fn parameters_loads_note(line: &ohl_line::Line, flexible: bool) -> Option<String> {
     if !line.has_route_parameters() {
         return None;
     }
@@ -120,50 +123,15 @@ fn parameters_loads_note(line: &ohl_line::Line) -> Option<String> {
         again.len(),
         list(&again)
     );
-    if let Some(mixed) = mixed_sets_note(line, &|_| true) {
+    for more in crate::each_set::notes(line, &|_| true, flexible) {
         out.push(' ');
-        out.push_str(&mixed);
+        out.push_str(&more);
     }
     Some(out)
 }
 
-/// NOT ON THE SAFE SIDE: the structures `on` says where several sections on
-/// routes of different parameters hang, each set taken for all of them at
-/// once. None: no such structure.
-pub fn mixed_sets_note(line: &ohl_line::Line, on: &dyn Fn(&str) -> bool) -> Option<String> {
-    let sets = line.parameter_sets();
-    let mut several: BTreeMap<&str, usize> = BTreeMap::new();
-    for (k, s) in line.sections.iter().enumerate() {
-        if sets.own[k].len() < 2 {
-            continue;
-        }
-        let at: BTreeSet<&str> = s.points.iter().map(|p| p.structure.as_str()).collect();
-        for t in at {
-            *several.entry(t).or_default() += 1;
-        }
-    }
-    let mixed: Vec<String> = several
-        .into_iter()
-        .filter(|(t, n)| *n >= 2 && on(t))
-        .map(|(t, _)| t.to_owned())
-        .collect();
-    (!mixed.is_empty()).then(|| {
-        format!(
-            "NOT ON THE SAFE SIDE: at {} structure(s) several sections on routes of different \
-                parameters hang ({}); each set is taken for all of them at once — what is left \
-                out: one of them under one route's parameters and another under another's at the \
-                same time; why it can be unsafe: their wires may each pull hardest under a \
-                different route's parameters, and their loads on the structure add up; what makes \
-                it safe: the same parameters on the routes sharing those structures (Project › \
-                Criteria › Parameters per route).",
-            mixed.len(),
-            list(&mixed)
-        )
-    })
-}
-
 /// The first ten of `names`.
-fn list(names: &[String]) -> String {
+pub(crate) fn list(names: &[String]) -> String {
     let mut first: Vec<&str> = names.iter().take(10).map(String::as_str).collect();
     if names.len() > 10 {
         first.push("…");
@@ -173,7 +141,7 @@ fn list(names: &[String]) -> String {
 
 /// The largest factored load of a structure's points, its resultant, N, and
 /// the point.
-fn largest<'a>(loads: &'a [AttachmentLoad], structure: &str) -> Option<(f64, &'a str)> {
+pub(crate) fn largest<'a>(loads: &'a [AttachmentLoad], structure: &str) -> Option<(f64, &'a str)> {
     loads
         .iter()
         .filter(|l| l.structure == structure)
@@ -185,7 +153,7 @@ fn largest<'a>(loads: &'a [AttachmentLoad], structure: &str) -> Option<(f64, &'a
 }
 
 /// The largest factored load by size per component over a structure's points.
-fn components(loads: &[AttachmentLoad], structure: &str) -> [f64; 3] {
+pub(crate) fn components(loads: &[AttachmentLoad], structure: &str) -> [f64; 3] {
     loads
         .iter()
         .filter(|l| l.structure == structure)
@@ -213,9 +181,6 @@ pub fn keep_worst(
     at: &BTreeSet<String>,
     words: &str,
 ) {
-    use ohl_structures_fe::check::usage_order;
-    let used = |s: &StructureUsage| s.governing().map(|c| c.usage);
-    let show = |u: Option<f64>| u.map_or("none".to_owned(), |u| format!("{u:.2}"));
     // (case, structure) taken from `other`.
     let mut taken: BTreeSet<(String, String)> = BTreeSet::new();
     for case in other_usage {
@@ -239,27 +204,12 @@ pub fn keep_worst(
             };
             let (a, b) = (used(&theirs), used(ours));
             let (their_load, own_load) = (largest(&their_loads, &id), largest(&own_loads, &id));
-            let newtons = |l: Option<(f64, &str)>| l.map_or(0.0, |l| l.0);
-            let (worse, by_load) = match (a, b) {
-                (Some(a), Some(b)) => (usage_order(a, b).is_gt(), false),
-                (Some(_), None) => (true, false),
-                (None, Some(_)) => (false, false),
-                (None, None) => (newtons(their_load) > newtons(own_load), true),
-            };
+            let (worse, by_load) = worse_of((a, their_load), (b, own_load));
             if worse {
                 std::mem::swap(&mut theirs, ours);
                 taken.insert((case.case.clone(), id.clone()));
             }
             // (`theirs` is now the one not kept.)
-            let kept = |l: Option<(f64, &str)>| {
-                l.map_or("none".to_owned(), |(n, p)| {
-                    format!(
-                        "{:.2} kN at {}",
-                        n / 1000.0,
-                        if p.is_empty() { "the body" } else { p }
-                    )
-                })
-            };
             let what = match (worse, by_load) {
                 (true, false) => format!(
                     "under {words} — the larger usage, kept (under its sections' own sets: {}; \
@@ -290,47 +240,17 @@ pub fn keep_worst(
                 } else {
                     (&own_loads, &their_loads)
                 };
-                let (k, l) = (components(k, &id), components(l, &id));
-                let more: Vec<String> = ["transverse", "longitudinal", "vertical"]
-                    .iter()
-                    .enumerate()
-                    .filter(|&(i, _)| l[i] > k[i] * (1.0 + 1e-9))
-                    .map(|(i, n)| {
-                        format!(
-                            "{n} {:.2} kN instead of {:.2} kN",
-                            l[i] / 1000.0,
-                            k[i] / 1000.0
-                        )
-                    })
-                    .collect();
-                if !more.is_empty() {
+                if let Some(more) = larger(components(l, &id), components(k, &id)) {
                     ours.notes.push(format!(
                         "NOT ON THE SAFE SIDE: with the other of the two sets a component of the \
-                            load is larger ({}), and nothing says which one the structure withstands \
-                            less. Safe: a structure type with its allowable loads, model or pole, so \
-                            that the usage decides",
-                        more.join(", ")
+                            load is larger ({more}), and nothing says which one the structure \
+                            withstands less. Safe: a structure type with its allowable loads, \
+                            model or pole, so that the usage decides"
                     ));
                     ours.noted += 1;
                 }
             }
-            // What the one not kept leaves out.
-            for m in theirs.missing {
-                if !ours.missing.contains(&m) {
-                    ours.missing.push(m);
-                }
-            }
-            for n in theirs.notes.into_iter().filter(|n| marks(n)) {
-                if !ours.notes.contains(&n) {
-                    ours.notes.push(n);
-                    ours.noted += 1;
-                }
-            }
-            for c in theirs.unknown_cases {
-                if !ours.unknown_cases.contains(&c) {
-                    ours.unknown_cases.push(c);
-                }
-            }
+            left_out(ours, theirs);
         }
     }
     // The loads of the structures taken from `other`.
@@ -370,9 +290,85 @@ pub fn keep_worst(
     }
 }
 
+/// The usage of `s`, by the check that uses it most.
+pub(crate) fn used(s: &StructureUsage) -> Option<f64> {
+    s.governing().map(|c| c.usage)
+}
+
+/// A usage in words.
+pub(crate) fn show(u: Option<f64>) -> String {
+    u.map_or("none".to_owned(), |u| format!("{u:.2}"))
+}
+
+/// The largest load at a point ([`largest`]) in words.
+pub(crate) fn kept(l: Option<(f64, &str)>) -> String {
+    l.map_or("none".to_owned(), |(n, p)| {
+        let at = if p.is_empty() { "the body" } else { p };
+        format!("{:.2} kN at {at}", n / 1000.0)
+    })
+}
+
+/// Whether the first of two (usage, largest load) is the worse, and whether
+/// by the load, neither having a usage.
+pub(crate) fn worse_of(
+    a: (Option<f64>, Option<(f64, &str)>),
+    b: (Option<f64>, Option<(f64, &str)>),
+) -> (bool, bool) {
+    let newtons = |l: Option<(f64, &str)>| l.map_or(0.0, |l| l.0);
+    match (a.0, b.0) {
+        (Some(x), Some(y)) => (ohl_structures_fe::check::usage_order(x, y).is_gt(), false),
+        (Some(_), None) => (true, false),
+        (None, Some(_)) => (false, false),
+        (None, None) => (newtons(a.1) > newtons(b.1), true),
+    }
+}
+
+/// The components ([`components`]) of `other` larger than those kept, in
+/// words. None: no one.
+pub(crate) fn larger(other: [f64; 3], kept: [f64; 3]) -> Option<String> {
+    let more: Vec<String> = ["transverse", "longitudinal", "vertical"]
+        .iter()
+        .enumerate()
+        .filter(|&(i, _)| other[i] > kept[i] * (1.0 + 1e-9))
+        .map(|(i, n)| {
+            format!(
+                "{n} {:.2} kN instead of {:.2} kN",
+                other[i] / 1000.0,
+                kept[i] / 1000.0
+            )
+        })
+        .collect();
+    (!more.is_empty()).then(|| more.join(", "))
+}
+
+/// Into `ours`, kept, what `theirs`, not kept, leaves out: its wires not
+/// solved, its notes that mark something, its unknown cases.
+pub(crate) fn left_out(ours: &mut StructureUsage, theirs: StructureUsage) {
+    for m in theirs.missing {
+        if !ours.missing.contains(&m) {
+            ours.missing.push(m);
+        }
+    }
+    for n in theirs.notes.into_iter().filter(|n| marks(n)) {
+        if !ours.notes.contains(&n) {
+            ours.notes.push(n);
+            ours.noted += 1;
+        }
+    }
+    for c in theirs.unknown_cases {
+        if !ours.unknown_cases.contains(&c) {
+            ours.unknown_cases.push(c);
+        }
+    }
+}
+
 /// `mine` with the loads at structures `from` taken from `theirs` (in
 /// place of the first of each structure's).
-fn swap_loads(mine: &mut Vec<AttachmentLoad>, theirs: &[AttachmentLoad], from: &BTreeSet<&str>) {
+pub(crate) fn swap_loads(
+    mine: &mut Vec<AttachmentLoad>,
+    theirs: &[AttachmentLoad],
+    from: &BTreeSet<&str>,
+) {
     let mut out = Vec::with_capacity(mine.len());
     let mut done: BTreeSet<&str> = Default::default();
     for l in mine.drain(..) {

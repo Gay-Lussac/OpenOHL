@@ -82,10 +82,15 @@ first, then the routes' in their order), and:
   with its loads; the structure's notes name the set that governs it
   ("Parameters per route: under route B's parameters — the larger
   usage, kept") and say the other's usage. Where several such sections
-  hang at one structure, each set is taken for all of them at once: the
-  results say so, **NOT ON THE SAFE SIDE** (one of them under one
-  route's parameters and another under another's at the same time is
-  not computed);
+  hang at one structure, each is also taken **under a set of its own**, in every
+  combination ("under the line's parameters (S1) and route B's parameters
+  (S2)", since 2026-12-25), and the worst is kept in the same way. At most 64
+  combinations per structure and load case; above, the result says **NOT ALL
+  CHECKED** with their number. Sections that are solved together (a common
+  assembly, a spacer, a jumper that pulls on them), and all of them at
+  calculation levels 3 and 4, take one set at a time: the results say so, **NOT
+  ON THE SAFE SIDE**, with what makes it safe. **OHL-Structure** gets each set and
+  each combination as a library case of its own, named with it;
 - the **electric and magnetic fields** are computed as before and again
   under each other set of the routes (the line preferring that set: its
   wires where its routes carry it, its **electrical settings** for every

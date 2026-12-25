@@ -124,6 +124,72 @@ fn a_placed_structure_takes_its_set_with_an_angled_wind_and_two_broken_wires() {
     assert_eq!(t3.len(), 3);
 }
 
+/// A structure whose sections are on routes of different parameters gets each
+/// case under each set and with each section under one of its own, named
+/// (2026-12-25; before, under the first route's alone, and nothing said): two
+/// sections pulling T2 from either side balance under one set, not under two.
+/// A structure of one section: under each set. A line of one set: the library's
+/// cases alone.
+#[test]
+fn a_structure_on_routes_of_two_sets_gets_every_combination() {
+    let (_, library, _) = example();
+    let file = "../../../crates/ohl-loads/tests/data/two-sections-two-sets.ohl.json";
+    let line = Line::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
+    let weather = ohl_weather::WeatherCases::parse(
+        "[[case]]\nname = \"oblique\"\ntemperature = \"15 °C\"\n\
+         wind_pressure = \"1000 Pa\"\nwind_direction = 45\n",
+    )
+    .unwrap()
+    .cases;
+    let lc = LoadCases::parse("[[case]]\nname = \"oblique\"\nweather = \"oblique\"\n")
+        .unwrap()
+        .cases;
+    let budget = ohl_wirefe::default_fe_budget();
+    let sent = |line: &Line| {
+        let cases = structure_cases(&weather, &lc);
+        structure_case_loads(line, &library, cases, &budget).unwrap()
+    };
+    let names = |v: &PlacedValues| -> Vec<String> {
+        v.library_cases.iter().map(|c| c.name.clone()).collect()
+    };
+    let loads = sent(&line);
+    let placed = placed_values_with(&loads, &line, "T2", "invented");
+    let all = names(&placed);
+    assert_eq!(all.len(), 4, "{all:?}");
+    assert_eq!(all[0], "oblique");
+    assert!(all[1..].iter().all(|n| n.starts_with("oblique, under ")));
+    let p = &placed.values.points[0];
+    let along: Vec<f64> = (all.iter())
+        .map(|n| {
+            (placed.values)
+                .get(n, &p.label, &p.sets, LineQuantity::Longitudinal)
+                .unwrap_or_else(|| panic!("{n}"))
+        })
+        .collect();
+    assert!(along[0].abs() < 1.0 && along[1].abs() < 1.0, "{along:?}");
+    assert!(
+        all[2..]
+            .iter()
+            .all(|n| n.contains("(S1)") && n.contains("(S2)"))
+    );
+    assert!(
+        along[2].abs() > 2_000.0 && along[2] * along[3] < 0.0,
+        "{along:?}"
+    );
+    // Through the file and back.
+    let read = PlacedValues::parse(&placed.to_json()).unwrap();
+    assert_eq!(names(&read), all);
+    // T1 holds S1 alone: under each set.
+    let t1 = names(&placed_values_with(&loads, &line, "T1", "invented"));
+    assert_eq!(t1.len(), 2, "{t1:?}");
+    // One set: the library's cases alone.
+    let one = line.with_parameters(&line.parameters());
+    let loads = sent(&one);
+    assert!(loads.under_sets.is_empty());
+    let placed = placed_values_with(&loads, &one, "T2", "invented");
+    assert_eq!(names(&placed), ["oblique"]);
+}
+
 /// An angle read back: named directions stay names (old files read), an
 /// angle is a number; mirrored left for right (θ → 180° − θ).
 #[test]

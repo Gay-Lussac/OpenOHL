@@ -8,6 +8,43 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (the structure loads, each section under its own route's parameters)
+
+Where several sections on routes of different parameters hang at one structure, its loads were computed
+with all of them under one set at a time; one under one route's and another under another's was left out,
+and said, **NOT ON THE SAFE SIDE**. Now every combination is taken and the worst kept, in OHL-Design, on the
+command line, on a network's shared towers and in the load cases OHL-Structure gets, by one function
+(`ohl_loads::each_set`). Built, in active development (not approved yet).
+[Theory](../theory/route-parameters.md#sections-on-routes-of-different-parameters-the-worst-kept).
+
+- **Exact, from the solves there are.** Each contribution to a load is kept by the section, post or jumper it
+  comes from; on rigid structures (calculation level 2) a section's part depends on its own set only, so the
+  parts of different solves can be added. They add up to the load as it was summed before, on every example
+  line and in every kind of case (still, ice, oblique wind, a wire broken in one span and in every span, a
+  structure with local factors).
+- **By hand:** two level 300 m spans ending at one tower from either side, one route with the cross-flow law
+  for oblique wind, the other with the projected area, 1000 Pa from 45°. Under one set the two balance along the
+  line; with one under each, the difference of the two tensions is left, 4.4 kN. A tower that takes 10 kN along
+  the line was shown as not used at all in that direction; it is used to 44 %.
+- **Checked against the line solved so:** with the one section on route A alone and the other on route B
+  alone, the tower's loads are those of the combination, also with a wire broken in each span.
+- **Broken wires and local factors** can be split exactly as well, so they are.
+- **Not split, and said as before:** sections solved together (a common assembly or one hanging wire point, a
+  spacer, a jumper that pulls on them; two sections ending on one point fixed to the structure are split), sections joined by a jumper whose load the structure carries, calculation levels 3 and 4,
+  a structure in different versions in the routes' libraries.
+- **At most 64 combinations** per structure and load case, those of one set at a time first; above it NOT ALL
+  CHECKED with the number. No shortcut to the worst one: the finite-element, pole and plugin checks are not
+  convex in the loads in a way that is proven for each.
+- **OHL-Structure** got each section under its first route's set only, and nothing said so. It now gets each
+  set and each combination as a case of its own.
+- **A line of one set** is computed as before, to the bit, and nothing more is done for it.
+- **Cost**, on the command line, an invented line of 280 pylons and 120 sections, all on every route, 3 load
+  cases with oblique wind, every pylon checked by finite elements (processor time): with one set 6.5 s, as
+  before; with two 10.4 s (before 9.2 s); with four 21.3 s (before 14.1 s, up to 64 combinations at 40 of the
+  pylons). Where two sets give a section the same loads, as with the wind square to the line here, nothing is
+  added. In the examples the worst of these pylons stayed one with every section under one set: their sections
+  run side by side and pull hardest under the same set.
+
 ## 2026-12-25 (another steel, the larger bolt's class, imports)
 
 Built, in active development (not approved yet).

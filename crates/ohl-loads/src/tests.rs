@@ -980,18 +980,15 @@ fn the_pull_with_an_estimated_stiffness_is_said() {
     assert!(!said(&line), "given: not said");
 }
 
-/// A jumper's support clamp loads the top of its string on the structure:
-/// at least half the string's weight down, and the jumper's weight it
-/// carries; the load is the jumper's.
-#[test]
-fn jumper_support_strings_load_their_tops() {
-    let (mut line, library, weather, cases) = setup();
+/// The example's jumper at T3 held up in its middle by a string of its own
+/// ("JI", 100 N, its top "JS"), cut to the length it hangs with.
+pub(crate) fn hold_the_jumper(line: &mut Line, library: &ohl_cables::Library) {
     let still = WeatherCase::still("still", ohl_core::units::Temperature::from_celsius(15.0));
-    let shapes: Vec<_> = ohl_line::solve::solve_line(&line, &library, &still)
+    let shapes: Vec<_> = ohl_line::solve::solve_line(line, library, &still)
         .into_iter()
         .map(Result::unwrap)
         .collect();
-    let free = ohl_line::jumper::solve_jumpers(&line, &library, &still, &shapes)
+    let free = ohl_line::jumper::solve_jumpers(line, library, &still, &shapes)
         .remove(0)
         .unwrap();
     let middle = free.points[free.points.len() / 2];
@@ -1021,6 +1018,15 @@ fn jumper_support_strings_load_their_tops() {
         ..Default::default()
     });
     line.validate().unwrap();
+}
+
+/// A jumper's support clamp loads the top of its string on the structure:
+/// at least half the string's weight down, and the jumper's weight it
+/// carries; the load is the jumper's.
+#[test]
+fn jumper_support_strings_load_their_tops() {
+    let (mut line, library, weather, cases) = setup();
+    hold_the_jumper(&mut line, &library);
     let budget = ohl_wirefe::default_fe_budget();
     let r = structure_loads(&line, &library, &weather, &cases.cases, &budget).unwrap();
     for c in &r {

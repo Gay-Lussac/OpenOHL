@@ -3569,6 +3569,9 @@ pub(crate) fn loads_with_usage(
 ) -> Result<LoadsUsage, String> {
     let budget = ohl_wirefe::default_fe_budget();
     let known: Vec<String> = cases.iter().map(|c| c.name.clone()).collect();
+    let usage_of = |line: &ohl_line::Line, loads: &[ohl_loads::CaseLoads]| {
+        ohl_loads::capacity::usage_with_sections(line, types, sections, library, all, loads)
+    };
     // On a line: this one, and the line under each other set of its routes'
     // parameters.
     let compute = |line: &ohl_line::Line| -> Result<LoadsUsage, String> {
@@ -3618,13 +3621,32 @@ pub(crate) fn loads_with_usage(
         // The wind on the structures' bands, and the ice and snow on
         // them (load case file version 4).
         ohl_loads::add_structure_loads(&mut results, line, types, sections, all);
-        let usage =
-            ohl_loads::capacity::usage_with_sections(line, types, sections, library, all, &results);
+        let usage = usage_of(line, &results);
         Ok((results, usage))
     };
     let (mut results, mut usage) = compute(line)?;
+    let mut others = Vec::new();
     for (words, variant, at) in ohl_loads::parameter_sets::load_variants(line) {
-        let (other, other_usage) = compute(&variant).map_err(|e| format!("under {words}: {e}"))?;
+        let other = compute(&variant).map_err(|e| format!("under {words}: {e}"))?;
+        others.push((other, at, words));
+    }
+    // Each section under a set of its own.
+    let states = {
+        let runs: Vec<ohl_loads::each_set::Run> = (others.iter())
+            .map(|((loads, _), at, words)| ohl_loads::each_set::Run {
+                words,
+                at,
+                loads: loads.iter().collect(),
+            })
+            .collect();
+        ohl_loads::each_set::states(line, &results.iter().collect::<Vec<_>>(), &runs)
+    };
+    let of_states = if states.loads.is_empty() {
+        Vec::new()
+    } else {
+        usage_of(line, &states.loads)
+    };
+    for ((other, other_usage), at, words) in others {
         ohl_loads::parameter_sets::keep_worst(
             &mut results,
             &mut usage,
@@ -3634,6 +3656,7 @@ pub(crate) fn loads_with_usage(
             &words,
         );
     }
+    ohl_loads::each_set::keep_worst(&mut results, &mut usage, &states, of_states);
     Ok((results, usage))
 }
 
@@ -3671,7 +3694,8 @@ fn structure_loads_report(
             None => ohl_sections::SectionLibrary::default(),
         };
         let (results, usage) = loads_with_usage(line, library, types, &sections, &all, &set.cases)?;
-        if let Some(n) = ohl_loads::parameter_sets::loads_note(line) {
+        let flexible = line.solver.structures.level().flexible();
+        if let Some(n) = ohl_loads::parameter_sets::loads_note(line, flexible) {
             println!("note: {n}");
         }
         println!(

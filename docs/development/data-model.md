@@ -3914,7 +3914,12 @@ and keep the worst (the envelope is no bound of a member force), the
 allowable-loads check the envelope. `CaseLoads::each_break()` makes a
 case of each break (`<case> (span k broken)`, its `broken.span` that
 span), which `ohl_structure_link::placed_values` writes into the
-line-values file instead of the envelope. The usage classification is
+line-values file instead of the envelope. `CaseLoads::parts`
+(`Vec<PartLoads {span, source, loads}>`, 2026-12-25; not stored): the same loads by
+what they come from (`LoadSource::{Section, Post, Jumpers}`), only while a line of
+several parameter sets is computed at calculation level 2 and only at the structures
+where several sections can be under different sets; `ohl_loads::each_set` makes the
+combinations of them (`states`), keeps the worst (`keep_worst`) and empties them. The usage classification is
 `ohl_structures_fe::check::{classify_usage, UsageClass, NEAR_FULL,
 usage_order}` (a usage that is not a number: over, ranked above every
 other), re-exported by `ohl-structure-link`. The usage
@@ -4260,7 +4265,9 @@ structure's groups of the load case library, nothing else —
 `ohl_structure_link::structure_cases(weather, load_cases)` →
 `StructureCases {library, library_weather, local}`,
 `structure_case_loads` → `StructureCaseLoads {local, library,
-library_weather, library_failed, library_names}`, `placed_values_with`
+library_weather, library_failed, library_names, under_sets}` (`under_sets`,
+2026-12-25: per structure the cases under each other parameter set and combination
+of sets, named with them), `placed_values_with`
 filtering by `Line::case_sets`; `placed_values(loads, line, structure,
 line_name)`; with the line check's Use local conditions ticked every case
 takes the local conditions, `StructureCases::with_local`, said in the note

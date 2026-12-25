@@ -59,7 +59,10 @@ Each word means one thing, everywhere in OpenOHL.
    cases**, with the same factors as in ③, and with their unfactored
    forces per point: an **extra case** of yours takes the forces of any
    of them (broken-wire cases too) with your own factors. Nothing else
-   arrives (since 2026-11-15).
+   arrives (since 2026-11-15). Where the structure's sections are on [routes of
+   different parameters](route-parameters.md), each case arrives once more per
+   set and combination of sets, named with it ("ice, under route B's parameters",
+   since 2026-12-25).
 7. **⑥ OHL-Structure** solves the load table — library cases and extra
    cases, with typed values on top — and checks the members, the pole
    and the joints. This verdict is OHL-Structure's; the line's usage

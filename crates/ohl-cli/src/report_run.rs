@@ -1045,7 +1045,8 @@ fn usage(
         }
         None => None,
     };
-    let mut loads_notes: Vec<String> = ohl_loads::parameter_sets::loads_note(&l.line)
+    let flexible = l.line.solver.structures.level().flexible();
+    let mut loads_notes: Vec<String> = ohl_loads::parameter_sets::loads_note(&l.line, flexible)
         .into_iter()
         .collect();
     if let Some(Ok((results, _))) = &loads {

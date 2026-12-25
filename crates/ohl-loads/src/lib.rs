@@ -121,6 +121,7 @@ pub mod capacity;
 // The line's calculation level in the checks of weather cases (plan of
 // 2026-11-15, phase 5).
 mod check_level;
+pub mod each_set;
 mod feet;
 // The structures' stiffness for the line's coupled solve (in active
 // development: the structure loads, and the checks through
@@ -1756,6 +1757,45 @@ fn set_pulls(pulls: &mut Vec<SetPulls>, set: u32) -> &mut SetPulls {
     &mut pulls[k]
 }
 
+/// What a part of the load at a point comes from ([`PartLoads`]).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LoadSource {
+    /// A section (its id): its wires, with the strings it hangs on and the
+    /// jumpers' estimated loads on its clamps.
+    Section(String),
+    /// A fixed post insulator's own weight and the wind on it (its label).
+    Post(String),
+    /// Jumpers: the strings of their support clamps, their ends where no
+    /// section ends. Several: those a hinged post holds together.
+    Jumpers(Vec<String>),
+}
+
+impl LoadSource {
+    /// Its name in [`AttachmentLoad::sections`].
+    fn name(&self) -> std::borrow::Cow<'_, str> {
+        match self {
+            Self::Section(s) | Self::Post(s) => s.into(),
+            Self::Jumpers(j) => match j.as_slice() {
+                [one] => one.into(),
+                several => several.join(", ").into(),
+            },
+        }
+    }
+}
+
+/// The loads of a case that come from one source, at the structures where
+/// sections may be under different parameter sets ([`each_set`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PartLoads {
+    /// The span broken, as in [`BrokenLoads::span`] (none: the case's loads).
+    pub span: Option<usize>,
+    /// What they come from.
+    pub source: LoadSource,
+    /// Its share of the load at each point, factored as the case says: the
+    /// shares of every source add up to the load.
+    pub loads: Vec<AttachmentLoad>,
+}
+
 /// The loads of a load case.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CaseLoads {
@@ -1801,6 +1841,11 @@ pub struct CaseLoads {
     /// passes. [`CaseLoads::loads`] is then per component the larger of
     /// the two. None: the rigid solve alone (calculation level 2).
     pub level: Option<FlexibleLoads>,
+    /// The loads by what they come from, at the structures where several
+    /// sections may be under different parameter sets ([`each_set`]); empty
+    /// on a line of one set and at calculation levels 3 and 4 (there every
+    /// wire of a structure moves the others).
+    pub parts: Vec<PartLoads>,
 }
 
 /// A load case's loads at calculation level 3 or 4 ([`CaseLoads::level`]).
@@ -2034,6 +2079,7 @@ impl CaseLoads {
                     loads,
                     broken_each: Vec::new(),
                     level: None,
+                    parts: Vec::new(),
                     notes: match v.level {
                         Some(n) => {
                             let mut notes = self.notes.clone();
@@ -2146,19 +2192,22 @@ pub fn section_structures(line: &Line, section: &str) -> Vec<String> {
 /// The structures whose strings hold jumper `jumper` of `line` (its
 /// support clamps), each once.
 pub fn jumper_structures(line: &Line, jumper: &str) -> Vec<String> {
+    (line.jumpers.iter().find(|j| j.id == jumper)).map_or_else(Vec::new, holding_structures)
+}
+
+/// [`jumper_structures`] of the jumper itself.
+fn holding_structures(j: &ohl_line::Jumper) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    if let Some(j) = line.jumpers.iter().find(|j| j.id == jumper) {
-        for c in j.supports() {
-            let s = c
-                .structure
-                .clone()
-                .or_else(|| j.from.structure().map(str::to_owned))
-                .or_else(|| j.to.structure().map(str::to_owned));
-            if let Some(s) = s
-                && !out.contains(&s)
-            {
-                out.push(s);
-            }
+    for c in j.supports() {
+        let s = c
+            .structure
+            .clone()
+            .or_else(|| j.from.structure().map(str::to_owned))
+            .or_else(|| j.to.structure().map(str::to_owned));
+        if let Some(s) = s
+            && !out.contains(&s)
+        {
+            out.push(s);
         }
     }
     out
@@ -2395,6 +2444,13 @@ pub fn structure_loads_at(
     set_notes.extend(ohl_line::post::free_hinged_notes(&line));
     set_notes.extend(ohl_line::post::jumper_held_hinged_notes(&line));
     set_notes.extend(ohl_line::post::pivoting_notes(&line));
+    // Where sections may be under different parameter sets, the loads kept
+    // by what they come from too (2026-12-25; a line of one set: nothing).
+    let apart = match level {
+        None => each_set::structures(&line),
+        Some(_) => Default::default(),
+    };
+    let apart = (!apart.is_empty()).then_some(&apart);
     let one = |case: &LoadCase| -> Result<CaseLoads, String> {
         let w = weather
             .iter()
@@ -2560,6 +2616,7 @@ pub fn structure_loads_at(
         let flexible = level.map(|l| l.structures_for(&case.name));
         let mut acc = flexible.as_ref().map(|_| LevelAcc::default());
         let mut lifted = ohl_line::solve::LiftedStrings::default();
+        let mut parts: Vec<PartLoads> = Vec::new();
         let (mut loads, failed, mut missing) = match &every {
             None => {
                 let out = case_loads_spans(
@@ -2571,9 +2628,11 @@ pub fn structure_loads_at(
                     first,
                     budget,
                     flexible.as_ref(),
+                    apart,
                 );
                 lifted.merge(&out.lifted);
-                let (at, failed, missing) = larger_of(out, &line, acc.as_mut(), None);
+                let (at, failed, missing, by_source) = larger_of(out, &line, acc.as_mut(), None);
+                parts = by_source;
                 (at.into_values().collect::<Vec<_>>(), failed, missing)
             }
             Some((section, broken)) => {
@@ -2595,14 +2654,12 @@ pub fn structure_loads_at(
                         Some(k),
                         budget,
                         flexible.as_ref(),
+                        apart,
                     );
                     lifted.merge(&out.lifted);
-                    let (at, f, m) = larger_of(
-                        out,
-                        &line,
-                        acc.as_mut(),
-                        (broken.len() > 1).then_some(k + 1),
-                    );
+                    let span = (broken.len() > 1).then_some(k + 1);
+                    let (at, f, m, by_source) = larger_of(out, &line, acc.as_mut(), span);
+                    parts.extend(by_source.into_iter().map(|p| PartLoads { span, ..p }));
                     if broken.len() > 1 {
                         each.push(BrokenLoads {
                             span: k + 1,
@@ -2725,6 +2782,7 @@ pub fn structure_loads_at(
             unknown_sets: unknown.clone(),
             lifted,
             level: level_loads,
+            parts,
         };
         // A structure not taking the case: none of its loads in the
         // level's sets either.
@@ -3010,20 +3068,21 @@ fn envelope(e: &mut AttachmentLoad, l: &AttachmentLoad, line: &Line) {
     ];
 }
 
+/// The loads by (structure, point).
+type ByPoint = BTreeMap<(String, String), AttachmentLoad>;
+
 /// What [`case_loads`] gives: the loads by (structure, point), the
-/// sections and jumpers not solved (in words, and per structure).
-type Loads = (
-    BTreeMap<(String, String), AttachmentLoad>,
-    Vec<String>,
-    Vec<MissingWire>,
-);
+/// sections and jumpers not solved (in words, and per structure), and the
+/// loads by what they come from ([`CaseLoads::parts`]).
+type Loads = (ByPoint, Vec<String>, Vec<MissingWire>, Vec<PartLoads>);
 
 /// The loads at the structures' points of load case `case` in weather
 /// case `w`, the wires of the spans `broken` (per section, spans from 0;
 /// the whole phase or some subconductors, [`Break`]) broken together
 /// when given; `named` the broken span the loads name
 /// ([`AttachmentLoad::broken_span`], from 0); with the sections and
-/// jumpers that did not solve.
+/// jumpers that did not solve; at the structures `apart` also by what they
+/// come from ([`CaseLoads::parts`]).
 #[allow(clippy::too_many_arguments)]
 fn case_loads(
     line: &Line,
@@ -3034,6 +3093,7 @@ fn case_loads(
     named: Option<usize>,
     budget: &Budget,
     flexible: Option<&ohl_line::solve::flexible::Structures>,
+    apart: Option<&std::collections::BTreeSet<String>>,
 ) -> CaseOut {
     let calculation = Calculation::ALL
         .into_iter()
@@ -3059,7 +3119,7 @@ fn case_loads(
         for shape in results.iter().flatten() {
             lifted.borrow_mut().add(&case.name, shape);
         }
-        loads_of(line, library, w, case, results, span_of, broken)
+        loads_of(line, library, w, case, results, span_of, broken, apart)
     };
     // Calculation level 3: the line's coupled solve with the structures'
     // stiffness (its pass 0 the rigid solve, bit for bit).
@@ -3130,7 +3190,7 @@ fn case_loads(
             // Checked by the caller (the sections are there).
             Err(e) => {
                 return CaseOut {
-                    rigid: (BTreeMap::new(), vec![e.to_string()], Vec::new()),
+                    rigid: (BTreeMap::new(), vec![e.to_string()], Vec::new(), Vec::new()),
                     flexible: level_failed.map(Err),
                     lifted: Default::default(),
                 };
@@ -3163,9 +3223,12 @@ fn case_loads_spans(
     named: Option<usize>,
     budget: &Budget,
     flexible: Option<&ohl_line::solve::flexible::Structures>,
+    apart: Option<&std::collections::BTreeSet<String>>,
 ) -> CaseOut {
     if case.spans.is_empty() {
-        return case_loads(line, library, w, case, broken, named, budget, flexible);
+        return case_loads(
+            line, library, w, case, broken, named, budget, flexible, apart,
+        );
     }
     let facts = spans::Facts::of(line, Some(library));
     let groups = spans::plan(line, &facts, case, flexible.is_some());
@@ -3173,13 +3236,13 @@ fn case_loads_spans(
         .iter()
         .map(|(l, own)| {
             (
-                case_loads(l, library, w, case, broken, named, budget, flexible),
+                case_loads(l, library, w, case, broken, named, budget, flexible, apart),
                 own,
             )
         })
         .collect();
     fn keep(into: &mut Loads, from: Loads, own: &std::collections::BTreeSet<String>) {
-        let (at, failed, missing) = from;
+        let (at, failed, missing, parts) = from;
         into.0
             .extend(at.into_iter().filter(|((st, _), _)| own.contains(st)));
         for f in failed {
@@ -3192,8 +3255,14 @@ fn case_loads_spans(
                 into.2.push(m);
             }
         }
+        for mut p in parts {
+            p.loads.retain(|l| own.contains(&l.structure));
+            if !p.loads.is_empty() {
+                into.3.push(p);
+            }
+        }
     }
-    let mut rigid: Loads = (BTreeMap::new(), Vec::new(), Vec::new());
+    let mut rigid = Loads::default();
     let mut flex: Option<Result<(Loads, LevelInfo), String>> = None;
     let mut lifted = ohl_line::solve::LiftedStrings::default();
     for (mut out, own) in outs {
@@ -3211,7 +3280,7 @@ fn case_loads_spans(
             (Some(Ok((loads, info))), f) => {
                 let acc = f.get_or_insert_with(|| {
                     Ok((
-                        (BTreeMap::new(), Vec::new(), Vec::new()),
+                        Loads::default(),
                         LevelInfo {
                             points: Vec::new(),
                             passes: 0,
@@ -3380,9 +3449,9 @@ impl LevelAcc {
 /// rule of 2026-11-15), both kept in `acc` (with a broken wire in every span,
 /// as break `span`); without a flexible solve, the rigid loads.
 fn larger_of(out: CaseOut, line: &Line, acc: Option<&mut LevelAcc>, span: Option<usize>) -> Loads {
-    let (rigid, failed, missing) = out.rigid;
+    let (rigid, failed, missing, parts) = out.rigid;
     let Some(acc) = acc else {
-        return (rigid, failed, missing);
+        return (rigid, failed, missing, parts);
     };
     let keep = |into: &mut BTreeMap<(String, String), AttachmentLoad>,
                 each: &mut Vec<BrokenLoads>,
@@ -3397,7 +3466,7 @@ fn larger_of(out: CaseOut, line: &Line, acc: Option<&mut LevelAcc>, span: Option
     };
     keep(&mut acc.rigid, &mut acc.rigid_each, &rigid);
     match out.flexible {
-        Some(Ok(((flexible, f_failed, f_missing), info))) => {
+        Some(Ok(((flexible, f_failed, f_missing, _), info))) => {
             keep(&mut acc.flexible, &mut acc.flexible_each, &flexible);
             acc.passes = acc.passes.max(info.passes);
             acc.elapsed += info.elapsed;
@@ -3439,13 +3508,13 @@ fn larger_of(out: CaseOut, line: &Line, acc: Option<&mut LevelAcc>, span: Option
                     missing.push(x);
                 }
             }
-            (at, failed, missing)
+            (at, failed, missing, Vec::new())
         }
         Some(Err(why)) => {
             acc.failed.get_or_insert(why);
-            (rigid, failed, missing)
+            (rigid, failed, missing, parts)
         }
-        None => (rigid, failed, missing),
+        None => (rigid, failed, missing, parts),
     }
 }
 
@@ -3475,7 +3544,9 @@ struct LevelInfo {
 /// (O17, item 14's question 31, 2026-12-11): the jumpers solved here (on
 /// support clamps, at ends where no section ends, on posts) find their
 /// sections and their cuts' keys through them instead of searching the
-/// whole line; the same results.
+/// whole line; the same results. At the structures `apart` the loads also
+/// by what they come from ([`CaseLoads::parts`]).
+#[allow(clippy::too_many_arguments)]
 fn loads_of(
     line: &Line,
     library: &ohl_cables::Library,
@@ -3484,13 +3555,15 @@ fn loads_of(
     results: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
     span_of: Option<[usize; 3]>,
     broken: &[(String, Vec<Break>)],
+    apart: Option<&std::collections::BTreeSet<String>>,
 ) -> Loads {
     ohl_line::lookups::indexed(line, Some(library), || {
-        loads_of_open(line, library, w, case, results, span_of, broken)
+        loads_of_open(line, library, w, case, results, span_of, broken, apart)
     })
 }
 
 /// [`loads_of`] with the line's lookups open.
+#[allow(clippy::too_many_arguments)]
 fn loads_of_open(
     line: &Line,
     library: &ohl_cables::Library,
@@ -3499,14 +3572,20 @@ fn loads_of_open(
     results: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
     span_of: Option<[usize; 3]>,
     broken: &[(String, Vec<Break>)],
+    apart: Option<&std::collections::BTreeSet<String>>,
 ) -> Loads {
-    // (structure, point) → load.
-    let mut at: BTreeMap<(String, String), AttachmentLoad> = BTreeMap::new();
+    let mut sums = Sums {
+        line,
+        case,
+        at: BTreeMap::new(),
+        apart,
+        parts: BTreeMap::new(),
+    };
     let mut failed = Vec::new();
     let mut missing = Vec::new();
     let mut solved = Vec::with_capacity(results.len());
     let mut pulls: Vec<PointPulls> = Vec::new();
-    for (section, result) in line.sections.iter().zip(results) {
+    for (number, (section, result)) in line.sections.iter().zip(results).enumerate() {
         let shape = match result {
             Ok(shape) => shape,
             Err(e) => {
@@ -3524,6 +3603,7 @@ fn loads_of_open(
             .iter()
             .find(|(s, _)| *s == section.id)
             .map_or(&[][..], |(_, b)| b);
+        let source = LoadSource::Section(section.id.clone());
         for (k, (point, supports)) in section
             .points
             .iter()
@@ -3545,6 +3625,7 @@ fn loads_of_open(
                 })
                 .unwrap_or_else(|| vec![point.set]);
             pulls.push(PointPulls {
+                section: number,
                 structure: point.structure.clone(),
                 set: point.set,
                 sets: sets.clone(),
@@ -3558,24 +3639,11 @@ fn loads_of_open(
                     label: &support.label,
                     at: support.at,
                 };
-                add(
-                    &mut at,
-                    line,
-                    case,
-                    place,
-                    support.force,
-                    &sets,
-                    &section.id,
-                );
+                sums.add(place, support.force, &sets, &source);
                 // A pivoting post's hinge holding it by friction: its
                 // moment on the post's base (2026-11-15).
                 if support.moment != [0.0; 3] {
-                    let place = Place {
-                        structure: &point.structure,
-                        label: &support.label,
-                        at: support.at,
-                    };
-                    add_couple(&mut at, line, case, place, support.moment, &section.id);
+                    sums.add_couple(place, support.moment, &source);
                 }
             }
         }
@@ -3612,7 +3680,7 @@ fn loads_of_open(
                 label: &x.top,
                 at: middle,
             };
-            add(&mut at, line, case, place, f, &[], &x.label);
+            sums.add(place, f, &[], &LoadSource::Post(x.label.clone()));
         }
     }
     // Jumpers' support clamps: their strings pull on their tops (the
@@ -3626,6 +3694,7 @@ fn loads_of_open(
                 continue;
             }
         };
+        let source = LoadSource::Jumpers(vec![j.id.clone()]);
         // The local wind at its structures (roadmap O15).
         let local = line.jumper_wind_factor(j);
         for support in &shape.supports {
@@ -3667,7 +3736,7 @@ fn loads_of_open(
                     label: &string.top,
                     at: x.top,
                 };
-                add(&mut at, line, case, place, f, &[], &j.id);
+                sums.add(place, f, &[], &source);
             }
         }
     }
@@ -3723,6 +3792,7 @@ fn loads_of_open(
                     continue;
                 }
             };
+            let source = LoadSource::Jumpers(vec![j.id.clone()]);
             for (k, end) in [&j.from, &j.to].into_iter().enumerate() {
                 let Some(point) = end.point() else {
                     continue;
@@ -3735,10 +3805,10 @@ fn loads_of_open(
                         at: wire.position,
                     };
                     if shape.end_moments[k] != [0.0; 3] {
-                        add_couple(&mut at, line, case, place(), shape.end_moments[k], &j.id);
+                        sums.add_couple(place(), shape.end_moments[k], &source);
                     }
                     if !section_point(point) {
-                        add(&mut at, line, case, place(), force, &[point.set], &j.id);
+                        sums.add(place(), force, &[point.set], &source);
                     }
                     continue;
                 }
@@ -3796,7 +3866,7 @@ fn loads_of_open(
                         label: &wire.label,
                         at: wire.position,
                     };
-                    add(&mut at, line, case, place, force, &[point.set], &j.id);
+                    sums.add(place, force, &[point.set], &source);
                     continue;
                 }
                 let share = 1.0 / strings.len() as f64;
@@ -3821,7 +3891,7 @@ fn loads_of_open(
                         label: &string.top,
                         at: top.position(),
                     };
-                    add(&mut at, line, case, place, f, &[point.set], &j.id);
+                    sums.add(place, f, &[point.set], &source);
                 }
             }
         }
@@ -3829,7 +3899,7 @@ fn loads_of_open(
             let Some(structure) = line.structure(id) else {
                 continue;
             };
-            let source = top.jumpers.join(", ");
+            let source = LoadSource::Jumpers(top.jumpers.clone());
             // The wind on its members: across the line from the case's
             // side, its structure's local wind (N per m² of wind area).
             let wind = line
@@ -3871,7 +3941,7 @@ fn loads_of_open(
                             label: &m.top,
                             at: m.at,
                         };
-                        add(&mut at, line, case, place, m.on_top, &[top.set], &source);
+                        sums.add(place, m.on_top, &[top.set], &source);
                     }
                     let place = || Place {
                         structure: id,
@@ -3879,26 +3949,90 @@ fn loads_of_open(
                         at: base_at,
                     };
                     if force != [0.0; 3] {
-                        add(&mut at, line, case, place(), force, &[top.set], &source);
+                        sums.add(place(), force, &[top.set], &source);
                     }
                     if moment != [0.0; 3] {
-                        add_couple(&mut at, line, case, place(), moment, &source);
+                        sums.add_couple(place(), moment, &source);
                     }
                 }
                 Err(e) => failed.push(format!(
-                    "jumper {source}: the hinged post at {id} {wire}: {e} — free to pivot; its \
-                     loads not computed"
+                    "jumper {}: the hinged post at {id} {wire}: {e} — free to pivot; its loads \
+                     not computed",
+                    source.name()
                 )),
             }
         }
     }
     if span_of.is_some() {
-        for l in at.values_mut() {
+        for l in sums.all() {
             l.broken_span = span_of;
         }
     }
-    add_span_pulls(&mut at, line, &pulls);
-    (at, failed, missing)
+    add_span_pulls(&mut sums, &pulls);
+    let (at, parts) = sums.done();
+    (at, failed, missing, parts)
+}
+
+/// The loads at the points of a line as they are summed, and at the
+/// structures `apart` also by what they come from.
+struct Sums<'a> {
+    line: &'a Line,
+    case: &'a LoadCase,
+    /// (structure, point) → load.
+    at: ByPoint,
+    apart: Option<&'a std::collections::BTreeSet<String>>,
+    /// Per source, in the order they came, its share.
+    parts: BTreeMap<LoadSource, (usize, ByPoint)>,
+}
+
+impl Sums<'_> {
+    /// `f` on the loads, and on the share of `source` where `structure` is
+    /// kept apart.
+    fn each(&mut self, structure: &str, source: &LoadSource, f: impl Fn(&mut ByPoint)) {
+        f(&mut self.at);
+        if self.apart.is_some_and(|a| a.contains(structure)) {
+            let n = self.parts.len();
+            let part = self.parts.entry(source.clone());
+            f(&mut part.or_insert_with(|| (n, BTreeMap::new())).1);
+        }
+    }
+
+    /// [`add`] from `source`.
+    fn add(&mut self, place: Place, f: Point, sets: &[u32], source: &LoadSource) {
+        let (line, case, name) = (self.line, self.case, source.name());
+        self.each(place.structure, source, |at| {
+            add(at, line, case, place, f, sets, &name);
+        });
+    }
+
+    /// [`add_couple`] from `source`.
+    fn add_couple(&mut self, place: Place, m: Point, source: &LoadSource) {
+        let (line, case, name) = (self.line, self.case, source.name());
+        self.each(place.structure, source, |at| {
+            add_couple(at, line, case, place, m, &name);
+        });
+    }
+
+    /// Every load, the shares too.
+    fn all(&mut self) -> impl Iterator<Item = &mut AttachmentLoad> {
+        let shares = self.parts.values_mut().flat_map(|p| p.1.values_mut());
+        self.at.values_mut().chain(shares)
+    }
+
+    /// The loads, and the shares in the order their sources came.
+    fn done(self) -> (ByPoint, Vec<PartLoads>) {
+        let mut parts: Vec<(LoadSource, (usize, ByPoint))> = self.parts.into_iter().collect();
+        parts.sort_by_key(|p| p.1.0);
+        let parts = (parts.into_iter())
+            .filter(|p| !p.1.1.is_empty())
+            .map(|(source, (_, at))| PartLoads {
+                span: None,
+                source,
+                loads: at.into_values().collect(),
+            })
+            .collect();
+        (self.at, parts)
+    }
 }
 
 /// What the jumpers put on a hinged post's clamp where no section ends
@@ -3916,6 +4050,8 @@ struct HingedTop {
 /// The spans' horizontal pulls on one section point's clamp, for
 /// [`AttachmentLoad::pull_back`] and [`AttachmentLoad::pull_ahead`].
 struct PointPulls {
+    /// The section (its number in the line).
+    section: usize,
     structure: String,
     /// The section point's set.
     set: u32,
@@ -4002,84 +4138,104 @@ fn span_pulls(shape: &ohl_line::solve::SectionShape, k: usize) -> [[f64; 2]; 2] 
 /// strings with one that reports them (a TAK) — between that one's. The
 /// same pulls are kept per wire set of the clamp's section point
 /// ([`AttachmentLoad::pulls_by_set`]), with the same shares.
-fn add_span_pulls(
-    at: &mut BTreeMap<(String, String), AttachmentLoad>,
-    line: &Line,
-    pulls: &[PointPulls],
-) {
+fn add_span_pulls(sums: &mut Sums, pulls: &[PointPulls]) {
+    let line = sums.line;
     for p in pulls {
-        let labels = if p.labels.is_empty() {
+        // The one reporting its loads.
+        let by = if p.labels.is_empty() {
             pulls
                 .iter()
                 .find(|o| {
                     o.structure == p.structure && !o.labels.is_empty() && o.sets.contains(&p.set)
                 })
-                .map_or(&p.labels, |o| &o.labels)
+                .unwrap_or(p)
         } else {
-            &p.labels
+            p
         };
-        let (right, ahead) = axes(
-            line.structure(&p.structure)
-                .map_or(0.0, |s| s.orientation_deg),
-        );
-        let share = 1.0 / labels.len().max(1) as f64;
-        for label in labels {
-            // A post's load stands at its lever, under a key of its own.
-            let key = (p.structure.clone(), label.clone());
-            let e = if at.contains_key(&key) {
-                at.get_mut(&key)
-            } else {
-                at.range_mut((p.structure.clone(), String::new())..)
-                    .take_while(|((s, _), _)| *s == p.structure)
-                    .map(|(_, l)| l)
-                    .find(|l| {
-                        l.point == *label
-                            && p.verticals.iter().any(|v| l.sections.contains(&v.section))
-                    })
-            };
-            if let Some(e) = e {
-                e.span_verticals
-                    .extend(p.verticals.iter().map(|v| SpanVertical {
-                        vertical: share * v.vertical,
-                        ..v.clone()
-                    }));
-            }
-            if p.pulls == [[0.0; 2]; 2] {
-                continue;
-            }
-            let Some(e) = at.get_mut(&(p.structure.clone(), label.clone())) else {
-                continue;
-            };
-            // In the structure's axes, this point's share.
-            let local = |f: [f64; 2]| {
-                [
-                    share * (f[0] * right[0] + f[1] * right[1]),
-                    share * (f[0] * ahead[0] + f[1] * ahead[1]),
-                ]
-            };
-            let (back, forward) = (local(p.pulls[0]), local(p.pulls[1]));
-            let of_set = set_pulls(&mut e.pulls_by_set, p.set);
-            for i in 0..2 {
-                e.pull_back[i] += back[i];
-                e.pull_ahead[i] += forward[i];
-                of_set.back[i] += back[i];
-                of_set.ahead[i] += forward[i];
-            }
+        if sums.apart.is_none() {
+            add_point_pulls(&mut sums.at, line, p, &by.labels);
+        } else {
+            let source = LoadSource::Section(line.sections[by.section].id.clone());
+            sums.each(&p.structure, &source, |at| {
+                add_point_pulls(at, line, p, &by.labels);
+            });
+        }
+    }
+}
+
+/// [`add_span_pulls`] of one point: `labels` the structure points its loads
+/// are reported at.
+fn add_point_pulls(at: &mut ByPoint, line: &Line, p: &PointPulls, labels: &[String]) {
+    let (right, ahead) = axes(
+        line.structure(&p.structure)
+            .map_or(0.0, |s| s.orientation_deg),
+    );
+    let share = 1.0 / labels.len().max(1) as f64;
+    for label in labels {
+        // A post's load stands at its lever, under a key of its own.
+        let key = (p.structure.clone(), label.clone());
+        let e = if at.contains_key(&key) {
+            at.get_mut(&key)
+        } else {
+            at.range_mut((p.structure.clone(), String::new())..)
+                .take_while(|((s, _), _)| *s == p.structure)
+                .map(|(_, l)| l)
+                .find(|l| {
+                    l.point == *label && p.verticals.iter().any(|v| l.sections.contains(&v.section))
+                })
+        };
+        if let Some(e) = e {
+            e.span_verticals
+                .extend(p.verticals.iter().map(|v| SpanVertical {
+                    vertical: share * v.vertical,
+                    ..v.clone()
+                }));
+        }
+        if p.pulls == [[0.0; 2]; 2] {
+            continue;
+        }
+        let Some(e) = at.get_mut(&(p.structure.clone(), label.clone())) else {
+            continue;
+        };
+        // In the structure's axes, this point's share.
+        let local = |f: [f64; 2]| {
+            [
+                share * (f[0] * right[0] + f[1] * right[1]),
+                share * (f[0] * ahead[0] + f[1] * ahead[1]),
+            ]
+        };
+        let (back, forward) = (local(p.pulls[0]), local(p.pulls[1]));
+        let of_set = set_pulls(&mut e.pulls_by_set, p.set);
+        for i in 0..2 {
+            e.pull_back[i] += back[i];
+            e.pull_ahead[i] += forward[i];
+            of_set.back[i] += back[i];
+            of_set.ahead[i] += forward[i];
         }
     }
 }
 
 /// A point of a structure a load acts at.
+#[derive(Clone, Copy)]
 struct Place<'a> {
     structure: &'a str,
     label: &'a str,
     at: Point,
 }
 
+/// What the loads at point `label` with this lever are summed under.
+fn point_key(label: &str, lever: [f64; 3]) -> String {
+    if lever == [0.0; 3] {
+        return label.to_owned();
+    }
+    let [x, y, z] = lever;
+    format!("{label} @{x:.3},{y:.3},{z:.3}")
+}
+
 /// Adds force `f` (line axes, N, unfactored) at a point of a structure,
 /// from `source` (a section or a jumper) and the wires of `sets`.
 fn add(
-    loads: &mut BTreeMap<(String, String), AttachmentLoad>,
+    loads: &mut ByPoint,
     line: &Line,
     case: &LoadCase,
     place: Place,
@@ -4099,22 +4255,16 @@ fn add(
         })
         .filter(|d| d.iter().map(|x| x * x).sum::<f64>().sqrt() > 1e-3)
         .unwrap_or([0.0; 3]);
-    let (key, label) = if lever == [0.0; 3] {
-        (place.label.to_owned(), place.label.to_owned())
+    let label = if lever == [0.0; 3] {
+        place.label.to_owned()
     } else {
-        (
-            format!(
-                "{} @{:.3},{:.3},{:.3}",
-                place.label, lever[0], lever[1], lever[2]
-            ),
-            format!(
-                "{} (post, {:.2} m)",
-                place.label,
-                lever.iter().map(|x| x * x).sum::<f64>().sqrt()
-            ),
+        format!(
+            "{} (post, {:.2} m)",
+            place.label,
+            lever.iter().map(|x| x * x).sum::<f64>().sqrt()
         )
     };
-    let key = (place.structure.to_owned(), key);
+    let key = (place.structure.to_owned(), point_key(place.label, lever));
     let e = loads.entry(key.clone()).or_insert_with(|| AttachmentLoad {
         structure: place.structure.to_owned(),
         point: place.label.to_owned(),
@@ -4161,7 +4311,7 @@ fn add(
 /// Adds moment `m` (line axes, N·m, unfactored) on a point of a structure
 /// acting at `place.at` ([`AttachmentLoad::couple`]), from `source`.
 fn add_couple(
-    loads: &mut BTreeMap<(String, String), AttachmentLoad>,
+    loads: &mut ByPoint,
     line: &Line,
     case: &LoadCase,
     place: Place,
@@ -4358,6 +4508,9 @@ mod broken_tests;
 
 #[cfg(test)]
 mod default_tests;
+
+#[cfg(test)]
+mod each_set_tests;
 
 #[cfg(test)]
 mod not_safe_tests;

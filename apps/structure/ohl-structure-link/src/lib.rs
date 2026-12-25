@@ -713,6 +713,12 @@ pub struct StructureCaseLoads {
     /// The names of every case of the library (the groups' cases are
     /// checked against them).
     pub library_names: Vec<String>,
+    /// On a line whose routes carry parameters of their own, per structure
+    /// where a section may be under several of them: the library's cases
+    /// again under each other one, and with each section under one of its own
+    /// (`ohl_loads::each_set`), each a case named with them (2026-12-25;
+    /// before, every section under its first route's, unsaid).
+    pub under_sets: Vec<(String, CaseLoads)>,
 }
 
 /// The structure loads of the line's load case library
@@ -720,7 +726,8 @@ pub struct StructureCaseLoads {
 /// case on its own (`ohl_loads::structure_loads_each`: a faulty one fails
 /// only itself, 2026-11-14). Expected cost: that of the structure loads,
 /// about one solve of every section per case (seconds for a long line),
-/// bounded by `budget` per section.
+/// bounded by `budget` per section; once more per set of parameters its
+/// routes carry.
 pub fn structure_case_loads(
     line: &Line,
     library: &ohl_cables::Library,
@@ -729,6 +736,7 @@ pub fn structure_case_loads(
 ) -> Result<StructureCaseLoads, String> {
     let library_names: Vec<String> = cases.library.iter().map(|c| c.name.clone()).collect();
     let (mut lib, mut library_failed) = (Vec::new(), Vec::new());
+    let mut under_sets = Vec::new();
     if !cases.library.is_empty() {
         // A set of wind directions: one case per direction; some
         // subconductors of a bundle broken: one case per reading
@@ -737,34 +745,53 @@ pub fn structure_case_loads(
         // At calculation level 3 or 4 the structures set up once for
         // every case (their stiffness, their own wind and ice per case;
         // level 4 their full models).
-        let level = cases.level3.as_ref().map(|l| {
-            ohl_loads::prepare_structure_loads_at(
+        let compute = |line: &Line| {
+            let level = cases.level3.as_ref().map(|l| {
+                ohl_loads::prepare_structure_loads_at(
+                    line,
+                    library,
+                    &l.1,
+                    &l.2,
+                    &cases.library_weather,
+                    &expanded,
+                    l.0,
+                    budget,
+                    None,
+                    None,
+                )
+            });
+            ohl_loads::structure_loads_at(
                 line,
                 library,
-                &l.1,
-                &l.2,
                 &cases.library_weather,
                 &expanded,
-                l.0,
+                &library_names,
                 budget,
-                None,
-                None,
+                level.as_ref(),
             )
-        });
-        let each = ohl_loads::structure_loads_at(
-            line,
-            library,
-            &cases.library_weather,
-            &expanded,
-            &library_names,
-            budget,
-            level.as_ref(),
-        );
-        for (c, r) in expanded.iter().zip(each) {
+        };
+        for (c, r) in expanded.iter().zip(compute(line)) {
             match r {
                 Ok(l) => lib.push(l),
                 Err(e) => library_failed.push((c.set_name().to_owned(), e)),
             }
+        }
+        // The other sets of its routes' parameters.
+        let mut others = Vec::new();
+        for (words, variant, at) in ohl_loads::parameter_sets::load_variants(line) {
+            let mut loads = Vec::new();
+            for (c, r) in expanded.iter().zip(compute(&variant)) {
+                match r {
+                    Ok(l) => loads.push(l),
+                    Err(e) => library_failed
+                        .push((c.set_name().to_owned(), format!("under {words}: {e}"))),
+                }
+            }
+            others.push((words, at, loads));
+        }
+        under_sets = each_under_sets(line, &lib, &others);
+        for c in &mut lib {
+            c.parts = Vec::new();
         }
     }
     Ok(StructureCaseLoads {
@@ -773,7 +800,61 @@ pub fn structure_case_loads(
         library_weather: cases.library_weather,
         library_failed,
         library_names,
+        under_sets,
     })
+}
+
+/// [`StructureCaseLoads::under_sets`] of the cases `own` and those computed
+/// again under each other set `others` (in words, the structures).
+fn each_under_sets(
+    line: &Line,
+    own: &[CaseLoads],
+    others: &[(String, std::collections::BTreeSet<String>, Vec<CaseLoads>)],
+) -> Vec<(String, CaseLoads)> {
+    let mut out = Vec::new();
+    for (words, at, loads) in others {
+        for c in loads {
+            for s in at {
+                let mut one = c.clone();
+                one.loads.retain(|l| l.structure == *s);
+                if one.loads.is_empty() && c.missing_at(s).next().is_none() {
+                    continue;
+                }
+                one.missing.retain(|m| m.structure == *s);
+                let each = one.broken_each.iter_mut();
+                let level = one.level.iter_mut().flat_map(|l| {
+                    l.rigid.retain(|l| l.structure == *s);
+                    l.flexible.retain(|l| l.structure == *s);
+                    l.rigid_each.iter_mut().chain(&mut l.flexible_each)
+                });
+                for b in each.chain(level) {
+                    b.loads.retain(|l| l.structure == *s);
+                }
+                one.parts = Vec::new();
+                one.failed = Vec::new();
+                one.case.of_set = Some(c.case.set_name().to_owned());
+                one.case.name = format!("{}, under {words}", c.case.name);
+                out.push((s.clone(), one));
+            }
+        }
+    }
+    let runs: Vec<ohl_loads::each_set::Run> = (others.iter())
+        .map(|(words, at, loads)| ohl_loads::each_set::Run {
+            words,
+            at,
+            loads: loads.iter().collect(),
+        })
+        .collect();
+    let states = ohl_loads::each_set::states(line, &own.iter().collect::<Vec<_>>(), &runs);
+    out.extend((states.cases().into_iter()).map(|(s, c)| (s.to_owned(), c)));
+    // (By case, in the library's order.)
+    let place = |c: &CaseLoads| {
+        let of = |o: &CaseLoads| c.case.name.strip_prefix(o.case.name.as_str());
+        own.iter()
+            .position(|o| of(o).is_some_and(|r| r.starts_with(", under ")))
+    };
+    out.sort_by_key(|(_, c)| place(c));
+    out
 }
 
 /// [`placed_values`] of the loads the line sends (`sent`): placed
@@ -802,9 +883,14 @@ fn values_with(
     others: bool,
 ) -> PlacedValues {
     let sets = line.case_sets();
+    let here = |s: &String| s == structure;
+    let under_sets = (sent.under_sets.iter())
+        .filter(|(s, _)| here(s))
+        .map(|(_, c)| c);
     let own: Vec<CaseLoads> = sent
         .library
         .iter()
+        .chain(under_sets)
         .filter(|c| sets.takes(structure, c.case.set_name()))
         .cloned()
         .collect();
@@ -824,6 +910,16 @@ fn values_with(
             "{WITH_LOCAL} (Checks › Structure loads › Use local conditions in the line): every \
              case takes the structures' local wind and ice, as the line's check"
         ));
+    }
+    if sent.under_sets.iter().any(|(s, _)| here(s)) {
+        said.push(
+            "Parameters per route: sections on it are on routes of different parameters, so each \
+             case is sent under their first route's and again, named with them, under each other \
+             one"
+            .to_owned(),
+        );
+        let level = sent.library.iter().any(|c| c.level.is_some());
+        said.extend(ohl_loads::each_set::notes(line, &|s| s == structure, level));
     }
     if let Some(u) = ohl_loads::unknown_case_sets(line, &sent.library_names)
         .into_iter()

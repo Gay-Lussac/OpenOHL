@@ -237,13 +237,16 @@ pub fn compute(i: &Inputs) -> (Outcome, Vec<CaseUsage>) {
 /// every section whose own routes carry that set under it, the others
 /// under their own), and at each the **larger usage kept and named** per
 /// load case (with its loads); a case computed under one set but not the
-/// other is listed as not computed under it. A line of one set: [`run_one`]
-/// alone, as before.
+/// other is listed as not computed under it. Where several such sections hang
+/// at a structure, also every combination of their sets, from these solves
+/// ([`ohl_loads::each_set`]). A line of one set: [`run_one`] alone, as before.
 ///
 /// Expected cost: [`run_one`] once, plus once per other set its line
-/// solves (each set on its part of the line) and the structures it holds.
+/// solves (each set on its part of the line) and the structures it holds;
+/// and the check of a structure once per combination.
 pub fn run(i: &Inputs, stages: &Stages, threads: usize) -> Option<Run> {
     let mut base = run_one(i, stages, threads)?;
+    let mut others = Vec::new();
     for (words, variant, at) in ohl_loads::parameter_sets::load_variants(&i.line) {
         let plan = i.plan.as_ref().map(|p| restricted(p, &at));
         if plan.as_ref().is_some_and(|p| p.order.is_empty()) {
@@ -261,10 +264,66 @@ pub fn run(i: &Inputs, stages: &Stages, threads: usize) -> Option<Run> {
             level: i.level,
             plan,
         };
-        let other = run_one(&again, stages, threads)?;
+        others.push((run_one(&again, stages, threads)?, at, words));
+    }
+    // Each section under a set of its own.
+    let mixed = match (&base.loads, &i.sections) {
+        (Ok(loads), Ok(sections)) if !others.is_empty() => {
+            let runs: Vec<ohl_loads::each_set::Run> = (others.iter())
+                .map(|(r, at, words)| ohl_loads::each_set::Run {
+                    words,
+                    at,
+                    loads: r.loads.iter().flatten().collect(),
+                })
+                .collect();
+            let own: Vec<&CaseLoads> = loads.iter().collect();
+            let states = ohl_loads::each_set::states(&i.line, &own, &runs);
+            let usage = if states.loads.is_empty() {
+                Vec::new()
+            } else {
+                usage_of(i, &i.line, sections, &states.loads, stages, threads)?
+            };
+            Some((states, usage))
+        }
+        _ => None,
+    };
+    for (other, at, words) in others {
         kept_larger(&mut base, other, &at, &words);
     }
+    if let (Some((states, usage)), Ok(loads)) = (mixed, &mut base.loads) {
+        ohl_loads::each_set::keep_worst(loads, &mut base.usage, &states, usage);
+    }
     Some(base)
+}
+
+/// Stage 2: the structures checked under `loads`, in parallel, `stages`
+/// telling where it is (none: cancelled).
+fn usage_of(
+    i: &Inputs,
+    line: &ohl_line::Line,
+    sections: &ohl_sections::SectionLibrary,
+    loads: &[CaseLoads],
+    stages: &Stages,
+    threads: usize,
+) -> Option<Vec<ohl_loads::capacity::CaseUsage>> {
+    use std::sync::atomic::Ordering::Relaxed;
+    let report = |n: usize, of: usize| {
+        stages.done.store(n, Relaxed);
+        stages.total.store(of, Relaxed);
+    };
+    ohl_loads::capacity::usage_with_progress(
+        line,
+        &i.types,
+        sections,
+        &i.library,
+        &i.weather,
+        loads,
+        &ohl_loads::capacity::Progress {
+            threads,
+            done: Some(&report),
+            cancel: Some(&stages.cancel),
+        },
+    )
 }
 
 /// `plan` for the structures `at` only (and the cases they take).
@@ -502,23 +561,7 @@ pub(crate) fn run_one(i: &Inputs, stages: &Stages, threads: usize) -> Option<Run
         .collect();
     stages.begin(2, structures.len(), ms());
     stages.structures_ms.store(ms(), Relaxed);
-    let report = |n: usize, of: usize| {
-        stages.done.store(n, Relaxed);
-        stages.total.store(of, Relaxed);
-    };
-    let usage = ohl_loads::capacity::usage_with_progress(
-        line,
-        &i.types,
-        &sections,
-        &i.library,
-        &i.weather,
-        &loads,
-        &ohl_loads::capacity::Progress {
-            threads,
-            done: Some(&report),
-            cancel: Some(&stages.cancel),
-        },
-    )?;
+    let usage = usage_of(i, line, &sections, &loads, stages, threads)?;
     stages.begin(3, 0, ms());
     stages.ended_ms.store(ms(), Relaxed);
     Some(Run {
@@ -1275,7 +1318,7 @@ impl LoadsPage {
             _ => (None, None),
         };
         // Parameters per route (O17, C3): said with the results.
-        let parameters_note = ohl_loads::parameter_sets::loads_note(&model.line);
+        let parameters_note = ohl_loads::parameter_sets::loads_note(&model.line, level.flexible());
         let made_note = crate::line_cases_window::not_in_structure_loads(model, &plan.order);
         let notes: Vec<String> = [worked_note, parameters_note, made_note]
             .into_iter()

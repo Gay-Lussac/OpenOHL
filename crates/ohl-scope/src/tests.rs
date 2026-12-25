@@ -815,6 +815,51 @@ fn sections_of_several_sets_are_checked_under_each() {
         worst.governing
     );
 
+    // And with each section under a set of its own (2026-12-25; before, only
+    // said to be left out): S1's point as under the one, S2's as under the
+    // other; four in all, each once.
+    assert_eq!(tower.cases.len(), 4);
+    let of = |line: &Line, point: &str| {
+        let loads = ohl_loads::structure_loads_each(
+            line,
+            &net.library,
+            &cases.weather,
+            &cases.loads,
+            &known,
+            &budget,
+        );
+        let loads = loads[0].as_ref().expect("loads");
+        let at = loads
+            .loads
+            .iter()
+            .find(|l| l.structure == "T2" && l.point == point);
+        at.expect("the point").factored[0]
+    };
+    for (first, second, words) in [
+        (&milder, &heavier, [" (S1)", " (S2)"]),
+        (&heavier, &milder, [" (S2)", " (S1)"]),
+    ] {
+        // (The line's own set, then the route's.)
+        let found = (tower.cases.iter()).find(|c| {
+            c.case
+                .contains(&format!("the line's parameters{}", words[0]))
+                && c.case
+                    .contains(&format!("{}'s parameters{}", line.routes[0].id, words[1]))
+        });
+        let case = found.unwrap_or_else(|| panic!("{words:?}: {:?}", tower.cases));
+        assert!(case.case.starts_with("oblique, under "), "{}", case.case);
+        for (point, line) in [("A1", first), ("A11", second)] {
+            let got = (case.points.iter()).find(|p| p.point == point).expect("it");
+            let want = of(line, point);
+            assert!(
+                (got.factored[0] - want).abs() < 1.0,
+                "{} {point}: {} N, not {want} N",
+                case.case,
+                got.factored[0]
+            );
+        }
+    }
+
     // The clearances: each rule under each set, named; the lowest over both
     // the lower of the two.
     let case = case(&net, "oblique");
@@ -919,15 +964,18 @@ fn sections_of_several_sets_are_checked_under_each() {
 
 #[test]
 fn every_combination_of_the_sets_is_taken_up_to_a_limit() {
-    assert_eq!(
-        crate::loads::set_combinations(&[1, 1]),
-        (vec![vec![0, 0]], false)
-    );
-    let (all, more) = crate::loads::set_combinations(&[2, 3]);
-    assert_eq!((all.len(), more), (6, false));
+    use crate::loads::{MAX_SETS, set_combinations};
+    assert_eq!(set_combinations(&[1, 1], &[1, 1]), [[0, 0]]);
+    let all = set_combinations(&[2, 3], &[2, 3]);
+    assert_eq!(all.len(), 6);
     assert_eq!(all[0], [0, 0]);
-    let (all, more) = crate::loads::set_combinations(&[9, 9]);
-    assert_eq!((all.len(), more), (crate::loads::MAX_SETS, true));
+    assert_eq!(set_combinations(&[9, 9], &[9, 9]).len(), MAX_SETS);
+    // Every section of a line under one set at a time first (2026-12-25), so
+    // that none of these is lost where the others are many.
+    let all = set_combinations(&[2, 3], &[60, 3]);
+    assert_eq!(all.len(), MAX_SETS);
+    assert!(all[..6].iter().all(|c| c[0] < 2), "{all:?}");
+    assert!(all[6..].iter().all(|c| c[0] >= 2), "{all:?}");
 }
 
 /// A structure type of every point label `labels` with allowable loads

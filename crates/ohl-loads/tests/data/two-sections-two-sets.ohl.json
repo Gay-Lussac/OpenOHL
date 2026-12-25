@@ -1,0 +1,26 @@
+{
+  "format": "ohl-line",
+  "version": 6,
+  "name": "Two sections, two sets (invented)",
+  "crs": "local",
+  "routes": [
+    {"id": "A", "name": "Route A", "parameters": {"solver": {"wind": {"law": "cross_flow"}}}},
+    {"id": "B", "name": "Route B"}
+  ],
+  "structures": [
+    {"id": "T1", "position": [0, 0, 0], "orientation_deg": -90, "routes": ["A", "B"],
+     "wires": [{"label": "W1", "position": [0, 0, 27], "set": 1}]},
+    {"id": "T2", "position": [300, 0, 0], "orientation_deg": -90, "routes": ["A", "B"],
+     "wires": [{"label": "W1", "position": [300, 0, 27], "set": 1}]},
+    {"id": "T3", "position": [600, 0, 0], "orientation_deg": -90, "routes": ["A", "B"],
+     "wires": [{"label": "W1", "position": [600, 0, 27], "set": 1}]}
+  ],
+  "sections": [
+    {"id": "S1", "cable": "acsr-drake-26-7", "bundle": 1,
+     "points": [{"structure": "T1", "set": 1}, {"structure": "T2", "set": 1}],
+     "stringing": {"kind": "tension", "horizontal_tension": 20000.0, "temperature": 15.0}},
+    {"id": "S2", "cable": "acsr-drake-26-7", "bundle": 1,
+     "points": [{"structure": "T2", "set": 1}, {"structure": "T3", "set": 1}],
+     "stringing": {"kind": "tension", "horizontal_tension": 20000.0, "temperature": 15.0}}
+  ]
+}

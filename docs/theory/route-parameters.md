@@ -324,11 +324,53 @@ modelled for), the envelope may miss the mixed state.
   preferring line, a section on no route is taken under the preferred set
   as well (only where the usage is larger is it kept).
 
+  **Each section under a set of its own** (since 2026-12-25,
+  `ohl_loads::each_set`). Where several such sections hang at one structure,
+  their loads add up, and each can pull hardest under a different route's
+  set. Two sections ending at one tower from either side balance as long as both
+  are under one set; with one under each set they do not. So the loads are also
+  taken for **every combination** of the sets its sections can be under, and the
+  worst is kept and named ("under the line's parameters (S1) and route B's
+  parameters (S2)").
+
+  - *Nothing more is solved.* While a case's loads are summed, each contribution
+    is also kept by what it comes from: a section (its wires, strings and the
+    jumpers' estimated weight on its clamps), a post, a jumper. With \( F_s^{(p)} \)
+    the part of section \( s \) under set \( p \), the load at a point under the
+    combination \( p_1, p_2, \dots \) is
+
+    \[ F = \sum_s F_s^{(p_s)} \]
+
+    This is exact, not an estimate: the structure stands still at calculation
+    level 2, so a section's part depends on its own set only. The parts of a
+    solve add up to its load (tested over the example lines to \( 10^{-9} \);
+    where they ever did not, nothing is taken apart there and it is said).
+  - *Broken wires and local factors* are taken apart too: each broken span is a
+    solve of its own under each set, and a structure's local factors do not
+    depend on the parameters. A wire broken in every span: the combination is
+    formed break by break.
+  - *Fewer than there seem.* Sections whose parts are the same under two sets
+    count once; the combinations already solved are not checked again.
+  - *At most 64* per structure and load case, those with every section under one
+    set at a time first. Above it the result says **NOT ALL CHECKED**, with the
+    number of combinations: seven sections of two sets make 128. None is left out by
+    a shortcut: which one is the worst for a member of the structure cannot be
+    told from the loads alone.
+  - On a network's shared towers the combinations of each line go into those of
+    the lines, 64 in all. **OHL-Structure** gets every set and every combination
+    of its structure as a library case of its own, named with it (before, each
+    section under its first route's set only, and this was not said).
+
   > **NOT ON THE SAFE SIDE** (said only where it happens) — *what is left
-  > out:* where several sections on routes of different parameters hang
-  > at one structure, one of them under one route's parameters and
-  > another under another's at the same time (each set is taken for all
-  > of them at once); *why it can be unsafe:* their wires may each pull
+  > out:* one section under one route's parameters and another under another's
+  > at the same time, where the two cannot be taken apart: sections joined by a
+  > common assembly or one hanging wire point (not two ending on a point fixed to
+  > the structure), a spacer or a jumper that pulls on them; at one structure
+  > also those joined by a jumper whose own load it carries; every section at
+  > **calculation levels 3 and 4**, where each wire moves the structure and with
+  > it the others; a structure whose type or insulators are in different versions
+  > in the routes' libraries. These take one set at a time, all of them the same.
+  > *Why it can be unsafe:* their wires may each pull
   > hardest under a different route's parameters, and their loads on the
   > structure add up; *what makes it safe:* the same parameters on the
   > routes sharing those structures.

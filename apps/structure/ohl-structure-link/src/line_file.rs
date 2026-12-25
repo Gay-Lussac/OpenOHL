@@ -336,6 +336,7 @@ impl<'a> Apart<'a> {
                     unknown_sets: Vec::new(),
                     lifted: Default::default(),
                     level,
+                    parts: Vec::new(),
                 }
             })
             .collect();
@@ -345,6 +346,10 @@ impl<'a> Apart<'a> {
             library_weather: self.loads.library_weather.clone(),
             library_failed: self.loads.library_failed.clone(),
             library_names: self.loads.library_names.clone(),
+            under_sets: (self.loads.under_sets.iter())
+                .filter(|(s, _)| s == structure)
+                .cloned()
+                .collect(),
         }
     }
 }
@@ -365,6 +370,9 @@ fn common(loads: &StructureCaseLoads) -> Vec<String> {
             add(each.notes.join("\n"));
             add(crate::not_solved_words(&each));
         }
+    }
+    for (_, c) in &loads.under_sets {
+        add(c.notes.join("\n"));
     }
     // (The longest first: one can stand in another.)
     out.sort_by_key(|t| std::cmp::Reverse(t.len()));

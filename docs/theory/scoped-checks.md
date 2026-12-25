@@ -113,7 +113,11 @@ checked under each: the results under another set follow the others, named
 with it. The rules between the line's own wires are also checked with each
 wire under a set of its own ([every pair of
 sets](route-parameters.md#sections-on-routes-of-different-parameters-the-worst-kept),
-since 2026-12-25), the line's sections near the working set among them.
+since 2026-12-25), the line's sections near the working set among them. On a
+shared tower each section also takes a set of its own, in every combination
+([structure loads](route-parameters.md#sections-on-routes-of-different-parameters-the-worst-kept),
+at most 64 per tower and load case with the other lines', those of one set at a
+time first; above, NOT ALL CHECKED with the number).
 Another line's section of several sets is taken under its first
 route's, **NOT ON THE SAFE SIDE** (*left out:* its other routes' sets; *why it
 can be unsafe:* its wire can hang nearer under them; *what makes it safe:*
