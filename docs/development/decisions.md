@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (a rounded-up mass and the swing)
+
+Built, in active development (not approved yet).
+
+- **The 29 Swiss sizes say that their mass is NOT ON THE SAFE SIDE for the swing in the wind**, in the head of
+  the file and in the [guide](../user-guide/wire-library.md#the-shipped-wires). Rounded up it is safe for the sag
+  and the loads, but a heavier wire swings less: at most 0.4° too little, 2 cm on a suspension string of 3 m, 4 cm
+  at mid-span of 300 m. The values stay: a mass rounded down would be unsafe for the sag and the loads. Safe: the
+  mass and the diameter of the data sheet.
+
 ## 2026-12-25 (what the check windows do alike, once)
 
 Built, in active development (not approved yet). For whoever works on the code:

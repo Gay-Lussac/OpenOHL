@@ -271,6 +271,27 @@ clearance to the ground comes out too large. It stands in each wire's name
 and source, and the program says so with every check of the lowest wire
 after creep. Safe: the maker's creep data, entered in a copy of the wire.
 
+**NOT ON THE SAFE SIDE for the swing in the wind, by little: the mass is
+rounded up.** Too much mass is safe for the sag and for the loads on the
+structures, but a heavier wire swings less, so the clearances beside the
+line, between the wires and to the structure come out slightly too large.
+The size of it, for `swiss-357-46-al1` (1.1 % heavier than in the published
+table) in a wind of 600 Pa:
+
+| | As in the library | With the table's mass |
+|---|---|---|
+| Swing from the vertical | 49.5° | 49.8° |
+| Suspension string of 3 m: its foot aside | 2.28 m | 1 cm further |
+| Span of 300 m strung to the same sag (7.9 m): mid-span aside | 6.45 m | 3 cm further |
+| The same span strung to the same tension | 6.45 m | not further: the lighter wire sags less |
+
+The most over all 29 sizes, in 300 to 900 Pa: 0.4°, 2 cm on the string and
+4 cm in the span. The diameter hardly adds to it: it lies between 0.14 %
+below and 0.18 % above the table's, and where it is below, the wind on the
+wire is that much too small; mass and diameter together come to 1.5 % at
+most. Safe: the mass and the diameter of the data sheet, entered in a copy
+of the wire.
+
 Not in the libraries yet: European wires with creep data.
 
 ## For tool developers

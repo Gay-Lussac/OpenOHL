@@ -9,6 +9,19 @@
 #   wire is computed as it was strung, and the real one hangs lower. The
 #   program says so with the results. Safe: the maker's creep data.
 #
+# NOT ON THE SAFE SIDE for the swing in the wind, by little: the mass is
+#   rounded up, 0.3 to 1.5 % above a published table of the same sizes. That
+#   is safe for the sag and for the loads, but a heavier wire swings less, so
+#   the clearances beside the line and between the wires come out slightly too
+#   large. 357-AL1/46-ST1A (1.1 % too heavy) in 600 Pa of wind: 49.5° from the
+#   vertical instead of 49.8°; a suspension string of 3 m hangs 1 cm less far
+#   aside; in a span of 300 m strung to the same sag (7.9 m) the wire is 3 cm
+#   less far aside, strung to the same tension it is not. The most of all 29
+#   sizes, 300 to 900 Pa: 0.4°, 2 cm and 4 cm. The diameter (0.14 % below to
+#   0.18 % above the table) hardly adds to it: mass and diameter together 1.5
+#   % at most. Safe: the mass and the diameter of the data sheet, in a copy of
+#   the wire.
+#
 # How each value is worked out, and from what:
 # - area = number of wires x pi/4 x diameter². The number in the designation
 #   is the area in mm².
@@ -36,7 +49,8 @@
 #   Electrical Lines (Verordnung über elektrische Leitungen, SR 734.31), annex
 #   11, state 1 August 2025: stranded aluminium 54, stranded alloy 57,
 #   stranded steel 185 kN/mm²; 23e-6 and 11.5e-6 per °C.
-# Mass and resistance are rounded up, strength down.
+# Mass and resistance are rounded up, strength down (the mass: see the swing
+#   in the wind above).
 #
 # [1] National Bureau of Standards, Handbook 109, Aluminum Wire Tables (1972),
 #   https://nvlpubs.nist.gov/nistpubs/Legacy/hb/nbshandbook109.pdf
