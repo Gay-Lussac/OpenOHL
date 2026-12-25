@@ -122,6 +122,14 @@ pub(crate) use exports::ExportBack;
 #[cfg(test)]
 pub(crate) use exports::ExportGate;
 
+/// A branch not worked on for so long is let go of: its line is made again
+/// from the main line's when it is next worked on
+/// ([`Session::rest_lines`]).
+const BRANCH_UNUSED: Duration = Duration::from_secs(600);
+
+/// The branches of a model kept in memory at most, the last worked on.
+const BRANCHES_AWAKE: usize = 16;
+
 /// Phase 14: the longest long work (a check, an export, a bundle) waits
 /// behind jobs that keep coming before it starts anyway, and the least
 /// time between two such starts: with forty users editing at once the
@@ -4616,6 +4624,10 @@ impl NetHost {
                     "export_plan_ms": self.stats.export_plan_ms,
                     "bundle_plan_ms": self.stats.bundle_plan_ms,
                 });
+                stats["lines_awake"] = (self.models.values())
+                    .map(|m| m.session.lines_awake())
+                    .sum::<usize>()
+                    .into();
                 // (Apart: the macro's recursion limit.)
                 stats["not_kept_ms"] = self.stats.not_kept.iter().map(|x| x.0).collect();
                 stats["not_kept_put_back"] = self.stats.not_kept.iter().map(|x| x.1).collect();
@@ -5293,6 +5305,17 @@ impl Host for NetHost {
             | Job::Unlock { .. }
             | Job::Peers { .. }
             | Job::Stop => {}
+        }
+    }
+
+    fn let_go(&mut self) {
+        for m in self.models.values_mut() {
+            if let Err(e) = m.session.rest_lines(BRANCH_UNUSED, BRANCHES_AWAKE) {
+                log(&format!(
+                    "{}: letting go of the branches not used: {e}",
+                    m.code
+                ));
+            }
         }
     }
 

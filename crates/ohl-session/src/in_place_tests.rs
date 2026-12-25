@@ -428,8 +428,8 @@ fn same(a: &Session, b: &Session, at: &str) {
             "{at}: reference index"
         );
     }
-    for (name, st) in &a.others {
-        let other = &b.others[name];
+    for name in a.others.keys() {
+        let (st, other) = (a.other(name).unwrap(), b.other(name).unwrap());
         assert!(
             st.objects == other.objects && st.line == other.line,
             "{at}: line {name}"

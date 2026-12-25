@@ -887,6 +887,9 @@ pub(crate) trait Host {
     }
     /// Its own timed work (heartbeats).
     fn tick(&mut self) {}
+    /// Between two jobs, whatever the last one was: what need not stay in
+    /// memory let go of.
+    fn let_go(&mut self) {}
     /// It stops.
     fn stop(&mut self);
 }
@@ -947,6 +950,7 @@ pub(crate) fn run<H: Host>(mut host: H, jobs: std_mpsc::Receiver<Job>) {
             }
             None => {}
         }
+        host.let_go();
         if host
             .common()
             .peers_due

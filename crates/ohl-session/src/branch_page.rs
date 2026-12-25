@@ -461,6 +461,10 @@ fn routes_now(
     name: &str,
     keys: &BTreeSet<Key>,
 ) -> Result<BTreeMap<Key, BTreeSet<String>>, SessionError> {
+    // (Of none: a line at rest stays so.)
+    if keys.is_empty() {
+        return Ok(BTreeMap::new());
+    }
     let objects = s.line_objects_named(name)?;
     let (line, index, places) = s.line_parts(name)?;
     let made;
@@ -724,10 +728,7 @@ impl Session {
         if name == self.current {
             return Ok((&self.line, self.index.as_deref(), self.places.as_ref()));
         }
-        let o = self
-            .others
-            .get(name)
-            .ok_or_else(|| crate::refused(format!("no branch \"{name}\"")))?;
+        let o = self.other(name)?;
         Ok((&o.line, o.index.as_deref(), o.places.as_ref()))
     }
 
@@ -1063,7 +1064,11 @@ impl Session {
         if self.has_uncommitted(name)? {
             let rev = head.clone().unwrap_or_else(|| b.from.clone());
             let tree = self.revision(&rev)?.tree;
-            let d = self.differs(TreeSide::Stored(&tree), TreeSide::Line(name))?;
+            let d = if self.at_rest(name) {
+                self.differs_at_rest(&tree, name)?
+            } else {
+                self.differs(TreeSide::Stored(&tree), TreeSide::Line(name))?
+            };
             let mut fresh = BTreeSet::new();
             for (key, (was, now)) in d.objects {
                 match core.keys.get_mut(&key) {
@@ -1138,12 +1143,8 @@ impl Session {
         keys: &BTreeSet<Key>,
         lookup: bool,
     ) -> Result<(), SessionError> {
-        let objects = self.line_objects_named(name)?;
-        let present: BTreeSet<Key> = keys
-            .iter()
-            .filter(|k| objects.contains_key(*k))
-            .cloned()
-            .collect();
+        let objects = self.objects_among(name, keys)?;
+        let present: BTreeSet<Key> = objects.keys().cloned().collect();
         let now_routes = routes_now(self, name, &present)?;
         // At the bases: looked up in each base route tree.
         let mut base: BTreeMap<Key, AtBases> = BTreeMap::new();
@@ -1267,7 +1268,11 @@ impl Session {
         core: &Core,
         keys: &BTreeSet<Key>,
     ) -> Result<Indexed, SessionError> {
-        let objects = self.line_objects_named(name)?;
+        let changed: BTreeSet<Key> = (keys.iter())
+            .filter(|k| core.keys.contains_key(*k))
+            .cloned()
+            .collect();
+        let objects = self.objects_among(name, &changed)?;
         let mut out = Indexed::default();
         for (k, s) in keys.iter().filter_map(|k| Some((k, core.keys.get(k)?))) {
             let h = how(s);

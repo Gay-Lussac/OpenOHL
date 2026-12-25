@@ -392,6 +392,8 @@ pub trait Store: Send {
 
     /// Every object row of every project line.
     fn object_rows(&self) -> Result<Vec<ObjectRow>, SessionError>;
+    /// Every object row of project line `line`.
+    fn object_rows_of(&self, line: &str) -> Result<Vec<ObjectRow>, SessionError>;
     /// Object `kind`/`id` of line `line`: `Some((ord, version, json))`,
     /// or `None` for a tombstone.
     fn write_object(

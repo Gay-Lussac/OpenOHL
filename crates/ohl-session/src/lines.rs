@@ -46,6 +46,14 @@
 //! before. In memory the objects' JSON is shared between the lines that
 //! hold it unchanged, and a line's spatial index is written into the file
 //! when it is first worked on.
+//!
+//! **Lines at rest** (2026-12-25, a network's models only): a line kept as
+//! differences is not opened with the project. Nothing of it is in memory
+//! until something asks for it; it is then made from the main line's and
+//! what differs (`in_place::line_like`), the same as opened with
+//! the project (tested). [`Session::rest_lines`] lets go of it again. What
+//! a branch changed, and whether it holds changes not committed, is read
+//! from its rows alone (`Session::differs_at_rest`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -72,6 +80,32 @@ pub(crate) struct LineState {
     /// Whether the file's spatial index of the line is `spatial` (written
     /// when the line is first worked on).
     pub(crate) indexed: bool,
+}
+
+/// A project line that is not the current one: its state, or at rest
+/// (nothing of it in memory: the store has it all).
+#[derive(Debug, Default)]
+pub(crate) struct Other {
+    state: std::sync::OnceLock<Box<LineState>>,
+    /// When it was last the current line, since it is in memory (none:
+    /// only read).
+    worked_on: Option<std::time::Instant>,
+}
+
+impl Other {
+    /// A line in memory.
+    pub(crate) fn awake(state: LineState) -> Self {
+        Self {
+            state: Box::new(state).into(),
+            worked_on: None,
+        }
+    }
+
+    /// Its state, if it is in memory (at rest the store alone has it: what
+    /// a unit of work rolled back there needs nothing put back here).
+    pub(crate) fn state_mut(&mut self) -> Option<&mut LineState> {
+        self.state.get_mut().map(|s| &mut **s)
+    }
 }
 
 /// The objects of a line.
@@ -163,6 +197,15 @@ pub(crate) fn write_place(
 /// Per line, its base's objects at a place of their own: (place,
 /// version) by object.
 pub(crate) type Places = BTreeMap<String, BTreeMap<(Kind, String), (i64, i64)>>;
+
+/// A row of a line kept as differences, as read.
+enum OwnRow {
+    Object(Object),
+    /// Its base's object at another place: place, version.
+    Place(i64, i64),
+    /// Its base's object deleted.
+    Gone,
+}
 
 /// One row a line kept as differences holds ([`overlay`]).
 pub(crate) enum Row<'a> {
@@ -555,6 +598,10 @@ impl Session {
         // base kept as a split tree is read along what differs from the
         // main line's objects (phase 12's second item), else whole.
         let mut bases: BTreeMap<String, Objects> = BTreeMap::new();
+        let head = (self.conn.meta("vc_head")?)
+            .and_then(|v: String| v.strip_prefix("branch:").map(str::to_owned));
+        // Those left at rest (a network's branches).
+        let mut resting: Vec<String> = Vec::new();
         for r in self.refs()? {
             if r.kind != RefKind::Branch {
                 continue;
@@ -562,6 +609,16 @@ impl Session {
             let Some(base) = line_base(&*self.conn, &r.name)? else {
                 continue;
             };
+            if self.split
+                && upgrade.is_none()
+                && by_line.contains_key(MAIN)
+                && r.name != MAIN
+                && head.as_ref() != Some(&r.name)
+            {
+                by_line.remove(&r.name);
+                resting.push(r.name.clone());
+                continue;
+            }
             if !bases.contains_key(&base) {
                 let along = match by_line.get(MAIN) {
                     Some(main) if line_base(&*self.conn, MAIN)?.is_none() => {
@@ -607,7 +664,10 @@ impl Session {
         // Branches without a working state (files of schema 2): their last
         // revision's, kept as differences from it (none yet).
         for r in self.refs()? {
-            if r.kind != RefKind::Branch || by_line.contains_key(&r.name) {
+            if r.kind != RefKind::Branch
+                || by_line.contains_key(&r.name)
+                || resting.contains(&r.name)
+            {
                 continue;
             }
             let mut objects = BTreeMap::new();
@@ -637,10 +697,6 @@ impl Session {
                 self.conn.add_branch(name, "")?;
             }
         }
-        let head: Option<String> = self
-            .conn
-            .meta("vc_head")?
-            .and_then(|v: String| v.strip_prefix("branch:").map(str::to_owned));
         let current = head
             .filter(|h| by_line.contains_key(h))
             .or_else(|| by_line.contains_key(MAIN).then(|| MAIN.to_owned()))
@@ -659,11 +715,289 @@ impl Session {
                 self.places = state.places;
                 self.sides = None;
             } else {
-                self.others.insert(name, state);
+                self.others.insert(name, Other::awake(state));
             }
         }
+        (self.others).extend(resting.into_iter().map(|n| (n, Other::default())));
         self.current = current;
         Ok(())
+    }
+
+    /// Project line `name` that is not the current one, made from the store
+    /// if it is at rest.
+    pub(crate) fn other(&self, name: &str) -> Result<&LineState, SessionError> {
+        let other = self
+            .others
+            .get(name)
+            .ok_or_else(|| refused(format!("no branch \"{name}\"")))?;
+        if let Some(s) = other.state.get() {
+            return Ok(s);
+        }
+        let state = Box::new(self.state_from_store(name)?);
+        Ok(other.state.get_or_init(|| state))
+    }
+
+    /// Project line `name` that is not the current one, if in memory.
+    pub(crate) fn other_mut(&mut self, name: &str) -> Option<&mut LineState> {
+        self.others.get_mut(name)?.state_mut()
+    }
+
+    /// Whether project line `name` is at rest: nothing of it in memory.
+    pub(crate) fn at_rest(&self, name: &str) -> bool {
+        (self.others.get(name)).is_some_and(|o| o.state.get().is_none())
+    }
+
+    /// The project lines in memory, the current one among them.
+    #[doc(hidden)]
+    pub fn lines_awake(&self) -> usize {
+        1 + (self.others.values())
+            .filter(|o| o.state.get().is_some())
+            .count()
+    }
+
+    /// Lets go of the project lines in memory that need not be (a network's
+    /// server calls it between two commands): those only read; those not
+    /// worked on for `unused`; and of the rest all but the `at_most` worked
+    /// on last. The main line, the current one and a line keeping all its
+    /// objects stay. Returns how many it let go of.
+    ///
+    /// Nothing is lost: a command writes what it changes. The line is made
+    /// again, the same, when something asks for it.
+    pub fn rest_lines(
+        &mut self,
+        unused: std::time::Duration,
+        at_most: usize,
+    ) -> Result<usize, SessionError> {
+        if !self.split || self.unit.is_some() {
+            return Ok(0);
+        }
+        let mut awake: Vec<(Option<std::time::Instant>, String)> = (self.others.iter())
+            .filter(|(n, o)| *n != MAIN && o.state.get().is_some())
+            .map(|(n, o)| (o.worked_on, n.clone()))
+            .collect();
+        awake.sort_by(|a, b| b.cmp(a));
+        let mut let_go = 0;
+        for (k, (worked_on, name)) in awake.into_iter().enumerate() {
+            if k < at_most && worked_on.is_some_and(|t| t.elapsed() < unused) {
+                continue;
+            }
+            if line_base(&*self.conn, &name)?.is_none() {
+                continue;
+            }
+            self.others.insert(name.clone(), Other::default());
+            self.forget_tree(&name);
+            let_go += 1;
+        }
+        Ok(let_go)
+    }
+
+    /// The rows line `name` keeps (it is kept as differences), by object:
+    /// an object of its own, a place of its base's, or gone.
+    fn own_rows(&self, name: &str) -> Result<BTreeMap<(Kind, String), OwnRow>, SessionError> {
+        let mut out = BTreeMap::new();
+        for r in self.conn.object_rows_of(name)? {
+            let row = match r.gone {
+                0 => OwnRow::Object(Object {
+                    ord: r.ord,
+                    version: r.version,
+                    value: crate::Json::read(r.json)
+                        .map_err(|e| SessionError::Store(e.to_string()))?,
+                }),
+                2 => OwnRow::Place(r.ord, r.version),
+                _ => OwnRow::Gone,
+            };
+            out.insert((Kind::parse(&r.kind)?, r.id), row);
+        }
+        Ok(out)
+    }
+
+    /// The objects line `name` has rows of.
+    #[cfg(test)]
+    pub(crate) fn own_rows_for_tests(&self, name: &str) -> Vec<(Kind, String)> {
+        self.own_rows(name).unwrap().into_keys().collect()
+    }
+
+    /// The state of line `name` at rest, as [`Session::load_lines`] makes
+    /// it: its base's objects with its rows laid over them. The line, its
+    /// indexes: from the main line's.
+    fn state_from_store(&self, name: &str) -> Result<LineState, SessionError> {
+        let base = line_base(&*self.conn, name)?
+            .ok_or_else(|| SessionError::Store(format!("branch \"{name}\" has no base")))?;
+        let mut objects = self.revision_objects(&base)?;
+        let main = self.line_objects_named(MAIN)?;
+        for (key, row) in self.own_rows(name)? {
+            match row {
+                OwnRow::Object(mut o) => {
+                    // (Its text shared with the main line's, once merged.)
+                    if let Some(m) = main.get(&key)
+                        && crate::Json::same(&m.value, &o.value)
+                    {
+                        o.value = m.value.clone();
+                    }
+                    objects.insert(key, o);
+                }
+                OwnRow::Place(ord, version) => {
+                    if let Some(o) = objects.get_mut(&key) {
+                        (o.ord, o.version) = (ord, version);
+                    }
+                }
+                OwnRow::Gone => {
+                    objects.remove(&key);
+                }
+            }
+        }
+        let indexed = !self.conn.spatial_kept(name);
+        let (line, index, entries) = if self.current == MAIN {
+            (&self.line, self.index.as_ref(), &self.spatial)
+        } else {
+            let m = self.other(MAIN)?;
+            (&m.line, m.index.as_ref(), &m.spatial)
+        };
+        let like = (main, line, index, entries);
+        if !self.whole_only
+            && let Some((line, index, spatial)) =
+                crate::in_place::line_like(&objects, like, &self.grid)
+        {
+            return Ok(LineState {
+                objects,
+                line,
+                spatial,
+                index: Some(index),
+                places: None,
+                indexed,
+            });
+        }
+        let state = self.line_state(name, objects, false)?;
+        Ok(LineState { indexed, ..state })
+    }
+
+    /// The objects `keys` of project line `name` that it has: of a line at
+    /// rest read alone.
+    pub(crate) fn objects_among(
+        &self,
+        name: &str,
+        keys: &BTreeSet<(Kind, String)>,
+    ) -> Result<Objects, SessionError> {
+        if !self.at_rest(name) {
+            let objects = self.line_objects_named(name)?;
+            return Ok((keys.iter())
+                .filter_map(|k| Some((k.clone(), objects.get(k)?.clone())))
+                .collect());
+        }
+        let rows = self.own_rows(name)?;
+        // Those its base holds.
+        let of_base: BTreeSet<(Kind, String)> = (keys.iter())
+            .filter(|k| !matches!(rows.get(*k), Some(OwnRow::Object(_) | OwnRow::Gone)))
+            .cloned()
+            .collect();
+        if of_base.iter().any(|k| k.0 == Kind::Library) {
+            // (The trees hold a library file's text, not its object.)
+            let objects = self.line_objects_named(name)?;
+            return Ok((keys.iter())
+                .filter_map(|k| Some((k.clone(), objects.get(k)?.clone())))
+                .collect());
+        }
+        let mut out = Objects::new();
+        if !of_base.is_empty() {
+            let base = line_base(&*self.conn, name)?
+                .ok_or_else(|| SessionError::Store(format!("branch \"{name}\" has no base")))?;
+            let entries = self.stored_entries(&self.revision(&base)?.tree, &of_base)?;
+            for (key, (ord, value)) in self.stored_values(entries.into_iter())? {
+                let (ord, version) = match rows.get(&key) {
+                    Some(OwnRow::Place(o, v)) => (*o, *v),
+                    _ => (ord, 1),
+                };
+                out.insert(
+                    key,
+                    Object {
+                        ord,
+                        version,
+                        value,
+                    },
+                );
+            }
+        }
+        for (key, row) in rows {
+            if let OwnRow::Object(o) = row
+                && keys.contains(&key)
+            {
+                out.insert(key, o);
+            }
+        }
+        Ok(out)
+    }
+
+    /// What differs from stored tree `tree` to line `name`, which is at
+    /// rest: from its base's tree and its rows alone, as
+    /// [`Session::differs`] has it of the line in memory (tested).
+    pub(crate) fn differs_at_rest(
+        &self,
+        tree: &str,
+        name: &str,
+    ) -> Result<crate::trees::Differs, SessionError> {
+        use crate::trees::{Differs, Side, sha};
+        let base = line_base(&*self.conn, name)?
+            .ok_or_else(|| SessionError::Store(format!("branch \"{name}\" has no base")))?;
+        let base = self.revision(&base)?.tree;
+        let mut out = if base == tree {
+            Differs::default()
+        } else {
+            self.differs(Side::Stored(tree), Side::Stored(&base))?
+        };
+        let rows = self.own_rows(name)?;
+        // In `tree`, those the line has rows of: as in its base where the
+        // two do not differ.
+        let asked: BTreeSet<(Kind, String)> = (rows.keys())
+            .filter(|k| k.0 != Kind::Library)
+            .cloned()
+            .collect();
+        let in_base = self.stored_entries(&base, &asked)?;
+        let libraries = rows
+            .keys()
+            .any(|k| k.0 == Kind::Library)
+            .then(|| self.stored_tree(&base).map(|t| t.libraries().clone()))
+            .transpose()?
+            .unwrap_or_default();
+        for ((kind, id), row) in rows {
+            if kind == Kind::Library {
+                let (key, now) = match &row {
+                    OwnRow::Place(..) => continue,
+                    OwnRow::Object(o) => match crate::library_entry_of(&o.value) {
+                        Some((k, n, text)) => ((k, n), Some(sha(&text))),
+                        // (A route's library entry: not in the trees.)
+                        None => continue,
+                    },
+                    OwnRow::Gone => match id.split_once('/') {
+                        Some((k, n)) => ((k.to_owned(), n.to_owned()), None),
+                        None => continue,
+                    },
+                };
+                let was = match out.libraries.get(&key) {
+                    Some((was, _)) => *was,
+                    None => libraries.get(&key).copied(),
+                };
+                if was == now {
+                    out.libraries.remove(&key);
+                } else {
+                    out.libraries.insert(key, (was, now));
+                }
+                continue;
+            }
+            let key = (kind, id);
+            let held = in_base.get(&key).copied();
+            let now = match &row {
+                OwnRow::Object(o) => Some((o.ord, sha(&o.value.text()))),
+                OwnRow::Place(ord, _) => held.map(|(_, h)| (*ord, h)),
+                OwnRow::Gone => None,
+            };
+            let was = out.objects.get(&key).map_or(held, |(was, _)| *was);
+            if was == now {
+                out.objects.remove(&key);
+            } else {
+                out.objects.insert(key, (was, now));
+            }
+        }
+        Ok(out)
     }
 
     /// The project line the commands act on.
@@ -695,21 +1029,19 @@ impl Session {
             .refs()?
             .into_iter()
             .filter(|r| r.kind == RefKind::Branch && self.is_line(&r.name))
-            .map(|r| LineInfo {
-                objects: if r.name == self.current {
-                    self.objects.len()
-                } else {
-                    self.others.get(&r.name).map_or(0, |s| s.objects.len())
-                },
-                name: r.name,
-                user: r.user,
-                time: r.time,
-                note: r.note,
-                protected: r.protected,
-                revision: r.revision,
-                description: String::new(),
+            .map(|r| {
+                Ok(LineInfo {
+                    objects: self.line_objects_named(&r.name)?.len(),
+                    name: r.name,
+                    user: r.user,
+                    time: r.time,
+                    note: r.note,
+                    protected: r.protected,
+                    revision: r.revision,
+                    description: String::new(),
+                })
             })
-            .collect();
+            .collect::<Result<_, SessionError>>()?;
         for l in &mut out {
             l.description = self.conn.line_description(&l.name)?.unwrap_or_default();
         }
@@ -722,10 +1054,7 @@ impl Session {
         if name == self.current {
             return Ok(&self.line);
         }
-        self.others
-            .get(name)
-            .map(|s| &s.line)
-            .ok_or_else(|| refused(format!("no branch \"{name}\"")))
+        Ok(&self.other(name)?.line)
     }
 
     /// The library files kept with project line `name` of one kind (as
@@ -739,10 +1068,7 @@ impl Session {
         if name == self.current {
             return self.library_files(kind);
         }
-        let state = self
-            .others
-            .get(name)
-            .ok_or_else(|| refused(format!("no branch \"{name}\"")))?;
+        let state = self.other(name)?;
         let mut out: Vec<(String, String)> = state
             .objects
             .iter()
@@ -761,18 +1087,21 @@ impl Session {
         if name == self.current {
             return Ok(());
         }
-        let next = self
-            .others
-            .get(name)
-            .ok_or_else(|| refused(format!("no branch \"{name}\"")))?;
+        let next = self.other(name)?;
         // The commands keep the file's index of the line worked on.
-        if !next.indexed {
+        let indexed = next.indexed;
+        if !indexed {
             self.write_index(name, &next.spatial)?;
-            if let Some(kept) = &mut self.unit {
-                kept.indexed.push(name.to_owned());
-            }
         }
-        let next = self.others.remove(name).expect("a line");
+        if let Some(kept) = &mut self.unit
+            && !indexed
+        {
+            kept.indexed.push(name.to_owned());
+        }
+        let next = (self.others.remove(name))
+            .and_then(|o| o.state.into_inner())
+            .expect("made above");
+        let next = *next;
         let previous = LineState {
             objects: std::mem::replace(&mut self.objects, next.objects),
             line: std::mem::replace(&mut self.line, next.line),
@@ -784,6 +1113,8 @@ impl Session {
         // The wind sides kept are the line's worked on only.
         self.sides = None;
         let old = std::mem::replace(&mut self.current, name.to_owned());
+        let mut previous = Other::awake(previous);
+        previous.worked_on = Some(std::time::Instant::now());
         self.others.insert(old, previous);
         Ok(())
     }
@@ -866,12 +1197,8 @@ impl Session {
             None
         };
         let (objects, base) = if let Some(from) = source_line.as_deref() {
-            let source = |s: &Self| -> Objects {
-                if from == s.current {
-                    s.objects.clone()
-                } else {
-                    s.others[from].objects.clone()
-                }
+            let source = |s: &Self| -> Result<Objects, SessionError> {
+                Ok(s.line_objects_named(from)?.clone())
             };
             let clean = match self.branch_revision(from)? {
                 Some(rev) => self.line_matches(from, &rev)?,
@@ -884,7 +1211,7 @@ impl Session {
             }
             // As the line is (its JSON shared), versions starting again
             // at 1.
-            let source = source(self);
+            let source = source(self)?;
             let objects: Objects = source
                 .iter()
                 .map(|(k, o)| {
@@ -973,7 +1300,7 @@ impl Session {
                 _ => self.line_state(&name, objects, false)?,
             }
         };
-        self.others.insert(name, state);
+        self.others.insert(name, Other::awake(state));
         Ok(())
     }
 
@@ -1133,11 +1460,7 @@ impl Session {
         if from == self.current {
             return Err(refused("a line cannot bring in its own changes"));
         }
-        let theirs_objects = &self
-            .others
-            .get(from)
-            .ok_or_else(|| refused(format!("no branch \"{from}\"")))?
-            .objects;
+        let theirs_objects = &self.other(from)?.objects;
         let ours = self.working_state()?;
         let base = match (
             self.branch_revision(&self.current)?,
@@ -1175,7 +1498,7 @@ impl Session {
             Some(b) => self.revision_state(&b)?,
             None => State::default(),
         };
-        let their_line = &self.others[from].line;
+        let their_line = &self.other(from)?.line;
         let (patch, kept) = keep_both(&base, &ours, &theirs, Some(their_line), choices)?;
         let (mut merged, mut conflicts) = merge_states_with(&base, &ours, &theirs, &patch, choices);
         conflicts.extend(kept);
@@ -1254,18 +1577,13 @@ impl Session {
     /// state differs from its last revision; a line with objects and no
     /// revision has). Hashes its state: about 2 µs per object.
     pub fn has_uncommitted(&self, name: &str) -> Result<bool, SessionError> {
-        let objects = if name == self.current {
-            &self.objects
-        } else {
-            &self
-                .others
-                .get(name)
-                .ok_or_else(|| refused(format!("no branch \"{name}\"")))?
-                .objects
-        };
         let Some(rev) = self.branch_revision(name)? else {
-            return Ok(!objects.is_empty());
+            return Ok(!self.line_objects_named(name)?.is_empty());
         };
+        if self.at_rest(name) {
+            let d = self.differs_at_rest(&self.revision(&rev)?.tree, name)?;
+            return Ok(!d.objects.is_empty() || !d.libraries.is_empty());
+        }
         Ok(!self.line_matches(name, &rev)?)
     }
 

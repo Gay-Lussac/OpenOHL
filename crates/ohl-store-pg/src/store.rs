@@ -293,6 +293,20 @@ impl PgStore {
     }
 }
 
+/// An object's row as read (its columns as [`Store::object_rows`] asks for
+/// them).
+fn object_row(r: &postgres::Row) -> ObjectRow {
+    ObjectRow {
+        line: r.get(0),
+        kind: r.get(1),
+        id: r.get(2),
+        ord: r.get(3),
+        version: r.get(4),
+        json: r.get(5),
+        gone: i64::from(r.get::<_, i16>(6)),
+    }
+}
+
 impl Store for PgStore {
     fn prepare(&self, label: &Path, writable: bool) -> Result<Grid, SessionError> {
         let line = &self.line;
@@ -513,15 +527,19 @@ impl Store for PgStore {
                 &[&self.line],
             )?
             .iter()
-            .map(|r| ObjectRow {
-                line: r.get(0),
-                kind: r.get(1),
-                id: r.get(2),
-                ord: r.get(3),
-                version: r.get(4),
-                json: r.get(5),
-                gone: i64::from(r.get::<_, i16>(6)),
-            })
+            .map(object_row)
+            .collect())
+    }
+
+    fn object_rows_of(&self, line: &str) -> Result<Vec<ObjectRow>, SessionError> {
+        Ok(self
+            .rows(
+                "SELECT branch, kind, id, ord, version, json, gone FROM object
+                 WHERE line_id = $1 AND branch = $2",
+                &[&self.line, &line],
+            )?
+            .iter()
+            .map(object_row)
             .collect())
     }
 

@@ -533,6 +533,20 @@ impl SqliteStore {
     }
 }
 
+/// An object's row as read (its columns as [`Store::object_rows`] asks for
+/// them).
+fn object_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<ObjectRow> {
+    Ok(ObjectRow {
+        line: r.get(0)?,
+        kind: r.get(1)?,
+        id: r.get(2)?,
+        ord: r.get(3)?,
+        version: r.get(4)?,
+        json: r.get(5)?,
+        gone: r.get(6)?,
+    })
+}
+
 impl Store for SqliteStore {
     fn prepare(&self, label: &Path, writable: bool) -> Result<Grid, SessionError> {
         let grid = self.prepare_file(label, writable)?;
@@ -692,17 +706,15 @@ impl Store for SqliteStore {
         let mut stmt = self
             .conn
             .prepare("SELECT line, kind, id, ord, version, json, gone FROM model_object")?;
-        let rows = stmt.query_map([], |r| {
-            Ok(ObjectRow {
-                line: r.get(0)?,
-                kind: r.get(1)?,
-                id: r.get(2)?,
-                ord: r.get(3)?,
-                version: r.get(4)?,
-                json: r.get(5)?,
-                gone: r.get(6)?,
-            })
-        })?;
+        let rows = stmt.query_map([], object_row)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    fn object_rows_of(&self, line: &str) -> Result<Vec<ObjectRow>, SessionError> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT line, kind, id, ord, version, json, gone FROM model_object WHERE line = ?1",
+        )?;
+        let rows = stmt.query_map([line], object_row)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 

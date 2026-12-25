@@ -451,7 +451,8 @@ fn the_routes_and_branches_pages() {
 /// of 5 towers each, 20 of them with work not recorded: the answers' times
 /// (first, on a server just started, then kept), how long another user
 /// waits meanwhile, and the frames'; then what OHL-Design's Routes page
-/// asks and does (`OHL_MEASURE=design`: this alone). By hand: `cargo test
+/// asks and does (`OHL_MEASURE=design`: this alone; `start`: a server's
+/// start and memory alone; `OHL_BRANCHES`: another number). By hand: `cargo test
 /// -p ohl-server-app --release --test routes_branches -- --ignored
 /// --nocapture`.
 #[test]
@@ -461,6 +462,8 @@ fn measure_the_routes_and_branches_of_the_twelve_thousand_pylon_country() {
         return;
     };
     let all = towers(&t.url);
+    let branches =
+        (std::env::var("OHL_BRANCHES").ok()).map_or(200, |n| n.parse::<usize>().unwrap());
     add_user(&t.url, "bob", "designer", Scope::network());
     add_user(&t.url, "nora", "network_admin", Scope::network());
     let r1 = all.iter().max_by_key(|r| r.1.len()).unwrap().0.clone();
@@ -479,7 +482,7 @@ fn measure_the_routes_and_branches_of_the_twelve_thousand_pylon_country() {
             .iter()
             .filter(|r| r.1.len() >= 5)
             .cycle()
-            .take(200)
+            .take(branches)
             .collect();
         for (k, (r, on)) in over.iter().enumerate() {
             let name = format!("work {k:03}");
@@ -507,9 +510,19 @@ fn measure_the_routes_and_branches_of_the_twelve_thousand_pylon_country() {
         drop(bob);
         server.stop();
     }
-    if std::env::var("OHL_MEASURE").is_ok_and(|v| v == "design") {
-        design_page(&t.url);
-        return;
+    match std::env::var("OHL_MEASURE").as_deref() {
+        Ok("design") => return design_page(&t.url),
+        // In a process of its own: its memory is the server's.
+        Ok("start") => {
+            let done = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["measure_a_start", "--ignored", "--nocapture"])
+                .env("OHL_MEASURE_URL", &t.url)
+                .status()
+                .unwrap();
+            assert!(done.success());
+            return;
+        }
+        _ => {}
     }
     for user in ["admin", "lena"] {
         // A server just started: nothing read of the branches yet.
@@ -664,6 +677,99 @@ fn measure_the_routes_and_branches_of_the_twelve_thousand_pylon_country() {
     drop(h);
     server.stop();
     design_page(&t.url);
+}
+
+/// This process's memory, MB (resident).
+fn resident() -> f64 {
+    let out = std::process::Command::new("ps")
+        .args(["-o", "rss=", "-p", &std::process::id().to_string()])
+        .output()
+        .unwrap();
+    let kb: f64 = String::from_utf8_lossy(&out.stdout).trim().parse().unwrap();
+    kb / 1024.0
+}
+
+/// A server started on the network of `OHL_MEASURE_URL` (made by
+/// [`measure_the_routes_and_branches_of_the_twelve_thousand_pylon_country`]
+/// with `OHL_MEASURE=start`): how long it takes, its memory, the first
+/// question reading every branch, and the first edit on branches nobody
+/// worked on yet.
+#[test]
+#[ignore]
+fn measure_a_start() {
+    let Ok(url) = std::env::var("OHL_MEASURE_URL") else {
+        return;
+    };
+    let all = towers(&url);
+    let memory = |what: &str| eprintln!("start: {:.0} MB {what}", resident());
+    memory("before the server");
+    let s = Instant::now();
+    let server = serve(&url);
+    eprintln!("start: ready after {:.1} s", s.elapsed().as_secs_f64());
+    memory("ready");
+    let mut bob = join_network(
+        &server.invitation_for("bob"),
+        "bob",
+        &NetJoin::default(),
+        &mut |_| {},
+    )
+    .unwrap();
+    let waits = Waits::start(&server);
+    let s = Instant::now();
+    bob.link
+        .send(ClientMsg::BranchOverlay {
+            model: "CH".into(),
+            branch: "work 001".into(),
+        })
+        .unwrap();
+    loop {
+        assert!(s.elapsed() < Duration::from_secs(300));
+        if let Some(Incoming::Msg(ServerMsg::BranchOverlay { result, .. })) =
+            bob.link.recv_timeout(Duration::from_millis(20))
+        {
+            let n = result.unwrap().objects.len();
+            assert!(n >= 5);
+            break eprintln!("start: {n} objects on the first overlay");
+        }
+    }
+    let ms = s.elapsed().as_secs_f64() * 1e3;
+    std::thread::sleep(Duration::from_millis(400));
+    eprintln!(
+        "start: the first overlay in {ms:.0} ms; another user waited {:.0} ms at most",
+        waits.longest()
+    );
+    memory("every branch read");
+    // (Elsewhere each time it is run on one network.)
+    let apart = f64::from(std::process::id() % 100) / 1000.0;
+    let over: Vec<_> = all.iter().filter(|r| r.1.len() >= 5).collect();
+    for k in [2usize, 3, 4, 5] {
+        let (id, p) = over[k % over.len()].1[1].clone();
+        for (n, round) in ["first", "second"].into_iter().enumerate() {
+            waits.longest();
+            let s = Instant::now();
+            act(
+                &mut bob,
+                &format!("work {k:03}"),
+                Op::Do {
+                    command: Command::MoveStructure {
+                        id: id.clone(),
+                        position: [p[0] + 1.0 + n as f64 + apart, p[1], p[2]],
+                    },
+                },
+            );
+            let ms = s.elapsed().as_secs_f64() * 1e3;
+            std::thread::sleep(Duration::from_millis(300));
+            eprintln!(
+                "start: the {round} edit on branch {k} in {ms:.0} ms; another user waited {:.0} ms \
+                 at most",
+                waits.longest()
+            );
+        }
+    }
+    memory("four branches worked on");
+    drop(waits);
+    drop(bob);
+    server.stop();
 }
 
 /// What OHL-Design's Routes page asks and does on a network, by the maker

@@ -1016,3 +1016,85 @@ fn a_network_not_read_again_takes_nothing_and_says_nothing_of_the_error() {
     server.stop();
     drop(cluster);
 }
+
+/// Branches are not in the server's memory until they are worked on, and
+/// the last ones worked on only; edits, undo and merges on them go on as if
+/// they were.
+#[test]
+fn only_the_branches_worked_on_are_in_memory() {
+    let Some((cluster, url)) = one_model("resting", 400) else {
+        return;
+    };
+    add_user(
+        &Network::connect(&url).unwrap(),
+        "bob",
+        "designer",
+        Scope::network(),
+    );
+    let m = model(&url, "CH");
+    let route = m.routes[0].clone();
+    let (id, p) = m
+        .structures
+        .iter()
+        .find(|(_, (r, _))| r.len() == 1 && r[0] == route)
+        .map(|(id, (_, p))| (id.clone(), *p))
+        .unwrap();
+    let awake = |server: &Server| -> u64 {
+        let stats = server.probe(crate::network::Probe::Stats).unwrap();
+        let stats: serde_json::Value = serde_json::from_str(&stats).unwrap();
+        stats["lines_awake"].as_u64().unwrap()
+    };
+    let join = |server: &Server| {
+        join_network(
+            &server.invitation_for("bob"),
+            "bob",
+            &NetJoin::default(),
+            &mut |_| {},
+        )
+        .unwrap()
+    };
+    let at = |k: usize| [p[0] + 1.0 + k as f64, p[1], p[2]];
+    let mut n = 0u64;
+    let server = Server::start_network(local("abcd2345"), net_options(&url)).unwrap();
+    let bob = join(&server);
+    for k in 0..20 {
+        let name = format!("b{k}");
+        let op = Op::CreateRouteBranch {
+            name: name.clone(),
+            routes: vec![route.clone()],
+            from: MAIN.into(),
+            description: String::new(),
+        };
+        ask(&bob, &mut n, MAIN, op).unwrap();
+        ask(&bob, &mut n, &name, moved(&id, at(k))).unwrap();
+    }
+    // The model's own and the sixteen worked on last.
+    assert_eq!(awake(&server), 17);
+    drop(bob);
+    server.stop();
+    let before: Vec<_> = (0..20).map(|k| rows(&url, &format!("b{k}"))).collect();
+
+    let server = Server::start_network(local("abcd2345"), net_options(&url)).unwrap();
+    assert_eq!(awake(&server), 1);
+    let bob = join(&server);
+    // Its page is read without it.
+    crate::on_branch_tests::standing(&bob, &mut n, "b3").unwrap();
+    assert_eq!(awake(&server), 1);
+    // Its edit of before undone, another made and committed.
+    ask(&bob, &mut n, "b3", Op::Undo).unwrap();
+    assert_eq!(awake(&server), 2);
+    assert_ne!(rows(&url, "b3"), before[3]);
+    ask(&bob, &mut n, "b3", moved(&id, at(30))).unwrap();
+    let op = Op::Commit {
+        message: "moved".into(),
+    };
+    ask(&bob, &mut n, "b3", op).unwrap();
+    merged_as_shown(&bob, &mut n, "b3").unwrap();
+    for k in (0..20).filter(|k| *k != 3) {
+        assert_eq!(rows(&url, &format!("b{k}")), before[k], "b{k}");
+    }
+    drop(bob);
+    server.stop();
+    assert_eq!(model(&url, "CH").structures[&id].1, at(30));
+    drop(cluster);
+}

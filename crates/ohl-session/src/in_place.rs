@@ -350,43 +350,16 @@ impl Session {
 
     /// Whether the command's puts and deletes `prims` may go in place.
     pub(crate) fn suits_in_place(&self, prims: &[Command]) -> bool {
-        if self.whole_only {
-            return false;
-        }
-        let mut line_objects = 0;
-        for p in prims {
-            let kind = match p {
-                Command::Put { kind, .. } | Command::Delete { kind, .. } => *kind,
-                _ => continue,
-            };
-            if kind == Kind::Meta {
-                return false;
-            }
-            // A route library entry (C3's question 16): the line's route
-            // library sets are made again with the line, the whole way.
-            if let Command::Put {
-                kind: Kind::Library,
-                id,
-                ..
-            }
-            | Command::Delete {
-                kind: Kind::Library,
-                id,
-                ..
-            } = p
-                && crate::country::is_route_entry_id(id)
-            {
-                return false;
-            }
-            if of_kind(kind).is_some() {
-                line_objects += 1;
-            }
-        }
-        let size: usize = ohl_line::index::Of::ALL
-            .iter()
-            .map(|&of| ohl_line::index::count(&self.line, of))
-            .sum();
-        line_objects <= WHOLE_ABOVE + size / 8
+        !self.whole_only
+            && suit_in_place(
+                &self.line,
+                prims.iter().filter_map(|p| match p {
+                    Command::Put { kind, id, .. } | Command::Delete { kind, id, .. } => {
+                        Some((*kind, id.as_str()))
+                    }
+                    _ => None,
+                }),
+            )
     }
 
     /// Applies the puts and deletes `prims` (and the point changes
@@ -551,7 +524,14 @@ impl Session {
             }
         }
         let change = if objects_changed {
-            match self.update_line(&changed, spatial::places_checked(entry_kind), j)? {
+            let mut parts = Parts {
+                objects: &self.objects,
+                line: &mut self.line,
+                index: &mut self.index,
+                sides: Some(&mut self.sides),
+                spatial: &self.spatial,
+            };
+            match update_line(&mut parts, &changed, spatial::places_checked(entry_kind), j)? {
                 Some(c) => Some(c),
                 None => return Ok(None),
             }
@@ -715,415 +695,510 @@ impl Session {
             whole: false,
         }))
     }
+}
 
-    /// Makes the line's objects changed (`changed`) again from their rows,
-    /// in place, and validates the line locally. `Ok(None)`: not possible
-    /// in place (see the module's notes). Everything changed is in `j`.
-    /// `check_places`: what lands where nothing can be is refused
-    /// ([`spatial::check_places`]).
-    fn update_line(
-        &mut self,
-        changed: &[(Kind, String)],
-        check_places: bool,
-        j: &mut Journal,
-    ) -> Result<Option<LineChange>, SessionError> {
-        if self.index.is_none() {
-            self.index = Some(Arc::new(LineIndex::of(&self.line)));
+/// Whether changes of the objects `changed` (one put or deleted twice
+/// counted twice) can be brought into `line` in place.
+fn suit_in_place<'a>(line: &Line, changed: impl Iterator<Item = (Kind, &'a str)>) -> bool {
+    let mut line_objects = 0;
+    for (kind, id) in changed {
+        // A route library entry (C3's question 16): the line's route
+        // library sets are made again with the line, the whole way.
+        if kind == Kind::Meta || (kind == Kind::Library && crate::country::is_route_entry_id(id)) {
+            return false;
         }
-        // The line's objects changed, read in the order the line is read
-        // (kind, place): the first that does not read is the one said.
-        let mut keys: Vec<(Kind, i64, String)> = Vec::new();
-        let mut gone: Vec<(Of, String)> = Vec::new();
-        for (kind, id) in changed {
-            let Some(of) = of_kind(*kind) else { continue };
-            match self.objects.get(&(*kind, id.clone())) {
-                Some(o) => keys.push((*kind, o.ord, id.clone())),
-                None => gone.push((of, id.clone())),
-            }
+        if of_kind(kind).is_some() {
+            line_objects += 1;
         }
-        keys.sort();
-        keys.dedup();
-        gone.sort();
-        gone.dedup();
-        let mut new: BTreeMap<(Of, String), Item> = BTreeMap::new();
-        for (kind, _, id) in &keys {
-            let of = of_kind(*kind).expect("a line object");
-            let o = &self.objects[&(*kind, id.clone())];
-            let item =
-                parse(of, &o.value).map_err(|e| refused(format!("{} {id}: {e}", kind.as_str())))?;
-            new.insert((of, id.clone()), item);
-        }
-        // The settings kept as objects (session schema 7) read, in the
-        // order the whole way reads them (after the line's objects: by
-        // kind and place).
-        let mut settings: Vec<(Kind, i64, String)> = changed
-            .iter()
-            .filter(|(k, _)| crate::setting_objects::is_setting(*k))
-            .filter_map(|(k, id)| Some((*k, self.objects.get(&(*k, id.clone()))?.ord, id.clone())))
-            .collect();
-        settings.sort();
-        settings.dedup();
-        for (kind, _, id) in &settings {
-            crate::setting_objects::parse_check(*kind, &self.objects[&(*kind, id.clone())].value)
-                .map_err(|e| refused(format!("{} {id}: {e}", kind.as_str())))?;
-        }
-        let mut setting_kinds: Vec<Kind> = changed
-            .iter()
-            .map(|(k, _)| *k)
-            .filter(|k| crate::setting_objects::is_setting(*k))
-            .collect();
-        setting_kinds.sort();
-        setting_kinds.dedup();
-        // Ids inside the JSON must match the object ids (in the order the
-        // whole way checks them: by kind and id).
-        let mut by_key: Vec<&(Kind, String)> = changed.iter().collect();
-        by_key.sort();
-        by_key.dedup();
-        for (kind, id) in by_key {
-            if let Some(o) = self.objects.get(&(*kind, id.clone()))
-                && !crate::id_matches_json(*kind, id, &o.value)
-            {
-                return Err(refused(format!(
-                    "{} {id}: its \"id\" field differs",
-                    kind.as_str()
-                )));
-            }
-        }
-        // What only the whole path reads right: forms of older files,
-        // circuit names given circuits when the line is read.
-        for item in new.values() {
-            let whole = match item {
-                Item::Route(r) => r.is_legacy(),
-                Item::Alignment(a) => a.legacy.is_some(),
-                Item::Structure(s) => !s.load_cases.is_empty() || s.no_load_cases,
-                Item::Section(s) => {
-                    !s.circuit_name.is_empty()
-                        && !self.line.circuits.iter().any(|c| c.name == s.circuit_name)
-                }
-                _ => false,
-            };
-            if whole {
-                return Ok(None);
-            }
-        }
-        // A line with circuits given when it was read (one per name on its
-        // sections, in the order the names first come: files of before
-        // circuits were objects) keeps them only while the names are on
-        // its sections: a section added, deleted, put in another place or
-        // given another circuit name goes the whole way. One whose name
-        // and place stay (a wind factor, a tension, its ends) leaves them
-        // as they were — before 2026-12-10 every section's edit on such a
-        // line went the whole way (C1's question 2: 1.8 s at 12 000
-        // pylons).
-        let index = self.index.as_ref().expect("made above");
-        let renamed = |id: &str, now: Option<&Item>| -> bool {
-            let was = index.get(&self.line, Of::Section, id);
-            let name = |x: Option<&Item>| match x {
-                Some(Item::Section(s)) => Some(s.circuit_name.clone()),
-                _ => None,
-            };
-            let (a, b) = (name(was.as_ref()), name(now));
-            // (Not in the journal: its object unchanged, made again for a
-            // spacer's clamp.)
-            let placed_again = match j
-                .objects
-                .iter()
-                .find(|(k, _)| k.0 == Kind::Section && k.1 == id)
-            {
-                None => false,
-                Some((_, None)) => true,
-                Some((_, Some(o))) => self
-                    .objects
-                    .get(&(Kind::Section, id.to_owned()))
-                    .is_none_or(|n| n.ord != o.ord),
-            };
-            a.is_none() || b.is_none() || a != b || placed_again
-        };
-        let sections_named_again = new
-            .iter()
-            .filter(|((of, _), _)| *of == Of::Section)
-            .any(|((_, id), item)| renamed(id, Some(item)))
-            || gone.iter().any(|(of, _)| *of == Of::Section);
-        if sections_named_again {
-            let stored = crate::meta_of(&self.objects).map_err(refused)?;
-            let adopted = stored.is_some_and(|m| m.circuits.len() != self.line.circuits.len());
-            if adopted {
-                return Ok(None);
-            }
-        }
-        // Structure groups read by the whole way from load case sets of
-        // before 2026-11-15 still stored: a change of the groups goes there.
-        if setting_kinds.contains(&Kind::StructureGroup)
-            && crate::setting_objects::old_case_sets_stored(&self.objects)
-        {
-            return Ok(None);
-        }
-        // The structures' strings placed (in the line's order).
-        for (kind, _, id) in &keys {
-            if *kind != Kind::Structure {
-                continue;
-            }
-            if let Some(Item::Structure(s)) = new.get_mut(&(Of::Structure, id.clone())) {
-                s.take_string_geometry();
-                s.place_wires()
-                    .map_err(|m| refused(ohl_line::LineError::Invalid(m).to_string()))?;
-            }
-        }
-        // The sections a spacer changed ends on are made again (their bare
-        // end points get a clamp: `Line::clamp_spacer_ends`).
-        let index = self.index.as_ref().expect("made above");
-        let mut again: BTreeSet<String> = BTreeSet::new();
-        for (of, id) in new.keys().chain(gone.iter()) {
-            if *of != Of::Spacer {
-                continue;
-            }
-            let old = index.get(&self.line, Of::Spacer, id);
-            for item in [old.as_ref(), new.get(&(Of::Spacer, id.clone()))]
-                .into_iter()
-                .flatten()
-            {
-                if let Item::Spacer(s) = item {
-                    again.insert(s.a.section.clone());
-                    again.insert(s.b.section.clone());
-                }
-            }
-        }
-        for id in &again {
-            let key = (Of::Section, id.clone());
-            if new.contains_key(&key) || gone.contains(&key) {
-                continue;
-            }
-            if let Some(o) = self.objects.get(&(Kind::Section, id.clone())) {
-                // Read before: it reads.
-                let Ok(item) = parse(Of::Section, &o.value) else {
-                    return Ok(None);
-                };
-                new.insert(key, item);
-            }
-        }
-        // Every line object made again: changed, added, deleted.
-        let mut made: Vec<(Of, String)> = new.keys().cloned().collect();
-        made.extend(gone.iter().cloned());
-        made.extend(
-            again
-                .iter()
-                .filter(|id| index.position(Of::Section, id).is_some())
-                .map(|id| (Of::Section, id.clone())),
-        );
-        made.sort();
-        made.dedup();
-        // As they were.
-        let before: Vec<(Of, String, Was)> = made
-            .iter()
-            .map(|(of, id)| {
-                let at = index.position(*of, id);
-                (
-                    *of,
-                    id.clone(),
-                    at.and_then(|k| index.get(&self.line, *of, id).map(|x| (x, k))),
-                )
-            })
-            .collect();
-        let routes = made
-            .iter()
-            .any(|(of, _)| matches!(of, Of::Route | Of::Alignment | Of::AlignmentPoint));
-        // The sections whose ends may move (their wind side worked out
-        // again): changed, or through a structure changed.
-        let mut moved: BTreeSet<String> = BTreeSet::new();
-        let moved_by = |moved: &mut BTreeSet<String>, index: &LineIndex| {
-            for (of, id) in &made {
-                match of {
-                    Of::Section => {
-                        moved.insert(id.clone());
-                    }
-                    Of::Structure => {
-                        moved.extend(index.referrers_of(Of::Structure, id, Of::Section).cloned())
-                    }
-                    _ => {}
-                }
-            }
-        };
-        moved_by(&mut moved, index);
-        // (A section's side is that of the alignment its spans are
-        // measured on, roadmap O35: a structure or section changed may
-        // turn sections far from it.)
-        if (routes || !moved.is_empty()) && self.sides.is_none() {
-            self.sides = Some(ohl_line::solve::Sides::of(&self.line));
-        }
-        let mut scope = Scope::of_change(&self.line, index, &made);
-        let mut placed = placed_by(&self.line, index, &made);
-        j.items.extend(before.iter().cloned());
-        // Into the line: first everything but the sections, then the
-        // sections (their spacers' clamps read from the line).
-        let mut shared = self.index.take().expect("made above");
-        let index = Arc::make_mut(&mut shared);
-        let line = &mut self.line;
-        let objects = &self.objects;
-        let ord_of = |of: Of, id: &str| objects[&(kind_of(of), id.to_owned())].ord;
-        for pass in [false, true] {
-            let ours = |of: Of| (of == Of::Section) == pass;
-            // Those whose place changes (or that come or go) are taken out
-            // first: the others stay in their order.
-            let mut placing: Vec<(Of, String, Item)> = Vec::new();
-            for (of, id, was) in &before {
-                if !ours(*of) {
-                    continue;
-                }
-                let key = (*of, id.clone());
-                let Some(mut item) = new.remove(&key) else {
-                    index.remove(line, *of, id);
-                    continue;
-                };
-                if let Item::Section(s) = &mut item {
-                    clamp_spacer_ends(index, line, s);
-                }
-                let same_place = was.is_some()
-                    && j.objects
-                        .iter()
-                        .find(|(k, _)| k.0 == kind_of(*of) && k.1 == *id)
-                        .and_then(|(_, o)| o.as_ref())
-                        .is_none_or(|o| o.ord == ord_of(*of, id));
-                if same_place {
-                    index.replace(line, item);
-                } else {
-                    index.remove(line, *of, id);
-                    placing.push((*of, id.clone(), item));
-                }
-            }
-            for (of, id, item) in placing {
-                let ord = ord_of(of, &id);
-                let n = ohl_line::index::count(line, of);
-                let at = partition(n, |k| {
-                    let other = item_id(line, of, k);
-                    (ord_of(of, other), other) < (ord, id.as_str())
-                });
-                index.insert(line, item, at);
-            }
-        }
-        // The systems, circuits and structure groups kept as objects made
-        // again from their objects (session schema 7), as the whole way
-        // reads them: the circuits named on sections and on no circuit
-        // given one ([`Line::adopt_circuits`]).
-        let kept_lists =
-            |kind: Kind, line: &mut Line, j: &mut Journal| -> Result<(), SessionError> {
-                match kind {
-                    Kind::System => {
-                        j.systems.get_or_insert_with(|| line.systems.clone());
-                    }
-                    Kind::Circuit => {
-                        j.circuits.get_or_insert_with(|| line.circuits.clone());
-                    }
-                    Kind::StructureGroup => {
-                        j.groups
-                            .get_or_insert_with(|| line.structure_groups.clone());
-                    }
-                    _ => return Ok(()),
-                }
-                crate::setting_objects::read_into(objects, kind, line).map_err(refused)?;
-                if kind == Kind::Circuit {
-                    line.adopt_circuits();
-                }
-                Ok(())
-            };
-        for kind in &setting_kinds {
-            kept_lists(*kind, line, j)?;
-        }
-        // As the whole way: every section when the systems differ (an
-        // object put again in another form changes none).
-        let systems_changed = j.systems.as_ref().is_some_and(|was| *was != line.systems);
-        // The circuit starts: those a section's point (once each).
-        if made.iter().any(|(of, _)| *of == Of::Section)
-            || setting_kinds.contains(&Kind::CircuitStart)
-        {
-            let stored = crate::setting_objects::stored_starts(objects).map_err(refused)?;
-            let mut seen: Vec<&SectionPoint> = Vec::new();
-            let mut starts = Vec::new();
-            for p in &stored {
-                let keep = !seen.contains(&p)
-                    && index
-                        .at_point(&p.structure, p.set, Of::Section)
-                        .next()
-                        .is_some();
-                seen.push(p);
-                if keep {
-                    starts.push(p.clone());
-                }
-            }
-            if starts != line.circuit_starts {
-                j.starts = Some(std::mem::replace(&mut line.circuit_starts, starts));
-            }
-        }
-        scope.merge(Scope::of_change(line, index, &made));
-        placed.extend(placed_by(line, index, &made));
-        let checked = line.validate_local(index, &scope);
-        // The checks of the whole validation reading the settings changed
-        // (session schema 7), in its order: the groups, the systems with
-        // every conductor path's phase, the circuits. The line was valid
-        // before, so the first of these failing is the whole way's first
-        // problem — unless a check of the objects failed too: then only the
-        // whole way knows which comes first, and it is taken.
-        let has = |k: Kind| setting_kinds.contains(&k);
-        let mut problems: Vec<ohl_line::LineError> = Vec::new();
-        if has(Kind::StructureGroup)
-            && let Some(p) = line.groups_problem()
-        {
-            problems.push(ohl_line::LineError::Invalid(p));
-        }
-        if has(Kind::System)
-            && let Err(e) = line.section_phases()
-        {
-            problems.push(e);
-        }
-        if (has(Kind::Circuit) || has(Kind::System))
-            && let Err(e) = line.validate_circuits()
-        {
-            problems.push(ohl_line::LineError::Invalid(e));
-        }
-        moved_by(&mut moved, index);
-        self.index = Some(shared);
-        if checked.is_err() && !problems.is_empty() {
-            return Ok(None);
-        }
-        checked.map_err(|e| refused(e.to_string()))?;
-        if let Some(e) = problems.into_iter().next() {
-            return Err(refused(e.to_string()));
-        }
-        // (Before the sides are worked out: they take the spans' lengths.)
-        if check_places {
-            let index = self.index.as_ref().expect("put back above");
-            for key in &placed {
-                if let Some(b) = spatial::bounds_of(&self.line, index, key.0, &key.1) {
-                    spatial::check_places([(key, &b)], |k| self.spatial.get(k).map(|e| e.bounds))?;
-                }
-            }
-        }
-        // The wind sides kept (when kept): those that may turn worked out.
-        let mut sides = None;
-        if let Some(kept) = &mut self.sides {
-            j.sides = true;
-            let index = self.index.as_ref().expect("put back above");
-            // (The route views made again only where the edit can change
-            // the structures they hold: roadmap O35; O17, C1's question 1.)
-            let turned = kept.update(
-                &self.line,
-                index,
-                &moved,
-                before
-                    .iter()
-                    .map(|(of, id, x)| (*of, id.as_str(), x.as_ref().map(|(o, k)| (o, *k)))),
-            );
-            sides = Some(turned);
-        }
-        Ok(Some(LineChange {
-            before: before
-                .into_iter()
-                .map(|(of, id, x)| (of, id, x.map(|x| x.0)))
-                .collect(),
-            sides,
-            placed,
-            systems: systems_changed,
-        }))
     }
+    let size: usize = ohl_line::index::Of::ALL
+        .iter()
+        .map(|&of| ohl_line::index::count(line, of))
+        .sum();
+    line_objects <= WHOLE_ABOVE + size / 8
+}
+
+/// The line, reference index and index entries of `objects`, made from
+/// those of another line of the project (`like`: its objects, line, index
+/// and entries): copied, then what differs brought in as a command's
+/// changes are. The same as made of every object ([`crate::line_of`],
+/// [`spatial::entries`]; tested), at the cost of a copy. `None`: they
+/// differ in what only the whole way reads right, or by too much.
+pub(crate) fn line_like(
+    objects: &Objects,
+    like: (&Objects, &Line, Option<&Arc<LineIndex>>, &Spatial),
+    grid: &ohl_core::grid::Grid,
+) -> Option<(Line, Arc<LineIndex>, Spatial)> {
+    let (its_objects, its_line, its_index, its_spatial) = like;
+    // What differs, and how it was there (both lists by kind and id).
+    let mut j = Journal::default();
+    let mut theirs = its_objects.iter().peekable();
+    for (key, o) in objects {
+        while let Some((k, was)) = theirs.next_if(|(k, _)| *k < key) {
+            j.objects.push((k.clone(), Some(was.clone())));
+        }
+        let was = theirs.next_if(|(k, _)| *k == key).map(|(_, was)| was);
+        if was.is_none_or(|w| w.ord != o.ord || !crate::Json::same(&w.value, &o.value)) {
+            j.objects.push((key.clone(), was.cloned()));
+        }
+    }
+    j.objects
+        .extend(theirs.map(|(k, was)| (k.clone(), Some(was.clone()))));
+    let changed: Vec<(Kind, String)> = j.objects.iter().map(|(k, _)| k.clone()).collect();
+    // (More: looking each up in the journal would cost more than reading
+    // the line again.)
+    if changed.len() > WHOLE_ABOVE
+        || !suit_in_place(its_line, changed.iter().map(|(k, id)| (*k, id.as_str())))
+    {
+        return None;
+    }
+    let mut line = its_line.clone();
+    let mut index = Some(match its_index {
+        Some(i) => Arc::clone(i),
+        None => Arc::new(LineIndex::of(its_line)),
+    });
+    let mut entries = its_spatial.clone();
+    let mut parts = Parts {
+        objects,
+        line: &mut line,
+        index: &mut index,
+        sides: None,
+        spatial: its_spatial,
+    };
+    // (Refused: the whole way says why.)
+    let change = update_line(&mut parts, &changed, false, &mut j).ok()??;
+    let index = index.expect("made above");
+    let line_objects = changed.into_iter().filter(|(k, _)| of_kind(*k).is_some());
+    for key in change.placed.into_iter().chain(line_objects) {
+        match spatial::entry_of(&line, &index, grid, key.0, &key.1) {
+            Some(e) => entries.insert(key, e),
+            None => entries.remove(&key),
+        };
+    }
+    Some((line, index, entries))
+}
+
+/// The parts of a project line [`update_line`] brings up to date with its
+/// objects.
+pub(crate) struct Parts<'a> {
+    /// Its objects, as they are now.
+    pub(crate) objects: &'a Objects,
+    pub(crate) line: &'a mut Line,
+    pub(crate) index: &'a mut Option<Arc<LineIndex>>,
+    /// The wind sides kept (`None`: not kept, none made).
+    pub(crate) sides: Option<&'a mut Option<ohl_line::solve::Sides>>,
+    /// Its index entries, as they were.
+    pub(crate) spatial: &'a Spatial,
+}
+
+/// Makes the line's objects changed (`changed`) again from their rows,
+/// in place, and validates the line locally. `Ok(None)`: not possible
+/// in place (see the module's notes). Everything changed is in `j`.
+/// `check_places`: what lands where nothing can be is refused
+/// ([`spatial::check_places`]).
+fn update_line(
+    p: &mut Parts<'_>,
+    changed: &[(Kind, String)],
+    check_places: bool,
+    j: &mut Journal,
+) -> Result<Option<LineChange>, SessionError> {
+    if p.index.is_none() {
+        *p.index = Some(Arc::new(LineIndex::of(p.line)));
+    }
+    // The line's objects changed, read in the order the line is read
+    // (kind, place): the first that does not read is the one said.
+    let mut keys: Vec<(Kind, i64, String)> = Vec::new();
+    let mut gone: Vec<(Of, String)> = Vec::new();
+    for (kind, id) in changed {
+        let Some(of) = of_kind(*kind) else { continue };
+        match p.objects.get(&(*kind, id.clone())) {
+            Some(o) => keys.push((*kind, o.ord, id.clone())),
+            None => gone.push((of, id.clone())),
+        }
+    }
+    keys.sort();
+    keys.dedup();
+    gone.sort();
+    gone.dedup();
+    let mut new: BTreeMap<(Of, String), Item> = BTreeMap::new();
+    for (kind, _, id) in &keys {
+        let of = of_kind(*kind).expect("a line object");
+        let o = &p.objects[&(*kind, id.clone())];
+        let item =
+            parse(of, &o.value).map_err(|e| refused(format!("{} {id}: {e}", kind.as_str())))?;
+        new.insert((of, id.clone()), item);
+    }
+    // The settings kept as objects (session schema 7) read, in the
+    // order the whole way reads them (after the line's objects: by
+    // kind and place).
+    let mut settings: Vec<(Kind, i64, String)> = changed
+        .iter()
+        .filter(|(k, _)| crate::setting_objects::is_setting(*k))
+        .filter_map(|(k, id)| Some((*k, p.objects.get(&(*k, id.clone()))?.ord, id.clone())))
+        .collect();
+    settings.sort();
+    settings.dedup();
+    for (kind, _, id) in &settings {
+        crate::setting_objects::parse_check(*kind, &p.objects[&(*kind, id.clone())].value)
+            .map_err(|e| refused(format!("{} {id}: {e}", kind.as_str())))?;
+    }
+    let mut setting_kinds: Vec<Kind> = changed
+        .iter()
+        .map(|(k, _)| *k)
+        .filter(|k| crate::setting_objects::is_setting(*k))
+        .collect();
+    setting_kinds.sort();
+    setting_kinds.dedup();
+    // Ids inside the JSON must match the object ids (in the order the
+    // whole way checks them: by kind and id).
+    let mut by_key: Vec<&(Kind, String)> = changed.iter().collect();
+    by_key.sort();
+    by_key.dedup();
+    for (kind, id) in by_key {
+        if let Some(o) = p.objects.get(&(*kind, id.clone()))
+            && !crate::id_matches_json(*kind, id, &o.value)
+        {
+            return Err(refused(format!(
+                "{} {id}: its \"id\" field differs",
+                kind.as_str()
+            )));
+        }
+    }
+    // What only the whole path reads right: forms of older files,
+    // circuit names given circuits when the line is read.
+    for item in new.values() {
+        let whole = match item {
+            Item::Route(r) => r.is_legacy(),
+            Item::Alignment(a) => a.legacy.is_some(),
+            Item::Structure(s) => !s.load_cases.is_empty() || s.no_load_cases,
+            Item::Section(s) => {
+                !s.circuit_name.is_empty()
+                    && !p.line.circuits.iter().any(|c| c.name == s.circuit_name)
+            }
+            _ => false,
+        };
+        if whole {
+            return Ok(None);
+        }
+    }
+    // A line with circuits given when it was read (one per name on its
+    // sections, in the order the names first come: files of before
+    // circuits were objects) keeps them only while the names are on
+    // its sections: a section added, deleted, put in another place or
+    // given another circuit name goes the whole way. One whose name
+    // and place stay (a wind factor, a tension, its ends) leaves them
+    // as they were — before 2026-12-10 every section's edit on such a
+    // line went the whole way (C1's question 2: 1.8 s at 12 000
+    // pylons).
+    let index = p.index.as_ref().expect("made above");
+    let renamed = |id: &str, now: Option<&Item>| -> bool {
+        let was = index.get(p.line, Of::Section, id);
+        let name = |x: Option<&Item>| match x {
+            Some(Item::Section(s)) => Some(s.circuit_name.clone()),
+            _ => None,
+        };
+        let (a, b) = (name(was.as_ref()), name(now));
+        // (Not in the journal: its object unchanged, made again for a
+        // spacer's clamp.)
+        let placed_again = match j
+            .objects
+            .iter()
+            .find(|(k, _)| k.0 == Kind::Section && k.1 == id)
+        {
+            None => false,
+            Some((_, None)) => true,
+            Some((_, Some(o))) => p
+                .objects
+                .get(&(Kind::Section, id.to_owned()))
+                .is_none_or(|n| n.ord != o.ord),
+        };
+        a.is_none() || b.is_none() || a != b || placed_again
+    };
+    let sections_named_again = new
+        .iter()
+        .filter(|((of, _), _)| *of == Of::Section)
+        .any(|((_, id), item)| renamed(id, Some(item)))
+        || gone.iter().any(|(of, _)| *of == Of::Section);
+    if sections_named_again {
+        let stored = crate::meta_of(p.objects).map_err(refused)?;
+        let adopted = stored.is_some_and(|m| m.circuits.len() != p.line.circuits.len());
+        if adopted {
+            return Ok(None);
+        }
+    }
+    // Structure groups read by the whole way from load case sets of
+    // before 2026-11-15 still stored: a change of the groups goes there.
+    if setting_kinds.contains(&Kind::StructureGroup)
+        && crate::setting_objects::old_case_sets_stored(p.objects)
+    {
+        return Ok(None);
+    }
+    // The structures' strings placed (in the line's order).
+    for (kind, _, id) in &keys {
+        if *kind != Kind::Structure {
+            continue;
+        }
+        if let Some(Item::Structure(s)) = new.get_mut(&(Of::Structure, id.clone())) {
+            s.take_string_geometry();
+            s.place_wires()
+                .map_err(|m| refused(ohl_line::LineError::Invalid(m).to_string()))?;
+        }
+    }
+    // The sections a spacer changed ends on are made again (their bare
+    // end points get a clamp: `Line::clamp_spacer_ends`).
+    let index = p.index.as_ref().expect("made above");
+    let mut again: BTreeSet<String> = BTreeSet::new();
+    for (of, id) in new.keys().chain(gone.iter()) {
+        if *of != Of::Spacer {
+            continue;
+        }
+        let old = index.get(p.line, Of::Spacer, id);
+        for item in [old.as_ref(), new.get(&(Of::Spacer, id.clone()))]
+            .into_iter()
+            .flatten()
+        {
+            if let Item::Spacer(s) = item {
+                again.insert(s.a.section.clone());
+                again.insert(s.b.section.clone());
+            }
+        }
+    }
+    for id in &again {
+        let key = (Of::Section, id.clone());
+        if new.contains_key(&key) || gone.contains(&key) {
+            continue;
+        }
+        if let Some(o) = p.objects.get(&(Kind::Section, id.clone())) {
+            // Read before: it reads.
+            let Ok(item) = parse(Of::Section, &o.value) else {
+                return Ok(None);
+            };
+            new.insert(key, item);
+        }
+    }
+    // Every line object made again: changed, added, deleted.
+    let mut made: Vec<(Of, String)> = new.keys().cloned().collect();
+    made.extend(gone.iter().cloned());
+    made.extend(
+        again
+            .iter()
+            .filter(|id| index.position(Of::Section, id).is_some())
+            .map(|id| (Of::Section, id.clone())),
+    );
+    made.sort();
+    made.dedup();
+    // As they were.
+    let before: Vec<(Of, String, Was)> = made
+        .iter()
+        .map(|(of, id)| {
+            let at = index.position(*of, id);
+            (
+                *of,
+                id.clone(),
+                at.and_then(|k| index.get(p.line, *of, id).map(|x| (x, k))),
+            )
+        })
+        .collect();
+    let routes = made
+        .iter()
+        .any(|(of, _)| matches!(of, Of::Route | Of::Alignment | Of::AlignmentPoint));
+    // The sections whose ends may move (their wind side worked out
+    // again): changed, or through a structure changed.
+    let mut moved: BTreeSet<String> = BTreeSet::new();
+    let moved_by = |moved: &mut BTreeSet<String>, index: &LineIndex| {
+        for (of, id) in &made {
+            match of {
+                Of::Section => {
+                    moved.insert(id.clone());
+                }
+                Of::Structure => {
+                    moved.extend(index.referrers_of(Of::Structure, id, Of::Section).cloned())
+                }
+                _ => {}
+            }
+        }
+    };
+    moved_by(&mut moved, index);
+    // (A section's side is that of the alignment its spans are
+    // measured on, roadmap O35: a structure or section changed may
+    // turn sections far from it.)
+    if (routes || !moved.is_empty())
+        && let Some(kept) = &mut p.sides
+        && kept.is_none()
+    {
+        **kept = Some(ohl_line::solve::Sides::of(p.line));
+    }
+    let mut scope = Scope::of_change(p.line, index, &made);
+    let mut placed = placed_by(p.line, index, &made);
+    j.items.extend(before.iter().cloned());
+    // Into the line: first everything but the sections, then the
+    // sections (their spacers' clamps read from the line).
+    let mut shared = p.index.take().expect("made above");
+    let index = Arc::make_mut(&mut shared);
+    let line = &mut *p.line;
+    let objects = p.objects;
+    let ord_of = |of: Of, id: &str| objects[&(kind_of(of), id.to_owned())].ord;
+    for pass in [false, true] {
+        let ours = |of: Of| (of == Of::Section) == pass;
+        // Those whose place changes (or that come or go) are taken out
+        // first: the others stay in their order.
+        let mut placing: Vec<(Of, String, Item)> = Vec::new();
+        for (of, id, was) in &before {
+            if !ours(*of) {
+                continue;
+            }
+            let key = (*of, id.clone());
+            let Some(mut item) = new.remove(&key) else {
+                index.remove(line, *of, id);
+                continue;
+            };
+            if let Item::Section(s) = &mut item {
+                clamp_spacer_ends(index, line, s);
+            }
+            let same_place = was.is_some()
+                && j.objects
+                    .iter()
+                    .find(|(k, _)| k.0 == kind_of(*of) && k.1 == *id)
+                    .and_then(|(_, o)| o.as_ref())
+                    .is_none_or(|o| o.ord == ord_of(*of, id));
+            if same_place {
+                index.replace(line, item);
+            } else {
+                index.remove(line, *of, id);
+                placing.push((*of, id.clone(), item));
+            }
+        }
+        for (of, id, item) in placing {
+            let ord = ord_of(of, &id);
+            let n = ohl_line::index::count(line, of);
+            let at = partition(n, |k| {
+                let other = item_id(line, of, k);
+                (ord_of(of, other), other) < (ord, id.as_str())
+            });
+            index.insert(line, item, at);
+        }
+    }
+    // The systems, circuits and structure groups kept as objects made
+    // again from their objects (session schema 7), as the whole way
+    // reads them: the circuits named on sections and on no circuit
+    // given one ([`Line::adopt_circuits`]).
+    let kept_lists = |kind: Kind, line: &mut Line, j: &mut Journal| -> Result<(), SessionError> {
+        match kind {
+            Kind::System => {
+                j.systems.get_or_insert_with(|| line.systems.clone());
+            }
+            Kind::Circuit => {
+                j.circuits.get_or_insert_with(|| line.circuits.clone());
+            }
+            Kind::StructureGroup => {
+                j.groups
+                    .get_or_insert_with(|| line.structure_groups.clone());
+            }
+            _ => return Ok(()),
+        }
+        crate::setting_objects::read_into(objects, kind, line).map_err(refused)?;
+        if kind == Kind::Circuit {
+            line.adopt_circuits();
+        }
+        Ok(())
+    };
+    for kind in &setting_kinds {
+        kept_lists(*kind, line, j)?;
+    }
+    // As the whole way: every section when the systems differ (an
+    // object put again in another form changes none).
+    let systems_changed = j.systems.as_ref().is_some_and(|was| *was != line.systems);
+    // The circuit starts: those a section's point (once each).
+    if made.iter().any(|(of, _)| *of == Of::Section) || setting_kinds.contains(&Kind::CircuitStart)
+    {
+        let stored = crate::setting_objects::stored_starts(objects).map_err(refused)?;
+        let mut seen: Vec<&SectionPoint> = Vec::new();
+        let mut starts = Vec::new();
+        for p in &stored {
+            let keep = !seen.contains(&p)
+                && index
+                    .at_point(&p.structure, p.set, Of::Section)
+                    .next()
+                    .is_some();
+            seen.push(p);
+            if keep {
+                starts.push(p.clone());
+            }
+        }
+        if starts != line.circuit_starts {
+            j.starts = Some(std::mem::replace(&mut line.circuit_starts, starts));
+        }
+    }
+    scope.merge(Scope::of_change(line, index, &made));
+    placed.extend(placed_by(line, index, &made));
+    let checked = line.validate_local(index, &scope);
+    // The checks of the whole validation reading the settings changed
+    // (session schema 7), in its order: the groups, the systems with
+    // every conductor path's phase, the circuits. The line was valid
+    // before, so the first of these failing is the whole way's first
+    // problem — unless a check of the objects failed too: then only the
+    // whole way knows which comes first, and it is taken.
+    let has = |k: Kind| setting_kinds.contains(&k);
+    let mut problems: Vec<ohl_line::LineError> = Vec::new();
+    if has(Kind::StructureGroup)
+        && let Some(p) = line.groups_problem()
+    {
+        problems.push(ohl_line::LineError::Invalid(p));
+    }
+    if has(Kind::System)
+        && let Err(e) = line.section_phases()
+    {
+        problems.push(e);
+    }
+    if (has(Kind::Circuit) || has(Kind::System))
+        && let Err(e) = line.validate_circuits()
+    {
+        problems.push(ohl_line::LineError::Invalid(e));
+    }
+    moved_by(&mut moved, index);
+    *p.index = Some(shared);
+    if checked.is_err() && !problems.is_empty() {
+        return Ok(None);
+    }
+    checked.map_err(|e| refused(e.to_string()))?;
+    if let Some(e) = problems.into_iter().next() {
+        return Err(refused(e.to_string()));
+    }
+    // (Before the sides are worked out: they take the spans' lengths.)
+    if check_places {
+        let index = p.index.as_ref().expect("put back above");
+        for key in &placed {
+            if let Some(b) = spatial::bounds_of(p.line, index, key.0, &key.1) {
+                spatial::check_places([(key, &b)], |k| p.spatial.get(k).map(|e| e.bounds))?;
+            }
+        }
+    }
+    // The wind sides kept (when kept): those that may turn worked out.
+    let mut sides = None;
+    if let Some(Some(kept)) = p.sides.as_deref_mut() {
+        j.sides = true;
+        let index = p.index.as_ref().expect("put back above");
+        // (The route views made again only where the edit can change
+        // the structures they hold: roadmap O35; O17, C1's question 1.)
+        let turned = kept.update(
+            p.line,
+            index,
+            &moved,
+            before
+                .iter()
+                .map(|(of, id, x)| (*of, id.as_str(), x.as_ref().map(|(o, k)| (o, *k)))),
+        );
+        sides = Some(turned);
+    }
+    Ok(Some(LineChange {
+        before: before
+            .into_iter()
+            .map(|(of, id, x)| (of, id, x.map(|x| x.0)))
+            .collect(),
+        sides,
+        placed,
+        systems: systems_changed,
+    }))
 }
 
 /// Gives the bare span points of `s` that spacers of `line` end on a clamp

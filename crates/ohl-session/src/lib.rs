@@ -1298,7 +1298,7 @@ pub struct Session {
     /// The project line the commands act on ([`lines`]).
     current: String,
     /// The other project lines' states.
-    others: BTreeMap<String, lines::LineState>,
+    others: BTreeMap<String, lines::Other>,
     /// The last line renamed (from, to): a session working on it follows.
     renamed: Option<(String, String)>,
     /// While a unit of work runs ([`Session::unit`]): what to put back
@@ -2783,11 +2783,7 @@ impl Session {
         let objects = if line == self.current {
             &self.objects
         } else {
-            &self
-                .others
-                .get(line)
-                .ok_or_else(|| refused(format!("no branch \"{line}\"")))?
-                .objects
+            &self.other(line)?.objects
         };
         let mut out: Vec<(String, String, String)> = objects
             .range((Kind::Library, String::new())..)
@@ -4435,7 +4431,7 @@ impl Session {
                             self.index = state.index;
                             self.places = state.places;
                             self.sides = None;
-                        } else if let Some(other) = self.others.get_mut(&name) {
+                        } else if let Some(other) = self.other_mut(&name) {
                             let indexed = other.indexed;
                             *other = lines::LineState { indexed, ..state };
                         }
@@ -4451,7 +4447,7 @@ impl Session {
                                 &mut self.spatial,
                                 j,
                             );
-                        } else if let Some(other) = self.others.get_mut(&name) {
+                        } else if let Some(other) = self.other_mut(&name) {
                             other.places = None;
                             in_place::revert(
                                 &mut other.objects,
@@ -4466,7 +4462,7 @@ impl Session {
             }
             // An index written by the unit is not in the file any more.
             for name in kept.indexed {
-                if let Some(other) = self.others.get_mut(&name) {
+                if let Some(other) = self.other_mut(&name) {
                     other.indexed = false;
                 }
             }
@@ -4504,7 +4500,7 @@ impl Session {
             };
             if name == self.current {
                 self.put_back_journal(j);
-            } else if let Some(other) = self.others.get_mut(&name) {
+            } else if let Some(other) = self.other_mut(&name) {
                 other.places = None;
                 in_place::revert(
                     &mut other.objects,
@@ -5442,6 +5438,8 @@ mod read_only_tests;
 mod renumbered_tests;
 #[cfg(test)]
 mod replace_tests;
+#[cfg(test)]
+mod rest_tests;
 #[cfg(test)]
 #[path = "../../../tools/test_temp_dirs.rs"]
 mod temp_dirs;

@@ -1136,10 +1136,7 @@ impl crate::Session {
         if name == self.current {
             return Ok(&self.objects);
         }
-        self.others
-            .get(name)
-            .map(|s| &s.objects)
-            .ok_or_else(|| crate::refused(format!("no branch \"{name}\"")))
+        Ok(&self.other(name)?.objects)
     }
 
     pub(crate) fn trees_lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, TreeIndex>> {

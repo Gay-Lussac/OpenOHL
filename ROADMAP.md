@@ -11839,7 +11839,10 @@ or three, L four or more. The phases, in order:
   split ones); moves, replicas, joining again and Update library pins as
   with phase 9's code.
   Left: a branch's line in memory is a whole line (its JSON shared:
-  a branch the size of its working set with phase 12); reverts and
+  a branch the size of its working set with phase 12; since 2026-12-25
+  only while the branch is worked on,
+  [measured](docs/development/performance.md#a-networks-branches-opened-when-they-are-worked-on-2026-12-25));
+  reverts and
   rollbacks read whole states; history, diffs and reviews served to a
   network's clients and OHL-Design's window for these branches. Its two
   open items **done with phase 12** (2026-11-20): the rules of shared

@@ -3263,15 +3263,62 @@ afterwards.
 
 **Still open.**
 
-- A server just started needs about a third of a second for each open
-  branch, once. A question about one branch's changes needs them all read
-  (the overlaps), so the first one waits: the last row.
+- A question about one branch's changes needs every open branch read once
+  after a server's start (the overlaps), so the first one waits: the last
+  row, [11 s since 2026-12-25](#a-networks-branches-opened-when-they-are-worked-on-2026-12-25).
 - (OHL-Design's own question for a branch's changes read them in one go;
   since 2026-12-24 it reads them step by step too.)
-- **Memory.** The server keeps the whole line of every branch: the
-  measuring program, stopped while the server was still opening the 200
-  branches, held 7.8 GB (one look, the test's own set-up included). It
-  grows with branches times the size of the network.
+- **Memory** and a server's start grew with branches times the size of the
+  network, until 2026-12-25 (the same section).
+
+## A network's branches opened when they are worked on (2026-12-25)
+
+The server opened the whole line of every branch at its start and kept
+it. Now a branch is only its rows in the database until something is
+done on it; its line is then made from the main line's, and let go of
+again ([data model](data-model.md#project-lines-kept-as-differences-schema-6)).
+The country and the 200 branches above, a server in a process of its own,
+the `bench-fast` profile, one run, the machine shared with other work
+(`OHL_BRANCHES=10` for fewer):
+
+```bash
+OHL_MEASURE=start cargo test -p ohl-server-app --profile bench-fast --test routes_branches measure_the -- --ignored --nocapture
+```
+
+| What | Before | Now |
+|---|---|---|
+| a server's start, no branches | 4.0 s | 4.1 s |
+| a server's start, 200 branches | **241 s** | **4.1 s** |
+| its memory then | more than 17 GB (1) | **1.1 GB** |
+| the first question that needs every branch read | 66 s | **10.7 s** |
+| other users wait meanwhile at most | 0.58 s | 0.46 s |
+| memory after it | – | 1.5 GB |
+| the first edit on a branch nobody worked on yet | 0.52 s (2) | 0.60 s |
+| the next edit on it | 0.33 s (2) | 0.35 s |
+
+(1) Opening the same network in the same program, stopped before every
+branch was open, for the machine's other work. The 241 s, 66 s and 0.58 s:
+measured earlier the same day. (2) With 10 branches; the first edit makes
+the branch's reference index, before and now.
+
+- **What the 10.7 s are.** The 20 branches with work not recorded take
+  6.3 s: which routes that work lies on is read in the branch's line,
+  made for it and let go of at once (0.3 s each). The other 180 take 1.9 s
+  (10 ms each, from their rows and trees alone). The overlaps and the
+  waits between two steps are the rest.
+- **All of it could be done beside a server's start:** it is reading only,
+  goes in steps with the other users' requests in between, and is kept.
+  Nobody would wait for it, but in the first 11 s a request could wait
+  behind one step, 0.46 s at most. Not built: a question asks for it once,
+  after a start.
+- **A branch worked on holds about 270 MB** on this network (108 000
+  objects). At most 16 of each model are kept, those worked on last, and
+  none longer than 10 minutes after the last work on it: 4.4 GB at most
+  here. An edit on one let go of costs the 0.25 s of making it again.
+- The rows of the next section were measured before this change. Measured
+  again with 40 branches, before and after: where a branch stands 0.11 and
+  0.08 s, what it changes 56 and 27 ms, a merge 0.61 and 0.58 s; none
+  slower.
 
 ## OHL-Design's Routes page on a network (2026-12-25)
 

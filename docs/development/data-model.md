@@ -5622,6 +5622,19 @@ place; on a real project 401 such rows, 1.6 kB, where whole copies took
   The upgrades are marked done once every line is upgraded. Branches of schema 2 without a working state of their own get
   their revision as base (with tombstones for its library files: such
   branches always started without them).
+- **At rest** (2026-12-25; a network's models only, nothing stored
+  changes): such a line is not opened with the model. It is made when
+  something is done on it: its base's objects read along the main line's,
+  its rows laid over them, and its line, reference index and index
+  entries copied from the main line's with what differs brought in as a
+  command's changes are (`ohl_session::in_place::line_like`; made of
+  every object instead where the line's own settings differ or more than
+  2 000 objects do). The server lets go of it again
+  (`Session::rest_lines`): at once when it was only read, else after 10
+  minutes without work on it, and beyond the 16 worked on last. What a
+  branch changed since a revision, and whether it holds changes not
+  committed, is read from its rows alone. A project file opens every
+  line as before.
 - **Writing**: every command writes the objects it changes as before;
   an object deleted from a line with a base leaves a tombstone (from a
   line without one, its row is deleted). Undo, redo, rollback, checkout,

@@ -507,7 +507,7 @@ fn a_line_made_ready_elsewhere_is_the_line_made_here() {
         s.offer_line(ready);
         s.create_line("ana", "ready", &first).unwrap();
         assert!(s.offered.is_none());
-        let (a, b) = (&s.others["here"], &s.others["ready"]);
+        let (a, b) = (s.other("here").unwrap(), s.other("ready").unwrap());
         assert_eq!(a.objects, b.objects);
         assert_eq!(a.line, b.line);
         assert_eq!(a.spatial, b.spatial);
@@ -531,8 +531,14 @@ fn a_line_made_ready_elsewhere_is_the_line_made_here() {
         s.create_line("ana", "other", &second).unwrap();
         assert!(s.offered.is_none());
         s.create_line("ana", "other-here", &second).unwrap();
-        assert_eq!(s.others["other"].line, s.others["other-here"].line);
-        assert_ne!(s.others["other"].line, s.others["here"].line);
+        assert_eq!(
+            s.other("other").unwrap().line,
+            s.other("other-here").unwrap().line
+        );
+        assert_ne!(
+            s.other("other").unwrap().line,
+            s.other("here").unwrap().line
+        );
         // An offer not taken is withdrawn.
         s.offer_line(s.line_source(&first).unwrap().prepare().unwrap());
         s.withdraw_line_offer();

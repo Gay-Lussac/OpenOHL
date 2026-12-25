@@ -471,7 +471,8 @@ type Held = (BTreeMap<(Kind, String), Object>, Line);
 fn held(s: &Session) -> BTreeMap<String, Held> {
     let mut out: BTreeMap<_, _> = s
         .others
-        .iter()
+        .keys()
+        .map(|name| (name, s.other(name).unwrap()))
         .map(|(name, l)| (name.clone(), (l.objects.clone(), l.line.clone())))
         .collect();
     out.insert(s.current.clone(), (s.objects.clone(), s.line.clone()));
@@ -736,7 +737,7 @@ fn full_copy_lines_of_older_files_open_and_work() {
     );
     assert_eq!(crate::lines::line_base(&*s.conn, "copy").unwrap(), None);
     assert_eq!(
-        s.others["copy"].objects[&(Kind::Structure, "T2".to_owned())].version,
+        s.other("copy").unwrap().objects[&(Kind::Structure, "T2".to_owned())].version,
         3,
         "versions as stored"
     );

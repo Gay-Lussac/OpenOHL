@@ -27,8 +27,8 @@ use ohl_core::grid::{Bounds, Grid};
 
 use super::copy::{copy_all, lines_of};
 use super::{
-    ChangeRow, EntryRow, GrantRow, NewEntry, NewSurface, RefRow, ReviewNoteRow, ReviewRow,
-    RevisionRow, RouteRefRow, RouteRevisionRow, SnapshotRow, Store, SurfaceRow,
+    ChangeRow, EntryRow, GrantRow, NewEntry, NewSurface, ObjectRow, RefRow, ReviewNoteRow,
+    ReviewRow, RevisionRow, RouteRefRow, RouteRevisionRow, SnapshotRow, Store, SurfaceRow,
 };
 use crate::spatial::Entry;
 use crate::{Command, Kind, Role, SCHEMA_VERSION, Session, Step};
@@ -658,6 +658,18 @@ fn lines(open: Open<'_>) {
     assert!(s.spatial_kept(crate::versions::MAIN));
     assert!(s.spatial_load("p1").unwrap().is_empty());
     assert_eq!(s.open_review("p2", "main").unwrap(), Some(review));
+    // One line's rows alone, as among all.
+    for line in ["main", "p2", "nowhere"] {
+        let row = |r: ObjectRow| (r.line, r.kind, r.id, r.ord, r.version, r.json, r.gone);
+        let mut one: Vec<RowKey> = (s.object_rows_of(line).unwrap().into_iter())
+            .map(row)
+            .collect();
+        one.sort();
+        let mut all = rows_of(&*s);
+        all.retain(|r| r.0 == line);
+        assert_eq!(one, all, "{line}");
+        assert_eq!(one.is_empty(), line == "nowhere");
+    }
     s.delete_line("p2").unwrap();
     assert!(s.object_rows().unwrap().iter().all(|r| r.line == "main"));
     assert!(s.spatial_load("p2").unwrap().is_empty());

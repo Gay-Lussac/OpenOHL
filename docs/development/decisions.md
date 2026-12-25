@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (a network's branches are opened when they are worked on)
+
+Built, in active development (not approved yet).
+
+- **What was slow.** A network's server opened the whole line of every branch at its start and kept it:
+  241 s and more than 17 GB for 200 branches of the synthetic country.
+- **Now** a branch is its rows in the database until somebody works on it. The server starts in 4 s with
+  1.1 GB; the first edit on a branch takes 0.1 s longer than before
+  ([measured](performance.md#a-networks-branches-opened-when-they-are-worked-on-2026-12-25)).
+- **What a branch changed, and whether it holds changes not committed**, is read from its rows, without its
+  line.
+- **Let go of again:** at once when only read; 10 minutes after the last work on it; and all but the 16 of a
+  model worked on last. Nothing is lost by it: every command writes what it changes.
+- **The same line.** Tested with random work on branches and the main line, every branch let go of after each
+  step and made again: its objects with their versions, its line and its indexes as before, and the same
+  answers about it.
+- **Nothing stored changes**, no message changes, and a project file opens every line as before.
+
 ## 2026-12-25 (a run without self-weight says so)
 
 Built, in active development (not approved yet). Found in the review of the code of 2026-12-24.
