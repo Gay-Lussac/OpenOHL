@@ -101,10 +101,11 @@ git -c core.quotePath=false ls-files --others --exclude-standard | while IFS= re
         { print "+" $0 >> text; print "new " ENVIRON["F"] >> from }'
 done
 
+# (printf, not echo: a line found may hold \n, which sh's echo breaks.)
 HITS=$(grep -a -n -i -E "$PAT" "$TEXT" | grep -a -v -E "$OK" || true)
 [ -n "$HITS" ] || exit 0
-echo "$HITS" | head -200 | while IFS= read -r h; do
+printf '%s\n' "$HITS" | head -200 | while IFS= read -r h; do
     WORDS=$(printf '%s\n' "${h#*:}" | grep -a -o -i -E "$PAT" | sort -u | paste -sd ' ' - | cut -c 1-60)
     echo "$(sed -n "${h%%:*}p" "$FROM"): $WORDS"
 done | uniq | head -20
-failed "$(echo "$HITS" | wc -l | tr -d ' ') lines with a private name"
+failed "$(printf '%s\n' "$HITS" | wc -l | tr -d ' ') lines with a private name"
