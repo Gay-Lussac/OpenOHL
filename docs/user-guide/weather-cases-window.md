@@ -32,7 +32,7 @@ Every column, as the table shows it (its hover says the same):
 | Column | Unit | What it holds | Empty |
 |---|---|---|---|
 | **#** | — | The order in the file; type 2.5 to move a row between 2 and 3. | — |
-| **Name** | — | Unique name; everything of the project naming the case follows a rename, in the same Undo ([What follows a new name](weather-case-groups.md#what-follows-a-new-name)). | refused |
+| **Name** | — | Unique name; everything of the project naming the case follows a rename, in the same Undo; a pattern (`Wind*`) that no longer takes the case is said, NOT CHECKED ([What follows a new name](weather-case-groups.md#what-follows-a-new-name)). | refused |
 | **Description** | — | Free text. | none |
 | **Tags** | — | Words for choosing cases, comma separated (`clearance, loads`); the command line's `--tag`. | none |
 | **Air density factor** | Pa/(m/s)² | Q, relating pressure and velocity: P = Q·V². | 0.613 (air at 15 °C at sea level) |

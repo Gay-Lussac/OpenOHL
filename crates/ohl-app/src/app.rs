@@ -1888,6 +1888,8 @@ impl Ready {
         if renamed.is_empty() || !in_use || self.model.editing.is_err() {
             return;
         }
+        // From the files as they are before the change.
+        let patterns = crate::merge_cases::pattern_notes(&self.model, &renamed, false);
         let saved = self.status.take();
         let said = match crate::merge_cases::rename_command(&self.model, &renamed) {
             Ok(None) => None,
@@ -1900,6 +1902,13 @@ impl Ready {
                 Some(if done { (what, false) } else { (failed, true) })
             }
             Err(e) => Some((e, true)),
+        };
+        let said = if patterns.is_empty() {
+            said
+        } else {
+            let (what, bad) = said.unzip();
+            let all: Vec<String> = what.into_iter().chain(patterns).collect();
+            Some((all.join("; "), bad.unwrap_or(false)))
         };
         self.status = match (saved, said) {
             (saved, None) => saved,
@@ -1979,6 +1988,7 @@ impl Ready {
             library,
             project_library,
             targets,
+            notes,
             ..
         } = changes;
         let mut done = true;
@@ -2036,6 +2046,10 @@ impl Ready {
             // logged command with the rest): shown as each section's own.
             self.model.cases_shown = crate::model::CasesShown::PerSection;
             self.refresh_views();
+        }
+        if done && !notes.is_empty() {
+            let done_what = (self.status.take()).map_or(String::new(), |s| format!("{}; ", s.0));
+            self.status = Some((format!("{done_what}{}", notes.join("; ")), false));
         }
         // A system's circuits should run the same way: said, not refused.
         use crate::tables::TableKind;

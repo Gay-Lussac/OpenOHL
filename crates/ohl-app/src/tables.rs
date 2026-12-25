@@ -317,6 +317,9 @@ pub struct Changes {
     /// the value the line's solve reaches is said when it differs
     /// ([`targets_reached`]).
     pub targets: Vec<TargetTyped>,
+    /// What to say after Apply besides what was done (a weather case renamed
+    /// out of a pattern that took it, [`crate::merge_cases::pattern_notes`]).
+    pub notes: Vec<String>,
 }
 
 /// A target typed in the Sections table: reached for the section alone

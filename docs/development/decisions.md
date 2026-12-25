@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (a weather case that leaves a rule's pattern by its new name)
+
+Since 2026-12-24 what names a weather case follows its new name. A pattern does not: a rule for `Wind*` no
+longer took "Wind 300" once it was "Storm 300", and nothing said so as long as another case still matched.
+Now the message after the change names every rule, galloping file and sheet template whose pattern took the
+case and no longer does, NOT CHECKED there, and also a pattern that takes the new name and did not take the
+old one (`merge_cases::pattern_notes`): in the weather cases table, on the library page and when cases are
+merged.
+
+The pattern is not rewritten: `Wind*` may be meant for wind cases only, and "Storm 300" may have been
+renamed to leave it. Load cases, groups of cases and the creep-stretch cases name theirs one by one,
+without patterns; they follow as before.
+
 ## 2026-12-25 (two wires, each under its own route's parameters)
 
 Where sections are on routes of different parameters, the wire clearances were checked once under each set,

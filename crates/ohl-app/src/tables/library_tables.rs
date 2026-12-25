@@ -730,9 +730,11 @@ pub(super) fn weather_file(
             .map(|(what, command, _)| vec![(what, command)])
             .unwrap_or_default()
     };
+    let notes = crate::merge_cases::pattern_notes(model, &renamed, false);
     Ok(Changes {
         commands,
         file: Some((path, text)),
+        notes,
         ..Changes::default()
     })
 }

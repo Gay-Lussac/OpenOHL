@@ -108,6 +108,17 @@ cases and shown cases above name it by its new name, one change with the
 renaming. Before, a rule went on naming the old one, and was then no longer
 checked in that case without a word.
 
+A **pattern** is not changed. Where a rule is for `Wind*` and "Wind 300" becomes
+"Storm 300", the rule no longer takes the case. The message after the change
+says so (since 2026-12-25): **NOT CHECKED**, with each rule, galloping file and
+sheet template whose pattern took the case and no longer does, and the pattern.
+To have it checked, add the new name to the weather cases there, or give the
+case a name the pattern takes. A pattern that takes the new name and did not
+take the old one is said too: the case is then checked there as well. A list
+that names the case besides its pattern follows the new name, and nothing is
+said. A merge says the same of the cases it takes away. Load cases, groups of
+cases and the creep-stretch cases name their cases one by one, without patterns.
+
 A name no case has any more — a case deleted, or a file changed outside the
 program — is said by every check whose rules name it, **NOT CHECKED** ([What
 was not checked](terrain.md#what-was-not-checked)).

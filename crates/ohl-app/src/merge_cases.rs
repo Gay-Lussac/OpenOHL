@@ -21,7 +21,8 @@
 //! Not changed: the saved performed checks (records of a run as it was
 //! made; reopened, one naming a case merged away says it is not in the
 //! model) and the plugins' own files. Patterns (`*`, `?`) in a list are
-//! left as written.
+//! left as written; a case that a pattern took and no longer does, or takes
+//! now and did not, is said ([`pattern_notes`]).
 
 use std::collections::BTreeMap;
 
@@ -461,6 +462,147 @@ fn following(
     Ok((commands, files))
 }
 
+/// The lists of a library file that take weather cases, each with what holds
+/// it: `rule "Ground"`, `[check]`. A pair of cases is two lists of one.
+fn case_lists(text: &str) -> Vec<(String, Vec<String>)> {
+    fn value(v: &Value, key: &str, parent: &str, of: &str, out: &mut Vec<(String, Vec<String>)>) {
+        match v {
+            Value::String(s) if names_cases(key, parent) => {
+                out.push((of.to_owned(), vec![s.value().clone()]));
+            }
+            Value::Array(a) => {
+                let names: Vec<String> = (a.iter())
+                    .filter_map(|x| x.as_str().map(str::to_owned))
+                    .collect();
+                if !names.is_empty() && names_cases(key, parent) {
+                    // A pair (`case_pairs`): each of its two on its own.
+                    if parent == PAIR {
+                        out.extend(names.into_iter().map(|n| (of.to_owned(), vec![n])));
+                    } else {
+                        out.push((of.to_owned(), names));
+                    }
+                }
+                for x in a.iter().filter(|x| x.is_array() || x.is_inline_table()) {
+                    value(x, key, PAIR, of, out);
+                }
+            }
+            Value::InlineTable(t) => {
+                for (k, x) in t.iter() {
+                    value(x, k, key, of, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    fn item(i: &Item, key: &str, parent: &str, of: &str, out: &mut Vec<(String, Vec<String>)>) {
+        match i {
+            Item::Value(v) => value(v, key, parent, of, out),
+            Item::Table(t) => {
+                let of = if of.is_empty() {
+                    format!("[{key}]")
+                } else {
+                    of.to_owned()
+                };
+                for (k, x) in t.iter() {
+                    item(x, k, key, &of, out);
+                }
+            }
+            Item::ArrayOfTables(a) => {
+                for t in a.iter() {
+                    let name = t.get("name").and_then(Item::as_str).unwrap_or_default();
+                    let of = format!("{} \"{name}\"", key.replace('_', " "));
+                    for (k, x) in t.iter() {
+                        item(x, k, key, &of, out);
+                    }
+                }
+            }
+            Item::None => {}
+        }
+    }
+    /// What an array within an array is under.
+    const PAIR: &str = "\u{0}pair";
+    let Ok(doc) = text.parse::<DocumentMut>() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (k, x) in doc.as_table().iter() {
+        item(x, k, "", "", &mut out);
+    }
+    out
+}
+
+/// What the patterns (`Wind*`) of the library files `files` (name, text) do
+/// with the cases of `map` (old name → new), in words: a list that took a
+/// case and no longer does, **NOT CHECKED** there; one that takes it now and
+/// did not. A name written out follows the new one ([`rename_text`]) and is
+/// not said. `merged`: the new names are cases of their own, taken before.
+fn patterns_of(
+    files: &[(String, String)],
+    map: &BTreeMap<String, String>,
+    merged: bool,
+) -> Vec<String> {
+    let lists: Vec<(String, Vec<String>)> = (files.iter())
+        .flat_map(|(file, text)| {
+            (case_lists(text).into_iter()).map(move |(of, l)| (format!("{file}: {of}"), l))
+        })
+        .collect();
+    let mut out = Vec::new();
+    for (old, new) in map {
+        let (mut lost, mut gained): (Vec<String>, Vec<String>) = Default::default();
+        for (of, list) in &lists {
+            let before = ohl_core::pattern::matches_list(list, old);
+            let after = ohl_core::pattern::matches_list(&renamed_list(list, map), new);
+            let to = match (before, after) {
+                (true, false) => &mut lost,
+                (false, true) if !merged => &mut gained,
+                _ => continue,
+            };
+            let by: Vec<&str> = (list.iter())
+                .filter(|p| ohl_core::pattern::matches(p, if before { old } else { new }))
+                .map(String::as_str)
+                .collect();
+            let said = format!("{of} ({})", by.join(", "));
+            if !to.contains(&said) {
+                to.push(said);
+            }
+        }
+        if !lost.is_empty() {
+            out.push(format!(
+                "NOT CHECKED: \"{new}\" is no longer taken by a pattern that took \"{old}\": {} — \
+                 add \"{new}\" to the weather cases there, or give the case a name the pattern takes",
+                lost.join("; ")
+            ));
+        }
+        if !gained.is_empty() {
+            out.push(format!(
+                "\"{new}\" is now taken by a pattern that did not take \"{old}\": {}",
+                gained.join("; ")
+            ));
+        }
+    }
+    out
+}
+
+/// The project's library files that take weather cases by a pattern: rule
+/// files, galloping files, sheet templates. (A load case, a weather case
+/// group and the creep-stretch settings name their cases one by one.)
+const PATTERN_KINDS: [&str; 3] = ["rules", "galloping", "sheet-templates"];
+
+/// What a renaming (`map`: old name → new) or, `merged`, a merge of weather
+/// cases does to the patterns that take cases in the project's files
+/// (2026-12-25: before, a rule for `Wind*` was no longer checked in a case
+/// renamed "Storm 300", without a word). Asked before the change: from the
+/// files as they are.
+pub fn pattern_notes(model: &Model, map: &BTreeMap<String, String>, merged: bool) -> Vec<String> {
+    let Ok(e) = &model.editing else {
+        return Vec::new();
+    };
+    let files: Vec<(String, String)> = (PATTERN_KINDS.iter())
+        .flat_map(|kind| e.session.library_files(kind).unwrap_or_default())
+        .collect();
+    patterns_of(&files, map, merged)
+}
+
 /// The window, when open.
 #[derive(Debug, Clone, Default)]
 pub struct MergeCasesWindow {
@@ -500,6 +642,7 @@ fn follow(
 /// it), the cases shown following. Returns what was done.
 pub fn apply(r: &mut Ready, map: &BTreeMap<String, String>) -> Result<String, String> {
     let (what, command, files) = command(&r.model, map)?;
+    let patterns = pattern_notes(&r.model, map, true);
     let before: Vec<String> = r.model.cases.iter().map(|c| c.case.name.clone()).collect();
     let shown = r.model.shown(r.case);
     if !r.perform(crate::edit::Action::Command {
@@ -515,7 +658,7 @@ pub fn apply(r: &mut Ready, map: &BTreeMap<String, String>) -> Result<String, St
     let shown = follow(&shown, &before, &now, map);
     r.show_cases(if shown.is_empty() { vec![0] } else { shown });
     let others = files.len() - 1;
-    Ok(if others == 0 {
+    let said = if others == 0 {
         format!("{what}; no other file named them")
     } else {
         format!(
@@ -527,7 +670,8 @@ pub fn apply(r: &mut Ready, map: &BTreeMap<String, String>) -> Result<String, St
                 .collect::<Vec<_>>()
                 .join(", ")
         )
-    })
+    };
+    Ok([vec![said], patterns].concat().join("; "))
 }
 
 /// Project › Criteria › Merge duplicate weather cases….
@@ -830,6 +974,63 @@ mod tests {
         );
     }
 
+    /// "Wind 300" becomes "Storm 300": every rule that took it by a pattern
+    /// and no longer does is said, with the pattern; one that names it besides
+    /// follows and is not. The other way round, a pattern that takes the new
+    /// name is said too. The rules themselves stay as they are.
+    #[test]
+    fn a_case_that_leaves_or_enters_a_pattern_is_said() {
+        let rules = "format = \"ohl-clearance-rules\"\nversion = 1\n\
+             [[rule]]\nname = \"Ground\"\ntarget = \"ground\"\nvertical = \"7 m\"\n\
+             cases = [\"Wind*\", \"80 °C\"]\n\
+             [[rule]]\nname = \"Named\"\ntarget = \"ground\"\nvertical = \"7 m\"\n\
+             cases = [\"Wind*\", \"Wind 300\"]\n\
+             [[rule]]\nname = \"Every\"\ntarget = \"ground\"\nvertical = \"7 m\"\n\
+             [[rule]]\nname = \"Pair\"\ntarget = \"same_line\"\nradial = \"3 m\"\n\
+             case_pairs = [[\"Ice\", \"wind ?00\"]]\n\
+             [[tension_rule]]\nname = \"Storms\"\ncases = [\"storm*\"]\nfactor = 0.4\n\
+             [check]\nwind_study_cases = [\"*300\"]\n";
+        ohl_clearance::RuleSet::parse(rules).unwrap();
+        let files = [("mine.ohlr".to_owned(), rules.to_owned())];
+        let to = |old: &str, new: &str| BTreeMap::from([(old.to_owned(), new.to_owned())]);
+        let map = to("Wind 300", "Storm 300");
+        let said = patterns_of(&files, &map, false);
+        assert_eq!(said.len(), 2, "{said:#?}");
+        assert!(
+            said[0].starts_with("NOT CHECKED: \"Storm 300\""),
+            "{said:#?}"
+        );
+        assert!(
+            said[0].contains("mine.ohlr: rule \"Ground\" (Wind*)"),
+            "{said:#?}"
+        );
+        assert!(said[0].contains("rule \"Pair\" (wind ?00)"), "{said:#?}");
+        assert!(
+            !said[0].contains("Named") && !said[0].contains("Every") && !said[0].contains("check")
+        );
+        assert!(
+            said[1].contains("tension rule \"Storms\" (storm*)"),
+            "{said:#?}"
+        );
+        assert!(!said[1].contains("NOT CHECKED"));
+        assert!(
+            rename_text(rules, &map)
+                .unwrap()
+                .contains("[\"Wind*\", \"Storm 300\"]")
+        );
+        // Back: what was lost is taken again.
+        let back = patterns_of(&files, &to("Storm 300", "Wind 300"), false);
+        assert!(
+            back[0].contains("Storms") && back[1].contains("Ground"),
+            "{back:#?}"
+        );
+        // Merged into a case the project has: that one was taken before.
+        assert_eq!(patterns_of(&files, &map, true).len(), 1);
+        // A name that stays within every pattern: nothing.
+        assert!(patterns_of(&files, &to("Wind 300", "wind 300"), false).is_empty());
+        assert!(patterns_of(&files, &to("80 °C", "70 °C"), false).is_empty());
+    }
+
     /// A case renamed in the file's text is told by its weather; one renamed
     /// and changed at once, or one of two alike, is not guessed.
     #[test]
@@ -934,7 +1135,9 @@ mod project_tests {
         });
         let rules = "format = \"ohl-clearance-rules\"\nversion = 1\n\
              [[rule]]\nname = \"g\"\ntarget = \"ground\"\nvertical = \"7 m\"\n\
-             cases = [\"everyday\", \"max temperature\"]\n";
+             cases = [\"everyday\", \"max temperature\"]\n\
+             [[rule]]\nname = \"by pattern\"\ntarget = \"ground\"\nvertical = \"7 m\"\n\
+             cases = [\"every*\", \"us*\"]\n";
         m.editing
             .as_mut()
             .unwrap()
@@ -972,6 +1175,12 @@ mod project_tests {
         r.apply_table(kind, changes);
         assert!(!r.status.as_ref().unwrap().1, "{:?}", r.status);
         follows(&r, "mean");
+        // What took it by a pattern does not follow: said.
+        let said = r.status.clone().unwrap().0;
+        assert!(
+            said.contains("NOT CHECKED: \"mean\"") && said.contains("rule \"by pattern\" (every*)"),
+            "{said}"
+        );
         // On the library's page.
         let kind = LibraryKind::WeatherCases;
         let mut page = LibraryPage::new(kind, &r.model.sources);
@@ -982,5 +1191,11 @@ mod project_tests {
         r.library_saved(kind, PageAction::Saved(saved));
         assert!(!r.status.as_ref().unwrap().1, "{:?}", r.status);
         follows(&r, "usual");
+        let said = r.status.clone().unwrap().0;
+        assert!(
+            said.contains("\"usual\" is now taken by a pattern")
+                && said.contains("rule \"by pattern\" (us*)"),
+            "{said}"
+        );
     }
 }
