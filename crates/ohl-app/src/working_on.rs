@@ -901,9 +901,18 @@ fn branch_menu(
             ui.close();
         }
         let may = rights.manage(l);
+        // (Refused by the project too: `Session::rename_line`.)
+        let may_rename = may.clone().and_then(|()| match &b.record {
+            Some(_) => Err(
+                "A branch over routes keeps its name: the rights and approvals on it \
+                            go by the name"
+                    .to_owned(),
+            ),
+            None => Ok(()),
+        });
         if ui
-            .add_enabled(may.is_ok(), egui::Button::new("Rename…"))
-            .on_disabled_hover_text(may.clone().err().unwrap_or_default())
+            .add_enabled(may_rename.is_ok(), egui::Button::new("Rename…"))
+            .on_disabled_hover_text(may_rename.err().unwrap_or_default())
             .clicked()
         {
             *next = Some(LinesWindow::Rename {

@@ -979,29 +979,39 @@ fn apply_does_what_the_window_says() {
     assert!(r.model.every_route && r.model.hide_other_routes);
     assert!(r.model.stale_routes().is_empty());
     assert_eq!(r.model.other_lines[0].name, "works");
-    // Taken away again; a branch renamed and one deleted while it is open.
+    // Taken away again; while it is open a branch over routes keeps its
+    // name, another one is renamed and one deleted.
     open(&mut h);
-    {
-        let r = h.state_mut().ready().unwrap();
-        r.lines_window = Some(crate::project_lines::LinesWindow::Rename {
-            from: "works".into(),
-            to: "works 2".into(),
-        });
-    }
-    h.run_steps(3);
-    h.get_by_label("Rename").click();
-    h.run_steps(8);
+    let rename = |h: &mut Harness<'_, App>, from: &str, to: &str| {
+        h.state_mut().ready().unwrap().lines_window =
+            Some(crate::project_lines::LinesWindow::Rename {
+                from: from.into(),
+                to: to.into(),
+            });
+        h.run_steps(3);
+        h.get_by_label("Rename").click();
+        h.run_steps(8);
+    };
+    rename(&mut h, "works", "works 2");
+    let r = h.state_mut().ready().unwrap();
+    let (said, refused) = r.status.clone().unwrap();
+    assert!(refused && said.contains("keeps its name"), "{said}");
+    assert!(r.lines_window.is_some());
+    let beside = &mut r.working_on.as_mut().unwrap().beside;
+    assert!(beside.contains("works"));
+    beside.insert("copy".into());
+    rename(&mut h, "copy", "copy 2");
     let r = h.state_mut().ready().unwrap();
     assert!(r.lines_window.is_none(), "back to Working on");
-    assert!(r.working_on.as_ref().unwrap().beside.contains("works 2"));
-    r.lines_window = Some(crate::project_lines::LinesWindow::Delete("works 2".into()));
+    assert!(r.working_on.as_mut().unwrap().beside.remove("copy 2"));
+    r.lines_window = Some(crate::project_lines::LinesWindow::Delete("works".into()));
     h.run_steps(3);
     // Escape closes that window only.
     h.key_press(egui::Key::Escape);
     h.run_steps(3);
     let r = h.state_mut().ready().unwrap();
     assert!(r.lines_window.is_none() && r.working_on.is_some());
-    r.lines_window = Some(crate::project_lines::LinesWindow::Delete("works 2".into()));
+    r.lines_window = Some(crate::project_lines::LinesWindow::Delete("works".into()));
     h.run_steps(3);
     h.get_by_label("Delete").click();
     h.run_steps(8);

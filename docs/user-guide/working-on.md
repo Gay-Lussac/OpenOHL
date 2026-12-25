@@ -36,7 +36,7 @@ everything as it was.
 |---|---|
 | Round mark, left | The branch you work on. Under its name: *now* (you work on it), the routes it covers, its state when it is not open, who made it, *not committed* when it holds changes not committed. |
 | **show too** | Draws the branch beside the one you work on (which is always drawn), in its colour, calculated for the same routes. |
-| **…** | **Description…**, **Details…** (what a branch over routes changed, on the Routes page), **Rename…**, **Delete…** — each opens its own window with its own button; greyed out with the reason where you may not. |
+| **…** | **Description…**, **Details…** (what a branch over routes changed, on the Routes page), **Rename…**, **Delete…** — each opens its own window with its own button; greyed out with the reason where you may not. A branch over routes keeps its name, as the rights and approvals on it go by the name. |
 | **Also branches to look at only** | Lists the branches you may not edit too (shown when there are some). |
 | **Shown too: whole branches** | The branches shown too drawn whole; else only what differs. |
 | **search** | A name, an id or a voltage (*380*). **All**, **None** and **Invert** act on the routes shown. |
