@@ -29,6 +29,13 @@ the results).
 Every assumption below is marked **on the safe side** (conservative) or
 **not on the safe side**.
 
+**What is not checked** for want of data (2026-12-25) is said **NOT ON THE
+SAFE SIDE** with the part's result, never as a remark: *… not checked (no
+pitch) — it can govern, the usage then higher than shown; give the pitch*.
+So for a strength, a pitch or an edge of the plate that is not known, a
+bolt SIA 263's Table 17 does not have, and the contact (88) of a weld
+between plates without a yield strength.
+
 ## What is checked, per case
 
 The bolts holding a plate onto the joint's leg and the bolts onto a member at a joint under the members' forces together (2026-11-19) are on the page [Joint bolt groups and the leg's bearing](joint-groups.md).
@@ -199,7 +206,7 @@ Design values with \\( \gamma_{M1} = 1.05 \\), \\( \gamma_{M2} = 1.25 \\)
   \\( p_1 < e_1 + d_0/2 \\), \\( e_1 \\) replaced by \\( p_1 - d_0/2 \\)
   (Table 16) for every bolt (**on the safe side**). (76) asks
   \\( e_2 \ge d_0 \\) and \\( p_2 \ge 2 d_0 \\); when the plate does not
-  meet them it is said.
+  meet them it is said **NOT ON THE SAFE SIDE** (its bearing can be less).
 - **Net and block shear** (6.2.4.3): the block round the bolt group torn
   out towards the plate's edge in the force's direction:
   \\( A_{v,net} = 2t\,(e_1 + (n-1)p - (n - \tfrac12)d_0) \\),

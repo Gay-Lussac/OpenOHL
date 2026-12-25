@@ -8,7 +8,7 @@
 //! the net section and the plies resist is each code's own.
 
 use crate::capacity::proved_planes;
-use crate::model::{Bolts, Condition, EndDesign, MemberDesign, Onto, Section};
+use crate::model::{Bolts, Condition, EndDesign, MemberDesign, Onto, OntoLeg, Section};
 
 /// The bolts at one end: what the end's connection gives over the
 /// member's (a diameter, hole, shear capacity of the member's only for
@@ -196,6 +196,15 @@ pub fn assumed_hole_note(hole: f64, legs: u32, whose: &str) -> String {
         "no bolts or holes given: a {:.1} mm hole in each leg ({legs} in the section; {whose}) \
          until the bolts are known",
         hole * 1e3
+    )
+}
+
+/// What is said of the leg of member `o` a member bolts onto whose ultimate
+/// strength is not known.
+pub fn leg_not_checked(o: &OntoLeg) -> String {
+    format!(
+        "bearing on {}'s leg not checked (no ultimate strength of its steel)",
+        o.id
     )
 }
 

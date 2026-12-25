@@ -95,8 +95,8 @@ pub use ohl_lattice_common::capacity::{
 pub use ohl_lattice_common::ends::DEFAULT_BOLT;
 use ohl_lattice_common::ends::{
     BothEnds, EndCapacity, StandardHole, angle_legs, assumed_hole, assumed_hole_note,
-    condition_words, end_bolts, end_words, leg_holes, notes_of_both, plies_in_bearing,
-    typical_bolt, unbolted,
+    condition_words, end_bolts, end_words, leg_holes, leg_not_checked, notes_of_both,
+    plies_in_bearing, typical_bolt, unbolted,
 };
 
 /// The method's name in files and results.
@@ -808,6 +808,8 @@ fn end_check(
                             o.thickness * 1e3
                         ));
                     }
+                } else {
+                    conn.push(leg_not_checked(o));
                 }
             }
         }

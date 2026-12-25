@@ -13,13 +13,21 @@ use crate::mm;
 
 /// What is said of a plate in compression.
 pub const BUCKLING_NOT_CHECKED: &str = "plate buckling not checked (neither ASCE 10-97 nor SIA \
-                                        263 gives a rule for a gusset plate in compression)";
+                                        263 gives a rule for a gusset plate in compression) — \
+                                        it can govern; check it by hand";
 
 /// Why a part's check that needs its ultimate strength is left out, and
 /// what makes it possible ([`Checked::left_out`]).
 pub const NO_ULTIMATE: &str = "no ultimate strength";
 /// See [`NO_ULTIMATE`].
 pub const GIVE_ULTIMATE: &str = "give the ultimate strength";
+
+/// The same where the plate's edge is not reached.
+pub const NO_EDGE: &str = "the plate's edge not reached";
+/// The same where its side edge is not reached.
+pub const NO_SIDE_EDGE: &str = "the plate's side edge not reached";
+/// See [`NO_EDGE`].
+pub const GIVE_OUTLINE: &str = "give the plate's outline";
 
 /// A plate's thickness and steel.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -269,7 +277,7 @@ pub fn bolted(code: &PlateCode, g: &BoltGroup, s: &PlateSteel, n: f64) -> Checke
         return out;
     }
     if n < 0.0 {
-        out.notes.push(BUCKLING_NOT_CHECKED.into());
+        out.not_safe.push(BUCKLING_NOT_CHECKED.into());
     }
     (code.bolts)(g, s, n, &mut out);
     out
@@ -454,7 +462,7 @@ fn plate_buckling(
     free: Option<f64>,
     out: &mut Checked,
 ) {
-    out.notes.retain(|x| x != BUCKLING_NOT_CHECKED);
+    out.not_safe.retain(|x| x != BUCKLING_NOT_CHECKED);
     let t = s.thickness;
     // One bolt (one row of one line) has no Whitmore width: Whitmore's
     // spread is from a first row to a last one — not checked, said.
@@ -529,17 +537,16 @@ pub fn plate_distances(
             least[0],
             clauses[0],
         )),
-        None => out
-            .notes
-            .push("end distance not checked (the plate's edge not reached)".into()),
+        None => out.left_out("end distance in the plate", NO_EDGE, GIVE_OUTLINE),
     }
-    if let Some(e) = edge {
-        out.checks.push(distance_check(
+    match edge {
+        Some(e) => out.checks.push(distance_check(
             "edge distance in the plate",
             e,
             least[1],
             clauses[1],
-        ));
+        )),
+        None => out.left_out("edge distance in the plate", NO_SIDE_EDGE, GIVE_OUTLINE),
     }
 }
 

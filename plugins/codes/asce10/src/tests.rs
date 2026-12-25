@@ -1517,3 +1517,92 @@ fn a_truss_without_a_section_modulus_says_its_bending() {
         "{w}"
     );
 }
+
+/// What a plate's data does not let check is said not on the safe side,
+/// never as a remark (2026-12-25), each with what to give: no pitch, no
+/// edge along the force or beside it, no yield strength, compression
+/// without a rule. And bearing on a leg whose steel is not known.
+#[test]
+fn what_a_plate_is_not_checked_for_is_said() {
+    use crate::joints::{self, BoltGroup, PlateSteel};
+    let g = BoltGroup {
+        count: 4,
+        diameter: 0.016,
+        hole: Some(0.018),
+        bolt_ultimate: Some(800e6),
+        lines: 2,
+        per_line: 2,
+        pitch: Some(0.050),
+        span: 0.060,
+        end: [Some(0.040); 2],
+        edge: Some(0.030),
+        width: 0.120,
+        width_words: "given".into(),
+    };
+    let steel = PlateSteel {
+        thickness: 0.010,
+        fy: Some(355e6),
+        fu: Some(510e6),
+    };
+    let said = |g: &BoltGroup, s: &PlateSteel, n: f64, words: &str| {
+        let c = joints::bolted(g, s, n);
+        let w = c.not_safe.join("; ");
+        assert!(w.contains(words), "{words}: {c:?}");
+        assert!(
+            !c.notes.iter().any(|n| n.contains("not checked")),
+            "{:?}",
+            c.notes
+        );
+    };
+    assert!(joints::bolted(&g, &steel, 1e5).not_safe.is_empty());
+    let no_pitch = BoltGroup {
+        pitch: None,
+        ..g.clone()
+    };
+    said(
+        &no_pitch,
+        &steel,
+        1e5,
+        "block shear of the plate not checked (no pitch)",
+    );
+    let no_side = BoltGroup {
+        edge: None,
+        ..g.clone()
+    };
+    said(
+        &no_side,
+        &steel,
+        1e5,
+        "towards its side edge not checked (the plate's side edge",
+    );
+    said(
+        &no_side,
+        &steel,
+        1e5,
+        "edge distance in the plate not checked",
+    );
+    let no_end = BoltGroup {
+        end: [None; 2],
+        ..g.clone()
+    };
+    said(
+        &no_end,
+        &steel,
+        1e5,
+        "block shear of the plate not checked (the plate's edge",
+    );
+    said(
+        &no_end,
+        &steel,
+        1e5,
+        "end distance in the plate not checked",
+    );
+    let no_fy = PlateSteel { fy: None, ..steel };
+    said(
+        &g,
+        &no_fy,
+        1e5,
+        "net section of the plate not checked (no yield strength)",
+    );
+    said(&g, &steel, -1e5, "plate buckling not checked");
+}

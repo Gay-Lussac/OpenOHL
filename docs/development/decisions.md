@@ -169,6 +169,14 @@ Built, in active development (not approved yet). [ASCE 10-97](../theory/asce10.m
 - **A plate without an ultimate strength by SIA 263**: bearing, net and block shear and the net section not
   checked are said NOT ON THE SAFE SIDE, no longer as remarks. Its gross section and Table 17's distances need
   no such strength and are compared.
+- **What else a plate or a weld is not checked for** stood as a remark beside a passing usage and is now said NOT
+  ON THE SAFE SIDE with what to give, by both codes: block shear without a pitch or an edge, the net or gross
+  section without a yield strength, the end and edge distances without an edge, a plate in compression without a
+  rule; by SIA 263 also the inner bolts' bearing without a pitch, (76)'s conditions not met, a bolt Table 17 does
+  not have and the weld's contact (88) without a yield strength.
+- **A member's end** says the bearing on the leg it bolts onto not checked where that leg's ultimate strength is
+  not known (before, nothing); by SIA 263 also the inner bolts' bearing without a pitch and the bending of an
+  eccentricity that is not known, before among what is assumed on the safe side.
 - **SIA 263's γ_M1 and γ_M2 of the parameter file** are taken by every check of a joint's bolt groups.
 - **An end's bolt and what is said of its data** (a bolt in no library, capacities dropped for another grade)
   stand with the member's result by SIA 263 too, as by ASCE 10-97.

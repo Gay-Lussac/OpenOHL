@@ -26,7 +26,10 @@ pub use ohl_lattice_common::joints::{
     BUCKLING_NOT_CHECKED, BoltGroup, Checked, Extra, PLATE_K, PlateCheck, PlateSteel, WeldInput,
     WeldKind, moment_factor, whitmore_width,
 };
-use ohl_lattice_common::joints::{GIVE_ULTIMATE, NO_ULTIMATE, PlateCode, end_of, plate_distances};
+use ohl_lattice_common::joints::{
+    GIVE_OUTLINE, GIVE_ULTIMATE, NO_EDGE, NO_SIDE_EDGE, NO_ULTIMATE, PlateCode, end_of,
+    plate_distances,
+};
 
 /// A punched hole is taken this much larger in the net section and block
 /// shear (ASCE 10-97 3.10.1, 3.10.2: 1/16 in.), m.
@@ -107,7 +110,9 @@ fn asce10_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
         (Some(fu), Some(fy), Some(e)) => {
             let k = f64::from(g.per_line.max(1));
             match (g.per_line > 1, g.pitch) {
-                (true, None) => out.notes.push("block shear not checked (no pitch)".into()),
+                (true, None) => {
+                    out.left_out("block shear of the plate", "no pitch", "give the pitch")
+                }
                 (_, p) => {
                     let p = p.unwrap_or(0.0);
                     let av = 2.0 * t * (e + (k - 1.0) * p - (k - 0.5) * dh).max(0.0);
@@ -138,18 +143,16 @@ fn asce10_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
                                 distance: false,
                             });
                         }
-                        None => out.notes.push(
-                            "block shear towards the side edge not checked (the plate's side \
-                             edge not reached)"
-                                .into(),
+                        None => out.left_out(
+                            "block shear of the plate towards its side edge",
+                            NO_SIDE_EDGE,
+                            GIVE_OUTLINE,
                         ),
                     }
                 }
             }
         }
-        (_, _, None) => out
-            .notes
-            .push("block shear not checked (the plate's edge not reached)".into()),
+        (_, _, None) => out.left_out("block shear of the plate", NO_EDGE, GIVE_OUTLINE),
         _ => out.left_out(
             "block shear of the plate",
             "no yield or ultimate strength",
@@ -168,9 +171,11 @@ fn asce10_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
                 resistance: fy * t * (g.width - f64::from(g.lines.max(1)) * dh).max(0.0),
                 distance: false,
             }),
-            None => out
-                .notes
-                .push("net section not checked (no yield strength)".into()),
+            None => out.left_out(
+                "net section of the plate",
+                "no yield strength",
+                "give the yield strength",
+            ),
         }
     }
     // End and edge distances (4.5.1, 4.5.3; the plate's edge sheared or
@@ -321,7 +326,7 @@ mod tests {
         let c = bolted(&group(), &STEEL, -200e3);
         assert!(!c.checks.iter().any(|x| x.what.contains("net section")));
         assert!(
-            c.notes
+            c.not_safe
                 .iter()
                 .any(|n| n.contains("plate buckling not checked"))
         );
@@ -354,7 +359,7 @@ mod tests {
         assert!((k.resistance - fa * b * 0.010).abs() < 1e-6, "{k:?}");
         assert!((k.resistance - 215.0e3).abs() < 0.2e3, "{k:?}");
         assert!((k.demand - 200e3).abs() < 1e-9);
-        assert!(!c.notes.iter().any(|n| n == BUCKLING_NOT_CHECKED));
+        assert!(!c.not_safe.iter().any(|n| n == BUCKLING_NOT_CHECKED));
         assert!(c.not_safe.is_empty());
         let c = bolted_with(&group(), &STEEL, -200e3, &Extra::default(), None);
         assert!(

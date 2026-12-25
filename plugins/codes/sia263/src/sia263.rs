@@ -59,8 +59,8 @@ use ohl_lattice_common::check::moments_along;
 pub use ohl_lattice_common::ends::DEFAULT_BOLT;
 use ohl_lattice_common::ends::{
     BothEnds, EndCapacity, StandardHole, angle_legs, assumed_hole, assumed_hole_note,
-    condition_words, end_bolts, end_words, leg_holes, notes_of_both, plies_in_bearing,
-    typical_bolt, unbolted,
+    condition_words, end_bolts, end_words, leg_holes, leg_not_checked, notes_of_both,
+    plies_in_bearing, typical_bolt, unbolted,
 };
 
 /// The method's name in files and results.
@@ -1005,6 +1005,16 @@ fn end_check(
                     match p1 {
                         Some(p) if p < e1 + hole / 2.0 => e = p - hole / 2.0,
                         Some(_) => {}
+                        // Possible from Table 17's least pitch up.
+                        None if bolt_minimums(b.diameter)
+                            .is_none_or(|m| m[1] < e1 + hole / 2.0) =>
+                        {
+                            notes.push(
+                                "the inner bolts' bearing not checked (no pitch given: taken by \
+                                 e_1 alone, a close pitch lowers it)"
+                                    .into(),
+                            );
+                        }
                         None => {
                             notes.push("pitch not known: bearing by e_1 alone".into());
                         }
@@ -1020,6 +1030,11 @@ fn end_check(
                 // the bolts as the code allows: on the safe side, decided
                 // 2026-11-08); without a minimum for the bolt, this
                 // member's, said not on the safe side.
+                if let Some(o) = onto
+                    && o.fu.is_none()
+                {
+                    notes.push(leg_not_checked(o));
+                }
                 if let Some(o) = onto
                     && let Some(fo) = o.fu
                 {
@@ -1490,7 +1505,11 @@ fn capacity_of(
             }
             ecc_used = !offsets.is_empty();
             if offsets.is_empty() {
-                assumed.push("eccentricity of the connection not known: left out".into());
+                assumed.push(
+                    "the bending of the connection's eccentricity not checked (the eccentricity \
+                     not known: give the end's gauge line)"
+                        .into(),
+                );
             }
         }
         if offsets.is_empty() {

@@ -484,7 +484,7 @@ fn plate_by_hand() {
     let c = bolted(&group(), &STEEL, -200e3);
     assert!(!c.checks.iter().any(|x| x.what.contains("(39)")));
     assert!(
-        c.notes
+        c.not_safe
             .iter()
             .any(|n| n.contains("plate buckling not checked"))
     );
@@ -807,7 +807,7 @@ fn a_plate_in_compression_as_a_strut() {
     );
     assert!((k.resistance - 145.0e3).abs() < 0.3e3, "{k:?}");
     assert!(
-        !c.notes
+        !c.not_safe
             .iter()
             .any(|n| n.contains("plate buckling not checked"))
     );
@@ -1027,4 +1027,101 @@ fn a_plate_without_an_ultimate_strength() {
     assert!(find(&c, "(38)").resistance > 0.0);
     assert!((find(&c, "e_1").demand - 0.025).abs() < 1e-12);
     assert!((find(&c, "e_2").demand - 0.020).abs() < 1e-12);
+}
+
+/// What a plate's or weld's data does not let check is said not on the
+/// safe side, never as a remark (2026-12-25), each with what to give.
+#[test]
+fn what_a_plate_or_weld_is_not_checked_for_is_said() {
+    crate::params::set(crate::params::Params::default());
+    let said = |c: &joints::Checked, words: &str| {
+        assert!(c.not_safe.join("; ").contains(words), "{words}: {c:?}");
+        assert!(
+            !c.notes.iter().any(|n| n.contains("not checked")),
+            "{:?}",
+            c.notes
+        );
+    };
+    assert!(bolted(&group(), &STEEL, 200e3).not_safe.is_empty());
+    // e_1 40 + 18/2 = 49 mm: a pitch of Table 17's least lowers it.
+    let c = bolted(
+        &BoltGroup {
+            pitch: None,
+            ..group()
+        },
+        &STEEL,
+        200e3,
+    );
+    said(
+        &c,
+        "the inner bolts' bearing on the plate not checked (no pitch",
+    );
+    said(
+        &c,
+        "net and block shear of the plate not checked (no pitch)",
+    );
+    let c = bolted(
+        &BoltGroup {
+            edge: None,
+            ..group()
+        },
+        &STEEL,
+        200e3,
+    );
+    said(&c, "towards its side edge not checked");
+    said(&c, "edge distance in the plate not checked");
+    let c = bolted(
+        &BoltGroup {
+            end: [None; 2],
+            ..group()
+        },
+        &STEEL,
+        200e3,
+    );
+    said(&c, "bearing on the plate not checked (the plate's edge");
+    said(
+        &c,
+        "net and block shear of the plate not checked (the plate's edge",
+    );
+    said(&c, "end distance in the plate not checked");
+    let c = bolted(&group(), &PlateSteel { fy: None, ..STEEL }, 200e3);
+    said(
+        &c,
+        "gross section of the plate not checked (no yield strength)",
+    );
+    let c = bolted(
+        &BoltGroup {
+            diameter: 0.033,
+            ..group()
+        },
+        &STEEL,
+        200e3,
+    );
+    said(
+        &c,
+        "distances in the plate not checked (SIA 263 Table 17 has no M33)",
+    );
+    let c = bolted(
+        &BoltGroup {
+            span: 0.030,
+            ..group()
+        },
+        &STEEL,
+        200e3,
+    );
+    said(&c, "p_2 ≥ 2 d_0 (18 mm): not met in the plate");
+    let w = WeldInput {
+        kind: WeldKind::Fillet,
+        size: Some(0.006),
+        length: 0.220,
+        length_given: true,
+        angle: 90.0,
+        fy: None,
+        thickness: [0.010, 0.010],
+    };
+    said(&weld(&w, 1e5), "contact with the plates, (88), not checked");
+    said(
+        &joints::weld_sides(&w, Some(2), 1e5, &joints::Extra::default()),
+        "contact with the plates, (88), not checked",
+    );
 }

@@ -33,7 +33,10 @@ pub use ohl_lattice_common::joints::{
     BUCKLING_NOT_CHECKED, BoltGroup, Checked, Extra, PLATE_K, PlateCheck, PlateSteel, WeldInput,
     WeldKind, moment_factor, whitmore_width,
 };
-use ohl_lattice_common::joints::{GIVE_ULTIMATE, NO_ULTIMATE, PlateCode, end_of, plate_distances};
+use ohl_lattice_common::joints::{
+    GIVE_OUTLINE, GIVE_ULTIMATE, NO_EDGE, NO_SIDE_EDGE, NO_ULTIMATE, PlateCode, end_of,
+    plate_distances,
+};
 use ohl_lattice_common::mm;
 
 /// SIA 263's own part of the plate checks.
@@ -100,6 +103,14 @@ fn sia263_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
                 match g.pitch {
                     Some(p) if p < e1 + d0 / 2.0 => e = p - d0 / 2.0,
                     Some(_) => {}
+                    // An inner bolt bears less where p_1 − d_0/2 < e_1:
+                    // possible from Table 17's least pitch up.
+                    None if sia263::bolt_minimums(d).is_none_or(|m| m[1] < e1 + d0 / 2.0) => out
+                        .left_out(
+                            "the inner bolts' bearing on the plate",
+                            "no pitch: taken by e_1 alone",
+                            "give the pitch",
+                        ),
                     None => out
                         .notes
                         .push("pitch not known: bearing by e_1 alone".into()),
@@ -118,21 +129,24 @@ fn sia263_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
                 None
             };
             if g.edge.is_some_and(|e2| e2 < d0) || p2.is_some_and(|p2| p2 < 2.0 * d0) {
-                out.notes.push(format!(
-                    "(76) asks e_2 ≥ d_0 and p_2 ≥ 2 d_0 ({:.0} mm): not met in the plate",
+                out.not_safe.push(format!(
+                    "(76) asks e_2 ≥ d_0 and p_2 ≥ 2 d_0 ({:.0} mm): not met in the plate — its \
+                     bearing can be less than taken; set the bolts wider",
                     mm(d0)
                 ));
             }
         }
         (None, _) => out.left_out("bearing on the plate", NO_ULTIMATE, GIVE_ULTIMATE),
-        (_, None) => out
-            .notes
-            .push("bearing not checked (the plate's edge not reached)".into()),
+        (_, None) => out.left_out("bearing on the plate", NO_EDGE, GIVE_OUTLINE),
     }
     // 6.2.4.3: net shear (82) and block shear (83), the block round the
     // bolt group torn out towards the edge in the force's direction.
     match (s.fu, s.fy, e, g.per_line > 1 && g.pitch.is_none()) {
-        (_, _, _, true) => out.notes.push("block shear not checked (no pitch)".into()),
+        (_, _, _, true) => out.left_out(
+            "net and block shear of the plate",
+            "no pitch",
+            "give the pitch",
+        ),
         (Some(fu), Some(fy), Some(e), false) => {
             let p = g.pitch.unwrap_or(0.0);
             let av_net = 2.0 * t * (e + (k - 1.0) * p - (k - 0.5) * d0).max(0.0);
@@ -166,16 +180,16 @@ fn sia263_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
                         distance: false,
                     });
                 }
-                None => out.notes.push(
-                    "block shear towards the side edge not checked (the plate's side edge not \
-                     reached)"
-                        .into(),
+                None => out.left_out(
+                    "block shear of the plate towards its side edge",
+                    NO_SIDE_EDGE,
+                    GIVE_OUTLINE,
                 ),
             }
         }
-        (_, _, None, false) => out
-            .notes
-            .push("block shear not checked (the plate's edge not reached)".into()),
+        (_, _, None, false) => {
+            out.left_out("net and block shear of the plate", NO_EDGE, GIVE_OUTLINE)
+        }
         _ => out.left_out(
             "net and block shear of the plate",
             "no yield or ultimate strength",
@@ -194,9 +208,11 @@ fn sia263_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
             resistance: fy * a / gamma_m1(),
             distance: false,
         }),
-        None => out
-            .notes
-            .push("gross section not checked (no yield strength)".into()),
+        None => out.left_out(
+            "gross section of the plate",
+            "no yield strength",
+            "give the yield strength",
+        ),
     }
     if n > 0.0 {
         match s.fu {
@@ -222,12 +238,16 @@ fn sia263_bolted(g: &BoltGroup, s: &PlateSteel, n: f64, out: &mut Checked) {
             ["SIA 263 Table 17, e_1", "SIA 263 Table 17, e_2"],
             out,
         ),
-        None => out.notes.push(format!(
-            "distances not checked: SIA 263 Table 17 has no M{:.0}",
-            mm(d)
-        )),
+        None => out.left_out(
+            "end and edge distances in the plate",
+            &format!("SIA 263 Table 17 has no M{:.0}", mm(d)),
+            "check them by hand",
+        ),
     }
 }
+
+/// A fillet's second section (SIA 263 6.3.2.2), in words.
+const CONTACT: &str = "the fillet's contact with the plates, (88),";
 
 /// The fillet's contact width s from its throat `a` (SIA 263 6.3.2.6,
 /// Figure 34: the triangle inscribed in the weld's section, taken
@@ -362,9 +382,11 @@ pub fn weld_with(w: &WeldInput, force: f64, x: &Extra) -> Checked {
             resistance: s * l * 0.8 * fy / gamma_m2(),
             distance: false,
         }),
-        None => out
-            .notes
-            .push("(88) not checked (no yield strength of the plates)".into()),
+        None => out.left_out(
+            CONTACT,
+            "no yield strength of the plates",
+            "give the yield strength",
+        ),
     }
     detailing(w, a, l, &mut out);
     out
@@ -594,8 +616,11 @@ pub fn weld_sides(w: &WeldInput, sides: Option<u32>, force: f64, x: &Extra) -> C
         detailing(w, a, l, &mut out);
     }
     if fs.is_none() {
-        out.notes
-            .push("(88) not checked (no yield strength of the plates)".into());
+        out.left_out(
+            CONTACT,
+            "no yield strength of the plates",
+            "give the yield strength",
+        );
     }
     let mut seen = std::collections::HashSet::new();
     out.notes.retain(|n| seen.insert(n.clone()));

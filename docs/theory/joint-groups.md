@@ -697,7 +697,7 @@ parameter file for the plugin may change it, in every check of the groups).
   direction de l'effort"): taken along and square to each bolt's own
   force.
 - (76) asks \\( e_2 \ge d_0 \\) and \\( p_2 \ge 2 d_0 \\): where a bolt's
-  \\( e_2 \\) is smaller it is said.
+  \\( e_2 \\) is smaller it is said **NOT ON THE SAFE SIDE** (its bearing can be less).
 - **Bolts in tension**: \\( A_s = \pi d_s^2/4 \\), \\( d_s = 0.5(d_f + d_k) \\)
   (Table 16) needs the threads' diameters, not in the data: \\( A_s \\) taken
   as 0.6 of the gross area — **on the safe side** for every coarse thread

@@ -309,9 +309,10 @@ pub fn bolt_checks(b: &Bolt, plies: &[Ply], l: &Load, reduce: &(f64, String)) ->
         }
         if side.is_some_and(|e2| e2 < d0) {
             note_once(
-                &mut out.notes,
+                &mut out.not_safe,
                 format!(
-                    "(76) asks e_2 ≥ d_0 ({:.0} mm): not met in {} for a bolt",
+                    "(76) asks e_2 ≥ d_0 ({:.0} mm): not met in {} for a bolt — its bearing can \
+                     be less than taken; set the bolt farther in",
                     mm(d0),
                     p.part
                 ),
@@ -349,12 +350,10 @@ pub fn bolt_checks(b: &Bolt, plies: &[Ply], l: &Load, reduce: &(f64, String)) ->
                     ));
                 }
             }
-            None => note_once(
-                &mut out.notes,
-                format!(
-                    "distances not checked: SIA 263 Table 17 has no M{:.0}",
-                    mm(d)
-                ),
+            None => out.left_out(
+                "the bolts' distances",
+                &format!("SIA 263 Table 17 has no M{:.0}", mm(d)),
+                "check them by hand",
             ),
         }
     }
