@@ -52,6 +52,23 @@ fn dirty(s: &Session) -> bool {
     s.status().map(|x| !x.changes.is_empty()).unwrap_or(false)
 }
 
+/// A branch over routes keeps its name (its record, rights and approvals
+/// go by it); another line is renamed as before.
+#[test]
+fn a_branch_over_routes_is_not_renamed() {
+    let mut s = open("no-rename");
+    s.create_route_branch("ana", "w", &routes(&["main"]), MAIN, "")
+        .unwrap();
+    let before = s.route_branch("w").unwrap();
+    let e = s.rename_line("ana", "w", "v").unwrap_err();
+    assert!(e.to_string().contains("keeps its name"), "{e}");
+    assert!(s.is_line("w") && !s.is_line("v"));
+    assert_eq!(s.route_branch("w").unwrap(), before);
+    s.create_line("ana", "plain", MAIN).unwrap();
+    s.rename_line("ana", "plain", "plain-2").unwrap();
+    assert!(s.is_line("plain-2"));
+}
+
 #[test]
 fn a_branch_over_one_route_reaches_the_other_through_the_shared_tower() {
     let mut s = open("reach");

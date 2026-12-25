@@ -1344,6 +1344,8 @@ pub struct Session {
     /// structure they are of is renamed or deleted ([`placed_files`]): who
     /// may do that may do this.
     files_following: BTreeSet<(Kind, String)>,
+    /// Those of the last command applied, with its place in the log.
+    files_followed: Option<(i64, BTreeSet<(Kind, String)>)>,
     /// The number the next log entry takes, when given
     /// ([`Session::set_next_seq`]).
     next_seq: std::sync::Mutex<Option<i64>>,
@@ -2386,6 +2388,7 @@ impl Session {
             part_users: BTreeMap::new(),
             shared_pending: std::sync::Mutex::new(None),
             files_following: BTreeSet::new(),
+            files_followed: None,
             next_seq: std::sync::Mutex::new(None),
             lean_import: std::sync::atomic::AtomicBool::new(false),
             role_source: None,
@@ -4658,7 +4661,8 @@ impl Session {
             .map(|o| o.notices.clone());
         self.files_following = following.keys;
         let applied = self.apply_prims(user, prims, note, entry_kind, undoes, import, cascade);
-        self.files_following.clear();
+        let followed = std::mem::take(&mut self.files_following);
+        self.files_followed = applied.as_ref().ok().map(|a| (a.seq, followed));
         self.shared_pending.lock().expect("not poisoned").take();
         match (applied, shared) {
             (Ok(mut a), shared) => {
@@ -4672,6 +4676,18 @@ impl Session {
             (Err(e), Some(o)) => Err(o.decorate(e)),
             (Err(e), None) => Err(e),
         }
+    }
+
+    /// The library files the command logged as `seq` changed only because
+    /// their structure was renamed, deleted or given back: decided with the
+    /// structure, not as a change of the libraries (none for another
+    /// command than the last).
+    pub fn files_that_followed(&self, seq: i64) -> BTreeSet<(Kind, String)> {
+        self.files_followed
+            .as_ref()
+            .filter(|(s, _)| *s == seq)
+            .map(|(_, f)| f.clone())
+            .unwrap_or_default()
     }
 
     /// [`Session::apply_as`] once the command is expanded into puts and

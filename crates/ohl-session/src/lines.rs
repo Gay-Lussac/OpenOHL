@@ -678,6 +678,12 @@ impl Session {
         self.check_branch_write(user, &line, false)
     }
 
+    /// [`Session::check_line_write`] for project line `name`, whichever is
+    /// worked on.
+    pub fn check_write_on(&self, user: &str, name: &str) -> Result<(), SessionError> {
+        self.check_branch_write(user, name, false)
+    }
+
     /// Whether `name` is a project line.
     pub fn is_line(&self, name: &str) -> bool {
         self.current == name || self.others.contains_key(name)
@@ -1065,6 +1071,14 @@ impl Session {
     /// reviews follow).
     pub fn rename_line(&mut self, user: &str, from: &str, to: &str) -> Result<(), SessionError> {
         self.may_manage_line(user, from)?;
+        // Its record, the rights given on it and its approvals go by its
+        // name.
+        if self.route_branches()?.contains_key(from) {
+            return Err(refused(format!(
+                "branch \"{from}\" is over routes and keeps its name: the rights and approvals \
+                 on it go by the name (make a new branch over its routes to have another)"
+            )));
+        }
         let to = self.check_ref_name(to)?;
         let tx = crate::Step::begin(&*self.conn)?;
         tx.rename_line(from, &to)?;

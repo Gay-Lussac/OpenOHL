@@ -1783,6 +1783,29 @@ pub fn words(text: &str) -> impl Iterator<Item = &str> {
         .filter(|w| !w.is_empty())
 }
 
+/// Whether `id` is one word as [`words`] takes a text apart (an id with a
+/// space, a colon or brackets is not).
+pub fn is_one_word(id: &str) -> bool {
+    words(id).eq([id])
+}
+
+/// Whether `text` names the object `id`: as one of its words, also in
+/// `kind/id`, or as it is written when it is more than a word (`Mast 12`,
+/// `12(a)`: never as a part of a longer word, `Mast 1` in `Mast 12`).
+pub fn names_id(text: &str, id: &str) -> bool {
+    if is_one_word(id) {
+        return words(text).any(|w| w == id || w.split('/').any(|p| p == id));
+    }
+    let joins = |a: Option<char>, b: Option<char>| {
+        a.is_some_and(char::is_alphanumeric) && b.is_some_and(char::is_alphanumeric)
+    };
+    !id.is_empty()
+        && text.match_indices(id).any(|(at, _)| {
+            !joins(text[..at].chars().next_back(), id.chars().next())
+                && !joins(id.chars().next_back(), text[at + id.len()..].chars().next())
+        })
+}
+
 /// What the server tells a user refused on an object they may not see (no
 /// id, no place).
 pub const HIDDEN_REFUSAL: &str = "it touches objects you have no access to (ask a network admin)";
