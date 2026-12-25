@@ -36,6 +36,67 @@ fn run_report(h: &mut Harness<'_, App>) {
     h.run_steps(SETTLE);
 }
 
+/// The reports solved in weather cases, the usage of two checks' last runs
+/// (the third not run: said first) and the alignment points, from the
+/// window.
+fn solved_reports(h: &mut Harness<'_, App>) {
+    use crate::reports::Kind;
+    let ctx = h.ctx.clone();
+    for (kind, words, picture) in [
+        (Kind::Spans, "after the heaviest load", "reports-spans"),
+        (
+            Kind::Departure,
+            "Each section's own calculation",
+            "reports-departure",
+        ),
+        (
+            Kind::Usage,
+            "Checks › Structure loads: not run",
+            "reports-usage",
+        ),
+        (
+            Kind::Alignments,
+            "taken (by route and alignment",
+            "reports-alignments",
+        ),
+    ] {
+        {
+            let r = h.state_mut().ready().unwrap();
+            r.reports.kind = kind;
+            if kind == Kind::Usage {
+                let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../examples/synthetic-line/tension-rules.ohlr");
+                r.wire_tensions.rules = ohl_clearance::RuleSet::load(&file).unwrap().tension_rules;
+                r.string_checks.rules = vec![ohl_clearance::strings::StringRule::blank(
+                    "the strings' own limits",
+                )];
+                r.wire_tensions.start(&r.model, &ctx);
+                r.string_checks.start(&r.model, &ctx);
+            }
+        }
+        run_until(h, |a| {
+            let r = a.ready().unwrap();
+            !r.wire_tensions.job.running() && !r.string_checks.job.running()
+        });
+        h.get_by_label("Setup").click();
+        h.run();
+        h.get_by_label_contains(words);
+        shot(h, &format!("{picture}-setup.png"));
+        run_report(h);
+        {
+            let r = h.state_mut().ready().unwrap();
+            let m = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
+            assert_eq!(m.kind, kind);
+            assert!(!m.table.rows.is_empty());
+            assert_eq!(m.others.is_empty(), kind == Kind::Alignments);
+            if kind == Kind::Usage {
+                assert!(m.not_safe[0].starts_with("NOT CHECKED"));
+            }
+        }
+        shot(h, &format!("{picture}.png"));
+    }
+}
+
 /// The Reports window from the menu: the line summary set up and run,
 /// then the structure heights with a limit, some flagged.
 #[test]
@@ -83,6 +144,7 @@ fn reports_window() {
         assert!(flagged > 0 && flagged < m.table.rows.len());
     }
     shot(&mut harness, "reports-heights.png");
+    solved_reports(&mut harness);
     // The clearance report (part 2): from the Vertical clearances
     // window's last run — a ground rule of 30 m, every span below.
     let ctx = harness.ctx.clone();

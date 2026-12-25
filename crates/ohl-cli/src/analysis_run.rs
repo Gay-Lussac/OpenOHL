@@ -411,6 +411,16 @@ pub(crate) struct Loaded {
     _libraries: crate::project::Libraries,
 }
 
+impl Loaded {
+    /// The cross-section library of the structure models (empty: none).
+    pub(crate) fn section_library(&self) -> Result<ohl_sections::SectionLibrary, String> {
+        match &self._libraries.sections {
+            Some(p) => ohl_sections::SectionLibrary::load(p).map_err(|e| e.to_string()),
+            None => Ok(ohl_sections::SectionLibrary::default()),
+        }
+    }
+}
+
 /// [`load`] with the structure types and sections kept, the line's
 /// structures in the wire solve set from `--structures-as` when given,
 /// nothing said.

@@ -99,6 +99,9 @@ pub fn follow(r: &mut Ready) {
         let take = std::mem::take::<Vec<usize>>;
         r.vegetation.cases = many("Vegetation", take(&mut r.vegetation.cases));
         r.safety_volume.cases = many("Safety volumes", take(&mut r.safety_volume.cases));
+        if let Some(c) = r.reports.solves.cases.take() {
+            r.reports.solves.cases = Some(many("Reports", c));
+        }
         for w in [&mut r.phase_distance, &mut r.unequal_wind] {
             let cases = std::mem::take(&mut w.cases).into_iter().collect();
             w.cases = many("Distance between conductors", cases)

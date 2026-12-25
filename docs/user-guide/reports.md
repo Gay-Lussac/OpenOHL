@@ -1,8 +1,9 @@
 # Reports
 
 *Built 2026-12-12, in active development (not approved yet); roadmap
-O34, parts 1 to 3; the seventh report 2026-12-23.* One window, **Plans & sheets › Reports…**, makes
-seven reports of the line as documents:
+O34, parts 1 to 3; the seventh report 2026-12-23, four more 2026-12-25.*
+One window, **Plans & sheets › Reports…**, makes eleven reports of the
+line as documents:
 
 - **Line summary** — statistics, circuits, structures; for every span
   the attachment points, the mid-span point and the low point in one
@@ -38,12 +39,26 @@ seven reports of the line as documents:
   [Load cases of every structure by a design code](line-made-cases.md):
   each structure's kind, load cases, usage and what is not checked
   ([below](#load-cases-by-a-design-code)).
+- **Wind and weight spans** — at each wire point of each structure the
+  wind span and the weight span of the back span, of the ahead span and
+  the whole, in every weather case and condition of the wires ticked
+  ([below](#wind-and-weight-spans)).
+- **Departure angles and blowout** — the vertical and horizontal angle of
+  the wire back and ahead of each wire point and the angle it turns,
+  with the wind from both sides; how far each span is blown out to the
+  right and to the left of the alignment
+  ([below](#departure-angles-and-blowout)).
+- **Usage** — how much of what is allowed the wires, the strings and the
+  structures use, the governing row of each, from the last runs of their
+  checks ([below](#usage)).
+- **Alignment points** — station, coordinates, line angle, the lengths
+  between and the structure at each ([below](#alignment-points)).
 
 Each report is **one printable page** (HTML, no external resources:
 open it in any web browser and print it, or print it to PDF; headings
 stay with what follows and a table's header repeats on every printed
-page). The line summary, the heights and the three clearance reports
-also go to **KML** (Google Earth and GIS, WGS84) and to **shapefiles** (the
+page). All but the criteria, the load cases by a design code and the
+usage also go to **KML** (Google Earth and GIS, WGS84) and to **shapefiles** (the
 line's coordinates).
 None of them changes the line, and every number is one the program
 already shows elsewhere — tested: the spans' points, sags and tensions
@@ -51,7 +66,8 @@ are the solved weather case's (as a span's properties and
 `ohl line --spans-csv` give them), the sagging data the section window's
 [Sagging panel](sagging.md)'s, the wire lengths the bill of materials'
 cut lengths, the clearance report's findings the check's own as its
-window and `ohl zones` list them. The command line gives the same: `ohl report`
+window and `ohl zones` list them, the wind and weight spans those the
+structures' usage is made from, the usage the checks' own. The command line gives the same: `ohl report`
 ([below](#on-the-command-line)). Implemented in `crates/ohl-reports`
 (the reports), `crates/ohl-document` (the printable page every report
 shares, also the [stringing charts](stringing-charts.md)') and the
@@ -75,7 +91,7 @@ changed since the last run; **Run** again then.
 
 | Control | What it does | Default |
 |---|---|---|
-| Line summary, Criteria report, Structure heights, Clearance report, Wire clearance report, Internal clearance report, Load cases by a design code | The report made; under them what it holds. | Line summary |
+| Line summary, Criteria report, Structure heights, Clearance report, Wire clearance report, Internal clearance report, Load cases by a design code, Wind and weight spans, Departure angles and blowout, Usage, Alignment points | The report made; under them what it holds. | Line summary |
 
 ### 2 What it covers
 
@@ -87,6 +103,9 @@ changed since the last run; **Run** again then.
 | Wire clearance report, Internal clearance report | No choice: the **last run** of Checks › Wire clearances (its rule file, cases, wind, circuits and routes as its window has them) or of Checks › Internal clearances (its rules, cases and scope). The line under it says how that run stands — not run yet, how many clearances (parts) were below a rule and how many cross-sections (views) it holds, or, in orange, that it is out of date. | — |
 | Load cases by a design code | No choice: the table as its window has it, whole. The line under it is the table's head line, in orange unless every structure is checked and within its capacity. Greyed until the table was read once. | — |
 | Vertical clearances, Radial clearances (clearance report) | Which check's **last run** the report takes (Checks › Ground clearances › Vertical clearances… or Radial clearances…): its rules, wind, circuits and routes as its window has them. Under the choice: how that run stands — not run yet, how many spans were below a rule and how many cross-sections it holds, or, in orange, what changed since (the line, the LiDAR points, the ground, the window's rules or settings: run the check again). | Vertical clearances |
+| Weather cases (wind and weight spans, departure angles) | The weather cases the line is solved in for the report, ticked in a menu that stays open. | Every case, also those added later |
+| Usage | No choice: the **last runs** of Checks › Wire tensions, Checks › Strings and Checks › Structure loads, each with its own scope. The line under it says how each stands: not run, its last run, or out of date with what changed. Nothing is computed again. Greyed until one of them was run. | — |
+| Routes and alignments (alignment points) | The alignments ticked and those of the routes ticked. | Every alignment |
 
 The criteria report is always the whole line's. The clearance report
 covers what its check covered.
@@ -104,6 +123,10 @@ to route …: … sections checked; … other routes not checked"
 | Wire lengths (line summary) | Per section the cut (unstressed) lengths of the bill of materials, per wire and for every subconductor, and their totals by wire type. About 2 ms per section. | Ticked |
 | Wires' height above the ground (structure heights) | Each span's wire at its highest above the ground under it, in the weather case of *2 What it covers*, flagged above the limit too. About 0.03 ms per span on one thread, the sections side by side ([Time](#time)); the case is solved first when it is not solved yet. Without a ground surface the wires are left out, said. | Ticked |
 | Height limit (m) (structure heights) | The height above the ground above which a structure or a wire is flagged (aviation marking), from the rules that apply to the line. **Empty: the lowest `[aviation]` limit of the project's rule files** ([below](#the-aviation-limit-in-a-rule-file)), said in the report with its file; none there either: **not checked** — the report says so, and names a rule file that does not read. The program assumes no number. | Empty |
+| Each section's own calculation (departure angles) | Each section in the condition and by the method set for it (Sections table), as the views draw it. One more solve of the line per weather case and wind side. | Ticked |
+| as strung; after creep; after the heaviest load; after creep or load, whichever sags more (wind and weight spans, departure angles) | The conditions of the wires the report is made in, every section by finite elements: one more solve of the line per weather case for each. After creep or load the wires hang lower: the vertical angles are larger, and the weight spans differ where the supports stand at different heights. | as strung |
+| Use local conditions (at the bottom; wind and weight spans, departure angles) | Solves the line with the structures' local wind, snow and ice on their spans, as in the checks: the wind for strength (wind and weight spans) or for clearances (departure angles). | Not ticked |
+| (usage, alignment points) | No options. | — |
 | (clearance reports) | No options: the report is the check's. Cross-sections (views) are drawn for the worst 1000 findings below a rule and, in the clearance and internal clearance reports, for every rule's lowest; the table lists every finding (row). | — |
 
 ### The report
@@ -126,7 +149,9 @@ Under the buttons, the report's main table (sorted, filtered and copied
 as every result table; **CSV…** writes it): the line summary's spans
 (its sections when there is no weather case), the heights' structures
 (those above the limit red), the criteria's weather cases, the
-clearance report's findings (those below a rule red).
+clearance report's findings (those below a rule red). A report with
+more than one table has them side by side under **Table**: pick one to
+read, sort and write it.
 
 ![The Reports window, Results tab: the structure heights of the synthetic example with a limit of 28 m, the structures above it red, the wires above it counted in the verdict](../images/reports/reports-heights.png)
 
@@ -453,6 +478,93 @@ window. The CSV has all of it, a row per structure. No points or lines, so
 no KML and shapefiles. On the command line: `ohl structure made-cases
 --report` ([there](line-made-cases.md#on-the-command-line)).
 
+### Wind and weight spans
+
+At each wire point of each structure, in each weather case and condition
+of the wires ticked, the values from which Checks › Structure loads
+makes the structure's usage — the same numbers, not a second
+calculation:
+
+- **Wind span**, back and ahead: half the horizontal distance to the
+  structure at the other end of the span, times the span's local wind
+  factor where it has one. **Wind span = back + ahead.**
+- **Weight span**, back and ahead: the **vertical load** of the span's
+  wire on the wire point as solved, without the weight of the strings,
+  **over the load per metre** of that wire (its weight with its ice in the
+  case). It is not the distance between the low points: the two agree for
+  a level line, and only this one also holds with ice on some spans only.
+  Below 0 the wires pull the point up (uplift): the row is red.
+- **Other**: what no span carries — a jumper, hanging weights, the
+  weight assumed of a tension string given without one —, as metres of
+  span. **Back + ahead + other = weight span** (tested). Where the spans
+  at a point have different loads per metre, *other* is taken over the
+  largest and over the smallest of them, and the weight span is given as
+  the least and the largest.
+
+*Back* and *ahead* follow the first alignment the structure stands on,
+whatever the order of a section's points; the column beside names the
+structure at the other end. A dead end's back and ahead wires joined by a
+jumper are one wire point. The loads are those of a load case with
+factors 1 and no wire broken, the structures rigid.
+
+The page holds the definitions, what is not on the safe side, then
+**Structures** (the largest wind span, the least and the largest weight
+span of each, where and in which case — the values compared with the
+allowable spans of its type) and the table of every wire point. KML and
+shapefiles: a point per structure.
+
+### Departure angles and blowout
+
+![Left, from above: the horizontal angles φ of the back and the ahead wire to the axis of the structure, both positive to the right of the line. Right, from the side: the vertical angles β below the horizontal and the angle γ turned between the back wire carried on and the ahead wire](../images/reports/departure-angles.svg)
+
+The angles are those of the wire's tangent at the wire point, taken from
+the solved shape:
+
+| Angle | What it is | Sign |
+|---|---|---|
+| Vertical, β (back, ahead) | Between the wire leaving the point and the horizontal | Below the horizontal positive, above it (uplift) negative |
+| Horizontal, φ (back, ahead) | In plan, between the wire and the axis of the structure on that side | To the right of the line positive on both sides. On a structure turned along the bisector of a line angle to the right each side is half of it in still air, where the wires run parallel to the line |
+| Turned, γ | In space, between the back wire carried on straight and the ahead wire: what a clamp or a sheave there bends the wire by | 0 for a wire going straight through |
+
+φ back + φ ahead is the angle turned in plan. A case with wind across the
+line is taken with the wind **from the right and from the left**; a case
+with a wind direction of its own as it is given.
+
+The **blowout** is how far each span reaches to the right and to the left
+of its alignment in the cases taken, with the point where it does: the
+measure of the right-of-way check (`ohl blowout`) with no width allowed.
+
+The page holds the largest and the least of each angle with its case,
+the blowout, and every weather case. KML and shapefiles: a point per
+wire point, and the points of the largest blowout.
+
+### Usage
+
+1. **NOT CHECKED** first, before any number: a check not run, one that
+   did not finish, one out of date with what changed since, and every
+   wire, string or structure without a result.
+2. **Wires** (Checks › Wire tensions): per section and wire type the
+   governing rule, case and usage of its tension.
+3. **Strings** (Checks › Strings): per structure and string the
+   governing load, swing or uplift rule.
+4. **Structures** (Checks › Structure loads): per structure the governing
+   load case and what governs in it.
+
+One row each, the largest usage first; over what is allowed, not checked
+or failed red. The usages are the checks' own. A row of what is not
+checked stands above every usage. No points or lines, so no KML and
+shapefiles.
+
+### Alignment points
+
+Each alignment's points in its order: station, horizontal distance along
+it, X, Y and Z, the line angle with its side (R right, L left), the bearing
+and the length to the next point, the structure standing on the point
+(none: a dash) and its description; under each alignment its length, the
+number of points and of angle points. Station and distance differ where
+the alignment starts at a station of its own or has station equations.
+KML and shapefiles: the points and the alignments as lines.
+
 ## Not on the safe side
 
 Each report says what it leaves out, why that can be unsafe and what
@@ -496,6 +608,20 @@ makes it safe:
   give the section a profile, or keep that margin), the structures not
   checked (no body), the structures rigid (the body is not deflected),
   a check out of date.
+- **Wind and weight spans**: only the weather cases and conditions
+  ticked, every wire whole; the least weight span is often the one of the
+  coldest case, the largest the one with the most ice: take every case. A
+  section not solved is missing in its structures' weight spans: named,
+  NOT CHECKED.
+- **Departure angles and blowout**: only the cases ticked, no broken
+  wire; the angles are compared with no limit (NOT CHECKED: compare them
+  with what the clamp's or the string's maker allows); the blowout is
+  measured at the points the wire is drawn by, and the report gives by
+  how much the wire can lie further out between two of them; without an
+  alignment there is no blowout (NOT CHECKED).
+- **Usage**: each check's own (its notes stand in the report), a check not
+  run or out of date (above). A usage below 100 % says nothing about what
+  a check does not look at.
 
 ## On the command line
 
@@ -513,7 +639,26 @@ ohl report wires LINE --rules R.ohlr --weather CASES.ohlwc [--case NAME] [--terr
     [--cloud SPEC] [--other-line OTHER.ohl.json …] [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
 ohl report internal LINE --rules R.ohlr --weather CASES.ohlwc [--case NAME] \
     [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
+ohl report spans LINE --weather CASES.ohlwc [--case NAME] [--condition initial|creep|load|max_sag …] \
+    [--section ID …] [--circuit NAME …] [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
+ohl report departure LINE --weather CASES.ohlwc [--case NAME] [--condition …] [--section ID …] \
+    [--circuit NAME …] [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
+ohl report usage LINE --weather CASES.ohlwc [--case NAME] [--rules R.ohlr …] [--load-cases L.ohllc] \
+    [--html F.html] [--csv F.csv]
+ohl report alignments LINE [--alignment ID …] [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
 ```
+
+The spans and the departure angles take every case of `--weather`, or
+those `--case` names (`*` `?`); without `--condition` the spans are made
+with the wires as strung, the departure angles by each section's own
+calculation. On the command line there is no last run, so `ohl report
+usage` **runs the three checks** itself, as `ohl tensions`, `ohl strings`
+and `ohl line --load-cases` do: the tension and the string rules from
+`--rules` (else from the `.ohlr` files next to the line; one file with
+rules of each kind), the load cases from `--load-cases` (else the one
+`.ohllc` next to the line). What has no rules or no load cases is said
+first, NOT CHECKED. `--csv` writes the main table, and the report's other
+tables beside it (`F-structures.csv`, `F-blowout.csv`, …).
 
 The wire clearance report runs the check as `ohl line --rules` does
 (each case solved with its jumpers, the rules by their calculation, the

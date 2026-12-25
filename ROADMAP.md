@@ -1985,6 +1985,24 @@ rules (question f).
 > circuit (recommended: keep one page, the window's scope picks the part;
 > the CSV and shapefiles take the whole).
 
+*Part 4 built (2026-12-25), in active development, not approved yet:*
+four more reports, by the scope of the established line-design program's
+manual: the wind and weight spans (back, ahead, what no span carries, and
+the whole, per wire point, weather case and condition; the numbers the
+usage is made from), the departure angles with the blowout, the usage of
+wires, strings and structures from the last run of each check (not run or
+out of date said first), and the alignment points; `ohl report
+spans|departure|usage|alignments`
+([Reports](docs/user-guide/reports.md#wind-and-weight-spans)).
+*Next:* the material per structure as a printable page (without prices),
+the wire data sheet, the danger trees, galloping and thermal checks as
+documents with a cross-section each, the structure load tables with a
+drawing of the forces, the project's notes on the first page, several
+reports in one document with contents, the choice of columns.
+*Not now:* RTF files (the printable page opens in word processors),
+printing from inside the application (the web browser prints the page),
+the points of a report imported as survey points.
+
 ### O35. Stations: start station, equations, reversed alignments
 An alignment starting at a given station, station equations (breaks in
 the stationing) shown in the profile, sheets, staking and reports, and an

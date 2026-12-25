@@ -3,8 +3,9 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! `ohl report`: the reports of a line as documents ([`ohl_reports`]) —
-//! the line summary, the criteria report, the structure heights and the
-//! clearance report, as a printable HTML page, their main table as CSV,
+//! the line summary, the criteria report, the structure heights, the
+//! clearance reports, the wind and weight spans, the departure angles and
+//! the blowout, the usage and the alignment points, as a printable HTML page, their main table as CSV,
 //! and their points and lines as KML and shapefiles. Reads the line and
 //! solves the one weather case of the spans' points as `ohl line` does;
 //! the clearance report runs the check as `ohl zones` does, the wire
@@ -47,13 +48,58 @@ pub enum Kind {
     /// check (`ohl internal`, --rules with `[[internal_rule]]`) with a
     /// view to scale at the worst.
     Internal,
+    /// The wind and weight spans: at each wire point the back, the ahead
+    /// and the whole in each weather case (--case) and condition of the
+    /// wires (--condition).
+    Spans,
+    /// The departure angles of the wires back and ahead of each wire
+    /// point, and the largest blowout of each span to either side of the
+    /// alignment, in each weather case (--case), the wind from both sides.
+    Departure,
+    /// The usage of the wires, the strings and the structures, the
+    /// governing row of each: runs the checks of `ohl tensions` and `ohl
+    /// strings` (--rules) and of the structures (--load-cases); what
+    /// cannot be run is said first, NOT CHECKED.
+    Usage,
+    /// The alignment points: station, coordinates, line angle, lengths
+    /// between, the structure there.
+    Alignments,
+}
+
+impl Kind {
+    /// Its name on the command line.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Summary => "summary",
+            Self::Criteria => "criteria",
+            Self::Heights => "heights",
+            Self::Clearances => "clearances",
+            Self::Wires => "wires",
+            Self::Internal => "internal",
+            Self::Spans => "spans",
+            Self::Departure => "departure",
+            Self::Usage => "usage",
+            Self::Alignments => "alignments",
+        }
+    }
+}
+
+/// A condition of the wires (`--condition`).
+fn parse_condition(text: &str) -> Result<ohl_loads::WireCondition, String> {
+    ohl_loads::WireCondition::parse(&text.trim().replace('-', "_")).ok_or_else(|| {
+        let all: Vec<&str> = ohl_loads::WireCondition::ALL
+            .iter()
+            .map(|c| c.as_str())
+            .collect();
+        format!("condition \"{text}\": {}", all.join(", "))
+    })
 }
 
 /// `ohl report`.
 #[derive(Args)]
 pub struct ReportArgs {
-    /// The report: summary, criteria, heights, clearances, wires or
-    /// internal.
+    /// The report: summary, criteria, heights, clearances, wires,
+    /// internal, spans, departure, usage or alignments.
     #[arg(value_enum)]
     pub kind: Kind,
     #[command(flatten)]
@@ -65,14 +111,24 @@ pub struct ReportArgs {
     /// Summary: the weather case of the spans' points, by name (default:
     /// the first of --weather). Heights: the case of the wires (default:
     /// the coldest of --weather without wind and ice). Clearances: the
-    /// case checked (`*` `?`; default every case of the rules).
+    /// case checked (`*` `?`; default every case of the rules). Spans,
+    /// departure, usage: the cases taken (`*` `?`; default every case).
     #[arg(long)]
     pub case: Option<String>,
     /// Wires: another line's file (.ohl.json; repeatable), its wires the
     /// targets of the rules to other lines (as `ohl line --other-line`).
     #[arg(long)]
     pub other_line: Vec<PathBuf>,
-    /// clearances, wires, internal, summary: take the structures' local
+    /// Spans, departure: the condition of the wires: initial, creep, load
+    /// or max_sag (repeatable; default: spans as strung (initial),
+    /// departure each section's own calculation).
+    #[arg(long, value_parser = parse_condition)]
+    pub condition: Vec<ohl_loads::WireCondition>,
+    /// Alignments: an alignment, by id or name (repeatable; default every
+    /// one).
+    #[arg(long)]
+    pub alignment: Vec<String>,
+    /// clearances, wires, internal, summary, spans, departure, usage: take the structures' local
     /// conditions, their factors on the wind and the ice of their spans, as
     /// **Use local conditions** in OHL-Design (also taken when the rule
     /// file says `local = true` under `[check]`).
@@ -119,13 +175,15 @@ pub struct ReportArgs {
     pub height_limit: Option<f64>,
     /// Criteria: a rule file (.ohlr; repeatable; default: every .ohlr
     /// file next to the line or project file); heights: the rule files
-    /// whose `[aviation]` limit is taken (the lowest; the same default).
+    /// whose `[aviation]` limit is taken (the lowest; the same default);
+    /// usage: the file with the tension rules and the one with the string
+    /// rules (the same default).
     /// Clearances: the one rule
     /// file checked (as `ohl zones --rules`; for a project also one of
     /// its own by name).
     #[arg(long)]
     pub rules: Vec<PathBuf>,
-    /// Criteria: the load case file (.ohllc; default: the one .ohllc file
+    /// Criteria, usage: the load case file (.ohllc; default: the one .ohllc file
     /// next to the line, if there is one).
     #[arg(long)]
     pub load_cases: Option<PathBuf>,
@@ -133,7 +191,8 @@ pub struct ReportArgs {
     #[arg(long)]
     pub html: Option<PathBuf>,
     /// Write its main table as CSV here (summary: the spans, else the
-    /// sections; heights: the structures).
+    /// sections; heights: the structures). Spans, departure, usage: the
+    /// report's other tables beside it, as `F-<table>.csv`.
     #[arg(long)]
     pub csv: Option<PathBuf>,
     /// Write its points and lines as KML here (WGS84, from the line's
@@ -216,7 +275,31 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
     let title = ohl_reports::title_of(line, &fallback);
     let date = ohl_drawing::today();
     let started = std::time::Instant::now();
+    if matches!(
+        a.kind,
+        Kind::Spans | Kind::Departure | Kind::Usage | Kind::Alignments
+    ) {
+        let crs = line.crs.clone();
+        let made = made(a, l, &cases, &title, &date)?;
+        println!("{}: {}", a.kind.name(), made.verdict);
+        for n in &made.not_safe {
+            println!("note: {n}");
+        }
+        println!("made in {:.1?}", started.elapsed());
+        if let Some(path) = &a.csv {
+            for (name, table) in &made.others {
+                let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+                let beside = path.with_file_name(format!("{stem}-{}.csv", name.replace(' ', "-")));
+                write(&Some(beside), table.csv().as_bytes())?;
+            }
+        }
+        let csv = Some(made.table.csv());
+        return written(a, &crs, &title, &made.document, made.layers.as_deref(), csv);
+    }
     let (document, layers, csv) = match a.kind {
+        Kind::Spans | Kind::Departure | Kind::Usage | Kind::Alignments => {
+            unreachable!("made above")
+        }
         Kind::Clearances => {
             let c = crate::zones_run::run_full(&zones_args(a)?)?;
             let classes: Vec<(u8, String)> = c
@@ -605,31 +688,321 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
         }
     };
     println!("made in {:.1?}", started.elapsed());
+    written(a, &line.crs, &title, &document, layers.as_deref(), csv)
+}
+
+/// Writes the files asked of a report.
+fn written(
+    a: &ReportArgs,
+    crs: &str,
+    title: &str,
+    document: &ohl_reports::Document,
+    layers: Option<&[gis::ReportLayer]>,
+    csv: Option<String>,
+) -> Result<(), String> {
     write(&a.html, document.html().as_bytes())?;
     if let Some(csv) = &csv {
         write(&a.csv, csv.as_bytes())?;
     } else if a.csv.is_some() {
         return Err("--csv: the criteria report has no table to write alone (--html)".into());
     }
-    match &layers {
+    match layers {
         Some(layers) => {
             if a.kml.is_some() {
-                let what = format!("{} — {date}", document.what);
-                write(
-                    &a.kml,
-                    gis::kml(layers, &line.crs, &title, &what)?.as_bytes(),
-                )?;
+                let what = format!("{} — {}", document.what, document.date);
+                write(&a.kml, gis::kml(layers, crs, title, &what)?.as_bytes())?;
             }
             if a.shapefile.is_some() {
-                write(&a.shapefile, &gis::shapefiles(layers, &line.crs)?)?;
+                write(&a.shapefile, &gis::shapefiles(layers, crs)?)?;
             }
         }
         None if a.kml.is_some() || a.shapefile.is_some() => {
-            return Err("--kml, --shapefile: the criteria report has no points or lines".into());
+            return Err(format!(
+                "--kml, --shapefile: the {} report has no points or lines",
+                a.kind.name()
+            ));
         }
         None => {}
     }
     Ok(())
+}
+
+/// The weather cases taken: those of --case, else every one.
+fn taken(
+    a: &ReportArgs,
+    cases: &[ohl_weather::WeatherCase],
+) -> Result<Vec<ohl_weather::WeatherCase>, String> {
+    let out: Vec<_> = cases
+        .iter()
+        .filter(|c| {
+            a.case
+                .as_ref()
+                .is_none_or(|n| ohl_weather::name_matches(n, &c.name))
+        })
+        .cloned()
+        .collect();
+    if out.is_empty() {
+        return Err("--weather (and --case): no weather case to take".into());
+    }
+    Ok(out)
+}
+
+/// The reports of the wind and weight spans, the departure angles, the
+/// usage and the alignment points.
+fn made(
+    a: &ReportArgs,
+    l: crate::analysis_run::Loaded,
+    cases: &[ohl_weather::WeatherCase],
+    title: &str,
+    date: &str,
+) -> Result<ohl_reports::Report, String> {
+    if a.kind == Kind::Alignments {
+        let ids = if a.alignment.is_empty() {
+            None
+        } else {
+            let mut ids = std::collections::BTreeSet::new();
+            for n in &a.alignment {
+                let x = l
+                    .line
+                    .alignments
+                    .iter()
+                    .find(|x| x.id == *n || x.name == *n);
+                ids.insert(x.ok_or_else(|| format!("no alignment {n}"))?.id.clone());
+            }
+            Some(ids)
+        };
+        let p = ohl_reports::alignment_points::alignment_points(&l.line, ids.as_ref());
+        return Ok(ohl_reports::alignment_points::report(&p, title, date));
+    }
+    if a.kind == Kind::Usage {
+        return usage(a, l, title, date);
+    }
+    let sections: Option<std::collections::BTreeSet<String>> = (!a.section.is_empty()
+        || !a.circuit.is_empty())
+    .then(|| chosen(a, &l.line))
+    .transpose()?
+    .map(|v| v.into_iter().collect());
+    let chosen = taken(a, cases)?;
+    let threads = a
+        .threads
+        .unwrap_or_else(ohl_construction::default_threads)
+        .max(1);
+    let run = Run {
+        threads,
+        ..Run::default()
+    };
+    let purpose = if a.kind == Kind::Spans {
+        ohl_line::local::Purpose::Strength
+    } else {
+        ohl_line::local::Purpose::Clearance
+    };
+    let whole = l.line.clone();
+    let (line, notes) = crate::local::conditions(
+        l.line,
+        purpose,
+        &chosen,
+        a.local,
+        crate::local::TO_TAKE_FLAG,
+    );
+    if a.kind == Kind::Spans {
+        let names: Vec<String> = chosen.iter().map(|c| c.name.clone()).collect();
+        let conditions = if a.condition.is_empty() {
+            vec![ohl_loads::WireCondition::Initial]
+        } else {
+            a.condition.clone()
+        };
+        let w = ohl_reports::span_report::wind_weight(
+            &ohl_reports::span_report::Inputs {
+                line: &line,
+                whole: &whole,
+                library: &l.library,
+                weather: cases,
+                cases: &names,
+                conditions: &conditions,
+                sections: sections.as_ref(),
+                notes: &notes,
+            },
+            &run,
+        );
+        return Ok(ohl_reports::span_report::report(&w, title, date));
+    }
+    let calculations: Vec<ohl_clearance::calculation::Calc> = if a.condition.is_empty() {
+        vec![None]
+    } else {
+        a.condition.iter().map(|c| Some(by_fe(*c))).collect()
+    };
+    let d = ohl_reports::departure::departure(
+        &ohl_reports::departure::Inputs {
+            line: &line,
+            whole: &whole,
+            library: &l.library,
+            cases: &chosen,
+            calculations: &calculations,
+            sections: sections.as_ref(),
+            notes: &notes,
+        },
+        &run,
+    );
+    Ok(ohl_reports::departure::report(&whole, &d, title, date))
+}
+
+/// The calculation of a condition of the wires by finite elements.
+fn by_fe(c: ohl_loads::WireCondition) -> ohl_line::condition::Calculation {
+    ohl_line::condition::Calculation::of(c.condition(), ohl_line::condition::Method::Fe)
+}
+
+/// The one rule file of --rules (else next to the line) with rules of a
+/// kind (`has`); none without.
+fn rules_with(
+    a: &ReportArgs,
+    what: &str,
+    has: impl Fn(&ohl_clearance::RuleSet) -> bool,
+) -> Result<Option<ohl_clearance::RuleSet>, String> {
+    let files = if a.rules.is_empty() {
+        next_to(&a.model.file, "ohlr")
+    } else {
+        a.rules.clone()
+    };
+    let mut found: Vec<(PathBuf, ohl_clearance::RuleSet)> = Vec::new();
+    for f in files {
+        let set = ohl_clearance::RuleSet::load(&f)?;
+        if has(&set) {
+            found.push((f, set));
+        }
+    }
+    if found.len() > 1 {
+        let names: Vec<String> = found.iter().map(|f| f.0.display().to_string()).collect();
+        return Err(format!(
+            "usage: several files with {what} ({}): name the one to take with --rules",
+            names.join(", ")
+        ));
+    }
+    Ok(found.pop().map(|(f, set)| {
+        println!("{what}: {}", f.display());
+        set
+    }))
+}
+
+/// The usage report: its checks run here, one after the other.
+fn usage(
+    a: &ReportArgs,
+    mut l: crate::analysis_run::Loaded,
+    title: &str,
+    date: &str,
+) -> Result<ohl_reports::Report, String> {
+    use ohl_reports::usage::{Inputs, Last, Structures};
+    if !a.section.is_empty() || !a.circuit.is_empty() {
+        return Err("usage: --section and --circuit are not taken (the whole line)".into());
+    }
+    let weather = a
+        .weather
+        .clone()
+        .ok_or("--weather: the weather cases of the checks")?;
+    let args = crate::analysis_run::CaseArgs {
+        weather,
+        case: a.case.iter().cloned().collect(),
+        tag: Vec::new(),
+        local: a.local,
+    };
+    let chosen = crate::analysis_run::cases(&args, &mut l.line)?;
+    let line = l.line.clone();
+    // Each check on the line with the local conditions it takes.
+    let local = |set: &ohl_clearance::RuleSet| {
+        crate::local::conditions(
+            line.clone(),
+            ohl_line::local::Purpose::Strength,
+            &chosen,
+            crate::local::asked(a.local, set),
+            crate::local::TO_TAKE,
+        )
+    };
+    let tension_set = rules_with(a, "tension rules", |s| !s.tension_rules.is_empty())?;
+    let string_set = rules_with(a, "string rules", |s| !s.string_rules.is_empty())?;
+    let tension = match &tension_set {
+        Some(set) => {
+            let (taken, notes) = local(set);
+            l.line = taken;
+            Some(
+                crate::tensions_run::checked(&l, set, &chosen, &args).map(|(mut r, _)| {
+                    r.notes.splice(0..0, notes);
+                    r
+                }),
+            )
+        }
+        None => None,
+    };
+    let strings = match &string_set {
+        Some(set) => {
+            let (taken, notes) = local(set);
+            l.line = taken;
+            Some(crate::strings_run::checked(&l, set, &chosen, &args, notes).map(|(r, _)| r))
+        }
+        None => None,
+    };
+    l.line = line;
+    let load_cases = a.load_cases.clone().or_else(|| {
+        let v = next_to(&a.model.file, "ohllc");
+        (v.len() == 1).then(|| v[0].clone())
+    });
+    let loads = match &load_cases {
+        Some(p) => {
+            println!("load cases: {}", p.display());
+            let set = ohl_loads::LoadCases::load(p)?;
+            let all = ohl_weather::WeatherCases::load(&args.weather)?.cases;
+            let sections = l.section_library()?;
+            Some(crate::loads_with_usage(
+                &l.line, &l.library, &l.types, &sections, &all, &set.cases,
+            ))
+        }
+        None => None,
+    };
+    let mut loads_notes: Vec<String> = ohl_loads::parameter_sets::loads_note(&l.line)
+        .into_iter()
+        .collect();
+    if let Some(Ok((results, _))) = &loads {
+        for r in results {
+            ohl_clearance::solve_notes::add(&mut loads_notes, r.notes.iter().cloned());
+        }
+    }
+    let inp = Inputs {
+        line: &l.line,
+        wires: match (&tension, &tension_set) {
+            (Some(Ok(r)), Some(set)) => Last::Run {
+                result: (r, set.tension_rules.as_slice()),
+                stale: None,
+            },
+            (Some(Err(e)), _) => Last::Failed(e.clone()),
+            _ => Last::None,
+        },
+        strings: match (&strings, &string_set) {
+            (Some(Ok(r)), Some(set)) => Last::Run {
+                result: (r, set.string_rules.as_slice()),
+                stale: None,
+            },
+            (Some(Err(e)), _) => Last::Failed(e.clone()),
+            _ => Last::None,
+        },
+        structures: match &loads {
+            Some(Ok((_, usage))) => Last::Run {
+                result: Structures {
+                    usage,
+                    failed: &[],
+                    notes: &loads_notes,
+                },
+                stale: None,
+            },
+            Some(Err(e)) => Last::Failed(e.clone()),
+            None => Last::None,
+        },
+        sources: [
+            "ohl tensions (a rule file with [[tension_rule]])",
+            "ohl strings (a rule file with [[string_rule]])",
+            "the structure loads (ohl line --load-cases)",
+        ],
+        run_here: true,
+    };
+    let u = ohl_reports::usage::usage(&inp);
+    Ok(ohl_reports::usage::report(&inp, &u, title, date))
 }
 
 /// The `[aviation]` tables of the rule files (--rules, else every .ohlr

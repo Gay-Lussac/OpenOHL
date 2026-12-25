@@ -12,7 +12,8 @@
 //! `OHL_BENCH_PYLONS` (default 12 000), `OHL_BENCH_THREADS` (default:
 //! half the computer's), `OHL_BENCH_PART=2` (the clearance report and the
 //! wires' heights only), `OHL_BENCH_PART=3` (the wire clearance report's
-//! cross-sections and page only).
+//! cross-sections and page only), `OHL_BENCH_PART=4` (the wind and weight
+//! spans, the departure angles and the alignment points only).
 
 use std::path::Path;
 use std::time::Instant;
@@ -65,6 +66,10 @@ fn reports_on_the_country() {
     let part = var("OHL_BENCH_PART");
     if part.as_deref() == Some("3") {
         wire_clearance_report(&line, &shapes, threads);
+        return;
+    }
+    if part.as_deref() == Some("4") {
+        solved_reports(&line, &library, &cases.cases, threads);
         return;
     }
     // OHL_BENCH_PART=2: part 2's reports only.
@@ -353,4 +358,76 @@ fn wire_clearance_report(
         t.elapsed()
     );
     assert_eq!(rows.len(), findings.len());
+}
+
+/// The reports solved in weather cases, in one of them, and the alignment
+/// points.
+fn solved_reports(
+    line: &ohl_line::Line,
+    library: &ohl_cables::Library,
+    cases: &[ohl_weather::WeatherCase],
+    threads: usize,
+) {
+    let run = Run {
+        threads,
+        ..Run::default()
+    };
+    let t = Instant::now();
+    let w = ohl_reports::span_report::wind_weight(
+        &ohl_reports::span_report::Inputs {
+            line,
+            whole: line,
+            library,
+            weather: cases,
+            cases: &[cases[0].name.clone()],
+            conditions: &[ohl_loads::WireCondition::Initial],
+            sections: None,
+            notes: &[],
+        },
+        &run,
+    );
+    eprintln!("wind and weight spans, one case: {:.1?}", t.elapsed());
+    let t = Instant::now();
+    let r = ohl_reports::span_report::report(&w, "country", "2026-12-25");
+    let page = r.document.html();
+    eprintln!(
+        "  its report: {} rows, {:.0} MB, {:.1?}",
+        r.table.rows.len(),
+        page.len() as f64 / 1e6,
+        t.elapsed()
+    );
+    let t = Instant::now();
+    let d = ohl_reports::departure::departure(
+        &ohl_reports::departure::Inputs {
+            line,
+            whole: line,
+            library,
+            cases: &cases[..1],
+            calculations: &[None],
+            sections: None,
+            notes: &[],
+        },
+        &run,
+    );
+    eprintln!(
+        "departure angles and blowout, one case: {:.1?}",
+        t.elapsed()
+    );
+    let t = Instant::now();
+    let r = ohl_reports::departure::report(line, &d, "country", "2026-12-25");
+    let page = r.document.html();
+    eprintln!(
+        "  its report: {} rows, {:.0} MB, {:.1?}",
+        r.table.rows.len(),
+        page.len() as f64 / 1e6,
+        t.elapsed()
+    );
+    let t = Instant::now();
+    let a = ohl_reports::alignment_points::alignment_points(line, None);
+    let r = ohl_reports::alignment_points::report(&a, "country", "2026-12-25");
+    eprintln!(
+        "alignment points and their report: {} rows, {:.1?}",
+        r.table.rows.len(),
+        t.elapsed()
+    );
 }

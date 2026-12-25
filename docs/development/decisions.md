@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (four more reports: spans, departure angles, usage, alignment points)
+
+**Decision (2026-12-25):** more reports of the line as documents. Built, in active development (not
+approved yet). [Reports](../user-guide/reports.md), roadmap O34 part 4.
+
+- **One formula for the weight span.** The report reads the wind and weight spans the structures' usage
+  is made from (`ohl_loads::capacity::each_position`); the back, the ahead and what no span carries
+  (jumpers, hanging weights, assumed string weights) are kept apart there, their sum is the total the
+  usage compares. The usage itself is unchanged.
+- **The weight span is the vertical load over the load per metre**, not the distance between the low
+  points: said in the report.
+- **Back and ahead follow the alignment**, not the order of a section's points.
+- **Departure angles**: vertical below the horizontal positive, horizontal to the right of the line
+  positive on both sides, and the angle turned in space; the wind from both sides. The blowout is the
+  right-of-way check's own measure. No limit is assumed.
+- **The usage report never computes.** In the window it takes the last run of each check; not run, not
+  finished or out of date stands first, NOT CHECKED. On the command line there is no last run: there
+  it runs the checks, by the same functions as `ohl tensions`, `ohl strings` and `ohl line
+  --load-cases`.
+
 ## 2026-12-25 (a weather case that leaves a rule's pattern by its new name)
 
 Since 2026-12-24 what names a weather case follows its new name. A pattern does not: a rule for `Wind*` no

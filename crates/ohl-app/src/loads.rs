@@ -1474,6 +1474,25 @@ impl LoadsPage {
             .the("the calculation level", &self.level_for(&model.line))
     }
 
+    /// Counts the runs whose results came in, and the cases added to them
+    /// since: another number, other results.
+    pub fn runs(&self) -> u64 {
+        self.generation * 10_000 + self.usage.len() as u64
+    }
+
+    /// The last run for the usage report (none: no results).
+    pub fn last_run(&self) -> Option<crate::reports::LoadsRun<'_>> {
+        let usage = match self.results.as_ref()? {
+            Ok(_) => Ok(self.usage.as_slice()),
+            Err(e) => Err(e.as_str()),
+        };
+        Some(crate::reports::LoadsRun {
+            usage,
+            failed: &self.failed,
+            notes: &self.notes,
+        })
+    }
+
     /// What the results were computed from that changed since, in words
     /// (`None`: nothing, or no results): the line, its cases and files
     /// (the load case library among them, [`crate::revision`]).

@@ -7,9 +7,11 @@
 //! report (part 2: the last vertical or radial clearance check's findings
 //! with a cross-section at each), the wire clearance and the internal
 //! clearance reports (part 3: the last runs of Checks › Wire clearances
-//! and Checks › Internal clearances, a cross-section or a view at each)
+//! and Checks › Internal clearances, a cross-section or a view at each),
+//! the wind and weight spans, the departure angles with the blowout, the
+//! usage of the last runs and the alignment points ([`solved`])
 //! ([`ohl_reports`]) as one printable page,
-//! their main table, and their points and lines as KML and shapefiles. Built as the check windows (Setup and Results, Run in
+//! their tables, and their points and lines as KML and shapefiles. Built as the check windows (Setup and Results, Run in
 //! the footer with what it computes and about how long, a progress bar
 //! and Stop while it runs). The line is not changed.
 
@@ -29,6 +31,9 @@ use crate::check_ui::{self, Cell, Col};
 use crate::job::Job;
 use crate::model::Model;
 use crate::run_on::{Reads, RunOn};
+
+mod solved;
+pub use solved::{LoadsRun, Solves, UsageRuns};
 
 /// Its page of the user guide.
 pub const GUIDE: &str = "user-guide/reports";
@@ -65,6 +70,11 @@ pub const SECONDS_PER_SECTION: [f64; 3] = [0.0003, 0.0021, 0.002];
 /// the country on every thread).
 pub const SECONDS_PER_SOLVE: f64 = 0.0004;
 
+/// About how long the wind and weight spans or the departure angles take per
+/// section, weather case and condition, s (measured as above; the angles
+/// with the wind from both sides).
+pub const SECONDS_PER_SECTION_CASE: f64 = 0.001;
+
 /// Which report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Kind {
@@ -83,11 +93,19 @@ pub enum Kind {
     Internal,
     /// The load cases by a design code at every structure.
     DesignCode,
+    /// The wind and weight spans.
+    Spans,
+    /// The departure angles and the blowout.
+    Departure,
+    /// The usage of the wires, strings and structures.
+    Usage,
+    /// The alignment points.
+    Alignments,
 }
 
 impl Kind {
     /// Every report, in the window's order.
-    pub const ALL: [Kind; 7] = [
+    pub const ALL: [Kind; 11] = [
         Kind::Summary,
         Kind::Criteria,
         Kind::Heights,
@@ -95,13 +113,17 @@ impl Kind {
         Kind::Wires,
         Kind::Internal,
         Kind::DesignCode,
+        Kind::Spans,
+        Kind::Departure,
+        Kind::Usage,
+        Kind::Alignments,
     ];
 
     /// Made from a check window's last run (not from the line as it is).
     pub fn takes_a_check(self) -> bool {
         matches!(
             self,
-            Kind::Clearances | Kind::Wires | Kind::Internal | Kind::DesignCode
+            Kind::Clearances | Kind::Wires | Kind::Internal | Kind::DesignCode | Kind::Usage
         )
     }
 
@@ -112,9 +134,7 @@ impl Kind {
     pub(crate) fn uses(self) -> crate::revision::Uses {
         match self {
             Kind::Summary | Kind::Heights => crate::revision::Uses::LINE_GROUND,
-            Kind::Criteria | Kind::Clearances | Kind::Wires | Kind::Internal | Kind::DesignCode => {
-                crate::revision::Uses::LINE
-            }
+            _ => crate::revision::Uses::LINE,
         }
     }
 
@@ -128,6 +148,10 @@ impl Kind {
             Kind::Wires => "Wire clearance report",
             Kind::Internal => "Internal clearance report",
             Kind::DesignCode => ohl_structure_link::line_report::REPORT,
+            Kind::Spans => "Wind and weight spans",
+            Kind::Departure => "Departure angles and blowout",
+            Kind::Usage => "Usage",
+            Kind::Alignments => "Alignment points",
         }
     }
 
@@ -169,6 +193,28 @@ impl Kind {
                  code as it is: what is not checked first, each structure's kind with its \
                  reason, its load cases, its usage and the load case governing"
             }
+            Kind::Spans => {
+                "At each wire point of each structure, in each weather case and condition of the \
+                 wires ticked: the wind span and the weight span of the back span, of the ahead \
+                 span and the whole, with what no span carries; and per structure the largest \
+                 and the least"
+            }
+            Kind::Departure => {
+                "At each wire point, for the wire leaving back and ahead: its angle below the \
+                 horizontal, its angle in plan to the structure's axis, and the angle turned, \
+                 with the wind from both sides; and how far each span is blown out to the right \
+                 and to the left of the alignment"
+            }
+            Kind::Usage => {
+                "How much of what is allowed the wires, the strings and the structures use, the \
+                 governing row of each, from the last runs of Checks › Wire tensions, Strings and \
+                 Structure loads: nothing is computed again; what was not run or is out of date \
+                 is said first"
+            }
+            Kind::Alignments => {
+                "Each alignment's points: station, coordinates, the angle turned there, the \
+                 bearing and the length to the next point, the structure standing on it"
+            }
         }
     }
 }
@@ -184,7 +230,10 @@ const REPORT_HELP: (&str, &str) = (
      clearance report is made from the last run of the Vertical or Radial clearances window \
      (Checks › Ground clearances), the wire clearance report from the last run of Checks › \
      Wire clearances, the internal clearance report from the last run of Checks › Internal \
-     clearances: their findings as they are, and a cross-section or a view at each.",
+     clearances: their findings as they are, and a cross-section or a view at each. The usage \
+     report is made from the last runs of Checks › Wire tensions, Strings and Structure loads. The \
+     wind and weight spans and the departure angles are solved here, in every weather case \
+     ticked.",
 );
 
 /// *2 What it covers*' (?).
@@ -195,7 +244,9 @@ const SCOPE_HELP: (&str, &str) = (
      structures holding the sections ticked (none ticked: every structure). The spans' \
      attachment, mid and low points are those of the weather case chosen, each section in \
      its own state (initial, after creep, after load, max sag): take the case of the largest \
-     sag for the lowest points. The criteria report is always the whole line's.",
+     sag for the lowest points. The wind and weight spans and the departure angles take several \
+     weather cases (every one when nothing is unticked), the alignment points the alignments and \
+     routes ticked. The criteria report is always the whole line's.",
 );
 
 /// *3 Options*' (?).
@@ -205,7 +256,9 @@ const OPTIONS_HELP: (&str, &str) = (
      temperature (about 2 ms per section). Wire lengths: per section the cut lengths of the \
      bill of materials (about 2 ms per section). Height limit: the height above the ground \
      above which a structure is flagged, m — from the aviation rules that apply to the line; \
-     empty: not checked (said in the report). No number is assumed.",
+     empty: not checked (said in the report). No number is assumed. Wires: the conditions the \
+     wind and weight spans and the departure angles are solved in, each one more solve of the \
+     line per weather case.",
 );
 
 /// A clearance check's last run: its result, and what changed since it
@@ -232,6 +285,8 @@ pub struct Checks<'a> {
     )>,
     /// The table of the load cases by a design code.
     pub design_code: Option<ohl_structure_link::line_report::LineReport<'a>>,
+    /// The runs the usage report is made from.
+    pub usage: UsageRuns<'a>,
     /// Which run of each they are.
     pub runs: Runs,
 }
@@ -250,6 +305,8 @@ pub struct Runs {
     pub internal: u64,
     /// The table of the load cases by a design code: read, and changed.
     pub design_code: (u64, u64),
+    /// The Wire tensions, the Strings and the Structure loads windows'.
+    pub usage: [u64; 3],
 }
 
 impl<'a> Checks<'a> {
@@ -273,6 +330,8 @@ pub struct Made {
     /// Its main table (summary: the spans, else the sections; heights:
     /// the structures; criteria: the weather cases).
     pub table: Table,
+    /// Its other tables, each with its name.
+    pub others: Vec<(&'static str, Table)>,
     /// Its points and lines (none: the criteria).
     pub layers: Option<Vec<ReportLayer>>,
     /// The line's coordinate system.
@@ -288,6 +347,22 @@ pub struct Made {
 }
 
 impl Made {
+    /// A report of `kind` on a line in coordinate system `crs`.
+    fn of(kind: Kind, crs: &str, r: ohl_reports::Report) -> Self {
+        Self {
+            kind,
+            document: r.document,
+            table: r.table,
+            others: r.others,
+            layers: r.layers,
+            crs: crs.to_owned(),
+            verdict: r.verdict,
+            flagged: r.flagged,
+            not_safe: r.not_safe,
+            notes: r.notes,
+        }
+    }
+
     /// With what it covers (`notes` of the run, [`crate::run_on::RunOn::notes`]),
     /// where that is not the whole line: first in the document and among
     /// the notes. The criteria are the line's whatever is worked on.
@@ -318,6 +393,8 @@ pub struct ReportsWindow {
     pub case: usize,
     /// The case set by the user (else the one shown when opened).
     case_set: bool,
+    /// What the reports solved in several weather cases are asked.
+    pub solves: Solves,
     /// The summary's options.
     pub options: SummaryOptions,
     /// The height limit, m, as typed (empty: none).
@@ -334,7 +411,10 @@ pub struct ReportsWindow {
     done: Arc<AtomicUsize>,
     /// Sections in the run under way.
     total: usize,
-    rows: check_ui::CachedRows<u64>,
+    rows: check_ui::CachedRows<(u64, usize)>,
+    /// The table shown in the results (0: the main one, k: its k-th
+    /// other).
+    shown: usize,
     /// What a guide button or a file did.
     status: Option<(String, bool)>,
     /// Opened by another window for its report: made at once.
@@ -432,7 +512,7 @@ impl ReportsWindow {
             .filter(|s| ids.contains(&s.id))
             .map(|s| s.id.clone())
             .collect();
-        if out.is_empty() && self.kind == Kind::Summary {
+        if out.is_empty() && (self.kind == Kind::Summary || self.kind.solves()) {
             return Err("no section taken (2 What it covers)".into());
         }
         Ok(out)
@@ -468,6 +548,21 @@ impl ReportsWindow {
                 "wire clearance",
                 "Checks › Wire clearances",
             );
+        }
+        if self.kind == Kind::Usage {
+            return checks.usage.none().then(|| {
+                "none of its checks run yet (Checks › Wire tensions, Strings, Structure loads)"
+                    .to_owned()
+            });
+        }
+        if self.kind == Kind::Alignments {
+            return (model.line.alignments.is_empty())
+                .then(|| "the line has no alignment (Routes & alignments)".to_owned());
+        }
+        if self.kind.solves()
+            && let Some(why) = self.why_no_solves(model, self.kind)
+        {
+            return Some(why);
         }
         if self.kind == Kind::DesignCode {
             return (checks.design_code.is_none())
@@ -541,6 +636,23 @@ impl ReportsWindow {
                 checks.runs.design_code,
                 checks.design_code.is_some_and(|t| t.outdated.is_some()),
             ),
+            Kind::Usage => a.the(
+                "the checks it is made from",
+                &(checks.runs.usage, checks.usage.stale()),
+            ),
+            Kind::Alignments => a.the("the scope", &self.alignments_taken(model)),
+            Kind::Spans | Kind::Departure => a
+                .the("the scope", &self.scope)
+                .the(
+                    "the weather cases",
+                    &names_of(model, &self.cases_taken(model)),
+                )
+                .the("the conditions of the wires", &self.solves.conditions)
+                .the(
+                    "the sections' own calculation",
+                    &(kind == Kind::Departure && self.solves.own),
+                )
+                .the("the tick Use local conditions", &self.solves.local),
         }
     }
 
@@ -577,6 +689,9 @@ impl ReportsWindow {
             Kind::Wires => return self.start_wires(model, ctx, checks),
             Kind::Internal => return self.start_internal(model, ctx, checks),
             Kind::DesignCode => return self.start_design_code(model, ctx, checks),
+            Kind::Usage => return self.start_usage(model, ctx, checks),
+            Kind::Alignments => return self.start_alignments(model, ctx, checks),
+            Kind::Spans | Kind::Departure => return self.start_solves(model, ctx, checks),
             _ => {}
         }
         let kind = self.kind;
@@ -675,6 +790,7 @@ impl ReportsWindow {
                         ),
                         document: d,
                         table,
+                        others: Vec::new(),
                         layers: None,
                         crs,
                         flagged: false,
@@ -727,6 +843,7 @@ impl ReportsWindow {
                         verdict: ohl_reports::heights::verdict(&h),
                         flagged: h.above() + h.wires_above() + h.limits_not_read.len() > 0,
                         table: ohl_reports::heights::table(&h),
+                        others: Vec::new(),
                         layers: Some(ohl_reports::gis::heights_layers(&h)),
                         not_safe: ohl_reports::heights::not_safe(&h),
                         notes: ohl_reports::heights::definitions(&h),
@@ -734,9 +851,14 @@ impl ReportsWindow {
                         crs,
                     })
                 }
-                Kind::Clearances | Kind::Wires | Kind::Internal | Kind::DesignCode => {
-                    Err("made by the clearance reports' own start".into())
-                }
+                Kind::Clearances
+                | Kind::Wires
+                | Kind::Internal
+                | Kind::DesignCode
+                | Kind::Spans
+                | Kind::Departure
+                | Kind::Usage
+                | Kind::Alignments => Err("made by its own start".into()),
                 Kind::Summary => {
                     let solved = case.map(|(c, shapes)| {
                         let shapes = shapes.unwrap_or_else(|| {
@@ -811,6 +933,7 @@ impl ReportsWindow {
                         } else {
                             ohl_reports::summary::sections_table(&s)
                         },
+                        others: Vec::new(),
                         layers: Some(ohl_reports::gis::summary_layers(&s)),
                         not_safe: ohl_reports::summary::not_safe(&s),
                         notes,
@@ -879,6 +1002,7 @@ impl ReportsWindow {
                 verdict: ohl_reports::clearances::verdict(&inp),
                 flagged: !result.zone.findings.is_empty() || stale.is_some(),
                 table: ohl_reports::clearances::table(&rows),
+                others: Vec::new(),
                 layers: Some(ohl_reports::gis::clearance_layers(&rows)),
                 not_safe,
                 notes,
@@ -933,6 +1057,7 @@ impl ReportsWindow {
                 verdict: ohl_reports::wire_clearances::verdict(&inp),
                 flagged: !findings.is_empty() || stale.is_some() || !not_all.is_empty(),
                 table: ohl_reports::wire_clearances::table(&rows),
+                others: Vec::new(),
                 layers: Some(ohl_reports::gis::wire_clearance_layers(&rows)),
                 not_safe,
                 notes,
@@ -976,6 +1101,7 @@ impl ReportsWindow {
                 verdict: ohl_reports::internal::verdict(&inp),
                 flagged: run.report.failures().next().is_some() || stale.is_some(),
                 table: ohl_reports::internal::table(&inp, &drawings),
+                others: Vec::new(),
                 layers: Some(ohl_reports::gis::internal_layers(&inp)),
                 not_safe,
                 notes,
@@ -1000,6 +1126,7 @@ impl ReportsWindow {
                 &ohl_drawing::today(),
             ),
             table: r.table(),
+            others: Vec::new(),
             layers: None,
             crs: model.line.crs.clone(),
             verdict: r.verdict(),
@@ -1018,8 +1145,24 @@ impl ReportsWindow {
     /// The footer's words before Run: what a run computes and about how
     /// long (from the last run, else from the measured times).
     fn plan_words(&self, model: &Model, sections: usize, checks: &Checks<'_>) -> String {
-        if self.kind == Kind::DesignCode {
+        if matches!(self.kind, Kind::DesignCode | Kind::Usage) {
             return format!("{} — under a second (estimated)", self.kind.name());
+        }
+        if self.kind.solves() {
+            let solves = self.solves_of(model, self.kind);
+            let what = format!(
+                "{}, each solved in {} (weather cases × conditions)",
+                check_ui::count(sections, "section"),
+                check_ui::count(solves, "case")
+            );
+            let units = (sections * solves).max(1);
+            if self.job.estimate(units).is_some() {
+                return check_ui::Plan::new(what, units).words(&self.job);
+            }
+            return format!(
+                "{what} — {} (estimated)",
+                check_ui::plan_duration(units as f64 * SECONDS_PER_SECTION_CASE)
+            );
         }
         if self.kind.takes_a_check() {
             let n = drawings(self.kind, self.radial, checks);
@@ -1123,6 +1266,31 @@ impl ReportsWindow {
                             );
                         } else if self.kind.takes_a_check() {
                             self.checks_ui(ui, checks);
+                        } else if self.kind.solves() {
+                            self.cases_ui(ui, model);
+                            if let Err(e) = &sections {
+                                ui.colored_label(
+                                    ui.visuals().warn_fg_color,
+                                    egui::RichText::new(e).small(),
+                                );
+                            }
+                        } else if self.kind == Kind::Alignments {
+                            check_ui::ScopePicker::new(WINDOW, &model.line)
+                                .route_of(model, check_ui::Others::Ticked)
+                                .wires(&mut self.scope, false)
+                                .ui(ui);
+                            let n = self
+                                .alignments_taken(model)
+                                .map_or(model.line.alignments.len(), |a| a.len());
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "{} taken (by route and alignment; the circuits do not \
+                                     matter)",
+                                    check_ui::count(n, "alignment")
+                                ))
+                                .small()
+                                .weak(),
+                            );
                         } else {
                             let names: Vec<String> =
                                 model.cases.iter().map(|c| c.case.name.clone()).collect();
@@ -1219,7 +1387,13 @@ impl ReportsWindow {
                             .flatten(),
                         info,
                     };
-                    match check_ui::run_footer(ui, f, |_| {}) {
+                    let solves = self.kind.solves();
+                    let action = check_ui::run_footer(ui, f, |ui| {
+                        if solves {
+                            self.local_ui(ui, model);
+                        }
+                    });
+                    match action {
                         check_ui::Action::Run => run = true,
                         check_ui::Action::Stop => self.job.stop(),
                         check_ui::Action::None => {}
@@ -1321,6 +1495,14 @@ impl ReportsWindow {
                         .weak(),
                 );
             }
+            Kind::Usage => {
+                ui.label(
+                    egui::RichText::new("No options: the checks' own settings (their windows).")
+                        .small()
+                        .weak(),
+                );
+            }
+            Kind::Spans | Kind::Departure => self.conditions_ui(ui),
             Kind::Internal => {
                 ui.label(
                     egui::RichText::new(
@@ -1374,7 +1556,7 @@ impl ReportsWindow {
                     ui.colored_label(ui.visuals().warn_fg_color, egui::RichText::new(e).small());
                 }
             }
-            Kind::Criteria => {
+            Kind::Criteria | Kind::Alignments => {
                 ui.label(egui::RichText::new("No options.").small().weak());
             }
         }
@@ -1439,11 +1621,27 @@ impl ReportsWindow {
                 self.status = save(m, Export::Shapefiles);
             }
         });
+        // (Another report's table, or none of that number: the main one.)
+        let table = |k: usize| k.checked_sub(1).map_or(&m.table, |k| &m.others[k].1);
+        if self.shown > m.others.len() {
+            self.shown = 0;
+        }
+        if !m.others.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Table");
+                ui.radio_value(&mut self.shown, 0, "main")
+                    .on_hover_text("The report's main table");
+                for (k, (name, t)) in m.others.iter().enumerate() {
+                    ui.radio_value(&mut self.shown, k + 1, *name)
+                        .on_hover_text(check_ui::count(t.rows.len(), "row"));
+                }
+            });
+        }
+        let table = table(self.shown);
         let rows = self
             .rows
-            .get_or_build(self.job.generation, || table_rows(&m.table));
-        let cols: Vec<Col> = m
-            .table
+            .get_or_build((self.job.generation, self.shown), || table_rows(table));
+        let cols: Vec<Col> = table
             .columns
             .iter()
             .map(|c| {
@@ -1460,6 +1658,11 @@ impl ReportsWindow {
             .csv("report.csv")
             .ui(ui);
     }
+}
+
+/// The names of the weather cases `cases` of the model.
+fn names_of(model: &Model, cases: &[usize]) -> Vec<String> {
+    crate::revision::case_names(model, cases.iter().copied())
 }
 
 /// A file of the report.
@@ -1480,6 +1683,10 @@ fn export_bytes(m: &Made, what: Export) -> Result<(String, Vec<u8>), String> {
         Kind::Wires => "wire-clearances",
         Kind::Internal => "internal-clearances",
         Kind::DesignCode => "design-code-load-cases",
+        Kind::Spans => "wind-weight-spans",
+        Kind::Departure => "departure-angles",
+        Kind::Usage => "usage",
+        Kind::Alignments => "alignment-points",
     };
     let layers = || {
         m.layers
@@ -1636,6 +1843,9 @@ fn drawings(kind: Kind, radial: bool, checks: &Checks<'_>) -> usize {
 /// *2 What it covers* of the wire and internal clearance reports: the
 /// last run, how it stands (and whether it is out of date).
 fn last_run_words(kind: Kind, checks: &Checks<'_>) -> (String, bool) {
+    if kind == Kind::Usage {
+        return checks.usage.words();
+    }
     if kind == Kind::DesignCode {
         return match checks.design_code {
             None => (

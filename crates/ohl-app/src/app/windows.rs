@@ -1104,6 +1104,11 @@ pub(super) fn tool_windows(
         let radial = r.radial_clearances.out_of_date(&r.model);
         let internal = r.internal_clearances.out_of_date(&r.model);
         let cases_stale = r.line_cases.out_of_date(&r.model);
+        let usage_stale = [
+            r.wire_tensions.out_of_date(&r.model),
+            r.string_checks.out_of_date(&r.model),
+            r.loads.out_of_date(&r.model),
+        ];
         let wires_stale = r.clearances.stale.then_some("the model or the case shown");
         let checks = crate::reports::Checks {
             runs: crate::reports::Runs {
@@ -1112,6 +1117,18 @@ pub(super) fn tool_windows(
                 wires: r.clearances.generation,
                 internal: r.internal_clearances.job.generation,
                 design_code: r.line_cases.runs(),
+                usage: [
+                    r.wire_tensions.job.generation,
+                    r.string_checks.job.generation,
+                    r.loads.runs(),
+                ],
+            },
+            usage: crate::reports::UsageRuns {
+                wires: (r.wire_tensions.job.result.as_ref())
+                    .map(|x| (x, usage_stale[0].as_deref())),
+                strings: (r.string_checks.job.result.as_ref())
+                    .map(|x| (x, usage_stale[1].as_deref())),
+                structures: r.loads.last_run().map(|x| (x, usage_stale[2].as_deref())),
             },
             design_code: r.line_cases.report(cases_stale.as_deref()),
             wires: r.clearances.report.as_ref().map(|x| (x, wires_stale)),
