@@ -201,8 +201,10 @@ site, in four layers: `vegetation_points` (every finding with its kind,
 its work site, class, span and margins), `work_sites` (the middle of
 each, with its counts, worst margins, size and spans),
 `work_site_outlines` (a line round the points of each) and
-`questionable_trees` (with the reason). **Shapefiles…** in the line's
-coordinates, zipped; **KML…** in WGS 84, for an earth viewer. KML is
+`questionable_trees` (numbered, the nearest first, with the class and the
+reason). **Shapefiles…** in the line's
+coordinates, zipped (a text longer than its table takes, as the spans of a
+long site, ends with "…"); **KML…** in WGS 84, for an earth viewer. KML is
 refused, with the reason, when the project's coordinates are invented or
 local (no EPSG code): the places would be wrong; the shapefiles can still
 be written. Results out of date are not written: run again first.

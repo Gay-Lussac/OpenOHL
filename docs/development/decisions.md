@@ -123,6 +123,8 @@ Built, in active development (not approved yet).
 - **No KML for invented or local coordinates**: a map would show the trees somewhere else. The shapefiles are
   written in the line's coordinates without a projection file, which a GIS then asks for.
 - **Results out of date are not written for maps**: a file on a phone does not say that the line changed since.
+- **A text too long for a shapefile's table ends with "…"** (2026-12-26; 254 bytes, a long site's spans): before, it
+  was cut without a sign. The KML and the CSV have it whole.
 
 ## 2026-12-25 (vegetation findings in work sites)
 

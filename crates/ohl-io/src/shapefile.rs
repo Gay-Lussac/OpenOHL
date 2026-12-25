@@ -129,7 +129,8 @@ fn cut(t: &str, n: usize) -> &str {
     &t[..end]
 }
 
-/// The `.dbf` of a layer (text: C 254 UTF-8; numbers: N 19.6).
+/// The `.dbf` of a layer (text: C 254 UTF-8, a longer one cut and ended
+/// by "…"; numbers: N 19.6).
 pub fn dbf(layer: &Layer) -> Vec<u8> {
     let widths: Vec<(u8, u8, u8)> = layer
         .columns
@@ -161,7 +162,12 @@ pub fn dbf(layer: &Layer) -> Vec<u8> {
         for (k, (_, len, _)) in widths.iter().enumerate() {
             let len = usize::from(*len);
             let text = match cells.get(k).unwrap_or(&Cell::Empty) {
-                Cell::Text(t) => format!("{:<len$}", cut(t, len)),
+                // Cut, and seen to be (2026-12-26).
+                Cell::Text(t) if t.len() > len => {
+                    let mark = "…";
+                    format!("{}{mark}", cut(t, len - mark.len()))
+                }
+                Cell::Text(t) => format!("{t:<len$}"),
                 Cell::Number(x) if x.is_finite() => {
                     let s = format!("{x:.6}");
                     if s.len() > len {
@@ -615,6 +621,36 @@ mod tests {
 
     /// M7 (security review 2026-10-26): the members of a zip unpack to a
     /// bounded size together, and only so many of them are read.
+    /// A text of a dBASE table holds 254 bytes: one as long is written
+    /// whole, a longer one ends with "…", never within a character (each
+    /// "é" two bytes: 125 of them and the three bytes of the mark).
+    #[test]
+    fn a_text_too_long_for_the_table_is_seen_to_be_cut() {
+        let texts = [
+            "short",
+            &"a".repeat(254),
+            &"é".repeat(127),
+            &"é".repeat(128),
+        ];
+        let layer = Layer {
+            name: "x",
+            columns: vec![("text", Kind::Text)],
+            features: texts
+                .iter()
+                .map(|t| {
+                    (
+                        Geometry::Point([0.0; 3]),
+                        vec![Cell::Text((*t).to_string())],
+                    )
+                })
+                .collect(),
+        };
+        let (_, rows) = read_dbf(&dbf(&layer)).unwrap();
+        let read: Vec<&str> = rows.iter().map(|r| r[0].as_str()).collect();
+        assert_eq!(read[..3], texts[..3]);
+        assert_eq!(read[3], "é".repeat(125) + "…");
+    }
+
     #[test]
     fn zip_members_are_bounded_together() {
         let zip = |members: &[(&str, usize)]| {

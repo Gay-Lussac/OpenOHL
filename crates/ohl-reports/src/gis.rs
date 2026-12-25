@@ -695,13 +695,19 @@ pub fn vegetation_layers(v: &Vegetation<'_>) -> Vec<ReportLayer> {
     }
     let mut questionable = ReportLayer::new(
         "questionable_trees",
-        vec![("what", Text), ("class", Number), ("why", Text)],
+        vec![
+            ("what", Text),
+            ("number", Number),
+            ("class", Number),
+            ("why", Text),
+        ],
     );
-    for (p, class, why) in v.questionable {
+    for (k, (p, class, why)) in v.questionable.iter().enumerate() {
         questionable.push(
             Geometry::Point(*p),
             vec![
-                "not checked: class".into(),
+                "fall-in not checked".into(),
+                (k + 1).into(),
                 usize::from(*class).into(),
                 why.as_str().into(),
             ],
@@ -960,6 +966,7 @@ mod tests {
         let k = kml(&layers, "EPSG:2056", "Example", "Vegetation").unwrap();
         assert_eq!(k.matches("<Placemark>").count(), 8);
         assert!(k.contains("<name>work site 1</name>"), "{k}");
+        assert!(k.contains("<name>fall-in not checked 1</name>"), "{k}");
         assert!(k.contains("<value>T3–T4 (S1 span 3)</value>"));
         assert!(k.contains("<value>no ground below it</value>"));
         // Invented local coordinates: shapefiles, no KML, and why.
