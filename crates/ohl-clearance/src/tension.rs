@@ -435,69 +435,58 @@ pub fn envelope(
     level: TensionReport,
     coupled: u8,
 ) -> (TensionReport, Option<String>) {
-    type Key = (usize, String, crate::calculation::Calc, String, usize);
-    let key = |r: &TensionRow| -> Key {
-        (
-            r.rule,
-            r.case.clone(),
-            r.calculation,
-            r.section.clone(),
-            r.span,
-        )
-    };
-    // Each with its place, so that those left over go in the order they
-    // came in: rows of equal usage else change places from run to run.
-    let mut flexible: std::collections::HashMap<Key, (usize, TensionRow)> =
-        (level.rows.into_iter())
-            .enumerate()
-            .map(|(k, r)| (key(&r), (k, r)))
-            .collect();
-    let mut change: Option<(f64, String)> = None;
-    let mut rows = Vec::with_capacity(rigid.rows.len());
-    for mut r in rigid.rows {
-        if let Some((_, f)) = flexible.remove(&key(&r)) {
-            if r.tension.abs() > 0.0 {
-                let c = (f.tension - r.tension) / r.tension.abs();
-                if change.as_ref().is_none_or(|(x, _)| c.abs() > x.abs()) {
-                    change = Some((
-                        c,
-                        format!(
-                            "section {} span {} in {}",
-                            r.section,
-                            r.span + 1,
-                            crate::calculation::label(&r.case, r.calculation)
-                        ),
-                    ));
-                }
-            }
-            let both = [r.tension, f.tension];
-            if f.usage > r.usage {
-                r = f;
-            }
-            r.levels = Some(both);
-        }
-        rows.push(r);
-    }
-    let mut left: Vec<(usize, TensionRow)> = flexible.into_values().collect();
-    left.sort_by_key(|l| l.0);
-    rows.extend(left.into_iter().map(|l| l.1));
-    rows.sort_by(|a, b| b.usage.total_cmp(&a.usage));
-    let mut notes = rigid.notes;
-    // (A rule none of whose cases has a level-3 solve: said by the
-    // tally's failures, not as "none solved".)
-    for n in level.notes {
-        if !notes.contains(&n) && !crate::not_checked::is_no_case(&n) {
-            notes.push(n);
-        }
-    }
-    let change = change.map(|(c, at)| {
+    let merged = crate::levels::merge((rigid.rows, rigid.notes), (level.rows, level.notes));
+    let change = merged.change.map(|(c, at)| {
         format!(
             "largest change of a span's tension {:+.2} % at {at} (the larger of rigid and level \
              {coupled} checked)",
             c * 100.0
         )
     });
-    (TensionReport { rows, notes }, change)
+    let report = TensionReport {
+        rows: merged.rows,
+        notes: merged.notes,
+    };
+    (report, change)
+}
+
+impl crate::levels::LevelRow for TensionRow {
+    type Key = (usize, String, crate::calculation::Calc, String, usize);
+
+    fn key(&self) -> Self::Key {
+        (
+            self.rule,
+            self.case.clone(),
+            self.calculation,
+            self.section.clone(),
+            self.span,
+        )
+    }
+
+    fn value(&self) -> f64 {
+        self.tension
+    }
+
+    fn place(&self) -> String {
+        format!(
+            "section {} span {} in {}",
+            self.section,
+            self.span + 1,
+            crate::calculation::label(&self.case, self.calculation)
+        )
+    }
+
+    fn governs(&self, rigid: &Self) -> bool {
+        self.usage > rigid.usage
+    }
+
+    fn keep(&mut self, both: [f64; 2]) {
+        self.levels = Some(both);
+    }
+
+    fn order(&self, other: &Self) -> std::cmp::Ordering {
+        other.usage.total_cmp(&self.usage)
+    }
 }
 
 impl TensionRow {

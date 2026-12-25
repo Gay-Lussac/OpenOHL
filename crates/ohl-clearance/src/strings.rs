@@ -526,6 +526,31 @@ pub fn envelope(
     mut level: StringReport,
     coupled: u8,
 ) -> (StringReport, Option<String>) {
+    for r in &mut level.rows {
+        r.level = coupled;
+    }
+    let mut merged = crate::levels::merge((rigid.rows, rigid.notes), (level.rows, level.notes));
+    merged.notes.push(format!(
+        "level {coupled}: a string's swing measured from its moved top in its structure's axes \
+         as drawn — the structure's tilt at the point left out (under wind the structure leans \
+         with the string, so the swing from the vertical is the larger there; under other loads \
+         either way)"
+    ));
+    let change = merged.change.map(|(c, at)| {
+        format!(
+            "largest change of a string's value {:+.2} % at {at} (the worse of rigid and level \
+             {coupled} checked)",
+            c * 100.0
+        )
+    });
+    let report = StringReport {
+        rows: merged.rows,
+        notes: merged.notes,
+    };
+    (report, change)
+}
+
+impl crate::levels::LevelRow for StringRow {
     type Key = (
         usize,
         String,
@@ -535,79 +560,51 @@ pub fn envelope(
         Measure,
         u8,
     );
-    let key = |r: &StringRow| -> Key {
+
+    fn key(&self) -> Self::Key {
         (
-            r.rule,
-            r.case.clone(),
-            r.calculation,
-            r.structure.clone(),
-            r.string.clone(),
-            r.measure,
-            r.source as u8,
+            self.rule,
+            self.case.clone(),
+            self.calculation,
+            self.structure.clone(),
+            self.string.clone(),
+            self.measure,
+            self.source as u8,
         )
-    };
-    for r in &mut level.rows {
-        r.level = coupled;
     }
-    // Each with its place, so that those left over go in the order they
-    // came in: rows of equal usage else change places from run to run.
-    let mut flexible: std::collections::HashMap<Key, (usize, StringRow)> = (level.rows.into_iter())
-        .enumerate()
-        .map(|(k, r)| (key(&r), (k, r)))
-        .collect();
-    let mut change: Option<(f64, String)> = None;
-    let mut rows = Vec::with_capacity(rigid.rows.len());
-    for mut r in rigid.rows {
-        if let Some((_, f)) = flexible.remove(&key(&r)) {
-            if r.measure != Measure::Uplift && r.value.abs() > 0.0 {
-                let c = (f.value - r.value) / r.value.abs();
-                if change.as_ref().is_none_or(|(x, _)| c.abs() > x.abs()) {
-                    change = Some((
-                        c,
-                        format!(
-                            "{} {} {} in {}",
-                            r.structure,
-                            r.string,
-                            r.measure.short(),
-                            crate::calculation::label(&r.case, r.calculation)
-                        ),
-                    ));
-                }
-            }
-            let both = [r.value, f.value];
-            if f.usage > r.usage || (!f.pass && r.pass) {
-                r = f;
-            }
-            r.levels = Some(both);
-        }
-        rows.push(r);
+
+    fn value(&self) -> f64 {
+        self.value
     }
-    let mut left: Vec<(usize, StringRow)> = flexible.into_values().collect();
-    left.sort_by_key(|l| l.0);
-    rows.extend(left.into_iter().map(|l| l.1));
-    rows.sort_by(|a, b| a.pass.cmp(&b.pass).then(b.usage.total_cmp(&a.usage)));
-    let mut notes = rigid.notes;
-    // (A rule none of whose cases has a level-3 solve: said by the
-    // tally's failures, not as "none solved".)
-    for n in level.notes {
-        if !notes.contains(&n) && !crate::not_checked::is_no_case(&n) {
-            notes.push(n);
-        }
+
+    fn compared(&self) -> bool {
+        self.measure != Measure::Uplift
     }
-    notes.push(format!(
-        "level {coupled}: a string's swing measured from its moved top in its structure's axes \
-         as drawn — the structure's tilt at the point left out (under wind the structure leans \
-         with the string, so the swing from the vertical is the larger there; under other loads \
-         either way)"
-    ));
-    let change = change.map(|(c, at)| {
+
+    fn place(&self) -> String {
         format!(
-            "largest change of a string's value {:+.2} % at {at} (the worse of rigid and level \
-             {coupled} checked)",
-            c * 100.0
+            "{} {} {} in {}",
+            self.structure,
+            self.string,
+            self.measure.short(),
+            crate::calculation::label(&self.case, self.calculation)
         )
-    });
-    (StringReport { rows, notes }, change)
+    }
+
+    fn governs(&self, rigid: &Self) -> bool {
+        self.usage > rigid.usage || (!self.pass && rigid.pass)
+    }
+
+    fn keep(&mut self, both: [f64; 2]) {
+        self.levels = Some(both);
+    }
+
+    /// Failures first, then the largest usage.
+    fn order(&self, other: &Self) -> std::cmp::Ordering {
+        self.pass
+            .cmp(&other.pass)
+            .then(other.usage.total_cmp(&self.usage))
+    }
 }
 
 /// What is said of hinged post `post` at `structure`, holding nothing.
