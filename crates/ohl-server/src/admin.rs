@@ -1824,6 +1824,28 @@ fn holdings(d: &RightsData, user: &str) -> BTreeSet<String> {
     out
 }
 
+/// What `user` may approve on every branch by their assignments
+/// ([`ohl_session::rights::approves_on_branches`]).
+fn approvals_on_branches(d: &RightsData, user: &str) -> BTreeSet<String> {
+    if !d.active(user) {
+        return BTreeSet::new();
+    }
+    d.assignments_of(user)
+        .into_iter()
+        .filter_map(|a| {
+            let reviews = a.role.as_ref().is_none_or(|r| {
+                d.roles
+                    .get(r)
+                    .is_some_and(|(p, _)| p.contains(Permission::Review))
+            });
+            ohl_session::rights::approves_on_branches(a, reviews)
+        })
+        .collect()
+}
+
+/// Notes on who may approve on every branch, at most.
+const APPROVAL_NOTES: usize = 8;
+
 /// What `command` changes of `data`: who gains and who loses which
 /// permission on which scope (a deny gained is listed as gained `denied
 /// …`), counted. Nothing is saved; the server's own function still decides
@@ -1832,7 +1854,23 @@ pub fn what_changes(data: &RightsData, command: &RightsCommand) -> WhatChanges {
     let after = apply_copy(data, command);
     let users: BTreeSet<&String> = data.users.keys().chain(after.users.keys()).collect();
     let mut out = WhatChanges::default();
+    let mut approvals: Vec<String> = Vec::new();
     for u in users {
+        let (b, a) = (
+            approvals_on_branches(data, u),
+            approvals_on_branches(&after, u),
+        );
+        approvals.extend(a.difference(&b).map(|w| {
+            format!(
+                "{u} {w}, those open now too, without a right on the branch (never one {u} made)"
+            )
+        }));
+        approvals.extend(b.difference(&a).map(|w| {
+            format!(
+                "{u} no longer {w}; an approval {u} gave there counts no more, unless another \
+                 right gives it"
+            )
+        }));
         let (b, a) = (holdings(data, u), holdings(&after, u));
         let gained: Vec<String> = a.difference(&b).cloned().collect();
         let lost: Vec<String> = b.difference(&a).cloned().collect();
@@ -1876,6 +1914,14 @@ pub fn what_changes(data: &RightsData, command: &RightsCommand) -> WhatChanges {
                 .push(format!("{name} is a shipped role: it cannot be changed"));
         }
         _ => {}
+    }
+    let more = approvals.len().saturating_sub(APPROVAL_NOTES);
+    approvals.truncate(APPROVAL_NOTES);
+    out.notes.extend(approvals);
+    if more > 0 {
+        out.notes.push(format!(
+            "{more} more change(s) of who may approve a route's part of every branch"
+        ));
     }
     if out.users.is_empty() && out.notes.is_empty() {
         out.notes.push("nobody's rights change".into());
@@ -1941,6 +1987,67 @@ mod tests {
         assert_eq!(w.users[0].user, "bob");
         assert!(w.users[0].gained.iter().all(|g| g.ends_with("line L001")));
         assert!(w.gained >= 1);
+        // (A viewer reviews nothing.)
+        assert!(w.notes.is_empty(), "{:?}", w.notes);
+    }
+
+    /// Question 38: who may review a route may approve its part of every
+    /// branch, said when it is given, when a role gains it and when it is
+    /// taken away.
+    #[test]
+    fn who_may_approve_on_every_branch_is_said() {
+        let mut d = data();
+        let checker = |scope: Scope| RightsCommand::Assign {
+            subject: Subject::Group("east".into()),
+            role: Some("checker".into()),
+            deny: false,
+            scope,
+            note: String::new(),
+        };
+        let route = Scope {
+            route: Some("R7".into()),
+            ..Scope::default()
+        };
+        let w = what_changes(&d, &checker(route.clone()));
+        assert!(
+            w.notes
+                .iter()
+                .any(|n| n.starts_with("bob may approve route R7's part of every branch")),
+            "{:?}",
+            w.notes
+        );
+        // Not a part of the route, not a right on one branch.
+        for scope in [
+            Scope {
+                kind: Some("structure".into()),
+                ..route.clone()
+            },
+            Scope {
+                line: Some("CH".into()),
+                branch: Some("work".into()),
+                ..route.clone()
+            },
+        ] {
+            let w = what_changes(&d, &checker(scope));
+            assert!(w.notes.is_empty(), "{:?}", w.notes);
+        }
+        d.assignments.push(Assignment {
+            id: 2,
+            subject: Subject::User("vic".into()),
+            role: Some("checker".into()),
+            deny: false,
+            scope: route,
+            by: "admin".into(),
+            note: String::new(),
+        });
+        let w = what_changes(&d, &RightsCommand::Unassign { id: 2 });
+        assert!(
+            w.notes
+                .iter()
+                .any(|n| n.starts_with("vic no longer may approve route R7's part")),
+            "{:?}",
+            w.notes
+        );
     }
 
     #[test]

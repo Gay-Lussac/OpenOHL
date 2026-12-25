@@ -596,8 +596,11 @@ impl NetHost {
             let whole = me.sees_whole_line(code);
             let left = s.read_branches(READ_TIME).unwrap_or(0);
             let mut counts = s
-                .branches_counted(&|b, k, id| {
-                    whole || read.get(b).is_some_and(|b| b.shows(me, &m.places, k, id))
+                .branches_counted(&|b, k, id, added| {
+                    whole
+                        || read
+                            .get(b)
+                            .is_some_and(|b| b.shows_added(me, &m.places, (k, id), added))
                 })
                 .unwrap_or_default();
             if left > 0 {

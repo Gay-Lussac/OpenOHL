@@ -2682,7 +2682,16 @@ impl NetHost {
             if hides {
                 hidden_denies += 1;
             } else {
-                assignments.push(a.describe());
+                let reviews = a.role.as_ref().is_none_or(|r| {
+                    d.roles
+                        .get(r)
+                        .is_some_and(|(p, _)| p.contains(Permission::Review))
+                });
+                let mut text = a.describe();
+                if let Some(w) = ohl_session::rights::approves_on_branches(a, reviews) {
+                    text.push_str(&format!(" ({w})"));
+                }
+                assignments.push(text);
             }
         }
         ServerMsg::MyRights(Box::new(crate::MyRights {

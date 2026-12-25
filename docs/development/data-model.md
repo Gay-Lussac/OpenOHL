@@ -6935,7 +6935,11 @@ refusal}. An act carried out is answered as any edit is, with `response` of its 
 
 `seen` is the state looked at, opaque to a client: the branch's last commit, `*` after it when work
 is not committed; a plan's also `+` and a SHA-256 over the last revision of each route's main it goes
-into and of the model's own history. An act whose `seen` is not the state now is refused. On a
+into and of the model's own history. An act whose `seen` is not the state now is refused. A decision
+is kept as before (`route_approvals`, tied to the route's tree); the detail of its row in the branch's
+audit (`route_branch_audit`) ends with the right it was given by since 2026-12-25: `(by right #12 on the
+route)`, `on the branch`, `as its admin`; in a project file `(by a reviewer named)` or `(by an admin)`.
+On a
 network `decide_route_approval` sent as a plain operation is refused: it names no state.
 
 ### The plugin set (protocol 4)

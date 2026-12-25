@@ -73,6 +73,7 @@ pub(crate) fn ask(j: &Joined, next: &mut u64, line: &str, op: Op) -> Result<Stri
             route: None,
             approve,
             comment,
+            right: None,
         } if comment.is_empty() => return decided(j, next, name, *approve),
         Op::MergeRouteBranch {
             name,
@@ -189,6 +190,7 @@ fn decide(name: &str, approve: bool) -> Op {
         route: None,
         approve,
         comment: String::new(),
+        right: None,
     }
 }
 
@@ -355,20 +357,15 @@ fn branches_over_routes_on_the_server() {
     assert!(e.contains("another user approves"), "{e}");
     let e = ask(&dan, &mut n, MAIN, decide("work", true)).unwrap_err();
     assert!(e.contains("needs review on the route"), "{e}");
-    // A checker of the route reviews on the branch once given it there
-    // (R4: by who manages rights on the route — the maker's grant is
-    // capped by the maker's rights, which hold no review).
-    let e = ask(&rita, &mut n, MAIN, decide("work", true)).unwrap_err();
+    // The maker's grant of checker is capped by the maker's rights, which
+    // hold no review (R4).
+    grant(&url, "ben", "dan", "checker", on_branch("work", &r1)).unwrap();
+    drop(dan);
+    let dan = rejoin(&server, "dan");
+    let e = ask(&dan, &mut n, MAIN, decide("work", true)).unwrap_err();
     assert!(e.contains("needs review on the route"), "{e}");
-    grant(&url, "ben", "rita", "checker", on_branch("work", &r1)).unwrap();
-    drop(rita);
-    let rita = join(&server, "rita");
-    let e = ask(&rita, &mut n, MAIN, decide("work", true)).unwrap_err();
-    assert!(e.contains("needs review on the route"), "{e}");
-    grant(&url, "admin", "rita", "checker", on_branch("work", &r1)).unwrap();
-    // (Her rights changed what she sees: let go, joining again.)
-    drop(rita);
-    let rita = join(&server, "rita");
+    // A checker of the route approves its part, without a right on the
+    // branch (question 38, 2026-12-25).
     ask(&rita, &mut n, MAIN, decide("work", true)).unwrap();
     // The branches and their refs per route, and the map's overlay, to
     // who sees them (R5's protocol, additive); not to zed (route 2 only).

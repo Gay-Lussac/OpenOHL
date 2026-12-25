@@ -509,6 +509,11 @@ pub enum Op {
         /// Comment.
         #[serde(default)]
         comment: String,
+        /// By which right, as the network's server decided it
+        /// ([`ohl_session::rights::ApprovalRight`]), for the audit. Never
+        /// read from a message, never sent.
+        #[serde(skip)]
+        right: Option<String>,
     },
     /// **Update library pins** (a network's server, phase 9): the line's
     /// library files moved to the network's releases — every kind
@@ -742,13 +747,17 @@ impl Op {
                 name,
                 route,
                 approve,
+                right,
                 ..
             } => format!(
-                "branch {name} {} on {}",
+                "branch {name} {} on {}{}",
                 if *approve { "approved" } else { "rejected" },
                 route
                     .as_deref()
-                    .map_or_else(|| "every route".to_owned(), route_words)
+                    .map_or_else(|| "every route".to_owned(), route_words),
+                right
+                    .as_ref()
+                    .map_or_else(String::new, |r| format!(" by {r}"))
             ),
         }
     }
@@ -1081,8 +1090,16 @@ fn run(session: &mut Session, user: &str, op: &Op) -> Result<Option<Applied>, Se
             route,
             approve,
             comment,
+            right,
         } => {
-            session.decide_route_approval(user, name, route.as_deref(), *approve, comment)?;
+            session.decide_route_approval(
+                user,
+                name,
+                route.as_deref(),
+                *approve,
+                comment,
+                right.as_deref(),
+            )?;
             None
         }
         Op::UpdateLibraryPins { .. } => {

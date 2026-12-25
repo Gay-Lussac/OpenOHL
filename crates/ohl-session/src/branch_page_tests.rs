@@ -311,8 +311,8 @@ fn the_overlap_index_is_the_overlaps_worked_out_when_asked() {
             // The branches' list counts as the pages do, whatever is shown.
             let some = |k: Kind, id: &str| k != Kind::Structure || id.len().is_multiple_of(2);
             assert_eq!(s.read_branches(std::time::Duration::ZERO).unwrap(), 0);
-            let all = s.branches_counted(&|_, _, _| true).unwrap();
-            let part = s.branches_counted(&|_, k, id| some(k, id)).unwrap();
+            let all = s.branches_counted(&|_, _, _, _| true).unwrap();
+            let part = s.branches_counted(&|_, k, id, _| some(k, id)).unwrap();
             for n in names {
                 for (got, p) in [
                     (&all[n], s.branch_page(n).unwrap()),
@@ -334,7 +334,7 @@ fn the_overlap_index_is_the_overlaps_worked_out_when_asked() {
         s.forget_branch_pages();
         let none = std::time::Duration::ZERO;
         assert_eq!(s.read_branches(none).unwrap(), 2, "{at}");
-        assert_eq!(s.branches_counted(&|_, _, _| true).unwrap().len(), 1);
+        assert_eq!(s.branches_counted(&|_, _, _, _| true).unwrap().len(), 1);
         assert_eq!(s.read_branches(none).unwrap(), 1, "{at}");
         assert_eq!(s.read_branches(none).unwrap(), 0, "{at}");
         check(&s, "made");

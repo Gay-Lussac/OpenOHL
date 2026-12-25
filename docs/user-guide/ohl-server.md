@@ -584,7 +584,10 @@ that no assignment gives. A **deny** is set by network admins only.
 
 The list on the left shows the assignments whose scope you manage,
 grouped by who holds them; a click shows one on the map, **Remove…**
-takes it away (what changes first).
+takes it away (what changes first). Under a role that reviews a route
+whole: *may approve route …'s part of every branch*. It holds since
+2026-12-25 for the assignments made before, too
+([who may do what](server.md#branches-over-routes-on-a-network-o17-r5-in-active-development)).
 
 ![Assignments: the new assignment saved](../images/ohl-server/ohl-server-assignments.png)
 
@@ -597,7 +600,8 @@ gains and who loses which permission on which scope**, counted ("1
 user(s) gain 6 permission(s), 0 user(s) lose 0" for a designer given a
 line), with notes (a change
 that will be refused for your rights, a shipped role, nobody's rights
-changing). **Save** is enabled once it is shown; the server's rights
+changing, who may from now on — or no longer — **approve a route's part of
+every branch**). **Save** is enabled once it is shown; the server's rights
 function decides again when it is saved. **Escape** or **Cancel**:
 nothing changes.
 

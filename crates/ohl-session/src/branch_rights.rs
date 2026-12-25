@@ -744,7 +744,12 @@ impl Session {
     /// named in its open review who is a designer or admin, or an admin —
     /// never its maker. Recorded with the branch head's tree of the route
     /// (a later change of the route's part lapses it) and in the review's
-    /// notes. Returns the routes decided.
+    /// notes, and in the branch's audit with the right it was given by
+    /// (`right`: as a network's server decided it; a project file's own
+    /// rule says it itself). Returns the routes decided.
+    ///
+    /// (A project file has no right to review a route: only the reviewers
+    /// named and the admins decide there, as before 2026-12-25.)
     pub fn decide_route_approval(
         &mut self,
         user: &str,
@@ -752,6 +757,7 @@ impl Session {
         route: Option<&str>,
         approve: bool,
         comment: &str,
+        right: Option<&str>,
     ) -> Result<Vec<String>, SessionError> {
         let b = self.route_branch(name)?;
         if b.by == user {
@@ -784,6 +790,12 @@ impl Session {
                 }
             )));
         }
+        let right = match right {
+            Some(r) if outside => r.to_owned(),
+            None if outside => "a right of the network".to_owned(),
+            _ if named => "a reviewer named".to_owned(),
+            _ => "an admin".to_owned(),
+        };
         let trees = self.branch_route_trees(name)?;
         let states = self.route_approvals(name)?;
         let routes: Vec<String> = match route {
@@ -847,7 +859,7 @@ impl Session {
                 user,
                 name,
                 if approve { "approved" } else { "rejected" },
-                &note,
+                &format!("{note} (by {right})"),
             )
         })?;
         Ok(routes)

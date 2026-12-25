@@ -21,7 +21,7 @@
 
 use std::collections::BTreeSet;
 
-use ohl_session::rights::{BranchRef, Permission, Target, may_approve};
+use ohl_session::rights::{ApprovalRight, BranchRef, Permission, Target, may_approve};
 use ohl_session::route_branches::BranchState;
 use ohl_session::versions::{Change, Conflict, MAIN};
 use sha2::Digest;
@@ -226,7 +226,7 @@ impl NetHost {
                 comment,
                 ..
             } => {
-                self.may_decide(me, model, &branch, &route)?;
+                let right = self.may_decide(me, model, &branch, &route)?;
                 self.still(model, &branch, None, &seen)?;
                 self.carry_out(
                     client,
@@ -239,6 +239,7 @@ impl NetHost {
                         route: Some(route),
                         approve,
                         comment,
+                        right: Some(right.to_string()),
                     },
                 )
             }
@@ -401,25 +402,26 @@ impl NetHost {
             .map(|r| (r.id, r.reviewers)))
     }
 
-    /// May `me` approve or reject branch `branch`'s part on `route`?
+    /// May `me` approve or reject branch `branch`'s part on `route`, and
+    /// by which right?
     fn may_decide(
         &self,
         me: &UserRights,
         model: &str,
         branch: &str,
         route: &str,
-    ) -> Result<(), String> {
+    ) -> Result<ApprovalRight, String> {
         let m = self.models.get(model).ok_or(HIDDEN)?;
         let br = nr::BranchOf::read(&m.session, model, branch).ok_or(HIDDEN)?;
         if !br.shows_route(me, &m.places, route) {
             return Err(HIDDEN.into());
         }
-        may_approve(me, &br.as_ref(), route)?;
+        let right = may_approve(me, &br.as_ref(), route)?;
         self.is_ready(model, branch)?;
         if self.open_review(model, branch)?.is_none() {
             return Err("it is not submitted for review (one rejected is submitted again)".into());
         }
-        Ok(())
+        Ok(right)
     }
 
     /// May `me` merge branch `branch` (as far as told before the merge is
@@ -583,7 +585,15 @@ impl NetHost {
         let s = &m.session;
         let br = nr::BranchOf::read(s, model, branch).ok_or(HIDDEN)?;
         let whole = me.sees_whole_line(model);
-        let shown = |k: Kind, id: &str| whole || br.shows(me, &m.places, k, id);
+        let added = if whole {
+            Default::default()
+        } else {
+            s.branch_added(branch).map_err(text)?
+        };
+        let shown = |k: Kind, id: &str| {
+            let on = added.get(&(k, id.to_owned())).map(Vec::as_slice);
+            whole || br.shows_added(me, &m.places, (k, id), on)
+        };
         let shown_route = |r: &str| br.shows_route(me, &m.places, r);
 
         // The conflicts of what `me` may see; the others counted.

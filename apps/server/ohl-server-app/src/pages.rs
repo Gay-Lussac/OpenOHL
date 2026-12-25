@@ -1216,6 +1216,22 @@ impl App {
                                         Some(Window::Change(RightsCommand::Unassign { id: a.id }));
                                 }
                             });
+                            let reviews = a.role.as_ref().is_none_or(|role| {
+                                r.roles
+                                    .iter()
+                                    .find(|x| x.name == *role)
+                                    .is_some_and(|x| x.permissions.contains(&Permission::Review))
+                            });
+                            if let Some(w) = ohl_session::rights::approves_on_branches(a, reviews) {
+                                ui.indent(("approves", a.id), |ui| {
+                                    ui.weak(w).on_hover_text(
+                                        "On a branch over routes, without a right on the branch \
+                                         itself: only this part, never on a branch they made. \
+                                         Merging still needs the approval of every built or \
+                                         protected route it changes.",
+                                    )
+                                });
+                            }
                         }
                     }
                 });

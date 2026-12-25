@@ -77,6 +77,14 @@ impl KeyState {
     fn changed(&self) -> bool {
         !crate::trees::same_value(self.base, self.now)
     }
+
+    /// The routes an object the branch added lies on (none: not added).
+    fn added_on(&self) -> Option<Vec<String>> {
+        (how(self) == How::Added).then(|| {
+            let on = self.routes.iter().filter(|r| r.as_str() != MODEL);
+            on.cloned().collect()
+        })
+    }
 }
 
 /// What the page is made from, kept per branch between commands.
@@ -116,6 +124,10 @@ fn overlap_shown(x: &Overlap, shown: &dyn Fn(Kind, &str) -> bool) -> bool {
         }
     }
 }
+
+/// Whether an object of a branch is told of: the branch, the object, and the
+/// routes it lies on there if the branch added it.
+pub type ShownOnBranch<'a> = dyn Fn(&str, Kind, &str, Option<&[String]>) -> bool + 'a;
 
 /// What a branch changes, in numbers ([`Session::branches_counted`]).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -842,12 +854,31 @@ impl Session {
         Ok(())
     }
 
+    /// The objects branch `name` added, with the routes they lie on there
+    /// (main has no place for them: whom they are shown to is decided by
+    /// these).
+    pub fn branch_added(
+        &self,
+        name: &str,
+    ) -> Result<BTreeMap<(Kind, String), Vec<String>>, SessionError> {
+        let b = self.route_branch(name)?;
+        self.core_up_to_date(name, &b)?;
+        let pages = self.pages_lock();
+        let core = pages.cores.get(name).expect("made");
+        Ok(core
+            .keys
+            .iter()
+            .filter_map(|(k, s)| Some((k.clone(), s.added_on()?)))
+            .collect())
+    }
+
     /// What each open branch changes, counted from what is read of it
     /// ([`Session::read_branches`]; a branch not read yet is left out):
-    /// the objects `shown` says, as its page counts them.
+    /// the objects `shown` says, as its page counts them (last: the routes
+    /// of an object the branch added, as [`Session::branch_added`]).
     pub fn branches_counted(
         &self,
-        shown: &dyn Fn(&str, Kind, &str) -> bool,
+        shown: &ShownOnBranch,
     ) -> Result<BTreeMap<String, BranchCount>, SessionError> {
         let all = self.route_branches()?;
         let open = Self::open_of(&all);
@@ -858,8 +889,15 @@ impl Session {
                 continue;
             };
             let covered = &all[n].covered;
+            let shown = |k: Kind, id: &str| {
+                let added = core
+                    .keys
+                    .get(&(k, id.to_owned()))
+                    .and_then(KeyState::added_on);
+                shown(n, k, id, added.as_deref())
+            };
             let mut c = BranchCount {
-                objects: core.keys.keys().filter(|k| shown(n, k.0, &k.1)).count(),
+                objects: core.keys.keys().filter(|k| shown(k.0, &k.1)).count(),
                 ..BranchCount::default()
             };
             c.reached = core
@@ -873,11 +911,7 @@ impl Session {
                 c.overlaps = ix
                     .overlaps(n, &open)
                     .into_iter()
-                    .filter(|o| {
-                        o.overlaps
-                            .iter()
-                            .any(|x| overlap_shown(x, &|k, id| shown(n, k, id)))
-                    })
+                    .filter(|o| o.overlaps.iter().any(|x| overlap_shown(x, &shown)))
                     .map(|o| o.branch)
                     .collect();
             }

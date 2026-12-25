@@ -1345,6 +1345,68 @@ impl UserRights {
         }
     }
 
+    /// The right by which the user may review branch `b`'s part on `route`,
+    /// if they have one (that they did not make the branch is asked by
+    /// [`may_approve`]): a right on the branch, a route or network admin's,
+    /// or — **Decision (2026-12-25)**, question 38 — the right to review
+    /// that route whole, held on main: it counts on every branch covering
+    /// the route, for the route's part and for nothing else. A deny on the
+    /// route or on the branch takes it away.
+    fn review_right(&self, b: &BranchRef, route: &str) -> Option<ApprovalRight> {
+        let whole = Target::Route {
+            line: b.line,
+            route,
+        };
+        let on = Target::OnBranch {
+            branch: *b,
+            target: &whole,
+        };
+        let id = |pick: &dyn Fn(&Compiled) -> bool| {
+            self.grants
+                .iter()
+                .find(|g| {
+                    g.perms.contains(Permission::Review)
+                        && g.covers_main(&whole, Permission::Review, false)
+                        && pick(g)
+                })
+                .map(|g| g.id)
+        };
+        if self.allows(Permission::Review, &on) {
+            return id(&|g| g.scope.branch.as_deref() == Some(b.name))
+                .map(ApprovalRight::Branch)
+                .or_else(|| {
+                    id(&|g| g.scope.branch.is_none() && g.perms.contains(Permission::ManageRights))
+                        .map(ApprovalRight::Admin)
+                });
+        }
+        let route_whole = b.routes.iter().any(|r| r == route)
+            && [Permission::See, Permission::Review]
+                .iter()
+                .all(|p| self.allows(*p, &whole) && !self.denied(*p, &on));
+        if route_whole {
+            id(&|g| g.scope.branch.is_none()).map(ApprovalRight::Route)
+        } else {
+            None
+        }
+    }
+
+    /// A deny of *see* covers a place only (a region, a part of a route):
+    /// it cannot be told for an object whose place is not known.
+    pub fn denies_places(&self) -> bool {
+        self.denies.iter().any(|d| {
+            d.perms.contains(Permission::See)
+                && (d.scope.region.is_some() || d.scope.from_structure.is_some())
+        }) || self.also.as_ref().is_some_and(|o| o.denies_places())
+    }
+
+    /// A deny of `p` covers `t` (the user's, or of who they see as).
+    fn denied(&self, p: Permission, t: &Target) -> bool {
+        self.denies
+            .iter()
+            .any(|d| d.perms.contains(p) && d.covers(t, p, true))
+            || self.also.as_ref().is_some_and(|o| o.denied(p, t))
+    }
+
     /// Why (or why not): the assignments granting and denying `p` on `t`.
     pub fn explain(&self, p: Permission, t: &Target) -> (bool, Vec<i64>, Vec<i64>) {
         let grants: Vec<i64> = self
@@ -1591,11 +1653,63 @@ pub fn approvals_needed(
         .collect()
 }
 
+/// What assignment `a` lets its subject approve on branches over routes
+/// beside those it was given on, in words (question 38, 2026-12-25), if its
+/// role reviews (`reviews`) and its scope holds a route whole: that route's
+/// part of every branch covering it. Said wherever assignments are listed
+/// or changed.
+pub fn approves_on_branches(a: &Assignment, reviews: bool) -> Option<String> {
+    let s = &a.scope;
+    let whole = s.branch.is_none()
+        && s.from_structure.is_none()
+        && s.region.is_none()
+        && s.kind.is_none()
+        && s.object.is_none()
+        && s.library_kind.is_none();
+    if a.deny || !reviews || !whole {
+        return None;
+    }
+    let on = match (&s.route, &s.line) {
+        (Some(r), _) => format!("route {r}'s part"),
+        (None, Some(l)) => format!("each route's part, on {l},"),
+        (None, None) => "each route's part".to_owned(),
+    };
+    Some(format!("may approve {on} of every branch"))
+}
+
+/// The right an approval was given by (its assignment's number), for the
+/// audit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ApprovalRight {
+    /// Given on the branch.
+    Branch(i64),
+    /// A route's or the network's admin.
+    Admin(i64),
+    /// To review the route: it counts on every branch covering it
+    /// (2026-12-25).
+    Route(i64),
+}
+
+impl std::fmt::Display for ApprovalRight {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Branch(id) => write!(f, "right #{id} on the branch"),
+            Self::Admin(id) => write!(f, "right #{id} as its admin"),
+            Self::Route(id) => write!(f, "right #{id} on the route"),
+        }
+    }
+}
+
 /// O17, R4: may `rights` approve (or reject) branch `b`'s part on
-/// `route`? `review` on that route whole, on the branch (a checker given
-/// on it, a route admin, a network admin) — never the branch's maker
-/// (four eyes).
-pub fn may_approve(rights: &UserRights, b: &BranchRef, route: &str) -> Result<(), String> {
+/// `route`, and by which right? `review` on that route whole — on the
+/// branch (a checker given on it), as a route or network admin, or on the
+/// route itself (question 38, 2026-12-25: on every branch covering it) —
+/// never the branch's maker (four eyes).
+pub fn may_approve(
+    rights: &UserRights,
+    b: &BranchRef,
+    route: &str,
+) -> Result<ApprovalRight, String> {
     if rights.user() == b.maker {
         return Err(format!(
             "{} made branch {}: another user approves it",
@@ -1603,23 +1717,13 @@ pub fn may_approve(rights: &UserRights, b: &BranchRef, route: &str) -> Result<()
             b.name
         ));
     }
-    let whole = Target::Route {
-        line: b.line,
-        route,
-    };
-    let on = Target::OnBranch {
-        branch: *b,
-        target: &whole,
-    };
-    if rights.allows(Permission::Review, &on) {
-        Ok(())
-    } else {
-        Err(format!(
+    rights.review_right(b, route).ok_or_else(|| {
+        format!(
             "{} may not approve route {route} of branch {}: it needs review on the route",
             rights.user(),
             b.name
-        ))
-    }
+        )
+    })
 }
 
 impl RightsData {

@@ -695,7 +695,7 @@ rights ([rights on branches over routes](versions.md#rights-on-branches-over-rou
 | Make a branch over routes | who sees each route and may edit something on it |
 | Work on it (commands, commit, bring in, submit) | its maker, its members (a grant on the branch) and its routes' admins; the objects as the grants on the branch allow, on that branch only |
 | Widen, narrow, keep as a stage, open, drop, close with a tag | its maker and its routes' admins (widening: something editable on the new route; closing: edit on each route, which gets the tag) |
-| Approve or reject a route's part | review on the route on the branch (a *checker* given on the branch by a route admin, or the route admin); never its maker |
+| Approve or reject a route's part | who may review that route (a *checker* of it, since 2026-12-25 on every branch covering it, without a right on the branch), a *checker* given on the branch by a route admin, or the route admin; never its maker |
 | Merge it | who works on it, with edit on main of what the merge changes; each built or protected route's part approved by somebody else, else its route admin merges |
 | Tag a route | who edits the route whole |
 | Take a network snapshot | network admins |
@@ -706,7 +706,18 @@ the branch's maker or the route's admins:
 (see [the network commands](network-commands.md)); it is taken away with
 `ohl network rights unassign`. A branch widened to a route extends no
 grant: give it again on the new route. Every act is in the network's
-audit (action `route_branch`).
+audit (action `route_branch`), an approval with the number of the right it
+was given by.
+
+**A checker of a route approves that route's part of every branch** covering
+it, those already open too — that part only. They see what the branch changes
+on the routes they may see, what it added there included; the rest is counted,
+never named. The branch is merged only once
+**every** built or protected route it changes is approved. An approval lapses
+when that route's part changes, and counts no more when the checker loses the
+right. A checker of only a part of a route (some structures, one kind of
+object) does not approve it. To keep someone from approving: take the
+*checker* role on the route away, or let a network admin deny it.
 
 The server tells a client the branches it may see with each one's base
 per route and the routes waiting for an approval, and a branch's changed

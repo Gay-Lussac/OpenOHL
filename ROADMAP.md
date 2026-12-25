@@ -14727,6 +14727,10 @@ or three, L four or more. The phases, in order:
             approvals on every branch over it)? — **Recommended:** yes, a
             core-free change of the one function (ohl-session), with R6b's
             Branches page (who may approve shown).
+            **Decision (2026-12-25):** yes. Built the same day (in active
+            development, not approved yet;
+            [decision log](docs/development/decisions.md#2026-12-25-a-routes-checkers-approve-its-part-of-every-branch)):
+            that route's part only, never on a branch they made.
         39. A grant on a branch is given on a route it covers and has not
             merged; a route it only reaches (through shared towers) needs
             the branch widened first. Keep? — **Recommended:** keep (on the
@@ -14782,7 +14786,7 @@ or three, L four or more. The phases, in order:
           routes), the Branches page (what each changes, members and
           rights with "what changes" first, who may approve), a branch's
           changes on the map, the audit of one branch. Question 40 as
-          recommended; question 38 still open. Left out: what each
+          recommended; question 38 decided and built 2026-12-25. Left out: what each
           change of a route's history did (in OHL-Design), a right on
           several routes in one step, bringing an export back.
           **Submitting, approving, rejecting and merging on a network**

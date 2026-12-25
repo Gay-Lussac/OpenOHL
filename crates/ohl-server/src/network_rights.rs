@@ -662,6 +662,33 @@ impl<'a> BranchOf<'a> {
             || allows_on(rights, Permission::See, &t, Some(&self.as_ref()))
     }
 
+    /// [`BranchOf::shows`], and an object the branch **added** (`added`: the
+    /// routes it lies on there) by those routes: main has no place for it,
+    /// and who reviews its route is to see it. Not to who is denied a place
+    /// within a route: whether it lies there is not known here.
+    pub(crate) fn shows_added(
+        &self,
+        rights: &UserRights,
+        places: &Places,
+        (kind, id): (Kind, &str),
+        added: Option<&[String]>,
+    ) -> bool {
+        if self.shows(rights, places, kind, id) {
+            return true;
+        }
+        let Some(routes) = added else { return false };
+        if places.get(kind, id).is_some() || !ROUTED.contains(&kind) || rights.denies_places() {
+            return false;
+        }
+        let at = Placement {
+            bounds: None,
+            routes,
+        };
+        let t = Target::object(self.line, kind, id, at);
+        rights.allows(Permission::See, &t)
+            || allows_on(rights, Permission::See, &t, Some(&self.as_ref()))
+    }
+
     /// May `rights` know route `route` of it (empty, the model's own
     /// history, names nothing)?
     pub(crate) fn shows_route(&self, rights: &UserRights, places: &Places, route: &str) -> bool {
@@ -773,7 +800,11 @@ pub(crate) fn seen_branch_page(
     if rights.sees_whole_line(line) {
         return s.branch_page(name).map_err(|e| e.to_string());
     }
-    let shown = |k: Kind, id: &str| br.shows(rights, places, k, id);
+    let added = s.branch_added(name).map_err(|e| e.to_string())?;
+    let shown = |k: Kind, id: &str| {
+        let on = added.get(&(k, id.to_owned())).map(Vec::as_slice);
+        br.shows_added(rights, places, (k, id), on)
+    };
     let mut page = s.branch_page_for(name, &shown).map_err(|e| e.to_string())?;
     page.keep_shown(
         &|r| br.shows_route(rights, places, r),
@@ -1959,6 +1990,7 @@ mod tests {
                 route: None,
                 approve: true,
                 comment: String::new(),
+                right: None,
             },
             Op::MergeRouteBranch {
                 name: "b".into(),

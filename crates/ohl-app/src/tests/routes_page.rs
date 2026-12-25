@@ -315,8 +315,15 @@ pub(super) fn route_rights(r: &mut crate::app::Ready) {
         },
     );
     let s = &mut r.model.editing.as_mut().unwrap().session;
-    s.decide_route_approval("checker", "works on branch", None, true, "clearances fine")
-        .unwrap();
+    s.decide_route_approval(
+        "checker",
+        "works on branch",
+        None,
+        true,
+        "clearances fine",
+        None,
+    )
+    .unwrap();
 }
 
 #[test]

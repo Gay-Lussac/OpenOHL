@@ -871,6 +871,7 @@ fn route_branch_rights(
                     r.as_deref(),
                     action == "approve",
                     message,
+                    None,
                 )
                 .map_err(err)?;
             let list: Vec<String> = decided.iter().map(|r| route_words(r)).collect();

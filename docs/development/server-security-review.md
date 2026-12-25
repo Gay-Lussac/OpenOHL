@@ -419,6 +419,32 @@ acts in `route_branch_tests.rs`, and OHL-Design's
   (tested).
 - **Hidden and not there are one answer**, for the branch, the model and
   the route (tested, each question and act).
+- **Who may review a route approves its part of every branch covering it**
+  (question 38, closed 2026-12-25; it widened who may approve). One function
+  decides (`ohl_session::rights::may_approve`), for the act, the page and the
+  merge alike:
+  - the right must hold the **route whole**, on main: a checker of some
+    structures or one kind of object does not count;
+  - it gives **that route's part** and nothing else on the branch: no
+    editing, no submitting, no merging, no other route, not the model's own
+    history, not a route the branch only reaches;
+  - **never the maker**; a deny on the route or on everything wins;
+  - what they may not see is counted, never named. An object the branch
+    **added** is shown by the routes it lies on there, since main has no
+    place for it (else a route would be approved with something added to it
+    unseen); to who is denied a region or a part of a route it stays
+    counted, since whether it lies there is not known;
+  - an approval counts at the merge only while the right still stands, for
+    the route's part as it was approved;
+  - the audit names the assignment it came from; the server writes it, no
+    message can (`Op::DecideRouteApproval`'s `right` is never read from one);
+  - the Assignments page, *What changes* and a user's own rights in
+    OHL-Design say it, for assignments made before too.
+
+  Tests: `a_route_reviewer_approves_the_routes_part_of_every_branch` and the
+  property over random rights in `branch_rights_tests.rs`;
+  `a_checker_of_a_route_approves_its_part_of_every_branch` in
+  `on_branch_tests.rs`.
 - **Seeing as another user**: nothing is answered, nothing done (tested, each).
 - **Sizes**: names 200 characters, texts 2000, 50 reviewers, 1000 routes;
   the client's own pace holds here too.
@@ -426,7 +452,9 @@ acts in `route_branch_tests.rs`, and OHL-Design's
   without the reason, which the server's log keeps.
 
 **Accepted.** `seen` tells who may merge that some route's main moved, a
-hidden one too, not which.
+hidden one too, not which. Four eyes are asked of the branch's **maker**
+and, at the merge, of who merges: a member who worked on a branch somebody
+else made, and may review the route, may approve it (the rule of R4).
 
 ## The review of the code (2026-12-24)
 

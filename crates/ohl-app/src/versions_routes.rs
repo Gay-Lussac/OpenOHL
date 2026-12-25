@@ -2168,6 +2168,7 @@ impl RoutesPage {
                                     route: Some(route.to_owned()),
                                     approve,
                                     comment: self.approval_comment.trim().to_owned(),
+                                    right: None,
                                 },
                             ));
                         }

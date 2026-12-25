@@ -10,6 +10,8 @@
 //! - an approval, a submission and a merge hold for the state of the
 //!   branch (and of the mains) their user looked at, for no other;
 //! - nobody approves their own branch;
+//! - who may review a route approves its part of every branch covering it,
+//!   and no other part (question 38, 2026-12-25);
 //! - each act and each refusal is in the audit;
 //! - nothing is answered to who sees as another user;
 //! - a hidden branch is refused as one that is not there;
@@ -17,8 +19,10 @@
 
 use std::time::Duration;
 
+use ohl_session::branch_page::How;
 use ohl_session::rights::{HIDDEN_REFUSAL, RightsCommand, Scope, Subject};
 use ohl_session::versions::{MAIN, Side};
+use ohl_session::{Command, Kind, Session};
 use ohl_store_pg::Network;
 
 use crate::client::{Joined, NetJoin, join_network};
@@ -363,6 +367,7 @@ fn submitted_approved_and_merged_on_a_network() {
             route: None,
             approve: true,
             comment: "not bound".into(),
+            right: None,
         },
     )
     .unwrap_err();
@@ -613,6 +618,198 @@ fn what_a_member_may_not_see_is_counted_never_named() {
     }
     assert_eq!(rows(&url, MAIN), main);
     drop((ben, eva));
+    server.stop();
+    drop(cluster);
+}
+
+/// An alignment of each of `routes` alone, with its first point.
+fn alignments(url: &str, routes: &[&String]) -> Vec<(String, [f64; 3])> {
+    let net = Network::connect(url).unwrap();
+    let mut s = Session::open_on(Box::new(net.store("CH").unwrap()), "CH").unwrap();
+    let line = s.line().clone();
+    let keys: Vec<(Kind, String)> = line
+        .alignments
+        .iter()
+        .map(|a| (Kind::Alignment, a.id.clone()))
+        .collect();
+    let on = s.object_routes(&keys);
+    let of = |r: &str| {
+        let k = on
+            .iter()
+            .position(|x| x.len() == 1 && x.contains(r))
+            .unwrap();
+        let first = line.alignment_point(&line.alignments[k].points[0]);
+        (keys[k].1.clone(), first.unwrap().position)
+    };
+    routes.iter().map(|r| of(r)).collect()
+}
+
+/// The numbers of `who`'s assignments.
+fn held(url: &str, who: &str) -> Vec<i64> {
+    let net = Network::connect(url).unwrap();
+    let r = net.rights().unwrap();
+    r.assignments
+        .iter()
+        .filter(|a| a.subject == Subject::User(who.into()))
+        .map(|a| a.id)
+        .collect()
+}
+
+/// Question 38 (2026-12-25): a checker of a route, with no right on the
+/// branch.
+#[test]
+fn a_checker_of_a_route_approves_its_part_of_every_branch() {
+    let Some((cluster, url)) = one_model("onbroute", 400) else {
+        return;
+    };
+    let m = model(&url, "CH");
+    let (r1, r2) = (m.routes[0].clone(), m.routes[1].clone());
+    let only = |r: &str| {
+        m.structures
+            .iter()
+            .find(|(_, (routes, _))| routes.len() == 1 && routes[0] == r)
+            .map(|(id, (_, p))| (id.clone(), *p))
+            .unwrap()
+    };
+    let towers = [only(&r1), only(&r2)];
+    {
+        let net = Network::connect(&url).unwrap();
+        // eva: designer of both routes; cara: checker of route 1.
+        add_user(&net, "eva", "designer", route_scope(&r1));
+        add_user(&net, "cara", "checker", route_scope(&r1));
+        add_user(&net, "rita", "viewer", route_scope(&r1));
+    }
+    grant(&url, "admin", "eva", "designer", route_scope(&r2)).unwrap();
+    for r in [&r1, &r2] {
+        admin(
+            &url,
+            "admin",
+            RightsCommand::SetRoute {
+                route: r.clone(),
+                owner_group: None,
+                built: None,
+                protected: Some(true),
+            },
+        )
+        .unwrap();
+    }
+    let server = Server::start_network(local("abcd2345"), net_options(&url)).unwrap();
+    let mut n = 0u64;
+    let eva = rejoin(&server, "eva");
+    ask(&eva, &mut n, MAIN, new_branch("wide", &[&r1, &r2])).unwrap();
+    let shift = |n: &mut u64, dx: f64| {
+        for (s, p) in &towers {
+            ask(&eva, n, "wide", moved(s, [p[0] + dx, p[1], p[2]])).unwrap();
+        }
+        ask(&eva, n, "wide", commit()).unwrap();
+    };
+    // (A point added to an alignment of each route, too: main has no place
+    // for an object a branch added.)
+    for (route, p) in alignments(&url, &[&r1, &r2]) {
+        let command = Command::InsertAlignmentPoint {
+            route,
+            index: 0,
+            position: [p[0] - 40.0, p[1] - 40.0, p[2]],
+            point: None,
+        };
+        ask(&eva, &mut n, "wide", Op::Do { command }).unwrap();
+    }
+    shift(&mut n, 0.5);
+    let whole = page(&eva, &mut n, "wide");
+    let added = |p: &PageSeen, r: &String| -> Vec<String> {
+        let rows = p.page.objects.iter();
+        rows.filter(|o| o.how == How::Added && o.routes.contains(r))
+            .map(|o| o.id.clone())
+            .collect()
+    };
+    let (new1, new2) = (added(&whole, &r1), added(&whole, &r2));
+    assert_eq!((new1.len(), new2.len()), (1, 1), "{:?}", whole.page);
+    let seen = whole.seen;
+    put(&eva, &mut n, submit("wide", &seen)).unwrap();
+
+    // cara sees their route's part; the other's counted, never named.
+    let mut cara = rejoin(&server, "cara");
+    let p = page(&cara, &mut n, "wide");
+    let s = standing(&cara, &mut n, "wide").unwrap();
+    assert!(p.page.objects.iter().any(|o| o.id == towers[0].0));
+    assert_eq!(added(&p, &r1), new1, "what was added on their route, too");
+    assert!(p.page.hidden > 0, "{:?}", p.page);
+    for text in [
+        serde_json::to_string(&p).unwrap(),
+        serde_json::to_string(&s).unwrap(),
+    ] {
+        for hidden in [&towers[1].0, &r2, &new2[0]] {
+            assert!(!names(&text, hidden), "{hidden}: {text}");
+        }
+    }
+    assert_eq!(s.decides(&r1), None);
+    assert!(s.submit.is_some() && s.merge.is_some(), "nothing but that");
+    // Their own part, and no other: hidden, and once they see that route.
+    let e = put(&cara, &mut n, decide("wide", &p.seen, &r2, true)).unwrap_err();
+    assert_eq!(e, HIDDEN_REFUSAL);
+    put(&cara, &mut n, decide("wide", &p.seen, &r1, true)).unwrap();
+    let approved = |n: &mut u64, route: &str| {
+        let s = standing(&eva, n, "wide").unwrap();
+        let r = s.members.routes.iter().find(|r| r.route == route).unwrap();
+        r.approval.approved.clone()
+    };
+    assert_eq!(approved(&mut n, &r1), ["cara"]);
+    assert!(approved(&mut n, &r2).is_empty());
+    grant(&url, "admin", "cara", "viewer", route_scope(&r2)).unwrap();
+    drop(cara);
+    cara = rejoin(&server, "cara");
+    let e = put(&cara, &mut n, decide("wide", &p.seen, &r2, true)).unwrap_err();
+    assert!(e.contains("needs review on the route"), "{e}");
+    // The audit names the right it came from.
+    let by = held(&url, "cara")[0];
+    let acts = audited(&url, "cara", "route_branch");
+    assert!(
+        acts.iter().any(|(_, d)| d.contains(&format!(
+            "approved on route {r1} by right #{by} on the route"
+        ))),
+        "{acts:?}"
+    );
+    // Merging still waits for the other route.
+    let main = rows(&url, MAIN);
+    let q = plan(&eva, &mut n, "wide", Default::default()).unwrap();
+    let why = q.refusal.unwrap();
+    assert!(names(&why, &r2) && !names(&why, &r1), "{why}");
+    assert!(put(&eva, &mut n, merge("wide", &q.seen, Default::default())).is_err());
+
+    // Changed since: refused for what was seen, and the approval lapses.
+    shift(&mut n, 0.6);
+    let e = put(&cara, &mut n, decide("wide", &p.seen, &r1, true)).unwrap_err();
+    assert_eq!(e, CHANGED_SINCE);
+    assert!(approved(&mut n, &r1).is_empty());
+    let p = page(&cara, &mut n, "wide");
+    put(&cara, &mut n, decide("wide", &p.seen, &r1, true)).unwrap();
+
+    // Never on a branch they made themselves, whatever they hold there.
+    grant(&url, "admin", "cara", "designer", route_scope(&r1)).unwrap();
+    drop(cara);
+    cara = rejoin(&server, "cara");
+    ask(&cara, &mut n, MAIN, new_branch("own", &[&r1])).unwrap();
+    let (s1, p1) = &towers[0];
+    ask(&cara, &mut n, "own", moved(s1, [p1[0], p1[1] + 0.2, p1[2]])).unwrap();
+    ask(&cara, &mut n, "own", commit()).unwrap();
+    let own = page(&cara, &mut n, "own").seen;
+    put(&cara, &mut n, submit("own", &own)).unwrap();
+    let e = put(&cara, &mut n, decide("own", &own, &r1, true)).unwrap_err();
+    assert!(e.contains("another user approves"), "{e}");
+
+    // The right taken away after the page was read: refused at the act,
+    // and the approval given by it counts no more.
+    admin(&url, "admin", RightsCommand::Unassign { id: by }).unwrap();
+    drop(cara);
+    cara = rejoin(&server, "cara");
+    let e = put(&cara, &mut n, decide("wide", &p.seen, &r1, false)).unwrap_err();
+    assert!(e.contains("needs review on the route"), "{e}");
+    let q = plan(&eva, &mut n, "wide", Default::default()).unwrap();
+    assert!(names(&q.refusal.unwrap(), &r1));
+    let refused = audited(&url, "cara", "refused");
+    assert!(refused.len() >= 5, "{refused:?}");
+    assert_eq!(rows(&url, MAIN), main);
+    drop((cara, eva));
     server.stop();
     drop(cluster);
 }

@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (a route's checkers approve its part of every branch)
+
+**Decision (2026-12-25):** question 38, yes: who may approve on a route approves that route's part
+of every branch covering it, without a right on the branch. Built, in active development (not
+approved yet). [Who may do what](../user-guide/server.md#branches-over-routes-on-a-network-o17-r5-in-active-development),
+[security review](server-security-review.md#branches-submitted-approved-and-merged-in-ohl-design-2026-12-24).
+
+- **That part only**, by a right that holds the route whole. Nothing else on the branch is given.
+- **Never on a branch they made**, as before. A route the branch only reaches still needs its admin
+  or a wider branch (question 39 stays).
+- **It counts for the assignments there are**, from the server's update on, and for the branches open
+  now. *What changes*, the Assignments page and a user's own rights in OHL-Design say it.
+- **The audit names the right** an approval was given by.
+- **A project file is unchanged**: it has no right to review a route. The reviewers named and the
+  admins approve there; its audit now says which of the two.
+
 ## 2026-12-25 (the exports carry the moments on the joints)
 
 Built, in active development (not approved yet). From the review of the code of 2026-12-24.
@@ -262,7 +278,6 @@ Built, in active development (not approved yet).
 - **Values nobody has confirmed** (typical, assumed, invented) are said as not on the safe side with every result,
   with the entry's name, not only listed as to be confirmed: a verdict reads the same with them as with real ones.
 
-
 ## 2026-12-24 (smaller corrections of the structures)
 
 Found in a review of the whole code. Built, in active development (not
@@ -334,7 +349,6 @@ messages or in a file. [Security review](server-security-review.md#the-review-of
   on with the keys held.
 - **The folder of copies is made again** when the system cleaned it away while the server runs, and
   refused when others may enter it.
-
 
 ## 2026-12-24 (what is brought into a project replaces nothing of its name unasked)
 
@@ -451,8 +465,8 @@ yet). [Routes](../user-guide/ohl-server.md#routes), [Branches](../user-guide/ohl
 - **The Lines page stays**, for networks with one model per line and for importing.
 - **The map's overlay is asked again when the branch's last change differs** (question 40, as
   recommended): the app looks every 30 s, the server pushes nothing.
-- **Not built, asked again**: question 38, a route's own checkers approving on every branch over it.
-  It widens who may approve; the page shows who may.
+- **Not built with it**: question 38, a route's own checkers approving on every branch over it.
+  It widens who may approve; the page shows who may. (Decided and built 2026-12-25.)
 
 ## 2026-12-24 (how a plugin is run, and places far away in the calculating core)
 

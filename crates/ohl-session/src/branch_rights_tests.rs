@@ -226,14 +226,25 @@ fn approvals_per_route_lapse_only_where_the_part_changed() {
         .unwrap();
     assert_eq!(needed, routes(&["main", "branch"]));
     // Not a reviewer, the maker: refused.
-    assert!(s.decide_route_approval("cat", "w", None, true, "").is_err());
-    assert!(s.decide_route_approval("ben", "w", None, true, "").is_err());
+    assert!(
+        s.decide_route_approval("cat", "w", None, true, "", None)
+            .is_err()
+    );
+    assert!(
+        s.decide_route_approval("ben", "w", None, true, "", None)
+            .is_err()
+    );
     assert_eq!(
-        s.decide_route_approval("dan", "w", None, true, "fine")
+        s.decide_route_approval("dan", "w", None, true, "fine", None)
             .unwrap()
             .len(),
         2
     );
+    // By which right is in the branch's audit. (A project file has no right
+    // to review a route: a reviewer named, or an admin.)
+    let last = s.route_branch_audit(Some("w")).unwrap().pop().unwrap();
+    assert_eq!((last.act.as_str(), last.user.as_str()), ("approved", "dan"));
+    assert!(last.detail.ends_with("(by a reviewer named)"), "{last:?}");
     // A later change of route main lapses its approval only.
     s.select_line("w").unwrap();
     shift(&mut s, "ben", &a, 0.1).unwrap();
@@ -249,7 +260,7 @@ fn approvals_per_route_lapse_only_where_the_part_changed() {
         .unwrap_err()
         .to_string();
     assert!(err.contains(&route_words("main")), "{err}");
-    s.decide_route_approval("dan", "w", Some("main"), true, "")
+    s.decide_route_approval("dan", "w", Some("main"), true, "", None)
         .unwrap();
     let out = s
         .merge_route_branch("ben", "w", None, None, &Choices::new())
@@ -282,8 +293,9 @@ fn a_rejection_holds_the_merge_and_an_admin_merges_alone() {
     s.commit("ben", "moved").unwrap();
     s.submit_route_branch("ben", "w", &["dan".into(), "cat".into()], "")
         .unwrap();
-    s.decide_route_approval("cat", "w", None, true, "").unwrap();
-    s.decide_route_approval("dan", "w", None, false, "too far")
+    s.decide_route_approval("cat", "w", None, true, "", None)
+        .unwrap();
+    s.decide_route_approval("dan", "w", None, false, "too far", None)
         .unwrap();
     s.select_line(MAIN).unwrap();
     assert!(
@@ -389,7 +401,7 @@ fn property_no_user_writes_outside_their_rights() {
                 if rng.below(2) == 0 {
                     let _ = s.submit_route_branch(user, &b, &["dan".into(), "cat".into()], "");
                     let r = users[rng.below(users.len())];
-                    let _ = s.decide_route_approval(r, &b, None, rng.below(4) != 0, "");
+                    let _ = s.decide_route_approval(r, &b, None, rng.below(4) != 0, "", None);
                 }
                 let protected = s.find_ref(MAIN).unwrap().is_some_and(|r| r.protected);
                 let m = s.membership(user, &b).ok();
@@ -762,6 +774,34 @@ fn property_branch_grants_stay_on_their_branch() {
         for user in users {
             let r = d.compile(user, &NoModels);
             let plain = without_branches.compile(user, &NoModels);
+            // (5) who approves a route's part of w: never its maker; by a
+            // review on the branch, or on the route whole when w covers it
+            // (question 38); never against a deny.
+            for route in &widened {
+                let whole = Target::Route { line: "L", route };
+                let on_w = Target::OnBranch {
+                    branch: w,
+                    target: &whole,
+                };
+                let denied = d.assignments.iter().any(|a| {
+                    a.deny
+                        && a.subject == Subject::User(user.into())
+                        && a.scope.line.as_deref().is_none_or(|l| l == "L")
+                        && a.scope.route.as_deref().is_none_or(|x| x == route)
+                        && a.role.as_deref().is_none_or(|role| {
+                            d.roles
+                                .get(role)
+                                .is_some_and(|(x, _)| x.contains(Permission::Review))
+                        })
+                });
+                let review = r.allows(Permission::Review, &on_w)
+                    || (covered.contains(route) && plain.allows(Permission::Review, &whole));
+                assert_eq!(
+                    may_approve(&r, &w, route).is_ok(),
+                    user != maker && review && !denied,
+                    "round {round}: {user} approves {route}"
+                );
+            }
             for kind in kinds {
                 for on in route_sets {
                     let on: Vec<String> = on.iter().map(|x| (*x).to_owned()).collect();
@@ -839,6 +879,88 @@ fn property_branch_grants_stay_on_their_branch() {
                 }
             }
         }
+    }
+}
+
+/// Question 38 (2026-12-25): who may review a route approves its part of
+/// every branch covering it, by that right.
+#[test]
+fn a_route_reviewer_approves_the_routes_part_of_every_branch() {
+    let part = |f: &dyn Fn(&mut Scope)| {
+        let mut s = route_scope("R1");
+        f(&mut s);
+        s
+    };
+    let d = net(vec![
+        assign(1, "user:bob", "designer", route_scope("R1"), "max"),
+        assign(2, "user:cid", "checker", route_scope("R1"), "max"),
+        assign(3, "user:ann", "route_admin", route_scope("R1"), "max"),
+        // Parts of the route: not the route.
+        assign(
+            4,
+            "user:dee",
+            "checker",
+            part(&|s| s.kind = Some("structure".into())),
+            "max",
+        ),
+    ]);
+    let both = vec!["R1".to_owned(), "R2".to_owned()];
+    let w = BranchRef {
+        line: "L",
+        name: "w",
+        maker: "bob",
+        routes: &both,
+    };
+    let right = |d: &RightsData, who: &str, b: &BranchRef, route: &str| {
+        may_approve(&d.compile(who, &NoModels), b, route)
+    };
+    assert_eq!(right(&d, "cid", &w, "R1"), Ok(ApprovalRight::Route(2)));
+    assert_eq!(right(&d, "ann", &w, "R1"), Ok(ApprovalRight::Admin(3)));
+    // Their route only, on a branch covering it only.
+    assert!(right(&d, "cid", &w, "R2").is_err());
+    assert!(right(&d, "cid", &w, "").is_err(), "the model's own history");
+    let elsewhere = BranchRef {
+        routes: &both[1..],
+        ..w
+    };
+    assert!(right(&d, "cid", &elsewhere, "R1").is_err());
+    assert!(right(&d, "dee", &w, "R1").is_err(), "a part of the route");
+    // It gives nothing else on the branch.
+    let cid = d.compile("cid", &NoModels);
+    let t = object(Kind::Structure, "T1", &both[..1]);
+    for p in [Permission::Edit, Permission::Review] {
+        assert!(!cid.allows(p, &Target::Branch(w)));
+        assert!(!cid.allows(
+            p,
+            &Target::OnBranch {
+                branch: w,
+                target: &t
+            }
+        ));
+    }
+    // Never on a branch they made.
+    let own = BranchRef { maker: "cid", ..w };
+    assert!(right(&d, "cid", &own, "R1").is_err());
+    // A right on the branch comes first (its number is the audit's).
+    let mut d2 = d.clone();
+    d2.assignments.push(assign(
+        5,
+        "user:cid",
+        "checker",
+        branch_scope("w", "R1"),
+        "ann",
+    ));
+    assert_eq!(right(&d2, "cid", &w, "R1"), Ok(ApprovalRight::Branch(5)));
+    // Taken away, or denied: on the route or everywhere.
+    d2.assignments.retain(|a| a.id == 1);
+    assert!(right(&d2, "cid", &w, "R1").is_err());
+    for scope in [route_scope("R1"), Scope::network()] {
+        let mut d3 = d.clone();
+        d3.assignments.push(Assignment {
+            deny: true,
+            ..assign(9, "user:cid", "checker", scope, "max")
+        });
+        assert!(right(&d3, "cid", &w, "R1").is_err());
     }
 }
 
