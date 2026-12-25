@@ -9,7 +9,8 @@
 //! clearance reports (part 3: the last runs of Checks › Wire clearances
 //! and Checks › Internal clearances, a cross-section or a view at each),
 //! the wind and weight spans, the departure angles with the blowout, the
-//! usage of the last runs and the alignment points ([`solved`])
+//! usage of the last runs and the alignment points ([`solved`]), the
+//! material per structure ([`listed`])
 //! ([`ohl_reports`]) as one printable page,
 //! their tables, and their points and lines as KML and shapefiles. Built as the check windows (Setup and Results, Run in
 //! the footer with what it computes and about how long, a progress bar
@@ -32,6 +33,7 @@ use crate::job::Job;
 use crate::model::Model;
 use crate::run_on::{Reads, RunOn};
 
+mod listed;
 mod solved;
 pub use solved::{LoadsRun, Solves, UsageRuns};
 
@@ -101,11 +103,13 @@ pub enum Kind {
     Usage,
     /// The alignment points.
     Alignments,
+    /// The material per structure.
+    Material,
 }
 
 impl Kind {
     /// Every report, in the window's order.
-    pub const ALL: [Kind; 11] = [
+    pub const ALL: [Kind; 12] = [
         Kind::Summary,
         Kind::Criteria,
         Kind::Heights,
@@ -117,6 +121,7 @@ impl Kind {
         Kind::Departure,
         Kind::Usage,
         Kind::Alignments,
+        Kind::Material,
     ];
 
     /// Made from a check window's last run (not from the line as it is).
@@ -152,6 +157,7 @@ impl Kind {
             Kind::Departure => "Departure angles and blowout",
             Kind::Usage => "Usage",
             Kind::Alignments => "Alignment points",
+            Kind::Material => "Material per structure",
         }
     }
 
@@ -215,6 +221,11 @@ impl Kind {
                 "Each alignment's points: station, coordinates, the angle turned there, the \
                  bearing and the length to the next point, the structure standing on it"
             }
+            Kind::Material => {
+                "The bill of parts (Bill of materials: parts) as a page: each structure's parts \
+                 with where they come from, and all of them added up; what the parts library \
+                 does not hold is said first; no prices"
+            }
         }
     }
 }
@@ -233,7 +244,7 @@ const REPORT_HELP: (&str, &str) = (
      clearances: their findings as they are, and a cross-section or a view at each. The usage \
      report is made from the last runs of Checks › Wire tensions, Strings and Structure loads. The \
      wind and weight spans and the departure angles are solved here, in every weather case \
-     ticked.",
+     ticked. The material per structure is made from the parts library (Libraries › Parts).",
 );
 
 /// *2 What it covers*' (?).
@@ -246,7 +257,7 @@ const SCOPE_HELP: (&str, &str) = (
      its own state (initial, after creep, after load, max sag): take the case of the largest \
      sag for the lowest points. The wind and weight spans and the departure angles take several \
      weather cases (every one when nothing is unticked), the alignment points the alignments and \
-     routes ticked. The criteria report is always the whole line's.",
+     routes ticked, the material the structures holding the sections ticked. The criteria report is always the whole line's.",
 );
 
 /// *3 Options*' (?).
@@ -405,6 +416,8 @@ pub struct ReportsWindow {
     pub radial: bool,
     /// The heights without the wires.
     pub no_wires: bool,
+    /// The material with each structure on a printed page of its own.
+    pub page_each: bool,
     /// The weather case of the wires (an index in the model's cases; none:
     /// the coldest without wind and ice).
     pub wire_case: Option<usize>,
@@ -544,7 +557,8 @@ impl ReportsWindow {
             .filter(|s| ids.contains(&s.id))
             .map(|s| s.id.clone())
             .collect();
-        if out.is_empty() && (self.kind == Kind::Summary || self.kind.solves()) {
+        if out.is_empty() && (self.kind == Kind::Summary || self.kind.solves() || self.kind.lists())
+        {
             return Err("no section taken (2 What it covers)".into());
         }
         Ok(out)
@@ -673,6 +687,13 @@ impl ReportsWindow {
                 &(checks.runs.usage, checks.usage.stale()),
             ),
             Kind::Alignments => a.the("the scope", &self.alignments_taken(model)),
+            Kind::Material => a
+                .the("the scope", &self.scope)
+                .the("the options", &self.page_each)
+                .the(
+                    "the parts library",
+                    &listed::library_written(model, crate::library::LibraryKind::Parts),
+                ),
             Kind::Spans | Kind::Departure => a
                 .the("the scope", &self.scope)
                 .the(
@@ -725,6 +746,7 @@ impl ReportsWindow {
             Kind::DesignCode => return self.start_design_code(model, ctx, checks),
             Kind::Usage => return self.start_usage(model, ctx, checks),
             Kind::Alignments => return self.start_alignments(model, ctx, checks),
+            Kind::Material => return self.start_material(model, ctx, checks),
             Kind::Spans | Kind::Departure => return self.start_solves(model, ctx, checks),
             _ => {}
         }
@@ -878,7 +900,8 @@ impl ReportsWindow {
                 | Kind::Spans
                 | Kind::Departure
                 | Kind::Usage
-                | Kind::Alignments => Err("made by its own start".into()),
+                | Kind::Alignments
+                | Kind::Material => Err("made by its own start".into()),
                 Kind::Summary => {
                     let solved = case.map(|(c, shapes)| {
                         let shapes = shapes.unwrap_or_else(|| {
@@ -1547,6 +1570,7 @@ impl ReportsWindow {
                     ui.colored_label(ui.visuals().warn_fg_color, egui::RichText::new(e).small());
                 }
             }
+            Kind::Material => self.material_ui(ui),
             Kind::Criteria | Kind::Alignments => {
                 ui.label(egui::RichText::new("No options.").small().weak());
             }
@@ -1673,6 +1697,7 @@ fn export_bytes(m: &Made, what: Export) -> Result<(String, Vec<u8>), String> {
         Kind::Departure => "departure-angles",
         Kind::Usage => "usage",
         Kind::Alignments => "alignment-points",
+        Kind::Material => "material",
     };
     let layers = || {
         m.layers

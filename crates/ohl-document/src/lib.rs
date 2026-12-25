@@ -96,12 +96,15 @@ fn head_with(h: &mut String, title: &str, what: &str, date: &str, extra: &str) {
     let _ = writeln!(h, "<p class=\"warn\">{}</p>", esc(WARNING));
 }
 
-/// A list of `items`, those starting with NOT ON THE SAFE SIDE or NOT
-/// CHECKED marked.
+/// A list of `items`, those starting with NOT ON THE SAFE SIDE, NOT
+/// CHECKED or NOT COUNTED marked.
 pub fn list(h: &mut String, items: &[String]) {
     h.push_str("<ul>\n");
     for i in items {
-        if i.starts_with("NOT ON THE SAFE SIDE") || i.starts_with("NOT CHECKED") {
+        if ["NOT ON THE SAFE SIDE", "NOT CHECKED", "NOT COUNTED"]
+            .iter()
+            .any(|w| i.starts_with(w))
+        {
             let _ = writeln!(h, "<li class=\"notsafe\">{}</li>", esc(i));
         } else {
             let _ = writeln!(h, "<li>{}</li>", esc(i));

@@ -412,6 +412,11 @@ pub(crate) struct Loaded {
 }
 
 impl Loaded {
+    /// The libraries' folders.
+    pub(crate) fn libraries(&self) -> &crate::project::Libraries {
+        &self._libraries
+    }
+
     /// The cross-section library of the structure models (empty: none).
     pub(crate) fn section_library(&self) -> Result<ohl_sections::SectionLibrary, String> {
         match &self._libraries.sections {

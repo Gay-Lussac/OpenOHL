@@ -53,6 +53,9 @@ line as documents:
   checks ([below](#usage)).
 - **Alignment points** — station, coordinates, line angle, the lengths
   between and the structure at each ([below](#alignment-points)).
+- **Material per structure** — the bill of parts as a page: each
+  structure's parts with where they come from, and all of them added up
+  ([below](#material-per-structure)).
 
 Each report is **one printable page** (HTML, no external resources:
 open it in any web browser and print it, or print it to PDF; headings
@@ -91,13 +94,13 @@ changed since the last run; **Run** again then.
 
 | Control | What it does | Default |
 |---|---|---|
-| Line summary, Criteria report, Structure heights, Clearance report, Wire clearance report, Internal clearance report, Load cases by a design code, Wind and weight spans, Departure angles and blowout, Usage, Alignment points | The report made; under them what it holds. | Line summary |
+| Line summary, Criteria report, Structure heights, Clearance report, Wire clearance report, Internal clearance report, Load cases by a design code, Wind and weight spans, Departure angles and blowout, Usage, Alignment points, Material per structure | The report made; under them what it holds. | Line summary |
 
 ### 2 What it covers
 
 | Control | What it does | Default |
 |---|---|---|
-| Circuits, Routes and alignments, Sections | As in the checks: the sections of the circuits, routes or alignments ticked, or ticked one by one (none ticked: the whole line). The summary takes these sections and the structures holding them; the heights the structures holding them. | The whole line |
+| Circuits, Routes and alignments, Sections | As in the checks: the sections of the circuits, routes or alignments ticked, or ticked one by one (none ticked: the whole line). The summary takes these sections and the structures holding them; the heights and the material the structures holding them. | The whole line |
 | Weather case (line summary) | The weather case of the spans' attachment, mid and low points. Each section is in its own state (initial, after creep, after load, max sag; Sections table). For the lowest points take the case of the largest sag (the hottest or the iced one). A case not solved yet is solved in the run. | The case shown |
 | Weather case (structure heights, with the wires) | The weather case of the wires' heights above the ground. For the highest wires take the coldest case without wind and ice (the least sag). A case not solved yet is solved in the run. | The coldest case without wind and ice |
 | Wire clearance report, Internal clearance report | No choice: the **last run** of Checks › Wire clearances (its rule file, cases, wind, circuits and routes as its window has them) or of Checks › Internal clearances (its rules, cases and scope). The line under it says how that run stands — not run yet, how many clearances (parts) were below a rule and how many cross-sections (views) it holds, or, in orange, that it is out of date. | — |
@@ -126,6 +129,7 @@ to route …: … sections checked; … other routes not checked"
 | Each section's own calculation (departure angles) | Each section in the condition and by the method set for it (Sections table), as the views draw it. One more solve of the line per weather case and wind side. | Ticked |
 | as strung; after creep; after the heaviest load; after creep or load, whichever sags more (wind and weight spans, departure angles) | The conditions of the wires the report is made in, every section by finite elements: one more solve of the line per weather case for each. After creep or load the wires hang lower: the vertical angles are larger, and the weight spans differ where the supports stand at different heights. | as strung |
 | Use local conditions (at the bottom; wind and weight spans, departure angles) | Solves the line with the structures' local wind, snow and ice on their spans, as in the checks: the wind for strength (wind and weight spans) or for clearances (departure angles). | Not ticked |
+| Each structure on its own page (material per structure) | On the printable page every structure's list starts a new printed page: one sheet to go with its material. | Not ticked |
 | (usage, alignment points) | No options. | — |
 | (clearance reports) | No options: the report is the check's. Cross-sections (views) are drawn for the worst 1000 findings below a rule and, in the clearance and internal clearance reports, for every rule's lowest; the table lists every finding (row). | — |
 
@@ -600,6 +604,31 @@ KML and shapefiles: the points and the alignments as lines.
 
 ![The Reports window, Results tab: the alignment points of the synthetic example, the main route and its branch, with station, distance and coordinates](../images/reports/reports-alignments.png)
 
+### Material per structure
+
+The [bill of parts](bom-and-cost.md#parts) of the parts library (Libraries ›
+Parts) as a page, the numbers those of **Bill of materials › Parts…** and
+`ohl parts` (tested):
+
+1. **NOT COUNTED** first: a structure type or insulator assembly the parts
+   library does not list, a part an assembly names that it does not hold.
+   What concerns one structure stands at that structure.
+2. **All structures**: each part added up, its unit, mass and keys (a
+   supplier's code, …), and on how many structures it is.
+3. **Structure by structure**: type, extension, routes and mass; its parts
+   with their quantity, unit, mass and where they come from (the structure
+   type, its extension, an insulator assembly and how many of it, the
+   assemblies between).
+
+Not in it: prices; the wires, jumpers, spacers, dampers and drums (the [bill
+of materials](bom-and-cost.md)); the foundations (Bill of materials: parts ›
+Foundations). A part whose mass the library does not give is counted, its
+mass left out and said. In the window, **Table** shows the parts of every
+structure, the structures with their mass, or the totals. KML and
+shapefiles: a point per structure with its mass.
+
+![The Reports window, Results tab: the material per structure of the synthetic example, what the parts library does not hold said first, each structure's parts with quantity, mass and source](../images/reports/reports-material.png)
+
 ## Not on the safe side
 
 Each report says what it leaves out, why that can be unsafe and what
@@ -684,6 +713,8 @@ ohl report departure LINE --weather CASES.ohlwc [--case NAME] [--condition …] 
 ohl report usage LINE --weather CASES.ohlwc [--case NAME] [--rules R.ohlr …] [--load-cases L.ohllc] \
     [--html F.html] [--csv F.csv]
 ohl report alignments LINE [--alignment ID …] [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
+ohl report material LINE [--parts F.ohlparts|FOLDER] [--section ID …] [--circuit NAME …] [--page-each] \
+    [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
 ```
 
 The spans and the departure angles take every case of `--weather`, or
@@ -697,6 +728,10 @@ rules of each kind), the load cases from `--load-cases` (else the one
 `.ohllc` next to the line). What has no rules or no load cases is said
 first, NOT CHECKED. `--csv` writes the main table, and the report's other
 tables beside it (`F-structures.csv`, `F-blowout.csv`, …).
+
+`ohl report material` takes the parts library as `ohl parts` does:
+`--parts`, else the project's own, else the `.ohlparts` files next to the
+line.
 
 The wire clearance report runs the check as `ohl line --rules` does
 (each case solved with its jumpers, the rules by their calculation, the

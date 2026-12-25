@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! `ohl report spans|departure|usage|alignments` on the example line: the
-//! files written, the sum of the weight span's parts, the usage equal to
-//! `ohl tensions`', and what is not checked said.
+//! `ohl report spans|departure|usage|alignments|material` on the example
+//! line: the files written, the sum of the weight span's parts, the usage
+//! equal to `ohl tensions`', the material to `ohl parts`', and what is not
+//! checked said.
 
 mod common;
 use common::{example, ohl, ok, text};
@@ -31,11 +32,23 @@ fn dir(name: &str) -> Dir {
     Dir(d)
 }
 
-/// The rows of a CSV table without quoted cells.
+/// The rows of a CSV table (no line break in a cell; comments at its end
+/// left out).
 fn rows(csv: &str) -> Vec<Vec<String>> {
     csv.lines()
         .skip(1)
-        .map(|l| l.split(',').map(str::to_owned).collect())
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| {
+            let (mut cells, mut quoted) = (vec![String::new()], false);
+            for c in l.chars() {
+                match c {
+                    '"' => quoted = !quoted,
+                    ',' if !quoted => cells.push(String::new()),
+                    c => cells.last_mut().unwrap().push(c),
+                }
+            }
+            cells
+        })
         .collect()
 }
 
@@ -214,4 +227,53 @@ fn the_usage_is_the_checks_own() {
         "{}",
         text(&bad)
     );
+}
+
+/// The material is the bill of `ohl parts`: its totals, and the structures
+/// of a section only; what the parts library lacks is said.
+#[test]
+fn the_material_is_the_bill_of_parts() {
+    let d = dir("material");
+    let (html, csv, totals) = (d.file("m.html"), d.file("m.csv"), d.file("bill.csv"));
+    let out = ok(&ohl(&[
+        "report",
+        "material",
+        &line(),
+        "--page-each",
+        "--html",
+        &html,
+        "--csv",
+        &csv,
+    ]));
+    assert!(out.contains("result: NOT ALL CHECKED"), "{out}");
+    assert!(
+        out.contains("NOT COUNTED — T7: structure type type-06 not in the parts library"),
+        "{out}"
+    );
+    ok(&ohl(&["parts", &line(), "--totals-csv", &totals]));
+    let sums = |text: &str, part: usize, quantity: usize| {
+        let mut out = std::collections::BTreeMap::new();
+        for r in rows(text) {
+            *out.entry(r[part].clone()).or_insert(0.0) += r[quantity].parse::<f64>().unwrap();
+        }
+        out
+    };
+    let bill = sums(&d.read("bill.csv"), 0, 3);
+    assert_eq!(sums(&d.read("m-totals.csv"), 0, 2), bill);
+    let per = sums(&d.read("m.csv"), 4, 6);
+    assert_eq!(per, bill);
+    assert!(d.read("m.html").contains("<h3>T7</h3>"));
+    // One section: its structures only.
+    let one = d.file("one.csv");
+    ok(&ohl(&[
+        "report",
+        "material",
+        &line(),
+        "--section",
+        "S1",
+        "--csv",
+        &one,
+    ]));
+    let held = rows(&d.read("one-structures.csv")).len();
+    assert!(held > 0 && held < rows(&d.read("m-structures.csv")).len());
 }

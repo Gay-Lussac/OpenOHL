@@ -294,3 +294,58 @@ fn the_parts_window_compares_with_another_project_line() {
             .is_some()
     );
 }
+
+/// The material per structure in the Reports window: the bill of the
+/// parts window, structure by structure; out of date when the parts library
+/// is written again; its picture for the guide.
+#[test]
+fn the_material_report_is_the_window_s_bill() {
+    let m = project_with_parts("material-report");
+    let bill = {
+        let (library, _) = crate::parts_bill::library(&m).unwrap();
+        ohl_bom::parts::parts_bill(&m.line, &library)
+    };
+    let mut h = app(m);
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.reports.show(&r.model, 0);
+        r.reports.kind = crate::reports::Kind::Material;
+    }
+    h.run();
+    h.get_by_label("Each structure on its own page");
+    h.get_by_label("Run").click();
+    run_until(&mut h, |a| {
+        let r = a.ready().unwrap();
+        r.reports.job.result.is_some() && !r.reports.job.running()
+    });
+    h.run_steps(10);
+    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
+        && let Ok(image) = h.render()
+    {
+        let path = std::path::PathBuf::from(dir).join("reports-material.png");
+        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+    }
+    let r = h.state_mut().ready().unwrap();
+    let made = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
+    assert_eq!(made.table.rows.len(), bill.per_structure().len());
+    for (row, (structure, total)) in made.table.rows.iter().zip(bill.per_structure()) {
+        assert_eq!((&row.0[0], &row.0[4]), (&structure, &total.part));
+        assert_eq!(row.0[6], ohl_bom::parts::quantity_text(total.quantity));
+    }
+    assert!(
+        made.not_safe
+            .iter()
+            .any(|n| n.starts_with("NOT COUNTED — T7"))
+    );
+    let checks = crate::reports::Checks::default();
+    assert_eq!(r.reports.out_of_date(&r.model, &checks), None);
+    let file = &LibraryKind::Parts.files(&r.model.sources)[0];
+    std::fs::File::options()
+        .append(true)
+        .open(file)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(5))
+        .unwrap();
+    let said = r.reports.out_of_date(&r.model, &checks).unwrap();
+    assert!(said.contains("the parts library"), "{said}");
+}

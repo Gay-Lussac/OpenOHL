@@ -34,6 +34,8 @@
 //!   string and the structure checks in one document.
 //! - [`alignment_points`]: the **alignment points** — stations,
 //!   coordinates, angles and lengths.
+//! - [`material`]: the **material per structure** — the bill of parts as a
+//!   page, structure by structure and added up.
 //! - [`gis`]: the reports' points and lines as **KML** (WGS84) and as
 //!   **shapefiles** (the line's coordinate system).
 //!
@@ -49,6 +51,7 @@ pub mod figure;
 pub mod gis;
 pub mod heights;
 pub mod internal;
+pub mod material;
 pub mod sheet_tables;
 mod sides;
 pub mod span_report;

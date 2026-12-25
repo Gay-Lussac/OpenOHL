@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (the material per structure as a page)
+
+Built, in active development (not approved yet).
+[Material per structure](../user-guide/reports.md#material-per-structure), roadmap O34 part 5.
+
+- **The bill of parts, not a second count**: the report reads `ohl_bom::parts::parts_bill` and lays it out
+  per structure; its numbers are those of the parts window and `ohl parts`.
+- **What the parts library lacks comes first**, NOT COUNTED, and the headline is then not a plain one.
+- **No prices.** They stay in the cost estimate.
+
 ## 2026-12-25 (reports: how a headline is judged; a rule file written back whole)
 
 Built, in active development (not approved yet).

@@ -5,7 +5,8 @@
 //! `ohl report`: the reports of a line as documents ([`ohl_reports`]) —
 //! the line summary, the criteria report, the structure heights, the
 //! clearance reports, the wind and weight spans, the departure angles and
-//! the blowout, the usage and the alignment points, as a printable HTML page, their main table as CSV,
+//! the blowout, the usage, the alignment points and the material per
+//! structure, as a printable HTML page, their main table as CSV,
 //! and their points and lines as KML and shapefiles. Reads the line and
 //! solves the one weather case of the spans' points as `ohl line` does;
 //! the clearance report runs the check as `ohl zones` does, the wire
@@ -64,6 +65,9 @@ pub enum Kind {
     /// The alignment points: station, coordinates, line angle, lengths
     /// between, the structure there.
     Alignments,
+    /// The material per structure: the bill of parts (`ohl parts`,
+    /// --parts) structure by structure and added up.
+    Material,
 }
 
 impl Kind {
@@ -80,6 +84,7 @@ impl Kind {
             Self::Departure => "departure",
             Self::Usage => "usage",
             Self::Alignments => "alignments",
+            Self::Material => "material",
         }
     }
 }
@@ -99,7 +104,7 @@ fn parse_condition(text: &str) -> Result<ohl_loads::WireCondition, String> {
 #[derive(Args)]
 pub struct ReportArgs {
     /// The report: summary, criteria, heights, clearances, wires,
-    /// internal, spans, departure, usage or alignments.
+    /// internal, spans, departure, usage, alignments or material.
     #[arg(value_enum)]
     pub kind: Kind,
     #[command(flatten)]
@@ -134,6 +139,14 @@ pub struct ReportArgs {
     /// file says `local = true` under `[check]`).
     #[arg(long)]
     pub local: bool,
+    /// Material: the parts library, a .ohlparts file or a folder of them
+    /// (default: the project's own, else the .ohlparts files next to the
+    /// line).
+    #[arg(long)]
+    pub parts: Option<PathBuf>,
+    /// Material: each structure on a printed page of its own.
+    #[arg(long)]
+    pub page_each: bool,
     /// Clearances: the measure checked when the rule file has both:
     /// vertical or radial.
     #[arg(long)]
@@ -145,7 +158,8 @@ pub struct ReportArgs {
     /// Clearances: read no point cloud (the ground only).
     #[arg(long, conflicts_with = "cloud")]
     pub no_cloud: bool,
-    /// A section of the summary, by id (repeatable; with --circuit: every
+    /// A section of the summary, the spans, the departure angles or the
+    /// material (its structures), by id (repeatable; with --circuit: every
     /// section either takes; none: every section).
     #[arg(long)]
     pub section: Vec<String>,
@@ -193,7 +207,7 @@ pub struct ReportArgs {
     #[arg(long)]
     pub html: Option<PathBuf>,
     /// Write its main table as CSV here (summary: the spans, else the
-    /// sections; heights: the structures). Spans, departure, usage: the
+    /// sections; heights: the structures). Spans, departure, usage, material: the
     /// report's other tables beside it, as `F-<table>.csv`.
     #[arg(long)]
     pub csv: Option<PathBuf>,
@@ -279,7 +293,7 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
     let started = std::time::Instant::now();
     if matches!(
         a.kind,
-        Kind::Spans | Kind::Departure | Kind::Usage | Kind::Alignments
+        Kind::Spans | Kind::Departure | Kind::Usage | Kind::Alignments | Kind::Material
     ) {
         let crs = line.crs.clone();
         let made = made(a, l, &cases, &title, &date)?;
@@ -299,7 +313,7 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
         return written(a, &crs, &title, &made.document, made.layers.as_deref(), csv);
     }
     let (document, layers, csv) = match a.kind {
-        Kind::Spans | Kind::Departure | Kind::Usage | Kind::Alignments => {
+        Kind::Spans | Kind::Departure | Kind::Usage | Kind::Alignments | Kind::Material => {
             unreachable!("made above")
         }
         Kind::Clearances => {
@@ -749,7 +763,7 @@ fn taken(
 }
 
 /// The reports of the wind and weight spans, the departure angles, the
-/// usage and the alignment points.
+/// usage, the alignment points and the material.
 fn made(
     a: &ReportArgs,
     l: crate::analysis_run::Loaded,
@@ -777,6 +791,9 @@ fn made(
     }
     if a.kind == Kind::Usage {
         return usage(a, l, title, date);
+    }
+    if a.kind == Kind::Material {
+        return material(a, &l, title, date);
     }
     let sections: Option<std::collections::BTreeSet<String>> = (!a.section.is_empty()
         || !a.circuit.is_empty())
@@ -851,6 +868,40 @@ fn made(
     Ok(ohl_reports::departure::report(
         &whole, &d, &limits, title, date,
     ))
+}
+
+/// The material per structure: the bill of `ohl parts`.
+fn material(
+    a: &ReportArgs,
+    l: &crate::analysis_run::Loaded,
+    title: &str,
+    date: &str,
+) -> Result<ohl_reports::Report, String> {
+    let (library, _) = crate::parts_run::library(&a.model.file, a.parts.as_deref(), l.libraries())?;
+    let structures = if a.section.is_empty() && a.circuit.is_empty() {
+        None
+    } else {
+        let ids = chosen(a, &l.line)?;
+        Some(
+            l.line
+                .sections
+                .iter()
+                .filter(|s| ids.contains(&s.id))
+                .flat_map(|s| s.points.iter().map(|p| p.structure.clone()))
+                .collect(),
+        )
+    };
+    let bill = ohl_bom::parts::parts_bill(&l.line, &library);
+    let inp = ohl_reports::material::Inputs {
+        line: &l.line,
+        bill: &bill,
+        structures: structures.as_ref(),
+        library: &library.files.join(", "),
+        missing: &library.missing_references(),
+        page_each: a.page_each,
+    };
+    let m = ohl_reports::material::material(&inp);
+    Ok(ohl_reports::material::report(&inp, &m, title, date))
 }
 
 /// The calculation of a condition of the wires by finite elements.

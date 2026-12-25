@@ -362,6 +362,38 @@ pub fn departure_layers(
     vec![l, b]
 }
 
+/// The material's layer: a point per structure, flagged where something is
+/// not counted.
+pub fn material_layers(m: &crate::material::Material) -> Vec<ReportLayer> {
+    use Kind::{Number, Text};
+    let mut l = ReportLayer::new(
+        "material",
+        vec![
+            ("id", Text),
+            ("type", Text),
+            ("extension", Text),
+            ("routes", Text),
+            ("parts", Number),
+            ("mass_kg", Number),
+        ],
+    );
+    for s in &m.structures {
+        l.push(
+            Geometry::Point(s.position),
+            vec![
+                s.structure.as_str().into(),
+                s.structure_type.as_str().into(),
+                s.extension.as_str().into(),
+                s.routes.join("; ").into(),
+                s.parts.len().into(),
+                s.mass().0.into(),
+            ],
+            !s.not_counted.is_empty(),
+        );
+    }
+    vec![l]
+}
+
 /// The alignments' layers: their points, and their lines.
 pub fn alignment_layers(a: &crate::alignment_points::AlignmentPoints) -> Vec<ReportLayer> {
     use Kind::{Number, Text};
