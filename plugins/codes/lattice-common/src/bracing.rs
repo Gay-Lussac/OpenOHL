@@ -58,6 +58,17 @@ pub struct Point {
     pub restraints: Vec<Restraint>,
 }
 
+impl Point {
+    /// In words: its joint, or the crossing.
+    pub fn name(&self) -> String {
+        if self.joint.is_empty() {
+            "the crossing".to_owned()
+        } else {
+            self.joint.clone()
+        }
+    }
+}
+
 /// A member of a run.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Piece {
@@ -244,7 +255,10 @@ impl Span {
     pub fn of_whole(mut self, b: &Bracing, whole: Option<(f64, f64)>) -> Self {
         let Some((from, to)) = whole else { return self };
         for (end, point) in self.ends.iter_mut().zip(self.points) {
-            let Some(at) = point.map(|i| b.points[i].at).filter(|_| *end == End::Inside) else {
+            let Some(at) = point
+                .map(|i| b.points[i].at)
+                .filter(|_| *end == End::Inside)
+            else {
                 continue;
             };
             let first = (at - from).abs() <= EPS;
@@ -271,14 +285,6 @@ pub fn span(b: &Bracing, id: &str, held: &[Held], axis: &Axis) -> Option<Span> {
     let hold: Vec<usize> = (0..b.points.len().min(held.len()))
         .filter(|&i| axis.held(&held[i]))
         .collect();
-    let name = |i: usize| {
-        let p = &b.points[i];
-        if p.joint.is_empty() {
-            "the crossing".to_owned()
-        } else {
-            p.joint.clone()
-        }
-    };
     let end_at = |at: f64| -> End {
         let own = |first: bool| End::Own(if first == piece.forward { 0 } else { 1 });
         if (at - s).abs() <= EPS {
@@ -326,7 +332,7 @@ pub fn span(b: &Bracing, id: &str, held: &[Held], axis: &Axis) -> Option<Span> {
         let free = pa.is_none() || pz.is_none();
         let length = if free { 2.0 * (z - a) } else { z - a };
         let side = |p: Option<usize>, at: f64| match p {
-            Some(i) => (end_at(at), name(i)),
+            Some(i) => (end_at(at), b.points[i].name()),
             None => (End::Free, "a free end".to_owned()),
         };
         let (ea, na) = side(pa, a);

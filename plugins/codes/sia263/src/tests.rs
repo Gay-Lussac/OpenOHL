@@ -31,7 +31,8 @@ fn both_eccentric(given: bool) -> EndConditions {
         why: None,
     };
     EndConditions {
-        eccentric: [c.clone(), c],
+        eccentric: [c.clone(), c.clone()],
+        restrained: [c.clone(), c],
         connected: [false; 2],
     }
 }

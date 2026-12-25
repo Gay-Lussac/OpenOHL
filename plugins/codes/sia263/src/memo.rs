@@ -6,38 +6,31 @@
 //! four load cases took more than the plugins' 5 s): a member's
 //! capacities (the same in every case but for its crossing partner) and a
 //! class 4 angle's effective section (the same for every member of that
-//! profile and steel). The same functions of the same data: the same
-//! numbers, kept for the call only ([`start`], [`stop`]).
-
-use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+//! profile and steel), kept for the call only ([`start`], [`stop`]).
 
 use crate::shared::Capacity;
 use crate::sia263::Stability;
+use ohl_lattice_common::memo::{Kept, MemberKey};
 
-/// By member, its crossing partner in tension or not, and the key of its
-/// lengths worked out from the bracing (0: none).
-type Capacities = HashMap<(String, Option<bool>, u64), (Capacity, Option<Stability>)>;
-type Effective = HashMap<(String, u64, u64), Option<([f64; 2], f64)>>;
+/// A class 4 angle's effective section: its centroid's shift, m, and its
+/// moduli over the gross ones.
+type EffectiveAngle = Option<([f64; 2], f64)>;
 
 thread_local! {
-    static ON: Cell<bool> = const { Cell::new(false) };
-    static CAPACITIES: RefCell<Capacities> = RefCell::new(HashMap::new());
-    static EFFECTIVE: RefCell<Effective> = RefCell::new(HashMap::new());
+    static CAPACITIES: Kept<MemberKey, (Capacity, Option<Stability>)> = Kept::default();
+    static EFFECTIVE: Kept<(String, u64, u64), EffectiveAngle> = Kept::default();
 }
 
 /// Keeps what is worked out until [`stop`].
 pub fn start() {
-    ON.with(|o| o.set(true));
-    CAPACITIES.with(|c| c.borrow_mut().clear());
-    EFFECTIVE.with(|c| c.borrow_mut().clear());
+    CAPACITIES.with(Kept::start);
+    EFFECTIVE.with(Kept::start);
 }
 
 /// Forgets it.
 pub fn stop() {
-    ON.with(|o| o.set(false));
-    CAPACITIES.with(|c| c.borrow_mut().clear());
-    EFFECTIVE.with(|c| c.borrow_mut().clear());
+    CAPACITIES.with(Kept::stop);
+    EFFECTIVE.with(Kept::stop);
 }
 
 /// `f`'s capacities of member `id` with partner `partner` and lengths
@@ -48,34 +41,11 @@ pub fn capacity(
     lengths: u64,
     f: impl FnOnce() -> (Capacity, Option<Stability>),
 ) -> (Capacity, Option<Stability>) {
-    if !ON.with(Cell::get) {
-        return f();
-    }
-    let key = (id.to_owned(), partner, lengths);
-    if let Some(c) = CAPACITIES.with(|c| c.borrow().get(&key).cloned()) {
-        return c;
-    }
-    let c = f();
-    CAPACITIES.with(|m| m.borrow_mut().insert(key, c.clone()));
-    c
+    CAPACITIES.with(|c| c.get(|| (id.to_owned(), partner, lengths), f))
 }
 
 /// `f`'s effective angle of profile `id` at yield `fy` (its gross minor
 /// modulus `w` told apart too), once per call.
-pub fn effective(
-    id: &str,
-    fy: f64,
-    w: f64,
-    f: impl FnOnce() -> Option<([f64; 2], f64)>,
-) -> Option<([f64; 2], f64)> {
-    if !ON.with(Cell::get) {
-        return f();
-    }
-    let key = (id.to_owned(), fy.to_bits(), w.to_bits());
-    if let Some(c) = EFFECTIVE.with(|c| c.borrow().get(&key).copied()) {
-        return c;
-    }
-    let c = f();
-    EFFECTIVE.with(|m| m.borrow_mut().insert(key, c));
-    c
+pub fn effective(id: &str, fy: f64, w: f64, f: impl FnOnce() -> EffectiveAngle) -> EffectiveAngle {
+    EFFECTIVE.with(|c| c.get(|| (id.to_owned(), fy.to_bits(), w.to_bits()), f))
 }

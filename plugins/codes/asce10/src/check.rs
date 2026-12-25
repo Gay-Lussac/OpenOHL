@@ -26,26 +26,19 @@
 use crate::asce10;
 use crate::lengths::Worked;
 use crate::model::{Analysis, Member, MemberForces, MemberKind, Supported};
-use ohl_lattice_common::check::unchecked_note;
 pub use ohl_lattice_common::check::{
     ANGLE_MOMENTS_SAID, ASSUMED, BOWED, JOINTS, LIMIT_EXCEEDED, MemberUsage, NO_YIELD,
-    NO_YIELD_COMPRESSION, NOT_SAFE, REDUNDANT_FORCE, SLACK_NO_COMPRESSION, is_single_angle,
-    limit_mark, moments_along, usage_order,
+    NO_YIELD_COMPRESSION, NOT_SAFE, REDUNDANT_FORCE, SLACK_NO_COMPRESSION, axial_member,
+    euler_load, is_single_angle, limit_mark, moments_along, shifted, usage_order,
+};
+use ohl_lattice_common::check::{
+    axial_alone, axial_and_bending, bending_left_out, bent, elastic_compression, marks,
+    moment_resistances, no_yield_compression, not_safe_mark, slack, tension_only_compression,
 };
 
 /// The share of a guy's breaking strength its design tension may reach
 /// (ASCE 10-97 3.10.5).
 pub const GUY_SHARE: f64 = 0.65;
-
-/// Euler buckling load of a member, N (none without a second moment).
-pub fn euler_load(m: &Member) -> Option<f64> {
-    let s = &m.section;
-    let kl = match m.lk {
-        Some(lk) => lk,
-        None => m.k * m.length,
-    };
-    (s.i_min > 0.0).then(|| std::f64::consts::PI.powi(2) * s.e * s.i_min / (kl * kl))
-}
 
 /// The member's usage in one case: its own forces `f`, and — a redundant
 /// member with the check on — its nominal force (`supported`: the member
@@ -62,27 +55,9 @@ pub fn member_usage(
     supported: Option<Result<Supported, String>>,
     worked: Option<&Worked>,
 ) -> MemberUsage {
-    // The crossing partner holds it out of its plane while in tension of
-    // at least 20 % of its compression in this case (Appendix B, Example
-    // 7; 2026-11-19, before: any tension).
-    // It is asked of the nominal force of a redundant member too, against
-    // that force (2026-12-24; before, as of the member's own).
-    let own = usage_of(analysis, m, f, partner_axial, kept_active, strength, worked);
-    match analysis.redundant_force {
-        Some(share) => with_redundant_force(
-            analysis,
-            m,
-            f,
-            partner_axial,
-            kept_active,
-            strength,
-            share,
-            &supported,
-            own,
-            worked,
-        ),
-        None => own,
-    }
+    ohl_lattice_common::check::member_usage(analysis, m, f, &supported, |f| {
+        usage_of(analysis, m, f, partner_axial, kept_active, strength, worked)
+    })
 }
 
 /// Whether a crossing partner of axial force `partner` holds a member of
@@ -92,130 +67,6 @@ pub fn member_usage(
 /// compression: any tension.
 pub fn partner_holds(partner: f64, own: f64) -> bool {
     partner > 0.0 && partner >= crate::lengths::CROSSING_TENSION * (-own).max(0.0)
-}
-
-/// A redundant member's usage `own` with its nominal force check
-/// (`[analysis] redundant_force`): `share` of the compression in the
-/// member it braces (`supported`), checked in compression and in tension
-/// (the direction of the bracing force is not known; a tension-only
-/// member or cable in tension only) by the same capacities as its own
-/// force; its usage the larger of its own and the nominal one, what
-/// governs saying which ([`REDUNDANT_FORCE`]). Where the braced member
-/// could not be determined: said not on the safe side (the nominal check
-/// not done). Every other member: `own`.
-#[allow(clippy::too_many_arguments)]
-fn with_redundant_force(
-    analysis: &Analysis,
-    m: &Member,
-    f: &MemberForces,
-    partner_axial: Option<f64>,
-    kept_active: bool,
-    strength: f64,
-    share: f64,
-    supported: &Option<Result<Supported, String>>,
-    mut own: MemberUsage,
-    worked: Option<&Worked>,
-) -> MemberUsage {
-    let Some(supported) = supported else {
-        return own;
-    };
-    let pct = share * 100.0;
-    let s = match supported {
-        Err(why) => {
-            own.governs.push_str(&format!(
-                " {NOT_SAFE} redundant force ({pct} %) not checked: {why} — its usage can be \
-                 higher]"
-            ));
-            return own;
-        }
-        Ok(s) => s,
-    };
-    let braced = format!(
-        "the compression of {} at {} (the member it braces{})",
-        s.member,
-        s.joint,
-        if s.via_redundant {
-            ", itself redundant: its design force"
-        } else {
-            ""
-        }
-    );
-    let nominal = share * s.force;
-    if nominal <= 0.0 {
-        own.governs.push_str(&format!(
-            " {REDUNDANT_FORCE} {braced}: none in this case — none]"
-        ));
-        return own;
-    }
-    let pieces = |axial: f64| MemberForces {
-        axial,
-        end_forces: [0.0; 12],
-        slack: false,
-        bowed: false,
-        length: f.length,
-        span_load: [0.0; 3],
-        lumped_load: [0.0; 3],
-    };
-    let mut checks = vec![usage_of(
-        analysis,
-        m,
-        &pieces(nominal),
-        partner_axial,
-        kept_active,
-        strength,
-        worked,
-    )];
-    if !matches!(m.kind, MemberKind::Tension | MemberKind::Cable) {
-        checks.push(usage_of(
-            analysis,
-            m,
-            &pieces(-nominal),
-            partner_axial,
-            kept_active,
-            strength,
-            worked,
-        ));
-    }
-    let Some(worst) = checks
-        .into_iter()
-        .filter(|u| u.usage.is_some())
-        .max_by(|a, b| usage_order(a.usage.unwrap_or(0.0), b.usage.unwrap_or(0.0)))
-    else {
-        own.governs.push_str(&format!(
-            " {REDUNDANT_FORCE} {pct} % of {:.2} kN, {braced}: {:.2} kN — no capacity]",
-            s.force / 1000.0,
-            nominal / 1000.0
-        ));
-        return own;
-    };
-    let u_nominal = worst.usage.unwrap_or(0.0);
-    let governs_nominal = match own.usage {
-        Some(u) => usage_order(u_nominal, u) == std::cmp::Ordering::Greater,
-        None => true,
-    };
-    if governs_nominal {
-        MemberUsage {
-            usage: worst.usage,
-            governs: format!(
-                "{} {REDUNDANT_FORCE} {pct} % of {:.2} kN, {braced}: {:.2} kN — governs; own \
-                 force {}]",
-                worst.governs,
-                s.force / 1000.0,
-                nominal / 1000.0,
-                own.usage
-                    .map_or("—".to_owned(), |u| format!("{:.0} %", u * 100.0))
-            ),
-        }
-    } else {
-        own.governs.push_str(&format!(
-            " {REDUNDANT_FORCE} {pct} % of {:.2} kN, {braced}: {:.2} kN, {:.0} % — own force \
-             governs]",
-            s.force / 1000.0,
-            nominal / 1000.0,
-            u_nominal * 100.0
-        ));
-        own
-    }
 }
 
 /// Usage of member `m` under forces `f` (its own, or a piece's).
@@ -229,15 +80,8 @@ fn usage_of(
     worked: Option<&Worked>,
 ) -> MemberUsage {
     let s = &m.section;
-    if m.kind == MemberKind::Tension && f.slack {
-        return MemberUsage {
-            usage: Some(0.0),
-            governs: if analysis.no_compression {
-                SLACK_NO_COMPRESSION.into()
-            } else {
-                "slack".into()
-            },
-        };
+    if let Some(u) = slack(analysis, m, f) {
+        return u;
     }
     let n = f.axial;
     let kn = |x: f64| x / 1000.0;
@@ -313,31 +157,10 @@ fn usage_of(
     } else if m.kind == MemberKind::Cable {
         Some((0.0, "slack".into()))
     } else if m.kind == MemberKind::Tension && !kept_active {
-        // Buckling is in the solve (the cap): no Euler term.
-        let bowed = if f.bowed {
-            format!("{BOWED} {:.2} kN — ", kn(-n))
-        } else {
-            String::new()
-        };
-        let cap = m.capacity_compression.map(|c| (c, " (given)")).or(s
-            .compression
-            .or(s.yield_strength.map(|y| y * s.area))
-            .map(|c| (c, "")));
-        let Some((cap, given)) = cap else {
-            // No capacity: no usage, but a bowed member says so.
-            return MemberUsage {
-                usage: None,
-                governs: bowed.trim_end_matches(" — ").to_owned(),
-            };
-        };
-        Some((
-            -n / (strength * cap),
-            format!(
-                "{bowed}compression {:.1} kN of {:.1} kN{given}",
-                kn(-n),
-                kn(cap)
-            ),
-        ))
+        match tension_only_compression(m, f, strength) {
+            Ok(axial) => Some(axial),
+            Err(none) => return none,
+        }
     } else if let Some(cap) = m.capacity_compression {
         Some((
             -n / (strength * cap),
@@ -389,138 +212,30 @@ fn usage_of(
             )),
         }
     } else {
-        let squash = s.compression.or(s.yield_strength.map(|y| y * s.area));
-        let euler = euler_load(m);
-        let cap = match (squash, euler) {
-            (Some(a), Some(b)) => Some(if b < a { (b, true) } else { (a, false) }),
-            (Some(a), None) => Some((a, false)),
-            (None, Some(b)) => Some((b, true)),
-            (None, None) => None,
-        };
-        cap.map(|(cap, buckling)| {
-            (
-                -n / (strength * cap),
-                format!(
-                    "compression {:.1} kN of {:.1} kN{}",
-                    kn(-n),
-                    kn(cap),
-                    if buckling { " (buckling)" } else { "" }
-                ),
-            )
-        })
+        elastic_compression(m, n, strength)
     };
-    let mut suffix = extra.clone();
-    if !joints.is_empty() {
-        suffix.push_str(&format!(" {JOINTS} {}]", joints.join("; ")));
-    }
-    // What the method assumed on the safe side, and what it could not
-    // check (its usage then possibly too low).
-    let (unchecked, safe): (Vec<&String>, Vec<&String>) =
-        assumed.iter().partition(|n| unchecked_note(n));
-    if !safe.is_empty() {
-        let safe: Vec<&str> = safe.iter().map(|n| n.as_str()).collect();
-        suffix.push_str(&format!(" {ASSUMED} {}]", safe.join(", ")));
-    }
-    let mut not_safe_notes: Vec<String> = unchecked.into_iter().cloned().collect();
+    let (mut suffix, mut not_safe_notes) = marks(extra, joints, assumed);
     // A single angle's end moments, left out of its check (ASCE 10-97's
     // curves take the connection's eccentricity), said when they would
     // add to its usage. Likewise any member checked for its axial force
     // alone: its bending between its joints from the loads along it (its
     // own weight, member wind, ice), said when it would add.
-    let axial_only =
-        !shifted(m, f) && (!m.is_frame() || (axial_member(m) && !analysis.single_angle_moments));
-    if axial_only && m.kind != MemberKind::Cable {
-        let [my, mz] = moments_along(f);
-        let fy = s.yield_strength;
-        let cap_y = s.moment_y.or(s.wy.zip(fy).map(|(w, y)| w * y));
-        let cap_z = s.moment_z.or(s.wz.zip(fy).map(|(w, y)| w * y));
-        let add =
-            cap_y.map_or(0.0, |c| my / (strength * c)) + cap_z.map_or(0.0, |c| mz / (strength * c));
-        if add >= ANGLE_MOMENTS_SAID {
-            not_safe_notes.push(format!(
-                "bending not checked (axial check{}): it would add {:.0} % (My {:.2}, Mz {:.2} kN \
-                 m along it)",
-                if m.is_frame() {
-                    ", single_angle_moments off — turn it on to take them"
-                } else {
-                    ": a truss member — make it a frame to take them"
-                },
-                add * 100.0,
-                kn(my),
-                kn(mz)
-            ));
-        }
-    }
-    // Compression without a yield strength: elastic buckling alone, no
-    // column curve (2026-12-21: marked; before, said in words only).
-    if n < 0.0
-        && s.yield_strength.is_none()
-        && m.capacity_compression.is_none()
-        && !matches!(m.kind, MemberKind::Cable | MemberKind::Tension)
-    {
-        not_safe_notes.push(NO_YIELD_COMPRESSION.to_owned());
-    }
+    let caps = moment_resistances(s, 1.0);
+    not_safe_notes.extend(bending_left_out(analysis, m, f, strength, caps));
+    not_safe_notes.extend(no_yield_compression(m, n));
     not_safe_notes.extend(guy_note);
     not_safe_notes.extend(uncovered_clauses(analysis, m, f, strength));
     not_safe_notes.extend(beyond_said);
-    if !not_safe_notes.is_empty() {
-        suffix.push_str(&format!(
-            " {NOT_SAFE} {} — its usage can be higher than shown; give what is missing, or \
-             check it by hand]",
-            not_safe_notes.join(", ")
-        ));
-    }
+    suffix.push_str(&not_safe_mark(&not_safe_notes));
     let axial = axial.map(|(u, mut words)| {
         words.push_str(&suffix);
         (u, words)
     });
-    if axial_only {
-        return MemberUsage {
-            usage: axial.as_ref().map(|a| a.0),
-            governs: axial.map(|a| a.1).unwrap_or_default(),
-        };
+    if !bent(analysis, m, f) {
+        return axial_alone(axial);
     }
     // The largest moments along it, not only at its ends.
-    let [my, mz] = moments_along(f);
-    let fy = s.yield_strength;
-    let cap_y = s.moment_y.or(s.wy.zip(fy).map(|(w, y)| w * y));
-    let cap_z = s.moment_z.or(s.wz.zip(fy).map(|(w, y)| w * y));
-    let mut parts: Vec<(f64, String)> = Vec::new();
-    if let Some(a) = axial {
-        parts.push(a);
-    }
-    if let Some(c) = cap_y {
-        parts.push((
-            my / (strength * c),
-            format!("My {:.1} kN m of {:.1}", kn(my), kn(c)),
-        ));
-    }
-    if let Some(c) = cap_z {
-        parts.push((
-            mz / (strength * c),
-            format!("Mz {:.1} kN m of {:.1}", kn(mz), kn(c)),
-        ));
-    }
-    if parts.is_empty() {
-        return MemberUsage {
-            usage: None,
-            governs: String::new(),
-        };
-    }
-    let usage = parts.iter().map(|p| p.0).sum();
-    let governs = if parts.len() == 1 {
-        parts[0].1.clone()
-    } else {
-        parts
-            .iter()
-            .map(|p| format!("{} ({:.0} %)", p.1, p.0 * 100.0))
-            .collect::<Vec<_>>()
-            .join(" + ")
-    };
-    MemberUsage {
-        usage: Some(usage),
-        governs,
-    }
+    axial_and_bending(axial, f, strength, caps)
 }
 
 /// The clauses of ASCE 10-97 that apply to member `m` under its forces
@@ -649,23 +364,4 @@ fn uncovered_clauses(
         }
     }
     out
-}
-
-/// Whether a truss (or tension-only) member's forces carry end moments:
-/// the moments of its eccentric ends its solve could not carry, only bars
-/// meeting the joint — OpenOHL puts them in its end forces as a uniform
-/// moment (2026-11-18; a truss's solve gives none). Such a member is
-/// checked with its bending, by the code's interaction of axial force and
-/// bending, as a frame is.
-pub fn shifted(m: &Member, f: &MemberForces) -> bool {
-    !m.is_frame()
-        && m.kind != MemberKind::Cable
-        && [4, 5, 10, 11].iter().any(|&k| f.end_forces[k] != 0.0)
-}
-
-/// Whether a frame member is checked for its axial force only (unless
-/// `[analysis] single_angle_moments`): a single angle, or a lattice
-/// member — one whose design data give it a class.
-pub fn axial_member(m: &Member) -> bool {
-    is_single_angle(&m.section) || m.design.class.is_some()
 }

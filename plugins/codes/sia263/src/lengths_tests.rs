@@ -41,7 +41,8 @@ fn member(id: &str, s: Section, length: f64, eccentric: bool) -> Member {
         capacity_compression: None,
         joints: ["a".into(), "b".into()],
         conditions: EndConditions {
-            eccentric: [c.clone(), c],
+            eccentric: [c.clone(), c.clone()],
+            restrained: [c.clone(), c],
             connected: [false; 2],
         },
         onto: [None, None],

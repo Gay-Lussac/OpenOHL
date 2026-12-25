@@ -43,18 +43,16 @@
 
 use std::collections::HashMap;
 
-use crate::bracing::{Axis, Bracing, End, Held, Span, span};
+use crate::bracing::{Axis, Bracing, End, Span};
 use crate::model::Member;
+pub use ohl_lattice_common::lengths::given;
+use ohl_lattice_common::lengths::{
+    ABOUT_Y, ABOUT_Z, Key, free_notes, held, principal, stretch, twist,
+};
 
 /// A lateral support takes at least this share of the largest compression
 /// of what it holds (SIA 263 4.2.3.7: 1 %).
 pub const SUPPORT_SHARE: f64 = 0.01;
-
-/// Whether member `m` gives its own buckling lengths: they win. The `lk` of
-/// a piece cut at an attachment point is not given: the whole member's.
-pub fn given(m: &Member) -> bool {
-    (m.lk.is_some() && !m.lk_from_cut) || m.k != 1.0 || m.design.length_ratios.is_some()
-}
 
 /// A member's buckling lengths worked out from its bracing, one load case.
 #[derive(Debug, Clone, PartialEq)]
@@ -134,112 +132,44 @@ pub fn worked(m: &Member, b: &Bracing, cx: &Context) -> Worked {
             .fold(0.0, f64::max)
     });
     let needed = SUPPORT_SHARE * compression;
-    let mut dropped: Vec<String> = Vec::new();
-    let held: Vec<Held> = b
-        .points
-        .iter()
-        .map(|p| {
-            let inside = !b.is_end(p.at);
-            let mut dirs = Vec::new();
-            for r in &p.restraints {
-                if inside
-                    && needed > 0.0
-                    && !r.member.is_empty()
-                    && let Some(res) = cx.resistance
-                    && res.get(&r.member).is_none_or(|x| cx.strength * x < needed)
-                {
-                    let w = format!("{} at {}", r.member, name(p));
-                    if !dropped.contains(&w) {
-                        dropped.push(w);
-                    }
-                    continue;
-                }
-                dirs.push(r.direction);
-            }
-            // A run's end at a joint other members frame into: a node
-            // of the truss the bar's theoretical length ends at (5.4.1.3:
-            // "la longueur théorique L des barres entre les nœuds"), held
-            // every way as the member's own ends always were.
-            let end_node = !inside && !p.restraints.is_empty();
-            Held::new(dirs, p.support || end_node)
-        })
-        .collect();
+    let (held, dropped) = held(
+        b,
+        |r| {
+            needed > 0.0
+                && cx
+                    .resistance
+                    .is_some_and(|res| res.get(&r.member).is_none_or(|x| cx.strength * x < needed))
+        },
+        |_, _| false,
+    );
     if !dropped.is_empty() {
         notes.push(format!(
             "not counted as lateral supports (less than 1 % of the compression, 4.2.3.7): {}",
             dropped.join(", ")
         ));
     }
-    let principal = m.section.properties.as_ref().map(|q| q.principal_angle);
+    let principal = principal(m);
     let axes = [
-        Axis {
-            name: "y",
-            displacement: Some([0.0, 1.0]),
-            any: false,
-        },
-        Axis {
-            name: "z",
-            displacement: Some([1.0, 0.0]),
-            any: false,
-        },
+        ABOUT_Y,
+        ABOUT_Z,
         // About v: the displacement along u; about u: along v.
         Axis {
             name: "v",
-            displacement: principal.map(|a| [a.cos(), a.sin()]),
+            displacement: principal.map(|[u, _]| u),
             any: false,
         },
         Axis {
             name: "u",
-            displacement: principal.map(|a| [-a.sin(), a.cos()]),
+            displacement: principal.map(|[_, v]| v),
             any: false,
         },
     ];
-    let fallback = || Span {
-        length: m.length,
-        ends: [End::Own(0), End::Own(1)],
-        between: [m.joints[0].clone(), m.joints[1].clone()],
-        points: [None, None],
-        free: false,
-        unheld: false,
-    };
-    let spans: Vec<Span> = axes
-        .iter()
-        .map(|a| {
-            span(b, &m.id, &held, a)
-                .unwrap_or_else(fallback)
-                .snapped(m.length)
-        })
-        .collect();
-    // Twisting: held at every point anything holds.
-    let twist = span(
-        b,
-        &m.id,
-        &held,
-        &Axis {
-            name: "twist",
-            displacement: None,
-            any: true,
-        },
-    )
-    .map_or(m.length, |s| s.snapped(m.length).length);
-    for (a, s) in axes.iter().zip(&spans) {
-        if s.unheld {
-            notes.push(format!(
-                "nothing holds its run about {}: twice the run's length taken — a mechanism \
-                 unless the joints' bending holds it, not checked",
-                a.name
-            ));
-        } else if s.free {
-            notes.push(format!(
-                "about {} a free end ({}–{}): a cantilever, twice its length",
-                a.name, s.between[0], s.between[1]
-            ));
-        }
-    }
-    let mut key = 0xcbf2_9ce4_8422_2325u64;
+    let spans: Vec<Span> = axes.iter().map(|a| stretch(m, b, &held, a)).collect();
+    let twist = twist(m, b, &held);
+    notes.extend(free_notes(&axes, &spans));
+    let mut key = Key::default();
     for l in spans.iter().map(|s| s.length).chain([twist]) {
-        key ^= l.to_bits();
-        key = key.wrapping_mul(0x0100_0000_01b3);
+        key.mix(l.to_bits());
     }
     let [y, z, v, u]: [Span; 4] = spans.try_into().expect("four axes");
     Worked {
@@ -249,16 +179,7 @@ pub fn worked(m: &Member, b: &Bracing, cx: &Context) -> Worked {
         u,
         twist,
         notes,
-        key,
-    }
-}
-
-/// A point in words.
-fn name(p: &crate::bracing::Point) -> String {
-    if p.joint.is_empty() {
-        "the crossing".to_owned()
-    } else {
-        p.joint.clone()
+        key: key.value(),
     }
 }
 

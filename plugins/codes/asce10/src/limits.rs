@@ -26,6 +26,7 @@
 
 use crate::asce10::Capacity;
 use crate::model::{Member, MemberClass, MemberKind};
+use ohl_lattice_common::ends::leg_holes;
 pub use ohl_lattice_common::limits::Limit;
 
 /// 3.4: leg members' L/r.
@@ -87,7 +88,10 @@ pub fn member_limits(m: &Member, c: &Capacity) -> Vec<Limit> {
             });
         }
     }
-    if let Some(t) = thickness(m) {
+    // An angle member's legs: the design data's thickness where given, else
+    // the profile's (none: not an angle).
+    if let Some((_, t)) = leg_holes(&m.section) {
+        let t = m.design.thickness.unwrap_or(t);
         out.push(Limit {
             name: "t, the thickness of the member's legs, m".into(),
             value: t,
@@ -98,19 +102,4 @@ pub fn member_limits(m: &Member, c: &Capacity) -> Vec<Limit> {
         });
     }
     out
-}
-
-/// The thickness of an angle member's legs, m (the design data's where
-/// given, else the profile's; none: not an angle).
-fn thickness(m: &Member) -> Option<f64> {
-    use ohl_sections::Shape;
-    let t = match m.section.profile.as_ref()?.shape {
-        Shape::EqualAngle { t, .. }
-        | Shape::UnequalAngle { t, .. }
-        | Shape::DoubleAngle { t, .. }
-        | Shape::StarAngle { t, .. }
-        | Shape::CrossAngle { t, .. } => t,
-        _ => return None,
-    };
-    Some(m.design.thickness.unwrap_or(t))
 }

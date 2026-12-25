@@ -56,6 +56,11 @@ use crate::model::{
 pub use crate::params::{gamma_m1, gamma_m2};
 use crate::shared::Capacity;
 use ohl_lattice_common::check::moments_along;
+pub use ohl_lattice_common::ends::DEFAULT_BOLT;
+use ohl_lattice_common::ends::{
+    BothEnds, EndCapacity, StandardHole, angle_legs, assumed_hole, assumed_hole_note,
+    condition_words, end_bolts, leg_holes, notes_of_both, plies_in_bearing, typical_bolt, unbolted,
+};
 
 /// The method's name in files and results.
 pub const NAME: &str = "sia263-2013";
@@ -818,36 +823,12 @@ pub fn packing_factor(tp: f64, d: f64) -> f64 {
 
 /// One end's connection as the check takes it.
 struct EndCheck {
-    /// The bolts' shear, N.
-    shear: Option<f64>,
-    /// Bearing, N.
-    bearing: Option<f64>,
-    /// The tension capacity at this end and what governs it.
-    tension: (f64, String),
+    /// What it carries.
+    end: EndCapacity,
     /// What the connection assumed or could not check.
     notes: Vec<String>,
     /// Conditions of a formula not met.
     limits: Vec<String>,
-}
-
-/// The bolt taken for the holes of a member end whose data gives no bolts
-/// or holes when no end of the member gives one either (O19 stage 5, the
-/// decision of 2026-11-23, built 2026-11-24): a 20 mm bolt, m — the
-/// program's default, not SIA 263's (a common lattice-tower bolt; a larger
-/// one is said not on the safe side with the member), its hole Table 17's.
-pub const DEFAULT_BOLT: f64 = 0.020;
-
-/// The legs of an angle section that each take a bolt hole where the data
-/// gives none: a single angle 2, two angles back to back or in a star 4,
-/// four in a cross 8; none for another shape (the gross section, said).
-pub fn leg_holes(shape: Option<&ohl_sections::Shape>) -> Option<u32> {
-    use ohl_sections::Shape;
-    match shape? {
-        Shape::EqualAngle { .. } | Shape::UnequalAngle { .. } => Some(2),
-        Shape::DoubleAngle { .. } | Shape::StarAngle { .. } => Some(4),
-        Shape::CrossAngle { .. } => Some(8),
-        _ => None,
-    }
 }
 
 /// The connection's capacities at one end. `typical`: the member's typical
@@ -868,7 +849,7 @@ fn end_check(
     let mut limits: Vec<String> = Vec::new();
     let plies = f64::from(d.plies.unwrap_or(1));
     let gross = (fy * a / gamma_m1(), "gross section (38)".to_owned());
-    let bolts = crate::shared::end_bolts(d, end, &mut notes);
+    let bolts = end_bolts(d, end, &mut notes);
     let Some((b, shank, threads_in)) = bolts else {
         // A bolted end (not continuous, welded or seated) whose data gives
         // no bolts or holes: a bolt hole in each leg of an angle in the net
@@ -876,10 +857,8 @@ fn end_check(
         // decision of 2026-11-23: as a tower program takes it, on the safe
         // side; before, the gross section) — the member's typical bolt's
         // hole, else [`DEFAULT_BOLT`]'s of Table 17.
-        let unbolted =
-            end.is_some_and(|e| e.continuous || e.kind.as_deref().is_some_and(|k| k != "bolted"));
         let mut tension = gross;
-        let legs = leg_holes(s.profile.as_ref().map(|p| &p.shape));
+        let legs = leg_holes(s).map(|l| l.0);
         if notes.is_empty() {
             notes.push(if legs.is_some() {
                 "no bolts given: connection not checked (bolt shear, bearing and 6.2.4.4 left \
@@ -892,50 +871,21 @@ fn end_check(
                     .into()
             });
         }
-        if let (false, Some(legs), Some(t)) = (unbolted, legs, thickness) {
-            // The member's other end's bolt (data), else OpenOHL's default
-            // bolt for the member (2026-11-26), else the plugin's own.
-            let sent = d.default_bolt.as_ref();
-            let (hole, whose) = match (typical, sent.and_then(|b| b.diameter)) {
-                (Some((dia, hole)), _) => (
-                    hole.or_else(|| standard_hole(dia)).unwrap_or(dia + 0.003),
-                    format!("the member's other end's {:.0} mm bolt", dia * 1e3),
-                ),
-                (None, Some(dia)) => {
-                    let b = sent.expect("a diameter sent");
-                    (
-                        b.hole.or_else(|| standard_hole(dia)).unwrap_or(dia + 0.003),
-                        format!(
-                            "OpenOHL's default bolt, {}{}",
-                            b.why,
-                            if b.hole.is_some() {
-                                ""
-                            } else if standard_hole(dia).is_some() {
-                                ", its hole Table 17's"
-                            } else {
-                                ", its hole the bolt + 3 mm"
-                            }
-                        ),
-                    )
-                }
-                (None, None) => (
-                    standard_hole(DEFAULT_BOLT).unwrap_or(DEFAULT_BOLT + 0.003),
-                    format!(
-                        "a {:.0} mm bolt, the program's default (not the code's), and its hole \
-                         (Table 17){}",
-                        DEFAULT_BOLT * 1e3,
-                        sent.map(|b| format!("; no default bolt from OpenOHL: {}", b.why))
-                            .unwrap_or_default()
-                    ),
-                ),
+        if let (false, Some(legs), Some(t)) = (unbolted(end), legs, thickness) {
+            let standard = |d: f64| match standard_hole(d) {
+                Some(hole) => StandardHole {
+                    hole,
+                    words: "its hole Table 17's",
+                },
+                None => StandardHole {
+                    hole: d + 0.003,
+                    words: "its hole the bolt + 3 mm",
+                },
             };
+            let (_, hole, whose) = assumed_hole(d, typical, standard, "its hole (Table 17)");
             match s.ultimate {
                 Some(fu) => {
-                    notes.push(format!(
-                        "no bolts or holes given: a {:.1} mm hole in each leg ({legs} in the \
-                         section; {whose}) until the bolts are known",
-                        hole * 1e3
-                    ));
+                    notes.push(assumed_hole_note(hole, legs, &whose));
                     let net = 0.9 * fu * (a - f64::from(legs) * hole * t).max(0.0) / gamma_m2();
                     if net < tension.0 {
                         tension = (net, "net section (39)".to_owned());
@@ -945,9 +895,7 @@ fn end_check(
             }
         }
         return EndCheck {
-            shear: None,
-            bearing: None,
-            tension,
+            end: EndCapacity::new(None, None, tension),
             notes,
             limits,
         };
@@ -1063,25 +1011,7 @@ fn end_check(
                 }
                 let one = (0.85 * e / hole * fu * b.diameter * t).min(2.4 * fu * b.diameter * t)
                     / gamma_m2();
-                // A built-up member's plies at member level (O19 stage 5,
-                // the decision of 2026-11-23, built 2026-11-24): all
-                // where the end bolts onto a plate of known thickness (the
-                // plate between, checked in the joint checks), else one
-                // ply's thickness as the plate between, said.
-                let plate = end.is_some_and(|e| {
-                    e.onto == Some(crate::model::Onto::Plate) && e.onto_thickness.is_some()
-                });
-                let plies = if plies > 1.0 && !plate {
-                    notes.push(format!(
-                        "bearing on the plate between the {plies:.0} plies not checked (no plate \
-                         defined at the end): taken as one ply's {:.0} mm, a thinner plate bears \
-                         less",
-                        t * 1e3
-                    ));
-                    1.0
-                } else {
-                    plies
-                };
+                let plies = plies_in_bearing(plies, t, end, &mut notes);
                 bearing = Some(f64::from(b.count) * one * plies);
                 // And on the leg it bolts onto, when weaker. Its end
                 // distance there is not known: the smaller of this
@@ -1176,17 +1106,8 @@ fn end_check(
         (None, _) => notes.push("net section not checked (no thickness)".into()),
         (_, None) => notes.push("net section not checked (no ultimate strength)".into()),
     }
-    for (v, what) in [(shear, "bolt shear"), (bearing, "bearing")] {
-        if let Some(v) = v
-            && v < tension.0
-        {
-            tension = (v, what.to_owned());
-        }
-    }
     EndCheck {
-        shear,
-        bearing,
-        tension,
+        end: EndCapacity::new(shear, bearing, tension),
         notes,
         limits,
     }
@@ -1465,28 +1386,9 @@ fn capacity_of(
     }
     out.kl_r = Some(lambda_max);
     // The connection at each end.
-    let angle = match shape {
-        Some(ohl_sections::Shape::EqualAngle { h, .. }) => Some((h, h)),
-        Some(ohl_sections::Shape::UnequalAngle { h, b, .. }) => Some((h.max(b), h.min(b))),
-        _ => None,
-    };
-    let leg_t = match shape {
-        Some(
-            ohl_sections::Shape::EqualAngle { t, .. }
-            | ohl_sections::Shape::UnequalAngle { t, .. }
-            | ohl_sections::Shape::DoubleAngle { t, .. }
-            | ohl_sections::Shape::StarAngle { t, .. }
-            | ohl_sections::Shape::CrossAngle { t, .. },
-        ) => Some(t),
-        _ => None,
-    };
-    let thickness = d.thickness.or(leg_t);
-    // The member's typical bolt for an end without bolts or holes in its
-    // data: the first end whose connection gives bolts.
-    let typical = (0..2).find_map(|end| {
-        crate::shared::end_bolts(d, d.ends[end].as_ref(), &mut Vec::new())
-            .map(|(b, _, _)| (b.diameter, b.hole))
-    });
+    let angle = angle_legs(s);
+    let thickness = d.thickness.or(leg_holes(s).map(|l| l.1));
+    let typical = typical_bolt(d);
     let checks = [0, 1].map(|end| {
         let onto = &m.onto[end];
         end_check(
@@ -1501,55 +1403,17 @@ fn capacity_of(
             typical,
         )
     });
-    let at = |end: usize| m.joints[end].as_str();
-    let alike = (checks[0].shear, checks[0].bearing, &checks[0].tension)
-        == (checks[1].shear, checks[1].bearing, &checks[1].tension);
-    let name = |what: &str, end: usize| {
-        if alike {
-            what.to_owned()
-        } else {
-            format!("{what} at {}", at(end))
-        }
+    let both = BothEnds {
+        ends: [&checks[0].end, &checks[1].end],
+        joints: &m.joints,
     };
-    let mut comp = (n_k, governs.clone());
-    for (end, c) in checks.iter().enumerate() {
-        for (v, what) in [(c.shear, "bolt shear"), (c.bearing, "bearing")] {
-            if let Some(v) = v
-                && v < comp.0
-            {
-                comp = (v, name(what, end));
-            }
-        }
-    }
-    // Notes and limits, named by their end when the other end has not
-    // the same.
-    let merge = |pick: fn(&EndCheck) -> &Vec<String>| -> Vec<String> {
-        let mut out: Vec<String> = Vec::new();
-        for (end, c) in checks.iter().enumerate() {
-            for n in pick(c) {
-                let n = if pick(&checks[1 - end]).contains(n) {
-                    n.clone()
-                } else {
-                    format!("{n} at {}", at(end))
-                };
-                if !out.contains(&n) {
-                    out.push(n);
-                }
-            }
-        }
-        out
-    };
-    let notes = merge(|c| &c.notes);
-    limits.extend(merge(|c| &c.limits));
-    let mut tension = (f64::INFINITY, String::new());
-    for (end, c) in checks.iter().enumerate() {
-        if c.tension.0 < tension.0 {
-            tension = (c.tension.0, name(&c.tension.1, end));
-        }
-    }
-    if let Some(t) = s.tension {
-        tension = (t, "allowable".to_owned());
-    }
+    let comp = both.compression((n_k, governs));
+    let notes = notes_of_both([&checks[0].notes, &checks[1].notes], &m.joints);
+    limits.extend(notes_of_both(
+        [&checks[0].limits, &checks[1].limits],
+        &m.joints,
+    ));
+    let tension = both.tension(s.tension);
     // The stability check with bending: the axes' N_cr, M_Rd, the
     // eccentricity of an angle bolted by one leg, the bow.
     // Without a library profile: its given values, bent about y and z (its
@@ -1736,16 +1600,11 @@ fn capacity_of(
     }
     if ends.connected.contains(&true) {
         for end in 0..2 {
-            let c = &ends.eccentric[end];
-            let word = match c.value {
-                Some(true) => "eccentric",
-                Some(false) => "concentric",
-                None => "eccentric at one end",
-            };
-            out.joints.push(match &c.why {
-                Some(w) => format!("{} {word} ({}: {w})", at(end), c.source.words()),
-                None => format!("{} {word} ({})", at(end), c.source.words()),
-            });
+            out.joints.push(format!(
+                "{} {}",
+                m.joints[end],
+                condition_words(&ends.eccentric[end], "eccentric", "concentric")
+            ));
         }
     }
     (out, stability.filter(|_| !outside))

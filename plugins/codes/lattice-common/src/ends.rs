@@ -1,0 +1,339 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! A member's two ends as both codes take them (from both plugins'
+//! capacities, 2026-12-25): the bolts at an end, the holes assumed until
+//! they are known, which end governs and how it is named. What the bolts,
+//! the net section and the plies resist is each code's own.
+
+use crate::capacity::proved_planes;
+use crate::model::{Bolts, Condition, EndDesign, MemberDesign, Onto, Section};
+
+/// The bolts at one end: what the end's connection gives over the
+/// member's (a diameter, hole, shear capacity of the member's only for
+/// bolts of the same diameter); with the library's shear capacity with
+/// the threads out of the shear plane and whether the threads are in it.
+pub fn end_bolts(
+    d: &MemberDesign,
+    end: Option<&EndDesign>,
+    notes: &mut Vec<String>,
+) -> Option<(Bolts, Option<f64>, Option<bool>)> {
+    let layout = end.and_then(|e| e.holes);
+    let member = d.bolts.map(|mut b| {
+        if layout.is_some() {
+            b.holes = layout;
+        }
+        (b, None, None)
+    });
+    let Some(e) = end else {
+        return member;
+    };
+    if e.continuous {
+        notes.push("continuous through the joint: no connection to check".into());
+        return None;
+    }
+    let Some(own) = e.bolts else {
+        if let Some(k) = &e.kind
+            && k != "bolted"
+        {
+            notes.push(format!("{k}: no bolts, the connection not checked"));
+            return None;
+        }
+        return member;
+    };
+    let Some(diameter) = own.diameter else {
+        notes.push("bolt diameter unknown: the member's bolts".into());
+        return member;
+    };
+    let same = d.bolts.filter(|b| (b.diameter - diameter).abs() < 1e-9);
+    let b = Bolts {
+        diameter,
+        hole: own.hole.or(same.and_then(|b| b.hole)),
+        count: own.count,
+        shear_planes: {
+            let worked = e.planes.as_ref();
+            if let (Some(g), Some((w, why))) = (own.shear_planes, worked)
+                && g != *w
+            {
+                notes.push(format!("shear planes: {g} given ({w} worked out: {why})"));
+            }
+            // A splice's covers, and two planes the plies prove (two
+            // plates, a plate in a built-up member's gap: O49 stage 1b,
+            // 2026-11-27, OpenOHL's `member_ends::proved_planes`), count
+            // over the member's design data (they are the end's own); a
+            // lap's one plane only where nothing else says (as before: the
+            // member's, else 1). The member's differing: said.
+            let proved = worked.filter(|w| proved_planes(e.onto.as_ref(), w.0));
+            if let (None, Some((w, why)), Some(m)) = (own.shear_planes, proved, d.bolts)
+                && m.shear_planes != *w
+            {
+                notes.push(format!(
+                    "shear planes: {} in the member's design data, {w} worked out ({why}): the \
+                     worked out taken",
+                    m.shear_planes
+                ));
+            }
+            own.shear_planes
+                .or(proved.map(|w| w.0))
+                .or(d.bolts.map(|b| b.shear_planes))
+                .or(worked.map(|w| w.0))
+                .unwrap_or(1)
+        },
+        shear_capacity: own.shear_capacity.or(same.and_then(|b| b.shear_capacity)),
+        ultimate: own.ultimate.or(d.bolts.and_then(|b| b.ultimate)),
+        holes: layout.or(d.bolts.and_then(|b| b.holes)),
+        grade: own.grade.or(same.and_then(|b| b.grade)),
+    };
+    Some((b, own.shear_capacity_shank, own.threads_in_shear))
+}
+
+/// The bolt taken for the holes of a member end whose data gives no bolts
+/// or holes when no end of the member gives one either (O19 stage 5, the
+/// decision of 2026-11-23, built 2026-11-24): a 20 mm bolt, m — the
+/// program's default, not a code's (a common lattice-tower bolt; a larger
+/// one is said not on the safe side with the member).
+pub const DEFAULT_BOLT: f64 = 0.020;
+
+/// The legs of an angle section that each take a bolt hole where the data
+/// gives none, and their thickness, m: a single angle 2, two angles back
+/// to back or in a star 4, four in a cross 8; none for another shape (no
+/// leg to put a hole in: the gross section, said).
+pub fn leg_holes(s: &Section) -> Option<(u32, f64)> {
+    use ohl_sections::Shape;
+    match s.profile.as_ref()?.shape {
+        Shape::EqualAngle { t, .. } | Shape::UnequalAngle { t, .. } => Some((2, t)),
+        Shape::DoubleAngle { t, .. } | Shape::StarAngle { t, .. } => Some((4, t)),
+        Shape::CrossAngle { t, .. } => Some((8, t)),
+        _ => None,
+    }
+}
+
+/// The legs of a single angle, m: (long, short); none for another shape.
+pub fn angle_legs(s: &Section) -> Option<(f64, f64)> {
+    match s.profile.as_ref()?.shape {
+        ohl_sections::Shape::EqualAngle { h, .. } => Some((h, h)),
+        ohl_sections::Shape::UnequalAngle { h, b, .. } => Some((h.max(b), h.min(b))),
+        _ => None,
+    }
+}
+
+/// An end known not to be bolted: continuous, welded, seated.
+pub fn unbolted(end: Option<&EndDesign>) -> bool {
+    end.is_some_and(|e| e.continuous || e.kind.as_deref().is_some_and(|k| k != "bolted"))
+}
+
+/// A member's typical bolt (its diameter and hole, m) for an end without
+/// bolts or holes in its data: the first end whose connection gives bolts.
+pub fn typical_bolt(d: &MemberDesign) -> Option<(f64, Option<f64>)> {
+    (0..2).find_map(|end| {
+        end_bolts(d, d.ends[end].as_ref(), &mut Vec::new()).map(|(b, _, _)| (b.diameter, b.hole))
+    })
+}
+
+/// A code's hole for a bolt whose hole is not given.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StandardHole {
+    /// Its diameter, m.
+    pub hole: f64,
+    /// Where it comes from, after a comma: "its standard hole (4.1)".
+    pub words: &'static str,
+}
+
+/// The hole taken in each leg of an angle whose end gives no bolts or holes
+/// until the bolts are known (O19 stage 5, the decision of 2026-11-23: as a
+/// tower program takes it, on the safe side; before, the gross section):
+/// the member's `typical` bolt (its other end's, data), else OpenOHL's
+/// default bolt for the member (2026-11-26), else [`DEFAULT_BOLT`]; the
+/// hole not given, the code's (`standard`, by the bolt's diameter;
+/// `default_words`: the words of [`DEFAULT_BOLT`]'s). Returns the bolt's
+/// diameter, its hole, m, and whose it is in words.
+pub fn assumed_hole(
+    d: &MemberDesign,
+    typical: Option<(f64, Option<f64>)>,
+    standard: impl Fn(f64) -> StandardHole,
+    default_words: &str,
+) -> (f64, f64, String) {
+    let sent = d.default_bolt.as_ref();
+    if let Some((dia, hole)) = typical {
+        return (
+            dia,
+            hole.unwrap_or_else(|| standard(dia).hole),
+            format!("the member's other end's {:.0} mm bolt", dia * 1e3),
+        );
+    }
+    if let Some(b) = sent
+        && let Some(dia) = b.diameter
+    {
+        let (hole, words) = match b.hole {
+            Some(h) => (h, String::new()),
+            None => {
+                let s = standard(dia);
+                (s.hole, format!(", {}", s.words))
+            }
+        };
+        return (
+            dia,
+            hole,
+            format!("OpenOHL's default bolt, {}{words}", b.why),
+        );
+    }
+    (
+        DEFAULT_BOLT,
+        standard(DEFAULT_BOLT).hole,
+        format!(
+            "a {:.0} mm bolt, the program's default (not the code's), and {default_words}{}",
+            DEFAULT_BOLT * 1e3,
+            sent.map(|b| format!("; no default bolt from OpenOHL: {}", b.why))
+                .unwrap_or_default()
+        ),
+    )
+}
+
+/// The note of an [`assumed_hole`] `hole` (m) in each of `legs` legs.
+pub fn assumed_hole_note(hole: f64, legs: u32, whose: &str) -> String {
+    format!(
+        "no bolts or holes given: a {:.1} mm hole in each leg ({legs} in the section; {whose}) \
+         until the bolts are known",
+        hole * 1e3
+    )
+}
+
+/// The plies a built-up member's bolts bear on at member level (O19
+/// stage 5, the decision of 2026-11-23, built 2026-11-24): all of
+/// them (`plies`) where the end bolts onto a plate of known thickness —
+/// the plate between, whose own bearing the joint checks take — else one
+/// ply's thickness `t` (m) as the plate between, said not on the safe side
+/// (a thinner plate bears less), as a tower program takes it.
+pub fn plies_in_bearing(
+    plies: f64,
+    t: f64,
+    end: Option<&EndDesign>,
+    notes: &mut Vec<String>,
+) -> f64 {
+    let plate = end.is_some_and(|e| e.onto == Some(Onto::Plate) && e.onto_thickness.is_some());
+    if plies <= 1.0 || plate {
+        return plies;
+    }
+    notes.push(format!(
+        "bearing on the plate between the {plies:.0} plies not checked (no plate defined at the \
+         end): taken as one ply's {:.0} mm, a thinner plate bears less",
+        t * 1e3
+    ));
+    1.0
+}
+
+/// One end's connection as a code's check gives it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EndCapacity {
+    /// The bolts' shear, N.
+    pub shear: Option<f64>,
+    /// Bearing, N.
+    pub bearing: Option<f64>,
+    /// The tension capacity at this end and what governs it.
+    pub tension: (f64, String),
+}
+
+impl EndCapacity {
+    /// The end whose section carries `section` in tension: the lower of it,
+    /// the bolts' shear and bearing.
+    pub fn new(shear: Option<f64>, bearing: Option<f64>, section: (f64, String)) -> Self {
+        let mut tension = section;
+        for (v, what) in [(shear, "bolt shear"), (bearing, "bearing")] {
+            if let Some(v) = v
+                && v < tension.0
+            {
+                tension = (v, what.to_owned());
+            }
+        }
+        Self {
+            shear,
+            bearing,
+            tension,
+        }
+    }
+}
+
+/// Both ends of a member: the weaker governs, named by its joint (`joints`)
+/// where the ends differ (alike — no connection data, or the same
+/// capacities at both —: as one).
+#[derive(Debug, Clone, Copy)]
+pub struct BothEnds<'a> {
+    /// The ends.
+    pub ends: [&'a EndCapacity; 2],
+    /// Their joints.
+    pub joints: &'a [String; 2],
+}
+
+impl BothEnds<'_> {
+    fn name(&self, what: &str, end: usize) -> String {
+        if self.ends[0] == self.ends[1] {
+            what.to_owned()
+        } else {
+            format!("{what} at {}", self.joints[end])
+        }
+    }
+
+    /// The compression capacity: the member's `column`, or the weaker end's
+    /// bolts.
+    pub fn compression(&self, column: (f64, String)) -> (f64, String) {
+        let mut out = column;
+        for (end, c) in self.ends.iter().enumerate() {
+            for (v, what) in [(c.shear, "bolt shear"), (c.bearing, "bearing")] {
+                if let Some(v) = v
+                    && v < out.0
+                {
+                    out = (v, self.name(what, end));
+                }
+            }
+        }
+        out
+    }
+
+    /// The tension capacity: the weaker end's; `allowable`, the section's
+    /// given one, in its place.
+    pub fn tension(&self, allowable: Option<f64>) -> (f64, String) {
+        if let Some(t) = allowable {
+            return (t, "allowable".to_owned());
+        }
+        let mut out = (f64::INFINITY, String::new());
+        for (end, c) in self.ends.iter().enumerate() {
+            if c.tension.0 < out.0 {
+                out = (c.tension.0, self.name(&c.tension.1, end));
+            }
+        }
+        out
+    }
+}
+
+/// The notes of both ends, each once, one of one end only named by its
+/// joint.
+pub fn notes_of_both(notes: [&[String]; 2], joints: &[String; 2]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for end in 0..2 {
+        for n in notes[end] {
+            let n = if notes[1 - end].contains(n) {
+                n.clone()
+            } else {
+                format!("{n} at {}", joints[end])
+            };
+            if !out.contains(&n) {
+                out.push(n);
+            }
+        }
+    }
+    out
+}
+
+/// A condition of an end in words (`yes` or `no`) with where it comes from.
+pub fn condition_words(c: &Condition, yes: &str, no: &str) -> String {
+    let word = match c.value {
+        Some(true) => yes.to_owned(),
+        Some(false) => no.to_owned(),
+        None => format!("{yes} at one end"),
+    };
+    match &c.why {
+        Some(w) => format!("{word} ({}: {w})", c.source.words()),
+        None => format!("{word} ({})", c.source.words()),
+    }
+}

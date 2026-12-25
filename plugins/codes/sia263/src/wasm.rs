@@ -388,6 +388,12 @@ fn end_design(c: &full::EndConnection) -> EndDesign {
         pitch: c.pitch,
         planes: c.planes.map(|p| (p, c.planes_why.clone())),
         continuous: c.continuous,
+        bolt: c
+            .bolts
+            .as_ref()
+            .map(|b| b.bolt.clone())
+            .filter(|b| !b.is_empty()),
+        notes: c.notes.clone(),
     }
 }
 
@@ -417,6 +423,7 @@ pub fn member(m: &full::Member) -> Member {
         design: MemberDesign {
             class: MemberClass::parse(&m.class),
             length_ratios: ratios,
+            width_thickness: m.width_thickness,
             thickness: m.thickness,
             plies: m.plies,
             connected_leg: ConnectedLeg::parse(&m.connected_leg),
@@ -446,6 +453,7 @@ pub fn member(m: &full::Member) -> Member {
         joints: [0, 1].map(|k| end(k).map_or(String::new(), |e| e.joint.clone())),
         conditions: EndConditions {
             eccentric: [cond(0, |e| &e.eccentric), cond(1, |e| &e.eccentric)],
+            restrained: [cond(0, |e| &e.restrained), cond(1, |e| &e.restrained)],
             connected: [0, 1].map(|k| end(k).is_some_and(|e| e.connection.is_some())),
         },
         onto: [0, 1].map(|k| {

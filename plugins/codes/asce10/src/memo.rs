@@ -3,36 +3,26 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! What one call works out once: a member's capacities (the same in every
-//! load case but for its crossing partner in tension or not). The same
-//! function of the same data: the same numbers, kept for the call only
-//! ([`start`], [`stop`]) — the core worked them out again for every case
-//! (2026-11-18: a tower of 3 000 members in many load cases within the
-//! plugins' time limit).
-
-use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+//! load case but for its crossing partner in tension or not), kept for the
+//! call only ([`start`], [`stop`]) — the core worked them out again for
+//! every case (2026-11-18: a tower of 3 000 members in many load cases
+//! within the plugins' time limit).
 
 use crate::asce10::Capacity;
-
-/// By member, its crossing partner in tension or not, and the key of its
-/// lengths worked out from the bracing (0: none).
-type Capacities = HashMap<(String, Option<bool>, u64), Capacity>;
+use ohl_lattice_common::memo::{Kept, MemberKey};
 
 thread_local! {
-    static ON: Cell<bool> = const { Cell::new(false) };
-    static CAPACITIES: RefCell<Capacities> = RefCell::new(HashMap::new());
+    static CAPACITIES: Kept<MemberKey, Capacity> = Kept::default();
 }
 
 /// Keeps what is worked out until [`stop`].
 pub fn start() {
-    ON.with(|o| o.set(true));
-    CAPACITIES.with(|c| c.borrow_mut().clear());
+    CAPACITIES.with(Kept::start);
 }
 
 /// Forgets it.
 pub fn stop() {
-    ON.with(|o| o.set(false));
-    CAPACITIES.with(|c| c.borrow_mut().clear());
+    CAPACITIES.with(Kept::stop);
 }
 
 /// `f`'s capacities of member `id` with partner `partner` and lengths
@@ -43,14 +33,5 @@ pub fn capacity(
     lengths: u64,
     f: impl FnOnce() -> Capacity,
 ) -> Capacity {
-    if !ON.with(Cell::get) {
-        return f();
-    }
-    let key = (id.to_owned(), partner, lengths);
-    if let Some(c) = CAPACITIES.with(|c| c.borrow().get(&key).cloned()) {
-        return c;
-    }
-    let c = f();
-    CAPACITIES.with(|m| m.borrow_mut().insert(key, c.clone()));
-    c
+    CAPACITIES.with(|c| c.get(|| (id.to_owned(), partner, lengths), f))
 }

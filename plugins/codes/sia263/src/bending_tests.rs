@@ -72,7 +72,8 @@ fn bar(shape: Shape, fy: f64, length: f64) -> Member {
         capacity_compression: None,
         joints: ["a".into(), "b".into()],
         conditions: EndConditions {
-            eccentric: [c.clone(), c],
+            eccentric: [c.clone(), c.clone()],
+            restrained: [c.clone(), c],
             connected: [false; 2],
         },
         onto: [None, None],

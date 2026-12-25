@@ -61,8 +61,13 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::bracing::{Axis, Bracing, End, Held, Span, span, whole_member};
+use crate::bracing::{Axis, Bracing, End, Span, span, whole_member};
 use crate::model::{ConnectedLeg, Ends, Member, MemberClass};
+use ohl_lattice_common::check::is_single_angle;
+pub use ohl_lattice_common::lengths::given;
+use ohl_lattice_common::lengths::{
+    ABOUT_Y, ABOUT_Z, Key, free_notes, held, principal, stretch, twist,
+};
 
 /// The other diagonal's tension holds a crossing out of its plane from
 /// this share of the member's compression (ASCE 10-97 Appendix B,
@@ -76,12 +81,6 @@ pub const STAGGER: f64 = 1.2;
 /// A leg is supported in both faces at least every this many stretches
 /// (Figure 3.2: "every four panels").
 pub const STAGGER_PANELS: usize = 4;
-
-/// Whether member `m` gives its own buckling lengths: they win. The `lk` of
-/// a piece cut at an attachment point is not given: the whole member's.
-pub fn given(m: &Member) -> bool {
-    (m.lk.is_some() && !m.lk_from_cut) || m.k != 1.0 || m.design.length_ratios.is_some()
-}
 
 /// One axis's length and the conditions at its two ends.
 #[derive(Debug, Clone, PartialEq)]
@@ -156,63 +155,31 @@ pub struct Context<'a> {
     pub axial: Option<&'a HashMap<String, f64>>,
 }
 
-/// The single angles (3.7).
-fn single_angle(m: &Member) -> bool {
-    matches!(
-        m.section.profile.as_ref().map(|p| &p.shape),
-        Some(ohl_sections::Shape::EqualAngle { .. } | ohl_sections::Shape::UnequalAngle { .. })
-    )
-}
-
-/// The displacement of buckling about the minor principal axis (along u),
-/// local y and z (none: not known).
-fn along_u(m: &Member) -> Option<[f64; 2]> {
-    let q = m.section.properties.as_ref()?;
-    let a = q.principal_angle;
-    Some([a.cos(), a.sin()])
-}
-
 /// Member `m`'s lengths from bracing `b` by the rules above.
 pub fn worked(m: &Member, b: &Bracing, cx: &Context) -> Worked {
     let mut notes: Vec<String> = Vec::new();
-    let angle = single_angle(m);
+    let angle = is_single_angle(&m.section);
     let long_leg_unequal = matches!(
         m.section.profile.as_ref().map(|p| &p.shape),
         Some(ohl_sections::Shape::UnequalAngle { .. })
     ) && m.design.connected_leg == Some(ConnectedLeg::Long);
     let own = cx.axial.and_then(|a| a.get(&m.id)).copied();
     let compression = own.map_or(0.0, |n| (-n).max(0.0));
-    let mut dropped: Vec<String> = Vec::new();
-    let held: Vec<Held> = b
-        .points
-        .iter()
-        .map(|p| {
-            let inside = !b.is_end(p.at);
-            let mut dirs = Vec::new();
-            for r in &p.restraints {
-                if inside
-                    && !r.member.is_empty()
-                    && cx.adequate.is_some_and(|a| !a.contains(&r.member))
-                {
-                    let w = format!("{} at {}", r.member, point_name(p));
-                    if !dropped.contains(&w) {
-                        dropped.push(w);
-                    }
-                    continue;
-                }
-                dirs.push(r.direction);
-            }
-            // A crossing (inside the run, of a member that is not a leg:
-            // Example 7's crossover, not a member passing a run's end):
-            // out of the plane while the other diagonal's pieces there
-            // pull with at least 20 % of the compression.
+    let (held, dropped) = held(
+        b,
+        |r| cx.adequate.is_some_and(|a| !a.contains(&r.member)),
+        // A crossing (inside the run, of a member that is not a leg:
+        // Example 7's crossover, not a member passing a run's end):
+        // out of the plane while the other diagonal's pieces there
+        // pull with at least 20 % of the compression.
+        |p, inside| {
             let through: Vec<&str> = p
                 .restraints
                 .iter()
                 .filter(|r| r.through)
                 .map(|r| r.member.as_str())
                 .collect();
-            let crossing = inside
+            inside
                 && m.design.class != Some(MemberClass::Leg)
                 && !through.is_empty()
                 && compression > 0.0
@@ -222,46 +189,24 @@ pub fn worked(m: &Member, b: &Bracing, cx: &Context) -> Worked {
                         a.get(*t)
                             .is_some_and(|&n| n > 0.0 && n >= CROSSING_TENSION * compression)
                     })
-                });
-            // A run's end at a joint other members frame into: a working
-            // point (C3.7.4: L "from working point to working point"),
-            // held every way, as the member's own ends always were.
-            let working_point = !inside && !p.restraints.is_empty();
-            Held::new(dirs, p.support || crossing || working_point)
-        })
-        .collect();
+                })
+        },
+    );
     if !dropped.is_empty() {
         notes.push(format!(
             "not counted as bracing (KL/r above its limit, C3.7.4): {}",
             dropped.join(", ")
         ));
     }
-    let u = along_u(m);
     let axes = [
-        Axis {
-            name: "y",
-            displacement: Some([0.0, 1.0]),
-            any: false,
-        },
-        Axis {
-            name: "z",
-            displacement: Some([1.0, 0.0]),
-            any: false,
-        },
+        ABOUT_Y,
+        ABOUT_Z,
         Axis {
             name: "v",
-            displacement: u,
+            displacement: principal(m).map(|[u, _]| u),
             any: angle,
         },
     ];
-    let fallback = || Span {
-        length: m.length,
-        ends: [End::Own(0), End::Own(1)],
-        between: [m.joints[0].clone(), m.joints[1].clone()],
-        points: [None, None],
-        free: false,
-        unheld: false,
-    };
     // A piece of a cut member: where the whole one lies along the run.
     let whole = whole_member(b, &m.id, |id| {
         let o = cx.members.get(id)?;
@@ -269,25 +214,9 @@ pub fn worked(m: &Member, b: &Bracing, cx: &Context) -> Worked {
     });
     let mut spans: Vec<Span> = axes
         .iter()
-        .map(|a| {
-            span(b, &m.id, &held, a)
-                .unwrap_or_else(fallback)
-                .snapped(m.length)
-                .of_whole(b, whole)
-        })
+        .map(|a| stretch(m, b, &held, a).of_whole(b, whole))
         .collect();
-    // Twisting: held at every point anything holds.
-    let twist = span(
-        b,
-        &m.id,
-        &held,
-        &Axis {
-            name: "twist",
-            displacement: None,
-            any: true,
-        },
-    )
-    .map_or(m.length, |s| s.snapped(m.length).length);
+    let twist = twist(m, b, &held);
     let mut factor = [1.0, 1.0, 1.0];
     // Figure 3.2: a leg with staggered bracing.
     if angle && m.design.class == Some(MemberClass::Leg) {
@@ -337,20 +266,7 @@ pub fn worked(m: &Member, b: &Bracing, cx: &Context) -> Worked {
                 .to_owned(),
         );
     }
-    for (a, s) in axes.iter().zip(&spans) {
-        if s.unheld {
-            notes.push(format!(
-                "nothing holds its run about {}: twice the run's length taken — a mechanism \
-                 unless the joints' bending holds it, not checked",
-                a.name
-            ));
-        } else if s.free {
-            notes.push(format!(
-                "about {} a free end ({}–{}): a cantilever, twice its length",
-                a.name, s.between[0], s.between[1]
-            ));
-        }
-    }
+    notes.extend(free_notes(&axes, &spans));
     let cond = |e: &End| -> (bool, bool) {
         let of = |c: &crate::model::EndConditions, end: usize| {
             (
@@ -368,11 +284,7 @@ pub fn worked(m: &Member, b: &Bracing, cx: &Context) -> Worked {
             End::Free => (true, false),
         }
     };
-    let mut key = 0xcbf2_9ce4_8422_2325u64;
-    let mut mix = |x: u64| {
-        key ^= x;
-        key = key.wrapping_mul(0x0100_0000_01b3);
-    };
+    let mut key = Key::default();
     let axes: Vec<AxisLength> = spans
         .into_iter()
         .zip(factor)
@@ -381,13 +293,13 @@ pub fn worked(m: &Member, b: &Bracing, cx: &Context) -> Worked {
                 [End::Own(a), End::Own(b)] if a != b => None,
                 [a, b] => Some([cond(a), cond(b)]),
             };
-            mix(s.length.to_bits());
-            mix(f64::to_bits(f));
+            key.mix(s.length.to_bits());
+            key.mix(f64::to_bits(f));
             match ends {
-                None => mix(1),
+                None => key.mix(1),
                 Some(e) => {
                     for (x, y) in e {
-                        mix(2 + u64::from(x) * 2 + u64::from(y));
+                        key.mix(2 + u64::from(x) * 2 + u64::from(y));
                     }
                 }
             }
@@ -399,22 +311,12 @@ pub fn worked(m: &Member, b: &Bracing, cx: &Context) -> Worked {
         })
         .collect();
     let axes: [AxisLength; 3] = axes.try_into().expect("three axes");
-    key ^= twist.to_bits();
-    key = key.wrapping_mul(0x0100_0000_01b3);
+    key.mix(twist.to_bits());
     Worked {
         axes,
         twist,
         notes,
-        key,
-    }
-}
-
-/// A point in words.
-fn point_name(p: &crate::bracing::Point) -> String {
-    if p.joint.is_empty() {
-        "the crossing".to_owned()
-    } else {
-        p.joint.clone()
+        key: key.value(),
     }
 }
 
