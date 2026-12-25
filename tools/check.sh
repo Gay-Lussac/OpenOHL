@@ -124,6 +124,26 @@ else
     skip scan-SKIPPED "no local-data/check/scan.txt: private names NOT searched"
 fi
 
+# The libraries' licences: one not in deny.toml's list stops here (the
+# programs, and the plugins shipped with them).
+if $C deny --version > /dev/null 2>&1; then
+    for m in Cargo.toml plugins/codes/asce10/Cargo.toml plugins/codes/sia263/Cargo.toml; do
+        $C deny --offline --manifest-path "$m" check licenses > "$OUT/licences.log" 2>&1 || {
+            grep -E "^error" -A 14 "$OUT/licences.log" | head -60
+            echo "licences-FAILED ($m; all output: $OUT/licences.log)"
+            exit 1
+        }
+    done
+    ok licences-ok
+else
+    skip licences-SKIPPED "no cargo-deny (cargo install cargo-deny): the libraries' licences NOT looked at"
+fi
+python3 -I tools/third_party.py --test > /dev/null && ok notices-ok || {
+    python3 -I tools/third_party.py --test
+    echo notices-FAILED
+    exit 1
+}
+
 # The libraries' known faults, from the list as last fetched (no download).
 DENY_LIST=
 for d in "${CARGO_HOME:-$HOME/.cargo}"/advisory-dbs/*/; do

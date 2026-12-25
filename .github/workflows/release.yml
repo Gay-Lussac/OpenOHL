@@ -215,6 +215,10 @@ jobs:
           fi
           # Every formula as it is written, before the manual is shipped.
           "$py" -I tools/check_formulas.py "$STAGE/book" booksrc/docs
+          # The licences of what is in the folder of others (Help shows the
+          # file): each library, font and script, from its sources.
+          host=$(rustc -vV | sed -n 's/^host: //p')
+          "$py" -I tools/third_party.py "$STAGE/THIRD-PARTY-NOTICES.txt" --target "$host" --book "$STAGE/book"
           mkdir -p upload
           if [ "${{ runner.os }}" = "Windows" ]; then
             7z a "upload/$STAGE.zip" "$STAGE" > /dev/null

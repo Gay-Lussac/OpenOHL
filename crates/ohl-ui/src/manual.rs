@@ -12,6 +12,8 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use eframe::egui;
+
 /// `path` without Windows' long-path prefix (`\\?\C:\…` → `C:\…`,
 /// `\\?\UNC\server\share` → `\\server\share`), as `canonicalize` gives
 /// it there; any other path as it is.
@@ -75,6 +77,36 @@ pub fn shipped(rel: &str) -> Option<PathBuf> {
         .map(|r| r.join(rel))
         .find(|p| p.exists())
         .map(|p| plain(std::fs::canonicalize(&p).unwrap_or(p)))
+}
+
+/// The file of the packages with the notices of what the programs hold of
+/// others: each library, font and list of data, its licence and its texts
+/// (written by `tools/third_party.py`). A build from the sources has none.
+pub const NOTICES: &str = "THIRD-PARTY-NOTICES.txt";
+
+/// Help's entry for [`NOTICES`], as every application shows it.
+pub const NOTICES_LABEL: &str = "Libraries of others and their licences…";
+
+/// [`NOTICES_LABEL`]: opens `file` (as [`shipped`] finds [`NOTICES`]) with
+/// `open`; greyed out, with why, where there is none. When clicked, what
+/// came of it.
+pub fn notices_button(
+    ui: &mut egui::Ui,
+    file: Option<PathBuf>,
+    open: impl FnOnce(&Path) -> Result<(), String>,
+) -> Option<Result<(), String>> {
+    let clicked = ui
+        .add_enabled(file.is_some(), egui::Button::new(NOTICES_LABEL))
+        .on_hover_text(
+            "Every library, font and list of data of others in OpenOHL, with its licence: a \
+             text file on this computer",
+        )
+        .on_disabled_hover_text(format!(
+            "{NOTICES} comes with the packages; for a build from the sources, \
+             tools/third_party.py writes it"
+        ))
+        .clicked();
+    file.filter(|_| clicked).map(|f| open(&f))
 }
 
 /// Where a section of the manual is on this computer.
@@ -151,6 +183,29 @@ fn opener(os: &str, what: &OsStr) -> Command {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use egui_kittest::Harness;
+    use egui_kittest::kittest::Queryable;
+
+    /// The notices open where the package holds them; greyed out, a click
+    /// opens nothing, where it does not.
+    #[test]
+    fn the_notices_open_where_they_are() {
+        for file in [Some(PathBuf::from("/x/THIRD-PARTY-NOTICES.txt")), None] {
+            let mut h = Harness::new_ui_state(
+                |ui, opened: &mut Vec<PathBuf>| {
+                    notices_button(ui, file.clone(), |p| {
+                        opened.push(p.to_path_buf());
+                        Ok(())
+                    });
+                },
+                Vec::new(),
+            );
+            h.run();
+            h.get_by_label(NOTICES_LABEL).click();
+            h.run();
+            assert_eq!(h.state().first(), file.as_ref());
+        }
+    }
 
     /// A file or an address is one argument of the program that opens it,
     /// whatever signs its name holds; no command interpreter in between.

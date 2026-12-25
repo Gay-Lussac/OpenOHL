@@ -246,6 +246,14 @@ pub fn about_ui(ui: &mut egui::Ui) {
         .small()
         .weak(),
     );
+    let notices = shipped(ohl_ui::manual::NOTICES);
+    let id = egui::Id::new("about-notices");
+    if let Some(r) = ohl_ui::manual::notices_button(ui, notices, open) {
+        ui.data_mut(|d| d.insert_temp(id, r.err()));
+    }
+    if let Some(Some(e)) = ui.data(|d| d.get_temp::<Option<String>>(id)) {
+        crate::menu::error_label(ui, e);
+    }
     guide_button(ui, "About", ABOUT_HELP);
 }
 

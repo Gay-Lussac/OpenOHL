@@ -236,6 +236,7 @@ mod tests {
         screenshot(&mut h, "ohl-structure-start-page.png");
         crate::tests::menu(&mut h, "Help", "About OHL-Structure");
         h.get_by_label("About OHL-Structure");
+        h.get_by_label(ohl_ui::manual::NOTICES_LABEL);
         screenshot(&mut h, "ohl-structure-about.png");
         let path = crate::tests::copy_of("type-02.ohls", "icons");
         h.state_mut().open(&path);

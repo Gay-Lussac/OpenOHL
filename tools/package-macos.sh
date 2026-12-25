@@ -27,7 +27,8 @@
 # examples, the bundled design-code plugins (plugins/codes), the manual (the built book, which Help and the windows' user
 # guide buttons open: without the Design and Development parts, which it
 # links in the public repository, its PNGs recompressed losslessly â€”
-# tools/shipped_book.py) and the licence; the programs stripped of their
+# tools/shipped_book.py), the licence and the notices of the software of
+# others in it (tools/third_party.py); the programs stripped of their
 # symbol tables (strip -x). Signed ad hoc only (no Apple
 # developer certificate): on another Mac the first start needs
 # right-click > Open, or System Settings > Privacy & Security > Open
@@ -168,6 +169,15 @@ mdbook build "$STAGE/booksrc" -d "$BOOK" > "$STAGE/mdbook.log" 2>&1 || { cat "$S
 # Every formula as it is written, before the manual is shipped.
 python3 -I tools/check_formulas.py "$BOOK" "$STAGE/booksrc/docs"
 
+# The licences of what is in the packages of others: each library, font and
+# script, from their sources as cargo keeps them.
+NOTICES="$STAGE/THIRD-PARTY-NOTICES.txt"
+SYSTEMS="--target $(rustc -vV | sed -n 's/^host: //p')"
+[ "$UNIVERSAL" = 1 ] && SYSTEMS=$(printf -- '--target %s ' $TRIPLES)
+[ "$PYTHON" = 1 ] && SYSTEMS="$SYSTEMS --python"
+# shellcheck disable=SC2086 # several words
+python3 -I tools/third_party.py "$NOTICES" $SYSTEMS --book "$BOOK"
+
 # Signs ad hoc, without the note that the linker's own signature is
 # replaced.
 sign() {
@@ -209,15 +219,15 @@ bundle() { # "OHL-Design" org.openohl.design ohl-design icon.svg [more programsâ
     # it, 43 MB a bundle).
     cp -R libraries examples "$app/Contents/Resources/"
     cp -R "$PLUGINS" "$app/Contents/Resources/plugins"
-    local shared="libraries examples book plugins"
+    local shared="libraries examples book plugins $(basename "$NOTICES")"
     if [ -d "$BOOK" ]; then
         cp -R "$BOOK" "$app/Contents/Resources/book"
     else
         mkdir -p "$app/Contents/Resources/docs"
         cp -R docs/user-guide docs/tutorial docs/theory docs/images "$app/Contents/Resources/docs/"
-        shared="libraries examples docs plugins"
+        shared="libraries examples docs plugins $(basename "$NOTICES")"
     fi
-    cp LICENSE "$app/Contents/Resources/"
+    cp LICENSE "$NOTICES" "$app/Contents/Resources/"
     for d in $shared; do
         ln -s "../Resources/$d" "$app/Contents/MacOS/$d"
     done
@@ -258,7 +268,7 @@ ln -s /Applications "$STAGE/dmg/Applications"
 # The command line on its own, with the examples.
 CLI="$STAGE/$NAME-cli"
 mkdir -p "$CLI"
-cp "$BIN/ohl" LICENSE README.md "$CLI/"
+cp "$BIN/ohl" LICENSE "$NOTICES" README.md "$CLI/"
 strip -x "$CLI/ohl"
 cp -R examples libraries "$CLI/"
 cp -R "$PLUGINS" "$CLI/plugins"

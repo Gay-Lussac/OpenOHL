@@ -1264,6 +1264,12 @@ impl StructureApp {
                         .small()
                         .weak(),
                     );
+                    let notices = ohl_ui::manual::shipped(ohl_ui::manual::NOTICES);
+                    if let Some(Err(e)) =
+                        ohl_ui::manual::notices_button(ui, notices, crate::help::open)
+                    {
+                        self.message = Some((e, true));
+                    }
                 });
             self.about = open;
         }

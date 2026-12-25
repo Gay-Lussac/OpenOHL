@@ -1,7 +1,8 @@
 # What `cargo deny` looks for in the Rust libraries the programs are built
-# with (cargo-deny 0.22; a list of known faults: https://rustsec.org).
+# with (cargo-deny 0.22; a list of known faults: https://rustsec.org) and
+# the licences they may have.
 #
-#   cargo deny check advisories            the main workspace
+#   cargo deny check advisories licenses   the main workspace
 #   cargo deny --manifest-path plugins/codes/sia263/Cargo.toml check advisories
 #                                          a plugin (its own Cargo.lock; add
 #                                          `-A advisory-not-detected`: the
@@ -25,4 +26,35 @@ unsound = "all"
 unused-ignored-advisory = "warn"
 ignore = [
     { id = "RUSTSEC-2026-0543", reason = "chrono: no longer maintained, no known fault. Used for one thing (a time shown in the computer's own time zone, ohl-app) and by the LAS reader (las), so leaving it out here would not take it out of the programs." },
+]
+
+[licenses]
+# A library offered under one of these is taken; one with "OR" needs only
+# one of its licences here, one with "AND" all of them. Another licence stops
+# tools/check.sh: whether it goes with ours (AGPL-3.0-or-later) is looked at
+# before it is added. What the packages owe each of them stands in
+# THIRD-PARTY-NOTICES.txt there (tools/third_party.py).
+confidence-threshold = 0.9
+allow = [
+    "AGPL-3.0-or-later",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Zlib",
+]
+unused-allowed-license = "warn"
+# For the library named only.
+exceptions = [
+    # The fonts built into the programs' windows: they stay under their own
+    # licences inside a program under another.
+    { crate = "epaint_default_fonts", allow = ["OFL-1.1", "Ubuntu-font-1.0"] },
+    # Two lists of data: the certificate authorities the programs trust, and
+    # the coordinate systems.
+    { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
+    { crate = "crs-definitions", allow = ["CC0-1.0"] },
 ]

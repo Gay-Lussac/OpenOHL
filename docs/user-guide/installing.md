@@ -23,7 +23,7 @@ some of them). They are the files of
 | File | For | What it holds |
 |---|---|---|
 | `OpenOHL-<version>-macos-<arch>.dmg` | macOS 11 or later; `<arch>` the kind of processor (`arm64` Apple silicon, `x86_64` Intel, `universal` both) | **OHL-Design.app** and **OHL-Structure.app**, and a link to Applications |
-| `OpenOHL-<version>-macos-<arch>-cli.tar.gz` | macOS, the command line on its own | `ohl`, the examples, the shipped libraries, the bundled design-code plugins, `LICENSE`, `README.md` |
+| `OpenOHL-<version>-macos-<arch>-cli.tar.gz` | macOS, the command line on its own | `ohl`, the examples, the shipped libraries, the bundled design-code plugins, `LICENSE`, `THIRD-PARTY-NOTICES.txt`, `README.md` |
 | `OpenOHL-<tag>-windows-x86_64.msi` | Windows (64-bit), the installer | the three programs and what they look for beside them (below) |
 | `OpenOHL-<tag>-windows-x86_64.zip` | Windows, without an installer | the same folder |
 | `OpenOHL-<tag>-linux-x86_64.tar.gz` | Linux (64-bit) | the same folder |
@@ -38,9 +38,11 @@ offline; without the design documents and the development guide, which
 it links in the [public repository](https://github.com/Gay-Lussac/OpenOHL/tree/main/docs)
 (2026-12-09; before, the Markdown sources in `docs/` came too: the
 programs read them only where the book is missing, a build from the
-sources) — and the licence. The
-theory pages' formulas are drawn by a script loaded from the internet:
-offline they show as their source text. On macOS all of it is inside each
+sources) — the licence (`LICENSE`) and `THIRD-PARTY-NOTICES.txt`: every
+library, font and script of others in the build, with its licence (**Help ›
+About**, in OHL-Foundations **Help**: **Libraries of others and their
+licences…**). The manual sets its formulas itself, without the internet. On
+macOS all of it is inside each
 application (`Contents/Resources`).
 
 **Not in the release files: the Python console.** The release builds of

@@ -238,5 +238,9 @@ is (sag-tension, clearances and line layout in 3D, plan and profile; its
 structures open in OHL-Structure; the command line is `ohl`), and its
 licence — free software under the GNU Affero General Public License v3.0
 or later. Help › User guide, Start from scratch and Glossary open the
-manual on this computer; **About: user guide ↗** opens this section. Give
-the version when you report a problem.
+manual on this computer; **Libraries of others and their
+licences…** opens the list of what the program holds of others, each with its
+licence (`THIRD-PARTY-NOTICES.txt`; greyed out in a build from the sources,
+which has none until `tools/third_party.py` writes it). **About:
+user guide ↗** opens this section. Give the version when you report a
+problem.

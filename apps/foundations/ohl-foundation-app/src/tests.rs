@@ -387,6 +387,16 @@ fn stopped_a_run_leaves_nothing() {
     screen_shot(&mut h, "foundation-tied");
 }
 
+/// Help: the manual, and the licences of what the program holds of others.
+#[test]
+fn help_names_the_guide_and_the_licences() {
+    let mut h = open(&folder("help").join("tutorial-pylon.ohls"));
+    h.get_by_label("Help").click();
+    h.run_steps(4);
+    h.get_by_label("User guide\u{2026}");
+    h.get_by_label(ohl_ui::manual::NOTICES_LABEL);
+}
+
 /// What was picked comes back for its structure, not for another one.
 #[test]
 fn picks_belong_to_the_structure() {

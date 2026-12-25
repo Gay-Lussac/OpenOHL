@@ -195,6 +195,7 @@ engineering use yet. The most valuable contributions right now are:
    mdbook build
    python3 -I tools/check_formulas.py
    cargo run -p ohl-cli -- validate benchmarks
+   cargo deny --offline check licenses
    python3 -I tools/check_doc_links.py
    python3 -I tools/check_svg_labels.py docs/images
    ```
@@ -205,6 +206,10 @@ engineering use yet. The most valuable contributions right now are:
    so a drawing it passes fits in every one of them. Fix a label in the
    drawing's generator (`tools/*_figures.py`) by moving, wrapping or widening;
    never by a smaller font.
+
+   A library with a licence `deny.toml` does not list stops
+   `cargo deny check licenses` (`cargo install cargo-deny`): whether it goes
+   with AGPL-3.0-or-later is looked at before the list grows.
 
    `OHL_REQUIRE_PLUGIN_TESTS=1` and `OHL_REQUIRE_GPU_TESTS=1` make the tests
    that need the built plugins or a GPU fail instead of being skipped.

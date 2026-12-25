@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-25 (the licences of the software of others)
+
+Built, in active development (not approved yet). No library and no calculation changes.
+
+- **`THIRD-PARTY-NOTICES.txt` in every package**, beside `LICENSE`: every library linked into the
+  programs and the bundled plugins and what builds them, Rust's standard library, and the scripts,
+  style and fonts of the manual, each with its licence, its copyright lines and its texts, each text
+  once. `tools/third_party.py` writes it from the sources cargo keeps, without a download, for the
+  systems the package is for. A library that brings no licence text is said so there and named when
+  the package is built: the standard words of the licence it names stand in, marked as such.
+- **It opens from the programs**: Help › About of OHL-Design and OHL-Structure, Help of
+  OHL-Foundations.
+- **`deny.toml` lists the licences a library may have**; `tools/check.sh` stops at another one. Three
+  are for one library each: the fonts of the programs' windows (OFL-1.1, Ubuntu-font-1.0), the list of
+  certificate authorities (CDLA-Permissive-2.0), the list of coordinate systems (CC0-1.0).
+
 ## 2026-12-25 (the manual's formulas without the internet, and as they are written)
 
 From the same decision ("the app should have as little as possible accesss to the internet"). Built,

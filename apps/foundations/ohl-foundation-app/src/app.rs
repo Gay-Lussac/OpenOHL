@@ -485,6 +485,11 @@ impl FoundationsApp {
                 {
                     self.message = Some((e, true));
                 }
+                let notices = ohl_ui::manual::shipped(ohl_ui::manual::NOTICES);
+                if let Some(Err(e)) = ohl_ui::manual::notices_button(ui, notices, crate::help::open)
+                {
+                    self.message = Some((e, true));
+                }
                 ui.separator();
                 ui.weak(format!("OHL-Foundations {}", crate::VERSION));
                 ui.weak("In active development (not approved yet)");

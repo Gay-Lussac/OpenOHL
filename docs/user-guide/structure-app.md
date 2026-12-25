@@ -267,7 +267,7 @@ in active development):
 | **Design** | in the order of the work, panels and actions together: *Feet* — **Support the feet (pinned)**, Supports · *Members* — **Create the members from the outline…**, **Choose the members…**, Member cross-sections, Groups, Cross-sections & materials, **Orient angles…**, **Continuous members…** · *Joints* — **Detailing practice…**, **Bolt grade…**, **Lay out joints…**, **Review the joints left…**, Joint details, Member details · *To hand over* — Weight & quantities, **Structure report…** · *Pole* — Pole design (not for a tower without a pole). For a pole without joints and members: Pole design, Cross-sections & materials and the report |
 | **Loads** | **Load case editor**, **Load table**, **Line loads** · **Add a load case**, **Take the line's load cases**, **Store the line's cases…**, **Load cases from a design code…** ([Plugins](#plugins)), **Read the line's values again** |
 | **Results** | **FE results** · **Run the cases**, **Cancel the run** · **Structure report…** |
-| **Help** | **User guide…** (the manual on this computer, as in OHL-Design — the book built by `mdbook build`, else its sources in `docs/`, nothing fetched from the internet), **Start from scratch (tutorial)…** ([the tutorial](../tutorial/index.md) of the line application), **Glossary…** · **Design steps** (the panel) · **Controls ›** (the 3D view's and the Detail view's mouse and keys, the shortcuts) · **About OHL-Structure** (version, licence) |
+| **Help** | **User guide…** (the manual on this computer, as in OHL-Design — the book built by `mdbook build`, else its sources in `docs/`, nothing fetched from the internet), **Start from scratch (tutorial)…** ([the tutorial](../tutorial/index.md) of the line application), **Glossary…** · **Design steps** (the panel) · **Controls ›** (the 3D view's and the Detail view's mouse and keys, the shortcuts) · **About OHL-Structure** (version, licence, the licences of the libraries in it) |
 
 The conventions, as in OHL-Design: an entry ending in **…** opens a
 dialog or asks first; a panel never does (it opens, or comes to the
@@ -702,8 +702,11 @@ Asked by **Save and close**, the window closes once the file is saved.
 it is (one structure file, `.ohls`, from level 1, the stick figure, to
 level 3, the full design, and level 4, the joint details; its loads and
 its finite-element results) and its licence — free software under the
-GNU Affero General Public License v3.0 or later. **About: user guide ↗**
-opens this section; Help › User guide opens the manual on this computer.
+GNU Affero General Public License v3.0 or later. **Libraries of others and their
+licences…** opens the list of what the program holds of others, each with its
+licence (`THIRD-PARTY-NOTICES.txt`; greyed out in a build from the sources,
+which has none until `tools/third_party.py` writes it). **About:
+user guide ↗** opens this section; Help › User guide opens the manual on this computer.
 Give the version when you report a problem. It has no setting.
 
 ## Libraries

@@ -619,3 +619,6 @@ they are left out here and the run says why it refuses them.
   THE SAFE SIDE for a structure on soft ground, said in every answer.
 - A run changes neither the structure nor the files picked.
 - The same on the command line: [ohl-foundation](foundations.md).
+- **Help › Libraries of others and their licences…** opens the list of what the program holds of
+  others, each with its licence (`THIRD-PARTY-NOTICES.txt`; greyed out in a build from the sources,
+  which has none until `tools/third_party.py` writes it).

@@ -148,6 +148,8 @@ See also [GOVERNANCE.md](GOVERNANCE.md) and the [Code of Conduct](CODE_OF_CONDUC
 
 [GNU Affero General Public License v3.0 or later](LICENSE) ([ADR-0011](docs/adr/0011-license-agpl.md)): anyone may use, study, change and share OpenOHL, and every modified version — also one offered as a network service — must stay open under the same licence. The **plugin interface** (`crates/ohl-plugins/wit/`) and the plugins and their SDK under `plugins/` are under the [Mozilla Public License 2.0](LICENSE-MPL-2.0), so plugins for your own codes and data may keep any licence, closed ones included.
 
+The packages hold libraries, fonts and scripts of others: `THIRD-PARTY-NOTICES.txt` beside the programs names each with its licence (**Help › About**; from the sources, `tools/third_party.py` writes it). `deny.toml` lists the licences a library may have.
+
 The manual comes with [KaTeX](https://katex.org) 0.16.9 (`docs/formulas/katex`, in the shipped manual `book/formulas/katex`), which sets its formulas, under the [MIT License](docs/formulas/katex/LICENSE.txt).
 
 OpenOHL is an independent project. It is not affiliated with, endorsed by, or derived from any commercial software. All product names are trademarks of their respective owners. A qualified engineer must always verify engineering results.

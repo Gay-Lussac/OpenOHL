@@ -357,6 +357,7 @@ fn help_opens_the_manual_and_about() {
     h.get_by_label("About OHL-Design").click();
     h.run();
     h.get_by_label_contains("GNU Affero General Public License");
+    h.get_by_label(ohl_ui::manual::NOTICES_LABEL);
 }
 
 /// A clearance window always has a rule: it starts with the ground's,
