@@ -276,12 +276,7 @@ mod tests {
             assert!(k.iter().all(|k| (0.6..=0.7).contains(k)));
             // Between the same two structures.
             let ends = |i: usize| {
-                let mut e: Vec<String> = cs[i]
-                    .wire
-                    .ends
-                    .iter()
-                    .map(|k| k.rsplit_once(':').unwrap().0.to_owned())
-                    .collect();
+                let mut e: Vec<String> = cs[i].wire.end_structures().map(str::to_owned).collect();
                 e.sort();
                 e
             };

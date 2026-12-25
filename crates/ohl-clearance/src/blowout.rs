@@ -15,7 +15,7 @@
 use ohl_line::Line;
 use ohl_line::route::project;
 
-use crate::checks::{Wire, structure_of};
+use crate::checks::Wire;
 use crate::geometry::P3;
 
 /// How far one wire reaches sideways from the centreline.
@@ -75,10 +75,10 @@ pub fn row_check(
         let r = w.outer_radius();
         // (Its first two ends: those after them are clamps on it.)
         let on = |c: &&Centreline| {
-            w.ends.get(..2).is_some_and(|ends| {
-                ends.iter()
-                    .all(|e| c.structures.iter().any(|s| s == structure_of(e)))
-            })
+            w.ends.len() >= 2
+                && w.end_structures()
+                    .take(2)
+                    .all(|e| c.structures.iter().any(|s| s == e))
         };
         let mut routes: Vec<&Centreline> = centrelines.iter().filter(on).collect();
         if routes.is_empty() {

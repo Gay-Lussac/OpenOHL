@@ -128,10 +128,23 @@ impl Wire {
         }
     }
 
+    /// The structure of the attachment `structure:set` (a structure's name
+    /// may hold a `:`).
+    fn structure_of(end: &str) -> &str {
+        end.rsplit_once(':').map_or(end, |(s, _)| s)
+    }
+
+    /// The structure at each of its [`Wire::ends`], in their order.
+    pub fn end_structures(&self) -> impl Iterator<Item = &str> {
+        self.ends.iter().map(|e| Self::structure_of(e))
+    }
+
     /// The structures a span's wire hangs between ([`Wire::attachments`]),
     /// sorted: the span as the checks pair its wires by.
     pub fn structures(&self) -> Option<[String; 2]> {
-        let mut s = self.attachments()?.map(|e| structure_of(e).to_owned());
+        let mut s = self
+            .attachments()?
+            .map(|e| Self::structure_of(e).to_owned());
         s.sort();
         Some(s)
     }
@@ -442,12 +455,6 @@ fn tap_key(t: &ohl_line::Tap) -> String {
     }
 }
 
-/// The structure of an attachment key `structure:set` (a structure's name
-/// may hold a `:`).
-pub(crate) fn structure_of(key: &str) -> &str {
-    key.rsplit_once(':').map_or(key, |(s, _)| s)
-}
-
 /// The parts of `wires` that `rule` checks, in the same order (a wire left
 /// out entirely has no points): only wires of the rule's `voltages`,
 /// without spans ending at a structure of `exclude_spans_at`, and without
@@ -461,10 +468,10 @@ pub fn checked_parts(rule: &Rule, wires: &[Wire]) -> Vec<Wire> {
             let mut part = w.clone();
             let excluded = !rule.checks_voltage(w.kv())
                 || !rule.wires.takes(&w.section)
-                || w.ends.iter().any(|e| {
+                || w.end_structures().any(|s| {
                     rule.exclude_spans_at
                         .iter()
-                        .any(|p| ohl_core::pattern::matches(p, structure_of(e)))
+                        .any(|p| ohl_core::pattern::matches(p, s))
                 });
             if excluded {
                 part.points.clear();
